@@ -194,6 +194,34 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(screen.queryByText(/Coupure d’urgence DC/)).toBeNull()
   })
 
+  it('R76 : tant que l’évaluation n’a pas répondu, l’étiquette de l’arrêt rapide est neutre (jamais « Arrêt rapide » recopié) puis devient la question servie', async () => {
+    servir(VIDE.entree)
+    let repondre
+    calepinageApi.calepinages.evaluerElectrique.mockReturnValue(new Promise((resolu) => { repondre = resolu }))
+
+    rendre()
+
+    const zone = await screen.findByTestId('acal1550-arret-rapide')
+    expect(zone.querySelector('label').textContent).toBe('Question du dossier en cours de lecture…')
+    expect(zone.querySelector('select')).toBeDisabled()
+    expect(screen.queryByText('Arrêt rapide')).toBeNull()
+
+    const question = 'Le dossier exige-t-il la coupure rapide côté DC ?'
+    repondre({ data: { ...EVALUATION, protections: { questions: [{ ...EVALUATION.protections.questions[0], question }] } } })
+    expect(await screen.findByLabelText(question)).toBeEnabled()
+  })
+
+  it('R76 : évaluation indisponible — étiquette neutre qui le dit, jamais « Arrêt rapide » recopié', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValue(new Error('réseau'))
+
+    rendre()
+
+    const zone = await screen.findByTestId('acal1550-arret-rapide')
+    await waitFor(() => expect(zone.querySelector('label').textContent).toBe('Question du dossier indisponible'))
+    expect(screen.queryByText('Arrêt rapide')).toBeNull()
+  })
+
   it('refus sous une clé non connue : la phrase du serveur seule, sans « error », sans clé brute', async () => {
     servir(VIDE.entree)
     const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
