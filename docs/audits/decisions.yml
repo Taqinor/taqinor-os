@@ -7039,6 +7039,117 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; mesure CI du lot 21 : 201,70 Ko (panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16 + CalepinageNouveau 4,50 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 201 à 202, le cliquet ne remonte plus ensuite"
     taches: [ACAL1352]
+  - id: D-ACAL-210
+    question: "Niveau de règles 15 (production de la pose réelle au PDF) : quand basculer, après l'essai à blanc de lot20/essai-a-blanc-niveau-15.md ?"
+    options:
+      - cle: basculer_apres_deux_controles
+        texte: "Basculer après deux contrôles : (a) la cause des 4 devis instables de l'essai est établie ; (b) un vrai PDF avant / après est relu sur un échantillon ; ensuite la migration part À PART, au lot suivant"
+      - cle: basculer_tout_de_suite
+        texte: "Basculer tout de suite"
+      - cle: ne_pas_basculer
+        texte: "Ne pas basculer"
+    reponse: basculer_apres_deux_controles
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; la tâche de migration est à écrire après le rapport lot22/niveau15-deux-controles.md (aucune tâche d'ici là)"
+    taches: []
+  - id: D-ACAL-211
+    question: "ACAL790 / ACAL800 : le texte demande un code 400, le code sert 409 pour l'ordre entre deux seuils : qui a raison ?"
+    options:
+      - cle: le_code_fait_foi
+        texte: "Le code fait foi : 409 pour un ordre faux entre deux seuils, 400 pour une faute de forme ; le texte des deux tâches est amendé sur ce seul point, puis elles se cochent si le reste est prouvé"
+      - cle: changer_le_code_pour_400
+        texte: "Changer le code pour rendre 400 partout"
+    reponse: le_code_fait_foi
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL790, ACAL800]
+  - id: D-ACAL-212
+    question: "ACAL497, ACAL692, ACAL883 : une clause ne se rejoue pas à l'écran ; la preuve « partie vue à l'écran + test automatique nommé » suffit-elle ?"
+    options:
+      - cle: oui_pour_les_trois
+        texte: "Oui, pour les trois (même règle que D-ACAL-183)"
+      - cle: rejeu_complet
+        texte: "Exiger un rejeu complet à l'écran"
+      - cle: cas_par_cas
+        texte: "Décider au cas par cas"
+    reponse: oui_pour_les_trois
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL497, ACAL692, ACAL883]
+  - id: D-ACAL-213
+    question: "Écran Résultats : quel titre pour la production affichée ?"
+    options:
+      - cle: production_la_premiere_annee
+        texte: "« Production la première année »"
+      - cle: production_simulee
+        texte: "Garder « Production simulée »"
+      - cle: production_annuelle
+        texte: "« Production annuelle »"
+    reponse: production_la_premiere_annee
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL700]
+  - id: D-ACAL-214
+    question: "Alerte d'ombre de l'étape Panneaux : la phrase de la maquette dit que retirer les panneaux à l'ombre « coûte peu » sans chiffre : que dire ?"
+    options:
+      - cle: perte_reelle_chiffree
+        texte: "Calculer la perte réelle de production si les panneaux à l'ombre sont retirés (avec la saison et l'heure de l'ombre), puis écrire la phrase avec ce chiffre ; d'ici là le texte actuel reste, SANS « coûte peu »"
+      - cle: garder_la_phrase
+        texte: "Garder la phrase de la maquette"
+      - cle: retirer_l_alerte
+        texte: "Retirer l'alerte"
+    reponse: perte_reelle_chiffree
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; « coûte peu » n'est servi par aucun écran (relevé du 06/12 : seule la maquette v2 le porte)"
+    taches: [ACAL2051]
+  - id: D-ACAL-215
+    question: "Place du sélecteur Batterie et du geste « Retirer un panneau » : la maquette les met ailleurs."
+    options:
+      - cle: garder_les_places_actuelles
+        texte: "Garder les places actuelles"
+      - cle: suivre_la_maquette
+        texte: "Suivre la maquette"
+    reponse: garder_les_places_actuelles
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; clôt le point ouvert, aucune tâche"
+    taches: []
+  - id: D-ACAL-216
+    question: "Légende des chaînes sur la carte : quelle forme ?"
+    options:
+      - cle: carte_blanche_pastille_par_chaine
+        texte: "Carte blanche avec une pastille de couleur par chaîne (maquette v2)"
+      - cle: legende_actuelle
+        texte: "Garder la légende actuelle"
+    reponse: carte_blanche_pastille_par_chaine
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; portée par ACAL1830 (point 6 : légende des chaînes de la maquette v2), aucune tâche neuve"
+    taches: [ACAL1830]
+  - id: D-ACAL-217
+    question: "Onduleur choisi À LA MAIN sur l'original puis calepinage copié : le devis de la copie le reprend-il sans contrôle ?"
+    options:
+      - cle: meme_controle_convient
+        texte: "Même contrôle « convient » que pour un onduleur repris (D-ACAL-205 étendue : on ne reprend que s'il convient à la pose de la copie, sinon on le dit)"
+      - cle: reprendre_toujours
+        texte: "Reprendre toujours"
+      - cle: ne_jamais_reprendre
+        texte: "Ne jamais reprendre"
+    reponse: meme_controle_convient
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; déjà au code (variantes._resultat_de_la_copie, lot 22) : ACAL2052 est une tâche de PREUVE"
+    taches: [ACAL2052]
+  - id: D-ACAL-218
+    question: "Onduleur hybride repris sur un lead « sans batterie » : le devis passe « avec batterie » ; que faire ?"
+    options:
+      - cle: basculer_et_annoncer_avant
+        texte: "Garder la bascule vers « avec batterie », mais l'ANNONCER AVANT la génération du devis"
+      - cle: refuser_la_reprise
+        texte: "Refuser la reprise"
+      - cle: basculer_en_silence
+        texte: "Basculer en silence"
+    reponse: basculer_et_annoncer_avant
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; déjà servi (devis_apercu._ecarts_repris, MESSAGE_ANNONCE_REPRIS_HYBRIDE) : ACAL2053 est une tâche de PREUVE"
+    taches: [ACAL2053]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
