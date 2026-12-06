@@ -45,6 +45,9 @@ import {
   PHOTO_GRAND_COTE_MAX, analyserSource, messageQualite, tailleCapture,
 } from './qualitePhoto'
 
+// Référence STABLE (appelée au seul montage du bloc) : un re-rendu ne ramène pas l'écran.
+const amenerALEcran = (el) => el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+
 function cameraCaptureSupported() {
   return (
     typeof navigator !== 'undefined'
@@ -127,6 +130,9 @@ export default function CameraCapture({
   // le contrôle local juge bonne est GARDÉE dès la prise (pellicule + caméra
   // relancée) ; une photo sombre ou floue garde son aperçu « Reprendre ».
   gardeDirecte = false,
+  // T11 (K8, CompanyCam) — viseur en PLEIN ÉCRAN : image la plus grande possible,
+  // consigne en haut (hors du sujet), déclencheur en bas sous le pouce.
+  pleinEcran = false,
   // T11 (K8, CompanyCam) — `pellicule={false}` : le parent montre DÉJÀ chaque
   // photo gardée (vignette servie) ; la caméra ne la répète pas en miniature.
   pellicule = true,
@@ -325,20 +331,27 @@ export default function CameraCapture({
   }
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <div className="relative overflow-hidden rounded-xl border border-border bg-black">
+    <div
+      data-testid={pleinEcran ? 'camera-plein-ecran' : undefined}
+      className={pleinEcran
+        ? `fixed inset-0 z-[70] flex flex-col gap-2 bg-black p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
+        : `flex flex-col gap-2 ${className}`}
+    >
+      <div className={pleinEcran
+        ? 'relative min-h-0 flex-1 overflow-hidden rounded-xl bg-black'
+        : 'relative overflow-hidden rounded-xl border border-border bg-black'}>
         {preview ? (
           <img src={preview} alt="Aperçu de la photo"
-            className="aspect-video w-full object-contain" />
+            className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-contain'} />
         ) : (
           <video ref={videoRef} playsInline muted
-            className="aspect-video w-full object-cover" />
+            className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-cover'} />
         )}
         {/* AVPH1 — exemple de cadrage, lisible sur n'importe quel flux
             (blanc sur noir à 85 % : contraste ≥ 7:1 même sur fond blanc). */}
         {cadrage && !preview && (
           <p data-testid="camera-cadrage"
-            className="absolute inset-x-2 bottom-2 rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white">
+            className={`absolute rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white ${pleinEcran ? 'left-2 right-28 top-1' : 'inset-x-2 bottom-2'}`}>
             <span className="sr-only">Exemple de cadrage : </span>{cadrage}
           </p>
         )}
@@ -413,8 +426,13 @@ export default function CameraCapture({
       ) : enchainement ? (
         // T11 (K8, CompanyCam) — photo gardée : UNE action principale pleine
         // largeur vers l'emplacement suivant ; reprendre ici reste secondaire.
-        <div className="flex flex-col gap-2">
-          <p role="status" className="text-sm font-medium text-foreground">
+        <div
+          className="flex flex-col gap-2"
+          // La confirmation et l'action « Suivante » sont amenées à l'écran : sous
+          // le viseur, elles restaient sous le bas du téléphone après le déclencheur.
+          ref={amenerALEcran}
+        >
+          <p role="status" className={`text-sm font-medium ${pleinEcran ? 'text-white' : 'text-foreground'}`}>
             {shots.length > 1 ? `${shots.length} photos gardées.` : 'Photo gardée.'}
           </p>
           <Button className="min-h-14 w-full" onClick={() => {

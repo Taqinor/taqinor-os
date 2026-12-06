@@ -291,7 +291,10 @@ describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
     unmount()
     installPixels('sombre')
     const onCapture2 = vi.fn()
-    render(<CameraCapture multiple gardeDirecte onCapture={onCapture2} onSuivante={vi.fn()} suivant="X" />)
+    render(<CameraCapture multiple gardeDirecte pleinEcran cadrage="Tout le toit." onCapture={onCapture2} onSuivante={vi.fn()} suivant="X" />)
+    // T11 (K8) — plein écran : le viseur couvre l'écran, la consigne est en haut (hors du sujet).
+    expect(screen.getByTestId('camera-plein-ecran').className).toMatch(/fixed inset-0/)
+    expect(screen.getByTestId('camera-cadrage').className).toMatch(/top-1/)
     await takeOnePhoto(user)
     expect(await screen.findByTestId('camera-qualite', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(onCapture2).not.toHaveBeenCalled()

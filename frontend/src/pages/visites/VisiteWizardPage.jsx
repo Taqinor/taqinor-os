@@ -273,6 +273,7 @@ function SlotTile({
               suivant={suivant}
               onSuivante={onSuivante}
               gardeDirecte
+              pleinEcran={!calque}
               pellicule={false}
             />
             {calque && calqueVisible && (
@@ -403,6 +404,9 @@ function VisiteWizard() {
   // AVIS22 — page « Vérifier avant de terminer » ouverte ; jalons pointés
   // hors réseau (`{route, arrivee}` = clé de l'op en file) ; jalon en vol.
   const [verifier, setVerifier] = useState(false)
+  // T11 (K8) — Vérifier s'ouvre EN HAUT : la page héritait du défilement de la visite et
+  // montrait le bas de la liste, sans l'encadré « Il manque encore ».
+  useEffect(() => { if (verifier) window.scrollTo?.({ top: 0 }) }, [verifier])
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
@@ -762,6 +766,12 @@ function VisiteWizard() {
       {verifier && (
         <section aria-labelledby="visite-verifier-titre" data-testid="visite-verifier" className="space-y-3">
           <h2 id="visite-verifier-titre" className="text-lg font-semibold">Vérifier avant de terminer</h2>
+          {/* T11 (K8) — dit EN TÊTE : sous la liste, la phrase restait cachée par la barre d'action. */}
+          {!qualifiee && (
+            <p role="status" className="text-sm">
+              La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
+            </p>
+          )}
           {/* T11 (K8, GOV.UK) — UNE seule liste des manquants SERVEUR, en tête,
               chaque ligne avec son « Modifier » qui mène à l'élément. */}
           {manquants.length > 0 && (
@@ -873,11 +883,6 @@ function VisiteWizard() {
               </Button>
             </div>
           </dl>
-          {!qualifiee && (
-            <p role="status" className="text-sm">
-              La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
-            </p>
-          )}
           {/* AVIS31 (D-VIS-4) — signature facultative : l'agrégat renvoyé
               remplace l'état (jamais une signature seulement locale). */}
           <SignatureClientBloc
