@@ -64,7 +64,15 @@ class LireLayoutModeles(SimpleTestCase):
                       zones=[_pan('A', 10, 'p440'), _pan('B', 8, 'p999')])
         refus = refus_des_pans(lire_layout(layout).pans)
         self.assertEqual(len(refus), 1)
-        self.assertIn('p999', refus[0])
+        # D-ACAL-228 (ACAL935) — le refus nomme le pan et le champ À L'ÉCRAN,
+        # dit combien de modules restent sans prix, et ne montre JAMAIS
+        # l'identifiant interne du modèle de module.
+        self.assertIn('Pan « B »', refus[0])
+        self.assertIn('le module choisi pour ce pan est introuvable',
+                      refus[0])
+        self.assertIn('ses 8 modules', refus[0])
+        self.assertIn('« Module du pan »', refus[0])
+        self.assertNotIn('p999', refus[0])
         with self.assertRaises(AutoDevisError) as leve:
             validate_composition_for_layout(layout, None)
         self.assertEqual(leve.exception.field, 'zones.1.geometry.moduleId')
