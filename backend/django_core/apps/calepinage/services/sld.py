@@ -587,12 +587,15 @@ MOTIF_SCHEMA_MICRO_SEUL = (
 #: noyau des chaînes rend alors une conception SANS résultat et SANS
 #: « manquantes » (``chaines.concevoir_par_pan`` : « aucun module posé ») dès
 #: que module et onduleur sont connus — par exemple ceux de la conception du
-#: lead, servis quand son calcul se termine. Pas de « : » dans la phrase : le
-#: refus du DXF / PDF y lirait un nom de champ.
+#: lead, servis quand son calcul se termine. Lot 22 (reprise) — rien n'y est
+#: non conforme : l'écran le titre « Schéma pas encore disponible » en
+#: reconnaissant cette phrase (``SchemaUnifilairePanel.jsx::titreBloquants``),
+#: le refus du DXF / PDF la rend seule, champ ``schema`` (jamais lu dans le
+#: « : »), et le rapport d'étude imprime sa propre phrase, sans consigne
+#: d'écran (``rapport.electrique.motif_du_schema``).
 MOTIF_SCHEMA_SANS_PANNEAU = (
-    "aucun panneau n'est posé sur ce calepinage, le schéma unifilaire n'a donc "
-    "rien à dessiner — posez les panneaux à l'étape Panneaux, puis enregistrez "
-    "le calepinage.")
+    "Aucun panneau n'est posé : posez les panneaux à l'étape Panneaux, le "
+    "schéma se dessinera ensuite.")
 
 #: R64 D3 — le filet : des panneaux posés, mais aucune chaîne calculée.
 MOTIF_SCHEMA_SANS_CHAINE = (
