@@ -90,3 +90,14 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_evalu
 Non touché, faute d'émetteur : `contract_samples/calepinage_pertes_cascade.json` ll.110 et 191 (« Aucun taux d'indisponibilité
 saisi pour cette société : l'étape est OMISE… ») — aucune chaîne du code (`services/`) ne produit ce texte (l'étape
 `indisponibilite.py` dit « Aucune fenêtre d'arrêt saisie… ») : la condition (c) ne peut pas être prouvée, le fichier reste tel quel.
+
+## Ajout du 06/12 (vérification finale des fichiers de référence) — phrase du couple panneau / onduleur
+
+Fichier : `backend/django_core/apps/ventes/contract_samples/etude_horaire.json` (6 chaînes : ll. 364, 377, 489, 502, 667, 680), commit 05c03214d.
+
+- Avant : « … entrée MPPT 1 : 1 chaînes en parallèle → Imp cumulé 17,6 A > courant d'entrée admissible 13,5 A (Isc cumulé 18,6 A) — ÉCRÊTAGE permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges. »
+- Après : « … configuration supposée, aucune pose relue (16 panneaux en 1 chaîne de 16 panneaux, -5,0 °C par grand froid, 70,0 °C par forte chaleur) — entrée MPPT 1 : Imp 17,6 A > courant d'entrée admissible 13,5 A : ce panneau ne convient pas à cet onduleur — ÉCRÊTAGE permanent, prendre un onduleur à entrées plus larges. »
+- Nature : phrase d'avertissement INTERNE (jamais dans le PDF ni la page client, vérifié dans `critique-compat-materiel.md`). Aucun champ numérique du fichier ne change ; les deux valeurs comparées (17,6 A et 13,5 A) sont inchangées.
+- Ce qui bouge DANS la phrase : le rappel « Isc cumulé 18,6 A » disparaît ; l'hypothèse du calcul (nombre de panneaux, chaînes, deux températures) est désormais dite (règle du 17/11 : tout ce qui est supposé est dit).
+- Preuve : la phrase « après » est celle calculée sur la branche par le critique (`critique-compat-materiel.md`, section Q2) ; non recalculée par le vérificateur final (`verification-references-lot22.md`).
+- Statut : hors de la lettre de D-ACAL-242 (des nombres apparaissent et disparaissent dans une phrase). Gardé dans le lot parce que l'exemple doit dire ce que le serveur sert ; À MONTRER au fondateur (liste des questions du matin).
