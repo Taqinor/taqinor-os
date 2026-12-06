@@ -350,6 +350,15 @@ export default function CameraCapture({
           <video ref={videoRef} playsInline muted
             className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-cover'} />
         )}
+        {/* T12 (K8 paire 3) — repère de cadrage : la grille des tiers sur le flux, jamais sur l'aperçu. */}
+        {pleinEcran && !preview && (
+          <div aria-hidden="true" data-testid="camera-grille" className="pointer-events-none absolute inset-0">
+            <span className="absolute inset-y-0 left-1/3 w-px bg-white/40" />
+            <span className="absolute inset-y-0 left-2/3 w-px bg-white/40" />
+            <span className="absolute inset-x-0 top-1/3 h-px bg-white/40" />
+            <span className="absolute inset-x-0 top-2/3 h-px bg-white/40" />
+          </div>
+        )}
         {/* AVPH1 — exemple de cadrage, lisible sur n'importe quel flux
             (blanc sur noir à 85 % : contraste ≥ 7:1 même sur fond blanc). */}
         {cadrage && !preview && (
