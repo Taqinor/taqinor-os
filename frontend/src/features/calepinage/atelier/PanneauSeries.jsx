@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatDate, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label } from '../../../ui'
-import { downloadBlob } from '../../../utils/downloadBlob'
+import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 import { SelecteurFichier } from '../reglages/ReglagesGabarits'
 import { COLONNES_CSV, COLONNES_D_OFFICE, colonnesAEnvoyer } from './colonnesCsv'
@@ -155,7 +155,8 @@ export default function PanneauSeries({ calepinageId: idPropose } = {}) {
       : calepinageApi.calepinages.exportCsv(calepinageId, quoi, colonnes || null, OPTIONS_TELECHARGEMENT)
     return Promise.resolve(appel)
       .then((res) => {
-        const fichier = `calepinage-${calepinageId}-${quoi}.csv`
+        // Le nom que le serveur SERT (`export_csv.quoi_du_fichier` : « jour » au pas du jour), pas un nom recomposé ici.
+        const fichier = filenameFromResponse(res, `calepinage-${calepinageId}-${quoi}.csv`)
         downloadBlob(res?.data, fichier)
         setSorties((precedent) => ({
           ...precedent, [quoi]: { etat: 'ok', fichier },
