@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { espions } from '../../test/fixtures/calepinageApiMock'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 /* ENF15 — l'onglet « Ombrière » (CALX1) est MONTÉ. Le détail (coupe, travées,
    totaux par bâtiment) vit dans `__tests__/ombriere.test.jsx` ; ici, l'onglet tel
@@ -36,7 +37,10 @@ describe('Ombriere — onglet monté', () => {
   })
 
   it('R56 n° 2 — la virgule française est lue : « 2,384 » part au moteur en 2,384, jamais 2384', async () => {
-    espions.pose.mockResolvedValue({ data: { plans: [{ modules: 1, tables: [], rangees: [] }] } })
+    // L'exemple de contrat du serveur ; seul le plan dont CE test a besoin est surchargé.
+    espions.pose.mockResolvedValue({
+      data: { ...exempleContrat('calepinage', 'pose'), plans: [{ modules: 1, tables: [], rangees: [] }] },
+    })
     monter()
     await screen.findByTestId('cal-ombriere')
     const saisir = (cle, valeur) => fireEvent.change(screen.getByTestId(`cal-ombriere-${cle}`), { target: { value: valeur } })
