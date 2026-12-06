@@ -1453,3 +1453,18 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(description.includes('avec son pan')).toBe(true)
   })
 })
+
+describe('cartesGuide — la carte Schéma ne promet pas une section absente du PDF (ACAL1723, R52)', () => {
+  const carteSchema = (documents) => cartesGuide(documents, []).find((c) => c.cle === 'schema')
+
+  it('prête ou non, la carte ne promet jamais « la section de chaque câble » : aucune clé servie ne dit que le PDF la porte', () => {
+    const prete = carteSchema([{ code: 'plan_cablage', disponible: true }]).description
+    const manque = carteSchema([{ code: 'plan_cablage', disponible: false }]).description
+    for (const description of [prete, manque]) {
+      expect(description.includes('section')).toBe(false)
+      expect(description.includes('câble')).toBe(false)
+      expect(description.endsWith('PDF.')).toBe(true)
+    }
+    expect(prete.startsWith('Des panneaux au compteur')).toBe(true)
+  })
+})
