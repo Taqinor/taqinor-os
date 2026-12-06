@@ -132,7 +132,8 @@ class Declaration(BaseApiCalepinage):
         # Produit et packs viennent du devis, mais AUCUNE stratégie n'est supposée.
         self.assertNotIn('strategie', declaration)
         self.assertIsNone(resultat['total'])
-        self.assertIn('strategie', resultat['motif_absence'])
+        self.assertIn('Stratégie', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_sans_batterie_ni_devis_aucune_declaration(self):
         self.assertEqual(self._declaration(None), {})

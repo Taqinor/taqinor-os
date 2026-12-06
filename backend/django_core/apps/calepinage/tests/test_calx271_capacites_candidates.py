@@ -269,7 +269,8 @@ class ChaineDeSimulationTest(SimpleTestCase):
                          ['BAT-TEST-8', 'BAT-TEST-7'])
         # La pointe sans seuil SAISI : ses clés, et son motif nommé.
         pointe = candidates['par_motivation']['pointe']
-        self.assertIn('seuil_effacement_kw', pointe['motif_absence'])
+        self.assertIn('Seuil d’effacement', pointe['motif_absence'])
+        self.assertNotIn('seuil_effacement_kw', pointe['motif_absence'])
         self.assertEqual(set(pointe), set(autoconso))
 
     def test_la_motivation_declaree_est_republiee(self):

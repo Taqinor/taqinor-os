@@ -90,6 +90,7 @@ from apps.calepinage.services import secours as _secours
 from apps.calepinage.services.batterie_verdict import (
     CLE_SEUIL_JOURS, CLE_SEUIL_NUITS, faits_de_la_serie, plancher_du_dispatch,
     verdict_de_la_batterie)
+from .champs_nommes import avec_champ
 from ..valeurs import nombre as _nombre
 
 LIBELLE = 'Batterie'
@@ -438,9 +439,7 @@ MOTIF_RENDEMENT_ABSENT = ('Rendement aller-retour absent de la fiche de la '
 
 
 def _omission(motif, *, champ=''):
-    texte = motif.strip()
-    if champ:
-        texte = f'{texte} Champ manquant : « {champ} ».'
+    texte = avec_champ(motif, champ)
     return {
         'groupes': [], 'total': None, 'avertissements': [],
         'motif_absence': texte,
@@ -976,10 +975,9 @@ def _capacites_du_site(serie, contexte=None, *, charge=None):
                 pas_heures=float(pas) / 60.0,
                 heure_de_depart=heure_de_depart)
         except StrategieInvalide as refus:
-            texte = refus.motif.strip()
-            if refus.champ:
-                texte = (f'{texte} Champ manquant : '
-                         f'« {CLE_CONTEXTE}.{refus.champ} ».')
+            texte = avec_champ(refus.motif,
+                               f'{CLE_CONTEXTE}.{refus.champ}'
+                               if refus.champ else '')
             par_motivation[nom] = candidates_omises(nom, texte)
     # ACAL54 — les énergies de chaque candidate, ramenées à l'année moyenne
     # de la fenêtre (le classement, lui, ne dépend pas de N).

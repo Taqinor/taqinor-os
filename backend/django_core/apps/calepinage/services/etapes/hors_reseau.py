@@ -47,6 +47,7 @@ from apps.calepinage.services.etapes import autoconsommation as bloc_conso
 from apps.calepinage.services.etapes import batterie as bloc_batterie
 from apps.calepinage.services.hors_reseau import (HorsReseauInvalide,
                                                   dimensionner_hors_reseau)
+from .champs_nommes import avec_champ
 from ..valeurs import nombre as _nombre
 
 LIBELLE = 'Site hors réseau'
@@ -156,9 +157,7 @@ def _mois_par_heure(serie, longueur):
 
 
 def _omission(motif, *, champ=''):
-    texte = motif.strip()
-    if champ:
-        texte = f'{texte} Champ manquant : « {champ} ».'
+    texte = avec_champ(motif, champ)
     return {
         'heures': None, 'portee_heures': None, 'consommation_kwh': None, 'production_kwh': None,
         'servi_kwh': None, 'defaillance_kwh': None,

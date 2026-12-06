@@ -60,6 +60,7 @@ from apps.calepinage.services.autoconsommation import (BilanInvalide,
                                                        bilan_autoconsommation)
 from apps.calepinage.services.etapes import batterie as bloc_batterie
 from .. import limites_livraison as _limites
+from .champs_nommes import avec_champ
 from ..valeurs import nombre as _nombre
 
 LIBELLE = "Plafond d'injection au point de livraison"
@@ -290,9 +291,7 @@ def _etape_du_plafond(bloc_plafond):
 
 
 def _omission(motif, *, champ=''):
-    texte = motif.strip()
-    if champ:
-        texte = f'{texte} Champ manquant : « {champ} ».'
+    texte = avec_champ(motif, champ)
     return {
         'taux_autoconsommation': None, 'taux_couverture': None,
         'taux_autonomie': None, 'heures_sans_import': None,

@@ -22,3 +22,23 @@ Fichier : `backend/django_core/apps/calepinage/tests/golden_simulation/cascade_p
   caractère à la chaîne du fichier.
 - Le mot « Coefficient de température Pmax » est le `<label>` du champ dans le formulaire de la fiche produit
   (`frontend/src/pages/stock/ProduitForm.jsx`, champ `temp_coeff_pmax_pct_c`).
+
+## Travail 2 — motifs des blocs omis (`services/etapes/{batterie,hors_reseau,autoconsommation}.py`)
+
+Qui lit la phrase : l'écran (`MotifAbsence.jsx` rend `motif_absence` tel quel) et le document client (la section
+« autoconsommation » du rapport imprime `motif_absence` telle quelle, `rapport/autoconsommation.py::_motif`). Aucun code
+ne relit le motif d'un BLOC : le contrat « Champ manquant : « chemin » » relu par `a_renseigner.py` est celui de l'ÉTAPE de
+cascade (`etapes.etape_omise`), il ne change pas. Le suffixe des blocs devient « À renseigner : <nom que l'écran donne au
+champ>. » (`services/etapes/champs_nommes.py`) ; un champ sans nom d'écran n'est pas cité.
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simulation.json`
+(3 chemins : `/exemple/…`, `/exemple_borne_haute/…`, `/exemple_profil_publie/batterie/capacites_candidates/par_motivation/pointe/motif_absence`)
+
+- Avant : « Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné.
+  Champ manquant : « batterie.seuil_effacement_kw ». »
+- Après : « Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné.
+  À renseigner : Seuil d’effacement. »
+- Preuve code : `avec_champ(<motif lu tel quel dans services/batterie.py l.1834-1835>, 'batterie.seuil_effacement_kw')`,
+  appelée hors Django (fonction pure), est égale caractère pour caractère à la chaîne écrite. Le chemin passé est celui que
+  construit `etapes/batterie.py` (`f'{CLE_CONTEXTE}.{refus.champ}'`).
+- Source du nom : `PanneauBatterie.helpers.js::CHAMPS_BATTERIE` (« Seuil d’effacement (kW) », sans l'unité).

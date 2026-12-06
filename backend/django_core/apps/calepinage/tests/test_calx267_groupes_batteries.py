@@ -277,8 +277,8 @@ class ChaineDeSimulationTest(SimpleTestCase):
     def test_une_banque_dc_sans_onduleur_omet_le_bloc_en_le_nommant(self):
         suite, resultat = self._bloc(couplage='dc')
         self.assertIsNone(resultat['total'])
-        self.assertIn('batterie.groupes[0].onduleur_ref',
-                      resultat['motif_absence'])
+        self.assertIn('référence de l’onduleur affecté', resultat['motif_absence'])
+        self.assertNotIn('onduleur_ref', resultat['motif_absence'])
         self.assertNotIn('batterie_soc_pct', suite['points'][0])
 
     def test_une_banque_dc_avec_son_onduleur_est_simulee(self):
