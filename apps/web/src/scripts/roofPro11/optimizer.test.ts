@@ -1075,7 +1075,7 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
   const resoudre = (azimut: number) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><p id="rp9-pitched-note"></p></body>').window.document;
     try {
       const ctx = {
         closed: true, vertices: rectRing(10, 8), roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: azimut, centroidLat: 33.5,
@@ -1089,7 +1089,8 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
       const doc: Record<string, unknown> = { zones: [{ id: 'pan-nord', geometry: { count: 0 } }] };
       ecrireMotifsDansDocument(doc);
       const note = g.document.getElementById('rp9-need-note')?.textContent ?? '';
-      return { doc, note, nord: (ctx as unknown as { pitchedLiveResult: { northFacing: boolean } }).pitchedLiveResult.northFacing };
+      const notePan = g.document.getElementById('rp9-pitched-note')?.textContent ?? '';
+      return { doc, note, notePan, nord: (ctx as unknown as { pitchedLiveResult: { northFacing: boolean } }).pitchedLiveResult.northFacing };
     } finally { g.document = avant; semerMotifsDepuisDocument({}); }
   };
   it('pan nord à 22° ⇒ motif écrit avec azimutDeg et penteDeg ; pan sud ⇒ aucun motif', () => {
@@ -1108,6 +1109,16 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
     expect(nordEst.nord).toBe(true);
     expect(nordEst.note).toContain('orienté nord-est (azimut 40°), trop au nord.');
     expect(nordEst.note).not.toContain('au nord (azimut');
+  });
+  // R58 obs. 1 — UN seul compte « tiennent » par écran : sur un pan nord rien n'est posé (le solveur ne propose aucune pose), donc
+  // la note du pan dit 0 comme la note du besoin, avec la même raison — jamais « Panneaux qui tiennent : 8 » à côté de « 0 tiennent ».
+  it('note du pan et note du besoin portent le MÊME compte (0) et la raison en clair sur un pan nord', () => {
+    const nord = resoudre(0);
+    expect(nord.note).toContain('0 tiennent en pente');
+    expect(nord.notePan).toContain('Panneaux qui tiennent : 0 — Aucun module : pan en pente (22°) orienté au nord (azimut 0°).');
+    expect(nord.notePan).not.toMatch(/tiennent : [1-9]/);
+    const sud = resoudre(180);
+    expect(sud.notePan).toMatch(/Panneaux qui tiennent : [1-9]\d*\.$/); // pan sud : le compte géométrique, sans raison
   });
   it('arrondis du schéma : 359,996° ⇒ azimut 0 (jamais 360) ; pente bornée à [0, 90]', () => {
     expect(motifPenteNord(true, 0, 6, 359.996, 22)?.mesures).toEqual({ azimutDeg: 0, penteDeg: 22 });

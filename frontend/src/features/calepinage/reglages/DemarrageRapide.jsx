@@ -139,13 +139,14 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
         <ValeurPubliee texte={valeurLisible(v.valeur, v.unite)} publiee={!/suppos/i.test(sourceCourte(v.reference))} />
         {precision ? <span className="text-xs text-muted-foreground">{precision}</span> : null}
       </span>
-      <span className="flex flex-col pr-3">
+      <span className="flex flex-col pr-5">
         {/* La citation complète (page, URL entière, date de lecture) : en infobulle et pour les lecteurs
-            d'écran — plus de ligne dépliable qui allongerait chaque rangée. */}
-        <span className="flex items-center gap-2" title={citation}>
-          <span className="font-semibold">{sourceCourte(v.reference)}</span>
+            d'écran — plus de ligne dépliable qui allongerait chaque rangée. Le libellé passe à la ligne
+            (`min-w-0`), « ouvrir » garde sa taille et son écart : il ne colle plus à la colonne État. */}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0" title={citation}>
+          <span className="min-w-0 font-semibold">{sourceCourte(v.reference)}</span>
           <a href={v.url} target="_blank" rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-[44px] flex-none items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
             aria-label={`Ouvrir la source : ${sourceCourte(v.reference)}`}>
             ouvrir<ExternalLink size={14} aria-hidden="true" />
           </a>
@@ -387,7 +388,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         </div>
       </section>
 
-      <div className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
+      <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
         <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
           <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
           Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
@@ -429,10 +430,10 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             {libelleAppliquer()}
           </BoutonOr>
         )}
+        {message && (
+          <p role="status" className="basis-full text-sm font-medium text-foreground" data-testid="acal405-message">{message}</p>
+        )}
       </div>
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground" data-testid="acal405-message">{message}</p>
-      )}
     </Card>
   )
 }
