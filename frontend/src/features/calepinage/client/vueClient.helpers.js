@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
 export const DEPUIS_RELEVE = { depuis: 'releve' }
@@ -16,15 +17,17 @@ export function retourDuReleve(state, id) {
 }
 
 /* ACAL1353 — LE MOTEUR DU TOIT N'EST PLUS DANS LE PAQUET DE LA VUE CLIENT. Les deux fonctions du constructeur dont la vue
-   a besoin (`modulesDuDocument` : les modules posés ; `memeTaille` : le prédicat de taille de l'atelier) se chargent par UN
+   a besoin (`modulesDuDocument` : les modules posés ; `memeTaille` / `tailleDifferente` : les prédicats de taille de
+   l'atelier) se chargent par UN
    import dynamique, dans le hook qui nourrit la vue (`useMoteurToit`). Sans moteur (chargement, ou échec du chargement — le
-   bouton « Réessayer » le relance) : le plan 2D des pans seul, et les tuiles sans production (jamais sans pouvoir vérifier la
-   taille : « kWh par an » ne se montre qu'à côté d'une pose de la MÊME taille). */
+   bouton « Réessayer » le relance) : le plan 2D des pans seul, et les tuiles sans production de la conception (jamais sans
+   pouvoir vérifier la taille : « kWh par an » ne se montre qu'à côté d'une pose de la MÊME taille). Lot 23 — le P50 d'une
+   simulation à jour de CETTE pose n'a pas de taille à vérifier : il se montre avec ou sans moteur. */
 let moteurCharge = null
 export function chargerMoteur() {
   if (!moteurCharge) {
     moteurCharge = Promise.all([import('@roofpro/modulesGeo'), import('@roofpro/tailleConception')])
-      .then(([geo, taille]) => ({ modulesDuDocument: geo.modulesDuDocument, memeTaille: taille.memeTaille }))
+      .then(([geo, taille]) => ({ modulesDuDocument: geo.modulesDuDocument, memeTaille: taille.memeTaille, tailleDifferente: taille.tailleDifferente }))
     moteurCharge.catch(() => { moteurCharge = null }) // un import échoué se retente
   }
   return moteurCharge
@@ -126,13 +129,27 @@ const calculEnCours = (chiffrage) => (chiffrage?.omissions ?? [])
 /** B1 — la phrase quand la conception n'a pas la taille de la pose : aucun chiffre d'une autre taille, jamais un zéro. */
 export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à jour de la conception.'
 
+/** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
+    (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
+    « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
+    pose » »). */
+export const ETIQUETTE_SIMULATION = 'Simulation à jour'
+export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
+
+/** Lot 23 — la simulation de l'étape Résultats est-elle celle de CE document ? À jour et complète (LE sélecteur de l'étape,
+    `etatSimulation`) et comptant les panneaux dessinés : sinon ce n'est pas la pose montrée au client. */
+const simulationDuDocument = (resultat, panneaux) => panneaux !== null && etatSimulation(resultat).complet
+  && Number(resultat?.pose?.total_modules) === panneaux
+
 /**
  * Les tuiles de la maquette, dans son ordre ; une donnée non servie ⇒ tuile omise.
- * ACAL2023 (D-ACAL-97 : un seul moteur) — PRODUCTION ET COUVERTURE : celles de la CONCEPTION COURANTE du lead, lues sur le bloc
- * `chiffrage` du design-context (`production_annuelle_kwh`, `couverture_pct`) : aucune estimation propre à la vue, aucun calcul,
- * LA même part de la consommation que l'atelier (énergie autoconsommée ÷ consommation, T4-X7-002). Les pertes par défaut sont DITES (`nature: 'pertes'` quand la production
- * n'est pas celle de la pose réelle) ; la conception en cours de calcul ⇒ la tuile « calcul en cours », sans chiffre. Sans conception
- * servie : restent les faits du document enregistré (panneaux posés, puissance de la pose).
+ * Lot 23 (rejeu R89, D-ACAL-86) — LA PRODUCTION EST CELLE DE L'ÉTAPE RÉSULTATS, lue par son sélecteur (`etatSimulation`) :
+ * simulation à jour et complète de cette pose ⇒ son P50 (`production.total.p50_kwh`), « Simulation à jour », sans prédicat de
+ * taille (c'est la pose elle-même) ; sinon, comme l'atelier dans le même état, la production de la CONCEPTION COURANTE du lead
+ * (ACAL2023, D-ACAL-97 : bloc `chiffrage` du design-context), à côté d'une pose de la même taille seulement (B1). Aucune
+ * estimation propre à la vue, aucun calcul. Les pertes par défaut de la conception sont DITES (`nature: 'pertes'`) ; la
+ * conception en cours de calcul ⇒ la tuile « calcul en cours », sans chiffre. Sans production : restent les faits du document
+ * enregistré (panneaux posés, puissance de la pose).
  */
 export function tuilesClient(document, resultat, chiffrage = null, moteur = null) {
   const tuiles = []
@@ -140,40 +157,62 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: 'panneaux' })
   // ACAL1268 (D-ACAL-66) — un lead de POMPAGE : ni kWh de réseau ni « production estimée » devant le client ; la pose reste (panneaux, kWc).
   const pompage = chiffrage?.marche === 'agricole'
-  const kwh = panneaux === null || pompage ? null : servi(chiffrage?.production_annuelle_kwh) // aucun toit enregistré : rien à chiffrer devant le client
   // B1 — même garde que l'atelier (`affichageErp.ts::productionServie`) : la production et la part servies sont celles de la
   // TAILLE de la conception ; elles ne se lisent qu'à côté d'une pose de la MÊME taille, jamais à côté d'un autre compte de panneaux.
   const kwcConception = servi(chiffrage?.kwc)
   const kwcPose = puissancePose(resultat, panneaux)
-  if (kwh > 0 && !moteur) { // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
+  const tuileKwc = () => {
     if (kwcPose !== null) tuiles.push({ cle: 'kwc', valeur: formatNumber(kwcPose, { locale: 'fr', decimals: 2 }), libelle: 'kWc de puissance', marine: true })
     return tuiles
   }
+  // Lot 23 (rejeu R89) — LA PART EST CELLE QUE L'ATELIER DIT POUR LE MÊME ÉTAT, lue par ses sélecteurs (`chiffresServis.js`) ;
+  // sinon la tuile est omise, jamais un ratio. Le pourcentage s'écrit comme la tuile « De la consommation » des Résultats.
+  const tuileCouverture = (taux) => {
+    if (taux !== null) tuiles.push({ cle: 'couverture', valeur: `${formatNumber(taux * 100, { locale: 'fr', decimals: 0 })} %`, libelle: 'de votre consommation' })
+    return tuiles
+  }
+  // Simulation à jour : la part SERVIE par la simulation (`taux_couverture`, tuile « De la consommation » de l'étape Résultats).
+  // Non servie (« — » et son motif à l'atelier, R77) ⇒ omise. Servie pour une conception d'une AUTRE taille que la pose (l'atelier
+  // dit la phrase des deux tailles, T4-X9-008) ⇒ omise ; la conception servie sans le prédicat de taille (moteur non chargé,
+  // ACAL1353) ⇒ omise, la taille étant invérifiable. `autre_installation` : les taux de la pose elle-même, montrés comme à l'atelier.
+  const partSimulee = () => {
+    const taux = partServie(resultat?.autoconsommation)
+    const sansPredicat = typeof moteur?.tailleDifferente !== 'function'
+    if (taux === null || (resultat?.conception && (sansPredicat || partDAutreTaille(resultat, chiffrage, moteur.tailleDifferente)))) return null
+    return taux
+  }
+  // Sans simulation à jour : la part de la CONCEPTION, comme l'étape Panneaux — tue quand la simulation a trouvé un écart réel
+  // (T4-X7-002) ou la sert « non calculée » (R77) (`partDeLaConceptionDite`), et à côté d'une pose de la même taille seulement (B1).
+  const partConception = () => {
+    if (!moteur || !moteur.memeTaille(kwcConception, kwcPose) || !partDeLaConceptionDite(resultat)) return null
+    const pct = servi(chiffrage?.couverture_pct)
+    return pct === null ? null : pct / 100
+  }
+  if (!pompage && simulationDuDocument(resultat, panneaux)) { // Lot 23 — LE chiffre de l'étape Résultats
+    const total = resultat.production.total
+    if (!(total.p50_kwh > 0)) return tuileKwc() // une production nulle ne se montre pas en grand ; jamais un autre chiffre à sa place
+    tuiles.push({
+      cle: 'kwh', valeur: formatNumber(Math.round(total.p50_kwh), { locale: 'fr' }), libelle: 'kWh la première année',
+      etiquette: ETIQUETTE_SIMULATION, marine: true, nature: 'simulation', anneeMoyenne: total.portee === 'annee_moyenne',
+    })
+    return tuileCouverture(partSimulee())
+  }
+  const kwh = panneaux === null || pompage ? null : servi(chiffrage?.production_annuelle_kwh) // aucun toit enregistré : rien à chiffrer devant le client
+  if (kwh > 0 && !moteur) return tuileKwc() // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
   if (kwh > 0 && !moteur.memeTaille(kwcConception, kwcPose)) { // T4-X9 — LE prédicat de taille de l'atelier
     tuiles.push({ cle: 'miseajour', valeur: '', libelle: PRODUCTION_A_LA_MISE_A_JOUR })
-    if (kwcPose !== null) tuiles.push({ cle: 'kwc', valeur: formatNumber(kwcPose, { locale: 'fr', decimals: 2 }), libelle: 'kWc de puissance', marine: true })
-    return tuiles
+    return tuileKwc()
   }
   if (kwh > 0) {
     const pertesParDefaut = chiffrage.production_annuelle_kwh.source !== 'calepinage_enregistre'
     tuiles.push({
-      cle: 'kwh', valeur: formatNumber(Math.round(kwh), { locale: 'fr' }), libelle: 'kWh par an · estimation', marine: true,
-      ...(pertesParDefaut ? { nature: 'pertes' } : {}),
+      cle: 'kwh', valeur: formatNumber(Math.round(kwh), { locale: 'fr' }), libelle: 'kWh par an', etiquette: ETIQUETTE_ESTIMATION,
+      marine: true, ...(pertesParDefaut ? { nature: 'pertes' } : {}),
     })
-    // T4-X7-002 — la simulation de la pose a trouvé un écart réel avec la conception (`taux_source: 'autre_installation'` :
-    // batterie d'un seul côté, autre puissance) : sa part (76 % avec batterie) n'est pas celle de ces panneaux ⇒ tuile omise.
-    // `'pose'` (aucun taux de conception au moment de la simulation) ou aucune clé : la part servie, comme avant.
-    const autreInstallation = resultat?.autoconsommation?.taux_source === 'autre_installation'
-    const couverture = autreInstallation ? null : servi(chiffrage.couverture_pct)
-    if (couverture !== null) tuiles.push({ cle: 'couverture', valeur: `${Math.round(couverture)} %`, libelle: 'de votre consommation' })
-    return tuiles
+    return tuileCouverture(partConception())
   }
   if (panneaux !== null && !pompage && calculEnCours(chiffrage)) tuiles.push({ cle: 'calcul', valeur: 'calcul en cours', libelle: 'production estimée', marine: true })
-  const kwc = puissancePose(resultat, panneaux)
-  if (kwc !== null) {
-    tuiles.push({ cle: 'kwc', valeur: formatNumber(kwc, { locale: 'fr', decimals: 2 }), libelle: 'kWc de puissance', marine: true })
-  }
-  return tuiles
+  return tuileKwc()
 }
 
 const ETAT_DOC = { chargement: 'chargement', echec: 'erreur', ok: 'ok' }

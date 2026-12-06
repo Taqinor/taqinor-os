@@ -17,6 +17,7 @@ import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
+import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 
@@ -40,9 +41,6 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
 // La palette bleu nuit → or de la carte d'accès solaire est posée au DÉMARRAGE de l'atelier (useAtelierBoot,
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
 
-/** R77 — la simulation sert la part de la consommation « non calculée » : `taux_couverture` absent ET un motif servi. */
-const partNonCalculee = (autoconsommation) => !!autoconsommation && !Number.isFinite(autoconsommation.taux_couverture)
-  && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
 
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
@@ -131,7 +129,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
     // signal la tait (`'pose'` = aucun taux de conception, résultat rangé sans clé : comme avant).
     // R77 — idem quand la simulation SERT la part « non calculée » (taux null et motif) : la carte ne dit pas « ≈ N % » à côté.
-    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation' && !partNonCalculee(resultat?.autoconsommation),
+    // Lot 23 — lu par LE sélecteur partagé avec « Montrer au client » (`chiffresServis.js`).
+    partDeLaConception: partDeLaConceptionDite(resultat),
   }
 }
 
@@ -349,7 +348,14 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   const motifMaxSansChiffre = ligneMax ? null
     : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
-      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0))) ? 'Aucun panneau ne tient sur ce toit avec les réglages actuels.'
+      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0)))
+        // ACAL1504 — la cause SERVIE par l'outil de pose (note du besoin, `causeDuToitVide`) est dite avec ou sans cible de
+        // facture (un lead sans facture la voyait seulement dans la carte « Couvrir la facture », qui n'existe pas pour lui).
+        ? (causeDuToitVide(besoin.note) ? `Aucun panneau ne tient sur ce toit : ${causeDuToitVide(besoin.note)}`
+          // Aucun besoin posé (lead sans facture, aucune carte choisie) : l'outil de pose ne mesure la cause qu'une fois un
+          // besoin posé ; la carte ne l'invente pas, elle dit où elle s'affichera.
+          : !max && !(besoin.valeur > 0) ? 'Aucun panneau ne tient sur ce toit. La cause s’affiche dès que vous choisissez cette carte.'
+            : 'Aucun panneau ne tient sur ce toit avec les réglages actuels.')
         : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme

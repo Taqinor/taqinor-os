@@ -523,10 +523,20 @@ class GrandeurUnique(BaseApiCalepinage):
         self.assertEqual(ecart['devis'], devis.pk)
 
 
-#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, tolérance). L'étude technique
-#: (simulation) n'est PAS comparée : son écart est servi (ACAL995).
-CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', 0.0), ('production_annuelle_kwh', 'production_annuelle', 1.0),
-                        ('economie_annee1_mad', 'economies_annuelles', 0.0))
+#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, précision IMPRIMÉE). L'étude technique
+#: (simulation) n'est PAS comparée : son écart est servi (ACAL995). Précision ``None`` : égalité exacte (le kWc
+#: rangé). Précision ``0`` : le document imprime l'ENTIER, arrondi par ``round()`` Python (au pair le plus proche,
+#: ``quote_engine/pricing.py`` : ``prod_kwh`` / ``eco_sans`` / ``eco_avec``) ; l'écran affiche lui aussi l'entier
+#: (``fmtMad`` / ``decimals: 0``). La valeur brute servie est comparée à CET entier, sans tolérance : un écart
+#: de 1 kWh ou de 1 MAD au chiffre imprimé est nommé (lot 23, ``docs/audits/l5-calepinage/lot23/chiffrage-devis.md``).
+CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', None), ('production_annuelle_kwh', 'production_annuelle', 0),
+                        ('economie_annee1_mad', 'economies_annuelles', 0))
+
+
+def _differe(servie, rangee, precision):
+    if precision is None:
+        return float(servie) != float(rangee)
+    return round(float(servie), precision) != round(float(rangee), precision)
 
 
 def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
@@ -534,36 +544,36 @@ def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
     niveau de règles. Un écart nomme la grandeur et les deux valeurs. L'économie peut être omise des deux côtés ;
     kWc et production, jamais."""
     ecarts = ['%s : design-context = %r, chiffrer_conception = %r' % (cle, contexte.get(cle), porte.get(cle))
-              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _t in CHIFFRAGE_DEVIS_1010)
+              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _p in CHIFFRAGE_DEVIS_1010)
               if contexte.get(cle) != porte.get(cle)]
     if porte.get('regles_calcul') != regles_devis:
         ecarts.append('niveau de règles : chiffrage = %r, devis = %r' % (porte.get('regles_calcul'), regles_devis))
-    for grandeur, cle_etude, tolerance in CHIFFRAGE_DEVIS_1010:
+    for grandeur, cle_etude, precision in CHIFFRAGE_DEVIS_1010:
         servie, rangee = (porte.get(grandeur) or {}).get('valeur'), etude.get(cle_etude)
         if grandeur == 'economie_annee1_mad' and servie is None and rangee is None:
             continue
-        if servie is None or rangee is None or abs(float(servie) - float(rangee)) > tolerance:
+        if servie is None or rangee is None or _differe(servie, rangee, precision):
             ecarts.append('%s : chiffrage = %r, devis %s = %r' % (grandeur, servie, cle_etude, rangee))
     return ecarts
 
 
-def etude_imprimee_du_devis(etude, option):
-    """ACAL1010 — les trois grandeurs que le devis IMPRIME, lues dans SON étude rangée pour l'option ``option``
-    (``'sans'`` | ``'avec'``, celle que le chiffrage sert), sous les clés de ``CHIFFRAGE_DEVIS_1010``.
+def production_imprimee_de_l_option(devis, option):
+    """ACAL1010 (lot 23) — la production que le document ``/proposal`` IMPRIME pour ``option``. Le sélecteur
+    ``production_imprimee_du_devis`` sert la production UNIQUE. Sur un devis « les deux » aux champs divergents,
+    le devis automatique par défaut, il rend ``None`` par contrat (``figures.production_imprimee``) : le document y
+    imprime une production PAR option. On lit alors celle de l'option par la lecture de parité du moteur
+    (``figures_depuis_proposition``, identité ``production_annuelle_kwh@<option>``), sur le même rendu. Aucune
+    règle ici, et jamais l'étude relue par le test."""
+    from apps.ventes.quote_engine.builder import build_quote_data
+    from apps.ventes.quote_engine.figures import figures_depuis_proposition, identite
+    from apps.ventes.selectors_calepinage import production_imprimee_du_devis
 
-    Production et économie d'un devis résidentiel vivent dans le bloc horaire (``etude_horaire``, ou
-    ``etude_horaire_sans`` pour l'option « sans » qui en a un) : c'est lui que le document lit
-    (``quote_engine/pricing._lire_etude_horaire`` : ``annuel.production_kwh``, ``annuel.economie_<option>_mad``).
-    Les clés plates ``production_annuelle`` / ``economies_annuelles`` ne sont écrites que par la synchro d'une pose
-    (``etude_schema.cles_etude_du_layout``, propriétaire CALEPINAGE) ou une saisie ; une saisie passe devant le
-    bloc (``quote_engine/etude_chiffrage.py`` : production non issue du calepinage, économie de l'étude)."""
-    bloc = (etude.get('etude_horaire_sans') if option == 'sans' else None) or etude.get('etude_horaire') or {}
-    annuel = bloc.get('annuel') or {}
-    production = etude.get('production_annuelle')
-    if production in (None, '') or etude.get('production_source') == 'calepinage':
-        production = annuel.get('production_kwh')
-    return {'puissance_kwc': etude.get('puissance_kwc'), 'production_annuelle': production,
-            'economies_annuelles': etude.get('economies_annuelles') or annuel.get('economie_%s_mad' % option)}
+    unique = production_imprimee_du_devis(devis)
+    if unique is not None:
+        return unique
+    mesures = figures_depuis_proposition({'quote': build_quote_data(devis, {'pdf_mode': 'full'})}).get(
+        identite('production_annuelle_kwh', option))
+    return mesures[0].valeur if mesures else None
 
 
 class ChiffrageEgalDevisPur(SimpleTestCase):
@@ -590,30 +600,16 @@ class ChiffrageEgalDevisPur(SimpleTestCase):
                          ['niveau de règles : chiffrage = 15, devis = 14',
                           'kwc : chiffrage = 6.39, devis puissance_kwc = 7.1'])
 
-    def test_etude_imprimee_lit_le_bloc_horaire_de_l_option(self):
-        """Un devis automatique sans pose ne range ni ``production_annuelle`` ni ``economies_annuelles`` à plat :
-        ses chiffres imprimés sont ceux du bloc horaire de l'option ; une saisie à plat passe devant ;
-        une production posée par le calepinage, non."""
-        horaire = {'annuel': {'production_kwh': 10224.3, 'economie_sans_mad': 6100, 'economie_avec_mad': 7400}}
-        sans = {'annuel': {'production_kwh': 9800.0, 'economie_sans_mad': 5900}}
-        etude = {'puissance_kwc': 6.39, 'etude_horaire': horaire, 'etude_horaire_sans': sans}
-        self.assertEqual(etude_imprimee_du_devis(etude, 'avec'),
-                         {'puissance_kwc': 6.39, 'production_annuelle': 10224.3, 'economies_annuelles': 7400})
-        self.assertEqual(etude_imprimee_du_devis(etude, 'sans'),
-                         {'puissance_kwc': 6.39, 'production_annuelle': 9800.0, 'economies_annuelles': 5900})
-        self.assertEqual(etude_imprimee_du_devis({'etude_horaire': horaire}, 'sans')['production_annuelle'], 10224.3)
-        saisie = dict(etude, production_annuelle=10000, production_source='saisie', economies_annuelles=6000)
-        self.assertEqual(etude_imprimee_du_devis(saisie, 'avec'),
-                         {'puissance_kwc': 6.39, 'production_annuelle': 10000, 'economies_annuelles': 6000})
-        posee = dict(etude, production_annuelle=12000, production_source='calepinage')
-        self.assertEqual(etude_imprimee_du_devis(posee, 'avec')['production_annuelle'], 10224.3)
-        # La garde reste muette sur l'égalité, nomme l'écart sinon (même tolérance).
-        bloc = ChiffrageEgalDevisPur._bloc(production=10224.0)
-        bloc['economie_annee1_mad'] = {'valeur': 7400}
-        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, etude_imprimee_du_devis(etude, 'avec'), 15), [])
-        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, etude_imprimee_du_devis(etude, 'sans'), 15),
-                         ['production_annuelle_kwh : chiffrage = 10224.0, devis production_annuelle = 9800.0',
-                          'economie_annee1_mad : chiffrage = 7400, devis economies_annuelles = 5900'])
+    def test_un_kwh_ou_une_unite_d_economie_d_ecart_a_l_entier_imprime_est_nomme(self):
+        # Valeurs synthétiques. La brute servie s'arrondit à l'entier imprimé (``round()`` au pair) : un document
+        # qui imprime 1 de plus ou de moins sur la production ou sur l'économie est un écart nommé.
+        bloc = dict(self._bloc(), economie_annee1_mad={'valeur': 10224.4})
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, {'puissance_kwc': 6.39, 'production_annuelle': 10224,
+                                                             'economies_annuelles': 10224}, 15), [])
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, {'puissance_kwc': 6.39, 'production_annuelle': 10225,
+                                                             'economies_annuelles': 10223}, 15),
+                         ['production_annuelle_kwh : chiffrage = 10224.0, devis production_annuelle = 10225',
+                          'economie_annee1_mad : chiffrage = 10224.4, devis economies_annuelles = 10223'])
 
 
 class ChiffrageEgalDevis(BaseApiCalepinage):
@@ -635,6 +631,7 @@ class ChiffrageEgalDevis(BaseApiCalepinage):
 
     def test_chiffrage_egal_devis(self):
         from apps.crm.models import Lead
+        from apps.ventes.selectors_calepinage import economie_imprimee_du_devis
         from apps.ventes.services import build_devis_auto, chiffrer_conception, conception_ou_calcul, relancer
 
         lead = Lead.objects.create(company=self.company, nom='Chiffrage', prenom='1010', ville='Casablanca',
@@ -648,9 +645,12 @@ class ChiffrageEgalDevis(BaseApiCalepinage):
         porte = chiffrer_conception(calepinage=calepinage, company=self.company)
         devis.refresh_from_db()
         # L'option que le chiffrage sert (``chiffrage_conception._depuis_conception`` : ``option_retenue``,
-        # « sans » à défaut) ; le devis est lu sur CETTE option, dans les blocs que son document imprime.
+        # « sans » à défaut) ; le devis est lu sur CETTE option, tel que son document l'IMPRIME : le produit
+        # (sélecteurs du rendu ``/proposal``), jamais une relecture de son étude rangée par le test.
         conception, _en_cours = conception_ou_calcul(self.company, lead.pk)
         option = (conception or {}).get('option_retenue') or 'sans'
-        self.assertEqual(ecarts_chiffrage_devis(reponse.data['chiffrage'], porte,
-                                                etude_imprimee_du_devis(devis.etude_params or {}, option),
+        imprime = {'puissance_kwc': (devis.etude_params or {}).get('puissance_kwc'),
+                   'production_annuelle': production_imprimee_de_l_option(devis, option),
+                   'economies_annuelles': economie_imprimee_du_devis(devis, option)}
+        self.assertEqual(ecarts_chiffrage_devis(reponse.data['chiffrage'], porte, imprime,
                                                 devis.regles_calcul), [])
