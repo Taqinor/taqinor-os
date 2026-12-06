@@ -21,12 +21,21 @@ const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle ver
 const SANS_ONDULEUR = /aucun onduleur désigné/i
 const titreManquantes = (lignes) => (lignes.some((l) => SANS_ONDULEUR.test(l)) ? 'Onduleur à désigner' : 'Fiche technique incomplète')
 
+/* Lot 22 (reprise 5ba094734) — « rien à dessiner » (aucun panneau posé, ou panneaux posés sans chaîne calculée) est
+   servi dans `bloquants`, mais rien n'y est non conforme : le titre dit que le schéma n'est pas encore là. Même
+   mécanique que « Onduleur à désigner » : le titre suit le motif servi, la phrase reste mot pour mot. */
+const SANS_PANNEAU = /aucun panneau n['’]est posé/i
+const SANS_DESSIN = /aucun panneau n['’]est posé|chaînes de ce calepinage ne sont pas calculées/i
+const titreBloquants = (lignes) => (lignes.some((l) => SANS_DESSIN.test(l)) ? 'Schéma pas encore disponible' : 'Conception non conforme')
+
 const LISTES = [
   { cle: 'manquantes', titre: titreManquantes },
-  { cle: 'bloquants', titre: 'Conception non conforme' },
+  { cle: 'bloquants', titre: titreBloquants },
 ]
 
-export function MotifsSchema({ donnees }) {
+/* `onPoserPanneaux` : fourni par l'étape Schéma de l'atelier (qui sait ouvrir l'étape Panneaux) ; la page autonome
+   n'en a pas et n'affiche aucun lien. */
+export function MotifsSchema({ donnees, onPoserPanneaux = null }) {
   const blocs = LISTES
     .map(({ cle, titre }) => {
       const lignes = donnees?.[cle] || []
@@ -52,6 +61,11 @@ export function MotifsSchema({ donnees }) {
       <ul className="list-disc pl-5 text-sm text-muted-foreground">
         {bloc.lignes.map((ligne) => <li key={ligne}>{ligne}</li>)}
       </ul>
+      {onPoserPanneaux && bloc.lignes.some((l) => SANS_PANNEAU.test(l)) ? (
+        <Button type="button" variant="outline" size="sm" className="self-start" onClick={onPoserPanneaux}>
+          Aller à l’étape Panneaux
+        </Button>
+      ) : null}
     </div>
     ))}
   </>)
