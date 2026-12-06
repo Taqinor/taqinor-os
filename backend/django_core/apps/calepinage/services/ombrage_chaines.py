@@ -308,6 +308,9 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
         # seuil : une comparaison. C'est la garantie exigée par la tâche.
         pire = min(mesurees, key=lambda c: c['acces_min'])
         reference = max(c['acces_max'] for c in mesurees)
+        # ACAL1660 — ces phrases entrent dans un document client : virgule décimale française
+        # (la mise en forme du rapport, sans calcul), jamais le point d'un `str(float)`.
+        from .rapport import nombre_tel_que_servi as _fr
         signalements.append({
             'chaine': pire['chaine'], 'pan': pire['pan'],
             'module': pire['module_le_plus_ombre'],
@@ -315,8 +318,8 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
             'ecart': round(reference - pire['acces_min'], 4),
             'raison': (
                 'Cette chaîne contient le module le plus ombré du toit : son '
-                f'accès solaire est de {round(pire["acces_min"] * 100, 1)} % '
-                f'contre {round(reference * 100, 1)} % pour le module le '
+                f'accès solaire est de {_fr(round(pire["acces_min"] * 100, 1))} % '
+                f'contre {_fr(round(reference * 100, 1))} % pour le module le '
                 'mieux exposé. Le courant d’une chaîne est celui de son '
                 'module le plus faible.'),
         })
@@ -336,9 +339,9 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
                     'ecart': chaine['ecart_interne'],
                     'raison': (
                         'Écart interne à la chaîne de '
-                        f'{round(chaine["ecart_interne"] * 100, 1)} points, '
+                        f'{_fr(round(chaine["ecart_interne"] * 100, 1))} points, '
                         f'au-delà du seuil saisi '
-                        f'({round(seuil * 100, 1)} points).'),
+                        f'({_fr(round(seuil * 100, 1))} points).'),
                 })
 
     return {
