@@ -2,7 +2,7 @@
 // roof-tool-pro) : jusque-là copiées à l'identique dans chacun. Aucun
 // changement de comportement ni de texte — simple mutualisation.
 import {
-  INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_INCLINEE_REFUSEE, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat,
+  INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE, INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_INCLINEE_REFUSEE, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat,
 } from '../lib/roof';
 
 export const GOLD = '#f3cc66';
@@ -22,27 +22,30 @@ export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
  * valeur écrite est toujours gardée par le serveur, jamais jetée sans rien dire. `surfaceTraceeM2` (aire projetée,
  * celle que l'écran annonce pendant le tracé) ne choisit que l'explication : tracé démesuré, ou pente qui fait dépasser.
  * Une surface nulle ou illisible n'est pas écrite non plus (le serveur la jetterait) : champ vide, invite d'origine.
+ * Lot 22 (reprise finale) — l'invite dit vrai dans chaque cas : tracé au-delà de la borne → « Tracé de plus de 10 ha » ;
+ * tracé sous la borne mais surface pente comprise au-delà → « Surface de toit de plus de 10 ha avec la pente ». Chaque
+ * écriture émet « input » (comme une frappe) : le message d'erreur sous le champ (formulaire enrichi) suit la valeur.
  */
 export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number, surfaceTraceeM2: number = surfaceM2): void {
   if (champ.dataset.inviteOrigine === undefined) champ.dataset.inviteOrigine = champ.placeholder;
   const ecrite = Math.round(surfaceM2);
   if (surfaceToitRefusee(ecrite)) {
+    const traceRefuse = surfaceToitRefusee(surfaceTraceeM2);
     champ.value = '';
-    champ.placeholder = INVITE_CHAMP_SURFACE_REFUSEE;
-    champ.title = surfaceToitRefusee(surfaceTraceeM2)
+    champ.placeholder = traceRefuse ? INVITE_CHAMP_SURFACE_REFUSEE : INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE;
+    champ.title = traceRefuse
       ? MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.'
       : MOTIF_SURFACE_INCLINEE_REFUSEE;
-    return;
-  }
-  if (!(ecrite > 0)) {
+  } else if (!(ecrite > 0)) {
     champ.value = '';
     champ.placeholder = champ.dataset.inviteOrigine;
     champ.removeAttribute('title');
-    return;
+  } else {
+    champ.value = String(ecrite);
+    champ.placeholder = champ.dataset.inviteOrigine;
+    champ.removeAttribute('title');
   }
-  champ.value = String(ecrite);
-  champ.placeholder = champ.dataset.inviteOrigine;
-  champ.removeAttribute('title');
+  champ.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 /** Charge la CSS MapLibre à la demande (jamais au chargement de la page). */

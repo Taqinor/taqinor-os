@@ -145,9 +145,12 @@ export { SURFACE_TOIT_MAX_M2 };
  * passent tous par elle ; le seuil ne se relit nulle part ailleurs. Lot 22 (reprise restes) — `areaM2` est l'aire
  * TRACÉE (projetée au sol, `geodesicAreaM2`) pour l'écran. Lot 22 (reprise chaleur3) — le champ du formulaire, lui,
  * juge la valeur qu'il ÉCRIRAIT (surface inclinée arrondie, `ecrireSurfaceDuToit`) : c'est elle que le serveur borne.
+ * Lot 22 (reprise finale) — UNE règle, la MÊME valeur partout : l'aire est jugée ARRONDIE au m², celle que l'étiquette
+ * affiche et que le champ écrit (le serveur garde `<= SURFACE_TOIT_MAX_M2`). Avant, un toit plat tracé entre 100 000 et
+ * 100 000,5 m² était dit « refusé » à l'écran pendant que le champ écrivait 100000, gardé par le serveur.
  */
 export function surfaceToitRefusee(areaM2: number): boolean {
-  return areaM2 > SURFACE_TOIT_MAX_M2;
+  return Math.round(areaM2) > SURFACE_TOIT_MAX_M2;
 }
 
 /** Le seuil dit en hectares dans les messages (tiré de `SURFACE_TOIT_MAX_M2`, jamais retapé). */
@@ -165,6 +168,10 @@ export const motifSurfacesRefusees = (n: number): string =>
 /** Lot 22 (reprise c62ee427c) — le refus dit DANS le champ « Surface de toiture disponible » du formulaire (invite du
  *  champ laissé vide) : court, pour tenir dans le champ ; le motif complet en infobulle (`MOTIF_SURFACE_REFUSEE`). */
 export const INVITE_CHAMP_SURFACE_REFUSEE = `Tracé de plus de ${SEUIL_HA} ha : redessinez le toit ou saisissez la surface`;
+/** Lot 22 (reprise finale) — l'invite du champ quand le TRACÉ passe (moins de 10 ha) mais que la surface du toit, pente
+ *  comprise, dépasse la borne : « Tracé de plus de 10 ha » y serait faux. */
+export const INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE =
+  `Surface de toit de plus de ${SEUIL_HA} ha avec la pente : redessinez le toit ou saisissez la surface`;
 /** Lot 22 (reprise chaleur3) — l'infobulle du champ quand le TRACÉ passe mais que la surface INCLINÉE (pente comptée)
  *  dépasse la borne : le tracé est un vrai toit, seule sa surface dépasse ce que le formulaire peut transmettre. */
 export const MOTIF_SURFACE_INCLINEE_REFUSEE = `Surface refusée : une fois la pente du toit comptée, elle dépasse ${SEUIL_HA} hectares, `
