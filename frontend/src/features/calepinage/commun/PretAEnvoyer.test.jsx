@@ -27,7 +27,9 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ongletParCle } from '../atelier/onglets'
-import { ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, rangerControles, valeurAffichee } from './PretAEnvoyer.helpers'
+import {
+  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
+} from './PretAEnvoyer.helpers'
 
 const pret = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple')
 const etapeDuCode = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'etape_du_code')
@@ -454,8 +456,68 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
     expect(screen.queryByText(MESSAGE_LENT)).toBeNull()
   })
 
+  // R81 — le contrat committé (`etape_du_code`) range encore ces trois points sous « Panneaux » ; le serveur les SERT avec
+  // `cible.etape = 'resultats'` (`services/pret_a_envoyer.py`). Le fichier du contrat est côté serveur (hors de cette lane) :
+  // l'écart est nommé ici, il n'est pas absorbé en silence.
+  const RANGES_PAR_LE_SERVEUR_EN_RESULTATS = ['ombrage_chiffre', 'kwh_declare', 'hypotheses_conso']
+
   it('le rangement par étape de l’écran est celui du contrat, que le serveur prend pour filtrer `?etape=`', () => {
-    expect(ETAPE_DU_CODE).toEqual(etapeDuCode)
+    expect(ETAPE_DU_CODE).toEqual({
+      ...etapeDuCode,
+      ...Object.fromEntries(RANGES_PAR_LE_SERVEUR_EN_RESULTATS.map((code) => [code, 'resultats'])),
+    })
+  })
+
+  // R81 — une seule source par code : l'étape que le serveur SERT (`cible.etape`, quand c'est l'une des quatre étapes de
+  // l'atelier) est celle où l'écran range le point. Le tableau relève chaque code produit et l'étape qu'il porte dans
+  // `services/pret_a_envoyer.py` (CIBLE_PRODUCTION / CIBLE_KWH : résultats ; CIBLE_MATERIEL : électrique ; CIBLE_OBSTACLES,
+  // CIBLE_PENTE : toit ; CIBLE_PANNEAUX : panneaux ; CIBLE_VISITE / CIBLE_DOCUMENTS : « documents », qui n'est pas une étape
+  // du rail, donc rangé par la table).
+  const ETAPE_SERVIE = {
+    visite_validee: 'documents', approbation_a_jour: 'documents', conception_perimee: 'documents',
+    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_vides: 'panneaux',
+    kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
+    kwh_declare: 'resultats', hypotheses_conso: 'resultats',
+    verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
+    courant_entree: 'electrique', orientation_mppt: 'electrique', ratio_dc_ac: 'electrique', chutes_tension: 'electrique',
+    terre_protections: 'electrique', compatibilite_equipements: 'electrique',
+    ecart_pvgis: 'resultats', simulation_fraiche: 'resultats', dossier_pieces: 'documents',
+  }
+  // Écarts RESTANTS, connus et rapportés : le producteur de ces codes n'est servi que par `?etape=` de l'étape de la table
+  // (`views/pret_a_envoyer.py::PRODUCTEURS_PAR_ETAPE`) ; les déplacer ici sans toucher au serveur ferait disparaître le point
+  // de l'étape où il se lit. Toute NOUVELLE divergence fait échouer le test.
+  const ECARTS_RESTANTS = { pans_vides: 'toit', taille_sans_facture: 'panneaux', un_seul_chiffre: 'panneaux' }
+
+  it('R81 — chaque code servi a une étape, et c’est celle que le serveur sert (hors écarts connus)', () => {
+    const codesServis = Object.keys(exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'codes_produits'))
+    expect(Object.keys(ETAPE_SERVIE).sort()).toEqual([...codesServis].sort())
+    expect(Object.keys(ETAPE_DU_CODE).sort()).toEqual([...codesServis].sort())
+    const rangement = (code) => groupeDuControle({ code, cible: { etape: ETAPE_SERVIE[code] } })
+    const divergences = Object.fromEntries(codesServis
+      .filter((code) => ['toit', 'panneaux', 'electrique', 'resultats'].includes(ETAPE_SERVIE[code])
+        && rangement(code) !== ETAPE_SERVIE[code])
+      .map((code) => [code, rangement(code)]))
+    expect(divergences).toEqual(ECARTS_RESTANTS)
+  })
+
+  it('R81 — « Ombrage proche chiffré » est rangé sous Résultats, avec le bouton « Régler dans Résultats » et le compte de l’étape Résultats', async () => {
+    const ombrage = {
+      ...ligne(modeleARegler, 'ombrage_chiffre'), libelle: 'Ombrage proche chiffré', valeur_texte: 'Omis',
+      cible: { etape: 'resultats', onglet: 'production', champ: '' },
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ombrage, ligne(modeleOk, 'kwc_coherent')]))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={310} etapeActive="resultats" onChoisir={() => {}} etats={{}} manque={[]} />
+        <PretAEnvoyer testIdCompte="compte" calepinageId={310} groupes />
+      </MemoryRouter>,
+    )
+    const point = await screen.findByTestId('cal-pret-ligne-ombrage_chiffre')
+    expect(within(point).getByRole('button', { name: /Régler dans Résultats/ })).toBeTruthy()
+    expect(within(screen.getByTestId('cal-pret-groupe-resultats')).getByTestId('cal-pret-ligne-ombrage_chiffre')).toBeTruthy()
+    expect(within(screen.getByTestId('cal-pret-groupe-panneaux')).queryByTestId('cal-pret-ligne-ombrage_chiffre')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('cal-etape-resultats')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler')
   })
 })
 
