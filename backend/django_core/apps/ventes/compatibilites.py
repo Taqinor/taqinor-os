@@ -372,7 +372,14 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
                         "fiche technique de l'onduleur incomplète")
 
     mod = {**DEFAULT_MODULE, **specs_module_pour_produit(panneau)}
-    inv = {**DEFAULT_INVERTER_WINDOW, **fenetre_onduleur_pour_produit(onduleur)}
+    fenetre = fenetre_onduleur_pour_produit(onduleur)
+    inv = {**DEFAULT_INVERTER_WINDOW, **fenetre}
+    if 'v_min' not in fenetre:
+        # Rejeu R59 (obs. 2) — fiche muette sur la tension de DÉMARRAGE : le
+        # défaut de marché (90 V) n'est pas une limite de CET onduleur. On prend
+        # le repli du noyau (SpecOnduleur.tension_demarrage_v : bas de plage
+        # MPPT de la fiche), jamais une borne que la fiche ne publie pas.
+        inv['v_min'] = inv['v_mppt_min']
     pmax_wc = float(mod['puissance_w'])
     ac_kw = float(inv['ac_kw'])
     if pmax_wc <= 0 or ac_kw <= 0:
