@@ -1,6 +1,6 @@
 // T4-V2-021 — UN chiffre par valeur entre la carte de la pose, le total et les cartes de variante.
 // Sorti d'`optimizer.ts` (2 000 lignes et plus : il ne grossit pas). Le balayage des variantes (`fineGridMatrixV6`)
-// pave avec le module de RÉFÉRENCE de l'atelier (720 Wc, 2,384 × 1,303 m) ; la pose et le total, avec le module CHOISI
+// compte aux cotes du module de RÉFÉRENCE de l'atelier (2,384 × 1,303 m), son kWc au module du pan (ACAL1514, R74-O4) ; la pose et le total, avec le module CHOISI
 // du pan (« 10 × 710 W · 7,1 kWc »). La carte de la variante POSÉE lit donc les chiffres de la pose (mêmes panneaux,
 // même module, même production) ; une autre carte reste une estimation du balayage, dite telle quelle.
 import { kwcDuPan, MODULE_PAR_DEFAUT_ATELIER, type ModuleDocument } from './moduleSelect';
@@ -97,16 +97,25 @@ export function chiffresDeLaPose(
   };
 }
 
-/** Vrai quand le module choisi du pan n'est pas celui avec lequel le balayage a pavé (watt ou cotes). */
-function autreQueLaReference(choisi: ModuleDocument | null): boolean {
-  const ref = MODULE_PAR_DEFAUT_ATELIER;
-  return !!choisi && (choisi.pmaxWc !== ref.pmaxWc || choisi.longueurMm !== ref.longueurMm || choisi.largeurMm !== ref.largeurMm);
-}
-
 type Fmt = (n: number) => string;
 
+/** R74-O4 — ce que l'estimation d'une autre carte doit nommer de son module. Le balayage (`fineGridMatrixV6`) COMPTE les
+ *  panneaux aux cotes du module de référence (`packConfig` sans `module`) mais son kWc est au module DU PAN
+ *  (`moduleWatt: wattPose()`, ACAL1514). La phrase nomme donc la puissance du pan (celle des chiffres), et les cotes de
+ *  référence seulement quand celles du pan diffèrent (le nombre compté n'est alors pas celui de son module). */
+function moduleDeLEstimation(choisi: ModuleDocument | null, fmt: Fmt): string {
+  const ref = MODULE_PAR_DEFAUT_ATELIER;
+  if (!choisi) return '';
+  const memesCotes = choisi.longueurMm === ref.longueurMm && choisi.largeurMm === ref.largeurMm;
+  if (memesCotes && choisi.pmaxWc === ref.pmaxWc) return '';
+  const watt = `module du pan, ${fmt(choisi.pmaxWc as number)} Wc`;
+  if (memesCotes) return watt;
+  const m = (mm: number | null) => ((mm ?? 0) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+  return `${watt} ; nombre compté aux cotes du module de référence ${m(ref.longueurMm)} × ${m(ref.largeurMm)} m`;
+}
+
 /** La ligne de chiffres d'une carte de variante : celle de la pose quand la variante est POSÉE ; sinon l'estimation du
- *  balayage, dite « Estimation », avec le module de référence quand le pan en porte un autre. */
+ *  balayage, dite « Estimation », avec le module de ses chiffres quand le pan n'est pas au module de référence. */
 export function texteChiffresVariante(
   c: { count: number; kwc: number; annualKwh: number },
   posee: ChiffresPose | null,
@@ -127,7 +136,6 @@ export function texteChiffresVariante(
     return `${fmt(posee.count)} panneaux · ${kwc} · ${posee.annualKwh == null ? '—' : `${fmt(Math.round(posee.annualKwh))} kWh/an`}`;
   }
   const chiffres = `${fmt(c.count)} panneaux · ${fmtKwc(c.kwc)} kWc${pompage ? '' : ` · ${fmt(Math.round(c.annualKwh))} kWh/an`}`;
-  return autreQueLaReference(choisi)
-    ? `Estimation (module de référence ${fmt(MODULE_PAR_DEFAUT_ATELIER.pmaxWc as number)} Wc) : ${chiffres}`
-    : `Estimation : ${chiffres}`;
+  const module = moduleDeLEstimation(choisi, fmt); // R74-O4
+  return module ? `Estimation (${module}) : ${chiffres}` : `Estimation : ${chiffres}`;
 }

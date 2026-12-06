@@ -617,8 +617,24 @@ describe('T4-V2-021 — la carte de la variante posée lit la pose, jamais le mo
         .toBe(`${n} panneaux · ${texte('rp9-reco-kwc')} · ${texte('rp9-reco-prod')}`);
       const autres = Array.from(document.querySelectorAll<HTMLElement>('button.rp9-variant[aria-pressed="false"] .rp9-variant-figures'));
       expect(autres.length).toBeGreaterThan(0);
-      for (const a of autres) expect(a.textContent).toMatch(/^Estimation \(module de référence 720 Wc\) : /);
+      // R74-O4 — le balayage compte les panneaux aux cotes du module de référence, mais son kWc est au module DU PAN (ACAL1514) :
+      // la phrase nomme le module qui fait le kWc (400 W), plus jamais « 720 Wc » sous un kWc calculé à 400 W.
+      for (const a of autres) {
+        expect(a.textContent).toMatch(/^Estimation \(module du pan, 400 Wc ; nombre compté aux cotes du module de référence 2,384 × 1,303 m\) : /);
+        expect(a.textContent).not.toContain('720');
+        const [, nb, kwc] = a.textContent!.match(/: (\d+) panneaux · ([\d,]+) kWc/)!;
+        expect(fmtKwc(Number(nb) * 0.4)).toBe(kwc); // le kWc dit = nombre × 400 W : la phrase nomme le module des chiffres
+      }
     } finally { g.document = avant; }
+  });
+
+  it('R74-O4 — module du pan aux cotes du module de référence, autre puissance : la phrase nomme sa puissance, pas 720 Wc', async () => {
+    const { texteChiffresVariante } = await import('./chiffresVariante');
+    const m715 = { id: 'produit-9', produitId: 9, libelle: 'Module 715 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: 38, pmaxWc: 715, source: 'fiche' };
+    const carte = { count: 9, kwc: 9 * 0.715, annualKwh: 9000 };
+    const texte = texteChiffresVariante(carte, null, m715, fmt, fmtKwc, true);
+    expect(texte).toBe(`Estimation (module du pan, 715 Wc) : 9 panneaux · ${fmtKwc(6.435)} kWc · ${fmt(9000)} kWh/an`);
+    expect(texte).not.toContain('720');
   });
 });
 
