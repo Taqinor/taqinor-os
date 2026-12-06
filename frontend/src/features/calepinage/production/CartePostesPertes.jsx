@@ -149,9 +149,15 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
             return (
               <li key={p.poste} className="cal-res-poste" data-poste={p.poste} data-statut={p.statut}>
                 <span>{p.libelle}</span>
-                <span className="cal-res-sourdine text-xs" data-testid={`cal-res-poste-motif-${p.poste}`}>
-                  {motif ? `non compté — ${motif}` : 'non compté'}
-                </span>
+                {/* R77 (O6 bis) — même forme que les autres lignes : le mot court en rangée, la cause en détail replié. */}
+                {motif ? (
+                  <details className="cal-res-poste-nc cal-res-sourdine text-xs">
+                    <summary>non compté</summary>
+                    <span data-testid={`cal-res-poste-motif-${p.poste}`}>{motif}</span>
+                  </details>
+                ) : (
+                  <span className="cal-res-sourdine text-xs" data-testid={`cal-res-poste-motif-${p.poste}`}>non compté</span>
+                )}
                 <span className="cal-res-poste-pct">—</span>
               </li>
             )

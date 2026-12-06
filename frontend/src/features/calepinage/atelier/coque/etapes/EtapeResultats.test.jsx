@@ -1796,7 +1796,8 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
     expect(ombres).toHaveTextContent('Ombres proches')
     expect(ombres).toHaveTextContent('non compté')
     // La CAUSE courte servie (`cause`), jamais le paragraphe technique de `etapes[].motif_omission`.
-    expect(ombres).toHaveTextContent('non compté — aucun obstacle saisi')
+    expect(ombres).toHaveTextContent('non compté')
+    expect(ombres).toHaveTextContent('aucun obstacle saisi') // R77 O6 bis : dans le détail replié
     expect(ombres).not.toHaveTextContent('document de toiture')
     expect(ombres.querySelector('.cal-res-piste')).toBeNull()
     // Les quatre autres : le restant part de 100 (le poste non compté ne retire rien).
@@ -1838,6 +1839,34 @@ describe('Étape Résultats — pertes et production font 100 % à l’écran (R
     rendre()
     const carte = await screen.findByTestId('cal-resultats-pertes')
     expect(within(carte).getByText('Électricité produite').closest('.cal-res-poste')).toHaveTextContent('84,4')
+  })
+})
+
+/* R77 (O6 bis) — « Ombres proches » non compté s'affichait en bloc de texte dans la cellule centrale (la cause entière, sur
+   plusieurs lignes, à la place de la piste). Même forme que les autres lignes : un mot court « non compté » en rangée, la cause
+   dans un détail replié. Structure seulement : le rendu réel est à voir par le relecteur (geste dans le rapport). */
+describe('Étape Résultats — poste non compté : une ligne, la cause repliée (R77 O6 bis)', () => {
+  it('la cellule centrale montre « non compté » seul ; la cause est dans un <details> replié, hors du résumé', async () => {
+    const d = COMPLET_MAQUETTE()
+    const [ombres, ...autres] = d.cascade.postes_lisibles.postes
+    d.cascade.postes_lisibles.postes = [
+      { ...ombres, perte_kwh: null, perte_pct: null, statut: 'non_compte', cause: 'aucun obstacle saisi',
+        etapes: [{ etape: 'ombrage_proche', motif_omission: 'texte technique' }] },
+      ...autres,
+    ]
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    const poste = carte.querySelector('[data-poste="ombres_proches"]')
+    // Trois cellules comme les autres lignes : nom, milieu, pourcentage.
+    expect(poste.children).toHaveLength(3)
+    const detail = poste.querySelector('details')
+    expect(detail).not.toBeNull()
+    expect(detail.open).toBe(false)
+    expect(detail.querySelector('summary')).toHaveTextContent(/^non compté$/)
+    expect(detail.querySelector('summary')).not.toHaveTextContent('aucun obstacle')
+    expect(within(detail).getByTestId('cal-res-poste-motif-ombres_proches')).toHaveTextContent('aucun obstacle saisi')
+    expect(poste.querySelector('.cal-res-piste')).toBeNull()
   })
 })
 
