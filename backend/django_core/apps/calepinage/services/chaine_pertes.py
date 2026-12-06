@@ -779,16 +779,6 @@ def cascade_de_la_somme(cascades_pan, cascade_onduleur, cascade_site,
     }
 
 
-#: R69 — où se complète l'étape « thermique » quand un pan l'omet (les mots
-#: de l'écran des réglages, ``reglages/profilDepart.js``).
-OU_COMPLETER = {
-    'thermique': (
-        'À compléter dans les réglages de simulation de la société '
-        '(« Échauffement selon la pose »), ou sur la fiche du panneau '
-        '(coefficient Uc ou NOCT).'),
-}
-
-
 def _plans_des_cascades(contexte, nombre):
     """R69 — le plan de chaque cascade de pan, dans l'ordre.
 
@@ -847,10 +837,11 @@ def _dire_la_couverture(somme, paires):
     for pan in pans_omis:
         if pan['motif'] and pan['motif'] not in motifs:
             motifs.append(pan['motif'])
+    # Lot 22 (reprise R69) — la phrase dit ce qui n'est pas compté et
+    # pourquoi, sans promettre un geste : l'écran des réglages n'a que deux
+    # familles de pose fixes (« Pose libre », « Dos isolé »), il ne peut pas
+    # « compléter » une pose qu'elles ne couvrent pas (une façade).
     texte = debut + (' : ' + ' '.join(motifs) if motifs else '.')
-    suite = OU_COMPLETER.get(somme.get('etape'))
-    if suite:
-        texte = f'{texte.rstrip()} {suite}'
     entree = somme.get('entree')
     somme['entree'] = dict(entree) if isinstance(entree, dict) else {}
     somme['entree']['couverture'] = {

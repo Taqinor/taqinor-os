@@ -103,7 +103,25 @@ CHAMP_SURFACE = 'poseSurfaces[].kind'
 #: La mention d'une ligne prise par correspondance (dite à l'écran et au rapport).
 MENTION_CORRESPONDANCE = (
     'par défaut — à confirmer : pose « {pose} » lue sur le document, ligne '
-    '« {ligne} » de la table société (D-ACAL-84).')
+    '« {ligne} » de la table société.')
+
+#: Lot 22 (reprise R69) — les MOTS d'une pose ou d'une ligne de la table,
+#: là où ils sont lus (mention, écart, motif) ; les clés internes ne changent
+#: pas. Les lignes portent les noms de l'écran des réglages
+#: (``reglages/tablesReglages.js``). Une clé inconnue reste telle quelle.
+MOTS_POSE = {
+    'sol': 'champ au sol', 'ombriere': 'ombrière', 'facade': 'façade',
+    POSE_CHASSIS: 'châssis', POSE_INTEGRE: 'intégré',
+    'pose_libre': 'Pose libre', 'dos_isole': 'Dos isolé',
+}
+
+
+def _dite(cle):
+    """Le mot LU d'une clé de pose (``MOTS_POSE``), la clé sinon."""
+    if cle is None:
+        return cle
+    return MOTS_POSE.get(_normaliser(cle), cle)
+
 
 PROVENANCE_SOCIETE = 'societe'
 PROVENANCE_FICHE = 'fiche'
@@ -171,7 +189,9 @@ def appliquer(serie, contexte):
     provenance = _provenance(mesure['modele'], bool(coefficients))
     mention = MENTIONS[provenance]
     if ecart_societe:
-        mention = (mention + ' ' if mention else '') + ecart_societe
+        # Après une phrase, l'écart commence la suivante (majuscule).
+        mention = (f'{mention} {ecart_societe[:1].upper()}{ecart_societe[1:]}'
+                   if mention else ecart_societe)
 
     rendue, sans_temperature = _appliquer_heure_par_heure(
         serie, points, mesure)
@@ -329,7 +349,7 @@ def _coefficients_societe(contexte, type_pose, genre=None):
     table = saisie.get('valeur')
     if not isinstance(table, dict):
         return {}, None, ''
-    entree, defaut = None, ''
+    entree, defaut, ligne_lue = None, '', type_pose
     for cle, valeur in table.items():
         if _normaliser(cle) == type_pose and isinstance(valeur, dict):
             entree = valeur
@@ -339,25 +359,26 @@ def _coefficients_societe(contexte, type_pose, genre=None):
         for cle, valeur in table.items():
             if (_normaliser(cle) == ligne_par_defaut
                     and isinstance(valeur, dict)):
-                entree = valeur
+                entree, ligne_lue = valeur, cle
                 defaut = MENTION_CORRESPONDANCE.format(
-                    pose=(f'{type_pose} sur {genre}'
-                          if type_pose in SURFACES_SUR_CHASSIS else genre),
-                    ligne=ligne_par_defaut)
+                    pose=(f'{_dite(type_pose)} sur {_dite(genre)}'
+                          if type_pose in SURFACES_SUR_CHASSIS
+                          else _dite(genre)),
+                    ligne=_dite(ligne_par_defaut))
                 break
     if entree is None:
         return {}, None, (
-            f'aucune ligne « {type_pose or genre} » dans la table société des '
-            'coefficients par type de pose.')
+            f'aucune ligne « {_dite(type_pose or genre)} » dans la table '
+            'société des coefficients par type de pose.')
     if not (entree.get('source') or '').strip():
         return {}, None, (
-            f'la ligne « {type_pose} » de la table société est écartée : '
-            'elle ne porte pas sa source.')
+            f'la ligne « {_dite(ligne_lue)} » de la table société est '
+            'écartée : elle ne porte pas sa source.')
     uc = _nombre(entree.get('uc_w_m2k'))
     if uc is None or uc <= 0:
         return {}, None, (
-            f'la ligne « {type_pose} » de la table société ne porte pas de '
-            'Uc exploitable.')
+            f'la ligne « {_dite(ligne_lue)} » de la table société ne porte '
+            'pas de Uc exploitable.')
     coefficients = {'uc_w_m2k': uc, 'uv_w_m3sk': _nombre(entree.get(
         'uv_w_m3sk'))}
     publiee = {

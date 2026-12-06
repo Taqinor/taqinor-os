@@ -175,7 +175,11 @@ class ProvenanceTest(unittest.TestCase):
                                plans=[plan(type_pose='ombriere')])
         _, etape = etape_thermique.appliquer(SERIE, contexte)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ombriere', etape['entree']['mention'])
+        # Lot 22 (reprise R69) — la pose est DITE en mots, pas par sa clé ;
+        # l'écart commence sa phrase après la mention de provenance.
+        self.assertIn('ce type de pose. Aucune ligne « ombrière » dans la '
+                      'table société', etape['entree']['mention'])
+        self.assertNotIn('ombriere', etape['entree']['mention'])
 
     def test_la_reference_cite_les_deux_textes_du_marche(self):
         contexte = contexte_de(fiche=FICHE_COMPLETE, plans=[plan()])
@@ -248,13 +252,16 @@ class CorrespondancePoseTest(unittest.TestCase):
         self.assertEqual(etape['motif_omission'], '')
         self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
         self.assertEqual(etape['entree']['provenance'], 'societe')
-        self.assertIn('par défaut — à confirmer', etape['entree']['mention'])
-        self.assertIn('pose_libre', etape['entree']['mention'])
+        self.assertEqual(
+            etape['entree']['mention'],
+            'par défaut — à confirmer : pose « châssis » lue sur le document, '
+            'ligne « Pose libre » de la table société.')
 
     def test_un_affleurant_prend_la_ligne_dos_isole(self):
         etape = self._etape(plan(type_pose='integre'))
         self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 15.0)
-        self.assertIn('dos_isole', etape['entree']['mention'])
+        self.assertIn('pose « intégré »', etape['entree']['mention'])
+        self.assertIn('ligne « Dos isolé »', etape['entree']['mention'])
         self.assertIn('par défaut — à confirmer', etape['entree']['mention'])
 
     def test_le_document_reel_dit_sa_pose_par_flush_pas_par_le_type(self):
@@ -279,18 +286,22 @@ class CorrespondancePoseTest(unittest.TestCase):
         table = {'pose_libre': TABLE_PROFIL['pose_libre']}
         etape = self._etape(plan(type_pose='integre'), table)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('integre', etape['entree']['mention'])
+        self.assertIn('Aucune ligne « intégré »', etape['entree']['mention'])
 
     def test_une_ligne_de_correspondance_sans_source_est_ecartee(self):
         table = {'pose_libre': {'uc_w_m2k': 29.0}}
         etape = self._etape(plan(type_pose='chassis'), table)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ne porte pas sa source', etape['entree']['mention'])
+        # La ligne écartée est celle qui a été LUE (« Pose libre »), pas la
+        # pose du document.
+        self.assertIn('La ligne « Pose libre » de la table société est '
+                      'écartée : elle ne porte pas sa source.',
+                      etape['entree']['mention'])
 
     def test_une_pose_hors_chassis_et_affleurant_n_est_pas_devinee(self):
         etape = self._etape(plan(type_pose='ombriere'))
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ombriere', etape['entree']['mention'])
+        self.assertIn('« ombrière »', etape['entree']['mention'])
 
 
 #: R69 — un document mixte : un pan de toit et trois surfaces de pose, telles
@@ -321,15 +332,22 @@ class SurfaceDePoseTest(unittest.TestCase):
 
     def test_sol_et_ombriere_prennent_la_ligne_pose_libre(self):
         fiche_nue = {'temp_coeff_pmax_pct_c': GAMMA}
-        for cle_pan, libelle in (('s1', 'Champ au sol'), ('s2', 'Ombrière')):
+        for cle_pan, libelle, pose in (
+                ('s1', 'Champ au sol', 'champ au sol sur châssis'),
+                ('s2', 'Ombrière', 'ombrière sur châssis')):
             etape = self._etape(plan_de_surface(cle_pan, libelle), fiche_nue)
             self.assertEqual(etape['motif_omission'], '', libelle)
             self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
             self.assertEqual(etape['entree']['champ_type_pose'],
                              'poseSurfaces[].kind')
-            self.assertIn('pose_libre', etape['entree']['mention'])
-            self.assertIn('par défaut — à confirmer',
-                          etape['entree']['mention'])
+            # Lot 22 (reprise R69) — la mention LUE dit la pose et la ligne
+            # en mots (accents compris), sans clé ni numéro de décision ;
+            # les clés publiées, elles, ne changent pas.
+            self.assertEqual(
+                etape['entree']['mention'],
+                f'par défaut — à confirmer : pose « {pose} » lue sur le '
+                'document, ligne « Pose libre » de la table société.')
+            self.assertIn(etape['entree']['type_pose'], ('sol', 'ombriere'))
 
     def test_la_surface_se_retrouve_aussi_par_son_libelle(self):
         pan = plan('Ombrière', pan='Ombrière', type_pose=None, geometry=None)
@@ -341,7 +359,39 @@ class SurfaceDePoseTest(unittest.TestCase):
                             {'temp_coeff_pmax_pct_c': GAMMA})
         self.assertTrue(etape['motif_omission'])
         self.assertIsNone(etape['entree'])
-        self.assertIn('« facade »', etape['motif_omission'])
+        self.assertIn('aucune ligne « façade » dans la table société',
+                      etape['motif_omission'])
+        self.assertNotIn('« facade »', etape['motif_omission'])
+
+    def test_la_couverture_dit_la_facade_sans_promettre_de_reglage(self):
+        """Lot 22 (reprise R69) — la phrase de couverture dit la façade en
+        mots et pourquoi elle n'est pas comptée, sans renvoyer aux réglages :
+        l'écran n'a que « Pose libre » et « Dos isolé », il ne la complète
+        pas."""
+        from apps.calepinage.services.chaine_pertes import cascade_de_la_somme
+
+        def chaine(cle_pan, libelle):
+            contexte = contexte_de(fiche={'temp_coeff_pmax_pct_c': GAMMA},
+                                   table=TABLE_PROFIL,
+                                   plans=[plan_de_surface(cle_pan, libelle)])
+            contexte['layout'] = LAYOUT_SURFACES
+            contexte['meteo'] = {'heure': {'base': None}}
+            return appliquer_chaine(SERIE, contexte, phase='pan')[1]
+
+        somme = cascade_de_la_somme(
+            [chaine('s1', 'Champ au sol'), chaine('s3', 'Façade')], None,
+            None, {'plans': [
+                {'pan': 'Champ au sol', 'modules': 8, 'kwc': 5.6},
+                {'pan': 'Façade', 'modules': 4, 'kwc': 2.8}]})
+        thermique = next(e for e in somme['etapes']
+                         if e['etape'] == 'thermique')
+        texte = thermique['entree']['couverture']['texte']
+        self.assertTrue(texte.startswith(
+            'Comptée sur 8 modules sur 12 seulement ; non comptée sur '
+            '« Façade » (4 modules)'), texte)
+        self.assertIn('aucune ligne « façade »', texte)
+        for absent in ('« facade »', 'compléter', 'réglages de simulation'):
+            self.assertNotIn(absent, texte)
 
     def test_un_pan_de_toit_ne_change_pas(self):
         toit = plan('Zone 1', pan='Zone 1', cle_pan='z1', type_pose='south',
