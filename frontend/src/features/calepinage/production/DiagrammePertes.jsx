@@ -283,8 +283,9 @@ function DiagrammePertesCascadeDetaillee({ etapes, totalPct = null, plages = nul
       format: (v) => formatPercent(v, { decimals: 1 }),
     },
     { key: 'source', header: 'Source', format: (v, row) => (row.total ? '—' : libelleSource(v)) },
-    // Étape omise : le motif publié par le serveur, jamais reconstruit.
-    { key: 'motif', header: 'Motif', format: (v, row) => (row.omise ? v : '') },
+    // Étape omise : le motif publié par le serveur, jamais reconstruit. Étape comptée sur une partie des modules
+    // seulement (R69) : sa réserve, la MÊME phrase que sous la ligne de CascadePertesLignes.
+    { key: 'motif', header: 'Motif ou réserve', format: (v, row) => (row.omise ? v : (row.entree?.couverture?.texte || '')) },
     // ACAL873 — le « ? » de chaque étape (phrase du registre, famille pertes).
     { key: 'pourquoi', header: 'Pourquoi', format: (v, row) => (row.total ? '' : <Pourquoi cle="pertes.etape" />) },
   ]
