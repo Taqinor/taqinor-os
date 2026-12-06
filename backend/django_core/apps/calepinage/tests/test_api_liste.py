@@ -1363,6 +1363,30 @@ class ContenanceTest(BaseAssistantCalepinage):
                 reponse = self._estimer(lead=self.lead_2.pk, **params)
                 self.assertEqual(reponse.status_code, statut, reponse.data)
                 self.assertEqual(reponse.data['field'], champ)
+                # lot22 (refus en clair) : la clé ``field`` porte le nom du
+                # paramètre ; la phrase ``detail`` n'en montre aucun.
+                import re
+                self.assertIsNone(
+                    re.search(r'[a-z]+_[a-z_]+|\bNone\b|\bnull\b', reponse.data['detail']),
+                    reponse.data['detail'])
+
+    def test_refus_de_contenance_en_clair(self):
+        cas = (
+            ({'origine': 'dicte', 'longueur_m': '900', 'largeur_m': '6', 'toit_plat': 'true'},
+             'La longueur du toit (en mètres) doit être un nombre entre 0,5 et 200.'),
+            ({'origine': 'visite', 'longueur_m': '10'},
+             "La longueur du toit (en mètres) ne se donne qu'avec l'origine « dicte »."),
+            ({'origine': 'dicte', 'largeur_m': '6', 'toit_plat': 'true'},
+             "La longueur du toit (en mètres) est obligatoire avec l'origine « dicte »."),
+            ({'origine': 'dicte', 'longueur_m': '10', 'largeur_m': '6'},
+             'Donnez la pente du toit (en degrés), ou indiquez que le toit est plat.'),
+            ({'origine': 'satellite'},
+             "L'origine doit être « visite », « trace » ou « dicte »."),
+        )
+        for params, phrase in cas:
+            with self.subTest(phrase=phrase):
+                reponse = self._estimer(lead=self.lead_2.pk, **params)
+                self.assertEqual(reponse.data['detail'], phrase)
 
     def test_lead_d_une_autre_societe_introuvable(self):
         reponse = self._dicte(api=self.api_autre, toit_plat='true')
