@@ -104,7 +104,7 @@ export function PhotoAnnotee({ photo, className = '', alt, bloc = false }) {
 // L'éditeur plein écran. `lectureSeule` (visite gelée) : la photo et sa couche,
 // sans outil. `onEnregistre(agregat)` reçoit l'agrégat rendu par le serveur.
 export function PhotoAnnotationEditeur({
-  visiteId, photo, titre, lectureSeule = false, onFermer, onEnregistre,
+  visiteId, photo, titre, lectureSeule = false, onFermer, onEnregistre, onSupprimer,
 }) {
   const [formes, setFormes] = useState(() => photo?.annotation?.formes ?? [])
   const [outil, setOutil] = useState('fleche')
@@ -272,6 +272,17 @@ export function PhotoAnnotationEditeur({
         )}
 
         <DialogFooter className="gap-2">
+          {/* T14 (K8) — « Supprimer » vit ICI (photo ouverte), plus sous chaque vignette de la liste ;
+              la confirmation nommée reste à l'appelant. */}
+          {!lectureSeule && onSupprimer && (
+            <Button
+              type="button" variant="ghost" className="min-h-12 text-destructive sm:mr-auto"
+              aria-label={`Supprimer la photo ${photo.filename}`}
+              onClick={onSupprimer}
+            >
+              Supprimer
+            </Button>
+          )}
           <Button type="button" variant="outline" className="min-h-12" onClick={onFermer}>
             {lectureSeule || !modifie ? 'Fermer' : 'Fermer sans enregistrer'}
           </Button>

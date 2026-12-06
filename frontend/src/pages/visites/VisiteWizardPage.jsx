@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, Trash2,
+  AlertTriangle, Camera, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -157,6 +157,11 @@ function SlotTile({
     }
   }
 
+  // T14 — cases en pointillés : ce qu'il reste à prendre (jamais en lecture seule ni caméra ouverte).
+  const casesVides = lectureSeule || ouvert
+    ? 0
+    : Math.max(0, Math.max(slot.min_photos || 1, 1) - photosTerrain(slot))
+
   return (
     <Card className="p-3" data-testid={`visite-slot-${slot.code}`}>
       <div className="flex items-start justify-between gap-2">
@@ -183,7 +188,10 @@ function SlotTile({
         </p>
       )}
 
-      {slot.photos.length > 0 && (
+      {/* T14 (K8) — la grille montre aussi ce qui MANQUE : une case en pointillés par photo encore
+          demandée (au moins une sur un emplacement vide). La première est le bouton « Ajouter une
+          photo » ; « Supprimer » a quitté la liste, il vit dans la photo ouverte. */}
+      {(slot.photos.length > 0 || casesVides > 0) && (
         <div className="mt-2 grid grid-cols-2 gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
             <div key={p.id} className="flex flex-col items-center gap-1">
@@ -204,27 +212,31 @@ function SlotTile({
               {p.provenance === 'client' && (
                 <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
               )}
-              {/* AVIS325 — zone tactile ≥ 48 px, absente en lecture seule.
-                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ».
-                  T11 (K8) : action LIBELLÉE « Supprimer », jamais un « × » seul. */}
-              {!lectureSeule && (
-                <button
-                  type="button"
-                  aria-label={`Supprimer la photo ${p.filename}`}
-                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground"
-                  onClick={() => supprimer(p.id, p.filename, p)}
-                >
-                  <Trash2 size={16} aria-hidden="true" /> Supprimer
-                </button>
-              )}
             </div>
           ))}
+          {Array.from({ length: casesVides }, (_, i) => (i === 0 ? (
+            <button
+              key="vide-0" type="button" data-testid={`slot-case-vide-${slot.code}`}
+              className="flex aspect-[4/3] min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border bg-muted/40 text-xs font-medium text-muted-foreground"
+              onClick={() => setOuvert(true)}
+            >
+              <Camera size={22} aria-hidden="true" />
+              Ajouter une photo
+            </button>
+          ) : (
+            <div
+              key={`vide-${i}`} aria-hidden="true"
+              className="flex aspect-[4/3] w-full items-center justify-center rounded-md border-2 border-dashed border-border bg-muted/20 text-muted-foreground/60"
+            >
+              <Camera size={22} />
+            </div>
+          )))}
         </div>
       )}
 
       {slot.photos.length > 0 && !lectureSeule && (
         <p className="mt-1 text-xs text-muted-foreground">
-          Touchez une photo pour l’annoter (flèche, cercle, trait, texte).
+          Touchez une photo pour l’annoter ou la supprimer.
         </p>
       )}
 
@@ -236,6 +248,11 @@ function SlotTile({
           lectureSeule={lectureSeule}
           onFermer={() => setAnnotee(null)}
           onEnregistre={() => { setAnnotee(null); onChanged() }}
+          onSupprimer={lectureSeule ? undefined : () => {
+            const p = annotee
+            setAnnotee(null)
+            supprimer(p.id, p.filename, p)
+          }}
         />
       )}
 
@@ -296,7 +313,7 @@ function SlotTile({
             </Button>
           )}
         </div>
-      ) : !lectureSeule && (
+      ) : !lectureSeule && casesVides === 0 && (
         <Button
           type="button" variant="outline" className="mt-2 min-h-12 w-full"
           onClick={() => setOuvert(true)}
