@@ -815,12 +815,46 @@ describe('R74-D2 — grille calculée et vide ≠ grille pas encore calculée', 
     return serializeLayout(ctx, null, meta);
   };
 
-  it('reprise lot 22 — placement libre de 3 panneaux sur une grille vide (pan déjà enregistré) : la puissance de 3 modules', () => {
+  it('reprise lot 22 — placement libre de 3 panneaux sur une grille vide (pan déjà enregistré) : la puissance de 3 modules DU PAN', () => {
+    // Critique A-3 — un `panelWatt` de devis (500 W) qui n'est pas le module du pan (module par défaut, 720 W) ne
+    // fait pas le kWc : la grille pleine l'aurait compté à 720 W (`roofPro2.ts`, `panels × moduleP.watt`).
     const doc = libreSurGrilleVide(true, { panelWatt: 500 });
     expect(doc.zones[0].geometry?.count).toBe(3);
     expect(doc.zones[0].geometry?.mode).toBe('free');
-    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(1.5, 9);
-    expect(doc.result?.kwc).toBeCloseTo(1.5, 9);
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(2.16, 9);
+    expect(doc.result?.kwc).toBeCloseTo(2.16, 9);
+  });
+
+  // Critique A-3 (lot 22) — deux modules sur le site : le watt MAJORITAIRE (ou celui du devis) n'est pas celui du pan.
+  const module = (id: string, pmaxWc: number) => ({ id, produitId: null, libelle: `Module ${pmaxWc} Wc`, longueurMm: 1900, largeurMm: 1100, pmaxWc, source: 'catalogue' });
+  const deuxModules = (moduleIdB: string | undefined, modulesDuDocument: unknown[] = []) => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5]));
+    const plan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: vide, tiltDeg: 10, family: 'south', flush: false };
+    const vingt = { ...enregistree, kwc: 9, count: 20, panels: Array.from({ length: 20 }, (_, i) => ({ cx: i * 1.2, cy: 5 })) };
+    const ctx = makeCtx([
+      zone('a', { roofType: 'flat', moduleId: 'produit-450', geometrieEnregistree: JSON.parse(JSON.stringify(vingt)) }),
+      zone('b', { roofType: 'flat', ...(moduleIdB ? { moduleId: moduleIdB } : {}), renderPlan: { ...plan, count: 0, obstacles: [] } as unknown as AreaRecord['renderPlan'] }),
+    ], 'b');
+    Object.assign(ctx, {
+      opts: { ...(ctx.opts ?? {}), modulesDisponibles: { modules: [{ module: module('produit-450', 450), selectionnable: true }] } },
+      modulesDuDocument,
+      layoutPlan: plan, layoutOptimalCount: 0, layoutState: null,
+      freeMode: true, freeState: { panels: [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }] } as unknown as Ctx['freeState'],
+    });
+    return serializeLayout(ctx, null, { panelWatt: 450 } as never);
+  };
+
+  it('critique A-3 — pan A 450 W majoritaire, pan B au module par défaut (720 W), 3 posés librement sur B : 2,16 kWc, pas 1,35', () => {
+    const doc = deuxModules(undefined);
+    const b = doc.zones.find((z) => z.id === 'b');
+    expect(b?.geometry?.count).toBe(3);
+    expect(b?.geometry?.kwc).toBeCloseTo(2.16, 9);
+    expect(doc.result?.kwc).toBeCloseTo(9 + 2.16, 9);
+  });
+
+  it('critique A-3 — pan B sur un module archivé (lu dans les modules du document, 580 W) : la même résolution que l’écran', () => {
+    const doc = deuxModules('produit-580', [module('produit-580', 580)]);
+    expect(doc.zones.find((z) => z.id === 'b')?.geometry?.kwc).toBeCloseTo(1.74, 9);
   });
 
   it('reprise lot 22 — placement libre sur une grille vide, pan jamais enregistré : la pose est écrite, au watt déclaré', () => {
