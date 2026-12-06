@@ -418,6 +418,11 @@ def onduleur_designe_a_la_main(calepinage):
     return onduleur_repris_valide(resultat) is None
 
 
+#: R76 — les clés d'entrée que la copie d'un original ajoute à côté de l'onduleur repris (nombre et longueur de chaîne
+#: forcée) : la copie d'une copie les garde aussi.
+CLES_DE_POSE_DE_L_ONDULEUR = ('nombre_onduleurs', 'longueur_chaine_forcee')
+
+
 def _resultat_de_la_copie(calepinage, lead_cible):
     """ACAL1253 (D-ACAL-65) — le ``resultat`` de la copie : le matériel explicite de l'original
     (:func:`_resultat_du_modele`) et, SEULEMENT si la copie ne pourrait pas relire ce que
@@ -443,8 +448,14 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     entree = (resultat or {}).get(CLE_ENTREE) or {}
     if entree.get('onduleur_produit') not in (None, ''):
         # Repris (C2) ou désigné à la main (Q-a) sur la source : venu de l'original, marqué « repris ».
-        return {**resultat, CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk,
-                                                  'onduleur_produit': entree['onduleur_produit']}}
+        # R76 — la copie d'une copie garde aussi le nombre d'onduleurs et la longueur de chaîne forcée que la
+        # copie d'un original écrit (``ajout`` plus bas) : ils se lisent sur l'entrée BRUTE de la source, le
+        # filtre des clés blanches (:data:`CHAMPS_ENTREE_DU_MODELE`) ne les laisse pas passer.
+        brute = ((getattr(calepinage, 'resultat', None) or {}).get(CLE_ENTREE) or {})
+        gardees = {cle: copy.deepcopy(brute[cle]) for cle in CLES_DE_POSE_DE_L_ONDULEUR
+                   if brute.get(cle) not in (None, '')}
+        return {**resultat, CLE_ENTREE: {**resultat[CLE_ENTREE], **gardees},
+                CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk, 'onduleur_produit': entree['onduleur_produit']}}
     if lead_cible and lead_cible == getattr(calepinage, 'lead_id', None):
         return resultat
     onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
