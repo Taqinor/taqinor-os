@@ -15,16 +15,17 @@ import { todayLocalIso } from '../../lib/dateLocale.js'
 // AVIS328 — `masqueSi: [clé, valeur]` masque un champ sans objet ; `desactiveSi:
 // clé` le coupe (et le vide) quand la case `clé` est cochée, affichée juste avant ; `groupe` réunit des
 // champs en UNE question ; `conversion` affiche l'équivalent, jamais écrit.
+// T11 (K8) — `section` : titre d'écran d'une suite de champs (affichage seul).
 const SANS_POMPE = ['pompe_presente', 'non']
 const PUISSANCE_POMPE = 'Puissance de la pompe (l’une ou l’autre)'
 export const MESURES_SCHEMA = {
   toiture: [
-    { key: 'longueur_m', label: 'Longueur de la zone utile', unite: 'm', type: 'number' },
-    { key: 'largeur_m', label: 'Largeur de la zone utile', unite: 'm', type: 'number' },
-    { key: 'toit_plat', label: 'Toit plat', unite: '', type: 'bool' },
-    { key: 'pente_deg', label: 'Pente', unite: '°', type: 'number' },
+    { key: 'longueur_m', label: 'Longueur de la zone utile', unite: 'm', type: 'number', section: 'Zone utile' },
+    { key: 'largeur_m', label: 'Largeur de la zone utile', unite: 'm', type: 'number', section: 'Zone utile' },
+    { key: 'toit_plat', label: 'Toit plat', unite: '', type: 'bool', section: 'Pente et orientation' },
+    { key: 'pente_deg', label: 'Pente', unite: '°', type: 'number', section: 'Pente et orientation' },
     {
-      key: 'orientation', label: 'Orientation', unite: '', type: 'select',
+      key: 'orientation', label: 'Orientation', unite: '', type: 'select', section: 'Pente et orientation',
       options: [
         { value: 'nord', label: 'Nord' }, { value: 'nord-est', label: 'Nord-Est' },
         { value: 'est', label: 'Est' }, { value: 'sud-est', label: 'Sud-Est' },
@@ -41,7 +42,7 @@ export const MESURES_SCHEMA = {
     // normalise en plus la casse/les accents/« état », donc une vieille
     // réponse hors-liste reste acceptée si elle matche).
     {
-      key: 'type_couverture', label: 'Type de couverture', unite: '', type: 'select',
+      key: 'type_couverture', label: 'Type de couverture', unite: '', type: 'select', section: 'Couverture',
       options: [
         { value: 'tuile', label: 'Tuile' }, { value: 'tole', label: 'Tôle' },
         { value: 'bac_acier', label: 'Bac acier' }, { value: 'beton', label: 'Béton' },
@@ -49,7 +50,7 @@ export const MESURES_SCHEMA = {
       ],
     },
     {
-      key: 'etat_couverture', label: 'État de la couverture', unite: '', type: 'select',
+      key: 'etat_couverture', label: 'État de la couverture', unite: '', type: 'select', section: 'Couverture',
       options: [
         { value: 'bon', label: 'Bon' }, { value: 'moyen', label: 'Moyen' },
         { value: 'mauvais', label: 'Mauvais' },
@@ -303,6 +304,15 @@ export function dateCourte(iso) {
 
 // AVIS22 — « 10/12/2026 · 09:30–10:30 », « 10/12/2026 · sans heure »,
 // « Non planifiée ». Rien d'inventé : sans heure servie, on le DIT.
+// Finale L5 (D2) — une visite en retard DIT sa date et son nombre de jours :
+// « En retard de 6 jours (29/11) ». `aujourdhui` = la date servie par le serveur.
+export function libelleRetard(datePrevue, aujourdhui) {
+  const jours = Math.round((Date.parse(`${aujourdhui}T00:00:00Z`) - Date.parse(`${datePrevue}T00:00:00Z`)) / 86400000)
+  if (!Number.isFinite(jours) || jours <= 0) return 'En retard'
+  const [, mois, jour] = String(datePrevue).split('-')
+  return `En retard de ${jours} jour${jours > 1 ? 's' : ''} (${jour}/${mois})`
+}
+
 export function libelleCreneau(visite) {
   const date = dateCourte(visite?.date_prevue)
   if (!date) return 'Non planifiée'

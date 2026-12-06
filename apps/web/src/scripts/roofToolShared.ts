@@ -1,7 +1,7 @@
 // Briques communes aux trois outils de toiture (roof-tool, roof-tool-3d,
 // roof-tool-pro) : jusque-là copiées à l'identique dans chacun. Aucun
 // changement de comportement ni de texte — simple mutualisation.
-import { layoutPanels, type LngLat } from '../lib/roof';
+import { INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat } from '../lib/roof';
 
 export const GOLD = '#f3cc66';
 // Maroc — centre par défaut + cadrage du pays pour le géocodage.
@@ -9,6 +9,25 @@ export const MOROCCO_CENTER: [number, number] = [-7.09, 31.79];
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+
+/**
+ * Lot 22 (reprise c62ee427c, D-ACAL-232) — écrit la surface du toit dans le champ « Surface de toiture disponible »
+ * (`lf-area`) du formulaire, par LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est jamais
+ * écrite (le formulaire l'enverrait au lead) ; le champ est vidé et dit pourquoi (invite + infobulle). Une surface
+ * acceptée rend au champ son invite d'origine.
+ */
+export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number): void {
+  if (champ.dataset.inviteOrigine === undefined) champ.dataset.inviteOrigine = champ.placeholder;
+  if (surfaceToitRefusee(surfaceM2)) {
+    champ.value = '';
+    champ.placeholder = INVITE_CHAMP_SURFACE_REFUSEE;
+    champ.title = MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.';
+    return;
+  }
+  champ.value = String(Math.round(surfaceM2));
+  champ.placeholder = champ.dataset.inviteOrigine;
+  champ.removeAttribute('title');
+}
 
 /** Charge la CSS MapLibre à la demande (jamais au chargement de la page). */
 export function injectMaplibreCss(href: string): void {
@@ -180,7 +199,7 @@ export function renderRoofResults(
       const area = $<HTMLInputElement>('lf-area');
       const orient = $<HTMLSelectElement>('lf-orient');
       const kwc = $<HTMLInputElement>('lf-kwc-est');
-      if (area) area.value = String(Math.round(r.areaM2));
+      if (area) ecrireSurfaceDuToit(area, r.areaM2); // lot 22 — jamais une surface refusée envoyée au lead
       if (orient) orient.value = orientEl?.value || 'sud';
       if (kwc) kwc.value = String(Math.round(r.kwc * 100) / 100);
       const details = (area?.closest('details') as HTMLDetailsElement | null) ?? null;

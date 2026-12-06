@@ -91,10 +91,37 @@ CORRESPONDANCE_POSE = {POSE_CHASSIS: 'pose_libre', POSE_INTEGRE: 'dos_isole'}
 #: pas : sa pose n'est pas devinée.
 SURFACES_SUR_CHASSIS = ('sol', 'ombriere')
 
+#: Le champ manquant d'une omission « ni Uc ni NOCT » : rien ne dit
+#: l'échange thermique de la pose (ni la table société, ni la fiche).
+CHAMP_COEFFICIENTS_POSE = (f'{CLE_REGLAGE} (réglages simulation) ou '
+                           'fiche_module.uc_w_m2k ou fiche_module.noct_c')
+
+#: R69 — le champ qui a donné la pose d'une surface de pose (``entree.
+#: champ_type_pose``). Un calcul d'avant R69 ne l'écrivait jamais.
+CHAMP_SURFACE = 'poseSurfaces[].kind'
+
 #: La mention d'une ligne prise par correspondance (dite à l'écran et au rapport).
 MENTION_CORRESPONDANCE = (
     'par défaut — à confirmer : pose « {pose} » lue sur le document, ligne '
-    '« {ligne} » de la table société (D-ACAL-84).')
+    '« {ligne} » de la table société.')
+
+#: Lot 22 (reprise R69) — les MOTS d'une pose ou d'une ligne de la table,
+#: là où ils sont lus (mention, écart, motif) ; les clés internes ne changent
+#: pas. Les lignes portent les noms de l'écran des réglages
+#: (``reglages/tablesReglages.js``). Une clé inconnue reste telle quelle.
+MOTS_POSE = {
+    'sol': 'champ au sol', 'ombriere': 'ombrière', 'facade': 'façade',
+    POSE_CHASSIS: 'châssis', POSE_INTEGRE: 'intégré',
+    'pose_libre': 'Pose libre', 'dos_isole': 'Dos isolé',
+}
+
+
+def _dite(cle):
+    """Le mot LU d'une clé de pose (``MOTS_POSE``), la clé sinon."""
+    if cle is None:
+        return cle
+    return MOTS_POSE.get(_normaliser(cle), cle)
+
 
 PROVENANCE_SOCIETE = 'societe'
 PROVENANCE_FICHE = 'fiche'
@@ -127,7 +154,7 @@ LIBELLE = 'Échauffement des modules'
 __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'POSE_INTEGRE', 'POSE_CHASSIS', 'PROVENANCE_SOCIETE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
-           'LIBELLE', 'appliquer']
+           'LIBELLE', 'appliquer', 'motif_chaleur_non_comptee']
 
 
 def appliquer(serie, contexte):
@@ -162,7 +189,9 @@ def appliquer(serie, contexte):
     provenance = _provenance(mesure['modele'], bool(coefficients))
     mention = MENTIONS[provenance]
     if ecart_societe:
-        mention = (mention + ' ' if mention else '') + ecart_societe
+        # Après une phrase, l'écart commence la suivante (majuscule).
+        mention = (f'{mention} {ecart_societe[:1].upper()}{ecart_societe[1:]}'
+                   if mention else ecart_societe)
 
     rendue, sans_temperature = _appliquer_heure_par_heure(
         serie, points, mesure)
@@ -216,7 +245,7 @@ def _poses_du_document(contexte):
             # zone : ``simulation._plans_du_contexte`` ne lui donne ni type
             # ni géométrie. Son genre se lit sur le document lui-même.
             type_plan = _surface_du_plan(contexte, plan)
-            champ_plan = 'poseSurfaces[].kind' if type_plan else ''
+            champ_plan = CHAMP_SURFACE if type_plan else ''
         if type_plan is None:
             continue
         if type_plan not in types:
@@ -320,7 +349,7 @@ def _coefficients_societe(contexte, type_pose, genre=None):
     table = saisie.get('valeur')
     if not isinstance(table, dict):
         return {}, None, ''
-    entree, defaut = None, ''
+    entree, defaut, ligne_lue = None, '', type_pose
     for cle, valeur in table.items():
         if _normaliser(cle) == type_pose and isinstance(valeur, dict):
             entree = valeur
@@ -330,25 +359,26 @@ def _coefficients_societe(contexte, type_pose, genre=None):
         for cle, valeur in table.items():
             if (_normaliser(cle) == ligne_par_defaut
                     and isinstance(valeur, dict)):
-                entree = valeur
+                entree, ligne_lue = valeur, cle
                 defaut = MENTION_CORRESPONDANCE.format(
-                    pose=(f'{type_pose} sur {genre}'
-                          if type_pose in SURFACES_SUR_CHASSIS else genre),
-                    ligne=ligne_par_defaut)
+                    pose=(f'{_dite(type_pose)} sur {_dite(genre)}'
+                          if type_pose in SURFACES_SUR_CHASSIS
+                          else _dite(genre)),
+                    ligne=_dite(ligne_par_defaut))
                 break
     if entree is None:
         return {}, None, (
-            f'aucune ligne « {type_pose or genre} » dans la table société des '
-            'coefficients par type de pose.')
+            f'aucune ligne « {_dite(type_pose or genre)} » dans la table '
+            'société des coefficients par type de pose.')
     if not (entree.get('source') or '').strip():
         return {}, None, (
-            f'la ligne « {type_pose} » de la table société est écartée : '
-            'elle ne porte pas sa source.')
+            f'la ligne « {_dite(ligne_lue)} » de la table société est '
+            'écartée : elle ne porte pas sa source.')
     uc = _nombre(entree.get('uc_w_m2k'))
     if uc is None or uc <= 0:
         return {}, None, (
-            f'la ligne « {type_pose} » de la table société ne porte pas de '
-            'Uc exploitable.')
+            f'la ligne « {_dite(ligne_lue)} » de la table société ne porte '
+            'pas de Uc exploitable.')
     coefficients = {'uc_w_m2k': uc, 'uv_w_m3sk': _nombre(entree.get(
         'uv_w_m3sk'))}
     publiee = {
@@ -393,9 +423,102 @@ def _champ_manquant(specs):
         return 'fiche_module.temp_coeff_pmax_pct_c'
     uc = _nombre(specs.get('uc_w_m2k'))
     if (uc is None or uc <= 0) and _nombre(specs.get('noct_c')) is None:
-        return (f'{CLE_REGLAGE} (réglages simulation) ou '
-                'fiche_module.uc_w_m2k ou fiche_module.noct_c')
+        return CHAMP_COEFFICIENTS_POSE
     return 'serie_horaire.gi_w_m2 et serie_horaire.t2m_c'
+
+
+# ── un résultat RANGÉ avant R69 (lot 22, reprise) ──────────────────────
+
+#: Les mots d'une surface de pose sur châssis, tels qu'on les lit.
+SURFACES_DITES = {'sol': 'le champ au sol', 'ombriere': "l'ombrière"}
+SURFACES_DITES_DE = {'sol': 'du champ au sol', 'ombriere': "de l'ombrière"}
+
+#: Le motif de péremption d'un résultat rangé avant R69 : une cause, ou deux.
+DEBUT_MOTIF_CHALEUR = 'Simulation à relancer : '
+CHALEUR_NON_COMPTEE = (
+    "la perte due à la chaleur n'était pas comptée pour {surfaces}")
+CHALEUR_PAR_LA_FICHE = (
+    'la perte due à la chaleur {surfaces} était estimée avec la fiche du '
+    'panneau, sans le réglage « Échauffement selon la pose » de la société')
+
+
+def motif_chaleur_non_comptee(resultat, document):
+    """Lot 22 (reprise R69) — le motif de péremption d'un résultat RANGÉ
+    avant que la chaleur d'un champ au sol ou d'une ombrière soit comptée,
+    ``''`` sinon.
+
+    Avant R69, un pan issu d'une surface de pose ``sol`` / ``ombriere`` ne
+    lisait pas sa pose : sans Uc ni NOCT sur la fiche l'étape s'omettait,
+    avec l'un d'eux elle prenait la fiche ; aujourd'hui la ligne « pose
+    libre » de la table société la sert. L'empreinte n'a pas bougé (le code
+    des étapes n'y entre pas) : sans ce motif le vieux chiffre resterait
+    servi « à jour ».
+
+    Un pan est jugé sur ce que le résultat rangé GARDE, rien d'autre : sa
+    cascade (``ombrage.par_pan[].cascade``) et les réglages FIGÉS au calcul
+    (``simulation.reglages_utilises`` — ceux d'aujourd'hui, puisque
+    l'empreinte n'a pas bougé). Il est d'avant R69 quand le document le
+    décrit comme une surface ``sol`` / ``ombriere``, que la table société
+    figée le sert (sinon le calcul d'aujourd'hui rend le même chiffre), et
+    que son étape « thermique » est OMISE faute de Uc et de NOCT, ou
+    APPLIQUÉE sans avoir lu la pose (``entree.champ_type_pose`` vide : un
+    calcul d'après R69 y écrit :data:`CHAMP_SURFACE`). Un pan de toit n'est
+    jamais touché ; un résultat recalculé avec R69 ne l'est plus.
+    """
+    if not isinstance(resultat, dict) or not isinstance(document, dict):
+        return ''
+    simulation = resultat.get('simulation')
+    figes = (simulation.get('reglages_utilises')
+             if isinstance(simulation, dict) else None)
+    ombrage = resultat.get('ombrage')
+    lignes = ombrage.get('par_pan') if isinstance(ombrage, dict) else None
+    if not isinstance(figes, dict) or not isinstance(lignes, list):
+        return ''
+    contexte = {'layout': document, 'reglages_simulation': figes}
+    omises, par_la_fiche = set(), set()
+    for ligne in lignes:
+        if not isinstance(ligne, dict):
+            continue
+        etape = _thermique_de_la_cascade(ligne.get('cascade'))
+        if etape is None:
+            continue
+        surface = _surface_du_plan(contexte, {'pan': ligne.get('pan')})
+        if surface not in SURFACES_SUR_CHASSIS:
+            continue
+        if not _coefficients_societe(contexte, surface, POSE_CHASSIS)[0]:
+            continue  # la table ne la sert pas : même chiffre aujourd'hui
+        motif = etape.get('motif_omission')
+        if motif:
+            if f'« {CHAMP_COEFFICIENTS_POSE} »' in str(motif):
+                omises.add(surface)
+            continue
+        entree = etape.get('entree')
+        if not (isinstance(entree, dict) and entree.get('champ_type_pose')):
+            par_la_fiche.add(surface)
+    causes = []
+    if omises:
+        causes.append(CHALEUR_NON_COMPTEE.format(
+            surfaces=_surfaces_dites(omises, SURFACES_DITES)))
+    if par_la_fiche:
+        causes.append(CHALEUR_PAR_LA_FICHE.format(
+            surfaces=_surfaces_dites(par_la_fiche, SURFACES_DITES_DE)))
+    if not causes:
+        return ''
+    return DEBUT_MOTIF_CHALEUR + ' ; '.join(causes) + '.'
+
+
+def _thermique_de_la_cascade(cascade):
+    if not isinstance(cascade, dict):
+        return None
+    for etape in cascade.get('etapes') or ():
+        if isinstance(etape, dict) and etape.get('etape') == 'thermique':
+            return etape
+    return None
+
+
+def _surfaces_dites(surfaces, mots):
+    return ' et '.join(mots[cle] for cle in SURFACES_SUR_CHASSIS
+                       if cle in surfaces)
 
 
 # ── la dérate, heure par heure ─────────────────────────────────────────

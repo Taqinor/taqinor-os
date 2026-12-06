@@ -30,7 +30,7 @@ test('VX55 : ECONNABORTED déclenche un toast FR distinct — jamais le message 
   const start = AXIOS_SRC.indexOf("if (!originalRequest.suppressErrorToast")
   // ERR-AGNR40-IDEMPOTENCE-EN-VOL a ajouté l'exception 409 « idempotency_en_cours »
   // avant le toast générique : la fenêtre couvre tout le bloc du pont de toasts.
-  const block = AXIOS_SRC.slice(start, start + 2000)
+  const block = AXIOS_SRC.slice(start, start + 2400)
   assert.match(block, /error\.code === 'ECONNABORTED'/)
   assert.match(block, /La connexion a expiré/)
   // La branche ECONNABORTED doit sortir AVANT le toast générique (return).
@@ -120,7 +120,7 @@ test('CE2E8 : fetchDevis relance la requête si la promesse partagée a été an
 
 test('ADEV112 : un corps d’erreur en Blob ou `{erreurs}` toaste le message SERVI (jamais le générique)', () => {
   const start = AXIOS_SRC.indexOf("if (!originalRequest.suppressErrorToast")
-  const block = AXIOS_SRC.slice(start, start + 2000)
+  const block = AXIOS_SRC.slice(start, start + 2400)
   assert.match(AXIOS_SRC, /import \{ apiErrorMessageServi \} from '\.\.\/lib\/apiError'/)
   assert.match(block, /corps instanceof Blob\) \|\| corps\?\.erreurs\)/)
   assert.match(block, /apiErrorMessageServi\(error\)\.then\(\(m\) => \{ toastError\(m\); return Promise\.reject\(error\) \}\)/)
@@ -175,4 +175,15 @@ test("ACAL1351 : `pret-a-envoyer/` et `design-context/` posent l'option et un d�
   assert.match(SIMULATION, /LECTURE_LENTE = \{ silencieuxExpiration: true, timeout: 60000 \}/)
   assert.match(SIMULATION, /pret-a-envoyer\/`,\s*\{ \.\.\.LECTURE_LENTE/)
   assert.match(CALEPINAGE, /design-context\/`, \{ silencieuxExpiration: true, timeout: 60000, params \}/)
+})
+
+// AVIS342 — hors ligne, le toast « Connexion perdue » partait à CHAQUE requête échouée : il est désormais
+// gardé par `premiereErreurDeLaCoupure` (une fois par coupure) et toute réponse du serveur clôt la coupure.
+test('AVIS342 : « Connexion perdue » une fois par coupure, la coupure close par toute réponse', () => {
+  const succes = AXIOS_SRC.indexOf('noterDansTampon(response.config, response)')
+  assert.match(AXIOS_SRC.slice(succes, succes + 120), /finDeCoupure\(\)/)
+  assert.match(AXIOS_SRC, /noterDansTampon\(originalRequest, error\.response\)\s*if \(error\.response\) finDeCoupure\(\)/)
+  const garde = AXIOS_SRC.indexOf('if (!error.response && !premiereErreurDeLaCoupure()) return Promise.reject(error)')
+  const toast = AXIOS_SRC.indexOf('toastError(errorMessageFrom(error))')
+  assert.ok(garde !== -1 && toast !== -1 && garde < toast)
 })

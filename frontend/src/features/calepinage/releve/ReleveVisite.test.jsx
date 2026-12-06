@@ -113,6 +113,34 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
       .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
   })
+
+  // R82 O4 — hors ligne, la flèche « Retour » menait à l'atelier : son démarrage recharge la page (le constructeur du toit ne
+  // démarre qu'une fois par page), et une page ne se recharge pas sans réseau → « Une erreur est survenue » / page blanche.
+  // Hors ligne, la flèche garde le technicien sur son relevé et DIT pourquoi ; en ligne, elle ramène comme avant.
+  it('R82 O4 — hors ligne, la flèche « Retour » reste sur le relevé et dit « Vous êtes hors ligne… » ; en ligne, elle ramène', async () => {
+    const PHRASE = 'Vous êtes hors ligne : le relevé est gardé sur cet appareil et partira au retour du réseau.'
+    const rendreAvecFiche = () => render(
+      <MemoryRouter initialEntries={['/calepinage/1/releve']}>
+        <Routes>
+          <Route path="/calepinage/:id/releve" element={<ReleveVisite />} />
+          <Route path="/calepinage/:id" element={<p data-testid="fiche-atelier">Atelier</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    enLigne = false
+    rendreAvecFiche()
+    await screen.findByTestId('releve-projet')
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }))
+    expect(screen.queryByTestId('fiche-atelier')).toBeNull()
+    expect(screen.getByTestId('cal-releve')).toBeInTheDocument()
+    expect(screen.getByTestId('releve-message')).toHaveTextContent(PHRASE)
+    cleanup()
+    enLigne = true
+    rendreAvecFiche()
+    await screen.findByTestId('releve-projet')
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }))
+    expect(await screen.findByTestId('fiche-atelier')).toBeInTheDocument()
+  })
 })
 
 describe('ACAL2002 — « Terminer le relevé » est le bouton doré v2', () => {

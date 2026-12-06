@@ -19,6 +19,7 @@ const PERIODES = [
 const TYPE_RETARD = {
   visite_non_validee: 'Visite terminée, non validée',
   validee_sans_devis: 'Visite validée, devis non envoyé',
+  rendez_vous_manque: 'Rendez-vous de visite dépassé',
   lead_sans_visite: 'Lead sans visite planifiée',
 }
 
@@ -141,6 +142,7 @@ export default function VisitesDelaisPage() {
             <p className="mb-2 text-xs text-muted-foreground">
               Visite terminée non validée depuis plus de {data.seuils.visite_non_validee_jours_ouvres} jours ouvrés ·
               visite validée sans devis depuis plus de {data.seuils.validee_sans_devis_jours_ouvres} jours ouvrés ·
+              rendez-vous de visite dépassé ·
               lead sans visite planifiée depuis plus de {data.seuils.lead_sans_visite_jours} jours.
             </p>
             {data.en_retard.length === 0 ? (

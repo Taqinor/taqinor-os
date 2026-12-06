@@ -169,6 +169,28 @@ class TestDispatchReminder(TestCase):
         appt.refresh_from_db()
         self.assertTrue(appt.reminder_sent)
 
+    def test_le_technicien_de_la_visite_recoit_le_rappel(self):
+        """Finale L5 (D6) — le technicien de la visite en attente, qui n'est
+        pas le responsable du lead, reçoit le rappel avec le lien de SA
+        visite ; le responsable garde le sien."""
+        from django.contrib.auth import get_user_model
+        from apps.notifications.models import Notification
+        from apps.visites.models import VisiteTerrain
+        technicien = get_user_model().objects.create_user(
+            username='qj20-technicien', password='x', company=self.co,
+            role_legacy='normal')
+        appt = self._make_appt()
+        visite = VisiteTerrain.objects.create(
+            company=self.co, lead=self.lead, commercial=technicien,
+            date_prevue=timezone.localdate() + timedelta(days=1))
+        self.assertTrue(dispatch_appointment_reminder(appt))
+        recu = Notification.objects.get(
+            recipient=technicien, title__startswith='Rappel visite')
+        self.assertEqual(recu.link, f'/visites/{visite.pk}')
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.lead.owner, title__startswith='Rappel visite',
+            link=f'/crm/leads/{self.lead.pk}').exists())
+
     def test_idempotent_already_sent(self):
         appt = self._make_appt()
         appt.reminder_sent = True

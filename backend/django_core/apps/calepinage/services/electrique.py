@@ -1614,14 +1614,16 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
 
     # Lot 22 (R62) — un résultat RANGÉ avant la règle des périodes partielles
     # (sept mois d'un fichier publiés comme une année) n'est plus servi : il
-    # est périmé, et la relance publie la période sous son nom.
-    from .periode_meteo import motif_range_comme_annuel
+    # est périmé, et la relance publie la période sous son nom. Reprise R69 —
+    # même porte pour une chaleur de champ au sol ou d'ombrière non comptée.
+    from .simulation import motif_resultat_a_relancer
 
-    motif_periode = motif_range_comme_annuel(stocke)
-    if motif_periode:
+    motif_a_relancer = motif_resultat_a_relancer(
+        stocke, getattr(calepinage, 'roof_layout', None))
+    if motif_a_relancer:
         return ({cle: ([] if cle in BLOCS_LISTE else None)
                  for cle in BLOCS_SIMULATION},
-                True, motif_periode, None)
+                True, motif_a_relancer, None)
 
     # Fraîche : chaque bloc est publié TEL QUEL. Le dictionnaire servi est
     # détaché du document stocké (``deepcopy``) — sans quoi un appelant qui

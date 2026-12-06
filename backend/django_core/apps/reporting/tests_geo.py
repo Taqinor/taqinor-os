@@ -236,3 +236,31 @@ class TestGeoVisitesTerrain(TestCase):
         self.assertFalse([p for p in pts if p['id'] == f'visite-lead-{lead.id}'])
         self.assertEqual(
             len([p for p in pts if p['id'].startswith('visite-terrain-')]), 1)
+
+    def test_visite_validee_reste_jusqu_a_perdu_et_signee_a_part(self):
+        """Finale L5 (fondateur 05/12/2026) — une visite validée garde son
+        point (calque `visite_validee`) tant que le lead n'est pas perdu ;
+        lead signé : calque `visite_signee` ; lead perdu : plus de point."""
+        from apps.crm import stages as stage_mod
+        from apps.visites.models import VisiteTerrain
+        jour = date.today() - timedelta(days=3)
+        visites = {}
+        for nom in ('Validé', 'Signé', 'Perdu'):
+            visites[nom] = VisiteTerrain.objects.create(
+                company=self.company, lead=self._lead(nom=nom),
+                commercial=self.user, statut='validee', date_prevue=jour)
+        signe, perdu = visites['Signé'].lead, visites['Perdu'].lead
+        type(signe).objects.filter(pk=signe.pk).update(stage=stage_mod.SIGNED)
+        type(perdu).objects.filter(pk=perdu.pk).update(perdu=True)
+        resp = self.api.get(URL)
+        par_id = {p['id']: p for p in resp.data['points']}
+        valide = par_id[f"visite-terrain-{visites['Validé'].id}"]
+        self.assertEqual(valide['type'], 'visite_validee')
+        self.assertEqual(valide['detail_path'],
+                         f"/visites/{visites['Validé'].id}")
+        self.assertEqual(
+            par_id[f"visite-terrain-{visites['Signé'].id}"]['type'],
+            'visite_signee')
+        self.assertNotIn(f"visite-terrain-{visites['Perdu'].id}", par_id)
+        self.assertEqual(resp.data['counts']['visite_validee'], 1)
+        self.assertEqual(resp.data['counts']['visite_signee'], 1)

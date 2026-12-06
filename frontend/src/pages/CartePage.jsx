@@ -26,6 +26,10 @@ const TYPES = [
   { key: 'installe', label: 'Systèmes installés', tone: 'success', color: 'var(--success)' },
   { key: 'visite', label: 'Visites prévues', tone: 'primary', color: 'var(--primary)' },
   { key: 'visite_terrain', label: 'Visites terrain', tone: 'danger', color: 'var(--destructive)' },
+  // Finale L5 (fondateur, 05/12/2026) — visites VALIDÉES gardées tant que le lead
+  // n'est ni perdu ni signé, masquées par défaut ; client signé : autre couleur.
+  { key: 'visite_validee', label: 'Visites validées', tone: 'neutral', color: 'var(--muted-foreground)', masqueParDefaut: true },
+  { key: 'visite_signee', label: 'Visites — client signé', tone: 'success', color: 'var(--foreground)', masqueParDefaut: true },
 ]
 const COLOR = Object.fromEntries(TYPES.map((t) => [t.key, t.color]))
 
@@ -36,7 +40,7 @@ export default function CartePage() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   // Types masqués (clic sur la pastille pour basculer).
-  const [hidden, setHidden] = useState(() => new Set())
+  const [hidden, setHidden] = useState(() => new Set(TYPES.filter((t) => t.masqueParDefaut).map((t) => t.key)))
   // Filtre statut (côté client : la liste des statuts dépend des points reçus).
   const [statut, setStatut] = useState('')
 

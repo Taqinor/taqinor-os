@@ -755,7 +755,7 @@ def _simulation_stockee(calepinage):
         CLE_SIMULATION, _est_un_nombre, _fiches_modules_du_document, entree_stockee,
         parametres_societe, resoudre_materiel,
     )
-    from .simulation import empreinte_simulation
+    from .simulation import empreinte_simulation, motif_resultat_a_relancer
 
     stocke = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
     simulation = stocke.get(CLE_SIMULATION) if isinstance(stocke.get(CLE_SIMULATION), dict) else {}
@@ -772,7 +772,8 @@ def _simulation_stockee(calepinage):
         materiel = {**materiel, 'fiches_modules': fiches}
     aujourdhui = empreinte_simulation(calepinage, document=document, donnees=donnees,
                                       materiel=materiel, reglages=parametres_societe(calepinage))
-    if deposee != aujourdhui:
+    if deposee != aujourdhui or motif_resultat_a_relancer(stocke, document):
+        # Lot 22 (reprise R69) — la même porte que la lecture servie.
         return {'simule': False, 'simulation_perimee': True}
     production = stocke.get('production')
     total = production.get('total') if isinstance(production, dict) else None
