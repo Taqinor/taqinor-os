@@ -26,6 +26,8 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
+import { publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
 const REGISTRE = JSON.parse(readFileSync(
@@ -1135,6 +1137,24 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).toHaveTextContent('25,56 kWc')
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
     expect(puce).not.toHaveTextContent('estimation')
+  })
+
+  /* Lot 23 / O-2 (rejeu R85) — cheminée relevée, ombre ≈ 22 %, « Modifications non enregistrées » : la bande gardait
+     « Production la première année » de la pose ENREGISTRÉE (même nombre de panneaux). La pose à l'écran n'a jamais été
+     simulée : le chiffre simulé est omis, l'écran dit la production du constructeur sous son propre nom. */
+  it('O-2 — scène modifiée non enregistrée : aucune production « simulée » de la pose enregistrée', async () => {
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: servi })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    act(() => publierPoseModifiee(7, true))
+    expect(puce).not.toHaveTextContent('Production la première année')
+    expect(puce).not.toHaveTextContent(kwh(servi.production.total.p50_kwh))
+    expect(puce).toHaveTextContent('Production · conception')
+    act(() => publierPoseModifiee(7, false)) // enregistrée : la simulation servie redevient celle de l'écran
+    expect(puce).toHaveTextContent('Production la première année')
   })
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {

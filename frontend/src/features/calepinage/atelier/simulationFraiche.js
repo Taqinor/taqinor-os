@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
 /* T4-X2-006 — LA production SIMULÉE de la pose, quand elle est fraîche, pour la vue Expert de l'atelier : la ligne de
@@ -56,6 +56,31 @@ export function ecouterResultat(calepinageId, f) {
   return () => { ecouteursResultat.delete(ecouter) }
 }
 
+/* Lot 23 / O-2 (rejeu R85) — la simulation servie est celle du document ENREGISTRÉ. Tant que la scène à l'écran en
+   diffère (« Modifications non enregistrées », publié par la coque), la pose affichée n'a jamais été simulée : aucun
+   chiffre « simulation » ne s'y affiche (Total du constructeur, résumé « Avancé », bande de l'étape Panneaux). */
+const posesModifiees = new Set()
+const ecouteursPose = new Set()
+
+/** La coque publie si la scène du calepinage `calepinageId` diffère du document enregistré. */
+export function publierPoseModifiee(calepinageId, modifiee) {
+  if (calepinageId == null || calepinageId === '') return
+  const cle = String(calepinageId)
+  if (posesModifiees.has(cle) === (modifiee === true)) return
+  if (modifiee === true) posesModifiees.add(cle); else posesModifiees.delete(cle)
+  ecouteursPose.forEach((f) => f())
+}
+
+const ecouterPose = (f) => { ecouteursPose.add(f); return () => { ecouteursPose.delete(f) } }
+
+/** Vrai tant que la scène du calepinage diffère du document enregistré (donc de ce que la simulation servie a calculé). */
+export const poseModifiee = (calepinageId) => calepinageId != null && posesModifiees.has(String(calepinageId))
+
+/** `poseModifiee`, suivi : le composant se redessine quand la coque publie. */
+export function usePoseModifiee(calepinageId) {
+  return useSyncExternalStore(ecouterPose, () => poseModifiee(calepinageId))
+}
+
 /** Le P50 frais du calepinage, relu à chaque `rechargerLe` (enregistrement) et tant que la simulation tourne. */
 export function useSimulationFraiche(calepinageId, rechargerLe) {
   return useSimulationEtDuree(calepinageId, rechargerLe).p50
@@ -84,6 +109,7 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
     }).catch(() => { if (!annule) setEtat({ p50: null, duree: null, cle: calepinageId }) })
     return () => { annule = true; if (minuteur != null) window.clearTimeout(minuteur) }
   }, [calepinageId, rechargerLe, relecture, source])
-  return etat.cle === calepinageId ? etat : SANS_SIMULATION
+  const modifiee = usePoseModifiee(calepinageId)
+  return etat.cle === calepinageId && !modifiee ? etat : SANS_SIMULATION
 }
 const SANS_SIMULATION = { p50: null, duree: null, cle: null }

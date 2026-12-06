@@ -37,6 +37,7 @@ import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
+import { poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -2093,5 +2094,30 @@ describe('Étape Résultats — pose à l’écran pas encore enregistrée (R40 
     await screen.findByTestId('acal700-sur')
     expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
     expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toBeNull()
+  })
+})
+
+/* Lot 23 / O-2 (rejeu R85) — la coque PUBLIE que la scène diffère du document enregistré (« Modifications non
+   enregistrées ») : les lecteurs de la simulation (Total du constructeur, résumé, bande Panneaux) n'y disent plus le
+   chiffre simulé d'une autre pose. Enregistrée ou démontée : plus publiée. */
+describe('O-2 — la coque publie la scène modifiée aux lecteurs de la simulation', () => {
+  it('modifiée → publiée ; enregistrée → retirée ; coque démontée → retirée', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const coque = (modifiee) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null, modifiee }} />
+      </MemoryRouter>
+    )
+    const { rerender, unmount } = render(coque(true))
+    await waitFor(() => expect(poseModifiee(1)).toBe(true))
+    rerender(coque(false))
+    await waitFor(() => expect(poseModifiee(1)).toBe(false))
+    rerender(coque(true))
+    await waitFor(() => expect(poseModifiee(1)).toBe(true))
+    unmount()
+    expect(poseModifiee(1)).toBe(false)
   })
 })

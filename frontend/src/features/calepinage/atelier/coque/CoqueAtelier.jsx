@@ -4,7 +4,7 @@ import calepinageApi from '../../../../api/calepinageApi'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
 import { estAtelierPompage, formaterHeureBrouillon } from '../contexteAtelier'
-import { ecouterResultat, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
+import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
 import { cadrerDansZoneLibre } from './cadrageZoneLibre' // T4-X5-017 — sorti tel quel (partagé avec le plein écran)
@@ -352,6 +352,11 @@ export default function CoqueAtelier({
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
   const poseVivante = poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
+  // Lot 23 / O-2 — la scène diffère du document enregistré : publié aux lecteurs de la simulation (Total du constructeur,
+  // résumé, bande de l'étape Panneaux), qui n'y disent plus le chiffre simulé d'une autre pose. Jamais depuis la vue client.
+  const sceneModifiee = !presentation && enregistrement?.modifiee === true
+  useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
+  useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
   const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
   const { le: derniereVersionLe } = useDetailServi(presentation ? null : calepinageId, enregistreLe)
 

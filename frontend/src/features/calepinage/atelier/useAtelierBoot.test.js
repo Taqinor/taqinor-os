@@ -248,6 +248,24 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
   })
 
+  /* Lot 23 / O-2 (rejeu R85) — ligne Paysage cliquée : la carte disait « 3,58 kWc · 5 × 715 W » et, sous Production,
+     « … kWh/an · simulation », le P50 des 6 panneaux enregistrés. Tant que la scène diffère du document enregistré, le
+     P50 servi n'est pas celui de la pose à l'écran : aucun P50 « simulation » ne part au constructeur ni au résumé. */
+  it('O-2 — scène modifiée non enregistrée : aucun P50 simulé ; enregistrée, le P50 frais revient', async () => {
+    const { useSimulationEtDuree, publierPoseModifiee } = await import('./simulationFraiche')
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    const { result } = renderHook(() => useSimulationEtDuree(2023, 'enregistre-14h29'))
+    await waitFor(() => expect(result.current.p50).toBe(servi.production.total.p50_kwh))
+    act(() => publierPoseModifiee(2023, true))
+    expect(result.current.p50).toBeNull()
+    expect(result.current.duree).toBeNull()
+    act(() => publierPoseModifiee(9999, false)) // un autre calepinage ne rend rien
+    expect(result.current.p50).toBeNull()
+    act(() => publierPoseModifiee('2023', false))
+    expect(result.current.p50).toBe(servi.production.total.p50_kwh)
+  })
+
   it('le bloc `chiffrage` du constructeur porte la simulation fraîche ; sans elle, il reste tel quel', async () => {
     const { chiffrageAvecSimulation } = await import('./simulationFraiche')
     const sansLead = { production_annuelle_kwh: { valeur: null, etat: 'non_servi' } }

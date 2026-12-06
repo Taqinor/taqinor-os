@@ -15,6 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
+import { usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
@@ -696,6 +697,8 @@ export default function EtapePanneaux({
     nom, (...args) => { geste(...args); rafraichir() },
   ]))
   const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
+  // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
+  const poseModifiee = usePoseModifiee(calepinageId)
   useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
@@ -737,7 +740,8 @@ export default function EtapePanneaux({
           mais passe en zone secondaire, SOUS « Sens de pose » que le pli de l'écran ne cache plus. */}
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
-        <PuceResume figures={etat.figures} publiee={publieePourLaPose(servi.publiee, site)} site={site} aRefaire={servi.aRefaire} incomplete={servi.incomplete}
+        <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+          aRefaire={servi.aRefaire} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
