@@ -447,6 +447,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   }, [])
 
   const affecterSelection = () => {
+    // Reprise lot 22 — le bouton est désactivé (`aria-disabled`, raison dite à côté) tant que rien n'est sélectionné ; ce garde
+    // ne sert qu'au geste qui passerait outre (Entrée au clavier sur un bouton resté focalisable).
+    if (selection.size === 0) return
     const numeroChaine = numeroSaisi(chaine)
     const numeroMppt = numeroSaisi(mppt)
     const numeroOnduleur = numeroSaisi(onduleur)
@@ -467,9 +470,6 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       if (numeroChaine === null) erreurs.chaine = manque
       if (numeroMppt === null) erreurs.mppt = manque
       if (numeroOnduleur === null) erreurs.onduleur = manque
-    }
-    if (selection.size === 0) {
-      erreurs.selection = 'Aucun module sélectionné : glissez sur les modules à affecter.'
     }
     setErreursChamp(erreurs)
     if (Object.keys(erreurs).length > 0) return
@@ -747,9 +747,6 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           ? 'Aucun module sélectionné.'
           : `${selection.size} module(s) sélectionné(s).`}
       </p>
-      {erreursChamp.selection
-        ? <p className="text-sm text-destructive" data-testid="cal234-erreur-selection">{erreursChamp.selection}</p>
-        : null}
 
       <div className="flex flex-wrap items-end gap-3">
         {[
@@ -793,9 +790,19 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
             ? <p className="text-xs text-destructive" data-testid="cal234-erreur-optimiseur">{String(erreursChamp.optimiseur)}</p>
             : null}
         </div>
-        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter">
+        {/* Reprise lot 22 — désactivé tant que rien n'est sélectionné : `aria-disabled` (le bouton reste focalisable et lu par
+            un lecteur d'écran) ET la raison en toutes lettres à côté, reliée par `aria-describedby`. */}
+        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter"
+          aria-disabled={selection.size === 0 ? 'true' : 'false'}
+          aria-describedby={selection.size === 0 ? 'cal234-affecter-raison' : undefined}
+          className={selection.size === 0 ? 'opacity-60' : undefined}>
           Affecter la sélection
         </Button>
+        {selection.size === 0
+          ? <p id="cal234-affecter-raison" className="text-sm text-muted-foreground" data-testid="cal234-affecter-raison">
+            Sélectionnez d’abord un ou plusieurs panneaux
+          </p>
+          : null}
       </div>
 
       {aEquiper.length > 0

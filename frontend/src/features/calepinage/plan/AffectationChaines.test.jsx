@@ -497,16 +497,26 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     expect(appelsProposition()).toHaveLength(0)
   })
 
-  it('aucun module sélectionné : l’erreur le dit, rien ne part', async () => {
+  // Reprise lot 22 — « Affecter la sélection » n'était cliquable que pour répondre « Aucun module sélectionné » : il est
+  // désactivé (`aria-disabled`, pas seulement une infobulle) tant que rien n'est sélectionné, avec la RAISON dite à côté
+  // (l'ancien message d'erreur devient cette raison), et se réactive dès qu'un module l'est.
+  it('reprise lot 22 — aucun module sélectionné : le bouton est désactivé, la raison est dite à côté, rien ne part', async () => {
     rendre()
     await screen.findByTestId('cal234-ecran')
 
+    const bouton = screen.getByTestId('cal234-affecter')
+    const raison = screen.getByTestId('cal234-affecter-raison')
+    expect(bouton).toHaveAttribute('aria-disabled', 'true')
+    expect(raison).toHaveTextContent('Sélectionnez d’abord un ou plusieurs panneaux')
+    expect(bouton).toHaveAttribute('aria-describedby', raison.id)
     saisir('chaine', '2')
-    fireEvent.click(screen.getByTestId('cal234-affecter'))
-
-    expect(screen.getByTestId('cal234-erreur-selection'))
-      .toHaveTextContent('Aucun module sélectionné')
+    fireEvent.click(bouton)
     expect(appelsProposition()).toHaveLength(0)
+    expect(screen.queryByTestId('cal234-erreur-selection')).toBeNull()
+
+    glisserSur([B1])
+    expect(screen.getByTestId('cal234-affecter')).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.queryByTestId('cal234-affecter-raison')).toBeNull()
   })
 
   it('lot 20 — le geste d’ajout à la sélection est DIT à l’écran (Maj + clic), là où la sélection se fait', async () => {
