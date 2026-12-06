@@ -238,6 +238,20 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(dureeFraiche({ ...frais, simulation_perimee: true })).toBeNull()
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
+
+  /* ACAL1612 — le chemin RÉEL : `chiffrageAvecSimulation` (le seul producteur du bloc `simulation` lu par l'atelier) puis
+     `texteTotalProduction`. L'écart « estimation de l'atelier / P50 servi » est calculé à UN seul endroit (`affichageErp.ts`)
+     depuis deux valeurs servies ; aucune clé `ecart_pct` n'est injectée à la main (le défaut passait inaperçu ainsi). */
+  it('ACAL1612 — la simulation fraîche servie par chiffrageAvecSimulation donne le Total « simulation : P50 (écart − 15 %) »', async () => {
+    const { chiffrageAvecSimulation } = await import('./simulationFraiche')
+    const { texteTotalProduction } = await import('@roofpro/affichageErp')
+    const servi = { kwc: { valeur: 3.6, etat: 'servi' }, production_annuelle_kwh: { valeur: 4362, etat: 'servi' } }
+    const chiffrage = chiffrageAvecSimulation(servi, 5131)
+    const fr = (n) => n.toLocaleString('fr-FR')
+    expect(texteTotalProduction(4362, 3.6, true, chiffrage)).toBe(`${fr(4362)} kWh/an · simulation : ${fr(5131)} kWh/an (écart − 15 %)`)
+    // P50 inférieur à l'estimation : le signe suit (estimation − P50) / P50.
+    expect(texteTotalProduction(4362, 3.6, true, chiffrageAvecSimulation(servi, 4000))).toContain('(écart + 9 %)')
+  })
 })
 
 /* ACAL1957 — après « Générer le devis » (201), l'atelier RELIT design-context : le bandeau et la cible lisent les

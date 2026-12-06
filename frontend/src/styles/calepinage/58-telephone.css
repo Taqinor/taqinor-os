@@ -682,6 +682,8 @@
   .cal-client-marine-filet { margin: 22px 0; }
   .cal-client-marine-grille { gap: 18px; }
   .cal-client-marine-valeur { font-size: 2.5rem; }
+  /* ACAL2023 — une valeur en mots (« calcul en cours ») garde sa taille de texte au bureau : à 2,5 rem « calcul » ne tenait plus dans la colonne (≈ 150 px) de la carte à `overflow: hidden`. */
+  .cal-client-marine-valeur-texte { font-size: 1.25rem; }
   .cal-client-marine-valeur small { font-size: 1.25rem; }
   .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }
