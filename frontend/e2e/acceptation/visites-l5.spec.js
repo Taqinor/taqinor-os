@@ -156,13 +156,14 @@ async function mesuresParEcran(p) {
   await toit.getByLabel(/^Pente/).fill('15')
   await choisir(toit, p, 'Orientation', 'Sud')
   await choisir(toit, p, 'Type de couverture', 'Tuile')
-  await choisir(toit, p, 'État de la couverture', 'Bon')
+  // T11 (K8) — choix courts en boutons segmentés (plus de liste déroulante).
+  await toit.getByRole('group', { name: 'État de la couverture' }).getByRole('button', { name: 'Bon', exact: true }).click()
   await enregistrer(toit, 'toiture')
 
   await p.getByRole('tab', { name: 'Tableau électrique', exact: true }).click()
   const tab = p.getByTestId('visite-mesures-tableau')
   await tab.getByLabel(/^Calibre du disjoncteur principal/).fill('63')
-  await choisir(tab, p, /^Type d.alimentation/, 'Monophasé')
+  await tab.getByRole('group', { name: /^Type d.alimentation/ }).getByRole('button', { name: 'Monophasé', exact: true }).click()
   await tab.getByLabel(/^Emplacements libres au tableau/).fill('4')
   await enregistrer(tab, 'tableau')
 

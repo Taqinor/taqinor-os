@@ -9,7 +9,7 @@
 // toiture, trajets de câbles…) ajoutables et supprimables, et « non relevé »
 // + motif sous chaque mesure qui peut l'être. La complétude vient TOUJOURS du
 // serveur : ce formulaire ne décide jamais qu'une mesure est « suffisante ».
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 import {
   enregistrerMesures, EtatSynchro, opsEnAttente, viderFilesVisites, VISITE_OPS,
@@ -23,12 +23,36 @@ import {
   payloadDepuisForm, nouvelleLigne, nonRelevesDeCategorie, estMasque,
 } from './visiteHelpers'
 
+// T11 (K8, Scanifly) — un choix court (Oui / Non, 2 à 4 options) en boutons
+// segmentés de 48 px au doigt ; `choix` = [[valeur, texte], …].
+function Segmente({ id, libelle, choix, valeur, onChange, disabled, erreur, apres = null }) {
+  return (
+    <div>
+      <p id={`${id}-libelle`} className="text-sm font-medium">{libelle}</p>
+      <div id={id} role="group" aria-labelledby={`${id}-libelle`} className="mt-1 flex flex-wrap items-center gap-2">
+        {choix.map(([v, texte]) => (
+          <Button
+            key={String(v)} type="button" className="min-h-12 min-w-16" variant={valeur === v ? 'default' : 'outline'}
+            aria-pressed={valeur === v} disabled={disabled} onClick={() => onChange(v)}
+          >
+            {texte}
+          </Button>
+        ))}
+        {apres}
+      </div>
+      {erreur && <p role="alert" className="mt-1 text-xs text-destructive">{erreur}</p>}
+    </div>
+  )
+}
+
 // Un champ scalaire (texte, nombre, case, tri-état, liste de choix, date,
 // pièce). `id` est unique sur la page ; `erreur` est le message serveur.
-function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
-  if (champ.type === 'bool') {
+// T11 — `coupeur` : case « non mesurable » (N/A visible) ; `segmente` : choix
+// courts en boutons (gabarits toiture / point d'eau).
+function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur, coupeur = false, segmente = false }) {
+  if (champ.type === 'bool' && coupeur) {
     return (
-      <label htmlFor={id} className="flex min-h-12 items-center gap-2 text-sm">
+      <label htmlFor={id} className="inline-flex min-h-12 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium">
         <Checkbox
           id={id}
           checked={Boolean(valeur)}
@@ -39,30 +63,30 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
       </label>
     )
   }
+  if (champ.type === 'bool') {
+    return (
+      <Segmente id={id} libelle={champ.label} choix={[[true, 'Oui'], [false, 'Non']]} valeur={Boolean(valeur)}
+        onChange={onChange} disabled={disabled} erreur={erreur} />
+    )
+  }
   if (champ.type === 'tribool') {
     // AVIS328 — Oui / Non en un toucher ; « Effacer » revient à « pas encore relevé ».
-    const choix = (v, texte) => (
-      <Button
-        type="button" className="min-h-12 min-w-16" variant={valeur === v ? 'default' : 'outline'}
-        aria-pressed={valeur === v} disabled={disabled} onClick={() => onChange(v)}
-      >
-        {texte}
-      </Button>
-    )
     return (
-      <div>
-        <p id={`${id}-libelle`} className="text-sm font-medium">{champ.label}</p>
-        <div id={id} role="group" aria-labelledby={`${id}-libelle`} className="mt-1 flex flex-wrap items-center gap-2">
-          {choix('oui', 'Oui')}
-          {choix('non', 'Non')}
-          {valeur ? (
-            <Button type="button" variant="ghost" className="min-h-12" disabled={disabled} onClick={() => onChange('')}>
-              Effacer
-            </Button>
-          ) : <span className="text-xs text-muted-foreground">— (pas encore relevé)</span>}
-        </div>
-        {erreur && <p role="alert" className="mt-1 text-xs text-destructive">{erreur}</p>}
-      </div>
+      <Segmente
+        id={id} libelle={champ.label} choix={[['oui', 'Oui'], ['non', 'Non']]} valeur={valeur}
+        onChange={onChange} disabled={disabled} erreur={erreur}
+        apres={valeur ? (
+          <Button type="button" variant="ghost" className="min-h-12" disabled={disabled} onClick={() => onChange('')}>
+            Effacer
+          </Button>
+        ) : <span className="text-xs text-muted-foreground">— (pas encore relevé)</span>}
+      />
+    )
+  }
+  if (champ.type === 'select' && segmente && champ.options.length <= 4) {
+    return (
+      <Segmente id={id} libelle={champ.label} choix={champ.options.map((o) => [o.value, o.label])}
+        valeur={valeur} onChange={onChange} disabled={disabled} erreur={erreur} />
     )
   }
   if (champ.type === 'select') {
@@ -87,22 +111,32 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
   const inhabituel = nombre && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
     (champ.max_plausible != null && n > champ.max_plausible)
     || (champ.min_plausible != null && n < champ.min_plausible))
+  // T11 (K8) — l'unité se lit À CÔTÉ du champ ; le nom accessible la garde
+  // (« Pente (°) »), sans jamais la doubler quand le libellé servi la porte.
+  const unite = champ.unite
+  const finUnite = unite ? `(${unite})` : null
+  const libelleFinitParUnite = Boolean(finUnite) && champ.label.trim().endsWith(finUnite)
+  const base = libelleFinitParUnite ? champ.label.trim().slice(0, -finUnite.length).trimEnd() : champ.label
+  const uniteDansNom = unite && (!champ.labelAvecUnite || libelleFinitParUnite)
   return (
     <div>
       <Label htmlFor={id}>
-        {champ.label}{champ.unite && !champ.labelAvecUnite ? ` (${champ.unite})` : ''}
+        {base}{uniteDansNom && <span className="sr-only"> {finUnite}</span>}
       </Label>
-      <Input
-        id={id}
-        type={nombre ? 'number' : champ.type === 'date' ? 'date' : 'text'}
-        className={nombre ? 'min-h-12' : undefined}
-        step={nombre ? 'any' : undefined}
-        inputMode={nombre ? 'decimal' : undefined}
-        value={valeur}
-        disabled={disabled}
-        aria-invalid={erreur ? 'true' : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          type={nombre ? 'number' : champ.type === 'date' ? 'date' : 'text'}
+          className={nombre ? 'min-h-12' : undefined}
+          step={nombre ? 'any' : undefined}
+          inputMode={nombre ? 'decimal' : undefined}
+          value={valeur}
+          disabled={disabled}
+          aria-invalid={erreur ? 'true' : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {unite && <span aria-hidden="true" className="min-w-8 shrink-0 text-sm font-medium">{unite}</span>}
+      </div>
       {champ.conversion && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
         <p className="mt-1 text-xs text-muted-foreground">
           ≈ {formatNumber(n * champ.conversion.facteur, { maxDecimals: 1 })} {champ.conversion.unite}
@@ -408,6 +442,7 @@ export default function VisiteMesuresForm({
   }
 
   const idDe = (...morceaux) => `visite-mesure-${categorie}-${morceaux.join('-')}`
+  const coupeurs = new Set(schema.map((c) => c.desactiveSi).filter(Boolean))
 
   const rendreChampTop = (champ) => {
     const id = idDe(champ.key)
@@ -421,6 +456,7 @@ export default function VisiteMesuresForm({
           champ={champ} id={id} valeur={form[champ.key]}
           disabled={lectureSeule || motif !== undefined || Boolean(champ.desactiveSi && form[champ.desactiveSi])}
           erreur={erreurs[champ.key]}
+          coupeur={coupeurs.has(champ.key)} segmente={!ci}
           onChange={(v) => setChamp(champ.key, v)}
         />
         {ci && fiche && vide && motif === undefined && !lectureSeule && champ.type !== 'list' && (
@@ -528,10 +564,30 @@ export default function VisiteMesuresForm({
   // AVIS328 — un champ sans objet (ex. pompe actuelle quand il n'y en a pas) est
   // masqué : il ne se remplit pas, sa valeur n'est ni vidée ni envoyée vide.
   // La case « non mesurable » s'affiche juste AVANT le champ qu'elle coupe.
-  const coupeurs = new Set(schema.map((c) => c.desactiveSi).filter(Boolean))
   const visibles = schema
     .filter((c) => !coupeurs.has(c.key) && !(c.masqueSi && form[c.masqueSi[0]] === c.masqueSi[1]))
     .flatMap((c) => (c.desactiveSi ? [schema.find((d) => d.key === c.desactiveSi), c].filter(Boolean) : [c]))
+
+  // T11 (K8) — champs consécutifs d'une même `section` réunis sous un titre.
+  const blocs = []
+  for (const c of visibles) {
+    const precedent = blocs.at(-1)
+    if (precedent && precedent.section === c.section) precedent.champs.push(c)
+    else blocs.push({ section: c.section, champs: [c] })
+  }
+  const rendreElement = (champ, i, liste) => {
+    if (champ.type === 'list') return rendreListe(champ)
+    if (!champ.groupe) return rendreChampTop(champ)
+    if (liste[i - 1]?.groupe === champ.groupe) return null
+    return (
+      <fieldset key={champ.groupe} className="space-y-2 rounded-md border border-border p-2 sm:col-span-2">
+        <legend className="px-1 text-sm font-medium">{champ.groupe}</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {liste.filter((c) => c.groupe === champ.groupe).map(rendreChampTop)}
+        </div>
+      </fieldset>
+    )
+  }
 
   const erreursHorsChamp = Object.entries(erreurs).filter(
     ([k]) => !k.startsWith('_non_releves.')
@@ -545,19 +601,12 @@ export default function VisiteMesuresForm({
       <form noValidate onSubmit={submit} onBlur={surSortieChamp} className="space-y-3">
         <p className="text-sm font-medium">Mesures — {libelle}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {visibles.map((champ, i) => {
-            if (champ.type === 'list') return rendreListe(champ)
-            if (!champ.groupe) return rendreChampTop(champ)
-            if (visibles[i - 1]?.groupe === champ.groupe) return null
-            return (
-              <fieldset key={champ.groupe} className="space-y-2 rounded-md border border-border p-2 sm:col-span-2">
-                <legend className="px-1 text-sm font-medium">{champ.groupe}</legend>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {visibles.filter((c) => c.groupe === champ.groupe).map(rendreChampTop)}
-                </div>
-              </fieldset>
-            )
-          })}
+          {blocs.map((b, k) => (b.section ? (
+            <div key={b.section} className="space-y-2 border-t border-border pt-2 sm:col-span-2">
+              <h3 className="text-sm font-semibold">{b.section}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{b.champs.map(rendreElement)}</div>
+            </div>
+          ) : <Fragment key={`bloc-${k}`}>{b.champs.map(rendreElement)}</Fragment>))}
         </div>
         {erreursHorsChamp.map(([k, msg]) => (
           <p key={k} role="alert" className="text-xs text-destructive">{String(msg)}</p>

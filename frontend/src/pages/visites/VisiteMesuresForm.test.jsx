@@ -90,7 +90,8 @@ describe('VisiteMesuresForm — VT10', () => {
       <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
     )
     expect(screen.getByLabelText('Type de couverture')).toHaveAttribute('role', 'combobox')
-    expect(screen.getByLabelText('État de la couverture')).toHaveAttribute('role', 'combobox')
+    // T11 (K8) — trois choix : boutons segmentés au doigt (plus une liste).
+    expect(screen.getByRole('group', { name: 'État de la couverture' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Type de couverture' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'État de la couverture' })).not.toBeInTheDocument()
   })
@@ -106,15 +107,19 @@ describe('VisiteMesuresForm — VT10', () => {
     }
   })
 
-  it('« État de la couverture » propose exactement Bon/Moyen/Mauvais', async () => {
+  it('« État de la couverture » propose exactement Bon/Moyen/Mauvais, en boutons ≥ 48 px', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
     const user = userEvent.setup()
     render(
       <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
     )
-    await user.click(screen.getByLabelText('État de la couverture'))
-    for (const libelle of ['Bon', 'Moyen', 'Mauvais']) {
-      expect(await screen.findByRole('option', { name: libelle })).toBeInTheDocument()
-    }
+    const groupe = screen.getByRole('group', { name: 'État de la couverture' })
+    expect(within(groupe).getAllByRole('button').map((b) => b.textContent)).toEqual(['Bon', 'Moyen', 'Mauvais'])
+    for (const b of within(groupe).getAllByRole('button')) expect(b.className).toMatch(/min-h-12/)
+    await user.click(within(groupe).getByRole('button', { name: 'Moyen' }))
+    expect(within(groupe).getByRole('button', { name: 'Moyen' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    expect(patchVisiteMesures.mock.calls.at(-1)[2].etat_couverture).toBe('moyen')
   })
 })
 
@@ -282,12 +287,19 @@ describe('VisiteMesuresForm — AVIS53 (valeur peu plausible)', () => {
     expect(screen.queryByText(/Valeur inhabituelle/)).not.toBeInTheDocument()
   })
 
-  it('champ numérique et case « Toit plat » : cible tactile ≥ 48 px (min-h-12)', () => {
+  it('champ numérique et « Toit plat » Oui / Non : cible tactile ≥ 48 px, unité à côté du champ, groupes titrés', () => {
     render(
-      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{ toit_plat: true }} onSaved={() => {}} />,
     )
-    expect(screen.getByLabelText(/Longueur de la zone utile/i).className).toMatch(/min-h-12/)
-    expect(screen.getByLabelText(/Toit plat/i).closest('label').className).toMatch(/min-h-12/)
+    const longueur = screen.getByLabelText('Longueur de la zone utile (m)')
+    expect(longueur.className).toMatch(/min-h-12/)
+    expect(longueur.parentElement).toHaveTextContent(/^m$/)
+    const toit = screen.getByRole('group', { name: 'Toit plat' })
+    expect(within(toit).getByRole('button', { name: 'Oui' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(toit).getByRole('button', { name: 'Non' }).className).toMatch(/min-h-12/)
+    for (const titre of ['Zone utile', 'Pente et orientation', 'Couverture']) {
+      expect(screen.getByRole('heading', { name: titre })).toBeInTheDocument()
+    }
   })
 })
 

@@ -495,7 +495,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     getVisite.mockResolvedValue({ data: { ...VISITE_INCOMPLETE, gabarit: 'toiture' } })
     withProviders()
     expect(await screen.findByRole('heading', { name: 'Client Démo' })).toBeInTheDocument()
-    expect(screen.getByText('Longueur de la zone utile (m)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Longueur de la zone utile (m)')).toBeInTheDocument()
   })
 
   it('AVIS53 (correction T3) — le formulaire affiche le libellé SERVI (checklist[].champs[].libelle)', async () => {
