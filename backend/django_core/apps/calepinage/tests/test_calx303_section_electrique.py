@@ -205,6 +205,51 @@ class RendreRapportAvecSchemaTest(unittest.TestCase):
         self.assertEqual(motif, MOTIF_SCHEMA_INDISPONIBLE)
 
 
+class MotifSansDessinDeuxRedactionsTest(unittest.TestCase):
+    """Lot 22 (reprise restes) — une cause de schéma non dessiné, deux
+    rédactions tirées d'UNE table (``sld.MOTIFS_SCHEMA_SANS_DESSIN``) : la
+    phrase de l'ÉCRAN porte la consigne d'atelier, celle des DOCUMENTS
+    (rapport d'étude, son PDF, pièce du dossier réglementaire) est un constat
+    sans consigne."""
+
+    def test_sans_chaine_le_document_constate_sans_consigne_d_ecran(self):
+        from apps.calepinage.services.rapport.electrique import motif_du_schema
+        from apps.calepinage.services.sld import (
+            MOTIF_SCHEMA_SANS_CHAINE, MOTIFS_SCHEMA_SANS_DESSIN,
+        )
+
+        cause = MOTIFS_SCHEMA_SANS_DESSIN['sans_chaine']
+        # L'écran garde sa phrase, consigne comprise (SchemaUnifilairePanel).
+        self.assertEqual(cause['ecran'], MOTIF_SCHEMA_SANS_CHAINE)
+        self.assertIn("ouvrez l'étape Électrique", MOTIF_SCHEMA_SANS_CHAINE)
+        motif = motif_du_schema({'svg': None, 'manquantes': [],
+                                 'bloquants': [MOTIF_SCHEMA_SANS_CHAINE]})
+        self.assertEqual(
+            motif, "Schéma unifilaire non établi : les chaînes ne sont pas "
+                   "encore calculées.")
+        self.assertEqual(motif, cause['document'])
+        for consigne in ('ouvrez', 'étape', 'Électrique'):
+            self.assertNotIn(consigne, motif)
+
+    def test_chaque_cause_a_ses_deux_redactions(self):
+        from apps.calepinage.services.rapport.electrique import motif_du_schema
+        from apps.calepinage.services.sld import (
+            MOTIF_SCHEMA_SANS_PANNEAU, MOTIFS_SCHEMA_SANS_DESSIN,
+        )
+
+        self.assertEqual(MOTIFS_SCHEMA_SANS_DESSIN['sans_panneau']['ecran'],
+                         MOTIF_SCHEMA_SANS_PANNEAU)
+        for code, cause in MOTIFS_SCHEMA_SANS_DESSIN.items():
+            with self.subTest(code):
+                self.assertEqual(set(cause), {'ecran', 'document'})
+                self.assertNotEqual(cause['ecran'], cause['document'])
+                self.assertNotIn('étape', cause['document'])
+                self.assertEqual(
+                    motif_du_schema({'svg': None, 'manquantes': [],
+                                     'bloquants': [cause['ecran']]}),
+                    cause['document'])
+
+
 # ── DB — prouve bloc_schema_unifilaire sur une fixture réelle ──────────────
 
 if BaseApiCalepinage is not None:
