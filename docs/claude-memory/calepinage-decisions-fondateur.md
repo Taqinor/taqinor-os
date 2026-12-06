@@ -132,3 +132,15 @@ Quinze réponses de Reda (questions interactives, seconde séance) :
 Deux choix pris par l'orchestrateur, à confirmer (non posés, purement techniques) :
 - D-ACAL-234 : le bloc de l'export DXF du plan de pose reste `MODULE_POSE` (le bloc `MODULE` reste celui du plan de câblage) ; le texte d'ACAL1721 est corrigé.
 - D-ACAL-235 : le « fini quand » d'ACAL2025 est réécrit : des lectures de `conception_retenue_du_devis` sont conservées volontairement.
+
+## 06/12/2026, troisième séance (D-ACAL-236 à 239)
+
+Source : `docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-c.md`, après les rapports `niveau15-deux-controles.md` et `niveau15-causes-deux-ecarts.md`.
+
+- D-ACAL-236 : le bloc des garanties du PDF imprime UNE LIGNE PAR OPTION d'onduleur, chacune avec la vraie durée lue sur la fiche de son onduleur ; rien d'inventé, rien de caché ; touche les devis déjà envoyés à leur prochaine régénération (D-ACAL-181). Écartée : ne rien afficher (état actuel). Tâche ACAL2063. Défaut établi (pas une décision) : un devis qui n'imprime qu'UNE option lit l'onduleur de l'option NON imprimée (`builder.py`, rétrécissement QF6) ; ne lire que l'option rendue.
+- D-ACAL-237 : sur un devis ACCEPTÉ l'en-tête lit la date sans « prix révisable au-delà » (le prix est convenu) ; un devis seulement envoyé garde la mention complète ; résidentiel et C&I, devis neufs et anciens. Écartées : aucune mention ; garder la mention complète. Tâche ACAL2064.
+- D-ACAL-238 : EXCEPTION limitée aux lots du calepinage L5 : la session L5 déploie elle-même après la fusion de chaque lot (`scripts/deploy-prod.ps1`, script d'`origin/main` à jour, un seul déploiement par lot, jamais la minuterie), sans attendre la lecture de la liste (qu'elle écrit quand même), puis un tour court en LECTURE SEULE sur l'ERP réel. Toute autre session s'arrête toujours à la fusion. Voir `deploy-manuel-1711.md`.
+- D-ACAL-239 : organisation en deux sessions (« Preuves » sur le poste, « Corrections » dans le cloud), bascule à la fusion du lot 22, APRÈS un essai de dix minutes qui vérifie que le cloud sait lancer les tests avec une base. Voir `agents-legers-economie-tokens.md`.
+- Niveau 15 : la bascule recommandée est la montée du NIVEAU SEUL (comme la migration 0165), sans recalcul d'étude, À PART et APRÈS ACAL2063 et ACAL2064, liste à blanc montrée au fondateur d'abord (ACAL2065). Les deux écarts vus au PDF (garantie, validité) ne viennent pas du niveau 15.
+
+Faits lus en production le 06/12/2026 (lecture seule) : les lots 12 à 20 et le niveau 15 (migration ventes 0165) SONT en production depuis le 05/12 à 23:24 UTC (le serveur sert `540c7c4e75`, fusion de la PR #1628) ; « rien n'est déployé depuis le lot 11 » était faux. Dernière signature électronique d'un devis : 24/11/2026, aucune depuis le 05/12 20:00 UTC, donc aucun devis signé entre `RETRAIT_COUPURES_LE` (23:00 UTC) et le déploiement (23:24 UTC) ; la constante n'est pas modifiée. Minuterie de déploiement automatique désactivée ; 12 conteneurs debout.
