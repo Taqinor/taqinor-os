@@ -17,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => {
 
 import calepinageApi from '../../../api/calepinageApi'
 import DecisionsElectriques from './DecisionsElectriques'
+import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
@@ -191,6 +192,11 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(await screen.findByLabelText(question)).toBeInTheDocument()
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(5, {})
     expect(screen.queryByText(/Coupure d’urgence DC/)).toBeNull()
+  })
+
+  it('refusParChamp écarte l’enveloppe `error` et ne rend jamais un objet', () => {
+    expect(refusParChamp({ a: ['x', 'y'], b: { imbrique: 1 }, error: { code: 'c', message: 'm' } }))
+      .toEqual({ a: 'x y' })
   })
 
   it('une lecture en panne le DIT', async () => {
