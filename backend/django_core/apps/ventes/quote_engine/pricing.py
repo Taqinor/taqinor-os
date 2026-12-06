@@ -30,7 +30,7 @@ from __future__ import annotations
 # second, plus bas de 25 %.
 from .productible import DEFAULT_PRODUCTIBLE as _PRODUCTIBLE_DEFAUT_CANONIQUE
 # D-ENF-ARRONDI-PDF (30/10/2026) — l'arrondi AFFICHÉ, moitié vers le haut (niveau 6).
-from .montants import arrondi_affichage
+from .montants import arrondi_affichage, entier_annuel
 
 # ── Utility tranche tables ─────────────────────────────────────────────────────
 # Tarifs TTC (MAD/kWh, TVA incluse) au 2026 — grille NATIONALE vérifiée (Q7).
@@ -1320,9 +1320,12 @@ def _lire_etude_horaire(bloc, puissance_kwc=None) -> dict | None:
             return None
 
     return {
-        "prod_kwh": round(prod),
-        "eco_sans": round(eco_sans),
-        "eco_avec": round(eco_avec),
+        # Lot 23 — ``entier_annuel`` = ``round()`` au pair (inchangé sur ces
+        # flottants) : LA fonction que la synchronisation et l'étude reprise
+        # partagent désormais avec ce bloc.
+        "prod_kwh": entier_annuel(prod),
+        "eco_sans": entier_annuel(eco_sans),
+        "eco_avec": entier_annuel(eco_avec),
         "autoconso_sans": auto_sans,
         "autoconso_avec": auto_avec,
         # COUV-HOR (fondateur, 29/09/2026) — la couverture DU MOTEUR : son

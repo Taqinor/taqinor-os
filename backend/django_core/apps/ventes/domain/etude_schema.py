@@ -537,13 +537,18 @@ def cles_etude_du_layout(mode_installation, resultat, layout=None):
         return dict.fromkeys(('production_annuelle', 'production_source', 'economies_annuelles'))
     resultat = resultat or {}
     cles = {}
+    # Lot 23 (economie-arrondi) — production ET économie passent par LA
+    # fonction du moteur (``round()`` au pair, celle du bloc horaire) :
+    # l'économie était TRONQUÉE (``int()`` : 17 340,6 → 17 340), le PDF
+    # imprimait 1 MAD de moins que l'écran.
+    from apps.ventes.quote_engine.montants import entier_annuel
     if resultat.get('annualKwh') is not None:
         # ACAL101 — ARRONDIE (jamais tronquée : 8843,66 → 8844) et MARQUÉE :
         # la provenance remplace l'égalité numérique devinée au rendu.
-        cles['production_annuelle'] = int(round(float(resultat['annualKwh'])))
+        cles['production_annuelle'] = entier_annuel(resultat['annualKwh'])
         cles['production_source'] = PRODUCTION_CALEPINAGE
     if resultat.get('savings') is not None:
-        cles['economies_annuelles'] = int(resultat['savings'])
+        cles['economies_annuelles'] = entier_annuel(resultat['savings'])
     return cles
 
 
