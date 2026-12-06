@@ -1405,6 +1405,45 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
   })
 
+  it('R52 (ACAL1726) — la carte Schéma choisie montre la première page du VRAI schéma (les octets de « Télécharger »), jamais le seul modèle de page', async () => {
+    servirPieceCablagePrete()
+    calepinageApi.calepinages.sldPdf.mockResolvedValue({ data: new Blob(['%PDF']) })
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByRole('button', { name: 'Schéma électrique' }))
+    const colonne = screen.getByTestId('cal-docs-colonne-apercu')
+    const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
+    expect(feuille.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
+    expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalledWith(1, OPTIONS_TELECHARGEMENT)
+    // la feuille suit les proportions de la vraie page (un PDF paysage n'est plus noyé dans un cadre portrait)
+    expect(feuille.className).toContain('cdoc-feuille-image')
+  })
+
+  it('R52 (ACAL1726) — schéma refusé à l’aperçu : le modèle de page reste, dit comme tel, jamais une feuille vide', async () => {
+    servirPieceCablagePrete()
+    calepinageApi.calepinages.sldPdf.mockRejectedValue(new Error('409'))
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByRole('button', { name: 'Schéma électrique' }))
+    await waitFor(() => expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalled())
+    const colonne = screen.getByTestId('cal-docs-colonne-apercu')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
+    expect(within(colonne).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
+  })
+
+  it('R52 (ACAL1726) — feuille à proportions réelles et cartes qui tiennent à la ligne de flottaison (structure de la feuille de style)', () => {
+    const css = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8').split(String.fromCharCode(13)).join('')
+    const bloc = (sel) => {
+      const debut = css.lastIndexOf(`${sel} {`)
+      return debut < 0 ? '' : css.slice(debut, css.indexOf('}', debut))
+    }
+    expect(bloc('.cdoc-feuille-image')).toMatch(/aspect-ratio: auto/)
+    expect(bloc('.cdoc-feuille-image > img')).toMatch(/height: auto/)
+    // la carte ne dépasse pas sa vignette (89 px) + ses marges : 109 px, et non 124, pour que la cinquième tienne
+    expect(bloc('.cdoc-carte')).toMatch(/min-height: 109px/)
+  })
+
   it('« Aperçu » de la colonne ouvre l’onglet AVANT la réponse, y pose le PDF puis révoque l’URL ; un refus ferme l’onglet et est dit sous la carte', async () => {
     servirPieceCablagePrete()
     const onglet = { location: { href: '' }, close: vi.fn(), opener: 'x' }
@@ -1414,6 +1453,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     const minuteurs = vi.spyOn(globalThis, 'setTimeout')
     let rendre
     calepinageApi.calepinages.sldPdf
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']) }) // R52 — la première page de l'aperçu de la colonne (choisir la carte la lit)
       .mockImplementationOnce(() => new Promise((resoudre) => { rendre = () => resoudre({ data: new Blob(['%PDF']) }) }))
       .mockRejectedValueOnce({ response: { status: 409, data: { onduleur: 'Le schéma unifilaire n’est pas exportable.' } } })
     const utilisateur = userEvent.setup()
