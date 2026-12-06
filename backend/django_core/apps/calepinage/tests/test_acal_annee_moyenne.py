@@ -394,6 +394,59 @@ class PeriodePartielleTest(SimpleTestCase):
         self.assertEqual(motif_range_comme_annuel(resultat), '')
         self.assertEqual(motif_range_comme_annuel(dict(self.douze)), '')
 
+    def test_relance_recalcule_un_resultat_range_comme_une_annee(self):
+        """Reprise lot 22 — l'empreinte d'un résultat rangé comme une année
+        sur 7 mois n'a pas bougé : la relance NON forcée doit pourtant le
+        recalculer (plus de « déjà calculé » perpétuel), sans monter
+        ``VERSION_SIMULATION`` ; recalculé, il dit sa période, les mois qui
+        manquent et le geste, et une nouvelle relance n'y change plus rien.
+        Douze mois : « déjà calculé » inchangé, aucune clé de période."""
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_servie)
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee)
+
+        version = service.VERSION_SIMULATION
+
+        def relancer(pivot, mois_max):
+            return simuler_calepinage(
+                pivot, client=_ClientRejoue(_reponse_fichier(mois_max)),
+                materiel=MATERIEL, reglages=_reglages(ANNEES[:1]),
+                enregistrer=True)
+
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        relancer(pivot, 7)
+        empreinte = pivot.resultat['simulation']['hash_entree']
+        # L'ancien rangement : la somme des 7 mois publiée comme une année.
+        pivot.resultat['production']['total'].update(
+            portee='annee_moyenne', p50_kwh=1000.0)
+        self.assertIn('il manque août à décembre',
+                      motif_range_comme_annuel(pivot.resultat))
+        self.assertFalse(empreinte_deja_calculee(pivot, empreinte))
+        servie = periode_servie(pivot.resultat, perimee=True,
+                                motif=motif_range_comme_annuel(pivot.resultat))
+        self.assertTrue(servie['perimee'])
+        self.assertIn('Retirer le fichier météo', servie['message'])
+
+        reponse = relancer(pivot, 7)
+        self.assertFalse(reponse.get('deja_calcule'))
+        total = pivot.resultat['production']['total']
+        self.assertEqual(total['portee'], 'periode_partielle')
+        servie = periode_servie(pivot.resultat)
+        self.assertFalse(servie['perimee'])
+        self.assertEqual(servie['manquants'], list(range(8, 13)))
+        self.assertIn('il manque août à décembre', servie['message'])
+        # Toujours 7 mois : la relance suivante est « déjà calculé ».
+        self.assertTrue(relancer(pivot, 7).get('deja_calcule'))
+        self.assertEqual(service.VERSION_SIMULATION, version)
+
+        douze = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        relancer(douze, 12)
+        self.assertTrue(empreinte_deja_calculee(
+            douze, douze.resultat['simulation']['hash_entree']))
+        self.assertTrue(relancer(douze, 12).get('deja_calcule'))
+        self.assertIsNone(periode_servie(douze.resultat))
+
 
 def _trois_ans(fabrique, **kwargs):
     series = [fabrique(annee=annee, **kwargs) for annee in ANNEES]

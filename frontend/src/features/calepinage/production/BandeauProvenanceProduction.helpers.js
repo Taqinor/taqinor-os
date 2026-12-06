@@ -24,6 +24,18 @@ export const SIMULATION_A_REFAIRE = 'Simulation à refaire : le toit ou un régl
     et exiger `simule === true` taisait la phrase dans le cas même qu'elle décrit. */
 export const simulationARefaire = (resultat) => resultat?.simulation_perimee === true
 
+/** Reprise lot 22 — la période d'un fichier météo DÉPOSÉ de moins de douze mois, servie par `GET resultat/`
+    (`periode_meteo`, absente sur douze mois) : `message` est LA phrase du serveur (mois manquants, geste), la même que
+    le refus du devis. `perimee` : le résultat rangé comme une année se recalcule à la relance. */
+export const periodeMeteo = (resultat) => (resultat?.periode_meteo?.message ? resultat.periode_meteo : null)
+
+/** La phrase d'une simulation à refaire : la VRAIE cause servie quand c'est la période du fichier météo (ni le toit ni
+    un réglage n'a changé), sinon {@link SIMULATION_A_REFAIRE}. */
+export const phraseSimulationARefaire = (resultat) => {
+  const periode = periodeMeteo(resultat)
+  return periode?.perimee ? periode.message : SIMULATION_A_REFAIRE
+}
+
 /** Résultat simulé mais incomplet : le P50 existe, le socle de pertes non. */
 export function estIncomplet(total) {
   return Boolean(total) && total.complete === false

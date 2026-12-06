@@ -788,6 +788,36 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
   })
 
+  // Reprise lot 22 — un résultat rangé comme une année sur un fichier météo court est périmé alors que ni le toit ni un
+  // réglage n'a changé : la ligne dit la VRAIE cause servie (`periode_meteo.message`), mot pour mot, et garde le lien.
+  it('reprise lot 22 — périmé pour un fichier météo court : la phrase servie, jamais « le toit ou un réglage »', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    const message = 'simulation périmée : ce résultat comptait comme une année les 7 mois (janvier à juillet) du fichier '
+      + 'météo déposé ; il manque août à décembre. Relancez la simulation.'
+    r.data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: true, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-simulation-a-refaire')
+    expect(ligne).toHaveTextContent(message)
+    expect(ligne).not.toHaveTextContent('le toit ou un réglage')
+    expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
+  })
+
+  // Reprise lot 22 (iii) — recalculé et toujours partiel : la ligne dit les mois manquants et le geste, SANS lien de
+  // relance (relancer sur le même fichier ne changerait rien).
+  it('reprise lot 22 — frais sur un fichier météo court : la phrase servie, aucun lien de relance', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = null
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    r.data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-periode-meteo')
+    expect(ligne).toHaveTextContent(message)
+    expect(within(ligne).queryByRole('link')).toBeNull()
+    expect(screen.queryByTestId('cal-simulation-a-refaire')).toBeNull()
+  })
+
   it('calepinage enregistré ⇒ rien', async () => {
     simule()
     rendreAvec(pose)

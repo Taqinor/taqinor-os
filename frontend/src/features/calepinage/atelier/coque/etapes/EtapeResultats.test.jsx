@@ -524,6 +524,22 @@ describe('Étape Résultats — pertes nommées en clair', () => {
 })
 
 describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet)', () => {
+  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo de 7 mois n'est pas un plafond : la carte dit la phrase
+  // SERVIE (`periode_meteo.message`, la même que le devis), jamais « au plus » ni « C'est un plafond ».
+  it('reprise lot 22 — fichier météo de 7 mois : la phrase servie au lieu de la carte « au plus »', async () => {
+    const data = COMPLET()
+    Object.assign(data.production.total, {
+      p50_kwh: null, complete: false, portee: 'periode_partielle', mois_couverts: [1, 2, 3, 4, 5, 6, 7],
+    })
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    servir(data)
+    rendre()
+    expect(await screen.findByTestId('cal-periode-meteo-resultat')).toHaveTextContent(message)
+    expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
+    expect(screen.queryByTestId('acal700-plafond')).toBeNull()
+  })
+
   it('ACAL1708 — « Voir les valeurs » ouvre la page Démarrage rapide, pas la page des réglages', async () => {
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
