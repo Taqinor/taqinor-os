@@ -54,3 +54,20 @@ Aucun fichier de référence (golden, `contract_samples`) ne porte ces phrases :
 `serie_horaire.t_cell_c` et les noms « gi_w_m2 », « mode_meteo » n'y figurent dans aucun motif
 (`calepinage_simulation.json` ne porte que `motif_pr_corrige_temperature` vide ou « Aucune simulation lancée… », inchangés).
 Seuls des tests portaient l'ancien texte ; ils sont mis à jour dans le même commit.
+
+## Job 4 — `services/layout.py` : le jeton absent et la zone absente
+
+Lecteur de la phrase : l'ÉCRAN (corps de refus 400 d'une écriture par section ou d'une cote de relevé, `services/releve.py`
+relit la même constante) et le client d'API. La clé reste le `champ` du refus (`base_empreinte`, `zone_id`).
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_releve.json` (`/refus_jeton_manquant_400/base_empreinte`)
+
+- Avant : « Jeton manquant : envoyez base_empreinte, l'empreinte du document ouvert. »
+- Après : « Il manque l'empreinte du document ouvert : rechargez le calepinage, puis recommencez. »
+- Preuve code : `MESSAGE_JETON_MANQUANT` lu par l'AST de `services/layout.py` (hors Django) est égal caractère pour caractère à
+  la chaîne écrite ET à `views/calepinages.py::JETON_MANQUANT` (assertion de `edit_releve.py`). Diff : 1 ligne, texte seul.
+- « Zone manquante : zone_id est obligatoire. » devient « Zone manquante : indiquez la zone à modifier. »
+  (`MESSAGE_ZONE_MANQUANTE`) : aucun fichier de référence ne la porte.
+- LIMITE : `views/calepinages.py` (interdit à cette voie) garde SA copie littérale de la phrase ; le test
+  `test_lot22_jeton_manquant.py` impose l'égalité. Pour n'avoir qu'UNE constante, la vue doit faire
+  `JETON_MANQUANT = MESSAGE_JETON_MANQUANT` (elle importe déjà `..services.layout`).

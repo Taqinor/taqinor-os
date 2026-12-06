@@ -478,9 +478,14 @@ class DocumentModifie(ValueError):
 MESSAGE_JETON_VERSION_MANQUANT = ("Jeton de version manquant : rechargez la "
                                   "conception avant d'enregistrer.")
 
-#: ACAL22 / ACON2 — LE message d'un jeton d'écriture absent (section, cote).
-MESSAGE_JETON_MANQUANT = ("Jeton manquant : envoyez base_empreinte, "
-                          "l'empreinte du document ouvert.")
+#: ACAL22 / ACON2 — LE message d'un jeton d'écriture absent (section, cote). LOT22 : dit en
+#: mots, sans nom de clé — la MÊME phrase que ``views/calepinages.py::JETON_MANQUANT`` (la
+#: clé ``base_empreinte`` reste le ``champ`` du corps de refus, que lit un client d'API).
+MESSAGE_JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
+                          "calepinage, puis recommencez.")
+
+#: LOT22 — la zone à modifier n'est pas désignée (la clé ``zone_id`` reste le ``champ``).
+MESSAGE_ZONE_MANQUANTE = "Zone manquante : indiquez la zone à modifier."
 
 #: ACAL22 — les SEULES clés racine qu'une écriture par section remplace.
 CLES_SECTION_RACINE = ('horizonProfile', 'poseSurfaces', 'underlay',
@@ -561,8 +566,7 @@ def enregistrer_section(calepinage, cle, valeur, *, base_empreinte,
                 + " (seuls " + ', '.join(CHAMPS_SECTION_ZONE)
                 + " s'écrivent par section).", champ='champs')
         if zone_id in (None, ''):
-            raise LayoutRefuse("Zone manquante : zone_id est obligatoire.",
-                               champ='zone_id')
+            raise LayoutRefuse(MESSAGE_ZONE_MANQUANTE, champ='zone_id')
 
     with transaction.atomic():
         stocke = _relire_sous_verrou(calepinage, base_empreinte)
