@@ -1116,18 +1116,43 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
   })
 
   describe('ACAL-R60 O5 — « Ce qui est déjà sûr » dit les panneaux posés qui ne sont dans aucune chaîne', () => {
-    /* 16 panneaux posés, 12 dans une chaîne (la table SERVIE `electrique.affectation`) : 16 − 12 = 4, rien d'inventé. */
+    /* La table SERVIE `electrique.affectation` a UNE ligne par panneau posé (`chaines.py::affectation`) : les
+       `raccordes` premiers portent une chaîne, les autres `chaine: null`. 16 posés, 12 raccordés : 4 lignes nulles. */
     const avecPoses = (poses, raccordes) => {
       const servi = incomplet()
       servi.pose = { ...servi.pose, total_modules: poses }
       servi.electrique = {
         ...servi.electrique,
-        affectation: Array.from({ length: raccordes }, (_, i) => ({
-          module: `z1#${i + 1}`, pan: 'PAN-A', chaine: i < raccordes / 2 ? 1 : 2, onduleur: 1, mppt: 1, source: 'automatique',
+        affectation: Array.from({ length: poses }, (_, i) => ({
+          module: `z1#${i + 1}`,
+          pan: 'PAN-A',
+          chaine: i < raccordes ? (i < raccordes / 2 ? 1 : 2) : null,
+          onduleur: i < raccordes ? 1 : null,
+          mppt: i < raccordes ? 1 : null,
+          source: 'automatique',
         })),
       }
       return servi
     }
+
+    it('micro-onduleurs seuls (aucune chaîne par nature, toute la table à `chaine: null`) : aucune phrase', async () => {
+      // Jumeau serveur : `chaines.py::bloc_electrique` ne dit rien quand TOUS les panneaux sont hors chaîne.
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(18, 0) })
+      rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      expect(screen.queryByText(/raccordés? à aucune chaîne/)).toBeNull()
+    })
+
+    it('le compte est celui de la table servie, jamais `posés − raccordés` d’un autre total', async () => {
+      // 16 posés annoncés mais une table de 14 lignes dont 12 raccordées : la table dit 2, pas 4.
+      const servi = avecPoses(14, 12)
+      servi.pose = { ...servi.pose, total_modules: 16 }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      const alerte = await screen.findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('2 panneaux posés ne sont raccordés à aucune chaîne')
+    })
 
     it('16 posés, 12 raccordés : « 4 panneaux posés ne sont raccordés à aucune chaîne », avec le geste vers l’étape Électrique', async () => {
       calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 12) })
@@ -1151,7 +1176,16 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
       await screen.findByTestId('acal700-sur')
       expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
       cleanup()
-      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 0) })
+      const sansTable = avecPoses(16, 0)
+      sansTable.electrique = { ...sansTable.electrique, affectation: [] }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: sansTable })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      cleanup()
+      const tableAbsente = avecPoses(16, 0)
+      delete tableAbsente.electrique.affectation
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: tableAbsente })
       rendreAvecParcours({ etapes: [], manque: [] })
       await screen.findByTestId('acal700-sur')
       expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
