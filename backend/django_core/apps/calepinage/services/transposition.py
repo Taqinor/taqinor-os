@@ -27,6 +27,16 @@ CHAMP_MODELE = 'parametres.simulation.modele_transposition'
 CHAMP_ALBEDO = 'parametres.simulation.albedo_mensuel'
 CHAMP_DECALAGE = 'meteo.heure.decalage_minutes'
 
+
+def _libelle_ecran(cle):
+    """Le libellé que l'écran des réglages de simulation donne à ``cle`` (``parametres_cles``, la même
+    source que la ``<legend>`` de ``ReglagesSimulation.jsx``) : un refus nomme le réglage par ce libellé,
+    jamais par son chemin technique, qui reste le ``champ`` du corps de refus."""
+    from .parametres_cles import CLES_SIMULATION
+
+    return next(ligne[1] for ligne in CLES_SIMULATION if ligne[0] == cle)
+
+
 #: Le jeu de coefficients Perez de ``pvlib`` (son défaut), NOMMÉ au résultat.
 JEU_PEREZ = 'allsitescomposite1990'
 
@@ -46,8 +56,9 @@ def _modele(contexte):
     modele = str(saisie.get('valeur') or '').strip().lower()
     if modele not in MODELES_TRANSPOSITION:
         raise EntreeInvalide(
-            f'Aucun modèle de transposition saisi avec sa source '
-            f'(« {CHAMP_MODELE} » : isotropic, haydavies ou perez) : la série '
+            "Aucun modèle de transposition n'est choisi : renseignez "
+            f"« {_libelle_ecran('modele_transposition')} » (Isotrope, Hay-Davies "
+            'ou Perez) avec sa source, dans les réglages de simulation. La série '
             "horizontale déposée ne se transpose pas vers le plan d'un pan "
             "sans un modèle choisi par la société, et aucun n'est choisi à "
             'sa place.', champ=CHAMP_MODELE)
@@ -61,11 +72,17 @@ def _albedos(contexte):
     saisie = _etapes.reglage(contexte, 'albedo_mensuel')
     valeurs, _mode, motif = _albedos_mensuels(contexte)
     if not saisie or motif or any(v is None for v, _s in valeurs):
+        from .etapes.bifacial import CLE_ALBEDO
+
+        libelle = _libelle_ecran('albedo_mensuel')
+        # Le motif de l'étape bifaciale cite encore la clé : on la remplace ici par le libellé de l'écran.
+        detail = '' if not saisie else motif.replace(f'simulation.{CLE_ALBEDO}', libelle)
         raise EntreeInvalide(
-            f'Aucun albédo mensuel saisi avec sa source (« {CHAMP_ALBEDO} ») : '
-            "la composante réfléchie par le sol ne se calcule pas sans lui, et "
+            "Aucun albédo mensuel n'est saisi avec sa source : renseignez "
+            f"« {libelle} » dans les réglages de simulation. "
+            "La composante réfléchie par le sol ne se calcule pas sans lui, et "
             "l'albédo 0,25 que pvlib prend par défaut n'est jamais repris. "
-            f'{motif}'.strip(), champ=CHAMP_ALBEDO)
+            f'{detail}'.strip(), champ=CHAMP_ALBEDO)
     return [float(v) for v, _s in valeurs], saisie.get('source')
 
 
@@ -73,11 +90,13 @@ def _decalage_minutes(serie):
     heure = ((serie.get('meteo') or {}).get('heure') or {})
     decalages = list(heure.get('decalage_minutes') or [])
     if len(decalages) != 1:
+        declares = ' ; '.join(f'{valeur} min' for valeur in decalages) or 'aucun'
         raise EntreeInvalide(
-            f'La série horizontale porte {len(decalages)} décalages horaires '
-            f'(« {CHAMP_DECALAGE} » : {decalages}) : la position du soleil se '
-            "calcule sur UN décalage, et choisir l'heure d'été ou d'hiver à la "
-            'place du fichier décalerait le soleil en silence.',
+            f"La série météo horizontale déclare {len(decalages)} décalages "
+            f"horaires par rapport à l'heure UTC ({declares}) : la position du "
+            "soleil se calcule sur UN décalage, et choisir l'heure d'été ou "
+            "d'hiver à la place du fichier décalerait le soleil en silence. "
+            'Corrigez le décalage horaire du fichier météo.',
             champ=CHAMP_DECALAGE)
     return int(decalages[0])
 
@@ -197,8 +216,9 @@ def transposer_serie_horizontale(serie, plan, contexte):
                   .get('valeur') or '').strip().lower()
         if nom not in _decomp.MODELES_DECOMPOSITION:
             raise EntreeInvalide(
-                f'Aucun modèle de décomposition saisi avec sa source (« '
-                f'{_decomp.CHAMP_MODELE} » : erbs ou disc) : le fichier ne '
+                "Aucun modèle de décomposition n'est choisi : renseignez "
+                f"« {_libelle_ecran('modele_decomposition')} » (Erbs ou DISC) "
+                'avec sa source, dans les réglages de simulation. Le fichier ne '
                 "porte que le global horizontal, et aucun modèle n'est choisi "
                 'à la place de la société.', champ=_decomp.CHAMP_MODELE)
         dni, dhi = _decomp.deduire_direct_diffus(
