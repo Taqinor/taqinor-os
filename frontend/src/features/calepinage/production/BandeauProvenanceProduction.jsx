@@ -109,7 +109,9 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       )}
       <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
       <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
-        kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
+        kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+        motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
+        nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
     </p>
   )
 }
@@ -147,7 +149,7 @@ function phraseDuDevis(conception, devisLie) {
   return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null }) {
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -164,10 +166,20 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // que le chiffre est celui de « cette pose » — la ligne nomme la conception et SA taille, comme à une autre taille.
   const poseInconnue = typeof kwcConception === 'number' && typeof kwcPose !== 'number'
   if (poseInconnue || tailleDifferente(kwcConception, kwcPose)) {
+    // R77 (ACAL995) — pas d'écart à une autre taille, mais le serveur dit POURQUOI (`ecart_devis_motif`, ex. « devis à
+    // resynchroniser ») : la ligne le reprend mot pour mot, devis nommé (comme `EtapeResultats::DevisSansEcart`), jamais un chiffre.
+    const motif = typeof motifEcart === 'string' ? motifEcart : ''
     return (
-      <span className="block" data-testid="acal995-devis-annonce">
-        {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
-      </span>
+      <>
+        <span className="block" data-testid="acal995-devis-annonce">
+          {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
+        </span>
+        {motif && (
+          <span className="block" data-testid="acal995-ecart-motif">
+            {nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motif}` : `Devis lié : ${motif}`}
+          </span>
+        )}
+      </>
     )
   }
   const ecart = typeof p50 === 'number' ? ((p50 - prod.valeur) / prod.valeur) * 100 : null
