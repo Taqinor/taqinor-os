@@ -1726,6 +1726,27 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
                          ('', MESSAGE_SIMULATION_EN_COURS))
 
+    def test_niveau_15_l_heure_du_calcul_ne_ment_pas(self):
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        job, recalcul = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        rangee = dict(self.calepinage.resultat[CLE_SIMULATION])
+        # Recalculée par CE job : son heure et sa durée.
+        self.assertFalse(recalcul['resultat']['deja_calcule'])
+        self.assertEqual((recalcul['resultat']['calcule_le'], recalcul['resultat']['duree_s']),
+                         (rangee['calcule_le'], rangee.get('duree_s')))
+        # Second clic, rien à refaire : l'heure du calcul EXISTANT, aucune durée inventée.
+        job, rien = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['calcule_le'], rangee['calcule_le'])
+        self.assertTrue(rien['resultat']['deja_calcule'])  # rouge avant le correctif : False écrit en dur
+        self.assertEqual(rien['resultat']['calcule_le'], rangee['calcule_le'])
+        self.assertIsNone(rien['resultat']['duree_s'])
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de

@@ -456,6 +456,13 @@ MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'est pas à jour après le 
                           "la simulation affichée reste celle d'avant.")
 
 
+def _entete_de_simulation(calepinage, cle):
+    """L'entête rangée de la simulation (``{hash_entree, calcule_le, duree_s…}``), ``{}`` sans."""
+    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    entete = resultat.get(cle)
+    return dict(entete) if isinstance(entete, dict) else {}
+
+
 def _premier_manquant(manquants):
     """``(champ, motif)`` du premier manque de la pose (liste de ``{champ, motif}``)."""
     premier = manquants[0] if isinstance(manquants[0], dict) else {}
@@ -532,6 +539,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         _publier_echec(job, calepinage, '', motif_livraison)
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
+    entete_avant = _entete_de_simulation(calepinage, CLE_SIMULATION)
     try:
         # Lot 22 (simulation 534) — comme son jumeau ``receivers.executer_relance`` : la tâche
         # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
@@ -559,16 +567,21 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
         return {'statut': 'failed', 'motif': motif}
     calepinage.refresh_from_db(fields=['resultat'])
-    entete = (calepinage.resultat or {}).get(CLE_SIMULATION) if isinstance(calepinage.resultat, dict) else None
-    entete = entete if isinstance(entete, dict) else {}
+    entete = _entete_de_simulation(calepinage, CLE_SIMULATION)
     echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete)
     if echec_de_la_pose is not None:
         champ, motif = echec_de_la_pose
         _publier_echec(job, calepinage, champ, motif)
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
-    resume = {'calepinage': calepinage.pk, 'variante': None, 'nature': nature, 'deja_calcule': False,
+    # Lot 22 (simulation 534) — l'heure ne ment pas : rien de recalculé ⇒ ``deja_calcule`` et
+    # l'heure du calcul EXISTANT (sans durée, aucun calcul n'a eu lieu) ; recalculé ⇒ son heure
+    # et sa durée. Même contrat que ``simuler_calepinage`` sur une entrée inchangée.
+    recalcule = bool(entete.get('hash_entree')) and (
+        (entete.get('hash_entree'), entete.get('calcule_le'))
+        != (entete_avant.get('hash_entree'), entete_avant.get('calcule_le')))
+    resume = {'calepinage': calepinage.pk, 'variante': None, 'nature': nature, 'deja_calcule': not recalcule,
               'hash_entree': entete.get('hash_entree'), 'calcule_le': entete.get('calcule_le'),
-              'duree_s': entete.get('duree_s')}
+              'duree_s': entete.get('duree_s') if recalcule else None}
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk), 'statut': 'done', 'motif': '',
                             'resultat': resume}],
               'resultat': resume}
