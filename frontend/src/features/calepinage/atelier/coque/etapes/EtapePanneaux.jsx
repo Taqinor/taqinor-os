@@ -346,6 +346,11 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
     .filter(Boolean).join(' · ') : ''
+  // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
+  const motifMaxSansChiffre = ligneMax ? null
+    : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
+      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0))) ? 'Aucun panneau ne tient sur ce toit avec les réglages actuels.'
+        : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme
   // d'ordinaire la cause dans `refus` : taille souhaitée, C&I…) : à défaut de cause servie, la phrase dit ce qui est vrai.
@@ -419,6 +424,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
         disabled={lectureSeule || !besoin} onClick={() => { aLaMain.current = true; if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {!factureChoisie && !max && figures.panneaux > 0 && (
         <p className="cal-pan-note" data-zone="pose-actuelle">

@@ -722,6 +722,32 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
     expect(screen.getByTestId('client-voir-3d')).toHaveTextContent('La vue 3D se prépare…')
   })
 
+  // R82 O6 — au téléphone, pendant l'attente de la 3D le pied d'actions flottait au milieu de l'écran (sous la scène de 464 px,
+  // la feuille vide ne prenant que sa hauteur) puis sautait de 256 px quand les chiffres arrivaient. La feuille prend
+  // maintenant TOUT le reste de la colonne : le pied est au bas de l'écran dès l'attente, avec ou sans chiffres.
+  it('R82 O6 — au téléphone, la feuille remplit la colonne : le pied reste en bas, il ne saute pas à l’arrivée des chiffres', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      rendre()
+      const corps = await waitFor(() => {
+        const c = document.querySelector('.cal-tel > .cal-client-corps')
+        expect(c).not.toBeNull()
+        return c
+      })
+      const tel = corps.parentElement
+      expect(getComputedStyle(tel).display).toBe('flex')
+      expect(getComputedStyle(tel).flexDirection).toBe('column')
+      expect(getComputedStyle(corps).flexGrow).toBe('1')
+      expect(corps.nextElementSibling).toHaveClass('cal-tel-pied')
+    } finally {
+      style.remove()
+    }
+  })
+
   it('sans WebGL (aucune 3D à attendre) : le plan dessus du toit enregistré, pas la silhouette', async () => {
     rendre({ webgl: false })
     expect(await screen.findByTestId('client-plan')).toBeInTheDocument()
