@@ -326,10 +326,24 @@ describe('CALX124 — l’ombre portée de l’ombrière apparaît dans la scèn
       ORIGINE_SCENE,
       false,
     );
-    expect(rendu.maillages).toHaveLength(2);
-    expect(rendu.maillages.every((m) => m.castShadow)).toBe(true);
+    const tables = rendu.maillages.filter((m) => m.name.includes('-table-'));
+    expect(tables).toHaveLength(2);
+    expect(tables.every((m) => m.castShadow)).toBe(true);
     // Le compte de modules reste celui du moteur, jamais recompté.
     expect(rendu.placement!.modules).toBe(24);
+  });
+
+  it('ACAL1412 — un champ au sol enregistré reste DESSINÉ sur la carte, même sans plan du moteur', () => {
+    const v = creerChampSol({ id: 'sol-1', vertices: rectangle(40, 30), inclinaisonDeg: 20 });
+    if (!v.ok) throw new Error('la saisie aurait dû être acceptée');
+    for (const surface of [v.surface, { ...v.surface, engine: PLAN_MOTEUR }]) {
+      const contour = construireChampSolPose(surface, ORIGINE_SCENE, false).maillages.filter((m) =>
+        m.name.endsWith('-contour'),
+      );
+      expect(contour).toHaveLength(1);
+      expect(contour[0].visible).toBe(true);
+      expect(contour[0].castShadow).toBe(false);
+    }
   });
 
   it('aucune surface tracée ⇒ AUCUN maillage : la scène reste celle d’aujourd’hui', () => {
