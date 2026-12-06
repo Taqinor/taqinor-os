@@ -231,6 +231,8 @@ export function Suppose({ suppose, calepinageId = null }) {
             {TITRES_SUPPOSE[repli.code] && (
               <span className="block font-medium text-foreground" data-testid="acal980-titre">
                 {TITRES_SUPPOSE[repli.code]}
+                {/* Réponse n° 7 — aucune longueur servie ⇒ « à confirmer », sans chiffre (jamais un « 16 » inventé). */}
+                {repli.code === 'longueur_chaine_dossier' && repli.valeur == null && ' à confirmer'}
                 {repli.code === 'longueur_chaine_dossier' && <Pourquoi cle="production.longueur_chaine" />}
               </span>
             )}
