@@ -89,6 +89,20 @@ describe('ACAL2002 — « Générer le devis » est le bouton doré v2 quand il 
   })
 })
 
+/* R52 (ACAL866 b) — « Voir le devis » est le bouton PRINCIPAL de la carte quand le devis vient d'être créé : le bouton
+   doré v2 déjà utilisé par ce module (`cal-bouton-or`), plus une pastille beige pâle. */
+describe('R52 (ACAL866) — « Voir le devis » est le bouton principal de la carte', () => {
+  it('le lien porte le bouton doré v2, « Revenir à la conception » reste secondaire', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 42, reference: 'DEV-2609-0042' } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const voir = await screen.findByTestId('cal-devis-ouvrir')
+    expect(voir).toHaveClass('cal-bouton-or')
+    expect(voir.className).not.toMatch(/brass-500\/20/)
+    expect(screen.getByTestId('cal-devis-revenir')).not.toHaveClass('cal-bouton-or')
+  })
+})
+
 /* Demande croisée de la lane Documents (24/11) — à l'étape Documents (action de l'étape) les surfaces chiffrées tiennent sur
    UNE ligne qui se déplie (la liste des contrôles ne défile plus dans la carte), et la flèche du bouton doré est un
    pictogramme passé par `fleche`, plus un `::after` de feuille. Ailleurs (Expert) : la forme dépliée d'avant. */

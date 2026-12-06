@@ -30,7 +30,7 @@ export default function CarteDevisCree({
         <Link
           to={`/ventes/devis?devis=${devisId}`}
           data-testid="cal-devis-ouvrir"
-          className="inline-flex min-h-11 items-center bg-brass-500/20 px-4 text-sm font-bold text-primary-text"
+          className="cal-bouton-or inline-flex min-h-11 items-center px-4 text-sm font-bold no-underline"
         >
           Voir le devis
         </Link>
