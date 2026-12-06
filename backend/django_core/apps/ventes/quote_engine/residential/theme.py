@@ -440,10 +440,27 @@ def _annees_onduleur(lignes, est_onduleur):
     return valeurs.pop() if len(valeurs) == 1 else None
 
 
+def _lignes_option_rendue(d):
+    """Lot 22 (défaut établi le 06/12/2026, rétrécissement QF6 du builder) —
+    les lignes de la SEULE option qu'imprime un document à une option : celle
+    que le builder garde servable (``avec_ok`` / ``sans_ok``), comme le jumeau
+    legacy ``generate_devis_premium._lignes_option_rendue``. Les deux options
+    servables (artefact « deux onduleurs », paniers identiques) ou aucune :
+    ``[]``, l'appelant garde la composition entière."""
+    avec, sans = bool(d.get("avec_ok")), bool(d.get("sans_ok"))
+    if avec == sans:
+        return []
+    return [r for r in (d.get("avec_items" if avec else "sans_items") or []) if isinstance(r, dict)]
+
+
 def _lignes_onduleur(d, rows, est_onduleur):
     """CE2E4 — la garantie onduleur de CHAQUE option (une ligne par option
     quand elles diffèrent, l'option inconnue omise) ; document à une option :
-    la composition de la bande (``_composition_rows``), jamais une autre source."""
+    les lignes de l'option RENDUE (:func:`_lignes_option_rendue`, lot 22),
+    jamais l'onduleur de l'option que le document n'imprime pas ; repli, la
+    composition de la bande (``_composition_rows``). Un devis signé
+    électroniquement avant le retrait (``garantie_onduleur_union``, posé par le
+    builder) garde la lecture de l'union qu'il a signée (D-ACAL-194)."""
     if d.get("deux_options", True):
         options = [d.get(c) or [] for c in ("sans_items", "avec_items")]
         if all(any(isinstance(r, dict) and est_onduleur(r) for r in o) for o in options):
@@ -452,6 +469,8 @@ def _lignes_onduleur(d, rows, est_onduleur):
                 return [(str(ans[0]), "ans", "Onduleur", "garantie fabricant")]
             return [(str(n), "ans", "Onduleur (option %d)" % (i + 1), "garantie fabricant")
                     for i, n in enumerate(ans) if n is not None]
+    elif not d.get("garantie_onduleur_union"):
+        rows = _lignes_option_rendue(d) or rows
     n = _annees_onduleur(rows, est_onduleur)
     return [] if n is None else [(str(n), "ans", "Onduleur", "garantie fabricant")]
 

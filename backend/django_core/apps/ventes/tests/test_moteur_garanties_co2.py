@@ -118,6 +118,33 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         html = render.build_html(renderer._augment(base))
         self.assertIn("8 ans</b> — Onduleur", html)
 
+    @staticmethod
+    def _mono_avec_batterie(**drapeaux):
+        """Lot 22 (défaut QF6) — devis à deux options (onduleur réseau 10 ans,
+        hybride 5 ans) rétréci par le builder à la seule option « avec
+        batterie » : ``sans_items`` garde le panier non imprimé."""
+        base = F.donnees_residentiel()
+        pan = _ligne("Panneau X 585W", quantite=8, taux_tva=10)
+        ond = _ligne("Onduleur réseau 10kW", garantie_mois=120)
+        ond_h = _ligne("Onduleur hybride 5kW", garantie_mois=60)
+        bat = _ligne("Batterie Lithium 5 kWh")
+        base["sans_items"] = [pan, ond, _TABLEAU, _STRUCT, _INSTALL]
+        base["avec_items"] = [pan, ond_h, bat, _TABLEAU, _STRUCT, _INSTALL]
+        base.update(scenario="Avec batterie", deux_options=False,
+                    sans_ok=False, avec_ok=True, **drapeaux)
+        return render.build_html(renderer._augment(base))
+
+    def test_document_mono_lit_la_garantie_de_l_onduleur_rendu(self):
+        # Lot 22 : jamais l'onduleur de l'option que le document n'imprime pas.
+        html = self._mono_avec_batterie()
+        self.assertIn("5 ans</b> — Onduleur", html)
+        self.assertNotIn("10 ans</b> — Onduleur", html)
+
+    def test_document_mono_signe_avant_le_retrait_garde_son_rendu(self):
+        # D-ACAL-194 : signé électroniquement avant le retrait, l'union lue.
+        html = self._mono_avec_batterie(garantie_onduleur_union=True)
+        self.assertNotIn("— Onduleur", html)
+
     def test_panneau_sans_aucune_donnee_omet_carte_et_entree_performance(self):
         base = F.donnees_residentiel()
         pan = _ligne("Panneau X 585W", quantite=8, prix_unit_ht=1200,
