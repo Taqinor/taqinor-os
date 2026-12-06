@@ -337,18 +337,18 @@ export default function CameraCapture({
     <div
       data-testid={pleinEcran ? 'camera-plein-ecran' : undefined}
       className={pleinEcran
-        ? `fixed inset-0 z-[var(--z-modal)] flex flex-col gap-2 bg-black p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
+        ? `fixed inset-0 z-[var(--z-modal)] flex flex-col bg-black pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
         : `flex flex-col gap-2 ${className}`}
     >
       <div className={pleinEcran
-        ? 'relative min-h-0 flex-1 overflow-hidden rounded-xl bg-black'
+        ? 'relative min-h-0 flex-1 overflow-hidden bg-black'
         : 'relative overflow-hidden rounded-xl border border-border bg-black'}>
         {preview ? (
           <img src={preview} alt="Aperçu de la photo"
             className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-contain'} />
         ) : (
           <video ref={videoRef} playsInline muted
-            className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-cover'} />
+            className={pleinEcran ? 'h-full w-full object-cover' : 'aspect-video w-full object-cover'} />
         )}
         {/* T12 (K8 paire 3) — repère de cadrage : la grille des tiers sur le flux, jamais sur l'aperçu. */}
         {pleinEcran && !preview && (
@@ -363,7 +363,7 @@ export default function CameraCapture({
             (blanc sur noir à 85 % : contraste ≥ 7:1 même sur fond blanc). */}
         {cadrage && !preview && (
           <p data-testid="camera-cadrage"
-            className={`absolute rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white ${pleinEcran ? 'left-2 right-28 top-1' : 'inset-x-2 bottom-2'}`}>
+            className={`absolute rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white ${pleinEcran ? 'left-2 right-28 top-1 line-clamp-3' : 'inset-x-2 bottom-2'}`}>
             <span className="sr-only">Exemple de cadrage : </span>{cadrage}
           </p>
         )}
@@ -392,7 +392,7 @@ export default function CameraCapture({
       )}
 
       {error ? (
-        <div className="flex flex-col gap-2">
+        <div className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}>
           <div role="alert"
             className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-[12px] text-destructive">
             <span>{ERR[error] || 'Caméra indisponible.'}</span>
@@ -403,7 +403,7 @@ export default function CameraCapture({
           <FileFallback onFiles={fromFiles} multiple={multiple} />
         </div>
       ) : preview ? (
-        <div className="flex flex-col gap-2">
+        <div className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}>
           {/* AVPH1 — contrôle local : propose « Reprendre », ne bloque jamais. */}
           {avertissement && (
             <p role="status" data-testid="camera-qualite"
@@ -439,7 +439,7 @@ export default function CameraCapture({
         // T11 (K8, CompanyCam) — photo gardée : UNE action principale pleine
         // largeur vers l'emplacement suivant ; reprendre ici reste secondaire.
         <div
-          className="flex flex-col gap-2"
+          className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}
           // La confirmation et l'action « Suivante » sont amenées à l'écran : sous
           // le viseur, elles restaient sous le bas du téléphone après le déclencheur.
           ref={amenerALEcran}
@@ -456,6 +456,28 @@ export default function CameraCapture({
           <Button className="min-h-12 w-full" variant="outline" disabled={!active} onClick={snap}>
             <Camera className="size-4" aria-hidden="true" /> Encore une photo ici
           </Button>
+        </div>
+      ) : pleinEcran ? (
+        // T13 (K8 paire 3, CompanyCam) — barre de prise : dernière photo à gauche,
+        // déclencheur rond au centre, rien d'autre. Le flux garde tout le reste de l'écran.
+        <div className="grid grid-cols-3 items-center px-4 pt-3" data-testid="camera-barre">
+          <div className="flex items-center gap-2 text-sm font-medium text-white">
+            {shots.length > 0 && (
+              <>
+                <img src={shots[shots.length - 1].url} alt="" aria-hidden="true"
+                  className="size-12 rounded-md border border-white/60 object-cover" />
+                <span>{shots.length}</span>
+              </>
+            )}
+          </div>
+          <button
+            type="button" disabled={!active} onClick={snap}
+            aria-label={multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
+            className="mx-auto flex size-[76px] items-center justify-center rounded-full border-4 border-white bg-transparent disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="size-[58px] rounded-full bg-white" />
+          </button>
+          <span />
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">

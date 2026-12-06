@@ -2,7 +2,7 @@
 // Même patron de mocks caméra que VoiceRecorder.test.jsx (getUserMedia/tracks),
 // étendu au canvas (snap → Blob) et à `navigator.geolocation`.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, within, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CameraCapture from './CameraCapture'
 import {
@@ -295,6 +295,9 @@ describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
     // T11 (K8) — plein écran : le viseur couvre l'écran, la consigne est en haut (hors du sujet).
     expect(screen.getByTestId('camera-plein-ecran').className).toMatch(/fixed inset-0/)
     expect(screen.getByTestId('camera-cadrage').className).toMatch(/top-1/)
+    // T13 — barre de prise : déclencheur rond NOMMÉ, grille de cadrage sur le flux.
+    expect(within(screen.getByTestId('camera-barre')).getByRole('button', { name: 'Prendre la photo' })).toBeInTheDocument()
+    expect(screen.getByTestId('camera-grille')).toBeInTheDocument()
     await takeOnePhoto(user)
     expect(await screen.findByTestId('camera-qualite', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(onCapture2).not.toHaveBeenCalled()

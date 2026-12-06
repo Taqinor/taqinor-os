@@ -86,11 +86,11 @@ export function CoucheAnnotation({ formes, taille }) {
 
 // Une photo de visite avec sa couche d'annotation par-dessus. L'image garde
 // son rapport de côtés (jamais rognée) : la couche tombe juste.
-export function PhotoAnnotee({ photo, className = '', alt }) {
+export function PhotoAnnotee({ photo, className = '', alt, bloc = false }) {
   const [taille, setTaille] = useState(null)
   const formes = photo?.annotation?.formes ?? []
   return (
-    <span className="relative inline-block align-top leading-none">
+    <span className={bloc ? 'relative block leading-none' : 'relative inline-block align-top leading-none'}>
       <img
         src={photo.url} alt={alt ?? photo.filename}
         className={`block ${className}`}

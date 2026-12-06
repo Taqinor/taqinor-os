@@ -184,7 +184,7 @@ function SlotTile({
       )}
 
       {slot.photos.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2" aria-label={`Photos — ${slot.libelle}`}>
+        <div className="mt-2 grid grid-cols-2 gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
             <div key={p.id} className="flex flex-col items-center gap-1">
               {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
@@ -192,12 +192,12 @@ function SlotTile({
               <button
                 type="button"
                 aria-label={lectureSeule ? `Voir la photo ${p.filename}` : `Annoter la photo ${p.filename}`}
-                className="block min-h-16 min-w-12 rounded-md"
+                className="block min-h-16 w-full rounded-md"
                 onClick={() => setAnnotee(p)}
               >
                 <PhotoAnnotee
-                  photo={p}
-                  className="h-16 w-auto max-w-32 rounded-md border border-border"
+                  photo={p} bloc
+                  className="h-auto w-full rounded-md border border-border"
                 />
               </button>
               {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}
