@@ -2336,7 +2336,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // instantané affiché, puis affiné PVGIS au GPS exact ci-dessous.
     recomputeMatrix();
     renderSelection();
-    if (rec.recommended.count === 0) {
+    // Lot 22 (reprise pose libre, D4 de R68) — « Aucun module » seulement quand RIEN n'est posé : ni par le solveur vivant
+    // (barre, carte, Total : liveActiveResult), ni dans la pose 3D (layoutPlan, en-tête). La recommandation peut ne rien
+    // tenir là où la pose vivante en tient un ; layoutPlan seul ne suffit pas : il n'existe qu'une fois la couche 3D montée.
+    const poseDessinee = Math.max(liveActiveResult()?.panels ?? 0, layoutPlan ? layoutOptimalCount : 0);
+    if (rec.recommended.count === 0 && poseDessinee === 0) {
       setStatus(statutSurfaceTropPetite(activeAreaId, vertices, ctx.centroidLat, setbackOf(), activeArea()?.edges)); renderAreasPanel(); // ACAL1966
     } else if (rec.roofLimited) {
       setStatus('Calcul prêt. Ce toit ne couvre pas toute la facture : l’Est-Ouest maximise ce qui est possible.');
