@@ -32,3 +32,24 @@ Source : critique `lot22/critique-lot23-chiffrage-devis.md`, constat « JUSTESSE
 | jumeaux hors des deux fichiers : `builder.py:1444`, `scenario.py:326-327`, `pricing.py:1323-1325`, `pricing.py:1803` | production / économie | ARRONDISSENT, `round()`, au pair |
 
 Correction (étape 2) : les quatre `int()` qui tronquent passent par une seule fonction, `round()` au pair, celle du bloc horaire.
+
+## 5. Étape 2 faite : la fonction partagée
+- `quote_engine/montants.py`, `entier_annuel(valeur) = int(round(float(valeur)))`. Module stdlib seul, déjà importé par `pricing` et `etude_chiffrage` ; `etude_schema` l'importe dans la fonction (même app `ventes`, aucune frontière d'app franchie ; `lint-imports` : 22 contrats tenus, 0 rompu).
+- Appelants : `etude_schema.py:548` (production) et `:551` (économie) ; `etude_chiffrage.py:612` (production saisie, règles corrigées) et `:653` (économie de l'étude, règles corrigées) ; `pricing.py` (`prod_kwh`, `eco_sans`, `eco_avec` du bloc horaire, résultat identique : ces trois valeurs y sont déjà des `float`, `pricing.py:1243-1246`).
+- Test : `ventes/tests/test_ciq117_etude_schema_ci.py`, `LayoutParMarcheTest.test_lot23_*` (17340,6 → 17341 ; 17340,4 → 17340 ; par `cles_etude_du_layout` et par `pipeline.ecrire_etude_params`). Django n'est pas installé sur l'hôte : la CI tranchera. Harnais autonome (`montants.py` et `etude_schema.py` chargés par chemin) : AVANT 17340,6 → 17340 (rouge), APRÈS 17340,6 → 17341 et 17340,4 → 17340 (vert).
+
+## 6. Étape 3 : les jumeaux après correction (`git grep -n "int(\|round(\|entier_annuel("`)
+| Lieu | Mode | Verdict |
+|---|---|---|
+| `etude_schema.py:548`, `:551` | `entier_annuel` | arrondi, corrigé |
+| `etude_chiffrage.py:268` | `round()` au pair | déjà juste (même mode) |
+| `etude_chiffrage.py:612` | `entier_annuel` si `_corrige`, sinon `int()` | voir ci-dessous |
+| `etude_chiffrage.py:640` | `int()` | reste TRONQUÉ, voir ci-dessous |
+| `etude_chiffrage.py:648` | `round()` au pair | déjà juste |
+| `etude_chiffrage.py:653` | `entier_annuel` | arrondi, corrigé |
+
+Ce qui reste tronqué, et pourquoi c'est juste : `etude_chiffrage.py:613` et `:640` ne s'exécutent que sur un devis aux RÈGLES D'ORIGINE (`not _corrige`, `regles_calcul = 1`, `domain/regles_calcul.py:520-527` : seules les lignes marquées 1 en base). La règle de la maison pour ces devis est « nouveaux rendus seulement » (décision fondateur 08/10/2026, `quote_engine/montants.py:11-18`) : le client relit au chiffre près ce qu'il a reçu. Changer leur arrondi modifierait un document déjà envoyé. Et la synchronisation écrit désormais un entier : sur ces deux lignes, `int()` d'une valeur synchronisée ne change plus rien. Seule une valeur flottante déjà stockée, sur un devis ancien, garde sa troncature d'hier.
+
+Hors de ces deux fichiers, les jumeaux arrondissent déjà au pair : `builder.py:1444`, `scenario.py:326-327`, `pricing.py:1803`. Je ne les ai pas branchés sur `entier_annuel`, car ils sont hors du périmètre de la lane et donnent le même résultat. Pour n'avoir qu'une fonction partout, il suffira de les y brancher dans une tâche dédiée.
+
+Ce qui n'est PAS réglé ici (§ 3) : quand `economies_annuelles` vient de `result.savings`, le PDF impose une économie qui n'est pas celle du bloc horaire de l'écran, et l'impose aux deux options. C'est un écart de provenance, sans borne, et l'arrondi n'y peut rien. À ouvrir en tâche.
