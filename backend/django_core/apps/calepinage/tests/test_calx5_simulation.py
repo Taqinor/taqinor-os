@@ -1419,12 +1419,19 @@ class SimulationAutomatiqueTest(TestCase):
                                materiel=MATERIEL, enregistrer=True)
             self.calepinage.refresh_from_db()
             # L'ancien rangement : sept mois d'un fichier DÉPOSÉ publiés sous
-            # la portée annuelle (empreinte d'entrée inchangée).
+            # la portée annuelle (empreinte d'entrée inchangée). La météo
+            # rejouée (``_points``) ne porte que JANVIER : la chaîne publie
+            # février à décembre à ``None``. Les sept mois du cas sont donc
+            # posés ici : janvier tel que calculé, février à juillet à
+            # l'énergie de janvier, août à décembre sans énergie.
             resultat = self.calepinage.resultat
             resultat['meteo']['service'] = 'fichier'
-            for ligne in resultat['production']['mensuel']:
-                if ligne['mois'] > 7:
-                    ligne['p50_kwh'] = None
+            mensuel = resultat['production']['mensuel']
+            janvier = next(ligne['p50_kwh'] for ligne in mensuel
+                           if ligne['mois'] == 1)
+            self.assertIsNotNone(janvier)
+            for ligne in mensuel:
+                ligne['p50_kwh'] = janvier if ligne['mois'] <= 7 else None
             resultat['production']['total']['portee'] = 'annee_moyenne'
             self.calepinage.save(update_fields=['resultat'])
             self.calepinage.refresh_from_db()
@@ -1432,7 +1439,7 @@ class SimulationAutomatiqueTest(TestCase):
             self.assertEqual(
                 self.calepinage.resultat['simulation']['hash_entree'],
                 meta['hash_entree'])
-            self.assertIn('7 mois',
+            self.assertIn('7 mois (janvier à juillet)',
                           motif_range_comme_annuel(self.calepinage.resultat))
             with self.captureOnCommitCallbacks(execute=True):
                 rendu = lancer_simulation_automatique(self.calepinage,
