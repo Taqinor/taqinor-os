@@ -126,3 +126,20 @@ le rapport panneaux / onduleur ; « Teinter par MPPT ».
 - Organisation décidée : à la fusion du lot 22, une session « Preuves » (là où vit la pile) et une session
   « Corrections » (lot 23). L'essai de dix minutes du cloud n'a pas été fait.
 - Ne jamais nettoyer le disque du portable (une autre session s'en charge) ; Docker n'est redémarré que sur ordre.
+
+## 8. Ajouts après la poussée de la PR (commits sur la branche `lot22/suite-preuves`, PAS dans la PR)
+
+Pour ne pas relancer les contrôles de la PR, tout ce qui est écrit après `87f1ef3d2` (traces finies, verdicts, coches,
+cette section) est poussé sur **`origin/lot22/suite-preuves`** (= `dev-lot22` + commits de documents). Après la fusion
+du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/main` dedans d'abord).
+
+- R89 (téléphone, tablette) : JOUÉE, 6 prouvées et 2 défauts selon le relecteur ; vérificateur lancé → `verdicts-R89.md`.
+- `lot22/garde-novalidate` (`6930ee449`) : prête, NON pliée dans le lot gelé (tests seulement, vitest lancé avec une
+  configuration temporaire : à voir verte en CI). À plier au lot 23.
+- Défauts vus par R89, pour le lot 23 : ACAL1836 (la Largeur lue est celle du pan, cotes du toit entier vides, aussi au
+  relevé téléphone) ; ACAL1801 (tablette : pastille sous le zoom, Soleil sous le panneau, avis d'imagerie sur la barre
+  Électrique ; téléphone : Annuler / Rétablir hors de la barre) ; **visible du client** : sur un même calepinage, l'étape
+  Résultats affiche la production simulée « Simulation à jour » alors que le grand écran et le téléphone client
+  affichent une autre valeur « Estimation » (à instruire en premier : règle « un seul chiffre par valeur ») ; graphe de
+  Résultats coupé en bas à 1440 × 900 ; arbre en cylindre avec deux poignées d'édition sur la vue client ; la spec de
+  contrôle des 13 maquettes sort 4 réussis / 11 échoués (libellés manquants).
