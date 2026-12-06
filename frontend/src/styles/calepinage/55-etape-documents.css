@@ -44,6 +44,17 @@
   padding: 22px 24px 20px;
   background: var(--cal-surface); border-radius: var(--cal-rayon-carte); box-shadow: var(--cal-ombre-posee);
 }
+/* ACAL R42 — la carte se règle sur SA largeur, pas sur celle de l'écran : en Expert elle vit dans le panneau d'étape
+   (environ 340 px à 1440 × 900) au lieu de la colonne guidée de 580 px ; sans cette règle le texte des lignes était
+   écrasé à un mot par ligne par le bouton « Régler dans … » (insécable) et la zone « ? » de 44 px. Dans la colonne
+   guidée (580 px) rien ne change : les règles ci-dessous ne s'appliquent qu'en dessous de 460 px de contenu. */
+.cdoc-pret { container-type: inline-size; }
+@container (max-width: 460px) {
+  .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
+  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 140px; }
+  .cdoc-ligne .cdoc-regler { flex: 1 0 100%; margin: 0 8px 4px 0; white-space: normal; height: auto; min-height: 44px; }
+  .cdoc-pret-tete { gap: 8px; }
+}
 .cdoc-pret-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cdoc-pret-titres { display: flex; flex-direction: column; gap: 3px; }
 .cdoc-pret-etat { display: flex; align-items: center; gap: 12px; }

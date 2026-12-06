@@ -536,6 +536,13 @@ def _nombre_fini(valeur):
 #: ACAL59 — les genres de surface de pose (``roof_layout_v2``,
 #: ``poseSurfaces[].kind``). Un pan de toit est ``'toit'``.
 KINDS_SURFACE = ('sol', 'ombriere', 'facade')
+# ACAL935 — comment l'écran nomme chaque sorte de surface de pose, et l'onglet
+# où se règle le module (la façade n'a pas d'onglet propre).
+_NOM_ECRAN_SURFACE = {
+    'sol': ('Champ au sol', ' dans l’onglet Terrain'),
+    'ombriere': ('Ombrière', ' dans l’onglet Ombrière'),
+    'facade': ('Façade', ''),
+}
 
 
 def _entier_pose(valeur):
@@ -736,11 +743,15 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
             pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
         elif watt is None:
             pan['refus_champ'] = 'poseSurfaces.%d.moduleWc' % index
+            # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de
+            # l'écran (le nom interne du champ n'apparaît jamais ; sa clé,
+            # ``refus_champ``, reste le contrat du corps de refus).
+            nom_surface, onglet = _NOM_ECRAN_SURFACE[kind]
             pan['refus'] = (
-                "Surface de pose « %s » : la puissance du module (moduleWc) "
-                "n'est pas renseignée — ses %d modules ne peuvent pas être "
-                "chiffrés. Saisissez le module de la surface puis relancez."
-                % (libelle, modules))
+                "%s « %s » : renseignez « Module — puissance (Wc) »%s — "
+                "sans elle, ses %d modules ne peuvent pas être chiffrés. "
+                "Puis relancez « Générer le devis »."
+                % (nom_surface, libelle, onglet, modules))
         pans.append(pan)
     return pans
 

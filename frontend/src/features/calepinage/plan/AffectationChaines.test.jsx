@@ -98,6 +98,26 @@ describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => 
       .toBe('Bloquant : 1 point du dossier')
     expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'pret', points: 0 }).libelle).toBe('Prêt')
   })
+
+  it('R42 — « à compléter » des deux côtés : le compte du dossier (celui du rail), jamais les 6 manquantes brutes', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    // À chaud : 6 informations manquantes ; au dossier enregistré (rail, « Prêt à envoyer ? ») : 4 lignes à régler.
+    expect(etatAffiche({ etat: 'a_completer', points: 6 }, { etat: 'a_completer', points: 4 }).libelle)
+      .toBe('À compléter : 4 points')
+    // Un point : le singulier suit le même nombre.
+    expect(etatAffiche({ etat: 'a_completer', points: 3 }, { etat: 'a_completer', points: 1 }).libelle)
+      .toBe('À compléter : 1 point')
+  })
+
+  it('R42 — le dossier enregistré, plus grave, l’emporte ; sans publication le verdict à chaud parle seul', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    expect(etatAffiche({ etat: 'a_completer', points: 6 }, { etat: 'bloquant', points: 2 }).libelle)
+      .toBe('Bloquant : 2 points du dossier')
+    expect(etatAffiche({ etat: 'a_completer', points: 6 }, null).libelle).toBe('À compléter : 6 points')
+    // Un bloquant à chaud (la proposition elle-même) garde SON nombre.
+    expect(etatAffiche({ etat: 'bloquant', points: 1 }, { etat: 'a_completer', points: 4 }).libelle)
+      .toBe('Bloquant : 1 point du dossier')
+  })
 })
 
 describe('AffectationChaines (CAL234) — le geste', () => {
