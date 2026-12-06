@@ -91,11 +91,17 @@ INTITULES_CHEMINS = {
     'batterie.coupures': 'coupures de courant déclarées',
     'batterie.coupures.duree_h': 'durée des coupures (h)',
     'batterie.appareils': 'appareils secourus',
-    # T4-X5-013 — la batterie de la simulation est le PRODUIT de la ligne
-    # batterie du devis lié (``chaines.batterie_du_calepinage``) : sans lui,
-    # la stratégie déclarée seule ne suffit pas.
-    'batterie.groupes': ('produit batterie : ajoutez la batterie au devis '
-                         'lié, puis relancez la simulation'),
+    # T4-X5-013 — la batterie de la simulation est un PRODUIT : sans lui, la
+    # stratégie déclarée seule ne suffit pas. Reprise lot 22 — les deux
+    # endroits, dans l'ordre où ``chaines.batterie_du_calepinage`` les lit :
+    # la batterie choisie sur le calepinage (``CarteBatterie.jsx``, étape
+    # Électrique), sinon le produit de la ligne batterie du devis lié.
+    # Consigne d'ÉCRAN seule (``avec_motifs_lisibles``) : le rapport imprime
+    # le motif rangé, qui n'est que le constat.
+    'batterie.groupes': ('batterie : choisissez-la sur le calepinage (liste '
+                         'Batterie de l’étape Électrique) ou, à défaut, '
+                         'ajoutez le produit batterie au devis lié, puis '
+                         'relancez la simulation'),
     'hors_reseau': 'hors réseau',
     'electrique.chainage': 'câblage des chaînes',
     # ACAL1656 — les données exigées des sections du rapport (« Donnée
@@ -475,6 +481,25 @@ def sans_pvgis_pour_un_fichier(resultat):
         (LECTURE_REPERE_PVGIS, LECTURE_REPERE_FICHIER)))
 
 
+def _avec_consigne_batterie(resultat):
+    """Reprise lot 22 — à l'ÉCRAN seul, le bloc ``batterie`` omis faute de
+    batterie déclarée retrouve le champ à compléter (« Champ manquant :
+    « batterie.groupes » », que ``motif_lisible`` nomme par
+    ``INTITULES_CHEMINS``). Le motif RANGÉ n'est que le constat : le rapport
+    d'étude l'imprime tel quel, sans consigne d'installateur. Un autre motif
+    (ou un ancien résultat qui porte déjà le champ) est rendu tel quel ; le
+    résultat STOCKÉ n'est jamais modifié (une copie)."""
+    batterie = resultat.get('batterie') if isinstance(resultat, dict) else None
+    if not isinstance(batterie, dict):
+        return resultat
+    from ..etapes.batterie import CLE_CONTEXTE, MOTIF_SANS_DECLARATION
+
+    if str(batterie.get('motif_absence') or '').strip() != MOTIF_SANS_DECLARATION.strip():
+        return resultat
+    motif = '%s Champ manquant : « %s.groupes ».' % (MOTIF_SANS_DECLARATION.strip(), CLE_CONTEXTE)
+    return dict(resultat, batterie=dict(batterie, motif_absence=motif))
+
+
 def avec_motifs_lisibles(resultat):
     """Le ``resultat`` servi à l'écran : chaque étape OMISE de la cascade porte
     ``motif_lisible`` (R3-19) et, ACAL1323, chaque ``motif_omission`` /
@@ -486,6 +511,7 @@ def avec_motifs_lisibles(resultat):
     a relu le chemin (sa ``cible.champ`` pointe toujours le champ à saisir) ;
     sans motif, rendu tel quel."""
     resultat = sans_pvgis_pour_un_fichier(resultat)  # reprise lot 22 — un fichier météo ne dit jamais « PVGIS »
+    resultat = _avec_consigne_batterie(resultat)  # reprise lot 22 — la consigne batterie, à l'écran seul
     cascade = resultat.get('cascade') if isinstance(resultat, dict) else None
     etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
     if isinstance(etapes, list):

@@ -280,7 +280,8 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
 
 
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
-#: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (00:02 à Casablanca) : date
+#: électroniques. Lot 20 fusionné sur main le 05/12/2026 à 23:02 UTC (23:02 à Casablanca aussi, en UTC+0
+#: avec la tzdata épinglée : la date ci-dessous tombe 58 min APRÈS la fusion) : date
 #: déjà PASSÉE, gardée telle quelle (la remplacer par l'instant du lot 22, plus tardif, rendrait
 #: l'ancien rendu aux devis signés entre les deux) ; à recaler seulement sur l'instant enregistré
 #: par le serveur pour ce déploiement, s'il diffère.

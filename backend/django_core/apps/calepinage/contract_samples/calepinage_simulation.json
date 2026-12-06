@@ -1479,7 +1479,7 @@
       "groupes": [],
       "total": null,
       "avertissements": [],
-      "motif_absence": "Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client. Pour la calculer, ajoutez le produit batterie au devis lié, puis relancez la simulation.",
+      "motif_absence": "Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client.",
       "capacites_candidates": {
         "capacites_stock": [],
         "motivation_declaree": null,

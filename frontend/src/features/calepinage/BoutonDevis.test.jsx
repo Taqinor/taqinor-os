@@ -896,9 +896,13 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
 
   it('403 serveur sur la dérogation : le message du serveur, mot pour mot', async () => {
     await refuser()
-    const MESSAGE = 'Dérogation réservée aux approbateurs (calepinage_approuver)'
+    // La phrase servie par views/calepinages.py::_refus_derogation_sans_droit, lue de l'exemple du contrat :
+    // jamais retapée (l'ancienne copie portait encore « (calepinage_approuver) », retiré au lot 22).
+    const refus = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_refus_403')
+    const MESSAGE = refus.derogation_electrique
+    expect(MESSAGE).not.toMatch(/calepinage_approuver/)
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
-      response: { status: 403, data: { derogation_electrique: MESSAGE } },
+      response: { status: 403, data: refus },
     })
     await userEvent.type(screen.getByTestId('cal-devis-motif'), 'client informé')
     await userEvent.click(screen.getByTestId('cal-devis-passer-outre'))
