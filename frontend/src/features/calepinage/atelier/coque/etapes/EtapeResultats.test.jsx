@@ -1897,3 +1897,33 @@ describe('Étape Résultats — un seul chiffre de production sans devis, à tai
     expect(document.body).not.toHaveTextContent('Production simulée de la pose')
   })
 })
+
+/* R40 D3 — des panneaux posés à l'écran mais pas encore enregistrés : l'étape dit la vérité (la pose est là, pas enregistrée),
+   jamais « Posez des panneaux » ni « Panneaux 0 ». */
+describe('Étape Résultats — pose à l’écran pas encore enregistrée (R40 D3)', () => {
+  const poseDessinee = (count, kwc) => ({
+    serializeLayout: () => ({ zones: [{ vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count, kwc } }] }),
+  })
+  const sansPanneauEnregistre = () => {
+    const d = JAMAIS()
+    return { ...d, pose: { ...d.pose, total_modules: 0, kwc: 0 } }
+  }
+
+  it('90 panneaux posés, rien d’enregistré : « Enregistrez » et le compte de la pose en cours, jamais 0', async () => {
+    servir(sansPanneauEnregistre())
+    rendre({ builderApi: poseDessinee(90, 64.35), parcours: { manque: [] } })
+    const sur = await screen.findByTestId('acal700-sur')
+    await waitFor(() => expect(sur).toHaveTextContent('90'))
+    expect(sur).toHaveTextContent('64,35')
+    expect(document.body).not.toHaveTextContent('Posez des panneaux')
+    expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toHaveTextContent('Enregistrez')
+  })
+
+  it('aucun panneau posé nulle part : « Posez des panneaux » reste dit', async () => {
+    servir(sansPanneauEnregistre())
+    rendre({ builderApi: poseDessinee(0, 0), parcours: { manque: [] } })
+    await screen.findByTestId('acal700-sur')
+    expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
+    expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toBeNull()
+  })
+})
