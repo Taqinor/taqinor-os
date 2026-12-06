@@ -2029,3 +2029,27 @@ describe('fenêtre des pans — l’annulation du pan remplacé reste atteignabl
   it('un pan vierge sans résultat + Annuler offert ⇒ fenêtre visible', () => { expect(rendre(false)).toBe(false); });
   it('même pan, aucune annulation à offrir ⇒ fenêtre cachée comme avant', () => { expect(rendre(true)).toBe(true); });
 });
+
+// Reprise R68 (4ea55a5bd, D-ACAL-232) — le tableau par pan affichait encore l'aire absurde
+// (« 742741138324 ») d'un pan dont les sommets sont des mètres lus comme des degrés, alors que
+// l'étiquette « Surface : » la refusait. Un grand toit réel (≈ 4 800 m²) garde son chiffre.
+describe('Reprise R68 — tableau par pan : surface absurde refusée en clair', () => {
+  it('le pan absurde dit « refusée », son occupation reste vide ; le grand toit réel garde ses m²', () => {
+    const areas = [panDeTest('fou', { vertices: [[0, 0], [10, 0], [10, 6], [0, 6]] }), panDeTest('grand', { vertices: [...rectRing(80, 60)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'grand'), activeArea: () => areas[1], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const cellules = (id: string) => [...document.querySelectorAll(`[data-pan-stat="${id}"] td`)].map((td) => td.textContent?.trim() ?? '');
+      const fou = cellules('fou');
+      expect(fou.at(-2)).toBe('refusée (> 10 ha)');
+      expect(document.querySelector('[data-pan-stat="fou"] [title]')?.getAttribute('title')).toContain('le tracé dépasse 10 hectares');
+      expect(fou.at(-1)).toBe('—');
+      expect(fou.join(' ')).not.toMatch(/\d{7}/);
+      expect(Number(cellules('grand').at(-2))).toBeGreaterThan(4700);
+    } finally { g.document = avant; }
+  });
+});

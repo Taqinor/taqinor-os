@@ -401,6 +401,14 @@ describe('VerdictElectrique (CALX249)', () => {
     }
   })
 
+  it('R64 — le contrôle des phases porte UN seul nom : celui de l’écran Raccordement, où le point se règle', () => {
+    const servi = exempleContrat('calepinage', 'calepinage_raccordement', 'exemple').verdicts
+      .find((v) => v.code === 'desequilibre_phases')
+    expect(libelleCode('desequilibre_phases')).toBe(servi.libelle)
+    expect(libelleCode('desequilibre_phases')).toBe('Déséquilibre entre les phases')
+    expect(Object.values(LIBELLES_CODES)).not.toContain('Équilibrage entre les phases')
+  })
+
   it('R3-09 — « Aucune provenance » masqué pour une abstention, gardé pour un motif qui a jugé', async () => {
     servir(REPONSE)
 

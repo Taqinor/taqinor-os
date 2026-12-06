@@ -29,7 +29,9 @@ export function sousTitreProjet({ devisId, devisLabel, contexte }) {
 /* H1 (tour 3, repris par ACAL1730) — la ligne sous le nom dit la pose, lue sur le résultat SERVI (`resultat/` :
    `pose`, `electrique.onduleurs`) — la même source que « Ce qui est déjà sûr » : « 12 panneaux · 6,96 kWc · 1 onduleur
    6 kW », À TOUTE ÉTAPE et dans les deux modes (la facture du lead vit dans la carte de cible). Rien de servi :
-   `''` (la ligne lead + facture reste). L'onduleur n'est dit que s'il est servi. */
+   `''` (la ligne lead + facture reste). L'onduleur n'est dit que s'il est servi — et jamais pour un lead de POMPAGE
+   (`pompage`, lu par l'appelant sur `estAtelierPompage`) : un devis de pompage n'a ni onduleur ni batterie
+   (invariant `DOC_POMPAGE_SANS_ONDULEUR_BATTERIE`), l'en-tête ne contredit pas la carte « sans onduleur ni batterie ». */
 
 function texteOnduleurs(onduleurs) {
   const lignes = (Array.isArray(onduleurs) ? onduleurs : [])
@@ -38,20 +40,21 @@ function texteOnduleurs(onduleurs) {
   return lignes.join(' + ')
 }
 
-export function sousTitrePose(resultat, vivante = null) {
+export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}) {
+  const onduleurs = () => (pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs))
   // Tant que la scène n'est pas enregistrée, la pose AFFICHÉE par la carte (`{ panneaux, kwc }` lus sur le constructeur) prime
   // sur la servie : changement de module, retraits, remplissage — l'en-tête ne reste pas sur l'ancienne pose. Le kWc n'est dit
   // que lu ; l'onduleur reste celui du résultat servi ; zéro panneau se dit tel quel.
   if (vivante && Number.isFinite(vivante.panneaux)) {
     if (vivante.panneaux <= 0) return 'Aucun panneau posé'
     const n = vivante.panneaux
-    return [`${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`, vivante.kwc, texteOnduleurs(resultat?.electrique?.onduleurs)]
+    return [`${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`, vivante.kwc, onduleurs()]
       .filter(Boolean).join(' · ')
   }
   const n = Number(resultat?.pose?.total_modules)
   const kwc = Number(resultat?.pose?.kwc)
   if (!(n > 0) || !(kwc > 0)) return ''
   const morceaux = [`${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`, `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`]
-  morceaux.push(texteOnduleurs(resultat?.electrique?.onduleurs))
+  morceaux.push(onduleurs())
   return morceaux.filter(Boolean).join(' · ')
 }

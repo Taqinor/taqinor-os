@@ -287,6 +287,45 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         cible_libre, _factures = self._cibles(self._calepinage(libre))
         self.assertEqual(cible_libre['panneaux'], 9)
 
+    def test_lot22_pose_a_la_main_sans_facture_jamais_la_pose_comme_taille_des_factures(self):
+        """Lot 22 (reprise ACAL1900, critique R75 point 4) — lead SANS facture ni taille souhaitée, 16 panneaux posés à
+        la main et enregistrés : la conception suit la pose (D-ACAL-97) mais ne range aucun dimensionnement (aucune
+        consommation). La cible n'est ni 16 ni étiquetée « factures » : refus nommé qui dit le champ de la fiche à
+        remplir, ``motif_code`` ``facture_absente`` (la question de taille ACAL922 revient), aucune taille par module.
+        Un lead AVEC facture sans dimensionnement rangé : refus nommé aussi, sans la question de taille.
+        Mutant « la pose servie faute de bloc » (l'ancien ``except`` → ``return panneaux, kwc``) ⇒ rouge (16)."""
+        from apps.calepinage.services.devis import taille_non_dimensionnee
+        from apps.calepinage.services.devis_retenu import (CODE_FACTURES_NON_DIMENSIONNEES,
+                                                           REFUS_FACTURES_NON_DIMENSIONNEES, REFUS_POSE_SANS_FACTURE)
+        from apps.calepinage.services.modules_stock import _tailles_selon_watt
+        from apps.ventes.services import MOTIF_FACTURE_ABSENTE
+
+        lead = self._lead()
+        ranger_conception(lead=lead, nb=16, watt=710, pose=16)
+        calepinage = self._calepinage(lead)
+        cible, factures = self._cibles(calepinage)
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['source']), (None, None, None))
+        self.assertEqual((cible['refus'], cible['option']), (REFUS_POSE_SANS_FACTURE, 'sans'))
+        self.assertIn('facture d\'électricité d\'hiver', cible['refus'])
+        self.assertEqual(factures, {'cible_factures': None, 'refus': REFUS_POSE_SANS_FACTURE, 'calcul_en_cours': False})
+        self.assertEqual(taille_non_dimensionnee(calepinage), {'refus': REFUS_POSE_SANS_FACTURE})
+        from apps.calepinage.services.devis_retenu import cible_de_la_conception
+        self.assertEqual(cible_de_la_conception(Calepinage.objects.get(pk=calepinage.pk))['motif_code'],
+                         MOTIF_FACTURE_ABSENTE)
+        self.assertEqual(_tailles_selon_watt(Calepinage.objects.get(pk=calepinage.pk), [{'module': {'pmaxWc': 710}}]),
+                         {'panneaux_selon_watt': {}, 'kwc_selon_watt': {}})
+        # Un lead avec facture dont la conception (pose imposée) ne range aucun dimensionnement : aucune cible, dit.
+        facture = self._lead(facture_hiver=Decimal('2400'), email='cible1900c@example.com')
+        ranger_conception(lead=facture, nb=16, watt=710, pose=16)
+        avec_facture = self._calepinage(facture)
+        cible_f, factures_f = self._cibles(avec_facture)
+        self.assertEqual((cible_f['panneaux'], cible_f['source'], cible_f['refus']),
+                         (None, None, REFUS_FACTURES_NON_DIMENSIONNEES))
+        self.assertIsNone(factures_f['cible_factures'])
+        self.assertEqual(cible_de_la_conception(Calepinage.objects.get(pk=avec_facture.pk))['motif_code'],
+                         CODE_FACTURES_NON_DIMENSIONNEES)
+        self.assertIsNone(taille_non_dimensionnee(avec_facture))
+
     def test_sans_devis_la_conception_du_lead(self):
         lead = self._lead(facture_hiver=Decimal('2400'))
         ranger_conception(lead=lead, nb=20, avec=24, option='avec')

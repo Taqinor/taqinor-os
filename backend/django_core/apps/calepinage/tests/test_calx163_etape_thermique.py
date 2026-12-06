@@ -293,6 +293,65 @@ class CorrespondancePoseTest(unittest.TestCase):
         self.assertIn('ombriere', etape['entree']['mention'])
 
 
+#: R69 — un document mixte : un pan de toit et trois surfaces de pose, telles
+#: que ``simulation._plans_du_contexte`` les rend (une surface n'a pas de
+#: zone : ni type de pose, ni géométrie).
+LAYOUT_SURFACES = {'poseSurfaces': [
+    {'id': 's1', 'kind': 'sol', 'label': 'Champ au sol'},
+    {'id': 's2', 'kind': 'ombriere', 'label': 'Ombrière'},
+    {'id': 's3', 'kind': 'facade', 'label': 'Façade'},
+]}
+
+
+def plan_de_surface(cle_pan, libelle):
+    return plan(libelle, pan=libelle, cle_pan=cle_pan, type_pose=None,
+                geometry=None)
+
+
+class SurfaceDePoseTest(unittest.TestCase):
+    """R69 — un champ au sol et une ombrière sont des châssis (D-ACAL-84 :
+    ligne « pose libre ») ; une façade n'est pas devinée ; un toit ne change
+    pas."""
+
+    def _etape(self, pan, fiche, layout=LAYOUT_SURFACES):
+        contexte = contexte_de(fiche=fiche, table=TABLE_PROFIL, plans=[pan])
+        if layout is not None:
+            contexte['layout'] = layout
+        return etape_thermique.appliquer(SERIE, contexte)[1]
+
+    def test_sol_et_ombriere_prennent_la_ligne_pose_libre(self):
+        fiche_nue = {'temp_coeff_pmax_pct_c': GAMMA}
+        for cle_pan, libelle in (('s1', 'Champ au sol'), ('s2', 'Ombrière')):
+            etape = self._etape(plan_de_surface(cle_pan, libelle), fiche_nue)
+            self.assertEqual(etape['motif_omission'], '', libelle)
+            self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
+            self.assertEqual(etape['entree']['champ_type_pose'],
+                             'poseSurfaces[].kind')
+            self.assertIn('pose_libre', etape['entree']['mention'])
+            self.assertIn('par défaut — à confirmer',
+                          etape['entree']['mention'])
+
+    def test_la_surface_se_retrouve_aussi_par_son_libelle(self):
+        pan = plan('Ombrière', pan='Ombrière', type_pose=None, geometry=None)
+        etape = self._etape(pan, {'temp_coeff_pmax_pct_c': GAMMA})
+        self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
+
+    def test_une_facade_n_est_pas_devinee(self):
+        etape = self._etape(plan_de_surface('s3', 'Façade'),
+                            {'temp_coeff_pmax_pct_c': GAMMA})
+        self.assertTrue(etape['motif_omission'])
+        self.assertIsNone(etape['entree'])
+        self.assertIn('« facade »', etape['motif_omission'])
+
+    def test_un_pan_de_toit_ne_change_pas(self):
+        toit = plan('Zone 1', pan='Zone 1', cle_pan='z1', type_pose='south',
+                    geometry={'flush': False})
+        avec = self._etape(toit, FICHE_GAMMA)
+        sans = self._etape(toit, FICHE_GAMMA, layout=None)
+        self.assertEqual(avec, sans)
+        self.assertEqual(avec['entree']['champ_type_pose'], 'plans[].type_pose')
+
+
 class HeureParHeureTest(unittest.TestCase):
     """La dérate est horaire, et la température reste sur la série."""
 

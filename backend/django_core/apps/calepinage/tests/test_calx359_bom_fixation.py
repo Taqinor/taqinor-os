@@ -390,6 +390,23 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
                                 appuis={'pasM': 2.5, 'sectionM': 0.2})
         self.assertEqual(fixation._grandeurs_du_document(document)['valeurs']['poteaux'], 13)
 
+    def test_perimetre_multiple_du_pas_ne_repete_pas_le_poteau_de_depart(self):
+        """ACAL1718 (R69) — contour 12,40 × 8,60 m (42 m) à l'entraxe 3 m : 14 poteaux
+        distincts ; l'ancienne marche en posait un 15e sur le départ (« PP15 »)."""
+        from apps.calepinage.services import planche
+
+        x, y = 9.1, 17.32  # placement où le cumul flottant laissait passer le 15e appui
+        contour = [(x, y), (x + 12.4, y), (x + 12.4, y + 8.6), (x, y + 8.6)]
+        positions = fixation._positions_appuis(contour, 3)
+        self.assertEqual(len(positions), 14)
+        self.assertEqual(len({(round(px, 6), round(py, 6)) for px, py in positions}), 14)
+        document = avec_surface(layout(deux_rangees_de_cinq()), 'ombriere',
+                                contourM=[list(point) for point in contour],
+                                appuis={'pasM': 3, 'sectionM': 0.1})
+        self.assertEqual(fixation._grandeurs_du_document(document)['valeurs']['poteaux'], 14)
+        _, ligne = planche._poteaux_de_surface({'kind': 'ombriere', 'appuis': (3.0, 0.1), 'contour': contour})
+        self.assertEqual(ligne, 'Poteaux : 14 (entraxe saisi 3 m, section 0,10 m)')
+
     def test_entraxe_absent_nomme_la_grandeur(self):
         document = avec_surface(layout(deux_rangees_de_cinq()), 'ombriere',
                                 appuis={'sectionM': 0.2})

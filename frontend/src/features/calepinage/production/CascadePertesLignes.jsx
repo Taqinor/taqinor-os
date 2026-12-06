@@ -159,6 +159,12 @@ function Ligne({ ligne, ouverte, onBascule, expert }) {
             {ligne.motif ? ` — ${ligne.motif}` : ''}
           </span>
         )}
+        {/* R69 — perte comptée sur une partie des modules seulement : la phrase servie, telle quelle. */}
+        {!ligne.omise && typeof ligne.entree?.couverture?.texte === 'string' && ligne.entree.couverture.texte && (
+          <span data-testid={`r69-couverture-${id}`} className="block text-xs text-muted-foreground">
+            {ligne.entree.couverture.texte}
+          </span>
+        )}
       </span>
       {!ligne.omise && (
         <span className="relative h-3 flex-[2] basis-40 rounded bg-muted" aria-hidden="true">

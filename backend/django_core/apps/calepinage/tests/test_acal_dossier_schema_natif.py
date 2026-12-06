@@ -83,6 +83,42 @@ class SchemaIndisponible(BaseConceptionReelle):
         self.assertEqual(motif, message)
         self.assertNotIn('devis lié', message)
 
+    def test_aucun_panneau_pose_le_schema_le_dit_sans_500(self):
+        """R64 D3 — matériel complet (ici désigné ; sur la pile, celui de la
+        conception du lead, servi à la fin de son calcul) mais AUCUN panneau
+        posé : la conception n'a ni résultat ni manquante. Le GET répondait
+        500 (``None.chaines`` dans ``blocs_du_schema``) ; il rend 200, ``svg``
+        nul et le motif qui nomme le geste. Le POST d'édition, le DXF, le PDF
+        et l'annexe technique lisent la même porte."""
+        from apps.calepinage.services.electrique import enregistrer_entree
+        from apps.calepinage.services.sld import (
+            MOTIF_SCHEMA_SANS_PANNEAU, document_electrique_du_calepinage,
+        )
+
+        sans_pose = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Sans pose',
+            roof_layout={'version': 2, 'zones': []})
+        enregistrer_entree(sans_pose, {
+            'module_produit': self.module.pk,
+            'onduleur_produit': self.onduleur.pk,
+            'temperature_min_c': -5.0, 'temperature_max_c': 70.0,
+            'phases': 3,
+        })
+        url = '/api/django/calepinage/calepinages/%d/schema-unifilaire/' % sans_pose.pk
+        reponse = self.api.get(url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIsNone(reponse.data['svg'])
+        self.assertEqual(reponse.data['manquantes'], [])
+        self.assertEqual(reponse.data['bloquants'], [MOTIF_SCHEMA_SANS_PANNEAU])
+        self.assertIsNone(document_electrique_du_calepinage(sans_pose))
+        for suffixe in ('schema-unifilaire.dxf/', 'schema-unifilaire.pdf/'):
+            refus = self.api.get(url.replace('schema-unifilaire/', suffixe))
+            self.assertEqual(refus.status_code, 409, suffixe)
+            self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, refus.data['schema'])
+        octets, motif = bloc_schema_unifilaire(sans_pose)
+        self.assertIsNone(octets)
+        self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, motif)
+
 
 @tag('pdf')
 class SchemaDuDossier(BaseConceptionReelle):

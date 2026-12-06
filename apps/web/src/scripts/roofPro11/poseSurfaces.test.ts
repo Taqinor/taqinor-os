@@ -290,6 +290,17 @@ describe('CALX124 — sans pas d’appui saisi, aucun poteau n’est rendu', () 
     expect(poteaux[0].position.z).toBeCloseTo(1.25, 9);
   });
 
+  it('R69 — un périmètre multiple du pas ne repose pas un poteau sur le point de départ', () => {
+    // Jumeau de test_calx359_bom_fixation : 12,40 × 8,60 m au pas de 3 m, périmètre 42 m ⇒ 14 poteaux,
+    // jamais un 15ᵉ posé sur le premier au gré des arrondis (contour décalé loin de l'origine).
+    const [x, y] = [9.1, 17.32];
+    const contour = [[x, y], [x + 12.4, y], [x + 12.4, y + 8.6], [x, y + 8.6]];
+    const points = positionsAppuis(contour, 3);
+    expect(points).toHaveLength(14);
+    expect(new Set(points.map(([px, py]) => `${px.toFixed(6)},${py.toFixed(6)}`)).size).toBe(14);
+    expect(points[0]).toEqual([x, y]);
+  });
+
   it('un entraxe minuscule ne fige pas l’atelier : le plafond de dessin est DIT', () => {
     const v = ombriere({ hauteurLibreM: 2.5, pasAppuiM: 0.005, sectionAppuiM: 0.1 });
     const rendu = construireOmbrierePose(v.surface, ORIGINE_SCENE, false);

@@ -137,7 +137,7 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
   const hauteurToitM = hauteurBatiment ?? HAUTEUR_TOIT_HYPOTHESE_M
   const sourceBatiment = batiment?.source === 'saisie' ? 'saisie atelier' : (batiment?.source ?? '')
   const mentionHauteur = provenanceHauteurToit === 'batiment'
-    ? `hauteur du bâtiment : ${hauteurToitM} m${sourceBatiment ? ` (${sourceBatiment})` : ''}`
+    ? `hauteur du bâtiment : ${fr(hauteurToitM)} m${sourceBatiment ? ` (${sourceBatiment})` : ''}`
     : MENTION_HYPOTHESE_TOIT
 
   const obstructions = useMemo(() => {
@@ -234,7 +234,7 @@ export default function CourseSoleil({ calepinageId: idPropose } = {}) {
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="fig text-sm text-foreground" data-testid="cal-course-soleil-hauteur-toit-valeur">
-                {`${hauteurToitM} m`}
+                {`${fr(hauteurToitM)} m`}
               </span>
             </div>
             <p

@@ -533,6 +533,12 @@ def _ratio_dc_ac(ratio, *, pourquoi='onduleur non désigné', devis_recu=False, 
     jugé contre l'exigence de marché du dossier."""
     valeur = (ratio or {}).get('valeur')
     if valeur is None:
+        # Reprise lot 22 — le verdict range le MOTIF quand aucun panneau n'est raccordé à l'onduleur
+        # (``chaines.MOTIF_RATIO_SANS_RACCORDEMENT``) : c'est lui qui est dit, jamais « onduleur non désigné »
+        # (faux : l'onduleur l'est) ni un ratio vide.
+        motif = str((verdict or {}).get('detail') or '').strip()
+        if motif:
+            return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', motif[0].upper() + motif[1:])
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % pourquoi)
     from core.electrique.types import fr
 

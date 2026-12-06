@@ -161,6 +161,8 @@ function retourOrigine<T extends Pose>(g: FreeGeom, origine: readonly T[] | null
   return encoreAligne ? origine.map((p) => ({ ...p })) : null;
 }
 export const MOTIF_ORIGINE_PERDUE = 'Le pavage d’origine n’est plus repris : des modules ont été posés ou déplacés depuis l’alignement. Rien n’a bougé ; Ctrl+Z revient en arrière geste par geste.';
+/** Reprise R68 — pan déjà aligné quand on l'a ouvert : son pavage d'avant l'alignement n'a jamais été vu ici. */
+export const MOTIF_ORIGINE_INCONNUE = 'Le pavage d’origine de ce pan n’est pas connu : il était déjà aligné quand vous l’avez ouvert. Rien n’a bougé.';
 
 /** ACAL1521 — l'événement que l'éditeur émet quand la pose affichée vient d'être restaurée ou rechargée. */
 export const EVT_POSE_RELUE = 'rp9:pose-relue';
@@ -229,10 +231,34 @@ export function monterAlignementRangees(d: DepsAlignement): void {
   const note = wrap.querySelector<HTMLElement>('#rp9-alignement-note')!;
   const select = wrap.querySelector('select')!;
   let enCours = false; // le geste du sélecteur lui-même : sa note et sa valeur font foi
-  // D7 — le mode affiché AVANT le geste (la liste a déjà la nouvelle valeur dans `change`) et le
-  // pavage d'origine, relevé quand on quitte « Gauche » : c'est lui que « Gauche » repose.
-  let courant: ModeAlignement = select.value as ModeAlignement;
-  let origine: { cx: number; cy: number; face?: 'E' | 'W' }[] | null = null;
+  // D7 — par PAN (clé : identifiant du pan actif lu au moment du geste) : le mode affiché AVANT le
+  // geste (la liste a déjà la nouvelle valeur dans `change`) et le pavage d'origine, relevé quand on
+  // quitte « Gauche » : c'est lui que « Gauche » repose. Reprise R68 : ouvrir un autre pan n'émet
+  // aucune relecture de pose ; une mémoire unique suivait donc l'utilisateur d'un pan à l'autre.
+  const memoire = new Map<string, { courant: ModeAlignement; origine: { cx: number; cy: number; face?: 'E' | 'W' }[] | null }>();
+  const panActif = (): string => String(d.ctx.activeAreaId ?? '');
+  /** La mémoire du pan actif ; un pan pas encore vu prend le mode que ses positions posées disent. */
+  const etatDuPan = () => {
+    const cle = panActif();
+    let etat = memoire.get(cle);
+    if (!etat) {
+      const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+      const poses = d.pose();
+      etat = { courant: g && poses.length ? modeAlignementDe(g, poses, d.retraitM()) : 'gauche', origine: null };
+      memoire.set(cle, etat);
+    }
+    return etat;
+  };
+  let panAffiche = panActif(); // le pan dont la liste et la note parlent
+  // La liste et la note redisent le pan ouvert avant tout choix (elles gardaient celui d'avant).
+  const resynchroniser = () => {
+    if (panActif() === panAffiche) return;
+    panAffiche = panActif();
+    select.value = etatDuPan().courant;
+    note.textContent = '';
+  };
+  select.addEventListener('focus', resynchroniser);
+  select.addEventListener('pointerdown', resynchroniser);
   // ACAL1521 — Ctrl+Z / Ctrl+Y / réouverture : la liste redit la pose RÉELLE, la note les modules affichés.
   document.addEventListener(EVT_POSE_RELUE, () => {
     if (enCours || !wrap.isConnected) return;
@@ -240,27 +266,33 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const poses = d.pose();
     if (!g || !poses.length) return;
     select.value = modeAlignementDe(g, poses, d.retraitM());
-    courant = select.value as ModeAlignement;
+    etatDuPan().courant = select.value as ModeAlignement;
+    panAffiche = panActif();
     note.textContent = `Pose relue — ${poses.length} modules affichés.`;
   });
   select.addEventListener('change', (e) => {
     const mode = (e.target as HTMLSelectElement).value as ModeAlignement;
-    const avant = courant;
-    courant = mode;
+    const etat = etatDuPan();
+    panAffiche = panActif();
+    const avant = etat.courant;
+    etat.courant = mode;
     const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';
       return;
     }
-    if (mode !== 'gauche' && avant === 'gauche') origine = poses.map((p) => ({ ...p }));
+    if (mode !== 'gauche' && avant === 'gauche') etat.origine = poses.map((p) => ({ ...p }));
+    const origine = etat.origine;
     const libelle = MODES_ALIGNEMENT.find((m) => m.id === mode)?.label;
     let cible: { cx: number; cy: number; face?: 'E' | 'W' }[];
     let refus = '';
     if (mode === 'gauche') {
       const retour = retourOrigine(g, origine, poses, d.retraitM());
       if (!retour) {
-        note.textContent = origine ? MOTIF_ORIGINE_PERDUE : 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.';
+        note.textContent = origine
+          ? MOTIF_ORIGINE_PERDUE
+          : avant === 'gauche' ? 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.' : MOTIF_ORIGINE_INCONNUE;
         return;
       }
       cible = retour;

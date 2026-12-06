@@ -157,6 +157,43 @@ class CompletudeTest(SimpleTestCase):
         self.assertIn('iam', completude['non_renseignees'])
         self.assertNotIn('iam', seule_a['non_renseignees'])
 
+    def test_une_etape_appliquee_sur_une_partie_dit_sa_couverture(self):
+        # R69 — la perte n'est comptée que sur les modules du pan qui
+        # l'applique : la ligne de la somme le DIT (modules, pan, motif).
+        avec_iam = _chaine_de_pan(SOCLE_SAISI + [_poste('iam', 3.0)])
+        sans_iam = _chaine_de_pan(SOCLE_SAISI)
+        plans = [{'pan': 'Toit', 'modules': 5, 'kwc': 3.5},
+                 {'pan': 'Ombrière', 'modules': 16, 'kwc': 11.2}]
+        somme = cascade_de_la_somme([avec_iam, sans_iam], None, None,
+                                    {'plans': plans})
+        iam = next(e for e in somme['etapes'] if e['etape'] == 'iam')
+        couverture = iam['entree']['couverture']
+        self.assertEqual(couverture['modules_comptes'], 5)
+        self.assertEqual(couverture['modules_total'], 21)
+        self.assertEqual([pan['pan'] for pan in couverture['pans_omis']],
+                         ['Ombrière'])
+        self.assertTrue(couverture['texte'].startswith(
+            'Comptée sur 5 modules sur 21 seulement ; non comptée sur '
+            '« Ombrière » (16 modules)'))
+        # La ligne du pan qui l'applique n'est pas modifiée en place.
+        iam_a = next(e for e in avec_iam['etapes'] if e['etape'] == 'iam')
+        self.assertNotIn('couverture', iam_a['entree'])
+
+    def test_une_etape_appliquee_partout_ne_change_pas(self):
+        # R69 — un toit seul (toutes ses lignes appliquées) : aucune mention,
+        # l'entrée publiée reste celle du pan.
+        avec_iam = _chaine_de_pan(SOCLE_SAISI + [_poste('iam', 3.0)])
+        somme = cascade_de_la_somme(
+            [avec_iam], None, None,
+            {'plans': [{'pan': 'Toit', 'modules': 5, 'kwc': 3.5}]})
+        for etape in somme['etapes']:
+            if etape['motif_omission'] or not etape.get('entree'):
+                continue
+            self.assertNotIn('couverture', etape['entree'], etape['etape'])
+        iam = next(e for e in somme['etapes'] if e['etape'] == 'iam')
+        iam_a = next(e for e in avec_iam['etapes'] if e['etape'] == 'iam')
+        self.assertEqual(iam['entree'], iam_a['entree'])
+
     def test_phrase_de_completude_juste(self):
         # ACAL2037 — socle saisi, facultatives omises : complet, mention vide
         # (les omises restent listées) ; une perte du socle manque : le N de
