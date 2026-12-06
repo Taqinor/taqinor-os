@@ -33,3 +33,9 @@ point to evidence for; if something is not yet verified, say so explicitly. If t
 ## Rapport (≤ 15 lignes, dans le message final seulement)
 Par tâche : sortie, fichier(s), test rouge puis vert (commande + résultat), SHA, jumeaux, chiffre client changé oui/non,
 ce qui n'a PAS été vérifié. Aucun montant, aucun nom de client.
+
+## Taille des fichiers : plus un critère (D-ACAL-244, fondateur, 06/12/2026)
+« oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality » : toute phrase de ce brief ou
+du brief commun qui interdit de faire grossir un fichier de plus de 2 000 lignes ou une fonction de plus de 100 lignes est LEVÉE.
+Mets le correctif et son test là où ils sont le plus clairs ; ne déplace aucun code pour la garde de taille. Restent en vigueur : le
+plafond de poids du module (203 Ko, jamais relevé par une lane), les façades interdites, les fichiers de référence, tout le reste.
