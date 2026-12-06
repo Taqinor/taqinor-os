@@ -437,6 +437,44 @@ def _servis_lisibles(noeud, cles=_CLES_MOTIF_SERVI):
                       else lus[c] is not noeud[c] for c in noeud) else noeud
 
 
+def _remplacer_textes(noeud, remplacements):
+    """``noeud`` dont chaque texte porte les ``remplacements`` ``(ancien, nouveau)`` ; le MÊME objet si rien
+    ne change."""
+    if isinstance(noeud, str):
+        for ancien, nouveau in remplacements:
+            noeud = noeud.replace(ancien, nouveau)
+        return noeud
+    if isinstance(noeud, list):
+        lus = [_remplacer_textes(v, remplacements) for v in noeud]
+        return lus if any(a is not b and a != b for a, b in zip(lus, noeud)) else noeud
+    if isinstance(noeud, dict):
+        lus = {c: _remplacer_textes(v, remplacements) for c, v in noeud.items()}
+        return lus if any(lus[c] != noeud[c] for c in noeud) else noeud
+    return noeud
+
+
+def sans_pvgis_pour_un_fichier(resultat):
+    """Reprise lot 22 — un résultat rangé sur un FICHIER météo déposé (``meteo.service == 'fichier'``) ne dit jamais
+    « PVGIS » : les anciens résultats portent encore les phrases PVGIS des étapes (composantes directe/diffuse absentes,
+    composante réfléchie absente, lecture du repère bifacial), rangées comme texte fini avant la correction de la
+    source.
+    À l'AFFICHAGE, chacune est remplacée par sa phrase « fichier » (celle que le moteur range aujourd'hui). Une étude
+    PVGIS, ou sans météo, garde exactement ses textes ; le résultat STOCKÉ n'est jamais modifié (une copie)."""
+    meteo = resultat.get('meteo') if isinstance(resultat, dict) else None
+    if not isinstance(meteo, dict) or meteo.get('service') != 'fichier':
+        return resultat
+    from ..etapes.bifacial import (
+        LECTURE_REPERE_FICHIER, LECTURE_REPERE_PVGIS, MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER,
+    )
+    from ..meteo_fichier import MOTIF_COMPOSANTES_ABSENTES_FICHIER
+    from ..pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+
+    return _remplacer_textes(resultat, (
+        (MOTIF_COMPOSANTES_ABSENTES, MOTIF_COMPOSANTES_ABSENTES_FICHIER),
+        (MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER),
+        (LECTURE_REPERE_PVGIS, LECTURE_REPERE_FICHIER)))
+
+
 def avec_motifs_lisibles(resultat):
     """Le ``resultat`` servi à l'écran : chaque étape OMISE de la cascade porte
     ``motif_lisible`` (R3-19) et, ACAL1323, chaque ``motif_omission`` /
@@ -447,6 +485,7 @@ def avec_motifs_lisibles(resultat):
     Une copie : le résultat STOCKÉ n'est jamais modifié — ``a_renseigner`` y
     a relu le chemin (sa ``cible.champ`` pointe toujours le champ à saisir) ;
     sans motif, rendu tel quel."""
+    resultat = sans_pvgis_pour_un_fichier(resultat)  # reprise lot 22 — un fichier météo ne dit jamais « PVGIS »
     cascade = resultat.get('cascade') if isinstance(resultat, dict) else None
     etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
     if isinstance(etapes, list):
