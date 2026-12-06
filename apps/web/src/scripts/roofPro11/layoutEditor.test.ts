@@ -317,6 +317,63 @@ describe('ACAL28 — hydrateLayout free conserve face E/W', () => {
   });
 });
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// R74-O3 — « N panneaux reposés à l'identique » dit la pose RELUE : la phrase se tait dès
+// que la pose courante n'est plus celle-là (cible changée, re-pavage, pose disparue), au
+// lieu de rester affichée sur un plan qui montre autre chose.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('R74-O3 — la note « reposés à l’identique » suit la pose courante', () => {
+  const six = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+  function editeurRelu(mode: 'lattice' | 'free') {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = six.map((p) => ({ ...p }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutOptimalCount: 6 });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    expect(editor.hydrateLayout(six, [-7.6, 33.5], mode)).toBe(true);
+    const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+    return { editor, ctx, note };
+  }
+
+  it('grille : relue à 6, la cible passe à 5 (plan re-rendu) → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    expect(note()).toContain("Disposition du dossier rechargée — 6 panneaux reposés à l'identique.");
+    editor.renderLayoutPanel(); // même pose : la phrase reste vraie, elle reste
+    expect(note()).toContain('6 panneaux reposés');
+    // « Panneaux à poser » = 5 : le rendu du gagnant remet l'état à zéro (scene3d.renderScene sans occupation).
+    Object.assign(ctx, { layoutState: null, layoutOptimalCount: 5 });
+    editor.renderLayoutPanel();
+    expect(occupiedCount(ctx.layoutState!)).toBe(5);
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('grille : une case vidée sans note de geste → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    ctx.layoutState!.occupied.delete(5);
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('libre : relu à 6, un panneau en moins → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('free');
+    expect(note()).toContain('6 panneaux reposés');
+    editor.renderLayoutPanel();
+    expect(note()).toContain('6 panneaux reposés');
+    ctx.freeState!.panels.pop();
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('pose disparue (plan sans emplacement) → la phrase se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    (ctx.layoutPlan!.grid as unknown as { panels: unknown[] }).panels = [];
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+});
+
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
 describe('ACAL411 — barre de sélection : aligner, répartir, pivoter', () => {
   function monterBarre(panels: FreePanel[]) {

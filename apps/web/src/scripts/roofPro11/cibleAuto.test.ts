@@ -177,7 +177,10 @@ describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', 
     const nombres = carte!.reason.match(/\d+(?=\s+(panneaux|tiennent|posés))/g) ?? [];
     expect(carte!.row.fitCount).toBeGreaterThan(5);
     expect(carte!.reason).toContain(`${carte!.row.fitCount} tiennent au total`);
-    expect(carte!.reason).toContain('5 posés pour votre cible');
+    // R74-O4 — « cible » désigne la cible servie (les factures du lead, la note sous le champ) ; les 5 posés sont le nombre
+    // DE PANNEAUX À POSER (D-ACAL-155) : la carte le nomme ainsi, jamais « cible » pour un autre nombre que la cible.
+    expect(carte!.reason).toContain('5 posés, le nombre de panneaux à poser');
+    expect(carte!.reason).not.toMatch(/cible/i);
     expect(nombres.length).toBe(2);
   });
 

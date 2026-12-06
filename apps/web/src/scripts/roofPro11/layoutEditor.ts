@@ -1253,17 +1253,44 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     return { x: (ll.lng - origin[0]) * DEG2M * cosLat, y: (ll.lat - origin[1]) * DEG2M };
   }
 
+  /** R74-O3 — empreinte de la pose COURANTE (positions posées, dans l'ordre), '' sans pose. */
+  function empreintePose(): string {
+    const pos = (p: { cx: number; cy: number }) => `${p.cx.toFixed(3)},${p.cy.toFixed(3)}`;
+    if (freeActive()) return `libre:${ctx.freeState!.panels.map((p) => `${pos(p)},${p.angleDeg ?? 0}`).join(';')}`;
+    const st = ctx.layoutState;
+    if (!st) return '';
+    return `grille:${[...st.occupied].sort((a, b) => a - b).map((i) => (st.cells[i] ? pos(st.cells[i]) : `?${i}`)).join(';')}`;
+  }
+  /** R74-O3 — la phrase « N panneaux reposés à l'identique » et la pose qu'elle décrit. */
+  let noteRelue: { texte: string; empreinte: string } | null = null;
+  function direPoseRelue(texte: string) {
+    if (!layoutNoteEl) return;
+    layoutNoteEl.textContent = texte;
+    noteRelue = { texte, empreinte: empreintePose() };
+  }
+  /** R74-O3 — la phrase de relecture ne dit vrai que tant que la pose est celle qui a été reposée :
+   *  dès que la pose courante diffère (cible changée, re-pavage, case vidée, pose disparue), elle se
+   *  tait et l'aide reprend sa place. Une note écrite depuis par un geste n'est pas touchée. */
+  function taireRelueSiPoseChangee(poseCourante: string) {
+    if (!noteRelue || !layoutNoteEl) return;
+    if (layoutNoteEl.textContent !== noteRelue.texte) { noteRelue = null; return; }
+    if (poseCourante === noteRelue.empreinte) return;
+    layoutNoteEl.textContent = '';
+    noteRelue = null;
+  }
+
   /** Rendu du plan tactile des emplacements (cellules occupées/libres) + synthèse. */
   function renderLayoutPanel() {
     if (!layoutWindowEl) return;
     const ready = !!ctx.layoutPlan && ctx.layoutPlan.grid.panels.length > 0 && ctx.closed;
     layoutWindowEl.hidden = !(ctx.layoutPlan && ctx.closed); // ACAL1530 — un plan sans emplacement garde le bloc, avec sa phrase
     direPoseIndisponible(layoutWindowEl, layoutToggleEl, !!ctx.layoutPlan && !!ctx.closed && !ready);
-    if (!ready) return;
+    if (!ready) { taireRelueSiPoseChangee(''); return; }
     if (!ctx.layoutMode) return;
     ensureLayoutState();
     const layoutState = ctx.layoutState;
     if (!layoutState) return;
+    taireRelueSiPoseChangee(empreintePose());
 
     // PV30 — en placement libre, les chiffres viennent des panneaux RÉELLEMENT posés (il
     // n'y a plus d'« emplacements libres » : le toit entier est disponible sous contrainte).
@@ -1653,7 +1680,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderCustomLayout();
       renderLayoutPanel();
       signalerPoseRelue(); // ACAL1521
-      if (layoutNoteEl) layoutNoteEl.textContent = `Placement libre du dossier rechargé — ${fmt(centers.length)} panneaux reposés à l'identique.`;
+      direPoseRelue(`Placement libre du dossier rechargé — ${fmt(centers.length)} panneaux reposés à l'identique.`); // R74-O3
       return true;
     }
     st.occupied.clear();
@@ -1671,7 +1698,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     hydrated = true; // PV27 — entrer en mode disposition ne doit plus l'écraser
     renderCustomLayout();
     renderLayoutPanel();
-    if (layoutNoteEl && placed) layoutNoteEl.textContent = `Disposition du dossier rechargée — ${fmt(placed)} panneaux reposés à l'identique.`;
+    if (placed) direPoseRelue(`Disposition du dossier rechargée — ${fmt(placed)} panneaux reposés à l'identique.`); // R74-O3
     if (placed !== ctx.layoutOptimalCount) direEcartALaPose(placed, ctx, wattDuPanActif(ctx), fmt, true, suiteAuDevis(ctx)); // ACAL1900, ACAL1951 — l'écart est DIT, jamais appliqué (D-ACAL-75) ; égale au gagnant : sa note dit déjà tout
     return placed > 0;
   }

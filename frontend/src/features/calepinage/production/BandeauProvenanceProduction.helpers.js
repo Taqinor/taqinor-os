@@ -19,8 +19,10 @@ import { SPECS_TABLES } from '../reglages/tablesReglages'
     en silence par l'estimation de l'atelier. */
 export const SIMULATION_A_REFAIRE = 'Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul.'
 
-/** Une simulation existe mais elle est périmée. */
-export const simulationARefaire = (resultat) => resultat?.simule === true && resultat?.simulation_perimee === true
+/** Une simulation existe mais elle est périmée. R74-O5 — `simulation_perimee` seul le dit : le serveur sert alors
+    `simule: false` (contrat `calepinage_resultat.json`, `exemple_perime` : `simule` n'est vrai que si un P50 est publié),
+    et exiger `simule === true` taisait la phrase dans le cas même qu'elle décrit. */
+export const simulationARefaire = (resultat) => resultat?.simulation_perimee === true
 
 /** Résultat simulé mais incomplet : le P50 existe, le socle de pertes non. */
 export function estIncomplet(total) {

@@ -101,6 +101,29 @@ export function afficherSensDePose(
   opts: { affichee?: string; choisir?: (sens: SensDePose) => void } = {},
 ): void {
   choisirSens = opts.choisir ?? null;
+  dernierRendu = { lignes, affichee: opts.affichee };
+  suivreLeMode();
+  peindreSensDePose();
+}
+
+/** ACAL552 (R74) — les dernières lignes calculées : un passage Guidé → Expert SANS rechargement les peint (le rendu de
+ *  l'optimiseur, seul appelant, ne repasse pas pour un changement de mode). */
+let dernierRendu: { lignes: LigneSensDePose[] | null; affichee?: string } | null = null;
+let modeSuivi = false;
+
+/** Même suivi que `alignementRangees.ts::monterAlignementRangees` : attribut `data-mode-expert` du corps, ou adresse. */
+function suivreLeMode(): void {
+  if (modeSuivi || typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
+  modeSuivi = true;
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(peindreSensDePose).observe(document.body, { attributes: true, attributeFilter: ['data-mode-expert'] });
+  }
+  window.addEventListener('popstate', peindreSensDePose);
+}
+
+function peindreSensDePose(): void {
+  if (!dernierRendu) return;
+  const { lignes, affichee } = dernierRendu;
   const box = hote();
   if (!box) return;
   if (!lignes || !modeExpertActif()) {
@@ -108,7 +131,7 @@ export function afficherSensDePose(
     box.innerHTML = '';
     return;
   }
-  const choisie = opts.affichee ?? document.querySelector<HTMLElement>('[data-orient][aria-pressed="true"]')?.dataset.orient;
+  const choisie = affichee ?? document.querySelector<HTMLElement>('[data-orient][aria-pressed="true"]')?.dataset.orient;
   box.innerHTML = lignes
     .map((l) => {
       const nom = l.sens === 'portrait' ? 'Portrait' : 'Paysage';

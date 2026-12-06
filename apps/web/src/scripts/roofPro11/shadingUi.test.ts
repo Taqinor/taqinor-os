@@ -622,6 +622,47 @@ describe('ACAL552 — lignesSensDePose', () => {
       delete document.body.dataset.modeExpert;
     }
   });
+
+  // R74 (ACAL552) — le rendu (seul appelant) a lieu en Guidé : la boîte est cachée et vide. Passer en Expert SANS
+  // recharger (corps de page ou adresse) doit remplir les lignes Portrait/Paysage, et repasser en Guidé les cacher.
+  const lignesDeuxSens = [{ sens: 'portrait' as const, n: 3, acces: 0.8 }, { sens: 'landscape' as const, n: 2, acces: 0.9 }];
+  const textesSens = () => Array.from(document.querySelectorAll('[data-orient-ombre]')).map((b) => b.textContent);
+  const boiteSens = () => document.getElementById('rp9-orient-ombre') as HTMLElement;
+  const unTour = () => new Promise((r) => setTimeout(r, 0));
+  it('rendu en Guidé, puis Expert par le corps de page sans rechargement : les deux lignes se remplissent', async () => {
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    try {
+      afficherSensDePose(lignesDeuxSens, { affichee: 'portrait' });
+      expect(boiteSens().hidden).toBe(true);
+      expect(textesSens()).toEqual([]);
+      document.body.dataset.modeExpert = '1';
+      await unTour();
+      expect(boiteSens().hidden).toBe(false);
+      expect(textesSens()).toEqual(['Portrait : 3 panneaux, accès solaire moyen 80 %', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+      delete document.body.dataset.modeExpert;
+      await unTour();
+      expect(boiteSens().hidden).toBe(true);
+      expect(textesSens()).toEqual([]);
+    } finally {
+      document.body.innerHTML = '';
+      delete document.body.dataset.modeExpert;
+    }
+  });
+  it('rendu en Guidé, puis Expert par l’adresse (?mode=expert, retour/avance) : les deux lignes se remplissent', () => {
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    const avant = window.location.href;
+    try {
+      afficherSensDePose(lignesDeuxSens, { affichee: 'landscape' });
+      expect(boiteSens().hidden).toBe(true);
+      window.history.pushState({}, '', '?mode=expert');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(boiteSens().hidden).toBe(false);
+      expect(textesSens()).toEqual(['Portrait : 3 panneaux, accès solaire moyen 80 %', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+    } finally {
+      window.history.pushState({}, '', avant);
+      document.body.innerHTML = '';
+    }
+  });
 });
 
 // Lot 20 — « Au mieux » reste le choix enfoncé tant qu'aucun sens n'est épinglé ; le sens que le moteur a retenu est

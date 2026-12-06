@@ -1098,6 +1098,17 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent(
       'Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul. Relancez-la à l’étape Les résultats.'))
     expect(puce.textContent.split('Simulation à refaire').length).toBe(2)
+  })
+
+  // R74-O5 — tel que servi : un résultat périmé est `simule: false` (contrat `exemple_perime`), production nulle.
+  it('R74-O5 — résultat périmé servi `simule: false` : la bande dit « Simulation à refaire »', async () => {
+    servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null } })
+    monterConstructeur({ prod: '—', cover: '—' })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent(
+      'Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul. Relancez-la à l’étape Les résultats.'))
+    expect(puce.textContent.split('Simulation à refaire').length).toBe(2)
     expect(puce).not.toHaveTextContent('6 926')
   })
 
