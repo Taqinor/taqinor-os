@@ -267,11 +267,10 @@ LIBELLES = {
               '(kWh/an)',
         'en': 'Yield used by quote %s, already given to the client '
               '(kWh/year)'},
+    # Lot 22 (réponse n° 1, 06/12) — le même mot que l'écran Résultats.
     'prod_simulee': {
-        'fr': 'Production simulée de la pose, le chiffre le plus réaliste '
-              '(kWh/an)',
-        'en': 'Simulated yield of the layout, the most realistic figure '
-              '(kWh/year)'},
+        'fr': 'Production la première année (kWh/an)',
+        'en': 'First-year production (kWh/year)'},
     'prod_ecart_devis': {'fr': 'Écart simulation / devis',
                          'en': 'Simulation / quote difference'},
 }
