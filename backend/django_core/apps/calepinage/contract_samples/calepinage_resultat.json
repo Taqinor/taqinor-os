@@ -1606,7 +1606,7 @@
         "horizon_annees": null,
         "source_horizon": null,
         "produit_horizon": "",
-        "motif_omission": "Aucune durée d'exploitation saisie, et aucun module du système ne porte sa garantie de production : le tableau pluriannuel est OMIS et seule l'année 1 est publiée. Ni 20 ni 25 ans ne sont supposés. Non renseigné : « Durée d'exploitation simulée » ou « garantie de production du module (mois) ».",
+        "motif_omission": "Aucune durée d'exploitation saisie, et aucun module du système ne porte sa garantie de production : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. Ni 20 ni 25 ans ne sont supposés. Non renseigné : « Durée d'exploitation simulée » ou « garantie de production du module (mois) ».",
         "garantie": {
           "pct_a_10_ans": null,
           "pct_a_25_ans": null,

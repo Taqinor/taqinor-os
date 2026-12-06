@@ -114,15 +114,16 @@ PAS_MINUTES_DEFAUT = 60
 MOTIF_CONSOMMATION = (
     "Aucune courbe de consommation n'est disponible : ni courbe saisie dans "
     "l'atelier, ni relevé de compteur importé, ni kWh mensuels saisis, ni "
-    'énergie annuelle saisie à caler sur un profil type. Le bloc '
-    '« consommation » est OMIS — une consommation supposée fausserait le taux '
-    "d'autoconsommation, donc la batterie proposée, donc le devis.")
+    'énergie annuelle saisie à caler sur un profil type. '
+    "Le calcul de la consommation n'est donc pas fait : une consommation "
+    "supposée fausserait le taux d'autoconsommation, donc la batterie "
+    "proposée, donc le devis.")
 
 MOTIF_BATTERIE = (
     "Aucune courbe de consommation n'est disponible : le dispatch de la "
     'batterie se joue heure par heure entre production et consommation — sans '
-    'la seconde, aucun kWh stocké ne peut être publié. Le bloc « batterie » '
-    'est OMIS.')
+    "la seconde, aucun kWh stocké ne peut être publié. Le calcul de la "
+    "batterie n'est donc pas fait.")
 
 #: La mention portée par une charge de véhicule seulement PRÉVUE (Q2).
 MENTION_VEHICULE_PLANIFIE = (

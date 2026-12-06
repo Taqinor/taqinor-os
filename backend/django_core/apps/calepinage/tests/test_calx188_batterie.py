@@ -527,6 +527,16 @@ class CoupuresRejoueesTest(SimpleTestCase):
                 self.assertIsNone(bloc_)
                 self.assertIn(attendu, motif)
 
+    def test_le_motif_non_horaire_ne_porte_pas_le_jargon_omis(self):
+        from apps.calepinage.services.secours import rejouer_coupures
+
+        _, motif = rejouer_coupures(
+            self._flux(), coupures=self.COUPURES, strategie='backup',
+            parametres=self._banque(), etat_initial=10.0, heure_de_depart=0,
+            pas_heures=0.5)
+        self.assertIn('non horaire', motif)
+        self.assertNotIn('OMIS', motif)
+
     def test_le_bloc_publie_secours_coupures(self):
         contexte = contexte_de_test(strategie='backup', heures=48,
                                     reserve_backup_kwh=2.0,
