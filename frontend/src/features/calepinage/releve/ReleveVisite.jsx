@@ -112,6 +112,8 @@ function PastilleEnvoi() {
   )
 }
 
+const PHRASE_HORS_LIGNE_RETOUR = 'Vous êtes hors ligne : le relevé est gardé sur cet appareil et partira au retour du réseau.'
+
 export default function ReleveVisite() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -433,6 +435,14 @@ export default function ReleveVisite() {
     photos.enAttente > 0 ? { cle: 'photos', texte: `Photos : ${photos.enAttente} en attente` }
       : photos.genresEnvoyes.length ? { cle: 'photos', texte: 'Photos : envoyées', envoye: true } : null,
   ].filter(Boolean)
+  /* R82 O4 — l'atelier, en y revenant, recharge la page (le constructeur du toit ne démarre qu'une fois par page) : sans
+     réseau la page ne revient pas (« Une erreur est survenue » ou page blanche). Hors ligne, la flèche garde donc le
+     technicien sur son relevé et lui dit pourquoi ; en ligne, elle ramène comme avant. */
+  const quitterHorsLigne = (e) => {
+    if (enLigne) return
+    e.preventDefault()
+    setMessage({ texte: PHRASE_HORS_LIGNE_RETOUR, ton: 'ok' })
+  }
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)
   if (accesRefuse) {
@@ -456,7 +466,7 @@ export default function ReleveVisite() {
       </div>
 
       <header className="cal-tel-entete">
-        <Link to={retour} aria-label="Retour" className="cal-tel-retour">
+        <Link to={retour} aria-label="Retour" className="cal-tel-retour" onClick={quitterHorsLigne}>
           <Icone nom="retour" taille={22} epaisseur={2} />
         </Link>
         <div className="cal-tel-projet">
