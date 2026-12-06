@@ -32,7 +32,10 @@
     "ACAL1970",
     "ACAL1345",
     "ACAL1431",
-    "ACAL1331"
+    "ACAL1331",
+    "ACAL1742",
+    "ACAL693",
+    "ACAL868"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -134,6 +137,29 @@
     {
       "id": "L22.5",
       "taches": [
+        "ACAL1742",
+        "ACAL693"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R44.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.6",
+      "taches": [
         "ACAL1345",
         "ACAL1431",
         "ACAL1331"
@@ -156,7 +182,29 @@
       }
     },
     {
-      "id": "L22.6",
+      "id": "L22.7",
+      "taches": [
+        "ACAL868"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R52.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.8",
       "taches": [
         "ACAL1637",
         "ACAL1970"
@@ -179,7 +227,7 @@
       }
     },
     {
-      "id": "L22.7",
+      "id": "L22.9",
       "taches": [
         "ACAL716",
         "ACAL499",
@@ -204,7 +252,7 @@
       }
     },
     {
-      "id": "L22.8",
+      "id": "L22.10",
       "taches": [
         "ACAL1512",
         "ACAL1550",
@@ -228,7 +276,7 @@
       }
     },
     {
-      "id": "L22.9",
+      "id": "L22.11",
       "taches": [
         "ACAL1948",
         "ACAL883"
@@ -251,7 +299,7 @@
       }
     },
     {
-      "id": "L22.10",
+      "id": "L22.12",
       "taches": [
         "ACAL495",
         "ACAL1736",
