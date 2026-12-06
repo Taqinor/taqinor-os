@@ -138,6 +138,21 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(cxs(editor)).toEqual(origine);
   });
 
+  // D8 (R68 j7) — pose rouverte déjà centrée : « Centre » la bougeait de quelques micromètres et
+  // poussait un pas d'historique ; Ctrl+Z disait « Action annulée » sans effet visible.
+  it('D8 — Centre sur une pose déjà centrée : aucun pas d’historique, Ctrl+Z défait le vrai geste d’avant', () => {
+    const { editor, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const origine = cxs(editor);
+    choisir('centre');
+    const centre = cxs(editor);
+    choisir('centre'); // même choix redit (rouverte, la liste dit déjà « Centre »)
+    expect(cxs(editor)).toEqual(centre);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+    expect(editor.undo()).toBe(true);
+    expect(cxs(editor)).toEqual(origine);
+    expect(editor.undo()).toBe(false);
+  });
+
   it('D7 — Gauche après un module déplacé à la main : rien ne bouge, la note le dit', () => {
     const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }]);
     choisir('centre');

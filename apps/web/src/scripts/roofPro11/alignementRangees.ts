@@ -269,6 +269,14 @@ export function monterAlignementRangees(d: DepsAlignement): void {
       cible = res.panels;
       refus = res.immobiles.map((r) => r.motif).join(' ; ');
     }
+    // D8 (R68 j7) — rien de visible ne bouge (pose déjà dans ce mode, à quelques micromètres près) :
+    // aucune photo d'historique, sinon Ctrl+Z dirait « Action annulée » sans effet visible.
+    if (memesPositions(cible, poses)) {
+      note.textContent = mode === 'gauche'
+        ? 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.'
+        : `Rangées déjà alignées (${libelle}) : rien n’a bougé.${refus ? ` ${refus}.` : ''}`;
+      return;
+    }
     d.photo();
     enCours = true;
     let ok: boolean;
