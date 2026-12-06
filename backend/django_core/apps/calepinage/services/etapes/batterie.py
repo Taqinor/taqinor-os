@@ -108,11 +108,13 @@ CLE_CONTEXTE = 'batterie'
 COLONNES_POSEES = ('charge_kwh', 'batterie_soc_pct', 'reseau_import_kwh',
                    'reseau_export_kwh')
 
+#: Le CONSTAT seul : le rapport d'étude remis au client l'imprime tel quel
+#: (``rapport/autoconsommation.py``). La consigne (où choisir la batterie) est
+#: ajoutée à l'écran seul (``rapport/champs_lisibles.py::_avec_consigne_batterie``).
 MOTIF_SANS_DECLARATION = (
     "Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est "
     'pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la '
-    'proposition faite au client. Pour la calculer, ajoutez le produit batterie '
-    'au devis lié, puis relancez la simulation.')
+    'proposition faite au client.')
 
 MOTIF_SANS_STRATEGIE = (
     "Aucune stratégie de batterie n'a été choisie : la batterie n'est pas "

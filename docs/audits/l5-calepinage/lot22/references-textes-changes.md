@@ -111,3 +111,14 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simul
 - (a) Constante : `services/etapes/batterie.py::MOTIF_SANS_DECLARATION` (l. 111-116), servie par `_omission(MOTIF_SANS_DECLARATION, ...)` (l. 527). `champs_nommes.avec_champ(motif, 'batterie.groupes')` ne lui ajoute rien : la chaîne servie est égale caractère pour caractère à la valeur du fichier après correction (vérifié par un script Python hors Django, qui lit la constante dans la source).
 - (b) Même suite de clés, même structure, une seule valeur différente (celle-ci, une chaîne) : parcours JSON avant / après, écarts = `[('/exemple_vide/batterie/motif_absence', 'valeur', 'str')]` ; `git diff` : 1 ligne.
 - (c) `PYTHONIOENCODING=utf-8 python scripts/check_api_shapes.py` : OK (361 endpoints agrégés + 447 ressources, aucun mock de test ne contredit le serveur).
+
+## Lane `lot22/reprise-ci2` — le motif « batterie » de l'exemple vide redevient le constat (reprise de ecdfc3b60)
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simulation.json` (`/exemple_vide/batterie/motif_absence`, ligne 1482). Édité à la main, texte seul.
+
+- Avant : « … donc la proposition faite au client. Pour la calculer, ajoutez le produit batterie au devis lié, puis relancez la simulation. »
+- Après : « Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client. » (le texte d'avant ecdfc3b60)
+- Pourquoi : l'exemple décrit le document RANGÉ, que le rapport d'étude imprime tel quel (`rapport/autoconsommation.py::html_de_section`) ; une consigne d'installateur n'y a pas sa place. La consigne (batterie choisie sur le calepinage, sinon produit batterie du devis lié) est ajoutée à l'écran seul, par `rapport/champs_lisibles.py::_avec_consigne_batterie`.
+- (a) Constante : `services/etapes/batterie.py::MOTIF_SANS_DECLARATION`, lue par l'AST hors Django : égale caractère pour caractère à la valeur du fichier.
+- (b) Parcours JSON avant / après : écarts = `[('/exemple_vide/batterie/motif_absence', 'valeur', 'str')]`.
+- (c) `PYTHONIOENCODING=utf-8 python scripts/check_api_shapes.py` : vert (« OK : 361 endpoint(s) agrege(s) + 447 ressource(s) a serialiseur sous contrat »).
