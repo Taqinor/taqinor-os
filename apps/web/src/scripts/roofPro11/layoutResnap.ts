@@ -195,3 +195,59 @@ export function resnapEnMasse(
   }
   return retenus;
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   R75 — « Appliquer ce plan » (Remplir automatiquement) : le bandeau dit ce qui
+   est posé, combien le plan en annonçait, et pourquoi il en manque.
+   ----------------------------------------------------------------------------
+   Le re-snap ne fabrique aucun emplacement : il repose au plus autant de modules
+   que la disposition EN COURS du pan offre de cellules (la grille du gagnant
+   vivant, pas celle du plan moteur). Un plan de 16 sur une grille de 8 cellules
+   en repose donc 8 — c'était dit « 8 modules reposés », sans un mot sur les 16
+   annoncés. Le compte posé reste celui du re-snap : rien n'est inventé.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** Le nombre de modules que le plan ANNONCE — celui que « Remplir automatiquement » a
+ *  affiché (`preuve.total_retenu`, sinon `total_modules`) ; sinon les positions lues. */
+export function modulesAnnoncesParLePlan(resultat: unknown, positionsLues: number): number {
+  const r = resultat as { preuve?: { total_retenu?: unknown }; total_modules?: unknown } | null | undefined;
+  for (const v of [r?.preuve?.total_retenu, r?.total_modules]) {
+    const n = Math.trunc(Number(v));
+    if (v != null && Number.isFinite(n) && n > 0) return n;
+  }
+  return Math.max(0, positionsLues);
+}
+
+/** La phrase du bandeau après « Appliquer ce plan ». `emplacements` = cellules de la
+ *  disposition en cours ; `positions` = modules que le plan rendu décrit vraiment. */
+export function phrasePlanApplique(
+  o: { annonces: number; reposes: number; emplacements: number; positions: number },
+  fmt: (n: number) => string,
+): string {
+  const retour = 'Ctrl+Z revient à la disposition précédente.';
+  if (o.reposes >= o.annonces) return `Plan du moteur appliqué — ${fmt(o.reposes)} modules reposés. ${retour}`;
+  // La grille en cours borne le re-snap dès qu'il repose moins que les positions lues ; sinon c'est le plan rendu.
+  const raison = o.reposes < o.positions
+    ? `la disposition en cours de ce pan n'offre que ${fmt(o.emplacements)} emplacements`
+    : `le plan rendu ne décrit que ${fmt(o.positions)} positions de modules`;
+  return `Plan du moteur appliqué en partie — ${fmt(o.reposes)} modules reposés sur les ${fmt(o.annonces)} du plan : ${raison}. ${retour}`;
+}
+
+/** R75 — le bandeau « Plan du moteur appliqué — N modules reposés » ne dit vrai que tant que
+ *  la pose garde ce compte : dès que le compte posé change (cible saisie, re-pavage, panneau
+ *  ajouté ou retiré), il s'efface. Un bandeau écrit depuis par un autre geste n'est pas touché. */
+export function creerBandeauDuPlan(lire: () => string, effacer: () => void) {
+  let note: { texte: string; compte: number } | null = null;
+  return {
+    retenir(texte: string, compte: number) {
+      note = { texte, compte };
+    },
+    suivre(compte: number) {
+      if (!note) return;
+      if (lire() !== note.texte) { note = null; return; }
+      if (compte === note.compte) return;
+      effacer();
+      note = null;
+    },
+  };
+}
