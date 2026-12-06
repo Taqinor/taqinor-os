@@ -1136,6 +1136,17 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
     expect(allerA).not.toHaveBeenCalled()
   })
 
+  it('Lot 22 — une photo refusée avec un champ nommé : le texte du serveur, jamais le nom du champ', async () => {
+    file.deposerOuMettreEnFile.mockRejectedValue({ response: { status: 400, data: { genre: 'Genre inconnu.' } } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    await deposerPhoto('oblique')
+    const erreur = await screen.findByTestId('releve-photos-erreur')
+    expect(erreur).toHaveTextContent('Photo refusée : Genre inconnu.')
+    expect(erreur.textContent).not.toMatch(/genre :|\(genre/i)
+  })
+
   const rendreDepuis = (entree) => render(
     <MemoryRouter initialEntries={[entree]}>
       <Routes><Route path="/calepinage/:id/releve" element={<ReleveVisite />} /></Routes>
