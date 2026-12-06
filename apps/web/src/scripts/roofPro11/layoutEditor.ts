@@ -196,6 +196,8 @@ export interface LayoutEditor {
    *  la disposition a été appliquée. CALX113 — en placement LIBRE, l'`angleDeg` enregistré
    *  de chaque panneau est reposé avec son centre (sans lui, une symétrie était perdue). */
   hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free', nouveauDocument?: boolean) => boolean;
+  /** ACAL1330 — rejoue la pose enregistrée d'un pan, VIDE comprise (`panels: []` → 0 panneau, jamais le gagnant par défaut). */
+  rejouerPoseEnregistree: (geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined, nouveauDocument?: boolean) => boolean;
   /** CAL80 — tourne la sélection libre donnée (angle ABSOLU, °). Tout ou rien ; refusée
    *  SEULEMENT sur une contrainte DURE réelle (chevauchement, sortie de contour, obstacle). */
   freeRotateSelection: (angleDeg: number, members: readonly number[]) => boolean;
@@ -1752,6 +1754,35 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     return placed > 0;
   }
 
+  /** ACAL1330 — rejoue la pose ENREGISTRÉE d'un pan (D-ACAL-75, « rejouer ») : des panneaux → `hydrateLayout` ;
+   *  `panels: []` → le pan se rouvre VIDE (0 case occupée, gardée par `hydrated`), jamais avec l'occupation par
+   *  défaut du gagnant ; l'écart à la cible est dit, jamais appliqué. Sans tableau `panels` : rien n'est rejoué. */
+  function rejouerPoseEnregistree(
+    geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
+    nouveauDocument = false,
+  ): boolean {
+    if (!geo || !Array.isArray(geo.panels)) return false;
+    const mode = geo.mode === 'free' ? 'free' : 'lattice';
+    if (geo.panels.length) return hydrateLayout(geo.panels, geo.origin, mode, nouveauDocument);
+    poseLibreAuPanActif();
+    if (!ctx.layoutPlan) return false;
+    ensureLayoutState();
+    const st = ctx.layoutState;
+    if (!st) return false;
+    st.occupied.clear();
+    ctx.poseLibreFigee = null;
+    ctx.layoutSel = null;
+    setSelection([]);
+    history.clear();
+    if (nouveauDocument) viderHistoriqueAtelier();
+    hydrated = true;
+    renderCustomLayout();
+    renderLayoutPanel();
+    direPoseRelue('Disposition du dossier rechargée — aucun panneau posé, comme enregistré.');
+    if (ctx.layoutOptimalCount !== 0) direEcartALaPose(0, ctx, wattDuPanActif(ctx), fmt, true, suiteAuDevis(ctx));
+    return true;
+  }
+
   // ── PV28 — garde-fou « ne perds pas le travail manuel » ─────────────────────
   /** La disposition posée diverge-t-elle de l'optimum ? (ajout, retrait ou déplacement). */
   function hasManualEdits(): boolean {
@@ -2941,6 +2972,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     undo,
     redo,
     hydrateLayout,
+    rejouerPoseEnregistree,
     hasManualEdits,
     confirmDiscardEdits,
     selectRow,

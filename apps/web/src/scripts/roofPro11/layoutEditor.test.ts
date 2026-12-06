@@ -418,6 +418,43 @@ describe('R74-O3 — la note « reposés à l’identique » suit la pose couran
   });
 });
 
+// ACAL1330 — un calepinage rangé à 0 panneau se rouvre VIDE (D-ACAL-75, « rejouer ») : jamais avec
+// l'occupation par défaut du gagnant (5 ici) sous un « Enregistré » qui dirait autre chose.
+describe('ACAL1330 — une pose enregistrée vide se rejoue vide', () => {
+  function monterVide() {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutState: null, layoutOptimalCount: 5 });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+    return { editor, ctx, note };
+  }
+
+  it('panels: [] → 0 case occupée, gardée au rendu suivant, et la note le dit', () => {
+    const { editor, ctx, note } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [], origin: [-7.6, 33.5], mode: 'lattice' }, true)).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+    expect(note()).toContain('aucun panneau posé');
+    editor.renderLayoutPanel();
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+  });
+
+  it('aucune géométrie enregistrée → rien de rejoué (le gagnant reste)', () => {
+    const { editor } = monterVide();
+    expect(editor.rejouerPoseEnregistree(undefined)).toBe(false);
+    expect(editor.rejouerPoseEnregistree({ mode: 'lattice' })).toBe(false);
+  });
+
+  it('pose non vide → même chemin que hydrateLayout', () => {
+    const { editor, ctx } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(2);
+  });
+});
+
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
 describe('ACAL411 — barre de sélection : aligner, répartir, pivoter', () => {
   function monterBarre(panels: FreePanel[]) {
