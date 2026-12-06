@@ -523,10 +523,20 @@ class GrandeurUnique(BaseApiCalepinage):
         self.assertEqual(ecart['devis'], devis.pk)
 
 
-#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, tolérance). L'étude technique
-#: (simulation) n'est PAS comparée : son écart est servi (ACAL995).
-CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', 0.0), ('production_annuelle_kwh', 'production_annuelle', 1.0),
-                        ('economie_annee1_mad', 'economies_annuelles', 0.0))
+#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, précision IMPRIMÉE). L'étude technique
+#: (simulation) n'est PAS comparée : son écart est servi (ACAL995). Précision ``None`` : égalité exacte (le kWc
+#: rangé). Précision ``0`` : le document imprime l'ENTIER, arrondi par ``round()`` Python (au pair le plus proche,
+#: ``quote_engine/pricing.py`` : ``prod_kwh`` / ``eco_sans`` / ``eco_avec``) ; l'écran affiche lui aussi l'entier
+#: (``fmtMad`` / ``decimals: 0``). La valeur brute servie est comparée à CET entier, sans tolérance : un écart
+#: de 1 kWh ou de 1 MAD au chiffre imprimé est nommé (lot 23, ``docs/audits/l5-calepinage/lot23/chiffrage-devis.md``).
+CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', None), ('production_annuelle_kwh', 'production_annuelle', 0),
+                        ('economie_annee1_mad', 'economies_annuelles', 0))
+
+
+def _differe(servie, rangee, precision):
+    if precision is None:
+        return float(servie) != float(rangee)
+    return round(float(servie), precision) != round(float(rangee), precision)
 
 
 def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
@@ -534,17 +544,36 @@ def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
     niveau de règles. Un écart nomme la grandeur et les deux valeurs. L'économie peut être omise des deux côtés ;
     kWc et production, jamais."""
     ecarts = ['%s : design-context = %r, chiffrer_conception = %r' % (cle, contexte.get(cle), porte.get(cle))
-              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _t in CHIFFRAGE_DEVIS_1010)
+              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _p in CHIFFRAGE_DEVIS_1010)
               if contexte.get(cle) != porte.get(cle)]
     if porte.get('regles_calcul') != regles_devis:
         ecarts.append('niveau de règles : chiffrage = %r, devis = %r' % (porte.get('regles_calcul'), regles_devis))
-    for grandeur, cle_etude, tolerance in CHIFFRAGE_DEVIS_1010:
+    for grandeur, cle_etude, precision in CHIFFRAGE_DEVIS_1010:
         servie, rangee = (porte.get(grandeur) or {}).get('valeur'), etude.get(cle_etude)
         if grandeur == 'economie_annee1_mad' and servie is None and rangee is None:
             continue
-        if servie is None or rangee is None or abs(float(servie) - float(rangee)) > tolerance:
+        if servie is None or rangee is None or _differe(servie, rangee, precision):
             ecarts.append('%s : chiffrage = %r, devis %s = %r' % (grandeur, servie, cle_etude, rangee))
     return ecarts
+
+
+def production_imprimee_de_l_option(devis, option):
+    """ACAL1010 (lot 23) — la production que le document ``/proposal`` IMPRIME pour ``option``. Le sélecteur
+    ``production_imprimee_du_devis`` sert la production UNIQUE. Sur un devis « les deux » aux champs divergents,
+    le devis automatique par défaut, il rend ``None`` par contrat (``figures.production_imprimee``) : le document y
+    imprime une production PAR option. On lit alors celle de l'option par la lecture de parité du moteur
+    (``figures_depuis_proposition``, identité ``production_annuelle_kwh@<option>``), sur le même rendu. Aucune
+    règle ici, et jamais l'étude relue par le test."""
+    from apps.ventes.quote_engine.builder import build_quote_data
+    from apps.ventes.quote_engine.figures import figures_depuis_proposition, identite
+    from apps.ventes.selectors_calepinage import production_imprimee_du_devis
+
+    unique = production_imprimee_du_devis(devis)
+    if unique is not None:
+        return unique
+    mesures = figures_depuis_proposition({'quote': build_quote_data(devis, {'pdf_mode': 'full'})}).get(
+        identite('production_annuelle_kwh', option))
+    return mesures[0].valeur if mesures else None
 
 
 class ChiffrageEgalDevisPur(SimpleTestCase):
@@ -571,6 +600,17 @@ class ChiffrageEgalDevisPur(SimpleTestCase):
                          ['niveau de règles : chiffrage = 15, devis = 14',
                           'kwc : chiffrage = 6.39, devis puissance_kwc = 7.1'])
 
+    def test_un_kwh_ou_une_unite_d_economie_d_ecart_a_l_entier_imprime_est_nomme(self):
+        # Valeurs synthétiques. La brute servie s'arrondit à l'entier imprimé (``round()`` au pair) : un document
+        # qui imprime 1 de plus ou de moins sur la production ou sur l'économie est un écart nommé.
+        bloc = dict(self._bloc(), economie_annee1_mad={'valeur': 10224.4})
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, {'puissance_kwc': 6.39, 'production_annuelle': 10224,
+                                                             'economies_annuelles': 10224}, 15), [])
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, {'puissance_kwc': 6.39, 'production_annuelle': 10225,
+                                                             'economies_annuelles': 10223}, 15),
+                         ['production_annuelle_kwh : chiffrage = 10224.0, devis production_annuelle = 10225',
+                          'economie_annee1_mad : chiffrage = 10224.4, devis economies_annuelles = 10223'])
+
 
 class ChiffrageEgalDevis(BaseApiCalepinage):
     """ACAL1010 — chemin réel : conception rangée par le moteur (``relancer``), devis automatique généré
@@ -591,7 +631,7 @@ class ChiffrageEgalDevis(BaseApiCalepinage):
 
     def test_chiffrage_egal_devis(self):
         from apps.crm.models import Lead
-        from apps.ventes.selectors_calepinage import economie_imprimee_du_devis, production_imprimee_du_devis
+        from apps.ventes.selectors_calepinage import economie_imprimee_du_devis
         from apps.ventes.services import build_devis_auto, chiffrer_conception, conception_ou_calcul, relancer
 
         lead = Lead.objects.create(company=self.company, nom='Chiffrage', prenom='1010', ville='Casablanca',
@@ -610,7 +650,7 @@ class ChiffrageEgalDevis(BaseApiCalepinage):
         conception, _en_cours = conception_ou_calcul(self.company, lead.pk)
         option = (conception or {}).get('option_retenue') or 'sans'
         imprime = {'puissance_kwc': (devis.etude_params or {}).get('puissance_kwc'),
-                   'production_annuelle': production_imprimee_du_devis(devis),
+                   'production_annuelle': production_imprimee_de_l_option(devis, option),
                    'economies_annuelles': economie_imprimee_du_devis(devis, option)}
         self.assertEqual(ecarts_chiffrage_devis(reponse.data['chiffrage'], porte, imprime,
                                                 devis.regles_calcul), [])
