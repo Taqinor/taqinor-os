@@ -45,6 +45,7 @@ import {
   kwcDuPan,
   lireModulesDisponibles,
   moduleDeDepart,
+  moduleEffectifDuPan,
   resoudreModuleDuPan,
   type CatalogueModules,
   type ModuleDisponible,
@@ -591,8 +592,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // ACAL851 — le module CHOISI de chaque pan (le kWc de zone du solveur pour un pan sans choix).
     // Lot 22 — UN calcul pour le total du site et pour la ligne de chaque pan (`rowHtml`) : `kwcDuPan(nombre, module)`.
     const kwcDeLaPose = (a: AreaRecord, r: (typeof posesAffichees)[number]) => {
-      const m = a.moduleId ? resoudreModuleDuPan(catalogueAtelier.choisissables, a.moduleId) : null;
-      const module = m && !estRefus(m) ? m : null;
+      const module = moduleDuPan(a); // Lot 22 (reprise) — la résolution de la carte : un module archivé reste le sien
       return { module, kwc: r && module ? kwcDuPan(r.panels, module) : r?.kwc ?? 0 };
     };
     const poses = areas.map((a, i) => {
@@ -1175,12 +1175,15 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
    * d'aujourd'hui (kWc du résultat de zone, empreinte de l'étude), octet pour octet. Un
    * `moduleId` devenu introuvable rend `null` aussi : on n'invente pas une cote à sa place
    * (le refus, lui, est dit par `syncModulePicker`).
+   * Lot 22 (reprise) — la MÊME résolution que la carte et le panneau « Disposition » (`moduleEffectifDuPan` :
+   * catalogue + modules du document), pour la ligne, le total et le tableau : un module archivé n'y était pas
+   * trouvé et la même pose disait deux kWc. Une fiche sans cotes garde sa puissance (la carte la compte) ;
+   * `computePanStats` ne mesure l'empreinte que sur des cotes présentes.
    */
   function moduleDuPan(a: AreaRecord): ModuleDocument | null {
     if (!a.moduleId) return null;
-    const module = resoudreModuleDuPan(catalogueAtelier.choisissables, a.moduleId);
-    if (estRefus(module)) return null;
-    return estRefus(cotesDeModule(module)) ? null : module;
+    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, a.moduleId);
+    return estRefus(module) ? null : module;
   }
 
   /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
