@@ -538,7 +538,7 @@ class CoupuresRejoueesTest(SimpleTestCase):
             parametres=self._banque(), etat_initial=10.0, heure_de_depart=0,
             pas_heures=0.5)
         self.assertIn('non horaire', motif)
-        self.assertNotIn('OMIS', motif)
+        self.assertNotRegex(motif, r'(?i)\bomise?s?\b')
 
     def test_le_bloc_publie_secours_coupures(self):
         contexte = contexte_de_test(strategie='backup', heures=48,

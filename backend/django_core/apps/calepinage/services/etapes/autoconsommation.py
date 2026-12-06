@@ -93,8 +93,8 @@ COLONNES_POSEES = ('charge_kwh', 'reseau_import_kwh', 'reseau_export_kwh')
 #: ACAL828 — une plage horaire se lit heure par heure : un autre pas est omis.
 MOTIF_PLAGES_PAS_NON_HORAIRE = (
     "Les plages horaires du plafond d'injection se lisent heure par heure : "
-    "la série n'est pas au pas de 60 min, le bloc « autoconsommation » est "
-    'omis plutôt que de fabriquer des heures.')
+    "la série n'est pas au pas de 60 min, l'autoconsommation n'est donc pas "
+    'calculée plutôt que de fabriquer des heures.')
 
 REFERENCE_PVSYST = (
     'PVsyst — Self-consumption : les échanges d’énergie sont instantanés, le '
@@ -104,14 +104,14 @@ REFERENCE_PVSYST = (
 
 MOTIF_HORS_RESEAU = (
     'Ce calepinage est déclaré hors réseau : il n’y a ni import ni injection, '
-    'donc aucun taux d’autoconsommation réseau à publier. Le bloc '
-    '« autoconsommation » est omis — c’est le bloc « hors_reseau » '
-    'qui décrit ce mode.')
+    'donc aucun taux d’autoconsommation réseau à publier. L’autoconsommation '
+    'n’est pas calculée — c’est le fonctionnement hors réseau qui décrit ce '
+    'mode.')
 
 MOTIF_SANS_PRODUCTION = (
     "Aucune colonne d'énergie n'est lisible sur la série sortie de chaîne : "
     'le croisement se joue heure par heure contre une production, et '
-    "celle-ci n'est pas calculée. Le bloc « autoconsommation » est omis.")
+    "celle-ci n'est pas calculée. L'autoconsommation n'est donc pas calculée.")
 
 DEFINITION_TAUX = (
     "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au "

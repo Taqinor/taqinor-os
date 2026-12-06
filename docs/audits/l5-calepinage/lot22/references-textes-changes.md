@@ -71,3 +71,22 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_relev
 - LIMITE : `views/calepinages.py` (interdit à cette voie) garde SA copie littérale de la phrase ; le test
   `test_lot22_jeton_manquant.py` impose l'égalité. Pour n'avoir qu'UNE constante, la vue doit faire
   `JETON_MANQUANT = MESSAGE_JETON_MANQUANT` (elle importe déjà `..services.layout`).
+
+## Job 5 — les jumeaux « est omis / OMISE » affichés (critique D4)
+
+Lecteur : l'ÉCRAN (`MotifAbsence.jsx`) et le PDF (section « autoconsommation », `rapport/autoconsommation.py::_motif`) pour les
+motifs de blocs ; le verdict électrique (`services/electrique.py`) pour la norme non applicable. Vocabulaire du commit 3cd16be61 :
+« n'est pas calculé ». Codes de tâche (CAL153) et clés de bloc (« batterie », « hors_reseau ») retirés des mêmes phrases.
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_evaluation_electrique.json`
+(2 chemins : `/exemple_a_completer/publication/motifs[1]/libelle` et `/exemple_a_completer/publication/phrase`, qui reprend le libellé)
+
+- Avant : « aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre sont OMISES »
+- Après : « aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre ne sont pas calculées »
+- Preuve code : la constante de repli de `services/electrique.py::_motifs_de_la_norme` (lue par l'AST, hors Django) est égale caractère
+  pour caractère à la chaîne écrite. `statut: "omis"` (clé de statut) et `code` ne changent pas. Diff : 2 chaînes, 0 clé, 0 nombre
+  (`textseul.py`).
+
+Non touché, faute d'émetteur : `contract_samples/calepinage_pertes_cascade.json` ll.110 et 191 (« Aucun taux d'indisponibilité
+saisi pour cette société : l'étape est OMISE… ») — aucune chaîne du code (`services/`) ne produit ce texte (l'étape
+`indisponibilite.py` dit « Aucune fenêtre d'arrêt saisie… ») : la condition (c) ne peut pas être prouvée, le fichier reste tel quel.

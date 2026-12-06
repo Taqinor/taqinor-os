@@ -105,7 +105,7 @@ class RegimeMicroTroisBranches(SimpleTestCase):
             {'repere': 'BR1', 'i_branche_a': 8.0},))
 
         self.assertTrue(resultat.omissions)
-        self.assertNotIn('OMIS', " | ".join(resultat.omissions))
+        self.assertNotRegex(" | ".join(resultat.omissions), r'(?i)\bomise?s?\b')
 
     def test_organes_ac_retenus_comptes_en_regime_micro(self):
         entree = _entree()

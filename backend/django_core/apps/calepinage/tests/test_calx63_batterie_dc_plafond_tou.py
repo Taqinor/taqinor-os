@@ -513,7 +513,7 @@ class VieillissementTest(unittest.TestCase):
         for resultat in (vieillissement_batterie(300.0, None, 70.0),
                          vieillissement_batterie(None, 6000, 70.0)):
             self.assertTrue(resultat['motif_absence'])
-            self.assertNotIn('OMIS', resultat['motif_absence'])
+            self.assertNotRegex(resultat['motif_absence'], r'(?i)\bomise?s?\b')
             self.assertIn('année par année', resultat['motif_absence'])
 
     def test_sans_cycles_annuels_omis_en_nommant_le_champ(self):

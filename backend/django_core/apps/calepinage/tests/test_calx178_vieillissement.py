@@ -186,7 +186,7 @@ class OmissionTest(unittest.TestCase):
         for bloc in motifs:
             motif = bloc['motif_omission']
             self.assertTrue(motif)
-            self.assertNotIn('OMIS', motif)
+            self.assertNotRegex(motif, r'(?i)\bomise?s?\b')
             self.assertIn('année 1', motif)
 
     def test_un_p50_inconnu_ne_publie_aucune_annee(self):
