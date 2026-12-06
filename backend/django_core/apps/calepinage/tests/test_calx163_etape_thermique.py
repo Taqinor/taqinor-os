@@ -109,6 +109,13 @@ class OmissionTest(unittest.TestCase):
             SERIE, contexte_de(fiche={'uc_w_m2k': 29.0}))
         self.assertIn('temp_coeff_pmax_pct_c', etape['motif_omission'])
 
+    def test_la_phrase_nomme_le_coefficient_comme_le_champ_de_la_fiche(self):
+        # Lot 22 : le motif servi dit le champ avec le mot du formulaire de la fiche produit,
+        # jamais sa clé ; la clé ne reste que dans le contrat « Champ manquant ».
+        motif = perte_thermique({}, POINTS)['motif']
+        self.assertIn('Coefficient de température Pmax', motif)
+        self.assertNotIn('temp_coeff_pmax_pct_c', motif)
+
     def test_sans_uc_ni_noct_les_trois_entrees_possibles_sont_nommees(self):
         _, etape = etape_thermique.appliquer(
             SERIE, contexte_de(fiche={'temp_coeff_pmax_pct_c': GAMMA}))
