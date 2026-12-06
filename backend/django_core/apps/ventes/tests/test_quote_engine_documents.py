@@ -190,6 +190,39 @@ class TestDocLiteralTemplates(TestCase):
                 self.assertEqual(
                     pastille({'regles_validite_historique': True}, '15/10/2026'),
                     ancien)
+                # Lot 22 (fondateur 06/12/2026, réponse n° 2) : devis accepté,
+                # la date seule (catalogue existant, aucun libellé neuf).
+                self.assertEqual(
+                    pastille({'validite_prix_convenu': True}, '15/10/2026'), ancien)
+
+    def test_un_devis_accepte_garde_la_date_sans_prix_revisable(self):
+        """Lot 22 (fondateur 06/12/2026, réponse n° 2) — devis ACCEPTÉ : le prix
+        est convenu, le badge garde la date DU DEVIS sans « prix révisable
+        au-delà », dans les trois langues ; un envoyé garde la mention complète
+        (test ci-dessus). Test-du-test : retirer ``validite_prix_convenu`` du builder."""
+        import datetime
+        import html as html_module
+
+        from django.utils import timezone
+        echeance = (timezone.localdate() + datetime.timedelta(days=60))
+        Devis.objects.filter(pk=self.devis.pk).update(
+            statut=Devis.Statut.ACCEPTE, date_validite=echeance,
+            date_acceptation=timezone.localdate(), accepte_par_nom='Client test')
+        self.devis.refresh_from_db()
+        date = echeance.strftime('%d/%m/%Y')
+        attendus = {
+            'fr': (f"Valable jusqu'au {date}", 'prix révisable au-delà'),
+            'en': (f'Valid until {date}', 'price may be revised after'),
+            'ar': (f'صالح إلى غاية {date}', 'السعر قابل للمراجعة بعد ذلك'),
+        }
+        for langue, (attendu, reserve) in attendus.items():
+            with self.subTest(langue=langue):
+                doc = html_module.unescape(
+                    self._render({'langue_sortie': langue}))
+                doc = (doc.replace('\xa0', ' ').replace(' ', ' ')
+                          .replace('’', "'"))
+                self.assertIn(attendu, doc)
+                self.assertNotIn(f'{date} · {reserve}', doc)
 
     def test_editing_templates_changes_rendered_html(self):
         from apps.parametres.models_documents import DocumentTemplates

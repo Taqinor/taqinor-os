@@ -90,8 +90,10 @@ _RESERVES_INTERNES = re.compile(
 
 def pastille_validite(d, date):
     """ERR-CADV83-COUVERTURES — la réserve « prix révisable au-delà » ; un devis
-    sous le niveau 11 garde la pastille qu'il a reçue."""
-    if d.get("regles_validite_historique"):
+    sous le niveau 11 garde la pastille qu'il a reçue. Lot 22 (fondateur
+    06/12/2026) : devis accepté (``validite_prix_convenu``, posé par le
+    builder), le prix est convenu — la date seule."""
+    if d.get("regles_validite_historique") or d.get("validite_prix_convenu"):
         return libelle(d, "ci_valable_jusqu", "Valable jusqu&#8217;au {date}", date=date)
     return libelle(d, "op_validite_jusqu",
                    "Validit&#233;&#160;: jusqu&#8217;au {date} &#183; prix r&#233;visable au-del&#224;", date=date)

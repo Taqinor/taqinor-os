@@ -490,6 +490,20 @@ def _avec_regles_pose_reelle(data, pose_reelle, devis=None):
     return data
 
 
+def _signe_avant_retrait_lot22(devis) -> bool:
+    """Lot 22 (fondateur 06/12/2026, réponses 1 et 2) — ce devis ACCEPTÉ
+    porte-t-il une signature électronique posée avant l'instant RÉEL du retrait
+    (migration-marque 0166, ``instant_retrait_coupures_schema``) ? Il garde
+    alors ce qu'il a signé (D-ACAL-194, même mécanisme que ``regles_calcul``).
+    Seul un devis accepté est lu : la signature électronique accepte le devis
+    (``cycle_vie.accept_devis``) ; aucun autre devis ne paie la requête."""
+    if getattr(devis, "statut", None) != "accepte":
+        return False
+    from apps.ventes.domain.regles_calcul import (
+        _signe_electroniquement_avant_retrait, instant_retrait_coupures_schema)
+    return _signe_electroniquement_avant_retrait(devis, instant_retrait_coupures_schema)
+
+
 def build_quote_data(devis, pdf_options=None) -> dict:
     """Build the dict consumed by generate_premium_pdf from a Devis instance."""
     from apps.ventes.domain.regles_calcul import (
@@ -2166,6 +2180,22 @@ def build_quote_data(devis, pdf_options=None) -> dict:
     # Lecteurs en aval (constat 4) — les gabarits (``commercial.equip``) lisent
     # le rôle RANGÉ des items aux seuls devis que la coupure ouvre.
     data.update(_drapeau_classe_par_role(devis))
+
+    # Lot 22 (défaut établi le 06/12/2026) — un document à une option lit la
+    # garantie de l'onduleur de l'option RENDUE (``theme._lignes_onduleur``) ;
+    # signé électroniquement avant le retrait, il garde la lecture de l'union
+    # qu'il a signée. Clé posée pour ce seul cas fermé : charge inchangée sinon.
+    _signe_avant_lot22 = _signe_avant_retrait_lot22(devis)
+    if _signe_avant_lot22:
+        data["garantie_onduleur_union"] = True
+    # Lot 22 (fondateur 06/12/2026, réponse n° 2) — devis ACCEPTÉ : le prix est
+    # convenu, la pastille de validité garde la date sans « prix révisable
+    # au-delà » (résidentiel, C&I, legacy). Accepté = statut ``accepte`` ET la
+    # date posée par ``cycle_vie.accept_devis`` (retirées ensemble à
+    # l'annulation). Signé avant le retrait : il garde la mention signée.
+    if (getattr(devis, "statut", None) == "accepte" and getattr(devis, "date_acceptation", None)
+            and not _signe_avant_lot22):
+        data["validite_prix_convenu"] = True
 
     # ── AGR217 — l'attestation d'usage agricole SAISIE (``etude_params``),
     # exposée pour le rendu (D3). Additif : la clé n'est posée QUE lorsqu'une
