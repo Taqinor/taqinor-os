@@ -267,6 +267,28 @@ describe('étape Panneaux — panneau de droite', () => {
       .toHaveTextContent('La conception du lead compte 7 panneaux de 710 W, 4,97 kWc.')
   })
 
+  /* Lot 22 (R51 D1) — « Ce panneau de 715 W n'est pas celui de la conception … 3 panneaux de 717 W » : le serveur servait
+     un watt recalculé depuis le kWc ARRONDI. Le watt servi est le watt réel du module de la conception ; sans lui
+     (`module_wc` nul), l'écran ne compare à aucun chiffre et ne dit rien d'un écart. */
+  it.each([
+    ['même module que la conception (715 W)', 715],
+    ['watt de la conception non servi (nul)', null],
+  ])('lot 22 — %s : aucune phrase « n’est pas celui de la conception »', async (_nom, moduleWc) => {
+    monterConstructeur({ besoin: '3' })
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const catalogue = [{ ...CATALOGUE[0], module: { ...CATALOGUE[0].module, libelle: 'Module 715 Wc', pmaxWc: 715 } }]
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: {
+      modules: catalogue, panneaux_selon_watt: { 715: 3 }, kwc_selon_watt: { 715: 2.15 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 3, kwc: 2.15, module_wc: moduleWc }, refus: '', calcul_en_cours: false } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toBeInTheDocument())
+    await waitFor(() => expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalled())
+    expect(document.body).not.toHaveTextContent('n’est pas celui de la conception')
+    expect(document.body).not.toHaveTextContent('717')
+  })
+
   it('lane E9 (T4-X2-001) — module absent de la table servie : la puissance seule, aucun compte, rien à poser', async () => {
     monterConstructeur({ besoin: '12' })
     document.getElementById('rp9-pan-module-select').value = 'produit-1'

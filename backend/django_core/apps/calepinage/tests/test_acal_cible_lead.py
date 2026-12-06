@@ -137,12 +137,14 @@ class CibleDuLeadTest(BaseApiCalepinage):
         self.assertEqual(ConceptionLead.objects.filter(lead=lead).count(), 1)
 
 
-def _valeurs(nb, watt=550, onduleur=None, longueur=None, module=None, ratio=None, module_produit=None):
+def _valeurs(nb, watt=550, onduleur=None, longueur=None, module=None, ratio=None, module_produit=None,
+             kwc=None):
     """La table §2 d'UNE option (contrat ``conception_lead.json``), valeurs posées."""
     def v(valeur, unite=None, source='moteur'):
         return {'valeur': valeur, 'unite': unite, 'source': source}
     onduleurs = [onduleur] if onduleur else []
-    return {'nb_panneaux': v(nb, 'panneaux'), 'puissance_kwc': v(round(nb * watt / 1000, 2), 'kWc'),
+    kwc = kwc if kwc is not None else round(nb * watt / 1000, 2)
+    return {'nb_panneaux': v(nb, 'panneaux'), 'puissance_kwc': v(kwc, 'kWc'),
             'module': v(module or 'Panneau Jinko %sW' % watt), 'onduleurs': v(onduleurs),
             'nombre_onduleurs': v(sum(o['quantite'] for o in onduleurs), 'onduleurs'),
             'chaines': v({'nombre': 1, 'longueurs': [longueur], 'longueur': longueur} if longueur else None),
@@ -214,6 +216,36 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         ranger_conception(lead=refuse, etat='refus', refus={'code': 'x', 'message': 'Refus nommé.'})
         cible_refus, _factures = self._cibles(self._calepinage(refuse))
         self.assertEqual((cible_refus['version'], cible_refus['raison']), (None, None))
+
+    def test_lot22_le_watt_du_module_n_est_jamais_un_quotient_d_arrondi(self):
+        """Lot 22 (R51 D1) — 3 panneaux de 715 W font 2,145 kWc, rangés 2,15 : la cible portait 2150 ÷ 3 = 717 W, un
+        module qui n'existe pas (fausse alerte « n'est pas celui de la conception » sous le module 715 W). Le watt
+        servi est celui que la conception LIT : la désignation de sa ligne module, ou la fiche de son produit."""
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        ranger_conception(lead=lead, nb=3, watt=715, kwc=2.15, module='Panneau Canadien Solar 715W')
+        cible, factures = self._cibles(self._calepinage(lead))
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (3, 2.15, 715))
+        self.assertEqual(factures['cible_factures']['module_wc'], 715.0)
+
+    def test_lot22_le_watt_de_la_fiche_du_produit_prime_sur_la_designation(self):
+        from apps.stock.models import FicheTechnique
+
+        produit = Produit.objects.create(company=self.company, nom='Module maison', sku='L22-MOD',
+                                         prix_vente=Decimal('1100'), prix_achat=Decimal('1'), quantite_stock=10)
+        FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche='module', pmax_wc=715)
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        ranger_conception(lead=lead, nb=5, kwc=3.58, module='Module maison', module_produit=produit.pk)
+        cible, _factures = self._cibles(self._calepinage(lead))
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (5, 3.58, 715))
+
+    def test_lot22_watt_inconnu_la_cible_ne_dit_aucun_watt(self):
+        """Ni désignation lisible ni fiche : le watt est ABSENT (``None``), jamais kWc ÷ panneaux — l'atelier ne
+        compare alors le module posé à aucun chiffre inventé."""
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        ranger_conception(lead=lead, nb=3, kwc=2.15, module='Module sans puissance écrite')
+        cible, factures = self._cibles(self._calepinage(lead))
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (3, 2.15, None))
+        self.assertIsNone(factures['cible_factures']['module_wc'])
 
     def test_sans_devis_la_conception_du_lead(self):
         lead = self._lead(facture_hiver=Decimal('2400'))
