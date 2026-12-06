@@ -330,6 +330,20 @@ function BilanReservoir({ bilan }) {
 const OPTIONS_COMPARAISON = [['direct', 'Pompage direct'], ['avec_reservoir', 'Avec le réservoir']]
 const uneDecimale = (x) => (x == null ? '—' : Number(x).toFixed(1).replace('.', ','))
 
+/* Le serveur joint les motifs des deux cartes dans un seul texte (« fenêtre de demande non saisie ; aucun réservoir
+   déclaré », `comparaison_direct_reservoir`). Chaque carte ne montre que les siens ; un motif qui ne dit pas à quelle carte
+   il se rapporte (« besoin non saisi ») reste sur les deux. */
+const MOTIF_DU_DIRECT = /fenêtre de demande/
+const MOTIF_DU_RESERVOIR = /réservoir|heures de soleil/
+
+function motifDeLaCarte(cle, motif) {
+  if (!motif) return motif
+  const propre = cle === 'direct' ? MOTIF_DU_DIRECT : MOTIF_DU_RESERVOIR
+  const autre = cle === 'direct' ? MOTIF_DU_RESERVOIR : MOTIF_DU_DIRECT
+  const parts = motif.split(' ; ').filter((m) => propre.test(m) || !autre.test(m))
+  return parts.length ? parts.join(' ; ') : motif
+}
+
 function ComparaisonReservoir({ comparaison }) {
   if (!comparaison) return null
   return (
@@ -347,7 +361,7 @@ function ComparaisonReservoir({ comparaison }) {
               </p>
             ) : (
               <p className="mt-1">
-                {`Non calculé : ${comparaison.motif ?? 'motif non servi'}`}
+                {`Non calculé : ${motifDeLaCarte(cle, comparaison.motif) ?? 'motif non servi'}`}
                 {cle === 'direct' && comparaison.motif?.includes('fenêtre de demande') && (
                   <> — à remplir : <a href="#cal-pompage-heures_demande_h" className="underline">
                     {LIBELLE_CHAMP.heures_demande_h}</a></>

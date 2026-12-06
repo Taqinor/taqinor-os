@@ -421,6 +421,34 @@ describe('ACAL815 — « Pompage direct » contre « Avec le réservoir »', () 
     expect(direct).not.toHaveTextContent('Débit de conception')
     expect(screen.getByLabelText(/Heures par jour où l’on tire l’eau/)).toHaveAttribute('step', 'any')
   })
+
+  it('R70 — sans heures de demande ni réservoir, chaque carte ne dit que son propre motif', async () => {
+    const comparaison = { direct: null, avec_reservoir: null,
+      motif: 'fenêtre de demande non saisie ; aucun réservoir déclaré' }
+    pompage.mockResolvedValue({ data: { ...RESULTAT, comparaison_reservoir: comparaison } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('cal-pompage-comparaison')
+    const direct = bloc.querySelector('[data-option="direct"]')
+    const avec = bloc.querySelector('[data-option="avec_reservoir"]')
+    expect(direct).toHaveTextContent('Non calculé : fenêtre de demande non saisie')
+    expect(direct).not.toHaveTextContent('réservoir déclaré')
+    expect(direct).toHaveTextContent('Heures par jour où l’on tire l’eau')
+    expect(avec).toHaveTextContent('Non calculé : aucun réservoir déclaré')
+    expect(avec).not.toHaveTextContent('fenêtre de demande')
+    expect(avec).not.toHaveTextContent('Heures par jour où l’on tire l’eau')
+  })
+
+  it('R70 — un motif sans carte désignée (« besoin non saisi ») reste sur les deux cartes', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT,
+      comparaison_reservoir: { direct: null, avec_reservoir: null, motif: 'besoin non saisi' } } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('cal-pompage-comparaison')
+    for (const carte of bloc.querySelectorAll('[data-option]')) {
+      expect(carte).toHaveTextContent('Non calculé : besoin non saisi')
+    }
+  })
 })
 
 describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
