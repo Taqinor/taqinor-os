@@ -3,7 +3,11 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 06/12/2026 (finale L5 : #1630 en CI, auto-merge demandé)
+## REPRENDRE ICI — point du 06/12/2026 (finale L5 MERGÉE : #1630 → `e979f4130d`, non déployée, instrument démonté)
+
+- **#1630 MERGÉE** (`e979f4130d`), **à déployer par Reda** (`scripts/deploy-prod.ps1`). Aucune PR du module ouverte.
+  Instrument démonté (conteneurs, réseau, base `l5vis`, écran 4061, `l5vis.env`). Le texte ci-dessous décrit ce
+  qu'elle porte et le verdict du contrat.
 
 - #1617, #1624, #1626, #1627, #1628 MERGÉES et **déployées par Reda** (serveur sur `540c7c4e75`).
 - **#1630** (`dev-visites-l5-finale`, tête `02e52a131a`) = la finale : seule PR du module, auto-merge demandé,
