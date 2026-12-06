@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
-import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
+import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { serializeLayout } from './prefill'; // ACAL1900
 import { annualSavingsMad, packConfig, defaultEastWestGeometry, type PackOptions } from '../../lib/estimatorBrainV2';
@@ -879,7 +879,7 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       const poses = ctx.freeState!.panels;
       expect(poses.filter((p) => p.cx === 0)).toEqual([{ cx: 0, cy: -2 }, { cx: 0, cy: 1 }]); // gardés, au centimètre
       expect(poses).toHaveLength(6);
-      expect(note()).toBe('Placement libre après la modification — 2 panneaux gardés à leur place, 4 déplacés sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 2 panneaux gardés à leur place, 4 déplacés sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 
@@ -889,7 +889,7 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       recalculer(plan(6, 4, 3.6));
       expect(fautes(ctx)).toEqual([]);
       expect(ctx.freeState!.panels).toHaveLength(6);
-      expect(note()).toBe('Placement libre après la modification — 4 panneaux gardés à leur place, 2 déplacés sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 4 panneaux gardés à leur place, 2 déplacés sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 
@@ -901,14 +901,14 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       recalculer(plan(6, 4));
       expect(fautes(ctx)).toEqual([]);
       expect(ctx.freeState!.panels.filter((p) => p.cy === -2 || (p.cy === 1 && p.cx !== 0))).toHaveLength(5);
-      expect(note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 déplacé sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 déplacé sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
     const plein = await ouvrir([cheminee]);
     try {
       plein.recalculer({ ...plan(6, 4), grid: { ...plan(6, 4).grid, panels: [] } } as LayoutPlan); // aucun emplacement libre
       expect(fautes(plein.ctx)).toEqual([]);
       expect(plein.ctx.freeState!.panels).toHaveLength(5);
-      expect(plein.note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 retiré (plus de place sur le toit).');
+      expect(plein.note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 retiré (plus de place sur le toit). ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { plein.remettre(); }
   });
 
@@ -921,10 +921,25 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       ctx.freeState = { panels: auBord.map((p) => ({ ...p })) };
       recalculer(plan(6, 4));
       expect(ctx.freeState!.panels).toEqual(auBord);
-      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
       recalculer(plan(6, 4, 2, 1, ORIGINE, 0, 180)); // pan plein sud du rejeu : axes à 1e-16 près
       expect(ctx.freeState!.panels).toEqual(auBord);
-      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
+    } finally { remettre(); }
+  });
+
+  // Défaut D2 (rejeu R68) — « Retrait 50 cm » affiché, panneaux posés à 0 cm de la rive : le re-placement ne les déplace pas
+  // (aucun panneau d'une pose enregistrée ne bouge en silence) et la note DIT que ce retrait n'est pas réimposé.
+  it('D2 — retrait de rive réglé à 50 cm, panneaux à 0 cm de la rive : gardés tels quels, la note dit que le retrait n’est pas réimposé', async () => {
+    const { ctx, recalculer, note, remettre } = await ouvrir();
+    try {
+      (ctx as unknown as { freeMargins: unknown }).freeMargins = { setbackM: 0.5, gapM: 0.02 };
+      const auBord = [{ cx: 5, cy: -3.5 }, { cx: -5, cy: 3.5 }];
+      ctx.freeState = { panels: auBord.map((p) => ({ ...p })) };
+      recalculer(plan(6, 4));
+      expect(ctx.freeState!.panels).toEqual(auBord);
+      expect(note()).toBe('Placement libre conservé — 2 panneaux inchangés. Vérifié : dans le contour, hors obstacles, sans chevauchement — '
+        + 'le retrait de rive et l’écart réglés ne valent que pour vos prochains gestes, pas pour les panneaux déjà posés.');
     } finally { remettre(); }
   });
 
@@ -933,12 +948,12 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
     try {
       recalculer(plan(6, 4));
       expect(ctx.freeState!.panels).toEqual(rangees);
-      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
       // L'origine du pavage suit le centre du toit : 1 m plus à l'est, les panneaux restent au MÊME endroit du toit.
       const est: [number, number] = [ORIGINE[0] + 1 / (DEG2M_TEST * Math.cos(ORIGINE[1] * Math.PI / 180)), ORIGINE[1]];
       recalculer(plan(6, 4, 2, 1, est, -1));
       expect(ctx.freeState!.panels.map((p) => [Number(p.cx.toFixed(6)), p.cy])).toEqual(rangees.map((p) => [Number((p.cx - 1).toFixed(6)), p.cy]));
-      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 });

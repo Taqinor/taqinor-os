@@ -976,6 +976,14 @@ def _serie_de_chaine(reponse, plan):
     d'une seule façon : ``p_w = kWc × G(i)`` (:data:`SOURCE_ENTREE_CHAINE`).
     Les points sont RECOPIÉS — deux pans qui partagent la même réponse ne
     peuvent donc pas s'écraser l'un l'autre.
+
+    ACAL376 — la SOURCE de la météo traverse aussi : ``service``
+    (``'fichier'`` pour un fichier déposé, ``'seriescalc'`` / ``'tmy'`` pour
+    PVGIS) et ``motif_composantes`` (le motif d'absence des composantes, écrit
+    par la source). Sans eux, les étapes omises et le repère bifacial
+    nommeraient PVGIS pour un fichier. Ce sont des TEXTES : aucun nombre de la
+    chaîne n'en dépend (``composantes_disponibles`` n'est volontairement PAS
+    recopié, l'inter-rangées le lit).
     """
     kwc = _nombre(plan.get('kwc')) or 0.0
     points = []
@@ -992,6 +1000,8 @@ def _serie_de_chaine(reponse, plan):
         'points': points,
         'pas_minutes': bloc.get('pas_minutes') or 60,
         'colonne_energie': COLONNE_ENTREE_CHAINE,
+        'service': reponse.get('service'),
+        'motif_composantes': reponse.get('motif_composantes'),
     }
 
 

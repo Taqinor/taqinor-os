@@ -106,6 +106,35 @@ describe('ACAL1522 — « Structure et pose » sans l\'outil de déplacement', (
   });
 });
 
+/* ACAL1749 (D11, rejeu R68 sur 608) — en placement libre, la pose est gardée telle quelle (« Placement libre conservé ») :
+   aucune colonne n'est retirée, la note ne dit donc jamais « Coupure réelle : 1 colonne retirée ». Test-du-test : retirer la
+   condition `ctx.freeMode` de `peindre` ⇒ la note libre redit « Coupure réelle », rouge. */
+describe('ACAL1749 — la note de coupure ne dit une colonne retirée que si le pavage la retire', () => {
+  const saisir = (n: string, largeur: string, source: string) => {
+    for (const [id, v] of [['rp9-coupure-n', n], ['rp9-coupure-largeur', largeur], ['rp9-coupure-source', source]]) {
+      (document.getElementById(id) as HTMLInputElement).value = v;
+    }
+    document.getElementById('rp9-coupures')?.dispatchEvent(new Event('change', { bubbles: true }));
+    return document.getElementById('rp9-coupure-note')?.textContent ?? '';
+  };
+  const monter = (freeMode: boolean) => {
+    document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel"></div></div>';
+    const pan: Record<string, unknown> = {};
+    const ctx = { activeArea: () => pan, freeMode, layoutPlan: { grid: { rowWidthM: 2.38 } }, colGapM: 0.02 } as never;
+    monterChampsCoupures(ctx, { recalc: () => undefined });
+  };
+  it('pose calculée : « Coupure réelle : 1 colonne retirée … »', () => {
+    monter(false);
+    expect(saisir('8', '0,5', 'allée de maintenance')).toMatch(/^Coupure réelle : 1 colonne retirée/);
+  });
+  it('placement libre : la note dit qu’aucune colonne n’est retirée, et pourquoi', () => {
+    monter(true);
+    const note = saisir('8', '0,5', 'allée de maintenance');
+    expect(note).not.toMatch(/Coupure réelle|retirée \(/);
+    expect(note).toBe('Coupure enregistrée, non appliquée : en placement libre, les panneaux restent où vous les avez posés — aucune colonne retirée.');
+  });
+});
+
 describe('ACAL1523 — les champs de « Structure et pose » se remplissent sur le vrai ordre : rubriques ouvertes, PUIS hydratation', () => {
   it('rubriques déjà ouvertes, puis le pan reçoit ses réglages ⇒ champs remplis sans clic, et refaits au changement de pan', () => {
     document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel" hidden></div></div>';

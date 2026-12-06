@@ -246,6 +246,7 @@ import { apiCamera, appliquerVue } from './roofPro11/cadrageToit'; // ACAL435 + 
 import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // ACAL470, ACAL1618
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
+import { poserRetraitsSurPansDecoupes } from './roofPro11/retraitsSociete'; // ACAL1504
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
@@ -1196,6 +1197,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquer: (pans) => { heriterDuPanDecoupe(activeArea(), { neededPanels, neededAuto }, pans, opts.chiffrage !== undefined); // ACAL1448 — taille et module du pan découpé
       idsDecoupe = new Set(pans.length > 1 ? pans.map((p) => p.id) : []);
       areas.splice(Math.max(0, areas.findIndex((a) => a.id === activeAreaId)), 1, ...pans);
+      poserRetraitsSurPansDecoupes(ctx, pans); // ACAL1504 — le pan remplacé emportait la table de la société posée à sa fermeture
       activeAreaId = pans[0].id;
       loadArea(pans[0]);
       renderAreasPanel();

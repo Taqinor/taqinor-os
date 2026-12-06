@@ -119,12 +119,28 @@ export function geodesicPerimeterM(ring: LngLat[]): number {
  * pavage), arrondie au m² entier, au format FR (séparateur d'espace, unité
  * après), préfixée « ~ » car c'est une estimation lue sur une image satellite.
  * Tracé vide/dégénéré (< 3 sommets, aire nulle) → null pour effacer le readout.
+ * Tracé au-delà de `SURFACE_TOIT_MAX_M2` → `MESSAGE_TOIT_DEMESURE` (D-ACAL-232), jamais l'aire.
  */
 export function roofAreaLabel(ring: LngLat[]): string | null {
   const area = geodesicAreaM2(ring);
   if (!(area > 0)) return null;
+  if (area > SURFACE_TOIT_MAX_M2) return MESSAGE_TOIT_DEMESURE;
   return `~${new Intl.NumberFormat('fr-FR').format(Math.round(area))} m²`;
 }
+
+/**
+ * ACAL1749 / D-ACAL-232 (fondateur, 06/12/2026) — LE seuil au-delà duquel un tracé de toit n'est
+ * plus un toit : un très grand site, ordre de grandeur dix hectares (100 000 m²). Cas réel : un
+ * document dont les sommets sont des MÈTRES lus comme des degrés affichait « ~742 741 138 324 m² ».
+ * Un vrai toit (même un grand entrepôt) reste en dessous ; au-delà, l'écran refuse en clair au lieu
+ * d'afficher un chiffre faux. Seuil unique de l'atelier : tout lecteur l'importe d'ici.
+ */
+export const SURFACE_TOIT_MAX_M2 = 100_000;
+
+/** Le refus affiché à la place de la surface (après « Surface : ») : ce qui ne va pas, quoi corriger. */
+export const MESSAGE_TOIT_DEMESURE =
+  'refusée — le tracé dépasse 10 hectares : ses points ne sont pas des positions sur la carte. '
+  + 'Redessinez le contour du toit (« Effacer », puis tracez-le sur la carte).';
 
 /**
  * Vrai si deux segments [p1,p2] et [p3,p4] (coordonnées planes) se croisent
