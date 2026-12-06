@@ -915,8 +915,17 @@ class AutoconsommationTest(unittest.TestCase):
         res = resultat()
         page = self.section(res)
         self.assertEqual(len(res['autoconsommation']['par_mois']), 12)
+        # ACAL378 (09dd9ca49) — chaque ligne nomme son mois en lettres, plus
+        # son numéro : les DOUZE lignes sont là, dans l'ordre du résultat.
+        noms = ('Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+                'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre',
+                'Décembre')
+        positions = []
         for mois in res['autoconsommation']['par_mois']:
-            self.assertIn('<td class="valeur">%d</td>' % mois['mois'], page)
+            cellule = '<td class="valeur">%s</td>' % noms[mois['mois'] - 1]
+            self.assertEqual(page.count(cellule), 1, cellule)
+            positions.append(page.index(cellule))
+        self.assertEqual(positions, sorted(positions))
         # en-tête + 12 lignes dans la table mensuelle
         self.assertIn('Autoconsommée (kWh)', page)
 
