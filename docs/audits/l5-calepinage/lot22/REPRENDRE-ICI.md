@@ -143,3 +143,15 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
   affichent une autre valeur « Estimation » (à instruire en premier : règle « un seul chiffre par valeur ») ; graphe de
   Résultats coupé en bas à 1440 × 900 ; arbre en cylindre avec deux poignées d'édition sur la vue client ; la spec de
   contrôle des 13 maquettes sort 4 réussis / 11 échoués (libellés manquants).
+- Critique du pli `ci-shard0` : FAITE, `critique-ci-shard0.md`, « A REPRENDRE: AUCUN ». Pour le lot 23 : le PDF client
+  du pompage imprime encore une ligne « Variateur insuffisant : non » (toujours « non », écrit en dur dans
+  `views/pompage.py:474`) : à retirer du document client (esprit de D-ACAL-246) ; PDF pompage du devis côté ventes
+  (`ventes/domain/pompage.py:1706`) non relu.
+- R84 (Toit) : JOUÉE ; 4 défauts (ACAL1422 cadrage du toit, ACAL1904 clic de tracé perdu après une position posée,
+  ACAL1407 trois lectures d'ombre qui ne concordent pas, ACAL551 cause écrite hors de l'écran pendant le glisser),
+  ACAL1445 éloignée de la maquette ; nouveau défaut : « Proposer ce contour » sans calque ne fait rien et ne dit rien
+  (`PlanImporteCalage.jsx` l.400) ; vérificateur lancé → `verdicts-R84.md`.
+- R91 : 3 cochées (ACAL1662, ACAL1985, ACAL719) sur l'enregistrement `2026-12-06-c1ac88ed8` ; défaut ACAL1504 : la carte
+  « Le plus de panneaux » dit « Aucun panneau ne tient… » sans la cause (retrait de rive) quand le lead n'a pas de
+  facture (`EtapePanneaux.jsx::CombienDePanneaux`, `motifMaxSansChiffre`) ; ACAL962, ACAL1509 : geste à rejouer écrit
+  dans `verdicts-R91.md` ; ACAL1540 : texte de la tâche à amender.
