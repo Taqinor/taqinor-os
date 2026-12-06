@@ -20,6 +20,7 @@ import logging
 
 from ..i18n_labels_residentiel import accord_annees_ar
 from ..montants import decimale
+from ..validite import date_seule
 from .. import logo as _logo
 
 logger = logging.getLogger(__name__)
@@ -40,11 +41,9 @@ def libelle_fixe(d, cle, fr, **valeurs):
 
 
 def pastille_validite(d, date):
-    """ERR-CADV83-COUVERTURES — la réserve « prix révisable au-delà » ; un devis
-    sous le niveau 11 garde la pastille qu'il a reçue. Lot 22 (fondateur
-    06/12/2026) : devis accepté (``validite_prix_convenu``, posé par le
-    builder), le prix est convenu — la date seule."""
-    if d.get("regles_validite_historique") or d.get("validite_prix_convenu"):
+    """ERR-CADV83-COUVERTURES — pastille de validité du 3 pages résidentiel ;
+    la règle « date seule » est ``validite.date_seule`` (source commune)."""
+    if date_seule(d):
         return libelle_fixe(d, "res_valable_jusqu", f"Valable jusqu'au {date}", date=date)
     return libelle_fixe(
         d, "op_validite_jusqu",
