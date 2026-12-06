@@ -57,10 +57,11 @@ function lireSurface(brut: unknown): number {
 }
 
 /** Lot 22 (reprise finale) — ce que l'écran dit SOUS le champ « Surface de toiture disponible » quand la saisie dépasse
- *  la borne : sans ce message, `cleanEnrichment` l'écartait en silence (`max=` est annulé par `novalidate`). */
+ *  la borne : sans ce message, `cleanEnrichment` l'écartait en silence (`max=` est annulé par `novalidate`). L'envoi
+ *  n'est jamais empêché : la phrase dit ce qui arrive vraiment (la demande part, sans cette surface). */
 export const MESSAGE_SURFACE_SAISIE_TROP_GRANDE =
-  `Surface trop grande : au-delà de ${SURFACE_TOIT_MAX_M2 / 10_000} hectares (${new Intl.NumberFormat('fr-FR').format(SURFACE_TOIT_MAX_M2)} m²), `
-  + "elle n'est pas transmise avec votre demande. Saisissez la surface de votre toit en m², ou laissez le champ vide.";
+  `Cette surface ne sera pas transmise : elle dépasse ${SURFACE_TOIT_MAX_M2 / 10_000} hectares (${new Intl.NumberFormat('fr-FR').format(SURFACE_TOIT_MAX_M2)} m²). `
+  + 'Votre demande sera envoyée sans elle ; vous pouvez la corriger en m² avant l’envoi.';
 
 /**
  * Lot 22 (reprise finale) — le message d'erreur du champ surface, ou `null` : LA règle du serveur (`cleanEnrichment`,

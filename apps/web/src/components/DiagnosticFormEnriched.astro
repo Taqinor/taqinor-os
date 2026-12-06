@@ -317,7 +317,7 @@ const inputClass =
 
   // Lot 22 (reprise finale) — surface au-dessus de la borne : le serveur l'écarterait en silence (`cleanEnrichment`).
   // Le message s'affiche SOUS le champ, à la saisie (et à chaque écriture de l'outil de tracé, qui émet « input ») et à
-  // l'envoi ; la frappe n'est jamais arrondie ni rejetée. Vrai si la surface est transmissible.
+  // l'envoi (qui n'est jamais empêché) ; la frappe n'est jamais arrondie ni rejetée. Vrai si la surface est transmise.
   const areaEl = document.getElementById('lf-area') as HTMLInputElement | null;
   const areaErr = document.getElementById('lf-area-err');
   function verifierSurface(): boolean {
@@ -353,13 +353,10 @@ const inputClass =
       marquerChamp('phone', true); // QJW15 (b)
       return;
     }
-    // Lot 22 (reprise finale) — une surface que le serveur écarterait n'est pas envoyée sans le dire : le message est
-    // sous le champ (section dépliée, champ en focus) ; le visiteur corrige ou vide le champ, puis renvoie.
-    if (!verifierSurface()) {
-      areaEl?.closest('details')?.setAttribute('open', '');
-      areaEl?.focus();
-      return;
-    }
+    // Lot 22 (reprise finale) — une surface que le serveur écarte est DITE sous le champ (section dépliée), jamais
+    // refusée : ce formulaire est l'arrivée des demandes, la demande part, le serveur écarte la surface comme avant.
+    verifierSurface();
+    if (areaErr && !areaErr.classList.contains('hidden')) areaEl?.closest('details')?.setAttribute('open', '');
 
     // Champs FACULTATIFS — uniquement s'ils ont une valeur (jamais bloquants)
     const payload = { ...chargeUtileCommune(fd), ...champsEnrichis(fd) };

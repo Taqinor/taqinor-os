@@ -230,8 +230,10 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
     expect(message !== null).toBe(attendu);
     if (saisie) expect(cleanEnrichment({ roofArea: saisie }).roofAreaM2 === undefined).toBe(attendu);
     if (message) {
+      // Vrai : la demande part, la surface seule est écartée (le message ne réclame rien pour envoyer).
+      expect(message).toMatch(/^Cette surface ne sera pas transmise : /);
       expect(message).toContain('10 hectares');
-      expect(message).toMatch(/Saisissez/);
+      expect(message).toContain('Votre demande sera envoyée sans elle');
     }
   });
 
@@ -241,8 +243,18 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
     expect(composant).toMatch(/<p id="lf-area-err" role="alert"/);
     expect(composant).toContain('erreurSurfaceSaisie');
     expect(composant).toContain('if (e.target === areaEl) verifierSurface()'); // à la saisie
-    expect(composant).toContain('if (!verifierSurface())'); // à l'envoi
     expect(composant).toContain("marquerChamp('roofArea'");
+  });
+
+  // Lot 22 (reprise finale, consigne coordinateur) — le formulaire public est l'arrivée des demandes : une surface
+  // au-dessus de la borne N'EMPÊCHE JAMAIS l'envoi. Le message est affiché à l'envoi, puis la demande part (le serveur
+  // écarte la surface comme avant).
+  it('à l’envoi, une surface trop grande affiche le message mais n’empêche pas la demande de partir', () => {
+    const composant = read('src/components/DiagnosticFormEnriched.astro');
+    const envoi = composant.slice(composant.indexOf("addEventListener('submit'"), composant.indexOf('chargeUtileCommune(fd)'));
+    expect(envoi).toContain('verifierSurface();'); // message affiché à l'envoi
+    expect(envoi).not.toMatch(/!\s*verifierSurface\(\)/); // jamais une condition d'arrêt
+    expect(envoi.slice(envoi.indexOf('verifierSurface();'))).not.toMatch(/\breturn\b/); // rien n'arrête l'envoi après
   });
 
   it('une surface écrite par l’outil de tracé efface un message d’erreur périmé (événement « input »)', () => {
