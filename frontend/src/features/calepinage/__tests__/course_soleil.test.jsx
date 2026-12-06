@@ -262,7 +262,7 @@ describe('ACAL74 — la hauteur du bâtiment du pan, lue dans le document', () =
     })
     await screen.findByTestId('cal-course-soleil')
     expect(screen.getByTestId('cal-course-soleil-hauteur-toit-provenance'))
-      .toHaveTextContent('hauteur du bâtiment : 7.5 m (lue sur le permis)')
+      .toHaveTextContent('hauteur du bâtiment : 7,5 m (lue sur le permis)')
   })
 
   it('lecture du document en échec : l’erreur est dite, aucune hauteur n’est inventée', async () => {
