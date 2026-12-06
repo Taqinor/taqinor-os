@@ -456,3 +456,11 @@ ightly-qa\playwright\`.
 - Rejoué à l'écran sur la pile privée (visite de toiture de référence) : trace `docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T15.md`, captures `k8-t15/` du dossier de notes partagé.
 - Non rejoué : hors ligne, suppression confirmée, vrai téléphone au soleil. Pile démontée, claims à relâcher à la fusion.
 - Restent pour Reda : déployer #1639, AVIS343 + AVPH1 sur un vrai iPhone, l'étape « vraie vie ».
+
+## Jugement après le tour 15 (06/12/2026, version déployée 2ae0aa0412)
+- Deux relecteurs neufs et aveugles sur les captures `k8-t15/` (code identique à main, `git diff b2780b495 origin/main -- frontend backend` vide). Pile non remontée.
+- A : 1 égalité, 2 égalité, 3 préféré, 4 égalité, 5 moins bien, 6 préféré = 5/6. B : 1 à 4 égalité, 5 moins bien, 6 égalité = 5/6.
+- Haut de la fiche : passe de « moins bien » (A, tour 14) à égalité chez les deux, mais tous deux le trouvent encore haut.
+- Mesures : « moins bien » chez les deux alors que l'écran n'a pas changé depuis le tour 14 (égalité chez les deux alors) : listes déroulantes pour peu de choix, pas d'exemple de valeur, bouton « Enregistrer les mesures » en plus.
+- Boutons désactivés en pointillés : jugés encore peu lisibles par les deux (« Terminer sans qualification », « Enregistrer l'annotation »). Correction du tour 15 non concluante.
+- Aucune tâche modifiée ; rien de construit après ce jugement.
