@@ -339,8 +339,11 @@ class ElectriqueActionsMixin:
             # ACAL934 / ACAL1937 — UN nombre de points : la racine dit celui de la publication.
             points = points_a_regler(calepinage, publication)
             evaluation[CLE_PUBLICATION] = synthese_de_publication(publication, points)
-            if publication is not None and evaluation.get('etat') == publication['etat']:
-                evaluation['points'] = points
+            # Lot 22 (compte-pose-vivante) — la racine ne sert JAMAIS un autre compte que celui du dossier publié :
+            # sans publication (appel à chaud) ou sur un état différent, le compte à chaud (`len(manquantes)`,
+            # `len(bloquants)`) n'est pas celui du rail ⇒ `None` (l'écran écrit « À compléter » sans nombre).
+            meme_dossier = publication is not None and evaluation.get('etat') == publication['etat']
+            evaluation['points'] = points if meme_dossier else None
             return Response(evaluation)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)

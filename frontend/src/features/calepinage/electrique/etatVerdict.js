@@ -12,9 +12,12 @@ const ETATS = {
   bloquant: { ton: 'danger' },
 }
 
+/* Lot 22 (compte-pose-vivante) — un compte non servi (`null`, absent, illisible) ou nul n'est PAS « 0 point » : le
+   serveur sert `points: null` à la racine quand son compte n'est pas celui du dossier publié. `null` = aucun nombre. */
 function nombrePoints(points) {
+  if (points === null || points === undefined || points === '') return null
   const n = Number(points)
-  return Number.isFinite(n) && n >= 0 ? n : 0
+  return Number.isFinite(n) && n > 0 ? n : null
 }
 
 /** `{libelle, ton}` d'un état servi, ou `null` quand l'état n'est pas connu
@@ -59,9 +62,9 @@ function libelleDe(etat, points) {
   const n = nombrePoints(points)
   const libelles = {
     pret: 'Prêt',
-    a_completer: `À compléter : ${n} point${n > 1 ? 's' : ''}`,
+    a_completer: n == null ? 'À compléter' : `À compléter : ${n} point${n > 1 ? 's' : ''}`,
     // R6-N3 — un nombre de POINTS DU DOSSIER (motifs de son verdict), à ne pas lire comme un compte de contrôles de la liste.
-    bloquant: `Bloquant : ${n} point${n > 1 ? 's' : ''} du dossier`,
+    bloquant: n == null ? 'Bloquant' : `Bloquant : ${n} point${n > 1 ? 's' : ''} du dossier`,
   }
   return { libelle: libelles[etat], ton: ETATS[etat].ton }
 }

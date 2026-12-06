@@ -139,6 +139,22 @@ describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => 
     expect(lu.lecture).toBe('echec')
     expect(lu.libelle).not.toMatch(/\d/)
   })
+
+  /* Lot 22 (compte-pose-vivante) — dossier publié « prêt », proposition à chaud « à compléter » : le serveur ne sert
+     PAS de compte à la racine (`points: null`, ce n'est pas celui du dossier). L'écran écrivait « À compléter : 0 point ». */
+  it('lot 22 — compte non servi (`points` nul ou absent) : « À compléter » SANS nombre, jamais « 0 point »', async () => {
+    const { etatAffiche, libelleEtat } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: null }, { etat: 'pret', points: 0 })
+    expect(lu.libelle).toBe('À compléter')
+    expect(lu.ton).toBe('warning')
+    expect(etatAffiche({ etat: 'a_completer' }, { etat: 'pret', points: 0 }).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', undefined).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', 0).libelle).toBe('À compléter')
+    expect(libelleEtat('bloquant', null).libelle).toBe('Bloquant')
+    // Un compte servi garde son nombre.
+    expect(libelleEtat('a_completer', 2).libelle).toBe('À compléter : 2 points')
+    expect(libelleEtat('bloquant', 1).libelle).toBe('Bloquant : 1 point du dossier')
+  })
 })
 
 describe('AffectationChaines (reprise R42) — le résumé attend le compte servi', () => {
