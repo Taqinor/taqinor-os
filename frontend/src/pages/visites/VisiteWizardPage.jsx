@@ -897,6 +897,13 @@ function VisiteWizard() {
         <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
+          {/* T11 (K8, ServiceTitan) — où j'en suis, en texte : « Étape 2 sur 5 · Toiture ». */}
+          {categories.some((c) => c.categorie === categorieActive) && (
+            <p className="mb-2 text-sm font-semibold" data-testid="visite-etape">
+              {`Étape ${categories.findIndex((c) => c.categorie === categorieActive) + 1} sur ${categories.length}`}
+              {` · ${categories.find((c) => c.categorie === categorieActive).libelle}`}
+            </p>
+          )}
           {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}
           <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto">
             {categories.map((c) => (

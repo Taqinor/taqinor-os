@@ -1100,6 +1100,8 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     await user.click(screen.getByRole('button', { name: 'Modifier — Tableau électrique' }))
     expect(screen.queryByTestId('visite-verifier')).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+    // T11 (K8) — la progression se lit en texte : « Étape N sur M · section ».
+    expect(screen.getByTestId('visite-etape')).toHaveTextContent(/^Étape \d+ sur \d+ · Tableau électrique$/)
   })
 })
 
