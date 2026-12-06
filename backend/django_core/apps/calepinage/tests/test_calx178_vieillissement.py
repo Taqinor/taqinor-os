@@ -174,6 +174,21 @@ class OmissionTest(unittest.TestCase):
         self.assertIn('garantie_production_mois', bloc['motif_omission'])
         self.assertIn('Ni 20 ni 25 ans', bloc['motif_omission'])
 
+    def test_aucun_motif_affiche_ne_porte_le_jargon_omis(self):
+        # Règle du fondateur (06/12/2026) : l'écran dit en clair ce qui n'est
+        # pas compté et pourquoi, jamais « est OMIS ». Les quatre motifs.
+        motifs = [
+            self._bloc(fiche={}, horizon=25, modele='lineaire'),
+            self._bloc(fiche=FICHE, horizon=25),
+            self._bloc(fiche=FICHE, horizon=25, modele='quadratique'),
+            self._bloc(fiche=FICHE, modele='lineaire'),
+        ]
+        for bloc in motifs:
+            motif = bloc['motif_omission']
+            self.assertTrue(motif)
+            self.assertNotIn('OMIS', motif)
+            self.assertIn('année 1', motif)
+
     def test_un_p50_inconnu_ne_publie_aucune_annee(self):
         bloc = vieillissement.tableau_pluriannuel(
             None, contexte_de(fiche=FICHE, horizon=25, modele='lineaire'))

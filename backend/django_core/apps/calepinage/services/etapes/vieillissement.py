@@ -149,8 +149,9 @@ def tableau_pluriannuel(p50_annee1_kwh, contexte, parts=None):
                  if valeur is None]
     if manquants:
         return _bloc(annee1, motif=(
-            'La fiche du module ne porte pas sa dégradation : le tableau '
-            'pluriannuel est OMIS et seule l\'année 1 est publiée. '
+            'La fiche du module ne porte pas sa dégradation : les années '
+            'suivantes ne sont pas projetées et seule l\'année 1 est '
+            'publiée. '
             f'Non renseigné(s) : {_liste("FicheTechnique", manquants)}.'))
 
     modele, motif = _modele(contexte)
@@ -202,15 +203,16 @@ def _modele(contexte):
     if not saisie:
         return None, (
             'Aucun modèle de dégradation choisi : PV*SOL en décrit deux, '
-            'linéaire et exponentiel, qui ne donnent pas la même courbe. Le '
-            'tableau pluriannuel est OMIS et seule l\'année 1 est publiée. '
+            'linéaire et exponentiel, qui ne donnent pas la même courbe. Les '
+            'années suivantes ne sont donc pas projetées et seule l\'année 1 '
+            'est publiée. '
             f'Non renseigné : « simulation.{CLE_MODELE} ».')
     lu = str(saisie.get('valeur') or '').strip().lower()
     if lu not in MODELES:
         return None, (
             f'Le modèle de dégradation « {lu} » n\'est pas reconnu : les deux '
-            f'modèles admis sont {", ".join(MODELES)}. Le tableau '
-            'pluriannuel est OMIS.')
+            f'modèles admis sont {", ".join(MODELES)}. Les années suivantes '
+            'ne sont donc pas projetées et seule l\'année 1 est publiée.')
     return lu, ''
 
 
@@ -230,8 +232,9 @@ def _horizon(contexte):
 
     return None, None, '', (
         "Aucune durée d'exploitation saisie, et aucun module du système ne "
-        'porte sa garantie de production : le tableau pluriannuel est OMIS '
-        "et seule l'année 1 est publiée. Ni 20 ni 25 ans ne sont supposés. "
+        'porte sa garantie de production : les années suivantes ne sont pas '
+        "projetées et seule l'année 1 est publiée. Ni 20 ni 25 ans ne sont "
+        'supposés. '
         f'Non renseigné : « simulation.{CLE_HORIZON} » ou '
         f'« Produit.{CHAMP_GARANTIE_MOIS} ».')
 
