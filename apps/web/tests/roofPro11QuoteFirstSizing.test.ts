@@ -423,7 +423,7 @@ describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', (
   }
 
   it('pose enregistrée à 30 (besoin auto relu) : un mois saisi ne change rien et PROPOSE', () => {
-    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: posee(30) });
     cons.applyConsumptionToSizing(4944); // un seul mois de facture recopié sur 12 : ~5 panneaux
     expect(ctx.neededPanels).toBe(30);
     expect(ctx.neededAuto).toBe(true);
@@ -444,6 +444,55 @@ describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', (
     expect(ctx.neededAuto).toBe(false);
     expect(renderActive).toHaveBeenCalledTimes(1);
     expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('la phrase cite le nombre POSÉ (prodPanels), pas la cible : toit qui limite la pose, cible 30, posés 24', () => {
+    const { cons, panel } = panneau({ neededPanels: 30, prodPanels: 24, neededAuto: true, documentRelu: posee(24) } as Partial<Ctx>);
+    cons.applyConsumptionToSizing(4944);
+    const phrase = (panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent!;
+    expect(phrase).toContain('votre pose de 24 panneaux est conservée');
+    expect(phrase).not.toContain('30');
+  });
+
+  it('nombre posé inconnu : la phrase ne cite aucun nombre de pose', () => {
+    const { cons, panel } = panneau({ neededPanels: 30, prodPanels: 0, neededAuto: true, documentRelu: posee(30) } as Partial<Ctx>);
+    cons.applyConsumptionToSizing(4944);
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent).toMatch(/; votre pose est conservée\./);
+  });
+
+  it('champ facture (garderLaPose) : pose enregistrée gardée, besoin figé, la facture PROPOSE avec la même phrase et le même bouton', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: posee(30) } as Partial<Ctx>);
+    expect(cons.garderLaPose()).toBe(true);
+    expect(ctx.neededAuto).toBe(false); // plus rien ne réécrit neededPanels depuis la facture (liveResolveFlat)
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBe(30);
+    expect(renderActive).not.toHaveBeenCalled();
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent).toContain('votre pose de 30 panneaux est conservée');
+    (panel.querySelector('[data-cons-pose-appliquer]') as HTMLButtonElement).click();
+    expect(ctx.neededPanels).toBeLessThan(30);
+    expect(cons.garderLaPose()).toBe(false); // « Ajuster » a rendu la main aux factures (W83)
+  });
+
+  it('première visite (aucune pose faite) : le champ facture et la grille suivent toujours les factures', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: { zones: [] } } as Partial<Ctx>);
+    expect(cons.garderLaPose()).toBe(false);
+    expect(ctx.neededAuto).toBe(true);
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBeLessThan(30);
+    expect(renderActive).toHaveBeenCalledTimes(1);
+    expect(panel.querySelector('[data-cons-pose-proposee]')).toBeNull();
+  });
+
+  it('multi-pans : un pan quitté dont la pose n’était que PROPOSÉE (géométrie capturée en session) suit les factures, jamais « votre pose »', () => {
+    const { ctx, cons, renderActive, panel } = panneau({
+      neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: null,
+      areas: [{ id: 'area-1', geometrieEnregistree: { count: 30, panels: [{}] } }],
+    } as unknown as Partial<Ctx>);
+    expect(cons.garderLaPose()).toBe(false);
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBeLessThan(30);
+    expect(renderActive).toHaveBeenCalledTimes(1);
+    expect(panel.querySelector('[data-cons-pose-proposee]')).toBeNull();
   });
 
   it('pose tenue dans la session (posée à la main, rien d’enregistré) : proposée, jamais écrasée', () => {
