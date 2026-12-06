@@ -1636,6 +1636,15 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                   for cle in BLOCS_SIMULATION},
                  avertissements=[texte for texte in stocke.get('avertissements') or ()
                                  if isinstance(texte, str) and texte])
+    # Lot 22 (reprise chaleur, point 2) — la mention de l'étape « thermique »
+    # est DITE au moment de servir, depuis son code rangé (``ligne_table``) ;
+    # un résultat rangé avant ce code (clé de pose, numéro de décision) est
+    # servi en clair. Seules les COPIES sont touchées, jamais ``defauts``.
+    from .etapes.thermique import dire_les_mentions_de_chaleur
+
+    for cle in BLOCS_SIMULATION:
+        if cle in stocke:
+            dire_les_mentions_de_chaleur(blocs[cle])
     return blocs, False, '', simulation.get('calcule_le')
 
 

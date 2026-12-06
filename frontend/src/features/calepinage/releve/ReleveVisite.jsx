@@ -13,7 +13,8 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  cotesDuToit, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, versPoint, versVirgule,
+  PHRASES_HORS_LIGNE, cotesDuToit, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
 import useReleveEnFile from './useReleveEnFile'
@@ -111,8 +112,6 @@ function PastilleEnvoi() {
     </span>
   )
 }
-
-const PHRASE_HORS_LIGNE_RETOUR = 'Vous êtes hors ligne : le relevé est gardé sur cet appareil et partira au retour du réseau.'
 
 export default function ReleveVisite() {
   const { id } = useParams()
@@ -374,7 +373,7 @@ export default function ReleveVisite() {
       if (aGarder) { brouillons.garderPan({ zoneId: zone?.id ?? null, champs: champsPan }); setPanRefuse(false); conflitsPan.current = 0 }
       setReleve((r) => ({ ...r, releveLe: corps.releve_le }))
       setMessage({
-        texte: `Relevé gardé sur ce téléphone : il partira au retour du réseau.${aGarder ? ` ${nomDuPan(champsPan).phrase} avec lui.` : ''}${nonEnvoyees}`,
+        texte: `${PHRASES_HORS_LIGNE.garde}${aGarder ? ` ${nomDuPan(champsPan).phrase} avec lui.` : ''}${nonEnvoyees}`,
         ton: 'ok',
       })
     }
@@ -437,11 +436,12 @@ export default function ReleveVisite() {
   ].filter(Boolean)
   /* R82 O4 — l'atelier, en y revenant, recharge la page (le constructeur du toit ne démarre qu'une fois par page) : sans
      réseau la page ne revient pas (« Une erreur est survenue » ou page blanche). Hors ligne, la flèche garde donc le
-     technicien sur son relevé et lui dit pourquoi ; en ligne, elle ramène comme avant. */
+     technicien sur son relevé et lui dit pourquoi ; en ligne, elle ramène comme avant. Reprise lot 22 — la phrase dit
+     l'état RÉEL de la file : sans « Terminer », rien n'est en file et rien ne partira seul. */
   const quitterHorsLigne = (e) => {
     if (enLigne) return
     e.preventDefault()
-    setMessage({ texte: PHRASE_HORS_LIGNE_RETOUR, ton: 'ok' })
+    setMessage({ texte: phraseRetourHorsLigne(fileReleve.enAttente), ton: 'ok' })
   }
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)

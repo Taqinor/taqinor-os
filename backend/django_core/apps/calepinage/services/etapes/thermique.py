@@ -55,6 +55,8 @@ arrive par la chaîne, CALX155).
 """
 from __future__ import annotations
 
+import re
+
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services.thermique import (
     MODELE_FAIMAN, MODELE_NOCT, TEMPERATURE_STC_C, perte_thermique,
@@ -100,10 +102,26 @@ CHAMP_COEFFICIENTS_POSE = (f'{CLE_REGLAGE} (réglages simulation) ou '
 #: champ_type_pose``). Un calcul d'avant R69 ne l'écrivait jamais.
 CHAMP_SURFACE = 'poseSurfaces[].kind'
 
-#: La mention d'une ligne prise par correspondance (dite à l'écran et au rapport).
-MENTION_CORRESPONDANCE = (
-    'par défaut — à confirmer : pose « {pose} » lue sur le document, ligne '
-    '« {ligne} » de la table société.')
+#: Lot 22 (reprise chaleur, point 2) — LA table des libellés de la ligne de
+#: la table société, lue par correspondance ou écartée. Le résultat RANGE un
+#: code (``entree.ligne_table`` : ``{code, pose, genre, ligne}``, des clés) ;
+#: la phrase est dite par :func:`dire_la_ligne_table` au calcul ET au moment
+#: de servir (:func:`dire_les_mentions_de_chaleur`) : un mot changé ici
+#: atteint aussi les résultats déjà rangés.
+LIBELLES_LIGNE_TABLE = {
+    'correspondance': (
+        'par défaut — à confirmer : pose « {pose} » lue sur le document, '
+        'ligne « {ligne} » de la table société.'),
+    'ligne_absente': (
+        'aucune ligne « {pose} » dans la table société des coefficients par '
+        'type de pose.'),
+    'ligne_sans_source': (
+        'la ligne « {ligne} » de la table société est écartée : elle ne '
+        'porte pas sa source.'),
+    'ligne_sans_uc': (
+        'la ligne « {ligne} » de la table société ne porte pas de Uc '
+        'exploitable.'),
+}
 
 #: Lot 22 (reprise R69) — les MOTS d'une pose ou d'une ligne de la table,
 #: là où ils sont lus (mention, écart, motif) ; les clés internes ne changent
@@ -121,6 +139,93 @@ def _dite(cle):
     if cle is None:
         return cle
     return MOTS_POSE.get(_normaliser(cle), cle)
+
+
+def dire_la_ligne_table(code):
+    """La phrase d'un code ``ligne_table`` (:data:`LIBELLES_LIGNE_TABLE`),
+    ``''`` sans code ou pour un code inconnu (rien d'inventé)."""
+    if not isinstance(code, dict):
+        return ''
+    modele = LIBELLES_LIGNE_TABLE.get(code.get('code'))
+    if modele is None:
+        return ''
+    pose, genre = code.get('pose'), code.get('genre')
+    if code.get('code') == 'correspondance':
+        pose_dite = (f'{_dite(pose)} sur {_dite(genre)}'
+                     if pose in SURFACES_SUR_CHASSIS else _dite(genre))
+    else:
+        pose_dite = _dite(pose)
+    return modele.format(pose=pose_dite or '',
+                         ligne=_dite(code.get('ligne')) or '')
+
+
+def _joindre(mention, ecart):
+    """La mention de provenance suivie de la phrase de la table : après une
+    phrase, celle de la table commence la suivante (majuscule)."""
+    if not ecart:
+        return mention
+    if not mention:
+        return ecart
+    return f'{mention} {ecart[:1].upper()}{ecart[1:]}'
+
+
+#: Lot 22 (reprise chaleur, point 2) — l'ANCIENNE forme rangée par le code
+#: de ``main`` avant le code ``ligne_table`` : un numéro de décision entre
+#: parenthèses (« (D-ACAL-84) »), une clé entre guillemets (« pose_libre »,
+#: « chassis », « facade »), et l'écart collé en minuscule après la phrase de
+#: provenance (« … pose. aucune ligne … »).
+_DECISION_ANCIENNE = re.compile(r'\s*\(D-[A-Z]+-\d+\)')
+_GUILLEMETS = re.compile(r'«\s*([^«»]+?)\s*»')
+_ECART_EN_MINUSCULE = re.compile(r'(\.\s+)(aucune ligne|la ligne) «')
+
+
+def en_clair(texte):
+    """Un texte de chaleur RANGÉ, dit en clair : ni numéro de décision, ni
+    clé de pose (dite par :data:`MOTS_POSE`), l'écart en tête de sa phrase.
+    Un texte déjà en clair (calcul d'aujourd'hui) revient inchangé ; une clé
+    inconnue (« south ») reste telle quelle, comme au calcul."""
+    if not isinstance(texte, str) or not texte:
+        return texte
+    texte = _DECISION_ANCIENNE.sub('', texte)
+    texte = _GUILLEMETS.sub(lambda m: f'« {_dite(m.group(1))} »', texte)
+    return _ECART_EN_MINUSCULE.sub(
+        lambda m: f'{m.group(1)}{m.group(2)[:1].upper()}{m.group(2)[1:]} «',
+        texte)
+
+
+def mention_dite(entree):
+    """LA mention servie de l'étape « thermique » : dite depuis le code rangé
+    (provenance + ``ligne_table``) ; un résultat rangé avant ce code n'a que
+    sa phrase, servie :func:`en_clair`."""
+    if not isinstance(entree, dict):
+        return ''
+    if 'ligne_table' in entree:
+        return _joindre(MENTIONS.get(entree.get('provenance'), ''),
+                        dire_la_ligne_table(entree.get('ligne_table')))
+    return en_clair(entree.get('mention')) or ''
+
+
+def dire_les_mentions_de_chaleur(blocs):
+    """Au moment de SERVIR : chaque étape « thermique » des blocs (cascade
+    sommée, cascade de chaque pan) dit sa mention par :func:`mention_dite`
+    et son motif d'omission :func:`en_clair`. Modifie ``blocs`` en place —
+    l'appelant sert une COPIE du résultat rangé, jamais la base."""
+    if isinstance(blocs, list):
+        for element in blocs:
+            dire_les_mentions_de_chaleur(element)
+        return
+    if not isinstance(blocs, dict):
+        return
+    if blocs.get('etape') == 'thermique':
+        entree = blocs.get('entree')
+        if isinstance(entree, dict) and ('mention' in entree
+                                         or 'ligne_table' in entree):
+            entree['mention'] = mention_dite(entree)
+        if isinstance(blocs.get('motif_omission'), str):
+            blocs['motif_omission'] = en_clair(blocs['motif_omission'])
+    for valeur in blocs.values():
+        if isinstance(valeur, (dict, list)):
+            dire_les_mentions_de_chaleur(valeur)
 
 
 PROVENANCE_SOCIETE = 'societe'
@@ -154,7 +259,9 @@ LIBELLE = 'Échauffement des modules'
 __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'POSE_INTEGRE', 'POSE_CHASSIS', 'PROVENANCE_SOCIETE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
-           'LIBELLE', 'appliquer', 'motif_chaleur_non_comptee']
+           'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
+           'dire_la_ligne_table', 'en_clair', 'mention_dite',
+           'dire_les_mentions_de_chaleur', 'motif_chaleur_non_comptee']
 
 
 def appliquer(serie, contexte):
@@ -166,8 +273,9 @@ def appliquer(serie, contexte):
     fiche = dict(fiche) if isinstance(fiche, dict) else {}
 
     types_lus, type_pose, champ_pose = _poses_du_document(contexte)
-    coefficients, entree_societe, ecart_societe = _coefficients_societe(
+    coefficients, entree_societe, code_table = _coefficients_societe(
         contexte, type_pose, _genre_de_pose(contexte, type_pose))
+    ecart_societe = dire_la_ligne_table(code_table)
 
     specs = dict(fiche)
     specs.update(coefficients)
@@ -187,11 +295,10 @@ def appliquer(serie, contexte):
             LIBELLE, motif, champ=_champ_manquant(specs))
 
     provenance = _provenance(mesure['modele'], bool(coefficients))
-    mention = MENTIONS[provenance]
-    if ecart_societe:
-        # Après une phrase, l'écart commence la suivante (majuscule).
-        mention = (f'{mention} {ecart_societe[:1].upper()}{ecart_societe[1:]}'
-                   if mention else ecart_societe)
+    # Après une phrase, l'écart commence la suivante (majuscule). La mention
+    # rangée est la phrase d'aujourd'hui ; le serveur la redit depuis le code
+    # ``ligne_table`` au moment de servir (:func:`mention_dite`).
+    mention = _joindre(MENTIONS[provenance], ecart_societe)
 
     rendue, sans_temperature = _appliquer_heure_par_heure(
         serie, points, mesure)
@@ -199,6 +306,7 @@ def appliquer(serie, contexte):
         'modele': mesure['modele'],
         'provenance': provenance,
         'mention': mention,
+        'ligne_table': code_table,
         'type_pose': type_pose,
         'champ_type_pose': champ_pose,
         'types_pose_lus': types_lus,
@@ -333,7 +441,7 @@ def _genre_de_pose(contexte, type_pose):
 
 
 def _coefficients_societe(contexte, type_pose, genre=None):
-    """``(coefficients, entree_publiee, ecart)`` lus dans le réglage société.
+    """``(coefficients, entree_publiee, code)`` lus dans le réglage société.
 
     Une entrée de la table qui ne porte pas sa propre ``source`` n'est PAS
     employée : elle est écartée, et l'écart est dit dans la mention (D-CALX 7
@@ -342,14 +450,18 @@ def _coefficients_societe(contexte, type_pose, genre=None):
     ACAL1671 (D-ACAL-84) — sans ligne à son nom, la pose se relie à une ligne de
     la table par :data:`CORRESPONDANCE_POSE` (``genre`` : châssis ou
     affleurant), et la mention dit « par défaut — à confirmer ».
+
+    Lot 22 (reprise chaleur, point 2) — ``code`` est un CODE
+    (``{code, pose, genre, ligne}``, des clés ; ``None`` sans rien à dire),
+    jamais une phrase : :func:`dire_la_ligne_table` la dit.
     """
     saisie = _etapes.reglage(contexte, CLE_REGLAGE)
     if not saisie or (type_pose is None and genre is None):
-        return {}, None, ''
+        return {}, None, None
     table = saisie.get('valeur')
     if not isinstance(table, dict):
-        return {}, None, ''
-    entree, defaut, ligne_lue = None, '', type_pose
+        return {}, None, None
+    entree, defaut, ligne_lue = None, None, type_pose
     for cle, valeur in table.items():
         if _normaliser(cle) == type_pose and isinstance(valeur, dict):
             entree = valeur
@@ -360,25 +472,17 @@ def _coefficients_societe(contexte, type_pose, genre=None):
             if (_normaliser(cle) == ligne_par_defaut
                     and isinstance(valeur, dict)):
                 entree, ligne_lue = valeur, cle
-                defaut = MENTION_CORRESPONDANCE.format(
-                    pose=(f'{_dite(type_pose)} sur {_dite(genre)}'
-                          if type_pose in SURFACES_SUR_CHASSIS
-                          else _dite(genre)),
-                    ligne=_dite(ligne_par_defaut))
+                defaut = {'code': 'correspondance', 'pose': type_pose,
+                          'genre': genre, 'ligne': ligne_par_defaut}
                 break
     if entree is None:
-        return {}, None, (
-            f'aucune ligne « {_dite(type_pose or genre)} » dans la table '
-            'société des coefficients par type de pose.')
+        return {}, None, {'code': 'ligne_absente',
+                          'pose': type_pose or genre}
     if not (entree.get('source') or '').strip():
-        return {}, None, (
-            f'la ligne « {_dite(ligne_lue)} » de la table société est '
-            'écartée : elle ne porte pas sa source.')
+        return {}, None, {'code': 'ligne_sans_source', 'ligne': ligne_lue}
     uc = _nombre(entree.get('uc_w_m2k'))
     if uc is None or uc <= 0:
-        return {}, None, (
-            f'la ligne « {_dite(ligne_lue)} » de la table société ne porte '
-            'pas de Uc exploitable.')
+        return {}, None, {'code': 'ligne_sans_uc', 'ligne': ligne_lue}
     coefficients = {'uc_w_m2k': uc, 'uv_w_m3sk': _nombre(entree.get(
         'uv_w_m3sk'))}
     publiee = {

@@ -151,6 +151,27 @@ export function ligneProjet(detail) {
   return ville && qui && !qui.includes(ville) ? `${qui} — ${ville}` : qui
 }
 
+/* Lot 22 (reprise R82 O4) — LA source des phrases « hors ligne » du relevé, lues par la note, par « Terminer » sans
+   réseau et par la flèche « Retour » hors ligne : l'écran ne peut plus se contredire. Ce que le téléphone garde
+   VRAIMENT : un relevé n'entre dans la file d'envoi (`useReleveEnFile`) que par « Terminer le relevé » ; avant, seules
+   les mesures tapées sont au brouillon (`useBrouillonReleve`) et rien ne part au retour du réseau. */
+export const PHRASES_HORS_LIGNE = {
+  /** « Terminer » sans réseau : le relevé vient d'entrer dans la file. */
+  garde: 'Relevé gardé sur ce téléphone : il partira au retour du réseau.',
+  /** Le relevé terminé attend dans la file (`suffixe` : « (2 mesures) », ou rien). */
+  termine: (suffixe = '') => `Le relevé terminé est gardé sur ce téléphone${suffixe} : il partira dès le retour du réseau.`,
+  /** Rien en file : seul « Terminer » le garde pour l'envoi. */
+  aTerminer: '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.',
+}
+
+/** R82 O4 — ce que dit la flèche « Retour » hors ligne (elle garde le technicien sur son relevé), selon l'état RÉEL de
+ *  la file : relevé terminé en attente → il partira seul ; sinon → rien n'est envoyé, et seul « Terminer » le garde. */
+export function phraseRetourHorsLigne(releveEnFile) {
+  return releveEnFile
+    ? `Vous êtes hors ligne. ${PHRASES_HORS_LIGNE.termine()}`
+    : `Vous êtes hors ligne : le relevé n’est pas encore enregistré, vos saisies restent sur cet écran. ${PHRASES_HORS_LIGNE.aTerminer}`
+}
+
 /** La note hors ligne, avec le compte RÉEL de la file (les photos, et le relevé terminé s'il attend le réseau) et
  *  celui des MESURES gardées sur le téléphone (T4-U4-022 : en ligne aussi, une mesure tapée n'est enregistrée
  *  qu'avec « Terminer le relevé » — l'écran le dit au lieu de le taire). */
@@ -163,12 +184,12 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   const compte = m === 1 ? '1 mesure' : `${m} mesures`
   let texte = ''
   if (releveEnFile) {
-    texte = `Le relevé terminé est gardé sur ce téléphone${m ? ` (${compte})` : ''} : il partira dès le retour du réseau.`
+    texte = PHRASES_HORS_LIGNE.termine(m ? ` (${compte})` : '')
   } else if (m) {
     texte = m === 1 ? '1 mesure gardée sur ce téléphone : elle s’enregistre avec « Terminer le relevé ».'
       : `${m} mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».`
   } else if (!enLigne) {
-    texte = 'Hors ligne : « Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.'
+    texte = `Hors ligne : ${PHRASES_HORS_LIGNE.aTerminer}`
   }
   return [photos, texte].filter(Boolean).join(' ')
 }

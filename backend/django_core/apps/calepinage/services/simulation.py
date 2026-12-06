@@ -1204,8 +1204,10 @@ def motif_resultat_a_relancer(resultat, document):
     Un seul endroit décide : :func:`empreinte_deja_calculee` (le
     court-circuit de ``simuler_calepinage``, de la vue ``POST simuler/`` et de
     ``simulation_auto``), ``electrique._simulation_servie`` (la lecture
-    servie, donc ``productible_de_la_pose`` des devis) et
-    ``assistant._simulation_stockee``. Deux causes, chacune ciblée et sans
+    servie, donc ``productible_de_la_pose`` des devis),
+    ``assistant._simulation_stockee`` et
+    ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
+    variantes). Deux causes, chacune ciblée et sans
     toucher ``VERSION_SIMULATION`` (qui périmerait tous les résultats) :
     une période partielle publiée comme une année (R62), une chaleur de
     champ au sol ou d'ombrière non comptée (R69)."""
