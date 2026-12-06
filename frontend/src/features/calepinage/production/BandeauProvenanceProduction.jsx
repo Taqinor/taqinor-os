@@ -4,7 +4,7 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import { tailleDifferente, texteKwc } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
@@ -194,7 +194,7 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   return (
     <span className="block" data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
-      {ecart !== null && ` (étude technique : ${ecart < 0 ? '−' : '+'}${formatNumber(Math.abs(ecart), { decimals: 1 })} %${borneHaute ? ` — ${borneHaute}` : ''})`}
+      {ecart !== null && ` (${ecartEstNul(ecart) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecart)}`}${borneHaute ? ` — ${borneHaute}` : ''})`}
       {suite && ` ${suite}`}
     </span>
   )
@@ -211,14 +211,13 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
 function EcartDevis({ ecart, borneHaute = null }) {
   if (!ecart) return null
   const pct = ecart.ecart_pct
-  const signe = typeof pct === 'number' && pct > 0 ? '+' : ''
   return (
     <span className="block" data-testid="acal-ecart-devis">
       {'Devis : '}
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {pct !== null && pct !== undefined && (
-        <>{' — écart '}{signe}{formatNumber(pct, { decimals: 1 })}{' %'}{borneHaute ? ` (${borneHaute})` : ''}</>
+        <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>
       )}
     </span>
   )
@@ -269,7 +268,6 @@ export function Suppose({ suppose, calepinageId = null }) {
 export function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
   if (typeof pct !== 'number') return null
-  const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
   const sansVerdict = validation.tolerance_pct == null && validation.verdict == null
   // ACAL1933 — « sans <designation>, que PVGIS compte » : les étapes omises SERVIES (`pertes_totales.omises_vs_pvgis`).
   const omises = (Array.isArray(validation.pertes_totales?.omises_vs_pvgis) ? validation.pertes_totales.omises_vs_pvgis : [])
@@ -279,7 +277,7 @@ export function EcartPvgis({ validation }) {
     : ''
   return (
     <p className="text-sm text-muted-foreground" data-testid="acal854-ecart-pvgis">
-      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{signe}{formatNumber(Math.abs(pct), { decimals: 1 })}{' %'}
+      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{formatEcartPct(pct)}
       <Pourquoi cle="production.ecart_pvgis" valeurs={{ validation }} />{/* ACAL873 */}
       {sansVerdict && (
         <span className="block text-xs" data-testid="acal854-sans-verdict">

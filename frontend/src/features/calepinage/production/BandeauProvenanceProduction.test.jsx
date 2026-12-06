@@ -524,6 +524,19 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(ligne).not.toHaveTextContent('sur cette pose')
   })
 
+  // R77 (O1) — 7 581 contre 7 580 kWh/an : « (étude technique : −0,0 %) » faisait hésiter ; un écart arrondi à zéro se dit
+  // « identique à l'étude technique », jamais un signe devant un zéro.
+  it('R77 (O1) — écart arrondi à zéro : « identique à l’étude technique », jamais « −0,0 % »', async () => {
+    simule(undefined, (d) => { d.production.total.p50_kwh = ville.production_annuelle_kwh.valeur - 1 })
+    rendreAvec(ville)
+    // (avant l'arrivée du résultat la ligne porte un autre texte : on attend le texte voulu, pas la première ligne rendue)
+    const ligne = await screen.findByText(/identique à l’étude technique/)
+    expect(ligne.textContent.replace(/\s/g, ' ')).toBe(
+      `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `.replace(/\s/g, ' ')
+      + 'production standard de la ville (identique à l’étude technique)')
+    expect(ligne.textContent).not.toMatch(/[−+-]0[,.]0/)
+  })
+
   // R77 (rejeu 05/12) — devis lié à resynchroniser, taille différente : la ligne ne disait ni écart ni pourquoi, alors que le
   // serveur sert `ecart_devis_motif`. Le motif est dit mot pour mot, avec le devis nommé ; sans écart chiffré, aucun %.
   it('R77 (ACAL995) — devis lié à resynchroniser à une autre taille : le motif servi est dit, avec le devis nommé', async () => {

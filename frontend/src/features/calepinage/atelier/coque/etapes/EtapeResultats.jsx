@@ -3,7 +3,7 @@ import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
-import { formatDate, formatNumber } from '../../../../../lib/format'
+import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { Suppose } from '../../../production/BandeauProvenanceProduction'
 import { estIncomplet } from '../../../production/BandeauProvenanceProduction.helpers'
@@ -285,7 +285,7 @@ function DevisAnnonce({ ecart, complet }) {
   return (
     <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
       {`Le devis annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
-      {pct !== null && ` (étude technique : ${pct < 0 ? '−' : '+'}${formatNumber(Math.abs(pct), { decimals: 1 })} %)`}
+      {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
     </p>
   )
 }
