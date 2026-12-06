@@ -954,9 +954,12 @@ PAS_JOURNALIER_MINUTES = 24 * 60
 MOTIF_SERIE_AGREGEE = (
     'La série calculée porte {points} points au pas de {pas} min, au-delà de '
     'la borne de {plafond} points ({jours} jours) que le résultat persiste. '
-    'Elle est publiée agrégée au jour (moyenne de chaque colonne sur les '
-    'points du jour, donc la même énergie) plutôt que coupée au milieu de '
-    "l'année : le détail horaire se recalcule, il ne se devine pas.")
+    'Elle est publiée agrégée au jour plutôt que coupée au milieu de '
+    "l'année : les puissances et irradiances en moyenne sur les pas du jour, "
+    'les énergies par pas (charge, import et export réseau) en somme, les '
+    "grandeurs d'état (températures, vent, hauteur du soleil, état de "
+    'charge) en moyenne sur les points présents, si bien que l\'énergie du '
+    'jour est conservée. Le détail horaire se recalcule, il ne se devine pas.')
 
 
 def bloc_serie_horaire(serie):
