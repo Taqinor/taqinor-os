@@ -64,6 +64,12 @@ def _instant_lisible(brut):
 
 # Réserves techniques des volumes -> phrase client (repère, français, anglais).
 _RESERVES = (
+    # Lot 22 (R70) — note INTERNE du catalogue (pompes qui conviennent mais sans
+    # prix, avec leurs noms de fiches) : elle reste à l'écran de l'équipe
+    # (onglet Pompage) et n'entre jamais dans la pièce remise au client. Texte
+    # vide = réserve omise. En tête de table : un nom de fiche ne doit pas
+    # pouvoir déclencher le repère d'une autre phrase.
+    ('n’ont pas de prix renseigné', '', ''),
     ('agricole_pump_hours',
      "Irradiation du site indisponible : le volume journalier est estimé à "
      "partir du débit et des heures de pompage habituelles de la société.",
@@ -117,12 +123,11 @@ _RESERVES = (
     ('pompes compatibles existent dans l’autre tension', None,
      'Compatible pumps exist at the other supply voltage: check the '
      'single/three-phase choice.'),
-    ('aucune pompe à courbe', None,
-     'No pump with a curve delivers the requested flow at this head: no '
-     'm³/day is published.'),
-    ('n’ont pas de prix renseigné', None,
-     lambda texte: 'Some pumps fit but have no price entered:'
-     + texte.partition(':')[2]),
+    ('aucune pompe à courbe',
+     "Aucune pompe n'est retenue pour ce débit à cette hauteur "
+     "manométrique : aucun volume d'eau n'est publié.",
+     'No pump is selected for this flow at this head: no water volume is '
+     'published.'),
     ('chaîne(s) de', None,
      lambda texte: re.sub(
          r'(\d+) chaîne\(s\) de (\d+) modules ne font pas les (\d+) modules '
