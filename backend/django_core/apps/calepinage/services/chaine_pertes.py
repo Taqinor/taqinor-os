@@ -66,8 +66,8 @@ la LISTE PLATE des postes saisis (D-CALX 11).
 """
 from __future__ import annotations
 
-from apps.calepinage.services import etapes as _etapes
-from apps.calepinage.services import parametres_cles as _cles
+from apps.calepinage.services import (etapes as _etapes,
+                                     noms_reglages_meteo as _noms)  # lot 22
 from apps.calepinage.services import orientation as _orientation
 from apps.calepinage.services.pvgis_serie import (
     BASE_HEURE_LOCALE_LEGALE, BASE_HEURE_LOCALE_STANDARD, BASE_HEURE_UTC,
@@ -377,13 +377,6 @@ MODES_METEO = ('tmy', 'pluriannuel')
 #: « mode_meteo » sans dire OÙ le saisir ne sert à rien.
 CLE_REGLAGE_MODE_METEO = 'parametres.simulation.mode_meteo'
 CLE_REGLAGE_FENETRE_ANNEES = 'parametres.simulation.fenetre_annees'
-
-#: LOT22 — les mêmes réglages, NOMMÉS comme l'écran des réglages (le registre est la
-#: source unique) : les phrases de refus disent ce nom, jamais la clé (la clé reste le
-#: ``champ`` du corps de refus, que le lien lit).
-NOM_REGLAGE_MODE_METEO = _cles.registre(_cles.SECTION_SIMULATION)['mode_meteo'][0]
-NOM_REGLAGE_FENETRE_ANNEES = _cles.registre(_cles.SECTION_SIMULATION)['fenetre_annees'][0]
-_NOMS_MODES_METEO = _cles.libelles_de_cle(_cles.SECTION_SIMULATION, 'mode_meteo')
 
 #: LE PLAFOND DE LA FENÊTRE PLURIANNUELLE — décision fondateur du 21/09/2026
 #: consignée au plan : « fenêtre météo = toute la base disponible, plafond
@@ -2008,8 +2001,8 @@ def decision_meteo(contexte):
     if saisi is None:
         raise MeteoIndecise(
             'Le mode météo n\'est pas choisi : la simulation est refusée. '
-            f'Renseignez « {NOM_REGLAGE_MODE_METEO} » avec sa source — '
-            f'{" ou ".join(_NOMS_MODES_METEO[m] for m in MODES_METEO)}. '
+            f'Renseignez « {_noms.NOM_REGLAGE_MODE_METEO} » avec sa source — '
+            f'{" ou ".join(_noms.NOMS_MODES_METEO[m] for m in MODES_METEO)}. '
             'Aucun mode par défaut n\'est '
             'appliqué : une année météo type et une fenêtre pluriannuelle '
             'ne rendent pas le même chiffre, et choisir à la place de la '
@@ -2021,8 +2014,8 @@ def decision_meteo(contexte):
         raise MeteoIndecise(
             f'Le mode météo saisi (« {saisi.get("valeur")!r} ») n\'est pas '
             f'reconnu. Modes admis : '
-            f'{", ".join(_NOMS_MODES_METEO[m] for m in MODES_METEO)}. Corrigez '
-            f'« {NOM_REGLAGE_MODE_METEO} ».',
+            f'{", ".join(_noms.NOMS_MODES_METEO[m] for m in MODES_METEO)}. Corrigez '
+            f'« {_noms.NOM_REGLAGE_MODE_METEO} ».',
             champ=CLE_REGLAGE_MODE_METEO)
 
     decision = {
@@ -2054,9 +2047,9 @@ def _fenetre_pluriannuelle(contexte):
     if saisie is None:
         raise MeteoIndecise(
             "La fenêtre d'années météo n'est pas renseignée alors que le "
-            f'mode « {_NOMS_MODES_METEO["pluriannuel"]} » est choisi : la '
+            f'mode « {_noms.NOMS_MODES_METEO["pluriannuel"]} » est choisi : la '
             'simulation est refusée. '
-            f'Renseignez « {NOM_REGLAGE_FENETRE_ANNEES} » avec sa source — '
+            f'Renseignez « {_noms.NOM_REGLAGE_FENETRE_ANNEES} » avec sa source — '
             'toute la base disponible, dans la limite de '
             f'{PLAFOND_FENETRE_ANNEES} ans. Aucune fenêtre par défaut '
             "n'est appliquée.",
@@ -2067,7 +2060,7 @@ def _fenetre_pluriannuelle(contexte):
         raise MeteoIndecise(
             "La fenêtre d'années météo est illisible (reçu : "
             f'{saisie.get("valeur")!r}). Attendu : deux années, « 2015-2024 » '
-            f'ou [2015, 2024]. Corrigez « {NOM_REGLAGE_FENETRE_ANNEES} ».',
+            f'ou [2015, 2024]. Corrigez « {_noms.NOM_REGLAGE_FENETRE_ANNEES} ».',
             champ=CLE_REGLAGE_FENETRE_ANNEES)
 
     debut, fin = bornes

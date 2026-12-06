@@ -24,8 +24,10 @@ import unittest
 
 from apps.calepinage.services.chaine_pertes import (
     CLE_REGLAGE_FENETRE_ANNEES, CLE_REGLAGE_MODE_METEO, MODES_METEO,
-    NOM_REGLAGE_FENETRE_ANNEES, NOM_REGLAGE_MODE_METEO,
     PLAFOND_FENETRE_ANNEES, MeteoIndecise, appliquer_chaine, decision_meteo,
+)
+from apps.calepinage.services.noms_reglages_meteo import (
+    NOM_REGLAGE_FENETRE_ANNEES, NOM_REGLAGE_MODE_METEO,
 )
 from apps.calepinage.services.incertitude import ORIGINE_MESUREE
 from apps.calepinage.services.p50p90 import bankable
