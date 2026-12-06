@@ -95,8 +95,8 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
 
     expect(await screen.findByTestId('cal-pompage-hmt'))
       .toHaveTextContent(formatNumber(RESULTAT.hmt.hmt_m))
-    expect(screen.getByTestId('cal-pompage-hmt'))
-      .toHaveTextContent(RESULTAT.hmt.source)
+    // Restes-b 4 — la source se dit en mots, jamais par son code (« calculee »).
+    expect(screen.getByTestId('cal-pompage-hmt')).toHaveTextContent('HMT — calculée')
     expect(screen.getByTestId('cal-pompage-pompe'))
       .toHaveTextContent(RESULTAT.pompe.nom)
     expect(screen.getByTestId('cal-pompage-variateur'))
@@ -104,7 +104,31 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
     expect(screen.getByTestId('cal-pompage-autonomie'))
       .toHaveTextContent(formatNumber(RESULTAT.besoin.autonomie_jours))
     expect(screen.getByTestId('cal-pompage-irradiation'))
-      .toHaveTextContent(RESULTAT.volumes.source_irradiation)
+      .toHaveTextContent('PVGIS, calculée au point du site')
+  })
+
+  it('Restes-b 4 : la source de la HMT et celle de l’irradiation sont dites en mots, jamais par leur code', async () => {
+    const cas = [
+      [{ hmt: { ...RESULTAT.hmt, source: 'saisie' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'pvgis_ville_proche:agadir~45km' } },
+        'HMT — saisie', 'PVGIS, ville de référence la plus proche (à 45 km)'],
+      [{ hmt: { ...RESULTAT.hmt, source: 'mesuree' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'pvgis_ville:casablanca' } },
+        'HMT — mesurée sur site', 'PVGIS, table de la ville du site'],
+      [{ hmt: { ...RESULTAT.hmt, source: 'code_inconnu' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'repli' } },
+        'HMT — —', 'repli : calcul plat (débit × heures de pompage)'],
+    ]
+    for (const [surcharge, hmt, irradiation] of cas) {
+      pompage.mockResolvedValue({ data: { ...RESULTAT, ...surcharge } })
+      rendre()
+      calculer()
+      const carteHmt = await screen.findByTestId('cal-pompage-hmt')
+      expect(carteHmt).toHaveTextContent(hmt)
+      expect(screen.getByTestId('cal-pompage-irradiation')).toHaveTextContent(irradiation)
+      for (const brut of ['calculee', 'mesuree', 'code_inconnu', 'pvgis_live', 'pvgis_ville', '~45km']) {
+        expect(carteHmt).not.toHaveTextContent(brut)
+        expect(screen.getByTestId('cal-pompage-irradiation')).not.toHaveTextContent(brut)
+      }
+      cleanup()
+    }
   })
 
   it('trace la courbe SERVIE et le point de fonctionnement SERVI', async () => {

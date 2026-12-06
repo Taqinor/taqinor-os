@@ -111,6 +111,7 @@ export function perimerLecturePret(calepinageId, rang) {
 const posesDifferentes = new Set()
 const attentes = new Map() // id → { rang, echec } : la relecture demandée par le DERNIER enregistrement
 const relecteurs = new Map() // id → Set de fonctions qui relisent une carte montée (rendent une promesse)
+const ecritures = new Map() // id → rang du DERNIER enregistrement (une lecture demandée avant lui n'est plus celle de la pose)
 const relances = new Map() // id → nombre de « Réessayer la lecture » (le parcours le lit et relit tout, une fois par geste)
 const notifier = () => abonnes.forEach((f) => f())
 
@@ -139,6 +140,7 @@ export function inscrireRelecteur(calepinageId, relire) {
 export function attendreRelecture(calepinageId, rang, demandees = []) {
   if (calepinageId == null || !Number.isFinite(rang)) return
   const cle = String(calepinageId)
+  ecritures.set(cle, rang)
   attentes.set(cle, { rang, echec: false })
   notifier()
   const relues = [...(relecteurs.get(cle) ?? [])].map((relire) => Promise.resolve().then(relire))
@@ -194,19 +196,42 @@ export function useLecturePartielle(calepinageId) {
 
 const abonner = (f) => { abonnes.add(f); return () => abonnes.delete(f) }
 
+const terminees = new Set() // ids dont la première lecture complète demandée par le rail a abouti OU échoué
+
+/** Lot 22 (R81) — vrai tant que la liste « Prêt à envoyer ? » du calepinage n'a été lue par personne et que la lecture du
+    rail n'est pas revenue : le rail ne dit alors ni « fait » ni « à régler » (il dirait l'état du parcours, puis un autre
+    quand la liste arrive, sans aucune écriture). Une lecture qui échoue met fin à l'attente : le parcours servi fait foi. */
+export function useLecturePretInitiale(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonner,
+    () => Boolean(cle && !lectures.has(cle) && !terminees.has(cle)), () => false)
+}
+
 /** R42 — le rail dit la MÊME chose à chaque étape : quand seule une étape a été lue (l'étape Électrique lit `filtre`),
-    il relit UNE FOIS la liste complète, sans bruit en cas d'échec (il garde alors le parcours servi). */
+    il relit UNE FOIS la liste complète, sans bruit en cas d'échec (il garde alors le parcours servi). Lot 22 (R81) — il fait
+    de même quand AUCUNE lecture n'existe (première ouverture, aucune carte montée) : sans cela l'étape restait « fait »
+    jusqu'à ce qu'une carte lise la liste et la contredise. */
 export function useCompleterLecturePret(calepinageId) {
   const partielle = useLecturePartielle(calepinageId)
   useEffect(() => {
-    if (!partielle) return
+    if (calepinageId == null) return
     const cle = String(calepinageId)
+    if (!partielle && lectures.has(cle)) return
     if (tentees.has(cle)) return
     tentees.add(cle)
     const rang = rangDeLecture()
+    // Première lecture (aucune publiée) : rangée à son ARRIVÉE, comme une publication — le parcours demandé en même temps
+    // qu'elle ne la périme pas. Seul un enregistrement survenu pendant la lecture la rend caduque.
+    const initiale = !lectures.has(cle)
+    const fin = () => { terminees.add(cle); notifier() }
     Promise.resolve().then(() => calepinageApi.calepinages.pretAEnvoyer(calepinageId))
-      .then((r) => { if (Array.isArray(r?.data?.controles)) completerLecturePret(calepinageId, r.data.controles, rang) })
+      .then((r) => {
+        if (!Array.isArray(r?.data?.controles)) return
+        if (initiale && (ecritures.get(cle) ?? 0) > rang) return
+        completerLecturePret(calepinageId, r.data.controles, initiale ? rangDeLecture() : rang)
+      })
       .catch(() => {})
+      .then(fin)
   }, [partielle, calepinageId])
 }
 

@@ -22,7 +22,7 @@ vi.mock('./exportImage', () => ({
 }))
 
 import calepinageApi from '../../api/calepinageApi'
-import SchemaUnifilairePanel, { PlancheSchema, SchemaEnBlocs } from './SchemaUnifilairePanel'
+import SchemaUnifilairePanel, { MotifsSchema, PlancheSchema, SchemaEnBlocs } from './SchemaUnifilairePanel'
 import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from './SchemaUnifilairePanel.helpers'
@@ -173,6 +173,40 @@ describe('SchemaUnifilairePanel — croquis de principe grisé (ACAL1028)', () =
     expect(within(liste).queryByText('Fiche technique incomplète')).toBeNull()
     expect(within(liste).getByText('Onduleur à désigner')).toBeInTheDocument()
     expect(screen.getByText(motif)).toBeInTheDocument()
+  })
+
+  // Lot 22 (reprise 5ba094734) — rien n'est posé : rien n'est « non conforme », le schéma n'est simplement pas encore là.
+  const SANS_PANNEAU = 'Aucun panneau n\'est posé : posez les panneaux à l\'étape Panneaux, le schéma se dessinera ensuite.'
+  const SANS_CHAINE = 'les chaînes de ce calepinage ne sont pas calculées, le schéma unifilaire n\'a donc rien à dessiner — '
+    + 'ouvrez l\'étape Électrique pour voir ce qui manque.'
+
+  it('aucun panneau posé : « Schéma pas encore disponible », jamais « non conforme », la phrase du serveur mot pour mot', async () => {
+    servir({ calepinage: 12, svg: null, bloquants: [SANS_PANNEAU], manquantes: [] })
+
+    rendre()
+
+    const liste = await screen.findByTestId('cal195-bloquants')
+    expect(within(liste).getByText('Schéma pas encore disponible')).toBeInTheDocument()
+    expect(screen.queryByText(/non conforme/i)).toBeNull()
+    expect(screen.getByText(SANS_PANNEAU)).toBeInTheDocument()
+    // La page autonome ne sait pas ouvrir une étape de l'atelier : aucun lien.
+    expect(screen.queryByRole('button', { name: 'Aller à l’étape Panneaux' })).toBeNull()
+  })
+
+  it('chaînes non calculées : même titre ; un vrai bloquant reste « Conception non conforme »', () => {
+    render(<MotifsSchema donnees={{ bloquants: [SANS_CHAINE], manquantes: [] }} />)
+    expect(screen.getByText('Schéma pas encore disponible')).toBeInTheDocument()
+    expect(screen.queryByText(/non conforme/i)).toBeNull()
+    cleanup()
+    render(<MotifsSchema donnees={{ bloquants: ['MPPT 1 : 3 chaînes pour une entrée admettant 17 A'], manquantes: [] }} />)
+    expect(screen.getByText('Conception non conforme')).toBeInTheDocument()
+  })
+
+  it('aucun panneau posé, dans l’atelier : le lien « Aller à l’étape Panneaux » appelle la navigation fournie', () => {
+    const onPoserPanneaux = vi.fn()
+    render(<MotifsSchema donnees={{ bloquants: [SANS_PANNEAU], manquantes: [] }} onPoserPanneaux={onPoserPanneaux} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Aller à l’étape Panneaux' }))
+    expect(onPoserPanneaux).toHaveBeenCalledTimes(1)
   })
 
   it('fiche incomplète : croquis et légende AU-DESSUS de la liste, sans aucune valeur ni nombre', async () => {
