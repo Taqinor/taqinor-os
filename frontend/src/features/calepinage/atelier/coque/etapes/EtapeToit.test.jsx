@@ -88,6 +88,9 @@ function rendre(props = {}, avant = null, url = '/') {
   hote.dataset.avance = '0'
   hote.dataset.etape = 'toit'
   hote.innerHTML = CONSTRUCTEUR
+  // ACAL1827 (critique D1) — le script (`toitParCotes.ts`) sert les cotes du toit ENTIER par `form.toitEntier()` : celles de
+  // « Créer le toit » tant que les pans dessinés sont ceux qu'il a créés, sinon `null`. Jamais le texte des champs saisis.
+  hote.querySelector('#rp9-toit-cotes').toitEntier = () => ({ longueur: '24,8', largeur: '8,6' })
   avant?.(hote)
   surCarte = document.createElement('div')
   surCarte.className = 'cal-coque-sur-carte'
@@ -177,6 +180,7 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     rendre({}, (hote) => {
       hote.querySelector('#rp9-toit-cotes input[name="longueur"]').value = ''
       hote.querySelector('#rp9-toit-cotes input[name="largeur"]').value = ''
+      hote.querySelector('#rp9-toit-cotes').toitEntier = () => null
     })
     const dims = screen.getByTestId('cal-toit-dimensions').closest('.cal-toit-bloc-dimensions')
     expect(within(dims).getByLabelText('Longueur')).toHaveValue('')
@@ -184,6 +188,21 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent(
       'Pan sélectionné — le toit en compte 2. Les cotes du toit entier ne sont pas connues.')
     expect(within(dims).getByLabelText('Longueur du pan')).toHaveValue('12,4')
+  })
+
+  // ACAL1827 critique D1 — les champs de « Créer le toit » restent remplis (le script ne les vide jamais) : un pan tracé en plus,
+  // un recotage ou un effacement suivi d'un nouveau tracé les rendent PÉRIMÉS. Le toit entier vient du script (`toitEntier()`,
+  // `null` dès que le dessin a changé) ; un script qui ne le sert pas, ou le texte des champs, n'affirme jamais rien.
+  it('critique D1 — cotes saisies périmées (le script dit null) ou script sans `toitEntier` : champs vides, jamais le chiffre périmé', () => {
+    rendre({}, (hote) => { hote.querySelector('#rp9-toit-cotes').toitEntier = () => null }) // les champs disent encore 24,8 × 8,6
+    expect(screen.getByLabelText('Longueur')).toHaveValue('')
+    expect(screen.getByLabelText('Largeur')).toHaveValue('')
+    expect(document.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Les cotes du toit entier ne sont pas connues.')
+    cleanup()
+    document.body.innerHTML = ''
+    rendre({}, (hote) => { delete hote.querySelector('#rp9-toit-cotes').toitEntier })
+    expect(screen.getByLabelText('Longueur')).toHaveValue('')
+    expect(document.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Les cotes du toit entier ne sont pas connues.')
   })
 
   // Réponse n° 2 (06/12) : les champs du haut = le toit entier ; les deux champs du pan se modifient, comme avant le
