@@ -397,6 +397,15 @@
    doigt : toute cible fait au moins 48 px, l'enregistrement d'un formulaire 56 px,
    et le sous-titre prend la taille du texte courant (4 tailles par écran). */
 .visite-terrain .pageheader-subtitle { font-size: 0.875rem; }
+/* T15 (K8) — un bouton désactivé reste LISIBLE au soleil : plus de voile à 50 %,
+   un fond gris plein, un texte gris foncé (≥ 4,5:1) et un bord en pointillés qui dit « pas encore ». */
+:is(.visite-terrain, .visite-terrain-dialogue) button:disabled {
+  opacity: 1;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border: 1px dashed var(--muted-foreground);
+  box-shadow: none;
+}
 @media (pointer: coarse), (max-width: 768px) {
   .visite-terrain :is(button, select, textarea, [role="button"], summary,
     input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])) {

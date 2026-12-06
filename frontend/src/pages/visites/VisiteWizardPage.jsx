@@ -369,6 +369,16 @@ function photosTerrain(slot) {
 
 // AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
 // emplacements requis + mesures renseignées + mesures manquantes ; faits =
+// T15 — manquants SERVEUR rangés par section, dans l'ordre des sections de la visite ;
+// un manquant d'une section inconnue garde sa place sous « Autres ».
+function groupesManquants(manquants, categories) {
+  const groupes = categories
+    .map((c) => ({ cle: c.categorie, libelle: c.libelle, items: manquants.filter((m) => m.categorie === c.categorie) }))
+  const connus = new Set(categories.map((c) => c.categorie))
+  groupes.push({ cle: 'autres', libelle: 'Autres', items: manquants.filter((m) => !connus.has(m.categorie)) })
+  return groupes.filter((g) => g.items.length > 0)
+}
+
 // points − manquants SERVEUR de la catégorie. « ✓ » quand le serveur n'en liste aucun.
 function avancementSection(c, visite) {
   const manquants = (visite.completude?.manquants ?? []).filter((m) => m.categorie === c.categorie)
@@ -700,16 +710,17 @@ function VisiteWizard() {
               </span>
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <Badge tone="neutral">{libelleStatut}</Badge>
-            {typeof pourcent === 'number' && (
-              <span className="text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
-            )}
-          </div>
+          <Badge tone="neutral" className="shrink-0">{libelleStatut}</Badge>
         </div>
-        {/* T12 (K8 paire 2) — l'avancement des photos vit avec le pourcentage : un seul bloc d'avancement. */}
-        {!terminee && <ChecklistProgress done={done} total={total} noun="photo" show="count" />}
-        {(tel || itineraire || joignable) && (
+        {/* T15 (K8 paire 2) — pourcentage et avancement des photos sur UNE ligne : l'en-tête perd une ligne. */}
+        <div className="flex items-center gap-3">
+          {typeof pourcent === 'number' && (
+            <span className="shrink-0 text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
+          )}
+          {!terminee && <ChecklistProgress className="min-w-0 flex-1" done={done} total={total} noun="photo" show="count" />}
+        </div>
+        {/* T15 — sur « Vérifier », les raccourcis client s'effacent : la liste commence plus haut. */}
+        {!verifier && (tel || itineraire || joignable) && (
           <div className="flex flex-wrap gap-2">
             {tel && (
               <a href={`tel:${tel}`} className={lienRapide}>
@@ -800,20 +811,30 @@ function VisiteWizard() {
                 <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
                 Il manque encore {manquants.length} élément{manquants.length > 1 ? 's' : ''}
               </p>
-              <ul className="mt-1 divide-y divide-border">
-                {manquants.map((m, i) => (
-                  <li key={`${m.type}-${m.categorie}-${m.code ?? i}`} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 text-sm">{m.libelle}</span>
-                    <Button
-                      type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
-                      aria-label={`Modifier — ${m.libelle}`}
-                      onClick={() => { setVerifier(false); aller(m) }}
-                    >
-                      Modifier
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              {/* T15 (K8 paire 6) — rangés PAR SECTION, dans l'ordre de la visite : chaque
+                  groupe dit son nom et son nombre, la liste ne se lit plus d'une traite. */}
+              {groupesManquants(manquants, categories).map((g) => (
+                <section key={g.cle} className="mt-3" data-testid={`verifier-groupe-${g.cle}`} aria-label={`${g.libelle} — ${g.items.length} manquant${g.items.length > 1 ? 's' : ''}`}>
+                  <h3 className="flex items-baseline justify-between gap-2 rounded-md bg-muted px-2 py-1 text-sm font-semibold">
+                    <span>{g.libelle}</span>
+                    <span className="tabular-nums">{g.items.length}</span>
+                  </h3>
+                  <ul className="divide-y divide-border">
+                    {g.items.map((m, i) => (
+                      <li key={`${m.type}-${m.code ?? i}`} className="flex items-center justify-between gap-3 pl-2">
+                        <span className="min-w-0 text-sm">{m.libelle}</span>
+                        <Button
+                          type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
+                          aria-label={`Modifier — ${m.libelle}`}
+                          onClick={() => { setVerifier(false); aller(m) }}
+                        >
+                          Modifier
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
           )}
           <dl className="divide-y divide-border rounded-lg border border-border">
@@ -930,12 +951,13 @@ function VisiteWizard() {
             </p>
           )}
           {/* AVIS325 — chaque section dit son avancement en texte. T12 (K8 paire 2) — les
-              sections passent à la ligne : aucune n'est coupée au bord de l'écran. */}
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
+              sections passent à la ligne : aucune n'est coupée au bord de l'écran.
+              T15 — trois colonnes : cinq sections tiennent sur deux rangées au lieu de trois. */}
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1">
             {categories.map((c) => (
               <TabsTrigger
                 key={c.categorie} value={c.categorie} aria-label={c.libelle}
-                className="min-h-12 justify-start whitespace-normal text-left"
+                className="min-h-12 justify-start whitespace-normal px-2 text-left text-xs leading-tight"
               >
                 {c.libelle} {avancementSection(c, visite)}
               </TabsTrigger>

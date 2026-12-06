@@ -1123,6 +1123,13 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(screen.getByTestId('verifier-manquants')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
     expect(screen.getByTestId('verifier-tableau')).not.toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
     expect(within(screen.getByTestId('verifier-manquants')).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
+    // T15 (K8) — les manquants sont rangés par section : le groupe porte le nom de la section et son nombre.
+    const groupe = screen.getByTestId('verifier-groupe-tableau')
+    expect(within(groupe).getByRole('heading', { level: 3 })).toHaveTextContent(/^Tableau électrique\s*1$/)
+    expect(within(groupe).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
+    expect(screen.queryByTestId('verifier-groupe-cheminement')).toBeNull()
+    // T15 — sur « Vérifier », les raccourcis client de l'en-tête s'effacent.
+    expect(within(screen.getByTestId('visite-entete')).queryByText('Itinéraire')).toBeNull()
     expect(screen.getByTestId('verifier-cheminement')).toHaveTextContent('Complet')
     // Terminer présent mais désactivé tant que le serveur ne dit pas « complet ».
     expect(screen.getByRole('button', { name: /^terminer la visite$/i })).toBeDisabled()
