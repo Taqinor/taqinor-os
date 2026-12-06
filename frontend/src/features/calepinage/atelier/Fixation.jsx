@@ -192,6 +192,11 @@ export default function Fixation({ calepinageId: idPropose = null }) {
   const lignes = Array.isArray(data.lignes) ? data.lignes : []
   const refus = Array.isArray(data.refus) ? data.refus : []
   const alertes = Array.isArray(data.alertes) ? data.alertes : []
+  /* R69 — nomenclature vide : son premier refus est dit UNE fois, dans la carte « Nomenclature de fixation »
+     (`calx360-vide`) ; la liste des refus du système ne le répète pas. */
+  const refusDuSysteme = refus
+    .map((r, index) => ({ r, index }))
+    .filter(({ index }) => !(lignes.length === 0 && index === 0))
 
   return (
     <div className="min-w-0 max-w-full space-y-4" data-testid="calx360-panneau">
@@ -256,9 +261,9 @@ export default function Fixation({ calepinageId: idPropose = null }) {
             {application.erreur}
           </p>
         )}
-        {refus.length > 0 && (
+        {refusDuSysteme.length > 0 && (
           <ul className="mt-2 space-y-1" data-testid="calx360-refus">
-            {refus.map((r, index) => (
+            {refusDuSysteme.map(({ r, index }) => (
               <li
                 key={r.champ || index}
                 className="text-xs text-destructive"
