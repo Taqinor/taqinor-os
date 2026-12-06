@@ -35,6 +35,7 @@
 //   - prise à la définition utile : flux demandé en haute définition, image
 //     bornée à PHOTO_GRAND_COTE_MAX (≥ 2000 px gardés quand le capteur les a).
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Camera, RefreshCw, Check, X, ImagePlus } from 'lucide-react'
 import { Button } from '../../ui'
 import { hapticTap } from '../../lib/haptics'
@@ -330,7 +331,9 @@ export default function CameraCapture({
     )
   }
 
-  return (
+  // Plein écran : rendu à la racine du document — dans la page, l'en-tête et les barres
+  // basses (autre contexte d'empilement) recouvraient la consigne et le déclencheur.
+  const rendu = (
     <div
       data-testid={pleinEcran ? 'camera-plein-ecran' : undefined}
       className={pleinEcran
@@ -461,4 +464,5 @@ export default function CameraCapture({
       )}
     </div>
   )
+  return pleinEcran && typeof document !== 'undefined' ? createPortal(rendu, document.body) : rendu
 }
