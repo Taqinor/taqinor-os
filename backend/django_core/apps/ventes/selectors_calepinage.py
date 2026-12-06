@@ -841,6 +841,34 @@ def production_imprimee_du_devis(devis):
         return None
 
 
+def economie_imprimee_du_devis(devis, option):
+    """Lot 22 (reprise finale, ACAL1010) — L'économie annuelle (MAD, ``Decimal``)
+    que le document ``/proposal`` imprime pour l'option ``option`` (``'sans'`` |
+    ``'avec'``) de ce devis (instance) : le MÊME rendu que
+    ``production_imprimee_du_devis`` (``build_quote_data(devis, {'pdf_mode':
+    'full'})``), lu par la lecture de parité du moteur
+    (``quote_engine.figures.figures_depuis_proposition``, identité
+    ``economie_annuelle@<option>``) — aucune règle ici : le bloc horaire retenu,
+    le refus d'un bloc périmé et l'arrondi sont ceux du moteur. ``None`` sans
+    devis, option inconnue ou non présentée par le document, économie absente
+    ou nulle, ou rendu en échec.
+
+    UN APPEL = UN RENDU, comme ``production_imprimee_du_devis`` : mêmes
+    réserves (jamais dans ``resultat_calepinage``)."""
+    from .quote_engine.builder import build_quote_data
+    from .quote_engine.figures import OPTIONS, figures_depuis_proposition, identite
+
+    if devis is None or option not in OPTIONS:
+        return None
+    try:
+        quote = build_quote_data(devis, {'pdf_mode': 'full'})
+        mesures = figures_depuis_proposition({'quote': quote}).get(identite('economie_annuelle', option))
+    except Exception:  # noqa: BLE001 — document jamais bloqué par le rendu (D-ENF22-BLE001)
+        logger.warning('économie imprimée indisponible', exc_info=True)
+        return None
+    return mesures[0].valeur if mesures else None
+
+
 def devis_brouillon_pour_layout(company, lead_id, empreinte):
     """CAL24 — le BROUILLON déjà né de ce calepinage, ou ``None``.
 

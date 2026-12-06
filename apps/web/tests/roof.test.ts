@@ -162,6 +162,9 @@ describe('roofAreaLabel — readout « surface du toit » à l’écran', () => 
     expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2)).toBe(false);
     expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 1)).toBe(true);
     expect(surfaceToitRefusee(7.4e11)).toBe(true);
+    // Lot 22 (reprise finale) — jugée sur l'aire ARRONDIE (celle que l'écran affiche et que le champ écrit)
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 0.49)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 0.5)).toBe(true);
     expect(MOTIF_SURFACE_REFUSEE).toContain('10 hectares');
     expect(MOTIF_SURFACE_REFUSEE).toContain('redessinez le contour du toit');
   });

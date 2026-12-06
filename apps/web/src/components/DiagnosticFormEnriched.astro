@@ -133,8 +133,10 @@ const inputClass =
             </div>
             <div>
               <label for="lf-area" class="mb-1 block text-sm font-semibold">Surface de toiture disponible (m²)</label>
-              <input id="lf-area" name="roofArea" type="number" inputmode="decimal" step="any" min="0" max={SURFACE_TOIT_MAX_M2}
+              <input id="lf-area" name="roofArea" type="number" inputmode="decimal" step="any" min="0" max={SURFACE_TOIT_MAX_M2} aria-describedby="lf-area-err"
                 placeholder="ex. 80" class={inputClass} />
+              <!-- Lot 22 (reprise finale) — `novalidate` annule `max=` : le dépassement est dit ICI, sous le champ. -->
+              <p id="lf-area-err" role="alert" class="mt-1 hidden text-xs text-alert-600"></p>
             </div>
             <div>
               <label for="lf-orient" class="mb-1 block text-sm font-semibold">Orientation principale</label>
@@ -240,7 +242,7 @@ const inputClass =
 <script>
   import { normalizeMoroccanPhone } from '../lib/phone';
   import { nextStep, progressLabel, sunshineSignal, validateStep } from '../lib/diagnostic';
-  import { champsEnrichis } from '../lib/enrichment';
+  import { champsEnrichis, erreurSurfaceSaisie } from '../lib/enrichment';
   import { afficherEtape, chargeUtileCommune, creerMarqueurs, lireElements, lireEtat, majNavigation, reprendreTracking } from '../lib/diagnosticFormShared';
 
   const { form, success, kwcEl, roiEl, waEl, errEl, phoneErr, submitBtn, nextBtn, backBtn, progressEl, sunEl, spinnerEl, submitLabelEl } = lireElements();
@@ -313,6 +315,25 @@ const inputClass =
     sunEl.classList.toggle('hidden', !signal);
   });
 
+  // Lot 22 (reprise finale) — surface au-dessus de la borne : le serveur l'écarterait en silence (`cleanEnrichment`).
+  // Le message s'affiche SOUS le champ, à la saisie (et à chaque écriture de l'outil de tracé, qui émet « input ») et à
+  // l'envoi (qui n'est jamais empêché) ; la frappe n'est jamais arrondie ni rejetée. Vrai si la surface est transmise.
+  const areaEl = document.getElementById('lf-area') as HTMLInputElement | null;
+  const areaErr = document.getElementById('lf-area-err');
+  function verifierSurface(): boolean {
+    const message = areaEl ? erreurSurfaceSaisie(areaEl.value) : null;
+    if (areaErr) {
+      areaErr.textContent = message ?? '';
+      areaErr.classList.toggle('hidden', !message);
+    }
+    marquerChamp('roofArea', message !== null);
+    return message === null;
+  }
+  // Écouté sur le formulaire APRÈS `creerMarqueurs` (qui retire `aria-invalid` à chaque frappe) : la marque suit le message.
+  for (const evt of ['input', 'change'] as const) {
+    form?.addEventListener(evt, (e) => { if (e.target === areaEl) verifierSurface(); });
+  }
+
   if (singleStep) renderSingleStep();
   else renderStep();
 
@@ -332,6 +353,10 @@ const inputClass =
       marquerChamp('phone', true); // QJW15 (b)
       return;
     }
+    // Lot 22 (reprise finale) — une surface que le serveur écarte est DITE sous le champ (section dépliée), jamais
+    // refusée : ce formulaire est l'arrivée des demandes, la demande part, le serveur écarte la surface comme avant.
+    verifierSurface();
+    if (areaErr && !areaErr.classList.contains('hidden')) areaEl?.closest('details')?.setAttribute('open', '');
 
     // Champs FACULTATIFS — uniquement s'ils ont une valeur (jamais bloquants)
     const payload = { ...chargeUtileCommune(fd), ...champsEnrichis(fd) };

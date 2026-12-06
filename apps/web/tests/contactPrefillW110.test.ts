@@ -10,8 +10,8 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPrefill } from '../src/scripts/roofPro11/prefill';
-import { champsEnrichis, cleanEnrichment, ORIENTATIONS } from '../src/lib/enrichment';
-import { SURFACE_TOIT_MAX_M2 } from '../src/lib/roof';
+import { champsEnrichis, cleanEnrichment, erreurSurfaceSaisie, ORIENTATIONS } from '../src/lib/enrichment';
+import { SURFACE_TOIT_MAX_M2, surfaceToitRefusee } from '../src/lib/roof';
 import { ecrireSurfaceDuToit } from '../src/scripts/roofToolShared';
 
 const fromRoot = (rel: string) => resolve(process.cwd(), rel);
@@ -142,6 +142,9 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
   const toitEnPente = (vertices: number[][]) =>
     ({ ...(makeCtx() as object), roofType: 'pitched', pitchDeg: 30, vertices }) as unknown as PrefillCtx;
 
+  // Lot 22 (reprise finale, critique-plis-finaux c77b1da1d n°1) — l'invite DIT VRAI dans chaque cas : ici le TRACÉ
+  // passe (moins de 10 ha) et c'est la surface du toit, pente comprise, qui dépasse ; l'invite ne dit donc PAS
+  // « Tracé de plus de 10 ha » (le cas tracé démesuré garde son invite, test « tracé de plus de 10 ha » ci-dessus).
   it('toit en pente au-delà de la borne une fois incliné : champ vide AVEC le message, rien de jeté sans le dire', () => {
     setupForm();
     champ().placeholder = 'ex. 80';
@@ -152,7 +155,8 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
     expect(trace / Math.cos(Math.PI / 6)).toBeGreaterThan(SURFACE_TOIT_MAX_M2); // la surface inclinée, non
     prefill.prefillLead(card() as never);
     expect(val('lf-area')).toBe('');
-    expect(champ().placeholder).toBe('Tracé de plus de 10 ha : redessinez le toit ou saisissez la surface');
+    expect(champ().placeholder).toBe('Surface de toit de plus de 10 ha avec la pente : redessinez le toit ou saisissez la surface');
+    expect(champ().placeholder).not.toContain('Tracé');
     expect(champ().title).toMatch(/^Surface refusée/);
     expect(champ().title).toContain('pente');
     expect(champ().title).not.toContain('ne sont pas des positions'); // ce tracé-là est un vrai toit
@@ -185,7 +189,81 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
     expect(val('lf-area')).toBe(String(SURFACE_TOIT_MAX_M2));
     ecrireSurfaceDuToit(champ(), SURFACE_TOIT_MAX_M2 + 0.6, 1_000);
     expect(val('lf-area')).toBe('');
+    expect(champ().placeholder).toBe('Surface de toit de plus de 10 ha avec la pente : redessinez le toit ou saisissez la surface');
+    // le TRACÉ lui-même au-delà : l'invite du tracé démesuré
+    ecrireSurfaceDuToit(champ(), SURFACE_TOIT_MAX_M2 + 0.6);
+    expect(val('lf-area')).toBe('');
     expect(champ().placeholder).toBe('Tracé de plus de 10 ha : redessinez le toit ou saisissez la surface');
+  });
+
+  // Lot 22 (reprise finale, critique-plis-finaux c77b1da1d n°2) — UNE règle, la MÊME valeur des deux côtés : le refus
+  // se juge sur la valeur ARRONDIE qui serait écrite. Toit plat tracé dans la bande ]100 000 ; 100 000,5[ : l'étiquette
+  // « Surface : » (`roofAreaLabel` → `surfaceToitRefusee`) ne dit plus « refusée » pendant que le champ écrit 100000 et
+  // que le serveur le garde. Bords : juste sous, pile dessus, juste au-dessus.
+  it.each([
+    ['juste sous la borne', SURFACE_TOIT_MAX_M2 - 0.4, String(SURFACE_TOIT_MAX_M2)],
+    ['pile sur la borne', SURFACE_TOIT_MAX_M2, String(SURFACE_TOIT_MAX_M2)],
+    ['dans la bande d’arrondi', SURFACE_TOIT_MAX_M2 + 0.3, String(SURFACE_TOIT_MAX_M2)],
+    ['juste au-dessus (arrondi à 100 001)', SURFACE_TOIT_MAX_M2 + 0.5, ''],
+  ])('toit plat %s : écran, champ et serveur décident pareil', (_cas, aire, ecrite) => {
+    setupForm();
+    champ().placeholder = 'ex. 80';
+    ecrireSurfaceDuToit(champ(), aire);
+    expect(val('lf-area')).toBe(ecrite);
+    const refuseeAEcran = surfaceToitRefusee(aire);
+    expect(refuseeAEcran).toBe(ecrite === '');
+    const gardeeParLeServeur = cleanEnrichment({ roofArea: String(Math.round(aire)) }).roofAreaM2 !== undefined;
+    expect(gardeeParLeServeur).toBe(!refuseeAEcran);
+  });
+
+  // Lot 22 (reprise finale, critique-plis-finaux c77b1da1d facultatif) — le champ manuel : `novalidate` annule
+  // `max=`, et le serveur écartait en silence une saisie au-dessus de la borne. L'écran le dit SOUS le champ, avec le
+  // mécanisme d'erreur de champ du formulaire (`lf-phone-err` : paragraphe `role="alert"` + `aria-invalid`), sans
+  // jamais toucher à la frappe. LA règle est celle du serveur (`erreurSurfaceSaisie` lit comme `cleanEnrichment`).
+  it.each([
+    ['juste sous', String(SURFACE_TOIT_MAX_M2 - 1), false],
+    ['pile dessus', String(SURFACE_TOIT_MAX_M2), false],
+    ['juste au-dessus', `${SURFACE_TOIT_MAX_M2},5`, true],
+    ['vide', '', false],
+  ])('saisie manuelle %s : message ⇔ valeur écartée par le serveur', (_cas, saisie, attendu) => {
+    const message = erreurSurfaceSaisie(saisie);
+    expect(message !== null).toBe(attendu);
+    if (saisie) expect(cleanEnrichment({ roofArea: saisie }).roofAreaM2 === undefined).toBe(attendu);
+    if (message) {
+      // Vrai : la demande part, la surface seule est écartée (le message ne réclame rien pour envoyer).
+      expect(message).toMatch(/^Cette surface ne sera pas transmise : /);
+      expect(message).toContain('10 hectares');
+      expect(message).toContain('Votre demande sera envoyée sans elle');
+    }
+  });
+
+  it('le formulaire affiche ce message SOUS le champ surface, à la saisie et à l’envoi', () => {
+    const composant = read('src/components/DiagnosticFormEnriched.astro');
+    expect(composant).toMatch(/id="lf-area"[^>]*aria-describedby="lf-area-err"/);
+    expect(composant).toMatch(/<p id="lf-area-err" role="alert"/);
+    expect(composant).toContain('erreurSurfaceSaisie');
+    expect(composant).toContain('if (e.target === areaEl) verifierSurface()'); // à la saisie
+    expect(composant).toContain("marquerChamp('roofArea'");
+  });
+
+  // Lot 22 (reprise finale, consigne coordinateur) — le formulaire public est l'arrivée des demandes : une surface
+  // au-dessus de la borne N'EMPÊCHE JAMAIS l'envoi. Le message est affiché à l'envoi, puis la demande part (le serveur
+  // écarte la surface comme avant).
+  it('à l’envoi, une surface trop grande affiche le message mais n’empêche pas la demande de partir', () => {
+    const composant = read('src/components/DiagnosticFormEnriched.astro');
+    const envoi = composant.slice(composant.indexOf("addEventListener('submit'"), composant.indexOf('chargeUtileCommune(fd)'));
+    expect(envoi).toContain('verifierSurface();'); // message affiché à l'envoi
+    expect(envoi).not.toMatch(/!\s*verifierSurface\(\)/); // jamais une condition d'arrêt
+    expect(envoi.slice(envoi.indexOf('verifierSurface();'))).not.toMatch(/\breturn\b/); // rien n'arrête l'envoi après
+  });
+
+  it('une surface écrite par l’outil de tracé efface un message d’erreur périmé (événement « input »)', () => {
+    setupForm();
+    let evenements = 0;
+    champ().addEventListener('input', () => { evenements += 1; });
+    ecrireSurfaceDuToit(champ(), 250);
+    expect(val('lf-area')).toBe('250');
+    expect(evenements).toBe(1);
   });
 
   it('le champ de saisie manuelle porte la même borne (`max`), tirée de la même source', () => {
