@@ -589,11 +589,15 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     total.panels = posesAffichees.reduce((s, p) => s + (p?.panels ?? 0), 0);
     total.kwc = posesAffichees.reduce((s, p) => s + (p?.kwc ?? 0), 0);
     // ACAL851 — le module CHOISI de chaque pan (le kWc de zone du solveur pour un pan sans choix).
-    const poses = areas.map((a, i) => {
+    // Lot 22 — UN calcul pour le total du site et pour la ligne de chaque pan (`rowHtml`) : `kwcDuPan(nombre, module)`.
+    const kwcDeLaPose = (a: AreaRecord, r: (typeof posesAffichees)[number]) => {
       const m = a.moduleId ? resoudreModuleDuPan(catalogueAtelier.choisissables, a.moduleId) : null;
       const module = m && !estRefus(m) ? m : null;
+      return { module, kwc: r && module ? kwcDuPan(r.panels, module) : r?.kwc ?? 0 };
+    };
+    const poses = areas.map((a, i) => {
       const r = posesAffichees[i];
-      return { r, module, kwc: r && module ? kwcDuPan(r.panels, module) : r?.kwc ?? 0 };
+      return { r, ...kwcDeLaPose(a, r) };
     }).filter((p) => p.r != null && p.r.panels > 0);
     const watts = new Set(poses.map((p) => (p.module ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc));
     const watt = watts.size > 1 ? null : watts.size ? [...watts][0] : MODULE_PAR_DEFAUT_ATELIER.pmaxWc;
@@ -637,7 +641,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const r = poseAfficheeDuPan(a, activeAreaId, liveActive); // T4-X2-010
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
-        const kwc = r ? `${r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc` : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
+        const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
+        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
           : 'border-white/10 bg-nuit-900/40';

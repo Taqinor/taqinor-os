@@ -2,6 +2,7 @@
 // supprimé, coté ou pivoté, en se NOMMANT. Rien à voir avec le verrou de VERSION du serveur.
 import { areaLabel } from '../../lib/roofAreas';
 import type { AreaRecord } from './types';
+import { motifPanExistant } from './panExistant'; // ACAL574 — un pan existant refuse aussi pente et azimut, même phrase
 
 /** Le motif de refus d'un pan verrouillé, ou `null` s'il est modifiable. ACAL1430 — le pan est nommé par son RANG
  *  (`areaLabel(index)`, le nom de la liste), jamais par un `label` stocké qui peut dater d'une découpe. */
@@ -11,10 +12,12 @@ export function motifPanVerrouille(pan: Pick<AreaRecord, 'verrouille' | 'label'>
   return /^zone/i.test(nom) ? `${nom} verrouillée — déverrouillez-la d’abord.` : `${nom} verrouillé — déverrouillez-le d’abord.`; // accord : « Zone 1 » est féminin
 }
 
-/** ACAL574 — garde des curseurs d'inclinaison et d'azimut : sur un pan verrouillé, le refus est dit, la valeur du curseur
- *  remise (`remettre`) et le geste s'arrête (`true`) AVANT toute écriture — le recalcul n'écrase donc pas le message. */
-export function refuserGestePente(pan: Pick<AreaRecord, 'verrouille' | 'label'> | null | undefined, index: number, dire: (m: string) => void, remettre: () => void): boolean {
-  const motif = motifPanVerrouille(pan, index);
+/** ACAL574 — garde des curseurs d'inclinaison et d'azimut : sur un pan verrouillé ou EXISTANT (déjà posé), le refus est dit,
+ *  la valeur du curseur remise (`remettre`) et le geste s'arrête (`true`) AVANT toute écriture — le recalcul n'écrase donc pas
+ *  le message. Le verrou parle d'abord ; un pan existant dit la phrase de `motifPanExistant`. */
+export type PanGestePente = Pick<AreaRecord, 'verrouille' | 'label'> & Partial<Pick<AreaRecord, 'existant'>>;
+export function refuserGestePente(pan: PanGestePente | null | undefined, index: number, dire: (m: string) => void, remettre: () => void): boolean {
+  const motif = motifPanVerrouille(pan, index) ?? motifPanExistant(pan, index);
   if (!motif) return false;
   dire(motif); remettre();
   return true;
@@ -33,7 +36,7 @@ export function memoireCurseur(el: HTMLInputElement): { lire: () => number | nul
 
 /** D-ACAL-196 — le gestionnaire du curseur « Inclinaison fine » (`onTilt`, roof-tool-pro11.ts) : sur le pan actif verrouillé,
  *  le refus est dit et le curseur remis AVANT toute écriture ; sinon la valeur finie est appliquée (`appliquer`). */
-export function gesteCurseurPente(el: HTMLInputElement, panActif: () => { pan: Pick<AreaRecord, 'verrouille' | 'label'> | null | undefined; index: number }, dire: (m: string) => void, appliquer: (v: number) => void): () => void {
+export function gesteCurseurPente(el: HTMLInputElement, panActif: () => { pan: PanGestePente | null | undefined; index: number }, dire: (m: string) => void, appliquer: (v: number) => void): () => void {
   const memo = memoireCurseur(el);
   return () => {
     const { pan, index } = panActif();
