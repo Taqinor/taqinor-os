@@ -1209,7 +1209,9 @@ MATERIEL = 'apps.calepinage.services.electrique.resoudre_materiel'
 class CompatibiliteTest(SimpleTestCase):
     """ACAL906 — le verdict de ventes (ACAL901), relayé : le pire des deux."""
 
-    def _controle(self, servi, *, produits=None, batterie=None):
+    def _controle(self, servi, *, produits=None, batterie=None, verdicts=()):
+        """``verdicts`` : les verdicts électriques SERVIS de la pose
+        (``GET resultat/`` → ``electrique.verdicts``) ; vide = aucune pose."""
         from apps.calepinage.services.pret_a_envoyer import (
             controle_compatibilite)
 
@@ -1218,7 +1220,9 @@ class CompatibiliteTest(SimpleTestCase):
             'batterie': {'produit': batterie}} if batterie else {}}
         materiel = {'produits': produits or {'module': 11, 'onduleur': 12},
                     'absents': ('onduleur non désigné',)}
-        with mock.patch(MATERIEL, return_value=materiel):
+        resultat = {'electrique': {'verdicts': list(verdicts)}} if verdicts else {}
+        with mock.patch(MATERIEL, return_value=materiel), \
+                mock.patch(SERVI, return_value=resultat):
             with mock.patch(COMPATIBILITE, return_value=servi) as lecture:
                 controle = controle_compatibilite(calepinage)
         _forme_du_contrat(self, [controle])
@@ -1274,6 +1278,92 @@ class CompatibiliteTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'info')
         self.assertEqual(controle['cause'], 'onduleur non désigné')
         lecture.assert_not_called()
+
+    # ── Rejeu R59 (obs. 1) — une pose RÉELLE est jugée sur elle-même : la carte
+    # LIT les verdicts électriques servis de la pose, jamais la configuration
+    # supposée par le balayage de ventes (8 panneaux à −5 °C quand la pose en
+    # compte 23 à 4,2 °C).
+    @staticmethod
+    def _ligne(code, conforme, *, bloquant=False, raison=None, detail='',
+               temperature_c=None, source='fiche'):
+        return {'code': code, 'libelle': code, 'conforme': conforme,
+                'bloquant': bloquant, 'source': source, 'detail': detail,
+                'raison': raison, 'temperature_c': temperature_c}
+
+    def _pose_saine(self, **remplacees):
+        lignes = {code: self._ligne(code, True) for code in (
+            'voc_cold_under_vmax', 'vmp_cold_under_mppt_max',
+            'vmp_hot_over_mppt_min', 'courant_par_entree_mppt')}
+        lignes.update(remplacees)
+        return list(lignes.values()) + [self._ligne('ratio_dc_ac', False)]
+
+    def test_pose_reelle_bloquante_incompatible_sur_la_pose(self):
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension des panneaux par grand froid '
+                                 'dépasse ce que l’onduleur admet',
+                          temperature_c=4.2)
+        controle, lecture = self._controle(
+            self._servi('reserve', ['écrêtage supposé']),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        self.assertEqual(controle['cause'],
+                         'Pose relue : La tension des panneaux par grand froid '
+                         'dépasse ce que l’onduleur admet, à 4,2 °C')
+        self.assertNotIn('supposé', controle['cause'])
+        self.assertEqual(controle['geste'], 'Revoir le choix du matériel')
+        self.assertEqual(lecture.call_args.args[:2], (11, 12))
+
+    def test_pose_reelle_ecretage_sous_reserve(self):
+        courant = self._ligne('courant_par_entree_mppt', False,
+                              raison='le courant des panneaux dépasse ce '
+                                     'qu’une entrée de cet onduleur accepte')
+        controle, _ = self._controle(
+            self._servi('incompatible', ['fenêtre supposée']),
+            verdicts=self._pose_saine(courant_par_entree_mppt=courant))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Compatible sous réserve')
+        self.assertEqual(controle['cause'],
+                         'Pose relue : Le courant des panneaux dépasse ce '
+                         'qu’une entrée de cet onduleur accepte')
+
+    def test_pose_reelle_conforme_compatible_meme_si_le_balayage_refuse(self):
+        controle, _ = self._controle(
+            self._servi('incompatible', ['fenêtre supposée']),
+            verdicts=self._pose_saine())
+        self.assertEqual(controle['etat'], 'ok')
+        self.assertEqual(controle['valeur_texte'], 'Compatible')
+        self.assertEqual(controle['cause'], '')
+
+    def test_borne_absente_fiche_incomplete_jamais_compatible(self):
+        """Obs. 2 — une borne absente n'est JAMAIS remplacée pour conclure :
+        « Fiche incomplète », le champ nommé en clair, le geste et le lien."""
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+
+        manque = self._ligne('voc_cold_under_vmax', None, bloquant=True,
+                             source=None, detail='borne non publiée')
+        controle, _ = self._controle(
+            self._servi('compatible'),
+            verdicts=self._pose_saine(voc_cold_under_vmax=manque))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Fiche incomplète')
+        self.assertIn('tension DC maximale absolue', controle['cause'])
+        self.assertEqual(controle['geste'], 'Compléter la fiche de l’onduleur')
+        self.assertEqual(controle['cible'], CIBLE_MATERIEL)
+
+    def test_sans_pose_ou_micro_seul_le_verdict_de_ventes_reste(self):
+        from apps.calepinage.services.chaines import MOTIF_MICRO_SEUL
+
+        micro = [self._ligne(code, None, source=None, detail=MOTIF_MICRO_SEUL)
+                 for code in ('voc_cold_under_vmax', 'courant_par_entree_mppt')]
+        for verdicts in ((), micro):
+            with self.subTest(verdicts=bool(verdicts)):
+                controle, _ = self._controle(
+                    self._servi('reserve', ['écrêtage supposé']),
+                    verdicts=verdicts)
+                self.assertEqual(controle['valeur_texte'],
+                                 'Compatible sous réserve')
+                self.assertEqual(controle['cause'], 'écrêtage supposé')
 
 
 class AgregatTest(SimpleTestCase):

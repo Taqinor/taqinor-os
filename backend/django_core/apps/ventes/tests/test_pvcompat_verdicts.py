@@ -445,6 +445,28 @@ class VerdictPanneauOnduleurTest(SimpleTestCase):
             {k: catalogue[k] for k in ('statut', 'longueur_chaine', 'raisons')})
         self.assertIn('supposé', suppose['detail'])
 
+    def test_un_refus_de_balayage_annonce_sa_configuration_supposee(self):
+        """Rejeu R59 (obs. 1) — le verdict de ventes juge un nombre de panneaux
+        PLAUSIBLE à −5 °C / 70 °C, pas une pose relue : sa première raison le
+        dit, avec la configuration jugée, pour qu'aucun refus ne passe pour
+        celui d'un toit (23 chaînes de 1 à 4,2 °C posées, 8 supposées)."""
+        annonce = 'configuration supposée, aucune pose relue ('
+        refuse = cp.verdict_panneau_onduleur(
+            _panneau_710(), _onduleur_isc_etroit_fictif())
+        self.assertEqual(refuse['statut'], cp.STATUT_INCOMPATIBLE)
+        self.assertTrue(refuse['raisons'][0].startswith(annonce),
+                        refuse['raisons'])
+        self.assertIn('-5,0 °C par grand froid, 70,0 °C par forte chaleur) — ',
+                      refuse['raisons'][0])
+        self.assertEqual(sum(annonce in r for r in refuse['raisons']), 1)
+        reserve = cp.verdict_panneau_onduleur(_panneau_710(),
+                                              _onduleur_305v_fictif())
+        self.assertEqual(reserve['statut'], cp.STATUT_RESERVE)
+        self.assertTrue(reserve['raisons'][0].startswith(annonce),
+                        reserve['raisons'])
+        self.assertIn('chaîne', reserve['raisons'][0])
+        self.assertIn(' de 5 panneaux, -5,0 °C', reserve['raisons'][0])
+
 
 class VerdictBatterieOnduleurTest(SimpleTestCase):
     def test_tension_dans_la_plage(self):

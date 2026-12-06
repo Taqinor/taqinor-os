@@ -228,6 +228,36 @@ def _refus_structures(n, mod, inv, temperatures):
             for v in resultat.verdicts if v.statut == STATUT_BLOQUANT]
 
 
+def _annonce_de_l_hypothese(n, verdicts, temperatures):
+    """Rejeu R59 — ce que le verdict SUPPOSE, dit avant sa première raison.
+
+    Le balayage juge un nombre de panneaux plausible pour l'onduleur, à des
+    températures de dimensionnement : ce n'est pas une pose relue. La phrase
+    le dit, avec les chiffres réellement jugés (compte, chaînes, longueur,
+    froid, chaleur), pour qu'aucun refus ne passe pour celui d'un toit."""
+    from core.electrique.types import fr
+
+    def compte(nombre, singulier, pluriel):
+        return '%d %s' % (nombre, pluriel if nombre > 1 else singulier)
+
+    parties = [compte(n, 'panneau', 'panneaux')]
+    longueur, nb_chaines = verdicts.get('longueur_chaine'), verdicts.get('nb_chaines')
+    if longueur and nb_chaines:
+        parties[0] += ' en %s de %s' % (compte(nb_chaines, 'chaîne', 'chaînes'),
+                                        compte(longueur, 'panneau', 'panneaux'))
+    parties.append('%s °C par grand froid' % fr(temperatures['cold_temp_c'], 1))
+    parties.append('%s °C par forte chaleur' % fr(temperatures['hot_temp_c'], 1))
+    return 'configuration supposée, aucune pose relue (%s)' % ', '.join(parties)
+
+
+def _raisons_annoncees(raisons, n, verdicts, temperatures):
+    """Les raisons d'un verdict de balayage, la première précédée de son hypothèse."""
+    raisons = list(raisons or [])
+    if raisons:
+        raisons[0] = '%s — %s' % (_annonce_de_l_hypothese(n, verdicts, temperatures), raisons[0])
+    return raisons
+
+
 def _comptes_plausibles(pmax_wc, ac_kw):
     """Nombres de panneaux dont le ratio DC/AC reste plausible pour l'onduleur.
 
@@ -382,7 +412,7 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
     if meilleur_reserve is not None:
         _, n, verdicts = meilleur_reserve
         return _verdict(
-            STATUT_RESERVE, verdicts['alertes'],
+            STATUT_RESERVE, _raisons_annoncees(verdicts['alertes'], n, verdicts, temperatures),
             nb_panneaux=n,
             nb_chaines=verdicts['nb_chaines'],
             longueur_chaine=verdicts['longueur_chaine'],
@@ -391,7 +421,7 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
     if meilleur_bloque is not None:
         _, n, verdicts = meilleur_bloque
         return _verdict(
-            STATUT_INCOMPATIBLE, verdicts['bloquants'],
+            STATUT_INCOMPATIBLE, _raisons_annoncees(verdicts['bloquants'], n, verdicts, temperatures),
             nb_panneaux=None, nb_chaines=None, longueur_chaine=None, detail='',
             refus=_refus_structures(n, mod, inv, temperatures))
 
