@@ -7,7 +7,7 @@ import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
-import { etatSimulation } from '../../../production/chiffresServis'
+import { etatSimulation, kwcDeLaConception, partDAutreTaille } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -178,11 +178,10 @@ function tailleDeLaConception(contexte, bloc = null) {
 function phraseCouvertureConception(data, contexte) {
   // T4-X7-002 — le serveur a trouvé un écart réel et publié les taux de la POSE simulée (`autre_installation`) : le chiffre
   // est celui de cette pose, de ses énergies ; aucune phrase ne le remplace. `'pose'` (aucun taux de conception) : comme avant.
-  if (data?.autoconsommation?.taux_source === 'autre_installation') return null
-  const taille = data?.conception
-    ? tailleDeLaConception(contexte?.etat === 'ok' ? contexte.donnees : null, data.conception) : null
-  return taille && tailleDifferente(taille.kwc, data?.pose?.kwc)
-    ? phraseTailles('Part de la consommation', taille.kwc, data.pose.kwc) : null
+  // Lot 23 — LE sélecteur partagé avec « Montrer au client » (`partDAutreTaille`), qui tait la part dans le même cas.
+  const chiffrage = contexte?.etat === 'ok' ? contexte.donnees?.chiffrage : null
+  return partDAutreTaille(data, chiffrage, tailleDifferente)
+    ? phraseTailles('Part de la consommation', kwcDeLaConception(chiffrage, data.conception), data.pose.kwc) : null
 }
 
 /** Le motif de l'atelier (`affichageErp.ts::raisonSansValeur`) : « X kWc », le nombre de panneaux en plus s'il est servi. */

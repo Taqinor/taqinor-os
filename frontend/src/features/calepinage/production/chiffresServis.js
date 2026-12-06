@@ -20,3 +20,41 @@ export function etatSimulation(resultat) {
   const complet = simule && !incomplet && typeof total?.p50_kwh === 'number'
   return { simule, incomplet, complet }
 }
+
+/* ---------------------------------------------------------------------------
+   LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.
+   --------------------------------------------------------------------------- */
+
+/** La part servie par la simulation (`autoconsommation.taux_couverture`, 0..1), celle de la tuile « De la consommation »
+    de l'étape Résultats ; `null` quand elle n'est pas servie (l'atelier y dit « — » et le motif). */
+export function partServie(autoconsommation) {
+  const taux = autoconsommation?.taux_couverture
+  return typeof taux === 'number' && Number.isFinite(taux) ? taux : null
+}
+
+/** R77 — la simulation sert la part de la consommation « non calculée » : `taux_couverture` absent ET un motif servi. */
+export const partNonCalculee = (autoconsommation) => !!autoconsommation && !Number.isFinite(autoconsommation.taux_couverture)
+  && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
+
+/** T4-X7-002 + R77 — la part de la CONCEPTION se dit-elle à côté de cette pose ? Non quand la simulation a trouvé un écart
+    réel (`taux_source: 'autre_installation'`) ou sert la part « non calculée » (l'étape Panneaux la tait alors). */
+export const partDeLaConceptionDite = (resultat) => resultat?.autoconsommation?.taux_source !== 'autre_installation'
+  && !partNonCalculee(resultat?.autoconsommation)
+
+/** T4-X7-013 — la taille de la conception : celle servie AVEC la production (`conception.puissance_kwc` de
+    `GET resultat/`), sinon `chiffrage.kwc` servi du design-context ; `null` inconnue. */
+export function kwcDeLaConception(chiffrage, bloc = null) {
+  if (typeof bloc?.puissance_kwc === 'number') return bloc.puissance_kwc
+  const kwc = chiffrage?.kwc
+  return kwc?.etat === 'servi' && typeof kwc.valeur === 'number' ? kwc.valeur : null
+}
+
+/** T4-X9-008 — la part servie est celle d'une AUTRE taille que la pose : la conception servie avec le résultat a une
+    taille connue différente de `pose.kwc` (l'étape Résultats dit alors la phrase des deux tailles, aucun chiffre). Jamais
+    quand la simulation a publié les taux de la pose elle-même (`autre_installation`). `tailleDifferente` : LE prédicat de
+    l'atelier (`@roofpro/tailleConception`), passé par l'appelant (la vue client le charge à part, ACAL1353). */
+export function partDAutreTaille(resultat, chiffrage, tailleDifferente) {
+  if (resultat?.autoconsommation?.taux_source === 'autre_installation' || !resultat?.conception) return false
+  const kwc = kwcDeLaConception(chiffrage, resultat.conception)
+  return kwc != null && tailleDifferente(kwc, resultat?.pose?.kwc)
+}
