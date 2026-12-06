@@ -155,6 +155,9 @@ export interface LayoutEditor {
   /** W79 — après un recalc (nouvelle lattice), re-entre la disposition personnalisée en
    *  re-snappant les centres fournis vers les cellules valides les plus proches. */
   reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) => void;
+  /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
+   *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
+  poseLibreAuPanActif: () => void;
   /** PV25 — indices actuellement SÉLECTIONNÉS (sélection multiple), triés. */
   selection: () => number[];
   /** PV25 — remplace la sélection multiple (indices non occupés ignorés). */
@@ -598,6 +601,27 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Le mode libre est-il RÉELLEMENT utilisable maintenant ? */
   function freeActive(): boolean {
     return !!ctx.freeMode && !!ctx.freeState;
+  }
+  /** Lot 22 (reprise pose libre) — le pan auquel appartient le placement libre en cours (`undefined` : aucun placement
+   *  libre, ou un état posé hors de l'éditeur, adopté par le pan actif au premier passage). */
+  let panPoseLibre: string | null | undefined;
+  /** Lot 22 (reprise pose libre) — le placement libre appartient à SON pan : dès que le pan actif n'est plus celui-là,
+   *  l'état libre (panneaux, historique, géométrie figée) quitte l'éditeur au lieu d'être reposé sur le pan suivant. La
+   *  pose du pan quitté n'est pas perdue : elle a été enregistrée sur ce pan (`capturerGeometrieActive`) et revient
+   *  par `hydrateLayout` quand on y retourne. */
+  function poseLibreAuPanActif(): void {
+    const pan = ctx.activeAreaId ?? null;
+    if (!ctx.freeMode && !ctx.freeState) { panPoseLibre = undefined; return; }
+    if (panPoseLibre === undefined) { panPoseLibre = pan; return; }
+    if (panPoseLibre === pan) return;
+    ctx.freeMode = false;
+    ctx.freeState = null;
+    if (ctx.poseLibreFigee && ctx.poseLibreFigee.areaId !== pan) ctx.poseLibreFigee = null;
+    panPoseLibre = undefined;
+    freeHistory.clear();
+    setSelection([]);
+    ctx.layoutSel = null;
+    syncFreeInputs();
   }
   function recordFreeHistory() {
     if (ctx.freeState) freeHistory.push(ctx.freeState);
@@ -1141,7 +1165,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (s.layoutOccupied && ctx.layoutState) {
       ctx.layoutState.occupied = new Set(s.layoutOccupied.filter((i) => i >= 0 && i < ctx.layoutState!.cells.length));
     }
-    if (s.freeState) ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) };
+    if (s.freeState) { ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) }; panPoseLibre = ctx.activeAreaId ?? null; } // lot 22 — la photo rend la pose libre DE son pan actif
     ctx.layoutSel = null;
     pruneSelection();
   }
@@ -1451,6 +1475,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    * réels). C'est pour ça que la bascule est sans risque et sans question.
    */
   function enterFreeMode(): boolean {
+    poseLibreAuPanActif(); // lot 22 — jamais l'état libre d'un autre pan comme point de départ
     if (!ctx.layoutPlan) return false;
     const g = freeGeom();
     if (!g) {
@@ -1464,6 +1489,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.freeState = freeStateFromCenters(centers.map((c) => ({ cx: c.cx, cy: c.cy, ...(c.face ? { face: c.face } : {}) })));
     }
     ctx.freeMode = true;
+    panPoseLibre = ctx.activeAreaId ?? null; // lot 22 — ce placement libre est celui du pan actif
     ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null); // ACAL1528 — la pose libre fige son sens et son inclinaison
     freeHistory.clear();
     setSelection([]);
@@ -1589,6 +1615,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  recalc (qui va remplacer la lattice et nuller layoutState) pour pouvoir re-snapper la
    *  même intention de placement sur la nouvelle lattice. [] si pas de disposition. */
   function occupiedCenters(): { cx: number; cy: number }[] {
+    poseLibreAuPanActif(); // lot 22 — les panneaux libres d'un pan quitté ne partent jamais vers le pan actif
     // PV30 — en libre, les « centres posés » SONT les positions libres, telles quelles.
     if (freeActive()) return ctx.freeState!.panels.map((p) => ({ cx: p.cx, cy: p.cy }));
     const st = ctx.layoutState;
@@ -1608,6 +1635,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  valide proche (toit rétréci), le panneau est simplement perdu (honnête : moins de place).
    *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan. */
   function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) {
+    poseLibreAuPanActif(); // lot 22 — ni panneaux ni géométrie figée d'un pan quitté
     if (!ctx.layoutPlan || (!ctx.layoutMode && !freeActive())) return;
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
     // au même endroit du toit ; les autres sont remis sur le plan ou retirés — et la note le DIT (`tenirPoseLibre`).
@@ -1658,6 +1686,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // (« Voir », report « Appliquer ces réglages à… ») ne vide plus l'historique de l'atelier, qui couvre tous les pans.
     nouveauDocument = false,
   ): boolean {
+    poseLibreAuPanActif(); // lot 22 — un pan rouvert ne reçoit jamais l'état libre du pan quitté
     if (!centers.length || !ctx.layoutPlan) return false;
     ensureLayoutState();
     const st = ctx.layoutState;
@@ -1688,6 +1717,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
         })),
       );
       ctx.freeMode = true;
+      panPoseLibre = ctx.activeAreaId ?? null; // lot 22 — la pose relue est celle du pan actif
       // ACAL1528 — la géométrie enregistrée avec la pose (posée avant le re-pavage par l'appelant) reste ; à défaut
       // (document d'avant), celle du plan qui reçoit les panneaux devient la géométrie figée de ce pan.
       if (ctx.poseLibreFigee?.areaId !== (ctx.activeAreaId ?? null)) ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null);
@@ -2903,6 +2933,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     setLayoutMode,
     occupiedCenters,
     reenterCustomLayout,
+    poseLibreAuPanActif,
     selection: () => [...selection],
     setSelection,
     removeCells,

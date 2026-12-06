@@ -2228,6 +2228,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // posés à la main AVANT le recalc : recompute()/pitchedRecompute() re-pavent le toit
     // (nouvelle lattice via renderScene → layoutState nullé), ce qui sinon ferait retomber
     // silencieusement la pose personnalisée sur l'optimum et périmerait les readouts.
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin; // ACAL2032 — le placement libre aussi, même panneau fermé
     if (roofType === 'pitched') pitchedRecompute();
     else recompute();
@@ -2456,6 +2457,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  la facture ni la liste des zones. Partagé par « Effacer » (reset complet) et
    *  « + Ajouter une zone » (nouveau tracé vierge sur la même facture). */
   function clearEditorState() {
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — un pan neuf ne reçoit pas le placement libre du pan quitté
     vertices = [];
     closed = false;
     obstacles = [];
@@ -2576,6 +2578,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   /** Charge l'enregistrement d'une zone dans l'état d'édition (géométrie + réglages),
    *  recompute le centroïde, et la rend en 3D via le pipeline mono-zone. */
   function loadArea(a: AreaRecord) {
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre du pan quitté reste à ce pan (enregistré sur lui), jamais reposé ici
     vertices = [...a.vertices];
     obstacles = a.obstacles.map((o) => ({ ...o }));
     roofType = a.roofType;
