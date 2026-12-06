@@ -220,12 +220,28 @@ describe('VisiteWizardPage — VT10', () => {
     // une photo supprimée (confirmée) déclenche `recharger`
     await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
-    expect(await screen.findByTestId('visite-pas-a-jour')).toBeInTheDocument()
+    // AVIS342 — sans réseau, le texte dit la conséquence : la visite gardée sur l'appareil est affichée.
+    expect(await screen.findByTestId('visite-pas-a-jour'))
+      .toHaveTextContent('Sans réseau : visite affichée telle que gardée sur ce téléphone.')
+    expect(screen.queryByText(/la relecture a échoué/)).not.toBeInTheDocument()
     expect(screen.getByTestId('visite-mesures-toiture').querySelector('#visite-mesure-toiture-longueur_m').value).toBe('9.5')
     expect(screen.getByRole('tab', { name: 'Toiture' })).toBeInTheDocument()
     expect(screen.queryByText('Visite introuvable ou inaccessible.')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     await vi.waitFor(() => expect(screen.queryByTestId('visite-pas-a-jour')).not.toBeInTheDocument())
+  })
+
+  it('relecture REFUSÉE par le serveur (500) : « la relecture a échoué » reste dit (AVIS342)', async () => {
+    const visitesApi = (await import('../../api/visitesApi')).default
+    visitesApi.deleteVisitePhoto.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByTestId('visite-mesures-toiture')
+    getVisite.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }))
+    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    expect(await screen.findByTestId('visite-pas-a-jour'))
+      .toHaveTextContent('Visite pas à jour — la relecture a échoué.')
   })
 
   it('premier chargement rejeté : « Visite introuvable ou inaccessible. » (AERR107)', async () => {
@@ -1683,5 +1699,9 @@ describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
     const rouvert = await screen.findByLabelText('Retour terrain')
     expect(rouvert).toHaveValue('Compteur à déplacer')
     expect(await screen.findByText('Retour terrain : Enregistré sur l’appareil')).toBeInTheDocument()
+    // AVIS342 — sur la page Vérifier, cet état est dit une seule fois (résumé), plus deux (résumé + champ).
+    fireEvent.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
+    await screen.findByTestId('visite-verifier')
+    expect(screen.getAllByText('Retour terrain : Enregistré sur l’appareil')).toHaveLength(1)
   })
 })

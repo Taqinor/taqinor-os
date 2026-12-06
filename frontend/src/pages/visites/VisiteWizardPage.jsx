@@ -412,6 +412,8 @@ function VisiteWizard() {
   const [retour, setRetour] = useState(null)
   // AERR107 — une RELECTURE ratée (visite déjà là) n'est qu'un avis : l'écran
   // et la saisie locale restent ; « introuvable » = premier chargement raté.
+  // AVIS342 — `'reseau'` (aucune réponse : la visite gardée sur l'appareil est affichée, ce n'est pas
+  // une panne) ou `'echec'` (le serveur a refusé la relecture).
   const [pasAJour, setPasAJour] = useState(false)
   const visiteRef = useRef(null)
   // AVIS20 — « Terminer » mis en file hors réseau : clé de l'op (la visite est
@@ -432,7 +434,7 @@ function VisiteWizard() {
       .then((res) => {
         visiteRef.current = res.data
         // Finale L5 (C2) — sans réseau, la copie gardée sur l'appareil s'ouvre et le dit.
-        setPasAJour(res.depuisCopie === true)
+        setPasAJour(res.depuisCopie === true && 'reseau')
         setErreur(null)
         setVisite(res.data)
         // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.
@@ -444,8 +446,8 @@ function VisiteWizard() {
         }
         setCategorieActive((prev) => prev ?? trierCategories(res.data.checklist)[0]?.categorie)
       })
-      .catch(() => {
-        if (visiteRef.current) setPasAJour(true)
+      .catch((err) => {
+        if (visiteRef.current) setPasAJour(err?.response ? 'echec' : 'reseau')
         else setErreur('Visite introuvable ou inaccessible.')
       })
       .finally(() => setLoading(false))
@@ -713,7 +715,11 @@ function VisiteWizard() {
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Visite pas à jour — la relecture a échoué.</span>
+          <span className="text-sm text-muted-foreground">
+            {pasAJour === 'reseau'
+              ? 'Sans réseau : visite affichée telle que gardée sur ce téléphone.'
+              : 'Visite pas à jour — la relecture a échoué.'}
+          </span>
           <Button type="button" size="sm" variant="outline" onClick={recharger}>Réessayer</Button>
         </div>
       )}
@@ -995,7 +1001,8 @@ function VisiteWizard() {
             onChange={(e) => { setRetour(e.target.value); ecrireBrouillon(`retour:${id}`, e.target.value) }}
             onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
           />
-          {retourSynchro && (
+          {/* AVIS342 — sur la page Vérifier, l'état est dit une seule fois : dans le résumé. */}
+          {retourSynchro && !verifier && (
             <EtatSynchro
               className="mt-1"
               libelle="Retour terrain"

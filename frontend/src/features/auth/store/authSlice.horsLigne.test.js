@@ -13,7 +13,9 @@ import { configureStore } from '@reduxjs/toolkit'
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('../../../api/axios', () => ({ default: { get, post: vi.fn() } }))
 
-import authReducer, { fetchMe, setCredentials } from './authSlice'
+import authReducer, {
+  CLE_PROFIL_GARDE, fetchMe, ouvrirDepuisProfilGarde, setCredentials,
+} from './authSlice'
 
 const PROFIL = { user: { username: 'meriem' }, menu_tier: 'admin', permissions: ['ventes.view'] }
 
@@ -92,5 +94,57 @@ describe('ADEP33 — fetchMe hors ligne / panne serveur', () => {
     expect(action.payload).toEqual({ status: null, reseau: true, expire: true })
     expect(get).toHaveBeenCalledWith('/auth/me/', { silencieuxExpiration: true, timeout: 60000 })
     expect(store.getState().auth.isAuthenticated).toBe(true)
+  })
+})
+
+// AVIS340 — profil gardé sur l'appareil : écrit à chaque relecture réussie (sans jeton), relu pour ouvrir
+// l'appli sans réseau, oublié à la déconnexion et sur un 401/403.
+describe('AVIS340 — profil gardé pour rouvrir l’appli sans réseau', () => {
+  beforeEach(() => { localStorage.clear() })
+  const garde = () => JSON.parse(localStorage.getItem(CLE_PROFIL_GARDE) || 'null')?.profil ?? null
+  const PROFIL_TECH = { username: 'tech', menu_tier: 'normal', permissions: ['visites.view'] }
+
+  it('relecture réussie : profil gardé, sans aucune clé de jeton', async () => {
+    const store = configureStore({ reducer: { auth: authReducer } })
+    get.mockResolvedValueOnce({ data: { ...PROFIL_TECH, access_token: 'x' } })
+    await store.dispatch(fetchMe())
+    expect(garde()).toEqual(PROFIL_TECH)
+  })
+
+  it('démarrage à froid : ouvre avec le profil gardé, session « inconnue » jusqu’au retour du réseau', async () => {
+    get.mockResolvedValueOnce({ data: PROFIL_TECH })
+    await configureStore({ reducer: { auth: authReducer } }).dispatch(fetchMe())
+    const froid = configureStore({ reducer: { auth: authReducer } })
+    expect(froid.dispatch(ouvrirDepuisProfilGarde())).toBe(true)
+    const auth = froid.getState().auth
+    expect(auth).toMatchObject({ isAuthenticated: true, sessionInconnue: true, depuisProfilGarde: true, role: 'normal' })
+    expect(auth.permissions).toEqual(['visites.view'])
+    get.mockResolvedValueOnce({ data: PROFIL_TECH })
+    await froid.dispatch(fetchMe())
+    expect(froid.getState().auth).toMatchObject({ sessionInconnue: false, depuisProfilGarde: false })
+  })
+
+  it('aucun profil gardé : rien n’est ouvert', () => {
+    const store = configureStore({ reducer: { auth: authReducer } })
+    expect(store.dispatch(ouvrirDepuisProfilGarde())).toBe(false)
+    expect(store.getState().auth.isAuthenticated).toBe(false)
+  })
+
+  it.each([401, 403])('%i à la relecture : profil oublié et session fermée', async (status) => {
+    const store = configureStore({ reducer: { auth: authReducer } })
+    get.mockResolvedValueOnce({ data: PROFIL_TECH })
+    await store.dispatch(fetchMe())
+    get.mockRejectedValueOnce(erreurHttp(status))
+    await store.dispatch(fetchMe())
+    expect(garde()).toBeNull()
+    expect(store.getState().auth).toMatchObject({ isAuthenticated: false, depuisProfilGarde: false })
+  })
+
+  it('déconnexion (`taqinor:auth-logout`) : profil oublié', async () => {
+    get.mockResolvedValueOnce({ data: PROFIL_TECH })
+    await configureStore({ reducer: { auth: authReducer } }).dispatch(fetchMe())
+    expect(garde()).not.toBeNull()
+    window.dispatchEvent(new Event('taqinor:auth-logout'))
+    expect(garde()).toBeNull()
   })
 })
