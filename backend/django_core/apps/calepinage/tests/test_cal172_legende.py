@@ -14,6 +14,7 @@ from django.test import SimpleTestCase
 # seul faux appelant, le rendu matplotlib AO, est parqué) : préfixée `_`.
 from apps.calepinage.services.planche import _entrees_de_legende as entrees_de_legende
 from apps.calepinage.services.planche import (
+    CONTENU_IMPLANTATION, CONTENU_POSE, CONTENU_TOITURE, VERT_MODULE, VERT_MODULE_FOND,
     LARGEUR_BARRE_MM, geometrie_de_planche,
     _lignes_d_orientation, _longueur_de_barre, svg_de_planche,
     _texte_d_orientation,
@@ -32,6 +33,21 @@ class LegendeTest(SimpleTestCase):
         # Aucune zone interdite dans ce document : aucune entrée non plus.
         self.assertNotIn('Zone interdite ou réservée', libelles)
         self.assertNotIn('Obstacle à confirmer', libelles)
+
+    def test_le_plan_de_pose_nomme_ses_modules(self):
+        # R58 obs. 2 — le plan de pose DESSINE les modules (`_corps_feuille_toit`) : la légende les nomme, du même
+        # tracé que le plan (trait vert, fond vert) ; le plan de toiture, qui ne les dessine pas, reste sans.
+        geometrie = geometrie_de_planche(LAYOUT)
+        pose = entrees_de_legende(geometrie, CONTENU_POSE)
+        self.assertEqual([e[:3] for e in pose if e[2] == 'Module posé'],
+                         [(VERT_MODULE, VERT_MODULE_FOND, 'Module posé')])
+        implantation = entrees_de_legende(geometrie, CONTENU_IMPLANTATION)
+        self.assertEqual([e for e in implantation if e[2] == 'Module posé'],
+                         [e for e in pose if e[2] == 'Module posé'])
+        self.assertNotIn('Module posé',
+                         [e[2] for e in entrees_de_legende(geometrie, CONTENU_TOITURE)])
+        svg = svg_de_planche(geometrie, contenu=CONTENU_POSE)
+        self.assertIn('Module posé<', svg)
 
     def test_un_obstacle_non_releve_ajoute_son_entree(self):
         layout = dict(LAYOUT)

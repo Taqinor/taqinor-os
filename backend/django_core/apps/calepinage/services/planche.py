@@ -897,7 +897,8 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
     """Les entrées de légende des éléments RÉELLEMENT dessinés, et d'eux seuls.
 
     ``contenu`` compte autant que la géométrie : un plan de toiture ne DESSINE
-    pas les modules, donc il ne les met pas en légende. Une entrée pour un
+    pas les modules, donc il ne les met pas en légende ; l'implantation et le
+    plan de pose les dessinent, donc ils les nomment tous les deux. Une entrée pour un
     élément absent du tracé apprend au lecteur une chose fausse — c'est la
     règle de CAL172, et c'est CAL194 qui l'a mise en défaut la première fois.
     """
