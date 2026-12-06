@@ -18,7 +18,7 @@ function Erreurs({ erreurs }) {
   return (
     <ul role="alert" className="cdoc-erreurs" data-testid="cal-docs-erreurs">
       {erreurs.map((e) => (
-        <li key={`${e.champ}-${e.message}`}>{e.champ ? <strong>{`${e.champ} — `}</strong> : null}{e.message}</li>
+        <li key={`${e.champ}-${e.message}`}>{e.message}</li>
       ))}
     </ul>
   )

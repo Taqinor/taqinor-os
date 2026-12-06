@@ -283,6 +283,30 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(erreurs).not.toHaveTextContent('[object Object]')
     expect(erreurs.querySelectorAll('li')).toHaveLength(1)
   })
+
+  it('Lot 22 — un refus à champ nommé montre le texte seul, jamais la clé du serveur', async () => {
+    servirInventaire('exemple')
+    const motif = 'Dessinez d’abord le toit.'
+    calepinageApi.calepinages.telechargerDocument.mockRejectedValue({
+      response: {
+        status: 400,
+        data: new Blob([JSON.stringify({ roof_layout: [motif] })], { type: 'application/json' }),
+      },
+    })
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+
+    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const erreurs = await waitFor(() => {
+      const bloc = carte.querySelector('[data-testid="cal-doc-erreurs"]')
+      expect(bloc).toHaveTextContent(motif)
+      return bloc
+    })
+    expect(erreurs.textContent).not.toMatch(/roof_layout/)
+    expect(erreurs.querySelector('strong')).toBeNull()
+  })
 })
 
 describe('PanneauDocuments — versions (CALX322/CALX320)', () => {
