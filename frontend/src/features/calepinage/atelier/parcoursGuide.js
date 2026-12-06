@@ -1,6 +1,7 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterResultat } from './simulationFraiche'
+import { perimerLecturePret, rangDeLecture } from '../commun/lecturePretAEnvoyer'
 
 /* ============================================================================
    ACAL393 — LA TABLE DU PARCOURS GUIDÉ : étape → panneaux de l'atelier.
@@ -237,10 +238,13 @@ export function useParcours(calepinageId, relecture = null) {
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
+    // Reprise R42 — rang pris à la DEMANDE : servi, ce parcours périme les lectures de « Prêt à envoyer ? » plus anciennes.
+    const rang = rangDeLecture()
     Promise.resolve()
       .then(() => calepinageApi.calepinages.parcours(calepinageId))
       .then((rep) => {
         if (!vivant) return
+        perimerLecturePret(calepinageId, rang)
         const liste = Array.isArray(rep?.data?.etapes) ? rep.data.etapes : []
         const manque = Array.isArray(rep?.data?.manque)
           ? rep.data.manque.filter((m) => m && typeof m === 'object') : []

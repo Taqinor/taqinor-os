@@ -1511,3 +1511,22 @@ describe('cartesGuide — la carte Schéma ne promet pas une section absente du 
     expect(prete.startsWith('Des panneaux au compteur')).toBe(true)
   })
 })
+
+/* Reprise de 9609fe480 — `useResource` garde la dernière lecture quand ses paramètres changent : passer du calepinage A
+   (lu) au calepinage B dont la lecture échoue laissait les cartes de A à l'écran (`error && !data` faux, `data` = A). Un
+   autre calepinage est un autre panneau : rien de A ne survit au changement d'identifiant. */
+describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () => {
+  it('A lu, puis B dont la lecture échoue : l’erreur de B, aucune carte de A', async () => {
+    calepinageApi.calepinages.documents.mockImplementation((id) => (String(id) === '1'
+      ? Promise.resolve(reponseContrat(APP, NOM, 'exemple'))
+      : Promise.reject(new Error('lecture refusée'))))
+    const { rerender } = render(<MemoryRouter><PanneauDocuments calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    rerender(<MemoryRouter><PanneauDocuments calepinageId={7} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-doc-erreur')).toBeTruthy()
+    expect(calepinageApi.calepinages.documents).toHaveBeenCalledWith(7, expect.anything())
+    expect(screen.queryByTestId('cal-doc-panneau')).toBeNull()
+    expect(document.querySelectorAll('[data-testid^="cal-doc-sortie-"]')).toHaveLength(0)
+    expect(screen.queryByTestId('cal-doc-empreinte')).toBeNull()
+  })
+})

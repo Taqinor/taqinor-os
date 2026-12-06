@@ -637,8 +637,16 @@ function SectionSorties({
 
 /* ACAL1193 — `guide` : l'écran Documents GUIDÉ (`ColonneDocuments`, maquette `Documents.dc.html`) ; le
    panneau d'origine ci-dessous en reste la vue Expert (rendue en plus, sous la colonne, en mode
-   expert seulement). Mêmes gestes, mêmes helpers, mêmes textes d'erreur dans les deux vues. */
-export function PanneauDocuments({
+   expert seulement). Mêmes gestes, mêmes helpers, mêmes textes d'erreur dans les deux vues.
+   Reprise de 9609fe480 — un AUTRE calepinage est un autre panneau (clé de montage = son identifiant) : `useResource`
+   garde sa dernière lecture quand ses paramètres changent, et un échec de lecture de B laissait les cartes de A. */
+export function PanneauDocuments(props) {
+  const { id: idRoute } = useParams()
+  const id = props.calepinageId ?? idRoute
+  return <PanneauDocumentsDuCalepinage key={String(id)} {...props} />
+}
+
+function PanneauDocumentsDuCalepinage({
   calepinageId, builderApi = null, onRecharger = null, guide = false, enregistreLe = null,
 }) {
   const [expert] = useModeExpert()
