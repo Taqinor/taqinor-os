@@ -236,3 +236,13 @@ class PenteSupposeeTest(SimpleTestCase):
             self.assertEqual(_pente_supposee_deg(), 30.0)
         self.assertTrue((MESSAGE_PENTE_SUPPOSEE % _pente_supposee_deg()).startswith(
             'Pente du toit supposée à 20° : '))
+
+
+class FacadeDuRefusTest(SimpleTestCase):
+    """ACAL2018 — ``ventes`` ne lit jamais ``simulation.py`` (garde : contrat import-linter
+    « ventes-n-importe-pas-la-simulation-du-calepinage ») : le refus d'une simulation se lit
+    par la façade du plan par défaut, et c'est LA classe que la simulation lève."""
+
+    def test_le_refus_se_lit_par_la_facade_et_c_est_celui_de_la_simulation(self):
+        from apps.calepinage.services import plan_par_defaut
+        self.assertIs(plan_par_defaut.SimulationRefusee, simulation.SimulationRefusee)

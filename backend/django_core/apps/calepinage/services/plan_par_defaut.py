@@ -16,6 +16,10 @@ from __future__ import annotations
 
 import re
 
+from .simulation import SimulationRefusee  # noqa: F401 — ACAL2018 : le refus se lit par cette façade
+
+__all__ = ['SimulationRefusee', 'simuler_plan_par_defaut']
+
 #: Plein sud, convention du document (0 = nord, 180 = sud).
 AZIMUT_SUD_DEG = 180.0
 #: La pente supposée quand le lead n'en déclare aucune (Q1 du 23/11) est
