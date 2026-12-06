@@ -636,15 +636,20 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.RETRAIT_COUPURES_LOT21_LE.tzinfo, ZoneInfo('Africa/Casablanca'))
         self.assertGreater(rc.RETRAIT_COUPURES_LOT21_LE, rc.RETRAIT_COUPURES_LE)
-        veille_ats = datetime.datetime(2026, 12, 1, 18, 0)
+        # Envoyé la veille de la PREMIÈRE coupure du schéma (#4, 27/11) : avant #4 et #7.
+        veille_schema = datetime.datetime(2026, 11, 26, 18, 0)
 
         def signe_le(quand):
-            return SimpleNamespace(statut='accepte', date_envoi=veille_ats, date_creation=veille_ats,
+            return SimpleNamespace(statut='accepte', date_envoi=veille_schema, date_creation=veille_schema,
                                    regles_calcul=1, mode_installation='residentiel',
                                    signature=SimpleNamespace(signed_at=quand))
         entre_les_deux = rc.RETRAIT_COUPURES_LE + datetime.timedelta(days=1)
-        for predicat in (rc.schema_electrique_ouvert, rc.schema_ats_srm_ouvert):
+        for predicat, coupure in ((rc.schema_electrique_ouvert, rc.COUPURE_SCHEMA_ELECTRIQUE),
+                                  (rc.schema_ats_srm_ouvert, rc.COUPURE_SCHEMA_ATS_SRM)):
             with self.subTest(predicat=predicat.__name__):
+                # L'ancienne règle datée fermait ce devis : seule la signature peut le rouvrir.
+                self.assertFalse(rc._ouvert_aux_nouveaux_rendus(
+                    signe_le(entre_les_deux), rc.REGLES_POSE_REELLE_2111, coupure))
                 self.assertFalse(predicat(signe_le(entre_les_deux)))
                 self.assertFalse(predicat(signe_le(rc.RETRAIT_COUPURES_LOT21_LE - datetime.timedelta(seconds=1))))
                 self.assertTrue(predicat(signe_le(rc.RETRAIT_COUPURES_LOT21_LE)))
