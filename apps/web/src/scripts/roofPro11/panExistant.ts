@@ -80,14 +80,20 @@ export function tenirPoseLibre(etat: FreeLayoutState, g: FreeGeom, plan: Pick<La
   return { etat: { panels: [...gardes.panels, ...deplaces] }, gardes: gardes.panels.length, deplaces: deplaces.length, retires: aReposer.length - deplaces.length };
 }
 
+/** Défaut D2 (rejeu R68) — `tenirPoseLibre` ne vérifie que les contraintes DURES (contour, obstacles, chevauchement) : le
+ *  retrait de rive et l'écart RÉGLÉS du placement libre (« Retrait … cm ») ne sont pas réimposés aux panneaux déjà posés,
+ *  qui ne bougent donc pas pour eux (même règle que le réglage des marges : « s'appliquent aux prochains gestes »). La note
+ *  le dit, au lieu de laisser croire que la pose tenue respecte le retrait affiché. */
+export const MOTIF_MARGES_NON_REIMPOSEES = 'Vérifié : dans le contour, hors obstacles, sans chevauchement — le retrait de rive et l’écart réglés ne valent que pour vos prochains gestes, pas pour les panneaux déjà posés.';
+
 /** ACAL2032 — la phrase de `tenirPoseLibre` (note de la disposition). */
 export function phrasePoseLibreTenue(r: { gardes: number; deplaces: number; retires: number }, fmt: (n: number) => string): string {
-  if (!r.deplaces && !r.retires) return `Placement libre conservé — ${fmt(r.gardes)} panneaux inchangés.`;
+  if (!r.deplaces && !r.retires) return `Placement libre conservé — ${fmt(r.gardes)} panneaux inchangés. ${MOTIF_MARGES_NON_REIMPOSEES}`;
   const s = (n: number) => (n > 1 ? 's' : '');
   const parts = [`${fmt(r.gardes)} panneau${r.gardes > 1 ? 'x' : ''} gardé${s(r.gardes)} à ${r.gardes > 1 ? 'leur' : 'sa'} place`];
   if (r.deplaces) parts.push(`${fmt(r.deplaces)} déplacé${s(r.deplaces)} sur l’emplacement libre le plus proche`);
   if (r.retires) parts.push(`${fmt(r.retires)} retiré${s(r.retires)} (plus de place sur le toit)`);
-  return `Placement libre après la modification — ${parts.join(', ')}.`;
+  return `Placement libre après la modification — ${parts.join(', ')}. ${MOTIF_MARGES_NON_REIMPOSEES}`;
 }
 
 /** ACAL1900 — la carte de résultat d'une pose TENUE de `n` panneaux, tirée de la carte du MÊME plan (même rendement par
