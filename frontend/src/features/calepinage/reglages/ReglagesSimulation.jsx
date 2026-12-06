@@ -168,15 +168,14 @@ function validerSection(registre, lignes) {
       continue
     }
     if (!valeurTexte) {
-      erreurs[cle] = `« ${libelle} » doit porter une valeur : une clé `
+      erreurs[cle] = `« ${libelle} » doit porter une valeur : une ligne `
         + 'entamée sans valeur ne règle rien. Videz aussi sa source pour '
         + 'revenir au comportement d’aujourd’hui.'
       continue
     }
     if (!source) {
-      erreurs[cle] = `« ${libelle} » doit porter sa provenance « source » : `
-        + 'aucune valeur n’est admise sans elle. Provenances admises : '
-        + 'societe, mesure, saisie, texte.'
+      erreurs[cle] = `« ${libelle} » : choisissez la Source de la valeur (`
+        + `${SOURCES.map(([, nom]) => nom).join(', ')}) : aucune valeur n’est admise sans elle.`
       continue
     }
     const aMoitie = erreurTable(cle, valeurDepuisTexte(valeurTexte))
@@ -628,9 +627,11 @@ export default function ReglagesSimulation() {
       setMessage('Réglages enregistrés.')
     } catch (e) {
       const corps = e?.response?.data
+      const mappees = {}
       if (corps && typeof corps === 'object') {
-        const mappees = {}
         for (const [champ, valeur] of Object.entries(corps)) {
+          // `error` = l'enveloppe technique (code, request_id…) : jamais une ligne « à corriger ».
+          if (champ === 'error') continue
           // ACAL132 — une clé d'une section à registre est nommée DANS sa
           // section : `{simulation: {sigma_modele_pct: motif}}`.
           if (valeur && typeof valeur === 'object' && !Array.isArray(valeur)) {
@@ -639,12 +640,11 @@ export default function ReglagesSimulation() {
             }
             continue
           }
-          mappees[champ] = Array.isArray(valeur) ? valeur.join(' ') : String(valeur)
+          mappees[champ === 'detail' ? '_general' : champ] = Array.isArray(valeur) ? valeur.join(' ') : String(valeur)
         }
-        setErreurs(mappees)
-      } else {
-        setErreurs({ _general: 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.' })
       }
+      setErreurs(Object.keys(mappees).length
+        ? mappees : { _general: 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.' })
     } finally {
       setEnregistrement(false)
     }

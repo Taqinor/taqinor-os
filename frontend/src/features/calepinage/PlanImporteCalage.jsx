@@ -107,6 +107,12 @@ function ChampNombre({ cle, label, valeur, erreur, onChange }) {
   )
 }
 
+/** Le champ en cause, dit avec les mots de l'écran — jamais la clé du serveur (une clé inconnue n'est pas nommée). */
+const LIBELLES_CHAMP = {
+  fichier: 'le fichier du plan', calque: 'le calque d’enveloppe', entite: 'l’entité du calque',
+  contour: 'le contour du plan', calage: 'le calage', base_empreinte: 'le document ouvert',
+}
+
 /** ACAL280 — `{champ, message}` d'un refus : le champ NOMMÉ par le serveur
  *  (sinon `fichier`), le motif du décodeur commun, sinon `repli`. */
 function refusDuPlan(e, repli) {
@@ -406,7 +412,7 @@ export default function PlanImporteCalage({
       {refusImport && (
         <p role="alert" data-testid="cal-calage-bandeau-import"
           className="mt-2 text-xs text-red-300">
-          Le champ « {refusImport.champ} » doit être corrigé : {refusImport.message}
+          À corriger{LIBELLES_CHAMP[refusImport.champ] ? ` — ${LIBELLES_CHAMP[refusImport.champ]}` : ''} : {refusImport.message}
         </p>
       )}
     </div>

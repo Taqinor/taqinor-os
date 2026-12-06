@@ -105,6 +105,38 @@ describe('ReglagesFixation (ACAL559)', () => {
     expect(screen.getByTestId('acal559-erreur-composants[0].regle')).toHaveTextContent('surface')
   })
 
+  it('lot 22 — l’enveloppe `error` du serveur n’est jamais rendue : le motif en clair, sinon la phrase de repli', async () => {
+    const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
+    espions.liste.mockResolvedValue({ data: VIDE })
+    espions.creer.mockRejectedValueOnce({ response: { status: 400, data: { error: enveloppe } } })
+    render(<ReglagesFixation />)
+    await screen.findByTestId('acal559-vide')
+    fireEvent.click(screen.getByTestId('acal559-enregistrer'))
+    expect(await screen.findByTestId('acal559-erreur-detail')).toHaveTextContent('Enregistrement refusé par le serveur.')
+    expect(screen.queryByTestId('acal559-erreur-error')).toBeNull()
+
+    espions.creer.mockRejectedValueOnce({ response: { status: 400, data: { regle_inconnue: ['Règle refusée.'], error: enveloppe } } })
+    fireEvent.click(screen.getByTestId('acal559-enregistrer'))
+    expect(await screen.findByTestId('acal559-erreur-regle_inconnue')).toHaveTextContent('Règle refusée.')
+    expect(screen.queryByTestId('acal559-erreur-error')).toBeNull()
+    expect(screen.getByTestId('acal559-formulaire').textContent).not.toMatch(/\[object Object\]/)
+  })
+
+  it('lot 22 — refus d’une action sur la ligne (bascule) : jamais « [object Object] »', async () => {
+    espions.hasPermission.mockReturnValue(true)
+    espions.liste.mockResolvedValue({ data: LISTE })
+    espions.modifier.mockRejectedValue({ response: { status: 400, data: {
+      actif: ['Ce système est utilisé.'], error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-3' },
+    } } })
+    render(<ReglagesFixation />)
+    const systeme = LISTE.systemes[0]
+    await screen.findByTestId(`acal559-systeme-${systeme.id}`)
+    fireEvent.click(screen.getByTestId(`acal559-basculer-${systeme.id}`))
+    const bandeau = await screen.findByTestId(`acal559-erreur-systeme-${systeme.id}`)
+    expect(bandeau).toHaveTextContent('Ce système est utilisé.')
+    expect(bandeau.textContent).not.toMatch(/\[object Object\]/)
+  })
+
   it('lecture seule sans calepinage_gerer : la liste, aucun formulaire ni bouton', async () => {
     espions.hasPermission.mockReturnValue(false)
     espions.liste.mockResolvedValue({ data: LISTE })

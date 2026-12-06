@@ -276,7 +276,10 @@ describe('CALX69 — une clé entamée sans source est refusée AVANT tout envoi
     fireEvent.click(screen.getByTestId('calx69-enregistrer'))
 
     const erreur = await screen.findByTestId('calx69-erreur-fenetre_annees')
-    expect(erreur).toHaveTextContent('source')
+    expect(erreur).toHaveTextContent('choisissez la Source de la valeur')
+    // lot 22 — les mots de l'écran (liste « Source »), jamais les valeurs internes ni « provenance « source » ».
+    expect(erreur).toHaveTextContent('Réglage société, Mesure, Saisie, Texte cité')
+    expect(erreur.textContent).not.toMatch(/societe|«\s*source\s*»/)
     expect(screen.getByTestId('acal947-erreurs-bouton')).toHaveTextContent('années météo')
     expect(screen.getByTestId('acal947-erreurs-bouton').querySelector('a[href="#calx69-fenetre_annees"]'))
       .toBeTruthy()
@@ -342,6 +345,40 @@ describe('CALX69 — le refus 400 du serveur atterrit SOUS la bonne clé', () =>
 
     expect(await screen.findByTestId('calx69-erreur-mode_meteo')).toHaveTextContent('inconnue')
     expect(mocks.putParametres).toHaveBeenCalledTimes(1)
+  })
+
+  it('lot 22 — l’enveloppe `error` du 400 n’entre pas dans le bandeau « à corriger » (ni code, ni identifiant de requête)', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage', 'exemple_vide'))
+    mocks.putParametres.mockRejectedValueOnce({ response: { status: 400, data: {
+      simulation: { sigma_modele_pct: ['Un nombre est attendu.'] },
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: '8c1f0c52-0a6e-4d2f-9a53-0f3c2f7f7e11' },
+    } } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-sigma_modele_pct')
+    fireEvent.change(champValeur('sigma_modele_pct'), { target: { value: '2,5' } })
+    fireEvent.change(champSource('sigma_modele_pct'), { target: { value: 'saisie' } })
+    fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+
+    const bandeau = await screen.findByTestId('acal947-erreurs-bouton')
+    expect(within(bandeau).getByTestId('acal947-erreur-sigma_modele_pct')).toHaveTextContent('Un nombre est attendu.')
+    expect(bandeau.querySelectorAll('li')).toHaveLength(1)
+    expect(bandeau.textContent).not.toMatch(/request_id|8c1f0c52|validation_error/)
+  })
+
+  it('lot 22 — un 400 qui ne porte que l’enveloppe `error` : la phrase de repli, aucun identifiant', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage', 'exemple_vide'))
+    mocks.putParametres.mockRejectedValueOnce({ response: { status: 400, data: {
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: '8c1f0c52' },
+    } } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-sigma_modele_pct')
+    fireEvent.change(champValeur('sigma_modele_pct'), { target: { value: '2,5' } })
+    fireEvent.change(champSource('sigma_modele_pct'), { target: { value: 'saisie' } })
+    fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+
+    expect(await screen.findByTestId('calx69-erreur-generale'))
+      .toHaveTextContent('Le serveur n’a rendu aucun motif : rien n’a été enregistré.')
+    expect(screen.queryByTestId('acal947-erreurs-bouton')).toBeNull()
   })
 
   it('400 nommé affiché sur la ligne (contrat `exemple_refus_type`, nommé DANS sa section)', async () => {

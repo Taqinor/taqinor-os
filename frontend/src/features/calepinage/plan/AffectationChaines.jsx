@@ -22,7 +22,10 @@ function relancerAffectationAuto(id) {
 }
 function refusAffectation(err, defaut) {
   const corps = err?.response?.data
-  return corps && typeof corps === 'object' ? corps : { affectation_manuelle: defaut }
+  // `error` = l'enveloppe technique du serveur (code, request_id…) : jamais un champ à l'écran.
+  const champs = corps && typeof corps === 'object' && !Array.isArray(corps)
+    ? Object.entries(corps).filter(([cle]) => cle !== 'error') : []
+  return champs.length ? Object.fromEntries(champs) : { affectation_manuelle: defaut }
 }
 const REFUS_AUTO = 'Rétablissement refusé par le serveur.'
 
@@ -388,8 +391,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         .catch((err) => {
           if (!monte) return
           // Un 400 NOMME son champ : on le rend sous ce champ-là.
-          const corps = err?.response?.data
-          if (corps && typeof corps === 'object') setErreursChamp(corps)
+          const refus = refusAffectation(err, '')
+          if (refus.affectation_manuelle !== '') setErreursChamp(refus)
           setVerdict(null)
         })
         .finally(() => { if (monte) setVerdictEnVol(false) })
@@ -498,12 +501,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         appliquerResultat(r.data)
         setEnregistre('Affectation manuelle enregistrée.')
       })
-      .catch((err) => {
-        const corps = err?.response?.data
-        setErreursChamp(corps && typeof corps === 'object'
-          ? corps
-          : { affectation_manuelle: 'Enregistrement refusé par le serveur.' })
-      })
+      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
   }
 
   // ACAL647 — les proposés qui n'ont pas déjà le drapeau : « Les équiper » les marque EN BLOC
@@ -523,12 +521,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           ? '1 module équipé d’un optimiseur — enregistré'
           : `${marques.length} modules équipés d’un optimiseur — enregistré`)
       })
-      .catch((err) => {
-        const corps = err?.response?.data
-        setErreursChamp(corps && typeof corps === 'object'
-          ? corps
-          : { affectation_manuelle: 'Enregistrement refusé par le serveur.' })
-      })
+      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
   }
 
   const relancerAuto = () => {
@@ -857,7 +850,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               className="text-sm text-destructive"
               data-testid={code === 'affectation_manuelle' ? 'cal234-erreur-affectation' : `cal234-erreur-${code}`}
             >
-              {String(message)}
+              {Array.isArray(message) ? message.join(' ') : String(message)}
             </p>
           ))}
       </section>

@@ -72,6 +72,13 @@ const SYSTEME_NEUF = {
 const CHAMP = 'min-h-11 rounded border border-border bg-background px-2 text-sm'
 
 const texte = (v) => (Array.isArray(v) ? v.join(' ') : String(v))
+/** Le refus du serveur SANS son enveloppe technique `error` (code, request_id…) ; `repli` quand rien d'autre n'est dit. */
+function refusDe(err, repli) {
+  const donnees = err?.response?.data
+  const champs = donnees && typeof donnees === 'object' && !Array.isArray(donnees)
+    ? Object.entries(donnees).filter(([cle]) => cle !== 'error') : []
+  return champs.length ? Object.fromEntries(champs) : { detail: repli }
+}
 const libelleDe = (liste, cle) => (liste.find(([c]) => c === cle) || [cle, cle])[1]
 
 /** Un nombre saisi est envoyé tel quel ; vide = paramètre déclaré non saisi. */
@@ -167,8 +174,7 @@ function Formulaire({ initial, onFini }) {
       ? calepinageApi.systemesFixation.modifier(initial.id, corps)
       : calepinageApi.systemesFixation.creer(corps)
     appel.then(() => onFini()).catch((err) => {
-      const donnees = err?.response?.data
-      setErreurs(donnees && typeof donnees === 'object' ? donnees : { detail: 'Enregistrement refusé par le serveur.' })
+      setErreurs(refusDe(err, 'Enregistrement refusé par le serveur.'))
     }).finally(() => setEnVol(false))
   }
 
@@ -271,9 +277,7 @@ function LigneSysteme({ systeme, peutGerer, onModifier, onChange }) {
   const [erreur, setErreur] = useState(null)
   const { confirmDelete } = useConfirmDialog()
   const refus = (err) => {
-    const donnees = err?.response?.data
-    setErreur(donnees && typeof donnees === 'object'
-      ? Object.values(donnees).map(texte).join(' ') : 'Action refusée par le serveur.')
+    setErreur(Object.values(refusDe(err, 'Action refusée par le serveur.')).map(texte).join(' '))
   }
   const basculer = () => {
     setErreur(null)

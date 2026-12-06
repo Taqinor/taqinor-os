@@ -427,6 +427,52 @@ describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', (
       .toHaveTextContent('affecté deux fois')
   })
 
+  it('lot 22 — un refus sous une clé inconnue + l’enveloppe `error` : le motif en clair, jamais « [object Object] » ni « error »', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { data: {
+        temperatures: ['Température minimale absente.', 'Température maximale absente.'],
+        error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' },
+      } },
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled()
+    })
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+
+    expect(await screen.findByTestId('cal234-erreur-temperatures'))
+      .toHaveTextContent('Température minimale absente. Température maximale absente.')
+    expect(screen.queryByTestId('cal234-erreur-error')).toBeNull()
+    expect(screen.getByTestId('cal234-ecran').textContent).not.toMatch(/\[object Object\]/)
+  })
+
+  it('lot 22 — un 400 qui ne porte QUE l’enveloppe `error` : la phrase de repli, pas l’objet', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { data: { error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-2' } } },
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled()
+    })
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+
+    expect(await screen.findByTestId('cal234-erreur-affectation'))
+      .toHaveTextContent('Enregistrement refusé par le serveur.')
+    expect(screen.queryByTestId('cal234-erreur-error')).toBeNull()
+  })
+
   it('erreur réseau au chargement : message français, aucune grille inventée', async () => {
     calepinageApi.calepinages.resultat.mockRejectedValue(new Error('boum'))
     rendre()
