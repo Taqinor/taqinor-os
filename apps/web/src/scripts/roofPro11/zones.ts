@@ -989,8 +989,13 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const box = document.createElement('div');
     box.id = 'rp9-pan-report';
     box.className = 'mt-2 space-y-1 border border-white/20 p-3 text-xs text-lune-soft';
+    // Lot 22 (restes-c) — la liste des pans défile DANS la boîte, bornée : avec beaucoup de pans, « Appliquer » et
+    // « Annuler » restent sous les cases au lieu de passer sous le bas de l'écran. Style en ligne : la feuille de
+    // l'ERP ne génère pas les classes arbitraires des scripts de apps/web.
     box.innerHTML = `<p>Appliquer le module, le type de toit, la pente et la face de ${esc(nom(source))} à :</p>`
+      + '<div data-report-liste style="max-height: min(40vh, 18rem); overflow-y: auto; overscroll-behavior: contain;">'
       + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}" />${esc(nom(a))}</label>`).join('')
+      + '</div>'
       + '<p id="rp9-pan-report-note" role="status" class="text-alert-300"></p>'
       + '<button type="button" class="rp9-btn min-h-11" data-report="ok">Appliquer</button> <button type="button" class="rp9-btn min-h-11" data-report="non">Annuler</button>';
     const note = box.querySelector<HTMLElement>('#rp9-pan-report-note')!;
@@ -1020,6 +1025,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       box.remove();
     });
     hote.appendChild(box);
+    // Lot 22 (restes-c) — la boîte s'ajoute au BAS de la fenêtre des zones, loin du bouton cliqué : le panneau qui
+    // défile la ramène sous les yeux (au plus près, sans sauter en haut), au lieu de la laisser hors de l'écran.
+    box.scrollIntoView?.({ block: 'nearest' });
   }
   function refusModulePan(source: AreaRecord): string | null {
     if (!source.moduleId) return null;
