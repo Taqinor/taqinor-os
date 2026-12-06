@@ -114,7 +114,8 @@ class SchemaIndisponible(BaseConceptionReelle):
         for suffixe in ('schema-unifilaire.dxf/', 'schema-unifilaire.pdf/'):
             refus = self.api.get(url.replace('schema-unifilaire/', suffixe))
             self.assertEqual(refus.status_code, 409, suffixe)
-            self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, refus.data['schema'])
+            # Lot 22 (reprise) — la phrase seule, sans « caractéristique devinée ».
+            self.assertEqual(refus.data['schema'], MOTIF_SCHEMA_SANS_PANNEAU)
         octets, motif = bloc_schema_unifilaire(sans_pose)
         self.assertIsNone(octets)
         self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, motif)

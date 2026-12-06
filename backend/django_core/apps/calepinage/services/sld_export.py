@@ -135,19 +135,34 @@ def _refuser_si_empeche(conception, donnees, fichier='DXF'):
         empechements.append(MOTIF_SCHEMA_MICRO_SEUL)
     if not empechements:
         # R64 D3 — rien à dessiner (aucun panneau posé) : refus nommé, jamais
-        # ``None`` présenté au noyau du dessin (500).
-        from .sld import motif_sans_dessin
+        # ``None`` présenté au noyau du dessin (500). Lot 22 (reprise) — rien
+        # n'y est deviné : sans panneau posé, le refus est la phrase de
+        # l'écran, seule ; sans chaîne calculée, la même ouverture que les
+        # autres refus, sans le suffixe de la caractéristique devinée. Le
+        # champ est ``schema`` : la phrase n'en nomme aucun.
+        from .sld import MOTIF_SCHEMA_SANS_PANNEAU, motif_sans_dessin
 
         motif = motif_sans_dessin(conception)
+        if motif == MOTIF_SCHEMA_SANS_PANNEAU:
+            raise SldRefuse(motif, champ='schema')
         if motif:
-            empechements.append(motif)
+            raise SldRefuse(
+                "Le schéma unifilaire n'est pas exportable : %s Aucun fichier "
+                "n'est produit." % motif, champ='schema')
     if empechements:
         premier = empechements[0]
         champ = premier.split(' : ', 1)[0] if ' : ' in premier else 'schema'
+        # Lot 22 (reprise) — le suffixe « caractéristique devinée » ne vaut
+        # que pour une fiche muette (``manquantes``) : un bloquant ou le
+        # régime micro seul ne devinent rien, leur refus ne le prétend pas.
+        if list(getattr(conception, 'manquantes', ()) or ()):
+            suite = ("Aucun fichier n'est produit — un %s d'aspect officiel "
+                     "bâti sur une caractéristique devinée est un défaut "
+                     "invisible." % fichier)
+        else:
+            suite = "Aucun fichier n'est produit."
         raise SldRefuse(
-            "Le schéma unifilaire n'est pas exportable : %s Aucun fichier "
-            "n'est produit — un %s d'aspect officiel bâti sur une "
-            "caractéristique devinée est un défaut invisible." % (premier, fichier),
+            "Le schéma unifilaire n'est pas exportable : %s %s" % (premier, suite),
             champ=champ)
 
 
