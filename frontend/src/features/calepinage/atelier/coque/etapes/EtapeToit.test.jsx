@@ -159,8 +159,11 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(within(dims).getByLabelText('Longueur')).toHaveValue('24,8')
     expect(within(dims).getByLabelText('Largeur')).toHaveValue('8,6')
     expect(within(dims).getByLabelText('Longueur')).toBeDisabled()
-    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Pan sélectionné : 12,4 × 8,6 m — le toit en compte 2.')
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Pan sélectionné — le toit en compte 2.')
     expect(dims.querySelector('[data-zone="cotes-du-pan"]')).not.toHaveTextContent('ne sont pas connues')
+    // Réponse n° 2 (06/12) : la cote du pan est dite par ses propres champs, nommés « du pan ».
+    expect(within(dims).getByLabelText('Longueur du pan')).toHaveValue('12,4')
+    expect(within(dims).getByLabelText('Largeur du pan')).toHaveValue('8,6')
     cleanup()
     document.body.innerHTML = ''
     rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
@@ -179,7 +182,37 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(within(dims).getByLabelText('Longueur')).toHaveValue('')
     expect(within(dims).getByLabelText('Largeur')).toHaveValue('')
     expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent(
-      'Pan sélectionné : 12,4 × 8,6 m — le toit en compte 2. Les cotes du toit entier ne sont pas connues.')
+      'Pan sélectionné — le toit en compte 2. Les cotes du toit entier ne sont pas connues.')
+    expect(within(dims).getByLabelText('Longueur du pan')).toHaveValue('12,4')
+  })
+
+  // Réponse n° 2 (06/12) : les champs du haut = le toit entier ; les deux champs du pan se modifient, comme avant le
+  // commit 5fe086d7f (`surSortie` -> `appliquerCotes`), même avec plusieurs pans.
+  it('réponse n° 2 — plusieurs pans : les champs du pan sont modifiables et partent dans « Appliquer les cotes »', () => {
+    rendre()
+    const coter = vi.fn()
+    $('rp9-pan-coter').addEventListener('click', coter)
+    const longueur = screen.getByLabelText('Longueur du pan')
+    expect(longueur).not.toBeDisabled()
+    expect(screen.getByLabelText('Longueur')).toBeDisabled() // le toit entier ne se modifie pas d'ici
+    fireEvent.change(longueur, { target: { value: '12,5' } })
+    expect(longueur).toHaveValue('12,5')
+    expect(screen.getByLabelText('Longueur')).toHaveValue('24,8') // le toit entier n'a pas bougé sous la saisie du pan
+    fireEvent.blur(longueur)
+    expect($('rp9-pan-longueur').value).toBe('12,5')
+    expect($('rp9-pan-largeur').value).toBe('8,6')
+    expect(coter).toHaveBeenCalledTimes(1)
+  })
+
+  it('réponse n° 2 — Entrée dans le champ du pan : mêmes cotes, un seul « Appliquer les cotes »', () => {
+    rendre()
+    const coter = vi.fn()
+    $('rp9-pan-coter').addEventListener('click', coter)
+    fireEvent.change(screen.getByLabelText('Largeur du pan'), { target: { value: '7,9' } })
+    fireEvent.submit(screen.getByTestId('cal-pan-dimensions'))
+    expect($('rp9-pan-largeur').value).toBe('7,9')
+    expect($('rp9-pan-longueur').value).toBe('12,4')
+    expect(coter).toHaveBeenCalledTimes(1)
   })
 
   it('blocs dans l’ordre de la maquette, libellés mot pour mot, crochets e2e', async () => {
@@ -872,14 +905,14 @@ describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
 })
 
 describe('Étape Toit — budget de contrôles et thème', () => {
-  it('contrôles visibles de l’écran (panneau + calques de carte) : 13 (sélecteur de calepinage-mesures-ecran)', () => {
+  it('contrôles visibles de l’écran (panneau + calques de carte) : 15 avec plusieurs pans, 13 avec un seul (sélecteur de calepinage-mesures-ecran)', () => {
     rendre()
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
     const panneau = [...document.querySelectorAll('.cal-etape-toit')].flatMap((n) => [...n.querySelectorAll(SEL)])
     const carte = [...surCarte.querySelectorAll(SEL)]
-    // Panneau : Longueur, Largeur, Confirmer, Je ne la connais pas, + Ajouter (les lignes d'obstacles sont des
+    // Panneau : Longueur, Largeur, (plusieurs pans : Longueur du pan, Largeur du pan), Confirmer, Je ne la connais pas, + Ajouter (les lignes d'obstacles sont des
     // options d'une liste à UNE tabulation ; « Modifier la pente » est un <summary>). Carte : 8 de la barre.
-    expect(panneau.length).toBe(5)
+    expect(panneau.length).toBe(7)
     expect(carte.length).toBe(8)
   })
 
