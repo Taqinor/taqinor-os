@@ -91,6 +91,19 @@ class PansDuDocument(SimpleTestCase):
             validate_composition_for_layout(sans, None)
         self.assertEqual(leve.exception.field, 'poseSurfaces.0.moduleWc')
         self.assertIn('Carport', leve.exception.message)
+        # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de l'écran :
+        # jamais le nom du champ interne, jamais « surface de pose » au sens du code.
+        message = leve.exception.message
+        self.assertNotIn('moduleWc', message)
+        self.assertIn('Module — puissance (Wc)', message)
+        self.assertIn('Ombrière « Carport »', message)
+        self.assertIn('onglet Ombrière', message)
+        sol = copy.deepcopy(sans)
+        sol['poseSurfaces'][0]['kind'] = 'sol'
+        with self.assertRaises(AutoDevisError) as leve_sol:
+            validate_composition_for_layout(sol, None)
+        self.assertIn('Champ au sol « Carport »', leve_sol.exception.message)
+        self.assertIn('onglet Terrain', leve_sol.exception.message)
 
     def test_pan_non_pave_ne_compte_pas(self):
         layout = {'zones': [{'id': 'zB', 'label': 'Annexe',

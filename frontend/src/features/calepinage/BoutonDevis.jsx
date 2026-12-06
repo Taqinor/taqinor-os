@@ -12,7 +12,7 @@ import { toastWarning } from '../../lib/toast'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
-  LIBELLE_CHAMP, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
+  libelleChamp, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
@@ -763,8 +763,8 @@ function BoutonDevisCalepinage({
           serveur, mot pour mot. */}
       {refus && (
         <div className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
-          <p className="text-xs font-semibold uppercase tracking-wide text-destructive">
-            {LIBELLE_CHAMP[refus.champ] || refus.champ}
+          <p className="text-xs font-semibold text-destructive">
+            {libelleChamp(refus.champ)}
           </p>
           <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
         </div>
