@@ -77,8 +77,10 @@ export async function deposerCarteDeChaleur(calepinageId, builderApi, { scale = 
     ? { renderImageHd: (s) => api.renderCarteAccesHd(s) } : null
   const { rendu, echec } = await rendreImageHd(carte, scale, {
     motifEchec: 'Le rendu de la carte de chaleur a échoué sur ce navigateur.',
-    // ACAL1621 — deux causes possibles (aucune ombre saisie, ou aucun panneau posé à teinter) : la phrase couvre les deux.
-    motifVide: 'Rien à teinter : saisissez une ombre ou un obstacle avec sa hauteur, et posez les panneaux.',
+    // ACAL1621 — deux causes possibles (aucune ombre saisie, ou aucun panneau posé à teinter) : le builder rend `null`
+    // pour les deux. R52 (ACAL726) — la phrase donne d'abord la cause qui s'est vue (panneaux posés, pas d'ombre) avec son
+    // geste, et ne dit plus « posez les panneaux » à qui les a déjà posés ; l'autre cause reste dite, en parenthèse.
+    motifVide: 'Aucune ombre ni aucun obstacle n’est saisi : la carte de chaleur n’a rien à teinter. Dans l’étape « Toit », ajoutez-en un avec sa hauteur, puis joignez la carte. (Elle reste aussi vide tant qu’aucun panneau n’est posé.)',
   })
   if (echec) return echec
   return deposerImageDocument(calepinageId, { genre: 'ombrage', blob: rendu.blob })

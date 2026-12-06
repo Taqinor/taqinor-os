@@ -89,6 +89,20 @@ describe('ACAL2002 — « Générer le devis » est le bouton doré v2 quand il 
   })
 })
 
+/* R52 (ACAL866 b) — « Voir le devis » est le bouton PRINCIPAL de la carte quand le devis vient d'être créé : le bouton
+   doré v2 déjà utilisé par ce module (`cal-bouton-or`), plus une pastille beige pâle. */
+describe('R52 (ACAL866) — « Voir le devis » est le bouton principal de la carte', () => {
+  it('le lien porte le bouton doré v2, « Revenir à la conception » reste secondaire', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 42, reference: 'DEV-2609-0042' } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const voir = await screen.findByTestId('cal-devis-ouvrir')
+    expect(voir).toHaveClass('cal-bouton-or')
+    expect(voir.className).not.toMatch(/brass-500\/20/)
+    expect(screen.getByTestId('cal-devis-revenir')).not.toHaveClass('cal-bouton-or')
+  })
+})
+
 /* Demande croisée de la lane Documents (24/11) — à l'étape Documents (action de l'étape) les surfaces chiffrées tiennent sur
    UNE ligne qui se déplie (la liste des contrôles ne défile plus dans la carte), et la flèche du bouton doré est un
    pictogramme passé par `fleche`, plus un `::after` de feuille. Ailleurs (Expert) : la forme dépliée d'avant. */
@@ -733,6 +747,27 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).toHaveTextContent('reste à cocher')
     expect(bloc).not.toHaveTextContent('terre.justification_continuite')
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
+  })
+
+  it('R52 (ACAL867) — le refus est AMENÉ dans la vue (scrollIntoView), annoncé, et nomme le contrôle rouge avec « Régler »', async () => {
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
+    try {
+      const bloc = await refuser()
+      // le cadre lui-même est l'annonce (role="alert"), amené à l'écran dès qu'il paraît
+      expect(bloc).toHaveAttribute('role', 'alert')
+      await waitFor(() => expect(amener).toHaveBeenCalled())
+      expect(amener.mock.instances).toContain(bloc)
+      // le contrôle rouge est nommé, avec son lien « Régler » vers l'étape Électrique
+      const regler = screen.getAllByTestId('cal-devis-regler')
+      expect(regler).toHaveLength(REFUS.electrique.bloquants.length)
+      expect(regler[0]).toHaveTextContent('Régler')
+      expect(regler[0].getAttribute('href')).toBe(`/calepinage/${DETAIL_VIDE.id}?onglet=verdict-electrique`)
+      expect(screen.getAllByTestId('cal-devis-bloquant')[0]).toContainElement(regler[0])
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
   })
 
   it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {

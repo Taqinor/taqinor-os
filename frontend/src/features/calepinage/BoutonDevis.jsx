@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'r
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import CarteDevisCree from './CarteDevisCree'
+import { lienEtape } from './production/lienManque'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
@@ -276,6 +277,13 @@ function BoutonDevisCalepinage({
   const utilisateurId = useUtilisateurConnecteId()
   const [bloquage, setBloquage] = useIssueRetenue(calepinageId, 'bloquage', utilisateurId)
   const [motif, setMotif] = useState('')
+  // R52 (ACAL867) — le refus électrique paraît SOUS le bouton, parfois sous le pli d'une colonne qui défile : dès qu'il
+  // paraît, il est amené dans la vue (l'utilisatrice ne croit plus que rien ne s'est passé).
+  const cadreBloquants = useRef(null)
+  const refusElectriqueAffiche = Boolean(bloquage?.bloquants)
+  useEffect(() => {
+    if (refusElectriqueAffiche) cadreBloquants.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [refusElectriqueAffiche])
   const [motifErreur, setMotifErreur] = useIssueRetenue(calepinageId, 'motifErreur', utilisateurId)
   const [refus, setRefus] = useIssueRetenue(calepinageId, 'refus', utilisateurId)
   const [conflit, setConflit] = useIssueRetenue(calepinageId, 'conflit', utilisateurId)
@@ -776,15 +784,20 @@ function BoutonDevisCalepinage({
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}
       {bloquage?.bloquants && (
-        <div className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
+        <div ref={cadreBloquants} role="alert" className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
           {bloquage.detail && (
-            <p className="text-sm text-destructive" role="alert">{bloquage.detail}</p>
+            <p className="text-sm text-destructive">{bloquage.detail}</p>
           )}
           <ul className="mt-1 space-y-1 text-sm text-destructive">
             {bloquage.bloquants.map((b, i) => (
               <li key={`${b?.code ?? 'b'}-${i}`} data-testid="cal-devis-bloquant">
                 {texteBloquant(b)}
                 {b?.detail && <span className="block text-xs text-muted-foreground">{texteBloquant(b.detail)}</span>}
+                {/* R52 (ACAL867) — le contrôle rouge se règle d'ici : « Régler » ouvre l'étape Électrique. */}
+                <Link to={lienEtape(calepinageId, 'electrique')} state={{ etapeChoisie: true }} data-testid="cal-devis-regler"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
+                  Régler
+                </Link>
               </li>
             ))}
           </ul>

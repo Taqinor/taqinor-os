@@ -10,7 +10,10 @@ const CARTES = [
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',
-    description: 'Des panneaux au compteur, avec la section de chaque câble. PDF.' },
+    // R52 — « avec la section de chaque câble » retiré : le PDF n'écrit une section que si le calepinage porte des
+    // longueurs de câble, et `documents/` ne sert aucune clé qui le dise. Pour le promettre de nouveau, le serveur
+    // devrait publier, sur la pièce `plan_cablage`, un booléen « sections présentes » (au vu de `liaisons`).
+    description: 'Des panneaux au compteur, en un seul schéma. PDF.' },
   { cle: 'note_calcul', vignette: 'note_calcul', source: 'sortie', code: 'note_calcul_pdf', titre: 'Note de calcul',
     description: 'Tension par temps froid, câbles, protections : chaque chiffre avec sa règle. PDF.' },
   { cle: 'rapport_etude', vignette: 'rapport_etude', source: 'document', code: 'rapport_etude', titre: 'Rapport d’étude',

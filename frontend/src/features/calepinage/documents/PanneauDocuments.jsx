@@ -1073,8 +1073,10 @@ export function PanneauDocuments({
         chargerHtml={(c) => calepinageApi.calepinages
           .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
         // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
-        // le schéma (autre rendu, `schemaPdf`) et le DXF gardent le modèle de page.
+        // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
+        // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil). Le DXF garde le modèle de page.
         chargerPdf={async (c) => {
+          if (c.livre === 'schema_unifilaire') return (await calepinageApi.calepinages.sldPdf(id, OPTIONS_TELECHARGEMENT))?.data ?? null
           if (estDocument(c) || c.livre || c.entree?.format !== 'pdf' || !c.entree?.endpoint) return null
           const reponse = await calepinageApi.calepinages.telechargerSortie(c.entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
           return reponse?.data ?? null
