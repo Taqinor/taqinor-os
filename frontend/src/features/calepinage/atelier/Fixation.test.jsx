@@ -133,7 +133,9 @@ describe('Fixation (CALX360) — catalogue vide', () => {
     const vide = echantillon('exemple_vide')
     expect(screen.getByTestId('calx360-systeme-absent')).toBeInTheDocument()
     expect(screen.getByTestId('calx360-vide')).toHaveTextContent(vide.refus[0].message)
-    expect(screen.getByTestId('calx360-refus-0')).toHaveTextContent(vide.refus[0].message)
+    // R69 — la phrase n'est dite qu'UNE fois : dans la carte de la nomenclature, pas dans la liste des refus.
+    expect(screen.queryByTestId('calx360-refus-0')).toBeNull()
+    expect(screen.getAllByText(vide.refus[0].message)).toHaveLength(1)
   })
 })
 

@@ -192,20 +192,37 @@ def _grandeur_tables(geometrie):
                if surface['kind'] in ('sol', 'ombriere'))
 
 
+# Un appui qui tombe à moins d'un micromètre de la fin du tour EST le point de
+# départ : un contour fermé ne le répète jamais (ACAL1718, R69 — périmètre
+# 42 m à l'entraxe 3 m : 14 poteaux, pas 15).
+TOLERANCE_FERMETURE_M = 1e-6
+
+
 def _positions_appuis(contour, pas):
-    """Portage de ``poseSurfaces.ts::positionsAppuis`` (MÊME marche du contour
-    fermé, un appui tous les ``pas`` mètres), sans le plafond de dessin :
-    ``[(x, y)]`` — la nomenclature les compte, le plan de pose (ACAL580) les repère."""
-    positions, reste = [], 0.0
+    """Portage de ``poseSurfaces.ts::positionsAppuis`` (marche du contour fermé
+    depuis le premier coin, un appui tous les ``pas`` mètres), sans le plafond de
+    dessin : ``[(x, y)]`` — la nomenclature les compte, le plan de pose (ACAL580)
+    les repère. Les abscisses ``k × pas`` sont calculées sans cumul d'arrondi, et
+    une abscisse au bout du tour (à ``TOLERANCE_FERMETURE_M`` près) n'est pas
+    posée : périmètre multiple exact du pas ⇒ périmètre ÷ pas appuis."""
+    aretes = []
     for rang, (ax, ay) in enumerate(contour):
         bx, by = contour[(rang + 1) % len(contour)]
-        longueur, distance = math.hypot(bx - ax, by - ay), reste
-        if not longueur > 0:
-            continue
-        while distance < longueur:
-            positions.append((ax + (bx - ax) * distance / longueur, ay + (by - ay) * distance / longueur))
-            distance += pas
-        reste = math.fmod(math.fmod(reste - longueur, pas) + pas, pas)
+        longueur = math.hypot(bx - ax, by - ay)
+        if longueur > 0:
+            aretes.append((ax, ay, bx, by, longueur))
+    perimetre = sum(arete[4] for arete in aretes)
+    if not pas > 0 or not perimetre > TOLERANCE_FERMETURE_M:
+        return []
+    positions, rang, debut = [], 0, 0.0
+    for k in range(math.ceil((perimetre - TOLERANCE_FERMETURE_M) / pas)):
+        abscisse = k * pas
+        while rang < len(aretes) - 1 and abscisse >= debut + aretes[rang][4]:
+            debut += aretes[rang][4]
+            rang += 1
+        ax, ay, bx, by, longueur = aretes[rang]
+        part = min(max((abscisse - debut) / longueur, 0.0), 1.0)
+        positions.append((ax + (bx - ax) * part, ay + (by - ay) * part))
     return positions
 
 

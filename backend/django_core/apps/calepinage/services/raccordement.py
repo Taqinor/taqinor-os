@@ -103,6 +103,12 @@ INTITULES_SAISIE = {
     's_max_kva': 'la puissance apparente maximale (kVA)',
     # ACAL879 — le libellé du champ tel que l'écran Raccordement le nomme.
     'dispositif_limitation_injection': 'le dispositif qui limite l’injection',
+    # R64 — les champs de texte libre, nommés comme l'écran Raccordement les
+    # affiche : un refus dit QUEL champ, jamais « la provenance ».
+    'source_limite': 'la source de la limite',
+    'source_cos_phi': 'la source du cos φ',
+    'plafond_injection_justification': 'la justification du plafond',
+    'plafond_soutirage_justification': 'la justification du soutirage',
 }
 
 #: Un intitulé en début de phrase : majuscule initiale SEULEMENT (``capitalize``
@@ -1160,19 +1166,34 @@ def _refus_saisie(champ, phrase, etat=False):
                                 etat=etat)
 
 
+#: R64 — ce qu'attend un champ de texte libre, dit dans son refus. Le
+#: dispositif n'est PAS une provenance : il nomme un appareil.
+_ATTENDU_PROVENANCE = (
+    "indiquez le document qui fixe cette valeur (texte réglementaire, "
+    "contrat de raccordement ou prescription du gestionnaire de réseau)")
+_ATTENDU_TEXTE = {
+    'dispositif_limitation_injection': (
+        "nommez l'appareil qui tient le plafond (passerelle, pince de "
+        "mesure…), ou laissez le champ vide"),
+}
+
+
 def _texte_saisi(valeur, champ):
-    """Un texte de provenance, ou ``None`` — jamais un objet quelconque."""
+    """Un texte libre, ou ``None`` — jamais un objet quelconque. Un refus
+    nomme le champ par son libellé d'écran (``INTITULES_SAISIE``)."""
     if valeur is None:
         return None
     if not isinstance(valeur, str):
         raise _refus_saisie(
-            champ, "La provenance doit être un texte : indiquez le document "
-                   "qui fixe cette valeur (texte réglementaire, contrat de "
-                   "raccordement ou prescription du gestionnaire de réseau).")
+            champ, "%s doit être un texte : %s."
+                   % (_titre(champ),
+                      _ATTENDU_TEXTE.get(champ, _ATTENDU_PROVENANCE)))
     if '\x00' in valeur:  # ne se range pas en JSONB (500) ; publié sans NUL
         raise _refus_saisie(
-            champ, "La provenance contient un caractère interdit (caractère "
-                   "nul) : corrigez la saisie.")
+            champ, "%s contient un caractère invisible que l'application ne "
+                   "peut pas enregistrer (souvent laissé par un "
+                   "copier-coller) : effacez ce champ et retapez le texte."
+                   % _titre(champ))
     return valeur.strip() or None
 
 
