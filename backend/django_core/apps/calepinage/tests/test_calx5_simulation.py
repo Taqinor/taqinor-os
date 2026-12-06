@@ -1606,6 +1606,174 @@ class SimulationParLeMoteurTest(TestCase):
         simulation_directe.assert_called_once()
         relancer.assert_not_called()
 
+    # ── Lot 22 (simulation 534) — la tâche du bouton, ``relancer`` RÉEL (jamais simulé ici) ──
+
+    def _pose_simulee_puis_perimee(self, saisie):
+        """La pose simulée une fois (entête rangée), puis ``saisie`` enregistrée sur l'entrée
+        électrique (batterie, stratégie…) : la simulation est périmée, l'empreinte de la
+        conception imprimée (``layout_hash``) n'a pas bougé. Rend l'entête d'avant."""
+        from apps.calepinage.services.comparaison import simulation_perimee_du_calepinage
+        from apps.calepinage.services.electrique import enregistrer_entree
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.domain.geometrie import layout_hash
+
+        from .acal_livrables_helpers import patch_materiel
+
+        self.calepinage.roof_layout = LAYOUT
+        self.calepinage.save()
+        with patch_materiel():
+            simuler_calepinage(self.calepinage, client=_ClientRejoue(), materiel=MATERIEL, enregistrer=True)
+            self.calepinage.refresh_from_db()
+            avant = dict(self.calepinage.resultat[CLE_SIMULATION])
+            empreinte_imprimee = layout_hash(self.calepinage.roof_layout)
+            enregistrer_entree(self.calepinage, saisie)
+            self.calepinage.refresh_from_db()
+            self.assertTrue(simulation_perimee_du_calepinage(self.calepinage), saisie)
+        self.assertEqual(layout_hash(self.calepinage.roof_layout), empreinte_imprimee)
+        return avant
+
+    def _cliquer_simuler(self, *patches):
+        """Le job du bouton « Simuler » au niveau 15, joué par la VRAIE tâche et le VRAI
+        ``relancer`` : la pose passe par la vraie porte du moteur (``_base_de_la_pose``) ;
+        seuls la météo (rejouée), le lieu du lead et le calcul du MARCHÉ (hors de ce test,
+        refusé après avoir lu la pose) sont remplacés. Rend ``(job, charge publiée)``."""
+        import contextlib
+        from types import SimpleNamespace
+
+        from core.models import BackgroundJob
+
+        from apps.calepinage import tasks
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import patch_materiel
+
+        base_de_la_pose = moteur._base_de_la_pose
+
+        def calcul_du_marche(resultat, lead, company, entrees, **_options):
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        job = BackgroundJob.objects.create(company=self.societe, user=self.user, kind=tasks.KIND_CALEPINAGE,
+                                           statut=BackgroundJob.STATUT_QUEUED)
+        with contextlib.ExitStack() as pile:
+            for gestionnaire in (self._niveau(15), patch_materiel(),
+                                 mock.patch.object(service, 'ClientPvgis', _ClientRejoue),
+                                 mock.patch.object(moteur, 'refus_localisation', return_value=None),
+                                 mock.patch.object(moteur, '_residentiel', calcul_du_marche),
+                                 mock.patch.object(moteur, '_ci', calcul_du_marche), *patches):
+                pile.enter_context(gestionnaire)
+            tasks.relancer_moteur_calepinage(job_id=job.pk, company_id=self.societe.pk,
+                                             calepinage_id=self.calepinage.pk)
+        job.refresh_from_db()
+        return job, tasks.resultat_du_job(job)
+
+    def _hash_servi(self):
+        """L'empreinte d'entrée que la simulation aurait AUJOURD'HUI (celle que juge ``GET resultat/``)."""
+        from .acal_livrables_helpers import patch_materiel
+
+        self.calepinage.refresh_from_db()
+        with patch_materiel():
+            return construire_contexte(self.calepinage)[1]['hash_entree']
+
+    def test_niveau_15_simuler_apres_une_batterie_simule_la_pose_a_neuf(self):
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        avant = self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        clic = timezone.now().replace(microsecond=0)  # l'horodatage rangé est à la seconde
+        job, charge = self._cliquer_simuler()
+        # Rouge avant le correctif : la tâche ne posait aucun contexte, la porte levait
+        # « simulation en cours » et le job finissait sur « erreur inattendue ».
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        hash_servi = self._hash_servi()
+        rangee = self.calepinage.resultat[CLE_SIMULATION]
+        self.assertEqual(rangee['hash_entree'], hash_servi)  # la simulation servie EST à jour
+        self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
+        self.assertGreaterEqual(parse_datetime(rangee['calcule_le']), clic)  # calculée APRÈS le clic
+        self.assertEqual(charge['resultat']['hash_entree'], rangee['hash_entree'])
+        self.assertEqual(charge['resultat']['calcule_le'], rangee['calcule_le'])
+
+    def test_niveau_15_un_refus_de_la_pose_est_dit_jamais_termine(self):
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        avant = self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        motif = 'Le service météo ne répond pas pour ce site : réessayez plus tard.'
+        # Le piège : ``moteur._base_de_la_pose`` avale ce refus (production de la ville gardée).
+        job, charge = self._cliquer_simuler(mock.patch(
+            'apps.calepinage.services.simulation.simuler_calepinage',
+            side_effect=SimulationRefusee(motif, champ='meteo')))
+        self.assertEqual(job.statut, job.STATUT_FAILED)
+        self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']), ('meteo', motif))
+        self.assertIsNone(charge['resultat'])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], avant['hash_entree'])
+
+    def test_niveau_15_simulation_en_cours_dit_sa_phrase_sans_cle_de_champ(self):
+        from apps.calepinage import tasks
+        from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
+
+        self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        job, charge = self._cliquer_simuler(mock.patch(
+            'apps.ventes.conception.porte_calepinage.simuler_la_pose',
+            side_effect=SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')))
+        self.assertEqual(job.statut, job.STATUT_FAILED)
+        # Rouge avant le correctif : « erreur inattendue » pour un refus PRÉVU.
+        self.assertEqual(job.message_erreur, MESSAGE_SIMULATION_EN_COURS)
+        self.assertNotIn(tasks.MOTIF_ERREUR_INATTENDUE, job.message_erreur)
+        self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
+                         ('', MESSAGE_SIMULATION_EN_COURS))
+
+    def test_niveau_15_l_heure_du_calcul_ne_ment_pas(self):
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        job, recalcul = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        rangee = dict(self.calepinage.resultat[CLE_SIMULATION])
+        # Recalculée par CE job : son heure et sa durée.
+        self.assertFalse(recalcul['resultat']['deja_calcule'])
+        self.assertEqual((recalcul['resultat']['calcule_le'], recalcul['resultat']['duree_s']),
+                         (rangee['calcule_le'], rangee.get('duree_s')))
+        # Second clic, rien à refaire : l'heure du calcul EXISTANT, aucune durée inventée.
+        job, rien = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['calcule_le'], rangee['calcule_le'])
+        self.assertTrue(rien['resultat']['deja_calcule'])  # rouge avant le correctif : False écrit en dur
+        self.assertEqual(rien['resultat']['calcule_le'], rangee['calcule_le'])
+        self.assertIsNone(rien['resultat']['duree_s'])
+
+    def test_niveau_15_les_entrees_hors_conception_resimulent_au_clic(self):
+        """Les autres portes d'entrée : une saisie que l'empreinte de SIMULATION lit
+        (``ENTREES_ELECTRIQUES_SIMULEES``) mais que l'empreinte imprimée (``layout_hash``) ne
+        porte pas périme la simulation ; « Simuler » la refait à neuf, à chaque fois."""
+        from apps.calepinage.services.comparaison import simulation_perimee_du_calepinage
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        from .acal_livrables_helpers import patch_materiel
+
+        saisies = (
+            {'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}},  # batterie déclarée
+            {'batterie': {'strategie': 'autoconso', 'packs': 3, 'couplage': 'ac'}},  # packs changés
+            {'hors_reseau': {'actif': False}},  # mode hors réseau saisi
+        )
+        for saisie in saisies:
+            with self.subTest(saisie=saisie):
+                avant = self._pose_simulee_puis_perimee(saisie)
+                job, charge = self._cliquer_simuler()
+                self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+                hash_servi = self._hash_servi()
+                rangee = self.calepinage.resultat[CLE_SIMULATION]
+                self.assertEqual(rangee['hash_entree'], hash_servi)
+                self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
+                self.assertFalse(charge['resultat']['deja_calcule'])
+                with patch_materiel():
+                    self.assertFalse(simulation_perimee_du_calepinage(self.calepinage))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de
