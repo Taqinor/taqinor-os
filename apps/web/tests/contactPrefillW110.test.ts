@@ -102,6 +102,38 @@ describe('W110 — la ville est pré-remplie depuis l\'adresse géocodée (rp9-a
   });
 });
 
+// Lot 22 (reprise c62ee427c, D-ACAL-232) — l'écran refuse un tracé de plus de 10 ha (`surfaceToitRefusee`) : le
+// formulaire ne doit pas envoyer cette surface au lead. Le champ reste vide et dit pourquoi, en clair.
+describe('lot 22 — une surface refusée n’est jamais écrite dans le champ « surface toit »', () => {
+  // ~1,1 km × 1,1 km : bien au-delà de 10 hectares.
+  const ctxDemesure = (): PrefillCtx => ({ ...(makeCtx() as object), vertices: [[-7.5, 33.5], [-7.49, 33.5], [-7.49, 33.51], [-7.5, 33.51]] }) as unknown as PrefillCtx;
+  const champ = () => document.getElementById('lf-area') as HTMLInputElement;
+
+  it('tracé de plus de 10 ha : le champ est vidé (même une ancienne valeur) et son invite dit pourquoi, sans code', () => {
+    setupForm();
+    champ().placeholder = 'ex. 80';
+    champ().value = '120';
+    const prefill = createPrefill(ctxDemesure());
+    expect(prefill.geodesicArea()).toBeGreaterThan(100_000);
+    prefill.prefillLead(card() as never);
+    expect(val('lf-area')).toBe('');
+    expect(champ().placeholder).toBe('Tracé de plus de 10 ha : redessinez le toit ou saisissez la surface');
+    expect(champ().title).toMatch(/^Surface refusée : le tracé dépasse 10 hectares/);
+    // le reste du pré-remplissage continue
+    expect(Number(val('lf-kwc-est'))).toBeGreaterThan(0);
+  });
+
+  it('retracé à une taille de toit : la surface est écrite et le champ reprend son invite d’origine', () => {
+    setupForm();
+    champ().placeholder = 'ex. 80';
+    createPrefill(ctxDemesure()).prefillLead(card() as never);
+    createPrefill(makeCtx()).prefillLead(card() as never);
+    expect(Number(val('lf-area'))).toBeGreaterThan(0);
+    expect(champ().placeholder).toBe('ex. 80');
+    expect(champ().hasAttribute('title')).toBe(false);
+  });
+});
+
 describe('W110 — garde-fou : la preview ne POSTe JAMAIS un lead', () => {
   it('aucune route lead / simulation dans la surface du builder', () => {
     const dir = fromRoot('src/scripts/roofPro11');

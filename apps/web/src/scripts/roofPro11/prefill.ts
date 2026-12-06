@@ -16,6 +16,7 @@ import { ajouterTableOmbrage, garderTableRelue, type TableOmbrage } from './tabl
 import { ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { DEG2RAD, WGS84_RADIUS } from './constants';
 import { $ } from './dom';
+import { ecrireSurfaceDuToit } from '../roofToolShared'; // lot 22 — la surface refusée n'est jamais écrite au formulaire
 import { type Ctx } from './context';
 import { champsFormeObstacle, type AreaRecord, type CardData, type LeadPayload, type TiltMode, type OrientMode, type AzimuthMode, type MarginMode } from './types';
 import { type LngLat, geodesicAreaM2 } from '../../lib/roof';
@@ -162,7 +163,9 @@ export function createPrefill(ctx: Ctx): Prefill {
         const cosPitch = Math.cos(ctx.pitchDeg * DEG2RAD);
         if (Number.isFinite(cosPitch) && cosPitch > 0) surface = projected / cosPitch;
       }
-      area.value = String(Math.round(surface));
+      // Lot 22 (reprise c62ee427c) — LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est pas
+      // écrite (le formulaire l'enverrait au lead) ; le champ reste vide et dit pourquoi.
+      ecrireSurfaceDuToit(area, surface);
     }
     if (orient) orient.value = leadOrientationId(); // W85 : face réelle de la config gagnante
     if (kwc) kwc.value = String(Math.round(d.kwc * 100) / 100);
