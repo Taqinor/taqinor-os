@@ -29,7 +29,7 @@ import {
   type SceneMoteur,
   type DocumentMoteur,
 } from './entreeMoteur';
-import { resnapEnMasse, modulesAnnoncesParLePlan, phrasePlanApplique } from './layoutResnap';
+import { resnapEnMasse, modulesAnnoncesParLePlan, phrasePlanApplique, creerBandeauDuPlan } from './layoutResnap';
 import { ORDRE_RENDU_CALQUES, MAPLIBRE_LAYERS_PAR_CALQUE } from './mapDraw';
 import { OBSTACLE_TYPES } from './types';
 import { type LngLat } from '../../lib/roof';
@@ -329,8 +329,43 @@ describe('R75 — « Remplir automatiquement » : 16 annoncés, 8 posés, et le 
     const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
     const corps = source.slice(source.indexOf('function appliquerPlan('), source.indexOf('let aimantationActive'));
     expect(corps).toContain('modulesAnnoncesParLePlan(resultat, centres.length)');
-    expect(corps.match(/setStatus\(phrasePlanApplique\(/g)).toHaveLength(2);
+    expect(corps.match(/direPlanApplique\(phrasePlanApplique\(/g)).toHaveLength(2);
     expect(corps).not.toContain('`Plan du moteur appliqué —');
+  });
+});
+
+describe('R75 — le bandeau « Plan du moteur appliqué » ne reste jamais à côté d’un autre compte', () => {
+  const statut = { texte: '' };
+  const bandeau = () => creerBandeauDuPlan(() => statut.texte, () => { statut.texte = ''; });
+  const PHRASE = 'Plan du moteur appliqué — 28 modules reposés. Ctrl+Z revient à la disposition précédente.';
+
+  it('« Panneaux à poser » passé à 60 après un plan de 28 : le bandeau s’efface', () => {
+    const b = bandeau();
+    statut.texte = PHRASE;
+    b.retenir(PHRASE, 28);
+    b.suivre(28); // le rendu de la pose appliquée elle-même : le bandeau reste
+    expect(statut.texte).toBe(PHRASE);
+    b.suivre(60); // re-pavage à 60 : le compte change
+    expect(statut.texte).toBe('');
+    statut.texte = 'autre chose';
+    b.suivre(12); // déjà effacé : plus rien n’est touché
+    expect(statut.texte).toBe('autre chose');
+  });
+
+  it('un bandeau écrit depuis par un autre geste n’est jamais effacé', () => {
+    const b = bandeau();
+    statut.texte = PHRASE;
+    b.retenir(PHRASE, 28);
+    statut.texte = 'Disposition enregistrée.';
+    b.suivre(60);
+    expect(statut.texte).toBe('Disposition enregistrée.');
+  });
+
+  it('câblage : tout rendu de la scène suit le compte posé, et « Appliquer ce plan » retient le sien', () => {
+    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    expect(source).toContain('const bandeauDuPlan = creerBandeauDuPlan(');
+    expect(source).toMatch(/const renderScene: typeof scene3d\.renderScene = [\s\S]{0,200}scene3d\.renderScene\([\s\S]{0,120}bandeauDuPlan\.suivre\(occupiedSet \? occupiedSet\.size/);
+    expect(source).toMatch(/function direPlanApplique\([\s\S]{0,160}bandeauDuPlan\.retenir\(texte, compte\)/);
   });
 });
 

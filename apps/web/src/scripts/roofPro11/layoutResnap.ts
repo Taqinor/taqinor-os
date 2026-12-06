@@ -232,3 +232,22 @@ export function phrasePlanApplique(
     : `le plan rendu ne décrit que ${fmt(o.positions)} positions de modules`;
   return `Plan du moteur appliqué en partie — ${fmt(o.reposes)} modules reposés sur les ${fmt(o.annonces)} du plan : ${raison}. ${retour}`;
 }
+
+/** R75 — le bandeau « Plan du moteur appliqué — N modules reposés » ne dit vrai que tant que
+ *  la pose garde ce compte : dès que le compte posé change (cible saisie, re-pavage, panneau
+ *  ajouté ou retiré), il s'efface. Un bandeau écrit depuis par un autre geste n'est pas touché. */
+export function creerBandeauDuPlan(lire: () => string, effacer: () => void) {
+  let note: { texte: string; compte: number } | null = null;
+  return {
+    retenir(texte: string, compte: number) {
+      note = { texte, compte };
+    },
+    suivre(compte: number) {
+      if (!note) return;
+      if (lire() !== note.texte) { note = null; return; }
+      if (compte === note.compte) return;
+      effacer();
+      note = null;
+    },
+  };
+}

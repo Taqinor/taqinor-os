@@ -177,7 +177,7 @@ import { createConsumption } from './roofPro11/consumption';
 import { createProdWindow } from './roofPro11/prodWindow';
 import { createMatrix } from './roofPro11/matrix';
 import { createLayoutEditor, resnapEnMasse } from './roofPro11/layoutEditor';
-import { modulesAnnoncesParLePlan, phrasePlanApplique } from './roofPro11/layoutResnap'; // R75 — le bandeau d'« Appliquer ce plan »
+import { creerBandeauDuPlan, modulesAnnoncesParLePlan, phrasePlanApplique } from './roofPro11/layoutResnap'; // R75 — le bandeau d'« Appliquer ce plan »
 import { pointsProches } from './roofPro11/snap'; // ACAL926
 // CALX3 — l'entrée du moteur de calepinage, composée depuis la scène vivante.
 import {
@@ -1684,7 +1684,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const scene3d = createScene3d(ctx, { map, lowEnd, shadowSize, setbacksOf }); // CALX101 — retrait d'acrotère réglé
   const customLayer = scene3d.customLayer;
   const disposeScene = scene3d.disposeScene;
-  const renderScene = scene3d.renderScene;
+  // R75 — le bandeau d'« Appliquer ce plan » s'efface dès qu'un rendu pose un AUTRE compte (jamais périmé).
+  const bandeauDuPlan = creerBandeauDuPlan(() => statusEl?.textContent ?? '', () => { if (statusEl) statusEl.textContent = ''; });
+  const renderScene: typeof scene3d.renderScene = (pack, grid, tiltDeg, family, maxCount, flush, occupiedSet) => {
+    scene3d.renderScene(pack, grid, tiltDeg, family, maxCount, flush, occupiedSet);
+    bandeauDuPlan.suivre(occupiedSet ? occupiedSet.size : Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))));
+  };
   const setPanelHighlight = scene3d.setPanelHighlight; // W88 — surlignage/pick des panneaux 3D
   const setPanelSelection = scene3d.setPanelSelection; // PV29 — surlignage d'une SÉLECTION 3D
   // CALX219 câblage — la couche électrique (CALX219/220/223) existait mais n'était JAMAIS
@@ -4098,7 +4103,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (layoutEditor.isFreeMode()) {
       ctx.pushWorkshopHistory?.();
       const pose = layoutEditor.hydrateLayout(centres, undefined, 'free');
-      if (pose) setStatus(phrasePlanApplique({ annonces, reposes: centres.length, emplacements: centres.length, positions: centres.length }, fmt));
+      if (pose) direPlanApplique(phrasePlanApplique({ annonces, reposes: centres.length, emplacements: centres.length, positions: centres.length }, fmt), centres.length);
       return pose;
     }
     layoutEditor.ensureLayoutState();
@@ -4113,8 +4118,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.renderCustomLayout();
     layoutEditor.renderLayoutPanel();
     // R75 — 16 annoncés sur une grille de 8 cellules ⇒ 8 reposés : c'est DIT, avec les deux comptes et la raison.
-    setStatus(phrasePlanApplique({ annonces, reposes: reposes.length, emplacements: st.cells.length, positions: centres.length }, fmt));
+    direPlanApplique(phrasePlanApplique({ annonces, reposes: reposes.length, emplacements: st.cells.length, positions: centres.length }, fmt), reposes.length);
     return true;
+  }
+  /** R75 — écrit le bandeau du plan appliqué ET retient le compte qu'il annonce : il s'effacera au premier rendu d'un autre compte. */
+  function direPlanApplique(texte: string, compte: number) {
+    setStatus(texte);
+    bandeauDuPlan.retenir(texte, compte);
   }
 
   // CALX3 — l'aimantation des positions libres (CAL81) : allumée par défaut, donc le
