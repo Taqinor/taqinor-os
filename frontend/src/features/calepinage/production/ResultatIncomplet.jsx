@@ -69,7 +69,20 @@ function Valeur({ etiquette, valeur, ton = null, aRenseigner = false }) {
 /* « Ce qui est déjà sûr » — 2 × 2 tuiles. Une tuile dont la donnée n'est pas servie dit « à renseigner » (ACAL1833,
    « Ombres proches ») ; « Raccordement » n'existe que si l'étape électrique est faite (jamais « Conforme » supposé).
    `avecNote` : la phrase sous les tuiles (état « pas encore simulé », qui n'a pas les deux blocs absents). */
-export function CeQuiEstSur({ data, parcours, avecNote = true }) {
+/* Les panneaux POSÉS qui ne sont dans AUCUNE chaîne : `posés − raccordés`, deux faits servis (`pose.total_modules` et les
+   lignes de `electrique.affectation` qui portent une chaîne). Rien sans table d'affectation servie (l'étape électrique pas
+   faite ne veut pas dire « tout est hors chaîne ») ; rien quand tous les panneaux sont raccordés. */
+function panneauxHorsChaine(data) {
+  const poses = data?.pose?.total_modules
+  const lignes = data?.electrique?.affectation
+  if (typeof poses !== 'number' || !Array.isArray(lignes) || lignes.length === 0) return null
+  const raccordes = lignes.filter((l) => l && l.chaine != null).length
+  const hors = poses - raccordes
+  return hors > 0 ? hors : null
+}
+
+export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = null }) {
+  const horsChaine = panneauxHorsChaine(data)
   const electrique = (parcours?.etapes || []).find((e) => e.cle === 'electrique')
   const ombres = (data?.cascade?.postes_lisibles?.postes || [])
     .find((p) => p.poste === 'ombres_proches' && p.statut === 'compte')
@@ -110,6 +123,19 @@ export function CeQuiEstSur({ data, parcours, avecNote = true }) {
           ? <Valeur etiquette="Ombres proches" valeur={<GrosChiffre valeur={ombres.perte_pct} decimals={1} unite="%" signe="− " />} />
           : <Valeur etiquette="Ombres proches" aRenseigner valeur={<span className="cal-resinc-a-renseigner">{ombresAMesurer ? 'à compter' : 'à renseigner'}</span>} />}
       </div>
+      {horsChaine !== null && (
+        <p className="cal-res-sourdine" data-testid="cal-sur-non-raccordes" role="status">
+          {horsChaine > 1
+            ? `${horsChaine} panneaux posés ne sont raccordés à aucune chaîne.`
+            : '1 panneau posé n’est raccordé à aucune chaîne.'}
+          {calepinageId !== null && (
+            <>
+              {' '}
+              <Link to={lienEtape(calepinageId, 'electrique')} className="cal-resinc-discret">Les raccorder dans l’étape Électrique</Link>
+            </>
+          )}
+        </p>
+      )}
       {avecNote && (
         <p className="cal-res-sourdine" data-testid="acal700-note">
           Les années basses (9 fois sur 10 au-dessus) et l'indice de performance s'affichent dès que le résultat est complet.
@@ -274,7 +300,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               {manquantes.map((nom, i) => <span key={`${nom}-${i}`} className="cal-resinc-manque">{nom}</span>)}
             </div>
           </section>
-          <CeQuiEstSur data={data} parcours={parcours} avecNote={false} />
+          <CeQuiEstSur data={data} parcours={parcours} avecNote={false} calepinageId={calepinageId} />
           <IndiceAbsent compte={compte} />
         </div>
         <div className="cal-resinc-colonne">

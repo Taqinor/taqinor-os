@@ -40,6 +40,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
+import { lienEtape } from './lienManque'
 import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
@@ -1091,6 +1092,49 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', '3 à renseigner ici.')
     // Le compte de la barre est celui du serveur (4 sur 21), le même que « 17 pertes non renseignées » (21 − 4).
     expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+  })
+
+  describe('ACAL-R60 O5 — « Ce qui est déjà sûr » dit les panneaux posés qui ne sont dans aucune chaîne', () => {
+    /* 16 panneaux posés, 12 dans une chaîne (la table SERVIE `electrique.affectation`) : 16 − 12 = 4, rien d'inventé. */
+    const avecPoses = (poses, raccordes) => {
+      const servi = incomplet()
+      servi.pose = { ...servi.pose, total_modules: poses }
+      servi.electrique = {
+        ...servi.electrique,
+        affectation: Array.from({ length: raccordes }, (_, i) => ({
+          module: `z1#${i + 1}`, pan: 'PAN-A', chaine: i < raccordes / 2 ? 1 : 2, onduleur: 1, mppt: 1, source: 'automatique',
+        })),
+      }
+      return servi
+    }
+
+    it('16 posés, 12 raccordés : « 4 panneaux posés ne sont raccordés à aucune chaîne », avec le geste vers l’étape Électrique', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 12) })
+      rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+      const sur = await screen.findByTestId('acal700-sur')
+      const alerte = await within(sur).findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('4 panneaux posés ne sont raccordés à aucune chaîne')
+      expect(within(alerte).getByRole('link')).toHaveAttribute('href', lienEtape(1, 'electrique'))
+    })
+
+    it('un seul panneau hors chaîne : phrase au singulier', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(13, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      const alerte = await screen.findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('1 panneau posé n’est raccordé à aucune chaîne')
+    })
+
+    it('tous raccordés, ou table d’affectation non servie : aucune phrase (jamais un nombre supposé)', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(12, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      cleanup()
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 0) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+    })
   })
 
   it('Raccordement « Conforme » seulement si l’étape électrique est faite', async () => {
