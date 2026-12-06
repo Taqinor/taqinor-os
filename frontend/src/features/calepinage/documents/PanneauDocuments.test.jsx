@@ -1008,6 +1008,49 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await waitFor(() => expect(calepinageApi.calepinages.sorties.mock.calls.length).toBeGreaterThan(avant))
   })
 
+  // ACAL942 — « Enregistrer le calepinage » : les cartes Schéma électrique et Rapport d'étude restaient sur l'inventaire
+  // d'avant la sauvegarde. Chaque enregistrement relit `documents/` ; la liste ne se vide ni pendant la relecture ni si elle échoue.
+  it('ACAL942 : un enregistrement relit `documents/` — la liste reste affichée pendant la relecture, puis la carte se met à jour', async () => {
+    servir()
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
+    await screen.findByTestId('cal-docs-liste')
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
+    const avant = calepinageApi.calepinages.documents.mock.calls.length
+    const apres = reponseContrat(APP, NOM, 'exemple')
+    apres.data.documents = apres.data.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: true, manque: [] } : d))
+    let servirApres
+    calepinageApi.calepinages.documents.mockImplementation(() => new Promise((resolve) => { servirApres = () => resolve(apres) }))
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.documents.mock.calls.length).toBeGreaterThan(avant))
+    // Pendant la relecture : les cinq cartes sont toujours là, sans écran d'attente.
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toBeTruthy()
+    servirApres()
+    await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF'))
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+  })
+
+  it('ACAL942 : la relecture après un enregistrement échoue — la liste reste affichée, sans bandeau d’erreur qui la remplace', async () => {
+    servir()
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
+    await screen.findByTestId('cal-docs-liste')
+    const avant = calepinageApi.calepinages.documents.mock.calls.length
+    calepinageApi.calepinages.documents.mockRejectedValue(new Error('500'))
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.documents.mock.calls.length).toBeGreaterThan(avant))
+    await new Promise((resolve) => { setTimeout(resolve, 20) })
+    expect(screen.queryByTestId('cal-doc-erreur')).toBeNull()
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+  })
+
   it('ACAL1726 : la colonne d’aperçu montre le document choisi ; un clic sur une carte le change, la note bleue est dans la colonne', async () => {
     servir()
     const utilisateur = userEvent.setup()

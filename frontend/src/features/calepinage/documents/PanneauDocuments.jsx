@@ -646,8 +646,8 @@ export function PanneauDocuments({
   const id = calepinageId ?? idRoute
 
   const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.documents(id, LECTURE_LENTE), id, OPTIONS_INVENTAIRE, // J6 : lecture lente
-  )
+    () => calepinageApi.calepinages.documents(id, LECTURE_LENTE), { id, enregistreLe }, OPTIONS_INVENTAIRE, // J6 : lecture lente
+  ) // ACAL942 — relu à chaque enregistrement : les cartes (Schéma, Rapport d'étude…) ne restent pas sur l'inventaire d'avant
 
   // ACAL228 — l'inventaire `sorties/` (distinct de `documents/`). Une erreur
   // de ce second inventaire n'abat jamais le panneau : la section manque.
@@ -974,8 +974,10 @@ export function PanneauDocuments({
     }
   }
 
-  if (loading) return <Spinner />
-  if (error) return <ErreurInventaire message={error} onReessayer={refetch} />
+  // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
+  // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
+  if (loading && !data) return <Spinner />
+  if (error && !data) return <ErreurInventaire message={error} onReessayer={refetch} />
 
   const documents = data?.documents || []
 
