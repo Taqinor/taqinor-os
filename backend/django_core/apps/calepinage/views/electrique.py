@@ -182,10 +182,11 @@ class ElectriqueActionsMixin:
         if corps.get('derogations') and not PeutApprouverCalepinage() \
                 .has_permission(request, self):
             # ACAL283 / D-ACAL-9 — toute dérogation électrique exige
-            # ``calepinage_approuver`` ; refus NOMMÉ, rien n'est écrit.
+            # ``calepinage_approuver`` ; refus NOMMÉ, rien n'est écrit. La
+            # phrase dit le droit en mots, jamais le nom de la permission.
             return Response(
                 {'derogations': "Passer outre une alerte électrique exige le "
-                                "droit « calepinage_approuver » : demandez à "
+                                "droit d’approuver un calepinage : demandez à "
                                 "un approbateur de poser la dérogation."},
                 status=status.HTTP_403_FORBIDDEN)
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma

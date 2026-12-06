@@ -23,13 +23,30 @@ HEURES_PAR_JOUR_MAX = 24
 POURCENT_MAX = 100
 
 
+#: Les libellés que l'écran donne aux champs du groupe
+#: (``PanneauBatterie.helpers.js``, ``LIBELLES_SIMPLES``) : la phrase du refus
+#: et le champ disent le même mot. Les CLÉS du corps de refus ne changent pas.
+LIBELLES = {
+    'puissance_kw': 'Puissance du groupe',
+    'soc_demarrage_pct': 'Seuil de démarrage du groupe',
+    'soc_arret_pct': 'Seuil d’arrêt du groupe',
+    'heures_max_par_jour': 'Heures de marche maximum par jour',
+}
+
+
 def _lire(groupe, cle, refuser, plage):
-    """La valeur NUMÉRIQUE de ``cle`` (jamais un booléen), ou un refus nommé."""
+    """La valeur NUMÉRIQUE de ``cle`` (jamais un booléen), ou un refus nommé.
+
+    Un champ vide se dit « à saisir » ; une valeur qui n'est pas un nombre
+    n'est jamais recopiée (ni ``None``, ni le nom d'une clé)."""
     brut = groupe.get(cle)
     valeur = None if isinstance(brut, bool) else _nombre(brut)
     if valeur is None:
-        refuser("« %s » : saisissez un nombre (%s) ; aucune valeur n'est "
-                "supposée (reçu : « %s »)." % (cle, plage, brut),
+        if brut is None or brut == '':
+            refuser("%s : à saisir (%s) ; aucune valeur n'est supposée."
+                    % (LIBELLES[cle], plage), 'hors_reseau.groupe.%s' % cle)
+        refuser("%s : saisissez un nombre (%s) ; la valeur reçue n'est pas "
+                "un nombre." % (LIBELLES[cle], plage),
                 'hors_reseau.groupe.%s' % cle)
     return valeur
 
@@ -37,46 +54,51 @@ def _lire(groupe, cle, refuser, plage):
 def valider_groupe(groupe, refuser):
     """``refuser(motif, champ)`` est appelée sur la première faute
     (``etat=True`` pour la règle entre deux champs) ; ``None`` et
-    ``{actif: false}`` sont acceptés (le groupe n'est alors pas utilisé)."""
+    ``{actif: false}`` sont acceptés (le groupe n'est alors pas utilisé).
+
+    Les phrases parlent comme l'écran (``LIBELLES``) ; le chemin du champ
+    (``champ``) reste la clé que l'écran lit pour les poser."""
     if groupe is None:
         return
     if not isinstance(groupe, dict):
-        refuser("« groupe » doit être un objet {actif, puissance_kw, "
-                "soc_demarrage_pct, soc_arret_pct, heures_max_par_jour} "
-                "ou null.", 'hors_reseau.groupe')
+        refuser("Le groupe d'appoint est mal déclaré : renseignez sa "
+                "puissance, ses seuils de démarrage et d'arrêt et ses heures "
+                "de marche maximum par jour.", 'hors_reseau.groupe')
     inconnues = sorted(set(groupe) - set(CLES_GROUPE))
     if inconnues:
-        refuser("Champ du groupe inconnu : « %s ». Champs admis : %s."
-                % (inconnues[0], ', '.join(CLES_GROUPE)),
+        refuser("Le groupe d'appoint n'a pas de champ de ce nom : seuls sa "
+                "présence, sa puissance, ses seuils de démarrage et d'arrêt "
+                "et ses heures de marche maximum par jour se déclarent.",
                 'hors_reseau.groupe.%s' % inconnues[0])
     if not isinstance(groupe.get('actif'), bool):
-        refuser("« actif » vaut vrai (groupe utilisé) ou faux.",
+        refuser("Dites s'il y a un groupe sur le site : oui ou non.",
                 'hors_reseau.groupe.actif')
     if not groupe['actif']:
         return
-    puissance = _lire(groupe, 'puissance_kw', refuser, 'kW, au-dessus de 0')
+    puissance = _lire(groupe, 'puissance_kw', refuser, 'en kW, au-dessus de 0')
     if puissance <= 0:
-        refuser("« puissance_kw » : strictement positive (reçu : « %s »)."
-                % puissance, 'hors_reseau.groupe.puissance_kw')
+        refuser("%s : saisissez un nombre positif, en kW."
+                % LIBELLES['puissance_kw'], 'hors_reseau.groupe.puissance_kw')
     demarrage = _lire(groupe, 'soc_demarrage_pct', refuser, '0 à 100 %')
     arret = _lire(groupe, 'soc_arret_pct', refuser, '0 à 100 %')
     for cle, valeur in (('soc_demarrage_pct', demarrage),
                         ('soc_arret_pct', arret)):
         if not 0 <= valeur <= POURCENT_MAX:
-            refuser("« %s » : un pourcentage de 0 à 100 (reçu : « %s »)."
-                    % (cle, valeur), 'hors_reseau.groupe.%s' % cle)
+            refuser("%s : saisissez un pourcentage de 0 à 100 %%."
+                    % LIBELLES[cle], 'hors_reseau.groupe.%s' % cle)
     if demarrage >= arret:
         # Règle ENTRE deux champs, chacun conforme au schéma publié : refus
         # d'état (409), jamais un 400 sur un corps conforme (api-fuzz #1573).
-        refuser("« soc_demarrage_pct » (%s %%) doit être strictement sous "
-                "« soc_arret_pct » (%s %%) : le groupe démarre batterie "
-                "basse et s'arrête batterie rechargée." % (demarrage, arret),
+        refuser("Le seuil de démarrage du groupe (%g %%) doit être "
+                "strictement sous le seuil d’arrêt du groupe (%g %%) : le "
+                "groupe démarre batterie basse et s'arrête batterie "
+                "rechargée." % (demarrage, arret),
                 'hors_reseau.groupe.soc_demarrage_pct', etat=True)
     heures = _lire(groupe, 'heures_max_par_jour', refuser, 'au-dessus de 0 '
                    "et jusqu'à 24 h")
     if not 0 < heures <= HEURES_PAR_JOUR_MAX:
-        refuser("« heures_max_par_jour » : au-dessus de 0 et jusqu'à 24 "
-                "(reçu : « %s »)." % heures,
+        refuser("%s : saisissez un nombre au-dessus de 0 et jusqu'à 24."
+                % LIBELLES['heures_max_par_jour'],
                 'hors_reseau.groupe.heures_max_par_jour')
 
 

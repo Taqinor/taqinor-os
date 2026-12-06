@@ -491,6 +491,71 @@ class SeuilsHorsReseauTest(SimpleTestCase):
                 self.assertIs(refus.exception.etat, etat)
 
 
+class RefusEnMotsHorsReseauTest(SimpleTestCase):
+    """Lot 22 (règle du fondateur du 06/12/2026) — quand l'ERP refuse une
+    saisie hors réseau, la phrase servie dit en clair ce qui ne va pas, avec le
+    LIBELLÉ de l'écran : jamais un nom de clé (``snake_case``), « None » ni
+    « null ». Les CLÉS du corps de refus (``champ``) ne changent pas : c'est
+    ce que l'écran lit pour poser la phrase sous le bon champ."""
+
+    #: (corps déclaré, chemin du champ refusé, mot de l'écran que la phrase porte).
+    CAS = (
+        ({'actif': True, 'groupe': {k: v for k, v in GROUPE.items() if k != 'soc_arret_pct'}},
+         'hors_reseau.groupe.soc_arret_pct', 'Seuil d’arrêt du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, soc_demarrage_pct=None)},
+         'hors_reseau.groupe.soc_demarrage_pct', 'Seuil de démarrage du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, heures_max_par_jour=None)},
+         'hors_reseau.groupe.heures_max_par_jour', 'Heures de marche maximum par jour'),
+        ({'actif': True, 'groupe': dict(GROUPE, puissance_kw='abc')},
+         'hors_reseau.groupe.puissance_kw', 'Puissance du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, puissance_kw=0)},
+         'hors_reseau.groupe.puissance_kw', 'Puissance du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, soc_arret_pct=101)},
+         'hors_reseau.groupe.soc_arret_pct', 'Seuil d’arrêt du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, soc_demarrage_pct=80)},
+         'hors_reseau.groupe.soc_demarrage_pct', 'seuil de démarrage du groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, heures_max_par_jour=25)},
+         'hors_reseau.groupe.heures_max_par_jour', 'Heures de marche maximum par jour'),
+        ({'actif': True, 'groupe': dict(GROUPE, actif='oui')},
+         'hors_reseau.groupe.actif', 'groupe'),
+        ({'actif': True, 'groupe': dict(GROUPE, carburant_litres=3)},
+         'hors_reseau.groupe.carburant_litres', 'groupe'),
+        ({'actif': True, 'groupe': 'gros'}, 'hors_reseau.groupe', 'groupe'),
+        ({'seuils': dict(SEUILS, veille_pct=None)},
+         'hors_reseau.seuils.veille_pct', 'Seuil de mise en veille'),
+        ({'seuils': {'veille_pct': 30, 'entretien_pct': 20}},
+         'hors_reseau.seuils.arret_pct', 'Seuil d’arrêt complet'),
+        ({'seuils': dict(SEUILS, entretien_pct=130)},
+         'hors_reseau.seuils.entretien_pct', 'Seuil de recharge d’entretien'),
+        ({'seuils': dict(SEUILS, veille_pct='abc')},
+         'hors_reseau.seuils.veille_pct', 'Seuil de mise en veille'),
+        ({'seuils': 'bas'}, 'hors_reseau.seuils', 'seuils'),
+        ({'seuils': dict(veille_pct=5, entretien_pct=8, arret_pct=10)},
+         'hors_reseau.seuils.veille_pct', 'seuil de veille'),
+        ({'champ_inconnu_x': 1}, 'hors_reseau.champ_inconnu_x', 'mode hors réseau'),
+        ('oui', 'hors_reseau', 'mode hors réseau'),
+        ({'actif': 'oui'}, 'hors_reseau.actif', 'hors réseau'),
+        ({'jours_autonomie': -1}, 'hors_reseau.jours_autonomie', 'Jours d’autonomie'),
+        ({'etat_initial_kwh': -1}, 'hors_reseau.etat_initial_kwh', 'Énergie de départ'),
+    )
+
+    def test_aucun_refus_ne_sert_un_nom_technique_ni_none_ni_null(self):
+        import re
+
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        for corps, champ, mot in self.CAS:
+            with self.subTest(champ=champ, corps=corps):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau(corps)
+                texte = str(refus.exception)
+                self.assertEqual(refus.exception.champ, champ)  # le contrat que l'écran lit
+                self.assertIn(mot, texte)
+                self.assertIsNone(re.search(r'[a-z]+_[a-z_]+|None|null', texte), texte)
+
+
 class BatterieDesigneeD_ACAL_157(SimpleTestCase):
     """D-ACAL-157 — désigner une batterie à l'étape Électrique : candidats, drapeau hybride décidé par le SERVEUR,
     refus d'un produit étranger / hors liste des batteries ; une entrée sans batterie intacte."""

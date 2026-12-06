@@ -212,7 +212,7 @@ def reechantillonner_pour_pvgis(profil):
         except (KeyError, TypeError, ValueError):
             raise EntreeInvalide(
                 f"Le point d'horizon n°{rang + 1} est illisible : il attend "
-                '« azimut_face_deg » et « hauteur_deg » en degrés.',
+                'un azimut et une hauteur, en degrés.',
                 champ=f'horizon[{rang}]')
         if azimut in releves:
             hauteur = max(hauteur, releves[azimut])
@@ -372,15 +372,16 @@ def _profil_saisi(points, *, note=''):
     for rang, point in enumerate(points):
         if not isinstance(point, dict):
             raise EntreeInvalide(
-                f"Le point d'horizon n°{rang + 1} doit être un objet "
-                f'(reçu : {type(point).__name__}).', champ=f'horizon[{rang}]')
+                f"Le point d'horizon n°{rang + 1} est illisible : il attend "
+                'un azimut et une hauteur, en degrés.',
+                champ=f'horizon[{rang}]')
         try:
             azimut = float(point.get('azimut_face_deg'))
             hauteur = float(point.get('hauteur_deg'))
         except (TypeError, ValueError):
             raise EntreeInvalide(
                 f"Le point d'horizon n°{rang + 1} est illisible : il attend "
-                '« azimut_face_deg » et « hauteur_deg » en degrés.',
+                'un azimut et une hauteur, en degrés.',
                 champ=f'horizon[{rang}]')
         if not 0.0 <= azimut < 360.0:
             raise EntreeInvalide(
