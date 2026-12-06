@@ -24,7 +24,7 @@ import re
 
 from django.test import SimpleTestCase
 
-from apps.ventes.quote_engine.residential import renderer, render
+from apps.ventes.quote_engine.residential import renderer, render, theme
 from apps.ventes.tests import _moteur_fixtures as F
 
 
@@ -119,7 +119,7 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertIn("8 ans</b> — Onduleur", html)
 
     @staticmethod
-    def _mono_avec_batterie(**drapeaux):
+    def _mono_donnees(**drapeaux):
         """Lot 22 (défaut QF6) — devis à deux options (onduleur réseau 10 ans,
         hybride 5 ans) rétréci par le builder à la seule option « avec
         batterie » : ``sans_items`` garde le panier non imprimé."""
@@ -132,18 +132,36 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         base["avec_items"] = [pan, ond_h, bat, _TABLEAU, _STRUCT, _INSTALL]
         base.update(scenario="Avec batterie", deux_options=False,
                     sans_ok=False, avec_ok=True, **drapeaux)
-        return render.build_html(renderer._augment(base))
+        return base
+
+    def _mono_avec_batterie(self, **drapeaux):
+        return render.build_html(renderer._augment(self._mono_donnees(**drapeaux)))
 
     def test_document_mono_lit_la_garantie_de_l_onduleur_rendu(self):
         # Lot 22 : jamais l'onduleur de l'option que le document n'imprime pas.
-        html = self._mono_avec_batterie()
+        html = self._mono_avec_batterie(**{theme.CLE_OPTION_RENDUE: True})
         self.assertIn("5 ans</b> — Onduleur", html)
         self.assertNotIn("10 ans</b> — Onduleur", html)
 
+    def test_niveaux_1_et_2_mono_lisent_l_onduleur_rendu(self):
+        # Lot 22 : aux règles d'origine (niveau 1) et d'avant le 27/10 (niveau
+        # 2), la bande lisait le PREMIER onduleur de l'union (« sans »).
+        for niveau in ("regles_calcul_origine", "regles_avant_2710"):
+            with self.subTest(niveau=niveau):
+                html = self._mono_avec_batterie(**{niveau: True, theme.CLE_OPTION_RENDUE: True})
+                self.assertIn("5 ans</b> — Onduleur", html)
+                self.assertNotIn("10 ans</b> — Onduleur", html)
+                self.assertIn("10 ans</b> — Onduleur", self._mono_avec_batterie(**{niveau: True}))
+
     def test_document_mono_signe_avant_le_retrait_garde_son_rendu(self):
-        # D-ACAL-194 : signé électroniquement avant le retrait, l'union lue.
-        html = self._mono_avec_batterie(garantie_onduleur_union=True)
-        self.assertNotIn("— Onduleur", html)
+        # D-ACAL-194 : signé électroniquement avant le retrait, aucun drapeau
+        # (empreinte inchangée) et l'union lue ; sinon le drapeau OUVERT.
+        base = self._mono_donnees()
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, True), {})
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False),
+                         {theme.CLE_OPTION_RENDUE: True})
+        self.assertEqual(theme.drapeau_garanties_option_rendue(dict(base, deux_options=True), False), {})
+        self.assertNotIn("— Onduleur", self._mono_avec_batterie())
 
     def test_panneau_sans_aucune_donnee_omet_carte_et_entree_performance(self):
         base = F.donnees_residentiel()

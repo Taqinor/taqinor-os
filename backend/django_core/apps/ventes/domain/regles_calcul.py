@@ -329,6 +329,18 @@ def _signe_electroniquement_avant_retrait(devis, retrait=RETRAIT_COUPURES_LE) ->
     return signe_le < retrait
 
 
+def signe_avant_retrait_reel(devis) -> bool:
+    """Lot 22 (fondateur 06/12/2026, réponses 1 et 2) — ce devis ACCEPTÉ
+    porte-t-il une signature électronique posée avant l'instant RÉEL du retrait
+    (:func:`instant_retrait_coupures_schema`) ? Il garde alors ce qu'il a signé
+    (D-ACAL-194) : lu par le moteur PDF pour ses drapeaux de rendu du lot 22.
+    Seul un devis accepté est lu (la signature électronique accepte le devis,
+    ``cycle_vie.accept_devis``) : aucun autre devis ne paie de requête."""
+    if getattr(devis, 'statut', None) != 'accepte':
+        return False
+    return _signe_electroniquement_avant_retrait(devis, instant_retrait_coupures_schema)
+
+
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:
     """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
     rendu d'aujourd'hui, envoyé compris ; seul un devis que l'ancienne règle

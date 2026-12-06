@@ -711,6 +711,27 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                     self.assertTrue(predicat(None))
                 lecture.assert_not_called()
 
+    def test_signe_avant_retrait_reel_predicat_public_du_moteur_pdf(self):
+        """Lot 22 — le prédicat PUBLIC que lit le moteur PDF (critique 0612,
+        n° 10 : plus d'import du nom privé) : devis accepté signé avant l'instant
+        réel, ou instant pas encore posé ; jamais un devis non accepté."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as rc
+        instant = datetime.datetime(2026, 12, 7, 10, 0, tzinfo=datetime.timezone.utc)
+        lu = 'apps.ventes.selectors_deploiement.instant_retrait_coupures'
+
+        def devis(statut, quand):
+            return SimpleNamespace(statut=statut, signature=SimpleNamespace(signed_at=quand))
+        with mock.patch(lu, return_value=instant):
+            self.assertTrue(rc.signe_avant_retrait_reel(devis('accepte', instant - datetime.timedelta(seconds=1))))
+            self.assertFalse(rc.signe_avant_retrait_reel(devis('accepte', instant)))
+            self.assertFalse(rc.signe_avant_retrait_reel(SimpleNamespace(statut='accepte', signature=None)))
+        with mock.patch(lu, return_value=None):
+            self.assertTrue(rc.signe_avant_retrait_reel(devis('accepte', instant)))
+        with mock.patch(lu, side_effect=AssertionError('instant lu pour un devis non accepté')):
+            self.assertFalse(rc.signe_avant_retrait_reel(devis('envoye', instant)))
+
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):
         from apps.ventes.domain.regles_calcul import (
             drapeaux_nouveaux_rendus, drapeaux_schema_electrique)
