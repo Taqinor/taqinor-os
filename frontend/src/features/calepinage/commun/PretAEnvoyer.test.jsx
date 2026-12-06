@@ -172,6 +172,50 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler')
   })
 
+  // Lot 22 (R81) — première ouverture, la liste « Prêt à envoyer ? » pas encore lue : le rail disait « fait » (parcours)
+  // puis « 2 à régler » quand la lecture arrivait, sans aucune écriture. Tant que la lecture n'est pas arrivée il ne
+  // dit NI « fait » NI « à régler » ; il lit lui-même la liste complète (une carte n'est pas toujours montée).
+  it('lot 22 R81 — le rail ne dit « fait » qu’une fois la liste lue : état neutre, puis le même état que la liste', async () => {
+    let servir
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => new Promise((r) => { servir = r }))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={301} etapeActive="documents" onChoisir={() => {}}
+          etats={{ toit: 'fait', panneaux: 'fait' }} manque={[{ etape: 'toit' }, { etape: 'toit' }, { etape: 'toit' }]} />
+      </MemoryRouter>,
+    )
+    const toit = screen.getByTestId('cal-etape-toit')
+    const panneaux = screen.getByTestId('cal-etape-panneaux')
+    // Lecture en cours : ni « fait », ni « à régler », sur aucune étape.
+    expect(toit.dataset.etat).toBe('')
+    expect(panneaux.dataset.etat).toBe('')
+    expect(toit).not.toHaveTextContent('à régler')
+    expect(screen.queryByTestId('cal-etape-toit-etat')).toBeNull()
+    expect(screen.getByTestId('cal-rail-etapes')).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      servir(servi([ligne(modeleARegler, 'pentes_confirmees'), ligne(modeleARegler, 'obstacle_hors_pan'),
+        ligne(modeleOk, 'kwc_coherent')]))
+    })
+    // La liste est lue : « 2 à régler » sur Toit (jamais « fait »), « fait » sur Panneaux, une fois, sans repasser par autre chose.
+    await waitFor(() => expect(toit).toHaveTextContent('2 à régler'))
+    expect(toit.dataset.etat).toBe('en_cours')
+    expect(panneaux.dataset.etat).toBe('fait')
+    expect(screen.getByTestId('cal-rail-etapes')).not.toHaveAttribute('aria-busy')
+  })
+
+  it('lot 22 R81 — liste illisible : le rail retombe sur le parcours servi, sans rester neutre', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockRejectedValue(new Error('réseau'))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={302} etapeActive="documents" onChoisir={() => {}}
+          etats={{ toit: 'fait' }} manque={[]} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('')
+    await waitFor(() => expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('fait'))
+  })
+
   // R42 — à l'étape Électrique seule l'étape Électrique était lue (`filtre`) : le rail disait Panneaux « fait » (parcours)
   // puis « 1 à régler » à Documents (lecture complète). UNE liste : le rail relit UNE FOIS la liste complète quand
   // la lecture publiée ne couvre qu'une étape, et tout le rail parle de la même liste.
