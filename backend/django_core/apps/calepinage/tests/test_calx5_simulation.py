@@ -1607,6 +1607,96 @@ class SimulationParLeMoteurTest(TestCase):
         # Porteur = le lead du calepinage (la pose regroupée garde son calepinage dans le marqueur).
         self.assertEqual(relance_du_moteur.call_args.kwargs['kwargs']['lead_id'], self.calepinage.lead_id)
 
+    # ACAL1501 (O-7) — « Simulation en cours » sur le chemin du moteur. Avant la
+    # correction, ``_lancer`` (``simulation_auto.py``, branche ``par_le_moteur``) émettait
+    # ``pose_enregistree`` sans ranger le marqueur : ``etat_simulation_automatique`` servait
+    # ``en_cours: false`` pendant tout le calcul — chaque test ci-dessous est rouge sur ce
+    # code dès sa première affirmation « en cours ».
+
+    def _poser_au_niveau_15(self):
+        """La pose enregistrée au niveau 15, la tâche du moteur interceptée : ``(relance,
+        empreinte)`` — l'appel ``apply_async`` (kwargs de la tâche, jeton compris) et
+        l'empreinte de simulation du document enregistré."""
+        from django.core.cache import cache
+
+        from apps.calepinage.services.simulation import construire_contexte
+        from apps.ventes import tasks as taches_ventes
+
+        from .acal_livrables_helpers import patch_materiel
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
+                                                 'apply_async') as relance:
+            self._enregistrer(LAYOUT)
+            self.calepinage.refresh_from_db()
+            with patch_materiel():
+                empreinte = construire_contexte(self.calepinage)[1]['hash_entree']
+        relance.assert_called_once()
+        return relance.call_args.kwargs['kwargs'], empreinte
+
+    def _etat(self, empreinte):
+        from apps.calepinage.services.simulation_auto import etat_simulation_automatique
+
+        with self._niveau(15):
+            return etat_simulation_automatique(self.calepinage, empreinte)
+
+    def _jouer_la_tache_du_moteur(self, kwargs, **relancer):
+        """Ce que ferait le worker : LA tâche mise en file, son ``relancer`` simulé."""
+        from apps.ventes.tasks import task_relancer_conception
+
+        with self._niveau(15), mock.patch('apps.ventes.conception.service.relancer', **relancer):
+            task_relancer_conception(**kwargs)
+
+    def test_acal1501_niveau_15_la_pose_envoyee_au_moteur_est_dite_en_cours(self):
+        from core import cache as cache_tenant
+
+        tache, empreinte = self._poser_au_niveau_15()
+        etat = self._etat(empreinte)
+        echantillon = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                                  / 'calepinage_resultat.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(etat), sorted(echantillon['acal1987_simulation_automatique']))
+        self.assertTrue(etat['en_cours'])  # code d'avant : aucun marqueur ⇒ False
+        # Aucun BackgroundJob sur ce chemin : rien que l'écran puisse suivre par
+        # ``moteur/resultat/<int:job_id>/`` ; l'identité du travail est rangée (son jeton).
+        self.assertIsNone(etat['job_id'])
+        self.assertEqual(self._jobs().count(), 0)
+        marqueur = cache_tenant.get(self.societe.pk, 'calepinage:simulation_auto:%s' % self.calepinage.pk)
+        self.assertEqual((marqueur['hash_entree'], marqueur['jeton_moteur']), (empreinte, tache['jeton']))
+        self.assertTrue(tache['jeton'])
+
+    def test_acal1501_travail_du_moteur_fini_n_est_plus_en_cours(self):
+        tache, empreinte = self._poser_au_niveau_15()
+        self.assertTrue(self._etat(empreinte)['en_cours'])
+        self._jouer_la_tache_du_moteur(tache, return_value=mock.Mock(ecrite=True))
+        self.assertFalse(self._etat(empreinte)['en_cours'])  # mutant « jeton jamais relu » : rouge
+
+    def test_acal1501_travail_du_moteur_echoue_n_est_plus_en_cours(self):
+        tache, empreinte = self._poser_au_niveau_15()
+        self.assertTrue(self._etat(empreinte)['en_cours'])
+        with self.assertLogs('apps.ventes.conception.receivers', level='ERROR'):
+            self._jouer_la_tache_du_moteur(tache, side_effect=RuntimeError('moteur en panne'))
+        self.assertFalse(self._etat(empreinte)['en_cours'])  # jamais « en cours » pour toujours
+
+    def test_acal1501_empreinte_changee_n_est_pas_en_cours_pour_le_nouveau_document(self):
+        import copy
+
+        from apps.calepinage.services.simulation import construire_contexte
+
+        from .acal_livrables_helpers import patch_materiel
+
+        _tache, empreinte = self._poser_au_niveau_15()
+        self.assertTrue(self._etat(empreinte)['en_cours'])
+        autre = copy.deepcopy(LAYOUT)
+        autre['zones'][0]['geometry']['count'] += 2
+        self.calepinage.roof_layout = autre  # le document a changé depuis l'envoi
+        self.calepinage.save()
+        with self._niveau(15), patch_materiel():
+            nouvelle = construire_contexte(self.calepinage)[1]['hash_entree']
+        self.assertNotEqual(nouvelle, empreinte)
+        self.assertFalse(self._etat(nouvelle)['en_cours'])  # mutant « empreinte non comparée » : rouge
+        self.assertTrue(self._etat(empreinte)['en_cours'])  # la relance, elle, vit toujours
+
     def test_niveau_15_le_bouton_relance_le_moteur_force(self):
         from unittest import mock
 

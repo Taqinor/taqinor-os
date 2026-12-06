@@ -111,7 +111,10 @@ def etat_simulation_automatique(calepinage, empreinte):
     clic, ou « Il manque … » quand la dernière pose enregistrée était
     incomplète. ``manquants`` n'est servi que s'il décrit ENCORE ce dossier
     (même empreinte de simulation ``empreinte``) : une saisie faite depuis
-    l'efface. Lecture pure (un cache, au plus une requête) ; ne lève jamais."""
+    l'efface. ACAL1501 (O-7) — au niveau 15, ``en_cours`` est aussi vrai tant
+    que la relance du moteur rangée pour CETTE empreinte est en file ou en
+    cours (``job_id`` reste ``None`` : aucun ``BackgroundJob`` sur ce chemin).
+    Lecture pure (deux caches, au plus une requête) ; ne lève jamais."""
     rendu = {'en_cours': False, 'job_id': None, 'manquants': []}
     if (calepinage is None or not getattr(calepinage, 'pk', None)
             or getattr(calepinage, 'company_id', None) is None):
@@ -122,6 +125,8 @@ def etat_simulation_automatique(calepinage, empreinte):
         job_id = simulation_automatique_en_cours(calepinage)
         marqueur = cache_tenant.get(calepinage.company_id,
                                     _cle_marqueur(calepinage))
+        en_cours = job_id is not None or _travail_du_moteur_en_cours(
+            calepinage, marqueur, empreinte)
     except Exception:  # noqa: BLE001 — une lecture d'état ne fait jamais tomber GET resultat/ (D-ENF22-BLE001)
         logger.exception('ACAL1987 : état de la simulation automatique '
                          'illisible (calepinage %s)', calepinage.pk)
@@ -131,7 +136,7 @@ def etat_simulation_automatique(calepinage, empreinte):
             and marqueur.get('etat') == ETAT_INCOMPLETE
             and marqueur.get('hash_entree') == empreinte):
         manquants = list(marqueur.get('manquants') or [])
-    return dict(rendu, en_cours=job_id is not None, job_id=job_id,
+    return dict(rendu, en_cours=en_cours, job_id=job_id,
                 manquants=manquants)
 
 
@@ -200,9 +205,14 @@ def _lancer(calepinage, user, rendu):
         # ACAL2019 — niveau 15 : la pose enregistrée part par la FILE DU MOTEUR
         # (ADEV139, dédupliquée par porteur), qui simule la pose (ADEV149) ; jamais la
         # tâche directe.
+        from django.db import transaction
+
         from .layout import _emettre_pose_enregistree
 
         _emettre_pose_enregistree(calepinage, getattr(calepinage, 'layout_hash', '') or '')
+        # ACAL1501 (O-7) — le travail du moteur est rangé comme celui du chemin direct :
+        # APRÈS l'émission (enregistrée avant, donc jouée avant), son jeton et l'empreinte.
+        transaction.on_commit(lambda: _ranger_le_travail_du_moteur(calepinage, empreinte))
         return dict(rendu, etat=ETAT_LANCEE)
 
     marqueur = cache_tenant.get(calepinage.company_id, cle)
@@ -229,6 +239,39 @@ def _lancer(calepinage, user, rendu):
                      {'hash_entree': empreinte, 'job_id': job.pk},
                      timeout=DUREE_MARQUEUR_S)
     return dict(rendu, etat=ETAT_LANCEE, job_id=job.pk)
+
+
+def _ranger_le_travail_du_moteur(calepinage, empreinte):
+    """ACAL1501 (O-7) — le marqueur du chemin du moteur : ``{hash_entree, job_id: None,
+    jeton_moteur}``. Pas de ``BackgroundJob`` sur ce chemin (file ADEV139) : l'identité du
+    travail est le jeton de la relance du porteur, lu juste après sa mise en file. ``job_id``
+    reste ``None`` : l'écran ne suit par ``moteur/resultat/<job_id>/`` qu'un ``BackgroundJob``.
+    Ne lève jamais (callback de fin de transaction)."""
+    from core import cache as cache_tenant
+
+    from .layout import jeton_de_la_relance_du_moteur
+
+    try:
+        cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
+                         {'hash_entree': empreinte, 'job_id': None,
+                          'jeton_moteur': jeton_de_la_relance_du_moteur(calepinage)},
+                         timeout=DUREE_MARQUEUR_S)
+    except Exception:  # noqa: BLE001 — l'enregistrement est fait ; l'état dit seulement « pas en cours » (D-ENF22-BLE001)
+        logger.exception('ACAL1501 : travail du moteur non rangé (calepinage %s)',
+                         calepinage.pk)
+
+
+def _travail_du_moteur_en_cours(calepinage, marqueur, empreinte):
+    """Vrai tant que LA relance du moteur rangée (``jeton_moteur``) pour CETTE empreinte est
+    en file ou en cours. Finie (réussie ou en échec) : son marqueur de ventes est retiré
+    (``receivers._liberer``) ; perdue : il expire (``receivers.DUREE_MARQUEUR_S``). Une
+    relance lancée pour une ANCIENNE empreinte ne compte pas pour le document servi."""
+    if not (isinstance(marqueur, dict) and marqueur.get('jeton_moteur') and empreinte
+            and marqueur.get('hash_entree') == empreinte):
+        return False
+    from .layout import jeton_de_la_relance_du_moteur
+
+    return jeton_de_la_relance_du_moteur(calepinage) == marqueur['jeton_moteur']
 
 
 def par_le_moteur(calepinage):

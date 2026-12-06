@@ -140,6 +140,26 @@ def relance_en_file(company_id, *, lead_id=None, calepinage_id=None):
         return False
 
 
+def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
+    """ACAL1501 (O-7) — le ``jeton`` de LA relance en file ou en cours pour ce porteur, ``None``
+    sinon (lecture, ne lève jamais). Le marqueur part à la fin de la tâche, réussie OU en échec
+    (``executer_relance`` → ``_liberer``), et expire seul ``DUREE_MARQUEUR_S`` après sa dernière
+    écriture (tâche perdue) : un jeton lu ici n'est jamais celui d'une tâche finie."""
+    from django.core.cache import cache
+
+    if not company_id or not (lead_id or calepinage_id):
+        return None
+    try:
+        marqueur = cache.get(_cle(company_id, cle_marqueur(lead_id, calepinage_id)))
+    except Exception:  # noqa: BLE001 — cache indisponible : rien en file (D-ENF22-BLE001)
+        logger.warning('ACAL1501 : marqueur de relance illisible (lead #%s, calepinage #%s)',
+                       lead_id, calepinage_id, exc_info=True)
+        return None
+    if isinstance(marqueur, dict) and marqueur.get('etat') in (EN_FILE, EN_COURS):
+        return marqueur.get('jeton') or None
+    return None
+
+
 def oublier_relance(company_id, *, lead_id=None, calepinage_id=None):
     """Relecture E3 B1 — le marqueur du porteur retiré (lead effacé) : une
     tâche déjà en file ne le retrouve plus, ses champs regroupés (valeurs
