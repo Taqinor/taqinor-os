@@ -58,7 +58,7 @@ from ..permissions import PeutVoirCalepinage
 from ..serializers import REPONSE_REFUS_ETAT
 from ..services.export_csv import (
     COLONNES_HORAIRE, EXPORTS, ExportImpossible, document_exportable,
-    encoder_pour_tableur,
+    encoder_pour_tableur, quoi_du_fichier,
 )
 # Renommé à l'import : le service ``export_csv`` et l'action HTTP vivent dans
 # le même espace de noms, ils ne peuvent pas porter le même nom ici.
@@ -132,9 +132,9 @@ def export_csv_simulation(self, request, pk=None):
     colonnes = ([nom.strip() for nom in colonnes_brutes.split(',')
                 if nom.strip()] if colonnes_brutes else None)
     pas = (request.query_params.get('pas') or 'horaire').strip().lower()
+    document = document_exportable(calepinage)
     try:
-        texte = construire_csv(document_exportable(calepinage),
-                               quoi=quoi, colonnes=colonnes, pas=pas)
+        texte = construire_csv(document, quoi=quoi, colonnes=colonnes, pas=pas)
     except ExportImpossible as erreur:
         # 409 : l'ÉTAT du calepinage ne permet pas l'export (pas de série,
         # simulation périmée, pas de 15 min produit) ; 400 : entrée inconnue.
@@ -152,7 +152,8 @@ def export_csv_simulation(self, request, pk=None):
 
     return reponse_de_fichier(
         encoder_pour_tableur(texte), mime='text/csv; charset=utf-8',
-        nom_fichier=nom_de_fichier(calepinage, 'csv', quoi=quoi))
+        nom_fichier=nom_de_fichier(
+            calepinage, 'csv', quoi=quoi_du_fichier(document, quoi, pas)))
 
 
 # Rattachement au viewset PIVOT — voir la docstring du module. CALX7 :
