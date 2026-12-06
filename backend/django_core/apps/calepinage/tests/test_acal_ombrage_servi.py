@@ -400,7 +400,8 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
 
         table = next(ligne['valeur'] for ligne in charger_profil()['valeurs']
                      if ligne['cle'] == 'thermique_par_pose')
-        for flush, ligne in ((True, 'dos_isole'), (False, 'pose_libre')):
+        for flush, ligne, dite in ((True, 'dos_isole', 'Dos isolé'),
+                                   (False, 'pose_libre', 'Pose libre')):
             with self.subTest(flush=flush):
                 layout = copy.deepcopy(LAYOUT)
                 layout['zones'][0]['geometry']['flush'] = flush
@@ -416,4 +417,6 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
                     table[ligne]['uc_w_m2k'])
                 self.assertIn('par défaut — à confirmer',
                               etape['entree']['mention'])
-                self.assertIn(ligne, etape['entree']['mention'])
+                # Lot 22 (reprise R69) — la ligne est DITE comme à l'écran
+                # des réglages, pas par sa clé.
+                self.assertIn(f'ligne « {dite} »', etape['entree']['mention'])
