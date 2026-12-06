@@ -29,10 +29,14 @@ function Segmente({ id, libelle, choix, valeur, onChange, disabled, erreur, apre
   return (
     <div>
       <p id={`${id}-libelle`} className="text-sm font-medium">{libelle}</p>
-      <div id={id} role="group" aria-labelledby={`${id}-libelle`} className="mt-1 flex flex-wrap items-center gap-2">
+      {/* T16 (K8 paire 5) — au-delà de 4 choix : grille de 3 colonnes, chaque choix reste à un toucher. */}
+      <div
+        id={id} role="group" aria-labelledby={`${id}-libelle`}
+        className={choix.length > 4 ? 'mt-1 grid grid-cols-3 gap-2' : 'mt-1 flex flex-wrap items-center gap-2'}
+      >
         {choix.map(([v, texte]) => (
           <Button
-            key={String(v)} type="button" className="min-h-12 min-w-16" variant={valeur === v ? 'default' : 'outline'}
+            key={String(v)} type="button" className="min-h-12 min-w-16 px-2" variant={valeur === v ? 'default' : 'outline'}
             aria-pressed={valeur === v} disabled={disabled} onClick={() => onChange(v)}
           >
             {texte}
@@ -83,7 +87,8 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur, coupeur 
       />
     )
   }
-  if (champ.type === 'select' && segmente && champ.options.length <= 4) {
+  // T16 (K8 paire 5) — jusqu'à 8 choix (orientation, type de couverture) : des boutons, plus de liste à dérouler.
+  if (champ.type === 'select' && segmente && champ.options.length <= 8) {
     return (
       <Segmente id={id} libelle={champ.label} choix={champ.options.map((o) => [o.value, o.label])}
         valeur={valeur} onChange={onChange} disabled={disabled} erreur={erreur} />
@@ -123,11 +128,12 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur, coupeur 
       <Label htmlFor={id}>
         {base}{uniteDansNom && <span className="sr-only"> {finUnite}</span>}
       </Label>
-      <div className="flex items-center gap-2">
+      {/* T16 (K8 paire 5) — l'unité est COLLÉE au champ (même cadre), plus posée à l'écart. */}
+      <div className="flex items-stretch">
         <Input
           id={id}
           type={nombre ? 'number' : champ.type === 'date' ? 'date' : 'text'}
-          className={nombre ? 'min-h-12' : undefined}
+          className={nombre ? (unite ? 'min-h-12 rounded-r-none' : 'min-h-12') : undefined}
           step={nombre ? 'any' : undefined}
           inputMode={nombre ? 'decimal' : undefined}
           value={valeur}
@@ -135,7 +141,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur, coupeur 
           aria-invalid={erreur ? 'true' : undefined}
           onChange={(e) => onChange(e.target.value)}
         />
-        {unite && <span aria-hidden="true" className="min-w-8 shrink-0 text-sm font-medium">{unite}</span>}
+        {unite && (
+          <span aria-hidden="true" className="flex min-w-12 shrink-0 items-center justify-center rounded-r-md border border-l-0 border-input bg-muted px-2 text-sm font-medium">
+            {unite}
+          </span>
+        )}
       </div>
       {champ.conversion && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
         <p className="mt-1 text-xs text-muted-foreground">
@@ -613,6 +623,12 @@ export default function VisiteMesuresForm({
       {garde && <GardeSortie />}
       <form noValidate onSubmit={submit} onBlur={surSortieChamp} className="space-y-3">
         <p className="text-sm font-medium">Mesures — {libelle}</p>
+        {/* T16 (K8 paire 5) — dit que rien n'attend le bouton du bas (AVIS327 enregistre à la sortie du champ). */}
+        {!lectureSeule && (
+          <p className="text-xs text-muted-foreground" data-testid="mesures-auto">
+            Chaque réponse s’enregistre quand vous quittez le champ.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {blocs.map((b, k) => (b.section ? (
             <div key={b.section} className="space-y-2 border-t border-border pt-2 sm:col-span-2">
