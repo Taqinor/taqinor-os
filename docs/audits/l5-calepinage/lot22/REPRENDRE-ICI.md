@@ -316,3 +316,11 @@ les siens : `python scripts/plan_claims.py claim app:calepinage file:docs/plans/
 ACAL515 (pivot du site : seule une pose faite à la main bloque le pivot — recommandé), ACAL1523 (« multiple de 20 »), ACAL1540 (formulation),
 ACAL579 (portée 2,4 ou 2,7 m), ACAL1410 (clé de géocodage absente de la pile), et la liste « Attend une réponse du fondateur » de
 `lot22/missions-R84-suite.md` + `lot22/questions-ouvertes-lot22.md`.
+
+### Ajout après l'arrêt (06/12) — critique de `lot23/fiche-devis` RENDUE
+`critique-lot23-fiche-devis.md` : `A REPRENDRE: AUCUN` → la branche `lot23/fiche-devis` (`7df26cced`, `ebb808bc1`) est PRÊTE À PLIER sur `dev-lot24`
+(remplace la ligne « critique lancée, non rendue » du tableau ci-dessus). Non couvert par la critique : ni vitest ni navigateur relancés.
+Question à ajouter pour Reda (D-ACAL-247) : la « fiche du devis » ouverte par « Voir le devis » est la liste des devis avec l'aperçu PDF de ce
+devis par-dessus (il n'existe aucun écran de détail d'un devis) ; aperçu fermé, on est sur la liste. Recommandé : garder ainsi ; autre choix :
+construire un vrai écran de détail. Points facultatifs notés dans la critique : jour de 5 à 10 cm entre deux pans compté dans la cote d'ensemble ;
+cotes vues du dessus sans le dire ; toit sans aucun pan rectangulaire = rien d'affiché.
