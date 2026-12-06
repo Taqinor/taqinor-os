@@ -138,7 +138,7 @@ describe('MaJourneePage — VTA9/VTA12', () => {
   })
 
   it('erreur de chargement : message explicite, jamais une journée vide silencieuse', async () => {
-    localStorage.clear() // aucune copie de la journée gardée sur l'appareil
+    localStorage.clear()
     getMaJournee.mockRejectedValue(new Error('boom'))
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/journée impossible/i)

@@ -1,0 +1,91 @@
+{
+  "sha": "2b4256639ea4a96304689cd75aad591890f9ee3e",
+  "date": "2026-12-06",
+  "groupe": "AVIS",
+  "verdict": "PASS",
+  "couvre": [
+    "AVIS1",
+    "AVIS2",
+    "AVIS3",
+    "AVIS4",
+    "AVIS10",
+    "AVIS11",
+    "AVIS14",
+    "AVIS15",
+    "AVIS16",
+    "AVIS18",
+    "AVIS19",
+    "AVIS20",
+    "AVIS21",
+    "AVIS22",
+    "AVIS23",
+    "AVIS25",
+    "AVIS32",
+    "AVIS33"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "P1.1",
+      "taches": [
+        "AVIS1",
+        "AVIS2",
+        "AVIS3",
+        "AVIS4",
+        "AVIS10",
+        "AVIS11",
+        "AVIS14",
+        "AVIS15",
+        "AVIS16",
+        "AVIS18",
+        "AVIS19",
+        "AVIS22",
+        "AVIS23",
+        "AVIS25",
+        "AVIS33"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-06/ACCEPTATION-AVIS-P1.1.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "P2.1",
+      "taches": [
+        "AVIS20",
+        "AVIS21",
+        "AVIS32"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-06/ACCEPTATION-AVIS-P2.1.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    }
+  ]
+}

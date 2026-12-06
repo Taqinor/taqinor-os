@@ -658,7 +658,9 @@ def dispatch_appointment_reminder(appointment) -> bool:
         try:
             from apps.visites.services import visite_en_attente
             visite = visite_en_attente(lead)
-        except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        except Exception as exc:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+            _appt_logger.warning(
+                'QJ20: visite du RDV #%d illisible : %s', appointment.pk, exc)
             visite = None
         technicien = getattr(visite, 'commercial', None)
         if (technicien is not None and technicien.is_active

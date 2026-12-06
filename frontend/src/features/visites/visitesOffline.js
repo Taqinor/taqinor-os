@@ -562,10 +562,10 @@ export async function garderVisitesDeLaJournee(visites, { max = 12 } = {}) {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('taqinor:auth-logout', () => {
-    try {
-      for (const cle of Object.keys(window.localStorage)) {
-        if (cle.startsWith(PREFIXE_CACHE)) safeRemove(cle)
-      }
-    } catch { /* stockage indisponible : rien à vider */ }
+    let cles = []
+    try { cles = Object.keys(window.localStorage) } catch { return }
+    for (const cle of cles) {
+      if (cle.startsWith(PREFIXE_CACHE)) safeRemove(cle)
+    }
   })
 }
