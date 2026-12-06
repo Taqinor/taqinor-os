@@ -4473,3 +4473,50 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
             self._relancer(lead, company, _declencheur(), forcer=True)
         self.assertEqual(lue.call_args.args[1:], (None, 'residentiel'))
         self.assertEqual(_json(Devis.objects.filter(pk=devis.pk).values()[0]), avant)
+
+
+class ChainesDeLOnduleurDeMarqueTests(SimpleTestCase):
+    """R40 D2 — un onduleur de marque est nommé « marque + puissance » par la conception électrique ;
+    comparé au seul libellé de sa ligne il n'était retrouvé dans aucune option : aucune chaîne rangée, et la
+    phrase « pour l'autre option » dite alors qu'aucune option ne les portait."""
+
+    DESIGN = {'materiel': {'onduleur': {'designation': 'Deye 10,0 kW'}}, 'ratio_dc_ac': 1.1,
+              'chaines': [{'nb_modules': 12, 'voc_froid_v': 480.0}, {'nb_modules': 12, 'voc_froid_v': 480.0}]}
+
+    def _ligne(self):
+        from types import SimpleNamespace
+        produit = SimpleNamespace(nom='Onduleur hybride', marque='Deye', description='')
+        return SimpleNamespace(produit=produit, designation='Onduleur hybride 10 kW triphasé')
+
+    def test_l_onduleur_de_marque_porte_les_chaines_de_sa_conception(self):
+        from apps.ventes.conception import valeurs as V
+        ligne = self._ligne()
+        onduleurs = [{'produit': 1, 'designation': ligne.designation, 'quantite': 1}]
+        with mock.patch('apps.ventes.electrical_service._specs_produit', return_value={'ac_kw': 10}):
+            noms = V._noms_electriques([ligne])
+        self.assertEqual(noms, {'Deye 10,0 kW'})
+        chaines, tension, ratio = V._electrique(self.DESIGN, onduleurs, noms)
+        self.assertEqual((chaines['nombre'], chaines['longueurs'], tension, ratio), (2, [12, 12], 480.0, 1.1))
+
+    def test_la_phrase_ne_dit_l_autre_option_que_si_l_autre_la_porte(self):
+        from apps.ventes.conception import valeurs as V
+        resultat = mock.Mock(conception_electrique=self.DESIGN, motifs_electriques=[])
+        ailleurs = V._verdicts(resultat, [], 6.0, None, None, ailleurs=True)['non_calcule']
+        nulle_part = V._verdicts(resultat, [], 6.0, None, None, ailleurs=False)['non_calcule']
+        self.assertIn("l'autre option", ailleurs)
+        self.assertNotIn('autre option', nulle_part)
+        self.assertIn("n'est celui d'aucune option", nulle_part)
+
+    def test_portee_ailleurs_lit_l_onduleur_des_autres_options(self):
+        from apps.ventes.conception import valeurs as V
+        ligne = self._ligne()
+        onduleurs = [{'produit': 1, 'designation': ligne.designation, 'quantite': 1}]
+        resultat = mock.Mock(conception_electrique=self.DESIGN)
+        materiel = ([], (0, 0), onduleurs, [], [ligne])
+        with mock.patch.object(V, 'options', return_value=('avec', ('sans', 'avec'))):
+            with mock.patch.object(V, '_materiel', return_value=materiel):
+                with mock.patch('apps.ventes.electrical_service._specs_produit', return_value={'ac_kw': 10}):
+                    self.assertTrue(V._portee_ailleurs(resultat, 'avec'))
+                    autre = {'onduleur': {'designation': 'Autre 5,0 kW'}}
+                    resultat.conception_electrique = dict(self.DESIGN, materiel=autre)
+                    self.assertFalse(V._portee_ailleurs(resultat, 'avec'))
