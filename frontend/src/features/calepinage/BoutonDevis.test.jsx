@@ -206,6 +206,28 @@ describe('BoutonDevis (CAL38)', () => {
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
   })
 
+  // ACAL1705 — la carte « Devis … créé » est AMENÉE dans la vue et reçoit le focus (annoncée), une seule fois à la création.
+  it('ACAL1705 — la carte « Devis … créé » est amenée dans la vue et reçoit le focus, une seule fois', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { devis: 42, reference: 'DEV-2609-0042', deduplique: false },
+    })
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
+    try {
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+      await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+      const carte = await screen.findByTestId('cal-devis-cree')
+      await waitFor(() => expect(amener.mock.instances).toContain(carte))
+      expect(carte).toHaveAttribute('role', 'status')
+      expect(document.activeElement).toBe(carte)
+      // une seule fois, à la création
+      expect(amener.mock.instances.filter((i) => i === carte)).toHaveLength(1)
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
   it('ACAL1946 — délai dépassé mais devis créé : la MÊME demande est renvoyée (même clé), la carte « créé », jamais « Réessayez »', async () => {
     calepinageApi.calepinages.genererDevis
       .mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 120000ms exceeded' })

@@ -349,7 +349,11 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   const motifMaxSansChiffre = ligneMax ? null
     : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
-      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0))) ? 'Aucun panneau ne tient sur ce toit avec les réglages actuels.'
+      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0)))
+        // ACAL1504 — la cause SERVIE par l'outil de pose (note du besoin, `causeDuToitVide`) est dite avec ou sans cible de
+        // facture (un lead sans facture la voyait seulement dans la carte « Couvrir la facture », qui n'existe pas pour lui).
+        ? (causeDuToitVide(besoin.note) ? `Aucun panneau ne tient sur ce toit : ${causeDuToitVide(besoin.note)}`
+          : 'Aucun panneau ne tient sur ce toit avec les réglages actuels.')
         : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme
