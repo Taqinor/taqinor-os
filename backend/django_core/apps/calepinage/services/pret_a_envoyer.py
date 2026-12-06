@@ -413,13 +413,22 @@ def _non_calcule(code, libelle, ligne, motif_fiche):
                  geste='Compléter la fiche de l’onduleur', cible=CIBLE_MATERIEL)
 
 
+#: Critique lot22 (F1) — le libellé de la ligne de contrôle qui PORTE chaque
+#: verdict de chaîne : la carte « Compatibilité du matériel » y renvoie au lieu
+#: de compter le même problème une seconde fois.
+LIGNE_DU_VERDICT = {
+    'courant_par_entree_mppt': 'Courant des panneaux face à l’entrée de l’onduleur',
+    'voc_cold_under_vmax': 'Tension des chaînes par grand froid',
+    'vmp_hot_over_mppt_min': 'Tension des chaînes par forte chaleur'}
+
+
 def _courant_entree(verdicts):
     """R5C-N3 — le courant des panneaux face à l'entrée de l'onduleur (verdict servi
     ``courant_par_entree_mppt``) : jusqu'ici absent des contrôles, « Contrôles · 7 bons » se taisait alors que
     le plan disait « à revoir ». Même rangement que la chaleur : non conforme ⇒ bloquant si le verdict l'est
     (Isc publié dépassé), sinon à régler (l'Imp dépassé fait écrêter, c'est une alerte par décision) ; borne
     absente ⇒ « non calculé », jamais vert."""
-    libelle = 'Courant des panneaux face à l’entrée de l’onduleur'
+    libelle = LIGNE_DU_VERDICT['courant_par_entree_mppt']
     ligne = next((v for v in verdicts if v.get('code') == 'courant_par_entree_mppt'), None)
     if ligne is None:
         return _elec('courant_entree', libelle, 'info', 'Non évalué : chaînes non calculées')
@@ -439,7 +448,7 @@ def _courant_entree(verdicts):
 def _tension_froid(verdicts):
     from core.electrique.types import fr
 
-    libelle = 'Tension des chaînes par grand froid'
+    libelle = LIGNE_DU_VERDICT['voc_cold_under_vmax']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'voc_cold_under_vmax'), None)
     if ligne is None:
@@ -481,7 +490,7 @@ def _tension_chaud(verdicts):
     """
     from core.electrique.types import fr
 
-    libelle = 'Tension des chaînes par forte chaleur'
+    libelle = LIGNE_DU_VERDICT['vmp_hot_over_mppt_min']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'vmp_hot_over_mppt_min'), None)
     if ligne is None:
@@ -1119,7 +1128,12 @@ def controle_un_seul_chiffre(calepinage):
 _COMPATIBILITE = {'compatible': (0, 'ok', 'Compatible'),
                   'inconnu': (1, 'info', 'Non vérifiable'),
                   'fiche_incomplete': (1, 'info', 'Fiche incomplète'),
+                  # Critique lot22 (F1) — le refus est compté sur sa ligne de
+                  # détail : la carte y renvoie (mot servi par la pose).
+                  'voir_ligne': (1, 'info', 'Voir la ligne de détail'),
                   'reserve': (2, 'a_regler', 'Compatible sous réserve'),
+                  # F2 — la pose passe, la génération du devis refusera.
+                  'refus_au_devis': (2, 'a_regler', 'Le devis refusera ce couple'),
                   'incompatible': (3, 'a_regler', 'Incompatible')}
 
 #: Rejeu R59 (obs. 1 et 2) — les verdicts électriques de la POSE qui jugent le
@@ -1164,11 +1178,27 @@ def _compatibilite_de_la_pose(calepinage):
         return texte
 
     refus = [v for v in verdicts if v.get('conforme') is False]
-    if refus:
-        bloquants = [v for v in refus if v.get('bloquant')]
-        retenus = bloquants or refus
+    # Critique lot22 (F1) — un refus qu'une ligne de contrôle PORTE déjà (courant
+    # d'entrée, tension par grand froid, par forte chaleur) n'est pas compté une
+    # seconde fois ici : la carte passe en information et renvoie à cette ligne.
+    detailles = [v for v in refus if v['code'] in LIGNE_DU_VERDICT]
+    propres = [v for v in refus if v['code'] not in LIGNE_DU_VERDICT]
+    noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
+    renvoi = ' et '.join('« %s »' % nom for nom in noms)
+    if propres:
+        bloquants = [v for v in propres if v.get('bloquant')]
+        retenus = bloquants or propres
+        raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
+        if renvoi:
+            raisons.append('voir aussi %s' % renvoi)
         return {'statut': 'incompatible' if bloquants else 'reserve',
-                'raisons': ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]}
+                'raisons': raisons}
+    if detailles:
+        return {'statut': 'voir_ligne', 'valeur': 'Voir %s' % renvoi,
+                'raisons': ['Pose relue : %s — %s %s' % (
+                    ' ; '.join(phrase(v) for v in detailles),
+                    'ce point est compté sur la ligne' if len(noms) == 1
+                    else 'ces points sont comptés sur les lignes', renvoi)]}
     libelles = dict(CHAMPS_ONDULEUR)
     manquants = [libelles[_CHAMP_DU_VERDICT_DE_CHAINE[v['code']]] for v in verdicts
                  if v.get('conforme') is None and v.get('source') is None]
@@ -1182,7 +1212,31 @@ def _compatibilite_de_la_pose(calepinage):
 #: Le geste de chaque état de la carte (``fiche_incomplete`` : la fiche à compléter).
 _GESTE_COMPATIBILITE = {'incompatible': 'Revoir le choix du matériel',
                         'reserve': 'Revoir le choix du matériel',
+                        'refus_au_devis': 'Revoir le choix du matériel',
                         'fiche_incomplete': 'Compléter la fiche de l’onduleur'}
+
+#: Critique lot22 (F2) — la pose ne refuse pas le couple d'elle-même : c'est là
+#: seulement que la carte pourrait dire « Compatible » quand le devis le refusera.
+_POSE_SANS_REFUS_PROPRE = ('compatible', 'fiche_incomplete', 'voir_ligne')
+
+GESTE_REFUS_AU_DEVIS = ('choisir un autre module ou remplacer l’onduleur dans le '
+                        'devis, puis resynchroniser')
+
+
+def _avec_refus_au_devis(pose, raison):
+    """Critique lot22 (F2) — la carte ne dit JAMAIS « Compatible » quand la
+    génération du devis refusera ce couple (``SyncLayoutError`` de
+    ``composition._refuser_couple_panneau_onduleur_impossible``, servi par
+    ventes en ``refus_au_devis``) : elle dit les deux faits. Une pose déjà
+    renvoyée à une ligne de détail reste une information (le point y est déjà
+    compté) ; elle ajoute seulement ce que le devis dira."""
+    devis = 'le devis refusera ce couple panneau / onduleur : %s' % raison
+    if pose['statut'] == 'voir_ligne':
+        return {**pose, 'raisons': [*pose['raisons'], 'et ' + devis]}
+    constat = (pose['raisons'][0] if pose['statut'] == 'fiche_incomplete'
+               else 'La pose relue respecte les limites de l’onduleur')
+    return {'statut': 'refus_au_devis', 'raisons': [
+        '%s, mais %s. Pour le régler : %s' % (constat, devis, GESTE_REFUS_AU_DEVIS)]}
 
 
 def controle_compatibilite(calepinage):
@@ -1218,15 +1272,23 @@ def controle_compatibilite(calepinage):
     if batterie in (None, '') and getattr(calepinage, 'devis_id', None):
         batterie = ((equipements_du_calepinage(calepinage) or {})
                     .get('batterie') or {}).get('produit')
+    pose = _compatibilite_de_la_pose(calepinage)
+    devis_id = getattr(calepinage, 'devis_id', None)
+    # F2 — le devis lié juge le couple : demandé seulement quand la pose ne le
+    # refuse pas elle-même (sinon la carte est déjà à régler).
+    au_devis = ({'devis_id': devis_id} if devis_id and pose is not None
+                and pose['statut'] in _POSE_SANS_REFUS_PROPRE else {})
     servis = compatibilite_du_materiel(
-        produits['module'], produits['onduleur'], company, batterie)
-    panneau = (_compatibilite_de_la_pose(calepinage)
-               or servis['panneau_onduleur'])
+        produits['module'], produits['onduleur'], company, batterie, **au_devis)
+    panneau = pose or servis['panneau_onduleur']
+    if au_devis and servis.get('refus_au_devis'):
+        panneau = _avec_refus_au_devis(panneau, servis['refus_au_devis'])
     lignes = [v for v in (panneau, servis['batterie_onduleur']) if v]
     rang = max(_COMPATIBILITE[v['statut']][0] for v in lignes)
     pires = [v for v in lignes if _COMPATIBILITE[v['statut']][0] == rang]
     statut = pires[0]['statut']
     _, etat, valeur = _COMPATIBILITE[statut]
+    valeur = pires[0].get('valeur') or valeur
     return _controle(
         'compatibilite_equipements', libelle, etat, valeur,
         cause=' ; '.join(r for v in pires for r in v['raisons']),
