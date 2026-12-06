@@ -38,6 +38,8 @@ case "$a" in
  "curl "*) if [ -n "${HEALTH_BODY+x}" ]; then printf '%s' "$HEALTH_BODY"; else
    printf '{"status": "ready", "dernier_demarrage": {"ts": 1.5, "sha": "%s"}}' "$(cat "$BANC/origin")"; fi;;
  *pending_restart*) echo "${PENDING_RESTART-0}";;
+ "systemctl is-active "*) echo "${ACTIF-inactive}";;
+ "systemctl show "*) echo "${RESULTAT-success}";;
  *" ps -q "*) s="${a##* }"; g=0  # identifiant de conteneur : change à chaque `up -d` pour les services de RECREES
    case " ${RECREES-} " in *" $s "*) g=$(grep -c " up -d" "$BANC/calls.log");; esac
    [ -n "${SANS_ID-}" ] || echo "id-$s-$g";;  # SANS_ID : `ps -q` ne rend rien (illisible)
@@ -134,6 +136,34 @@ class AutoDeployTests(unittest.TestCase):
 
     def banc(self, sous="", **kw):
         return Banc(Path(self._tmp.name) / sous, **kw)
+
+    def test_manuel_connexion_coupee_suit_la_sequence_au_lieu_d_un_faux_echec(self):
+        """Faux « ECHEC » de 12/2026 : la connexion SSH tombe pendant l'attente muette,
+        ssh sort en 255 et le poste annonçait un échec alors que la séquence continuait."""
+        ps1 = PS1.read_text(encoding="utf-8")
+        self.assertIn("ServerAliveInterval=30", ps1)
+        self.assertRegex(ps1, r"while \(\$deployExitCode -eq 255")
+        self.assertLess(ps1.index("$deployExitCode -eq 255"), ps1.index("ECHEC SANS retour"))
+        suivi = "set -- suivi\n" + _remote()
+        banc = self.banc(changes=LOT_ECRAN_API)
+        # Sans passage normal avant : rien à suivre, jamais un « OK » de l'ancien deploy.
+        rc, sortie = banc.jouer(suivi)
+        self.assertEqual(rc, 3, sortie)
+        # Passage normal (pose le repère du journal), puis la séquence écrit sa ligne.
+        banc.ecrire("deploy.log", "ancienne ligne\n")
+        rc, sortie = banc.jouer(_remote())
+        self.assertEqual(rc, 0, sortie)
+        banc.ecrire("deploy.log", "ancienne ligne\nDEPLOY bbbbbbbbb OK\n")
+        (banc.d / "calls.log").unlink()
+        rc, sortie = banc.jouer(suivi)
+        self.assertEqual(rc, 0, sortie)
+        self.assertIn("DEPLOY bbbbbbbbb OK", sortie)
+        self.assertNotIn("ancienne ligne", sortie)
+        # Le suivi ne relance RIEN : ni fetch, ni start.
+        self.assertEqual({a.split(" ")[1] for a in banc.appels}, {"is-active", "show"}, banc.appels)
+        # Séquence finie en échec : le suivi rend un code non nul (le poste lit alors le journal).
+        rc, _ = banc.jouer(suivi, RESULTAT="exit-code")
+        self.assertEqual(rc, 1)
 
     def test_manuel_declenche_la_sequence_unique(self):
         banc = self.banc(changes=LOT_ECRAN_API)
