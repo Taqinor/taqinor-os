@@ -12,7 +12,7 @@
   "puissance_souscrite": "Puissance souscrite",
   "regime_phases": "Régime du branchement",
   "tension_nominale": "Tension nominale du réseau",
-  "desequilibre_phases": "Équilibrage entre les phases",
+  "desequilibre_phases": "Déséquilibre entre les phases",
   "limitation_injection": "Limitation de l’injection",
   "TRONCON_NON_CALCULABLE": "Tronçon de câble non calculable",
   "chute_cumulee_dc": "Chute de tension cumulée, côté courant continu",
