@@ -214,12 +214,21 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
       {detail && <Lignes x={x + 12} y={y + 50} lignes={detail} pas={16} className="csch-t12 csch-attenue" />}
       {organes.map((o, i) => {
         const oy = y + 42 + i * 66
+        // lot22 (R76 D1) — un nom plus long que la place (« Coupure d'urgence DC (arrêt rapide) ») se coupe en deux lignes DANS
+        // la boîte de l'organe (il en sortait et passait sous l'étiquette « entrée 1 ») ; la ligne de détail descend d'autant,
+        // et ne garde qu'une ligne quand le nom en prend deux : tout tient dans les 56 px de la boîte.
+        const nom = couperTexte(o.nom, 17, 2)
+        const decal = (nom.length - 1) * 14
         return (
           <g key={o.clef}>
             <rect x={x + 12} y={oy} width={l - 24} height="56" rx="8" className="csch-organe" />
             <g transform={`translate(${x + 20} ${oy + 16})`} className="csch-picto">{PICTOS[o.picto]}</g>
-            <text x={x + 54} y={oy + 20} className="csch-t14">{o.nom}</text>
-            <Lignes x={x + 54} y={oy + 36} lignes={couperTexte(o.detail, 19, 2)} pas={14} className="csch-t12 csch-attenue" />
+            <text x={x + 54} y={oy + 20} className="csch-t14">
+              {nom.map((ligne, k) => (
+                <tspan key={k} x={x + 54} dy={k === 0 ? 0 : 14}>{k < nom.length - 1 ? `${ligne} ` : ligne}</tspan>
+              ))}
+            </text>
+            <Lignes x={x + 54} y={oy + 36 + decal} lignes={couperTexte(o.detail, 19, nom.length > 1 ? 1 : 2)} pas={14} className="csch-t12 csch-attenue" />
           </g>
         )
       })}

@@ -883,6 +883,27 @@ describe('planDepuisDocument — le document schema_electrique (lot 6)', () => {
     expect(dessiner(plan)).toHaveTextContent('Coupure d’urgence DC (arrêt rapide)')
   })
 
+  // lot22 (R76 D1) — « (arrêt rapide) » sortait de la boîte de l'organe et se lisait sous l'étiquette « entrée 1 » : le nom se coupe
+  // en lignes DANS la boîte (<= 17 caractères, la place de 14 px dans 196 - 54 - 12 px) et le détail descend sous la dernière ligne.
+  it('R76 D1 — le nom long de la coupure d’urgence tient en deux lignes dans la boîte, le détail dessous, sans rien qui dépasse', () => {
+    const d = doc('avec_batterie')
+    d.coffret_dc.organes.push({ clef: 'organe_dc', repere: 'SOC1', titre: 'Coupure d’urgence DC (arrêt rapide)', calibre: null, quantite: 1 })
+    const racine = dessiner(planDepuisDocument(d))
+    const coffret = racine.querySelector('[data-testid="csch-bloc-coffret_dc"]')
+    const noms = [...coffret.querySelectorAll('text.csch-t14')].filter((t) => t.textContent.includes('Coupure'))
+    expect(noms).toHaveLength(1)
+    const lignes = [...noms[0].querySelectorAll('tspan')].map((t) => t.textContent.trim())
+    expect(lignes).toEqual(['Coupure d’urgence', 'DC (arrêt rapide)'])
+    expect(Math.max(...lignes.map((l) => l.length))).toBeLessThanOrEqual(17)
+    // Le détail est une ligne de texte SOUS la dernière ligne du nom, et la boîte de l'organe contient le tout.
+    const detail = [...coffret.querySelectorAll('text.csch-attenue')].find((t) => t.textContent === 'décision société')
+    const boite = noms[0].parentElement.querySelector('rect.csch-organe')
+    const haut = Number(boite.getAttribute('y'))
+    const dernierNom = Number(noms[0].getAttribute('y')) + 14
+    expect(Number(detail.getAttribute('y'))).toBeGreaterThanOrEqual(dernierNom + 12)
+    expect(Number(detail.getAttribute('y'))).toBeLessThanOrEqual(haut + Number(boite.getAttribute('height')) - 4)
+  })
+
   it.each([100, 400])('champ de %i panneaux : tuiles bornées et lisibles, le nombre écrit reste le vrai', (n) => {
     const d = doc('sans_batterie', 'exemple_champ_sans_repartition')
     d.panneaux.nombre = n
