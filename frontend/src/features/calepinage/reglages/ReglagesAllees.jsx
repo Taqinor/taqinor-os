@@ -3,6 +3,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import { Card } from '../../../ui'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+// Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,2 » perdu).
+import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
 
 /* ============================================================================
    ACAL893 — « RÉGLAGES › CALEPINAGE › ALLÉES » : le défaut de la société.
@@ -104,8 +106,8 @@ export default function ReglagesAllees() {
           <p className={CLASSE_ETIQUETTE}>Défaut de la société</p>
           <label className="mt-2 block max-w-xs" data-testid="cal-allees-champ">
             <span className={CLASSE_ETIQUETTE}>Largeur d’allée technique par défaut (m)</span>
-            <input type="number" step="any" min="0" id="cal-allees-largeur" value={champ}
-              onChange={(e) => setChamp(e.target.value)} disabled={!peutGerer} className={`${CLASSE_CHAMP} w-full`} />
+            <ChampDecimal natif id="cal-allees-largeur" value={champ}
+              onValeur={setChamp} disabled={!peutGerer} className={`${CLASSE_CHAMP} w-full`} />
           </label>
           {/* D-ACAL-105 — UNE source pour la largeur d'allée par défaut ET le retrait de bord par défaut :
               la clé `degagements.source`, celle que « Sources des paramètres » lit déjà. */}

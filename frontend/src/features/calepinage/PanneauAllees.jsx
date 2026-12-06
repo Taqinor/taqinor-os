@@ -3,6 +3,9 @@ import calepinageApi from '../../api/calepinageApi'
 import { usePeutReglerSociete } from './commun/useReglagesSociete'
 import { ecrireSection } from './useDocumentCalepinage'
 import { PRESET_FM_DS_1_15, suggestionAlleeGratuite } from './PanneauAllees.helpers'
+// Lot 22 (reprise 74ec38028) — un champ `type="number"` laisse le NAVIGATEUR lire la frappe : un Chrome en anglais
+// avale la virgule (« 0,9 » perdu, sans un mot). Texte à clavier décimal : virgule ET point décimaux (`lireSaisieDecimale`).
+import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
 
 /* ============================================================================
    CAL70 — DÉCLARER LES ALLÉES ET PASSAGES DE MAINTENANCE DANS L'ATELIER.
@@ -164,10 +167,10 @@ function ContraintesSite({ calepinageId, initiales, lectureSeule, onEnregistrees
   const champNombre = (id, etiquette, valeurChamp, onChange, cleErreur, regle) => (
     <label className="block" key={id}>
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{etiquette}</span>
-      <input
-        type="number" step="any" min="0" id={id} value={valeurChamp}
+      <ChampDecimal
+        natif id={id} value={valeurChamp}
         disabled={lectureSeule}
-        onChange={(e) => onChange(e.target.value)}
+        onValeur={onChange}
         className="mt-1 w-full rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-sm text-foreground"
       />
       {regle && (
@@ -390,13 +393,11 @@ export default function PanneauAllees({
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pour ce calepinage</p>
             <label className="mt-2 block max-w-xs">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Largeur d’allée de ce calepinage (m)</span>
-              <input
-                type="number"
-                step="any"
-                min="0"
+              <ChampDecimal
+                natif
                 id="cal-allees-largeur-calepinage"
                 value={champCalepinage}
-                onChange={(e) => { setChampCalepinage(e.target.value); setSourceCalepinage('saisie') }}
+                onValeur={(v) => { setChampCalepinage(v); setSourceCalepinage('saisie') }}
                 className="mt-1 w-full rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-sm text-foreground"
               />
             </label>

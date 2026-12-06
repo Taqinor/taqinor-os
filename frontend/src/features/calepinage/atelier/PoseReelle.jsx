@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { useConfirmDialog } from '../../../ui/confirm'
+// Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,5 » lu 15).
+import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
 
 /* ============================================================================
    CALX367 — LA POSE RÉELLE (AS-BUILT), EN ONGLET DE L'ATELIER.
@@ -288,14 +290,12 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
                       {ligne.modules_prevus ?? ''}
                     </td>
                     <td className="py-2">
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
+                      <ChampDecimal
+                        natif
                         aria-label={`Modules posés — ${libelle}`}
                         data-testid={`cal-pose-modules-${cle}`}
                         value={saisie.modules}
-                        onChange={(e) => majSaisie(cle, 'modules', e.target.value)}
+                        onValeur={(v) => majSaisie(cle, 'modules', v)}
                         className="w-20 rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-foreground"
                       />
                       {erreurModules && (

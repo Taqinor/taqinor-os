@@ -56,8 +56,8 @@ describe('PoseReelle — indexée par zone_id (ACAL268)', () => {
     expect(screen.getByTestId('cal-pose-ligne-z1')).toHaveTextContent('Pan A')
     expect(screen.getByTestId('cal-pose-ligne-z2')).toHaveTextContent('Pan A')
     fireEvent.change(screen.getByTestId('cal-pose-modules-z1'), { target: { value: '7' } })
-    expect(screen.getByTestId('cal-pose-modules-z1')).toHaveValue(7)
-    expect(screen.getByTestId('cal-pose-modules-z2')).toHaveValue(3)
+    expect(screen.getByTestId('cal-pose-modules-z1')).toHaveValue('7')
+    expect(screen.getByTestId('cal-pose-modules-z2')).toHaveValue('3')
 
     fireEvent.click(screen.getByTestId('cal-pose-enregistrer-z1'))
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerPoseReelle).toHaveBeenCalled())

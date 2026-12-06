@@ -7,6 +7,8 @@ import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
+// Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
+import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
 import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
 
 /* ============================================================================
@@ -45,13 +47,12 @@ function Champ({ cle, label, valeur, onChange }) {
   return (
     <label className="block" data-testid={`cal-pente-champ-${cle}`}>
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-      <input
-        type="number"
-        /* Règle fondateur : aucune borne, aucun pas — jamais de snap. */
-        step="any"
+      <ChampDecimal
+        natif
+        /* Règle fondateur : aucune borne, aucun pas — jamais de snap (ChampDecimal porte step="any"). */
         id={`cal-pente-${cle}`}
         value={valeur ?? ''}
-        onChange={(e) => onChange(cle, e.target.value)}
+        onValeur={(v) => onChange(cle, v)}
         className="mt-1 w-full rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-sm text-foreground"
       />
     </label>
