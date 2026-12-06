@@ -2121,3 +2121,55 @@ describe('O-2 — la coque publie la scène modifiée aux lecteurs de la simulat
     expect(poseModifiee(1)).toBe(false)
   })
 })
+
+/* Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau (seuil d'accès solaire 98) ; au rechargement le constructeur
+   pose de lui-même 5 panneaux d'après les factures, la scène est prise pour référence, et la barre disait « ✓ Enregistré à
+   14:17 ». « Enregistré » ne se dit que si la pose à l'écran est celle que le serveur a relue après l'enregistrement. */
+describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enregistrée', () => {
+  const monter = (detail, panneauxEcran) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: panneauxEcran }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('document servi sans panneau, 5 panneaux à l’écran : « Modifications non enregistrées », jamais « ✓ Enregistré »', async () => {
+    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 0 }, 5)
+    await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Modifications non enregistrées'))
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
+    expect(screen.getByRole('button', { name: 'Enregistrer le calepinage' })).toBeInTheDocument()
+  })
+
+  it('la pose à l’écran est celle du document servi : « ✓ Enregistré »', async () => {
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    monter(detail, detail.layout_nb_panneaux)
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Enregistré'))
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Modifications non enregistrées')
+  })
+
+  it('tant que le serveur n’a pas relu l’enregistrement : jamais « ✓ Enregistré » sur la seule fin de la requête', async () => {
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockReturnValue(new Promise(() => {})) // relecture jamais revenue
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: detail.layout_nb_panneaux }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 50) })
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
+  })
+})

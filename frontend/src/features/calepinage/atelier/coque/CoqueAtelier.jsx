@@ -186,21 +186,27 @@ function useResultatServi(calepinageId, actif, relecture) {
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
 function useDetailServi(calepinageId, relecture) {
-  const [detail, setDetail] = useState({ le: null, relecture: undefined })
+  const [detail, setDetail] = useState({ le: null, panneaux: null, lu: false, relecture: undefined })
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
     Promise.resolve()
       .then(() => calepinageApi.calepinages.get(calepinageId))
       .then((rep) => {
-        if (vivant) setDetail({ le: rep?.data?.versions?.derniere_le ?? null, relecture })
+        const n = rep?.data?.layout_nb_panneaux
+        if (vivant) {
+          setDetail({ le: rep?.data?.versions?.derniere_le ?? null, panneaux: Number.isInteger(n) ? n : null, lu: Boolean(rep?.data), relecture })
+        }
       })
-      .catch(() => { if (vivant) setDetail({ le: null, relecture }) })
+      .catch(() => { if (vivant) setDetail({ le: null, panneaux: null, lu: false, relecture }) })
     return () => { vivant = false }
   }, [calepinageId, relecture])
   // T4-U4-015 — l'heure lue AVANT le dernier enregistrement n'est jamais servie pour lui (aucun « 16:10 » le temps
   // que la relecture revienne) : `null` jusqu'à la relecture qui suit cet enregistrement.
-  return { le: detail.relecture === relecture ? detail.le : null }
+  // Lot 23 / O-1 — `lu` : le serveur a relu le document APRÈS cet enregistrement ; `panneaux` : le compte de ce document
+  // (`layout_nb_panneaux`, la même règle que `totalPose`), `null` quand il n'est pas servi.
+  const courant = detail.relecture === relecture
+  return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null, lu: courant && detail.lu }
 }
 
 /** Le vrai bouton de devis du bloc, quand il est monté et à l'écran (hors `hidden`). */
@@ -352,13 +358,24 @@ export default function CoqueAtelier({
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
   const poseVivante = poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
+  const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
+  const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe)
+  const derniereVersionLe = detailServi.le
+  // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
+  // pour référence et la barre disait « ✓ Enregistré ». La pose à l'écran (document du constructeur) est comparée au compte
+  // du document que le serveur a relu après l'enregistrement : un écart est une modification non enregistrée.
+  const ecartAuServi = documentLisible && detailServi.panneaux != null && poseLue != null && poseLue.panneaux !== detailServi.panneaux
+  // « Enregistré » ne se dit que sur la relecture du serveur, jamais sur la seule fin de la requête.
+  const enregistrementVrai = enregistrement && {
+    ...enregistrement,
+    modifiee: enregistrement.modifiee === true || ecartAuServi,
+    hydratee: enregistrement.hydratee !== false && detailServi.lu,
+  }
   // Lot 23 / O-2 — la scène diffère du document enregistré : publié aux lecteurs de la simulation (Total du constructeur,
   // résumé, bande de l'étape Panneaux), qui n'y disent plus le chiffre simulé d'une autre pose. Jamais depuis la vue client.
-  const sceneModifiee = !presentation && enregistrement?.modifiee === true
+  const sceneModifiee = !presentation && (enregistrement?.modifiee === true || ecartAuServi)
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
-  const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
-  const { le: derniereVersionLe } = useDetailServi(presentation ? null : calepinageId, enregistreLe)
 
   // ACAL1437 — un bouton qui dit « Générer » génère quand son bloc est à l'écran (Documents, ou Expert), même route.
   const onDevis = () => {
@@ -403,7 +420,7 @@ export default function CoqueAtelier({
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
           libelleDevis={libelleDevis} onDevis={devisPossible ? onDevis : null}
-          enregistrement={enregistrement && <BarreEnregistrement {...enregistrement} etatPropre={etatPropre}
+          enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
