@@ -1221,6 +1221,13 @@ def _jeton_if_match(request):
     return brut.strip().strip('"').strip()
 
 
+#: Le refus quand l'écriture d'une section n'est pas accompagnée de l'empreinte du
+#: document ouvert (le jeton d'écriture). Dit en mots, sans nom de clé : l'écran
+#: pose toujours le jeton (un client d'API lit la CLÉ du corps de refus).
+JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
+                  "calepinage, puis recommencez.")
+
+
 def _reponse_ecriture(calepinage, resultat):
     """La réponse 200 d'une écriture du document (complète ou par section)."""
     version = resultat['version']

@@ -27,7 +27,7 @@ from rest_framework.response import Response
 from core.champs_stricts import ChaineStricte, non_blanc
 
 from ..permissions import PeutGererCalepinage
-from .calepinages import CalepinageViewSet
+from .calepinages import JETON_MANQUANT, CalepinageViewSet
 from .import_plan import CHAMP_FICHIER, SANS_FICHIER, _refus
 
 __all__ = ['fond_plan', 'OPACITE_FOND_PLAN', 'REFUS_FOND_PLAN']
@@ -88,9 +88,7 @@ def fond_plan(self, request, pk=None):
     base = request.data.get('base_empreinte')
     base = base.strip() if isinstance(base, str) and non_blanc(base) else ''
     if not base:
-        return _refus('base_empreinte',
-                      "Jeton manquant : envoyez base_empreinte, l'empreinte "
-                      "du document ouvert.")
+        return _refus('base_empreinte', JETON_MANQUANT)
     fichier = request.FILES.get(CHAMP_FICHIER)
     if fichier is None:
         return _refus(CHAMP_FICHIER, SANS_FICHIER)
