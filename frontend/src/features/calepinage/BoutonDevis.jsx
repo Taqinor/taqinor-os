@@ -319,6 +319,7 @@ function BoutonDevisCalepinage({
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
+  const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)
   const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
@@ -525,6 +526,7 @@ function BoutonDevisCalepinage({
       reference: res.data?.reference ?? null,
       suite: 'ouvrir',
     })
+    setCreations((n) => n + 1)
   })
 
   const relireEtRecharger = async () => {
@@ -872,6 +874,7 @@ function BoutonDevisCalepinage({
         <CarteDevisCree
           devisId={retour.devisId}
           reference={retour.reference}
+          amenerA={creations}
           onRevenir={() => setRetour(null)}
           alertes={retour.alertes ?? []}
           etat={retour.etatTitre ?? null}

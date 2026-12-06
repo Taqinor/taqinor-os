@@ -306,6 +306,7 @@ export const ALL_HOOKS = [
   'cal-calage-analyser',
   'cal-calage-bandeau-import',
   'cal-calage-calque',
+  'cal-calage-calque-manquant',
   'cal-calage-champ',
   'cal-calage-controle',
   'cal-calage-champ-calque',
