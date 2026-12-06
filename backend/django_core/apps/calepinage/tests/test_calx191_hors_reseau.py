@@ -343,7 +343,8 @@ class OmissionsTest(SimpleTestCase):
             serie, contexte_de_test(heures=72))
 
         self.assertIsNone(resultat['taux_defaillance'])
-        self.assertIn('jours_autonomie', resultat['motif_absence'])
+        self.assertIn('Jours d’autonomie', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
         self.assertIs(suite, serie)
 
     def test_un_calepinage_raccorde_n_a_pas_de_bloc(self):
@@ -352,7 +353,8 @@ class OmissionsTest(SimpleTestCase):
             serie, contexte_de_test(heures=72, jours=1.0, actif=False))
 
         self.assertIsNone(resultat['taux_defaillance'])
-        self.assertIn('actif', resultat['motif_absence'])
+        self.assertIn('Le site est hors réseau', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
         self.assertIs(suite, serie)
 
     def test_sans_dod_de_fiche_le_bloc_est_omis_en_nommant_le_champ(self):
@@ -362,7 +364,8 @@ class OmissionsTest(SimpleTestCase):
         _suite, resultat = bloc.bloc_hors_reseau(serie, contexte)
 
         self.assertIsNone(resultat['taux_defaillance'])
-        self.assertIn('dod_pct', resultat['motif_absence'])
+        self.assertIn('Profondeur de décharge', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_sans_courbe_de_charge_le_bloc_est_omis(self):
         serie = serie_de_test(heures=72)

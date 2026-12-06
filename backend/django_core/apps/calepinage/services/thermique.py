@@ -199,9 +199,9 @@ def perte_thermique(specs_module, points):
     if gamma is None:
         return dict(vide, motif=(
             "La fiche du panneau ne porte pas son coefficient de puissance "
-            "(« temp_coeff_pmax_pct_c ») : la perte thermique ne peut pas "
-            "être calculée. Le poste forfaitaire est conservé et annoncé "
-            "comme hypothèse."))
+            "(« Coefficient de température Pmax ») : la perte thermique ne "
+            "peut pas être calculée. Le poste forfaitaire est conservé et "
+            "annoncé comme hypothèse."))
     if modele is None:
         return dict(vide, motif=(
             "La fiche du panneau ne porte ni NOCT ni coefficient d'échange "

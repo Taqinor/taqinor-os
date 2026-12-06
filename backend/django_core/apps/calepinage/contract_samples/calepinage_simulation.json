@@ -1066,7 +1066,7 @@
             "strategie_simulee": "peak_shaving",
             "candidates": [],
             "avertissements": [],
-            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. Champ manquant : « batterie.seuil_effacement_kw »."
+            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. À renseigner : Seuil d’effacement."
           }
         },
         "motif_absence": ""
@@ -2572,7 +2572,7 @@
             "strategie_simulee": "peak_shaving",
             "candidates": [],
             "avertissements": [],
-            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. Champ manquant : « batterie.seuil_effacement_kw »."
+            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. À renseigner : Seuil d’effacement."
           }
         },
         "motif_absence": ""
@@ -3746,7 +3746,7 @@
             "strategie_simulee": "peak_shaving",
             "candidates": [],
             "avertissements": [],
-            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. Champ manquant : « batterie.seuil_effacement_kw »."
+            "motif_absence": "Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné. À renseigner : Seuil d’effacement."
           }
         },
         "motif_absence": ""

@@ -198,7 +198,8 @@ class OmissionsTest(SimpleTestCase):
         suite, resultat = bloc.bloc_batterie(serie, contexte)
 
         self.assertIsNone(resultat['total'])
-        self.assertIn('seuil_effacement_kw', resultat['motif_absence'])
+        self.assertIn('Seuil d’effacement', resultat['motif_absence'])
+        self.assertNotIn('seuil_effacement_kw', resultat['motif_absence'])
         self.assertIs(suite, serie)
 
     def test_fenetres_hors_decalage_sont_ignorees_la_batterie_reste_simulee(self):
@@ -233,14 +234,16 @@ class OmissionsTest(SimpleTestCase):
         _suite, resultat = bloc.bloc_batterie(serie, contexte)
 
         self.assertIsNone(resultat['total'])
-        self.assertIn('strategie', resultat['motif_absence'])
+        self.assertIn('Stratégie', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_aucune_batterie_declaree_omet_le_bloc(self):
         serie = serie_de_test(heures=48)
         _suite, resultat = bloc.bloc_batterie(serie, {})
 
         self.assertIsNone(resultat['total'])
-        self.assertIn('groupes', resultat['motif_absence'])
+        self.assertIn('Aucune batterie', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_sans_courbe_de_charge_le_bloc_est_omis(self):
         serie = serie_de_test(heures=48)
@@ -535,7 +538,7 @@ class CoupuresRejoueesTest(SimpleTestCase):
             parametres=self._banque(), etat_initial=10.0, heure_de_depart=0,
             pas_heures=0.5)
         self.assertIn('non horaire', motif)
-        self.assertNotIn('OMIS', motif)
+        self.assertNotRegex(motif, r'(?i)\bomise?s?\b')
 
     def test_le_bloc_publie_secours_coupures(self):
         contexte = contexte_de_test(strategie='backup', heures=48,

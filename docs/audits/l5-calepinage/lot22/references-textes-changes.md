@@ -1,0 +1,92 @@
+# Lot 22 — fichiers de référence dont un TEXTE a changé (lane `lot22/refus-references`, 06/12/2026)
+
+Autorisation : réponse n° 3 du fondateur (`reponses-fondateur-0612-d.md`) — un fichier de référence (golden,
+`contract_samples`) n'est mis à jour que si SEUL un texte y change. Chaque chaîne a été éditée à la main ; la preuve
+« texte seul » est un parcours JSON avant / après (même suite de clés, même structure, aucune valeur non textuelle
+changée) ; la preuve « identique à ce que le code produit » est dite à chaque ligne.
+
+Format : fichier, chemin JSON, phrase avant → phrase après, preuve.
+
+## Travail 1 — motif de l'étape « thermique » (`services/thermique.py::perte_thermique`)
+
+Fichier : `backend/django_core/apps/calepinage/tests/golden_simulation/cascade_pluriannuelle_casablanca.json`
+(`/attendu/cascade/etapes[11]/motif_omission_non_compare`)
+
+- Avant : « La fiche du panneau ne porte pas son coefficient de puissance (« temp_coeff_pmax_pct_c ») : la perte
+  thermique ne peut pas être calculée. Champ manquant : « fiche_module.temp_coeff_pmax_pct_c ». »
+- Après : « La fiche du panneau ne porte pas son coefficient de puissance (« Coefficient de température Pmax ») : la perte
+  thermique ne peut pas être calculée. Champ manquant : « fiche_module.temp_coeff_pmax_pct_c ». »
+- Le « Champ manquant : « chemin » » final est le contrat relu par `a_renseigner.py` : il ne change pas.
+- Preuve code : la fonction pure `perte_thermique({}, [])` appelée hors Django, privée de la phrase du forfait
+  (`PHRASE_FORFAIT`, retirée par `etapes/thermique.py`) puis suivie du suffixe du contrat, est égale caractère pour
+  caractère à la chaîne du fichier.
+- Le mot « Coefficient de température Pmax » est le `<label>` du champ dans le formulaire de la fiche produit
+  (`frontend/src/pages/stock/ProduitForm.jsx`, champ `temp_coeff_pmax_pct_c`).
+
+## Travail 2 — motifs des blocs omis (`services/etapes/{batterie,hors_reseau,autoconsommation}.py`)
+
+Qui lit la phrase : l'écran (`MotifAbsence.jsx` rend `motif_absence` tel quel) et le document client (la section
+« autoconsommation » du rapport imprime `motif_absence` telle quelle, `rapport/autoconsommation.py::_motif`). Aucun code
+ne relit le motif d'un BLOC : le contrat « Champ manquant : « chemin » » relu par `a_renseigner.py` est celui de l'ÉTAPE de
+cascade (`etapes.etape_omise`), il ne change pas. Le suffixe des blocs devient « À renseigner : <nom que l'écran donne au
+champ>. » (`services/etapes/champs_nommes.py`) ; un champ sans nom d'écran n'est pas cité.
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simulation.json`
+(3 chemins : `/exemple/…`, `/exemple_borne_haute/…`, `/exemple_profil_publie/batterie/capacites_candidates/par_motivation/pointe/motif_absence`)
+
+- Avant : « Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné.
+  Champ manquant : « batterie.seuil_effacement_kw ». »
+- Après : « Classer des capacités par la pointe exige un seuil d’effacement SAISI (kW) : aucun seuil n’est deviné.
+  À renseigner : Seuil d’effacement. »
+- Preuve code : `avec_champ(<motif lu tel quel dans services/batterie.py l.1834-1835>, 'batterie.seuil_effacement_kw')`,
+  appelée hors Django (fonction pure), est égale caractère pour caractère à la chaîne écrite. Le chemin passé est celui que
+  construit `etapes/batterie.py` (`f'{CLE_CONTEXTE}.{refus.champ}'`).
+- Source du nom : `PanneauBatterie.helpers.js::CHAMPS_BATTERIE` (« Seuil d’effacement (kW) », sans l'unité).
+
+## Job 3 — `services/chaine_pertes.py` (météo) et `services/performance.py` (PR corrigé)
+
+Lecteur de la phrase : le refus météo (`MeteoIndecise.motif`) est lu par l'ÉCRAN (corps de refus 400 de la simulation,
+`manquants_simulation.py` pour le pré-contrôle) ; les motifs de `performance.py` sont lus par un CLIENT D'API
+(`resultat['performance']`, `motif` et `motif_pr_corrige_temperature`) : aucun fichier de `frontend/src` ni `apps/web` ne lit
+`motif_pr_corrige_temperature`.
+
+Aucun fichier de référence (golden, `contract_samples`) ne porte ces phrases : les clés `fiche_module.temp_coeff_pmax_pct_c`,
+`serie_horaire.t_cell_c` et les noms « gi_w_m2 », « mode_meteo » n'y figurent dans aucun motif
+(`calepinage_simulation.json` ne porte que `motif_pr_corrige_temperature` vide ou « Aucune simulation lancée… », inchangés).
+Seuls des tests portaient l'ancien texte ; ils sont mis à jour dans le même commit.
+
+## Job 4 — `services/layout.py` : le jeton absent et la zone absente
+
+Lecteur de la phrase : l'ÉCRAN (corps de refus 400 d'une écriture par section ou d'une cote de relevé, `services/releve.py`
+relit la même constante) et le client d'API. La clé reste le `champ` du refus (`base_empreinte`, `zone_id`).
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_releve.json` (`/refus_jeton_manquant_400/base_empreinte`)
+
+- Avant : « Jeton manquant : envoyez base_empreinte, l'empreinte du document ouvert. »
+- Après : « Il manque l'empreinte du document ouvert : rechargez le calepinage, puis recommencez. »
+- Preuve code : `MESSAGE_JETON_MANQUANT` lu par l'AST de `services/layout.py` (hors Django) est égal caractère pour caractère à
+  la chaîne écrite ET à `views/calepinages.py::JETON_MANQUANT` (assertion de `edit_releve.py`). Diff : 1 ligne, texte seul.
+- « Zone manquante : zone_id est obligatoire. » devient « Zone manquante : indiquez la zone à modifier. »
+  (`MESSAGE_ZONE_MANQUANTE`) : aucun fichier de référence ne la porte.
+- LIMITE : `views/calepinages.py` (interdit à cette voie) garde SA copie littérale de la phrase ; le test
+  `test_lot22_jeton_manquant.py` impose l'égalité. Pour n'avoir qu'UNE constante, la vue doit faire
+  `JETON_MANQUANT = MESSAGE_JETON_MANQUANT` (elle importe déjà `..services.layout`).
+
+## Job 5 — les jumeaux « est omis / OMISE » affichés (critique D4)
+
+Lecteur : l'ÉCRAN (`MotifAbsence.jsx`) et le PDF (section « autoconsommation », `rapport/autoconsommation.py::_motif`) pour les
+motifs de blocs ; le verdict électrique (`services/electrique.py`) pour la norme non applicable. Vocabulaire du commit 3cd16be61 :
+« n'est pas calculé ». Codes de tâche (CAL153) et clés de bloc (« batterie », « hors_reseau ») retirés des mêmes phrases.
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_evaluation_electrique.json`
+(2 chemins : `/exemple_a_completer/publication/motifs[1]/libelle` et `/exemple_a_completer/publication/phrase`, qui reprend le libellé)
+
+- Avant : « aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre sont OMISES »
+- Après : « aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre ne sont pas calculées »
+- Preuve code : la constante de repli de `services/electrique.py::_motifs_de_la_norme` (lue par l'AST, hors Django) est égale caractère
+  pour caractère à la chaîne écrite. `statut: "omis"` (clé de statut) et `code` ne changent pas. Diff : 2 chaînes, 0 clé, 0 nombre
+  (`textseul.py`).
+
+Non touché, faute d'émetteur : `contract_samples/calepinage_pertes_cascade.json` ll.110 et 191 (« Aucun taux d'indisponibilité
+saisi pour cette société : l'étape est OMISE… ») — aucune chaîne du code (`services/`) ne produit ce texte (l'étape
+`indisponibilite.py` dit « Aucune fenêtre d'arrêt saisie… ») : la condition (c) ne peut pas être prouvée, le fichier reste tel quel.

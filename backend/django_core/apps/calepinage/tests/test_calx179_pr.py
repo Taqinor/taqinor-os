@@ -160,8 +160,12 @@ class CorrectionTemperatureTest(unittest.TestCase):
         bloc = bloc_performance(SERIE, kwc=KWC, fiche_module={})
         self.assertNotIn('pr_corrige_temperature', bloc)
         self.assertNotIn('t_cell_moyenne_ponderee_c', bloc)
-        self.assertIn('temp_coeff_pmax_pct_c',
+        # LOT22 : le champ est nommé comme le formulaire de la fiche, jamais par sa clé.
+        self.assertIn(performance.NOM_CHAMP_GAMMA,
                       bloc['motif_pr_corrige_temperature'])
+        self.assertNotIn('temp_coeff_pmax_pct_c',
+                         bloc['motif_pr_corrige_temperature'])
+        self.assertNotIn('Champ manquant', bloc['motif_pr_corrige_temperature'])
         self.assertIsNotNone(bloc['pr'])
 
     def test_une_fiche_absente_omet_la_cle_elle_aussi(self):
@@ -173,7 +177,8 @@ class CorrectionTemperatureTest(unittest.TestCase):
         bloc = bloc_performance(serie_sans('t_cell_c'), kwc=KWC,
                                 fiche_module=FICHE)
         self.assertNotIn('pr_corrige_temperature', bloc)
-        self.assertIn('t_cell_c', bloc['motif_pr_corrige_temperature'])
+        self.assertIn('température de cellule', bloc['motif_pr_corrige_temperature'])
+        self.assertNotIn('t_cell_c', bloc['motif_pr_corrige_temperature'])
         self.assertIsNotNone(bloc['pr'])
 
     def test_une_seule_heure_sans_temperature_suffit_a_se_taire(self):
@@ -205,7 +210,8 @@ class SilenceTest(unittest.TestCase):
         bloc = bloc_performance(serie_sans('gi_w_m2'), kwc=KWC,
                                 fiche_module=FICHE)
         self.assertIsNone(bloc['pr'])
-        self.assertIn('gi_w_m2', bloc['motif'])
+        self.assertIn('irradiance reçue dans le plan des modules', bloc['motif'])
+        self.assertNotIn('gi_w_m2', bloc['motif'])
 
     def test_une_serie_sans_colonne_d_energie_reste_nulle_jamais_zero(self):
         points = [{'annee': 2020, 'mois': 1, 'jour': 15, 'heure': 12,

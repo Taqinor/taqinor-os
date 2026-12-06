@@ -348,7 +348,7 @@
      "kwh_apres": null,
      "perte_kwh": null,
      "perte_pct": null,
-     "motif_omission_non_compare": "La fiche du panneau ne porte pas son coefficient de puissance (« temp_coeff_pmax_pct_c ») : la perte thermique ne peut pas être calculée. Champ manquant : « fiche_module.temp_coeff_pmax_pct_c »."
+     "motif_omission_non_compare": "La fiche du panneau ne porte pas son coefficient de puissance (« Coefficient de température Pmax ») : la perte thermique ne peut pas être calculée. Champ manquant : « fiche_module.temp_coeff_pmax_pct_c »."
     },
     {
      "omise": false,

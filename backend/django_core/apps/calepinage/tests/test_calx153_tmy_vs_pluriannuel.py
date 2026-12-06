@@ -24,6 +24,7 @@ import unittest
 
 from apps.calepinage.services.chaine_pertes import (
     CLE_REGLAGE_FENETRE_ANNEES, CLE_REGLAGE_MODE_METEO, MODES_METEO,
+    NOM_REGLAGE_FENETRE_ANNEES, NOM_REGLAGE_MODE_METEO,
     PLAFOND_FENETRE_ANNEES, MeteoIndecise, appliquer_chaine, decision_meteo,
 )
 from apps.calepinage.services.incertitude import ORIGINE_MESUREE
@@ -31,6 +32,7 @@ from apps.calepinage.services.p50p90 import bankable
 from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache
 from apps.calepinage.services import chaine_pertes as cp
 from apps.calepinage.services import manquants_simulation as ms
+from apps.calepinage.services import parametres_cles
 from apps.calepinage.tasks import MOTIF_BALAYAGE_METEO, motif_refus_balayage
 
 FIXTURES = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -64,9 +66,15 @@ class ModeAbsentTest(unittest.TestCase):
         with self.assertRaises(MeteoIndecise) as capture:
             decision_meteo({})
         self.assertEqual(capture.exception.champ, CLE_REGLAGE_MODE_METEO)
-        self.assertIn(CLE_REGLAGE_MODE_METEO, capture.exception.motif)
+        # LOT22 : la phrase dit le nom de l'écran des réglages, jamais la clé ; la clé
+        # reste le ``champ`` du refus (le lien la lit).
+        self.assertIn(NOM_REGLAGE_MODE_METEO, capture.exception.motif)
+        self.assertNotIn('mode_meteo', capture.exception.motif)
+        self.assertNotIn('parametres.simulation', capture.exception.motif)
+        noms = parametres_cles.libelles_de_cle('simulation', 'mode_meteo')
         for mode in MODES_METEO:
-            self.assertIn(mode, capture.exception.motif)
+            self.assertIn(noms[mode], capture.exception.motif)
+            self.assertNotIn(f'« {mode} »', capture.exception.motif)
 
     def test_un_reglage_sans_source_ne_vaut_pas_saisi(self):
         contexte = {'reglages_simulation': {'mode_meteo': {'valeur': 'tmy'}}}
@@ -78,8 +86,11 @@ class ModeAbsentTest(unittest.TestCase):
         with self.assertRaises(MeteoIndecise) as capture:
             decision_meteo(reglages(mode_meteo='annee_moyenne'))
         self.assertEqual(capture.exception.champ, CLE_REGLAGE_MODE_METEO)
+        noms = parametres_cles.libelles_de_cle('simulation', 'mode_meteo')
         for mode in MODES_METEO:
-            self.assertIn(mode, capture.exception.motif)
+            self.assertIn(noms[mode], capture.exception.motif)
+        self.assertIn(NOM_REGLAGE_MODE_METEO, capture.exception.motif)
+        self.assertNotIn('mode_meteo', capture.exception.motif)
 
 
 class ModeTmyTest(unittest.TestCase):
@@ -141,12 +152,17 @@ class ModePluriannuelTest(unittest.TestCase):
         with self.assertRaises(MeteoIndecise) as capture:
             decision_meteo(reglages(mode_meteo='pluriannuel'))
         self.assertEqual(capture.exception.champ, CLE_REGLAGE_FENETRE_ANNEES)
+        self.assertIn(NOM_REGLAGE_FENETRE_ANNEES, capture.exception.motif)
+        self.assertNotIn('fenetre_annees', capture.exception.motif)
+        self.assertNotIn('pluriannuel', capture.exception.motif)
 
     def test_une_fenetre_illisible_est_refusee_en_la_nommant(self):
         with self.assertRaises(MeteoIndecise) as capture:
             decision_meteo(
                 reglages(mode_meteo='pluriannuel', fenetre_annees='depuis 2015'))
         self.assertEqual(capture.exception.champ, CLE_REGLAGE_FENETRE_ANNEES)
+        self.assertIn(NOM_REGLAGE_FENETRE_ANNEES, capture.exception.motif)
+        self.assertNotIn('fenetre_annees', capture.exception.motif)
 
     def test_le_plafond_garde_les_annees_les_plus_recentes_et_le_dit(self):
         decision = decision_meteo(

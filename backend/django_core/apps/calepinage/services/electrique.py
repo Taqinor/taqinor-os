@@ -2530,7 +2530,7 @@ def _motifs_de_la_norme(norme):
         'NORME_NON_APPLICABLE', STATUT_MOTIF_OMIS,
         (norme or {}).get('motif')
         or "aucune norme électrique n'est applicable : sections, chutes de "
-           "tension et check-list de terre sont OMISES",
+           "tension et check-list de terre ne sont pas calculées",
         'norme électrique choisie pour le pays')]
 
 

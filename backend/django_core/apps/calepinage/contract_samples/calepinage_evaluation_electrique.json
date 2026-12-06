@@ -64,12 +64,12 @@
       "publiable": true,
       "motifs": [
         {"code": "FICHE_INCOMPLETE", "statut": "non_verifiable", "libelle": "Onduleur : aucun onduleur désigné.", "source": ""},
-        {"code": "NORME_NON_APPLICABLE", "statut": "omis", "libelle": "aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre sont OMISES", "source": "services/norme.py::norme_applicable"}
+        {"code": "NORME_NON_APPLICABLE", "statut": "omis", "libelle": "aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre ne sont pas calculées", "source": "services/norme.py::norme_applicable"}
       ],
       "etat": "a_completer",
       "points": 2,
       "titre": "À compléter : 2 points",
-      "phrase": "Aucun motif bloquant ; 2 points restent à compléter : Onduleur : aucun onduleur désigné. ; aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre sont OMISES"
+      "phrase": "Aucun motif bloquant ; 2 points restent à compléter : Onduleur : aucun onduleur désigné. ; aucune norme électrique n'est applicable : sections, chutes de tension et check-list de terre ne sont pas calculées"
     }
   },
   "exemple_bloque": {

@@ -175,12 +175,14 @@ class ChaineDeSimulationTest(SimpleTestCase):
         sans = [dict(DEUX_APPAREILS[0], puissance_pointe_kw=None)]
         _suite, resultat = self._bloc(appareils=sans, duree_secours_h=4)
         self.assertIsNone(resultat['total'])
-        self.assertIn('batterie.appareils[0].puissance_pointe_kw',
+        self.assertIn('Puissance au démarrage de l’appareil 1',
                       resultat['motif_absence'])
+        self.assertNotIn('puissance_pointe_kw', resultat['motif_absence'])
 
     def test_la_duree_de_secours_est_nommee_dans_la_chaine(self):
         _suite, resultat = self._bloc(appareils=DEUX_APPAREILS)
-        self.assertIn('batterie.duree_secours_h', resultat['motif_absence'])
+        self.assertIn('Durée de coupure à tenir', resultat['motif_absence'])
+        self.assertNotIn('duree_secours_h', resultat['motif_absence'])
 
     APPAREILS_DISTINCTS = [
         {'nom': 'Réfrigérateur', 'puissance_continue_kw': 0.5,
@@ -227,7 +229,8 @@ class ChaineDeSimulationTest(SimpleTestCase):
                                       duree_secours_h=4,
                                       reserve_backup_kwh=2.0)
         self.assertIsNone(resultat['total'])
-        self.assertIn('batterie.reserve_backup_kwh', resultat['motif_absence'])
+        self.assertIn('Réserve de secours', resultat['motif_absence'])
+        self.assertNotIn('reserve_backup_kwh', resultat['motif_absence'])
 
 
 class PartEffacableTest(unittest.TestCase):

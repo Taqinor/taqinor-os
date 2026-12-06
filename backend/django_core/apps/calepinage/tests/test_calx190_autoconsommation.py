@@ -129,8 +129,8 @@ class PlafondInjectionTest(SimpleTestCase):
         suite, resultat = bloc.bloc_autoconsommation(serie, contexte)
 
         self.assertIsNone(resultat['energie'])
-        self.assertIn('plafond_injection_justification',
-                      resultat['motif_absence'])
+        self.assertIn('Justification du plafond', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
         self.assertIs(suite, serie)
 
     def test_le_plafond_applique_publie_une_etape_declaree(self):
@@ -212,8 +212,8 @@ class PlafondSoutirageTest(SimpleTestCase):
         resultat = self._soutirage(6.0, justification=None)
         self.assertIsNone(resultat['energie'])
         self.assertIsNone(resultat['soutirage'])
-        self.assertIn('plafond_soutirage_justification',
-                      resultat['motif_absence'])
+        self.assertIn('Justification du soutirage', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_saisie_refus_nommes(self):
         from apps.calepinage.services.raccordement import (
@@ -304,8 +304,9 @@ class PlagesPlafondInjectionTest(SimpleTestCase):
             serie, self._contexte([{'debut_h': 16, 'fin_h': 18,
                                     'plafond_kw': 2.0}]))
         self.assertIsNone(resultat['energie'])
-        self.assertIn('simulation.resolution_minutes',
+        self.assertIn('pas de temps de la simulation (minutes)',
                       resultat['motif_absence'])
+        self.assertNotIn('resolution_minutes', resultat['motif_absence'])
 
     def test_validation_des_plages(self):
         from apps.calepinage.services import limites_livraison as limites

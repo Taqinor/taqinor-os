@@ -87,7 +87,7 @@ class OmissionTests(unittest.TestCase):
         # calculé, jamais « est OMIS ».
         for motif in (courbe_charge.MOTIF_CONSOMMATION,
                       courbe_charge.MOTIF_BATTERIE):
-            self.assertNotIn('OMIS', motif)
+            self.assertNotRegex(motif, r'(?i)\bomise?s?\b')
 
     def test_chaque_bloc_dependant_porte_son_propre_motif(self):
         omissions = construire_courbe_charge(

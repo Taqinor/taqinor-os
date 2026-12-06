@@ -287,7 +287,7 @@
       "zone_id": "Le pan « z1 » est croisé : corrigez son contour avant d'appliquer une cote."
     },
     "refus_jeton_manquant_400": {
-      "base_empreinte": "Jeton manquant : envoyez base_empreinte, l'empreinte du document ouvert."
+      "base_empreinte": "Il manque l'empreinte du document ouvert : rechargez le calepinage, puis recommencez."
     },
     "refus_jeton_perime_409": {
       "detail": "Le document a été modifié ailleurs depuis votre ouverture : rechargez avant d'enregistrer.",
