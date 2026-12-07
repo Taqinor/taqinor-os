@@ -185,6 +185,30 @@ describe('VisiteWizardPage — VT10', () => {
     expect(bloc).toHaveTextContent('Largeur du mur libre (cm)')
   })
 
+  it('plusieurs photos d’un même emplacement portent un numéro, une seule n’en porte pas (T18)', async () => {
+    const toiture = VISITE_INCOMPLETE.checklist[0]
+    const slot = toiture.slots[0]
+    getVisite.mockResolvedValue({
+      data: {
+        ...VISITE_INCOMPLETE,
+        checklist: [
+          {
+            ...toiture,
+            slots: [
+              { ...slot, photos: [slot.photos[0], { ...slot.photos[0], id: 41, filename: 'toit-2.jpg' }] },
+              ...toiture.slots.slice(1),
+            ],
+          },
+          ...VISITE_INCOMPLETE.checklist.slice(1),
+        ],
+      },
+    })
+    withProviders()
+    expect(await screen.findByTestId('photo-numero-31')).toHaveTextContent('1')
+    expect(screen.getByTestId('photo-numero-41')).toHaveTextContent('2')
+    expect(screen.queryByTestId('photo-numero-32')).toBeNull()
+  })
+
   it('croix de vignette : rien n’est supprimé sans confirmation nommée (AERR106)', async () => {
     const visitesApi = (await import('../../api/visitesApi')).default
     visitesApi.deleteVisitePhoto.mockResolvedValue({ data: {} })

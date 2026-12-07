@@ -98,6 +98,7 @@ describe('VisiteMesuresForm — VT10', () => {
     expect(screen.queryByRole('textbox', { name: 'État de la couverture' })).not.toBeInTheDocument()
     // T16 — la phrase dit que rien n'attend le bouton du bas.
     expect(screen.getByTestId('mesures-auto')).toHaveTextContent('s’enregistre quand vous quittez le champ')
+    expect(screen.getByTestId('mesures-auto')).toHaveTextContent('Le bouton du bas est facultatif')
   })
 
   it('« Type de couverture » propose exactement les codes serveur (Tuile, Tôle, Bac acier, Béton, Fibrociment, Autre)', async () => {
