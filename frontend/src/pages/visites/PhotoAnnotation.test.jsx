@@ -120,6 +120,7 @@ describe('PhotoAnnotationEditeur', () => {
     const fermer = screen.getByRole('button', { name: 'Fermer' })
     expect(supprimer.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(zone.compareDocumentPosition(fermer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(supprimer).not.toHaveFocus()
     await userEvent.click(supprimer)
     expect(onSupprimer).toHaveBeenCalledTimes(1)
   })

@@ -176,7 +176,12 @@ export function PhotoAnnotationEditeur({
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !modifie) onFermer() }}>
-      <DialogContent showClose={false} className="visite-terrain-dialogue max-h-[100dvh] max-w-4xl overflow-y-auto">
+      {/* T17 — à l'ouverture, le focus va au dialogue lui-même, jamais sur « Supprimer »
+          (premier bouton de la feuille) : la touche Entrée ne doit rien supprimer. */}
+      <DialogContent
+        showClose={false} className="visite-terrain-dialogue max-h-[100dvh] max-w-4xl overflow-y-auto"
+        onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus() }}
+      >
         {/* T17 (K8) — « Supprimer » vit EN HAUT, à côté du titre : loin de « Fermer » et de
             « Enregistrer », pour ne jamais le toucher à la place de l'un d'eux. La confirmation
             nommée reste à l'appelant. */}

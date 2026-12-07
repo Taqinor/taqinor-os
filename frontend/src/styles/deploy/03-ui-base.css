@@ -404,7 +404,7 @@
   opacity: 1;
   background:
     repeating-linear-gradient(135deg, transparent 0 7px,
-      color-mix(in srgb, var(--muted-foreground) 22%, transparent) 7px 8px),
+      color-mix(in srgb, var(--muted-foreground) 16%, transparent) 7px 8px),
     var(--muted);
   color: color-mix(in srgb, var(--foreground) 62%, var(--background));
   border: 1px solid transparent;
