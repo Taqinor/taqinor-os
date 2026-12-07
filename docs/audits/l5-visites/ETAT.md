@@ -480,3 +480,12 @@ ightly-qa\playwright\`.
 - Jugement par deux relecteurs neufs (captures `k8-t17`) : A = 1 égalité, 2 égalité, 3 préféré, 4 égalité, 5 égalité, 6 préféré → 6/6 ; B = 1 égalité, 2 préféré, 3 égalité, 4 égalité, 5 préféré, 6 préféré → 6/6. Les deux : désactivé bien distinct d'un actif, texte lisible mais contraste jugé faible à l'œil.
 - Relevés restants (non traités) : Ma journée range la visite de 09:00 après celle de 11:00 en cours ; pas de « En route » en un toucher sur Ma journée ; vignettes d'un même emplacement sans numéro ; bouton « Enregistrer les mesures » à côté de la phrase d'enregistrement automatique ; pas de réponse « je ne sais pas » pour une mesure obligatoire.
 - Pile de revue démontée, claims rendues. Reste à Reda : déployer, vrai iPhone (AVIS343, AVPH1), étape « vraie vie ».
+
+## Tour 18 (07/12/2026) — PR #1643 mergée (beab471f34), non déployée
+
+- Ma journée : « Reste à faire aujourd’hui » à la place de « Ensuite » quand une visite prévue plus tôt attend. « En route » en un toucher existait déjà sur les visites prévues (vérifié à l'écran, aucun changement).
+- Liste de photos : pastille numérotée sur chaque vignette dès deux photos par emplacement.
+- Mesures : « Enregistrer les mesures » en bouton secondaire, phrase qui le dit facultatif ; « Bon / Moyen / Mauvais » en grille de trois (106 px).
+- Laissé à Reda : « je ne sais pas » sur une mesure obligatoire résidentielle (le serveur réserve « non relevé + motif » aux sites professionnels, CIQ601).
+- Pas de jugement par relecteurs neufs sur cette version. Captures `k8-t18`. Pile démontée, claims rendues.
+- Piège de l'instrument : `tout.sh` réécrit `tout.out` ; attendre la fin du PROCESSUS (`ps | grep "bash tout.sh"`), jamais un « FINI » lu dans le fichier (il peut dater du tour précédent), et ne jamais lancer deux `tout.sh` à la fois (deux migrations sur la même base la cassent).
