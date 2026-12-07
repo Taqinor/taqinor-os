@@ -397,15 +397,19 @@
    doigt : toute cible fait au moins 48 px, l'enregistrement d'un formulaire 56 px,
    et le sous-titre prend la taille du texte courant (4 tailles par écran). */
 .visite-terrain .pageheader-subtitle { font-size: 0.875rem; }
-/* T15/T16 (K8) — un bouton désactivé reste LISIBLE au soleil : plus de voile à 50 %,
-   un fond gris franc, le texte dans la couleur du texte courant et un bord plein
-   (les pointillés pâles du tour 15 ont été jugés encore trop faibles). */
+/* T15-T17 (K8) — un bouton désactivé reste LISIBLE au soleil (plus de voile à 50 %) mais ne
+   ressemble à AUCUN bouton actif : fond gris hachuré, pas de bord, texte gris foncé. Le gris
+   uni bordé du tour 16 se confondait avec un bouton secondaire. */
 :is(.visite-terrain, .visite-terrain-dialogue) button:disabled {
   opacity: 1;
-  background: color-mix(in srgb, var(--muted-foreground) 24%, var(--background));
-  color: var(--foreground);
-  border: 1px solid var(--muted-foreground);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 7px,
+      color-mix(in srgb, var(--muted-foreground) 16%, transparent) 7px 8px),
+    var(--muted);
+  color: color-mix(in srgb, var(--foreground) 62%, var(--background));
+  border: 1px solid transparent;
   box-shadow: none;
+  cursor: not-allowed;
 }
 @media (pointer: coarse), (max-width: 768px) {
   .visite-terrain :is(button, select, textarea, [role="button"], summary,

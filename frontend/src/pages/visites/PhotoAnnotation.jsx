@@ -176,9 +176,27 @@ export function PhotoAnnotationEditeur({
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !modifie) onFermer() }}>
-      <DialogContent showClose={false} className="visite-terrain-dialogue max-h-[100dvh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{lectureSeule ? titre : `Annoter — ${titre}`}</DialogTitle>
+      {/* T17 — à l'ouverture, le focus va au dialogue lui-même, jamais sur « Supprimer »
+          (premier bouton de la feuille) : la touche Entrée ne doit rien supprimer. */}
+      <DialogContent
+        showClose={false} className="visite-terrain-dialogue max-h-[100dvh] max-w-4xl overflow-y-auto"
+        onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus() }}
+      >
+        {/* T17 (K8) — « Supprimer » vit EN HAUT, à côté du titre : loin de « Fermer » et de
+            « Enregistrer », pour ne jamais le toucher à la place de l'un d'eux. La confirmation
+            nommée reste à l'appelant. */}
+        <DialogHeader className="flex-row items-start justify-between gap-3 space-y-0">
+          <DialogTitle className="min-w-0">{lectureSeule ? titre : `Annoter — ${titre}`}</DialogTitle>
+          {!lectureSeule && onSupprimer && (
+            <Button
+              type="button" variant="outline" size="sm"
+              className="min-h-12 shrink-0 border-destructive text-destructive"
+              aria-label={`Supprimer la photo ${photo.filename}`}
+              onClick={onSupprimer}
+            >
+              <Trash2 aria-hidden="true" />Supprimer
+            </Button>
+          )}
         </DialogHeader>
 
         <div className="flex justify-center">
@@ -223,11 +241,11 @@ export function PhotoAnnotationEditeur({
               </form>
             )}
 
-            <div role="group" aria-label="Outil" className="flex flex-wrap gap-2">
+            <div role="group" aria-label="Outil" className="grid grid-cols-4 gap-2">
               {OUTILS_ANNOTATION.map((o) => (
                 <Button
                   key={o.code} type="button" variant={outil === o.code ? 'default' : 'outline'}
-                  aria-pressed={outil === o.code} className="min-h-12 min-w-12"
+                  aria-pressed={outil === o.code} className="h-auto min-h-14 min-w-0 flex-col gap-1 px-1 py-2"
                   onClick={() => { setOutil(o.code); setTexteEnAttente(null) }}
                 >
                   <o.Icone className="size-5" aria-hidden="true" />
@@ -236,32 +254,34 @@ export function PhotoAnnotationEditeur({
               ))}
             </div>
 
-            <div role="group" aria-label="Couleur" className="flex flex-wrap gap-2">
+            {/* T17 (K8) — une pastille par couleur, sur une seule ligne ; le nom reste lu par
+                le lecteur d'écran. */}
+            <div role="group" aria-label="Couleur" className="grid grid-cols-5 gap-2">
               {COULEURS_ANNOTATION.map((c) => (
                 <Button
                   key={c.code} type="button" variant={couleur === c.code ? 'default' : 'outline'}
-                  aria-pressed={couleur === c.code} className="min-h-12 min-w-12"
+                  aria-pressed={couleur === c.code} title={c.libelle} className="min-h-12 min-w-0 px-1"
                   onClick={() => setCouleur(c.code)}
                 >
                   <span
-                    aria-hidden="true" className="size-5 rounded-full border border-border"
+                    aria-hidden="true" className="size-7 rounded-full border border-muted-foreground"
                     style={{ backgroundColor: c.valeur }}
                   />
-                  {c.libelle}
+                  <span className="sr-only">{c.libelle}</span>
                 </Button>
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
-                type="button" variant="outline" className="min-h-12" disabled={!formes.length}
+                type="button" variant="outline" className="min-h-12 min-w-0 px-2" disabled={!formes.length}
                 onClick={() => { setFormes((l) => l.slice(0, -1)); setModifie(true) }}
               >
                 <Undo2 className="size-5" aria-hidden="true" />
                 Annuler le dernier
               </Button>
               <Button
-                type="button" variant="outline" className="min-h-12" disabled={!formes.length}
+                type="button" variant="outline" className="min-h-12 min-w-0 px-2" disabled={!formes.length}
                 onClick={() => { setFormes([]); setModifie(true) }}
               >
                 <Trash2 className="size-5" aria-hidden="true" />
@@ -272,17 +292,6 @@ export function PhotoAnnotationEditeur({
         )}
 
         <DialogFooter className="gap-2">
-          {/* T14 (K8) — « Supprimer » vit ICI (photo ouverte), plus sous chaque vignette de la liste ;
-              la confirmation nommée reste à l'appelant. */}
-          {!lectureSeule && onSupprimer && (
-            <Button
-              type="button" variant="outline" className="min-h-12 border-destructive text-destructive sm:mr-auto"
-              aria-label={`Supprimer la photo ${photo.filename}`}
-              onClick={onSupprimer}
-            >
-              <Trash2 aria-hidden="true" />Supprimer
-            </Button>
-          )}
           <Button type="button" variant="outline" className="min-h-12" onClick={onFermer}>
             {lectureSeule || !modifie ? 'Fermer' : 'Fermer sans enregistrer'}
           </Button>
