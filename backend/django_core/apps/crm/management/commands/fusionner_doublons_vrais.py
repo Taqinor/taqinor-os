@@ -22,7 +22,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.crm.fiche_funnel import _rang_funnel
 from apps.crm.leads_doublons import normalize_name
-from apps.crm.leads_fusion import merge_leads
+from apps.crm.leads_fusion import FusionRefusee, merge_leads
 from apps.crm.leads_selectors import TAG_TEST
 from apps.crm.management.commands.placer_anciens_leads import (
     _resoudre_company,
@@ -85,6 +85,9 @@ class Command(BaseCommand):
             self.stdout.write("Dry-run — rien n'est fusionné (--apply).")
             return
         for survivant, absorbes in groupes:
-            merge_leads(survivant, absorbes, None)
+            try:
+                merge_leads(survivant, absorbes, None)
+            except FusionRefusee as exc:
+                self.stdout.write(self.style.WARNING(f'  ignoré : {exc}'))
         self.stdout.write(self.style.SUCCESS(
             f'{len(groupes)} groupe(s) fusionné(s).'))

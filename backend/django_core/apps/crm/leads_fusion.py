@@ -172,6 +172,10 @@ def _tracer_opposition_apres_fusion(survivor, others, oppose, champs_ecrits):
             deja |= propres
 
 
+class FusionRefusee(Exception):
+    """La fiche gardée n'est plus active (archivée ou à la corbeille)."""
+
+
 def merge_leads(survivor, others, user):
     """Fusionne `others` dans `survivor` SANS perte de données. Déplace devis,
     activités, pièces jointes, historique et chantiers ; complète les champs
@@ -205,6 +209,17 @@ def merge_leads(survivor, others, user):
         # ACVI34 — l'instance a été lue AVANT le verrou : relue, et l'écriture
         # finale bornée aux champs comblés (patron CRX25).
         survivor.refresh_from_db()
+        # Incident du 07/12/2026 (Ali Moulay) : deux personnes ont fusionné
+        # les mêmes doublons en sens inverse — la seconde fusion gardait une
+        # fiche que la première venait d'archiver, et les DEUX fiches ont fini
+        # archivées. Une fiche archivée ne peut plus être la fiche gardée.
+        if survivor.is_archived or survivor.is_deleted:
+            par = nom_affiche(survivor.archived_by) if survivor.archived_by_id else ''
+            raise FusionRefusee(
+                f"La fiche « {survivor.nom} » (#{survivor.pk}) est déjà "
+                f"archivée{(' par ' + par) if par else ''}, probablement "
+                "parce qu'elle vient d'être fusionnée dans une autre fiche. "
+                "Rechargez la page et ouvrez la fiche restée active.")
         champs_ecrits = {'date_modification'}
         for absorbed in others:
             if (survivor.client_id and absorbed.client_id
