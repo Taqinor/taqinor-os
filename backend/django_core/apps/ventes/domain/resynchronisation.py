@@ -248,6 +248,46 @@ def _avertir_sans_batterie(avertissements, hybride):
             'batterie tarifée.')
 
 
+def _onduleur_huawei_present(lignes):
+    """Une ligne d'onduleur (réseau ou hybride) Huawei parmi ``lignes`` ?"""
+    from apps.ventes.domain.composition import _classe_kit_de_ligne
+    from apps.ventes.domain.catalogue import _sans_accents
+
+    return any(
+        _classe_kit_de_ligne(li) in ('onduleur_reseau', 'onduleur_hybride')
+        and 'huawei' in _sans_accents('%s %s %s' % (
+            li.designation or '', getattr(li.produit, 'nom', '') or '',
+            getattr(li.produit, 'marque', '') or ''))
+        for li in lignes)
+
+
+def _retirer_accessoires_huawei_orphelins(verrou, avertissements):
+    """07/12/2026 (DEV-202612-0023) — le Smart Meter et la clé Wifi ne se
+    vendent que derrière un onduleur Huawei. Quand ce geste vient de retirer
+    (ou de permuter) le dernier onduleur Huawei du devis, ils partent avec lui
+    — sauf une ligne au prix ou à la quantité saisis à la main, gardée et dite
+    (même garde que l'onduleur intrus). Rend le nombre de lignes retirées."""
+    from apps.ventes.domain.composition import _classe_kit_de_ligne
+
+    restantes = list(verrou.lignes.select_related('produit'))
+    if _onduleur_huawei_present(restantes):
+        return 0
+    retirees = 0
+    for ligne in restantes:
+        if _classe_kit_de_ligne(ligne) not in ('smart_meter', 'wifi_dongle'):
+            continue
+        if _est_au_prix_catalogue(ligne) and not _quantite_verrouillee(ligne):
+            ligne.delete()
+            retirees += 1
+        else:
+            avertissements.append(
+                "L'onduleur Huawei a été retiré, mais « %s » porte un prix ou "
+                'une quantité saisis à la main : la ligne a été CONSERVÉE — '
+                'retirez-la à la main, elle ne sert que derrière un onduleur '
+                'Huawei.' % (ligne.designation or 'ligne sans désignation'))
+    return retirees
+
+
 def _kit_hors_composition_residentielle(devis, agricole, multi_villa):
     """Le kit de ce devis ne se déduit-il PAS d'une composition résidentielle ?
 
@@ -976,6 +1016,7 @@ def reconcilier(devis, intention):
         # prix catalogue changent. Le sens inverse compte tout autant : sans
         # lui, retirer la batterie d'un devis hybride laisserait un document
         # SANS aucune option rendable (le moteur refuse alors le PDF).
+        huawei_avant = _onduleur_huawei_present(lignes)
         lignes_reseau = [li for li in lignes
                          if _classe_ligne(li, _is_reseau_inverter)]
         lignes_hybride = [li for li in lignes
@@ -1126,6 +1167,11 @@ def reconcilier(devis, intention):
                     'retirée.'):
                 lignes_reseau, lignes_hybride = [lignes_hybride[0]], []
                 lignes_modifiees += 1
+
+        # 07/12/2026 — le duo Smart Meter + clé Wifi suit l'onduleur Huawei.
+        if huawei_avant:
+            lignes_modifiees += _retirer_accessoires_huawei_orphelins(
+                verrou, avertissements)
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
