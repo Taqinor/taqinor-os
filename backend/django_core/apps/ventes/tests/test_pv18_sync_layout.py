@@ -861,6 +861,43 @@ class TestCompletionDuKit(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.etude_params['scenario'], 'Avec batterie')
 
+    def _intrus_huawei_et_son_duo(self, prix_smart='1800'):
+        """Un hybride Deye + l'intrus réseau Huawei et SON duo Smart Meter +
+        clé Wifi (le cas DEV-202612-0023, 07/12/2026)."""
+        self._catalogue()
+        devis = self._squelette(onduleur='Onduleur hybride Deye 5kW',
+                                prix_onduleur='17000')
+        for ordre, (nom, prix) in enumerate((
+                ('Onduleur réseau Huawei 5kW', '14000'),
+                ('Smart Meter', prix_smart), ('Wifi Dongle', '1200')), 3):
+            devis.lignes.create(
+                produit=self.produits[nom], designation=nom,
+                quantite=Decimal('1'), prix_unitaire=Decimal(prix),
+                remise=Decimal('0'), ordre=ordre)
+        return devis
+
+    def test_le_duo_huawei_part_avec_l_onduleur_huawei_retire(self):
+        devis = self._intrus_huawei_et_son_duo()
+        resp = self._post(devis, layout(panels=16, kwc=8.8,
+                                        scenario='avec_batterie'))
+        self.assertEqual(resp.status_code, 200)
+        lignes = self._par_designation(devis)
+        self.assertNotIn('Onduleur réseau Huawei 5kW', lignes)
+        self.assertNotIn('Smart Meter', lignes)
+        self.assertNotIn('Wifi Dongle', lignes)
+
+    def test_un_smart_meter_a_prix_modifie_reste_et_est_dit(self):
+        devis = self._intrus_huawei_et_son_duo(prix_smart='1500')
+        resp = self._post(devis, layout(panels=16, kwc=8.8,
+                                        scenario='avec_batterie'))
+        self.assertEqual(resp.status_code, 200)
+        lignes = self._par_designation(devis)
+        self.assertIn('Smart Meter', lignes)
+        self.assertNotIn('Wifi Dongle', lignes)
+        self.assertTrue(any('Smart Meter' in a and 'Huawei' in a
+                            for a in resp.data['avertissements']),
+                        resp.data['avertissements'])
+
     def test_deux_onduleurs_l_intrus_a_prix_modifie_est_conserve(self):
         self._catalogue()
         devis = self._squelette(onduleur='Onduleur hybride Deye 5kW',

@@ -248,6 +248,46 @@ def _avertir_sans_batterie(avertissements, hybride):
             'batterie tarifée.')
 
 
+def _onduleur_huawei_present(lignes):
+    """Une ligne d'onduleur (réseau ou hybride) Huawei parmi ``lignes`` ?"""
+    from apps.ventes.domain.composition import _classe_kit_de_ligne
+    from apps.ventes.domain.catalogue import _sans_accents
+
+    return any(
+        _classe_kit_de_ligne(li) in ('onduleur_reseau', 'onduleur_hybride')
+        and 'huawei' in _sans_accents('%s %s %s' % (
+            li.designation or '', getattr(li.produit, 'nom', '') or '',
+            getattr(li.produit, 'marque', '') or ''))
+        for li in lignes)
+
+
+def _retirer_accessoires_huawei_orphelins(verrou, lignes_avant, avertissements):
+    """07/12/2026 (DEV-202612-0023) — le Smart Meter et la clé Wifi ne se
+    vendent que derrière un onduleur Huawei. Quand ce geste vient de retirer
+    (ou de permuter) le dernier onduleur Huawei du devis, ils partent avec lui
+    — sauf une ligne au prix ou à la quantité saisis à la main, gardée et dite
+    (même garde que l'onduleur intrus). Rend le nombre de lignes retirées."""
+    from apps.ventes.domain.composition import _classe_kit_de_ligne
+
+    restantes = list(verrou.lignes.select_related('produit'))
+    if not _onduleur_huawei_present(lignes_avant) or _onduleur_huawei_present(restantes):
+        return 0
+    retirees = 0
+    for ligne in restantes:
+        if _classe_kit_de_ligne(ligne) not in ('smart_meter', 'wifi_dongle'):
+            continue
+        if _est_au_prix_catalogue(ligne) and not _quantite_verrouillee(ligne):
+            ligne.delete()
+            retirees += 1
+        else:
+            avertissements.append(
+                "L'onduleur Huawei a été retiré, mais « %s » porte un prix ou "
+                'une quantité saisis à la main : la ligne a été CONSERVÉE — '
+                'retirez-la à la main, elle ne sert que derrière un onduleur '
+                'Huawei.' % (ligne.designation or 'ligne sans désignation'))
+    return retirees
+
+
 def _kit_hors_composition_residentielle(devis, agricole, multi_villa):
     """Le kit de ce devis ne se déduit-il PAS d'une composition résidentielle ?
 
@@ -443,8 +483,7 @@ def reconcilier(devis, intention):
     # QJR97 — LE GESTE EST LU DANS L'INTENTION, plus dans une liste
     # d'arguments propre à ce chemin : c'est ce qui fait de la resynchro un
     # MODE du pipeline et non plus un cinquième chemin parallèle.
-    user = intention.user
-    cible_exacte = bool(intention.exact)
+    user, cible_exacte = intention.user, bool(intention.exact)
     layout = intention.layout if isinstance(intention.layout, dict) else {}
     nouveau_hash = layout_hash(layout)
     toiture = extract_roof_config(layout, toit_plat_corrige=toit_plat_ouvert(devis))  # D-ACAL-149 (ii)
@@ -576,8 +615,7 @@ def reconcilier(devis, intention):
         # (ligne créée, ou ligne dominante réajustée) : c'est ce qui déclenche
         # la resynchro des câbles plus bas, jamais un layout qui ne change
         # rien aux panneaux.
-        panneaux_ont_change = False
-        panneaux_avant = total_panneaux
+        panneaux_ont_change, panneaux_avant = False, total_panneaux
         # ACAL100 (C-ACAL-110) — vrai dès qu'une ABSTENTION laisse un écart
         # de panneaux non appliqué (quantité tapée, ligne commune QJR98,
         # cible 0) : l'empreinte n'est alors PAS posée, le devis reste « à
@@ -1126,6 +1164,10 @@ def reconcilier(devis, intention):
                     'retirée.'):
                 lignes_reseau, lignes_hybride = [lignes_hybride[0]], []
                 lignes_modifiees += 1
+
+        # 07/12/2026 — le duo Smart Meter + clé Wifi suit l'onduleur Huawei.
+        lignes_modifiees += _retirer_accessoires_huawei_orphelins(
+            verrou, lignes, avertissements)
 
         # ``result``/``kwc`` sont déjà résolus plus haut (F8, juste après le
         # bloc panneaux) — le kit ci-dessous et l'étude plus bas les
