@@ -309,6 +309,10 @@ export default function MaJourneePage() {
   const suivantes = visites.filter((v) => v !== epinglee && !CLOS.includes(v.statut))
   const faites = visites.filter((v) => v !== epinglee && CLOS.includes(v.statut))
   const baseSemaine = journee?.date || aujourdhuiIso()
+  // T18 (K8) — « Ensuite » ne se dit que si tout ce qui suit vient APRÈS la visite épinglée :
+  // une visite prévue plus tôt (ou un jour passé) et pas encore faite n'est pas « ensuite ».
+  const rang = (v) => `${v.date_prevue ?? ''} ${v.heure_debut ?? ''}`
+  const resteAvant = Boolean(epinglee) && suivantes.some((v) => rang(v) < rang(epinglee))
   const idEpinglee = epinglee?.id ?? null
 
   // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
@@ -539,7 +543,7 @@ export default function MaJourneePage() {
               {suivantes.length > 0 && (
                 <section aria-labelledby="journee-ensuite">
                   <h2 id="journee-ensuite" className="mb-2 text-sm font-semibold">
-                    {epinglee ? 'Ensuite' : 'Aujourd’hui'}
+                    {!epinglee ? 'Aujourd’hui' : resteAvant ? 'Reste à faire aujourd’hui' : 'Ensuite'}
                   </h2>
                   <ul className="space-y-3">
                     {suivantes.map((v) => <li key={v.id}>{carteVisite(v)}</li>)}

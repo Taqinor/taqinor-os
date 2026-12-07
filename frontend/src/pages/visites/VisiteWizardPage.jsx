@@ -193,16 +193,26 @@ function SlotTile({
           photo » ; « Supprimer » a quitté la liste, il vit dans la photo ouverte. */}
       {(slot.photos.length > 0 || casesVides > 0) && (
         <div className="mt-2 grid grid-cols-2 gap-2" aria-label={`Photos — ${slot.libelle}`}>
-          {slot.photos.map((p) => (
+          {slot.photos.map((p, rangPhoto) => (
             <div key={p.id} className="flex flex-col items-center gap-1">
               {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
                   garde le cadrage de la photo pour que la couche tombe juste. */}
               <button
                 type="button"
                 aria-label={lectureSeule ? `Voir la photo ${p.filename}` : `Annoter la photo ${p.filename}`}
-                className="block min-h-16 w-full rounded-md"
+                className="relative block min-h-16 w-full rounded-md"
                 onClick={() => setAnnotee(p)}
               >
+                {/* T18 (K8) — plusieurs photos d'un même emplacement : un numéro pour en parler
+                    (« supprime la 3 ») ; l'ordre est celui de la prise. */}
+                {slot.photos.length > 1 && (
+                  <span
+                    aria-hidden="true" data-testid={`photo-numero-${p.id}`}
+                    className="absolute left-1 top-1 z-10 flex size-7 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background"
+                  >
+                    {rangPhoto + 1}
+                  </span>
+                )}
                 <PhotoAnnotee
                   photo={p} bloc
                   className="h-auto w-full rounded-md border border-border"

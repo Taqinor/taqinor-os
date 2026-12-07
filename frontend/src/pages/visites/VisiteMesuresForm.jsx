@@ -29,10 +29,11 @@ function Segmente({ id, libelle, choix, valeur, onChange, disabled, erreur, apre
   return (
     <div>
       <p id={`${id}-libelle`} className="text-sm font-medium">{libelle}</p>
-      {/* T16 (K8 paire 5) — au-delà de 4 choix : grille de 3 colonnes, chaque choix reste à un toucher. */}
+      {/* T16 (K8 paire 5) — au-delà de 4 choix : grille de 3 colonnes, chaque choix reste à un toucher.
+          T18 — trois choix (Bon / Moyen / Mauvais) prennent la même grille : cibles aussi larges. */}
       <div
         id={id} role="group" aria-labelledby={`${id}-libelle`}
-        className={choix.length > 4 ? 'mt-1 grid grid-cols-3 gap-2' : 'mt-1 flex flex-wrap items-center gap-2'}
+        className={choix.length > 4 || (choix.length === 3 && !apres) ? 'mt-1 grid grid-cols-3 gap-2' : 'mt-1 flex flex-wrap items-center gap-2'}
       >
         {choix.map(([v, texte]) => (
           <Button
@@ -626,7 +627,7 @@ export default function VisiteMesuresForm({
         {/* T16 (K8 paire 5) — dit que rien n'attend le bouton du bas (AVIS327 enregistre à la sortie du champ). */}
         {!lectureSeule && (
           <p className="text-xs text-muted-foreground" data-testid="mesures-auto">
-            Chaque réponse s’enregistre quand vous quittez le champ.
+            Chaque réponse s’enregistre quand vous quittez le champ. Le bouton du bas est facultatif : il enregistre tout de suite.
           </p>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -642,7 +643,8 @@ export default function VisiteMesuresForm({
         ))}
         {!lectureSeule && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="min-h-12 w-full" disabled={saving}>Enregistrer les mesures</Button>
+            {/* T18 (K8) — bouton secondaire : l'enregistrement se fait déjà à la sortie de chaque champ. */}
+            <Button type="submit" variant="outline" className="min-h-12 w-full" disabled={saving}>Enregistrer les mesures</Button>
             {/* AVIS21 — l'état de synchro des mesures, en texte + icône. */}
             {synchro && (
               <EtatSynchro

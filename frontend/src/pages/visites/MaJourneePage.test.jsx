@@ -488,6 +488,27 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 
+  it('une visite prévue plus tôt que la visite en cours n’est pas rangée sous « Ensuite » (T18)', async () => {
+    getMaJournee.mockResolvedValue({
+      data: {
+        ...JOURNEE,
+        visites: [
+          { ...V, id: 8, lead_nom: 'Matin', heure_debut: '09:00' },
+          {
+            ...V, id: 9, lead_nom: 'En cours', heure_debut: '11:00',
+            en_route_le: '2026-12-07T10:40:00Z', arrivee_le: '2026-12-07T10:55:00Z',
+          },
+        ],
+      },
+    })
+    getVisite.mockResolvedValue({ data: { id: 9, client_panel: PANEL } })
+    rendre()
+    expect(await screen.findByRole('heading', { name: 'Reste à faire aujourd’hui' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ensuite' })).toBeNull()
+    // « En route » reste à un toucher sur la visite du matin.
+    expect(screen.getByRole('button', { name: 'En route' })).toBeInTheDocument()
+  })
+
   it('les visites suivantes viennent sous « Ensuite », dans l’ordre des heures', async () => {
     getMaJournee.mockResolvedValue({
       data: {
