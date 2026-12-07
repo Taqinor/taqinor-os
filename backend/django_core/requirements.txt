@@ -1,5 +1,5 @@
 # Core
-Django==5.2.19
+Django==5.2.20
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
 django-cors-headers==4.9.0
@@ -25,11 +25,11 @@ pgvector==0.5.1
 # Cache / Queue
 redis==5.2.1
 django-redis==5.4.0
-celery==5.4.0
+celery==5.7.0
 # ERR-CELERY-KOMBU-REDIS — kombu ÉPINGLÉ : celery 5.4 l'accepte jusqu'à < 6, or kombu 5.7 exige
 # redis-py >= 6.1 (VersionMismatch au démarrage : worker et beat redémarrent en boucle, chaque .delay()
 # bloque le worker gunicorn). 5.5.4 est le dernier à accepter redis 5.2.1 (extra redis <= 5.2.1).
-kombu==5.5.4
+kombu==5.7.0
 
 # PDF generation
 weasyprint==70.0
@@ -42,7 +42,7 @@ Jinja2==3.1.6
 
 # Premium quote-PDF engine (apps.ventes.quote_engine) — ROI/savings charts
 numpy==1.26.4
-matplotlib==3.9.2
+matplotlib==3.11.2
 
 # FG361 — Prévision de ventes / demande (séries temporelles). Holt-Winters /
 # lissage exponentiel. Importé défensivement dans core/forecast.py (repli pur
@@ -51,7 +51,7 @@ matplotlib==3.9.2
 statsmodels==0.15.0
 
 # Email
-django-anymail[sendgrid]==15.2
+django-anymail[sendgrid]==15.3
 
 # XMKT33 — vérification DNS (SPF/DKIM/DMARC) du domaine d'envoi marketing.
 # Dépendance libre (MIT), aucun coût.
@@ -59,7 +59,7 @@ dnspython==2.9.2
 
 # File storage MinIO/S3
 django-storages[s3]==1.14.6
-boto3==1.43.126
+boto3==1.44.19
 
 # Excel (.xlsx) export — exports CRM/listes (pré-approuvé, voir docs/PLAN.md)
 openpyxl==3.1.5
@@ -67,7 +67,7 @@ openpyxl==3.1.5
 # FG352 — RAG / DocQA : découpage de texte en fragments (free/open-source).
 # Importé défensivement dans apps/ged/services.chunk_text (repli pur Python si
 # absent), donc le code reste import-safe sans cette dépendance.
-langchain-text-splitters==1.1.3
+langchain-text-splitters==1.2.0
 
 # Image handling
 Pillow==13.0.0
@@ -78,7 +78,7 @@ Pillow==13.0.0
 qrcode==7.4.2
 
 # HTTP client
-httpx==0.28.1
+httpx==0.29.0
 
 # VAO17 — NOUVELLE DÉPENDANCE (à signaler au fondateur) : analyse HTML du
 # portail des marchés publics (apps/veille_ao/portail/parser.py). Licence MIT,
@@ -105,18 +105,18 @@ pywebpush==2.5.0
 # Key-gated : sans FIELD_ENCRYPTION_KEY, le module est chargé mais inerte.
 cryptography>=50,<51
 # TOTP two-factor auth (2FA opt-in, N96)
-pyotp==2.10.0
+pyotp==2.12.4
 # Architectural import contracts (M3) — enforces the import rules in
 # backend/django_core/.importlinter via the `lint-imports` CI step (no cycles
 # between core domain models; the `core` app stays a base foundation layer).
-import-linter==2.16
+import-linter==2.17
 
 # XGED5 — PAdES cryptographic sealing of signed GED PDFs (open-source, free).
 # Imported function-locally + guarded in apps/ged/services.py: without the
 # lib installed the sealing step degrades cleanly to a no-op (XGED4's flow
 # stays intact). RFC 3161 timestamp support (pyhanko also ships the TSA
 # client) is key-gated via settings.GED_TSA_URL — no-op without it.
-pyHanko==0.38.1
+pyHanko==0.38.2
 
 # YHARD6 — Prometheus metrics (open-source, free). OPTIONAL: core/metrics.py
 # renders the /metrics exposition text in pure stdlib regardless of whether
@@ -131,7 +131,7 @@ django-prometheus==2.5.0
 # viewsets étaient documentés nulle part de façon machine-lisible ; FG105
 # (apps/publicapi/docs.py) reste une page FR statique pour l'API PUBLIQUE
 # uniquement et n'est pas remplacée.
-drf-spectacular==0.28.0
+drf-spectacular==0.30.0
 
 # PVG1 — import DXF réel du contour de toiture (apps/ao/dxf.py), NOUVELLE
 # DÉPENDANCE approuvée fondateur 2026-08-14. Parse en mémoire (LWPOLYLINE/
