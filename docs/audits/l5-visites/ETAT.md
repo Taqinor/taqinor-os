@@ -472,3 +472,11 @@ ightly-qa\playwright\`.
 - Jugement par deux relecteurs neufs sur ces captures : A 5/6 (liste de photos « moins bien » à cause de la photo ouverte, 12 boutons empilés), B 6/6. Mesures « préféré » chez les deux.
 - Boutons désactivés : cette fois jugés trop proches d'un bouton actif par les deux (au tour 15 : trop pâles). Pas de troisième essai sans avis de Reda.
 - Pile démontée, claims relâchées. Restent pour Reda : déployer #1640, AVIS343 + AVPH1 sur un vrai iPhone, « vraie vie ».
+
+## Tour 17 (07/12/2026) — PR #1641 mergée (8b1d84c237), non déployée
+
+- Photo ouverte : outils et couleurs sur une ligne chacun (6 rangées de boutons au lieu de 9), « Supprimer » à côté du titre (520 px au-dessus de « Fermer »), focus d'ouverture sur la feuille.
+- Boutons désactivés des écrans terrain : gris hachuré, sans bord, texte gris foncé (contraste calculé ≈ 4,7 hors hachures).
+- Jugement par deux relecteurs neufs (captures `k8-t17`) : A = 1 égalité, 2 égalité, 3 préféré, 4 égalité, 5 égalité, 6 préféré → 6/6 ; B = 1 égalité, 2 préféré, 3 égalité, 4 égalité, 5 préféré, 6 préféré → 6/6. Les deux : désactivé bien distinct d'un actif, texte lisible mais contraste jugé faible à l'œil.
+- Relevés restants (non traités) : Ma journée range la visite de 09:00 après celle de 11:00 en cours ; pas de « En route » en un toucher sur Ma journée ; vignettes d'un même emplacement sans numéro ; bouton « Enregistrer les mesures » à côté de la phrase d'enregistrement automatique ; pas de réponse « je ne sais pas » pour une mesure obligatoire.
+- Pile de revue démontée, claims rendues. Reste à Reda : déployer, vrai iPhone (AVIS343, AVPH1), étape « vraie vie ».
