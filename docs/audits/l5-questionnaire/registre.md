@@ -112,3 +112,19 @@ Non vu : photos (pas de stockage), cos φ, PV existant en industriel, pompe éle
 
 Sans défaut : choix fermés, segments, `prefill_vu`, sociétés, contrat (`check_api_shapes` vert), lecteurs de la note.
 Optionnel non traité : limite de débit par IP + jeton (antérieure à la PR), pas de test de la limite à 60.
+
+## Tour 1 — relecteur C (pro) et lane pro (08/12 nuit) — preuves : scratchpad `tour1/C/rapport.md`, `pro/captures/`
+Constat central : 33 écrans pour un hôtel, 30 pour une usine ; le calcul n'en demande qu'une quinzaine. Lane pro
+pliée à fcc41c8917 : hôtel 13 écrans, usine 13, commerce 12 (vitest + Playwright hôtel et usine), accueil à la
+première visite, questions d'usine réservées à l'industrie, contrat qui porte la tension, position par ville, écran
+final facultatif (ICE, RC, IF, siège, autre contact, groupe, panneaux existants, cos φ, registres). C-1 à C-22
+« corrigé, à contre-vérifier » (relecteur E en cours).
+
+## Contre-vérification — relecteur D (particulier + agricole, Chromium + WebKit, FR + AR) — `tour1/D/`
+OK : T1B-1 (120 passages sur 120 sans saut), RA-1, RA-2, T1A-1 à T1A-8, T1A-10, T1A-11, T1B-4 à T1B-7, T1B-11,
+T1B-12. PARTIEL : T1B-3 (sur-titre « Votre forage » sur la hauteur — corrigé 592a6165f1), RA-4 (corrigé par la lane
+pro, 8965507449). NON VU : RA-3. Aucune régression. K3 tenu (≥ 85 % OK, 0 régression).
+Restes S4 notés, non traités : total d'étapes qui se resserre en route (agricole), ligne Position du récapitulatif
+en arabe (deux séparateurs), libellés de lecteur d'écran (« forage » pour un puits), flèche retour depuis un écran
+ouvert du récapitulatif, interligne arabe / anglais du lien mort.
+Relais du site : 30 envois par minute et par adresse → porté à 60 (592a6165f1), comme le serveur.
