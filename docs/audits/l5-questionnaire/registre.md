@@ -85,3 +85,19 @@ Branche la plus courte : 16 touchers, 0 saisie. Non vu : vrai serveur, anglais, 
 - Coordonnées GPS : remplacées à l'écran par un observateur dans `ChampGps.astro` ; le vrai correctif est `messagePositionEnregistree` (`src/lib/questionnaire.ts`) + son test.
 - En-tête « 2 sur 10 · précision 1 sur 4 » : la barre d'étapes tombe à ~140 px.
 - Pompe diesel ou butane gardée : tension et phases plus demandées (choix de lane, à confirmer par Reda).
+
+## Recette vrai serveur n° 2 (08/12 soir, pile l5quest sur le code à jour, Chromium FR) — preuves : scratchpad `recette-pro/`
+
+Vert, fiche lue champ par champ : PRO hôtel basse tension (lead 2479) et PRO usine moyenne tension avec relevé de
+3 mois et registres (lead 2480) ; agricole : plaque 10 CV → 7,36 kW, rivière sans questions de forage, butane ;
+particulier : 4 équipements, facture de 2 mois écrite à la moitié (été aussi), batterie « les deux », « Aucun de
+ceux-là » = 4 faux, e-mail invalide refusé à l'écran et non écrit. R0-9 prouvé : UNE note par section (5 pour 15
+écrans). Aucun écran sauté (T1B-1 confirmé en vrai), aucun défilement de côté, aucune erreur.
+
+| Id | Sév. | Constat | État |
+|---|---|---|---|
+| RP-1 | S2 | Limite du serveur : 20 envois par minute et par lien ; avec une question par écran, un client rapide voit « Trop de tentatives ». | corrigé (60/minute), à confirmer par la CI |
+| RP-2 | S2 | Alimentation changée en « aucune » : heures, kW, débit effacés, mais prix et dépense de carburant restaient sur la fiche. | corrigé (`_CARBURANT_POMPE` effacé aussi ; test étendu), à confirmer par la CI |
+| RP-3 | à trancher | Source « rivière » : le niveau de l'eau reste demandé (colonne essentielle au devis, D-AGR-4). Gardé. | noté |
+
+Non vu : photos (pas de stockage), cos φ, PV existant en industriel, pompe électrique (tension, phases, dépense).

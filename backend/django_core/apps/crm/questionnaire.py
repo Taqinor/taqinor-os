@@ -367,6 +367,11 @@ _POMPAGE_PLAQUE = ('pompe_actuelle_kw', 'pompe_actuelle_tension_v',
 # à lire sur une plaque ; le débit et les heures de la pompe actuelle n'existent pas.
 _POMPE_ACTUELLE = ('pompe_actuelle_debit_m3h', 'pompage_heures_jour',
                    'mode_pompe') + _POMPAGE_PLAQUE
+# Recette L5 (08/12/2026) — sans pompe, pas de carburant non plus : une dépense
+# de gasoil ou de butane restée sur la fiche nourrirait des économies déclarées
+# pour une pompe qui n'existe pas.
+_CARBURANT_POMPE = ('butane_bouteilles_jour', 'carburant_prix_unitaire_mad',
+                    'depense_carburant_mad_mois')
 
 
 def _sans_pompe_actuelle(lead, reponses=None) -> bool:
@@ -385,7 +390,7 @@ def _remise_a_zero_sans_pompe(lead, champs):
     if not _sans_pompe_actuelle(lead, {
             'pompe_alim_actuelle': champs.get('pompe_alim_actuelle')}):
         return champs
-    for cle in _POMPE_ACTUELLE:
+    for cle in _POMPE_ACTUELLE + _CARBURANT_POMPE:
         champs.pop(cle, None)
         if cle != 'mode_pompe' and getattr(lead, cle, None) not in (None, ''):
             champs[cle] = None
@@ -1077,7 +1082,7 @@ def appliquer_section(lien, section, reponses=None, photo=None,
                 if cle in champs and getattr(avant, cle) != champs[cle]:
                     setattr(lead, source, origine)
                     serveur.append(source)
-            if ('carburant_prix_unitaire_mad' in champs
+            if (champs.get('carburant_prix_unitaire_mad') is not None
                     and avant.carburant_prix_unitaire_mad
                     != champs['carburant_prix_unitaire_mad']):
                 from core.dates import aujourd_hui_local
