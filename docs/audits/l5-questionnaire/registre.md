@@ -13,4 +13,4 @@ Statut : ouvert / corrigé (sha) / contre-vérifié ok.
 | R0-6 | idem | S3 | « Pareille » (été) n'est pas retenu à la reprise : l'écran revient. | corrigé (b17bf6c114) |
 | R0-7 | captures T1 | S4 | L'accueil annonce un nombre de questions, la barre en compte jusqu'à 15. | corrigé (8fa0827bff) |
 | R0-8 | captures T1 | S3 | Titre arabe mal rendu (un mot remonté) : police de titre sans glyphes arabes. | partiel (0ce877ddaa) : cause réelle = glitch WebKit-Windows de la marque `mark` (GPOS) du tanwin avec Noto Sans Arabic, pas la pile ; pile Noto d'abord posée, Chromium OK, WebKit Playwright toujours décalé, Safari réel non vérifié |
-| R0-9 | recette vrai serveur | S4 | Journal du lead : une note « section répondue » par écran (7 pour les équipements). Moitié serveur. | ouvert |
+| R0-9 | recette vrai serveur | S4 | Journal du lead : une note « section répondue » par écran (7 pour les équipements). Moitié serveur. | corrigé (une note par section et par lien ; test `test_une_seule_note_de_section_quand_la_page_envoie_ecran_par_ecran`, à confirmer par la CI) |

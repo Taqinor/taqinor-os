@@ -1091,16 +1091,19 @@ def appliquer_section(lien, section, reponses=None, photo=None,
     if not enregistrees:
         return []
 
-    journal_systeme(
-        company=lead.company, lead=lead,
-        kind=LeadActivity.Kind.NOTE,
-        body=('Questionnaire — section '
-              f'{LIBELLE_SECTION[section]} répondue par le client'),
-    )
-
     repondues = lien.sections_repondues
     if not isinstance(repondues, dict):
         repondues = {}
+    if not repondues.get(section):
+        # Une note par section et par lien : la page envoie désormais une
+        # question par écran (7 envois pour les équipements) ; le détail de
+        # chaque champ reste tracé par ``activity.log_changes``.
+        journal_systeme(
+            company=lead.company, lead=lead,
+            kind=LeadActivity.Kind.NOTE,
+            body=('Questionnaire — section '
+                  f'{LIBELLE_SECTION[section]} répondue par le client'),
+        )
     repondues[section] = True
     lien.sections_repondues = repondues
     lien.derniere_reponse_at = timezone.now()

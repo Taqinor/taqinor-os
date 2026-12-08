@@ -648,6 +648,19 @@ class PublicQuestionnaireTests(TestCase):
             sorted(modifs.values_list('field', flat=True)),
             ['gps_lat', 'gps_lng'])
 
+    def test_une_seule_note_de_section_quand_la_page_envoie_ecran_par_ecran(self):
+        self._post({'section': 'gps', 'reponses': {'gps_lat': 34.0}})
+        self._post({'section': 'gps', 'reponses': {'gps_lng': -6.8}})
+        notes = LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__startswith='Questionnaire — section')
+        self.assertEqual(notes.count(), 1)
+        modifs = LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.MODIFICATION)
+        self.assertEqual(
+            sorted(modifs.values_list('field', flat=True)),
+            ['gps_lat', 'gps_lng'])
+
     def test_equipements_le_client_peut_repondre_non(self):
         QuestionnaireLien.objects.filter(pk=self.lien.pk).update(
             questions={'equipements': True})
