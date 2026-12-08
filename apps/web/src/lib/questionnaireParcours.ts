@@ -189,6 +189,38 @@ export function indexPrecedent(ecrans: readonly EcranParcours[], i: number, coch
   return -1;
 }
 
+/** Index des écrans visibles pour l'état donné (photo prise quand le client quitte le récapitulatif). */
+export function ecransVisibles(ecrans: readonly EcranParcours[], coches: ReadonlySet<string>, interne = false): Set<number> {
+  const out = new Set<number>();
+  ecrans.forEach((e, k) => {
+    if (ecranVisible(e, coches, interne)) out.add(k);
+  });
+  return out;
+}
+
+/**
+ * T1A-1 / T1B-8 — écran ouvert DEPUIS le récapitulatif : après la réponse, on revient au
+ * récapitulatif. Seuls les écrans NEUFS que la réponse fait apparaître (absents de `vus`, la
+ * photo prise en quittant le récapitulatif) et encore vides (`repondu` faux) passent avant.
+ * Sans récapitulatif, l'écran suivant ordinaire.
+ */
+export function indexApresModification(
+  ecrans: readonly EcranParcours[],
+  i: number,
+  coches: ReadonlySet<string>,
+  vus: ReadonlySet<number>,
+  repondu: (e: EcranParcours) => boolean,
+  interne = false,
+): number {
+  for (let k = i + 1; k < ecrans.length; k++) {
+    const e = ecrans[k];
+    if (e.genre !== 'question' || vus.has(k) || !ecranVisible(e, coches, interne)) continue;
+    if (!repondu(e)) return k;
+  }
+  const recap = ecrans.findIndex((e) => e.genre === 'recap');
+  return recap >= 0 ? recap : indexSuivant(ecrans, i, coches, interne);
+}
+
 /**
  * « n sur N » : rang de l'écran parmi les questions PRINCIPALES (0 sur l'accueil et le récapitulatif).
  * Un écran de précision (`si` : clim, chauffe-eau, piscine, voiture électrique) porte le numéro de

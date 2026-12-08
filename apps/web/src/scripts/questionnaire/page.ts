@@ -28,8 +28,11 @@ import {
   type EcranParcours,
   champsEnvoyes,
   compteEtape,
+  ecranRepondu,
   ecranVisible,
+  ecransVisibles,
   factureMensuelle,
+  indexApresModification,
   indexPrecedent,
   indexSuivant,
   libelleBouton,
@@ -138,6 +141,8 @@ function boot(init: QInit) {
   let avanceEnAttente = -1;
   let gardeJusqua = 0;
   let minuteurGarde: number | undefined;
+  // T1A-1 — écran ouvert depuis le récapitulatif : écrans visibles à ce moment (null = parcours normal).
+  let vusAuRecap: Set<number> | null = null;
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const progressLabelEl = $('q-progress-label');
@@ -242,7 +247,10 @@ function boot(init: QInit) {
     }
     if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang);
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
-    if (nextLabelEl && e) nextLabelEl.textContent = libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, c) === -1, currentLang);
+    if (nextLabelEl && e) {
+      const versRecap = vusAuRecap !== null && e.genre === 'question' && ecrans[destination()]?.genre === 'recap';
+      nextLabelEl.textContent = versRecap ? COQUE.revenirRecap[currentLang] : libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, c) === -1, currentLang);
+    }
     if (nextBtn) {
       const courant = elsDe(currentIndex);
       nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex || courant.some((el) => choixUniqueManquant(el));
@@ -305,7 +313,11 @@ function boot(init: QInit) {
       const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang] });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
-      b.addEventListener('click', () => aller(k));
+      b.addEventListener('click', () => {
+        if (navEnVol) return;
+        vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
+        aller(k);
+      });
       lignes.push(b);
     });
     box.replaceChildren(...lignes);
@@ -669,6 +681,7 @@ function boot(init: QInit) {
     controles.annuler();
     avanceEnAttente = -1;
     currentIndex = k;
+    if (ecrans[k]?.genre === 'recap') vusAuRecap = null;
     // T1B-1 — garde d'arrivée : le toucher resté du choix précédent ne fait pas sauter cet écran.
     gardeJusqua = performance.now() + GARDE_ARRIVEE_MS;
     nextBtn?.setAttribute('aria-disabled', 'true');
@@ -686,8 +699,16 @@ function boot(init: QInit) {
     $('q-done-titre')?.focus({ preventScroll: true });
   }
 
+  /** Écran où mène « Continuer » : le suivant, ou — ouvert depuis le récapitulatif — les écrans
+   *  neufs encore vides que la réponse fait apparaître, puis le récapitulatif (T1A-1). */
+  function destination(): number {
+    const c = coches();
+    if (vusAuRecap === null) return indexSuivant(ecrans, currentIndex, c);
+    return indexApresModification(ecrans, currentIndex, c, vusAuRecap, (e) => ecranRepondu(e, init.prefill, repondu), init.interne);
+  }
+
   function advance() {
-    const k = indexSuivant(ecrans, currentIndex, coches());
+    const k = destination();
     if (k === -1) {
       terminer();
       return;

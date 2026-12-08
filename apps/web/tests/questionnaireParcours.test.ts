@@ -14,8 +14,10 @@ import {
   compteEtape,
   ecranRepondu,
   ecransResidentiels,
+  ecransVisibles,
   equipementsCoches,
   factureMensuelle,
+  indexApresModification,
   indexPrecedent,
   indexReprise,
   indexSuivant,
@@ -27,6 +29,7 @@ import {
   restreindre,
 } from '../src/lib/questionnaireParcours';
 import { OPTIONS, RECAP, TEXTES } from '../src/lib/questionnaireTextes';
+import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
 
 const RES: QuestionnaireSectionId[] = ['occupation', 'equipements', 'energie', 'toiture', 'gps', 'photo_facture', 'photo_compteur', 'photo_tableau', 'contact'];
 const CHAMPS = {
@@ -139,6 +142,39 @@ describe('navigation et « n sur N »', () => {
     const tous = new Set(['equip_clim', 'equip_voiture_electrique']);
     expect(compteEtape(ecrans, -1, tous).total).toBe(compteEtape(ecrans, -1, AUCUN).total);
     expect(compteEtape(ecrans, -1, AUCUN).total).toBe(ecrans.filter((e) => e.genre === 'question' && !e.si).length);
+  });
+
+  // T1A-1 / T1B-8 — corriger une ligne du récapitulatif ne fait plus retraverser tout le questionnaire.
+  it('ouvert depuis le récapitulatif : retour AU récapitulatif, en passant seulement par les écrans neufs encore vides', () => {
+    const rien = () => false;
+    // « En journée » corrigé : 9 écrans à repasser avant, maintenant le récapitulatif tout de suite.
+    const vus = ecransVisibles(ecrans, AUCUN);
+    expect(indexApresModification(ecrans, k('presence'), AUCUN, vus, rien)).toBe(k('recap'));
+    expect(indexApresModification(ecrans, k('batterie'), AUCUN, vus, rien)).toBe(k('recap'));
+    // Équipements : la clim cochée fait apparaître « pièces climatisées » (neuf, vide) → d'abord lui.
+    const clim = new Set(['equip_clim']);
+    expect(indexApresModification(ecrans, k('equipements'), clim, vus, rien)).toBe(k('clim'));
+    // …puis, depuis cet écran neuf, le récapitulatif (les écrans déjà vus ne repassent pas).
+    expect(indexApresModification(ecrans, k('clim'), clim, vus, rien)).toBe(k('recap'));
+    // Un écran neuf déjà rempli (réponse connue) ne repasse pas.
+    expect(indexApresModification(ecrans, k('equipements'), clim, vus, (e) => e.id === 'clim')).toBe(k('recap'));
+    // Un écran déjà visible au récapitulatif ne repasse pas, même vide.
+    expect(indexApresModification(ecrans, k('equipements'), clim, ecransVisibles(ecrans, clim), rien)).toBe(k('recap'));
+  });
+
+  it('pompe gardée corrigée depuis le récapitulatif (agricole) : la plaque d’abord, puis le récapitulatif', () => {
+    const agri = ecransAgricoles(['pompage', 'gps', 'photo_compteur', 'photo_pompe', 'photo_forage', 'contact'], {
+      pompage: ['pompe_alim_actuelle', 'mode_pompe', 'pompe_actuelle_kw', 'pompe_actuelle_tension_v', 'pompe_actuelle_phases', 'source_eau', 'besoin_eau_m3j'],
+    });
+    const ka = (id: string) => agri.findIndex((e) => e.id === id);
+    const etat = (v: Record<string, unknown>) => new Set(etatAgricole((c) => v[c]));
+    const avant = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'neuve' });
+    const apres = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante' });
+    const vus = ecransVisibles(agri, avant);
+    expect(ka('agri_plaque')).toBeGreaterThan(-1);
+    expect(vus.has(ka('agri_plaque'))).toBe(false);
+    expect(indexApresModification(agri, ka('agri_mode'), apres, vus, () => false)).toBe(ka('agri_plaque'));
+    expect(indexApresModification(agri, ka('agri_plaque'), apres, vus, () => false)).toBe(ka('recap'));
   });
 
   it('libellés en trois langues', () => {

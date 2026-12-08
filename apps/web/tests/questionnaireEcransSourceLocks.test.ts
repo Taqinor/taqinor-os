@@ -287,3 +287,14 @@ describe('questionnaire — T1B-1 une carte à choix unique avance UNE fois', ()
     expect(src).not.toContain('nextBtn?.click()');
   });
 });
+
+// T1A-1 / T1B-8 — la page branche le retour au récapitulatif (logique : indexApresModification,
+// testée dans questionnaireParcours.test.ts) et dit « Revenir au récapitulatif » sur le bouton.
+describe('questionnaire — T1A-1 corriger depuis le récapitulatif y ramène', () => {
+  it('une ligne du récapitulatif photographie les écrans visibles ; « Continuer » suit indexApresModification', () => {
+    expect(src).toContain('vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);');
+    expect(src).toContain('return indexApresModification(ecrans, currentIndex, c, vusAuRecap,');
+    expect(src).toContain("if (ecrans[k]?.genre === 'recap') vusAuRecap = null;");
+    expect(src).toContain('COQUE.revenirRecap[currentLang]');
+  });
+});
