@@ -92,7 +92,7 @@ describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/
     for (const e of ecrans.filter((x) => x.genre === 'question' && !x.facultatif)) {
       const cols = e.parts.flatMap((p) => p.champs ?? []);
       const questions = cols.length - (cols.includes('heure_debut') && cols.includes('heure_fin') ? 1 : 0);
-      expect(questions, e.id).toBeLessThanOrEqual(e.id === 'horaires' ? 4 : 3);
+      expect(questions, e.id).toBeLessThanOrEqual(e.id === 'ouverture' ? 4 : 3);
     }
     for (const cat of Object.keys(REPONSES_CATEGORIE_QUESTIONS)) {
       for (const g of groupesCategorie(cat)) expect(g.length, cat).toBeLessThanOrEqual(QUESTIONS_CATEGORIE_PAR_ECRAN);
@@ -110,9 +110,9 @@ describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/
     const vUsine = { tension: 'mt', tensionInitiale: 'mt', typeSurface: 'toiture', typeToiture: 'bac_acier' };
     const vCommerce = { tension: 'bt', categorie: 'commerce', typeSurface: 'toiture', typeToiture: 'terrasse_beton' };
     // Les listes elles-mêmes (preuve du rapport) : ids, dans l'ordre.
-    expect(liste(commercial, vHotel)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.hotel.chambres', 'cat.hotel.heures_piscine', 'horaires', 'pose', 'position', 'societe']);
-    expect(liste(industriel, vUsine)).toEqual(['conso', 'contrat', 'kva', 'usine', 'horaires', 'pose', 'pente', 'position', 'societe']);
-    expect(liste(commercial, vCommerce)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.commerce.surface_vente_m2', 'horaires', 'pose', 'position', 'societe']);
+    expect(liste(commercial, vHotel)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.hotel.chambres', 'cat.hotel.heures_piscine', 'ouverture', 'pose', 'position', 'societe']);
+    expect(liste(industriel, vUsine)).toEqual(['conso', 'contrat', 'kva', 'usine', 'ouverture', 'pose', 'pente', 'position', 'societe']);
+    expect(liste(commercial, vCommerce)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.commerce.surface_vente_m2', 'ouverture', 'pose', 'position', 'societe']);
     const hotel = total(commercial, vHotel);
     const hotelIncline = total(commercial, { ...vHotel, typeToiture: 'tuiles' });
     const usine = total(industriel, vUsine);
@@ -164,11 +164,13 @@ describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/
     expect(ecrans.find((e) => e.id === 'conso')?.si).toBeUndefined();
     // La photo de la facture : sous le montant ET sous les kVA (la phrase des kVA la promet).
     expect(ecrans.filter((e) => e.parts.some((p) => p.section === 'photo_factures')).map((e) => e.id)).toEqual(['conso', 'kva']);
-    // Deux lignes au récapitulatif : le montant (avec 1 mois / 2 mois et la photo), puis les kWh ou le relevé.
+    // UNE ligne au récapitulatif (montant, kWh ou relevé : la même réponse) — jamais « Pas encore
+    // répondu » sous un montant donné ; avec un relevé, le montant reste dit devant (pro.ts).
     const bloc = read('../src/components/questionnaire/ParcoursPro.astro');
     const conso = bloc.slice(bloc.indexOf("{e.id === 'conso' && ("), bloc.indexOf("{e.id === 'contrat' && ("));
-    expect(conso).toContain('data-recap-ligne="facture_pro"');
-    expect(conso).toContain('data-recap-ligne="releve"');
+    expect([...conso.matchAll(/data-recap-ligne="([a-z_]+)"/g)].map((m) => m[1])).toEqual(['conso']);
+    expect(RECAP_PRO.conso.fr).toBe('Consommation');
+    expect(read('../src/scripts/questionnaire/pro.ts')).toContain('return `${lisible(dh, l)} ${UNITE_DH[l] ?? UNITE_DH.fr} (${periode}) · ${annee}`;');
     expect(conso).toContain('{QUESTIONS_PRO.kwh_ou.titre.fr}');
     expect(conso).toContain('<ProReleve mode="kwh"');
     expect(conso.indexOf('id="q-facture-reseau"')).toBeLessThan(conso.indexOf('id="q-conso-kwh-reseau"'));
@@ -223,7 +225,10 @@ describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/
       }
       expect(TEXTES_PRO[e.id], e.id).toBeDefined();
       expect(RECAP_PRO[e.id], e.id).toBeDefined();
+      // Un id d'écran ne masque jamais le libellé d'une question d'activité (« horaires » = le service du restaurant).
+      for (const cat of Object.keys(REPONSES_CATEGORIE_QUESTIONS)) expect(clesCategorie(cat), `${e.id} / ${cat}`).not.toContain(e.id);
     }
+    expect(recapPro('horaires')?.fr).toBe('Service');
   });
 
   it('une colonne non servie retire son écran ; un écran à plusieurs saisies garde les seules servies', () => {

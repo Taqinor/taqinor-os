@@ -15,6 +15,7 @@ import {
   tensionDuContrat,
 } from '../../lib/questionnaireParcoursPro';
 import { CHERCHER_ACTIVITE, ECART_REGISTRES, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, UNITES } from '../../lib/questionnaireTextesPro';
+import { COQUE, UNITE_DH } from '../../lib/questionnaireTextes';
 import { choixCarte, choixMultiples } from './controles';
 
 const $ = (id: string) => document.getElementById(id) as HTMLInputElement | null;
@@ -270,13 +271,21 @@ export function brancherPro(o: OptionsPro): {
       }
       // Cos φ : la valeur seule (le libellé dit déjà « Cos φ »).
       if (id === 'cos_phi') return $('q-cos-phi')?.value.trim() || undefined;
-      if (id !== 'releve') return undefined;
+      // Écran de la consommation (une ligne) : sans relevé, la page résume montant, période, kWh, photo.
+      if (id !== 'conso') return undefined;
       const lignes = releveDom(o.prefill()) ?? [];
       if (lignes.length === 0) return undefined;
       const mois = RESUME_MOIS[l](lignes.length);
       const total = lignes.reduce((t, x) => t + Number(x.kwh), 0);
       const sur = lignes.length === 12 ? RELEVE_RESUME.annee : RELEVE_RESUME.total;
-      return `${mois} · ${lisible(total, l)} ${UNITES.kwh[l] ?? UNITES.kwh.fr} ${sur[l] ?? sur.fr}`;
+      const annee = `${mois} · ${lisible(total, l)} ${UNITES.kwh[l] ?? UNITES.kwh.fr} ${sur[l] ?? sur.fr}`;
+      // Le montant tapé reste dit devant le relevé (« 22 000 DH (1 mois) · 12 mois · … ») : la durée de
+      // la facture entre parenthèses, pour ne pas se lire à côté du nombre de mois du relevé.
+      const dh = lireMontant($('q-facture-reseau')?.value ?? '');
+      if (dh == null) return annee;
+      const deux = document.querySelector<HTMLElement>('.q-seg[data-seg="periode"] [aria-pressed="true"]')?.dataset.valeur === '2';
+      const periode = (deux ? COQUE.deuxMois : COQUE.unMois)[l];
+      return `${lisible(dh, l)} ${UNITE_DH[l] ?? UNITE_DH.fr} (${periode}) · ${annee}`;
     },
     /** C-8 — ni montant, ni kWh, ni relevé, ni photo de facture : la phrase à montrer au récapitulatif. */
     alerteConso(l, photoGardee) {

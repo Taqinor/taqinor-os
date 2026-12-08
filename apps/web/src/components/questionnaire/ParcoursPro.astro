@@ -104,19 +104,21 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
     {/* ── 1. Votre consommation (raccourci du 08/12 soir) : le montant et « 1 mois / 2 mois » comme le
          particulier, la photo de la facture, dessous les kWh d'un mois « si vous l'avez », l'année
          derrière « J'ai mes factures de l'année ». Moyenne tension connue : pas de montant, les kWh
-         en premier (en grand, avec « Je ne sais pas »). Deux lignes au récapitulatif. ── */}
+         en premier (en grand, avec « Je ne sais pas »). UNE ligne au récapitulatif : montant, kWh et
+         relevé disent la même chose (la consommation), un seul suffit — jamais « Pas encore répondu »
+         sous un montant donné. ── */}
     {e.id === 'conso' && (
-      <>
+      <div class="q-pro-q" data-recap-ligne="conso">
         {montant && (
-          <div class="q-pro-q" data-recap-ligne="facture_pro">
+          <>
             <SaisieMontant id="q-facture-reseau" libelle={TEXTES_PRO.conso.titre} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="4500" />
             <Segmente champ="periode" id="q-periode-lab" libelle={COQUE.couvre} choisie="1"
               options={[{ valeur: '1', l: COQUE.unMois }, { valeur: '2', l: COQUE.deuxMois }]} />
             {sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
-          </div>
+          </>
         )}
         {(sert(e, 'reseau', 'conso_mensuelle_kwh') || sert(e, 'reseau', 'releve_conso')) && (
-          <div class="q-pro-q q-pro-kwh" data-recap-ligne="releve">
+          <>
             {sert(e, 'reseau', 'conso_mensuelle_kwh') && (montant ? (
               <>
                 <p class="q-lab" id={lab(h, 'kwh')} data-i18n data-en={QUESTIONS_PRO.kwh_ou.titre.en} data-ar={QUESTIONS_PRO.kwh_ou.titre.ar}>{QUESTIONS_PRO.kwh_ou.titre.fr}</p>
@@ -136,11 +138,11 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
                 <ProReleve mode="kwh" connus={releve} />
               </details>
             )}
-            {/* Sans montant (moyenne tension) : la photo de la facture sous les kWh, résumée sur cette ligne. */}
-            {!montant && sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
-          </div>
+          </>
         )}
-      </>
+        {/* Sans montant (moyenne tension) : la photo de la facture sous les kWh. */}
+        {!montant && sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
+      </div>
     )}
 
     {/* ── 3. Le contrat, groupé par tension : la tension en est déduite ; l'option sous la force motrice ── */}
@@ -269,7 +271,7 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
 
     {/* ── 8. Vos horaires (raccourci du 08/12 soir) : jours, heures, fermeture annuelle, hors horaires ;
          les heures ne se redemandent pas quand l'activité vient de les poser (restaurant, `heures:horaires`). ── */}
-    {e.id === 'horaires' && (
+    {e.id === 'ouverture' && (
       <>
         {sert(e, 'activite', 'jours_ouverture') && (
           <div class="q-pro-q" data-recap-ligne="jours">

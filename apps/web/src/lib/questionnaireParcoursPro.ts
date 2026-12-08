@@ -164,7 +164,8 @@ export const ECRANS_PRO: readonly DefEcranPro[] = [
   // fermeture annuelle, ce qui tourne hors horaires. `fermeture_aucune` n'est pas une colonne :
   // « Nous ne fermons jamais » voyage dans le brut (liste vide).
   {
-    id: 'horaires',
+    // Id `ouverture`, jamais « horaires » : c'est une clé du restaurant (son service) au récapitulatif.
+    id: 'ouverture',
     parts: [{ section: ACTIVITE, champs: ['jours_ouverture', 'heure_debut', 'heure_fin', 'fermeture_mois', 'equipements_hors_horaires'], avec: ['fermeture_aucune'] }],
   },
   // Où poser les panneaux : toiture / ombrière / terrain, la couverture d'un toit, la surface.
@@ -194,7 +195,7 @@ export const ECRANS_PRO: readonly DefEcranPro[] = [
 /** Écrans qui posent plusieurs questions : aucune avance seule tant que l'écran n'est pas
  *  complet, « Continuer » toujours là (aucune question n'est imposée). */
 export function ecranMultiPro(id: string): boolean {
-  if (['conso', 'contrat', 'kva', 'usine', 'horaires', 'pose', 'pente', 'societe', 'visite'].includes(id)) return true;
+  if (['conso', 'contrat', 'kva', 'usine', 'ouverture', 'pose', 'pente', 'societe', 'visite'].includes(id)) return true;
   const c = lireIdCategorie(id);
   return !!c && clesEcranCategorie(c.cat, c.cle).length > 1;
 }

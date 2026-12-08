@@ -58,7 +58,7 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
     pourquoi: L('Trois réponses courtes suffisent.', 'Three short answers are enough.', 'ثلاثة أجوبة قصيرة تكفي.'),
   },
   // Raccourci du 08/12 soir : jours, heures, fermeture et hors horaires sur UN écran.
-  horaires: {
+  ouverture: {
     surtitre: HORAIRES,
     titre: L('Quand êtes-vous ouverts ?', 'When are you open?', 'متى تكونون مفتوحين؟'),
     pourquoi: L(
@@ -371,7 +371,7 @@ export const RECAP_PRO: Record<string, L3> = {
   // au récapitulatif ; le libellé de l'écran ne sert que si aucune ligne n'est rendue.
   conso: L('Consommation', 'Consumption', 'الاستهلاك'),
   usine: L('Votre usine', 'Your factory', 'مصنعكم'),
-  horaires: L('Horaires', 'Hours', 'الساعات'),
+  ouverture: L('Horaires', 'Hours', 'الساعات'),
   pose: L('Pose', 'Mounting', 'التركيب'),
   facture_pro: L('Dernière facture', 'Latest bill', 'آخر فاتورة'),
   releve: L('Consommation', 'Consumption', 'الاستهلاك'),
