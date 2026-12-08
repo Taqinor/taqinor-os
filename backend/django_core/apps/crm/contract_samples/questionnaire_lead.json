@@ -18,7 +18,8 @@
         "facture_ete",
         "ete_differente",
         "conso_mensuelle_kwh",
-        "raccordement"
+        "raccordement",
+        "batterie_souhaitee"
       ]
     },
     "prefill": {
@@ -29,7 +30,8 @@
       "ete_differente": false,
       "conso_mensuelle_kwh": null,
       "tranche_onee": null,
-      "raccordement": null
+      "raccordement": null,
+      "batterie_souhaitee": null
     },
     "repondu": {
       "gps": true
@@ -203,7 +205,8 @@
       "facture_ete",
       "ete_differente",
       "conso_mensuelle_kwh",
-      "raccordement"
+      "raccordement",
+      "batterie_souhaitee"
     ],
     "toiture": [
       "type_toiture",
@@ -221,7 +224,9 @@
       "equip_ve_km_semaine",
       "equip_clim",
       "equip_clim_pieces",
-      "equip_chauffe_eau_electrique"
+      "equip_chauffe_eau_electrique",
+      "equip_chauffe_eau_creneau",
+      "equip_ve_statut"
     ],
     "pompage": [
       "source_eau",
@@ -249,6 +254,7 @@
       "depense_electricite_pompe_mad_mois"
     ]
   },
+  "colonnes_ecrites_ajout_20261208": "08/12/2026 (refonte L5 du questionnaire) — trois colonnes que le CLIENT écrit désormais, toutes facultatives, valeur hors choix ignorée en silence, jamais d'écrasement par du vide, protégées par `prefill_vu` : `equipements` += `equip_chauffe_eau_creneau` (choix fermés : matin | soir | nuit | journee ; lead.CreneauChauffeEau) et `equip_ve_statut` (possede | prevu ; lead.EquipVeStatut) ; `energie` += `batterie_souhaitee` (sans | avec | les_deux ; lead.BatterieSouhaitee), servie aux leads RÉSIDENTIELS seulement (la section `energie` n'existe ni pour le pro ni pour l'agricole). Ces deux colonnes d'équipements sortent de CHAMPS_ORAUX_SEULEMENT ; le panneau d'appel continue de les poser à l'oral.",
   "colonnes_ecrites_note": "QJR512 — `colonnes_ecrites` {section: [colonnes]} : les colonnes que chaque section écrit réellement ; liste fixée par QJR596. `energie` porte conso_mensuelle_kwh et n’écrit plus tranche_onee.",
   "champs_par_section": {
     "contact": [
@@ -266,7 +272,9 @@
       "ete_differente",
       "conso_mensuelle_kwh",
       "tranche_onee",
-      "raccordement"
+      "raccordement",
+      "objectif_projet",
+      "batterie_souhaitee"
     ],
     "toiture": [
       "type_toiture",
@@ -292,7 +300,8 @@
       "equip_clim_creneau",
       "equip_chauffe_eau_electrique",
       "equip_chauffe_eau_kw",
-      "equip_chauffe_eau_creneau"
+      "equip_chauffe_eau_creneau",
+      "equip_ve_statut"
     ],
     "pompage": [
       "source_eau",

@@ -43,7 +43,11 @@ CHAMPS_PAR_SECTION = {
     # solaire » se répond aussi bien par écrit qu'au téléphone.
     'energie': ('facture_hiver', 'facture_ete', 'ete_differente',
                 'conso_mensuelle_kwh', 'tranche_onee', 'raccordement',
-                'objectif_projet'),
+                'objectif_projet',
+                # 08/12/2026 (refonte L5) — « avec ou sans batterie » se
+                # répond par écrit ; la section n'existe que pour un lead
+                # RÉSIDENTIEL (jamais servie au pro ni à l'agricole).
+                'batterie_souhaitee'),
     # CAD149 — `type_bien` rejoint la section du bâtiment (celle qui porte
     # déjà l'âge du toit et le statut d'occupation).
     'toiture': ('type_toiture', 'surface_toiture_m2', 'roof_age', 'ownership',
@@ -185,13 +189,15 @@ def sections_du_lead(lead) -> tuple:
 #: questionnaire_lead.json.
 CHAMPS_ORAUX_SEULEMENT = frozenset({
     'tranche_onee', 'objectif_projet', 'type_bien', 'nb_personnes_foyer',
-    'chauffage_electrique_hiver', 'equip_ve_statut',
+    'chauffage_electrique_hiver',
     # Détails d'équipements (kW / créneau / heures) : aucun contrôle dans
     # la page publique (0 occurrence dans [token].astro / questionnaire.ts).
     'equip_piscine_heures_jour', 'equip_piscine_creneau',
     'equip_ve_chargeur_kw', 'equip_ve_creneau',
     'equip_clim_kw', 'equip_clim_creneau',
-    'equip_chauffe_eau_kw', 'equip_chauffe_eau_creneau',
+    # 08/12/2026 (refonte L5) : `equip_chauffe_eau_creneau` et
+    # `equip_ve_statut` SORTENT de cette liste — le client les écrit.
+    'equip_chauffe_eau_kw',
 })
 
 
