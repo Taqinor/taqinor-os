@@ -56,3 +56,24 @@ compteur, toit, statut, batterie, récapitulatif) ; PROCHE × 5 (clim, été, po
 (piscine, VE km). Parcours minimal : 14 touchers, 1 saisie (K6 tenu). Sans défaut : cibles ≥ 44 px, pas de
 défilement de page, 4 tailles de texte, retour arrière garde la réponse, double toucher, photo, GPS refusé, reprise,
 aperçu interne, lien mort. Non vu : anglais, WebKit en arabe, vrai iPhone.
+
+## Tour 1 — relecteur B (agricole, téléphone, Chromium FR + AR, WebKit FR) — preuves : scratchpad `tour1/B/rapport.md`
+
+| Id | Sév. | Constat | État |
+|---|---|---|---|
+| T1B-1 | S2 | Carte à choix unique : « Continuer » apparaît pendant les ~0,7 s avant l'avance automatique ; le toucher fait avancer DEUX fois (plaque sautée 8 fois sur 10 ; 50 sur 50 correct sans ce toucher). Cause de RA-2. Vaut pour les trois parcours. | ouvert |
+| T1B-2 | à vérifier | Diesel changé en « aucune » depuis le récapitulatif : la page n'envoie que l'alimentation. Le serveur efface déjà les valeurs de la pompe (`_remise_a_zero_sans_pompe`, CQST9) — à prouver en recette vrai serveur. | à vérifier |
+| T1B-3 | S2 | Source puits / bassin / rivière : compteur « sur le forage », trois écrans « Votre forage », photo du forage quand même posés. | ouvert |
+| T1B-4 | S2 | Plaque d'une pompe diesel : tension et phases demandées (sans objet), kW seulement, pas de « Je ne sais pas ». | ouvert |
+| T1B-5 | S3 | Total d'étapes qui change (19 → 14 ; 20 pour butane + pompe gardée alors que l'accueil annonce 19). | ouvert |
+| T1B-6 | S3 | Coût du carburant : libellé « bouteille ou litre » en diesel ; deux écrans en butane ; récapitulatif sans « / jour » ni unité du prix. | ouvert |
+| T1B-7 | S3 | Exemples gris pris pour des réponses ; « 60 » encore affiché à côté de « Je ne sais pas » coché. | ouvert |
+| T1B-8 | S3 | = T1A-1 (corriger depuis le récapitulatif fait retraverser les écrans). | ouvert |
+| T1B-9 | S3 | = T1A-7 (« Continuer » sans répondre). | ouvert |
+| T1B-10 | S3 | = T1A-8 (flèche retour en arabe). | ouvert |
+| T1B-11 | S3 | Questions sans objet : HMT qui parle de « la pompe » sans pompe ; photo de plaque et compteur électrique demandés sans pompe / en diesel / en butane. | ouvert |
+| T1B-12 | S4 | Récapitulatif : « Photos — Pas encore répondu » pour un écran facultatif ; compteur d'eau « Oui » sans suite ; ordre des sur-titres ; « Je ne sais pas » absent (plaque, carburant, surface). | ouvert |
+
+Verdicts : FIDÈLE × 5 (alimentation, projet, source, compteur, position), PROCHE pour le reste, aucun ÉLOIGNÉ.
+Sans défaut : cibles ≥ 44 px, aucun défilement de côté (page et zones internes), arabe sans français résiduel.
+Branche la plus courte : 16 touchers, 0 saisie. Non vu : vrai serveur, anglais, ordinateur, WebKit en arabe.
