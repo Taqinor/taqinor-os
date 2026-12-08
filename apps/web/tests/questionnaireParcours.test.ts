@@ -136,12 +136,25 @@ describe('navigation et « n sur N »', () => {
     expect(indexSuivant(ecrans, k('equipements'), AUCUN, true)).toBe(k('clim'));
   });
 
-  it('« n sur N » compte les QUESTIONS visibles (ni accueil ni récapitulatif)', () => {
+  // R0-7 : l'accueil annonçait un nombre, la barre en comptait jusqu'à 15 une fois les équipements cochés.
+  // On ne compte que les questions PRINCIPALES ; l'écran de précision d'un équipement garde le numéro de
+  // l'écran « équipements » dont il découle (« 2 sur 10 »), et la barre ne grandit jamais.
+  it('« n sur N » compte les questions PRINCIPALES (ni accueil, ni récapitulatif, ni précisions)', () => {
+    const tous = new Set(['equip_clim', 'equip_chauffe_eau_electrique', 'equip_piscine', 'equip_voiture_electrique']);
     expect(compteEtape(ecrans, 0, AUCUN)).toEqual({ n: 0, total: 10 });
     expect(compteEtape(ecrans, k('presence'), AUCUN)).toEqual({ n: 1, total: 10 });
     expect(compteEtape(ecrans, k('facture'), AUCUN)).toEqual({ n: 3, total: 10 });
-    expect(compteEtape(ecrans, k('facture'), new Set(['equip_clim']))).toEqual({ n: 4, total: 11 });
+    expect(compteEtape(ecrans, k('facture'), tous)).toEqual({ n: 3, total: 10 }); // les cases cochées ne rallongent pas
     expect(compteEtape(ecrans, k('recap'), AUCUN).n).toBe(0);
+    for (const id of ['clim', 'chauffe_eau', 'piscine', 've_statut', 've_km']) {
+      expect(compteEtape(ecrans, k(id), tous), id).toEqual({ n: 2, total: 10 });
+    }
+  });
+
+  it('l’accueil annonce le même nombre que la barre, cases cochées ou non', () => {
+    const tous = new Set(['equip_clim', 'equip_voiture_electrique']);
+    expect(compteEtape(ecrans, -1, tous).total).toBe(compteEtape(ecrans, -1, AUCUN).total);
+    expect(compteEtape(ecrans, -1, AUCUN).total).toBe(ecrans.filter((e) => e.genre === 'question' && !e.si).length);
   });
 
   it('libellés en trois langues', () => {

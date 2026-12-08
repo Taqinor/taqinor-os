@@ -156,18 +156,27 @@ export function indexPrecedent(ecrans: readonly EcranParcours[], i: number, coch
   return -1;
 }
 
-/** « n sur N » : rang de l'écran parmi les QUESTIONS visibles (0 sur l'accueil et le récapitulatif). */
+/**
+ * « n sur N » : rang de l'écran parmi les questions PRINCIPALES (0 sur l'accueil et le récapitulatif).
+ * Un écran de précision (`si` : clim, chauffe-eau, piscine, voiture électrique) porte le numéro de
+ * la question principale qui le précède — « 2 sur 10 » pour « combien de pièces climatisées ? » — et
+ * la barre ne compte jamais les précisions : elle ne grandit pas quand le client coche des
+ * équipements, et l'accueil annonce le même nombre (R0-7). `coches` et `interne` ne changent donc
+ * plus rien au compte ; ils restent dans la signature pour les appelants.
+ */
 export function compteEtape(
   ecrans: readonly EcranParcours[],
   i: number,
-  coches: ReadonlySet<string>,
-  interne = false,
+  _coches?: ReadonlySet<string>,
+  _interne = false,
 ): { n: number; total: number } {
-  const questions = ecrans
+  const principales = ecrans
     .map((e, k) => ({ e, k }))
-    .filter(({ e }) => e.genre === 'question' && ecranVisible(e, coches, interne));
-  const pos = questions.findIndex(({ k }) => k === i);
-  return { n: pos + 1, total: questions.length };
+    .filter(({ e }) => e.genre === 'question' && !e.si);
+  const courant = ecrans[i];
+  if (!courant || courant.genre !== 'question') return { n: 0, total: principales.length };
+  const rang = principales.filter(({ k }) => k <= i).length;
+  return { n: rang, total: principales.length };
 }
 
 /** « 3 sur 8 » dans la langue du client. */
