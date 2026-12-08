@@ -382,9 +382,9 @@ describe('buildSectionReponses', () => {
         facture_hiver: '850',
         ete_differente: 'oui',
         facture_ete: '1400',
-        raccordement: 'mono',
+        raccordement: 'monophase',
       }),
-    ).toEqual({ facture_hiver: 850, ete_differente: true, facture_ete: 1400, raccordement: 'mono' });
+    ).toEqual({ facture_hiver: 850, ete_differente: true, facture_ete: 1400, raccordement: 'monophase' });
 
     // ete_differente='non' ⇒ facture_ete jamais repris même si fourni
     expect(
@@ -404,13 +404,13 @@ describe('buildSectionReponses', () => {
   it('toiture : « je ne sais pas » omet la surface, jamais un 0 fabriqué', () => {
     expect(
       buildSectionReponses('toiture', {
-        type_toiture: 'villa',
+        type_toiture: 'terrasse_beton',
         surface_toiture_m2: '120',
         surface_inconnue: true,
         roof_age: '8',
         ownership: 'proprietaire',
       }),
-    ).toEqual({ type_toiture: 'villa', roof_age: 8, ownership: 'proprietaire' });
+    ).toEqual({ type_toiture: 'terrasse_beton', roof_age: 8, ownership: 'proprietaire' });
 
     expect(buildSectionReponses('toiture', { surface_toiture_m2: '120', surface_inconnue: false })).toEqual({
       surface_toiture_m2: 120,

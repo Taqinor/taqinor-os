@@ -144,7 +144,6 @@ describe('questionnaire — CQSTW8 repli facultatif, CQSTW9 pompe actuelle', () 
 
 // CQSTW10 — résidentiel : options traduites, « facture d'été différente » jamais pré-cochée sans donnée.
 describe('questionnaire — CQSTW10 résidentiel', () => {
-  const chmp = read('../src/lib/questionnaireChamps.ts');
   it('raccordement et type de toiture portent data-fr/data-en/data-ar', async () => {
     // L5 : les <select> sont devenus des cartes ; leurs libellés FR/EN/AR vivent dans
     // OPTIONS.compteur / OPTIONS.toit (questionnaireTextes.ts) au lieu de *_RES_LABELS.
@@ -152,8 +151,8 @@ describe('questionnaire — CQSTW10 résidentiel', () => {
     expect(src).toContain('options={OPTIONS.toit}');
     const { OPTIONS } = await import('../src/lib/questionnaireTextes');
     for (const o of [...OPTIONS.compteur, ...OPTIONS.toit]) expect(o.l.fr && o.l.en && o.l.ar, o.valeur).toBeTruthy();
-    expect(chmp).toContain("L('Monophasé', 'Single-phase'");
-    expect(chmp).toContain("L('Villa', 'Villa', 'فيلا')");
+    // R0-1 : *_RES_LABELS (vocabulaire mono/tri, villa… refusé par le serveur) sont supprimés.
+    expect(read('../src/lib/questionnaireChamps.ts')).not.toMatch(/RACCORDEMENT_RES_LABELS|TOITURE_RES_LABELS/);
     expect(src).not.toContain('— Je ne sais pas</option>');
   });
   it('CQSTW19 — « facture d’été différente » pré-cochée par eteDifferentePrefill (comportement testé dans questionnaire.test.ts)', () => {

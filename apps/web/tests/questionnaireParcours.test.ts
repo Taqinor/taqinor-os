@@ -3,10 +3,13 @@
 // reprise sur le premier écran vide, chaque écran n'envoie que ses colonnes.
 // Nouveau fichier car : nouveau module (aucun test existant de questionnaireParcours.ts).
 import { describe, expect, it } from 'vitest';
-import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, type QuestionnaireSectionId } from '../src/lib/questionnaire';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, buildSectionReponses, type QuestionnaireSectionId } from '../src/lib/questionnaire';
 import {
   COLONNES_NON_POSEES_PARTICULIER,
   ECRANS_RESIDENTIELS,
+  carteToitPourPrefill,
   champsEnvoyes,
   compteEtape,
   ecranRepondu,
@@ -96,7 +99,7 @@ describe('parcours du particulier — conception.md § 4', () => {
     expect(OPTIONS.chauffe_eau.map((o) => o.valeur).filter(Boolean)).toEqual(['journee', 'nuit']);
     expect(OPTIONS.ve_statut.map((o) => o.valeur)).toEqual(['possede', 'prevu']);
     expect(OPTIONS.batterie.map((o) => o.valeur).sort()).toEqual(['avec', 'les_deux', 'sans']);
-    expect(OPTIONS.compteur.map((o) => o.valeur).filter(Boolean)).toEqual(['mono', 'tri']);
+    expect(OPTIONS.compteur.map((o) => o.valeur).filter(Boolean)).toEqual(['monophase', 'triphase', 'inconnu']);
     expect(OPTIONS.statut.map((o) => o.valeur)).toEqual(['proprietaire', 'locataire']);
   });
 });
@@ -166,10 +169,10 @@ describe('chaque écran poste sa section avec ses SEULES colonnes', () => {
   it('écran « compteur » : le corps ne porte que raccordement (le serveur n’écrase rien d’autre)', () => {
     const e = ecran('compteur');
     const champs = champsEnvoyes(e, e.parts[0]);
-    const raw = restreindre({ facture_hiver: 900, raccordement: 'tri', batterie_souhaitee: 'avec' }, champs);
+    const raw = restreindre({ facture_hiver: 900, raccordement: 'triphase', batterie_souhaitee: 'avec' }, champs);
     const prefill = { facture_hiver: 900, raccordement: null, batterie_souhaitee: null };
     const body = limiterVu(buildQuestionnairePostBody('energie', raw, null, null, prefill), champs);
-    expect(body.reponses).toEqual({ raccordement: 'tri' });
+    expect(body.reponses).toEqual({ raccordement: 'triphase' });
     expect(body.prefill_vu).toEqual({ raccordement: null });
   });
 
@@ -244,8 +247,50 @@ describe('reprise : le premier écran encore vide dans le pré-remplissage', () 
   it('tout répondu ⇒ le récapitulatif', () => {
     const prefill = {
       occupation_jour: 'absent', equip_clim: false, equip_piscine: false, equip_voiture_electrique: false, equip_chauffe_eau_electrique: false,
-      facture_hiver: 900, ete_differente: true, raccordement: 'mono', type_toiture: 'villa', ownership: 'locataire', gps_lat: 33.5, batterie_souhaitee: 'sans',
+      facture_hiver: 900, ete_differente: true, raccordement: 'monophase', type_toiture: 'terrasse_beton', ownership: 'locataire', gps_lat: 33.5, batterie_souhaitee: 'sans',
     };
     expect(indexReprise(ecrans, prefill, { photo_compteur: true }, AUCUN)).toBe(k('recap'));
+  });
+});
+
+// R0-1 (recette contre le vrai serveur, 08/12/2026) : la page envoyait « mono/tri » et
+// « villa/hangar/toit_plat », que le serveur ignore en silence (200, `enregistrees: []`).
+// Les cartes du particulier parlent désormais le vocabulaire des choix de crm.Lead.
+describe('R0-1 — les cartes du particulier envoient le vocabulaire du serveur', () => {
+  const lp = JSON.parse(readFileSync(fileURLToPath(new URL('../../../backend/django_core/apps/crm/contract_samples/lead_pro.json', import.meta.url)), 'utf-8')) as {
+    colonnes_pro: Array<{ nom: string; choix?: string[] }>;
+  };
+  const choix = (nom: string) => lp.colonnes_pro.find((c) => c.nom === nom)?.choix ?? [];
+  const valeurs = (cle: string) => OPTIONS[cle].map((o) => o.valeur).filter(Boolean);
+
+  it('PARITÉ : toute valeur de carte (compteur, toit) est un choix du modèle servi par le contrat', () => {
+    expect(choix('raccordement').length).toBeGreaterThan(0);
+    expect(choix('type_toiture').length).toBeGreaterThan(0);
+    for (const v of valeurs('compteur')) expect(choix('raccordement'), `compteur: ${v}`).toContain(v);
+    for (const v of valeurs('toit')) expect(choix('type_toiture'), `toit: ${v}`).toContain(v);
+  });
+
+  it('compteur : monophasé / triphasé / « je ne sais pas » = inconnu', () => {
+    expect(OPTIONS.compteur.map((o) => o.valeur)).toEqual(['monophase', 'triphase', 'inconnu']);
+  });
+
+  it('toit : terrasse béton, tuiles, tôle / bac acier, autre', () => {
+    expect(OPTIONS.toit.map((o) => o.valeur)).toEqual(['terrasse_beton', 'tuiles', 'tole_metal', 'autre']);
+  });
+
+  it('pré-remplissage : le lead porte six couvertures, les cartes en montrent quatre', () => {
+    expect(carteToitPourPrefill('terrasse_beton')).toBe('terrasse_beton');
+    expect(carteToitPourPrefill('bac_acier')).toBe('tole_metal');
+    expect(carteToitPourPrefill('fibrociment')).toBe('autre');
+    expect(carteToitPourPrefill('villa')).toBe('');
+    expect(carteToitPourPrefill('')).toBe('');
+  });
+
+  it('le corps POST garde ces valeurs (elles ne sont plus écartées par le nettoyage client)', () => {
+    for (const v of ['monophase', 'triphase', 'inconnu']) expect(buildSectionReponses('energie', { raccordement: v })).toEqual({ raccordement: v });
+    for (const v of ['terrasse_beton', 'tuiles', 'tole_metal', 'autre']) expect(buildSectionReponses('toiture', { type_toiture: v })).toEqual({ type_toiture: v });
+    // l'ancien vocabulaire de la page n'est plus jamais envoyé
+    expect(buildSectionReponses('energie', { raccordement: 'mono' })).toEqual({});
+    expect(buildSectionReponses('toiture', { type_toiture: 'villa' })).toEqual({});
   });
 });

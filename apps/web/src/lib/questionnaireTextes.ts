@@ -171,15 +171,16 @@ export const OPTIONS: Record<string, OptionCarte[]> = {
     { valeur: 'plus', picto: 'haut', l: L('Plus élevée', 'Higher', 'أعلى'), avance: false },
     { valeur: 'moins', picto: 'bas', l: L('Plus basse', 'Lower', 'أقل'), avance: false },
   ],
+  // Valeurs = choix de crm.Lead (Raccordement, TypeToiture) : le serveur ignore tout autre mot (R0-1).
   compteur: [
-    { valeur: 'mono', picto: 'prise', l: L('Monophasé', 'Single-phase', 'أحادي الطور'), sous: L('le plus courant à la maison', 'the most common at home', 'الأكثر شيوعاً في المنازل') },
-    { valeur: 'tri', picto: 'eclair', l: L('Triphasé', 'Three-phase', 'ثلاثي الأطوار'), sous: L('souvent les grandes villas', 'often large villas', 'غالباً في الفيلات الكبيرة') },
-    { valeur: '', picto: 'question', l: L('Je ne sais pas', "I don't know", 'لا أعرف'), sous: L('pas de souci, on vérifiera', "no problem, we'll check", 'لا مشكلة، سنتحقق') },
+    { valeur: 'monophase', picto: 'prise', l: L('Monophasé', 'Single-phase', 'أحادي الطور'), sous: L('le plus courant à la maison', 'the most common at home', 'الأكثر شيوعاً في المنازل') },
+    { valeur: 'triphase', picto: 'eclair', l: L('Triphasé', 'Three-phase', 'ثلاثي الأطوار'), sous: L('souvent les grandes villas', 'often large villas', 'غالباً في الفيلات الكبيرة') },
+    { valeur: 'inconnu', picto: 'question', l: L('Je ne sais pas', "I don't know", 'لا أعرف'), sous: L('pas de souci, on vérifiera', "no problem, we'll check", 'لا مشكلة، سنتحقق') },
   ],
   toit: [
-    { valeur: 'toit_plat', picto: 'plat', l: L('Toit plat, terrasse', 'Flat roof, terrace', 'سطح مسطح'), sous: L('le plus courant au Maroc', 'the most common in Morocco', 'الأكثر شيوعاً في المغرب') },
-    { valeur: 'villa', picto: 'maison', l: L('Villa, toit en pente', 'Villa, pitched roof', 'فيلا، سطح مائل'), sous: L('tuiles', 'tiles', 'قرميد') },
-    { valeur: 'hangar', picto: 'hangar', l: L('Hangar, tôle', 'Shed, metal sheet', 'مستودع، صفائح معدنية') },
+    { valeur: 'terrasse_beton', picto: 'plat', l: L('Terrasse en béton', 'Concrete flat roof', 'سطح إسمنتي مسطح'), sous: L('le plus courant au Maroc', 'the most common in Morocco', 'الأكثر شيوعاً في المغرب') },
+    { valeur: 'tuiles', picto: 'maison', l: L('Tuiles', 'Tiles', 'قرميد'), sous: L('toit en pente', 'pitched roof', 'سطح مائل') },
+    { valeur: 'tole_metal', picto: 'hangar', l: L('Tôle / bac acier', 'Sheet metal / steel deck', 'صفائح معدنية / بكاك فولاذي'), sous: L('hangar, atelier', 'shed, workshop', 'مستودع، ورشة') },
     { valeur: 'autre', picto: 'autre', l: L('Autre', 'Other', 'أخرى') },
   ],
   statut: [

@@ -27,8 +27,8 @@ const VIEWS = {
 
 // Réponse donnée à chaque écran du particulier (valeurs = data-valeur des cartes).
 const CARTE = {
-  presence: 'present', chauffe_eau: 'nuit', ve_statut: 'possede', compteur: 'mono',
-  toit: 'villa', statut: 'proprietaire', batterie: 'les_deux',
+  presence: 'present', chauffe_eau: 'nuit', ve_statut: 'possede', compteur: 'monophase',
+  toit: 'tuiles', statut: 'proprietaire', batterie: 'les_deux',
 };
 
 // Mesures dans la page : seul l'écran visible compte (les autres sont display:none).

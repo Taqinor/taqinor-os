@@ -18,6 +18,7 @@ import {
   type QuestionnaireLang,
   type QuestionnaireSectionId,
   EQUIPEMENT_KEYS,
+  TYPE_TOITURE_VALUES,
   champDemande,
   eteDifferentePrefill,
   isPhotoSection,
@@ -185,6 +186,16 @@ export function libelleBouton(genre: GenreEcran, dernier: boolean, lang: Questio
     : dernier ? { fr: 'Terminer', en: 'Finish', ar: 'إنهاء' }
     : { fr: 'Continuer', en: 'Continue', ar: 'متابعة' };
   return t[lang];
+}
+
+/**
+ * Carte « toit » à montrer pour la valeur que le lead porte déjà (R0-1) : le client n'a que
+ * quatre cartes, le lead en connaît six — bac acier se lit « tôle / bac acier », fibrociment
+ * « autre » ; rien de reconnu → aucune carte (jamais une valeur inventée).
+ */
+export function carteToitPourPrefill(valeur: string): string {
+  const v = valeur === 'bac_acier' ? 'tole_metal' : valeur === 'fibrociment' ? 'autre' : valeur;
+  return (TYPE_TOITURE_VALUES as readonly string[]).includes(v) ? v : '';
 }
 
 /** Colonnes ENVOYÉES par une part : les siennes, plus l'équipement parent d'un écran de précision

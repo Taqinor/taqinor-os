@@ -455,12 +455,15 @@ export function initialEcranIndex(
 
 // ── Petites listes fermées (vocabulaire des champs) ─────────────────────
 
-export const RACCORDEMENT_VALUES = ['mono', 'tri'] as const;
+// R0-1 — vocabulaire du SERVEUR (crm.Lead.Raccordement) : « mono/tri » était ignoré en silence.
+// « inconnu » = la carte « Je ne sais pas » (le serveur garde alors l'énergie « à compléter »).
+export const RACCORDEMENT_VALUES = ['monophase', 'triphase', 'inconnu'] as const;
 export type RaccordementId = (typeof RACCORDEMENT_VALUES)[number];
 
-// Même vocabulaire que ROOF_TYPES (src/lib/lead.ts) — reprise DÉLIBÉRÉE du
-// vocable déjà établi ailleurs sur le site, pas une invention.
-export const TYPE_TOITURE_VALUES = ['villa', 'hangar', 'toit_plat', 'autre'] as const;
+// R0-1 — les cartes du particulier (OPTIONS.toit) parlent les choix de crm.Lead.TypeToiture
+// (sous-ensemble : le client ne distingue pas « tôle » de « bac acier » ni « fibrociment »).
+// Le tunnel public garde son propre vocabulaire (ROOF_TYPES, src/lib/lead.ts) : jamais lu ici.
+export const TYPE_TOITURE_VALUES = ['terrasse_beton', 'tuiles', 'tole_metal', 'autre'] as const;
 export type TypeToitureId = (typeof TYPE_TOITURE_VALUES)[number];
 
 export const OWNERSHIP_VALUES = ['proprietaire', 'locataire'] as const;
