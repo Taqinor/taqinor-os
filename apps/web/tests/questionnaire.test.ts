@@ -1083,3 +1083,33 @@ describe('CQSTW14/15/19 — textes selon la langue', () => {
     expect(eteDifferentePrefill({ ete_differente: null, facture_ete: '' })).toBe('');
   });
 });
+
+// R0-4 (recette contre le vrai serveur) : un lien inconnu ou expiré (404 opaque, voulu côté serveur)
+// affichait « Réessayer », bouton inutile. Le client doit apprendre que le lien ne vaut plus et
+// qu'il faut en demander un nouveau ; « Réessayer » reste pour les pannes passagères.
+describe('R0-4 — écran de lien mort', () => {
+  it('404 : lien plus valide, demander un nouveau lien au conseiller, jamais « Réessayer »', async () => {
+    const { ecranErreurLien } = await import('../src/lib/questionnaireTextes');
+    const e = ecranErreurLien(404, false, 'Introuvable.');
+    expect(e.titre).toBe('Ce lien n’est plus valide');
+    expect(e.detail).toContain('Demandez-en un nouveau à votre conseiller');
+    expect(e.reessayer).toBe(false);
+    expect(e.whatsapp).toContain('nouveau');
+    expect(e.autres?.en).toContain('new one');
+    expect(e.autres?.ar).toBeTruthy();
+  });
+
+  it('délai, limite de tentatives et panne du serveur : « Réessayer » reste proposé', async () => {
+    const { ecranErreurLien } = await import('../src/lib/questionnaireTextes');
+    expect(ecranErreurLien(502, true, 'lent')).toMatchObject({ titre: 'Connexion lente', reessayer: true });
+    expect(ecranErreurLien(429, false, 'Trop de tentatives')).toMatchObject({ titre: 'Trop de tentatives', reessayer: true, detail: 'Trop de tentatives' });
+    expect(ecranErreurLien(502, false, 'panne')).toMatchObject({ titre: 'Questionnaire indisponible', reessayer: true, detail: 'panne' });
+    expect(ecranErreurLien(500, false, null).detail).toBeTruthy();
+  });
+
+  it('la page rend cet écran par le composant, sans « Réessayer » inconditionnel', () => {
+    const src = lireSourceQuestionnaire();
+    expect(src).toContain('<QErreurLien');
+    expect(src).not.toMatch(/<a href=\{Astro\.url\.pathname\} class="q-bouton">Réessayer<\/a>/);
+  });
+});

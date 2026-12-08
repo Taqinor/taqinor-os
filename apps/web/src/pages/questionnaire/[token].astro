@@ -71,6 +71,7 @@ import ChampPhoto from '../../components/questionnaire/ChampPhoto.astro';
 import ParcoursResidentiel from '../../components/questionnaire/ParcoursResidentiel.astro';
 import QAccueil from '../../components/questionnaire/QAccueil.astro';
 import QEnTete from '../../components/questionnaire/QEnTete.astro';
+import QErreurLien from '../../components/questionnaire/QErreurLien.astro';
 import QPied from '../../components/questionnaire/QPied.astro';
 import QStyles from '../../components/questionnaire/QStyles.astro';
 import { clientIpFromRequest, rateLimit } from '../../lib/rateLimit';
@@ -268,24 +269,7 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
   <QStyles />
   <section class="q-app" dir="ltr">
     <div class="q-col">
-      {!ok && (
-        <div class="q-scroll">
-          <p class="q-logo">TAQINOR</p>
-          <p class="q-eyebrow mt-10">Questionnaire</p>
-          <h1 class="q-h1">
-            {httpStatus === 429
-              ? 'Trop de tentatives'
-              : isTimeout
-                ? 'Connexion lente'
-                : 'Lien introuvable'}
-          </h1>
-          <p class="q-why">{errorDetail}</p>
-          <div class="flex flex-col gap-3">
-            <a href={Astro.url.pathname} class="q-bouton">Réessayer</a>
-            <a href={noscriptWaHref} rel="noopener" class="q-cta">Contacter sur WhatsApp</a>
-          </div>
-        </div>
-      )}
+      {!ok && <QErreurLien statut={httpStatus} delai={isTimeout} detail={errorDetail} adresse={Astro.url.pathname} />}
 
       {ok && (
         <div class="flex min-h-0 flex-1 flex-col">

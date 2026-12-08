@@ -210,3 +210,35 @@ export const PHOTO_CARTES: Record<string, L3> = {
   photo_compteur: L('Photo du compteur', 'Photo of the meter', 'صورة العداد'),
   photo_tableau: L('Photo du tableau électrique', 'Photo of the electrical panel', 'صورة اللوحة الكهربائية'),
 };
+
+/** R0-4 — écran affiché à la place du questionnaire quand la page ne peut pas se charger. */
+export interface EcranErreurLien {
+  titre: string;
+  detail: string;
+  /** « Réessayer » : seulement pour une panne passagère — jamais sur un lien mort. */
+  reessayer: boolean;
+  /** Message WhatsApp prérempli. */
+  whatsapp: string;
+  /** Lien mort : la même phrase en anglais et en arabe (le serveur ignore la langue du client). */
+  autres?: { en: string; ar: string };
+}
+
+export function ecranErreurLien(statut: number, delai: boolean, detail: string | null): EcranErreurLien {
+  if (statut === 404) {
+    // Le serveur répond le même 404 opaque pour un lien inconnu et un lien expiré (voulu).
+    return {
+      titre: 'Ce lien n’est plus valide',
+      detail: 'Ce lien est inconnu ou a expiré. Demandez-en un nouveau à votre conseiller.',
+      reessayer: false,
+      whatsapp: 'Bonjour, mon lien de questionnaire ne fonctionne plus. Pouvez-vous m’en envoyer un nouveau ?',
+      autres: {
+        en: 'This link is no longer valid. Please ask your advisor for a new one.',
+        ar: 'هذا الرابط لم يعد صالحاً. اطلبوا رابطاً جديداً من مستشاركم.',
+      },
+    };
+  }
+  const whatsapp = 'Bonjour, je n’arrive pas à ouvrir mon questionnaire.';
+  if (statut === 429) return { titre: 'Trop de tentatives', detail: detail ?? 'Réessayez dans un instant.', reessayer: true, whatsapp };
+  if (delai) return { titre: 'Connexion lente', detail: detail ?? 'La connexion est lente — réessayez.', reessayer: true, whatsapp };
+  return { titre: 'Questionnaire indisponible', detail: detail ?? 'Ce questionnaire n’est pas accessible pour le moment.', reessayer: true, whatsapp };
+}
