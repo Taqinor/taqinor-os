@@ -81,8 +81,10 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
   agri_debit_pompe: T(L('Votre pompe', 'Your pump', 'مضختكم'),
     L("Combien d'eau votre pompe actuelle sort-elle par heure ?", 'How much water does your current pump deliver per hour?', 'كم من الماء تعطي مضختكم الحالية في الساعة؟'),
     NSP_SIMPLE),
+  // T1B-11 — texte de base SANS « la pompe » (aucune pompe, ou une pompe neuve) ; « la pompe » seulement quand le client
+  // garde la sienne (variante `existante`, voir VARIANTES_ENTETE).
   agri_hmt: T(S.forage,
-    L("Sur quelle hauteur totale la pompe monte-t-elle l'eau ?", 'How high in total does the pump lift the water?', 'على أي ارتفاع كلي ترفع المضخة الماء؟'),
+    L("De quelle profondeur l'eau doit-elle monter, plus la hauteur jusqu'au bassin ?", 'From what depth must the water be lifted, plus the height up to the reservoir?', 'من أي عمق يجب أن يصعد الماء، زائد الارتفاع إلى الحوض؟'),
     L("Profondeur de l'eau + hauteur jusqu'au bassin. Les techniciens disent « HMT ».", 'Depth of the water + height up to the reservoir. Technicians call it “HMT”.', 'عمق الماء + الارتفاع إلى الحوض. التقنيون يسمونه «HMT».')),
   agri_position: T(L('Votre terrain', 'Your land', 'أرضكم'),
     L('Où se trouve votre terrain ?', 'Where is your land?', 'أين توجد أرضكم؟'),
@@ -117,6 +119,9 @@ const VARIANTES_ENTETE: Record<string, { colonne: string; cas: Record<string, Pa
     surtitre: L('Votre puits', 'Your well', S.forage.ar),
     titre: L("Combien d'eau votre puits peut-il donner par heure ?", 'How much water can your well give per hour?', TEXTES_AGRICOLES.agri_debit_forage.titre.ar),
     pourquoi: L("D'après un essai de pompage ou celui qui l'a creusé : on ne pompe jamais plus que le puits ne donne.", 'From a pumping test or whoever dug it: we never pump more than the well gives.', TEXTES_AGRICOLES.agri_debit_forage.pourquoi.ar),
+  } } },
+  agri_hmt: { colonne: 'mode_pompe', cas: { existante: {
+    titre: L("Sur quelle hauteur totale la pompe monte-t-elle l'eau ?", 'How high in total does the pump lift the water?', 'على أي ارتفاع كلي ترفع المضخة الماء؟'),
   } } },
   agri_carburant: { colonne: 'pompe_alim_actuelle', cas: {
     butane: {

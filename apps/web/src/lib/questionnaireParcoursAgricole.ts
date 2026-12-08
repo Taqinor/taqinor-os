@@ -106,10 +106,17 @@ export const PHOTOS_AGRICOLES: readonly QuestionnaireSectionId[] = ['photo_pompe
 /**
  * Photos qui ont un sens pour les réponses courantes (`valeur` = réponse courante d'une colonne).
  * T1B-3 : la photo du forage seulement pour un forage ou un puits (source pas encore connue = proposée).
+ * T1B-11 : la plaque seulement pour une pompe GARDÉE (jamais « aucune pompe » ni une pompe neuve), le compteur
+ * électrique seulement pour une alimentation électrique (jamais diesel, butane ni sans pompe).
  */
 export function photosAgricoles(valeur: (cle: string) => unknown): QuestionnaireSectionId[] {
   const lire = (cle: string) => { const v = valeur(cle); return typeof v === 'string' ? v : ''; };
-  return PHOTOS_AGRICOLES.filter((s) => s !== 'photo_forage' || ['', 'forage', 'puits'].includes(lire(SOURCE)));
+  const pompeGardee = lire(ALIM) !== 'aucune' && lire(MODE) === 'existante';
+  return PHOTOS_AGRICOLES.filter((s) => {
+    if (s === 'photo_pompe') return pompeGardee;
+    if (s === 'photo_forage') return ['', 'forage', 'puits'].includes(lire(SOURCE));
+    return lire(ALIM) === 'electrique'; // photo_compteur
+  });
 }
 /** Clé d'une liste de photos dans le jeton d'état (« pompe+forage ») ; « aucune » quand la liste est vide. */
 const clePhotos = (l: readonly QuestionnaireSectionId[]) => (l.length > 0 ? l.map((s) => s.replace('photo_', '')).join('+') : 'aucune');

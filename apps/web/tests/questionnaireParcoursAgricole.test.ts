@@ -178,11 +178,11 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     for (const e of parcours) expect(ecranVisible(e, etat('aucune'), true), e.id).toBe(true);
   });
   it('état : un jeton « colonne=valeur » par colonne pilote, vide tant que rien n’est répondu', () => {
-    const photos = 'photos_utiles=pompe+forage+compteur';
-    expect(etatAgricole(() => undefined)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', photos]);
+    // Rien de répondu : seule la photo du forage a un sens (T1B-11 : ni plaque ni compteur électrique avant les réponses).
+    expect(etatAgricole(() => undefined)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', 'photos_utiles=forage']);
     expect(etatAgricole((c) => (c === 'mode_pompe' ? 'existante' : c === 'source_eau' ? 'puits' : 'diesel')))
-      .toEqual(['pompe_alim_actuelle=diesel', 'mode_pompe=existante', 'source_eau=puits', photos]);
-    expect(etatAgricole(() => 4)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', photos]);
+      .toEqual(['pompe_alim_actuelle=diesel', 'mode_pompe=existante', 'source_eau=puits', 'photos_utiles=pompe+forage']);
+    expect(etatAgricole(() => 4)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', 'photos_utiles=forage']);
   });
   it('T1B-6 — coût du carburant : « prix du litre de gasoil » en diesel, « prix de la bouteille » en butane, unités lisibles au récapitulatif', () => {
     const prix = JSON.parse(VARIANTES_PRIX.libelle) as { c: string; v: Record<string, Record<string, string[]>> };
@@ -230,8 +230,38 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     const seulForage = ecransAgricoles(['pompage', 'photo_forage'], {});
     expect(visibles('diesel', 'neuve', 'puits', seulForage)).toContain('agri_photos');
     expect(visibles('diesel', 'neuve', 'riviere', seulForage)).not.toContain('agri_photos');
-    // Et toutes les photos servies : l'écran reste (la plaque / le compteur gardent un sens pour la pompe).
-    expect(visibles('diesel', 'neuve', 'riviere')).toContain('agri_photos');
+    // Toutes les photos servies, rivière, pompe neuve au diesel : plus aucune photo n'a de sens, l'écran saute.
+    expect(visibles('diesel', 'neuve', 'riviere')).not.toContain('agri_photos');
+    // Rivière mais pompe électrique gardée : la plaque et le compteur gardent l'écran.
+    expect(visibles('electrique', 'existante', 'riviere')).toContain('agri_photos');
+  });
+  it('T1B-11 — la question de hauteur ne parle de « la pompe » que si le client garde la sienne', () => {
+    const base = TEXTES_AGRICOLES.agri_hmt;
+    for (const t of [base.titre.fr, base.titre.en, base.titre.ar]) expect(t).toBeTruthy();
+    expect(base.titre.fr).toBe("De quelle profondeur l'eau doit-elle monter, plus la hauteur jusqu'au bassin ?");
+    expect(base.titre.fr).not.toMatch(/pompe/i);
+    expect(base.titre.en).not.toMatch(/pump/i);
+    const cfg = JSON.parse(varianteEntete('agri_hmt')!) as { c: string; v: Record<string, Record<string, string[]>> };
+    expect(cfg.c).toBe('mode_pompe');
+    expect(cfg.v['*']['.q-h1'][0]).toBe(base.titre.fr);
+    expect(cfg.v.existante['.q-h1'][0]).toMatch(/la pompe/);
+    expect(cfg.v.existante['.q-h1'][1]).toMatch(/the pump/);
+  });
+  it('T1B-11 — plaque seulement pour une pompe gardée, compteur électrique seulement pour une alimentation électrique', () => {
+    const photos = (alim: string, mode: string, source = 'forage') => photosAgricoles(reponses(alim, mode, source));
+    expect(photos('diesel', 'existante')).toEqual(['photo_pompe', 'photo_forage']);
+    expect(photos('electrique', 'existante')).toEqual(['photo_pompe', 'photo_forage', 'photo_compteur']);
+    expect(photos('electrique', 'neuve')).toEqual(['photo_forage', 'photo_compteur']);
+    expect(photos('butane', 'neuve')).toEqual(['photo_forage']);
+    expect(photos('aucune', '')).toEqual(['photo_forage']);
+    expect(photos('aucune', 'existante')).not.toContain('photo_pompe');
+    expect(photos('', '')).toEqual(['photo_forage']);
+    // Sans pompe, avec une rivière : aucun écran photos.
+    expect(visibles('aucune', '', 'riviere')).not.toContain('agri_photos');
+    expect(visibles('aucune', '', 'forage')).toContain('agri_photos');
+    // Le jeton d'état suit la liste (écran sauté quand « aucune »).
+    expect(etat('butane', 'neuve', 'bassin').has('photos_utiles=aucune')).toBe(true);
+    expect(etat('electrique', 'existante', 'forage').has('photos_utiles=pompe+forage+compteur')).toBe(true);
   });
   it('T1B-3 — le texte dit « puits » quand la source est un puits (en-tête rejoué par le script de la page)', () => {
     for (const id of ['agri_compteur_eau', 'agri_profondeur', 'agri_debit_forage']) {
