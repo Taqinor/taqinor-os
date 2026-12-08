@@ -144,6 +144,29 @@
   .q-recap .q-rl { color: var(--q-ink-faint); }
   .q-recap .q-rv { font-weight: 600; text-align: end; }
 
+  /* Écran court (paysage 844×390, clavier ouvert 390×500 — T1A-10/11) : en-tête et pied compacts, le contenu
+     défile entre les deux. Les cibles tactiles restent ≥ 44 px ; seuls les marges et le corps du texte baissent. */
+  @media (max-height: 500px) {
+    .q-bar { padding: 4px 20px 0; }
+    .q-scroll { padding: 10px 20px 8px; }
+    .q-eyebrow { margin-bottom: 4px; }
+    .q-h1 { font-size: 22px; margin-bottom: 6px; }
+    .q-hello .q-h1 { font-size: 26px; margin-top: 14px; }
+    .q-why { margin-bottom: 12px; font-size: 15px; }
+    .q-montant { padding: 2px 0 6px; }
+    .q-montant input { font-size: 32px; min-height: 44px; }
+    .q-montant-petit input { font-size: 24px; }
+    .q-lab { margin-top: 12px; }
+    .q-carte { min-height: 56px; padding: 8px 14px; }
+    .q-cartes-grille .q-carte { min-height: 84px; gap: 6px; }
+    .q-pied { padding: 6px 20px calc(8px + env(safe-area-inset-bottom)); }
+    .q-cta { min-height: 48px; }
+    .q-saved { margin-top: 4px; min-height: 16px; }
+    .q-list { margin-top: 12px; gap: 8px; }
+    .q-langs { margin-top: 12px; }
+  }
+  @media (max-height: 500px) and (min-width: 600px) { .q-col { max-width: 560px; } }
+
   .q-merci { padding-top: 34px; }
   /* Aperçu interne : tous les écrans l'un sous l'autre, séparés d'un filet. */
   .q-apercu-interne .q-ecran { padding-bottom: 32px; margin-bottom: 32px; border-bottom: 1px solid var(--q-line); }

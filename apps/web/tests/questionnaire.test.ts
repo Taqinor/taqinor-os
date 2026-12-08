@@ -1167,6 +1167,26 @@ describe('RA-3 — un nombre pré-rempli s\'affiche avec la virgule (FR, AR), le
   });
 });
 
+describe('T1A-10 — écran court (paysage 844×390, clavier ouvert) : en-tête et pied compacts', () => {
+  const bloc = () => {
+    const css = lireStylesQuestionnaire();
+    const i = css.indexOf('@media (max-height: 500px) {');
+    expect(i).toBeGreaterThan(-1);
+    return css.slice(i, css.indexOf('\n  }\n', i));
+  };
+  it('le pied et l\'en-tête perdent leurs marges, la zone défilante les reprend', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-bar \{ padding: 4px 20px 0; \}/);
+    expect(b).toMatch(/\.q-pied \{ padding: 6px 20px calc\(8px \+ env\(safe-area-inset-bottom\)\); \}/);
+    expect(b).toMatch(/\.q-scroll \{ padding: 10px 20px 8px; \}/);
+  });
+  it('le bouton principal reste une cible ≥ 44 px et le champ du montant aussi', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-cta \{ min-height: 48px; \}/);
+    expect(b).toMatch(/\.q-montant input \{ font-size: 32px; min-height: 44px; \}/);
+  });
+});
+
 describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
   it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
     const css = lireStylesQuestionnaire();
