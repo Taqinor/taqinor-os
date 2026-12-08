@@ -40,10 +40,11 @@ En-tête
 ## 3. Décisions de produit — lot posé à Reda le 08/12/2026
 | # | Question | Recommandation | Réponse | Coût si faux |
 |---|---|---|---|---|
-| 1 | Direction visuelle | A « Salle blanche » | | reprise des styles de la coque (1 lane) |
-| 2 | Photo de facture | en second, sous le montant | | un écran à réordonner |
-| 3 | Surface et âge du toit pour le particulier | retirés | | deux questions à remettre |
-| 4 | Question batterie | ajoutée | | une question à retirer |
+| 1 | Direction visuelle | A « Salle blanche » | **B « Cinéma »** (Reda, 08/12) | reprise des styles de la coque (1 lane) |
+| 2 | Photo de facture | en second, sous le montant | le montant d'abord (Reda, 08/12) | un écran à réordonner |
+| 3 | Surface et âge du toit pour le particulier | retirés | retirés (Reda, 08/12) | deux questions à remettre |
+| 4 | Question batterie | ajoutée | ajoutée (Reda, 08/12) | une question à retirer |
 
 ## 4. Journal du contrat (ajout seulement)
 - 08/12/2026 — création.
+- 08/12/2026 — réponses de Reda au lot de décisions recopiées (aussi dans `docs/claude-memory/questionnaire-client-l5.md`) ; la référence de K8 est la direction B de la maquette.
