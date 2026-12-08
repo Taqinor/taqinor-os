@@ -34,14 +34,13 @@ import {
   estParcoursPro,
   groupesCategorie,
   idEcranCategorie,
-  indexApresFacultatifs,
   indexReprisePro,
   lignesReleveVisibles,
   lireIdCategorie,
   moisReleve,
   tensionDuContrat,
 } from '../src/lib/questionnaireParcoursPro';
-import { ECART_REGISTRES, OPTIONS_PRO, RECAP_PRO, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, TEXTES_PRO, recapPro } from '../src/lib/questionnaireTextesPro';
+import { ECART_REGISTRES, OPTIONS_PRO, PHOTO_CARTES_PRO, QUESTIONS_PRO, RECAP_PRO, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, TEXTES_PRO, UNITES, avecUnite, recapPro } from '../src/lib/questionnaireTextesPro';
 import { COQUE } from '../src/lib/questionnaireTextes';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
@@ -341,10 +340,11 @@ describe('parcours pro — reprise et « Passer »', () => {
     expect(ecrans[k].genre).toBe('recap');
   });
 
-  it('« Passer » saute l’écran facultatif jusqu’au récapitulatif', () => {
+  it('C-17 : un seul « Passer » — le bouton du pied (« Passer cette question ») mène de l’écran facultatif au récapitulatif', () => {
     const visite = ids.indexOf('visite');
-    expect(ecrans[indexApresFacultatifs(ecrans, visite, conditionsPro({ groupe: 'oui' }))].genre).toBe('recap');
     expect(ecrans[indexSuivant(ecrans, visite, c)].genre).toBe('recap');
+    expect(read('../src/components/questionnaire/ParcoursPro.astro')).not.toContain('data-passer');
+    expect(read('../src/scripts/questionnaire/pro.ts')).not.toContain('data-passer');
   });
 });
 
@@ -397,6 +397,53 @@ describe('parcours pro — récapitulatif et saisies (C-8, C-9, C-13, C-14)', ()
     expect(styles).toContain('.q-montant input::placeholder, .q-pro-saisie input::placeholder, .q-pro-ligne input::placeholder, .q-pro-mt input::placeholder {');
     expect(balisage).not.toMatch(/exemple="\d{15}"/);
     expect(balisage).not.toContain('001234567000089');
+  });
+});
+
+describe('parcours pro — finitions (C-18 à C-22)', () => {
+  const balisage = read('../src/components/questionnaire/ParcoursPro.astro');
+
+  it('C-18 : l’espace avant « ? : ; ! » devient insécable dans tout texte FR traduit (titres, questions, cartes)', () => {
+    expect(page).toContain("n.textContent = (n.textContent ?? '').replace(/ (?=[:;?!])/g, '\\u00a0');");
+    expect(page).toMatch(/frSpan\.innerHTML = el\.innerHTML;\s+insecablesFr\(frSpan\);/);
+    // La règle elle-même : « facture ? » → « facture\u00a0? ».
+    const fin = (s: string) => s.replace(/ (?=[:;?!])/g, '\u00a0');
+    expect(fin(TEXTES_PRO.releve.titre.fr)).toBe('Combien de kWh sur votre dernière facture\u00a0?');
+    expect(fin(TEXTES_PRO.releve.titre.fr)).not.toMatch(/ \?/);
+  });
+
+  it('C-19 : en basse tension, jamais « poste de livraison » — la photo dit « le compteur »', () => {
+    for (const l of [PHOTO_CARTES_PRO.photo_poste.titre, QUESTIONS_PRO.photo_poste.titre, RECAP_PRO.photo_poste]) {
+      expect(l.fr.toLowerCase()).not.toContain('poste');
+      expect(l.fr.toLowerCase()).toContain('compteur');
+    }
+  });
+
+  it('C-20 : le groupe électrogène garde ses unités au récapitulatif (kVA, L, DH)', () => {
+    expect(balisage).toContain('unite={UNITES.kva} />');
+    expect(balisage).toContain('unite={UNITES.litres} />');
+    expect(balisage).toContain('unite={UNITES.dh} />');
+    expect(page).toContain('morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value);');
+  });
+
+  it('C-21 : arabe — kVA comme sur la facture, « 40 غرفة », un seul séparateur de milliers', () => {
+    expect(UNITES.kva.ar).toBe('kVA');
+    expect(avecUnite('40', 'غرف')).toBe('40 غرفة');
+    expect(avecUnite('5', 'غرف')).toBe('5 غرف');
+    expect(avecUnite('2', 'غرف')).toBe('غرفتان');
+    expect(avecUnite('1', 'غرف')).toBe('1 غرفة');
+    expect(avecUnite('103', 'أسرّة')).toBe('103 أسرّة');
+    expect(avecUnite('12', 'أشخاص')).toBe('12 شخص');
+    expect(avecUnite('1', 'chambres')).toBe('1 chambre');
+    expect(avecUnite('40', 'chambres')).toBe('40 chambres');
+    expect(avecUnite('0,5', 'h')).toBe('0,5 h');
+    // Les milliers en arabe : la même espace que le français (jamais « ٬ » à côté d'une espace).
+    expect(read('../src/scripts/questionnaire/pro.ts')).toContain("new Intl.NumberFormat(l === 'en' ? 'en-GB' : 'fr-FR')");
+  });
+
+  it('C-22 : un fichier choisi à nouveau n’est listé (ni envoyé) qu’une fois', () => {
+    expect(page).toContain('if ((photoDataUrls[section] ?? []).includes(url)) continue;');
+    expect(page).toContain('if (Array.from(list.children).some((li) => li.textContent === file.name)) return;');
   });
 });
 

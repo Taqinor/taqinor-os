@@ -308,12 +308,11 @@ export const CATEGORIES = Object.keys(CATEGORIE_LABELS);
 export const CHERCHER_ACTIVITE = L('Chercher : hôtel, boulangerie, atelier…', 'Search: hotel, bakery, workshop…', 'ابحثوا: فندق، مخبزة، ورشة…');
 export const AUCUNE_ACTIVITE = L('Aucune activité ne correspond : choisissez « Autre activité ».', 'No match: choose “Other activity”.', 'لا يوجد نشاط مطابق: اختاروا «نشاط آخر».');
 export const AJOUTER_MOIS = L('+ Ajouter un mois', '+ Add a month', '+ إضافة شهر');
-export const PASSER = L('Passer', 'Skip', 'تجاوز');
 export const NSP_REGISTRES = L('Je ne les ai pas', "I don't have them", 'ليست لدي');
 export const GPS_SITE = L('Je suis sur le site : partager ma position', "I'm on site: share my position", 'أنا في الموقع: مشاركة موقعي');
 export const UNITES = {
   kwh: L('kWh', 'kWh', 'ك.و.س'),
-  kva: L('kVA', 'kVA', 'ك.ف.أ'),
+  kva: L('kVA', 'kVA', 'kVA'), // C-21 : écrit comme sur la facture, aussi en arabe
   kwc: L('kWc', 'kWp', 'ك.و.ذ'),
   m2: L('m²', 'm²', 'م²'),
   deg: L('°', '°', '°'),
@@ -457,6 +456,26 @@ export const UNITE_CATEGORIE: Record<string, L3> = {
   occupation_pct: UNITES.pct, heures_piscine: UNITES.h, surface_vente_m2: UNITES.m2, surface_m2: UNITES.m2,
   temperature_consigne: UNITES.c, volume_m3: UNITES.m3,
 };
+
+/** C-21 — « 1 chambre », « 40 غرفة » : l'unité d'un nombre compté s'accorde au récapitulatif.
+ *  Arabe : 1 et 11+ au singulier, 2 au duel (sans chiffre), 3 à 10 au pluriel (sur les deux derniers chiffres). */
+const arabe = (un: string, deux: string, pluriel: string) => (n: number, v: string) => {
+  const r = n % 100;
+  return n === 2 ? deux : r >= 3 && r <= 10 ? `${v} ${pluriel}` : `${v} ${un}`;
+};
+const latin = (un: string, plus: string) => (n: number, v: string) => `${v} ${n < 2 ? un : plus}`;
+const ACCORDS: Record<string, (n: number, v: string) => string> = {
+  chambres: latin('chambre', 'chambres'), lits: latin('lit', 'lits'), personnes: latin('personne', 'personnes'), unités: latin('unité', 'unités'),
+  rooms: latin('room', 'rooms'), beds: latin('bed', 'beds'), people: latin('person', 'people'), units: latin('unit', 'units'),
+  'غرف': arabe('غرفة', 'غرفتان', 'غرف'), 'أسرّة': arabe('سرير', 'سريران', 'أسرّة'),
+  'أشخاص': arabe('شخص', 'شخصان', 'أشخاص'), 'وحدات': arabe('وحدة', 'وحدتان', 'وحدات'),
+};
+/** « valeur unité » avec l'unité accordée (unité inconnue ou valeur non entière : rendue telle quelle). */
+export function avecUnite(valeur: string, unite: string): string {
+  const n = Number(valeur.replace(/\s/g, ''));
+  const accord = ACCORDS[unite];
+  return accord && Number.isInteger(n) && n >= 0 ? accord(n, valeur) : `${valeur} ${unite}`;
+}
 
 /** Titre d'une fermeture d'été d'école (deux dates, une question). */
 export const FERMETURE_ETE = L("Votre fermeture d'été va du … au … ?", 'Your summer closure runs from … to …?', 'إغلاق الصيف لديكم من … إلى …؟');

@@ -152,7 +152,6 @@ export interface OptionsPro {
   prefill: () => Record<string, unknown>;
   change: (el: HTMLElement) => void;
   avancer: () => void;
-  passer: () => void;
 }
 
 const RESUME_MOIS: Record<QuestionnaireLang, (n: number) => string> = {
@@ -241,13 +240,6 @@ export function brancherPro(o: OptionsPro): {
     }
   };
   document.querySelector('.q-cartes[data-champ="fermeture"]')?.addEventListener('click', majFermeture);
-
-  // ── « Passer » : saute le groupe facultatif sans rien envoyer ──
-  document.querySelectorAll<HTMLButtonElement>('[data-passer]').forEach((b) => {
-    b.addEventListener('click', () => {
-      if (!o.interne) o.passer();
-    });
-  });
 
   let lang = '';
   return {

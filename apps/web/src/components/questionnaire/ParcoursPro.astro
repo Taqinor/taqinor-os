@@ -15,7 +15,7 @@ import { COQUE, TEXTES, UNITE_DH } from '../../lib/questionnaireTextes';
 import { clesEcranCategorie, ecranMultiPro, lireIdCategorie, relevePrefill, reponsesCategoriePrefill, siQuestion } from '../../lib/questionnaireParcoursPro';
 import {
   AUCUNE_ACTIVITE, CATEGORIES, CHAMPS_PRO, CHERCHER_ACTIVITE, DE_A, FERMETURE_ETE, GPS_SITE, JOURS, KVA_PHOTO, MOIS_COURTS,
-  OPTIONS_PRO, PASSER, PHOTO_CARTES_PRO, PICTO_CAT_OPTION, POURQUOI_CATEGORIE, QUESTIONS_PRO, RELEVE_ANNEE, RELEVE_ANNEE_AIDE,
+  OPTIONS_PRO, PHOTO_CARTES_PRO, PICTO_CAT_OPTION, POURQUOI_CATEGORIE, QUESTIONS_PRO, RELEVE_ANNEE, RELEVE_ANNEE_AIDE,
   TEXTES_PRO, TITRE_CATEGORIE, UNITES, UNITE_CATEGORIE,
 } from '../../lib/questionnaireTextesPro';
 import EnTeteQuestion from './EnTeteQuestion.astro';
@@ -81,7 +81,6 @@ const optionsCategorie = (cat: string, cle: string): OptionCarte[] => {
     ...OPTIONS_PRO.bool.filter(nsp),
   ];
 };
-const passer = (e: EcranParcours) => !!e.facultatif;
 /** Au moins une colonne de la liste est servie par cet écran. */
 const sertUne = (e: EcranParcours, section: Parameters<typeof sert>[1], cols: readonly string[]) => cols.some((c) => sert(e, section, c));
 const lab = (h: string, cle: string) => `${h}-${cle.replaceAll('_', '-')}`;
@@ -404,9 +403,6 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
           </details>
         )}
       </div>
-    )}
-    {passer(e) && (
-      <button type="button" class="q-lien q-pro-passer" data-passer data-i18n data-en={PASSER.en} data-ar={PASSER.ar}>{PASSER.fr}</button>
     )}
 
     {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}

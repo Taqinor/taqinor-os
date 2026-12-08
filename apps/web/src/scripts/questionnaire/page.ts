@@ -47,9 +47,8 @@ import {
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
 import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
-import { indexApresFacultatifs } from '../../lib/questionnaireParcoursPro';
 import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
-import { recapPro } from '../../lib/questionnaireTextesPro';
+import { avecUnite, recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
 // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
 // (postSection le refuse déjà avant d'y arriver, cf. init.interne ci-dessous).
@@ -185,6 +184,12 @@ function boot(init: QInit) {
   // ── i18n fr/en/ar (même mécanique que /devis/mon-toit, étendue à 3 langues) ──
   let currentLang: QuestionnaireLang = 'fr';
   const i18nTriples: Array<{ fr: HTMLElement; en: HTMLElement; ar: HTMLElement }> = [];
+  /** C-18 — typographie française : l'espace avant « : ; ? ! » devient insécable, un signe ne commence
+   *  jamais une ligne (« ? » orphelin). Une passe pour tout texte traduit, quel que soit le parcours. */
+  function insecablesFr(el: Element) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) n.textContent = (n.textContent ?? '').replace(/ (?=[:;?!])/g, '\u00a0');
+  }
   function prepareI18n() {
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
       const enText = el.dataset.en;
@@ -192,6 +197,7 @@ function boot(init: QInit) {
       if (typeof enText !== 'string' && typeof arText !== 'string') return;
       const frSpan = document.createElement('span');
       frSpan.innerHTML = el.innerHTML;
+      insecablesFr(frSpan);
       const enSpan = document.createElement('span');
       enSpan.textContent = enText || frSpan.textContent || '';
       enSpan.hidden = true;
@@ -356,7 +362,7 @@ function boot(init: QInit) {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
         if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
-        morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
+        morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value); // C-21 : « 1 chambre », « 40 غرفة »
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
@@ -466,13 +472,6 @@ function boot(init: QInit) {
       majChrome();
     },
     avancer: () => void continuer(currentIndex),
-    // « Passer » : le groupe facultatif est sauté sans rien envoyer.
-    passer: () => {
-      if (navEnVol) return;
-      const k = indexApresFacultatifs(ecrans, currentIndex, coches(), init.interne);
-      if (k === -1) terminer();
-      else aller(k);
-    },
   }) : null;
 
   /** Index de l'écran qui porte `el`. */
@@ -600,10 +599,16 @@ function boot(init: QInit) {
           }
           continue;
         }
+        // C-22 — le même fichier choisi une seconde fois (nouvelle tentative) : une seule fois dans la file
+        // et dans la liste.
+        if ((photoDataUrls[section] ?? []).includes(url)) continue;
         (photoDataUrls[section] ??= []).push(url);
         touched.add(section);
         document.querySelectorAll(`[data-photo="${section}"]`).forEach((c) => c.setAttribute('data-ok', 'oui'));
-        tous('list').forEach((list) => list.append(Object.assign(document.createElement('li'), { textContent: file.name })));
+        tous('list').forEach((list) => {
+          if (Array.from(list.children).some((li) => li.textContent === file.name)) return;
+          list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
+        });
         if (!estPdf) {
           tous('preview').forEach((preview) => {
             (preview as HTMLImageElement).src = url;

@@ -345,21 +345,6 @@ export function indexReprisePro(
   return recap >= 0 ? recap : questions[questions.length - 1].k;
 }
 
-/** « Passer » : le premier écran visible après le groupe facultatif de l'écran `i` (-1 = fin). */
-export function indexApresFacultatifs(
-  ecrans: readonly EcranParcours[],
-  i: number,
-  conditions: ReadonlySet<string>,
-  interne = false,
-): number {
-  const groupe = ecrans[i]?.facultatif;
-  for (let k = i + 1; k < ecrans.length; k++) {
-    if (groupe && ecrans[k].facultatif === groupe) continue;
-    if (ecranVisible(ecrans[k], conditions, interne)) return k;
-  }
-  return -1;
-}
-
 // ── Relevé mois par mois ────────────────────────────────────────────────
 
 const aaaamm = (annee: number, mois0: number) => `${annee}-${String(mois0 + 1).padStart(2, '0')}`;

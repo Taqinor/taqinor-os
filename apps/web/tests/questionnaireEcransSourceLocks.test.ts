@@ -128,7 +128,8 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
     for (const c of ['groupe_electrogene', 'groupe_kva', 'pv_existant_kwc', 'cos_phi']) expect(fin.parts.some((p) => p.champs.includes(c)), c).toBe(true);
     expect(TEXTES_PRO.visite.titre).toEqual({ fr: 'Pour gagner du temps à la visite', en: 'To save time at the visit', ar: 'لربح الوقت عند الزيارة' });
     for (const id of ['q-groupe-kva', 'q-groupe-litres', 'q-groupe-depense', 'q-pv-existant', 'q-cos-phi']) expect(src).toContain(`id="${id}"`);
-    expect(src).toContain('data-passer');
+    // C-17 (tour 1) : plus de lien « Passer » en double — le bouton du pied dit « Passer cette question ».
+    expect(src).not.toContain('data-passer');
     // Tour 1 : plus d'écran « un seul mois » — le mois unique est la saisie de l'écran des kWh.
     expect(ECRANS_PRO.find((e) => e.id === 'conso_un_mois')).toBeUndefined();
     expect(src).toContain('id="q-conso-kwh-reseau"');
