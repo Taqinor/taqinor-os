@@ -1757,6 +1757,12 @@ _QUEST_NETTOYEURS_HORS_SITE = {
     'decideur': _quest_decideur,
     'devis_concurrents': _quest_devis_concurrents,
     'equip_ve_statut': _quest_equip_ve_statut,
+    # 08/12/2026 (refonte L5) — écrits par le client ; choix fermés du modèle
+    # (fichier-mur C20 : lambdas, aucune fonction neuve).
+    'equip_chauffe_eau_creneau': lambda raw: _clean_choice(
+        raw, Lead.CreneauChauffeEau.values),
+    'batterie_souhaitee': lambda raw: _clean_choice(
+        raw, Lead.BatterieSouhaitee.values),
     'pompage_heures_jour': _quest_pompage_heures_jour,
     'pompe_alim_actuelle': _quest_pompe_alim_actuelle,
     'carburant_litres_mois': _quest_carburant_litres_mois,
