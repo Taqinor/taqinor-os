@@ -649,8 +649,13 @@ class PublicQuestionnaireTests(TestCase):
             ['gps_lat', 'gps_lng'])
 
     def test_une_seule_note_de_section_quand_la_page_envoie_ecran_par_ecran(self):
-        self._post({'section': 'gps', 'reponses': {'gps_lat': 34.0}})
-        self._post({'section': 'gps', 'reponses': {'gps_lng': -6.8}})
+        from unittest import mock
+        with mock.patch(
+                'apps.crm.cadence_signaux.notifier_signal_client') as cloche:
+            self._post({'section': 'gps', 'reponses': {'gps_lat': 34.0}})
+            self._post({'section': 'gps', 'reponses': {'gps_lng': -6.8}})
+        # Une cloche par section aussi : pas une notification par écran.
+        self.assertEqual(cloche.call_count, 1)
         notes = LeadActivity.objects.filter(
             lead=self.lead, kind=LeadActivity.Kind.NOTE,
             body__startswith='Questionnaire — section')

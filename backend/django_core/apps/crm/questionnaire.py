@@ -371,7 +371,7 @@ _POMPE_ACTUELLE = ('pompe_actuelle_debit_m3h', 'pompage_heures_jour',
 # de gasoil ou de butane restée sur la fiche nourrirait des économies déclarées
 # pour une pompe qui n'existe pas.
 _CARBURANT_POMPE = ('butane_bouteilles_jour', 'carburant_prix_unitaire_mad',
-                    'depense_carburant_mad_mois')
+                    'depense_carburant_mad_mois', 'carburant_litres_mois')
 
 
 def _sans_pompe_actuelle(lead, reponses=None) -> bool:
@@ -1088,6 +1088,12 @@ def appliquer_section(lien, section, reponses=None, photo=None,
                 from core.dates import aujourd_hui_local
                 lead.carburant_prix_declare_le = aujourd_hui_local()
                 serveur.append('carburant_prix_declare_le')
+            elif ('carburant_prix_unitaire_mad' in champs
+                    and champs['carburant_prix_unitaire_mad'] is None
+                    and avant.carburant_prix_declare_le is not None):
+                # Prix effacé (plus de pompe) : sa date ne reste pas seule.
+                lead.carburant_prix_declare_le = None
+                serveur.append('carburant_prix_declare_le')
             lead.save(update_fields=_colonnes_a_ecrire(
                 list(champs) + serveur))
             enregistrees = list(champs)
@@ -1099,7 +1105,8 @@ def appliquer_section(lien, section, reponses=None, photo=None,
     repondues = lien.sections_repondues
     if not isinstance(repondues, dict):
         repondues = {}
-    if not repondues.get(section):
+    premiere_reponse = not repondues.get(section)
+    if premiere_reponse:
         # Une note par section et par lien : la page envoie désormais une
         # question par écran (7 envois pour les équipements) ; le détail de
         # chaque champ reste tracé par ``activity.log_changes``.
@@ -1132,9 +1139,12 @@ def appliquer_section(lien, section, reponses=None, photo=None,
     # n'était relu par personne dans tout le dépôt. Le client vient pourtant
     # de passer cinq minutes sur NOTRE formulaire.
     from .cadence_signaux import SIGNAL_QUESTIONNAIRE, notifier_signal_client, poser_touche_signal
-    notifier_signal_client(
-        lead, SIGNAL_QUESTIONNAIRE,
-        detail=f'Section « {LIBELLE_SECTION[section]} » renseignée.')
+    if premiere_reponse:
+        # Une cloche par section, comme la note : la page envoie une question
+        # par écran, le responsable ne reçoit pas sept fois « équipements ».
+        notifier_signal_client(
+            lead, SIGNAL_QUESTIONNAIRE,
+            detail=f'Section « {LIBELLE_SECTION[section]} » renseignée.')
     # CAD136 × CAD130 — et la cadence BOUGE : une touche « Questionnaire
     # complété — appeler » dans la file, par la mécanique de CAD130 (UNE
     # touche même si le client répond à neuf sections, jamais hors fenêtre,

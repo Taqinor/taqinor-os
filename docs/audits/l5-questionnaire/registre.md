@@ -101,3 +101,14 @@ ceux-là » = 4 faux, e-mail invalide refusé à l'écran et non écrit. R0-9 pr
 | RP-3 | à trancher | Source « rivière » : le niveau de l'eau reste demandé (colonne essentielle au devis, D-AGR-4). Gardé. | noté |
 
 Non vu : photos (pas de stockage), cos φ, PV existant en industriel, pompe électrique (tension, phases, dépense).
+
+## Critique adverse du diff serveur (K11, 08/12 soir)
+
+| Id | Sév. | Constat | État |
+|---|---|---|---|
+| KS-1 | bloquant | Une notification au responsable et à la direction à CHAQUE envoi (7 pour les équipements) : la garde « première réponse » ne couvrait que la note. | corrigé — une cloche par section ; test étendu (135 tests verts en local) |
+| KS-2 | S3 | `batterie_souhaitee` apparaissait au panneau d'appel sans texte de question. | corrigé — `CHAMPS_JAMAIS_DEMANDES` |
+| KS-3 | S3 | Prix du carburant effacé, sa date restait ; `carburant_litres_mois` survivait à « aucune pompe ». | corrigé, test étendu |
+
+Sans défaut : choix fermés, segments, `prefill_vu`, sociétés, contrat (`check_api_shapes` vert), lecteurs de la note.
+Optionnel non traité : limite de débit par IP + jeton (antérieure à la PR), pas de test de la limite à 60.

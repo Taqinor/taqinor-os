@@ -8,6 +8,7 @@ Contrats partagés : ``contract_samples/questionnaire_lead.json``
 Run :
     python manage.py test apps.crm.tests_agr411_questionnaire_pompage -v 2
 """
+import datetime
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -248,6 +249,8 @@ class SectionPompageTests(TestCase):
             mode_pompe='existante', pompe_actuelle_debit_m3h=Decimal('10'),
             pompage_heures_jour=Decimal('8'), pompe_actuelle_kw=Decimal('5.5'),
             carburant_prix_unitaire_mad=Decimal('12.5'),
+            carburant_prix_declare_le=datetime.date(2026, 12, 1),
+            carburant_litres_mois=Decimal('140'),
             depense_carburant_mad_mois=Decimal('1800'))
         lien = QuestionnaireLien.objects.create(
             company=self.company, lead=lead,
@@ -269,6 +272,8 @@ class SectionPompageTests(TestCase):
         # Recette L5 — pas de pompe, pas de carburant : rien ne survit.
         self.assertIsNone(lead.carburant_prix_unitaire_mad)
         self.assertIsNone(lead.depense_carburant_mad_mois)
+        self.assertIsNone(lead.carburant_litres_mois)
+        self.assertIsNone(lead.carburant_prix_declare_le)
         self.assertEqual(lead.pompe_hmt_m, Decimal('40'))
         self.assertFalse(quest.manquantes(lead)['photo_pompe'])
         self.assertNotIn('photo_pompe', quest.sections_a_servir(
