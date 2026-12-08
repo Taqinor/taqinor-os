@@ -48,6 +48,19 @@ tests web, puis la recette serveur réel pro + agricole, puis le tour 1 de relec
    vrai Safari non vu) ; `docs/money-fields-audit.md` et `docs/on-delete-financial-audit.md` modifiés par une garde
    locale : NE PAS les commiter.
 
+6. Tour 1 (08/12 soir) : quatre relecteurs neufs (A particulier, B agricole, C pro, D contre-vérification), critique
+   adverse du serveur ; corrections pliées en quatre lanes (coque, particulier + styles, agricole, pro). Parcours pro
+   raccourci de 33 à 13 écrans (questions non lues par le calcul regroupées dans un dernier écran facultatif).
+   Serveur : une seule note et une seule notification par section, prix du carburant et sa date remis à zéro avec la
+   pompe, 60 envois par minute (serveur et relais du site). R0-9 fermé.
+7. Recettes vrai serveur (pile `l5quest`) : particulier, agricole, pro raccourci (leads 2504, 2507, 2508, 2501) —
+   vertes, fiche lue champ par champ. 135 tests Django verts en local sur 5 modules ; vitest 528 verts ; build et
+   `npm run check` verts à bd019a3ee1.
+8. Restes S4 non bloquants : voir la fin de `registre.md` (total d'étapes agricole qui rétrécit en route, ligne
+   Position du récapitulatif arabe, libellés lecteur d'écran « forage », flèche retour depuis un écran ouvert par le
+   récapitulatif, montant en DH proposé à une usine avant que sa tension soit connue, poids de police sous
+   WebKit-Windows — à juger sur le vrai iPhone de Reda).
+
 ## À dire à Reda dans le rapport final
 - Non vu : vrai téléphone, vraie écriture sur une fiche, vrai envoi de photo vers le stockage.
 - Références visuelles externes (Typeform, Lemonade, Tesla, Octopus) : non lues par la recherche (accès refusé).
