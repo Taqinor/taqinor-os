@@ -16,7 +16,8 @@ Principes de la refonte, proposés par Claude et non contredits : une question p
 pictogramme, « je ne sais pas » sur toute question technique, une phrase qui dit à quoi sert la question, aucun
 chiffre promis sur la page, le commercial choisit toujours les sections.
 
-Choix pris par Claude pendant la construction (08/12), à confirmer par Reda :
+Choix pris par Claude pendant la construction (08/12) — la règle assouplie (ICE facultatif, équipes pour l'usine
+seulement) est CONFIRMÉE par Reda le 08/12 au soir ; les autres restent à confirmer :
 
 - **Parcours des entreprises : 13 écrans au lieu de 33.** Les questions que le calcul ne lit pas (ICE, groupe
   électrogène, panneaux déjà posés…) sont regroupées dans un dernier écran facultatif.
@@ -25,3 +26,19 @@ Choix pris par Claude pendant la construction (08/12), à confirmer par Reda :
 - **Serveur :** la page envoie écran par écran, donc une seule note et une seule notification par section
   (à la première réponse) ; limite portée à 60 envois par minute, côté serveur et côté relais du site.
 - La page ne montre plus les coordonnées GPS au client : « Position partagée ✓ ».
+
+Reda, 08/12/2026 au soir, après avoir essayé le parcours du particulier : « plus c'est court, plus le client est
+content, tant qu'on recueille ce qu'il faut » — Claude doit relire et recouper lui-même, pas seulement exécuter.
+
+- **La facture donne la quantité ; les équipements ne servent qu'à savoir à quelle heure.** Plus aucune précision
+  d'équipement (pièces climatisées, puissance de la pompe de piscine, km par semaine, créneau du chauffe-eau) ; les
+  cases restent (une touche), plus « voiture déjà là ou prévue ».
+- **« Propriétaire ou locataire » retiré partout.**
+- **Agricole : une seule question de débit** (celle de la pompe, avec ses heures) ; le débit du forage est une
+  ligne facultative de l'écran des profondeurs.
+- Longueurs après recoupe : particulier 6 écrans (15 avant), agricole 10 au plus (21 avant), entreprises 9 à 11
+  (13 avant). Deux questions courtes par écran plutôt qu'un écran de plus.
+- La règle « section à compléter » du serveur suit toujours la page : une colonne que la page ne demande plus ne
+  peut pas rendre une section manquante (toiture du particulier = type de toit seulement).
+- Manque connu, non corrigé : le devis automatique agricole exige la phase du site, que le parcours agricole ne
+  demande pas.

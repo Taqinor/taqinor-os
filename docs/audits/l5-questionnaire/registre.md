@@ -159,3 +159,11 @@ BT → MT depuis le récapitulatif, l'ancien montant reste affiché ; réponses 
 changement ; nombres non groupés (« 22000 DH ») ; aides de styles différents dans le facultatif ouvert ; lignes du
 facultatif sans chevron ; « usine » ne trouve que « Autre activité » sur un lien commerce.
 Non couvert par E : anglais, usine et boutique hors Chromium téléphone FR, 20 activités sur 23, clavier virtuel.
+
+## Recoupe du 08/12 au soir (demande de Reda après essai du lien particulier) — branche `claude/questionnaire-raccourci`
+Trois lanes (particulier, agricole, entreprises), pliées ; 541 tests vitest, `npm run check`, build verts. Parcourus
+de bout en bout sur téléphone contre le faux serveur, 0 erreur (`tour2/court/`) : particulier FR et AR (6 écrans),
+agricole pompe diesel sur forage (10), hôtel (10 + facultatif), usine (8 + facultatif).
+Serveur : toiture du particulier manquante seulement sans type de toit. Non rejoué contre un vrai serveur local
+(pile démontée) ; WebKit non rejoué ; anglais non vu. Manque préexistant noté : phase du site jamais demandée à un
+lead agricole alors que le devis automatique l'exige.
