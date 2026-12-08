@@ -301,9 +301,9 @@ const GPS_MSG: Record<'indisponible' | 'refuse', Record<QuestionnaireLang, strin
 export function messageGps(code: 'indisponible' | 'refuse', lang: QuestionnaireLang): string {
   return GPS_MSG[code][lang];
 }
-export function messagePositionEnregistree(lat: number, lng: number, lang: QuestionnaireLang): string {
-  const pos = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-  return lang === 'en' ? `Position saved — ${pos}` : lang === 'ar' ? `تم تسجيل الموقع — ${pos}` : `Position enregistrée — ${pos}`;
+/** Le client n'a pas à lire des coordonnées (T1A-11) : on lui confirme seulement le partage. */
+export function messagePositionEnregistree(_lat: number, _lng: number, lang: QuestionnaireLang): string {
+  return lang === 'en' ? 'Position shared ✓' : lang === 'ar' ? 'تمت مشاركة الموقع ✓' : 'Position partagée ✓';
 }
 const ATTRIBUTS: Record<string, Record<QuestionnaireLang, string>> = {
   mois: { fr: 'AAAA-MM', en: 'YYYY-MM', ar: 'سنة-شهر' },

@@ -381,7 +381,8 @@ describe('questionnaire — T1A-8 arabe : flèche, coordonnées, lien d’évite
   });
   it('coordonnées dans un dir="ltr", lien d’évitement traduit', async () => {
     const { COQUE } = await import('../src/lib/questionnaireTextes');
-    expect(src).toContain("const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });");
+    // Plus aucune coordonnée montrée au client (T1A-11) : le bandeau dit seulement « Position partagée ✓ ».
+    expect(src).toContain('el.textContent = messagePositionEnregistree(positionVue.lat, positionVue.lng, currentLang);');
     expect(src).toContain('if (evitement) evitement.textContent = COQUE.allerAuContenu[lang];');
     expect(COQUE.allerAuContenu.fr).toBe('Aller au contenu');
     expect(COQUE.allerAuContenu.ar).not.toBe(COQUE.allerAuContenu.fr);

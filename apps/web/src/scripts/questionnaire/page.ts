@@ -217,13 +217,7 @@ function boot(init: QInit) {
   function afficherPosition() {
     const el = $('q-gps-preview');
     if (!el || !positionVue) return;
-    const { lat, lng } = positionVue;
-    const texte = messagePositionEnregistree(lat, lng, currentLang);
-    const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-    const i = texte.lastIndexOf(coords);
-    const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });
-    if (i >= 0) el.replaceChildren(texte.slice(0, i), nombres, texte.slice(i + coords.length));
-    else el.textContent = texte;
+    el.textContent = messagePositionEnregistree(positionVue.lat, positionVue.lng, currentLang);
   }
   function applyLang(lang: QuestionnaireLang) {
     currentLang = lang;

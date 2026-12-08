@@ -1077,9 +1077,9 @@ describe('CQSTW14/15/19 — textes selon la langue', () => {
       expect(en).not.toMatch(/[éèàç]/);
       expect(ar).toMatch(/[؀-ۿ]/);
     }
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'fr')).toBe('Position enregistrée — 33.57310, -7.58980');
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'en')).toBe('Position saved — 33.57310, -7.58980');
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'ar')).toMatch(/[؀-ۿ].*33\.57310, -7\.58980/);
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'fr')).toBe('Position partagée ✓');
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'en')).toBe('Position shared ✓');
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'ar')).not.toMatch(/\d/);
   });
   it('placeholders et aria-labels suivent la langue', () => {
     expect(libelleAttribut('mois', 'fr')).toBe('AAAA-MM');
@@ -1197,9 +1197,9 @@ describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort
   });
   it('la position partagée ne montre plus de coordonnées brutes (ni le bandeau, ni la note « déjà enregistrée »)', () => {
     const gps = composant('ChampGps.astro');
-    expect(gps).toContain('Position partagée ✓');
-    expect(gps).toContain('Position shared ✓');
-    expect(gps).toContain('تمت مشاركة الموقع ✓');
+    // Le texte vient de la source (messagePositionEnregistree), plus d'un observateur dans le composant.
+    expect(gps).not.toContain('MutationObserver');
+    for (const l of ['fr', 'en', 'ar'] as const) expect(messagePositionEnregistree(33.5731, -7.5898, l)).not.toMatch(/\d/);
     expect(gps).not.toMatch(/Position déjà enregistrée \(/);
     expect(gps).not.toContain("${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}");
   });
