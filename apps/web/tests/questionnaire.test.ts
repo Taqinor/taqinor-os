@@ -38,7 +38,7 @@ import {
   POMPE_ALIM_VALUES,
 } from '../src/lib/questionnaire';
 import { ALIM_LABELS, IRRIGATION_LABELS, SOURCE_EAU_LABELS } from '../src/lib/questionnaireChamps';
-import { ecranVisible } from '../src/lib/questionnaireParcours';
+import { ecranVisible, lireMontant } from '../src/lib/questionnaireParcours';
 import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
 import { OPTIONS_AGRICOLES } from '../src/lib/questionnaireTextesAgricole';
 
@@ -1147,6 +1147,23 @@ describe('T1A-3 — un champ à nombre ne dépasse jamais la largeur de l\'écra
   });
   it('le champ du montant n\'impose aucune largeur propre (width: 0 + flex-basis 0 : il prend la place qui reste)', () => {
     expect(lireStylesQuestionnaire()).toMatch(/\.q-montant input \{ flex: 1 1 0; width: 0; min-width: 0;/);
+  });
+});
+
+describe('RA-3 — un nombre pré-rempli s\'affiche avec la virgule (FR, AR), le point (EN) ; l\'envoi ne change pas', () => {
+  const composant = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/SaisieMontant.astro', import.meta.url)), 'utf-8');
+  it('« 10,5 » et « 10.5 » partent au serveur comme le même nombre', () => {
+    expect(lireMontant('10,5')).toBe(10.5);
+    expect(lireMontant('10.5')).toBe(10.5);
+    expect(lireMontant('1200,50')).toBe(lireMontant('1200.50'));
+  });
+  it('le composant affiche la virgule d\'abord, garde le brut et suit la langue sans toucher une saisie du client', () => {
+    const src = composant();
+    expect(src).toContain("valeur.replace('.', ',')");
+    expect(src).toContain('data-brut=');
+    expect(src).toContain("attributeFilter: ['lang']");
+    expect(src).toContain('input.value !== input.dataset.affiche');
+    expect(src).toContain("document.documentElement.lang === 'en'");
   });
 });
 
