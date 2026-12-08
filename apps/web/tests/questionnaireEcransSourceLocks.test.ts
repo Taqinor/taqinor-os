@@ -331,3 +331,14 @@ describe('questionnaire — T1A-6 compteur des écrans de précision', () => {
     expect(src).toContain('const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;');
   });
 });
+
+// T1B-5 — l'accueil agricole annonçait « 19 étapes » alors que le total suit les embranchements (14 à 20).
+describe('questionnaire — T1B-5 accueil agricole sans nombre d’étapes', () => {
+  it('l’agriculteur voit la durée seule ; le particulier garde « N questions, environ 2 minutes »', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    const accueil = read('../src/components/questionnaire/QAccueil.astro');
+    expect(COQUE.dureeAgri).toEqual({ fr: 'Environ 5 minutes', en: 'About 5 minutes', ar: 'حوالي 5 دقائق' });
+    expect(accueil).toMatch(/\{agricole\s*\?\s*<span data-i18n data-en=\{COQUE\.dureeAgri\.en\}/);
+    expect(accueil).toContain('{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}');
+  });
+});

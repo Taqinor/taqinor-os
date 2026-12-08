@@ -22,6 +22,7 @@ export const COQUE = {
     'أجوبتكم تساعدنا على حساب عدد الألواح الذي تحتاجونه، لا أكثر ولا أقل.',
   ),
   dureeRes: L('Environ 2 minutes', 'About 2 minutes', 'حوالي دقيقتين'),
+  dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
   facture: L("Gardez votre dernière facture d'électricité à portée de main", 'Keep your latest electricity bill at hand', 'احتفظوا بآخر فاتورة كهرباء في متناولكم'),
   pompe: L('Gardez à portée de main ce que vous savez de votre pompe et de votre forage', 'Keep what you know about your pump and borehole at hand', 'احتفظوا في متناولكم بما تعرفونه عن مضختكم وبئركم'),
   reprise: L('Tout est enregistré : vous pouvez fermer et revenir', 'Everything is saved: you can close and come back', 'كل شيء محفوظ: يمكنكم الإغلاق والعودة'),
