@@ -1,0 +1,40 @@
+---
+/**
+ * L5 questionnaire — grandes cartes de choix (≥ 56 px, pictogramme, coche). Chaque carte
+ * est un vrai <button aria-pressed> dans un groupe nommé par le titre de la question :
+ * clavier (Tab, Entrée, Espace), anneau de focus, cible ≥ 48 px. Choix UNIQUE : la page
+ * avance seule ~300 ms après le toucher (sauf option `avance: false`). Choix MULTIPLE :
+ * « Continuer », et un lien « Aucun de ceux-là ».
+ */
+import Picto from './Picto.astro';
+import type { OptionCarte } from '../../lib/questionnaireTextes';
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props {
+  champ: string;
+  section: string;
+  options: OptionCarte[];
+  multiple?: boolean;
+  grille?: boolean;
+  choisies?: string[];
+  titreId: string;
+  aucun?: L3;
+  repondu?: boolean;
+}
+const { champ, section, options, multiple = false, grille = false, choisies = [], titreId, aucun, repondu = false } = Astro.props;
+---
+<div class:list={['q-cartes', grille && 'q-cartes-grille']} role="group" aria-labelledby={titreId}
+  data-champ={champ} data-section={section} data-mode={multiple ? 'multiple' : 'unique'} data-repondu={repondu || choisies.length > 0 ? 'oui' : 'non'}>
+  {options.map((o) => (
+    <button type="button" class="q-carte" aria-pressed={choisies.includes(o.valeur) ? 'true' : 'false'} data-valeur={o.valeur} data-avance={o.avance === false ? 'non' : 'oui'}>
+      {o.picto && <span class="q-pic"><Picto nom={o.picto} /></span>}
+      <span class="q-t">
+        <span class="q-t1" data-i18n data-en={o.l.en} data-ar={o.l.ar}>{o.l.fr}</span>
+        {o.sous && <span class="q-s" data-i18n data-en={o.sous.en} data-ar={o.sous.ar}>{o.sous.fr}</span>}
+      </span>
+      <span class="q-tick"><Picto nom="coche" /></span>
+    </button>
+  ))}
+</div>
+{aucun && (
+  <button type="button" class="q-lien" data-aucun={champ} data-i18n data-en={aucun.en} data-ar={aucun.ar}>{aucun.fr}</button>
+)}

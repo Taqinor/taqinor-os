@@ -1,0 +1,9 @@
+---
+/** L5 questionnaire — en-tête d'une question : surtitre, titre (une seule question), une phrase « pourquoi ». */
+import type { TexteEcran } from '../../lib/questionnaireTextes';
+interface Props { texte: TexteEcran; id: string }
+const { texte, id } = Astro.props;
+---
+<p class="q-eyebrow" data-i18n data-en={texte.surtitre.en} data-ar={texte.surtitre.ar}>{texte.surtitre.fr}</p>
+<h1 class="q-h1" id={id} tabindex="-1" data-i18n data-en={texte.titre.en} data-ar={texte.titre.ar}>{texte.titre.fr}</h1>
+<p class="q-why" data-i18n data-en={texte.pourquoi.en} data-ar={texte.pourquoi.ar}>{texte.pourquoi.fr}</p>

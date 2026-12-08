@@ -1,0 +1,12 @@
+---
+/** L5 questionnaire — contrôle segmenté (2 à 3 boutons aria-pressed, un seul enfoncé). */
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props { champ: string; options: Array<{ valeur: string; l: L3 }>; choisie: string; libelle: L3; id: string }
+const { champ, options, choisie, libelle, id } = Astro.props;
+---
+<p class="q-lab" id={id} data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</p>
+<div class="q-seg" role="group" aria-labelledby={id} data-seg={champ}>
+  {options.map((o) => (
+    <button type="button" aria-pressed={o.valeur === choisie ? 'true' : 'false'} data-valeur={o.valeur} data-i18n data-en={o.l.en} data-ar={o.l.ar}>{o.l.fr}</button>
+  ))}
+</div>

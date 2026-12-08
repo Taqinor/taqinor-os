@@ -1,0 +1,14 @@
+---
+/**
+ * L5 questionnaire — saisie d'un nombre en grand (montant, kW, km) : `inputmode="decimal"`,
+ * JAMAIS `type="number"` ni `step` — la page ne refuse ni ne corrige ce que le client tape.
+ */
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props { id: string; libelle: L3; unite: L3; valeur?: string; exemple?: string; petit?: boolean }
+const { id, libelle, unite, valeur = '', exemple = '', petit = false } = Astro.props;
+---
+<label class:list={['q-montant', petit && 'q-montant-petit']} for={id}>
+  <span class="sr-only" data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</span>
+  <input id={id} type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder={exemple} value={valeur} data-montant />
+  <span class="q-unite" data-i18n data-en={unite.en} data-ar={unite.ar}>{unite.fr}</span>
+</label>
