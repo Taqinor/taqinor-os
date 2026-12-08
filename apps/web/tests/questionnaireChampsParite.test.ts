@@ -2,6 +2,7 @@
 // (colonnes_ecrites du contrat QJR512) doit avoir un contrôle sur la page,
 // c'est-à-dire figurer dans collectSectionRaw de [token].astro.
 import { describe, expect, it } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EQUIPEMENT_KEYS } from '../src/lib/questionnaire';
@@ -10,10 +11,11 @@ const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.met
 const contrat = JSON.parse(
   read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json'),
 ) as { colonnes_ecrites: Record<string, string[]> };
-// CQSTW8 — les questions facultatives vivent dans ChampsAffiner.astro : on les
-// remet « en ligne » à la place de leur balise pour que les gardes lisent la page entière.
-const champsAffiner = read('../src/components/questionnaire/ChampsAffiner.astro');
-const src = read('../src/pages/questionnaire/[token].astro').replace(/<ChampsAffiner ecran="(\w+)"[^>]*\/>/g, (_m, ecran) => champsAffiner.replace(/\{ecran === '\w+' && \(/g, (x) => (x.includes(`'${ecran}'`) ? x : '{false && (')));
+const src = lireSourceQuestionnaire();
+// L5 (W2-PRO, 08/12/2026) — le parcours pro : balisage, textes FR/EN/AR (données) et écrans.
+const balisagePro = ['ParcoursPro', 'ProChamp', 'ProPastilles', 'ProReleve']
+  .map((f) => read(`../src/components/questionnaire/${f}.astro`)).join('\n');
+const textesPro = read('../src/lib/questionnaireTextesPro.ts');
 const debut = src.indexOf('function collectSectionRaw');
 const fin = src.indexOf('function ', debut + 10);
 const collect = src.slice(debut, fin);
@@ -24,6 +26,13 @@ const collect = src.slice(debut, fin);
 // la page porte toutes les colonnes, pour que l'exemption ne survive pas au code.
 const SECTIONS_POSEES_AVANT_LA_PAGE: Readonly<Record<string, string>> = {
   // Vide : CQSTW1 a retiré l'exemption `pompage` (la page dessine toutes ses colonnes).
+};
+
+// Colonnes que le serveur sait écrire mais que la page ne DESSINE plus, nommées une à une
+// avec la décision qui les retire (jamais une section entière).
+const COLONNES_NON_DESSINEES: Readonly<Record<string, string>> = {
+  'toiture.surface_toiture_m2': 'décision de Reda du 08/12/2026 (L5) — le toit se dessine au calepinage',
+  'toiture.roof_age': 'décision de Reda du 08/12/2026 (L5) — aucun calcul ne lit l’âge du toit',
 };
 
 describe('questionnaire — parité colonnes_ecrites ↔ collectSectionRaw', () => {
@@ -47,6 +56,14 @@ describe('questionnaire — parité colonnes_ecrites ↔ collectSectionRaw', () 
       continue;
     }
     for (const col of colonnes) {
+      if (COLONNES_NON_DESSINEES[`${section}.${col}`] !== undefined) {
+        it(`${section}.${col} n'est plus dessinée (${COLONNES_NON_DESSINEES[`${section}.${col}`]})`, () => {
+          // L'exemption meurt avec la colonne : si le contrat la retire, ce test rougit.
+          expect(colonnes).toContain(col);
+          expect(src).not.toContain(`demande('${section}', '${col}')`);
+        });
+        continue;
+      }
       it(`${section}.${col} a un contrôle sur la page`, () => {
         // Les équipements oui/non sont posés via la boucle EQUIPEMENT_KEYS.
         const viaBoucle = collect.includes('EQUIPEMENT_KEYS') && (EQUIPEMENT_KEYS as readonly string[]).includes(col);
@@ -70,12 +87,21 @@ describe('questionnaire — pompage : choix fermés = contrat', () => {
     expect([...lib.POMPE_ALIM_VALUES]).toEqual(choix('pompe_alim_actuelle'));
   });
 
-  it('page : champs numériques step="any" et 12 mois en boutons', () => {
-    expect(src).toContain('data-mois={m}');
-    expect(src).toContain('MOIS_IRRIGATION_VALUES');
-    const bloc = src.slice(src.indexOf("id === 'pompage'"), src.indexOf("id === 'toiture'"));
-    expect(bloc).not.toMatch(/step="1"/);
-    expect(bloc).toContain('step="any"');
+  // L5 (W2-AGRI, 08/12/2026) — la garantie « step="any" » devient : aucun type="number" (la page ne
+  // refuse ni ne corrige un nombre tapé), saisie `inputmode="decimal"`, tout <form> en novalidate ;
+  // les 12 mois restent des boutons (cartes à choix multiple).
+  it('parcours agricole : aucun type="number", inputmode decimal, novalidate, 12 mois en cartes', () => {
+    const agri = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    const saisie = read('../src/components/questionnaire/SaisieMontant.astro');
+    expect(agri).toContain('data-champ="mois_irrigation"');
+    expect(agri).toContain('MOIS_IRRIGATION_VALUES.map((m)');
+    expect(agri).toContain('<SaisieMontant');
+    for (const f of [agri, saisie]) {
+      expect(f).not.toMatch(/<input\b[^>]*type="number"/);
+      expect(f).not.toMatch(/<input\b[^>]*\bstep=/);
+    }
+    expect(saisie).toContain('type="text" inputmode="decimal"');
+    for (const form of src.match(/<form\b[^>]*>/g) ?? []) expect(form).toMatch(/novalidate/i);
   });
 });
 
@@ -85,7 +111,7 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
   const pro = JSON.parse(
     read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json'),
   ) as {
-    exemple_pro: { champs: Record<string, string[]> };
+    exemple_pro: { sections: string[]; champs: Record<string, string[]> };
     segment_pro: { sections_pro: string[]; refusees_400: string[] };
   };
   const SECTIONS_PRO_ECRITES = ['reseau', 'activite', 'site', 'societe'] as const;
@@ -100,39 +126,53 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
         expect(collect.includes(col)).toBe(true);
       });
     }
-    it(`${section} : le bloc de la page ne dessine QUE des colonnes du contrat`, () => {
-      const debutBloc = src.indexOf(`{id === '${section}' && (`);
-      expect(debutBloc).toBeGreaterThan(-1);
-      const reste = src.slice(debutBloc + 10);
-      const suivant = reste.search(/\n {22}\{id === '/);
-      const bloc = suivant > 0 ? reste.slice(0, suivant) : reste.slice(0, 20000);
-      const demandees = [...bloc.matchAll(new RegExp(`demande\\('${section}', '([a-z_0-9]+)'\\)`, 'g'))].map((m) => m[1]);
-      expect(demandees.length).toBeGreaterThan(0);
-      for (const col of demandees) expect(colonnes, `${section}.${col}`).toContain(col);
-      // …et chaque colonne du contrat est effectivement gatée par `demande`.
-      for (const col of colonnes) expect(demandees, `${section}.${col}`).toContain(col);
+    it(`${section} : les écrans pro ne posent QUE des colonnes du contrat, et toutes`, async () => {
+      // L5 (W2-PRO) : un écran par question ; seuls les écrans dont la colonne est SERVIE
+      // (`champDemande`) sont rendus — le gate est `ecransPro`, plus un `demande()` par bloc.
+      const { ECRANS_PRO, ecransPro } = await import('../src/lib/questionnaireParcoursPro');
+      const posees = ECRANS_PRO.flatMap((e) => e.parts.filter((p) => p.section === section).flatMap((p) => p.champs));
+      expect(posees.length).toBeGreaterThan(0);
+      expect(new Set(posees)).toEqual(new Set(colonnes));
+      const servis = ecransPro(pro.exemple_pro.sections as never, pro.exemple_pro.champs as never)
+        .flatMap((e) => e.parts.filter((p) => p.section === section).flatMap((p) => p.champs ?? []));
+      expect(new Set(servis)).toEqual(new Set(colonnes));
+      // Une colonne non servie n'est jamais dessinée.
+      expect(ecransPro(pro.exemple_pro.sections as never, { ...pro.exemple_pro.champs, [section]: [] } as never)
+        .some((e) => e.parts.some((p) => p.section === section))).toBe(false);
     });
   }
 
-  it('fondateur 26/10/2026 : kVA jamais « facultatif » (photo de facture acceptée), GPS expliqué au pro', () => {
-    const debut = src.indexOf("{demande('reseau', 'compteur_puissance_kva')");
-    const blocKva = src.slice(debut, src.indexOf('</div>', debut));
+  it('fondateur 26/10/2026 : kVA jamais « facultatif » (photo de facture acceptée), GPS expliqué au pro', async () => {
+    const { TEXTES_PRO, KVA_PHOTO } = await import('../src/lib/questionnaireTextesPro');
+    const debut = balisagePro.indexOf("{e.id === 'kva' && (");
+    const blocKva = balisagePro.slice(debut, balisagePro.indexOf('\n    )}', debut));
+    expect(debut).toBeGreaterThan(-1);
     expect(blocKva).not.toContain('facultatif');
-    expect(blocKva).toContain('une photo de votre facture nous suffit');
-    expect(src).toContain('votre position permet un calcul heure par heure de la production');
+    expect(blocKva).toContain('{KVA_PHOTO.fr}');
+    expect(KVA_PHOTO.fr).toContain('une photo de votre facture nous suffit');
+    for (const t of Object.values(TEXTES_PRO.kva)) expect(t.fr.toLowerCase()).not.toContain('facultatif');
+    expect(TEXTES_PRO.position.pourquoi.fr).toContain('votre position permet un calcul heure par heure de la production');
   });
 
-  it('fondateur 26/10/2026 : les kWh mois par mois sont la question principale, un seul mois le repli', () => {
-    const releve = src.indexOf("{demande('reseau', 'releve_conso')");
-    const unMois = src.indexOf("{demande('reseau', 'conso_mensuelle_kwh')");
-    const tension = src.indexOf("{demande('reseau', 'tension_raccordement')");
-    expect(releve).toBeGreaterThan(-1);
-    expect(releve).toBeLessThan(unMois);
-    expect(unMois).toBeLessThan(tension);
-    const legende = src.slice(releve, src.indexOf('</legend>', releve));
-    expect(legende).toContain('mois par mois');
-    expect(legende).not.toContain('facultatif');
-    expect(src.slice(unMois, src.indexOf('</label>', unMois))).toContain("qu'un seul mois");
+  // Tour 1 (08/12/2026, relecteur C, corrections-T1.md « Lane PRO » points 1-2) : REMPLACE l'épingle
+  // du fondateur du 26/10 « les kWh mois par mois d'abord, un seul mois en repli » — 33 écrans pour un
+  // hôtel ; le montant passe d'abord (comme le particulier, jamais en moyenne tension), puis les kWh :
+  // un mois suffit, les douze mois restent posables derrière « J'ai mes factures de l'année ».
+  it('tour 1 : le montant d’abord (hors MT), puis les kWh — un mois suffit, l’année derrière un bouton', async () => {
+    const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
+    const { TEXTES_PRO, RELEVE_ANNEE } = await import('../src/lib/questionnaireTextesPro');
+    const rang = (id: string) => ECRANS_PRO.findIndex((e) => e.id === id);
+    expect(rang('facture_pro')).toBe(0);
+    expect(ECRANS_PRO[0].si).toBe('facture:posee'); // retiré si la moyenne tension est connue à l'ouverture (C-10)
+    expect(rang('releve')).toBe(1);
+    expect(rang('conso_un_mois')).toBe(-1);
+    expect(TEXTES_PRO.releve.pourquoi.fr).toContain('Un seul mois suffit');
+    expect(`${TEXTES_PRO.releve.surtitre.fr} ${TEXTES_PRO.releve.titre.fr}`.toLowerCase()).not.toContain('facultatif');
+    expect(RELEVE_ANNEE.fr).toBe("J'ai mes factures de l'année");
+    const debut = balisagePro.indexOf("{e.id === 'releve' && (");
+    const blocReleve = balisagePro.slice(debut, balisagePro.indexOf('\n    )}', debut));
+    expect(blocReleve).toContain('<ProReleve mode="kwh"');
+    expect(blocReleve).toContain('{RELEVE_ANNEE.fr}');
   });
 
   it('les sections pro du contrat sont TOUTES des sections connues de la page', async () => {
@@ -143,11 +183,8 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
   });
 
   it('aucune question résidentielle dans les blocs pro (maison, foyer, équipements domestiques)', () => {
-    const debut = src.indexOf("{id === 'reseau' && (");
-    const fin = src.indexOf('{isPhotoSection(id) && (');
-    // Les blocs pro sont insérés AVANT les photos ; ils ne contiennent aucune
-    // question de la section résidentielle « occupation » / « équipements ».
-    const blocPro = src.slice(debut, src.indexOf("{id === 'pompage' && (", debut) > 0 ? src.indexOf("{id === 'pompage' && (", debut) : fin);
+    // L5 (W2-PRO) : le parcours pro = son balisage + ses textes (questionnaireTextesPro.ts).
+    const blocPro = `${balisagePro}\n${textesPro}`;
     expect(blocPro.length).toBeGreaterThan(1000);
     for (const interdit of [
       'à la maison', 'at home', 'foyer', 'household', 'equip_', 'occupation_jour', 'Chauffe-eau électrique',
@@ -163,24 +200,42 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
     }
   });
 
-  it('les libellés pro existent en FR, EN et AR (data-en / data-ar sur chaque label pro)', () => {
-    const debut = src.indexOf("{id === 'reseau' && (");
-    const bloc = src.slice(debut, src.indexOf('{isPhotoSection(id) && (', debut));
-    const labels = bloc.match(/<label [^>]*for=/g) ?? [];
-    const labelsI18n = bloc.match(/<label [^>]*data-i18n/g) ?? [];
-    expect(labels.length).toBeGreaterThan(20);
-    // Les <label> à `for=` du bloc pro (hors lignes de relevé construites en boucle) portent la traduction.
-    expect(labelsI18n.length).toBeGreaterThanOrEqual(labels.length - 1);
-    expect(bloc).toContain('data-ar=');
-    expect(bloc).toContain('data-en=');
+  it('les libellés pro existent en FR, EN et AR (textes, cartes, saisies, récapitulatif)', async () => {
+    // L5 (W2-PRO) : les libellés sont des DONNÉES (questionnaireTextesPro.ts) ; chaque <label>
+    // du balisage pro porte data-i18n / data-en / data-ar.
+    const t = await import('../src/lib/questionnaireTextesPro');
+    const triples = [
+      ...Object.values(t.TEXTES_PRO).flatMap((x) => [x.surtitre, x.titre, x.pourquoi]),
+      ...Object.values(t.OPTIONS_PRO).flatMap((os) => os.flatMap((o) => [o.l, ...(o.sous ? [o.sous] : [])])),
+      ...Object.values(t.CHAMPS_PRO), ...Object.values(t.RECAP_PRO), ...Object.values(t.RECAP_CATEGORIE),
+      ...Object.values(t.PHOTO_CARTES_PRO).flatMap((x) => [x.titre, x.sous]),
+    ];
+    expect(triples.length).toBeGreaterThan(150);
+    for (const l of triples) expect(l.fr && l.en && l.ar, l.fr).toBeTruthy();
+    const labels = balisagePro.match(/<label [^>]*for=/g) ?? [];
+    const labelsI18n = balisagePro.match(/<label [^>]*for=[^>]*data-i18n data-en=[^>]*data-ar=/g) ?? [];
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labelsI18n.length).toBe(labels.length);
   });
 });
 
 // CQSTW7 — zéro jargon sans aide : kVA, option tarifaire, cos φ, BT/MT disent où les lire.
 describe('questionnaire pro — aides « où le lire sur votre facture » (CQSTW7)', () => {
-  for (const cle of ['tension', 'option_bt', 'kva', 'cos_phi']) {
-    it(`${cle} : aide FR/EN/AR sous le libellé`, () => {
-      expect(src).toContain(`data-en={AIDES_FACTURE.${cle}.en} data-ar={AIDES_FACTURE.${cle}.ar}>{AIDES_FACTURE.${cle}.fr}`);
+  it('kva : aide FR/EN/AR sous le titre de son écran', async () => {
+    // L5 (W2-PRO) : l'aide est la phrase sous le titre de SON écran (EnTeteQuestion → `q-why`).
+    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
+    expect(TEXTES_PRO.kva.pourquoi).toBe(AIDES_FACTURE.kva);
+    expect(src).toContain('<p class="q-why" data-i18n data-en={texte.pourquoi.en} data-ar={texte.pourquoi.ar}>{texte.pourquoi.fr}</p>');
+  });
+  // Tour 1 : tension, option tarifaire et cos φ sont des questions DANS un écran (contrat, visite) :
+  // l'aide est sous LEUR libellé (QUESTIONS_PRO.<clé>.aide), rendue par le balisage pro.
+  for (const cle of ['tension', 'option_bt', 'cos_phi'] as const) {
+    it(`${cle} : aide FR/EN/AR sous le libellé`, async () => {
+      const { QUESTIONS_PRO } = await import('../src/lib/questionnaireTextesPro');
+      const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
+      expect(QUESTIONS_PRO[cle].aide).toBe(AIDES_FACTURE[cle]);
+      expect(balisagePro).toContain(`QUESTIONS_PRO.${cle}.aide`);
     });
   }
   it('les aides disent « où le lire » dans les trois langues', async () => {
@@ -194,7 +249,7 @@ describe('questionnaire pro — aides « où le lire sur votre facture » (CQSTW
   });
   it('chaque AIDES_FACTURE.<clé> lue par la page existe en FR/EN/AR (sinon la page pro plante au rendu)', async () => {
     const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
-    const cles = new Set([...src.matchAll(/AIDES_FACTURE\.(\w+)\./g)].map((m) => m[1]));
+    const cles = new Set([...textesPro.matchAll(/AIDES_FACTURE\.(\w+)/g)].map((m) => m[1]));
     expect(cles.size).toBeGreaterThan(4);
     for (const cle of cles) {
       const aide = (AIDES_FACTURE as Record<string, { fr: string; en: string; ar: string } | undefined>)[cle];
@@ -202,12 +257,17 @@ describe('questionnaire pro — aides « où le lire sur votre facture » (CQSTW
       expect(aide!.fr && aide!.en && aide!.ar, cle).toBeTruthy();
     }
   });
-  it('cos φ et option tarifaire sont marqués facultatifs', () => {
-    const optionBt = src.indexOf('id="q-option-bt"');
-    const libOption = src.slice(src.lastIndexOf('<label', optionBt), optionBt);
-    expect(libOption).toContain('(facultatif)');
-    expect(libOption).toContain('(optional)');
-    const cos = src.indexOf('id="q-cos-phi"');
-    expect(src.slice(src.lastIndexOf('<label', cos), cos)).toContain('(facultatif)');
+  it('cos φ et option tarifaire sont marqués facultatifs', async () => {
+    // Tour 1 : l'option tarifaire porte « (facultatif) » dans son libellé ; le cos φ est sur le
+    // dernier écran, tout entier « Facultatif ».
+    const { QUESTIONS_PRO, TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
+    expect(QUESTIONS_PRO.option_bt.titre.fr).toContain('(facultatif)');
+    expect(QUESTIONS_PRO.option_bt.titre.en).toContain('(optional)');
+    expect(TEXTES_PRO.visite.surtitre.fr).toBe('Facultatif');
+    expect(TEXTES_PRO.visite.surtitre.en).toBe('Optional');
+    const visite = ECRANS_PRO.find((e) => e.id === 'visite');
+    expect(visite?.facultatif).toBe('visite');
+    expect(visite?.parts.some((p) => p.champs.includes('cos_phi'))).toBe(true);
   });
 });

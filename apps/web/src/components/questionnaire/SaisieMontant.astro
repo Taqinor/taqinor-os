@@ -1,0 +1,43 @@
+---
+/**
+ * L5 questionnaire — saisie d'un nombre en grand (montant, kW, km) : `inputmode="decimal"`,
+ * JAMAIS `type="number"` ni `step` — la page ne refuse ni ne corrige ce que le client tape.
+ *
+ * Valeur pré-remplie (RA-3) : le serveur sert « 10.5 » ; le client la lit avec la virgule en
+ * français et en arabe (« 10,5 »), avec le point en anglais. Seul l'AFFICHAGE change : la page lit
+ * toujours « , » comme « . » (`lireMontant`), donc ce qui part au serveur ne bouge pas. Le script
+ * ci-dessous suit la langue et ne touche jamais un champ que le client a déjà modifié.
+ */
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props { id: string; libelle: L3; unite: L3; valeur?: string; exemple?: string; petit?: boolean }
+const { id, libelle, unite, valeur = '', exemple = '', petit = false } = Astro.props;
+// Décimal simple servi par le serveur (« 10.5 ») : affiché avec la virgule par défaut (langue de départ : français).
+const decimal = /^\d+\.\d+$/.test(valeur);
+const affiche = decimal ? valeur.replace('.', ',') : valeur;
+---
+<label class:list={['q-montant', petit && 'q-montant-petit']} for={id}>
+  <span class="sr-only" data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</span>
+  <input id={id} type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder={exemple} value={affiche}
+    data-montant data-brut={decimal ? valeur : undefined} data-affiche={decimal ? affiche : undefined} />
+  <span class="q-unite" data-i18n data-en={unite.en} data-ar={unite.ar}>{unite.fr}</span>
+</label>
+<script>
+  // Un seul abonnement pour toute la page, quel que soit le nombre de champs.
+  const w = window as unknown as { __qMontantLang?: boolean };
+  if (!w.__qMontantLang) {
+    w.__qMontantLang = true;
+    const formater = () => {
+      const en = document.documentElement.lang === 'en';
+      document.querySelectorAll<HTMLInputElement>('input[data-brut]').forEach((input) => {
+        // Le client a déjà tapé dedans : on ne réécrit jamais sa saisie.
+        if (input.value !== input.dataset.affiche) return;
+        const brut = input.dataset.brut ?? '';
+        const v = en ? brut : brut.replace('.', ',');
+        input.value = v;
+        input.dataset.affiche = v;
+      });
+    };
+    new MutationObserver(formater).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    formater();
+  }
+</script>

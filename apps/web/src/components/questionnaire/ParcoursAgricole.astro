@@ -1,0 +1,349 @@
+---
+/**
+ * L5 questionnaire (08/12/2026, lane W2-AGRI) — parcours AGRICOLE (lead de pompage) : une
+ * question par écran, pour un agriculteur sur son téléphone, dans son champ. Seuls les écrans
+ * servis sont rendus (`ecransAgricoles`, lib/questionnaireParcoursAgricole.ts) ; un contrôle
+ * n'est dessiné que si sa colonne est dans une part de l'écran (donc servie : champDemande).
+ * Le pré-remplissage montre la réponse déjà connue sélectionnée — sauf les jours d'irrigation,
+ * jamais pré-remplis (AGQ34, D-AGQ-6). Aucune saisie numérique native : `inputmode="decimal"`
+ * (SaisieMontant), la page ne refuse ni ne corrige un nombre tapé. Aucun volume journalier calculé.
+ */
+import type { ComponentProps } from 'astro/types';
+import { ecranSert as sert } from '../../lib/questionnaireParcours';
+import { MOIS_IRRIGATION_VALUES } from '../../lib/questionnaire';
+import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
+import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
+import {
+  JOURS_SEMAINE, LIBELLES_AGRICOLES as LIB, MOIS_AGRICOLES, OPTIONS_AGRICOLES, PHOTO_CARTES_AGRICOLES,
+  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole, varianteEntete, VARIANTES_PRIX,
+} from '../../lib/questionnaireTextesAgricole';
+import EnTeteQuestion from './EnTeteQuestion.astro';
+import Cartes from './Cartes.astro';
+import SaisieMontant from './SaisieMontant.astro';
+import CarteNeSaisPas from './CarteNeSaisPas.astro';
+import EcranRecap from './EcranRecap.astro';
+import ChampPhoto from './ChampPhoto.astro';
+import Picto from './Picto.astro';
+import PositionVille from './PositionVille.astro';
+import type ParcoursResidentiel from './ParcoursResidentiel.astro';
+
+/** Les mêmes props que le parcours du particulier, sans la réponse « été » (aucune facture ici). */
+type Props = Omit<ComponentProps<typeof ParcoursResidentiel>, 'eteRadio'>;
+const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, gpsTexte } = Astro.props;
+
+/** Valeur pré-remplie gardée seulement si c'est l'une des cartes (jamais une carte inventée). */
+const choisie = (champ: string) => {
+  const v = prefillStr(champ);
+  return (OPTIONS_AGRICOLES[champ] ?? []).some((o) => o.valeur === v && v !== '') ? [v] : [];
+};
+const ouiNon = prefill.compteur_eau === true ? ['oui'] : prefill.compteur_eau === false ? ['non'] : [];
+const moisPrefill: number[] = Array.isArray(prefill.mois_irrigation)
+  ? (prefill.mois_irrigation as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12)
+  : [];
+const toutLAnnee = MOIS_IRRIGATION_VALUES.every((m) => moisPrefill.includes(m));
+const JOURS = [1, 2, 3, 4, 5, 6, 7];
+/** Écrans d'un seul choix fermé en cartes à pictogramme. */
+const ECRANS_CARTES = new Set(['agri_methode', 'agri_alim', 'agri_mode', 'agri_source']);
+const plaque = (cle: string) => CHAMPS_POMPAGE_CQST.find((c) => c.cle === cle)?.options ?? [];
+const numero = (cle: string) => { const n = Number(prefill[cle]); return Number.isFinite(n) && prefill[cle] != null && prefill[cle] !== '' ? String(n) : ''; };
+// Réponses déjà connues qui pilotent le texte et les cartes d'UN écran (le script les lit tant qu'aucune carte n'est touchée).
+const etatInit = JSON.stringify({ source_eau: prefillStr('source_eau'), pompe_alim_actuelle: prefillStr('pompe_alim_actuelle'), mode_pompe: prefillStr('mode_pompe') });
+/** Reste du tour 1 — culture ET surface sur le même écran : `data-multi` (le « Je ne sais pas » de la surface
+ *  n'avance que si la culture est tapée — controles.ts) et une ligne par question au récapitulatif (jamais
+ *  « Culture : Je ne sais pas · Blé »). */
+const cultureEtSurface = (e: (typeof ecrans)[number]) => e.id === 'agri_culture' && sert(e, 'pompage', 'culture') && sert(e, 'pompage', 'surface_irriguee_ha');
+const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gps')) || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
+---
+{ecrans.map((e, i) => e.genre === 'accueil' ? null : (
+  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} data-etat={etatInit} data-multi={cultureEtSurface(e) ? 'oui' : undefined} aria-labelledby={`q-h-${e.id}`}>
+    <div class="q-contenu" data-var={varianteEntete(e.id)}>
+      <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })} id={`q-h-${e.id}`} />
+    </div>
+
+    {e.id === 'agri_culture' && (
+      <>
+        {sert(e, 'pompage', 'culture') && (
+          <div class="q-champ q-champ-haut" data-recap-ligne="culture">
+            <label for="q-culture" data-i18n data-en={LIB.culture.en} data-ar={LIB.culture.ar}>{LIB.culture.fr}</label>
+            <input id="q-culture" type="text" maxlength="100" autocomplete="off" value={prefillStr('culture')} />
+          </div>
+        )}
+        {sert(e, 'pompage', 'surface_irriguee_ha') && (
+          <div class="q-agri-q" data-recap-ligne="surface">
+            <p class="q-lab" data-i18n data-en={LIB.surface.en} data-ar={LIB.surface.ar}>{LIB.surface.fr}</p>
+            <SaisieMontant id="q-surface-irriguee" libelle={LIB.surface} unite={LIB.ha} valeur={numero('surface_irriguee_ha')} exemple="5" petit />
+            {/* RA-4 : la surface se laisse vide en toute connaissance (jamais un 0 envoyé). */}
+            <CarteNeSaisPas pour="q-surface-irriguee" />
+          </div>
+        )}
+      </>
+    )}
+
+    {ECRANS_CARTES.has(e.id) && (
+      <Cartes champ={e.parts[0].champs?.[0] ?? ''} section="pompage" options={OPTIONS_AGRICOLES[e.parts[0].champs?.[0] ?? '']}
+        choisies={choisie(e.parts[0].champs?.[0] ?? '')} titreId={`q-h-${e.id}`} />
+    )}
+
+    {e.id === 'agri_compteur_eau' && (
+      <Cartes champ="compteur_eau" section="pompage" options={OPTIONS_AGRICOLES.compteur_eau} choisies={ouiNon} titreId={`q-h-${e.id}`} />
+    )}
+
+    {e.id === 'agri_mois' && (
+      <>
+        <div class="q-cartes q-mois" role="group" aria-labelledby={`q-h-${e.id}`} data-champ="mois_irrigation" data-section="pompage"
+          data-mode="multiple" data-repondu={moisPrefill.length > 0 ? 'oui' : 'non'}>
+          {MOIS_IRRIGATION_VALUES.map((m) => (
+            <button type="button" class="q-carte" aria-pressed={moisPrefill.includes(m) ? 'true' : 'false'} data-valeur={m}>
+              <span class="q-t1" data-i18n data-en={MOIS_AGRICOLES[m].en} data-ar={MOIS_AGRICOLES[m].ar}>{MOIS_AGRICOLES[m].fr}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" class="q-lien" data-tout="mois_irrigation" aria-pressed={toutLAnnee ? 'true' : 'false'}
+          data-i18n data-en={TOUTE_ANNEE.en} data-ar={TOUTE_ANNEE.ar}>{TOUTE_ANNEE.fr}</button>
+      </>
+    )}
+
+    {e.id === 'agri_jours' && (
+      <>
+        {/* AGQ34 (D-AGQ-6) : jamais pré-rempli, aucun défaut — le client touche son nombre de jours. */}
+        <div class="q-cartes q-jours" role="group" aria-labelledby={`q-h-${e.id}`} data-champ="jours_irrigation_semaine" data-section="pompage" data-mode="unique" data-repondu="non">
+          {JOURS.map((j) => (
+            <button type="button" class="q-carte" aria-pressed="false" data-valeur={j} data-avance="oui">
+              <span class="q-t1" dir="ltr">{j}</span>
+            </button>
+          ))}
+        </div>
+        <p class="q-petit q-sous-grille" data-i18n data-en={JOURS_SEMAINE.en} data-ar={JOURS_SEMAINE.ar}>{JOURS_SEMAINE.fr}</p>
+      </>
+    )}
+
+    {SAISIES_AGRICOLES[e.id] && sert(e, 'pompage', SAISIES_AGRICOLES[e.id].cle) && (
+      <div class="q-photo-cartes">
+        <SaisieMontant id={SAISIES_AGRICOLES[e.id].id} libelle={TEXTES_AGRICOLES[e.id].titre} unite={SAISIES_AGRICOLES[e.id].unite}
+          valeur={numero(SAISIES_AGRICOLES[e.id].cle)} exemple={SAISIES_AGRICOLES[e.id].exemple} />
+        <CarteNeSaisPas pour={SAISIES_AGRICOLES[e.id].id} />
+      </div>
+    )}
+
+    {e.id === 'agri_carburant' && (
+      <div class="q-photo-cartes" data-nsp-tout>
+        {/* T1B-6 — butane : bouteilles par jour (champ replié pour le gasoil), prix de la bouteille ; gasoil : prix du
+            litre ; la dépense par mois est facultative dans les deux cas. Libellés et unités suivent l'alimentation. */}
+        {sert(e, 'pompage', 'butane_bouteilles_jour') && (
+          <div data-si="pompe_alim_actuelle:,butane">
+            <p class="q-lab q-lab-haut" data-i18n data-en={LIB.bouteilles.en} data-ar={LIB.bouteilles.ar}>{LIB.bouteilles.fr}</p>
+            <SaisieMontant id="q-butane-bouteilles" libelle={LIB.bouteilles} unite={LIB.bouteillesUnite} valeur={numero('butane_bouteilles_jour')} exemple="2" petit />
+          </div>
+        )}
+        {sert(e, 'pompage', 'carburant_prix_unitaire_mad') && (
+          <div>
+            <p class="q-lab" data-i18n data-en={LIB.prix.en} data-ar={LIB.prix.ar} data-var={VARIANTES_PRIX.libelle}>{LIB.prix.fr}</p>
+            <div data-var={VARIANTES_PRIX.unite}>
+              <SaisieMontant id="q-carburant-prix" libelle={LIB.prix} unite={LIB.dh} valeur={numero('carburant_prix_unitaire_mad')} petit />
+            </div>
+          </div>
+        )}
+        {sert(e, 'pompage', 'depense_carburant_mad_mois') && (
+          <div>
+            <p class="q-lab" data-i18n data-en={LIB.depense.en} data-ar={LIB.depense.ar}>{LIB.depense.fr}</p>
+            <SaisieMontant id="q-depense-carburant" libelle={LIB.depense} unite={LIB.dhMois} valeur={numero('depense_carburant_mad_mois')} exemple="1500" petit />
+          </div>
+        )}
+        <CarteNeSaisPas pour="q-carburant-prix" />
+      </div>
+    )}
+
+    {e.id === 'agri_plaque' && (
+      <div class="q-photo-cartes">
+        {sert(e, 'photo_pompe') && (
+          <label class="q-carte q-photo" for="q-photo_pompe-input" data-photo="photo_pompe">
+            <span class="q-pic"><Picto nom="photo" /></span>
+            <span class="q-t">
+              <span class="q-t1" data-i18n data-en={LIB.photoPlaque.en} data-ar={LIB.photoPlaque.ar}>{LIB.photoPlaque.fr}</span>
+              <span class="q-s" data-i18n data-en={LIB.photoPlaqueSous.en} data-ar={LIB.photoPlaqueSous.ar}>{LIB.photoPlaqueSous.fr}</span>
+            </span>
+            <span class="q-tick"><Picto nom="coche" /></span>
+          </label>
+        )}
+        {sert(e, 'pompage', 'pompe_actuelle_kw') && (
+          <>
+            {/* T1B-4 — kW OU CV : le client tape dans l'unité de sa plaque, la colonne reste en kW (hidden #q-pompe-kw,
+                lu par page.ts, rempli par le script ci-dessous : 1 CV = 0,7355 kW). */}
+            <div class="q-unites" role="group" aria-label={LIB.puissance.fr} data-unites-puissance>
+              <button type="button" aria-pressed="true" data-unite="kw" data-i18n data-en={LIB.kw.en} data-ar={LIB.kw.ar}>{LIB.kw.fr}</button>
+              <button type="button" aria-pressed="false" data-unite="cv" data-i18n data-en={LIB.cv.en} data-ar={LIB.cv.ar}>{LIB.cv.fr}</button>
+            </div>
+            <div data-puissance="kw"><SaisieMontant id="q-pompe-puissance-kw" libelle={LIB.puissance} unite={LIB.kw} valeur={numero('pompe_actuelle_kw')} exemple="5,5" /></div>
+            <div data-puissance="cv" class="hidden"><SaisieMontant id="q-pompe-puissance-cv" libelle={LIB.puissance} unite={LIB.cv} exemple="7,5" /></div>
+            <input type="hidden" id="q-pompe-kw" value={numero('pompe_actuelle_kw')} />
+            <CarteNeSaisPas pour="q-pompe-puissance-kw" />
+          </>
+        )}
+      </div>
+    )}
+
+    {e.id === 'agri_plaque_tension' && (
+      <>
+        {([['pompe_actuelle_tension_v', LIB.tension], ['pompe_actuelle_phases', LIB.phases]] as const).filter(([cle]) => sert(e, 'pompage', cle)).map(([cle, lib]) => (
+          <>
+            <p class="q-lab" id={`q-lab-${cle}`} data-i18n data-en={lib.en} data-ar={lib.ar}>{lib.fr}</p>
+            <div class="q-seg" role="group" aria-labelledby={`q-lab-${cle}`} data-seg={cle} data-recap="oui">
+              {plaque(cle).map((o) => (
+                <button type="button" aria-pressed={prefillStr(cle) === o.value ? 'true' : 'false'} data-valeur={o.value}
+                  data-i18n data-en={o.libelle.en} data-ar={o.libelle.ar}>{o.libelle.fr}</button>
+              ))}
+            </div>
+          </>
+        ))}
+      </>
+    )}
+
+    {e.id === 'agri_position' && (
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={gpsTexte} libelleCarte={LIB.gps} />
+    )}
+
+    {e.id === 'agri_photos' && (
+      <div class="q-photo-cartes">
+        {/* Chaque carte n'est montrée que si elle a un sens pour les réponses (photosAgricoles) ; le script les replie. */}
+        {e.parts.map((p) => (
+          <div data-photo-carte={p.section}>
+            <ChampPhoto id={p.section} texte={PHOTO_TEXTES[p.section]} titre={PHOTO_CARTES_AGRICOLES[p.section]} forme="carte" />
+          </div>
+        ))}
+      </div>
+    )}
+
+    {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}
+  </section>
+))}
+
+<style is:global>
+  /* Parcours agricole : grille des mois (3 × 4), rangée des jours (1 à 7), champ texte en tête. */
+  .q-agri .q-mois { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .q-agri .q-mois .q-carte, .q-agri .q-jours .q-carte { min-height: 52px; padding: 8px 4px; justify-content: center; text-align: center; border-radius: 14px; }
+  .q-agri .q-jours { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .q-agri .q-jours .q-carte { min-height: 60px; padding: 0; }
+  .q-agri .q-jours .q-t1 { font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; }
+  .q-agri .q-sous-grille { margin-top: 10px; text-align: center; }
+  .q-agri .q-champ-haut, .q-agri .q-lab-haut { margin-top: 0; }
+  /* Sans piste bornée, la largeur naturelle de la saisie (44 px × 20 car.) élargissait la grille
+     au-delà de l'écran : la zone défilait de côté après « Je ne sais pas » (mesuré : 576 px pour 390). */
+  .q-agri .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+  /* L'enveloppe de l'en-tête (texte qui change selon la source d'eau) ne compte pas dans la mise en page. */
+  .q-agri .q-contenu, .q-agri .q-agri-q { display: contents; }
+  /* Choix de l'unité de la plaque (kW / CV) : même aspect que le contrôle segmenté, hors `.q-seg` pour ne pas
+     entrer dans le récapitulatif (il lit la saisie avec son unité, pas le bouton). */
+  .q-agri .q-unites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--q-card); border-radius: 14px; }
+  .q-agri .q-unites button { min-height: 48px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 600; font-size: 16px; color: var(--q-ink-soft); cursor: pointer; }
+  .q-agri .q-unites button[aria-pressed='true'] { background: rgb(255 255 255 / 0.12); color: var(--q-ink); }
+</style>
+
+<script>
+  import { CV_EN_KW, photosAgricoles, puissanceEnKw } from '../../lib/questionnaireParcoursAgricole';
+  import { lireMontant } from '../../lib/questionnaireParcours';
+
+  // Réponse courante d'une colonne à cartes : la carte choisie, sinon la réponse déjà connue (même règle que
+  // page.ts / reponseAgricole). Pilote les textes à variante (« forage » / « puits ») et les cartes photo.
+  const etatConnu: Record<string, string> = (() => {
+    try { return JSON.parse(document.querySelector('[data-etat]')?.getAttribute('data-etat') ?? '{}'); } catch { return {}; }
+  })();
+  const valeur = (champ: string): string => {
+    const b = document.querySelector<HTMLElement>(`.q-cartes[data-champ="${champ}"] .q-carte[aria-pressed="true"]`);
+    return b ? b.dataset.valeur ?? '' : etatConnu[champ] ?? '';
+  };
+  /** Pose un texte [fr, en, ar] sur un élément `data-i18n` — déjà découpé en trois langues par page.ts, ou pas encore. */
+  const poserTexte = (el: HTMLElement, t: string[]) => {
+    const spans = Array.from(el.children);
+    if (spans.length === 3 && spans.every((c) => c.tagName === 'SPAN')) spans.forEach((c, i) => { c.textContent = t[i]; });
+    else el.textContent = t[0];
+    el.dataset.en = t[1];
+    el.dataset.ar = t[2];
+  };
+  const majEtat = () => {
+    document.querySelectorAll<HTMLElement>('[data-var]').forEach((el) => {
+      try {
+        const cfg = JSON.parse(el.dataset.var ?? '{}') as { c: string; v: Record<string, Record<string, string[]>> };
+        const cas = cfg.v[valeur(cfg.c)] ?? cfg.v['*'] ?? {};
+        for (const [sel, t] of Object.entries(cas)) { const cible = sel === '' ? el : el.querySelector<HTMLElement>(sel); if (cible) poserTexte(cible, t); }
+      } catch { /* variante illisible : le texte de base reste */ }
+    });
+    const interne = !!(window as unknown as { __Q_INIT__?: { interne?: boolean } }).__Q_INIT__?.interne;
+    // « colonne:valeur1,valeur2 » : l'élément n'est montré que si la réponse courante est l'une des valeurs ('' = pas encore répondu).
+    document.querySelectorAll<HTMLElement>('[data-si]').forEach((el) => {
+      const [colonne, valeurs] = (el.dataset.si ?? ':').split(':');
+      el.classList.toggle('hidden', !interne && !valeurs.split(',').includes(valeur(colonne)));
+    });
+    const utiles = photosAgricoles(valeur);
+    document.querySelectorAll<HTMLElement>('[data-photo-carte]').forEach((el) => {
+      el.classList.toggle('hidden', !interne && !utiles.includes(el.dataset.photoCarte as never));
+    });
+  };
+  majEtat();
+  document.addEventListener('click', majEtat);
+
+  // « Je ne sais pas » d'un écran à plusieurs saisies (carburant) : vide TOUTES les saisies de l'écran (controles.ts ne
+  // vide que la première) ; taper dans l'une d'elles le retire.
+  document.querySelectorAll<HTMLElement>('[data-nsp-tout]').forEach((zone) => {
+    const nsp = zone.querySelector<HTMLElement>('[data-nsp-pour]');
+    const saisies = Array.from(zone.querySelectorAll<HTMLInputElement>('input[data-montant]'));
+    nsp?.addEventListener('click', () => setTimeout(() => {
+      if (nsp.getAttribute('aria-pressed') === 'true') saisies.forEach((el) => { el.value = ''; });
+    }, 0));
+    saisies.forEach((el) => el.addEventListener('input', () => nsp?.setAttribute('aria-pressed', 'false')));
+  });
+
+  // T1B-4 — puissance de la plaque en kW OU en CV : la colonne part TOUJOURS en kW. Le client tape dans l'unité
+  // de sa plaque ; le champ caché #q-pompe-kw (lu par page.ts) reçoit la valeur convertie. Changer d'unité
+  // reconvertit le nombre déjà tapé ; « Je ne sais pas » vide les deux saisies et le champ caché.
+  (() => {
+    const unites = document.querySelector<HTMLElement>('[data-unites-puissance]');
+    const kwEl = document.getElementById('q-pompe-puissance-kw') as HTMLInputElement | null;
+    const cvEl = document.getElementById('q-pompe-puissance-cv') as HTMLInputElement | null;
+    const cache = document.getElementById('q-pompe-kw') as HTMLInputElement | null;
+    if (!unites || !kwEl || !cvEl || !cache) return;
+    const nsp = document.querySelector<HTMLElement>('[data-nsp-pour="q-pompe-puissance-kw"]');
+    const unite = (): 'kw' | 'cv' => (unites.querySelector('[aria-pressed="true"]') as HTMLElement | null)?.dataset.unite === 'cv' ? 'cv' : 'kw';
+    const saisie = () => (unite() === 'cv' ? cvEl : kwEl);
+    const sync = () => { cache.value = puissanceEnKw(saisie().value, unite()); };
+    const afficher = (n: number) => {
+      const t = String(Math.round(n * 100) / 100);
+      return document.documentElement.lang === 'en' ? t : t.replace('.', ',');
+    };
+    [kwEl, cvEl].forEach((el) => el.addEventListener('input', () => { nsp?.setAttribute('aria-pressed', 'false'); sync(); }));
+    unites.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+      unites.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelector('[data-puissance="kw"]')?.classList.toggle('hidden', unite() !== 'kw');
+      document.querySelector('[data-puissance="cv"]')?.classList.toggle('hidden', unite() !== 'cv');
+      const kw = lireMontant(cache.value);
+      saisie().value = kw == null ? '' : afficher(unite() === 'cv' ? kw / CV_EN_KW : kw);
+      sync();
+      unites.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
+    // Après le gestionnaire commun de « Je ne sais pas » (controles.ts), qui ne vide que la saisie en kW.
+    nsp?.addEventListener('click', () => setTimeout(() => {
+      if (nsp.getAttribute('aria-pressed') !== 'true') return;
+      kwEl.value = '';
+      cvEl.value = '';
+      cache.value = '';
+    }, 0));
+  })();
+
+  // « Toute l'année » : touche les 12 mois d'un coup (ou les retire tous) ; reste juste quand
+  // le client touche un mois à la main. Un événement `change` marque l'écran « touché » (page.ts).
+  document.querySelectorAll<HTMLButtonElement>('[data-tout]').forEach((b) => {
+    const g = document.querySelector<HTMLElement>(`.q-cartes[data-champ="${b.dataset.tout}"]`);
+    if (!g) return;
+    const cartes = () => Array.from(g.querySelectorAll<HTMLElement>('.q-carte'));
+    const tout = () => cartes().every((c) => c.getAttribute('aria-pressed') === 'true');
+    const maj = () => b.setAttribute('aria-pressed', String(tout()));
+    b.addEventListener('click', () => {
+      const on = !tout();
+      cartes().forEach((c) => c.setAttribute('aria-pressed', String(on)));
+      g.dataset.repondu = 'oui';
+      maj();
+      g.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    g.addEventListener('click', maj);
+  });
+</script>

@@ -2,6 +2,7 @@
 // Aucune dépendance DOM ni réseau : parsing de la réponse GET, construction
 // du corps POST par section, sanitisation des champs, photos.
 import { describe, expect, it } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,7 +33,14 @@ import {
   eteDifferentePrefill,
   questionnaireEndpoint,
   type QuestionnaireGetResponse,
+  SOURCE_EAU_VALUES,
+  IRRIGATION_METHODE_VALUES,
+  POMPE_ALIM_VALUES,
 } from '../src/lib/questionnaire';
+import { ALIM_LABELS, IRRIGATION_LABELS, SOURCE_EAU_LABELS } from '../src/lib/questionnaireChamps';
+import { ecranVisible, lireMontant } from '../src/lib/questionnaireParcours';
+import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
+import { OPTIONS_AGRICOLES } from '../src/lib/questionnaireTextesAgricole';
 
 // ── Verrous de source (contrat backend, ne changent jamais sans le savoir) ──
 describe('verrous de source — contrat backend', () => {
@@ -381,9 +389,9 @@ describe('buildSectionReponses', () => {
         facture_hiver: '850',
         ete_differente: 'oui',
         facture_ete: '1400',
-        raccordement: 'mono',
+        raccordement: 'monophase',
       }),
-    ).toEqual({ facture_hiver: 850, ete_differente: true, facture_ete: 1400, raccordement: 'mono' });
+    ).toEqual({ facture_hiver: 850, ete_differente: true, facture_ete: 1400, raccordement: 'monophase' });
 
     // ete_differente='non' ⇒ facture_ete jamais repris même si fourni
     expect(
@@ -403,13 +411,13 @@ describe('buildSectionReponses', () => {
   it('toiture : « je ne sais pas » omet la surface, jamais un 0 fabriqué', () => {
     expect(
       buildSectionReponses('toiture', {
-        type_toiture: 'villa',
+        type_toiture: 'terrasse_beton',
         surface_toiture_m2: '120',
         surface_inconnue: true,
         roof_age: '8',
         ownership: 'proprietaire',
       }),
-    ).toEqual({ type_toiture: 'villa', roof_age: 8, ownership: 'proprietaire' });
+    ).toEqual({ type_toiture: 'terrasse_beton', roof_age: 8, ownership: 'proprietaire' });
 
     expect(buildSectionReponses('toiture', { surface_toiture_m2: '120', surface_inconnue: false })).toEqual({
       surface_toiture_m2: 120,
@@ -445,6 +453,32 @@ describe('buildSectionReponses', () => {
     expect(
       buildSectionReponses('equipements', { equip_clim: 'oui', equip_clim_pieces: '3.9' }),
     ).toEqual({ equip_clim: true, equip_clim_pieces: 4 });
+  });
+
+  it('L5 — créneau du chauffe-eau et statut de la voiture : écrits seulement si l’équipement est « oui »', () => {
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'oui', equip_chauffe_eau_creneau: 'journee' }))
+      .toEqual({ equip_chauffe_eau_electrique: true, equip_chauffe_eau_creneau: 'journee' });
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'non', equip_chauffe_eau_creneau: 'nuit' }))
+      .toEqual({ equip_chauffe_eau_electrique: false });
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_creneau: 'nuit' })).toEqual({});
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'oui', equip_ve_statut: 'prevu' }))
+      .toEqual({ equip_voiture_electrique: true, equip_ve_statut: 'prevu' });
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'non', equip_ve_statut: 'possede' }))
+      .toEqual({ equip_voiture_electrique: false });
+    // Hors choix du contrat (« je ne sais pas » n'envoie rien) : écarté.
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'oui', equip_chauffe_eau_creneau: 'jour' }))
+      .toEqual({ equip_chauffe_eau_electrique: true });
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'oui', equip_ve_statut: '' }))
+      .toEqual({ equip_voiture_electrique: true });
+  });
+
+  it('L5 — batterie souhaitée (énergie) : sans / avec / les_deux, rien d’autre', () => {
+    for (const v of ['sans', 'avec', 'les_deux']) {
+      expect(buildSectionReponses('energie', { batterie_souhaitee: v })).toEqual({ batterie_souhaitee: v });
+    }
+    expect(buildSectionReponses('energie', { batterie_souhaitee: 'conseillez' })).toEqual({});
+    expect(buildQuestionnairePostBody('energie', { batterie_souhaitee: 'avec' }, null, null, { batterie_souhaitee: null }).prefill_vu)
+      .toEqual({ batterie_souhaitee: null });
   });
 });
 
@@ -916,9 +950,13 @@ describe('CQSTW1 — pompage : colonnes CQST3/CQST6', () => {
       .toEqual({ pompe_alim_actuelle: 'diesel' });
     expect(buildSectionReponses('pompage', { pompe_alim_actuelle: 'electrique', depense_electricite_pompe_mad_mois: '0' }))
       .toEqual({ pompe_alim_actuelle: 'electrique' });
-    const page = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
-    expect(page).toContain("depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe')");
-    expect(page).toContain("$('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique')");
+    // L5 (W2-AGRI) : la saisie est lue en montant ; son écran n'apparaît que pour « électrique ».
+    const page = lireSourceQuestionnaire();
+    expect(page).toContain("depense_electricite_pompe_mad_mois: montant('q-depense-electricite-pompe')");
+    const elec = ecransAgricoles(['pompage'], {}).find((e) => e.id === 'agri_electricite')!;
+    const avecAlim = (alim: string) => new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? alim : '')));
+    expect(ecranVisible(elec, avecAlim('electrique'))).toBe(true);
+    for (const alim of ['', 'diesel', 'butane', 'aucune']) expect(ecranVisible(elec, avecAlim(alim)), alim).toBe(false);
   });
   it('pompe neuve : une plaque laissée dans un champ masqué ne part pas', () => {
     const r = buildSectionReponses('pompage', {
@@ -954,17 +992,27 @@ describe('CQSTW3 — langue du client', () => {
     }
     expect(messageErreurQuestionnaire('reseau', 'en')).toMatch(/network/i);
   });
-  it('listes pompage traduites (data-fr/en/ar sur les options)', () => {
-    const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
-    for (const lab of ['SOURCE_EAU_LABELS', 'IRRIGATION_LABELS', 'ALIM_LABELS']) {
-      expect(src).toContain(`data-en={${lab}[v].en}`);
-      expect(src).toContain(`data-ar={${lab}[v].ar}`);
+  // L5 (W2-AGRI) : les listes sont des cartes (Cartes.astro porte data-en / data-ar) dont les
+  // libellés viennent du registre traduit — chaque valeur du contrat, en FR, EN et AR.
+  it('listes pompage traduites (cartes FR/EN/AR, libellés du registre)', () => {
+    const listes: Array<[string, readonly string[], Record<string, { fr: string; en: string; ar: string }>]> = [
+      ['source_eau', SOURCE_EAU_VALUES, SOURCE_EAU_LABELS],
+      ['irrigation_methode', IRRIGATION_METHODE_VALUES, IRRIGATION_LABELS],
+      ['pompe_alim_actuelle', POMPE_ALIM_VALUES, ALIM_LABELS],
+    ];
+    for (const [champ, valeurs, libelles] of listes) {
+      for (const v of valeurs) {
+        const carte = OPTIONS_AGRICOLES[champ].find((o) => o.valeur === v);
+        expect(carte?.l, `${champ}.${v}`).toEqual(libelles[v]);
+        for (const lang of ['fr', 'en', 'ar'] as const) expect(carte!.l[lang].length, `${champ}.${v}.${lang}`).toBeGreaterThan(0);
+      }
     }
+    expect(lireSourceQuestionnaire()).toContain('data-en={o.l.en} data-ar={o.l.ar}');
   });
 });
 
 describe('CQSTW4 — photos : plusieurs fichiers et PDF', () => {
-  const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+  const src = lireSourceQuestionnaire();
   it('le contrôle accepte images et PDF, plusieurs fichiers', () => {
     expect(src).toContain('accept="image/*,application/pdf" multiple');
     expect(src).not.toContain('capture="environment"');
@@ -1013,9 +1061,12 @@ describe('CQSTW6 — heures de l activité', () => {
     expect(cleanJourMois('juillet')).toBeNull();
   });
   it('la page lit les plages et pose les champs par composant', () => {
-    const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
-    expect(src).toContain('<ChampsHeuresActivite');
-    expect(src).toContain('[data-cat-plage]');
+    // L5 (W2-PRO, 08/12/2026 ; tour 1 : trois questions de l'activité au plus par écran) : chaque
+    // plage a sa question (ParcoursPro.astro, `data-rc-plage`), deux saisies « de » / « à » que
+    // pro.ts relit en [[début, fin]].
+    const src = lireSourceQuestionnaire();
+    expect(src).toContain('data-rc-plage={`${c.cat}.${cle}`}');
+    expect(src).toContain('out[q.key] = [[de, a]];');
   });
 });
 
@@ -1027,9 +1078,9 @@ describe('CQSTW14/15/19 — textes selon la langue', () => {
       expect(en).not.toMatch(/[éèàç]/);
       expect(ar).toMatch(/[؀-ۿ]/);
     }
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'fr')).toBe('Position enregistrée — 33.57310, -7.58980');
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'en')).toBe('Position saved — 33.57310, -7.58980');
-    expect(messagePositionEnregistree(33.5731, -7.5898, 'ar')).toMatch(/[؀-ۿ].*33\.57310, -7\.58980/);
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'fr')).toBe('Position partagée ✓');
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'en')).toBe('Position shared ✓');
+    expect(messagePositionEnregistree(33.5731, -7.5898, 'ar')).not.toMatch(/\d/);
   });
   it('placeholders et aria-labels suivent la langue', () => {
     expect(libelleAttribut('mois', 'fr')).toBe('AAAA-MM');
@@ -1054,5 +1105,124 @@ describe('CQSTW14/15/19 — textes selon la langue', () => {
     expect(eteDifferentePrefill({ ete_differente: false })).toBe(''); // défaut serveur, pas une réponse
     expect(eteDifferentePrefill({})).toBe('');
     expect(eteDifferentePrefill({ ete_differente: null, facture_ete: '' })).toBe('');
+  });
+});
+
+// R0-4 (recette contre le vrai serveur) : un lien inconnu ou expiré (404 opaque, voulu côté serveur)
+// affichait « Réessayer », bouton inutile. Le client doit apprendre que le lien ne vaut plus et
+// qu'il faut en demander un nouveau ; « Réessayer » reste pour les pannes passagères.
+describe('R0-4 — écran de lien mort', () => {
+  it('404 : lien plus valide, demander un nouveau lien au conseiller, jamais « Réessayer »', async () => {
+    const { ecranErreurLien } = await import('../src/lib/questionnaireTextes');
+    const e = ecranErreurLien(404, false, 'Introuvable.');
+    expect(e.titre).toBe('Ce lien n’est plus valide');
+    expect(e.detail).toContain('Demandez-en un nouveau à votre conseiller');
+    expect(e.reessayer).toBe(false);
+    expect(e.whatsapp).toContain('nouveau');
+    expect(e.autres?.en).toContain('new one');
+    expect(e.autres?.ar).toBeTruthy();
+  });
+
+  it('délai, limite de tentatives et panne du serveur : « Réessayer » reste proposé', async () => {
+    const { ecranErreurLien } = await import('../src/lib/questionnaireTextes');
+    expect(ecranErreurLien(502, true, 'lent')).toMatchObject({ titre: 'Connexion lente', reessayer: true });
+    expect(ecranErreurLien(429, false, 'Trop de tentatives')).toMatchObject({ titre: 'Trop de tentatives', reessayer: true, detail: 'Trop de tentatives' });
+    expect(ecranErreurLien(502, false, 'panne')).toMatchObject({ titre: 'Questionnaire indisponible', reessayer: true, detail: 'panne' });
+    expect(ecranErreurLien(500, false, null).detail).toBeTruthy();
+  });
+
+  it('la page rend cet écran par le composant, sans « Réessayer » inconditionnel', () => {
+    const src = lireSourceQuestionnaire();
+    expect(src).toContain('<QErreurLien');
+    expect(src).not.toMatch(/<a href=\{Astro\.url\.pathname\} class="q-bouton">Réessayer<\/a>/);
+  });
+});
+
+// ── Tour 1 (lane PARTICULIER + STYLES) — styles de la coque lus à la source ──
+const lireStylesQuestionnaire = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QStyles.astro', import.meta.url)), 'utf-8');
+describe('T1A-3 — un champ à nombre ne dépasse jamais la largeur de l\'écran', () => {
+  it('la colonne des écrans à nombre est `minmax(0, 1fr)` : le champ ne la pousse plus à 580 px', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.q-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+  it('le champ du montant n\'impose aucune largeur propre (width: 0 + flex-basis 0 : il prend la place qui reste)', () => {
+    expect(lireStylesQuestionnaire()).toMatch(/\.q-montant input \{ flex: 1 1 0; width: 0; min-width: 0;/);
+  });
+});
+
+describe('RA-3 — un nombre pré-rempli s\'affiche avec la virgule (FR, AR), le point (EN) ; l\'envoi ne change pas', () => {
+  const composant = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/SaisieMontant.astro', import.meta.url)), 'utf-8');
+  it('« 10,5 » et « 10.5 » partent au serveur comme le même nombre', () => {
+    expect(lireMontant('10,5')).toBe(10.5);
+    expect(lireMontant('10.5')).toBe(10.5);
+    expect(lireMontant('1200,50')).toBe(lireMontant('1200.50'));
+  });
+  it('le composant affiche la virgule d\'abord, garde le brut et suit la langue sans toucher une saisie du client', () => {
+    const src = composant();
+    expect(src).toContain("valeur.replace('.', ',')");
+    expect(src).toContain('data-brut=');
+    expect(src).toContain("attributeFilter: ['lang']");
+    expect(src).toContain('input.value !== input.dataset.affiche');
+    expect(src).toContain("document.documentElement.lang === 'en'");
+  });
+});
+
+describe('T1A-10 — écran court (paysage 844×390, clavier ouvert) : en-tête et pied compacts', () => {
+  const bloc = () => {
+    const css = lireStylesQuestionnaire();
+    const i = css.indexOf('@media (max-height: 500px) {');
+    expect(i).toBeGreaterThan(-1);
+    return css.slice(i, css.indexOf('\n  }\n', i));
+  };
+  it('le pied et l\'en-tête perdent leurs marges, la zone défilante les reprend', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-bar \{ padding: 4px 20px 0; \}/);
+    expect(b).toMatch(/\.q-pied \{ padding: 6px 20px calc\(8px \+ env\(safe-area-inset-bottom\)\); \}/);
+    expect(b).toMatch(/\.q-scroll \{ padding: 10px 20px 8px; \}/);
+  });
+  it('le bouton principal reste une cible ≥ 44 px et le champ du montant aussi', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-cta \{ min-height: 48px; \}/);
+    expect(b).toMatch(/\.q-montant input \{ font-size: 32px; min-height: 44px; \}/);
+  });
+});
+
+describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort', () => {
+  const composant = (nom: string) => readFileSync(fileURLToPath(new URL(`../src/components/questionnaire/${nom}`, import.meta.url)), 'utf-8');
+  it('un champ à montant n\'a QU\'UN repère de focus : le trait du bas (ni cadre d\'or, ni boîte `.q-champ`)', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).not.toMatch(/\.q-montant:has\(input:focus-visible\) \{[^}]*outline/);
+    expect(css).toMatch(/\.q-montant:focus-within \{[^}]*box-shadow/);
+    expect(css).toContain('.q-champ input:not([data-montant])');
+  });
+  it('la position partagée ne montre plus de coordonnées brutes (ni le bandeau, ni la note « déjà enregistrée »)', () => {
+    const gps = composant('ChampGps.astro');
+    // Le texte vient de la source (messagePositionEnregistree), plus d'un observateur dans le composant.
+    expect(gps).not.toContain('MutationObserver');
+    for (const l of ['fr', 'en', 'ar'] as const) expect(messagePositionEnregistree(33.5731, -7.5898, l)).not.toMatch(/\d/);
+    expect(gps).not.toMatch(/Position déjà enregistrée \(/);
+    expect(gps).not.toContain("${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}");
+  });
+  it('un « : ; ? ! » ne commence jamais une ligne en français (espace insécable) sur les écrans du particulier', () => {
+    const src = composant('ParcoursResidentiel.astro');
+    expect(src).toContain("replace(/ ([:;?!])/g, '\\u00a0$1')");
+    expect(src).toContain('<EnTeteQuestion texte={typo(TEXTES[e.id])}');
+  });
+  it('lien mort : la ligne arabe a la police arabe du site et l\'espace avant WhatsApp', () => {
+    expect(lireStylesQuestionnaire()).toContain(".q-petit[lang='ar'] { font-family: 'Noto Sans Arabic'");
+    expect(composant('QErreurLien.astro')).toContain("e.autres && 'mt-6'");
+  });
+});
+
+describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
+  it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-montant input::placeholder(?:, [^{]+)? \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
+  });
+  it('« Je ne sais pas » coché : le champ est grisé et son exemple disparaît', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant \{ opacity: 0\.4/);
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant input::placeholder \{ color: transparent/);
   });
 });

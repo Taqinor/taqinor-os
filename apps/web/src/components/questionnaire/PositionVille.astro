@@ -1,0 +1,45 @@
+---
+/**
+ * L5 questionnaire — écran « position » commun au particulier et à l'agriculteur : la carte
+ * GPS, puis « Je préfère écrire ma ville » qui déplie ville / adresse (repliées quand le GPS est
+ * servi et qu'aucune n'est encore connue). Sorti de ParcoursResidentiel.astro (W2-AGRI,
+ * 08/12/2026) pour que les deux parcours partagent le même balisage.
+ */
+import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import type { L3 } from '../../lib/questionnaireChamps';
+import { COQUE } from '../../lib/questionnaireTextes';
+import ChampsContact from './ChampsContact.astro';
+import ChampGps from './ChampGps.astro';
+import Picto from './Picto.astro';
+
+interface Props {
+  /** L'écran porte la part `gps` / la part `contact` (ville, adresse). */
+  gps: boolean;
+  contact: boolean;
+  villeOuverte: boolean;
+  gpsDejaConnu: boolean;
+  prefillStr: (cle: string) => string;
+  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
+  texte: L3;
+  /** Texte de la carte GPS (agriculteur : « sur mon terrain ») ; défaut : « à la maison ». */
+  libelleCarte?: L3;
+}
+const { gps, contact, villeOuverte, gpsDejaConnu, prefillStr, demande, texte, libelleCarte } = Astro.props;
+---
+<div class="q-photo-cartes">
+  {gps && <ChampGps gpsDejaConnu={gpsDejaConnu} prefillStr={prefillStr} texte={texte} carte libelleCarte={libelleCarte} />}
+  {contact && (
+    <>
+      {gps && (
+        <button type="button" class="q-carte" id="q-ville-ouvrir" aria-expanded={villeOuverte ? 'true' : 'false'} aria-controls="q-ville-bloc" aria-pressed={villeOuverte ? 'true' : 'false'}>
+          <span class="q-pic"><Picto nom="texte" /></span>
+          <span class="q-t"><span class="q-t1" data-i18n data-en={COQUE.ville.en} data-ar={COQUE.ville.ar}>{COQUE.ville.fr}</span></span>
+          <span class="q-tick"><Picto nom="coche" /></span>
+        </button>
+      )}
+      <div id="q-ville-bloc" class:list={[villeOuverte ? '' : 'hidden']}>
+        <ChampsContact demande={demande} prefillStr={prefillStr} champs={['ville', 'adresse']} gpsDejaConnu={gpsDejaConnu} />
+      </div>
+    </>
+  )}
+</div>

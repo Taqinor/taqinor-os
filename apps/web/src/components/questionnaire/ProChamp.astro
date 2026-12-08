@@ -1,0 +1,29 @@
+---
+/**
+ * L5 questionnaire, parcours pro — une saisie de texte libellée (raison sociale, ICE,
+ * second contact…). Le libellé reste visible : plusieurs saisies liées partagent un écran.
+ * Un nombre passe par `inputmode="decimal"`, jamais `type="number"` (rien n'est refusé).
+ */
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props {
+  id: string;
+  libelle: L3;
+  valeur?: string;
+  type?: 'text' | 'email';
+  inputmode?: 'text' | 'decimal' | 'numeric' | 'tel' | 'email';
+  autocomplete?: string;
+  exemple?: string;
+  unite?: L3;
+  /** Libellé lu par le lecteur d'écran seulement (la question est déjà écrite au-dessus). */
+  sansLibelle?: boolean;
+}
+const { id, libelle, valeur = '', type = 'text', inputmode, autocomplete = 'off', exemple = '', unite, sansLibelle = false } = Astro.props;
+const ltr = inputmode === 'decimal' || inputmode === 'numeric' || inputmode === 'tel' || type === 'email';
+---
+<div class="q-champ">
+  <label for={id} class:list={[sansLibelle && 'sr-only']} data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</label>
+  <div class:list={['q-pro-saisie', unite && 'q-pro-avec-unite']}>
+    <input id={id} type={type} inputmode={inputmode} autocomplete={autocomplete} dir={ltr ? 'ltr' : 'auto'} placeholder={exemple} value={valeur} />
+    {unite && <span class="q-unite" data-i18n data-en={unite.en} data-ar={unite.ar}>{unite.fr}</span>}
+  </div>
+</div>

@@ -40,7 +40,10 @@ logger = logging.getLogger(__name__)
 #: calcul ne lit (la grille tarifaire canonique vit dans `apps/ventes/pricing/`)
 #: et qui se DÉRIVE de la facture et de la consommation. La poser à l'oral
 #: ferait perdre une des cinq questions que l'appel 1 peut tenir.
-CHAMPS_JAMAIS_DEMANDES = ('tranche_onee',)
+# L5 questionnaire (08/12/2026) — ``batterie_souhaitee`` est posée au client par
+# écrit ; le panneau d'appel reste tel qu'il était (le champ n'a pas de texte
+# de question orale).
+CHAMPS_JAMAIS_DEMANDES = ('tranche_onee', 'batterie_souhaitee')
 
 #: CAD149 + décision fondateur du 21/09/2026 (Q21) — les questions qui ne se
 #: posent QU'À L'ORAL : elles restent hors du questionnaire envoyé au client

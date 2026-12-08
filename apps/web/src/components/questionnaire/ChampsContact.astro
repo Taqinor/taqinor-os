@@ -1,0 +1,43 @@
+---
+/**
+ * Coordonnées (section `contact`) — un seul jeu de champs pour tous les parcours :
+ * le particulier pose ville + adresse à l'écran « position » et l'e-mail au
+ * récapitulatif ; pro et agricole les posent sur leur dernier écran. Chaque champ est
+ * gaté sur `demande()` (on ne redemande JAMAIS une donnée connue) ; l'adresse est
+ * retirée par le serveur si le lead a déjà son GPS (`_COUVERT_PAR`) et masquée ici dès
+ * qu'une position est captée (CQSTW17).
+ */
+import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { COQUE } from '../../lib/questionnaireTextes';
+interface Props {
+  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
+  prefillStr: (cle: string) => string;
+  champs: Array<'email' | 'ville' | 'adresse'>;
+  gpsDejaConnu: boolean;
+}
+const { demande, prefillStr, champs, gpsDejaConnu } = Astro.props;
+---
+{champs.includes('email') && demande('contact', 'email') && (
+  <div class="q-champ">
+    <label for="q-email" data-i18n data-en="Email (optional)" data-ar="البريد الإلكتروني (اختياري)">E-mail (facultatif)</label>
+    <input id="q-email" type="email" inputmode="email" autocomplete="email" dir="ltr" value={prefillStr('email')} aria-describedby="q-email-err" />
+    {/* T1A-5 — e-mail tapé mais incomplet : dit sous le champ, le client reste sur l'écran (vide = permis). */}
+    <p id="q-email-err" role="alert" class="q-erreur hidden" data-i18n data-en={COQUE.emailIncomplet.en} data-ar={COQUE.emailIncomplet.ar}>{COQUE.emailIncomplet.fr}</p>
+  </div>
+)}
+{champs.includes('ville') && demande('contact', 'ville') && (
+  <div class="q-champ">
+    <label for="q-ville" data-i18n data-en="City" data-ar="المدينة">Ville</label>
+    <input id="q-ville" type="text" autocomplete="address-level2" value={prefillStr('ville')} />
+  </div>
+)}
+{champs.includes('adresse') && (
+  <>
+    {demande('contact', 'adresse') && (
+      <div id="q-adresse-wrap" class:list={['q-champ', gpsDejaConnu ? 'hidden' : '']}>
+        <label for="q-adresse" data-i18n data-en="Address" data-ar="العنوان">Adresse</label>
+        <input id="q-adresse" type="text" autocomplete="street-address" value={prefillStr('adresse')} />
+      </div>
+    )}
+  </>
+)}

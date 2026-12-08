@@ -648,6 +648,24 @@ class PublicQuestionnaireTests(TestCase):
             sorted(modifs.values_list('field', flat=True)),
             ['gps_lat', 'gps_lng'])
 
+    def test_une_seule_note_de_section_quand_la_page_envoie_ecran_par_ecran(self):
+        from unittest import mock
+        with mock.patch(
+                'apps.crm.cadence_signaux.notifier_signal_client') as cloche:
+            self._post({'section': 'gps', 'reponses': {'gps_lat': 34.0}})
+            self._post({'section': 'gps', 'reponses': {'gps_lng': -6.8}})
+        # Une cloche par section aussi : pas une notification par écran.
+        self.assertEqual(cloche.call_count, 1)
+        notes = LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__startswith='Questionnaire — section')
+        self.assertEqual(notes.count(), 1)
+        modifs = LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.MODIFICATION)
+        self.assertEqual(
+            sorted(modifs.values_list('field', flat=True)),
+            ['gps_lat', 'gps_lng'])
+
     def test_equipements_le_client_peut_repondre_non(self):
         QuestionnaireLien.objects.filter(pk=self.lien.pk).update(
             questions={'equipements': True})
@@ -714,6 +732,107 @@ class ColonnesEcritesTests(TestCase):
         attendu = {s: list(quest.colonnes_ecrites(s))
                    for s in contrat['colonnes_ecrites']}
         self.assertEqual(contrat['colonnes_ecrites'], attendu)
+
+    # ── 08/12/2026 (refonte L5) — trois colonnes écrites par le client ──
+
+    def _post_section(self, lien, section, reponses, **extra):
+        return self.client.post(
+            PUBLIC.format(lien.token),
+            data=json.dumps({'section': section, 'reponses': reponses,
+                             **extra}),
+            content_type='application/json')
+
+    def test_le_post_ecrit_creneau_chauffe_eau_statut_ve_et_batterie(self):
+        lead = lead_complet(self.company)
+        lien = self._lien(lead, equipements=True, energie=True)
+        res = self._post_section(lien, 'equipements', {
+            'equip_chauffe_eau_creneau': 'nuit', 'equip_ve_statut': 'prevu'})
+        self.assertEqual(res.status_code, 200, res.content)
+        res = self._post_section(lien, 'energie', {
+            'batterie_souhaitee': 'les_deux'})
+        self.assertEqual(res.status_code, 200, res.content)
+        lead.refresh_from_db()
+        self.assertEqual(lead.equip_chauffe_eau_creneau, 'nuit')
+        self.assertEqual(lead.equip_ve_statut, 'prevu')
+        self.assertEqual(lead.batterie_souhaitee, 'les_deux')
+        # Le chatter journalise l'ancienne et la nouvelle valeur.
+        self.assertTrue(LeadActivity.objects.filter(
+            lead=lead, kind=LeadActivity.Kind.MODIFICATION,
+            field='batterie_souhaitee').exists())
+
+    def test_persistance_un_nouveau_get_rend_les_valeurs_ecrites(self):
+        lead = lead_complet(self.company)
+        lien = self._lien(lead, equipements=True, energie=True)
+        self._post_section(lien, 'equipements', {
+            'equip_chauffe_eau_creneau': 'soir', 'equip_ve_statut': 'possede'})
+        self._post_section(lien, 'energie', {'batterie_souhaitee': 'avec'})
+        data = self.client.get(PUBLIC.format(lien.token)).json()
+        self.assertIn('equip_chauffe_eau_creneau',
+                      data['champs']['equipements'])
+        self.assertIn('equip_ve_statut', data['champs']['equipements'])
+        self.assertIn('batterie_souhaitee', data['champs']['energie'])
+        self.assertEqual(data['prefill']['equip_chauffe_eau_creneau'], 'soir')
+        self.assertEqual(data['prefill']['equip_ve_statut'], 'possede')
+        self.assertEqual(data['prefill']['batterie_souhaitee'], 'avec')
+
+    def test_un_choix_hors_liste_est_ignore_en_silence(self):
+        lead = lead_complet(
+            self.company, equip_chauffe_eau_creneau='matin',
+            equip_ve_statut='possede', batterie_souhaitee='sans')
+        lien = self._lien(lead, equipements=True, energie=True)
+        res = self._post_section(lien, 'equipements', {
+            'equip_chauffe_eau_creneau': 'minuit',
+            'equip_ve_statut': 'peut-etre', 'equip_clim': False})
+        self.assertEqual(res.status_code, 200, res.content)
+        res = self._post_section(lien, 'energie', {
+            'batterie_souhaitee': 'beaucoup', 'facture_hiver': 4100})
+        self.assertEqual(res.status_code, 200, res.content)
+        lead.refresh_from_db()
+        self.assertEqual(lead.equip_chauffe_eau_creneau, 'matin')
+        self.assertEqual(lead.equip_ve_statut, 'possede')
+        self.assertEqual(lead.batterie_souhaitee, 'sans')
+        self.assertEqual(float(lead.facture_hiver), 4100.0)
+
+    def test_une_valeur_vide_n_efface_jamais_les_trois_colonnes(self):
+        lead = lead_complet(
+            self.company, equip_chauffe_eau_creneau='journee',
+            equip_ve_statut='prevu', batterie_souhaitee='avec')
+        lien = self._lien(lead, equipements=True, energie=True)
+        self._post_section(lien, 'equipements', {
+            'equip_chauffe_eau_creneau': '', 'equip_ve_statut': None,
+            'equip_clim': False})
+        self._post_section(lien, 'energie', {
+            'batterie_souhaitee': '', 'facture_hiver': 4100})
+        lead.refresh_from_db()
+        self.assertEqual(lead.equip_chauffe_eau_creneau, 'journee')
+        self.assertEqual(lead.equip_ve_statut, 'prevu')
+        self.assertEqual(lead.batterie_souhaitee, 'avec')
+
+    def test_prefill_vu_protege_la_correction_de_l_equipe(self):
+        lead = lead_complet(self.company, batterie_souhaitee='sans')
+        lien = self._lien(lead, energie=True)
+        Lead.objects.filter(pk=lead.pk).update(batterie_souhaitee='avec')
+        res = self._post_section(
+            lien, 'energie', {'batterie_souhaitee': 'sans'},
+            prefill_vu={'batterie_souhaitee': 'sans'})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()['ignorees'], ['batterie_souhaitee'])
+        lead.refresh_from_db()
+        self.assertEqual(lead.batterie_souhaitee, 'avec')
+
+    def test_pro_et_agricole_ne_recoivent_pas_batterie_souhaitee(self):
+        for type_installation in (Lead.TypeInstallation.COMMERCIAL,
+                                  Lead.TypeInstallation.INDUSTRIEL,
+                                  Lead.TypeInstallation.AGRICOLE):
+            lead = lead_complet(
+                self.company, type_installation=type_installation,
+                batterie_souhaitee='avec')
+            lien = QuestionnaireLien.objects.create(
+                company=self.company, lead=lead, questions={})
+            data = self.client.get(PUBLIC.format(lien.token)).json()
+            self.assertNotIn('batterie_souhaitee', data['prefill'])
+            for colonnes in data['champs'].values():
+                self.assertNotIn('batterie_souhaitee', colonnes)
 
     def test_le_panneau_d_appel_pose_toujours_type_bien(self):
         from apps.crm import panneau_appel

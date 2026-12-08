@@ -43,7 +43,11 @@ CHAMPS_PAR_SECTION = {
     # solaire » se répond aussi bien par écrit qu'au téléphone.
     'energie': ('facture_hiver', 'facture_ete', 'ete_differente',
                 'conso_mensuelle_kwh', 'tranche_onee', 'raccordement',
-                'objectif_projet'),
+                'objectif_projet',
+                # 08/12/2026 (refonte L5) — « avec ou sans batterie » se
+                # répond par écrit ; la section n'existe que pour un lead
+                # RÉSIDENTIEL (jamais servie au pro ni à l'agricole).
+                'batterie_souhaitee'),
     # CAD149 — `type_bien` rejoint la section du bâtiment (celle qui porte
     # déjà l'âge du toit et le statut d'occupation).
     'toiture': ('type_toiture', 'surface_toiture_m2', 'roof_age', 'ownership',
@@ -185,13 +189,15 @@ def sections_du_lead(lead) -> tuple:
 #: questionnaire_lead.json.
 CHAMPS_ORAUX_SEULEMENT = frozenset({
     'tranche_onee', 'objectif_projet', 'type_bien', 'nb_personnes_foyer',
-    'chauffage_electrique_hiver', 'equip_ve_statut',
+    'chauffage_electrique_hiver',
     # Détails d'équipements (kW / créneau / heures) : aucun contrôle dans
     # la page publique (0 occurrence dans [token].astro / questionnaire.ts).
     'equip_piscine_heures_jour', 'equip_piscine_creneau',
     'equip_ve_chargeur_kw', 'equip_ve_creneau',
     'equip_clim_kw', 'equip_clim_creneau',
-    'equip_chauffe_eau_kw', 'equip_chauffe_eau_creneau',
+    # 08/12/2026 (refonte L5) : `equip_chauffe_eau_creneau` et
+    # `equip_ve_statut` SORTENT de cette liste — le client les écrit.
+    'equip_chauffe_eau_kw',
 })
 
 
@@ -361,6 +367,11 @@ _POMPAGE_PLAQUE = ('pompe_actuelle_kw', 'pompe_actuelle_tension_v',
 # à lire sur une plaque ; le débit et les heures de la pompe actuelle n'existent pas.
 _POMPE_ACTUELLE = ('pompe_actuelle_debit_m3h', 'pompage_heures_jour',
                    'mode_pompe') + _POMPAGE_PLAQUE
+# Recette L5 (08/12/2026) — sans pompe, pas de carburant non plus : une dépense
+# de gasoil ou de butane restée sur la fiche nourrirait des économies déclarées
+# pour une pompe qui n'existe pas.
+_CARBURANT_POMPE = ('butane_bouteilles_jour', 'carburant_prix_unitaire_mad',
+                    'depense_carburant_mad_mois', 'carburant_litres_mois')
 
 
 def _sans_pompe_actuelle(lead, reponses=None) -> bool:
@@ -379,7 +390,7 @@ def _remise_a_zero_sans_pompe(lead, champs):
     if not _sans_pompe_actuelle(lead, {
             'pompe_alim_actuelle': champs.get('pompe_alim_actuelle')}):
         return champs
-    for cle in _POMPE_ACTUELLE:
+    for cle in _POMPE_ACTUELLE + _CARBURANT_POMPE:
         champs.pop(cle, None)
         if cle != 'mode_pompe' and getattr(lead, cle, None) not in (None, ''):
             champs[cle] = None
@@ -510,7 +521,8 @@ def _manquantes_pro(lead, libelles) -> dict:
     """CIQ412 — règles ``manquantes_pro`` (contrat CIQ400) : une section pro
     est MANQUANTE quand la tension, la puissance souscrite, le rythme, la
     surface ou l'identité restent inconnus. Jamais une section résidentielle."""
-    if lead.type_installation == Lead.TypeInstallation.INDUSTRIEL:
+    industriel = lead.type_installation == Lead.TypeInstallation.INDUSTRIEL
+    if industriel:
         activite_connue = not _vide(lead.secteur_industriel)
     else:
         activite_connue = not _vide(lead.categorie_commerciale)
@@ -528,13 +540,19 @@ def _manquantes_pro(lead, libelles) -> dict:
         # liste VIDE = « jamais fermé », une réponse ; None = jamais posée).
         'activite': (not activite_connue or not lead.jours_ouverture
                      or lead.heure_debut is None or lead.heure_fin is None
-                     or _vide(lead.regime_equipes)
+                     # L5 questionnaire (08/12/2026) — le régime d'équipes
+                     # n'est posé qu'à une usine : un commerce donne ses
+                     # heures, que le moteur lit seules (``_rythme_ci``).
+                     or (industriel and _vide(lead.regime_equipes))
                      or lead.fermeture_mois is None),
         'site': _site_inconnu(lead),
         'gps': not _gps_connu(lead),
         'photo_factures': not _photo_presente('photo_factures', libelles),
         'photo_poste': not _photo_presente('photo_poste', libelles),
-        'societe': (_vide(lead.societe) or _vide(lead.ice)
+        # L5 questionnaire (08/12/2026) — l'ICE est proposé dans l'écran
+        # facultatif (demandé à la signature, D-CIQ) : son absence ne rend
+        # plus la section manquante.
+        'societe': (_vide(lead.societe)
                     or _vide(lead.tva_recuperable)),
         'contact': (_vide(lead.email) or _encore_a_obtenir(lead, 'adresse')
                     or _vide(lead.ville)),
@@ -1071,11 +1089,17 @@ def appliquer_section(lien, section, reponses=None, photo=None,
                 if cle in champs and getattr(avant, cle) != champs[cle]:
                     setattr(lead, source, origine)
                     serveur.append(source)
-            if ('carburant_prix_unitaire_mad' in champs
+            if (champs.get('carburant_prix_unitaire_mad') is not None
                     and avant.carburant_prix_unitaire_mad
                     != champs['carburant_prix_unitaire_mad']):
                 from core.dates import aujourd_hui_local
                 lead.carburant_prix_declare_le = aujourd_hui_local()
+                serveur.append('carburant_prix_declare_le')
+            elif ('carburant_prix_unitaire_mad' in champs
+                    and champs['carburant_prix_unitaire_mad'] is None
+                    and avant.carburant_prix_declare_le is not None):
+                # Prix effacé (plus de pompe) : sa date ne reste pas seule.
+                lead.carburant_prix_declare_le = None
                 serveur.append('carburant_prix_declare_le')
             lead.save(update_fields=_colonnes_a_ecrire(
                 list(champs) + serveur))
@@ -1085,16 +1109,20 @@ def appliquer_section(lien, section, reponses=None, photo=None,
     if not enregistrees:
         return []
 
-    journal_systeme(
-        company=lead.company, lead=lead,
-        kind=LeadActivity.Kind.NOTE,
-        body=('Questionnaire — section '
-              f'{LIBELLE_SECTION[section]} répondue par le client'),
-    )
-
     repondues = lien.sections_repondues
     if not isinstance(repondues, dict):
         repondues = {}
+    premiere_reponse = not repondues.get(section)
+    if premiere_reponse:
+        # Une note par section et par lien : la page envoie désormais une
+        # question par écran (7 envois pour les équipements) ; le détail de
+        # chaque champ reste tracé par ``activity.log_changes``.
+        journal_systeme(
+            company=lead.company, lead=lead,
+            kind=LeadActivity.Kind.NOTE,
+            body=('Questionnaire — section '
+                  f'{LIBELLE_SECTION[section]} répondue par le client'),
+        )
     repondues[section] = True
     lien.sections_repondues = repondues
     lien.derniere_reponse_at = timezone.now()
@@ -1118,9 +1146,12 @@ def appliquer_section(lien, section, reponses=None, photo=None,
     # n'était relu par personne dans tout le dépôt. Le client vient pourtant
     # de passer cinq minutes sur NOTRE formulaire.
     from .cadence_signaux import SIGNAL_QUESTIONNAIRE, notifier_signal_client, poser_touche_signal
-    notifier_signal_client(
-        lead, SIGNAL_QUESTIONNAIRE,
-        detail=f'Section « {LIBELLE_SECTION[section]} » renseignée.')
+    if premiere_reponse:
+        # Une cloche par section, comme la note : la page envoie une question
+        # par écran, le responsable ne reçoit pas sept fois « équipements ».
+        notifier_signal_client(
+            lead, SIGNAL_QUESTIONNAIRE,
+            detail=f'Section « {LIBELLE_SECTION[section]} » renseignée.')
     # CAD136 × CAD130 — et la cadence BOUGE : une touche « Questionnaire
     # complété — appeler » dans la file, par la mécanique de CAD130 (UNE
     # touche même si le client répond à neuf sections, jamais hors fenêtre,

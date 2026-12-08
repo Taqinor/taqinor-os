@@ -1,0 +1,411 @@
+---
+/**
+ * L5 questionnaire (08/12/2026, lane W2-PRO ; tour 1, lane PRO) — parcours du lead COMMERCIAL /
+ * INDUSTRIEL dans la coque du particulier. Seuls les écrans servis sont rendus (`ecransPro`) ;
+ * dans un écran qui regroupe plusieurs questions, chacune est gatée sur sa colonne servie
+ * (`sert`) et, si elle est conditionnelle, porte son jeton (`data-pro-si`, montré / caché par
+ * pro.ts). `data-multi` : l'écran n'avance seul que complet (controles.ts). `data-recap-ligne` :
+ * une ligne par question au récapitulatif. Écrans et conditions : lib/questionnaireParcoursPro.ts.
+ */
+import { type EcranParcours, type PropsParcours, ecranSert as sert } from '../../lib/questionnaireParcours';
+import { REPONSES_CATEGORIE_HEURES, REPONSES_CATEGORIE_QUESTIONS } from '../../lib/questionnaire';
+import { type L3, CATEGORIE_LABELS, CAT_OPTION_LABELS, HEURES_ACTIVITE_LABELS, catLabel } from '../../lib/questionnaireChamps';
+import type { OptionCarte, TexteEcran } from '../../lib/questionnaireTextes';
+import { COQUE, TEXTES, UNITE_DH } from '../../lib/questionnaireTextes';
+import { clesEcranCategorie, ecranMultiPro, lireIdCategorie, relevePrefill, reponsesCategoriePrefill, siQuestion } from '../../lib/questionnaireParcoursPro';
+import {
+  AUCUNE_ACTIVITE, CATEGORIES, CHAMPS_PRO, CHERCHER_ACTIVITE, DE_A, FERMETURE_ETE, GPS_SITE, JOURS, KVA_PHOTO, MOIS_COURTS,
+  OPTIONS_PRO, PHOTO_CARTES_PRO, PICTO_CAT_OPTION, POURQUOI_CATEGORIE, QUESTIONS_PRO, RELEVE_ANNEE, RELEVE_ANNEE_AIDE,
+  TEXTES_PRO, TITRE_CATEGORIE, UNITES, UNITE_CATEGORIE,
+} from '../../lib/questionnaireTextesPro';
+import EnTeteQuestion from './EnTeteQuestion.astro';
+import Cartes from './Cartes.astro';
+import SaisieMontant from './SaisieMontant.astro';
+import Segmente from './Segmente.astro';
+import CarteNeSaisPas from './CarteNeSaisPas.astro';
+import ChampPhoto from './ChampPhoto.astro';
+import EcranRecap from './EcranRecap.astro';
+import Picto from './Picto.astro';
+import PositionVille from './PositionVille.astro';
+import ProChamp from './ProChamp.astro';
+import ProPastilles from './ProPastilles.astro';
+import ProReleve from './ProReleve.astro';
+import ProStyles from './ProStyles.astro';
+
+type Props = PropsParcours;
+const { ecrans, prefill, prefillStr, demande, gpsDejaConnu } = Astro.props;
+
+const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
+/** Valeur connue gardée seulement si elle est une des cartes (sinon rien de sélectionné). */
+const parmi = (cle: string, options: OptionCarte[]) => un(cle).filter((v) => options.some((o) => o.valeur === v));
+const entiers = (cle: string): string[] =>
+  Array.isArray(prefill[cle]) ? (prefill[cle] as unknown[]).map(Number).filter(Number.isInteger).map(String) : [];
+const fermetureConnue = Array.isArray(prefill.fermeture_mois);
+const fermetureChoix = !fermetureConnue ? [] : (prefill.fermeture_mois as unknown[]).length === 0 ? ['non'] : ['oui'];
+const releve = relevePrefill(prefill);
+const rc = reponsesCategoriePrefill(prefill);
+const rcStr = (cle: string): string => (typeof rc[cle] === 'number' || typeof rc[cle] === 'string' ? String(rc[cle]) : '');
+const rcCarte = (cle: string): string[] => (rc[cle] === true ? ['oui'] : rc[cle] === false ? ['non'] : rcStr(cle) ? [rcStr(cle)] : []);
+const plage = (cle: string, i: number): string => {
+  const p = rc[cle];
+  const v = Array.isArray(p) && Array.isArray(p[0]) ? (p[0] as unknown[])[i] : undefined;
+  return typeof v === 'number' || typeof v === 'string' ? String(v) : '';
+};
+const villeOuverte = prefillStr('ville') !== '' || prefillStr('adresse') !== '';
+const nsp = (o: { valeur: string }) => o.valeur === '';
+const releveAnneeOuvert = releve.some((l) => l.kwh !== undefined && l.kwh !== null && l.kwh !== '');
+
+const genreCategorie = (cat: string, cle: string) =>
+  (REPONSES_CATEGORIE_HEURES[cat] ?? []).find((x) => x.key === cle)?.type ?? (REPONSES_CATEGORIE_QUESTIONS[cat] ?? []).find((x) => x.key === cle)?.type;
+/** Libellé d'une question de catégorie (un nombre montre son unité à côté : « (h) » en fin ferait doublon). */
+function libelleCategorie(cat: string, cle: string): L3 {
+  const h = (REPONSES_CATEGORIE_HEURES[cat] ?? []).find((x) => x.key === cle);
+  const titre: L3 = h?.type === 'jour_mois' ? FERMETURE_ETE : h ? HEURES_ACTIVITE_LABELS[cle] : catLabel(cat, cle);
+  if (genreCategorie(cat, cle) !== 'number') return titre;
+  const sansUnite = (s: string) => s.replace(/\s*\((h|%|m²|m³|°C)\)\s*$/, '');
+  return { fr: sansUnite(titre.fr), en: sansUnite(titre.en), ar: sansUnite(titre.ar) };
+}
+/** Texte d'un écran de l'activité : la question si elle est seule, sinon un titre commun. */
+function texteCategorie(cat: string, cle: string): TexteEcran {
+  const cles = clesEcranCategorie(cat, cle).filter((k) => !(cat === 'ecole' && k === 'fermeture_au'));
+  if (cles.length > 1) return { surtitre: CATEGORIE_LABELS[cat], titre: TITRE_CATEGORIE, pourquoi: POURQUOI_CATEGORIE.choix };
+  const g = genreCategorie(cat, cle);
+  const genre = g === 'plages' || g === 'jour_mois' ? 'heures' : g === 'number' ? 'number' : 'choix';
+  return { surtitre: CATEGORIE_LABELS[cat], titre: libelleCategorie(cat, cle), pourquoi: POURQUOI_CATEGORIE[genre] };
+}
+const optionsCategorie = (cat: string, cle: string): OptionCarte[] => {
+  const q = (REPONSES_CATEGORIE_QUESTIONS[cat] ?? []).find((x) => x.key === cle);
+  if (q?.type === 'bool') return OPTIONS_PRO.bool;
+  return [
+    ...(q?.options ?? []).map((v) => ({ valeur: v, l: CAT_OPTION_LABELS[v], ...(PICTO_CAT_OPTION[v] ? { picto: PICTO_CAT_OPTION[v] } : {}) })),
+    ...OPTIONS_PRO.bool.filter(nsp),
+  ];
+};
+/** Au moins une colonne de la liste est servie par cet écran. */
+const sertUne = (e: EcranParcours, section: Parameters<typeof sert>[1], cols: readonly string[]) => cols.some((c) => sert(e, section, c));
+const lab = (h: string, cle: string) => `${h}-${cle.replaceAll('_', '-')}`;
+const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_LABELS[cat] }));
+---
+<ProStyles />
+{ecrans.map((e, i) => {
+  if (e.genre === 'accueil') return null;
+  const c = lireIdCategorie(e.id);
+  const texte = c ? texteCategorie(c.cat, c.cle) : TEXTES_PRO[e.id] ?? TEXTES[e.id];
+  const h = `q-h-${e.id.replaceAll('.', '-')}`;
+  const multi = e.genre === 'question' && ecranMultiPro(e.id);
+  const clesCat = c ? clesEcranCategorie(c.cat, c.cle).filter((k) => !(c.cat === 'ecole' && k === 'fermeture_au')) : [];
+  return (
+  <section class="q-ecran q-pro hidden" data-ecran={i} data-ecran-id={e.id} data-si={e.si} data-multi={multi ? 'oui' : undefined} aria-labelledby={h}>
+    {texte && <EnTeteQuestion texte={texte} id={h} />}
+
+    {/* ── 1. Le montant de la dernière facture (comme le particulier), photo en second ── */}
+    {e.id === 'facture_pro' && (
+      <>
+        {sert(e, 'reseau', 'facture_hiver') && (
+          <>
+            <SaisieMontant id="q-facture-reseau" libelle={TEXTES_PRO.facture_pro.titre} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="4500" />
+            <Segmente champ="periode" id="q-periode-lab" libelle={COQUE.couvre} choisie="1"
+              options={[{ valeur: '1', l: COQUE.unMois }, { valeur: '2', l: COQUE.deuxMois }]} />
+          </>
+        )}
+        {sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
+      </>
+    )}
+
+    {/* ── 2. Les kWh : un mois suffit ; l'année derrière « J'ai mes factures de l'année » ── */}
+    {e.id === 'releve' && (
+      <>
+        {sert(e, 'reseau', 'conso_mensuelle_kwh') && (
+          <div class="q-photo-cartes">
+            <SaisieMontant id="q-conso-kwh-reseau" libelle={TEXTES_PRO.releve.titre} unite={UNITES.kwh} valeur={prefillStr('conso_mensuelle_kwh')} exemple="3200" />
+            <CarteNeSaisPas pour="q-conso-kwh-reseau" />
+          </div>
+        )}
+        {sert(e, 'reseau', 'releve_conso') && (
+          <details class="q-details q-pro-annee" open={releveAnneeOuvert || !sert(e, 'reseau', 'conso_mensuelle_kwh')}>
+            <summary class="q-lien" data-i18n data-en={RELEVE_ANNEE.en} data-ar={RELEVE_ANNEE.ar}>{RELEVE_ANNEE.fr}</summary>
+            <p class="q-petit" data-i18n data-en={RELEVE_ANNEE_AIDE.en} data-ar={RELEVE_ANNEE_AIDE.ar}>{RELEVE_ANNEE_AIDE.fr}</p>
+            <ProReleve mode="kwh" connus={releve} />
+          </details>
+        )}
+      </>
+    )}
+
+    {/* ── 3. Le contrat, groupé par tension : la tension en est déduite ; l'option sous la force motrice ── */}
+    {e.id === 'contrat' && (
+      <>
+        {sert(e, 'reseau', 'contrat_electricite') ? (
+          <Cartes champ="contrat_electricite" section="reseau" options={OPTIONS_PRO.contrat} choisies={parmi('contrat_electricite', OPTIONS_PRO.contrat)} titreId={h} />
+        ) : sert(e, 'reseau', 'tension_raccordement') && (
+          <div class="q-pro-q">
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.tension.aide?.en} data-ar={QUESTIONS_PRO.tension.aide?.ar}>{QUESTIONS_PRO.tension.aide?.fr}</p>
+            <Cartes champ="tension_raccordement" section="reseau" options={OPTIONS_PRO.tension} choisies={parmi('tension_raccordement', OPTIONS_PRO.tension)} titreId={h} />
+          </div>
+        )}
+        {sert(e, 'reseau', 'option_tarifaire_bt') && (
+          <div class="q-pro-q" data-pro-si="contrat:force_motrice" data-recap-ligne="option_bt">
+            <p class="q-lab" id={lab(h, 'option')} data-i18n data-en={QUESTIONS_PRO.option_bt.titre.en} data-ar={QUESTIONS_PRO.option_bt.titre.ar}>{QUESTIONS_PRO.option_bt.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.option_bt.aide?.en} data-ar={QUESTIONS_PRO.option_bt.aide?.ar}>{QUESTIONS_PRO.option_bt.aide?.fr}</p>
+            <Cartes champ="option_tarifaire_bt" section="reseau" options={OPTIONS_PRO.option_bt} choisies={parmi('option_tarifaire_bt', OPTIONS_PRO.option_bt)} titreId={lab(h, 'option')} />
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 4. Les kVA (jamais « facultatif » : la photo de la facture suffit, et son bouton est ici) ; les phases en BT ── */}
+    {e.id === 'kva' && (
+      <>
+        {sert(e, 'reseau', 'compteur_puissance_kva') && (
+          <div class="q-photo-cartes" data-recap-ligne="kva">
+            <SaisieMontant id="q-kva" libelle={TEXTES_PRO.kva.titre} unite={UNITES.kva} valeur={prefillStr('compteur_puissance_kva')} exemple="60" />
+            {sert(e, 'photo_factures') && (
+              <>
+                <p class="q-petit" data-i18n data-en={KVA_PHOTO.en} data-ar={KVA_PHOTO.ar}>{KVA_PHOTO.fr}</p>
+                <div><ChampPhoto id="photo_factures" hote="kva" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>
+              </>
+            )}
+            <CarteNeSaisPas pour="q-kva" />
+          </div>
+        )}
+        {sert(e, 'reseau', 'raccordement') && (
+          <div class="q-pro-q" data-pro-si="tension:pas_mt" data-recap-ligne="phase">
+            <p class="q-lab" id={lab(h, 'phase')} data-i18n data-en={QUESTIONS_PRO.phase.titre.en} data-ar={QUESTIONS_PRO.phase.titre.ar}>{QUESTIONS_PRO.phase.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.phase.aide?.en} data-ar={QUESTIONS_PRO.phase.aide?.ar}>{QUESTIONS_PRO.phase.aide?.fr}</p>
+            <Cartes champ="raccordement" section="reseau" options={OPTIONS_PRO.phase} choisies={parmi('raccordement', OPTIONS_PRO.phase)} titreId={lab(h, 'phase')} />
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 5. L'activité (liste à chercher), puis ses questions, trois au plus par écran ── */}
+    {e.id === 'categorie' && (
+      <div class="q-pro-categories">
+        <label class="q-pro-cherche">
+          <span class="sr-only" data-i18n data-en={CHERCHER_ACTIVITE.en} data-ar={CHERCHER_ACTIVITE.ar}>{CHERCHER_ACTIVITE.fr}</span>
+          <Picto nom="loupe" />
+          <input id="q-cat-cherche" type="search" autocomplete="off" enterkeyhint="search" placeholder={CHERCHER_ACTIVITE.fr} />
+        </label>
+        <div class="q-pro-compact">
+          <Cartes champ="categorie_commerciale" section="activite" titreId={h} options={OPTIONS_CATEGORIES} choisies={parmi('categorie_commerciale', OPTIONS_CATEGORIES)} />
+        </div>
+        <p id="q-cat-aucune" class="q-petit hidden" data-i18n data-en={AUCUNE_ACTIVITE.en} data-ar={AUCUNE_ACTIVITE.ar}>{AUCUNE_ACTIVITE.fr}</p>
+      </div>
+    )}
+    {c && clesCat.map((cle) => {
+      const g = genreCategorie(c.cat, cle);
+      const seule = clesCat.length === 1;
+      const id = `q-rc-${c.cat}-${cle}`;
+      const libelle = libelleCategorie(c.cat, cle);
+      const conditionnelle = !seule && !!siQuestion(c.cat, cle);
+      const titreId = seule ? h : lab(h, cle);
+      return (
+        <div class="q-pro-q" data-recap-ligne={cle} data-pro-si={conditionnelle ? `cat:${c.cat}:${cle}` : undefined}>
+          {!seule && <p class="q-lab" id={titreId} data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</p>}
+          {g === 'number' && (seule ? (
+            <div class="q-photo-cartes">
+              <SaisieMontant id={id} libelle={libelle} unite={UNITE_CATEGORIE[cle] ?? UNITES.aucune} valeur={rcStr(cle)} />
+              <CarteNeSaisPas pour={id} />
+            </div>
+          ) : (
+            <div class="q-pro-court">
+              <ProChamp id={id} libelle={libelle} sansLibelle valeur={rcStr(cle)} inputmode="decimal" unite={UNITE_CATEGORIE[cle]} />
+            </div>
+          ))}
+          {(g === 'bool' || g === 'select') && <Cartes champ={`rc.${c.cat}.${cle}`} section="activite" options={optionsCategorie(c.cat, cle)} choisies={rcCarte(cle)} titreId={titreId} />}
+          {g === 'plages' && (
+            <div class="q-pro-plage" data-rc-plage={`${c.cat}.${cle}`}>
+              <ProChamp id={`${id}-de`} libelle={DE_A.de} valeur={plage(cle, 0)} inputmode="decimal" exemple="7" unite={UNITES.h} />
+              <ProChamp id={`${id}-a`} libelle={DE_A.a} valeur={plage(cle, 1)} inputmode="decimal" exemple="23" unite={UNITES.h} />
+            </div>
+          )}
+          {g === 'jour_mois' && (
+            <div class="q-pro-plage">
+              {clesEcranCategorie(c.cat, cle).filter((k) => k === cle || (c.cat === 'ecole' && k === 'fermeture_au')).map((k, n) => (
+                <ProChamp id={`q-rc-${c.cat}-${k}`} libelle={n === 0 ? DE_A.de : DE_A.a} valeur={rcStr(k)} inputmode="numeric" exemple={n === 0 ? '15/07' : '31/08'} />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    })}
+
+    {/* ── 7. Questions d'usine : une usine seulement (lead industriel, ou « Autre activité ») ── */}
+    {e.id === 'secteur' && <ProChamp id="q-secteur" libelle={CHAMPS_PRO.secteur_industriel} valeur={prefillStr('secteur_industriel')} exemple="Conserverie de poisson" />}
+    {e.id === 'export_ue' && <Cartes champ="export_ue_declare" section="activite" options={OPTIONS_PRO.export_ue} choisies={parmi('export_ue_declare', OPTIONS_PRO.export_ue)} titreId={h} />}
+    {e.id === 'equipes' && <Cartes champ="regime_equipes" section="activite" options={OPTIONS_PRO.equipes} choisies={parmi('regime_equipes', OPTIONS_PRO.equipes)} titreId={h} />}
+
+    {/* ── 8. Jours + heures sur un écran ; fermeture + hors horaires sur un écran ── */}
+    {e.id === 'jours' && (
+      <>
+        {sert(e, 'activite', 'jours_ouverture') && (
+          <div class="q-pro-q" data-recap-ligne="jours">
+            <p class="q-lab" id={lab(h, 'jours')} data-i18n data-en={QUESTIONS_PRO.jours.titre.en} data-ar={QUESTIONS_PRO.jours.titre.ar}>{QUESTIONS_PRO.jours.titre.fr}</p>
+            <ProPastilles champ="jours_ouverture" section="activite" titreId={lab(h, 'jours')} choisies={entiers('jours_ouverture')}
+              options={[1, 2, 3, 4, 5, 6, 7].map((j) => ({ valeur: String(j), l: JOURS[j] }))} />
+          </div>
+        )}
+        {(sert(e, 'activite', 'heure_debut') || sert(e, 'activite', 'heure_fin')) && (
+          <div class="q-pro-q" data-recap-ligne="heures">
+            <p class="q-lab" data-i18n data-en={QUESTIONS_PRO.heures.titre.en} data-ar={QUESTIONS_PRO.heures.titre.ar}>{QUESTIONS_PRO.heures.titre.fr}</p>
+            <div class="q-pro-plage">
+              {sert(e, 'activite', 'heure_debut') && <ProChamp id="q-heure-debut" libelle={DE_A.de} valeur={prefillStr('heure_debut')} inputmode="numeric" exemple="8" unite={UNITES.h} />}
+              {sert(e, 'activite', 'heure_fin') && <ProChamp id="q-heure-fin" libelle={DE_A.a} valeur={prefillStr('heure_fin')} inputmode="numeric" exemple="18" unite={UNITES.h} />}
+            </div>
+          </div>
+        )}
+      </>
+    )}
+    {e.id === 'fermeture' && (
+      <>
+        {sert(e, 'activite', 'fermeture_mois') && (
+          <div class="q-pro-q" data-recap-ligne="fermeture">
+            <p class="q-lab" id={lab(h, 'fermeture')} data-i18n data-en={QUESTIONS_PRO.fermeture.titre.en} data-ar={QUESTIONS_PRO.fermeture.titre.ar}>{QUESTIONS_PRO.fermeture.titre.fr}</p>
+            <Cartes champ="fermeture" section="activite" options={OPTIONS_PRO.fermeture} choisies={fermetureChoix} titreId={lab(h, 'fermeture')} />
+            <div id="q-fermeture-mois-wrap" class:list={['q-pro-sous', fermetureChoix[0] === 'oui' ? '' : 'hidden']}>
+              <ProPastilles champ="fermeture_mois" section="activite" titreId={lab(h, 'fermeture')} choisies={entiers('fermeture_mois')} repondu={fermetureConnue}
+                options={Array.from({ length: 12 }, (_, k) => ({ valeur: String(k + 1), l: MOIS_COURTS[k + 1] }))} />
+            </div>
+          </div>
+        )}
+        {sert(e, 'activite', 'equipements_hors_horaires') && (
+          <div class="q-pro-q" data-recap-ligne="hors_horaires">
+            <p class="q-lab" id={lab(h, 'nuit')} data-i18n data-en={QUESTIONS_PRO.hors_horaires.titre.en} data-ar={QUESTIONS_PRO.hors_horaires.titre.ar}>{QUESTIONS_PRO.hors_horaires.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.hors_horaires.aide?.en} data-ar={QUESTIONS_PRO.hors_horaires.aide?.ar}>{QUESTIONS_PRO.hors_horaires.aide?.fr}</p>
+            <Cartes champ="equipements_hors_horaires" section="activite" options={OPTIONS_PRO.hors_horaires} choisies={parmi('equipements_hors_horaires', OPTIONS_PRO.hors_horaires)} titreId={lab(h, 'nuit')} />
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 9. La pose et la toiture sur un écran ; pente + orientation seulement si les panneaux suivent le toit ── */}
+    {e.id === 'surface' && (
+      <>
+        {sert(e, 'site', 'type_surface') && (
+          <div class="q-pro-q" data-recap-ligne="surface">
+            <Cartes champ="type_surface" section="site" options={OPTIONS_PRO.surface} choisies={parmi('type_surface', OPTIONS_PRO.surface)} titreId={h} />
+          </div>
+        )}
+        {sert(e, 'site', 'type_toiture') && (
+          <div class="q-pro-q" data-pro-si={sert(e, 'site', 'type_surface') ? 'site:toit' : undefined} data-recap-ligne="toiture_pro">
+            <p class="q-lab" id={lab(h, 'toiture')} data-i18n data-en={QUESTIONS_PRO.toiture_pro.titre.en} data-ar={QUESTIONS_PRO.toiture_pro.titre.ar}>{QUESTIONS_PRO.toiture_pro.titre.fr}</p>
+            <div class="q-pro-compact q-pro-toitures">
+              <Cartes champ="type_toiture" section="site" options={OPTIONS_PRO.toiture_pro} choisies={parmi('type_toiture', OPTIONS_PRO.toiture_pro)} titreId={lab(h, 'toiture')} />
+            </div>
+          </div>
+        )}
+      </>
+    )}
+    {e.id === 'pente' && (
+      <>
+        {sert(e, 'site', 'inclinaison_deg') && (
+          <div class="q-pro-q" data-recap-ligne="pente">
+            <p class="q-lab" data-i18n data-en={QUESTIONS_PRO.pente.titre.en} data-ar={QUESTIONS_PRO.pente.titre.ar}>{QUESTIONS_PRO.pente.titre.fr}</p>
+            <div class="q-pro-court">
+              <ProChamp id="q-site-pente" libelle={QUESTIONS_PRO.pente.titre} sansLibelle valeur={prefillStr('inclinaison_deg')} inputmode="decimal" exemple="10" unite={UNITES.deg} />
+            </div>
+          </div>
+        )}
+        {sert(e, 'site', 'orientation') && (
+          <div class="q-pro-q" data-recap-ligne="orientation">
+            <p class="q-lab" id={lab(h, 'orientation')} data-i18n data-en={QUESTIONS_PRO.orientation.titre.en} data-ar={QUESTIONS_PRO.orientation.titre.ar}>{QUESTIONS_PRO.orientation.titre.fr}</p>
+            <div class="q-pro-compact">
+              <Cartes champ="orientation" section="site" options={OPTIONS_PRO.orientation} choisies={parmi('orientation', OPTIONS_PRO.orientation)} titreId={lab(h, 'orientation')} />
+            </div>
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 10. La surface ── */}
+    {e.id === 'surface_m2' && (
+      <div class="q-photo-cartes">
+        <SaisieMontant id="q-site-surface" libelle={TEXTES_PRO.surface_m2.titre} unite={UNITES.m2} valeur={prefillStr('surface_toiture_m2')} exemple="600" />
+        <CarteNeSaisPas pour="q-site-surface" />
+      </div>
+    )}
+
+    {/* ── 11. La position (GPS) OU la ville et l'adresse ── */}
+    {e.id === 'position' && (
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte || !sert(e, 'gps')} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={TEXTES_PRO.position.pourquoi} libelleCarte={GPS_SITE} />
+    )}
+
+    {/* ── 12. Société, fonction et TVA sur un écran ── */}
+    {e.id === 'societe' && (
+      <>
+        {sert(e, 'societe', 'societe') && <div data-recap-ligne="societe"><ProChamp id="q-societe" libelle={CHAMPS_PRO.societe} valeur={prefillStr('societe')} autocomplete="organization" /></div>}
+        {sert(e, 'societe', 'fonction_contact') && <div data-recap-ligne="fonction"><ProChamp id="q-fonction" libelle={CHAMPS_PRO.fonction_contact} valeur={prefillStr('fonction_contact')} autocomplete="organization-title" /></div>}
+        {sert(e, 'societe', 'tva_recuperable') && (
+          <div class="q-pro-q" data-recap-ligne="tva">
+            <p class="q-lab" id={lab(h, 'tva')} data-i18n data-en={QUESTIONS_PRO.tva.titre.en} data-ar={QUESTIONS_PRO.tva.titre.ar}>{QUESTIONS_PRO.tva.titre.fr}</p>
+            <Cartes champ="tva_recuperable" section="societe" options={OPTIONS_PRO.tva} choisies={parmi('tva_recuperable', OPTIONS_PRO.tva)} titreId={lab(h, 'tva')} />
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 13. DERNIER écran, facultatif, replié : « pour gagner du temps à la visite » ── */}
+    {e.id === 'visite' && (
+      <div class="q-pro-visite">
+        {sertUne(e, 'societe', ['ice', 'rc', 'if_fiscal', 'adresse_siege']) && (
+          <details class="q-pro-repli" data-recap-ligne="identifiants">
+            <summary data-i18n data-en={QUESTIONS_PRO.identifiants.titre.en} data-ar={QUESTIONS_PRO.identifiants.titre.ar}>{QUESTIONS_PRO.identifiants.titre.fr}</summary>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.identifiants.aide?.en} data-ar={QUESTIONS_PRO.identifiants.aide?.ar}>{QUESTIONS_PRO.identifiants.aide?.fr}</p>
+            {sert(e, 'societe', 'ice') && <ProChamp id="q-ice" libelle={CHAMPS_PRO.ice} valeur={prefillStr('ice')} inputmode="numeric" />}
+            {sert(e, 'societe', 'rc') && <ProChamp id="q-rc" libelle={CHAMPS_PRO.rc} valeur={prefillStr('rc')} />}
+            {sert(e, 'societe', 'if_fiscal') && <ProChamp id="q-if-fiscal" libelle={CHAMPS_PRO.if_fiscal} valeur={prefillStr('if_fiscal')} inputmode="numeric" />}
+            {sert(e, 'societe', 'adresse_siege') && <ProChamp id="q-adresse-siege" libelle={CHAMPS_PRO.adresse_siege} valeur={prefillStr('adresse_siege')} autocomplete="street-address" />}
+          </details>
+        )}
+        {sertUne(e, 'societe', ['contact_secondaire_nom', 'contact_secondaire_fonction', 'contact_secondaire_telephone', 'contact_secondaire_email']) && (
+          <details class="q-pro-repli" data-recap-ligne="contact2">
+            <summary data-i18n data-en={QUESTIONS_PRO.contact2.titre.en} data-ar={QUESTIONS_PRO.contact2.titre.ar}>{QUESTIONS_PRO.contact2.titre.fr}</summary>
+            {sert(e, 'societe', 'contact_secondaire_nom') && <ProChamp id="q-cs-nom" libelle={CHAMPS_PRO.contact_secondaire_nom} valeur={prefillStr('contact_secondaire_nom')} autocomplete="off" />}
+            {sert(e, 'societe', 'contact_secondaire_fonction') && <ProChamp id="q-cs-fonction" libelle={CHAMPS_PRO.contact_secondaire_fonction} valeur={prefillStr('contact_secondaire_fonction')} />}
+            {sert(e, 'societe', 'contact_secondaire_telephone') && <ProChamp id="q-cs-tel" libelle={CHAMPS_PRO.contact_secondaire_telephone} valeur={prefillStr('contact_secondaire_telephone')} inputmode="tel" exemple="06 12 34 56 78" />}
+            {sert(e, 'societe', 'contact_secondaire_email') && <ProChamp id="q-cs-email" type="email" inputmode="email" libelle={CHAMPS_PRO.contact_secondaire_email} valeur={prefillStr('contact_secondaire_email')} />}
+          </details>
+        )}
+        {sert(e, 'activite', 'groupe_electrogene') && (
+          <details class="q-pro-repli" data-recap-ligne="groupe">
+            <summary id={lab(h, 'groupe')} data-i18n data-en={QUESTIONS_PRO.groupe.titre.en} data-ar={QUESTIONS_PRO.groupe.titre.ar}>{QUESTIONS_PRO.groupe.titre.fr}</summary>
+            <Cartes champ="groupe_electrogene" section="activite" options={OPTIONS_PRO.groupe.map((o) => ({ ...o, avance: false }))} choisies={parmi('groupe_electrogene', OPTIONS_PRO.groupe)} titreId={lab(h, 'groupe')} />
+            <div data-pro-si="groupe:oui">
+              {sert(e, 'activite', 'groupe_kva') && <ProChamp id="q-groupe-kva" libelle={CHAMPS_PRO.groupe_kva} valeur={prefillStr('groupe_kva')} inputmode="decimal" unite={UNITES.kva} />}
+              {sert(e, 'activite', 'groupe_litres_mois') && <ProChamp id="q-groupe-litres" libelle={CHAMPS_PRO.groupe_litres_mois} valeur={prefillStr('groupe_litres_mois')} inputmode="decimal" unite={UNITES.litres} />}
+              {sert(e, 'activite', 'groupe_depense_mad_mois') && <ProChamp id="q-groupe-depense" libelle={CHAMPS_PRO.groupe_depense_mad_mois} valeur={prefillStr('groupe_depense_mad_mois')} inputmode="decimal" unite={UNITES.dh} />}
+            </div>
+          </details>
+        )}
+        {sert(e, 'activite', 'pv_existant_kwc') && (
+          <details class="q-pro-repli" data-recap-ligne="pv_existant">
+            <summary data-i18n data-en={QUESTIONS_PRO.pv_existant.titre.en} data-ar={QUESTIONS_PRO.pv_existant.titre.ar}>{QUESTIONS_PRO.pv_existant.titre.fr}</summary>
+            <ProChamp id="q-pv-existant" libelle={QUESTIONS_PRO.pv_existant.aide ?? QUESTIONS_PRO.pv_existant.titre} valeur={prefillStr('pv_existant_kwc')} inputmode="decimal" exemple="0" unite={UNITES.kwc} />
+          </details>
+        )}
+        {sert(e, 'reseau', 'cos_phi') && (
+          <details class="q-pro-repli" data-recap-ligne="cos_phi">
+            <summary data-i18n data-en={QUESTIONS_PRO.cos_phi.titre.en} data-ar={QUESTIONS_PRO.cos_phi.titre.ar}>{QUESTIONS_PRO.cos_phi.titre.fr}</summary>
+            <ProChamp id="q-cos-phi" libelle={QUESTIONS_PRO.cos_phi.aide ?? QUESTIONS_PRO.cos_phi.titre} valeur={prefillStr('cos_phi')} inputmode="decimal" exemple="0,85" unite={UNITES.cos} />
+          </details>
+        )}
+        {sert(e, 'reseau', 'releve_conso') && (
+          <details class="q-pro-repli" data-pro-si="releve:mt" data-recap-ligne="releve_mt">
+            <summary data-i18n data-en={QUESTIONS_PRO.releve_mt.titre.en} data-ar={QUESTIONS_PRO.releve_mt.titre.ar}>{QUESTIONS_PRO.releve_mt.titre.fr}</summary>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.releve_mt.aide?.en} data-ar={QUESTIONS_PRO.releve_mt.aide?.ar}>{QUESTIONS_PRO.releve_mt.aide?.fr}</p>
+            <ProReleve mode="mt" connus={releve} />
+          </details>
+        )}
+        {sert(e, 'photo_poste') && (
+          <details class="q-pro-repli" data-recap-ligne="photo_poste">
+            <summary data-i18n data-en={QUESTIONS_PRO.photo_poste.titre.en} data-ar={QUESTIONS_PRO.photo_poste.titre.ar}>{QUESTIONS_PRO.photo_poste.titre.fr}</summary>
+            <ChampPhoto id="photo_poste" texte={PHOTO_CARTES_PRO.photo_poste.sous} titre={PHOTO_CARTES_PRO.photo_poste.titre} forme="carte" />
+          </details>
+        )}
+      </div>
+    )}
+
+    {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}
+  </section>
+  );
+})}

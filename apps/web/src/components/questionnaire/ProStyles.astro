@@ -1,0 +1,74 @@
+---
+/**
+ * L5 questionnaire, parcours pro — compléments de style de la coque (QStyles), rangés sous
+ * `.q-pro` : listes compactes (≥ 5 choix, la liste des activités), pastilles (jours, mois),
+ * lignes du relevé mois par mois, tableau des registres MT, lien « Passer ». Mêmes quatre
+ * tailles de texte (13 · 16 · 28 · 44 px), cibles ≥ 44 px, propriétés logiques (arabe).
+ */
+---
+<style is:global>
+  .q-pro .q-pro-compact .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .q-pro .q-pro-compact .q-carte { min-height: 56px; padding: 10px 12px; gap: 10px; border-radius: 14px; }
+  .q-pro .q-pro-compact .q-pic { width: 36px; height: 36px; border-radius: 10px; }
+  .q-pro .q-pro-compact .q-tick { width: 20px; height: 20px; }
+  .q-pro .q-pro-compact .q-s { display: none; }
+
+  .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: 1fr; }
+  .q-pro .q-pro-categories .q-carte { min-height: 52px; }
+  .q-pro .q-pro-cherche { position: sticky; top: -28px; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 14px; min-height: 52px; border-radius: 14px; border: 1.5px solid var(--q-line); background: var(--q-surface); color: var(--q-ink-faint); }
+  .q-pro .q-pro-cherche:focus-within { border-color: var(--q-accent); }
+  .q-pro .q-pro-cherche input { flex: 1; min-width: 0; min-height: 48px; border: 0; outline: 0; background: none; color: var(--q-ink); font: inherit; font-size: 16px; }
+  .q-pro .q-pro-cherche input::placeholder { color: var(--q-ink-faint); }
+
+  .q-pro .q-pastilles { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .q-pro .q-pastilles .q-carte { justify-content: center; min-height: 48px; padding: 8px 4px; border-radius: 12px; text-align: center; }
+  .q-pro .q-pastilles .q-t1 { font-size: 16px; }
+  .q-pro .q-pro-sous { margin-top: 16px; }
+
+  .q-pro .q-pro-releve { display: grid; gap: 8px; }
+  .q-pro .q-pro-ligne { display: grid; grid-template-columns: 1fr 9ch auto; align-items: center; gap: 12px; min-height: 56px; padding-block: 4px; border-bottom: 1px solid var(--q-line); }
+  .q-pro .q-pro-ligne label { font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
+  .q-pro .q-pro-ligne input, .q-pro .q-pro-mt input { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 12px; border: 1.5px solid var(--q-line); background: var(--q-card); color: var(--q-ink); font: inherit; font-size: 16px; text-align: end; font-variant-numeric: tabular-nums; outline: 0; }
+  .q-pro .q-pro-ligne input:focus, .q-pro .q-pro-mt input:focus { border-color: var(--q-accent); }
+  .q-pro .q-pro-ligne .q-unite { min-width: 3ch; }
+
+  .q-pro .q-pro-mt { display: grid; gap: 8px; }
+  .q-pro .q-pro-mt-tete, .q-pro .q-pro-mt-ligne { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; align-items: center; gap: 6px; }
+  .q-pro .q-pro-mt-tete span { font-size: 13px; color: var(--q-ink-faint); text-align: center; }
+  .q-pro .q-pro-mt-ligne span { font-size: 13px; font-weight: 600; color: var(--q-ink-soft); }
+
+  .q-pro .q-pro-plage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .q-pro .q-pro-plage .q-champ { margin-top: 0; }
+  .q-pro .q-pro-saisie { position: relative; display: flex; align-items: center; }
+  /* Le nombre est saisi en ltr : marges physiques, sinon l'unité recouvre le chiffre en arabe. */
+  .q-pro .q-pro-avec-unite input { padding-right: 52px; }
+  [dir='rtl'] .q-pro .q-pro-avec-unite input { padding-right: 16px; padding-left: 52px; text-align: right; }
+  .q-pro .q-pro-saisie .q-unite { position: absolute; inset-inline-end: 16px; pointer-events: none; }
+  .q-pro .q-champ:first-of-type { margin-top: 0; }
+  /* Une saisie dans une grille ne doit jamais élargir l'écran (la largeur naturelle d'un champ à 44 px dépasse 390 px). */
+  .q-pro .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+
+  /* Tour 1 — plusieurs questions liées sur un écran : chacune son libellé (q-lab), un écart net. */
+  .q-pro .q-pro-q + .q-pro-q, .q-pro .q-photo-cartes + .q-pro-q { margin-top: 8px; }
+  .q-pro .q-pro-q > .q-lab:first-child { margin-top: 22px; }
+  .q-pro .q-pro-q:first-of-type > .q-lab:first-child { margin-top: 0; }
+  .q-pro .q-pro-q > .q-lab + .q-cartes, .q-pro .q-pro-q > .q-petit + .q-cartes { margin-top: 10px; }
+  .q-pro .q-pro-court { max-width: 220px; }
+  /* Contrats groupés par tension : l'en-tête occupe toute la ligne de la grille. */
+  .q-pro .q-cartes-entete { grid-column: 1 / -1; margin: 10px 0 -2px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--q-ink-faint); }
+  .q-pro .q-cartes-entete:first-child { margin-top: 0; }
+  /* Toitures : une grille régulière (2 × 3), libellés seuls. */
+  .q-pro .q-pro-toitures .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .q-pro .q-pro-annee { margin-top: 16px; }
+  .q-pro .q-pro-ecart { grid-column: 1 / -1; margin: 0; color: var(--q-accent); }
+  /* Écran facultatif : un repli par groupe, rien d'ouvert d'office. */
+  .q-pro .q-pro-visite { display: grid; gap: 10px; }
+  .q-pro .q-pro-repli { border: 1.5px solid var(--q-line); border-radius: 14px; padding: 0 14px; background: var(--q-card); }
+  .q-pro .q-pro-repli > summary { min-height: 52px; display: flex; align-items: center; font-size: 16px; font-weight: 600; color: var(--q-ink); cursor: pointer; }
+  .q-pro .q-pro-repli[open] { padding-bottom: 14px; }
+  .q-pro .q-pro-repli .q-cartes { margin-top: 4px; }
+  @media (min-width: 900px) {
+    /* Bureau : la liste des activités en deux colonnes. */
+    .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+</style>

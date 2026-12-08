@@ -103,14 +103,26 @@ class QuestionnairePro(TestCase):
                         heure_debut=8, heure_fin=18, regime_equipes='1x8',
                         fermeture_mois=[])
         self.assertFalse(quest.manquantes(self._pro(**activite))['activite'])
-        for vide in ('regime_equipes', 'fermeture_mois'):
-            lead = self._pro(**dict(activite, **{vide: None}))
-            self.assertTrue(quest.manquantes(lead)['activite'], vide)
+        lead = self._pro(**dict(activite, fermeture_mois=None))
+        self.assertTrue(quest.manquantes(lead)['activite'])
+        # L5 questionnaire (08/12/2026) — les équipes ne sont posées qu'à une
+        # usine : un hôtel sans régime d'équipes n'est pas « manquant ».
+        lead = self._pro(**dict(activite, regime_equipes=None))
+        self.assertFalse(quest.manquantes(lead)['activite'])
+        usine = dict(activite, categorie_commerciale=None,
+                     secteur_industriel='agroalimentaire',
+                     type_installation='industriel')
+        self.assertFalse(quest.manquantes(self._pro(**usine))['activite'])
+        lead = self._pro(**dict(usine, regime_equipes=None))
+        self.assertTrue(quest.manquantes(lead)['activite'])
         societe = dict(societe='Hôtel SARL', ice='001234567000089',
                        tva_recuperable='oui')
         self.assertFalse(quest.manquantes(self._pro(**societe))['societe'])
         lead = self._pro(**dict(societe, tva_recuperable=None))
         self.assertTrue(quest.manquantes(lead)['societe'])
+        # L5 questionnaire (08/12/2026) — l'ICE est facultatif sur la page.
+        lead = self._pro(**dict(societe, ice=''))
+        self.assertFalse(quest.manquantes(lead)['societe'])
 
     def test_acal1244_plage_de_nuit_gardee_plage_nulle_jetee(self):
         # ACAL1244 — 22 h -> 6 h passe minuit : gardee ; 8 -> 8 : jetee.

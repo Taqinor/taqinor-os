@@ -1,0 +1,10 @@
+---
+/** L5 questionnaire — compteur « − n + » (pièces climatisées) : un vrai champ texte numérique entre deux boutons de 56 px. */
+interface Props { id: string; titreId: string; valeur?: string; max?: number }
+const { id, titreId, valeur = '', max = 50 } = Astro.props;
+---
+<div class="q-compteur" data-compteur={id} data-max={max}>
+  <button type="button" class="q-pm" data-pas="-1" aria-label="Moins" data-attr="aria-label:moins">−</button>
+  <input id={id} type="text" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="—" value={valeur} aria-labelledby={titreId} />
+  <button type="button" class="q-pm" data-pas="1" aria-label="Plus" data-attr="aria-label:plus">+</button>
+</div>

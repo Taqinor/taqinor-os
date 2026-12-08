@@ -1,0 +1,39 @@
+---
+/**
+ * Position GPS — partage immédiat (le script poste la section `gps` dès la position
+ * reçue). Position DÉJÀ enregistrée : on le dit, avec les vraies coordonnées du lead.
+ */
+import Picto from './Picto.astro';
+import type { L3 } from '../../lib/questionnaireChamps';
+interface Props { gpsDejaConnu: boolean; prefillStr: (cle: string) => string; texte: L3; carte?: boolean; libelleCarte?: L3 }
+// `libelleCarte` : texte de la carte quand le client n'est pas chez lui (agriculteur : « sur mon terrain »).
+const { gpsDejaConnu, prefillStr, texte, carte = false, libelleCarte } = Astro.props;
+---
+{gpsDejaConnu ? (
+  <p class="q-note-ok" data-i18n
+    data-en="Position already recorded ✓. Share it again only to correct it."
+    data-ar="تم تسجيل موقعكم بالفعل ✓. أعيدوا مشاركته فقط لتصحيحه.">
+    Position déjà enregistrée ✓. Repartagez-la seulement pour la corriger.
+  </p>
+) : !carte && (
+  <p class="q-why" data-i18n data-en={texte.en} data-ar={texte.ar}>{texte.fr}</p>
+)}
+<button type="button" id="q-gps-btn" class:list={[carte ? 'q-carte' : 'q-bouton']} aria-pressed="false">
+  {carte && <span class="q-pic"><Picto nom="epingle" /></span>}
+  <span class="q-t">
+    {!gpsDejaConnu && carte && libelleCarte ? (
+      <span class="q-t1" data-i18n data-en={libelleCarte.en} data-ar={libelleCarte.ar}>{libelleCarte.fr}</span>
+    ) : (
+    <span class="q-t1" data-i18n
+      data-en={gpsDejaConnu ? 'Update my position' : carte ? "I'm at home: share my position" : 'Share my position'}
+      data-ar={gpsDejaConnu ? 'تحديث موقعي' : carte ? 'أنا في المنزل: مشاركة موقعي' : 'مشاركة موقعي'}>
+      {gpsDejaConnu ? 'Mettre à jour ma position' : carte ? 'Je suis à la maison : partager ma position' : 'Partager ma position'}
+    </span>
+    )}
+  </span>
+  {carte && <span class="q-tick"><Picto nom="coche" /></span>}
+</button>
+<p id="q-gps-preview" class="q-note-ok hidden" aria-live="polite"></p>
+<p id="q-gps-error" class="q-why hidden" aria-live="polite"></p>
+<input type="hidden" id="q-gps-lat" value={prefillStr('gps_lat')} />
+<input type="hidden" id="q-gps-lng" value={prefillStr('gps_lng')} />
