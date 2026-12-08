@@ -10,7 +10,7 @@ import { buildQuestionnairePostBody } from '../src/lib/questionnaire';
 import { CHAMPS_POMPAGE_CQST } from '../src/lib/questionnaireChamps';
 import { type EcranParcours, champsEnvoyes, compteEtape, ecranVisible, indexReprise, restreindre } from '../src/lib/questionnaireParcours';
 import {
-  ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole,
+  CV_EN_KW, ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole, puissanceEnKw,
 } from '../src/lib/questionnaireParcoursAgricole';
 import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, texteEcranAgricole } from '../src/lib/questionnaireTextesAgricole';
 
@@ -57,7 +57,7 @@ describe('parcours agricole — reconnaissance et écrans servis', () => {
   it('ordre : accueil, ce que l’agriculteur sait, le technique, position, photos, récapitulatif', () => {
     expect(parcours.map((e) => e.id)).toEqual([
       'accueil', 'agri_culture', 'agri_methode', 'agri_mois', 'agri_jours', 'agri_alim', 'agri_heures', 'agri_butane',
-      'agri_carburant', 'agri_electricite', 'agri_mode', 'agri_plaque', 'agri_source', 'agri_compteur_eau', 'agri_besoin',
+      'agri_carburant', 'agri_electricite', 'agri_mode', 'agri_plaque', 'agri_plaque_tension', 'agri_source', 'agri_compteur_eau', 'agri_besoin',
       'agri_niveau', 'agri_profondeur', 'agri_debit_forage', 'agri_debit_pompe', 'agri_hmt', 'agri_position', 'agri_photos', 'recap',
     ]);
   });
@@ -131,6 +131,38 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     expect(visibles('diesel', '')).not.toContain('agri_plaque');
     expect(visibles('aucune', 'existante')).not.toContain('agri_plaque');
   });
+  it('T1B-4 — tension et phases : seulement sur la plaque d’une pompe électrique gardée (un moteur diesel ou butane n’en a pas)', () => {
+    expect(visibles('electrique', 'existante')).toContain('agri_plaque_tension');
+    for (const alim of ['diesel', 'butane', 'aucune', '']) expect(visibles(alim, 'existante'), alim).not.toContain('agri_plaque_tension');
+    expect(visibles('electrique', 'neuve')).not.toContain('agri_plaque_tension');
+    expect(visibles('electrique', '')).not.toContain('agri_plaque_tension');
+    // La puissance, elle, est demandée pour toute pompe gardée.
+    expect(visibles('diesel', 'existante')).toContain('agri_plaque');
+  });
+  it('T1B-4 — la plaque porte une carte « Je ne sais pas » à côté de la puissance, en kW ou en CV', () => {
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    const plaque = astro.slice(astro.indexOf("e.id === 'agri_plaque' &&"), astro.indexOf("e.id === 'agri_plaque_tension' &&"));
+    expect(plaque).toContain('<CarteNeSaisPas pour="q-pompe-puissance-kw" />');
+    expect(plaque).toContain('data-unite="kw"');
+    expect(plaque).toContain('data-unite="cv"');
+    // La page (page.ts, inchangée) lit toujours #q-pompe-kw : un champ caché, en kW.
+    expect(plaque).toContain('<input type="hidden" id="q-pompe-kw"');
+  });
+  it('T1B-4 — la puissance tapée en CV part en kW (1 CV = 0,7355 kW, 2 décimales) ; en kW elle part telle que tapée', () => {
+    expect(CV_EN_KW).toBe(0.7355);
+    expect(puissanceEnKw('10', 'cv')).toBe('7.36');
+    expect(puissanceEnKw('7,5', 'cv')).toBe('5.52');
+    expect(puissanceEnKw('1', 'cv')).toBe('0.74');
+    expect(puissanceEnKw('5,5', 'kw')).toBe('5.5');
+    expect(puissanceEnKw('٧٫٥'.replace('٫', ','), 'cv')).toBe('5.52');
+    expect(puissanceEnKw('', 'cv')).toBe('');
+    expect(puissanceEnKw('abc', 'kw')).toBe('');
+    // Ce que buildSectionReponses envoie : un nombre en kW dans la colonne inchangée.
+    const e = ecran('agri_plaque');
+    const part = e.parts.find((p) => p.section === 'pompage')!;
+    const raw = restreindre({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', pompe_actuelle_kw: puissanceEnKw('10', 'cv') }, champsEnvoyes(e, part));
+    expect(buildQuestionnairePostBody('pompage', raw).reponses).toEqual({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', pompe_actuelle_kw: 7.36 });
+  });
   it('alimentation pas encore connue : les écrans de la pompe restent proposés (comme avant)', () => {
     expect(visibles('')).toEqual(expect.arrayContaining(['agri_heures', 'agri_butane', 'agri_carburant', 'agri_mode', 'agri_debit_pompe']));
     expect(visibles('')).not.toContain('agri_electricite');
@@ -167,9 +199,13 @@ describe('parcours agricole — corps POST de chaque écran', () => {
   });
   it('plaque : envoyée avec le mode « existante » qui la justifie ; jamais pour une pompe neuve', () => {
     expect(reponsesEcran('agri_plaque', 'diesel', 'existante')).toEqual({
-      pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', pompe_actuelle_kw: 5.5, pompe_actuelle_tension_v: 380, pompe_actuelle_phases: 'tri',
+      pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', pompe_actuelle_kw: 5.5,
+    });
+    expect(reponsesEcran('agri_plaque_tension', 'electrique', 'existante')).toEqual({
+      pompe_alim_actuelle: 'electrique', mode_pompe: 'existante', pompe_actuelle_tension_v: 380, pompe_actuelle_phases: 'tri',
     });
     expect(reponsesEcran('agri_plaque', 'diesel', 'neuve')).toEqual({ pompe_alim_actuelle: 'diesel', mode_pompe: 'neuve' });
+    expect(reponsesEcran('agri_plaque_tension', 'electrique', 'neuve')).toEqual({ pompe_alim_actuelle: 'electrique', mode_pompe: 'neuve' });
   });
   it('aucune valeur par défaut : un écran sans réponse n’envoie rien', () => {
     for (const d of ECRANS_AGRICOLES) {
@@ -216,7 +252,7 @@ describe('parcours agricole — parité contrat ↔ écrans ↔ contrôles', () 
         expect(idsSaisies.includes(cle) || agri.includes(`id="${cle}"`), `${col} → #${cle}`).toBe(true);
       } else if (lecteur === 'choixSegment') {
         expect(agri).toContain('data-seg={cle}');
-        expect(ECRANS_AGRICOLES.find((d) => d.id === 'agri_plaque')!.champs).toContain(cle);
+        expect(ECRANS_AGRICOLES.find((d) => d.id === 'agri_plaque_tension')!.champs).toContain(cle);
       } else {
         expect(cle in OPTIONS_AGRICOLES || agri.includes(`data-champ="${cle}"`), `${col} → [data-champ=${cle}]`).toBe(true);
       }

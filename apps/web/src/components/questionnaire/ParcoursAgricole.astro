@@ -133,7 +133,7 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
     )}
 
     {e.id === 'agri_plaque' && (
-      <>
+      <div class="q-photo-cartes">
         {sert(e, 'photo_pompe') && (
           <label class="q-carte q-photo" for="q-photo_pompe-input" data-photo="photo_pompe">
             <span class="q-pic"><Picto nom="photo" /></span>
@@ -146,10 +146,23 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
         )}
         {sert(e, 'pompage', 'pompe_actuelle_kw') && (
           <>
-            <p class="q-lab" data-i18n data-en={LIB.puissance.en} data-ar={LIB.puissance.ar}>{LIB.puissance.fr}</p>
-            <SaisieMontant id="q-pompe-kw" libelle={LIB.puissance} unite={LIB.kw} valeur={numero('pompe_actuelle_kw')} exemple="5,5" petit />
+            {/* T1B-4 — kW OU CV : le client tape dans l'unité de sa plaque, la colonne reste en kW (hidden #q-pompe-kw,
+                lu par page.ts, rempli par le script ci-dessous : 1 CV = 0,7355 kW). */}
+            <div class="q-unites" role="group" aria-label={LIB.puissance.fr} data-unites-puissance>
+              <button type="button" aria-pressed="true" data-unite="kw" data-i18n data-en={LIB.kw.en} data-ar={LIB.kw.ar}>{LIB.kw.fr}</button>
+              <button type="button" aria-pressed="false" data-unite="cv" data-i18n data-en={LIB.cv.en} data-ar={LIB.cv.ar}>{LIB.cv.fr}</button>
+            </div>
+            <div data-puissance="kw"><SaisieMontant id="q-pompe-puissance-kw" libelle={LIB.puissance} unite={LIB.kw} valeur={numero('pompe_actuelle_kw')} exemple="5,5" /></div>
+            <div data-puissance="cv" class="hidden"><SaisieMontant id="q-pompe-puissance-cv" libelle={LIB.puissance} unite={LIB.cv} exemple="7,5" /></div>
+            <input type="hidden" id="q-pompe-kw" value={numero('pompe_actuelle_kw')} />
+            <CarteNeSaisPas pour="q-pompe-puissance-kw" />
           </>
         )}
+      </div>
+    )}
+
+    {e.id === 'agri_plaque_tension' && (
+      <>
         {([['pompe_actuelle_tension_v', LIB.tension], ['pompe_actuelle_phases', LIB.phases]] as const).filter(([cle]) => sert(e, 'pompage', cle)).map(([cle, lib]) => (
           <>
             <p class="q-lab" id={`q-lab-${cle}`} data-i18n data-en={lib.en} data-ar={lib.ar}>{lib.fr}</p>
@@ -193,9 +206,53 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
   /* Sans piste bornée, la largeur naturelle de la saisie (44 px × 20 car.) élargissait la grille
      au-delà de l'écran : la zone défilait de côté après « Je ne sais pas » (mesuré : 576 px pour 390). */
   .q-agri .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+  /* Choix de l'unité de la plaque (kW / CV) : même aspect que le contrôle segmenté, hors `.q-seg` pour ne pas
+     entrer dans le récapitulatif (il lit la saisie avec son unité, pas le bouton). */
+  .q-agri .q-unites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--q-card); border-radius: 14px; }
+  .q-agri .q-unites button { min-height: 48px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 600; font-size: 16px; color: var(--q-ink-soft); cursor: pointer; }
+  .q-agri .q-unites button[aria-pressed='true'] { background: rgb(255 255 255 / 0.12); color: var(--q-ink); }
 </style>
 
 <script>
+  import { CV_EN_KW, puissanceEnKw } from '../../lib/questionnaireParcoursAgricole';
+  import { lireMontant } from '../../lib/questionnaireParcours';
+
+  // T1B-4 — puissance de la plaque en kW OU en CV : la colonne part TOUJOURS en kW. Le client tape dans l'unité
+  // de sa plaque ; le champ caché #q-pompe-kw (lu par page.ts) reçoit la valeur convertie. Changer d'unité
+  // reconvertit le nombre déjà tapé ; « Je ne sais pas » vide les deux saisies et le champ caché.
+  (() => {
+    const unites = document.querySelector<HTMLElement>('[data-unites-puissance]');
+    const kwEl = document.getElementById('q-pompe-puissance-kw') as HTMLInputElement | null;
+    const cvEl = document.getElementById('q-pompe-puissance-cv') as HTMLInputElement | null;
+    const cache = document.getElementById('q-pompe-kw') as HTMLInputElement | null;
+    if (!unites || !kwEl || !cvEl || !cache) return;
+    const nsp = document.querySelector<HTMLElement>('[data-nsp-pour="q-pompe-puissance-kw"]');
+    const unite = (): 'kw' | 'cv' => (unites.querySelector('[aria-pressed="true"]') as HTMLElement | null)?.dataset.unite === 'cv' ? 'cv' : 'kw';
+    const saisie = () => (unite() === 'cv' ? cvEl : kwEl);
+    const sync = () => { cache.value = puissanceEnKw(saisie().value, unite()); };
+    const afficher = (n: number) => {
+      const t = String(Math.round(n * 100) / 100);
+      return document.documentElement.lang === 'en' ? t : t.replace('.', ',');
+    };
+    [kwEl, cvEl].forEach((el) => el.addEventListener('input', () => { nsp?.setAttribute('aria-pressed', 'false'); sync(); }));
+    unites.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+      unites.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelector('[data-puissance="kw"]')?.classList.toggle('hidden', unite() !== 'kw');
+      document.querySelector('[data-puissance="cv"]')?.classList.toggle('hidden', unite() !== 'cv');
+      const kw = lireMontant(cache.value);
+      saisie().value = kw == null ? '' : afficher(unite() === 'cv' ? kw / CV_EN_KW : kw);
+      sync();
+      unites.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
+    // Après le gestionnaire commun de « Je ne sais pas » (controles.ts), qui ne vide que la saisie en kW.
+    nsp?.addEventListener('click', () => setTimeout(() => {
+      if (nsp.getAttribute('aria-pressed') !== 'true') return;
+      kwEl.value = '';
+      cvEl.value = '';
+      cache.value = '';
+    }, 0));
+  })();
+
   // « Toute l'année » : touche les 12 mois d'un coup (ou les retire tous) ; reste juste quand
   // le client touche un mois à la main. Un événement `change` marque l'écran « touché » (page.ts).
   document.querySelectorAll<HTMLButtonElement>('[data-tout]').forEach((b) => {

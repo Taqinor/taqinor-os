@@ -14,7 +14,7 @@
  * n'apparaît que pour « je garde ma pompe » ; les dépenses suivent l'alimentation déclarée.
  * Aucune valeur par défaut n'est jamais posée pour une colonne de pompage.
  */
-import type { EcranParcours, PartEcran } from './questionnaireParcours';
+import { type EcranParcours, type PartEcran, lireMontant } from './questionnaireParcours';
 import { type QuestionnaireSectionId, champDemande, isPhotoSection } from './questionnaire';
 import { CHAMPS_POMPAGE_CQST } from './questionnaireChamps';
 
@@ -37,6 +37,8 @@ type Condition = { quand: Readonly<Record<string, readonly string[]>>; avec: rea
 const ACTUELLE: Condition = { quand: { [ALIM]: AVEC_POMPE }, avec: [ALIM] };
 const PLAQUE: Condition = { quand: { [ALIM]: AVEC_POMPE, [MODE]: ['existante'] }, avec: [ALIM, MODE] };
 const ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'] }, avec: [ALIM] };
+// T1B-4 — tension et phases n'existent que sur la plaque d'une pompe ÉLECTRIQUE gardée (jamais un moteur diesel).
+const PLAQUE_ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'], [MODE]: ['existante'] }, avec: [ALIM, MODE] };
 // Carburant : posé pour le butane et le gasoil (ou une alimentation pas encore connue, comme avant).
 const BUTANE: Condition = { quand: { [ALIM]: ['', 'butane'] }, avec: [ALIM] };
 const CARBURANT: Condition = { quand: { [ALIM]: ['', 'butane', 'diesel'] }, avec: [ALIM] };
@@ -78,7 +80,8 @@ export const ECRANS_AGRICOLES: readonly DefEcranAgricole[] = [
   def('agri_electricite', ['depense_electricite_pompe_mad_mois']),
   // Son projet : pompe neuve ou gardée (et alors sa plaque).
   def('agri_mode', [MODE]),
-  def('agri_plaque', ['pompe_actuelle_kw', 'pompe_actuelle_tension_v', 'pompe_actuelle_phases'], { photo: 'photo_pompe' }),
+  def('agri_plaque', ['pompe_actuelle_kw'], { photo: 'photo_pompe' }),
+  def('agri_plaque_tension', ['pompe_actuelle_tension_v', 'pompe_actuelle_phases'], { condition: PLAQUE_ELECTRIQUE }),
   // Le technique : son eau, son forage, les profondeurs et les débits.
   def('agri_source', ['source_eau']),
   def('agri_compteur_eau', ['compteur_eau']),
@@ -138,4 +141,18 @@ export function etatAgricole(valeur: (cle: string) => unknown): string[] {
     const v = valeur(cle);
     return `${cle}=${typeof v === 'string' ? v : ''}`;
   });
+}
+
+/** 1 CV (cheval-vapeur métrique) = 0,7355 kW : la colonne `pompe_actuelle_kw` reste en kW (T1B-4). */
+export const CV_EN_KW = 0.7355;
+
+/**
+ * Puissance de la plaque tapée en kW ou en CV → ce qui part au serveur, TOUJOURS en kW (chaîne, 2 décimales
+ * au plus, la colonne en a 2). Rien de lisible → '' (rien n'est envoyé). Même lecture que la page : espaces,
+ * virgule décimale et chiffres arabes acceptés, jamais refusés ni corrigés à l'écran.
+ */
+export function puissanceEnKw(saisie: unknown, unite: 'kw' | 'cv'): string {
+  const n = lireMontant(saisie);
+  if (n == null) return '';
+  return String(unite === 'cv' ? Math.round(n * CV_EN_KW * 100) / 100 : n);
 }

@@ -56,9 +56,12 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L('On installe une pompe neuve, ou on garde votre pompe ?', 'Do we fit a new pump, or keep yours?', 'هل نركب مضخة جديدة أم نحتفظ بمضختكم؟'),
     L('Une pompe gardée doit pouvoir marcher au solaire : on le vérifiera avec vous.', 'A kept pump must be able to run on solar: we will check it with you.', 'المضخة التي نحتفظ بها يجب أن تشتغل بالطاقة الشمسية: سنتحقق من ذلك معكم.')),
   agri_plaque: T(L('Votre pompe', 'Your pump', 'مضختكم'),
-    L("Qu'est-ce qui est écrit sur la plaque de la pompe ?", "What is written on the pump's plate?", 'ماذا مكتوب على لوحة المضخة؟'),
+    L('Quelle puissance est écrite sur la plaque de la pompe ?', 'What power is written on the pump plate?', 'ما القدرة المكتوبة على لوحة المضخة؟'),
     // Sans carte photo sur l'écran (section `photo_pompe` non servie, RA-1), la phrase ne promet pas de photo.
-    L('Recopiez ce que vous voyez écrit sur la plaque.', 'Copy what you see written on the plate.', 'انقلوا ما ترونه مكتوباً على اللوحة.')),
+    L('Recopiez la puissance écrite sur la plaque, en kW ou en CV.', 'Copy the power written on the plate, in kW or in hp.', 'انقلوا القدرة المكتوبة على اللوحة، بالكيلوواط أو بالحصان.')),
+  agri_plaque_tension: T(L('Votre pompe', 'Your pump', 'مضختكم'),
+    L('Quelle tension et quelles phases sont écrites sur la plaque ?', 'What voltage and phases are written on the plate?', 'ما الجهد وما الأطوار المكتوبة على اللوحة؟'),
+    L('Elles servent à choisir le variateur qui fera marcher votre pompe au solaire.', 'They are used to choose the drive that will run your pump on solar.', 'تُستعمل لاختيار المحوّل الذي سيشغّل مضختكم بالطاقة الشمسية.')),
   agri_source: T(S.eau,
     L("D'où vient l'eau ?", 'Where does the water come from?', 'من أين يأتي الماء؟'),
     L("Un forage, un puits ou une rivière ne se pompent pas de la même façon.", 'A borehole, a well or a river are not pumped the same way.', 'الثقب والبئر والواد لا يُضخ منها بنفس الطريقة.')),
@@ -92,7 +95,7 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
 };
 
 /** Phrase « à quoi ça sert » de la plaque quand la carte « envoyer une photo » est bien sur l'écran (RA-1). */
-const POURQUOI_PLAQUE_PHOTO = L('Le plus simple : une photo de la plaque. Sinon, recopiez ce que vous voyez.', 'Easiest: a photo of the plate. Otherwise, copy what you see.', 'الأسهل: صورة للوحة. وإلا فانقلوا ما ترونه.');
+const POURQUOI_PLAQUE_PHOTO = L('Le plus simple : une photo de la plaque. Sinon, recopiez la puissance, en kW ou en CV.', 'Easiest: a photo of the plate. Otherwise, copy the power, in kW or in hp.', 'الأسهل: صورة للوحة. وإلا فانقلوا القدرة، بالكيلوواط أو بالحصان.');
 
 /**
  * Texte d'un écran selon ce que le serveur sert (RA-1) : la plaque ne promet « une photo » que si la
@@ -116,7 +119,8 @@ export const RECAP_AGRICOLE: Record<string, L3> = {
   agri_carburant: L('Carburant', 'Fuel', 'الوقود'),
   agri_electricite: L('Électricité de la pompe', 'Pump electricity', 'كهرباء المضخة'),
   agri_mode: L('Pompe du projet', 'Project pump', 'مضخة المشروع'),
-  agri_plaque: L('Plaque de la pompe', 'Pump plate', 'لوحة المضخة'),
+  agri_plaque: L('Puissance de la pompe', 'Pump power', 'قدرة المضخة'),
+  agri_plaque_tension: L('Tension et phases', 'Voltage and phases', 'الجهد والأطوار'),
   agri_source: L("Source d'eau", 'Water source', 'مصدر الماء'),
   agri_compteur_eau: L("Compteur d'eau", 'Water meter', 'عداد الماء'),
   agri_besoin: L('Besoin par jour', 'Need per day', 'الحاجة في اليوم'),
@@ -194,6 +198,7 @@ export const LIBELLES_AGRICOLES = {
   photoPlaqueSous: L('au lieu de recopier', 'instead of copying it', 'بدل نقلها'),
   puissance: L('Puissance', 'Power', 'القدرة'),
   kw: L('kW', 'kW', 'ك.و'),
+  cv: L('CV', 'hp', 'حصان'),
   tension: L('Tension', 'Voltage', 'الجهد'),
   phases: L('Phases', 'Phases', 'الأطوار'),
   gps: L('Je suis sur mon terrain : partager ma position', "I'm on my land: share my position", 'أنا في أرضي: مشاركة موقعي'),
