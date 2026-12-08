@@ -40,7 +40,9 @@
   .q-pro .q-pro-plage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .q-pro .q-pro-plage .q-champ { margin-top: 0; }
   .q-pro .q-pro-saisie { position: relative; display: flex; align-items: center; }
-  .q-pro .q-pro-avec-unite input { padding-inline-end: 52px; }
+  /* Le nombre est saisi en ltr : marges physiques, sinon l'unité recouvre le chiffre en arabe. */
+  .q-pro .q-pro-avec-unite input { padding-right: 52px; }
+  [dir='rtl'] .q-pro .q-pro-avec-unite input { padding-right: 16px; padding-left: 52px; text-align: right; }
   .q-pro .q-pro-saisie .q-unite { position: absolute; inset-inline-end: 16px; pointer-events: none; }
   .q-pro .q-champ:first-of-type { margin-top: 0; }
   .q-pro .q-pro-passer { display: flex; margin-inline: auto; margin-top: 20px; }

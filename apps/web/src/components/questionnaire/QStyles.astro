@@ -66,6 +66,8 @@
   .q-s { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; line-height: 1.35; color: var(--q-ink-faint); }
   .q-tick { margin-inline-start: auto; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--q-line); display: grid; place-items: center; color: transparent; transition: all 0.2s; }
   .q-tick .q-svg { width: 14px; height: 14px; stroke-width: 2.6; }
+  /* global.css retourne les icônes des boutons en arabe : la coche et les pictos des cartes (?, soleil…) ne s'inversent pas. */
+  [dir='rtl'] button.q-carte :is(.q-tick, .q-pic) svg.q-svg[aria-hidden] { transform: none; }
   .q-carte[aria-pressed='true'] .q-tick, .q-carte[data-ok='oui'] .q-tick { background: var(--q-accent); border-color: var(--q-accent); color: var(--q-accent-ink); }
   .q-cartes-grille .q-carte { flex-direction: column; align-items: flex-start; min-height: 124px; gap: 12px; }
   .q-cartes-grille .q-tick { position: absolute; top: 14px; inset-inline-end: 14px; }

@@ -11,7 +11,7 @@
 import { REPONSES_CATEGORIE_HEURES, REPONSES_CATEGORIE_QUESTIONS, type QuestionnaireLang } from '../../lib/questionnaire';
 import { lireMontant } from '../../lib/questionnaireParcours';
 import { conditionsPro, conditionsProPrefill, relevePrefill, reponsesCategoriePrefill, lireIdCategorie } from '../../lib/questionnaireParcoursPro';
-import { CHERCHER_ACTIVITE } from '../../lib/questionnaireTextesPro';
+import { CHERCHER_ACTIVITE, UNITES } from '../../lib/questionnaireTextesPro';
 import { choixCarte, choixMultiples } from './controles';
 
 const $ = (id: string) => document.getElementById(id) as HTMLInputElement | null;
@@ -137,7 +137,8 @@ export interface OptionsPro {
 const RESUME_MOIS: Record<QuestionnaireLang, (n: number) => string> = {
   fr: (n) => `${n} mois`,
   en: (n) => `${n} month${n > 1 ? 's' : ''}`,
-  ar: (n) => `${n} أشهر`,
+  // Accord arabe : 1 شهر واحد · 2 شهران · 3 à 10 أشهر · 11 et plus شهراً.
+  ar: (n) => (n === 1 ? 'شهر واحد' : n === 2 ? 'شهران' : n <= 10 ? `${n} أشهر` : `${n} شهراً`),
 };
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -214,7 +215,7 @@ export function brancherPro(o: OptionsPro): { maj: () => void; resume: (id: stri
         return avecRegistres > 0 ? RESUME_MOIS[l](avecRegistres) : '';
       }
       const total = lignes.reduce((t, x) => t + Number(x.kwh), 0);
-      return `${mois} · ${new Intl.NumberFormat(l === 'ar' ? 'ar-MA' : l === 'en' ? 'en-GB' : 'fr-FR').format(Math.round(total))} kWh`;
+      return `${mois} · ${new Intl.NumberFormat(l === 'ar' ? 'ar-MA' : l === 'en' ? 'en-GB' : 'fr-FR').format(Math.round(total))} ${UNITES.kwh[l] ?? UNITES.kwh.fr}`;
     },
     maj() {
       // Registres MT : une ligne par mois qui porte des kWh.
