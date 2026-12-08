@@ -25,6 +25,7 @@ import {
   libelleCompte,
   limiterVu,
   lireMontant,
+  montantsFacture,
   restreindre,
 } from '../src/lib/questionnaireParcours';
 import { OPTIONS, RECAP, TEXTES } from '../src/lib/questionnaireTextes';
@@ -209,6 +210,23 @@ describe('saisie des montants (jamais type=number, jamais corrigée sous les yeu
     expect(factureMensuelle(850, 1)).toBe(850);
     expect(factureMensuelle(850, 3)).toBe(850);
     expect(factureMensuelle(null, 2)).toBeNull();
+  });
+  // R0-5 : le montant était divisé par deux, pas les kWh tapés à côté (même facture de 2 mois).
+  it('montantsFacture : facture de 2 mois ⇒ montant ET kWh ramenés au mois, dans le corps POST', () => {
+    const deux = montantsFacture('1 700', '640', 2);
+    expect(deux).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(buildQuestionnairePostBody('energie', deux).reponses).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(montantsFacture('850', '320', 1)).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(montantsFacture('1700', '', 2)).toEqual({ facture_hiver: 850 });
+    expect(montantsFacture('', '641', 2)).toEqual({ conso_mensuelle_kwh: 320.5 });
+    expect(montantsFacture('abc', '', 2)).toEqual({});
+  });
+  it('la page lit les deux champs par montantsFacture, et l’étiquette dit « kWh de cette facture »', () => {
+    const page = readFileSync(fileURLToPath(new URL('../src/scripts/questionnaire/page.ts', import.meta.url)), 'utf-8');
+    expect(page).toContain("...montantsFacture(fieldVal('q-facture-hiver'), fieldVal('q-conso-kwh')");
+    expect(page).not.toContain("conso_mensuelle_kwh: montant('q-conso-kwh')");
+    const res = readFileSync(fileURLToPath(new URL('../src/components/questionnaire/ParcoursResidentiel.astro', import.meta.url)), 'utf-8');
+    expect(res).toContain("L('kWh de cette facture'");
   });
 });
 

@@ -36,6 +36,7 @@ import {
   libelleCompte,
   limiterVu,
   lireMontant,
+  montantsFacture,
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
@@ -589,8 +590,7 @@ function boot(init: QInit) {
         return { gps_lat: numOrUndef('q-gps-lat'), gps_lng: numOrUndef('q-gps-lng') };
       case 'energie':
         return {
-          facture_hiver: montantMensuel('q-facture-hiver'),
-          conso_mensuelle_kwh: montant('q-conso-kwh'),
+          ...montantsFacture(fieldVal('q-facture-hiver'), fieldVal('q-conso-kwh'), Number(choixSegment('periode')) || 1),
           ete_differente: eteDifferente(),
           facture_ete: montantMensuel('q-facture-ete'),
           raccordement: choixCarte('raccordement') || undefined,

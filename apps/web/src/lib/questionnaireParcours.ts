@@ -248,6 +248,20 @@ export function factureMensuelle(montant: number | null, mois: number): number |
   return Math.round((montant / m) * 100) / 100;
 }
 
+/**
+ * Écran « facture » : le montant ET les kWh tapés pour la MÊME facture. Une facture de 2 mois
+ * part ramenée au mois pour les deux (R0-5 : seul le montant l'était). Un champ illisible ou
+ * vide est absent du résultat (le serveur n'écrase jamais par du vide).
+ */
+export function montantsFacture(montant: unknown, kwh: unknown, mois: number): { facture_hiver?: number; conso_mensuelle_kwh?: number } {
+  const out: { facture_hiver?: number; conso_mensuelle_kwh?: number } = {};
+  const dh = factureMensuelle(lireMontant(montant), mois);
+  const kw = factureMensuelle(lireMontant(kwh), mois);
+  if (dh != null) out.facture_hiver = dh;
+  if (kw != null) out.conso_mensuelle_kwh = kw;
+  return out;
+}
+
 const vide = (v: unknown): boolean =>
   v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 

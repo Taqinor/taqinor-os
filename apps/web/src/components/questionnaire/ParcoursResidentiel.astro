@@ -101,7 +101,7 @@ const KM = L('km', 'km', 'كم');
         {demande('energie', 'conso_mensuelle_kwh') && sert(e, 'energie', 'conso_mensuelle_kwh') && (
           <details class="q-details" open={prefillStr('conso_mensuelle_kwh') !== ''}>
             <summary class="q-lien" data-i18n data-en={COQUE.kwhLien.en} data-ar={COQUE.kwhLien.ar}>{COQUE.kwhLien.fr}</summary>
-            <SaisieMontant id="q-conso-kwh" libelle={L('Consommation du mois en kWh', "The month's consumption in kWh", 'استهلاك الشهر بالكيلوواط ساعة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
+            <SaisieMontant id="q-conso-kwh" libelle={L('kWh de cette facture', 'kWh on this bill', 'ك.و.س في هذه الفاتورة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
           </details>
         )}
         {sert(e, 'photo_facture') && <div><ChampPhoto id="photo_facture" texte={PHOTO_TEXTES.photo_facture} forme="lien" /></div>}
