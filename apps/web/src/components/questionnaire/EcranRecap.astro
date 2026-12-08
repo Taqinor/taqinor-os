@@ -1,0 +1,17 @@
+---
+/**
+ * L5 questionnaire — corps du récapitulatif commun au particulier et au pro : les lignes
+ * (remplies par la page) puis l'e-mail si le serveur le demande.
+ */
+import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import ChampsContact from './ChampsContact.astro';
+
+interface Props {
+  prefillStr: (cle: string) => string;
+  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
+  gpsDejaConnu: boolean;
+}
+const { prefillStr, demande, gpsDejaConnu } = Astro.props;
+---
+<div id="q-recap" class="q-recap"></div>
+<ChampsContact demande={demande} prefillStr={prefillStr} champs={['email']} gpsDejaConnu={gpsDejaConnu} />

@@ -79,7 +79,7 @@ http.createServer((req, res) => {
       try { body = JSON.parse(b); } catch { body = { raw: b.slice(0, 500) }; }
       if (body && body.photo) body.photo = String(body.photo).slice(0, 40) + '...';
       fs.appendFileSync(path.join(HERE, 'posts.jsonl'), JSON.stringify({ token: tok, body }) + '\n');
-      send(res, 200, { ok: true, enregistrees: body && body.section ? [body.section] : [], devis_possible: false });
+      send(res, 200, { ok: true, enregistrees: body && body.reponses && typeof body.reponses === "object" ? Object.keys(body.reponses) : (body && body.section ? ["photo"] : []), devis_possible: false });
     });
     return;
   }

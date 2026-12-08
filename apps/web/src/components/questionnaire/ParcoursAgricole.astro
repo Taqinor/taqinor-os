@@ -9,8 +9,7 @@
  * (SaisieMontant), la page ne refuse ni ne corrige un nombre tapé. Aucun volume journalier calculé.
  */
 import type { ComponentProps } from 'astro/types';
-import type { EcranParcours } from '../../lib/questionnaireParcours';
-import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { ecranSert as sert } from '../../lib/questionnaireParcours';
 import { MOIS_IRRIGATION_VALUES } from '../../lib/questionnaire';
 import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
 import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
@@ -22,7 +21,7 @@ import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
 import SaisieMontant from './SaisieMontant.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
-import ChampsContact from './ChampsContact.astro';
+import EcranRecap from './EcranRecap.astro';
 import ChampPhoto from './ChampPhoto.astro';
 import Picto from './Picto.astro';
 import PositionVille from './PositionVille.astro';
@@ -32,8 +31,6 @@ import type ParcoursResidentiel from './ParcoursResidentiel.astro';
 type Props = Omit<ComponentProps<typeof ParcoursResidentiel>, 'eteRadio'>;
 const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, gpsTexte } = Astro.props;
 
-const sert = (e: EcranParcours, section: QuestionnaireSectionId, champ?: string) =>
-  e.parts.some((p) => p.section === section && (champ === undefined || (p.champs ?? []).includes(champ)));
 /** Valeur pré-remplie gardée seulement si c'est l'une des cartes (jamais une carte inventée). */
 const choisie = (champ: string) => {
   const v = prefillStr(champ);
@@ -180,8 +177,7 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
       </div>
     )}
 
-    {e.genre === 'recap' && <div id="q-recap" class="q-recap"></div>}
-    {e.genre === 'recap' && <ChampsContact demande={demande} prefillStr={prefillStr} champs={['email']} gpsDejaConnu={gpsDejaConnu} />}
+    {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}
   </section>
 ))}
 

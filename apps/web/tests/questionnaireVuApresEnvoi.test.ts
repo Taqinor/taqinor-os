@@ -143,7 +143,8 @@ describe('R0-2 — une réponse que le serveur ignore n’est jamais « enregist
     expect(page).toContain("result.manquantes ? 'non_enregistree' : result.code");
     expect(page).toContain('messageErreurQuestionnaire(code, currentLang)');
     expect(page).toContain('nonEnregistres.add(id)');
-    expect(page).toMatch(/\(gardee && resumeEcran\(k\)\) \|\| COQUE\.recapVide/);
+    // Le résumé du relevé pro (pro?.resume) passe par la même garde que les autres écrans.
+    expect(page).toMatch(/\(gardee && \(pro\?\.resume\(e\.id, currentLang\) \?\? resumeEcran\(k\)\)\) \|\| COQUE\.recapVide/);
     expect(page).toContain("passerEl?.addEventListener('click'");
     expect(readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QPied.astro', import.meta.url)), 'utf-8')).toContain('id="q-passer"');
   });

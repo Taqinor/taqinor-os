@@ -3,6 +3,7 @@
 //   TAG=T1 node capture.mjs                       → res (fr, ar) + pro + agri, Chromium
 //   TAG=T1 WEBKIT=1 node capture.mjs              → + WebKit 390×844 (res, fr et ar)
 //   TOKENS=res LANGS=fr VIEWS_ONLY=mobile ...     → sous-ensemble
+//   TAG=T1-pro TOKENS=pro WEBKIT=1 node capture.mjs → parcours pro (W2-PRO), fr et ar, + WebKit
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,6 +74,10 @@ const measure = () => {
   const pied = root.querySelector('.q-pied');
   const hauteur = (el) => (el && vis(el) ? el.getBoundingClientRect().height : 0);
   const ecran = [...root.querySelectorAll('[data-ecran]')].find(vis);
+  const horsCadre = ecran ? [...ecran.querySelectorAll('*')].filter((el) => vis(el) && !el.closest('.sr-only')).find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.right > window.innerWidth + 1 || r.left < -1;
+  }) : null;
   return {
     ecran: ecran ? ecran.dataset.ecranId || `groupe-${ecran.dataset.ecran}` : (document.querySelector('#q-done:not(.hidden)') ? 'merci' : '?'),
     titres: h1,
@@ -86,7 +91,10 @@ const measure = () => {
     hauteurContenu: Math.round(hauteur(bar) + (scroll ? [...scroll.children].filter(vis).reduce((t, c) => t + c.getBoundingClientRect().height, 0)
       + parseFloat(getComputedStyle(scroll).paddingTop) + parseFloat(getComputedStyle(scroll).paddingBottom) : 0) + hauteur(pied)),
     defile: scroll ? scroll.scrollHeight > scroll.clientHeight + 1 : false,
-    debordeHorizontal: document.documentElement.scrollWidth > window.innerWidth,
+    // Le débordement peut être rogné (overflow:hidden) : on compte aussi tout élément visible qui sort du cadre.
+    debordeHorizontal: document.documentElement.scrollWidth > window.innerWidth
+      || Boolean(horsCadre),
+    debordeEl: horsCadre ? `${horsCadre.tagName}#${horsCadre.id}.${horsCadre.className} « ${(horsCadre.textContent || '').trim().slice(0, 20)} » ${Math.round(horsCadre.getBoundingClientRect().left)}→${Math.round(horsCadre.getBoundingClientRect().right)} parent ${horsCadre.parentElement?.className}`.slice(0, 140) : '',
     texts: [...new Set([...root.querySelectorAll('label, legend, h1, h2, p, button')].filter(vis)
       .map((e) => (e.innerText || '').trim().replace(/\s+/g, ' ')).filter(Boolean))],
   };
@@ -98,9 +106,54 @@ const ecranVisible = (page) => page.evaluate(() => {
   return el ? el.dataset.ecranId || `groupe-${el.dataset.ecran}` : '?';
 });
 
+// Parcours PRO (W2-PRO) : carte choisie par écran (avance seule), saisies, « Passer ».
+const CARTE_PRO = {
+  tension: 'mt', contrat: 'mt_general', phase: 'triphase', 'cat.hotel.piscine': 'oui', 'cat.hotel.blanchisserie': 'oui',
+  'cat.hotel.reception_24h': 'oui', export_ue: 'non', equipes: 'continu', fermeture: 'non', hors_horaires: 'beaucoup',
+  surface: 'toiture', toiture_pro: 'terrasse_beton', orientation: 'sud', tva: 'oui', groupe: 'oui',
+};
+const SAISIES_PRO = {
+  releve: { '#q-releve-kwh-0': '9 800', '#q-releve-kwh-1': '10400', '#q-releve-kwh-2': '11 200' },
+  facture_pro: { '#q-facture-reseau': '14 500' }, kva: { '#q-kva': '250' },
+  'cat.hotel.chambres': { '#q-rc-hotel-chambres': '40' }, 'cat.hotel.occupation_pct': { '#q-rc-hotel-occupation_pct': '65' },
+  'cat.hotel.heures_piscine': { '#q-rc-hotel-heures_piscine': '10' }, secteur: { '#q-secteur': 'Hôtellerie, restauration' },
+  heures: { '#q-heure-debut': '7', '#q-heure-fin': '23' }, pente: { '#q-site-pente': '0' }, societe: { '#q-fonction': 'Directeur' },
+  identifiants: { '#q-ice': '001234567000089', '#q-rc': '12345', '#q-if-fiscal': '5678' },
+  groupe_detail: { '#q-groupe-kva': '100', '#q-groupe-litres': '800', '#q-groupe-depense': '9 000' },
+};
+async function repondrePro(page, id, sel, suivant) {
+  if (CARTE_PRO[id]) { await sel(`.q-carte[data-valeur="${CARTE_PRO[id]}"]`).click(); return true; }
+  if (SAISIES_PRO[id]) {
+    for (const [s, v] of Object.entries(SAISIES_PRO[id])) await page.locator(s).fill(v);
+    await suivant();
+    return true;
+  }
+  switch (id) {
+    case 'releve_mt':
+      for (const [k, v] of [['kwh_pointe', '1 900'], ['kwh_pleines', '5 200'], ['kwh_creuses', '2 700']]) await sel(`[data-mt-mois]:not(.hidden) [data-mt="${k}"]`).first().fill(v);
+      await suivant(); return true;
+    case 'categorie':
+      await page.locator('#q-cat-cherche').fill('hot');
+      await page.waitForTimeout(300);
+      await sel('.q-carte[data-valeur="hotel"]').click(); return true;
+    case 'jours':
+      for (const j of ['1', '2', '3', '4', '5', '6', '7']) await sel(`.q-carte[data-valeur="${j}"]`).click();
+      await suivant(); return true;
+    case 'photos_pro':
+      await page.locator('#q-photo_factures-input').setInputFiles(PHOTO);
+      await page.waitForTimeout(500);
+      await suivant(); return true;
+    case 'contact2': case 'pv_existant':
+      await sel('[data-passer]').click(); return true;
+    default:
+      return false;
+  }
+}
+
 async function repondre(page, id) {
   const sel = (s) => page.locator(`[data-ecran-id="${id}"] ${s}`);
   const suivant = async () => { await page.locator('#q-next').click(); };
+  if (await page.locator('.q-pro').count() && await repondrePro(page, id, sel, suivant)) return;
   if (CARTE[id]) { await sel(`.q-carte[data-valeur="${CARTE[id]}"]`).click(); return; } // avance seule
   if (CARTE_AGRI[id]) { await sel(`.q-carte[data-valeur="${CARTE_AGRI[id]}"]`).click(); return; }
   if (SAISIE_AGRI[id]) { await sel('input').first().fill(SAISIE_AGRI[id]); return suivant(); }
@@ -185,24 +238,33 @@ async function run(browserType, bname, token, vname, lang) {
   // La barre d'outils du serveur de dev Astro n'existe pas en production : masquée sur les captures.
   await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' });
   await page.waitForTimeout(600);
-  for (let i = 1; i <= 30; i++) {
+  for (let i = 1; i <= 50; i++) {
     const nn = String(i).padStart(2, '0');
     const id = await ecranVisible(page);
     await page.screenshot({ path: path.join(OUT, `${cle}-${nn}-${id}.png`), fullPage: false });
     (mesures[cle] ??= []).push({ n: nn, ...(await page.evaluate(measure)) });
     if (id === 'merci' || id === '?') break;
     try { await repondre(page, id); } catch (e) { errors.push(`${cle} écran ${nn} ${id}: ${String(e).slice(0, 200)}`); break; }
-    await page.waitForTimeout(1300);
-    if ((await ecranVisible(page)) === id && id !== 'recap') { errors.push(`${cle} bloqué sur ${id}`); break; }
+    // Pro : ~30 POST par parcours, le proxy en accepte 30 par minute — on ralentit le pas.
+    await page.waitForTimeout(token === 'pro' ? 2100 : 1300);
+    if ((await ecranVisible(page)) === id && id !== 'recap') {
+      // Le proxy limite les POST par minute : un écran resté en place est rejoué une fois, une minute plus tard.
+      await page.waitForTimeout(61_000);
+      await repondre(page, id).catch(() => {});
+      await page.waitForTimeout(2100);
+      if ((await ecranVisible(page)) === id) { errors.push(`${cle} bloqué sur ${id}`); break; }
+    }
   }
   await browser.close();
 }
 
+// Langues et WebKit : les trois parcours (particulier, pro W2-PRO, agricole W2-AGRI).
+const multi = (token) => token.startsWith('res') || token === 'pro' || token === 'agri';
 for (const token of TOKENS) {
-  const langs = token.startsWith('res') || token === 'agri' ? LANGS : ['fr'];
+  const langs = multi(token) ? LANGS : ['fr'];
   for (const lang of langs) {
     for (const v of VUES) if (!ONLY_WEBKIT) await run(pw.chromium, 'chromium', token, v, lang);
-    if ((ONLY_WEBKIT || process.env.WEBKIT === '1') && (token.startsWith('res') || token === 'agri')) {
+    if ((ONLY_WEBKIT || process.env.WEBKIT === '1') && multi(token)) {
       try { await run(pw.webkit, 'webkit', token, 'mobile', lang); } catch (e) { errors.push('webkit failed: ' + String(e).slice(0, 300)); }
     }
   }

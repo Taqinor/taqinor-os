@@ -47,6 +47,7 @@ const P: Record<string, string> = {
   bas: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   retour: '<path d="M15 5l-7 7 7 7"/>',
   eclair: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  loupe: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
 };
 ---
 <svg viewBox="0 0 24 24" class:list={['q-svg', cls]} aria-hidden="true" focusable="false" set:html={P[nom] ?? ''}></svg>

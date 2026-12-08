@@ -1061,9 +1061,11 @@ describe('CQSTW6 — heures de l activité', () => {
     expect(cleanJourMois('juillet')).toBeNull();
   });
   it('la page lit les plages et pose les champs par composant', () => {
+    // L5 (W2-PRO, 08/12/2026) : chaque plage a SON écran (ParcoursPro.astro, `data-rc-plage`),
+    // deux saisies « de » / « à » que pro.ts relit en [[début, fin]].
     const src = lireSourceQuestionnaire();
-    expect(src).toContain('<ChampsHeuresActivite');
-    expect(src).toContain('[data-cat-plage]');
+    expect(src).toContain('data-rc-plage={`${c.cat}.${c.cle}`}');
+    expect(src).toContain('out[q.key] = [[de, a]];');
   });
 });
 

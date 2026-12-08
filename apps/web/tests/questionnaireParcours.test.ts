@@ -13,10 +13,8 @@ import {
   champsEnvoyes,
   compteEtape,
   ecranRepondu,
-  ecransRegroupes,
   ecransResidentiels,
   equipementsCoches,
-  estParcoursResidentiel,
   factureMensuelle,
   indexPrecedent,
   indexReprise,
@@ -105,20 +103,6 @@ describe('parcours du particulier — conception.md § 4', () => {
   });
 });
 
-describe('pro et agricole gardent leurs écrans regroupés', () => {
-  it('estParcoursResidentiel : faux dès qu’une section pro ou agricole est servie', () => {
-    expect(estParcoursResidentiel(RES)).toBe(true);
-    expect(estParcoursResidentiel(['reseau', 'gps', 'contact'])).toBe(false);
-    expect(estParcoursResidentiel(['pompage', 'gps'])).toBe(false);
-    expect(estParcoursResidentiel([])).toBe(false);
-  });
-  it('ecransRegroupes : l’accueil puis un écran par groupe, sections entières (champs absent)', () => {
-    const e = ecransRegroupes([{ id: 'g1', actives: ['reseau'] }, { id: 'g2', actives: ['gps', 'contact'] }]);
-    expect(ids(e)).toEqual(['accueil', 'g1', 'g2']);
-    expect(e[2].parts).toEqual([{ section: 'gps' }, { section: 'contact' }]);
-  });
-});
-
 describe('navigation et « n sur N »', () => {
   const ecrans = ecransResidentiels(RES, CHAMPS);
   const k = (id: string) => ecrans.findIndex((e) => e.id === id);
@@ -176,7 +160,8 @@ describe('chaque écran poste sa section avec ses SEULES colonnes', () => {
   it('une précision envoie aussi son équipement parent (sinon buildSectionReponses l’écarte)', () => {
     const e = ecran('chauffe_eau');
     expect(champsEnvoyes(e, e.parts[0])).toEqual(['equip_chauffe_eau_electrique', 'equip_chauffe_eau_creneau']);
-    const g = ecransRegroupes([{ id: 'g', actives: ['reseau'] }])[1];
+    // Une part sans `champs` (toute la section) n'est pas restreinte.
+    const g = { id: 'g', genre: 'question' as const, parts: [{ section: 'reseau' as const }] };
     expect(champsEnvoyes(g, g.parts[0])).toBeUndefined();
   });
 

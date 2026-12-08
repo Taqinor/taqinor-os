@@ -6,8 +6,7 @@
  * réponse déjà connue sélectionnée. Surface et âge du toit ne sont plus dessinés
  * (décision de Reda du 08/12/2026).
  */
-import { carteToitPourPrefill, type EcranParcours } from '../../lib/questionnaireParcours';
-import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { type PropsParcours, carteToitPourPrefill, ecranSert as sert } from '../../lib/questionnaireParcours';
 import { CRENEAU_CHAUFFE_EAU_VALUES, RACCORDEMENT_VALUES } from '../../lib/questionnaire';
 import { L } from '../../lib/questionnaireChamps';
 import { TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
@@ -17,23 +16,16 @@ import SaisieMontant from './SaisieMontant.astro';
 import Segmente from './Segmente.astro';
 import Compteur from './Compteur.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
-import ChampsContact from './ChampsContact.astro';
 import ChampPhoto from './ChampPhoto.astro';
+import EcranRecap from './EcranRecap.astro';
 import PositionVille from './PositionVille.astro';
 
-interface Props {
-  ecrans: EcranParcours[];
-  prefill: Record<string, unknown>;
-  prefillStr: (cle: string) => string;
-  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
-  gpsDejaConnu: boolean;
+interface Props extends PropsParcours {
   eteRadio: 'oui' | 'non' | '';
   gpsTexte: { fr: string; en: string; ar: string };
 }
 const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, eteRadio, gpsTexte } = Astro.props;
 
-const sert = (e: EcranParcours, section: QuestionnaireSectionId, champ?: string) =>
-  e.parts.some((p) => p.section === section && (champ === undefined || (p.champs ?? []).includes(champ)));
 const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
 // Les cartes parlent le vocabulaire du lead (monophase / triphase / inconnu) : le prefill s'y lit tel quel.
 const raccordementPrefill = (RACCORDEMENT_VALUES as readonly string[]).includes(prefillStr('raccordement')) ? [prefillStr('raccordement')] : [];
@@ -148,11 +140,6 @@ const KM = L('km', 'km', 'كم');
       </div>
     )}
 
-    {e.genre === 'recap' && (
-      <>
-        <div id="q-recap" class="q-recap"></div>
-        <ChampsContact demande={demande} prefillStr={prefillStr} champs={['email']} gpsDejaConnu={gpsDejaConnu} />
-      </>
-    )}
+    {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}
   </section>
 ))}

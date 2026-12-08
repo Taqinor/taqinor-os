@@ -1,0 +1,51 @@
+---
+/**
+ * L5 questionnaire, parcours pro — compléments de style de la coque (QStyles), rangés sous
+ * `.q-pro` : listes compactes (≥ 5 choix, la liste des activités), pastilles (jours, mois),
+ * lignes du relevé mois par mois, tableau des registres MT, lien « Passer ». Mêmes quatre
+ * tailles de texte (13 · 16 · 28 · 44 px), cibles ≥ 44 px, propriétés logiques (arabe).
+ */
+---
+<style is:global>
+  .q-pro .q-pro-compact .q-cartes { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q-pro .q-pro-compact .q-carte { min-height: 56px; padding: 10px 12px; gap: 10px; border-radius: 14px; }
+  .q-pro .q-pro-compact .q-pic { width: 36px; height: 36px; border-radius: 10px; }
+  .q-pro .q-pro-compact .q-tick { width: 20px; height: 20px; }
+  .q-pro .q-pro-compact .q-s { display: none; }
+
+  .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: 1fr; }
+  .q-pro .q-pro-categories .q-carte { min-height: 52px; }
+  .q-pro .q-pro-cherche { position: sticky; top: -28px; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 14px; min-height: 52px; border-radius: 14px; border: 1.5px solid var(--q-line); background: var(--q-surface); color: var(--q-ink-faint); }
+  .q-pro .q-pro-cherche:focus-within { border-color: var(--q-accent); }
+  .q-pro .q-pro-cherche input { flex: 1; min-width: 0; min-height: 48px; border: 0; outline: 0; background: none; color: var(--q-ink); font: inherit; font-size: 16px; }
+  .q-pro .q-pro-cherche input::placeholder { color: var(--q-ink-faint); }
+
+  .q-pro .q-pastilles { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .q-pro .q-pastilles .q-carte { justify-content: center; min-height: 48px; padding: 8px 4px; border-radius: 12px; text-align: center; }
+  .q-pro .q-pastilles .q-t1 { font-size: 16px; }
+  .q-pro .q-pro-sous { margin-top: 16px; }
+
+  .q-pro .q-pro-releve { display: grid; gap: 8px; }
+  .q-pro .q-pro-ligne { display: grid; grid-template-columns: 1fr 9ch auto; align-items: center; gap: 12px; min-height: 56px; padding-block: 4px; border-bottom: 1px solid var(--q-line); }
+  .q-pro .q-pro-ligne label { font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
+  .q-pro .q-pro-ligne input, .q-pro .q-pro-mt input { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 12px; border: 1.5px solid var(--q-line); background: var(--q-card); color: var(--q-ink); font: inherit; font-size: 16px; text-align: end; font-variant-numeric: tabular-nums; outline: 0; }
+  .q-pro .q-pro-ligne input:focus, .q-pro .q-pro-mt input:focus { border-color: var(--q-accent); }
+  .q-pro .q-pro-ligne .q-unite { min-width: 3ch; }
+
+  .q-pro .q-pro-mt { display: grid; gap: 8px; }
+  .q-pro .q-pro-mt-tete, .q-pro .q-pro-mt-ligne { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; align-items: center; gap: 6px; }
+  .q-pro .q-pro-mt-tete span { font-size: 13px; color: var(--q-ink-faint); text-align: center; }
+  .q-pro .q-pro-mt-ligne span { font-size: 13px; font-weight: 600; color: var(--q-ink-soft); }
+
+  .q-pro .q-pro-plage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .q-pro .q-pro-plage .q-champ { margin-top: 0; }
+  .q-pro .q-pro-saisie { position: relative; display: flex; align-items: center; }
+  /* Le nombre est saisi en ltr : marges physiques, sinon l'unité recouvre le chiffre en arabe. */
+  .q-pro .q-pro-avec-unite input { padding-right: 52px; }
+  [dir='rtl'] .q-pro .q-pro-avec-unite input { padding-right: 16px; padding-left: 52px; text-align: right; }
+  .q-pro .q-pro-saisie .q-unite { position: absolute; inset-inline-end: 16px; pointer-events: none; }
+  .q-pro .q-champ:first-of-type { margin-top: 0; }
+  .q-pro .q-pro-passer { display: flex; margin-inline: auto; margin-top: 20px; }
+  /* Une saisie dans une grille ne doit jamais élargir l'écran (la largeur naturelle d'un champ à 44 px dépasse 390 px). */
+  .q-pro .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+</style>
