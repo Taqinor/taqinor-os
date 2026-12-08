@@ -42,7 +42,9 @@
   .q-bar { padding: 18px 20px 0; display: flex; align-items: center; gap: 12px; }
   .q-back { width: 44px; height: 44px; margin-inline-start: -10px; border: 0; background: none; color: var(--q-ink-soft); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
   .q-back[hidden] { display: grid; visibility: hidden; }
-  .q-steps { flex: 1; display: flex; gap: 4px; }
+  .q-steps-col { flex: 1; position: relative; }
+  .q-steps { display: flex; gap: 4px; }
+  .q-count-precision { position: absolute; inset-inline-end: 0; top: calc(100% + 5px); font-size: 12px; line-height: 14px; white-space: nowrap; }
   .q-steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--q-line); transition: background 0.4s var(--ease-cine); }
   .q-steps i.on { background: var(--q-accent); }
   .q-count { margin: 0; min-width: 44px; text-align: end; font-size: 13px; color: var(--q-ink-faint); font-variant-numeric: tabular-nums; }

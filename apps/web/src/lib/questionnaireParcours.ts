@@ -269,15 +269,20 @@ export function comptePrecision(
   return { n: visibles.indexOf(i) + 1, total: visibles.length };
 }
 
-/** « 3 sur 8 » dans la langue du client ; sur un écran de précision « 2 sur 10 · précision 1 sur 4 » (T1A-6). */
+/** « précision 1 sur 4 » dans la langue du client (T1A-6) ; '' hors écran de précision. */
+export function libellePrecision(precision: { n: number; total: number } | null | undefined, lang: QuestionnaireLang): string {
+  if (!precision) return '';
+  return lang === 'en' ? `detail ${precision.n} of ${precision.total}`
+    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
+    : `précision ${precision.n} sur ${precision.total}`;
+}
+
+/** « 3 sur 8 » dans la langue du client ; avec `precision`, « 2 sur 10 · précision 1 sur 4 » (T1A-6). L'en-tête
+ *  affiche la précision SOUS la barre (`libellePrecision`) : à côté, elle réduisait la barre à 138 px. */
 export function libelleCompte(n: number, total: number, lang: QuestionnaireLang, precision?: { n: number; total: number } | null): string {
   if (n <= 0) return '';
   const base = lang === 'en' ? `${n} of ${total}` : lang === 'ar' ? `${n} من ${total}` : `${n} sur ${total}`;
-  if (!precision) return base;
-  const p = lang === 'en' ? `detail ${precision.n} of ${precision.total}`
-    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
-    : `précision ${precision.n} sur ${precision.total}`;
-  return `${base} · ${p}`;
+  return precision ? `${base} · ${libellePrecision(precision, lang)}` : base;
 }
 
 /** Libellé du bouton principal selon l'écran. */

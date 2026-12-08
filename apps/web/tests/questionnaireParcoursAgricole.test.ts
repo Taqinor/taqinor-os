@@ -235,6 +235,24 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     // Rivière mais pompe électrique gardée : la plaque et le compteur gardent l'écran.
     expect(visibles('electrique', 'existante', 'riviere')).toContain('agri_photos');
   });
+  it('restes du tour 1 — culture + surface : le « Je ne sais pas » de la surface ne saute pas la culture, une ligne par question au récapitulatif', () => {
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    const page = read('../src/scripts/questionnaire/page.ts');
+    const controles = read('../src/scripts/questionnaire/controles.ts');
+    // L'écran porte data-multi quand il pose les deux questions : l'avance attend un écran complet.
+    expect(astro).toContain("data-multi={cultureEtSurface(e) ? 'oui' : undefined}");
+    expect(astro).toContain("e.id === 'agri_culture' && sert(e, 'pompage', 'culture') && sert(e, 'pompage', 'surface_irriguee_ha')");
+    expect(controles).toContain('const avance = on && (!ecranMulti || ecranComplet(ecranMulti));');
+    // Une ligne par question : « Culture : Blé », « Surface irriguée : Je ne sais pas » (jamais mêlées).
+    expect(astro).toContain('data-recap-ligne="culture"');
+    expect(astro).toContain('<div class="q-agri-q" data-recap-ligne="surface">');
+    expect(astro).toContain('.q-agri .q-contenu, .q-agri .q-agri-q { display: contents; }');
+    expect(page).toContain("const questions = el?.hasAttribute('data-multi')");
+    // Le libellé suit le parcours : « surface » du pro (« Pose ») ne passe jamais devant celui de l'agriculteur.
+    expect(page).toContain('(init.pro ? recapPro(cle) : RECAP_AGRICOLE[cle])?.[currentLang] ?? cle');
+    expect(RECAP_AGRICOLE.culture.fr).toBe('Culture');
+    expect(RECAP_AGRICOLE.surface).toEqual({ fr: 'Surface irriguée', en: 'Irrigated area', ar: 'المساحة المسقية' });
+  });
   it('RA-4 / T1B-12 — « Je ne sais pas » sur la surface ; « 1 m³ = 1 000 litres » sur les deux écrans de débit', () => {
     const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
     expect(astro).toContain('<CarteNeSaisPas pour="q-surface-irriguee" />');

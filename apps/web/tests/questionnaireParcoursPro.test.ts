@@ -275,7 +275,7 @@ describe('parcours pro — conditions (écrans et questions dans un écran)', ()
     const dernierPrincipal = questions.filter(({ e }) => !e.facultatif).at(-1)!;
     expect(compteEtape(ecrans, dernierPrincipal.k, cond)).toEqual({ n: 13, total: 13 });
     expect(questions.at(-1)?.e.facultatif).toBe('visite');
-    expect(page).toContain('e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang, precision)');
+    expect(page).toContain('e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang);');
   });
 
   it('C-10 : la moyenne tension choisie AU CONTRAT ne retire pas l’écran du montant déjà passé (total stable)', () => {
@@ -365,6 +365,7 @@ describe('parcours pro — récapitulatif et saisies (C-8, C-9, C-13, C-14)', ()
 
   it('C-8 : un écran à plusieurs questions donne une ligne par question visible au récapitulatif', () => {
     expect(page).toContain("Array.from(el.querySelectorAll<HTMLElement>('[data-recap-ligne]')).filter((w) => !replie(w, el))");
+    expect(page).toContain("const questions = el?.hasAttribute('data-multi')");
     // Chaque ligne a son libellé FR/EN/AR.
     const cles = [...balisage.matchAll(/data-recap-ligne="([a-z_0-9]+)"/g)].map((m) => m[1]);
     expect(cles.length).toBeGreaterThan(15);

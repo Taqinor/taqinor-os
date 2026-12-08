@@ -334,7 +334,12 @@ describe('questionnaire — T1A-7 « Passer cette question » sur un écran sans
 describe('questionnaire — T1A-6 compteur des écrans de précision', () => {
   it('la page passe comptePrecision au libellé et remplit une fraction du segment suivant', () => {
     expect(src).toContain('const precision = fini || init.interne ? null : comptePrecision(ecrans, currentIndex, c, init.interne);');
-    expect(src).toContain('libelleCompte(n, total, currentLang, precision)');
+    // Reste du tour 1 : la précision a sa ligne SOUS la barre (à côté, la barre tombait à 138 px).
+    expect(src).toContain(': libelleCompte(n, total, currentLang);');
+    expect(src).toContain('precisionEl.textContent = libellePrecision(precision, currentLang);');
+    const entete = read('../src/components/questionnaire/QEnTete.astro');
+    expect(entete).toContain('<p id="q-progress-precision" class="q-count q-count-precision" aria-live="polite" hidden></p>');
+    expect(read('../src/components/questionnaire/QStyles.astro')).toContain('.q-count-precision { position: absolute; inset-inline-end: 0; top: calc(100% + 5px);');
     expect(src).toContain('const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;');
   });
 });

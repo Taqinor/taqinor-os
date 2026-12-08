@@ -40,6 +40,7 @@ import {
   indexSuivant,
   libelleBouton,
   libelleCompte,
+  libellePrecision,
   limiterVu,
   lireMontant,
   montantsFacture,
@@ -149,6 +150,7 @@ function boot(init: QInit) {
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const progressLabelEl = $('q-progress-label');
+  const precisionEl = $('q-progress-precision');
   const stepsEl = $('q-steps');
   const prevBtn = $('q-prev') as HTMLButtonElement | null;
   const nextBtn = $('q-next') as HTMLButtonElement | null;
@@ -281,7 +283,12 @@ function boot(init: QInit) {
       stepsEl.classList.toggle('invisible', init.interne || currentIndex === 0 || fini);
     }
     // C-10 — l'écran facultatif du pro n'a pas de numéro : « Facultatif » (jamais « 14 sur 13 »).
-    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang, precision);
+    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang);
+    // « précision 1 sur 4 » sous la barre (à côté, il réduisait la barre à 138 px sur un téléphone).
+    if (precisionEl) {
+      precisionEl.textContent = libellePrecision(precision, currentLang);
+      precisionEl.hidden = !precisionEl.textContent;
+    }
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
     majLibelleBouton();
     if (nextBtn) {
@@ -418,15 +425,15 @@ function boot(init: QInit) {
     ecrans.forEach((e, k) => {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
       const gardee = !nonEnregistres.has(e.id);
-      // Pro : un écran qui pose plusieurs questions donne une ligne par question visible.
+      // Un écran qui pose plusieurs questions (pro ; culture + surface de l'agriculteur) : une ligne par question visible.
       const el = elsDe(k)[0];
-      const questions = init.pro && el?.hasAttribute('data-multi')
+      const questions = el?.hasAttribute('data-multi')
         ? Array.from(el.querySelectorAll<HTMLElement>('[data-recap-ligne]')).filter((w) => !replie(w, el))
         : [];
       if (questions.length > 0) {
         for (const w of questions) {
           const cle = w.dataset.recapLigne ?? '';
-          lignes.push(ligneRecap(k, e, recapPro(cle)?.[currentLang] ?? cle, gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
+          lignes.push(ligneRecap(k, e, (init.pro ? recapPro(cle) : RECAP_AGRICOLE[cle])?.[currentLang] ?? cle, gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
         }
         return;
       }
