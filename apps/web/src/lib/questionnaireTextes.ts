@@ -25,7 +25,8 @@ export const COQUE = {
   dureeRes: L('Environ 2 minutes', 'About 2 minutes', 'حوالي دقيقتين'),
   dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
   // C-1 (tour 1, lane PRO) : l'accueil pro annonce une durée, pas un nombre d'étapes qui bouge avec l'activité.
-  dureePro: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
+  // Raccourci du 08/12 soir : ~22 réponses (dont 3 lues sur la facture), kWh devenus facultatifs, 3 écrans de moins.
+  dureePro: L('Environ 3 minutes', 'About 3 minutes', 'حوالي 3 دقائق'),
   facture: L("Gardez votre dernière facture d'électricité à portée de main", 'Keep your latest electricity bill at hand', 'احتفظوا بآخر فاتورة كهرباء في متناولكم'),
   pompe: L('Gardez à portée de main ce que vous savez de votre pompe et de votre forage', 'Keep what you know about your pump and borehole at hand', 'احتفظوا في متناولكم بما تعرفونه عن مضختكم وبئركم'),
   reprise: L('Tout est enregistré : vous pouvez fermer et revenir', 'Everything is saved: you can close and come back', 'كل شيء محفوظ: يمكنكم الإغلاق والعودة'),

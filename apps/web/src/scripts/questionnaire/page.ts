@@ -369,7 +369,7 @@ function boot(init: QInit) {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
         if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
-        morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value); // C-21 : « 1 chambre », « 40 غرفة »
+        morceaux.push(unite ? avecUnite(inp.value, unite, currentLang) : inp.value); // C-21 : « 1 chambre », « 40 غرفة », « 22 000 DH »
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
@@ -739,8 +739,8 @@ function boot(init: QInit) {
           export_ue_declare: p.carte('export_ue_declare'),
           regime_equipes: p.carte('regime_equipes'),
           jours_ouverture: p.jours(),
-          heure_debut: p.nombre('q-heure-debut'),
-          heure_fin: p.nombre('q-heure-fin'),
+          heure_debut: p.heureDebut(),
+          heure_fin: p.heureFin(),
           fermeture_mois: p.fermetureMois(),
           fermeture_aucune: p.fermetureAucune(),
           equipements_hors_horaires: p.carte('equipements_hors_horaires'),

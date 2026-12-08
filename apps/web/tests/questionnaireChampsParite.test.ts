@@ -158,21 +158,26 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
   // du fondateur du 26/10 « les kWh mois par mois d'abord, un seul mois en repli » — 33 écrans pour un
   // hôtel ; le montant passe d'abord (comme le particulier, jamais en moyenne tension), puis les kWh :
   // un mois suffit, les douze mois restent posables derrière « J'ai mes factures de l'année ».
-  it('tour 1 : le montant d’abord (hors MT), puis les kWh — un mois suffit, l’année derrière un bouton', async () => {
-    const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
-    const { TEXTES_PRO, RELEVE_ANNEE } = await import('../src/lib/questionnaireTextesPro');
+  // Raccourci du 08/12 soir (fondateur) : montant et kWh sur UN écran « Votre consommation » — le
+  // montant d'abord (hors moyenne tension connue à l'ouverture), dessous les kWh « si vous l'avez ».
+  it('tour 1 puis 08/12 soir : le montant d’abord (hors MT), les kWh dessous — un mois suffit, l’année derrière un bouton', async () => {
+    const { ECRANS_PRO, montantPose } = await import('../src/lib/questionnaireParcoursPro');
+    const { TEXTES_PRO, QUESTIONS_PRO, RELEVE_ANNEE } = await import('../src/lib/questionnaireTextesPro');
     const rang = (id: string) => ECRANS_PRO.findIndex((e) => e.id === id);
-    expect(rang('facture_pro')).toBe(0);
-    expect(ECRANS_PRO[0].si).toBe('facture:posee'); // retiré si la moyenne tension est connue à l'ouverture (C-10)
-    expect(rang('releve')).toBe(1);
+    expect(rang('conso')).toBe(0);
+    expect(ECRANS_PRO[0].parts[0].champs).toEqual(['facture_hiver', 'conso_mensuelle_kwh', 'releve_conso']);
+    expect(montantPose({ tension_raccordement: 'mt' })).toBe(false); // moyenne tension connue à l'ouverture : pas de montant (C-10)
+    expect(rang('facture_pro')).toBe(-1);
+    expect(rang('releve')).toBe(-1);
     expect(rang('conso_un_mois')).toBe(-1);
-    expect(TEXTES_PRO.releve.pourquoi.fr).toContain('Un seul mois suffit');
-    expect(`${TEXTES_PRO.releve.surtitre.fr} ${TEXTES_PRO.releve.titre.fr}`.toLowerCase()).not.toContain('facultatif');
+    expect(QUESTIONS_PRO.kwh_ou.aide?.fr).toContain('Un seul mois suffit');
+    expect(TEXTES_PRO.conso_mt.pourquoi.fr).toContain('Un seul mois suffit');
+    expect(`${TEXTES_PRO.conso_mt.surtitre.fr} ${TEXTES_PRO.conso_mt.titre.fr} ${QUESTIONS_PRO.kwh_ou.titre.fr}`.toLowerCase()).not.toContain('facultatif');
     expect(RELEVE_ANNEE.fr).toBe("J'ai mes factures de l'année");
-    const debut = balisagePro.indexOf("{e.id === 'releve' && (");
-    const blocReleve = balisagePro.slice(debut, balisagePro.indexOf('\n    )}', debut));
-    expect(blocReleve).toContain('<ProReleve mode="kwh"');
-    expect(blocReleve).toContain('{RELEVE_ANNEE.fr}');
+    const debut = balisagePro.indexOf("{e.id === 'conso' && (");
+    const blocConso = balisagePro.slice(debut, balisagePro.indexOf('\n    )}', debut));
+    expect(blocConso).toContain('<ProReleve mode="kwh"');
+    expect(blocConso).toContain('{RELEVE_ANNEE.fr}');
   });
 
   it('les sections pro du contrat sont TOUTES des sections connues de la page', async () => {

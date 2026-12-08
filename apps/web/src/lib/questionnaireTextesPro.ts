@@ -20,12 +20,14 @@ const FACULTATIF = L('Facultatif', 'Optional', 'اختياري');
 
 /** Titre de chaque ÉCRAN (questions de catégorie : ParcoursPro.astro les compose). */
 export const TEXTES_PRO: Record<string, TexteEcran> = {
-  facture_pro: {
-    surtitre: FACTURE,
+  // Raccourci du 08/12 soir : montant, kWh et relevé sur UN écran « Votre consommation ».
+  conso: {
+    surtitre: CONSO,
     titre: L('Quel est le montant de votre dernière facture ?', 'What is the amount of your latest bill?', 'ما هو مبلغ آخر فاتورة لكم؟'),
     pourquoi: L('Le total à payer, en dirhams. À peu près suffit.', 'The total due, in dirhams. Roughly is enough.', 'المبلغ الإجمالي بالدرهم. تقريباً يكفي.'),
   },
-  releve: {
+  // Moyenne tension connue à l'ouverture : pas de montant, les kWh en premier.
+  conso_mt: {
     surtitre: CONSO,
     titre: L('Combien de kWh sur votre dernière facture ?', 'How many kWh on your latest bill?', 'كم كيلوواط ساعة في آخر فاتورة لكم؟'),
     pourquoi: L(
@@ -49,26 +51,14 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
     titre: L('Quelle est votre activité ?', 'What is your activity?', 'ما هو نشاطكم؟'),
     pourquoi: L('Chaque activité consomme à sa façon : on part de la vôtre.', 'Every activity uses power in its own way: we start from yours.', 'كل نشاط يستهلك بطريقته: ننطلق من نشاطكم.'),
   },
-  secteur: {
+  // Raccourci du 08/12 soir : production, export et équipes d'une usine sur UN écran.
+  usine: {
     surtitre: ACTIVITE,
-    titre: L('Que fabriquez-vous ou que transformez-vous sur ce site ?', 'What do you make or process on this site?', 'ماذا تصنعون أو تحوّلون في هذا الموقع؟'),
-    pourquoi: L('Quelques mots suffisent.', 'A few words are enough.', 'بضع كلمات تكفي.'),
+    titre: L('Votre usine', 'Your factory', 'مصنعكم'),
+    pourquoi: L('Trois réponses courtes suffisent.', 'Three short answers are enough.', 'ثلاثة أجوبة قصيرة تكفي.'),
   },
-  export_ue: {
-    surtitre: ACTIVITE,
-    titre: L("Exportez-vous une partie de votre production vers l'Union européenne ?", 'Do you export part of your production to the European Union?', 'هل تصدّرون جزءاً من إنتاجكم إلى الاتحاد الأوروبي؟'),
-    pourquoi: L("Nous en tenons compte dans l'étude.", 'We take it into account in the study.', 'نأخذ ذلك بعين الاعتبار في الدراسة.'),
-  },
-  equipes: {
-    surtitre: HORAIRES,
-    titre: L('Vous travaillez en…', 'You work in…', 'تشتغلون بـ…'),
-    pourquoi: L(
-      "Les panneaux produisent le jour : vos horaires décident de ce qu'ils couvrent.",
-      'Panels produce during the day: your hours decide what they cover.',
-      'الألواح تنتج في النهار: أوقات عملكم تحدد ما تغطيه.',
-    ),
-  },
-  jours: {
+  // Raccourci du 08/12 soir : jours, heures, fermeture et hors horaires sur UN écran.
+  horaires: {
     surtitre: HORAIRES,
     titre: L('Quand êtes-vous ouverts ?', 'When are you open?', 'متى تكونون مفتوحين؟'),
     pourquoi: L(
@@ -77,16 +67,8 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
       'الألواح تنتج في النهار: أوقات عملكم تحدد ما تغطيه.',
     ),
   },
-  fermeture: {
-    surtitre: HORAIRES,
-    titre: L("Votre année, et vos nuits", 'Your year, and your nights', 'سنتكم ولياليكم'),
-    pourquoi: L(
-      'Les panneaux ne produisent que le jour : on regarde quand vous consommez.',
-      'Panels only produce during the day: we look at when you use power.',
-      'الألواح لا تنتج إلا في النهار: ننظر متى تستهلكون.',
-    ),
-  },
-  surface: {
+  // Raccourci du 08/12 soir : où poser, la toiture et la surface sur UN écran.
+  pose: {
     surtitre: SITE,
     titre: L('Où pourrait-on poser les panneaux ?', 'Where could the panels go?', 'أين يمكن وضع الألواح؟'),
     pourquoi: L("La pose n'est pas la même sur un toit, une ombrière ou un terrain.", 'Mounting differs on a roof, a canopy or open ground.', 'التركيب يختلف فوق سطح أو مظلة أو أرض.'),
@@ -99,11 +81,6 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
       'The panels will follow your roof: its slope and direction change the production. “I don’t know” is fine.',
       'الألواح ستتبع سطحكم: ميله واتجاهه يغيّران الإنتاج. «لا أعرف» كافٍ.',
     ),
-  },
-  surface_m2: {
-    surtitre: SITE,
-    titre: L('Quelle surface est disponible pour les panneaux, à peu près ?', 'Roughly how much surface is available for the panels?', 'كم تقريباً من المساحة متاحة للألواح؟'),
-    pourquoi: L('En mètres carrés. Une estimation suffit.', 'In square metres. An estimate is enough.', 'بالمتر المربع. التقدير يكفي.'),
   },
   position: {
     surtitre: SITE,
@@ -135,6 +112,15 @@ export const QUESTIONS_PRO: Record<string, { titre: L3; aide?: L3 }> = {
   option_bt: { titre: L('Option normale ou bi-horaire ? (facultatif)', 'Standard or two-rate option? (optional)', 'الخيار العادي أم خيار التوقيتين؟ (اختياري)'), aide: AIDES_FACTURE.option_bt },
   tension: { titre: L('Votre site est raccordé en…', 'Your site is connected to…', 'موقعكم مربوط بـ…'), aide: AIDES_FACTURE.tension },
   phase: { titre: L('Votre installation est en…', 'Your installation is…', 'تركيبكم الكهربائي…'), aide: L("C'est écrit sur votre facture ou sur votre compteur.", 'It is written on your bill or on your meter.', 'مكتوب في فاتورتكم أو على عدادكم.') },
+  // Écran de la consommation : les kWh d'un mois sous le montant, « si vous l'avez ».
+  kwh_ou: {
+    titre: L("Ou en kWh, si vous l'avez", 'Or in kWh, if you have it', 'أو بالكيلوواط ساعة، إن كان لديكم'),
+    aide: L("Un seul mois suffit : le nombre suivi de « kWh » sur la facture.", 'One month is enough: the number followed by “kWh” on the bill.', 'شهر واحد يكفي: الرقم المتبوع بـ «kWh» في الفاتورة.'),
+  },
+  // Écran de l'usine.
+  secteur: { titre: L('Que fabriquez-vous ou que transformez-vous sur ce site ?', 'What do you make or process on this site?', 'ماذا تصنعون أو تحوّلون في هذا الموقع؟') },
+  export_ue: { titre: L("Exportez-vous une partie de votre production vers l'Union européenne ?", 'Do you export part of your production to the European Union?', 'هل تصدّرون جزءاً من إنتاجكم إلى الاتحاد الأوروبي؟') },
+  equipes: { titre: L('Vous travaillez en…', 'You work in…', 'تشتغلون بـ…') },
   jours: { titre: L('Les jours ouverts ou en production', 'Open or production days', 'أيام العمل أو الإنتاج') },
   heures: { titre: L('Votre journée commence et se termine à…', 'Your day starts and ends at…', 'يبدأ يومكم وينتهي على الساعة…'), aide: L('En heures, de 0 à 24.', 'In hours, from 0 to 24.', 'بالساعات، من 0 إلى 24.') },
   fermeture: { titre: L("Fermez-vous certains mois de l'année ?", 'Do you close in certain months of the year?', 'هل تغلقون في بعض أشهر السنة؟') },
@@ -143,6 +129,10 @@ export const QUESTIONS_PRO: Record<string, { titre: L3; aide?: L3 }> = {
     aide: L('Chambres froides, frigos, fours de nuit, pompes.', 'Cold rooms, fridges, night ovens, pumps.', 'غرف التبريد، الثلاجات، الأفران الليلية، المضخات.'),
   },
   toiture_pro: { titre: L('Comment est faite votre toiture ?', 'What is your roof made of?', 'مم يتكوّن سطحكم؟') },
+  surface_m2: {
+    titre: L('Quelle surface est disponible, à peu près ?', 'Roughly how much surface is available?', 'كم تقريباً من المساحة متاحة؟'),
+    aide: L('En mètres carrés. Une estimation suffit.', 'In square metres. An estimate is enough.', 'بالمتر المربع. التقدير يكفي.'),
+  },
   pente: { titre: L('La pente, en degrés', 'The slope, in degrees', 'الميل، بالدرجات') },
   orientation: { titre: L('Vers où est-il tourné ?', 'Which way does it face?', 'إلى أي اتجاه يتجه؟') },
   tva: {
@@ -377,6 +367,12 @@ export const JOURS: Record<number, L3> = {
  * questions (`data-recap-ligne` dans ParcoursPro.astro).
  */
 export const RECAP_PRO: Record<string, L3> = {
+  // Écrans qui regroupent plusieurs questions (raccourci du 08/12 soir) : une ligne par question
+  // au récapitulatif ; le libellé de l'écran ne sert que si aucune ligne n'est rendue.
+  conso: L('Consommation', 'Consumption', 'الاستهلاك'),
+  usine: L('Votre usine', 'Your factory', 'مصنعكم'),
+  horaires: L('Horaires', 'Hours', 'الساعات'),
+  pose: L('Pose', 'Mounting', 'التركيب'),
   facture_pro: L('Dernière facture', 'Latest bill', 'آخر فاتورة'),
   releve: L('Consommation', 'Consumption', 'الاستهلاك'),
   contrat: L('Contrat', 'Contract', 'العقد'),
@@ -465,11 +461,22 @@ const ACCORDS: Partial<Record<string, (n: number, v: string) => string>> = {
   'غرف': arabe('غرفة', 'غرفتان', 'غرف'), 'أسرّة': arabe('سرير', 'سريران', 'أسرّة'),
   'أشخاص': arabe('شخص', 'شخصان', 'أشخاص'), 'وحدات': arabe('وحدة', 'وحدتان', 'وحدات'),
 };
-/** « valeur unité » avec l'unité accordée (unité inconnue ou valeur non entière : rendue telle quelle). */
-export function avecUnite(valeur: string, unite: string): string {
-  const n = Number(valeur.replace(/\s/g, ''));
+/** Un nombre tapé (« 22000 », « 0,85 ») groupé par milliers comme le relevé (« 22 000 », « 501 900 » ;
+ *  le séparateur de l'anglais en anglais) ; tout autre texte (« 15/07 ») est rendu tel quel. */
+export function nombreLisible(valeur: string, lang: 'fr' | 'en' | 'ar' = 'fr'): string {
+  const brut = valeur.replace(/\s/g, '');
+  if (!/^\d+([.,]\d+)?$/.test(brut)) return valeur;
+  const n = Number(brut.replace(',', '.'));
+  return new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 3 }).format(n);
+}
+
+/** « valeur unité » avec l'unité accordée (unité inconnue ou valeur non entière : rendue telle quelle) ;
+ *  le nombre est groupé par milliers (« 22 000 DH », jamais « 22000 DH »). */
+export function avecUnite(valeur: string, unite: string, lang: 'fr' | 'en' | 'ar' = 'fr'): string {
+  const n = Number(valeur.replace(/\s/g, '').replace(',', '.'));
+  const lisible = nombreLisible(valeur, lang);
   const accord = ACCORDS[unite];
-  return accord && Number.isInteger(n) && n >= 0 ? accord(n, valeur) : `${valeur} ${unite}`;
+  return accord && Number.isInteger(n) && n >= 0 ? accord(n, lisible) : `${lisible} ${unite}`;
 }
 
 /** Titre d'une fermeture d'été d'école (deux dates, une question). */

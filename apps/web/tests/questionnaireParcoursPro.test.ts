@@ -1,4 +1,5 @@
-// L5 questionnaire (08/12/2026, lane W2-PRO ; tour 1, lane PRO : ~13 écrans au lieu de 33) —
+// L5 questionnaire (08/12/2026, lane W2-PRO ; tour 1, lane PRO : ~13 écrans au lieu de 33 ; raccourci
+// du 08/12 soir : 10 écrans pour un hôtel, 9 pour un commerce, un de plus si le toit est incliné) —
 // parcours du lead commercial / industriel. Comportement des fonctions PURES (lib/questionnaireParcoursPro.ts)
 // et parité avec les contrats (questionnaire_lead.json, lead_pro.json).
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,7 @@ import { champsEnvoyes, compteEtape, ecranVisible, indexSuivant, restreindre } f
 import {
   COLONNES_VISITE,
   ECRANS_PRO,
+  HEURES_PROPRES_CATEGORIE,
   QUESTIONS_CATEGORIE_PAR_ECRAN,
   clesCategorie,
   clesEcranCategorie,
@@ -38,6 +40,7 @@ import {
   lignesReleveVisibles,
   lireIdCategorie,
   moisReleve,
+  montantPose,
   tensionDuContrat,
 } from '../src/lib/questionnaireParcoursPro';
 import { ECART_REGISTRES, OPTIONS_PRO, PHOTO_CARTES_PRO, QUESTIONS_PRO, RECAP_PRO, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, TEXTES_PRO, UNITES, avecUnite, recapPro } from '../src/lib/questionnaireTextesPro';
@@ -68,9 +71,10 @@ function servi(industriel: boolean): Partial<Record<QuestionnaireSectionId, stri
   ch.contact = ['email', 'adresse', 'ville'];
   return ch;
 }
-const USINE = ['secteur', 'export_ue', 'equipes'];
+// Raccourci du 08/12 soir : production, export et équipes sur UN écran « Votre usine ».
+const USINE = ['usine'];
 
-describe('parcours pro — écrans (tour 1 : ~13 écrans au lieu de 33)', () => {
+describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/12 soir : 10 pour un hôtel)', () => {
   it('un lien pro est reconnu ; un lien agricole ou particulier ne l’est pas', () => {
     expect(estParcoursPro(sections)).toBe(true);
     expect(estParcoursPro(['pompage', 'reseau'])).toBe(false);
@@ -83,30 +87,41 @@ describe('parcours pro — écrans (tour 1 : ~13 écrans au lieu de 33)', () => 
     expect(ecrans.at(-1)?.parts).toEqual([{ section: 'contact', champs: ['email'] }]);
     expect(ecrans.at(-2)?.id).toBe('visite');
     expect(ecrans.filter((e) => e.facultatif).map((e) => e.id)).toEqual(['visite']);
-    // Au plus 3 saisies liées par écran (hors questions de catégorie et hors écran facultatif replié).
+    // Raccourci du 08/12 soir : au plus 4 questions par écran (« de … à … » = une question : début et
+    // fin d'une journée) ; seules les horaires en ont 4 (jours, heures, fermeture, hors horaires).
     for (const e of ecrans.filter((x) => x.genre === 'question' && !x.facultatif)) {
-      expect(e.parts.reduce((n, p) => n + (p.champs?.length ?? 0), 0), e.id).toBeLessThanOrEqual(3);
+      const cols = e.parts.flatMap((p) => p.champs ?? []);
+      const questions = cols.length - (cols.includes('heure_debut') && cols.includes('heure_fin') ? 1 : 0);
+      expect(questions, e.id).toBeLessThanOrEqual(e.id === 'horaires' ? 4 : 3);
     }
     for (const cat of Object.keys(REPONSES_CATEGORIE_QUESTIONS)) {
       for (const g of groupesCategorie(cat)) expect(g.length, cat).toBeLessThanOrEqual(QUESTIONS_CATEGORIE_PAR_ECRAN);
     }
   });
 
-  it('nombre d’écrans mesuré : hôtel BT 13, usine MT 13 (14 sans tension connue), commerce 12 ; l’écran facultatif ne compte pas', () => {
+  it('nombre d’écrans mesuré (raccourci du 08/12 soir) : hôtel BT 10 (11 toit incliné), usine MT 9, commerce 9 ; l’écran facultatif ne compte pas', () => {
     const commercial = ecransPro(sections, servi(false));
     const industriel = ecransPro(sections, servi(true));
-    const total = (e: typeof ecrans, v: Parameters<typeof conditionsPro>[0]) => compteEtape(e, -1, conditionsPro(v)).total;
-    const hotel = total(commercial, { tension: 'bt', categorie: 'hotel', typeSurface: 'toiture', typeToiture: 'terrasse_beton' });
-    const usine = total(industriel, { tension: 'mt', typeSurface: 'toiture', typeToiture: 'bac_acier' });
+    const cond = (v: Parameters<typeof conditionsPro>[0]) => conditionsPro(v);
+    const total = (e: typeof ecrans, v: Parameters<typeof conditionsPro>[0]) => compteEtape(e, -1, cond(v)).total;
+    const liste = (e: typeof ecrans, v: Parameters<typeof conditionsPro>[0]) =>
+      e.filter((x) => x.genre === 'question' && !x.facultatif && ecranVisible(x, cond(v))).map((x) => x.id);
+    const vHotel = { tension: 'bt', categorie: 'hotel', typeSurface: 'toiture', typeToiture: 'terrasse_beton' };
+    const vUsine = { tension: 'mt', tensionInitiale: 'mt', typeSurface: 'toiture', typeToiture: 'bac_acier' };
+    const vCommerce = { tension: 'bt', categorie: 'commerce', typeSurface: 'toiture', typeToiture: 'terrasse_beton' };
+    // Les listes elles-mêmes (preuve du rapport) : ids, dans l'ordre.
+    expect(liste(commercial, vHotel)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.hotel.chambres', 'cat.hotel.heures_piscine', 'horaires', 'pose', 'position', 'societe']);
+    expect(liste(industriel, vUsine)).toEqual(['conso', 'contrat', 'kva', 'usine', 'horaires', 'pose', 'pente', 'position', 'societe']);
+    expect(liste(commercial, vCommerce)).toEqual(['conso', 'contrat', 'kva', 'categorie', 'cat.commerce.surface_vente_m2', 'horaires', 'pose', 'position', 'societe']);
+    const hotel = total(commercial, vHotel);
+    const hotelIncline = total(commercial, { ...vHotel, typeToiture: 'tuiles' });
+    const usine = total(industriel, vUsine);
     const usineInconnue = total(industriel, { typeSurface: 'toiture', typeToiture: 'bac_acier' });
-    const commerce = total(commercial, { tension: 'bt', categorie: 'commerce', typeSurface: 'toiture', typeToiture: 'terrasse_beton' });
-    expect([hotel, usine, usineInconnue, commerce]).toEqual([13, 13, 14, 12]);
-    expect(hotel).toBeLessThanOrEqual(14);
-    expect(usineInconnue).toBeLessThanOrEqual(15);
-    expect(commerce).toBeLessThanOrEqual(13);
-    // Aucune activité, même la plus longue, ne dépasse 14 écrans en basse tension.
+    const commerce = total(commercial, vCommerce);
+    expect([hotel, hotelIncline, usine, usineInconnue, commerce]).toEqual([10, 11, 9, 9, 9]);
+    // Aucune activité, même la plus longue, ne dépasse 11 écrans en basse tension.
     for (const cat of Object.keys(REPONSES_CATEGORIE_QUESTIONS)) {
-      expect(total(commercial, { categorie: cat, reponsesCategorie: { piscine: true, garde_nuit: true, fermeture_estivale: true } }), cat).toBeLessThanOrEqual(14);
+      expect(total(commercial, { categorie: cat, reponsesCategorie: { piscine: true, garde_nuit: true, fermeture_estivale: true } }), cat).toBeLessThanOrEqual(11);
     }
   });
 
@@ -117,13 +132,18 @@ describe('parcours pro — écrans (tour 1 : ~13 écrans au lieu de 33)', () => 
     for (const id of USINE) expect(visibles(ecransPro(sections, servi(true)), {})).toContain(id);
     // « Autre activité » : seulement quand le lien sert aussi les colonnes d'usine (exemple du contrat).
     for (const id of USINE) expect(visibles(ecrans, { categorie: 'autre' })).toContain(id);
+    expect(ecrans.find((e) => e.id === 'usine')?.parts).toEqual([{ section: 'activite', champs: ['secteur_industriel', 'export_ue_declare', 'regime_equipes'] }]);
     // Le contrat n'a aucune catégorie « usine » : la liste n'en invente pas.
     expect(CATEGORIE_COMMERCIALE_VALUES.some((v) => /usine|industrie/.test(v))).toBe(false);
   });
 
   it('moyenne tension : ni montant, ni phases ; le contrat porte la tension (plus d’écran « tension »)', () => {
     const mt = conditionsPro({ tension: 'mt' });
-    expect(ecrans.filter((e) => ecranVisible(e, mt)).map((e) => e.id)).not.toContain('facture_pro');
+    // Moyenne tension connue à l'ouverture : l'écran de la consommation ne rend pas le montant.
+    expect(montantPose({ tension_raccordement: 'mt' })).toBe(false);
+    expect(montantPose({ contrat_electricite: 'mt_general' })).toBe(false);
+    expect(montantPose({ tension_raccordement: 'bt' })).toBe(true);
+    expect(montantPose({})).toBe(true);
     expect(mt.has('tension:pas_mt')).toBe(false); // jeton de la question des phases (écran des kVA)
     expect(conditionsPro({ tension: 'bt' }).has('tension:pas_mt')).toBe(true);
     expect(ids).not.toContain('tension');
@@ -134,12 +154,42 @@ describe('parcours pro — écrans (tour 1 : ~13 écrans au lieu de 33)', () => 
     expect(conditionsProPrefill({ tension_raccordement: 'bt', contrat_electricite: 'mt_general' }).has('tension:mt')).toBe(true);
   });
 
-  it('montant d’abord, kWh ensuite (un mois suffit, l’année derrière un bouton) ; plus d’écran « un seul mois »', () => {
-    expect(ids.slice(1, 3)).toEqual(['facture_pro', 'releve']);
-    expect(ecrans.find((e) => e.id === 'releve')?.parts[0].champs).toEqual(['conso_mensuelle_kwh', 'releve_conso']);
+  it('UN écran « Votre consommation » : le montant, dessous les kWh d’un mois, l’année derrière un bouton ; plus d’écran « un seul mois »', () => {
+    expect(ids[1]).toBe('conso');
+    expect(ids).not.toContain('facture_pro');
+    expect(ids).not.toContain('releve');
+    expect(ecrans.find((e) => e.id === 'conso')?.parts[0].champs).toEqual(['facture_hiver', 'conso_mensuelle_kwh', 'releve_conso']);
     expect(ids).not.toContain('conso_un_mois');
+    // Toujours posé : en moyenne tension il pose les kWh (le montant n'est pas rendu, `montantPose`).
+    expect(ecrans.find((e) => e.id === 'conso')?.si).toBeUndefined();
     // La photo de la facture : sous le montant ET sous les kVA (la phrase des kVA la promet).
-    expect(ecrans.filter((e) => e.parts.some((p) => p.section === 'photo_factures')).map((e) => e.id)).toEqual(['facture_pro', 'kva']);
+    expect(ecrans.filter((e) => e.parts.some((p) => p.section === 'photo_factures')).map((e) => e.id)).toEqual(['conso', 'kva']);
+    // Deux lignes au récapitulatif : le montant (avec 1 mois / 2 mois et la photo), puis les kWh ou le relevé.
+    const bloc = read('../src/components/questionnaire/ParcoursPro.astro');
+    const conso = bloc.slice(bloc.indexOf("{e.id === 'conso' && ("), bloc.indexOf("{e.id === 'contrat' && ("));
+    expect(conso).toContain('data-recap-ligne="facture_pro"');
+    expect(conso).toContain('data-recap-ligne="releve"');
+    expect(conso).toContain('{QUESTIONS_PRO.kwh_ou.titre.fr}');
+    expect(conso).toContain('<ProReleve mode="kwh"');
+    expect(conso.indexOf('id="q-facture-reseau"')).toBeLessThan(conso.indexOf('id="q-conso-kwh-reseau"'));
+    expect(QUESTIONS_PRO.kwh_ou.titre.fr).toBe("Ou en kWh, si vous l'avez");
+  });
+
+  it('point 5 : un restaurant donne ses heures d’ouverture avec son service — l’écran des horaires ne les redemande pas', () => {
+    expect(HEURES_PROPRES_CATEGORIE).toEqual({ restaurant: 'heures' });
+    expect(clesEcranCategorie('restaurant', 'chambres_froides')).toEqual(['chambres_froides', 'horaires', 'heures']);
+    expect(conditionsPro({ categorie: 'restaurant' }).has('heures:horaires')).toBe(false);
+    // La boulangerie (cuisson de nuit) et la clinique (garde) ajoutent une plage : les heures d'ouverture restent posées.
+    for (const cat of ['hotel', 'boulangerie', 'sante', 'commerce']) expect(conditionsPro({ categorie: cat }).has('heures:horaires'), cat).toBe(true);
+    expect(conditionsPro({}).has('heures:horaires')).toBe(true);
+    const bloc = read('../src/components/questionnaire/ParcoursPro.astro');
+    expect(bloc).toContain('<div class="q-pro-q" data-recap-ligne="heures" data-pro-si="heures:horaires">');
+    // La page envoie la plage du restaurant dans heure_debut / heure_fin (les deux colonnes restent écrites).
+    expect(page).toContain('heure_debut: p.heureDebut(),');
+    expect(page).toContain('heure_fin: p.heureFin(),');
+    const proTs = read('../src/scripts/questionnaire/pro.ts');
+    expect(proTs).toContain("heureDebut: () => heureDeLActivite(0) ?? nombre('q-heure-debut'),");
+    expect(proTs).toContain("if (!clePlage || conditions.has('heures:horaires')) return undefined;");
   });
 
   it('société, fonction et TVA sur un écran ; ICE, second contact, groupe, panneaux, cos φ, registres et photo du compteur sur le dernier, facultatif', () => {
@@ -222,7 +272,8 @@ describe('parcours pro — conditions (écrans et questions dans un écran)', ()
       const c = conditionsPro({ typeSurface: s, typeToiture: 'bac_acier' });
       expect(c.has('site:toit')).toBe(false);
       expect(visibles(c)).not.toContain('pente');
-      expect(visibles(c)).toContain('surface_m2');
+      expect(visibles(c)).toContain('pose'); // la surface est sur l'écran de la pose
+      expect(c.has('site:toit')).toBe(false); // la toiture, conditionnelle dans l'écran, se cache
     }
     expect(conditionsPro({}).has('site:toit')).toBe(true); // inconnu = un toit
     expect(visibles(conditionsPro({ typeToiture: 'terrasse_beton' }))).not.toContain('pente');
@@ -273,7 +324,7 @@ describe('parcours pro — conditions (écrans et questions dans un écran)', ()
     const comptes = questions.map(({ k }) => compteEtape(ecrans, k, cond));
     for (const x of comptes) expect(x.n).toBeLessThanOrEqual(x.total);
     const dernierPrincipal = questions.filter(({ e }) => !e.facultatif).at(-1)!;
-    expect(compteEtape(ecrans, dernierPrincipal.k, cond)).toEqual({ n: 13, total: 13 });
+    expect(compteEtape(ecrans, dernierPrincipal.k, cond)).toEqual({ n: 10, total: 10 });
     expect(questions.at(-1)?.e.facultatif).toBe('visite');
     expect(page).toContain('e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang);');
   });
@@ -287,8 +338,8 @@ describe('parcours pro — conditions (écrans et questions dans un écran)', ()
     expect(conditionsProPrefill({ contrat_electricite: 'mt_general' }).has('facture:posee')).toBe(false);
   });
 
-  it('C-1 : l’accueil pro annonce une durée en minutes (plus « 13 étapes »)', () => {
-    expect(COQUE.dureePro.fr).toBe('Environ 4 minutes');
+  it('C-1 : l’accueil pro annonce une durée en minutes (plus « 13 étapes ») — 3 minutes depuis le raccourci du 08/12 soir', () => {
+    expect(COQUE.dureePro).toEqual({ fr: 'Environ 3 minutes', en: 'About 3 minutes', ar: 'حوالي 3 دقائق' });
     expect(accueil).toContain('{COQUE.dureePro.fr}');
     expect(accueil).not.toContain('étapes</span>');
   });
@@ -410,8 +461,8 @@ describe('parcours pro — finitions (C-18 à C-22)', () => {
     expect(page).toMatch(/frSpan\.innerHTML = el\.innerHTML;\s+insecablesFr\(frSpan\);/);
     // La règle elle-même : « facture ? » → « facture\u00a0? ».
     const fin = (s: string) => s.replace(/ (?=[:;?!])/g, '\u00a0');
-    expect(fin(TEXTES_PRO.releve.titre.fr)).toBe('Combien de kWh sur votre dernière facture\u00a0?');
-    expect(fin(TEXTES_PRO.releve.titre.fr)).not.toMatch(/ \?/);
+    expect(fin(TEXTES_PRO.conso_mt.titre.fr)).toBe('Combien de kWh sur votre dernière facture\u00a0?');
+    expect(fin(TEXTES_PRO.conso_mt.titre.fr)).not.toMatch(/ \?/);
   });
 
   it('C-19 : en basse tension, jamais « poste de livraison » — la photo dit « le compteur »', () => {
@@ -425,7 +476,7 @@ describe('parcours pro — finitions (C-18 à C-22)', () => {
     expect(balisage).toContain('unite={UNITES.kva} />');
     expect(balisage).toContain('unite={UNITES.litres} />');
     expect(balisage).toContain('unite={UNITES.dh} />');
-    expect(page).toContain('morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value);');
+    expect(page).toContain('morceaux.push(unite ? avecUnite(inp.value, unite, currentLang) : inp.value);');
   });
 
   it('C-21 : arabe — kVA comme sur la facture, « 40 غرفة », un seul séparateur de milliers', () => {
@@ -439,6 +490,13 @@ describe('parcours pro — finitions (C-18 à C-22)', () => {
     expect(avecUnite('1', 'chambres')).toBe('1 chambre');
     expect(avecUnite('40', 'chambres')).toBe('40 chambres');
     expect(avecUnite('0,5', 'h')).toBe('0,5 h');
+    // Les nombres du récapitulatif groupés par milliers, comme le relevé (« 501 900 »), jamais « 22000 DH ».
+    const espace = new Intl.NumberFormat('fr-FR').format(1000).charAt(1);
+    expect(avecUnite('22000', 'DH')).toBe(`22${espace}000 DH`);
+    expect(avecUnite('22000', 'MAD', 'en')).toBe('22,000 MAD');
+    expect(avecUnite('22000', 'درهم', 'ar')).toBe(`22${espace}000 درهم`);
+    expect(avecUnite('1200', 'chambres')).toBe(`1${espace}200 chambres`);
+    expect(avecUnite('15/07', 'h')).toBe('15/07 h'); // pas un nombre : rendu tel quel
     // Les milliers en arabe : la même espace que le français (jamais « ٬ » à côté d'une espace).
     expect(read('../src/scripts/questionnaire/pro.ts')).toContain("new Intl.NumberFormat(l === 'en' ? 'en-GB' : 'fr-FR')");
   });
