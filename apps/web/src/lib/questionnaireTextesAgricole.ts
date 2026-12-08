@@ -87,7 +87,7 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     avec(L('En mètres cubes par heure.', 'In cubic metres per hour.', 'بالمتر المكعب في الساعة.'), avec(EQUIV_M3, NSP_SIMPLE))),
   // T1B-11 — texte de base SANS « la pompe » (aucune pompe, ou une pompe neuve) ; « la pompe » seulement quand le client
   // garde la sienne (variante `existante`, voir VARIANTES_ENTETE).
-  agri_hmt: T(S.forage,
+  agri_hmt: T(S.eau,
     L("De quelle profondeur l'eau doit-elle monter, plus la hauteur jusqu'au bassin ?", 'From what depth must the water be lifted, plus the height up to the reservoir?', 'من أي عمق يجب أن يصعد الماء، زائد الارتفاع إلى الحوض؟'),
     L("Profondeur de l'eau + hauteur jusqu'au bassin. Les techniciens disent « HMT ».", 'Depth of the water + height up to the reservoir. Technicians call it “HMT”.', 'عمق الماء + الارتفاع إلى الحوض. التقنيون يسمونه «HMT».')),
   agri_position: T(L('Votre terrain', 'Your land', 'أرضكم'),

@@ -32,7 +32,7 @@ const DETAIL_EXPIRE = 'Ce lien a expiré — demandez-en un nouveau à votre con
 const DETAIL_ECHEC = 'Cette réponse n’a pas pu être enregistrée. Réessayez dans un instant.';
 
 export const POST: APIRoute = async ({ request }) => {
-  const pre = await preludeJeton(request, { scope: 'questionnaire-repondre', limit: 30, jetonManquant: 'Lien de questionnaire manquant.' });
+  const pre = await preludeJeton(request, { scope: 'questionnaire-repondre', limit: 60, jetonManquant: 'Lien de questionnaire manquant.' });
   if ('response' in pre) return pre.response;
   const { body, token } = pre;
 
