@@ -27,6 +27,8 @@ export interface PartEcran {
   section: QuestionnaireSectionId;
   /** Colonnes que l'écran dessine et envoie ; absent = toute la section (écran regroupé). */
   champs?: readonly string[];
+  /** Colonnes envoyées EN PLUS (parent qui conditionne la réponse, parcours pro), jamais comptées comme réponse. */
+  avec?: readonly string[];
 }
 
 export type GenreEcran = 'accueil' | 'question' | 'recap';
@@ -35,8 +37,10 @@ export interface EcranParcours {
   id: string;
   genre: GenreEcran;
   parts: PartEcran[];
-  /** Écran de précision : dessiné seulement quand cet équipement est coché. */
-  si?: EquipementKey;
+  /** Écran conditionnel : un équipement coché (particulier) ou un jeton de condition (pro, `conditionsPro`). */
+  si?: EquipementKey | string;
+  /** Écran facultatif (pro) : nom de son groupe ; « Passer » saute tout le groupe. */
+  facultatif?: string;
 }
 
 interface DefEcran {
@@ -114,25 +118,59 @@ export function ecransResidentiels(
   const servies = new Set(sections);
   const out: EcranParcours[] = [ACCUEIL];
   for (const def of ECRANS_RESIDENTIELS) {
-    const parts: PartEcran[] = [];
-    for (const p of def.parts) {
-      if (!servies.has(p.section)) continue;
-      if (isPhotoSection(p.section)) {
-        parts.push({ section: p.section, champs: [] });
-        continue;
-      }
-      const garde = p.champs.filter((c) => champDemande(champs, p.section, c));
-      if (garde.length > 0) parts.push({ section: p.section, champs: garde });
-    }
+    const parts = partsServies(def.parts, servies, champs);
     // Une précision d'équipement n'a de sens que si son équipement est lui-même servi.
     if (def.si && !(servies.has('equipements') && champDemande(champs, 'equipements', def.si))) continue;
     if (parts.length > 0) out.push({ id: def.id, genre: 'question', parts, ...(def.si ? { si: def.si } : {}) });
   }
-  const recap: PartEcran[] = servies.has('contact') && champDemande(champs, 'contact', 'email')
+  out.push(ecranRecap(servies, champs));
+  return out;
+}
+
+/**
+ * Parts d'un écran gardées pour ce lien (particulier et pro) : seulement les sections
+ * servies et, dans chacune, les colonnes demandées ; une photo garde sa part (vide).
+ */
+export function partsServies(
+  defParts: ReadonlyArray<{ section: QuestionnaireSectionId; champs: readonly string[]; avec?: readonly string[] }>,
+  servies: ReadonlySet<QuestionnaireSectionId>,
+  champs: Partial<Record<QuestionnaireSectionId, string[]>>,
+): PartEcran[] {
+  const parts: PartEcran[] = [];
+  for (const p of defParts) {
+    if (!servies.has(p.section)) continue;
+    if (isPhotoSection(p.section)) {
+      parts.push({ section: p.section, champs: [] });
+      continue;
+    }
+    const garde = p.champs.filter((c) => champDemande(champs, p.section, c));
+    if (garde.length > 0) parts.push({ section: p.section, champs: garde, ...(p.avec ? { avec: p.avec } : {}) });
+  }
+  return parts;
+}
+
+/** Le récapitulatif, toujours dernier : il porte l'e-mail si le serveur le demande. */
+export function ecranRecap(
+  servies: ReadonlySet<QuestionnaireSectionId>,
+  champs: Partial<Record<QuestionnaireSectionId, string[]>>,
+): EcranParcours {
+  const parts: PartEcran[] = servies.has('contact') && champDemande(champs, 'contact', 'email')
     ? [{ section: 'contact', champs: ['email'] }]
     : [];
-  out.push({ id: 'recap', genre: 'recap', parts: recap });
-  return out;
+  return { id: 'recap', genre: 'recap', parts };
+}
+
+/** Une colonne dite servie à un écran du parcours (`sert(e, 'gps')`, `sert(e, 'activite', 'groupe_kva')`). */
+export const ecranSert = (e: EcranParcours, section: QuestionnaireSectionId, champ?: string): boolean =>
+  e.parts.some((p) => p.section === section && (champ === undefined || (p.champs ?? []).includes(champ)));
+
+/** Props communes aux deux parcours dessinés écran par écran (particulier, pro). */
+export interface PropsParcours {
+  ecrans: EcranParcours[];
+  prefill: Record<string, unknown>;
+  prefillStr: (cle: string) => string;
+  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
+  gpsDejaConnu: boolean;
 }
 
 /** Pro / agricole : l'accueil puis les écrans regroupés d'avant (toutes les colonnes de chaque section). */
@@ -191,7 +229,8 @@ export function libelleBouton(genre: GenreEcran, dernier: boolean, lang: Questio
  *  (la précision n'est écrite que si l'équipement est « oui » — buildSectionReponses). */
 export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly string[] | undefined {
   if (!part.champs) return undefined;
-  return ecran.si ? [ecran.si, ...part.champs] : part.champs;
+  const propres = part.avec ? [...part.avec, ...part.champs] : part.champs;
+  return ecran.si && (EQUIPEMENT_KEYS as readonly string[]).includes(ecran.si) ? [ecran.si, ...propres] : propres;
 }
 
 /** Ne garde de `raw` que les colonnes de l'écran (`champs` absent = tout). */

@@ -1,0 +1,68 @@
+---
+/**
+ * L5 questionnaire, parcours pro — le relevé mois par mois (`releve_conso`, 12 mois au plus).
+ * Écran `releve` : une ligne par mois (« Novembre 2026 » + kWh), trois lignes au départ,
+ * « + Ajouter un mois » pour les suivantes. Écran `releve_mt` : pour chaque mois qui porte
+ * des kWh, les trois registres de la facture moyenne tension (le script masque les autres).
+ */
+import { lignesReleveVisibles, moisReleve } from '../../lib/questionnaireParcoursPro';
+import { AJOUTER_MOIS, CHAMPS_PRO, MOIS_LONGS, NSP_REGISTRES, UNITES } from '../../lib/questionnaireTextesPro';
+interface Props {
+  mode: 'kwh' | 'mt';
+  /** Mois déjà connus du lead (`releve_conso.mois`). */
+  connus: Array<Record<string, unknown>>;
+}
+const { mode, connus } = Astro.props;
+const moisConnus = connus.map((l) => (typeof l.mois === 'string' ? l.mois : '')).filter(Boolean);
+const mois = moisReleve(new Date(), moisConnus);
+const visibles = lignesReleveVisibles(mois, moisConnus);
+const val = (m: string, cle: string): string => {
+  const v = connus.find((l) => l.mois === m)?.[cle];
+  return typeof v === 'number' || typeof v === 'string' ? String(v) : '';
+};
+const libMois = (m: string) => {
+  const [annee, mm] = m.split('-');
+  const l = MOIS_LONGS[Number(mm)];
+  return { fr: `${l.fr} ${annee}`, en: `${l.en} ${annee}`, ar: `${l.ar} ${annee}` };
+};
+const REGISTRES = [['kwh_pointe', CHAMPS_PRO.pointe], ['kwh_pleines', CHAMPS_PRO.pleines], ['kwh_creuses', CHAMPS_PRO.creuses]] as const;
+---
+{mode === 'kwh' ? (
+  <>
+    <div id="q-releve-rows" class="q-pro-releve">
+      {mois.map((m, i) => {
+        const lib = libMois(m);
+        return (
+          <div class:list={['q-pro-ligne q-releve-row', i >= visibles && 'hidden']} data-mois={m}>
+            <label for={`q-releve-kwh-${i}`} data-i18n data-en={lib.en} data-ar={lib.ar}>{lib.fr}</label>
+            <input id={`q-releve-kwh-${i}`} type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="—" data-r="kwh" value={val(m, 'kwh')} />
+            <span class="q-unite" data-i18n data-en={UNITES.kwh.en} data-ar={UNITES.kwh.ar}>{UNITES.kwh.fr}</span>
+          </div>
+        );
+      })}
+    </div>
+    <button type="button" id="q-releve-add" class:list={['q-lien', visibles >= mois.length && 'hidden']} data-i18n data-en={AJOUTER_MOIS.en} data-ar={AJOUTER_MOIS.ar}>{AJOUTER_MOIS.fr}</button>
+  </>
+) : (
+  <>
+    <div class="q-pro-mt" role="table">
+      <div class="q-pro-mt-tete" role="row">
+        <span role="columnheader"></span>
+        {REGISTRES.map(([, l]) => <span role="columnheader" data-i18n data-en={l.en} data-ar={l.ar}>{l.fr}</span>)}
+      </div>
+      {mois.map((m, i) => {
+        const lib = libMois(m);
+        return (
+          <div class="q-pro-mt-ligne q-releve-mt" role="row" data-mt-mois={m}>
+            <span role="rowheader" id={`q-mt-${i}`} data-i18n data-en={lib.en} data-ar={lib.ar}>{lib.fr}</span>
+            {REGISTRES.map(([cle, l]) => (
+              <input type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="—" data-mt={cle} value={val(m, cle)}
+                aria-label={`${lib.fr} — ${l.fr}`} />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+    <button type="button" class="q-lien" data-nsp-registres data-i18n data-en={NSP_REGISTRES.en} data-ar={NSP_REGISTRES.ar}>{NSP_REGISTRES.fr}</button>
+  </>
+)}

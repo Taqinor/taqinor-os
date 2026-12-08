@@ -1,0 +1,42 @@
+---
+/**
+ * L5 questionnaire — écran « position » commun au particulier et au pro : la carte GPS,
+ * puis (si le serveur sert le contact) la carte « ville / adresse » qui ouvre les deux champs.
+ */
+import type { L3 } from '../../lib/questionnaireChamps';
+import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { COQUE } from '../../lib/questionnaireTextes';
+import ChampsContact from './ChampsContact.astro';
+import ChampGps from './ChampGps.astro';
+import Picto from './Picto.astro';
+
+interface Props {
+  gps: boolean;
+  contact: boolean;
+  /** Bloc ville / adresse ouvert au chargement. */
+  ouvert: boolean;
+  gpsDejaConnu: boolean;
+  prefillStr: (cle: string) => string;
+  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
+  texte: L3;
+  libelle?: L3;
+}
+const { gps, contact, ouvert, gpsDejaConnu, prefillStr, demande, texte, libelle } = Astro.props;
+---
+<div class="q-photo-cartes">
+  {gps && <ChampGps gpsDejaConnu={gpsDejaConnu} prefillStr={prefillStr} texte={texte} carte libelle={libelle} />}
+  {contact && (
+    <>
+      {gps && (
+        <button type="button" class="q-carte" id="q-ville-ouvrir" aria-expanded={ouvert ? 'true' : 'false'} aria-controls="q-ville-bloc" aria-pressed={ouvert ? 'true' : 'false'}>
+          <span class="q-pic"><Picto nom="texte" /></span>
+          <span class="q-t"><span class="q-t1" data-i18n data-en={COQUE.ville.en} data-ar={COQUE.ville.ar}>{COQUE.ville.fr}</span></span>
+          <span class="q-tick"><Picto nom="coche" /></span>
+        </button>
+      )}
+      <div id="q-ville-bloc" class:list={[ouvert ? '' : 'hidden']}>
+        <ChampsContact demande={demande} prefillStr={prefillStr} champs={['ville', 'adresse']} gpsDejaConnu={gpsDejaConnu} />
+      </div>
+    </>
+  )}
+</div>

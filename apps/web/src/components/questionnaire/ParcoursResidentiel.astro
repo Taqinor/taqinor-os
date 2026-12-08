@@ -6,8 +6,7 @@
  * réponse déjà connue sélectionnée. Surface et âge du toit ne sont plus dessinés
  * (décision de Reda du 08/12/2026).
  */
-import type { EcranParcours } from '../../lib/questionnaireParcours';
-import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { type PropsParcours, ecranSert as sert } from '../../lib/questionnaireParcours';
 import { CRENEAU_CHAUFFE_EAU_VALUES, TYPE_TOITURE_VALUES } from '../../lib/questionnaire';
 import { L } from '../../lib/questionnaireChamps';
 import { TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
@@ -17,24 +16,16 @@ import SaisieMontant from './SaisieMontant.astro';
 import Segmente from './Segmente.astro';
 import Compteur from './Compteur.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
-import ChampsContact from './ChampsContact.astro';
-import ChampGps from './ChampGps.astro';
 import ChampPhoto from './ChampPhoto.astro';
-import Picto from './Picto.astro';
+import EcranPosition from './EcranPosition.astro';
+import EcranRecap from './EcranRecap.astro';
 
-interface Props {
-  ecrans: EcranParcours[];
-  prefill: Record<string, unknown>;
-  prefillStr: (cle: string) => string;
-  demande: (section: QuestionnaireSectionId, cle: string) => boolean;
-  gpsDejaConnu: boolean;
+interface Props extends PropsParcours {
   eteRadio: 'oui' | 'non' | '';
   gpsTexte: { fr: string; en: string; ar: string };
 }
 const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, eteRadio, gpsTexte } = Astro.props;
 
-const sert = (e: EcranParcours, section: QuestionnaireSectionId, champ?: string) =>
-  e.parts.some((p) => p.section === section && (champ === undefined || (p.champs ?? []).includes(champ)));
 const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
 // Le lead porte « monophase/triphase » ; le questionnaire écrit « mono/tri » (webhooks.py).
 const raccordementPrefill = ({ mono: 'mono', monophase: 'mono', tri: 'tri', triphase: 'tri' } as Record<string, string>)[prefillStr('raccordement')];
@@ -133,23 +124,8 @@ const KM = L('km', 'km', 'كم');
     )}
 
     {e.id === 'position' && (
-      <div class="q-photo-cartes">
-        {sert(e, 'gps') && <ChampGps gpsDejaConnu={gpsDejaConnu} prefillStr={prefillStr} texte={gpsTexte} carte />}
-        {sert(e, 'contact') && (
-          <>
-            {sert(e, 'gps') && (
-              <button type="button" class="q-carte" id="q-ville-ouvrir" aria-expanded={villeOuverte ? 'true' : 'false'} aria-controls="q-ville-bloc" aria-pressed={villeOuverte ? 'true' : 'false'}>
-                <span class="q-pic"><Picto nom="texte" /></span>
-                <span class="q-t"><span class="q-t1" data-i18n data-en={COQUE.ville.en} data-ar={COQUE.ville.ar}>{COQUE.ville.fr}</span></span>
-                <span class="q-tick"><Picto nom="coche" /></span>
-              </button>
-            )}
-            <div id="q-ville-bloc" class:list={[villeOuverte ? '' : 'hidden']}>
-              <ChampsContact demande={demande} prefillStr={prefillStr} champs={['ville', 'adresse']} gpsDejaConnu={gpsDejaConnu} />
-            </div>
-          </>
-        )}
-      </div>
+      <EcranPosition gps={sert(e, 'gps')} contact={sert(e, 'contact')} ouvert={villeOuverte} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={gpsTexte} />
     )}
 
     {e.id === 'batterie' && demande('energie', 'batterie_souhaitee') && (
@@ -164,11 +140,6 @@ const KM = L('km', 'km', 'كم');
       </div>
     )}
 
-    {e.genre === 'recap' && (
-      <>
-        <div id="q-recap" class="q-recap"></div>
-        <ChampsContact demande={demande} prefillStr={prefillStr} champs={['email']} gpsDejaConnu={gpsDejaConnu} />
-      </>
-    )}
+    {e.genre === 'recap' && <EcranRecap demande={demande} prefillStr={prefillStr} gpsDejaConnu={gpsDejaConnu} />}
   </section>
 ))}

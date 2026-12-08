@@ -39,11 +39,14 @@ import {
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
+import { indexApresFacultatifs } from '../../lib/questionnaireParcoursPro';
+import { recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
 // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
 // (postSection le refuse déjà avant d'y arriver, cf. init.interne ci-dessous).
 import { appareilId } from '../../lib/visite';
 import { brancherControles, choixCarte, choixMultiples, choixSegment, choixUniqueManquant } from './controles';
+import { brancherPro, conditionsProDom, lirePro } from './pro';
 
 interface QInit {
   sections: QuestionnaireSectionId[];
@@ -53,6 +56,8 @@ interface QInit {
   repondu: Partial<Record<QuestionnaireSectionId, boolean>>;
   interne: boolean;
   residentiel: boolean;
+  /** Lien commercial / industriel : parcours pro, une question par écran (scripts/questionnaire/pro.ts). */
+  pro?: boolean;
   entreprise: string;
   prenom: string;
   token: string;
@@ -126,8 +131,9 @@ function boot(init: QInit) {
   const doneEl = $('q-done');
   const scrollEl = $('q-scroll');
 
-  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent). */
-  const coches = (): Set<string> => new Set(choixMultiples('equipements')?.filter((k) => k) ?? []);
+  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent) ; au pro, les
+   *  jetons de condition (`tension:mt`, `cat:hotel`…) lus dans les réponses. */
+  const coches = (): Set<string> => init.pro ? conditionsProDom(init.prefill) : new Set(choixMultiples('equipements')?.filter((k) => k) ?? []);
   const elsDe = (k: number) => ecranEls.filter((el) => Number(el.dataset.ecran) === k);
 
   /** Sections de l'écran courant — l'écran est l'unité de LECTURE, la section reste
@@ -219,6 +225,7 @@ function boot(init: QInit) {
     }
     const ete = choixCarte('ete');
     $('q-facture-ete-wrap')?.classList.toggle('hidden', ete !== 'plus' && ete !== 'moins');
+    pro?.maj();
     if (surRecap) renderRecap();
   }
 
@@ -277,8 +284,8 @@ function boot(init: QInit) {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
       const b = document.createElement('button');
       b.type = 'button';
-      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: RECAP[e.id]?.[currentLang] ?? e.id });
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: resumeEcran(k) || COQUE.recapVide[currentLang] });
+      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
+      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (pro?.resume(e.id, currentLang) ?? resumeEcran(k)) || COQUE.recapVide[currentLang] });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
       b.addEventListener('click', () => aller(k));
@@ -324,6 +331,22 @@ function boot(init: QInit) {
     });
   });
 
+  const pro = init.pro ? brancherPro({
+    interne: init.interne,
+    prefill: () => init.prefill,
+    change: (el) => {
+      toucher(el);
+      majChrome();
+    },
+    avancer: () => nextBtn?.click(),
+    // « Passer » : le groupe facultatif est sauté sans rien envoyer.
+    passer: () => {
+      const k = indexApresFacultatifs(ecrans, currentIndex, coches(), init.interne);
+      if (k === -1) terminer();
+      else aller(k);
+    },
+  }) : null;
+
   brancherControles({
     interne: init.interne,
     avancer: () => nextBtn?.click(),
@@ -362,93 +385,6 @@ function boot(init: QInit) {
     $('q-butane-wrap')?.classList.toggle('hidden', sansCarburant || alim === 'diesel');
     syncPompeActuelle();
   });
-
-  // ── CIW406 (sections pro) : MT → registres, boutons jours/mois, groupe, catégorie ──
-  function syncTension() {
-    const mt = fieldVal('q-tension') === 'mt';
-    document.querySelectorAll<HTMLElement>('.q-releve-mt').forEach((el) => el.classList.toggle('hidden', !mt));
-  }
-  $('q-tension')?.addEventListener('change', syncTension);
-  // Une ombrière ou un terrain n'a pas de toit : couverture, pente et orientation se masquent.
-  const sansToit = () => ['ombriere', 'terrain'].includes(fieldVal('q-site-type-surface'));
-  $('q-site-type-surface')?.addEventListener('change', () => {
-    document.querySelectorAll<HTMLElement>('.q-site-toit').forEach((el) => el.classList.toggle('hidden', sansToit()));
-  });
-  $('q-contrat')?.addEventListener('change', () => {
-    $('q-option-bt-wrap')?.classList.toggle('hidden', fieldVal('q-contrat') !== 'bt_force_motrice');
-  });
-  $('q-releve-add')?.addEventListener('click', () => {
-    if (init.interne) return;
-    document.querySelector<HTMLElement>('.q-releve-row.hidden')?.classList.remove('hidden');
-    if (!document.querySelector('.q-releve-row.hidden')) $('q-releve-add')?.classList.add('hidden');
-    touched.add('reseau');
-  });
-  document.querySelectorAll<HTMLButtonElement>('.q-toggle-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (init.interne) return;
-      const on = btn.getAttribute('aria-pressed') !== 'true';
-      btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('border-brass-400', on);
-      btn.classList.toggle('bg-brass-50', on);
-      btn.classList.toggle('border-azur-900/15', !on);
-      touched.add((btn.dataset.section || 'activite') as QuestionnaireSectionId);
-    });
-  });
-  // « Nous ne fermons jamais » et les mois de fermeture s'excluent.
-  document.querySelectorAll<HTMLButtonElement>('.q-toggle-btn[data-group^="fermeture"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (init.interne || btn.getAttribute('aria-pressed') !== 'true') return;
-      const autre = btn.dataset.group === 'fermeture' ? 'fermeture-aucune' : 'fermeture';
-      document.querySelectorAll<HTMLButtonElement>(`.q-toggle-btn[data-group="${autre}"][aria-pressed="true"]`)
-        .forEach((b) => b.click());
-    });
-  });
-  $('q-categorie')?.addEventListener('change', () => {
-    const cat = fieldVal('q-categorie');
-    document.querySelectorAll<HTMLElement>('.q-cat-block').forEach((el) => el.classList.toggle('hidden', el.dataset.cat !== cat));
-  });
-  // CQSTW6 — les heures de l'activité n'apparaissent que si la réponse qui les justifie est donnée.
-  const reponseCat = (bloc: Element, cle: string): string => {
-    const el = bloc.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-cat-key="${cle}"]:not([type="radio"]), [data-cat-key="${cle}"][type="radio"]:checked`);
-    return el ? el.value : '';
-  };
-  const majHeuresActivite = () => document.querySelectorAll<HTMLElement>('.q-cat-block [data-si]').forEach((el) => {
-    const bloc = el.closest('.q-cat-block');
-    el.classList.toggle('hidden', !bloc || !(el.dataset.si ?? '').split(';').every((c) => reponseCat(bloc, c.split('=')[0]) === c.split('=')[1]));
-  });
-  document.querySelectorAll('.q-cat-block').forEach((b) => b.addEventListener('change', majHeuresActivite));
-  majHeuresActivite();
-  document.querySelectorAll<HTMLInputElement>('input[name="q-groupe-electrogene"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      $('q-groupe-detail')?.classList.toggle('hidden', radio.value !== 'oui');
-    });
-  });
-  const pressedValues = (group: string): number[] =>
-    Array.from(document.querySelectorAll<HTMLButtonElement>(`.q-toggle-btn[data-group="${group}"][aria-pressed="true"]`))
-      .map((b) => Number(b.dataset.val));
-  const releveLignes = (): Array<Record<string, unknown>> =>
-    Array.from(document.querySelectorAll<HTMLElement>('.q-releve-row:not(.hidden)')).map((row) => {
-      const ligne: Record<string, unknown> = {};
-      row.querySelectorAll<HTMLInputElement>('[data-r]').forEach((inp) => {
-        ligne[inp.dataset.r as string] = inp.value;
-      });
-      return ligne;
-    });
-  const reponsesCategorieDom = (categorie: string): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
-    if (!categorie) return out;
-    document
-      .querySelectorAll<HTMLInputElement | HTMLSelectElement>(`.q-cat-block[data-cat="${categorie}"] [data-cat-key]`)
-      .forEach((el) => {
-        if (el instanceof HTMLInputElement && el.type === 'radio' && !el.checked) return;
-        if (el.value !== '') out[el.dataset.catKey as string] = el.value;
-      });
-    document.querySelectorAll<HTMLElement>(`.q-cat-block[data-cat="${categorie}"] [data-cat-plage]`).forEach((row) => {
-      const [a, b] = Array.from(row.querySelectorAll<HTMLInputElement>('input'));
-      if (a && b && a.value !== '' && b.value !== '') out[row.dataset.catPlage as string] = [[a.value, b.value]];
-    });
-    return out;
-  };
 
   // ── GPS : partage immédiat + aperçu + POST section (pas d'attente du Continuer) ──
   $('q-gps-btn')?.addEventListener('click', () => {
@@ -614,59 +550,68 @@ function boot(init: QInit) {
           pompe_actuelle_phases: fieldVal('q-pompe-phases') || undefined,
           depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe'),
         };
-      case 'reseau':
+      // Pro (cartes, saisies, relevé : components/questionnaire/ParcoursPro.astro) — lectures dans pro.ts.
+      case 'reseau': {
+        const p = lirePro(init.prefill);
         return {
-          tension_raccordement: fieldVal('q-tension') || undefined,
-          contrat_electricite: fieldVal('q-contrat') || undefined,
-          option_tarifaire_bt: fieldVal('q-option-bt') || undefined,
-          raccordement: fieldVal('q-phase') || undefined,
-          compteur_puissance_kva: numOrUndef('q-kva'),
-          conso_mensuelle_kwh: numOrUndef('q-conso-kwh-reseau'),
-          releve_conso: releveLignes(),
-          facture_hiver: numOrUndef('q-facture-reseau'),
-          cos_phi: numOrUndef('q-cos-phi'),
+          tension_raccordement: p.carte('tension_raccordement'),
+          contrat_electricite: p.carte('contrat_electricite'),
+          option_tarifaire_bt: p.carte('option_tarifaire_bt'),
+          raccordement: p.carte('raccordement'),
+          compteur_puissance_kva: p.nombre('q-kva'),
+          conso_mensuelle_kwh: p.nombre('q-conso-kwh-reseau'),
+          releve_conso: p.releve(),
+          facture_hiver: p.nombre('q-facture-reseau'),
+          cos_phi: p.nombre('q-cos-phi'),
         };
-      case 'activite':
+      }
+      case 'activite': {
+        const p = lirePro(init.prefill);
         return {
-          categorie_commerciale: fieldVal('q-categorie') || undefined,
-          reponses_categorie: reponsesCategorieDom(fieldVal('q-categorie')),
-          secteur_industriel: fieldVal('q-secteur') || undefined,
-          export_ue_declare: radioValue('q-export-ue'),
-          regime_equipes: fieldVal('q-equipes') || undefined,
-          jours_ouverture: pressedValues('jours'),
-          heure_debut: numOrUndef('q-heure-debut'),
-          heure_fin: numOrUndef('q-heure-fin'),
-          fermeture_mois: pressedValues('fermeture'),
-          fermeture_aucune: $('q-fermeture-aucune')?.getAttribute('aria-pressed') === 'true',
-          equipements_hors_horaires: fieldVal('q-hors-horaires') || undefined,
-          groupe_electrogene: radioValue('q-groupe-electrogene'),
-          groupe_kva: numOrUndef('q-groupe-kva'),
-          groupe_litres_mois: numOrUndef('q-groupe-litres'),
-          groupe_depense_mad_mois: numOrUndef('q-groupe-depense'),
-          pv_existant_kwc: numOrUndef('q-pv-existant'),
+          categorie_commerciale: p.carte('categorie_commerciale'),
+          reponses_categorie: p.reponsesCategorie(),
+          secteur_industriel: p.texte('q-secteur'),
+          export_ue_declare: p.carte('export_ue_declare'),
+          regime_equipes: p.carte('regime_equipes'),
+          jours_ouverture: p.jours(),
+          heure_debut: p.nombre('q-heure-debut'),
+          heure_fin: p.nombre('q-heure-fin'),
+          fermeture_mois: p.fermetureMois(),
+          fermeture_aucune: p.fermetureAucune(),
+          equipements_hors_horaires: p.carte('equipements_hors_horaires'),
+          groupe_electrogene: p.carte('groupe_electrogene'),
+          groupe_kva: p.nombre('q-groupe-kva'),
+          groupe_litres_mois: p.nombre('q-groupe-litres'),
+          groupe_depense_mad_mois: p.nombre('q-groupe-depense'),
+          pv_existant_kwc: p.nombre('q-pv-existant'),
         };
-      case 'site':
+      }
+      case 'site': {
+        const p = lirePro(init.prefill);
         return {
-          type_surface: fieldVal('q-site-type-surface') || undefined,
-          type_toiture: sansToit() ? undefined : fieldVal('q-site-type-toiture') || undefined,
-          surface_toiture_m2: numOrUndef('q-site-surface'),
-          inclinaison_deg: sansToit() ? undefined : numOrUndef('q-site-pente'),
-          orientation: sansToit() ? undefined : fieldVal('q-site-orientation') || undefined,
+          type_surface: p.carte('type_surface'),
+          type_toiture: p.sansToit() ? undefined : p.carte('type_toiture'),
+          surface_toiture_m2: p.nombre('q-site-surface'),
+          inclinaison_deg: p.sansToit() ? undefined : p.nombre('q-site-pente'),
+          orientation: p.sansToit() ? undefined : p.carte('orientation'),
         };
-      case 'societe':
+      }
+      case 'societe': {
+        const p = lirePro(init.prefill);
         return {
-          societe: fieldVal('q-societe') || undefined,
-          ice: fieldVal('q-ice') || undefined,
-          rc: fieldVal('q-rc') || undefined,
-          if_fiscal: fieldVal('q-if-fiscal') || undefined,
-          adresse_siege: fieldVal('q-adresse-siege') || undefined,
-          fonction_contact: fieldVal('q-fonction') || undefined,
-          contact_secondaire_nom: fieldVal('q-cs-nom') || undefined,
-          contact_secondaire_telephone: fieldVal('q-cs-tel') || undefined,
-          contact_secondaire_email: fieldVal('q-cs-email') || undefined,
-          contact_secondaire_fonction: fieldVal('q-cs-fonction') || undefined,
-          tva_recuperable: fieldVal('q-tva') || undefined,
+          societe: p.texte('q-societe'),
+          ice: p.texte('q-ice'),
+          rc: p.texte('q-rc'),
+          if_fiscal: p.texte('q-if-fiscal'),
+          adresse_siege: p.texte('q-adresse-siege'),
+          fonction_contact: p.texte('q-fonction'),
+          contact_secondaire_nom: p.texte('q-cs-nom'),
+          contact_secondaire_telephone: p.texte('q-cs-tel'),
+          contact_secondaire_email: p.texte('q-cs-email'),
+          contact_secondaire_fonction: p.texte('q-cs-fonction'),
+          tva_recuperable: p.carte('tva_recuperable'),
         };
+      }
       case 'toiture':
         // Surface et âge du toit ne sont plus demandés (décision de Reda, 08/12/2026).
         return { type_toiture: choixCarte('type_toiture') || undefined, ownership: choixCarte('ownership') || undefined };

@@ -69,10 +69,11 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
   it('regroupe les sections via ecransActifs / initialEcranIndex', () => {
     expect(src).toContain("ecransActifs,");
     expect(src).toContain('const ecrans = ok ? ecransActifs(sections) : [];');
-    // L5 : le particulier a son parcours « une question par écran » ; pro / agricole gardent
-    // les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de leur reprise).
-    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : ecransRegroupes(ecrans);');
+    // L5 : le particulier et le pro ont leur parcours « une question par écran » ; l'agricole
+    // garde les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de sa reprise).
+    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : pro ? ecransPro(sections, champs) : ecransRegroupes(ecrans);');
     expect(src).toContain('residentiel ? indexReprise(parcours, prefill, repondu, coches)');
+    expect(src).toContain('pro ? indexReprisePro(parcours, prefill, repondu, coches)');
     expect(src).toContain('initialEcranIndex(ecrans, repondu) + 1');
   });
 
@@ -106,20 +107,23 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
   });
 });
 
-// CQSTW8 / CQSTW9 — repli « Pour affiner » (pro) et pompe actuelle masquée (agricole).
-describe('questionnaire — CQSTW8 repli facultatif, CQSTW9 pompe actuelle', () => {
-  const affiner = read('../src/components/questionnaire/ChampsAffiner.astro');
-  const repli = read('../src/components/questionnaire/Repli.astro');
+// CQSTW8 / CQSTW9 — « Pour affiner » (pro) et pompe actuelle masquée (agricole).
+describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle', () => {
   const donnees = read('../src/components/questionnaire/ChampsDonnees.astro');
   const chmp = read('../src/lib/questionnaireChamps.ts');
 
-  it('CQSTW8 : un <details> natif fermé, libellé FR/EN/AR, rien de supprimé', () => {
-    expect(repli).toContain('<details');
-    expect(repli).not.toContain('<details open');
+  it('CQSTW8 : les questions facultatives en FIN de parcours, sautées d’un toucher, libellé FR/EN/AR, rien de supprimé', async () => {
+    // L5 (W2-PRO, 08/12/2026) : le repli <details> devient un groupe d'écrans facultatifs
+    // (groupe électrogène, PV existant, cos φ) en fin de parcours, avec « Passer ».
+    const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
+    const fin = ECRANS_PRO.slice(-4);
+    expect(fin.map((e) => e.id)).toEqual(['groupe', 'groupe_detail', 'pv_existant', 'cos_phi']);
+    expect(fin.every((e) => e.facultatif === 'affiner')).toBe(true);
     expect(chmp).toContain("L('Pour affiner (facultatif)', 'To refine (optional)'");
-    for (const id of ['q-groupe-kva', 'q-groupe-litres', 'q-groupe-depense', 'q-pv-existant', 'q-cos-phi']) expect(affiner).toContain(`id="${id}"`);
-    expect(src).toContain('<Repli ferme={');
-    expect(src).toContain("prefillStr('conso_mensuelle_kwh') !== ''");
+    for (const id of ['q-groupe-kva', 'q-groupe-litres', 'q-groupe-depense', 'q-pv-existant', 'q-cos-phi']) expect(src).toContain(`id="${id}"`);
+    expect(src).toContain('data-passer');
+    // Le mois unique (repli des kWh mois par mois) n'apparaît que sans relevé : écran conditionnel.
+    expect(ECRANS_PRO.find((e) => e.id === 'conso_un_mois')?.si).toBe('releve:vide');
     expect(src).toContain('id="q-facture-reseau"');
     expect(src).toContain('id="q-releve-rows"');
   });
@@ -166,9 +170,13 @@ describe('questionnaire — CQSTW10 résidentiel', () => {
 describe('questionnaire — CQSTW11 mots simples', () => {
   const chmp = read('../src/lib/questionnaireChamps.ts');
   const lib = read('../src/lib/questionnaire.ts');
-  it('contrat et ICE ont une aide FR/EN/AR sous le libellé', () => {
-    expect(src).toContain('{AIDES_FACTURE.contrat.fr}');
-    expect(src).toContain('{AIDES_FACTURE.ice.fr}');
+  it('contrat et ICE ont une aide FR/EN/AR sous le libellé', async () => {
+    // L5 (W2-PRO) : l'aide est la phrase sous le titre de l'écran (EnTeteQuestion, `q-why`).
+    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
+    expect(TEXTES_PRO.contrat.pourquoi).toBe(AIDES_FACTURE.contrat);
+    expect(TEXTES_PRO.identifiants.pourquoi).toBe(AIDES_FACTURE.ice);
+    expect(src).toContain('<EnTeteQuestion texte={texte} id={h} />');
     expect(chmp).toContain('patenté » = le compteur d\'un commerce');
     expect(chmp).toContain('force motrice » = le compteur des machines');
     expect(chmp).toContain('15 chiffres, en bas de vos factures');
