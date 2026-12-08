@@ -112,6 +112,8 @@ function boot(init: QInit) {
   let currentIndex = Math.min(Math.max(0, init.startIndex), ecrans.length - 1);
   let fini = false;
   let devisPossible = false; // CQSTW2 — dernière réponse serveur
+  // R0-2 — écrans dont une réponse n'a PAS été gardée par le serveur : jamais « enregistrée », jamais au récapitulatif.
+  const nonEnregistres = new Set<string>();
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const sectionEls = Array.from(document.querySelectorAll<HTMLFieldSetElement>('fieldset[data-section]'));
@@ -123,6 +125,7 @@ function boot(init: QInit) {
   const nextSpinnerEl = $('q-next-spinner');
   const savedEl = $('q-saved')?.firstElementChild as HTMLElement | null;
   const sectionErrEl = $('q-section-err');
+  const passerEl = $('q-passer');
   const doneEl = $('q-done');
   const scrollEl = $('q-scroll');
 
@@ -224,6 +227,7 @@ function boot(init: QInit) {
 
   function renderStep(focus = false) {
     sectionErrEl?.classList.add('hidden');
+    passerEl?.classList.add('hidden');
     const c = coches();
     ecranEls.forEach((fs) => {
       const idx = Number(fs.dataset.ecran);
@@ -278,7 +282,8 @@ function boot(init: QInit) {
       const b = document.createElement('button');
       b.type = 'button';
       const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: RECAP[e.id]?.[currentLang] ?? e.id });
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: resumeEcran(k) || COQUE.recapVide[currentLang] });
+      const gardee = !nonEnregistres.has(e.id);
+      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (gardee && resumeEcran(k)) || COQUE.recapVide[currentLang] });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
       b.addEventListener('click', () => aller(k));
@@ -479,7 +484,7 @@ function boot(init: QInit) {
         touched.add('gps');
         majAdresse();
         const result = await postSection('gps', champsDeLaPart('gps'));
-        if (result.envoye) {
+        if (result.envoye && !result.manquantes) {
           repondu.gps = true;
           touched.delete('gps'); // déjà parti : « Continuer » ne le renvoie pas une seconde fois
           montrerEnregistre();
@@ -696,7 +701,7 @@ function boot(init: QInit) {
   async function postSection(
     section: QuestionnaireSectionId,
     champs?: readonly string[],
-  ): Promise<{ ok: boolean; envoye: boolean; code?: string }> {
+  ): Promise<{ ok: boolean; envoye: boolean; code?: string; manquantes?: string[] }> {
     if (init.interne) return { ok: true, envoye: false };
     if (repondu[section] === true && !touched.has(section)) {
       // Rien de neuf — on ne renvoie pas une réponse inchangée.
@@ -718,6 +723,9 @@ function boot(init: QInit) {
       const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill);
       init.prefill = envoi.prefill;
       if (!envoi.result.ok) return { ok: false, envoye, code: envoi.result.code };
+      // R0-2 — « ok » du serveur ne veut pas dire « gardé » : une colonne envoyée absente de
+      // `enregistrees` n'est ni « enregistrée » ni « répondue » (la photo reste dans la file).
+      if (envoi.result.manquantes?.length) return { ok: true, envoye, manquantes: envoi.result.manquantes };
       if (photo) photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
       devisPossible = envoi.result.devisPossible === true;
       envoye = true;
@@ -756,6 +764,12 @@ function boot(init: QInit) {
     aller(k);
   }
 
+  // « Continuer quand même » : la réponse non gardée reste à redemander par le conseiller.
+  passerEl?.addEventListener('click', () => {
+    passerEl.classList.add('hidden');
+    advance();
+  });
+
   prevBtn?.addEventListener('click', () => {
     const k = indexPrecedent(ecrans, currentIndex, coches());
     if (k >= 0) aller(k);
@@ -779,11 +793,17 @@ function boot(init: QInit) {
       // parti reste enregistré (progressif).
       for (const section of sectionsDeLEcran) {
         const result = await postSection(section, champsDeLaPart(section));
-        if (!result.ok) {
+        if (!result.ok || result.manquantes) {
+          if (result.manquantes) {
+            const id = ecrans[currentIndex]?.id;
+            if (id) nonEnregistres.add(id);
+          }
           if (sectionErrEl) {
-            sectionErrEl.textContent = messageErreurQuestionnaire(result.code, currentLang);
+            sectionErrEl.textContent = messageErreurQuestionnaire(result.manquantes ? 'non_enregistree' : result.code, currentLang);
             sectionErrEl.classList.remove('hidden');
           }
+          // Une réponse que le serveur n'a pas gardée : on reste sur l'écran, avec une issue plutôt qu'un cul-de-sac.
+          passerEl?.classList.toggle('hidden', !result.manquantes);
           return;
         }
         // Marquée répondue UNIQUEMENT si quelque chose est réellement parti
@@ -794,6 +814,8 @@ function boot(init: QInit) {
         editing.delete(section);
         touched.delete(section);
       }
+      const idEcran = ecrans[currentIndex]?.id;
+      if (idEcran) nonEnregistres.delete(idEcran);
       if (enregistre) montrerEnregistre();
       advance();
     } finally {

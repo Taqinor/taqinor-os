@@ -28,6 +28,7 @@ export const COQUE = {
   langue: L('Langue', 'Language', 'اللغة'),
   aucun: L('Aucun de ceux-là', 'None of these', 'لا شيء من هذه'),
   nsp: L('Je ne sais pas', "I don't know", 'لا أعرف'),
+  continuerQuandMeme: L('Continuer quand même', 'Continue anyway', 'المتابعة على أي حال'),
   kwhLien: L('Je vois les kWh sur ma facture', 'I can see the kWh on my bill', 'أرى الكيلوواط ساعة في فاتورتي'),
   photoFacture: L('Je préfère envoyer une photo de ma facture', "I'd rather send a photo of my bill", 'أفضّل إرسال صورة لفاتورتي'),
   couvre: L('Cette facture couvre', 'This bill covers', 'هذه الفاتورة تغطي'),

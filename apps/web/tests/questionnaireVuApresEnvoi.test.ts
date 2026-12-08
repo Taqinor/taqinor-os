@@ -52,7 +52,8 @@ describe('prefill_vu après un envoi réussi (ALEA4)', () => {
       expect(url).toBe(QUESTIONNAIRE_PROXY_PATH);
       corps.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       const status = statuts[corps.length - 1];
-      return new Response(JSON.stringify(status === 200 ? { ok: true, enregistrees: ['energie'] } : { ok: false }), { status });
+      // Le vrai serveur répond avec les NOMS DE COLONNES écrites (R0-2), jamais le nom de la section.
+      return new Response(JSON.stringify(status === 200 ? { ok: true, enregistrees: Object.keys(corps[corps.length - 1].reponses as object) } : { ok: false }), { status });
     });
     let prefill: Record<string, unknown> = { facture_hiver: 500, conso_mensuelle_kwh: 300 };
     const envoyer = async (raw: Record<string, string>) => {
@@ -81,6 +82,74 @@ describe('prefill_vu après un envoi réussi (ALEA4)', () => {
     const src = lireSourceQuestionnaire();
     expect(src).toMatch(/const envoi = await envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill\);/);
     expect(src).toMatch(/init\.prefill = envoi\.prefill;/);
+  });
+});
+
+// R0-2 (recette contre le vrai serveur, 08/12/2026) : le serveur répond 200 `ok: true` et
+// n'écrit PAS une valeur hors de ses choix — la page affichait quand même « Réponse
+// enregistrée ». Ce que l'écran a envoyé est maintenant comparé à `enregistrees`.
+describe('R0-2 — une réponse que le serveur ignore n’est jamais « enregistrée »', () => {
+  const serveur = (corps: Record<string, unknown>) => vi.fn(async () => new Response(JSON.stringify({ ok: true, ...corps }), { status: 200 })) as unknown as typeof fetch;
+  const envoyer = (f: typeof fetch, section: 'energie' | 'photo_compteur', raw: Record<string, unknown>, prefill: Record<string, unknown>, photo?: string) =>
+    envoyerSectionQuestionnaire(f, 'jeton-1', buildQuestionnairePostBody(section, raw, photo, undefined, prefill), prefill);
+
+  it('colonne envoyée mais absente de enregistrees ⇒ manquantes ; son « vu » n’est pas fusionné', async () => {
+    const prefill = { facture_hiver: null, raccordement: null };
+    const { result, prefill: apres } = await envoyer(serveur({ enregistrees: ['facture_hiver'] }), 'energie', { facture_hiver: 900, raccordement: 'monophase' }, prefill);
+    expect(result.ok).toBe(true);
+    expect(result.manquantes).toEqual(['raccordement']);
+    expect(apres.facture_hiver).toBe(900);
+    expect(apres.raccordement).toBeNull(); // jamais vu comme enregistré : le renvoi reste « modifié »
+  });
+
+  it('tout est dans enregistrees ⇒ aucune manquante', async () => {
+    const { result } = await envoyer(serveur({ enregistrees: ['facture_hiver', 'raccordement'] }), 'energie', { facture_hiver: 900, raccordement: 'triphase' }, { facture_hiver: null, raccordement: null });
+    expect(result.manquantes).toBeUndefined();
+  });
+
+  it('valeur identique au pré-remplissage, ou vide : le contrôle ne la compte pas (« 850.00 » = 850)', async () => {
+    const { result } = await envoyer(serveur({ enregistrees: [] }), 'energie', { facture_hiver: 850, raccordement: undefined }, { facture_hiver: '850.00', raccordement: null });
+    expect(result.manquantes).toBeUndefined();
+  });
+
+  it('une réponse écartée parce que l’équipe a corrigé la valeur (ignorees) n’est pas un échec', async () => {
+    const { result } = await envoyer(serveur({ enregistrees: [], ignorees: ['facture_hiver'] }), 'energie', { facture_hiver: 900 }, { facture_hiver: null });
+    expect(result.manquantes).toBeUndefined();
+    expect(parseQuestionnairePostResponse(200, { ok: true, enregistrees: [], ignorees: ['x', 3] }).ignorees).toEqual(['x']);
+  });
+
+  it('un « faux » ou un 0 est une réponse : absent de enregistrees ⇒ manquante', async () => {
+    const { result } = await envoyer(serveur({ enregistrees: [] }), 'energie', { ete_differente: 'non' }, { ete_differente: null });
+    expect(result.manquantes).toEqual(['ete_differente']);
+  });
+
+  it('une photo que le serveur n’a pas gardée ⇒ manquantes: [photo]', async () => {
+    const url = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBD';
+    const sans = await envoyer(serveur({ enregistrees: [] }), 'photo_compteur', {}, {}, url);
+    expect(sans.result.manquantes).toEqual(['photo']);
+    const avec = await envoyer(serveur({ enregistrees: ['photo'] }), 'photo_compteur', {}, {}, url);
+    expect(avec.result.manquantes).toBeUndefined();
+  });
+
+  it('un refus (ok:false) n’ajoute pas de manquantes : c’est déjà un échec', async () => {
+    const { result } = await envoyer(vi.fn(async () => new Response('{}', { status: 500 })) as unknown as typeof fetch, 'energie', { facture_hiver: 900 }, {});
+    expect(result.ok).toBe(false);
+    expect(result.manquantes).toBeUndefined();
+  });
+
+  it('la page : écran gardé avec le message, « Continuer quand même », jamais « enregistrée » ni au récapitulatif', () => {
+    const page = readFileSync(fileURLToPath(new URL('../src/scripts/questionnaire/page.ts', import.meta.url)), 'utf-8');
+    expect(page).toMatch(/if \(envoi\.result\.manquantes\?\.length\) return \{ ok: true, envoye, manquantes/);
+    expect(page).toContain("messageErreurQuestionnaire(result.manquantes ? 'non_enregistree' : result.code, currentLang)");
+    expect(page).toContain('nonEnregistres.add(id)');
+    expect(page).toMatch(/\(gardee && resumeEcran\(k\)\) \|\| COQUE\.recapVide/);
+    expect(page).toContain("passerEl?.addEventListener('click'");
+    expect(readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QPied.astro', import.meta.url)), 'utf-8')).toContain('id="q-passer"');
+  });
+
+  it('le message du client est dit en clair, dans sa langue, avec une issue (R0-2)', () => {
+    expect(messageErreurQuestionnaire('non_enregistree', 'fr')).toBe('Cette réponse n’a pas pu être enregistrée. Réessayez, ou continuez : votre conseiller vous la redemandera.');
+    for (const l of ['en', 'ar'] as const) expect(messageErreurQuestionnaire('non_enregistree', l)).not.toBe(messageErreurQuestionnaire('echec', l));
   });
 });
 
