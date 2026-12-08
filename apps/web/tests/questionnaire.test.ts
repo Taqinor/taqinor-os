@@ -1218,7 +1218,7 @@ describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort
 describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
   it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
     const css = lireStylesQuestionnaire();
-    expect(css).toMatch(/\.q-montant input::placeholder \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
+    expect(css).toMatch(/\.q-montant input::placeholder(?:, [^{]+)? \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
   });
   it('« Je ne sais pas » coché : le champ est grisé et son exemple disparaît', () => {
     const css = lireStylesQuestionnaire();

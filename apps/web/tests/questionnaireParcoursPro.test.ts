@@ -29,6 +29,7 @@ import {
   clesEcranCategorie,
   conditionsPro,
   conditionsProPrefill,
+  ecartRegistres,
   ecransPro,
   estParcoursPro,
   groupesCategorie,
@@ -40,7 +41,7 @@ import {
   moisReleve,
   tensionDuContrat,
 } from '../src/lib/questionnaireParcoursPro';
-import { OPTIONS_PRO, RECAP_PRO, TEXTES_PRO, recapPro } from '../src/lib/questionnaireTextesPro';
+import { ECART_REGISTRES, OPTIONS_PRO, RECAP_PRO, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, TEXTES_PRO, recapPro } from '../src/lib/questionnaireTextesPro';
 import { COQUE } from '../src/lib/questionnaireTextes';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
@@ -344,6 +345,58 @@ describe('parcours pro — reprise et « Passer »', () => {
     const visite = ids.indexOf('visite');
     expect(ecrans[indexApresFacultatifs(ecrans, visite, conditionsPro({ groupe: 'oui' }))].genre).toBe('recap');
     expect(ecrans[indexSuivant(ecrans, visite, c)].genre).toBe('recap');
+  });
+});
+
+describe('parcours pro — récapitulatif et saisies (C-8, C-9, C-13, C-14)', () => {
+  const proTs = read('../src/scripts/questionnaire/pro.ts');
+  const styles = read('../src/components/questionnaire/QStyles.astro');
+  const balisage = read('../src/components/questionnaire/ParcoursPro.astro');
+
+  it('C-8 : « Pas encore répondu » / « Facultatif » ont leur style ; une ligne dit l’absence de consommation, sans bloquer', () => {
+    expect(page).toContain("className: vide ? 'q-rv q-rv-vide' : 'q-rv'");
+    expect(styles).toMatch(/\.q-recap \.q-rv-vide \{ font-weight: 400; font-style: italic; color: var\(--q-ink-faint\); \}/);
+    expect(page).toContain('const alerte = pro?.alerteConso(currentLang, repondu.photo_factures === true);');
+    expect(SANS_CONSO.fr).toContain('Vous pouvez envoyer quand même');
+    for (const l of ['fr', 'en', 'ar'] as const) expect(SANS_CONSO[l].length, l).toBeGreaterThan(40);
+    // Montant, kWh, relevé, photo ou valeur connue : l'un d'eux suffit à taire l'alerte.
+    expect(proTs).toContain("if (tape || releve || photoGardee || connu(p.facture_hiver) || connu(p.conso_mensuelle_kwh)) return undefined;");
+  });
+
+  it('C-8 : un écran à plusieurs questions donne une ligne par question visible au récapitulatif', () => {
+    expect(page).toContain("Array.from(el.querySelectorAll<HTMLElement>('[data-recap-ligne]')).filter((w) => !replie(w, el))");
+    // Chaque ligne a son libellé FR/EN/AR.
+    const cles = [...balisage.matchAll(/data-recap-ligne="([a-z_0-9]+)"/g)].map((m) => m[1]);
+    expect(cles.length).toBeGreaterThan(15);
+    for (const cle of cles) expect(recapPro(cle), cle).toBeDefined();
+  });
+
+  it('C-9 : le relevé se résume « 12 mois · … kWh sur l’année », jamais comme un mois', () => {
+    expect(RELEVE_RESUME.annee.fr).toBe("sur l'année");
+    expect(proTs).toContain('const sur = lignes.length === 12 ? RELEVE_RESUME.annee : RELEVE_RESUME.total;');
+    expect(RECAP_PRO.releve.fr).toBe('Consommation');
+    // Sous-lignes de l'écran facultatif : registres en nombre de mois, cos φ sans unité répétée.
+    expect(proTs).toContain('return n > 0 ? `${RESUME_MOIS[l](n)} ${REGISTRES_RESUME[l] ?? REGISTRES_RESUME.fr}` : undefined;');
+    expect(proTs).toContain("if (id === 'cos_phi') return $('q-cos-phi')?.value.trim() || undefined;");
+    expect(REGISTRES_RESUME.fr).toBe('détaillés par registre');
+  });
+
+  it('C-13 : registres ≠ total du mois → une note douce, jamais un blocage', () => {
+    expect(ecartRegistres(29400, [20000, 10000, 10000])).toEqual({ somme: 40000, total: 29400 });
+    expect(ecartRegistres(30000, [10000, 10000, 10000])).toBeNull();
+    expect(ecartRegistres(30000, [10000, 10000, 10100])).toBeNull(); // arrondi (≤ 1 %)
+    expect(ecartRegistres(30000, [10000, 10000, null])).toBeNull(); // pas encore tout tapé
+    expect(ecartRegistres(null, [1, 2, 3])).toBeNull();
+    expect(ECART_REGISTRES.fr).toContain('{somme}');
+    expect(read('../src/components/questionnaire/ProReleve.astro')).toContain('<p class="q-petit q-pro-ecart hidden" data-mt-ecart={m} role="status"></p>');
+    // « Je ne les ai pas » sur l'écran facultatif replie le bloc sans sauter photo du compteur & co.
+    expect(proTs).toContain("if (repli && b.closest('[data-multi]')) repli.open = false;");
+  });
+
+  it('C-14 : les exemples gris du pro ont le traitement du particulier ; aucun ICE plausible', () => {
+    expect(styles).toContain('.q-montant input::placeholder, .q-pro-saisie input::placeholder, .q-pro-ligne input::placeholder, .q-pro-mt input::placeholder {');
+    expect(balisage).not.toMatch(/exemple="\d{15}"/);
+    expect(balisage).not.toContain('001234567000089');
   });
 });
 

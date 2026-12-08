@@ -382,6 +382,19 @@ export function moisReleve(maintenant: Date, connus: readonly string[] = []): st
   return [...set].sort().reverse();
 }
 
+/**
+ * C-13 — registres de la facture moyenne tension (pointe + pleines + creuses) qui ne font pas le
+ * total du mois : `{ somme, total }` pour une note douce (rien n'est bloqué ni corrigé). Rien tant
+ * que les trois registres et le total ne sont pas tapés ; un écart d'1 % au plus est un arrondi.
+ */
+export function ecartRegistres(kwh: number | null | undefined, registres: ReadonlyArray<number | null | undefined>): { somme: number; total: number } | null {
+  if (kwh == null || !Number.isFinite(kwh) || kwh <= 0) return null;
+  const nombres = registres.filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+  if (nombres.length < 3) return null;
+  const somme = nombres.reduce((t, x) => t + x, 0);
+  return Math.abs(somme - kwh) > Math.max(1, kwh * 0.01) ? { somme, total: kwh } : null;
+}
+
 /** Lignes visibles au départ : 3, ou jusqu'au dernier mois déjà renseigné. */
 export function lignesReleveVisibles(mois: readonly string[], connus: readonly string[]): number {
   const dernier = mois.reduce((max, m, i) => (connus.includes(m) ? i : max), -1);

@@ -352,7 +352,7 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
           <details class="q-pro-repli" data-recap-ligne="identifiants">
             <summary data-i18n data-en={QUESTIONS_PRO.identifiants.titre.en} data-ar={QUESTIONS_PRO.identifiants.titre.ar}>{QUESTIONS_PRO.identifiants.titre.fr}</summary>
             <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.identifiants.aide?.en} data-ar={QUESTIONS_PRO.identifiants.aide?.ar}>{QUESTIONS_PRO.identifiants.aide?.fr}</p>
-            {sert(e, 'societe', 'ice') && <ProChamp id="q-ice" libelle={CHAMPS_PRO.ice} valeur={prefillStr('ice')} inputmode="numeric" exemple="001234567000089" />}
+            {sert(e, 'societe', 'ice') && <ProChamp id="q-ice" libelle={CHAMPS_PRO.ice} valeur={prefillStr('ice')} inputmode="numeric" />}
             {sert(e, 'societe', 'rc') && <ProChamp id="q-rc" libelle={CHAMPS_PRO.rc} valeur={prefillStr('rc')} />}
             {sert(e, 'societe', 'if_fiscal') && <ProChamp id="q-if-fiscal" libelle={CHAMPS_PRO.if_fiscal} valeur={prefillStr('if_fiscal')} inputmode="numeric" />}
             {sert(e, 'societe', 'adresse_siege') && <ProChamp id="q-adresse-siege" libelle={CHAMPS_PRO.adresse_siege} valeur={prefillStr('adresse_siege')} autocomplete="street-address" />}

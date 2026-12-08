@@ -402,7 +402,8 @@ describe('questionnaire — T1B-12 récapitulatif : facultatif et accord des pho
     expect(COQUE.recapFacultatif).toEqual({ fr: 'Facultatif', en: 'Optional', ar: 'اختياري' });
     expect(COQUE.photosDeux.fr).toBe('2 photos ajoutées');
     expect(COQUE.photosN.fr.replace('{n}', '3')).toBe('3 photos ajoutées');
-    expect(src).toContain('const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];');
+    // C-8 : la ligne est construite par ligneRecap ; une réponse non gardée reste « Pas encore répondu ».
+    expect(src).toContain('const facultatifVide = vide && !nonEnregistres.has(e.id) && ecranFacultatif(e);');
     expect(src).toContain('photosGardees[section] = (photosGardees[section] ?? 0) + 1;');
     expect(src).toContain('.reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);');
   });

@@ -182,6 +182,31 @@ export const RELEVE_ANNEE_AIDE = L(
   'شهراً بشهر، بدءاً بآخر شهر؛ حتى اثني عشر شهراً.',
 );
 
+/** C-9 — résumé du relevé au récapitulatif : « 12 mois · 167 300 kWh sur l'année ». */
+export const RELEVE_RESUME = {
+  annee: L("sur l'année", 'over the year', 'على السنة'),
+  total: L('au total', 'in total', 'في المجموع'),
+};
+/** C-8 — aucune consommation donnée : une ligne en clair au récapitulatif, sans bloquer. */
+/** Récapitulatif des registres MT de l'écran facultatif : « 3 mois détaillés par registre ». */
+export const REGISTRES_RESUME: Record<QuestionnaireLang, string> = {
+  fr: 'détaillés par registre',
+  en: 'split by time band',
+  ar: 'مفصّلة حسب الفترات',
+};
+
+export const SANS_CONSO = L(
+  "Votre consommation manque (montant, kWh ou photo de facture) : sans elle, pas d'étude chiffrée. Vous pouvez envoyer quand même.",
+  'Your consumption is missing (amount, kWh or a photo of the bill): without it, no costed study. You can still send.',
+  'استهلاككم غير موجود (المبلغ أو الكيلوواط ساعة أو صورة الفاتورة): بدونه لا توجد دراسة مرقّمة. يمكنكم الإرسال رغم ذلك.',
+);
+/** C-13 — registres MT qui ne font pas le total du mois : note douce sous la ligne. */
+export const ECART_REGISTRES = L(
+  'Pointe + pleines + creuses = {somme} kWh, mais {total} kWh pour ce mois : vérifiez sur la facture si vous le pouvez.',
+  'Peak + standard + off-peak = {somme} kWh, but {total} kWh for this month: check the bill if you can.',
+  'الذروة + العادية + الدنيا = {somme} ك.و.س، لكن {total} ك.و.س لهذا الشهر: تحققوا من الفاتورة إن أمكن.',
+);
+
 /** Phrase sous le titre des questions propres à la catégorie. */
 export const POURQUOI_CATEGORIE: Record<'number' | 'choix' | 'heures', L3> = {
   number: L('Un ordre de grandeur suffit.', 'A rough figure is enough.', 'رقم تقريبي يكفي.'),

@@ -338,9 +338,12 @@ function boot(init: QInit) {
   }
 
   // ── Récapitulatif : une ligne par question visible, un toucher pour y revenir ──
-  function resumeEcran(k: number): string {
+  /** Résumé de l'écran `k` — ou, au pro, d'UNE question d'un écran qui en pose plusieurs (`dans`). */
+  function resumeEcran(k: number, dans: Element[] = elsDe(k)): string {
     const morceaux: string[] = [];
-    for (const el of elsDe(k)) {
+    // Sections photo dont le bouton est dans ce qui est résumé (une ligne de question ou l'écran).
+    const photosDe = (ecrans[k]?.parts ?? []).filter((p) => dans.some((el) => el.querySelector(`[data-photo-input="${p.section}"]`)));
+    for (const el of dans) {
       // T1A-4 — la carte GPS ne se résume pas par son texte de bouton : « Position partagée », puis la
       // ville et l'adresse tapées.
       if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
@@ -358,10 +361,10 @@ function boot(init: QInit) {
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
       // et une seule fois : sur le premier écran visible qui l'offre (pro : montant puis kVA).
-      for (const p of ecrans[k]?.parts ?? []) if (photoIci(k, p.section)) morceaux.push(COQUE.photoChoisie[currentLang]);
+      for (const p of photosDe) if (photoIci(k, p.section)) morceaux.push(COQUE.photoChoisie[currentLang]);
     }
     // T1B-12 — le nombre s'accorde : plusieurs photos gardées sur l'écran → « 2 photos ajoutées ».
-    const photos = (ecrans[k]?.parts ?? [])
+    const photos = photosDe
       .filter((p) => photoIci(k, p.section))
       .reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);
     if (photos > 1) {
@@ -377,30 +380,52 @@ function boot(init: QInit) {
     const c = coches();
     return ecrans.findIndex((e) => e.genre === 'question' && ecranVisible(e, c) && e.parts.some((p) => p.section === section)) === k;
   }
+  /** Une ligne du récapitulatif (un toucher rouvre l'écran `k`). « Pas encore répondu » et
+   *  « Facultatif » se lisent autrement qu'une réponse (C-8 : `q-rv-vide`). */
+  function ligneRecap(k: number, e: EcranParcours, libelleTexte: string, resumeBrut: string): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: libelleTexte });
+    const vide = !resumeBrut;
+    // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
+    // réponse non gardée par le serveur reste « Pas encore répondu »).
+    const facultatifVide = vide && !nonEnregistres.has(e.id) && ecranFacultatif(e);
+    const texte = facultatifVide ? COQUE.recapFacultatif[currentLang] : vide ? COQUE.recapVide[currentLang] : resumeBrut;
+    const valeur = Object.assign(document.createElement('span'), { className: vide ? 'q-rv q-rv-vide' : 'q-rv', textContent: texte });
+    b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
+    b.append(libelle, valeur);
+    b.addEventListener('click', () => {
+      if (navEnVol) return;
+      vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
+      aller(k);
+    });
+    return b;
+  }
   function renderRecap() {
     const box = $('q-recap');
     if (!box) return;
     const c = coches();
-    const lignes: HTMLButtonElement[] = [];
+    const lignes: HTMLElement[] = [];
+    // C-8 — pro : aucune consommation (ni montant, ni kWh, ni photo de facture) → dit en clair, sans bloquer.
+    const alerte = pro?.alerteConso(currentLang, repondu.photo_factures === true);
+    if (alerte) lignes.push(Object.assign(document.createElement('p'), { className: 'q-recap-alerte', textContent: alerte }));
     ecrans.forEach((e, k) => {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
-      const b = document.createElement('button');
-      b.type = 'button';
-      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
       const gardee = !nonEnregistres.has(e.id);
-      const resume = (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang];
-      // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
-      // réponse non gardée par le serveur reste « Pas encore répondu »).
-      const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: facultatifVide ? COQUE.recapFacultatif[currentLang] : resume });
-      b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
-      b.append(libelle, valeur);
-      b.addEventListener('click', () => {
-        if (navEnVol) return;
-        vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
-        aller(k);
-      });
-      lignes.push(b);
+      // Pro : un écran qui pose plusieurs questions donne une ligne par question visible.
+      const el = elsDe(k)[0];
+      const questions = init.pro && el?.hasAttribute('data-multi')
+        ? Array.from(el.querySelectorAll<HTMLElement>('[data-recap-ligne]')).filter((w) => !replie(w, el))
+        : [];
+      if (questions.length > 0) {
+        for (const w of questions) {
+          const cle = w.dataset.recapLigne ?? '';
+          lignes.push(ligneRecap(k, e, recapPro(cle)?.[currentLang] ?? cle, gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
+        }
+        return;
+      }
+      const libelle = (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id;
+      lignes.push(ligneRecap(k, e, libelle, gardee ? (pro?.resume(e.id, currentLang) ?? resumeEcran(k)) : ''));
     });
     box.replaceChildren(...lignes);
   }
