@@ -106,7 +106,7 @@ export const COMMERCIAL_CATEGORY_QUESTIONS: Record<string, CommercialQuestion[]>
   ],
   commerce: [
     { key: 'surface_vente_m2', label: 'Surface de vente (m²)', type: 'number' },
-    { key: 'chambres_froides', label: 'Meubles froids / chambres froides', type: 'number' },
+    { key: 'chambres_froides', label: 'Meubles / chambres froids', type: 'number' },
   ],
   bureau: [
     { key: 'effectif', label: 'Effectif (postes)', type: 'number' },
