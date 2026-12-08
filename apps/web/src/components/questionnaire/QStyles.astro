@@ -93,7 +93,11 @@
   .q-montant-petit input { font-size: 28px; }
   .q-montant:has(input:focus-visible) { outline: 2px solid var(--q-accent); outline-offset: 4px; border-radius: 6px; }
   .q-app :is(button, summary, a[href], .q-lien):focus-visible, .q-lien:has(input:focus-visible) { outline: 2px solid var(--q-accent); outline-offset: 3px; }
-  .q-montant input::placeholder { color: var(--q-ink-faint); opacity: 0.45; }
+  /* Un exemple n'est pas une réponse (T1B-7) : plus petit, léger, en italique et pâle — jamais le gros chiffre d'une valeur tapée. */
+  .q-montant input::placeholder { color: var(--q-ink-faint); opacity: 0.4; font-size: 0.6em; font-weight: 400; font-style: italic; letter-spacing: 0; }
+  /* « Je ne sais pas » coché : le champ est grisé et son exemple disparaît (il se lisait encore comme une réponse). */
+  .q-photo-cartes:has(.q-nsp[aria-pressed='true']) .q-montant { opacity: 0.4; border-bottom-color: var(--q-line); }
+  .q-photo-cartes:has(.q-nsp[aria-pressed='true']) .q-montant input::placeholder { color: transparent; }
   .q-montant:focus-within { border-bottom-color: var(--color-brass-300); }
   .q-unite { font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
   .q-lab { margin: 22px 0 0; font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }

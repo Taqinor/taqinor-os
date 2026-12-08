@@ -1149,3 +1149,15 @@ describe('T1A-3 — un champ à nombre ne dépasse jamais la largeur de l\'écra
     expect(lireStylesQuestionnaire()).toMatch(/\.q-montant input \{ flex: 1 1 0; width: 0; min-width: 0;/);
   });
 });
+
+describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
+  it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-montant input::placeholder \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
+  });
+  it('« Je ne sais pas » coché : le champ est grisé et son exemple disparaît', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant \{ opacity: 0\.4/);
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant input::placeholder \{ color: transparent/);
+  });
+});
