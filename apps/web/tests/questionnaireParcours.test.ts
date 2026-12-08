@@ -1,0 +1,251 @@
+// L5 questionnaire (08/12/2026) — comportement du PARCOURS (lib/questionnaireParcours.ts) :
+// une question par écran pour le particulier, seuls les écrans servis, « n sur N » juste,
+// reprise sur le premier écran vide, chaque écran n'envoie que ses colonnes.
+// Nouveau fichier car : nouveau module (aucun test existant de questionnaireParcours.ts).
+import { describe, expect, it } from 'vitest';
+import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, type QuestionnaireSectionId } from '../src/lib/questionnaire';
+import {
+  COLONNES_NON_POSEES_PARTICULIER,
+  ECRANS_RESIDENTIELS,
+  champsEnvoyes,
+  compteEtape,
+  ecranRepondu,
+  ecransRegroupes,
+  ecransResidentiels,
+  equipementsCoches,
+  estParcoursResidentiel,
+  factureMensuelle,
+  indexPrecedent,
+  indexReprise,
+  indexSuivant,
+  libelleBouton,
+  libelleCompte,
+  limiterVu,
+  lireMontant,
+  restreindre,
+} from '../src/lib/questionnaireParcours';
+import { OPTIONS, RECAP, TEXTES } from '../src/lib/questionnaireTextes';
+
+const RES: QuestionnaireSectionId[] = ['occupation', 'equipements', 'energie', 'toiture', 'gps', 'photo_facture', 'photo_compteur', 'photo_tableau', 'contact'];
+const CHAMPS = {
+  occupation: ['occupation_jour'],
+  equipements: [...EQUIPEMENT_KEYS, 'equip_piscine_pompe_kw', 'equip_ve_km_semaine', 'equip_clim_pieces', 'equip_chauffe_eau_creneau', 'equip_ve_statut'],
+  energie: ['facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh', 'raccordement', 'batterie_souhaitee'],
+  toiture: ['type_toiture', 'surface_toiture_m2', 'roof_age', 'ownership'],
+  gps: ['gps_lat', 'gps_lng'],
+  contact: ['email', 'ville', 'adresse'],
+};
+const ids = (e: Array<{ id: string }>) => e.map((x) => x.id);
+const AUCUN = new Set<string>();
+
+describe('parcours du particulier — conception.md § 4', () => {
+  const ecrans = ecransResidentiels(RES, CHAMPS);
+
+  it('ordre exact : accueil → présence → équipements → précisions → facture → été → compteur → toit → statut → position → batterie → photos → récapitulatif', () => {
+    expect(ids(ecrans)).toEqual([
+      'accueil', 'presence', 'equipements', 'clim', 'chauffe_eau', 'piscine', 've_statut', 've_km',
+      'facture', 'ete', 'compteur', 'toit', 'statut', 'position', 'batterie', 'photos', 'recap',
+    ]);
+  });
+
+  it('surface et âge du toit ne sont JAMAIS posés, même servis (décision de Reda du 08/12/2026)', () => {
+    const toutes = ecrans.flatMap((e) => e.parts.flatMap((p) => p.champs ?? []));
+    for (const c of COLONNES_NON_POSEES_PARTICULIER) expect(toutes).not.toContain(c);
+    expect(ECRANS_RESIDENTIELS.flatMap((d) => d.parts.flatMap((p) => p.champs))).not.toContain('roof_age');
+  });
+
+  it('facture : le montant d’abord, la photo de facture en second (même écran)', () => {
+    const f = ecrans.find((e) => e.id === 'facture')!;
+    expect(f.parts.map((p) => p.section)).toEqual(['energie', 'photo_facture']);
+    expect(f.parts[0].champs).toEqual(['facture_hiver', 'conso_mensuelle_kwh']);
+  });
+
+  it('seuls les écrans SERVIS sont dessinés : batterie absente si non servie, contact sans e-mail ⇒ récapitulatif sans part', () => {
+    const champs = { ...CHAMPS, energie: ['facture_hiver', 'ete_differente', 'facture_ete', 'raccordement'], contact: ['ville'] };
+    const e = ecransResidentiels(RES, champs);
+    expect(ids(e)).not.toContain('batterie');
+    expect(e.find((x) => x.id === 'position')!.parts).toEqual([
+      { section: 'gps', champs: ['gps_lat', 'gps_lng'] },
+      { section: 'contact', champs: ['ville'] },
+    ]);
+    expect(e.at(-1)).toEqual({ id: 'recap', genre: 'recap', parts: [] });
+  });
+
+  it('une précision disparaît quand son équipement n’est pas servi (déjà connu du lead)', () => {
+    const champs = { ...CHAMPS, equipements: ['equip_clim', 'equip_clim_pieces', 'equip_chauffe_eau_creneau'] };
+    const e = ecransResidentiels(RES, champs);
+    expect(ids(e)).toContain('clim');
+    expect(ids(e)).not.toContain('chauffe_eau');
+    expect(e.find((x) => x.id === 'equipements')!.parts[0].champs).toEqual(['equip_clim']);
+  });
+
+  it('section absente du `champs` servi = non restreinte (même règle que champDemande)', () => {
+    expect(ids(ecransResidentiels(RES, {}))).toEqual(ids(ecrans));
+  });
+
+  it('chaque écran a ses textes FR/EN/AR et son libellé de récapitulatif', () => {
+    for (const e of ecrans) {
+      if (e.genre === 'accueil') continue;
+      const t = TEXTES[e.id];
+      for (const cle of ['surtitre', 'titre', 'pourquoi'] as const) expect(t[cle].fr && t[cle].en && t[cle].ar, `${e.id}.${cle}`).toBeTruthy();
+      if (e.genre === 'question') expect(RECAP[e.id]?.ar, e.id).toBeTruthy();
+    }
+  });
+
+  it('valeurs des cartes = choix du contrat (crm/models.py)', () => {
+    expect(OPTIONS.chauffe_eau.map((o) => o.valeur).filter(Boolean)).toEqual(['journee', 'nuit']);
+    expect(OPTIONS.ve_statut.map((o) => o.valeur)).toEqual(['possede', 'prevu']);
+    expect(OPTIONS.batterie.map((o) => o.valeur).sort()).toEqual(['avec', 'les_deux', 'sans']);
+    expect(OPTIONS.compteur.map((o) => o.valeur).filter(Boolean)).toEqual(['mono', 'tri']);
+    expect(OPTIONS.statut.map((o) => o.valeur)).toEqual(['proprietaire', 'locataire']);
+  });
+});
+
+describe('pro et agricole gardent leurs écrans regroupés', () => {
+  it('estParcoursResidentiel : faux dès qu’une section pro ou agricole est servie', () => {
+    expect(estParcoursResidentiel(RES)).toBe(true);
+    expect(estParcoursResidentiel(['reseau', 'gps', 'contact'])).toBe(false);
+    expect(estParcoursResidentiel(['pompage', 'gps'])).toBe(false);
+    expect(estParcoursResidentiel([])).toBe(false);
+  });
+  it('ecransRegroupes : l’accueil puis un écran par groupe, sections entières (champs absent)', () => {
+    const e = ecransRegroupes([{ id: 'g1', actives: ['reseau'] }, { id: 'g2', actives: ['gps', 'contact'] }]);
+    expect(ids(e)).toEqual(['accueil', 'g1', 'g2']);
+    expect(e[2].parts).toEqual([{ section: 'gps' }, { section: 'contact' }]);
+  });
+});
+
+describe('navigation et « n sur N »', () => {
+  const ecrans = ecransResidentiels(RES, CHAMPS);
+  const k = (id: string) => ecrans.findIndex((e) => e.id === id);
+
+  it('les précisions ne sont traversées que si l’équipement est coché', () => {
+    expect(indexSuivant(ecrans, k('equipements'), AUCUN)).toBe(k('facture'));
+    expect(indexSuivant(ecrans, k('equipements'), new Set(['equip_voiture_electrique']))).toBe(k('ve_statut'));
+    expect(indexSuivant(ecrans, k('ve_statut'), new Set(['equip_voiture_electrique']))).toBe(k('ve_km'));
+    expect(indexPrecedent(ecrans, k('facture'), AUCUN)).toBe(k('equipements'));
+    expect(indexSuivant(ecrans, k('recap'), AUCUN)).toBe(-1);
+    expect(indexPrecedent(ecrans, 0, AUCUN)).toBe(-1);
+  });
+
+  it('l’aperçu interne traverse tout', () => {
+    expect(indexSuivant(ecrans, k('equipements'), AUCUN, true)).toBe(k('clim'));
+  });
+
+  it('« n sur N » compte les QUESTIONS visibles (ni accueil ni récapitulatif)', () => {
+    expect(compteEtape(ecrans, 0, AUCUN)).toEqual({ n: 0, total: 10 });
+    expect(compteEtape(ecrans, k('presence'), AUCUN)).toEqual({ n: 1, total: 10 });
+    expect(compteEtape(ecrans, k('facture'), AUCUN)).toEqual({ n: 3, total: 10 });
+    expect(compteEtape(ecrans, k('facture'), new Set(['equip_clim']))).toEqual({ n: 4, total: 11 });
+    expect(compteEtape(ecrans, k('recap'), AUCUN).n).toBe(0);
+  });
+
+  it('libellés en trois langues', () => {
+    expect(libelleCompte(3, 10, 'fr')).toBe('3 sur 10');
+    expect(libelleCompte(3, 10, 'en')).toBe('3 of 10');
+    expect(libelleCompte(3, 10, 'ar')).toBe('3 من 10');
+    expect(libelleCompte(0, 10, 'fr')).toBe('');
+    expect(libelleBouton('accueil', false, 'fr')).toBe('Commencer');
+    expect(libelleBouton('recap', true, 'ar')).toBe('إرسال أجوبتي');
+    expect(libelleBouton('question', true, 'en')).toBe('Finish');
+    expect(libelleBouton('question', false, 'fr')).toBe('Continuer');
+  });
+});
+
+describe('chaque écran poste sa section avec ses SEULES colonnes', () => {
+  const ecrans = ecransResidentiels(RES, CHAMPS);
+  const ecran = (id: string) => ecrans.find((e) => e.id === id)!;
+
+  it('une précision envoie aussi son équipement parent (sinon buildSectionReponses l’écarte)', () => {
+    const e = ecran('chauffe_eau');
+    expect(champsEnvoyes(e, e.parts[0])).toEqual(['equip_chauffe_eau_electrique', 'equip_chauffe_eau_creneau']);
+    const g = ecransRegroupes([{ id: 'g', actives: ['reseau'] }])[1];
+    expect(champsEnvoyes(g, g.parts[0])).toBeUndefined();
+  });
+
+  it('écran « compteur » : le corps ne porte que raccordement (le serveur n’écrase rien d’autre)', () => {
+    const e = ecran('compteur');
+    const champs = champsEnvoyes(e, e.parts[0]);
+    const raw = restreindre({ facture_hiver: 900, raccordement: 'tri', batterie_souhaitee: 'avec' }, champs);
+    const prefill = { facture_hiver: 900, raccordement: null, batterie_souhaitee: null };
+    const body = limiterVu(buildQuestionnairePostBody('energie', raw, null, null, prefill), champs);
+    expect(body.reponses).toEqual({ raccordement: 'tri' });
+    expect(body.prefill_vu).toEqual({ raccordement: null });
+  });
+
+  it('écran de précision : parent + précision, rien d’autre', () => {
+    const e = ecran('ve_statut');
+    const champs = champsEnvoyes(e, e.parts[0]);
+    const raw = restreindre({ equip_clim: 'oui', equip_voiture_electrique: 'oui', equip_ve_statut: 'prevu', equip_ve_km_semaine: 300 }, champs);
+    expect(buildQuestionnairePostBody('equipements', raw).reponses).toEqual({ equip_voiture_electrique: true, equip_ve_statut: 'prevu' });
+  });
+
+  it('restreindre / limiterVu sans liste = tout (écran regroupé pro/agricole)', () => {
+    expect(restreindre({ a: 1 })).toEqual({ a: 1 });
+    expect(limiterVu({ prefill_vu: { a: 1 } })).toEqual({ prefill_vu: { a: 1 } });
+    expect(limiterVu({ prefill_vu: { a: 1 } }, ['b'])).toEqual({});
+  });
+});
+
+describe('saisie des montants (jamais type=number, jamais corrigée sous les yeux du client)', () => {
+  it('lireMontant : espaces de milliers, virgule, apostrophe, chiffres arabes', () => {
+    expect(lireMontant('1 700')).toBe(1700);
+    expect(lireMontant('1 700')).toBe(1700);
+    expect(lireMontant("1'200")).toBe(1200);
+    expect(lireMontant('1,5')).toBe(1.5);
+    expect(lireMontant('١٢٠٠')).toBe(1200);
+    expect(lireMontant('۸۵۰')).toBe(850);
+    expect(lireMontant(42)).toBe(42);
+  });
+  it('lireMontant : rien de lisible ⇒ null', () => {
+    for (const v of ['', 'abc', '12a', '1.2.3', null, undefined, Number.NaN]) expect(lireMontant(v), String(v)).toBeNull();
+  });
+  it('factureMensuelle : 2 mois ⇒ la moitié (décision de Reda du 08/12/2026)', () => {
+    expect(factureMensuelle(1700, 2)).toBe(850);
+    expect(factureMensuelle(1701, 2)).toBe(850.5);
+    expect(factureMensuelle(850, 1)).toBe(850);
+    expect(factureMensuelle(850, 3)).toBe(850);
+    expect(factureMensuelle(null, 2)).toBeNull();
+  });
+});
+
+describe('reprise : le premier écran encore vide dans le pré-remplissage', () => {
+  const ecrans = ecransResidentiels(RES, CHAMPS);
+  const k = (id: string) => ecrans.findIndex((e) => e.id === id);
+
+  it('rien de répondu ⇒ l’accueil', () => {
+    expect(indexReprise(ecrans, {}, {}, AUCUN)).toBe(0);
+  });
+
+  it('présence + équipements + facture connus ⇒ l’écran « été »', () => {
+    const prefill = { occupation_jour: 'present', equip_clim: false, equip_piscine: false, facture_hiver: 900 };
+    expect(indexReprise(ecrans, prefill, {}, equipementsCoches(prefill))).toBe(k('ete'));
+  });
+
+  it('un équipement coché sans sa précision ⇒ l’écran de précision', () => {
+    const prefill = { occupation_jour: 'present', equip_clim: true };
+    expect(equipementsCoches(prefill)).toEqual(new Set(['equip_clim']));
+    expect(indexReprise(ecrans, prefill, {}, equipementsCoches(prefill))).toBe(k('clim'));
+  });
+
+  it('`ete_differente: false` seul (défaut serveur) ne prouve aucune réponse', () => {
+    const e = ecrans[k('ete')];
+    expect(ecranRepondu(e, { ete_differente: false }, {})).toBe(false);
+    expect(ecranRepondu(e, { ete_differente: false, facture_ete: 900 }, {})).toBe(true);
+    expect(ecranRepondu(e, { ete_differente: true }, {})).toBe(true);
+  });
+
+  it('un écran photo est répondu quand sa section a été envoyée', () => {
+    const p = ecrans[k('photos')];
+    expect(ecranRepondu(p, {}, {})).toBe(false);
+    expect(ecranRepondu(p, {}, { photo_tableau: true })).toBe(true);
+  });
+
+  it('tout répondu ⇒ le récapitulatif', () => {
+    const prefill = {
+      occupation_jour: 'absent', equip_clim: false, equip_piscine: false, equip_voiture_electrique: false, equip_chauffe_eau_electrique: false,
+      facture_hiver: 900, ete_differente: true, raccordement: 'mono', type_toiture: 'villa', ownership: 'locataire', gps_lat: 33.5, batterie_souhaitee: 'sans',
+    };
+    expect(indexReprise(ecrans, prefill, { photo_compteur: true }, AUCUN)).toBe(k('recap'));
+  });
+});

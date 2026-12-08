@@ -2,6 +2,7 @@
 // Aucune dépendance DOM ni réseau : parsing de la réponse GET, construction
 // du corps POST par section, sanitisation des champs, photos.
 import { describe, expect, it } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -445,6 +446,32 @@ describe('buildSectionReponses', () => {
     expect(
       buildSectionReponses('equipements', { equip_clim: 'oui', equip_clim_pieces: '3.9' }),
     ).toEqual({ equip_clim: true, equip_clim_pieces: 4 });
+  });
+
+  it('L5 — créneau du chauffe-eau et statut de la voiture : écrits seulement si l’équipement est « oui »', () => {
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'oui', equip_chauffe_eau_creneau: 'journee' }))
+      .toEqual({ equip_chauffe_eau_electrique: true, equip_chauffe_eau_creneau: 'journee' });
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'non', equip_chauffe_eau_creneau: 'nuit' }))
+      .toEqual({ equip_chauffe_eau_electrique: false });
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_creneau: 'nuit' })).toEqual({});
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'oui', equip_ve_statut: 'prevu' }))
+      .toEqual({ equip_voiture_electrique: true, equip_ve_statut: 'prevu' });
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'non', equip_ve_statut: 'possede' }))
+      .toEqual({ equip_voiture_electrique: false });
+    // Hors choix du contrat (« je ne sais pas » n'envoie rien) : écarté.
+    expect(buildSectionReponses('equipements', { equip_chauffe_eau_electrique: 'oui', equip_chauffe_eau_creneau: 'jour' }))
+      .toEqual({ equip_chauffe_eau_electrique: true });
+    expect(buildSectionReponses('equipements', { equip_voiture_electrique: 'oui', equip_ve_statut: '' }))
+      .toEqual({ equip_voiture_electrique: true });
+  });
+
+  it('L5 — batterie souhaitée (énergie) : sans / avec / les_deux, rien d’autre', () => {
+    for (const v of ['sans', 'avec', 'les_deux']) {
+      expect(buildSectionReponses('energie', { batterie_souhaitee: v })).toEqual({ batterie_souhaitee: v });
+    }
+    expect(buildSectionReponses('energie', { batterie_souhaitee: 'conseillez' })).toEqual({});
+    expect(buildQuestionnairePostBody('energie', { batterie_souhaitee: 'avec' }, null, null, { batterie_souhaitee: null }).prefill_vu)
+      .toEqual({ batterie_souhaitee: null });
   });
 });
 
@@ -916,7 +943,7 @@ describe('CQSTW1 — pompage : colonnes CQST3/CQST6', () => {
       .toEqual({ pompe_alim_actuelle: 'diesel' });
     expect(buildSectionReponses('pompage', { pompe_alim_actuelle: 'electrique', depense_electricite_pompe_mad_mois: '0' }))
       .toEqual({ pompe_alim_actuelle: 'electrique' });
-    const page = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+    const page = lireSourceQuestionnaire();
     expect(page).toContain("depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe')");
     expect(page).toContain("$('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique')");
   });
@@ -955,7 +982,7 @@ describe('CQSTW3 — langue du client', () => {
     expect(messageErreurQuestionnaire('reseau', 'en')).toMatch(/network/i);
   });
   it('listes pompage traduites (data-fr/en/ar sur les options)', () => {
-    const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+    const src = lireSourceQuestionnaire();
     for (const lab of ['SOURCE_EAU_LABELS', 'IRRIGATION_LABELS', 'ALIM_LABELS']) {
       expect(src).toContain(`data-en={${lab}[v].en}`);
       expect(src).toContain(`data-ar={${lab}[v].ar}`);
@@ -964,7 +991,7 @@ describe('CQSTW3 — langue du client', () => {
 });
 
 describe('CQSTW4 — photos : plusieurs fichiers et PDF', () => {
-  const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+  const src = lireSourceQuestionnaire();
   it('le contrôle accepte images et PDF, plusieurs fichiers', () => {
     expect(src).toContain('accept="image/*,application/pdf" multiple');
     expect(src).not.toContain('capture="environment"');
@@ -1013,7 +1040,7 @@ describe('CQSTW6 — heures de l activité', () => {
     expect(cleanJourMois('juillet')).toBeNull();
   });
   it('la page lit les plages et pose les champs par composant', () => {
-    const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+    const src = lireSourceQuestionnaire();
     expect(src).toContain('<ChampsHeuresActivite');
     expect(src).toContain('[data-cat-plage]');
   });
