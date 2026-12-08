@@ -43,9 +43,6 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
   agri_heures: T(S.aujourdhui,
     L("Combien d'heures par jour votre pompe tourne-t-elle ?", 'How many hours a day does your pump run?', 'كم ساعة في اليوم تشتغل مضختكم؟'),
     L("En saison, un jour d'irrigation ordinaire. À peu près, ça suffit.", 'In season, on an ordinary irrigation day. Roughly is enough.', 'خلال الموسم، في يوم سقي عادي. التقريب يكفي.')),
-  agri_butane: T(S.cout,
-    L('Combien de bouteilles de butane par jour ?', 'How many butane cylinders a day?', 'كم قنينة بوتان في اليوم؟'),
-    L('En saison, en bouteilles de 12 kg.', 'In season, in 12 kg cylinders.', 'خلال الموسم، بقنينات 12 كلغ.')),
   agri_carburant: T(S.cout,
     L('Combien vous coûte le carburant ?', 'How much does fuel cost you?', 'كم يكلفكم الوقود؟'),
     L('Laissez vide ce que vous ne savez pas.', "Leave empty what you don't know.", 'اتركوا فارغاً ما لا تعرفونه.')),
@@ -95,38 +92,50 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L("Elles évitent souvent un appel ou un déplacement. Continuez sans si ce n'est pas le moment.", 'They often save a call or a visit. Continue without if now is not the time.', 'غالباً ما توفر مكالمة أو تنقلاً. تابعوا بدونها إن لم يكن الوقت مناسباً.')),
 };
 
-/** Écrans qui parlent « du forage » : pour un puits (source_eau = puits) la page dit « puits » (T1B-3). */
-const VARIANTES_PUITS: Record<string, Partial<TexteEcran>> = {
-  agri_compteur_eau: {
-    surtitre: L('Votre puits', 'Your well', S.forage.ar),
+/**
+ * Texte qui change selon la réponse à UNE colonne à cartes (T1B-3, T1B-6) : attribut `data-var` rejoué par le
+ * script de ParcoursAgricole.astro à chaque choix de carte. JSON `{ c: colonne lue, v: { valeur: { sélecteur:
+ * [fr, en, ar] } } }` ; « * » = le texte de base (aucune carte, autre valeur) ; sélecteur '' = l'élément lui-même.
+ */
+type TextesParSelecteur = Record<string, L3>;
+export function variante(colonne: string, base: TextesParSelecteur, cas: Record<string, TextesParSelecteur>): string {
+  const conv = (c: TextesParSelecteur) => Object.fromEntries(Object.entries(c).map(([sel, t]) => [sel, [t.fr, t.en, t.ar]]));
+  return JSON.stringify({ c: colonne, v: { '*': conv(base), ...Object.fromEntries(Object.entries(cas).map(([valeur, c]) => [valeur, conv(c)])) } });
+}
+
+/** Écrans dont l'en-tête change selon une réponse : « forage » / « puits » (T1B-3), butane / gasoil (T1B-6). */
+const VARIANTES_ENTETE: Record<string, { colonne: string; cas: Record<string, Partial<TexteEcran>> }> = {
+  agri_compteur_eau: { colonne: 'source_eau', cas: { puits: {
     titre: L("Avez-vous un compteur d'eau sur le puits ?", 'Do you have a water meter on the well?', TEXTES_AGRICOLES.agri_compteur_eau.titre.ar),
-  },
-  agri_profondeur: {
+  } } },
+  agri_profondeur: { colonne: 'source_eau', cas: { puits: {
     surtitre: L('Votre puits', 'Your well', S.forage.ar),
     titre: L('Quelle est la profondeur totale du puits ?', 'What is the total depth of the well?', TEXTES_AGRICOLES.agri_profondeur.titre.ar),
     pourquoi: L("Du sol jusqu'au fond du puits.", 'From the ground to the bottom of the well.', TEXTES_AGRICOLES.agri_profondeur.pourquoi.ar),
-  },
-  agri_debit_forage: {
+  } } },
+  agri_debit_forage: { colonne: 'source_eau', cas: { puits: {
     surtitre: L('Votre puits', 'Your well', S.forage.ar),
     titre: L("Combien d'eau votre puits peut-il donner par heure ?", 'How much water can your well give per hour?', TEXTES_AGRICOLES.agri_debit_forage.titre.ar),
     pourquoi: L("D'après un essai de pompage ou celui qui l'a creusé : on ne pompe jamais plus que le puits ne donne.", 'From a pumping test or whoever dug it: we never pump more than the well gives.', TEXTES_AGRICOLES.agri_debit_forage.pourquoi.ar),
-  },
+  } } },
+  agri_carburant: { colonne: 'pompe_alim_actuelle', cas: {
+    butane: {
+      titre: L('Combien de bouteilles de butane utilisez-vous ?', 'How many butane cylinders do you use?', 'كم قنينة بوتان تستعملون؟'),
+      pourquoi: L('En saison, en bouteilles de 12 kg. Laissez vide ce que vous ne savez pas.', "In season, in 12 kg cylinders. Leave empty what you don't know.", 'خلال الموسم، بقنينات 12 كلغ. اتركوا فارغاً ما لا تعرفونه.'),
+    },
+    diesel: { titre: L('Combien vous coûte le gasoil ?', 'How much does diesel cost you?', 'كم يكلفكم الغازوال؟') },
+  } },
 };
 const SELECTEURS_ENTETE = { surtitre: '.q-eyebrow', titre: '.q-h1', pourquoi: '.q-why' } as const;
-/**
- * Attribut `data-var` de l'en-tête d'un écran dont le texte change selon la source d'eau (T1B-3) : JSON
- * `{ c: colonne lue, v: { valeur: { sélecteur: [fr, en, ar] } } }`, « * » = le texte de base. Le script de
- * ParcoursAgricole.astro le rejoue à chaque choix de carte. `undefined` pour un écran sans variante.
- */
+/** Attribut `data-var` de l'en-tête d'un écran à variante ; `undefined` pour un écran sans variante. */
 export function varianteEntete(id: string): string | undefined {
-  const cas = VARIANTES_PUITS[id];
-  if (!cas) return undefined;
+  const v = VARIANTES_ENTETE[id];
+  if (!v) return undefined;
   const base = TEXTES_AGRICOLES[id];
-  const tuple = (t: L3): [string, string, string] => [t.fr, t.en, t.ar];
-  const texte = (t: Partial<TexteEcran>) => Object.fromEntries(
-    (Object.keys(SELECTEURS_ENTETE) as Array<keyof typeof SELECTEURS_ENTETE>).map((k) => [SELECTEURS_ENTETE[k], tuple(t[k] ?? base[k])]),
+  const texte = (t: Partial<TexteEcran>): TextesParSelecteur => Object.fromEntries(
+    (Object.keys(SELECTEURS_ENTETE) as Array<keyof typeof SELECTEURS_ENTETE>).map((k) => [SELECTEURS_ENTETE[k], t[k] ?? base[k]]),
   );
-  return JSON.stringify({ c: 'source_eau', v: { '*': texte(base), puits: texte(cas) } });
+  return variante(v.colonne, texte(base), Object.fromEntries(Object.entries(v.cas).map(([valeur, c]) => [valeur, texte(c)])));
 }
 
 /** Phrase « à quoi ça sert » de la plaque quand la carte « envoyer une photo » est bien sur l'écran (RA-1). */
@@ -150,7 +159,6 @@ export const RECAP_AGRICOLE: Record<string, L3> = {
   agri_jours: L('Jours par semaine', 'Days a week', 'أيام في الأسبوع'),
   agri_alim: L('Pompe actuelle', 'Current pump', 'المضخة الحالية'),
   agri_heures: L('Heures par jour', 'Hours a day', 'ساعات في اليوم'),
-  agri_butane: L('Butane', 'Butane', 'البوتان'),
   agri_carburant: L('Carburant', 'Fuel', 'الوقود'),
   agri_electricite: L('Électricité de la pompe', 'Pump electricity', 'كهرباء المضخة'),
   agri_mode: L('Pompe du projet', 'Project pump', 'مضخة المشروع'),
@@ -210,7 +218,6 @@ const M = L('m', 'm', 'م');
 const M3H = L('m³ / h', 'm³ / h', 'م³ / ساعة');
 export const SAISIES_AGRICOLES: Record<string, SaisieAgricole> = {
   agri_heures: { cle: 'pompage_heures_jour', id: 'q-pompage-heures', unite: L('h / jour', 'h / day', 'ساعة / يوم'), exemple: '6' },
-  agri_butane: { cle: 'butane_bouteilles_jour', id: 'q-butane-bouteilles', unite: L('bouteilles', 'cylinders', 'قنينات'), exemple: '2' },
   agri_electricite: { cle: 'depense_electricite_pompe_mad_mois', id: 'q-depense-electricite-pompe', unite: L('DH / mois', 'MAD / month', 'درهم / الشهر'), exemple: '900' },
   agri_besoin: { cle: 'besoin_eau_m3j', id: 'q-besoin-eau', unite: L('m³ / jour', 'm³ / day', 'م³ / اليوم'), exemple: '60' },
   agri_niveau: { cle: 'niveau_statique_m', id: 'q-niveau-statique', unite: M, exemple: '40' },
@@ -225,8 +232,16 @@ export const LIBELLES_AGRICOLES = {
   culture: L('Culture (agrumes, olivier, maraîchage…)', 'Crop (citrus, olives, vegetables…)', 'الزراعة (حوامض، زيتون، خضر…)'),
   surface: L('Surface irriguée', 'Irrigated area', 'المساحة المسقية'),
   ha: L('ha', 'ha', 'هكتار'),
+  // Carburant (T1B-6) : butane = bouteilles par jour + prix de la bouteille ; gasoil = prix du litre ; la dépense par mois
+  // est facultative dans les deux cas. Les unités disent le « par quoi » : le récapitulatif les relit telles quelles.
+  bouteilles: L('Bouteilles de butane par jour', 'Butane cylinders per day', 'قنينات البوتان في اليوم'),
+  bouteillesUnite: L('bouteilles / jour', 'cylinders / day', 'قنينات / اليوم'),
   prix: L('Prix de la bouteille, ou du litre de gasoil', 'Price of a cylinder, or of a litre of diesel', 'ثمن القنينة، أو لتر الغازوال'),
-  depense: L('Dépense de carburant par mois', 'Fuel spend per month', 'مصروف الوقود في الشهر'),
+  prixBouteille: L('Prix de la bouteille', 'Price of a cylinder', 'ثمن القنينة'),
+  prixLitre: L('Prix du litre de gasoil', 'Price of a litre of diesel', 'ثمن لتر الغازوال'),
+  uniteBouteille: L('DH la bouteille', 'MAD per cylinder', 'درهم للقنينة'),
+  uniteLitre: L('DH le litre', 'MAD per litre', 'درهم للتر'),
+  depense: L('Dépense de carburant par mois (facultatif)', 'Fuel spend per month (optional)', 'مصروف الوقود في الشهر (اختياري)'),
   dh: L('DH', 'MAD', 'درهم'),
   dhMois: L('DH / mois', 'MAD / month', 'درهم / الشهر'),
   photoPlaque: L('Envoyer une photo de la plaque', 'Send a photo of the plate', 'إرسال صورة للوحة'),
@@ -244,4 +259,14 @@ export const PHOTO_CARTES_AGRICOLES: Record<string, L3> = {
   photo_pompe: L('Photo de la plaque de la pompe', 'Photo of the pump plate', 'صورة لوحة المضخة'),
   photo_forage: L('Photo du forage', 'Photo of the borehole', 'صورة البئر'),
   photo_compteur: L('Photo du compteur électrique', 'Photo of the electricity meter', 'صورة عداد الكهرباء'),
+};
+
+/** Libellé et unité du prix selon l'alimentation : « prix du litre de gasoil » / « prix de la bouteille » (T1B-6). */
+export const VARIANTES_PRIX = {
+  libelle: variante('pompe_alim_actuelle', { '': LIBELLES_AGRICOLES.prix }, {
+    diesel: { '': LIBELLES_AGRICOLES.prixLitre }, butane: { '': LIBELLES_AGRICOLES.prixBouteille },
+  }),
+  unite: variante('pompe_alim_actuelle', { '.q-unite': LIBELLES_AGRICOLES.dh }, {
+    diesel: { '.q-unite': LIBELLES_AGRICOLES.uniteLitre }, butane: { '.q-unite': LIBELLES_AGRICOLES.uniteBouteille },
+  }),
 };

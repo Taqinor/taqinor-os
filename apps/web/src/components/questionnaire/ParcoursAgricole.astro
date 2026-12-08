@@ -15,7 +15,7 @@ import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
 import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
 import {
   JOURS_SEMAINE, LIBELLES_AGRICOLES as LIB, MOIS_AGRICOLES, OPTIONS_AGRICOLES, PHOTO_CARTES_AGRICOLES,
-  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole, varianteEntete,
+  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole, varianteEntete, VARIANTES_PRIX,
 } from '../../lib/questionnaireTextesAgricole';
 import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
@@ -120,20 +120,31 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
     )}
 
     {e.id === 'agri_carburant' && (
-      <>
+      <div class="q-photo-cartes" data-nsp-tout>
+        {/* T1B-6 — butane : bouteilles par jour (champ replié pour le gasoil), prix de la bouteille ; gasoil : prix du
+            litre ; la dépense par mois est facultative dans les deux cas. Libellés et unités suivent l'alimentation. */}
+        {sert(e, 'pompage', 'butane_bouteilles_jour') && (
+          <div data-si="pompe_alim_actuelle:,butane">
+            <p class="q-lab q-lab-haut" data-i18n data-en={LIB.bouteilles.en} data-ar={LIB.bouteilles.ar}>{LIB.bouteilles.fr}</p>
+            <SaisieMontant id="q-butane-bouteilles" libelle={LIB.bouteilles} unite={LIB.bouteillesUnite} valeur={numero('butane_bouteilles_jour')} exemple="2" petit />
+          </div>
+        )}
         {sert(e, 'pompage', 'carburant_prix_unitaire_mad') && (
-          <>
-            <p class="q-lab q-lab-haut" data-i18n data-en={LIB.prix.en} data-ar={LIB.prix.ar}>{LIB.prix.fr}</p>
-            <SaisieMontant id="q-carburant-prix" libelle={LIB.prix} unite={LIB.dh} valeur={numero('carburant_prix_unitaire_mad')} exemple="12" petit />
-          </>
+          <div>
+            <p class="q-lab" data-i18n data-en={LIB.prix.en} data-ar={LIB.prix.ar} data-var={VARIANTES_PRIX.libelle}>{LIB.prix.fr}</p>
+            <div data-var={VARIANTES_PRIX.unite}>
+              <SaisieMontant id="q-carburant-prix" libelle={LIB.prix} unite={LIB.dh} valeur={numero('carburant_prix_unitaire_mad')} petit />
+            </div>
+          </div>
         )}
         {sert(e, 'pompage', 'depense_carburant_mad_mois') && (
-          <>
+          <div>
             <p class="q-lab" data-i18n data-en={LIB.depense.en} data-ar={LIB.depense.ar}>{LIB.depense.fr}</p>
             <SaisieMontant id="q-depense-carburant" libelle={LIB.depense} unite={LIB.dhMois} valeur={numero('depense_carburant_mad_mois')} exemple="1500" petit />
-          </>
+          </div>
         )}
-      </>
+        <CarteNeSaisPas pour="q-carburant-prix" />
+      </div>
     )}
 
     {e.id === 'agri_plaque' && (
@@ -252,6 +263,11 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
       } catch { /* variante illisible : le texte de base reste */ }
     });
     const interne = !!(window as unknown as { __Q_INIT__?: { interne?: boolean } }).__Q_INIT__?.interne;
+    // « colonne:valeur1,valeur2 » : l'élément n'est montré que si la réponse courante est l'une des valeurs ('' = pas encore répondu).
+    document.querySelectorAll<HTMLElement>('[data-si]').forEach((el) => {
+      const [colonne, valeurs] = (el.dataset.si ?? ':').split(':');
+      el.classList.toggle('hidden', !interne && !valeurs.split(',').includes(valeur(colonne)));
+    });
     const utiles = photosAgricoles(valeur);
     document.querySelectorAll<HTMLElement>('[data-photo-carte]').forEach((el) => {
       el.classList.toggle('hidden', !interne && !utiles.includes(el.dataset.photoCarte as never));
@@ -259,6 +275,17 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
   };
   majEtat();
   document.addEventListener('click', majEtat);
+
+  // « Je ne sais pas » d'un écran à plusieurs saisies (carburant) : vide TOUTES les saisies de l'écran (controles.ts ne
+  // vide que la première) ; taper dans l'une d'elles le retire.
+  document.querySelectorAll<HTMLElement>('[data-nsp-tout]').forEach((zone) => {
+    const nsp = zone.querySelector<HTMLElement>('[data-nsp-pour]');
+    const saisies = Array.from(zone.querySelectorAll<HTMLInputElement>('input[data-montant]'));
+    nsp?.addEventListener('click', () => setTimeout(() => {
+      if (nsp.getAttribute('aria-pressed') === 'true') saisies.forEach((el) => { el.value = ''; });
+    }, 0));
+    saisies.forEach((el) => el.addEventListener('input', () => nsp?.setAttribute('aria-pressed', 'false')));
+  });
 
   // T1B-4 — puissance de la plaque en kW OU en CV : la colonne part TOUJOURS en kW. Le client tape dans l'unité
   // de sa plaque ; le champ caché #q-pompe-kw (lu par page.ts) reçoit la valeur convertie. Changer d'unité

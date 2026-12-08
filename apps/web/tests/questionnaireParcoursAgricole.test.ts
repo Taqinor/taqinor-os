@@ -12,7 +12,7 @@ import { type EcranParcours, champsEnvoyes, compteEtape, ecranVisible, indexRepr
 import {
   CV_EN_KW, ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole, photosAgricoles, puissanceEnKw,
 } from '../src/lib/questionnaireParcoursAgricole';
-import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, texteEcranAgricole, varianteEntete } from '../src/lib/questionnaireTextesAgricole';
+import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, LIBELLES_AGRICOLES, VARIANTES_PRIX, texteEcranAgricole, varianteEntete } from '../src/lib/questionnaireTextesAgricole';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const contrat = JSON.parse(read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json')) as {
@@ -57,7 +57,7 @@ describe('parcours agricole — reconnaissance et écrans servis', () => {
 
   it('ordre : accueil, ce que l’agriculteur sait, le technique, position, photos, récapitulatif', () => {
     expect(parcours.map((e) => e.id)).toEqual([
-      'accueil', 'agri_culture', 'agri_methode', 'agri_mois', 'agri_jours', 'agri_alim', 'agri_heures', 'agri_butane',
+      'accueil', 'agri_culture', 'agri_methode', 'agri_mois', 'agri_jours', 'agri_alim', 'agri_heures',
       'agri_carburant', 'agri_electricite', 'agri_mode', 'agri_plaque', 'agri_plaque_tension', 'agri_source', 'agri_compteur_eau', 'agri_besoin',
       'agri_niveau', 'agri_profondeur', 'agri_debit_forage', 'agri_debit_pompe', 'agri_hmt', 'agri_position', 'agri_photos', 'recap',
     ]);
@@ -120,8 +120,10 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
   it('diesel : heures, carburant (sans butane), mode, débit de la pompe', () => {
     expect(visibles('diesel', 'neuve')).toEqual([...COMMUNS, 'agri_heures', 'agri_carburant', 'agri_mode', ...TECHNIQUE, 'agri_debit_pompe', ...FIN]);
   });
-  it('butane : bouteilles par jour ET prix / dépense', () => {
-    expect(visibles('butane', 'neuve')).toEqual([...COMMUNS, 'agri_heures', 'agri_butane', 'agri_carburant', 'agri_mode', ...TECHNIQUE, 'agri_debit_pompe', ...FIN]);
+  it('butane : le MÊME écran de coût (bouteilles par jour, prix de la bouteille, dépense facultative) — jamais deux écrans', () => {
+    expect(visibles('butane', 'neuve')).toEqual([...COMMUNS, 'agri_heures', 'agri_carburant', 'agri_mode', ...TECHNIQUE, 'agri_debit_pompe', ...FIN]);
+    expect(ECRANS_AGRICOLES.find((d) => d.id === 'agri_carburant')!.champs).toEqual(['butane_bouteilles_jour', 'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois']);
+    expect(ECRANS_AGRICOLES.some((d) => d.id === 'agri_butane')).toBe(false);
   });
   it('électrique : la dépense d’électricité, jamais le carburant', () => {
     expect(visibles('electrique', 'neuve')).toEqual([...COMMUNS, 'agri_heures', 'agri_electricite', 'agri_mode', ...TECHNIQUE, 'agri_debit_pompe', ...FIN]);
@@ -165,7 +167,7 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     expect(buildQuestionnairePostBody('pompage', raw).reponses).toEqual({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', pompe_actuelle_kw: 7.36 });
   });
   it('alimentation pas encore connue : les écrans de la pompe restent proposés (comme avant)', () => {
-    expect(visibles('')).toEqual(expect.arrayContaining(['agri_heures', 'agri_butane', 'agri_carburant', 'agri_mode', 'agri_debit_pompe']));
+    expect(visibles('')).toEqual(expect.arrayContaining(['agri_heures', 'agri_carburant', 'agri_mode', 'agri_debit_pompe']));
     expect(visibles('')).not.toContain('agri_electricite');
   });
   it('la barre d’étapes compte les écrans réellement traversés', () => {
@@ -181,6 +183,30 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     expect(etatAgricole((c) => (c === 'mode_pompe' ? 'existante' : c === 'source_eau' ? 'puits' : 'diesel')))
       .toEqual(['pompe_alim_actuelle=diesel', 'mode_pompe=existante', 'source_eau=puits', photos]);
     expect(etatAgricole(() => 4)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', photos]);
+  });
+  it('T1B-6 — coût du carburant : « prix du litre de gasoil » en diesel, « prix de la bouteille » en butane, unités lisibles au récapitulatif', () => {
+    const prix = JSON.parse(VARIANTES_PRIX.libelle) as { c: string; v: Record<string, Record<string, string[]>> };
+    expect(prix.c).toBe('pompe_alim_actuelle');
+    expect(prix.v.diesel[''][0]).toBe('Prix du litre de gasoil');
+    expect(prix.v.butane[''][0]).toBe('Prix de la bouteille');
+    expect(prix.v['*'][''][0]).toBe(LIBELLES_AGRICOLES.prix.fr);
+    const unite = JSON.parse(VARIANTES_PRIX.unite) as typeof prix;
+    expect(unite.v.diesel['.q-unite']).toEqual(['DH le litre', 'MAD per litre', 'درهم للتر']);
+    expect(unite.v.butane['.q-unite']).toEqual(['DH la bouteille', 'MAD per cylinder', 'درهم للقنينة']);
+    expect(LIBELLES_AGRICOLES.bouteillesUnite.fr).toBe('bouteilles / jour');
+    // L'en-tête dit aussi ce qu'on demande : gasoil / butane.
+    const entete = JSON.parse(varianteEntete('agri_carburant')!) as typeof prix;
+    expect(entete.c).toBe('pompe_alim_actuelle');
+    expect(entete.v.diesel['.q-h1'][0]).toMatch(/gasoil/);
+    expect(entete.v.butane['.q-h1'][0]).toMatch(/butane/);
+    for (const lang of [1, 2]) { expect(entete.v.diesel['.q-h1'][lang]).toBeTruthy(); expect(entete.v.butane['.q-h1'][lang]).toBeTruthy(); }
+    // La page : bouteilles repliées hors butane, une carte « Je ne sais pas » qui vide tout l'écran, plus d'écran butane.
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    expect(astro).toContain('data-si="pompe_alim_actuelle:,butane"');
+    expect(astro).toContain('<CarteNeSaisPas pour="q-carburant-prix" />');
+    expect(astro).toContain('data-nsp-tout');
+    expect(astro).not.toContain("e.id === 'agri_butane'");
+    expect(Object.keys(SAISIES_AGRICOLES)).not.toContain('agri_butane');
   });
   it('T1B-3 — profondeur totale, débit et compteur « du forage » : forage ou puits seulement ; bassin et rivière ne les voient pas', () => {
     const SANS = ['agri_compteur_eau', 'agri_profondeur', 'agri_debit_forage'];
@@ -218,7 +244,7 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
       expect(puits[0], id).not.toMatch(/forage/);
       expect(puits[1], id).toMatch(/well/);
       expect(puits[2], id).toBeTruthy();
-      expect(cfg.v.puits['.q-eyebrow'][0]).toBe('Votre puits');
+      if (id !== 'agri_compteur_eau') expect(cfg.v.puits['.q-eyebrow'][0]).toBe('Votre puits');
     }
     expect(varianteEntete('agri_niveau')).toBeUndefined();
     // Le niveau de l'eau, demandé pour toute source, ne parle ni de forage ni de « la pompe ».
@@ -243,7 +269,10 @@ describe('parcours agricole — corps POST de chaque écran', () => {
     expect(reponsesEcran('agri_hmt', 'aucune', '')).toEqual({ pompe_hmt_m: 60 });
   });
   it('dépenses : celles de l’alimentation déclarée, jamais les autres', () => {
-    expect(reponsesEcran('agri_butane', 'butane', '')).toEqual({ pompe_alim_actuelle: 'butane', butane_bouteilles_jour: 2 });
+    expect(reponsesEcran('agri_carburant', 'butane', '')).toEqual({
+      pompe_alim_actuelle: 'butane', butane_bouteilles_jour: 2, carburant_prix_unitaire_mad: 12, depense_carburant_mad_mois: 1500,
+    });
+    // Gasoil : le champ « bouteilles » est replié par la page ; même rempli, il ne part jamais.
     expect(reponsesEcran('agri_carburant', 'diesel', '')).toEqual({ pompe_alim_actuelle: 'diesel', carburant_prix_unitaire_mad: 12, depense_carburant_mad_mois: 1500 });
     expect(reponsesEcran('agri_electricite', 'electrique', '')).toEqual({ pompe_alim_actuelle: 'electrique', depense_electricite_pompe_mad_mois: 900 });
     expect(reponsesEcran('agri_electricite', 'diesel', '')).toEqual({ pompe_alim_actuelle: 'diesel' });

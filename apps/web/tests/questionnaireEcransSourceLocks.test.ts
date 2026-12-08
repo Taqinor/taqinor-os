@@ -138,7 +138,7 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
     const ecrans = ecransAgricoles(['pompage'], {});
     const aucune = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'aucune' : '')));
     const diesel = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'diesel' : '')));
-    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe', 'agri_carburant', 'agri_butane', 'agri_electricite', 'agri_plaque']) {
+    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe', 'agri_carburant', 'agri_electricite', 'agri_plaque', 'agri_plaque_tension']) {
       expect(ecranVisible(ecrans.find((e) => e.id === id)!, aucune), id).toBe(false);
     }
     for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe']) expect(ecranVisible(ecrans.find((e) => e.id === id)!, diesel), id).toBe(true);

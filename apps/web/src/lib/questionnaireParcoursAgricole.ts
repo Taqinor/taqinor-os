@@ -44,7 +44,6 @@ const PLAQUE_ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'], [MODE]: 
 // bassin ni une rivière) ; source pas encore connue = proposés, comme les écrans de la pompe.
 const POINT_EAU: Condition = { quand: { [SOURCE]: ['', 'forage', 'puits'] }, avec: [] };
 // Carburant : posé pour le butane et le gasoil (ou une alimentation pas encore connue, comme avant).
-const BUTANE: Condition = { quand: { [ALIM]: ['', 'butane'] }, avec: [ALIM] };
 const CARBURANT: Condition = { quand: { [ALIM]: ['', 'butane', 'diesel'] }, avec: [ALIM] };
 
 /** Condition d'une colonne du registre CQST (drapeaux `plaque` / `electrique` / `actuelle`). */
@@ -79,8 +78,9 @@ export const ECRANS_AGRICOLES: readonly DefEcranAgricole[] = [
   // Comment il pompe aujourd'hui, et ce que ça lui coûte.
   def('agri_alim', [ALIM]),
   def('agri_heures', ['pompage_heures_jour']),
-  def('agri_butane', ['butane_bouteilles_jour'], { condition: BUTANE }),
-  def('agri_carburant', ['carburant_prix_unitaire_mad', 'depense_carburant_mad_mois'], { condition: CARBURANT }),
+  // T1B-6 — UN seul écran de coût du carburant : le butane y ajoute ses bouteilles par jour (le prix et la dépense
+  // sont les mêmes colonnes, libellées selon l'alimentation par la page).
+  def('agri_carburant', ['butane_bouteilles_jour', 'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois'], { condition: CARBURANT }),
   def('agri_electricite', ['depense_electricite_pompe_mad_mois']),
   // Son projet : pompe neuve ou gardée (et alors sa plaque).
   def('agri_mode', [MODE]),
