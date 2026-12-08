@@ -41,6 +41,7 @@ export const COQUE = {
   recapAucun: L('Aucun', 'None', 'لا شيء'),
   revenirRecap: L('Revenir au récapitulatif', 'Back to the summary', 'العودة إلى الملخص'),
   passerQuestion: L('Passer cette question', 'Skip this question', 'تخطي هذا السؤال'),
+  allerAuContenu: L('Aller au contenu', 'Skip to content', 'الانتقال إلى المحتوى'),
   emailIncomplet: L('Cette adresse e-mail semble incomplète', 'This email address looks incomplete', 'يبدو أن عنوان البريد الإلكتروني هذا غير مكتمل'),
   photoChoisie: L('Photo ajoutée', 'Photo added', 'تمت إضافة الصورة'),
 };

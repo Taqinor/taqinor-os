@@ -368,3 +368,22 @@ describe('questionnaire — T1A-4 position au récapitulatif', () => {
     expect(src).toContain("$('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);");
   });
 });
+
+// T1A-8 / T1B-10 — arabe : flèche retour non retournée (deux retournements s'annulaient), « 7.58980- »,
+// lien d'évitement en français. La coche des cartes reste non retournée (règle de QStyles, mesurée).
+describe('questionnaire — T1A-8 arabe : flèche, coordonnées, lien d’évitement', () => {
+  it('la flèche retour n’a plus que le retournement de global.css', () => {
+    const entete = read('../src/components/questionnaire/QEnTete.astro');
+    expect(entete).toContain('<Picto nom="retour" />');
+    expect(entete).not.toContain('rotate-180');
+    const global = read('../src/styles/global.css');
+    expect(global).toContain('[dir="rtl"] button svg[aria-hidden="true"]:not([fill="currentColor"]) {');
+  });
+  it('coordonnées dans un dir="ltr", lien d’évitement traduit', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(src).toContain("const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });");
+    expect(src).toContain('if (evitement) evitement.textContent = COQUE.allerAuContenu[lang];');
+    expect(COQUE.allerAuContenu.fr).toBe('Aller au contenu');
+    expect(COQUE.allerAuContenu.ar).not.toBe(COQUE.allerAuContenu.fr);
+  });
+});

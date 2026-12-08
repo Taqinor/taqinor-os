@@ -207,8 +207,28 @@ function boot(init: QInit) {
     const tapee = fieldVal('q-adresse').trim() !== '';
     $('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);
   }
+  /**
+   * T1A-8 — aperçu de la position : les coordonnées dans un `dir="ltr"` (en arabe, « -7.58980 » et
+   * plus « 7.58980- ») ; redit dans la langue choisie quand le client change de langue.
+   */
+  let positionVue: { lat: number; lng: number } | null = null;
+  function afficherPosition() {
+    const el = $('q-gps-preview');
+    if (!el || !positionVue) return;
+    const { lat, lng } = positionVue;
+    const texte = messagePositionEnregistree(lat, lng, currentLang);
+    const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const i = texte.lastIndexOf(coords);
+    const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });
+    if (i >= 0) el.replaceChildren(texte.slice(0, i), nombres, texte.slice(i + coords.length));
+    else el.textContent = texte;
+  }
   function applyLang(lang: QuestionnaireLang) {
     currentLang = lang;
+    // T1A-8 — le lien d'évitement de la mise en page (« Aller au contenu ») suit la langue.
+    const evitement = document.querySelector('a.skip-link');
+    if (evitement) evitement.textContent = COQUE.allerAuContenu[lang];
+    afficherPosition();
     try { localStorage.setItem('q-lang', lang); } catch { /* navigation privée : langue non gardée */ }
     const isAr = lang === 'ar';
     i18nTriples.forEach(({ fr, en, ar }) => {
@@ -454,7 +474,8 @@ function boot(init: QInit) {
         if (latEl) latEl.value = String(lat);
         if (lngEl) lngEl.value = String(lng);
         if (previewEl) {
-          previewEl.textContent = messagePositionEnregistree(lat, lng, currentLang);
+          positionVue = { lat, lng };
+          afficherPosition();
           previewEl.classList.remove('hidden');
         }
         $('q-gps-btn')?.setAttribute('aria-pressed', 'true');
