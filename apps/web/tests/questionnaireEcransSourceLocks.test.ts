@@ -298,3 +298,13 @@ describe('questionnaire — T1A-1 corriger depuis le récapitulatif y ramène', 
     expect(src).toContain('COQUE.revenirRecap[currentLang]');
   });
 });
+
+// T1A-2 — « Aucun de ceux-là » envoyé au serveur : le récapitulatif ne dit plus « Pas encore répondu ».
+describe('questionnaire — T1A-2 « Aucun de ceux-là » au récapitulatif', () => {
+  it('un choix multiple RÉPONDU sans case cochée se résume « Aucun » (FR/EN/AR)', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.recapAucun).toEqual({ fr: 'Aucun', en: 'None', ar: 'لا شيء' });
+    expect(src).toContain(`el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]')`);
+    expect(src).toContain('morceaux.push(COQUE.recapAucun[currentLang])');
+  });
+});

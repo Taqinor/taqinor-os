@@ -37,6 +37,7 @@ export const COQUE = {
   ville: L('Écrire ma ville et mon adresse', 'Type my city and address', 'كتابة مدينتي وعنواني'),
   recapVide: L('Pas encore répondu', 'Not answered yet', 'لم تتم الإجابة بعد'),
   recapModifier: L('Modifier', 'Edit', 'تعديل'),
+  recapAucun: L('Aucun', 'None', 'لا شيء'),
   revenirRecap: L('Revenir au récapitulatif', 'Back to the summary', 'العودة إلى الملخص'),
   photoChoisie: L('Photo ajoutée', 'Photo added', 'تمت إضافة الصورة'),
 };

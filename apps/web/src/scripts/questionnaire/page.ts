@@ -285,6 +285,11 @@ function boot(init: QInit) {
     const morceaux: string[] = [];
     for (const el of elsDe(k)) {
       el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
+      // T1A-2 — choix multiple répondu sans aucune case (« Aucun de ceux-là ») : « Aucun », pas « Pas encore répondu ».
+      el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]').forEach((g) => {
+        const cache = g.closest('.hidden');
+        if ((!cache || cache === el || !el.contains(cache)) && !g.querySelector('.q-carte[aria-pressed="true"]')) morceaux.push(COQUE.recapAucun[currentLang]);
+      });
       el.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]').forEach((inp) => {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
         const cache = inp.closest('.hidden');
