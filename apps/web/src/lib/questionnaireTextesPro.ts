@@ -187,14 +187,9 @@ export const RELEVE_RESUME = {
   annee: L("sur l'année", 'over the year', 'على السنة'),
   total: L('au total', 'in total', 'في المجموع'),
 };
-/** C-8 — aucune consommation donnée : une ligne en clair au récapitulatif, sans bloquer. */
 /** Récapitulatif des registres MT de l'écran facultatif : « 3 mois détaillés par registre ». */
-export const REGISTRES_RESUME: Record<QuestionnaireLang, string> = {
-  fr: 'détaillés par registre',
-  en: 'split by time band',
-  ar: 'مفصّلة حسب الفترات',
-};
-
+export const REGISTRES_RESUME = L('détaillés par registre', 'split by time band', 'مفصّلة حسب الفترات');
+/** C-8 — aucune consommation donnée : une ligne en clair au récapitulatif, sans bloquer. */
 export const SANS_CONSO = L(
   "Votre consommation manque (montant, kWh ou photo de facture) : sans elle, pas d'étude chiffrée. Vous pouvez envoyer quand même.",
   'Your consumption is missing (amount, kWh or a photo of the bill): without it, no costed study. You can still send.',
@@ -464,7 +459,7 @@ const arabe = (un: string, deux: string, pluriel: string) => (n: number, v: stri
   return n === 2 ? deux : r >= 3 && r <= 10 ? `${v} ${pluriel}` : `${v} ${un}`;
 };
 const latin = (un: string, plus: string) => (n: number, v: string) => `${v} ${n < 2 ? un : plus}`;
-const ACCORDS: Record<string, (n: number, v: string) => string> = {
+const ACCORDS: Partial<Record<string, (n: number, v: string) => string>> = {
   chambres: latin('chambre', 'chambres'), lits: latin('lit', 'lits'), personnes: latin('personne', 'personnes'), unités: latin('unité', 'unités'),
   rooms: latin('room', 'rooms'), beds: latin('bed', 'beds'), people: latin('person', 'people'), units: latin('unit', 'units'),
   'غرف': arabe('غرفة', 'غرفتان', 'غرف'), 'أسرّة': arabe('سرير', 'سريران', 'أسرّة'),
