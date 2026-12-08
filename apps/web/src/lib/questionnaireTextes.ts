@@ -44,6 +44,10 @@ export const COQUE = {
   allerAuContenu: L('Aller au contenu', 'Skip to content', 'الانتقال إلى المحتوى'),
   emailIncomplet: L('Cette adresse e-mail semble incomplète', 'This email address looks incomplete', 'يبدو أن عنوان البريد الإلكتروني هذا غير مكتمل'),
   photoChoisie: L('Photo ajoutée', 'Photo added', 'تمت إضافة الصورة'),
+  // T1B-12 — accord du nombre de photos au récapitulatif (« {n} » remplacé par la page).
+  photosDeux: L('2 photos ajoutées', '2 photos added', 'تمت إضافة صورتين'),
+  photosN: L('{n} photos ajoutées', '{n} photos added', 'تمت إضافة {n} صور'),
+  recapFacultatif: L('Facultatif', 'Optional', 'اختياري'),
 };
 
 export const MONTANT_FACTURE = L('Montant de la facture en dirhams', 'Bill amount in dirhams', 'مبلغ الفاتورة بالدرهم');

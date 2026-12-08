@@ -307,6 +307,11 @@ export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly s
   return estPrecision(ecran) ? [ecran.si as string, ...propres] : propres;
 }
 
+/** T1B-12 — écran facultatif : groupe « Passer » du pro, ou écran fait de photos seulement. */
+export function ecranFacultatif(e: EcranParcours): boolean {
+  return !!e.facultatif || (e.genre === 'question' && e.parts.length > 0 && e.parts.every((p) => isPhotoSection(p.section)));
+}
+
 /** Écran de précision d'un équipement (particulier) — pas un jeton de condition du pro. */
 function estPrecision(e: EcranParcours): boolean {
   return !!e.si && (EQUIPEMENT_KEYS as readonly string[]).includes(e.si);

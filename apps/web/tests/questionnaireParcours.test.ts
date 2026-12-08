@@ -13,6 +13,7 @@ import {
   champsEnvoyes,
   compteEtape,
   comptePrecision,
+  ecranFacultatif,
   ecranRepondu,
   ecransResidentiels,
   ecransVisibles,
@@ -193,6 +194,18 @@ describe('navigation et « n sur N »', () => {
     expect(libelleCompte(2, 10, 'en', { n: 1, total: 4 })).toBe('2 of 10 · detail 1 of 4');
     expect(libelleCompte(2, 10, 'ar', { n: 1, total: 4 })).toBe('2 من 10 · تفصيل 1 من 4');
     expect(libelleCompte(2, 10, 'fr', null)).toBe('2 sur 10');
+  });
+
+  // T1B-12 — « Photos — Pas encore répondu » pour un écran facultatif volontairement passé.
+  it('écran facultatif : photos seules (particulier, agricole) ou groupe « Passer » du pro', () => {
+    expect(ecranFacultatif(ecrans[k('photos')])).toBe(true);
+    expect(ecranFacultatif(ecrans[k('facture')])).toBe(false); // le montant n'est pas facultatif
+    expect(ecranFacultatif(ecrans[k('presence')])).toBe(false);
+    expect(ecranFacultatif(ecrans[k('recap')])).toBe(false);
+    const agri = ecransAgricoles(['pompage', 'gps', 'photo_compteur', 'photo_pompe', 'photo_forage', 'contact'], { pompage: ['source_eau'] });
+    const photosAgri = agri.find((e) => e.id === 'agri_photos');
+    expect(photosAgri && ecranFacultatif(photosAgri)).toBe(true);
+    expect(ecranFacultatif({ id: 'x', genre: 'question', parts: [{ section: 'activite', champs: ['groupe_kva'] }], facultatif: 'affiner' })).toBe(true);
   });
 
   it('libellés en trois langues', () => {

@@ -30,6 +30,7 @@ import {
   champsEnvoyes,
   compteEtape,
   comptePrecision,
+  ecranFacultatif,
   ecranRepondu,
   ecranVisible,
   ecransVisibles,
@@ -132,6 +133,7 @@ function boot(init: QInit) {
   const repondu: Partial<Record<QuestionnaireSectionId, boolean>> = { ...init.repondu };
   const touched = new Set<QuestionnaireSectionId>();
   const photoDataUrls: Partial<Record<QuestionnaireSectionId, string[]>> = {}; // CQSTW4 — plusieurs fichiers
+  const photosGardees: Partial<Record<QuestionnaireSectionId, number>> = {}; // T1B-12 — fichiers gardés par le serveur
   let currentIndex = Math.min(Math.max(0, init.startIndex), ecrans.length - 1);
   let fini = false;
   let devisPossible = false; // CQSTW2 — dernière réponse serveur
@@ -360,7 +362,17 @@ function boot(init: QInit) {
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
       for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
+    }
+    // T1B-12 — le nombre s'accorde : plusieurs photos gardées sur l'écran → « 2 photos ajoutées ».
+    const photos = (ecrans[k]?.parts ?? [])
+      .filter((p) => isPhotoSection(p.section) && repondu[p.section] === true)
+      .reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);
+    if (photos > 1) {
+      const une = COQUE.photoChoisie[currentLang];
+      const accord = photos === 2 ? COQUE.photosDeux[currentLang] : COQUE.photosN[currentLang].replace('{n}', String(photos));
+      return [...new Set(morceaux.map((m) => (m === une ? accord : m)).filter(Boolean))].join(' · ');
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
   }
@@ -375,7 +387,11 @@ function boot(init: QInit) {
       b.type = 'button';
       const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
       const gardee = !nonEnregistres.has(e.id);
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang] });
+      const resume = (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang];
+      // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
+      // réponse non gardée par le serveur reste « Pas encore répondu »).
+      const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];
+      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: facultatifVide ? COQUE.recapFacultatif[currentLang] : resume });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
       b.addEventListener('click', () => {
@@ -732,7 +748,10 @@ function boot(init: QInit) {
       // R0-2 — « ok » du serveur ne veut pas dire « gardé » : une colonne envoyée absente de
       // `enregistrees` n'est ni « enregistrée » ni « répondue » (la photo reste dans la file).
       if (envoi.result.manquantes?.length) return { ok: true, envoye, manquantes: envoi.result.manquantes };
-      if (photo) photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
+      if (photo) {
+        photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
+        photosGardees[section] = (photosGardees[section] ?? 0) + 1;
+      }
       devisPossible = envoi.result.devisPossible === true;
       envoye = true;
     }

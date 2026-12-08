@@ -387,3 +387,16 @@ describe('questionnaire — T1A-8 arabe : flèche, coordonnées, lien d’évite
     expect(COQUE.allerAuContenu.ar).not.toBe(COQUE.allerAuContenu.fr);
   });
 });
+
+// T1B-12 — récapitulatif : « Facultatif » pour un écran facultatif vide ; « 2 photos ajoutées ».
+describe('questionnaire — T1B-12 récapitulatif : facultatif et accord des photos', () => {
+  it('textes FR/EN/AR et câblage', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.recapFacultatif).toEqual({ fr: 'Facultatif', en: 'Optional', ar: 'اختياري' });
+    expect(COQUE.photosDeux.fr).toBe('2 photos ajoutées');
+    expect(COQUE.photosN.fr.replace('{n}', '3')).toBe('3 photos ajoutées');
+    expect(src).toContain('const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];');
+    expect(src).toContain('photosGardees[section] = (photosGardees[section] ?? 0) + 1;');
+    expect(src).toContain('.reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);');
+  });
+});
