@@ -19,10 +19,10 @@ Statut : ouvert / corrigé (sha) / contre-vérifié ok.
 
 | Id | Source | Sév. | Constat | État |
 |---|---|---|---|---|
-| RA-1 | recette agri | S2 | Écran « plaque de la pompe » : le texte promet « une photo de la plaque » mais la carte photo est absente au premier passage — le serveur ne sert `photo_pompe` que si `mode_pompe` vaut déjà « existante » (`sections_a_servir`), or la page est dessinée avant la réponse. Carte visible seulement après rechargement. | ouvert |
-| RA-2 | recette agri | S2 | Écran plaque sauté par intermittence (2 parcours sur 4) après « je garde ma pompe » : compteur « 8 sur 18 » → « 10 sur 19 », kW / tension / phases jamais demandés. Cause non établie (corrélé à un « Continuer » manuel quand l'avance automatique ne part pas). | ouvert |
+| RA-1 | recette agri | S2 | Écran « plaque de la pompe » : le texte promet « une photo de la plaque » mais la carte photo est absente au premier passage — le serveur ne sert `photo_pompe` que si `mode_pompe` vaut déjà « existante » (`sections_a_servir`), or la page est dessinée avant la réponse. Carte visible seulement après rechargement. | corrigé 4391a6717e, à contre-vérifier |
+| RA-2 | recette agri | S2 | Écran plaque sauté par intermittence (2 parcours sur 4) après « je garde ma pompe » : compteur « 8 sur 18 » → « 10 sur 19 », kW / tension / phases jamais demandés. Cause non établie (corrélé à un « Continuer » manuel quand l'avance automatique ne part pas). | corrigé f3ea809e02 (cause = T1B-1), à contre-vérifier |
 | RA-3 | recette agri | S4 | Reprise : décimales pré-remplies avec un point (« 10.5 ») alors que la saisie est en virgule. | ouvert |
-| RA-4 | recette agri | S4 | Écran Culture : la surface n'a pas de « Je ne sais pas » (on peut continuer en la laissant vide). | ouvert |
+| RA-4 | recette agri | S4 | Écran Culture : la surface n'a pas de « Je ne sais pas » (on peut continuer en la laissant vide). | corrigé 5e88be0778, à contre-vérifier |
 | RA-5 | recette agri | S4 | Questionnaire déjà terminé rouvert : pas d'écran « déjà reçu », la page rouvre sur le premier écran vide. | ouvert |
 
 Vert : 2 parcours complets (pompe gardée diesel, aucune pompe + « je ne sais pas » partout), chaque réponse écrite
@@ -39,14 +39,14 @@ pliage du pro.
 
 | Id | Sév. | Constat | État |
 |---|---|---|---|
-| T1A-1 | S2 | Modifier depuis le récapitulatif ne revient pas au récapitulatif : le client refait tous les écrans suivants (9 pour « En journée »). | ouvert |
-| T1A-2 | S2 | « Aucun de ceux-là » (équipements) : envoyé au serveur, mais le récapitulatif dit « Pas encore répondu ». | ouvert |
+| T1A-1 | S2 | Modifier depuis le récapitulatif ne revient pas au récapitulatif : le client refait tous les écrans suivants (9 pour « En journée »). | corrigé 2200d48a40, à contre-vérifier |
+| T1A-2 | S2 | « Aucun de ceux-là » (équipements) : envoyé au serveur, mais le récapitulatif dit « Pas encore répondu ». | corrigé 698b7ceaea, à contre-vérifier |
 | T1A-3 | S2 | Piscine (kW) et voiture électrique (km) : zone de 580 px pour 390 px d'écran, champ de 526 px, unité hors écran ; décalage de 20 px après « Je ne sais pas » ; question coupée en arabe. | ouvert |
-| T1A-4 | S3 | Adresse tapée : disparaît de l'écran et du récapitulatif dès qu'on partage la position ; la ligne « Position » répète le texte du bouton. | ouvert |
-| T1A-5 | S3 | E-mail invalide abandonné sans message : « Merci » s'affiche, rien n'est envoyé. | ouvert |
-| T1A-6 | S3 | Compteur figé sur « 2 sur 10 » pendant 6 écrans quand les 4 équipements sont cochés (suite de R0-7). | ouvert |
-| T1A-7 | S3 | « Continuer » sans répondre avance partout sans un mot, y compris sur le montant de la facture. | ouvert |
-| T1A-8 | S3 | Arabe : flèche retour non retournée ; coordonnées « 7.58980- » (signe derrière) ; S4 : coche en miroir, « Aller au contenu » en français. | ouvert |
+| T1A-4 | S3 | Adresse tapée : disparaît de l'écran et du récapitulatif dès qu'on partage la position ; la ligne « Position » répète le texte du bouton. | corrigé 3900ea1967, à contre-vérifier |
+| T1A-5 | S3 | E-mail invalide abandonné sans message : « Merci » s'affiche, rien n'est envoyé. | corrigé 309de3cc07, à contre-vérifier |
+| T1A-6 | S3 | Compteur figé sur « 2 sur 10 » pendant 6 écrans quand les 4 équipements sont cochés (suite de R0-7). | corrigé 4bf46beca7, à contre-vérifier |
+| T1A-7 | S3 | « Continuer » sans répondre avance partout sans un mot, y compris sur le montant de la facture. | corrigé 9bc9a2411b, à contre-vérifier |
+| T1A-8 | S3 | Arabe : flèche retour non retournée ; coordonnées « 7.58980- » (signe derrière) ; S4 : coche en miroir, « Aller au contenu » en français. | corrigé 2fa35f6cdc, à contre-vérifier |
 | T1A-9 | S3 | WebKit (Playwright sous Windows) : titres de cartes, bouton, sur-titres, valeurs du récapitulatif sans graisse. Vrai iPhone non vu. | ouvert |
 | T1A-10 | S3 | Paysage 844×390 : ~100 px de contenu ; sur Facture le montant est sous le bouton. | ouvert |
 | T1A-11 | S4 | Clavier ouvert : « 1 mois / 2 mois » sous le bouton ; double cadre d'or au focus (été, kWh) ; « Photo ajoutée » pour 2 photos ; coordonnées GPS brutes ; « : on vous aidera » en début de ligne (Statut) ; lien mort : ligne arabe collée au bouton WhatsApp. | ouvert |
@@ -61,18 +61,18 @@ aperçu interne, lien mort. Non vu : anglais, WebKit en arabe, vrai iPhone.
 
 | Id | Sév. | Constat | État |
 |---|---|---|---|
-| T1B-1 | S2 | Carte à choix unique : « Continuer » apparaît pendant les ~0,7 s avant l'avance automatique ; le toucher fait avancer DEUX fois (plaque sautée 8 fois sur 10 ; 50 sur 50 correct sans ce toucher). Cause de RA-2. Vaut pour les trois parcours. | ouvert |
+| T1B-1 | S2 | Carte à choix unique : « Continuer » apparaît pendant les ~0,7 s avant l'avance automatique ; le toucher fait avancer DEUX fois (plaque sautée 8 fois sur 10 ; 50 sur 50 correct sans ce toucher). Cause de RA-2. Vaut pour les trois parcours. | corrigé f3ea809e02, à contre-vérifier |
 | T1B-2 | à vérifier | Diesel changé en « aucune » depuis le récapitulatif : la page n'envoie que l'alimentation. Le serveur efface déjà les valeurs de la pompe (`_remise_a_zero_sans_pompe`, CQST9) — à prouver en recette vrai serveur. | à vérifier |
-| T1B-3 | S2 | Source puits / bassin / rivière : compteur « sur le forage », trois écrans « Votre forage », photo du forage quand même posés. | ouvert |
-| T1B-4 | S2 | Plaque d'une pompe diesel : tension et phases demandées (sans objet), kW seulement, pas de « Je ne sais pas ». | ouvert |
-| T1B-5 | S3 | Total d'étapes qui change (19 → 14 ; 20 pour butane + pompe gardée alors que l'accueil annonce 19). | ouvert |
-| T1B-6 | S3 | Coût du carburant : libellé « bouteille ou litre » en diesel ; deux écrans en butane ; récapitulatif sans « / jour » ni unité du prix. | ouvert |
+| T1B-3 | S2 | Source puits / bassin / rivière : compteur « sur le forage », trois écrans « Votre forage », photo du forage quand même posés. | corrigé 8af0224620, à contre-vérifier |
+| T1B-4 | S2 | Plaque d'une pompe diesel : tension et phases demandées (sans objet), kW seulement, pas de « Je ne sais pas ». | corrigé d03138bba8, à contre-vérifier |
+| T1B-5 | S3 | Total d'étapes qui change (19 → 14 ; 20 pour butane + pompe gardée alors que l'accueil annonce 19). | corrigé f219e9601e, à contre-vérifier |
+| T1B-6 | S3 | Coût du carburant : libellé « bouteille ou litre » en diesel ; deux écrans en butane ; récapitulatif sans « / jour » ni unité du prix. | corrigé 94e93926af, à contre-vérifier |
 | T1B-7 | S3 | Exemples gris pris pour des réponses ; « 60 » encore affiché à côté de « Je ne sais pas » coché. | ouvert |
-| T1B-8 | S3 | = T1A-1 (corriger depuis le récapitulatif fait retraverser les écrans). | ouvert |
-| T1B-9 | S3 | = T1A-7 (« Continuer » sans répondre). | ouvert |
-| T1B-10 | S3 | = T1A-8 (flèche retour en arabe). | ouvert |
-| T1B-11 | S3 | Questions sans objet : HMT qui parle de « la pompe » sans pompe ; photo de plaque et compteur électrique demandés sans pompe / en diesel / en butane. | ouvert |
-| T1B-12 | S4 | Récapitulatif : « Photos — Pas encore répondu » pour un écran facultatif ; compteur d'eau « Oui » sans suite ; ordre des sur-titres ; « Je ne sais pas » absent (plaque, carburant, surface). | ouvert |
+| T1B-8 | S3 | = T1A-1 (corriger depuis le récapitulatif fait retraverser les écrans). | corrigé 2200d48a40, à contre-vérifier |
+| T1B-9 | S3 | = T1A-7 (« Continuer » sans répondre). | corrigé 9bc9a2411b, à contre-vérifier |
+| T1B-10 | S3 | = T1A-8 (flèche retour en arabe). | corrigé 2fa35f6cdc, à contre-vérifier |
+| T1B-11 | S3 | Questions sans objet : HMT qui parle de « la pompe » sans pompe ; photo de plaque et compteur électrique demandés sans pompe / en diesel / en butane. | corrigé 60e1f506a5, à contre-vérifier |
+| T1B-12 | S4 | Récapitulatif : « Photos — Pas encore répondu » pour un écran facultatif ; compteur d'eau « Oui » sans suite ; ordre des sur-titres ; « Je ne sais pas » absent (plaque, carburant, surface). | corrigé ca33dea2a4 + 5e88be0778, à contre-vérifier |
 
 Verdicts : FIDÈLE × 5 (alimentation, projet, source, compteur, position), PROCHE pour le reste, aucun ÉLOIGNÉ.
 Sans défaut : cibles ≥ 44 px, aucun défilement de côté (page et zones internes), arabe sans français résiduel.
