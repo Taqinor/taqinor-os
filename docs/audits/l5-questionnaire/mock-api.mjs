@@ -6,7 +6,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONTRACT = 'C:/dev/taqinor-os/.claude/worktrees/loving-taussig-e78438/backend/django_core/apps/crm/contract_samples/questionnaire_lead.json';
 const c = JSON.parse(fs.readFileSync(CONTRACT, 'utf8'));
-const cps = c.champs_par_section;
+// Les trois colonnes neuves de la lane serveur (branche l5q-serveur) : servies au particulier
+// même tant que le contrat de cette branche ne les liste pas encore.
+const NEUVES = { energie: ['batterie_souhaitee'], equipements: ['equip_chauffe_eau_creneau', 'equip_ve_statut'] };
+const cps = { ...c.champs_par_section };
+for (const [s, cols] of Object.entries(NEUVES)) cps[s] = [...new Set([...(cps[s] ?? []), ...cols])];
 
 function nullPrefill(champs) {
   const p = {};
@@ -33,7 +37,13 @@ const proChamps = c.exemple_pro.champs;
 
 const TOKENS = {
   res: () => build(RES, cps),
-  'res-prefill': () => build(RES, cps, { facture_hiver: 1200, ville: 'Casablanca', gps_lat: 33.5731, gps_lng: -7.5898 }),
+  'res-prefill': () => build(RES, cps, {
+    occupation_jour: 'present',
+    equip_clim: true, equip_chauffe_eau_electrique: true, equip_piscine: false, equip_voiture_electrique: false,
+    equip_clim_pieces: 3, equip_chauffe_eau_creneau: 'nuit',
+    facture_hiver: 1200, ville: 'Casablanca', gps_lat: 33.5731, gps_lng: -7.5898,
+    raccordement: 'monophase', batterie_souhaitee: 'avec',
+  }),
   pro: () => ({ ...build(PRO, proChamps, { ...c.exemple_pro.prefill }, { prenom: 'Karim' }), prefill: { ...nullPrefill(proChamps), ...c.exemple_pro.prefill } }),
   agri: () => build(AGRI, cps, {}, { prenom: 'Brahim' }),
   interne: () => build(RES, cps, {}, { interne: true }),

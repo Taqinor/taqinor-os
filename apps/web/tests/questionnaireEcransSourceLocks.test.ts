@@ -11,11 +11,12 @@
 // verrous, la question d'adresse pourrait revenir sans que rien ne rougisse.
 // Même discipline « lecture de la source brute » que visiteSourceLocksTWEB.
 import { describe, expect, it } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
-const src = read('../src/pages/questionnaire/[token].astro');
+const src = lireSourceQuestionnaire();
 
 describe('questionnaire/[token].astro — on ne redemande JAMAIS une donnée connue', () => {
   it("le champ Adresse est gaté sur demande('contact', 'adresse')", () => {
@@ -43,9 +44,16 @@ describe('questionnaire/[token].astro — on ne redemande JAMAIS une donnée con
     for (const cle of ['facture_hiver', 'ete_differente', 'raccordement']) {
       expect(src).toContain(`demande('energie', '${cle}')`);
     }
-    for (const cle of ['type_toiture', 'surface_toiture_m2', 'roof_age', 'ownership']) {
+    for (const cle of ['type_toiture', 'ownership']) {
       expect(src).toContain(`demande('toiture', '${cle}')`);
     }
+    // L5 (décision de Reda du 08/12/2026) : surface et âge du toit ne sont plus DESSINÉS au
+    // particulier (aucun calcul ne les lit, le toit se dessine au calepinage) — ni gate, ni champ.
+    for (const cle of ['surface_toiture_m2', 'roof_age']) {
+      expect(src).not.toContain(`demande('toiture', '${cle}')`);
+    }
+    expect(src).not.toContain('id="q-roof-age"');
+    expect(src).not.toContain('id="q-surface-toiture"');
     expect(src).toContain("demande('equipements', eq.key)");
   });
 
@@ -61,12 +69,18 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
   it('regroupe les sections via ecransActifs / initialEcranIndex', () => {
     expect(src).toContain("ecransActifs,");
     expect(src).toContain('const ecrans = ok ? ecransActifs(sections) : [];');
-    expect(src).toContain('const startIndex = ok ? initialEcranIndex(ecrans, repondu) : 0;');
+    // L5 : le particulier a son parcours « une question par écran » ; pro / agricole gardent
+    // les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de leur reprise).
+    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : ecransRegroupes(ecrans);');
+    expect(src).toContain('residentiel ? indexReprise(parcours, prefill, repondu, coches)');
+    expect(src).toContain('initialEcranIndex(ecrans, repondu) + 1');
   });
 
-  it('la barre de progression compte les ÉCRANS, jamais les sections', () => {
-    expect(src).toContain('const total = ecrans.length;');
-    expect(src).toContain('{ecrans.map((_, i) => (');
+  it('la barre de progression compte les ÉCRANS de question, jamais les sections', () => {
+    // L5 : la barre est construite par le script à partir du parcours (`compteEtape`, testé
+    // dans questionnaireParcours.test.ts), plus par un `ecrans.map` du balisage.
+    expect(src).toContain('compteEtape(ecrans, currentIndex, c, init.interne)');
+    expect(src).toContain('const totalQuestions = compteEtape(parcours, -1, coches).total;');
     // La pastille de section (`sections.map`) ne pilote plus la progression.
     expect(src).not.toContain('{sections.map((_, i) => (');
   });
@@ -131,9 +145,13 @@ describe('questionnaire — CQSTW8 repli facultatif, CQSTW9 pompe actuelle', () 
 // CQSTW10 — résidentiel : options traduites, « facture d'été différente » jamais pré-cochée sans donnée.
 describe('questionnaire — CQSTW10 résidentiel', () => {
   const chmp = read('../src/lib/questionnaireChamps.ts');
-  it('raccordement et type de toiture portent data-fr/data-en/data-ar', () => {
-    expect(src).toContain('RACCORDEMENT_RES_LABELS');
-    expect(src).toContain('TOITURE_RES_LABELS');
+  it('raccordement et type de toiture portent data-fr/data-en/data-ar', async () => {
+    // L5 : les <select> sont devenus des cartes ; leurs libellés FR/EN/AR vivent dans
+    // OPTIONS.compteur / OPTIONS.toit (questionnaireTextes.ts) au lieu de *_RES_LABELS.
+    expect(src).toContain('options={OPTIONS.compteur}');
+    expect(src).toContain('options={OPTIONS.toit}');
+    const { OPTIONS } = await import('../src/lib/questionnaireTextes');
+    for (const o of [...OPTIONS.compteur, ...OPTIONS.toit]) expect(o.l.fr && o.l.en && o.l.ar, o.valeur).toBeTruthy();
     expect(chmp).toContain("L('Monophasé', 'Single-phase'");
     expect(chmp).toContain("L('Villa', 'Villa', 'فيلا')");
     expect(src).not.toContain('— Je ne sais pas</option>');

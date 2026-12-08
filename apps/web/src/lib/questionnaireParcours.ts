@@ -1,0 +1,287 @@
+/**
+ * L5 questionnaire (08/12/2026) — le PARCOURS : la suite d'écrans que traverse le
+ * client. Logique PURE (aucun DOM) : la page la calcule côté serveur, le script
+ * client la relit.
+ *
+ * Un écran porte des « parts » = (section, colonnes). La SECTION reste l'unité
+ * d'enregistrement du contrat (un POST par section) ; un écran n'envoie QUE ses
+ * propres colonnes (le serveur n'écrase jamais par du vide). Plusieurs écrans
+ * peuvent donc partager une section (énergie : facture, été, compteur, batterie).
+ *
+ * Particulier : une question par écran (conception.md § 4, décisions de Reda du
+ * 08/12/2026). Pro et agricole : les écrans regroupés d'avant (`ECRANS`), dans la
+ * même coque, en attendant leur refonte (lane W2).
+ */
+import {
+  type EcranActif,
+  type EquipementKey,
+  type QuestionnaireLang,
+  type QuestionnaireSectionId,
+  EQUIPEMENT_KEYS,
+  champDemande,
+  eteDifferentePrefill,
+  isPhotoSection,
+} from './questionnaire';
+
+export interface PartEcran {
+  section: QuestionnaireSectionId;
+  /** Colonnes que l'écran dessine et envoie ; absent = toute la section (écran regroupé). */
+  champs?: readonly string[];
+}
+
+export type GenreEcran = 'accueil' | 'question' | 'recap';
+
+export interface EcranParcours {
+  id: string;
+  genre: GenreEcran;
+  parts: PartEcran[];
+  /** Écran de précision : dessiné seulement quand cet équipement est coché. */
+  si?: EquipementKey;
+}
+
+interface DefEcran {
+  id: string;
+  parts: Array<{ section: QuestionnaireSectionId; champs: readonly string[] }>;
+  si?: EquipementKey;
+}
+
+/**
+ * Parcours du PARTICULIER, dans l'ordre (conception.md § 4). Surface et âge du toit
+ * n'y figurent pas : décision de Reda du 08/12/2026 (aucun calcul ne les lit, le toit
+ * est dessiné au calepinage).
+ */
+export const ECRANS_RESIDENTIELS: readonly DefEcran[] = [
+  { id: 'presence', parts: [{ section: 'occupation', champs: ['occupation_jour'] }] },
+  { id: 'equipements', parts: [{ section: 'equipements', champs: EQUIPEMENT_KEYS }] },
+  { id: 'clim', si: 'equip_clim', parts: [{ section: 'equipements', champs: ['equip_clim_pieces'] }] },
+  { id: 'chauffe_eau', si: 'equip_chauffe_eau_electrique', parts: [{ section: 'equipements', champs: ['equip_chauffe_eau_creneau'] }] },
+  { id: 'piscine', si: 'equip_piscine', parts: [{ section: 'equipements', champs: ['equip_piscine_pompe_kw'] }] },
+  { id: 've_statut', si: 'equip_voiture_electrique', parts: [{ section: 'equipements', champs: ['equip_ve_statut'] }] },
+  { id: 've_km', si: 'equip_voiture_electrique', parts: [{ section: 'equipements', champs: ['equip_ve_km_semaine'] }] },
+  {
+    id: 'facture',
+    parts: [
+      { section: 'energie', champs: ['facture_hiver', 'conso_mensuelle_kwh'] },
+      { section: 'photo_facture', champs: [] },
+    ],
+  },
+  { id: 'ete', parts: [{ section: 'energie', champs: ['ete_differente', 'facture_ete'] }] },
+  { id: 'compteur', parts: [{ section: 'energie', champs: ['raccordement'] }] },
+  { id: 'toit', parts: [{ section: 'toiture', champs: ['type_toiture'] }] },
+  { id: 'statut', parts: [{ section: 'toiture', champs: ['ownership'] }] },
+  {
+    id: 'position',
+    parts: [
+      { section: 'gps', champs: ['gps_lat', 'gps_lng'] },
+      { section: 'contact', champs: ['ville', 'adresse'] },
+    ],
+  },
+  { id: 'batterie', parts: [{ section: 'energie', champs: ['batterie_souhaitee'] }] },
+  {
+    id: 'photos',
+    parts: [
+      { section: 'photo_compteur', champs: [] },
+      { section: 'photo_tableau', champs: [] },
+    ],
+  },
+];
+
+/** Colonnes résidentielles retirées du parcours particulier (décision de Reda, 08/12/2026). */
+export const COLONNES_NON_POSEES_PARTICULIER = ['surface_toiture_m2', 'roof_age'] as const;
+
+/** Sections qui signent un lead pro ou agricole (le serveur ne les sert jamais à un particulier). */
+const SECTIONS_PRO_AGRI: readonly QuestionnaireSectionId[] = [
+  'pompage', 'reseau', 'activite', 'site', 'societe',
+  'photo_pompe', 'photo_forage', 'photo_factures', 'photo_poste',
+];
+
+/** `true` pour un lien de particulier : aucune section pro ou agricole n'est servie. */
+export function estParcoursResidentiel(sections: readonly QuestionnaireSectionId[]): boolean {
+  return sections.length > 0 && !sections.some((s) => SECTIONS_PRO_AGRI.includes(s));
+}
+
+const ACCUEIL: EcranParcours = { id: 'accueil', genre: 'accueil', parts: [] };
+
+/**
+ * Écrans du particulier : l'accueil, puis chaque écran dont au moins une colonne est
+ * SERVIE (`demande(section, champ)`), puis le récapitulatif (toujours : il porte
+ * l'e-mail si le serveur le demande). Une part ne garde que ses colonnes servies.
+ */
+export function ecransResidentiels(
+  sections: readonly QuestionnaireSectionId[],
+  champs: Partial<Record<QuestionnaireSectionId, string[]>>,
+): EcranParcours[] {
+  const servies = new Set(sections);
+  const out: EcranParcours[] = [ACCUEIL];
+  for (const def of ECRANS_RESIDENTIELS) {
+    const parts: PartEcran[] = [];
+    for (const p of def.parts) {
+      if (!servies.has(p.section)) continue;
+      if (isPhotoSection(p.section)) {
+        parts.push({ section: p.section, champs: [] });
+        continue;
+      }
+      const garde = p.champs.filter((c) => champDemande(champs, p.section, c));
+      if (garde.length > 0) parts.push({ section: p.section, champs: garde });
+    }
+    // Une précision d'équipement n'a de sens que si son équipement est lui-même servi.
+    if (def.si && !(servies.has('equipements') && champDemande(champs, 'equipements', def.si))) continue;
+    if (parts.length > 0) out.push({ id: def.id, genre: 'question', parts, ...(def.si ? { si: def.si } : {}) });
+  }
+  const recap: PartEcran[] = servies.has('contact') && champDemande(champs, 'contact', 'email')
+    ? [{ section: 'contact', champs: ['email'] }]
+    : [];
+  out.push({ id: 'recap', genre: 'recap', parts: recap });
+  return out;
+}
+
+/** Pro / agricole : l'accueil puis les écrans regroupés d'avant (toutes les colonnes de chaque section). */
+export function ecransRegroupes(groupes: readonly EcranActif[]): EcranParcours[] {
+  return [ACCUEIL, ...groupes.map((g) => ({ id: g.id, genre: 'question' as const, parts: g.actives.map((section) => ({ section })) }))];
+}
+
+/** Un écran de précision n'apparaît que si son équipement est coché (l'aperçu interne montre tout). */
+export function ecranVisible(e: EcranParcours, coches: ReadonlySet<string>, interne = false): boolean {
+  return !e.si || interne || coches.has(e.si);
+}
+
+/** Index de l'écran visible suivant (ou -1), du précédent (ou -1). */
+export function indexSuivant(ecrans: readonly EcranParcours[], i: number, coches: ReadonlySet<string>, interne = false): number {
+  for (let k = i + 1; k < ecrans.length; k++) if (ecranVisible(ecrans[k], coches, interne)) return k;
+  return -1;
+}
+export function indexPrecedent(ecrans: readonly EcranParcours[], i: number, coches: ReadonlySet<string>, interne = false): number {
+  for (let k = i - 1; k >= 0; k--) if (ecranVisible(ecrans[k], coches, interne)) return k;
+  return -1;
+}
+
+/** « n sur N » : rang de l'écran parmi les QUESTIONS visibles (0 sur l'accueil et le récapitulatif). */
+export function compteEtape(
+  ecrans: readonly EcranParcours[],
+  i: number,
+  coches: ReadonlySet<string>,
+  interne = false,
+): { n: number; total: number } {
+  const questions = ecrans
+    .map((e, k) => ({ e, k }))
+    .filter(({ e }) => e.genre === 'question' && ecranVisible(e, coches, interne));
+  const pos = questions.findIndex(({ k }) => k === i);
+  return { n: pos + 1, total: questions.length };
+}
+
+/** « 3 sur 8 » dans la langue du client. */
+export function libelleCompte(n: number, total: number, lang: QuestionnaireLang): string {
+  if (n <= 0) return '';
+  if (lang === 'en') return `${n} of ${total}`;
+  if (lang === 'ar') return `${n} من ${total}`;
+  return `${n} sur ${total}`;
+}
+
+/** Libellé du bouton principal selon l'écran. */
+export function libelleBouton(genre: GenreEcran, dernier: boolean, lang: QuestionnaireLang): string {
+  const t =
+    genre === 'accueil' ? { fr: 'Commencer', en: 'Start', ar: 'ابدأ' }
+    : genre === 'recap' ? { fr: 'Envoyer mes réponses', en: 'Send my answers', ar: 'إرسال أجوبتي' }
+    : dernier ? { fr: 'Terminer', en: 'Finish', ar: 'إنهاء' }
+    : { fr: 'Continuer', en: 'Continue', ar: 'متابعة' };
+  return t[lang];
+}
+
+/** Colonnes ENVOYÉES par une part : les siennes, plus l'équipement parent d'un écran de précision
+ *  (la précision n'est écrite que si l'équipement est « oui » — buildSectionReponses). */
+export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly string[] | undefined {
+  if (!part.champs) return undefined;
+  return ecran.si ? [ecran.si, ...part.champs] : part.champs;
+}
+
+/** Ne garde de `raw` que les colonnes de l'écran (`champs` absent = tout). */
+export function restreindre(raw: Record<string, unknown>, champs?: readonly string[]): Record<string, unknown> {
+  if (!champs) return raw;
+  const out: Record<string, unknown> = {};
+  for (const c of champs) if (Object.prototype.hasOwnProperty.call(raw, c)) out[c] = raw[c];
+  return out;
+}
+
+/** Le « vu » (prefill_vu) d'un POST d'écran ne porte que les colonnes de cet écran. */
+export function limiterVu<T extends { prefill_vu?: Record<string, unknown> }>(body: T, champs?: readonly string[]): T {
+  if (!champs || !body.prefill_vu) return body;
+  const vu = restreindre(body.prefill_vu, champs);
+  const out = { ...body };
+  if (Object.keys(vu).length > 0) out.prefill_vu = vu;
+  else delete out.prefill_vu;
+  return out;
+}
+
+/**
+ * Montant tapé → nombre, sans jamais refuser ni corriger ce que le client voit :
+ * espaces de milliers retirés, virgule décimale acceptée, chiffres arabes (٠-٩, ۰-۹)
+ * lus. Rien de lisible → `null`.
+ */
+export function lireMontant(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  const s = v
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s']/g, '')
+    .replace(',', '.');
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Décision de Reda (08/12/2026) : une facture qui couvre 2 mois est envoyée ramenée au mois. */
+export function factureMensuelle(montant: number | null, mois: number): number | null {
+  if (montant == null || !Number.isFinite(montant)) return null;
+  const m = mois === 2 ? 2 : 1;
+  return Math.round((montant / m) * 100) / 100;
+}
+
+const vide = (v: unknown): boolean =>
+  v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+
+/** Un écran est « répondu » quand une de ses colonnes (hors équipement parent) est connue
+ *  dans le pré-remplissage, ou quand une de ses sections photo a déjà été envoyée. */
+export function ecranRepondu(
+  e: EcranParcours,
+  prefill: Record<string, unknown>,
+  repondu: Partial<Record<QuestionnaireSectionId, boolean>>,
+): boolean {
+  return e.parts.some((p) => {
+    if (isPhotoSection(p.section)) return repondu[p.section] === true;
+    const cols = p.champs ?? [];
+    return cols.some((c) => {
+      // `ete_differente: false` est le défaut serveur : seul, il ne prouve aucune réponse.
+      if (c === 'ete_differente') return eteDifferentePrefill(prefill) !== '';
+      return !vide(prefill[c]);
+    });
+  });
+}
+
+/**
+ * Écran d'ouverture (reprise) : le premier écran de question VISIBLE encore vide dans le
+ * pré-remplissage. Rien de répondu → l'accueil ; tout répondu → le récapitulatif (ou le
+ * dernier écran d'un parcours sans récapitulatif).
+ */
+export function indexReprise(
+  ecrans: readonly EcranParcours[],
+  prefill: Record<string, unknown>,
+  repondu: Partial<Record<QuestionnaireSectionId, boolean>>,
+  coches: ReadonlySet<string>,
+): number {
+  const questions = ecrans
+    .map((e, k) => ({ e, k }))
+    .filter(({ e }) => e.genre === 'question' && ecranVisible(e, coches));
+  if (questions.length === 0) return 0;
+  const faits = questions.map(({ e }) => ecranRepondu(e, prefill, repondu));
+  if (!faits.some(Boolean)) return 0;
+  const premier = questions.find((_, i) => !faits[i]);
+  if (premier) return premier.k;
+  const recap = ecrans.findIndex((e) => e.genre === 'recap');
+  return recap >= 0 ? recap : questions[questions.length - 1].k;
+}
+
+/** Équipements cochés dans le pré-remplissage (pour la reprise et le premier rendu). */
+export function equipementsCoches(prefill: Record<string, unknown>): Set<string> {
+  return new Set(EQUIPEMENT_KEYS.filter((k) => prefill[k] === true));
+}

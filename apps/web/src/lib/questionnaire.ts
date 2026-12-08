@@ -299,6 +299,10 @@ const ATTRIBUTS: Record<string, Record<QuestionnaireLang, string>> = {
   de: { fr: 'De (h)', en: 'From (h)', ar: 'من (س)' },
   a: { fr: 'À (h)', en: 'To (h)', ar: 'إلى (س)' },
   langue: { fr: 'Langue', en: 'Language', ar: 'اللغة' },
+  // L5 — compteur « − n + » et flèche retour de la coque.
+  moins: { fr: 'Moins', en: 'Less', ar: 'أقل' },
+  plus: { fr: 'Plus', en: 'More', ar: 'أكثر' },
+  retour: { fr: 'Question précédente', en: 'Previous question', ar: 'السؤال السابق' },
 };
 /** Valeur d'un attribut (placeholder / aria-label) dans la langue ; clé inconnue → ''. */
 export function libelleAttribut(cle: string, lang: QuestionnaireLang): string {
@@ -464,6 +468,12 @@ export type OwnershipId = (typeof OWNERSHIP_VALUES)[number];
 
 // Mêmes libellés/valeurs que le tunnel /devis/mon-toit (L-WEBT, crm.Lead.occupation_jour).
 export const OCCUPATION_JOUR_VALUES = ['present', 'absent', 'partiel'] as const;
+// L5 (08/12/2026) — trois colonnes que le questionnaire écrit désormais : valeurs = les
+// choix de crm.Lead (CreneauChauffeEau, EquipVeStatut, BatterieSouhaitee), contrat
+// questionnaire_lead.json (colonnes_ecrites, lane serveur).
+export const CRENEAU_CHAUFFE_EAU_VALUES = ['matin', 'soir', 'nuit', 'journee'] as const;
+export const VE_STATUT_VALUES = ['possede', 'prevu'] as const;
+export const BATTERIE_SOUHAITEE_VALUES = ['sans', 'avec', 'les_deux'] as const;
 // AGW408 — vocabulaire du bloc pompage, IDENTIQUE au contrat
 // `lead_pompage.json` (colonnes crm.Lead : choix fermés).
 export const SOURCE_EAU_VALUES = ['puits', 'forage', 'bassin', 'riviere'] as const;
@@ -851,6 +861,8 @@ export function buildSectionReponses(
       }
       const raccordement = cleanEnum(raw.raccordement, RACCORDEMENT_VALUES);
       if (raccordement) out.raccordement = raccordement;
+      const batterie = cleanEnum(raw.batterie_souhaitee, BATTERIE_SOUHAITEE_VALUES);
+      if (batterie) out.batterie_souhaitee = batterie;
       break;
     }
     case 'reseau': {
@@ -1069,6 +1081,15 @@ export function buildSectionReponses(
         const pieces = cleanPositiveNumber(raw.equip_clim_pieces, 50);
         if (pieces != null) out.equip_clim_pieces = Math.round(pieces);
       }
+      // L5 — précisions : écrites seulement si l'équipement est « oui » (jamais un reste).
+      if (out.equip_chauffe_eau_electrique === true) {
+        const creneau = cleanEnum(raw.equip_chauffe_eau_creneau, CRENEAU_CHAUFFE_EAU_VALUES);
+        if (creneau) out.equip_chauffe_eau_creneau = creneau;
+      }
+      if (out.equip_voiture_electrique === true) {
+        const statut = cleanEnum(raw.equip_ve_statut, VE_STATUT_VALUES);
+        if (statut) out.equip_ve_statut = statut;
+      }
       break;
     }
   }
@@ -1092,7 +1113,7 @@ export interface QuestionnairePostBody {
 const SECTION_COLONNES_ECRITES: Partial<Record<QuestionnaireSectionId, readonly string[]>> = {
   contact: ['email', 'adresse', 'ville'],
   gps: ['gps_lat', 'gps_lng'],
-  energie: ['facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh', 'raccordement'],
+  energie: ['facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh', 'raccordement', 'batterie_souhaitee'],
   toiture: ['type_toiture', 'surface_toiture_m2', 'roof_age', 'ownership'],
   occupation: ['occupation_jour'],
   reseau: [
@@ -1122,6 +1143,7 @@ const SECTION_COLONNES_ECRITES: Partial<Record<QuestionnaireSectionId, readonly 
   equipements: [
     'equip_piscine', 'equip_piscine_pompe_kw', 'equip_voiture_electrique', 'equip_ve_km_semaine',
     'equip_clim', 'equip_clim_pieces', 'equip_chauffe_eau_electrique',
+    'equip_chauffe_eau_creneau', 'equip_ve_statut',
   ],
 };
 

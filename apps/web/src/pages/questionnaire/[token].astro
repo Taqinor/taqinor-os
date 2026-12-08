@@ -12,6 +12,13 @@
  * fonctions PURES de `lib/questionnaire.ts`. noindex=true : page privée et
  * tokenisée.
  *
+ * L5 (08/12/2026, direction B « Cinéma ») — page « application » plein écran
+ * (Layout `nu` : ni en-tête, ni pied, ni bandeau du site) ; le particulier
+ * répond à UNE question par écran (lib/questionnaireParcours.ts,
+ * components/questionnaire/ParcoursResidentiel.astro) ; pro et agricole gardent
+ * leurs écrans regroupés dans la même coque. Le script client vit dans
+ * scripts/questionnaire/page.ts.
+ *
  * ADDENDUM (ordre fondateur, en cours de lane) — un jeton d'APERÇU INTERNE
  * (le commercial relit le questionnaire depuis l'ERP) fait porter
  * `interne: true` par le GET : bandeau discret, tous les champs visibles
@@ -50,16 +57,25 @@ import {
   eteDifferentePrefill,
   SECTION_META,
   SOURCE_EAU_VALUES,
-  TYPE_TOITURE_VALUES,
 } from '../../lib/questionnaire';
-import { type L3, AIDES_FACTURE, POMPAGE_NUM, SOURCE_EAU_LABELS, IRRIGATION_LABELS, ALIM_LABELS, L, TENSION_LABELS, CONTRAT_LABELS, OPTION_BT_LABELS, PHASE_LABELS, ORIENTATION_LABELS, SURFACE_LABELS, TOITURE_PRO_LABELS, EQUIPES_LABELS, TVA_LABELS, CATEGORIE_LABELS, HORS_HORAIRES_LABELS, JOUR_LABELS, CAT_Q_LABELS, CAT_OPTION_LABELS, catLabel, CHAMPS_POMPAGE_CQST, RACCORDEMENT_RES_LABELS, TOITURE_RES_LABELS, GPS_AGRI, GPS_TOIT, DETAIL_MOIS } from '../../lib/questionnaireChamps';
+import { compteEtape, ecransRegroupes, ecransResidentiels, equipementsCoches, estParcoursResidentiel, indexReprise } from '../../lib/questionnaireParcours';
+import { PHOTO_TEXTES } from '../../lib/questionnaireTextes';
+import { AIDES_FACTURE, POMPAGE_NUM, SOURCE_EAU_LABELS, IRRIGATION_LABELS, ALIM_LABELS, TENSION_LABELS, CONTRAT_LABELS, OPTION_BT_LABELS, PHASE_LABELS, ORIENTATION_LABELS, SURFACE_LABELS, TOITURE_PRO_LABELS, EQUIPES_LABELS, TVA_LABELS, CATEGORIE_LABELS, HORS_HORAIRES_LABELS, JOUR_LABELS, CAT_Q_LABELS, CAT_OPTION_LABELS, catLabel, CHAMPS_POMPAGE_CQST, GPS_AGRI, GPS_TOIT, DETAIL_MOIS } from '../../lib/questionnaireChamps';
 import ChampsDonnees from '../../components/questionnaire/ChampsDonnees.astro';
 import ChampsHeuresActivite from '../../components/questionnaire/ChampsHeuresActivite.astro';
 import Repli from '../../components/questionnaire/Repli.astro';
 import ChampsAffiner from '../../components/questionnaire/ChampsAffiner.astro';
+import ChampsContact from '../../components/questionnaire/ChampsContact.astro';
+import ChampGps from '../../components/questionnaire/ChampGps.astro';
+import ChampPhoto from '../../components/questionnaire/ChampPhoto.astro';
+import ParcoursResidentiel from '../../components/questionnaire/ParcoursResidentiel.astro';
+import QAccueil from '../../components/questionnaire/QAccueil.astro';
+import QEnTete from '../../components/questionnaire/QEnTete.astro';
+import QPied from '../../components/questionnaire/QPied.astro';
+import QStyles from '../../components/questionnaire/QStyles.astro';
 import { clientIpFromRequest, rateLimit } from '../../lib/rateLimit';
 import { entetesIpVisiteur, resolveApiBase } from '../api/_apiBase';
-import { NAP, WHATSAPP_LEADS } from '../../lib/nap';
+import { WHATSAPP_LEADS } from '../../lib/nap';
 import { whatsappLink } from '../../lib/whatsapp';
 import { appliquerStatutToken, detailRefus } from '../../lib/pageToken';
 
@@ -134,18 +150,25 @@ const prefill = data?.prefill ?? {};
 const repondu = data?.repondu ?? {};
 const champs = data?.champs ?? {};
 
-// ── ÉCRANS (ordre fondateur 25/08/2026 « the number of pages ») ───────────
-// Les sections servies sont regroupées en écrans (lib/questionnaire.ts) : la
-// barre de progression compte les ÉCRANS RÉELLEMENT traversés, jamais les
-// sections (Baymard : un indicateur de progression est un miroir 1:1 des
-// étapes). La section reste l'unité d'ENREGISTREMENT — un écran POSTe
-// chacune des siennes séparément, le contrat POST ne bouge pas.
+// ── PARCOURS (L5, 08/12/2026) ─────────────────────────────────────────────
+// Particulier : une question par écran (`ecransResidentiels`, seuls les écrans
+// servis). Pro / agricole : l'accueil puis les écrans regroupés d'avant
+// (`ecransActifs`, lib/questionnaire.ts). La barre d'étapes compte les écrans de
+// QUESTION réellement traversés (`compteEtape`) ; la section reste l'unité
+// d'ENREGISTREMENT — un écran POSTe chacune de ses parts séparément.
+const residentiel = ok && estParcoursResidentiel(sections);
 const ecrans = ok ? ecransActifs(sections) : [];
-const total = ecrans.length;
-const startIndex = ok ? initialEcranIndex(ecrans, repondu) : 0;
-// section -> index de son écran (attribut `data-ecran` porté par le fieldset).
+const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : ecransRegroupes(ecrans);
+const coches = equipementsCoches(prefill);
+// Reprise : le premier écran encore vide dans le pré-remplissage (particulier) ;
+// le premier écran regroupé non répondu (pro, agricole) ; l'accueil sinon.
+const startIndex = !ok ? 0
+  : residentiel ? indexReprise(parcours, prefill, repondu, coches)
+  : Object.keys(repondu).length === 0 ? 0 : initialEcranIndex(ecrans, repondu) + 1;
+const totalQuestions = compteEtape(parcours, -1, coches).total;
+// section -> index de son écran dans le parcours (attribut `data-ecran` du fieldset ; 0 = accueil).
 const ecranDeSection = new Map<QuestionnaireSectionId, number>();
-ecrans.forEach((ecran, i) => ecran.actives.forEach((s) => ecranDeSection.set(s, i)));
+ecrans.forEach((ecran, i) => ecran.actives.forEach((s) => ecranDeSection.set(s, i + 1)));
 
 /** `true` si la page a le droit de dessiner la question `cle` de `section`.
  *  Une donnée que le lead porte déjà revient pré-remplie ; une donnée vide
@@ -239,223 +262,68 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
   title={pageTitle}
   description={pageDescription}
   noindex={true}
-  footerMinimal={true}
+  nu={true}
   skipVisitBeacon={interne}
 >
-  <section class="scroll-mt-20 bg-blanc-azur px-4 pb-20 pt-10 text-encre sm:pb-24">
-    <div class="mx-auto max-w-2xl">
-
+  <QStyles />
+  <section class="q-app" dir="ltr">
+    <div class="q-col">
       {!ok && (
-        <div class="border border-azur-900/15 bg-blanc p-6 text-center shadow-[0_24px_60px_-28px_rgb(15_28_84/0.35)] sm:p-10">
-          <p class="tech-label text-azur-600">Questionnaire</p>
-          <h1 class="display mt-3 text-xl sm:text-2xl">
+        <div class="q-scroll">
+          <p class="q-logo">TAQINOR</p>
+          <p class="q-eyebrow mt-10">Questionnaire</p>
+          <h1 class="q-h1">
             {httpStatus === 429
               ? 'Trop de tentatives'
               : isTimeout
                 ? 'Connexion lente'
                 : 'Lien introuvable'}
           </h1>
-          <p class="mt-3 text-sm leading-relaxed text-encre-soft">{errorDetail}</p>
-          <div class="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-            <a href={Astro.url.pathname} class="border border-azur-900/20 px-5 py-3 text-sm font-semibold text-encre-soft transition-colors hover:border-azur-600 hover:text-azur-700">
-              Réessayer
-            </a>
-            <a href={noscriptWaHref} rel="noopener" class="bg-ok-600 px-5 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90">
-              Contacter sur WhatsApp
-            </a>
+          <p class="q-why">{errorDetail}</p>
+          <div class="flex flex-col gap-3">
+            <a href={Astro.url.pathname} class="q-bouton">Réessayer</a>
+            <a href={noscriptWaHref} rel="noopener" class="q-cta">Contacter sur WhatsApp</a>
           </div>
         </div>
       )}
 
       {ok && (
-        <div>
-          {/* En-tête + bascule de langue */}
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="tech-label text-azur-600" data-i18n data-en="Solar questionnaire" data-ar="استبيان الطاقة الشمسية">
-                Questionnaire solaire
-              </p>
-              <h1 class="display mt-1 text-xl sm:text-2xl">
-                <span data-i18n data-en="Hello" data-ar="مرحباً">Bonjour</span>{prenom ? <> <span>{prenom}</span></> : null} 👋
-              </h1>
-              <p class="mt-1 text-sm text-encre-soft" data-i18n
-                data-en="Answer at your own pace — you can close this and come back later."
-                data-ar="أجيبوا بالوتيرة التي تناسبكم — يمكنكم إغلاق الصفحة والعودة لاحقاً.">
-                Répondez à votre rythme — vous pouvez fermer cette page et revenir plus tard.
-              </p>
-            </div>
-            <div class="flex flex-none gap-1 border border-azur-900/15 bg-blanc p-1" role="group" aria-label="Langue" data-attr="aria-label:langue">
-              <button type="button" id="q-lang-fr" class="q-lang-btn px-2.5 py-1 text-xs font-semibold text-encre-soft transition-colors" aria-pressed="true">FR</button>
-              <button type="button" id="q-lang-en" class="q-lang-btn px-2.5 py-1 text-xs font-semibold text-encre-soft transition-colors" aria-pressed="false">EN</button>
-              <button type="button" id="q-lang-ar" class="q-lang-btn px-2.5 py-1 text-xs font-semibold text-encre-soft transition-colors" aria-pressed="false">AR</button>
-            </div>
-          </div>
-
-          {/* Bandeau APERÇU INTERNE (ADDENDUM) */}
-          {interne && (
-            <div id="q-interne-banner" class="mt-4 border border-brass-400/60 bg-brass-50 px-4 py-3 text-sm font-semibold text-azur-950" data-i18n
-              data-en="Internal preview — answers are disabled."
-              data-ar="معاينة داخلية — الإجابات معطّلة.">
-              Aperçu interne — les réponses sont désactivées.
-            </div>
-          )}
-
-          {/* Carte principale */}
-          <div class="mt-5 border border-azur-900/15 bg-blanc shadow-[0_24px_60px_-28px_rgb(15_28_84/0.35)]">
-            <div id="q-progress-wrap" class="border-b border-azur-900/10 px-6 py-5 sm:px-8" hidden={interne}>
-              <div class="flex items-center gap-3" aria-hidden="true">
-                {ecrans.map((_, i) => (
-                  <span data-seg={i} class:list={['h-1 flex-1 transition-colors', i <= startIndex ? 'bg-azur-600' : 'bg-azur-100']}></span>
-                ))}
-              </div>
-              <p id="q-progress-label" class="tech-label mt-2 text-encre-faint" aria-live="polite">
-                {`Étape ${startIndex + 1} sur ${total}`}
-              </p>
-            </div>
-
-            <div id="q-sections" class="p-6 sm:p-8">
-              {sections.map((id, i) => {
+        <div class="flex min-h-0 flex-1 flex-col">
+          <QEnTete />
+          <div id="q-scroll" class="q-scroll">
+            <QAccueil prenom={prenom} residentiel={residentiel} agricole={sections.includes('pompage')} total={totalQuestions} interne={interne} />
+            {residentiel && (
+              <ParcoursResidentiel ecrans={parcours} prefill={prefill} prefillStr={prefillStr} demande={demande}
+                gpsDejaConnu={gpsDejaConnu} eteRadio={eteRadio} gpsTexte={gpsTexte} />
+            )}
+            <div id="q-sections" class="q-legacy">
+              {!residentiel && sections.map((id, i) => {
                 const meta = SECTION_META[id];
                 const ecranIndex = ecranDeSection.get(id) ?? 0;
                 return (
-                  <fieldset data-section={id} data-index={i} data-ecran={ecranIndex} data-editing="false" class:list={['flex-col gap-4 border-0 p-0', ecranIndex === startIndex ? 'flex' : 'hidden']}>
-                    <legend class="display mb-1 flex items-center gap-2 text-lg">
-                      <span aria-hidden="true">{meta.icon}</span>
+                  <fieldset data-section={id} data-index={i} data-ecran={ecranIndex} data-editing="false" class="q-ecran hidden flex-col gap-4 border-0 p-0">
+                    <legend class="q-legend">
                       <span data-i18n data-en={meta.title.en} data-ar={meta.title.ar}>{meta.title.fr}</span>
                     </legend>
 
                     {/* Résumé « déjà répondue » — repliée mais rouvrable */}
-                    <div class="q-summary hidden items-center justify-between gap-3 border border-ok-600/30 bg-ok-50 px-4 py-3">
+                    <div class="q-summary hidden items-center justify-between gap-3 border px-4 py-3">
                       <span class="text-sm font-semibold text-ok-700" data-i18n data-en="Already answered" data-ar="تمت الإجابة عليه بالفعل">
                         ✓ Déjà répondue
                       </span>
-                      <button type="button" class="q-modifier text-sm font-semibold text-azur-700 underline underline-offset-2" data-i18n data-en="Edit" data-ar="تعديل">
+                      <button type="button" class="q-modifier q-lien" data-i18n data-en="Edit" data-ar="تعديل">
                         Modifier
                       </button>
                     </div>
 
                     <div class="q-fields flex flex-col gap-4">
                       {id === 'contact' && (
-                        <>
-                          {demande('contact', 'email') && (
-                            <div>
-                              <label for="q-email" class="mb-1 block text-sm font-semibold" data-i18n data-en="Email (optional)" data-ar="البريد الإلكتروني (اختياري)">E-mail (facultatif)</label>
-                              <input id="q-email" type="email" inputmode="email" autocomplete="email" value={prefillStr('email')}
-                                class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            </div>
-                          )}
-                          {demande('contact', 'ville') && (
-                            <div>
-                              <label for="q-ville" class="mb-1 block text-sm font-semibold" data-i18n data-en="City" data-ar="المدينة">Ville</label>
-                              <input id="q-ville" type="text" autocomplete="address-level2" value={prefillStr('ville')}
-                                class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            </div>
-                          )}
-                          {/* ADRESSE — retirée par le serveur si le lead a déjà son GPS (`_COUVERT_PAR`) ; masquée ici dès qu'une position est captée (CQSTW17). */}
-                          {demande('contact', 'adresse') && (
-                            <div id="q-adresse-wrap" class:list={[gpsDejaConnu ? 'hidden' : '']}>
-                              <label for="q-adresse" class="mb-1 block text-sm font-semibold" data-i18n data-en="Address" data-ar="العنوان">Adresse</label>
-                              <input id="q-adresse" type="text" autocomplete="street-address" value={prefillStr('adresse')}
-                                class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            </div>
-                          )}
-                        </>
+                        <ChampsContact demande={demande} prefillStr={prefillStr} champs={['email', 'ville', 'adresse']} gpsDejaConnu={gpsDejaConnu} />
                       )}
 
                       {id === 'gps' && (
-                        <>
-                          {/* Position DÉJÀ enregistrée : on le dit, avec les vraies coordonnées du lead. */}
-                          {gpsDejaConnu ? (
-                            <p class="border-l-4 border-ok-600 bg-ok-50 py-2.5 pl-4 pr-3 text-sm text-ok-700" data-i18n
-                              data-en={`Position already recorded (${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}). Share it again only to correct it.`}
-                              data-ar={`تم تسجيل موقعكم بالفعل (${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}). أعيدوا مشاركته فقط لتصحيحه.`}>
-                              Position déjà enregistrée ({prefillStr('gps_lat')}, {prefillStr('gps_lng')}). Repartagez-la seulement pour la corriger.
-                            </p>
-                          ) : estPro ? (
-                            <p class="text-sm text-encre-soft" data-i18n
-                              data-en="Share the position of your site: it lets us calculate your solar production hour by hour."
-                              data-ar="شاركوا موقع منشأتكم: موقعكم يسمح بحساب الإنتاج ساعة بساعة.">
-                              Partagez la position de votre site : votre position permet un calcul heure par heure de la production.
-                            </p>
-                          ) : (
-                            <p class="text-sm text-encre-soft" data-i18n data-en={gpsTexte.en} data-ar={gpsTexte.ar}>{gpsTexte.fr}</p>
-                          )}
-                          <button type="button" id="q-gps-btn"
-                            class="inline-flex w-full items-center justify-center gap-2 border border-azur-600 px-5 py-3 text-sm font-bold text-azur-700 transition-colors hover:bg-azur-600 hover:text-white sm:w-auto"
-                            data-i18n
-                            data-en={gpsDejaConnu ? 'Update my position' : 'Share my position'}
-                            data-ar={gpsDejaConnu ? 'تحديث موقعي' : 'مشاركة موقعي'}>
-                            📍 {gpsDejaConnu ? 'Mettre à jour ma position' : 'Partager ma position'}
-                          </button>
-                          <p id="q-gps-preview" class="hidden border-l-4 border-ok-600 bg-ok-50 py-2.5 pl-4 pr-3 text-sm font-semibold text-ok-700" aria-live="polite"></p>
-                          <p id="q-gps-error" class="hidden text-sm text-encre-soft" aria-live="polite"></p>
-                          <input type="hidden" id="q-gps-lat" value={prefillStr('gps_lat')} />
-                          <input type="hidden" id="q-gps-lng" value={prefillStr('gps_lng')} />
-                        </>
-                      )}
-
-                      {id === 'energie' && (
-                        <>
-                          {demande('energie', 'facture_hiver') && (
-                            <div>
-                              <label for="q-facture-hiver" class="mb-1 block text-sm font-semibold" data-i18n
-                                data-en="Winter monthly bill (MAD)" data-ar="فاتورة الشتاء الشهرية (درهم)">
-                                Facture d'hiver mensuelle (MAD)
-                              </label>
-                              <input id="q-facture-hiver" type="number" min="0" step="any" inputmode="decimal" value={prefillStr('facture_hiver')}
-                                class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            </div>
-                          )}
-                          {demande('energie', 'conso_mensuelle_kwh') && (
-                            <div>
-                              <label for="q-conso-kwh" class="mb-1 block text-sm font-semibold" data-i18n
-                                data-en="Monthly consumption (kWh), if it appears on your bill" data-ar="الاستهلاك الشهري (كيلوواط ساعة)، إن ظهر في فاتورتك">
-                                Consommation mensuelle (kWh), si elle figure sur votre facture
-                              </label>
-                              <input id="q-conso-kwh" type="number" min="0" step="any" inputmode="decimal" value={prefillStr('conso_mensuelle_kwh')}
-                                class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            </div>
-                          )}
-                          {demande('energie', 'ete_differente') && (
-                            <>
-                              <fieldset class="border-0 p-0">
-                                <legend class="mb-1 text-sm font-semibold" data-i18n data-en="Is your summer bill different?" data-ar="هل فاتورة الصيف مختلفة؟">
-                                  Votre facture d'été est-elle différente ?
-                                </legend>
-                                <div class="flex gap-4">
-                                  <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                    <input type="radio" name="q-ete-differente" id="q-ete-oui" value="oui" checked={eteRadio === 'oui'} class="h-5 w-5 accent-azur-600" />
-                                    <span data-i18n data-en="Yes" data-ar="نعم">Oui</span>
-                                  </label>
-                                  <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                    <input type="radio" name="q-ete-differente" id="q-ete-non" value="non" checked={eteRadio === 'non'} class="h-5 w-5 accent-azur-600" />
-                                    <span data-i18n data-en="No" data-ar="لا">Non</span>
-                                  </label>
-                                </div>
-                              </fieldset>
-                              <div id="q-facture-ete-wrap" class:list={['', eteRadio === 'oui' ? '' : 'hidden']}>
-                                <label for="q-facture-ete" class="mb-1 block text-sm font-semibold" data-i18n data-en="Summer monthly bill (MAD)" data-ar="فاتورة الصيف الشهرية (درهم)">
-                                  Facture d'été mensuelle (MAD)
-                                </label>
-                                <input id="q-facture-ete" type="number" min="0" step="any" inputmode="decimal" value={prefillStr('facture_ete')}
-                                  class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                              </div>
-                            </>
-                          )}
-                          {demande('energie', 'raccordement') && (
-                            <div>
-                              <label for="q-raccordement" class="mb-1 block text-sm font-semibold" data-i18n
-                                data-en="Connection (if known)" data-ar="نوع الربط (إن كان معروفاً)">
-                                Raccordement (si connu)
-                              </label>
-                              <select id="q-raccordement" class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50">
-                                {Object.entries(RACCORDEMENT_RES_LABELS).map(([v, l]) => (
-                                  <option value={v} data-fr={l.fr} data-en={l.en} data-ar={l.ar} selected={prefillStr('raccordement') === v}>{l.fr}</option>
-                                ))}
-                              </select>
-                            </div>
-                          )}
-                        </>
+                        <ChampGps gpsDejaConnu={gpsDejaConnu} prefillStr={prefillStr}
+                          texte={estPro ? { fr: 'Partagez la position de votre site : votre position permet un calcul heure par heure de la production.', en: 'Share the position of your site: it lets us calculate your solar production hour by hour.', ar: 'شاركوا موقع منشأتكم: موقعكم يسمح بحساب الإنتاج ساعة بساعة.' } : gpsTexte} />
                       )}
 
                       {id === 'reseau' && (
@@ -951,52 +819,7 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
                       )}
 
                       {isPhotoSection(id) && (
-                        <>
-                          <p class="text-sm text-encre-soft" data-i18n
-                            data-en={
-                              id === 'photo_facture' ? 'Take a clear photo of your latest electricity bill.'
-                              : id === 'photo_compteur' ? 'Take a photo of your electricity meter.'
-                              : id === 'photo_pompe' ? 'Take a photo of your pump nameplate (the plate with the power and model).'
-                              : id === 'photo_forage' ? 'Take a photo of your borehole (wellhead).'
-                              : id === 'photo_factures' ? 'Send a clear photo of your electricity bills (up to twelve months help us be precise; one is enough).'
-                              : id === 'photo_poste' ? 'Take a photo of the meter or delivery substation.'
-                              : 'Take a photo of your electrical panel, open.'
-                            }
-                            data-ar={
-                              id === 'photo_facture' ? 'التقطوا صورة واضحة لآخر فاتورة كهرباء.'
-                              : id === 'photo_compteur' ? 'التقطوا صورة لعداد الكهرباء.'
-                              : id === 'photo_pompe' ? 'التقطوا صورة للوحة المعلومات على مضختكم (القدرة والطراز).'
-                              : id === 'photo_forage' ? 'التقطوا صورة لبئركم (رأس البئر).'
-                              : id === 'photo_factures' ? 'أرسلوا صورة واضحة لفواتير الكهرباء (حتى اثني عشر شهراً تساعدنا على الدقة؛ وواحدة تكفي).'
-                              : id === 'photo_poste' ? 'التقطوا صورة للعداد أو لمحطة التسليم.'
-                              : 'التقطوا صورة للوحة الكهربائية مفتوحة.'
-                            }>
-                            {id === 'photo_facture' && 'Prenez une photo bien lisible de votre facture d’électricité.'}
-                            {id === 'photo_compteur' && 'Prenez une photo de votre compteur électrique.'}
-                            {id === 'photo_pompe' && 'Prenez une photo de la plaque de votre pompe (puissance et modèle).'}
-                            {id === 'photo_forage' && 'Prenez une photo de votre forage (tête de puits).'}
-                            {id === 'photo_factures' && 'Envoyez une photo bien lisible de vos factures d’électricité (jusqu’à douze mois nous aident à être précis ; une seule suffit).'}
-                            {id === 'photo_poste' && 'Prenez une photo du compteur ou du poste de livraison.'}
-                            {id === 'photo_tableau' && 'Prenez une photo de votre tableau électrique, ouvert.'}
-                          </p>
-                          <p class="text-xs text-encre-faint" data-i18n
-                            data-en="Optional — continue without it if you don't have it at hand."
-                            data-ar="اختياري — تابعوا بدونها إن لم تكن في متناولكم.">
-                            Facultatif — continuez sans si vous ne l'avez pas sous la main.
-                          </p>
-                          <label class="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border border-azur-600 px-5 py-3 text-sm font-bold text-azur-700 transition-colors hover:bg-azur-600 hover:text-white">
-                            <span data-i18n data-en="Take / choose photos or a PDF" data-ar="التقاط / اختيار صور أو ملف PDF">📷 Prendre / choisir des photos ou un PDF</span>
-                            <input type="file" accept="image/*,application/pdf" multiple id={`q-${id}-input`} class="sr-only" />
-                          </label>
-                          <ul id={`q-${id}-list`} class="text-xs text-encre-soft"></ul>
-                          <img id={`q-${id}-preview`} alt="" class="hidden max-h-64 w-full border border-azur-900/15 object-contain" />
-                          <p id={`q-${id}-err`} role="alert" class="hidden text-sm text-alert-600"></p>
-                          {/* Le bouton « Passer cette étape » par photo a disparu avec le
-                              regroupement des trois photos sur UN écran : « Continuer »
-                              n'envoie que ce qui a été fourni (isEmptyPostBody), donc une
-                              photo non prise est déjà passée. Un bouton « passer » par
-                              photo aurait fait sauter les DEUX autres avec elle. */}
-                        </>
+                        <ChampPhoto id={id} texte={PHOTO_TEXTES[id]} />
                       )}
 
                       {id === 'pompage' && (
@@ -1129,175 +952,32 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
                           <ChampsDonnees champs={CHAMPS_POMPAGE_CQST} demande={(c) => demande('pompage', c)} valeur={prefillStr} cls={POMPAGE_INPUT_CLS} />
                         </>
                       )}
-
-                      {id === 'toiture' && (
-                        <>
-                          {demande('toiture', 'type_toiture') && (
-                          <div>
-                            <label for="q-type-toiture" class="mb-1 block text-sm font-semibold" data-i18n data-en="Roof type" data-ar="نوع السطح">Type de toiture</label>
-                            <select id="q-type-toiture" class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50">
-                              {['', ...TYPE_TOITURE_VALUES].map((v) => (
-                                <option value={v} data-fr={TOITURE_RES_LABELS[v].fr} data-en={TOITURE_RES_LABELS[v].en} data-ar={TOITURE_RES_LABELS[v].ar} selected={prefillStr('type_toiture') === v}>{TOITURE_RES_LABELS[v].fr}</option>
-                              ))}
-                            </select>
-                          </div>
-                          )}
-                          {demande('toiture', 'surface_toiture_m2') && (
-                          <div>
-                            <label for="q-surface-toiture" class="mb-1 block text-sm font-semibold" data-i18n data-en="Available roof surface (m²)" data-ar="مساحة السطح المتاحة (م²)">
-                              Surface de toiture disponible (m²)
-                            </label>
-                            <input id="q-surface-toiture" type="number" min="0" step="any" inputmode="decimal" value={prefillStr('surface_toiture_m2')}
-                              class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                            <label class="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-encre-soft">
-                              <input type="checkbox" id="q-surface-inconnue" class="h-5 w-5 accent-azur-600" />
-                              <span data-i18n data-en="I don't know" data-ar="لا أعرف">Je ne sais pas</span>
-                            </label>
-                          </div>
-                          )}
-                          {demande('toiture', 'roof_age') && (
-                          <div>
-                            <label for="q-roof-age" class="mb-1 block text-sm font-semibold" data-i18n data-en="Roof age (years, optional)" data-ar="عمر السطح (بالسنوات، اختياري)">
-                              Âge de la toiture (années, facultatif)
-                            </label>
-                            <input id="q-roof-age" type="number" min="0" max="100" step="1" inputmode="numeric" value={prefillStr('roof_age')}
-                              class="w-full min-h-[44px] border border-azur-900/20 bg-blanc px-3 py-3 text-base outline-none transition-colors focus:border-azur-600 focus:ring-2 focus:ring-azur-600/50" />
-                          </div>
-                          )}
-                          {demande('toiture', 'ownership') && (
-                          <fieldset class="border-0 p-0">
-                            <legend class="mb-1 text-sm font-semibold" data-i18n data-en="You are…" data-ar="أنتم…">Vous êtes</legend>
-                            <div class="flex gap-4">
-                              <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                <input type="radio" name="q-ownership" id="q-ownership-proprietaire" value="proprietaire" checked={prefillStr('ownership') === 'proprietaire'} class="h-5 w-5 accent-azur-600" />
-                                <span data-i18n data-en="Owner" data-ar="مالك">Propriétaire</span>
-                              </label>
-                              <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                <input type="radio" name="q-ownership" id="q-ownership-locataire" value="locataire" checked={prefillStr('ownership') === 'locataire'} class="h-5 w-5 accent-azur-600" />
-                                <span data-i18n data-en="Tenant" data-ar="مستأجر">Locataire</span>
-                              </label>
-                            </div>
-                          </fieldset>
-                          )}
-                        </>
-                      )}
-
-                      {id === 'occupation' && (
-                        <>
-                          <p class="text-sm text-encre-soft" data-i18n data-en="Are you home during the day?" data-ar="هل تقضون النهار في المنزل؟">
-                            Passez-vous la journée à la maison ?
-                          </p>
-                          <div class="grid grid-cols-3 gap-2">
-                            <button type="button" class="q-occ-btn border border-azur-900/15 p-3 text-center text-sm font-semibold text-encre transition-colors" data-occ-value="present" aria-pressed={prefillStr('occupation_jour') === 'present'}>
-                              <span data-i18n data-en="Present" data-ar="حاضر">Présent</span>
-                            </button>
-                            <button type="button" class="q-occ-btn border border-azur-900/15 p-3 text-center text-sm font-semibold text-encre transition-colors" data-occ-value="absent" aria-pressed={prefillStr('occupation_jour') === 'absent'}>
-                              <span data-i18n data-en="Absent" data-ar="غائب">Absent</span>
-                            </button>
-                            <button type="button" class="q-occ-btn border border-azur-900/15 p-3 text-center text-sm font-semibold text-encre transition-colors" data-occ-value="partiel" aria-pressed={prefillStr('occupation_jour') === 'partiel'}>
-                              <span data-i18n data-en="Partial" data-ar="جزئي">Partiel</span>
-                            </button>
-                          </div>
-                          <input type="hidden" id="q-occupation-jour" value={prefillStr('occupation_jour')} />
-                        </>
-                      )}
-
-                      {id === 'equipements' && (
-                        <>
-                          <p class="text-sm text-encre-soft" data-i18n data-en="Optional — helps refine your study." data-ar="اختياري — يساعد على تدقيق الدراسة.">
-                            Facultatif — affine votre étude.
-                          </p>
-
-                          {([
-                            { key: 'equip_chauffe_eau_electrique', fr: 'Chauffe-eau électrique', en: 'Electric water heater', ar: 'سخان ماء كهربائي' },
-                            { key: 'equip_voiture_electrique', fr: 'Véhicule électrique (actuel ou prévu)', en: 'Electric vehicle (current or planned)', ar: 'سيارة كهربائية (حالية أو مستقبلية)' },
-                            { key: 'equip_clim', fr: 'Climatisation', en: 'Air conditioning', ar: 'تكييف الهواء' },
-                            { key: 'equip_piscine', fr: 'Piscine', en: 'Swimming pool', ar: 'مسبح' },
-                          ] as const).filter((eq) => demande('equipements', eq.key)).map((eq) => (
-                            <div class="border border-azur-900/10 p-3">
-                              <p class="text-sm font-semibold" data-i18n data-en={eq.en} data-ar={eq.ar}>{eq.fr}</p>
-                              <div class="mt-2 flex gap-4">
-                                <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                  <input type="radio" name={`q-${eq.key}`} id={`q-${eq.key}-oui`} value="oui" checked={prefillBoolRadio(eq.key) === 'oui'} class="q-equip-radio h-5 w-5 accent-azur-600" data-equip={eq.key} />
-                                  <span data-i18n data-en="Yes" data-ar="نعم">Oui</span>
-                                </label>
-                                <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                                  <input type="radio" name={`q-${eq.key}`} id={`q-${eq.key}-non`} value="non" checked={prefillBoolRadio(eq.key) === 'non'} class="q-equip-radio h-5 w-5 accent-azur-600" data-equip={eq.key} />
-                                  <span data-i18n data-en="No" data-ar="لا">Non</span>
-                                </label>
-                              </div>
-
-                              {eq.key === 'equip_piscine' && (
-                                <div id="q-equip-piscine-detail" class:list={['mt-2', prefillBoolRadio('equip_piscine') === 'oui' ? '' : 'hidden']}>
-                                  <label for="q-equip-piscine-kw" class="mb-1 block text-xs text-encre-faint" data-i18n data-en="Filtration pump power (kW, optional)" data-ar="قدرة مضخة الترشيح (كيلوواط، اختياري)">
-                                    Puissance de la pompe de filtration (kW, facultatif)
-                                  </label>
-                                  <input id="q-equip-piscine-kw" type="number" min="0" step="any" inputmode="decimal" value={prefillStr('equip_piscine_pompe_kw')}
-                                    class="w-full border border-azur-900/20 bg-blanc px-3 py-2 text-sm outline-none focus:border-azur-600" />
-                                </div>
-                              )}
-                              {eq.key === 'equip_voiture_electrique' && (
-                                <div id="q-equip-ve-detail" class:list={['mt-2', prefillBoolRadio('equip_voiture_electrique') === 'oui' ? '' : 'hidden']}>
-                                  <label for="q-equip-ve-km" class="mb-1 block text-xs text-encre-faint" data-i18n data-en="Km driven per week (optional)" data-ar="الكيلومترات المقطوعة أسبوعياً (اختياري)">
-                                    Km parcourus par semaine (facultatif)
-                                  </label>
-                                  <input id="q-equip-ve-km" type="number" min="0" step="1" inputmode="numeric" value={prefillStr('equip_ve_km_semaine')}
-                                    class="w-full border border-azur-900/20 bg-blanc px-3 py-2 text-sm outline-none focus:border-azur-600" />
-                                </div>
-                              )}
-                              {eq.key === 'equip_clim' && (
-                                <div id="q-equip-clim-detail" class:list={['mt-2', prefillBoolRadio('equip_clim') === 'oui' ? '' : 'hidden']}>
-                                  <label for="q-equip-clim-pieces" class="mb-1 block text-xs text-encre-faint" data-i18n data-en="Number of air-conditioned rooms (optional)" data-ar="عدد الغرف المكيّفة (اختياري)">
-                                    Nombre de pièces climatisées (facultatif)
-                                  </label>
-                                  <input id="q-equip-clim-pieces" type="number" min="0" step="1" inputmode="numeric" value={prefillStr('equip_clim_pieces')}
-                                    class="w-full border border-azur-900/20 bg-blanc px-3 py-2 text-sm outline-none focus:border-azur-600" />
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </>
-                      )}
                     </div>
                   </fieldset>
                 );
               })}
-
-              <p id="q-section-err" role="alert" class="mt-4 hidden border border-alert-600/30 bg-alert-50 px-3 py-2 text-sm text-alert-600"></p>
-
-              <div class="mt-6 flex items-center justify-between gap-3">
-                <button type="button" id="q-prev"
-                  class="invisible border border-azur-900/20 px-5 py-3 text-sm font-semibold text-encre-soft transition-colors hover:border-azur-600 hover:text-azur-700"
-                  data-i18n data-en="← Back" data-ar="→ رجوع">
-                  ← Retour
-                </button>
-                <button type="button" id="q-next"
-                  class="flex items-center gap-2 bg-brass-400 px-6 py-3.5 text-base font-bold text-azur-950 transition-colors hover:bg-brass-300 disabled:opacity-60">
-                  <span id="q-next-spinner" class="spinner hidden" aria-hidden="true"></span>
-                  <span id="q-next-label">Continuer →</span>
-                </button>
-              </div>
             </div>
 
             {/* État final — merci */}
-            <div id="q-done" class="hidden p-8 text-center">
-              <p class="tech-label rule-brass text-brass-600" data-i18n data-en="Thank you" data-ar="شكراً">Merci</p>
-              <h2 class="display mt-3 text-xl sm:text-2xl" data-i18n
+            <section id="q-done" class="q-merci hidden" aria-labelledby="q-done-titre">
+              <p class="q-eyebrow" data-i18n data-en="Thank you" data-ar="شكراً">Merci</p>
+              <h1 id="q-done-titre" class="q-h1" tabindex="-1" data-i18n
                 data-en="Thank you — your advisor has received your answers."
                 data-ar="شكراً — لقد توصّل مستشاركم بإجاباتكم.">
                 Merci, votre conseiller a reçu vos réponses.
-              </h2>
-              <p class="mt-3 text-sm text-encre-soft" data-i18n
+              </h1>
+              <p class="q-why" data-i18n
                 data-en="You can close this page. We'll be in touch shortly." data-ar="يمكنكم إغلاق هذه الصفحة. سنتواصل معكم قريباً.">
                 Vous pouvez fermer cette page. On vous recontacte très vite.
               </p>
-              <p id="q-done-devis" class="mt-3 hidden text-sm font-semibold text-encre" data-i18n
+              <p id="q-done-devis" class="q-note-ok hidden" data-i18n
                 data-en="Your answers are enough for us to prepare your quote — your advisor will send it to you."
                 data-ar="إجاباتكم كافية لإعداد عرض الأسعار — سيرسله لكم مستشاركم.">
                 Vos réponses suffisent pour préparer votre devis — votre conseiller vous l'envoie.
               </p>
-            </div>
+            </section>
           </div>
+          <QPied />
         </div>
       )}
     </div>
@@ -1306,10 +986,11 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
   {ok && (
     <script define:vars={{
       initSections: sections,
-      initEcrans: ecrans.map((e) => ({ id: e.id, actives: e.actives })),
+      initEcrans: parcours,
       initPrefill: prefill,
       initRepondu: repondu,
       interne,
+      residentiel,
       entreprise,
       prenom,
       token,
@@ -1322,6 +1003,7 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
         prefill: initPrefill,
         repondu: initRepondu,
         interne,
+        residentiel,
         entreprise,
         prenom,
         token,
@@ -1333,707 +1015,6 @@ const estPro = sections.some((s) => ['reseau', 'activite', 'site', 'societe', 'p
 </Layout>
 
 <script>
-  import {
-    EQUIPEMENT_KEYS,
-    buildQuestionnairePostBody,
-    envoyerSectionQuestionnaire,
-    isEmptyPostBody,
-    isValidPhotoDataUrl,
-    isPhotoSection,
-    detectQuestionnaireLang,
-    messageErreurQuestionnaire,
-    messageGps,
-    messagePositionEnregistree,
-    libelleAttribut,
-    libelleSuivant,
-    progressLabel,
-    type QuestionnaireSectionId,
-  } from '../../lib/questionnaire';
-  // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
-  // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
-  // (postSection le refuse déjà avant d'y arriver, cf. init.interne ci-dessous).
-  import { appareilId } from '../../lib/visite';
-
-  interface QEcran {
-    id: string;
-    /** Sections servies de cet écran, dans l'ordre d'affichage. */
-    actives: QuestionnaireSectionId[];
-  }
-
-  interface QInit {
-    sections: QuestionnaireSectionId[];
-    /** Regroupement en pages (lib/questionnaire.ts ECRANS) — l'unité de LECTURE. */
-    ecrans: QEcran[];
-    prefill: Record<string, unknown>;
-    repondu: Partial<Record<QuestionnaireSectionId, boolean>>;
-    interne: boolean;
-    entreprise: string;
-    prenom: string;
-    token: string;
-    apiBase: string;
-    startIndex: number;
-  }
-
-  const init = (window as unknown as { __Q_INIT__?: QInit }).__Q_INIT__;
-
-  function boot(init: QInit) {
-    const sections = init.sections;
-    // Repli défensif : `ecrans` absent (ancienne version) → « une section = un écran ».
-    const ecrans: QEcran[] = Array.isArray(init.ecrans) && init.ecrans.length > 0
-      ? init.ecrans
-      : sections.map((s) => ({ id: `section-${s}`, actives: [s] }));
-    const total = ecrans.length;
-    const repondu: Partial<Record<QuestionnaireSectionId, boolean>> = { ...init.repondu };
-    const touched = new Set<QuestionnaireSectionId>();
-    const editing = new Set<QuestionnaireSectionId>();
-    const photoDataUrls: Partial<Record<QuestionnaireSectionId, string[]>> = {}; // CQSTW4 — plusieurs fichiers
-    let currentIndex = init.startIndex;
-    let devisPossible = false; // CQSTW2 — dernière réponse serveur
-
-    const $ = (id: string) => document.getElementById(id);
-    const sectionEls = Array.from(document.querySelectorAll<HTMLFieldSetElement>('[data-section]'));
-    const progressWrap = $('q-progress-wrap');
-    const progressLabelEl = $('q-progress-label');
-    const prevBtn = $('q-prev') as HTMLButtonElement | null;
-    const nextBtn = $('q-next') as HTMLButtonElement | null;
-    const nextLabelEl = $('q-next-label');
-    const nextSpinnerEl = $('q-next-spinner');
-    const sectionErrEl = $('q-section-err');
-    const doneEl = $('q-done');
-    const sectionsWrap = $('q-sections');
-
-    /** Sections de l'écran courant — l'écran est l'unité de LECTURE, la
-     *  section reste l'unité d'ENREGISTREMENT (un POST par section). */
-    function activeSectionIds(): QuestionnaireSectionId[] {
-      return ecrans[currentIndex]?.actives ?? [];
-    }
-
-    // ── i18n fr/en/ar (même mécanique que /devis/mon-toit, étendue à 3 langues) ──
-    let currentLang: 'fr' | 'en' | 'ar' = 'fr';
-    const i18nTriples: Array<{ fr: HTMLElement; en: HTMLElement; ar: HTMLElement }> = [];
-    function prepareI18n() {
-      document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
-        const enText = el.dataset.en;
-        const arText = el.dataset.ar;
-        if (typeof enText !== 'string' && typeof arText !== 'string') return;
-        const frSpan = document.createElement('span');
-        frSpan.innerHTML = el.innerHTML;
-        const enSpan = document.createElement('span');
-        enSpan.textContent = enText || frSpan.textContent || '';
-        enSpan.hidden = true;
-        const arSpan = document.createElement('span');
-        arSpan.textContent = arText || frSpan.textContent || '';
-        arSpan.hidden = true;
-        el.textContent = '';
-        el.append(frSpan, enSpan, arSpan);
-        i18nTriples.push({ fr: frSpan, en: enSpan, ar: arSpan });
-      });
-    }
-    // CQSTW15 — libellé suivant : refait à chaque écran ET à chaque changement de langue.
-    function majSuivant() {
-      if (nextLabelEl) nextLabelEl.textContent = libelleSuivant(currentIndex === total - 1, currentLang);
-    }
-    function majAdresse() {
-      $('q-adresse-wrap')?.classList.toggle('hidden', !!($('q-gps-lat') as HTMLInputElement | null)?.value);
-    }
-    function applyLang(lang: 'fr' | 'en' | 'ar') {
-      currentLang = lang;
-      majSuivant();
-      try { localStorage.setItem('q-lang', lang); } catch { /* navigation privée : langue non gardée */ }
-      if (progressLabelEl) progressLabelEl.textContent = progressLabel(currentIndex, total, lang);
-      const isAr = lang === 'ar';
-      i18nTriples.forEach(({ fr, en, ar }) => {
-        fr.hidden = lang !== 'fr';
-        en.hidden = lang !== 'en';
-        ar.hidden = lang !== 'ar';
-      });
-      // CIW406 — les <option> ne portent que du texte : libellé posé selon la langue.
-      document.querySelectorAll<HTMLOptionElement>('option[data-fr]').forEach((o) => {
-        o.textContent = (lang === 'en' ? o.dataset.en : lang === 'ar' ? o.dataset.ar : o.dataset.fr) || o.dataset.fr || '';
-      });
-      document.querySelectorAll<HTMLElement>('[data-attr]').forEach((el) => {
-        const [attr, cle] = (el.dataset.attr || '').split(':');
-        if (attr && cle) el.setAttribute(attr, libelleAttribut(cle, lang));
-      });
-      document.documentElement.lang = lang;
-      document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-      const root = document.querySelector('section');
-      if (root instanceof HTMLElement) root.dir = isAr ? 'rtl' : 'ltr';
-      for (const [id, on] of [
-        ['q-lang-fr', lang === 'fr'],
-        ['q-lang-en', lang === 'en'],
-        ['q-lang-ar', lang === 'ar'],
-      ] as const) {
-        const btn = $(id);
-        btn?.setAttribute('aria-pressed', String(on));
-        if (btn) {
-          btn.className = on
-            ? 'q-lang-btn px-2.5 py-1 text-xs font-semibold text-azur-950 bg-brass-400 transition-colors'
-            : 'q-lang-btn px-2.5 py-1 text-xs font-semibold text-encre-soft transition-colors';
-        }
-      }
-    }
-    prepareI18n();
-    $('q-lang-fr')?.addEventListener('click', () => applyLang('fr'));
-    $('q-lang-en')?.addEventListener('click', () => applyLang('en'));
-    $('q-lang-ar')?.addEventListener('click', () => applyLang('ar'));
-    // CQSTW3 — langue d'ouverture : gardée par le client, sinon celle du navigateur.
-    let langGardee: string | null = null;
-    try { langGardee = localStorage.getItem('q-lang'); } catch { /* ignoré */ }
-    const langInitiale = detectQuestionnaireLang(langGardee, navigator.language);
-    if (langInitiale !== 'fr') applyLang(langInitiale);
-
-    // ── Aperçu interne : champs visibles mais désactivés, jamais de POST ──
-    if (init.interne) {
-      sectionsWrap?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button').forEach((el) => {
-        if (el.id === 'q-prev' || el.id === 'q-next') return;
-        el.disabled = true;
-      });
-    }
-
-    function renderStep() {
-      sectionErrEl?.classList.add('hidden');
-      sectionEls.forEach((fs) => {
-        const id = fs.dataset.section as QuestionnaireSectionId;
-        const idx = Number(fs.dataset.ecran);
-        const visible = idx === currentIndex;
-        fs.classList.toggle('hidden', !visible);
-        fs.classList.toggle('flex', visible);
-        if (!visible) return;
-
-        const summary = fs.querySelector<HTMLElement>('.q-summary');
-        const fields = fs.querySelector<HTMLElement>('.q-fields');
-        const showSummary = !init.interne && repondu[id] === true && !editing.has(id);
-        summary?.classList.toggle('hidden', !showSummary);
-        summary?.classList.toggle('flex', showSummary);
-        fields?.classList.toggle('hidden', showSummary);
-      });
-
-      document.querySelectorAll<HTMLElement>('[data-seg]').forEach((seg) => {
-        const on = Number(seg.dataset.seg) <= currentIndex;
-        seg.classList.toggle('bg-azur-600', on);
-        seg.classList.toggle('bg-azur-100', !on);
-      });
-      if (progressLabelEl) progressLabelEl.textContent = progressLabel(currentIndex, total, currentLang);
-      if (prevBtn) prevBtn.classList.toggle('invisible', currentIndex === 0);
-      majSuivant();
-      majAdresse();
-    }
-
-    // « Modifier » sur une section déjà répondue
-    sectionEls.forEach((fs) => {
-      const id = fs.dataset.section as QuestionnaireSectionId;
-      fs.querySelector('.q-modifier')?.addEventListener('click', () => {
-        editing.add(id);
-        renderStep();
-      });
-      // Toute interaction dans une section marque « touchée » (re-POST au Continuer).
-      fs.addEventListener('input', () => touched.add(id));
-      fs.addEventListener('change', () => touched.add(id));
-    });
-
-    // CQSTW1 — la plaque de la pompe n'apparaît qu'après « je garde ma pompe ».
-    const syncPompeActuelle = () => {
-      const aucune = fieldVal('q-pompe-alim') === 'aucune';
-      $('q-pompe-actuelle-wrap')?.classList.toggle('hidden', aucune);
-      $('q-plaque-wrap')?.classList.toggle('hidden', aucune || fieldVal('q-mode-pompe') !== 'existante');
-      $('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique');
-    };
-    $('q-mode-pompe')?.addEventListener('change', syncPompeActuelle);
-
-    // ── Sous-champs équipements : n'apparaissent que si la case = OUI ──
-    document.querySelectorAll<HTMLInputElement>('.q-equip-radio').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        const key = radio.dataset.equip;
-        const detail =
-          key === 'equip_piscine' ? $('q-equip-piscine-detail')
-          : key === 'equip_voiture_electrique' ? $('q-equip-ve-detail')
-          : key === 'equip_clim' ? $('q-equip-clim-detail')
-          : null;
-        detail?.classList.toggle('hidden', radio.value !== 'oui');
-      });
-    });
-
-    // ── Été différent : sous-champ facture d'été ──
-    document.querySelectorAll<HTMLInputElement>('input[name="q-ete-differente"]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        $('q-facture-ete-wrap')?.classList.toggle('hidden', radio.value !== 'oui');
-      });
-    });
-
-    // « Je ne sais pas » (surface de toiture)
-    const surfaceInconnue = $('q-surface-inconnue') as HTMLInputElement | null;
-    const surfaceInput = $('q-surface-toiture') as HTMLInputElement | null;
-    surfaceInconnue?.addEventListener('change', () => {
-      if (surfaceInput) surfaceInput.disabled = surfaceInconnue.checked;
-      if (surfaceInconnue.checked && surfaceInput) surfaceInput.value = '';
-    });
-
-    // ── Occupation du jour : 3 boutons ──
-    document.querySelectorAll<HTMLButtonElement>('.q-occ-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (init.interne) return;
-        const value = btn.dataset.occValue || '';
-        document.querySelectorAll<HTMLButtonElement>('.q-occ-btn').forEach((b) => {
-          const on = b === btn;
-          b.setAttribute('aria-pressed', String(on));
-          b.classList.toggle('border-brass-400', on);
-          b.classList.toggle('bg-brass-50', on);
-        });
-        const hidden = $('q-occupation-jour') as HTMLInputElement | null;
-        if (hidden) hidden.value = value;
-        touched.add('occupation');
-      });
-    });
-
-    // ── Pompage : 12 mois en boutons + questions carburant selon l'alimentation ──
-    document.querySelectorAll<HTMLButtonElement>('.q-mois-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (init.interne) return;
-        const on = btn.getAttribute('aria-pressed') !== 'true';
-        btn.setAttribute('aria-pressed', String(on));
-        btn.classList.toggle('border-brass-400', on);
-        btn.classList.toggle('bg-brass-50', on);
-        btn.classList.toggle('border-azur-900/15', !on);
-        touched.add('pompage');
-      });
-    });
-    $('q-pompe-alim')?.addEventListener('change', () => {
-      const alim = (($('q-pompe-alim') as HTMLSelectElement | null)?.value) || '';
-      const sansCarburant = alim === 'aucune' || alim === 'electrique';
-      document.querySelectorAll<HTMLElement>('.q-carburant-wrap').forEach((el) => el.classList.toggle('hidden', sansCarburant));
-      $('q-butane-wrap')?.classList.toggle('hidden', sansCarburant || alim === 'diesel');
-      syncPompeActuelle();
-    });
-
-    // ── CIW406 (sections pro) : MT → registres, boutons jours/mois, groupe, catégorie ──
-    function syncTension() {
-      const mt = fieldVal('q-tension') === 'mt';
-      document.querySelectorAll<HTMLElement>('.q-releve-mt').forEach((el) => el.classList.toggle('hidden', !mt));
-    }
-    $('q-tension')?.addEventListener('change', syncTension);
-    // Une ombrière ou un terrain n'a pas de toit : couverture, pente et orientation se masquent.
-    const sansToit = () => ['ombriere', 'terrain'].includes(fieldVal('q-site-type-surface'));
-    $('q-site-type-surface')?.addEventListener('change', () => {
-      document.querySelectorAll<HTMLElement>('.q-site-toit').forEach((el) => el.classList.toggle('hidden', sansToit()));
-    });
-    $('q-contrat')?.addEventListener('change', () => {
-      $('q-option-bt-wrap')?.classList.toggle('hidden', fieldVal('q-contrat') !== 'bt_force_motrice');
-    });
-    $('q-releve-add')?.addEventListener('click', () => {
-      if (init.interne) return;
-      document.querySelector<HTMLElement>('.q-releve-row.hidden')?.classList.remove('hidden');
-      if (!document.querySelector('.q-releve-row.hidden')) $('q-releve-add')?.classList.add('hidden');
-      touched.add('reseau');
-    });
-    document.querySelectorAll<HTMLButtonElement>('.q-toggle-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (init.interne) return;
-        const on = btn.getAttribute('aria-pressed') !== 'true';
-        btn.setAttribute('aria-pressed', String(on));
-        btn.classList.toggle('border-brass-400', on);
-        btn.classList.toggle('bg-brass-50', on);
-        btn.classList.toggle('border-azur-900/15', !on);
-        touched.add((btn.dataset.section || 'activite') as QuestionnaireSectionId);
-      });
-    });
-    // « Nous ne fermons jamais » et les mois de fermeture s'excluent.
-    document.querySelectorAll<HTMLButtonElement>('.q-toggle-btn[data-group^="fermeture"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (init.interne || btn.getAttribute('aria-pressed') !== 'true') return;
-        const autre = btn.dataset.group === 'fermeture' ? 'fermeture-aucune' : 'fermeture';
-        document.querySelectorAll<HTMLButtonElement>(`.q-toggle-btn[data-group="${autre}"][aria-pressed="true"]`)
-          .forEach((b) => b.click());
-      });
-    });
-    $('q-categorie')?.addEventListener('change', () => {
-      const cat = fieldVal('q-categorie');
-      document.querySelectorAll<HTMLElement>('.q-cat-block').forEach((el) => el.classList.toggle('hidden', el.dataset.cat !== cat));
-    });
-    // CQSTW6 — les heures de l'activité n'apparaissent que si la réponse qui les justifie est donnée.
-    const reponseCat = (bloc: Element, cle: string): string => {
-      const el = bloc.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-cat-key="${cle}"]:not([type="radio"]), [data-cat-key="${cle}"][type="radio"]:checked`);
-      return el ? el.value : '';
-    };
-    const majHeuresActivite = () => document.querySelectorAll<HTMLElement>('.q-cat-block [data-si]').forEach((el) => {
-      const bloc = el.closest('.q-cat-block');
-      el.classList.toggle('hidden', !bloc || !(el.dataset.si ?? '').split(';').every((c) => reponseCat(bloc, c.split('=')[0]) === c.split('=')[1]));
-    });
-    document.querySelectorAll('.q-cat-block').forEach((b) => b.addEventListener('change', majHeuresActivite));
-    majHeuresActivite();
-    document.querySelectorAll<HTMLInputElement>('input[name="q-groupe-electrogene"]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        $('q-groupe-detail')?.classList.toggle('hidden', radio.value !== 'oui');
-      });
-    });
-    const pressedValues = (group: string): number[] =>
-      Array.from(document.querySelectorAll<HTMLButtonElement>(`.q-toggle-btn[data-group="${group}"][aria-pressed="true"]`))
-        .map((b) => Number(b.dataset.val));
-    const releveLignes = (): Array<Record<string, unknown>> =>
-      Array.from(document.querySelectorAll<HTMLElement>('.q-releve-row:not(.hidden)')).map((row) => {
-        const ligne: Record<string, unknown> = {};
-        row.querySelectorAll<HTMLInputElement>('[data-r]').forEach((inp) => {
-          ligne[inp.dataset.r as string] = inp.value;
-        });
-        return ligne;
-      });
-    const reponsesCategorieDom = (categorie: string): Record<string, unknown> => {
-      const out: Record<string, unknown> = {};
-      if (!categorie) return out;
-      document
-        .querySelectorAll<HTMLInputElement | HTMLSelectElement>(`.q-cat-block[data-cat="${categorie}"] [data-cat-key]`)
-        .forEach((el) => {
-          if (el instanceof HTMLInputElement && el.type === 'radio' && !el.checked) return;
-          if (el.value !== '') out[el.dataset.catKey as string] = el.value;
-        });
-      document.querySelectorAll<HTMLElement>(`.q-cat-block[data-cat="${categorie}"] [data-cat-plage]`).forEach((row) => {
-        const [a, b] = Array.from(row.querySelectorAll<HTMLInputElement>('input'));
-        if (a && b && a.value !== '' && b.value !== '') out[row.dataset.catPlage as string] = [[a.value, b.value]];
-      });
-      return out;
-    };
-
-    // ── GPS : partage immédiat + aperçu + POST section (pas d'attente du Continuer) ──
-    $('q-gps-btn')?.addEventListener('click', () => {
-      if (init.interne) return;
-      const previewEl = $('q-gps-preview');
-      const errEl = $('q-gps-error');
-      errEl?.classList.add('hidden');
-      if (!('geolocation' in navigator)) {
-        if (errEl) {
-          errEl.textContent = messageGps('indisponible', currentLang);
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          const latEl = $('q-gps-lat') as HTMLInputElement | null;
-          const lngEl = $('q-gps-lng') as HTMLInputElement | null;
-          if (latEl) latEl.value = String(lat);
-          if (lngEl) lngEl.value = String(lng);
-          if (previewEl) {
-            previewEl.textContent = messagePositionEnregistree(lat, lng, currentLang);
-            previewEl.classList.remove('hidden');
-          }
-          touched.add('gps');
-          majAdresse();
-          const result = await postSection('gps');
-          if (result.envoye) repondu.gps = true;
-        },
-        () => {
-          if (errEl) {
-            errEl.textContent = messageGps('refuse', currentLang);
-            errEl.classList.remove('hidden');
-          }
-        },
-        { enableHighAccuracy: true, timeout: 10_000 },
-      );
-    });
-
-    // ── Photos : capture/choix → redimensionnement client → aperçu ──
-    async function resizeImage(file: File, maxDim = 1600, quality = 0.82): Promise<string> {
-      const dataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            const scale = maxDim / Math.max(width, height);
-            width = Math.round(width * scale);
-            height = Math.round(height * scale);
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(dataUrl);
-            return;
-          }
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        };
-        img.onerror = () => resolve(dataUrl);
-        img.src = dataUrl;
-      });
-    }
-
-    (['photo_facture', 'photo_compteur', 'photo_tableau', 'photo_pompe', 'photo_forage', 'photo_factures', 'photo_poste'] as const).forEach((section) => {
-      const input = $(`q-${section}-input`) as HTMLInputElement | null;
-      const preview = $(`q-${section}-preview`) as HTMLImageElement | null;
-      const errEl = $(`q-${section}-err`);
-      const list = $(`q-${section}-list`);
-      input?.addEventListener('change', async () => {
-        errEl?.classList.add('hidden');
-        // CQSTW4 — plusieurs fichiers (photos ou PDF) ; un POST par fichier à « Continuer ».
-        for (const file of Array.from(input.files ?? [])) {
-          const estPdf = file.type === 'application/pdf';
-          const url = estPdf
-            ? await new Promise<string>((resolve) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result));
-                reader.onerror = () => resolve('');
-                reader.readAsDataURL(file);
-              })
-            : await resizeImage(file);
-          if (!isValidPhotoDataUrl(url)) {
-            if (errEl) {
-              errEl.textContent = messageErreurQuestionnaire('photo', currentLang);
-              errEl.classList.remove('hidden');
-            }
-            continue;
-          }
-          (photoDataUrls[section] ??= []).push(url);
-          touched.add(section);
-          if (list) list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
-          if (preview && !estPdf) {
-            preview.src = url;
-            preview.classList.remove('hidden');
-          }
-        }
-        input.value = '';
-      });
-    });
-
-    // ── Construction des valeurs brutes par section (lecture explicite du DOM) ──
-    function radioValue(name: string): string | undefined {
-      const el = document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
-      return el ? el.value : undefined;
-    }
-    function fieldVal(id: string): string {
-      const el = $(id) as HTMLInputElement | HTMLSelectElement | null;
-      return el ? el.value : '';
-    }
-    function numOrUndef(id: string): string | undefined {
-      const v = fieldVal(id);
-      return v === '' ? undefined : v;
-    }
-
-    function collectSectionRaw(section: QuestionnaireSectionId): Record<string, unknown> {
-      switch (section) {
-        case 'contact':
-          return { email: fieldVal('q-email'), adresse: fieldVal('q-adresse'), ville: fieldVal('q-ville') };
-        case 'gps':
-          return { gps_lat: numOrUndef('q-gps-lat'), gps_lng: numOrUndef('q-gps-lng') };
-        case 'energie':
-          return {
-            facture_hiver: numOrUndef('q-facture-hiver'),
-            conso_mensuelle_kwh: numOrUndef('q-conso-kwh'),
-            ete_differente: radioValue('q-ete-differente'),
-            facture_ete: numOrUndef('q-facture-ete'),
-            raccordement: fieldVal('q-raccordement') || undefined,
-          };
-        // Les sections photo (isPhotoSection) n'ont aucun champ : elles tombent
-        // dans `default` → {} ; la photo voyage dans le champ `photo` du POST.
-        case 'pompage':
-          return {
-            source_eau: fieldVal('q-source-eau') || undefined,
-            niveau_statique_m: numOrUndef('q-niveau-statique'),
-            besoin_eau_m3j: numOrUndef('q-besoin-eau'),
-            surface_irriguee_ha: numOrUndef('q-surface-irriguee'),
-            culture: fieldVal('q-culture') || undefined,
-            irrigation_methode: fieldVal('q-irrigation-methode') || undefined,
-            pompe_alim_actuelle: fieldVal('q-pompe-alim') || undefined,
-            butane_bouteilles_jour: numOrUndef('q-butane-bouteilles'),
-            carburant_prix_unitaire_mad: numOrUndef('q-carburant-prix'),
-            depense_carburant_mad_mois: numOrUndef('q-depense-carburant'),
-            mois_irrigation: Array.from(document.querySelectorAll<HTMLButtonElement>('.q-mois-btn[aria-pressed="true"]'))
-              .map((b) => Number(b.dataset.mois)),
-            jours_irrigation_semaine: numOrUndef('q-jours-irrigation'),
-            compteur_eau: radioValue('q-compteur-eau'),
-            profondeur_forage_m: numOrUndef('q-profondeur-forage'),
-            debit_forage_m3h: numOrUndef('q-debit-forage'),
-            pompe_hmt_m: numOrUndef('q-pompe-hmt'),
-            pompe_actuelle_debit_m3h: numOrUndef('q-pompe-debit'),
-            pompage_heures_jour: numOrUndef('q-pompage-heures'),
-            mode_pompe: fieldVal('q-mode-pompe') || undefined,
-            pompe_actuelle_kw: numOrUndef('q-pompe-kw'),
-            pompe_actuelle_tension_v: numOrUndef('q-pompe-tension'),
-            pompe_actuelle_phases: fieldVal('q-pompe-phases') || undefined,
-            depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe'),
-          };
-        case 'reseau':
-          return {
-            tension_raccordement: fieldVal('q-tension') || undefined,
-            contrat_electricite: fieldVal('q-contrat') || undefined,
-            option_tarifaire_bt: fieldVal('q-option-bt') || undefined,
-            raccordement: fieldVal('q-phase') || undefined,
-            compteur_puissance_kva: numOrUndef('q-kva'),
-            conso_mensuelle_kwh: numOrUndef('q-conso-kwh-reseau'),
-            releve_conso: releveLignes(),
-            facture_hiver: numOrUndef('q-facture-reseau'),
-            cos_phi: numOrUndef('q-cos-phi'),
-          };
-        case 'activite':
-          return {
-            categorie_commerciale: fieldVal('q-categorie') || undefined,
-            reponses_categorie: reponsesCategorieDom(fieldVal('q-categorie')),
-            secteur_industriel: fieldVal('q-secteur') || undefined,
-            export_ue_declare: radioValue('q-export-ue'),
-            regime_equipes: fieldVal('q-equipes') || undefined,
-            jours_ouverture: pressedValues('jours'),
-            heure_debut: numOrUndef('q-heure-debut'),
-            heure_fin: numOrUndef('q-heure-fin'),
-            fermeture_mois: pressedValues('fermeture'),
-            fermeture_aucune: $('q-fermeture-aucune')?.getAttribute('aria-pressed') === 'true',
-            equipements_hors_horaires: fieldVal('q-hors-horaires') || undefined,
-            groupe_electrogene: radioValue('q-groupe-electrogene'),
-            groupe_kva: numOrUndef('q-groupe-kva'),
-            groupe_litres_mois: numOrUndef('q-groupe-litres'),
-            groupe_depense_mad_mois: numOrUndef('q-groupe-depense'),
-            pv_existant_kwc: numOrUndef('q-pv-existant'),
-          };
-        case 'site':
-          return {
-            type_surface: fieldVal('q-site-type-surface') || undefined,
-            type_toiture: sansToit() ? undefined : fieldVal('q-site-type-toiture') || undefined,
-            surface_toiture_m2: numOrUndef('q-site-surface'),
-            inclinaison_deg: sansToit() ? undefined : numOrUndef('q-site-pente'),
-            orientation: sansToit() ? undefined : fieldVal('q-site-orientation') || undefined,
-          };
-        case 'societe':
-          return {
-            societe: fieldVal('q-societe') || undefined,
-            ice: fieldVal('q-ice') || undefined,
-            rc: fieldVal('q-rc') || undefined,
-            if_fiscal: fieldVal('q-if-fiscal') || undefined,
-            adresse_siege: fieldVal('q-adresse-siege') || undefined,
-            fonction_contact: fieldVal('q-fonction') || undefined,
-            contact_secondaire_nom: fieldVal('q-cs-nom') || undefined,
-            contact_secondaire_telephone: fieldVal('q-cs-tel') || undefined,
-            contact_secondaire_email: fieldVal('q-cs-email') || undefined,
-            contact_secondaire_fonction: fieldVal('q-cs-fonction') || undefined,
-            tva_recuperable: fieldVal('q-tva') || undefined,
-          };
-        case 'toiture':
-          return {
-            type_toiture: fieldVal('q-type-toiture') || undefined,
-            surface_inconnue: !!(surfaceInconnue && surfaceInconnue.checked),
-            surface_toiture_m2: numOrUndef('q-surface-toiture'),
-            roof_age: numOrUndef('q-roof-age'),
-            ownership: radioValue('q-ownership'),
-          };
-        case 'occupation':
-          return { occupation_jour: fieldVal('q-occupation-jour') || undefined };
-        case 'equipements': {
-          const out: Record<string, unknown> = {};
-          for (const key of EQUIPEMENT_KEYS) out[key] = radioValue(`q-${key}`);
-          out.equip_piscine_pompe_kw = numOrUndef('q-equip-piscine-kw');
-          out.equip_ve_km_semaine = numOrUndef('q-equip-ve-km');
-          out.equip_clim_pieces = numOrUndef('q-equip-clim-pieces');
-          return out;
-        }
-        default:
-          return {};
-      }
-    }
-
-    // ── POST par section ──────────────────────────────────────────────────
-    // `envoye` distingue « c'est parti au serveur » de « il n'y avait rien à
-    // envoyer » : sans lui, passer un écran photo sans photo marquait la
-    // section RÉPONDUE, et l'écran ne se rouvrait plus dans la même session
-    // alors que le client voulait justement y revenir avec sa photo.
-    async function postSection(
-      section: QuestionnaireSectionId,
-    ): Promise<{ ok: boolean; envoye: boolean; code?: string }> {
-      if (init.interne) return { ok: true, envoye: false };
-      if (repondu[section] === true && !touched.has(section)) {
-        // Rien de neuf — on ne renvoie pas une réponse inchangée.
-        return { ok: true, envoye: false };
-      }
-      const raw = collectSectionRaw(section);
-      // CQSTW4 — une section photo part en UN POST par fichier ; les fichiers déjà
-      // partis sont retirés de la file (un échec ne les renvoie pas).
-      const photos: Array<string | null> = isPhotoSection(section) ? [...(photoDataUrls[section] ?? [])] : [null];
-      let envoye = false;
-      for (const photo of photos) {
-        const body = buildQuestionnairePostBody(section, raw, photo, appareilId(), init.prefill);
-        if (isEmptyPostBody(body)) continue;
-
-        // Recalage orchestrateur 25/08 — POST navigateur via le proxy SAME-ORIGIN (patron
-        // /api/proposition-*), jamais de cross-origin. ALEA4/ALEA46 — ce qui vient d'être
-        // envoyé ne devient le « vu » du client qu'après une réponse acceptée (lib/questionnaire.ts).
-        const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill);
-        init.prefill = envoi.prefill;
-        if (!envoi.result.ok) return { ok: false, envoye, code: envoi.result.code };
-        if (photo) photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
-        devisPossible = envoi.result.devisPossible === true;
-        envoye = true;
-      }
-      return { ok: true, envoye };
-    }
-
-    function advance() {
-      if (currentIndex >= total - 1) {
-        sectionsWrap?.classList.add('hidden');
-        progressWrap?.setAttribute('hidden', '');
-        doneEl?.classList.remove('hidden');
-        $('q-done-devis')?.classList.toggle('hidden', !devisPossible);
-        return;
-      }
-      currentIndex += 1;
-      renderStep();
-      // On remonte sur la PREMIÈRE section du nouvel écran (un écran peut en
-      // porter plusieurs — les trois photos, ou toiture+GPS).
-      const premiere = activeSectionIds()[0];
-      sectionEls.find((fs) => fs.dataset.section === premiere)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    prevBtn?.addEventListener('click', () => {
-      if (currentIndex > 0) {
-        currentIndex -= 1;
-        renderStep();
-      }
-    });
-
-    nextBtn?.addEventListener('click', async () => {
-      sectionErrEl?.classList.add('hidden');
-      const sectionsDeLEcran = activeSectionIds();
-      if (init.interne) {
-        advance();
-        return;
-      }
-      nextBtn.disabled = true;
-      nextSpinnerEl?.classList.remove('hidden');
-      try {
-        // Un écran = plusieurs sections possibles (les trois photos,
-        // toiture+GPS) : chacune part dans SON propre POST — le contrat
-        // « une section à la fois » est intact. Le premier échec arrête
-        // l'écran : ce qui est déjà parti reste enregistré (progressif).
-        for (const section of sectionsDeLEcran) {
-          const result = await postSection(section);
-          if (!result.ok) {
-            if (sectionErrEl) {
-              sectionErrEl.textContent = messageErreurQuestionnaire(result.code, currentLang);
-              sectionErrEl.classList.remove('hidden');
-            }
-            return;
-          }
-          // Marquée répondue UNIQUEMENT si quelque chose est réellement parti
-          // (une photo non prise ne « répond » à rien — l'écran doit rester
-          // rouvrable).
-          if (result.envoye) repondu[section] = true;
-          editing.delete(section);
-          touched.delete(section);
-        }
-        advance();
-      } finally {
-        nextBtn.disabled = false;
-        nextSpinnerEl?.classList.add('hidden');
-      }
-    });
-
-    renderStep();
-  }
-
-  if (init) boot(init);
+  // Tout le comportement client (navigation, cartes, POST par section, GPS, photos).
+  import '../../scripts/questionnaire/page';
 </script>

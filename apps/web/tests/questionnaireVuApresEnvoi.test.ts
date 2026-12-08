@@ -3,6 +3,7 @@
 // serveur (`_sans_ecrasement_equipe`) ne réécrase pas une correction faite par
 // l'équipe entre-temps sur un champ que le client n'a pas retouché.
 import { describe, expect, it, vi } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { POST } from '../src/pages/api/questionnaire-repondre';
@@ -77,10 +78,7 @@ describe('prefill_vu après un envoi réussi (ALEA4)', () => {
   });
 
   it('la page envoie par envoyerSectionQuestionnaire et en reprend le prefill', () => {
-    const src = readFileSync(
-      fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)),
-      'utf8',
-    );
+    const src = lireSourceQuestionnaire();
     expect(src).toMatch(/const envoi = await envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill\);/);
     expect(src).toMatch(/init\.prefill = envoi\.prefill;/);
   });
@@ -93,7 +91,7 @@ describe('CQSTW2 — écran de fin : devis_possible', () => {
     expect(parseQuestionnairePostResponse(200, { ok: true, enregistrees: [] }).devisPossible).toBeUndefined();
   });
   it('la page montre le message devis (FR/EN/AR, sans chiffre) seulement quand devisPossible', () => {
-    const src = readFileSync(fileURLToPath(new URL('../src/pages/questionnaire/[token].astro', import.meta.url)), 'utf-8');
+    const src = lireSourceQuestionnaire();
     const bloc = src.slice(src.indexOf('id="q-done-devis"'), src.indexOf('</p>', src.indexOf('id="q-done-devis"')));
     expect(bloc).toContain('data-en=');
     expect(bloc).toContain('data-ar=');

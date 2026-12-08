@@ -2,6 +2,7 @@
 // (colonnes_ecrites du contrat QJR512) doit avoir un contrôle sur la page,
 // c'est-à-dire figurer dans collectSectionRaw de [token].astro.
 import { describe, expect, it } from 'vitest';
+import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EQUIPEMENT_KEYS } from '../src/lib/questionnaire';
@@ -13,7 +14,7 @@ const contrat = JSON.parse(
 // CQSTW8 — les questions facultatives vivent dans ChampsAffiner.astro : on les
 // remet « en ligne » à la place de leur balise pour que les gardes lisent la page entière.
 const champsAffiner = read('../src/components/questionnaire/ChampsAffiner.astro');
-const src = read('../src/pages/questionnaire/[token].astro').replace(/<ChampsAffiner ecran="(\w+)"[^>]*\/>/g, (_m, ecran) => champsAffiner.replace(/\{ecran === '\w+' && \(/g, (x) => (x.includes(`'${ecran}'`) ? x : '{false && (')));
+const src = lireSourceQuestionnaire().replace(/<ChampsAffiner ecran="(\w+)"[^>]*\/>/g, (_m, ecran) => champsAffiner.replace(/\{ecran === '\w+' && \(/g, (x) => (x.includes(`'${ecran}'`) ? x : '{false && (')));
 const debut = src.indexOf('function collectSectionRaw');
 const fin = src.indexOf('function ', debut + 10);
 const collect = src.slice(debut, fin);
@@ -24,6 +25,13 @@ const collect = src.slice(debut, fin);
 // la page porte toutes les colonnes, pour que l'exemption ne survive pas au code.
 const SECTIONS_POSEES_AVANT_LA_PAGE: Readonly<Record<string, string>> = {
   // Vide : CQSTW1 a retiré l'exemption `pompage` (la page dessine toutes ses colonnes).
+};
+
+// Colonnes que le serveur sait écrire mais que la page ne DESSINE plus, nommées une à une
+// avec la décision qui les retire (jamais une section entière).
+const COLONNES_NON_DESSINEES: Readonly<Record<string, string>> = {
+  'toiture.surface_toiture_m2': 'décision de Reda du 08/12/2026 (L5) — le toit se dessine au calepinage',
+  'toiture.roof_age': 'décision de Reda du 08/12/2026 (L5) — aucun calcul ne lit l’âge du toit',
 };
 
 describe('questionnaire — parité colonnes_ecrites ↔ collectSectionRaw', () => {
@@ -47,6 +55,14 @@ describe('questionnaire — parité colonnes_ecrites ↔ collectSectionRaw', () 
       continue;
     }
     for (const col of colonnes) {
+      if (COLONNES_NON_DESSINEES[`${section}.${col}`] !== undefined) {
+        it(`${section}.${col} n'est plus dessinée (${COLONNES_NON_DESSINEES[`${section}.${col}`]})`, () => {
+          // L'exemption meurt avec la colonne : si le contrat la retire, ce test rougit.
+          expect(colonnes).toContain(col);
+          expect(src).not.toContain(`demande('${section}', '${col}')`);
+        });
+        continue;
+      }
       it(`${section}.${col} a un contrôle sur la page`, () => {
         // Les équipements oui/non sont posés via la boucle EQUIPEMENT_KEYS.
         const viaBoucle = collect.includes('EQUIPEMENT_KEYS') && (EQUIPEMENT_KEYS as readonly string[]).includes(col);
@@ -73,7 +89,9 @@ describe('questionnaire — pompage : choix fermés = contrat', () => {
   it('page : champs numériques step="any" et 12 mois en boutons', () => {
     expect(src).toContain('data-mois={m}');
     expect(src).toContain('MOIS_IRRIGATION_VALUES');
-    const bloc = src.slice(src.indexOf("id === 'pompage'"), src.indexOf("id === 'toiture'"));
+    // L5 : le bloc toiture (qui suivait pompage) n'est plus dans la boucle : on coupe à la fin du fieldset.
+    const debutPompage = src.indexOf("id === 'pompage'");
+    const bloc = src.slice(debutPompage, src.indexOf('</fieldset>', debutPompage));
     expect(bloc).not.toMatch(/step="1"/);
     expect(bloc).toContain('step="any"');
   });

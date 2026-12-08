@@ -6,8 +6,9 @@
  * Les props ne sont pas substituées : les tests de source ne cherchent que le balisage et les
  * chaînes littérales.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // CPRW (27/10/2026) — même déroulé pour les blocs C&I / agricoles déplacés hors de /proposition
 // (`components/proposition/{ci,agricole}/`) : le balisage testé est identique à l'ancien.
@@ -114,5 +115,25 @@ export function lireAstroAvecModulesTunnel(chemin: string): string {
  * `lireAstroAvecModulesTunnel`, tout autre fichier est lu tel quel (comportement d'avant).
  */
 export function lireSourceTunnel(chemin: string): string {
+  if (/[\\/]questionnaire[\\/]\[token\]\.astro$/.test(chemin)) return lireSourceQuestionnaire();
   return /[\\/]devis[\\/]mon-toit\.astro$/.test(chemin) ? lireAstroAvecModulesTunnel(chemin) : readFileSync(chemin, 'utf-8');
+}
+
+/**
+ * L5 questionnaire (08/12/2026) — la page /questionnaire/<token> est découpée : balisage des
+ * écrans dans `components/questionnaire/*.astro`, script client dans
+ * `scripts/questionnaire/*.ts`. Les verrous de SOURCE lisent la page PUIS ces fichiers, mis
+ * bout à bout (la page d'abord : les découpes « depuis tel bloc de la page » restent justes).
+ */
+export function lireSourceQuestionnaire(): string {
+  const web = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const dossier = (rel: string, ext: string) => {
+    const d = resolve(web, rel);
+    return readdirSync(d).filter((f) => f.endsWith(ext)).sort().map((f) => readFileSync(resolve(d, f), 'utf-8'));
+  };
+  return [
+    readFileSync(resolve(web, 'src/pages/questionnaire/[token].astro'), 'utf-8'),
+    ...dossier('src/components/questionnaire', '.astro'),
+    ...dossier('src/scripts/questionnaire', '.ts'),
+  ].join('\n');
 }
