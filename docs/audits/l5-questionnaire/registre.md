@@ -14,3 +14,19 @@ Statut : ouvert / corrigé (sha) / contre-vérifié ok.
 | R0-7 | captures T1 | S4 | L'accueil annonce un nombre de questions, la barre en compte jusqu'à 15. | corrigé (8fa0827bff) |
 | R0-8 | captures T1 | S3 | Titre arabe mal rendu (un mot remonté) : police de titre sans glyphes arabes. | partiel (0ce877ddaa) : cause réelle = glitch WebKit-Windows de la marque `mark` (GPOS) du tanwin avec Noto Sans Arabic, pas la pile ; pile Noto d'abord posée, Chromium OK, WebKit Playwright toujours décalé, Safari réel non vérifié |
 | R0-9 | recette vrai serveur | S4 | Journal du lead : une note « section répondue » par écran (7 pour les équipements). Moitié serveur. | corrigé (une note par section et par lien ; test `test_une_seule_note_de_section_quand_la_page_envoie_ecran_par_ecran`, à confirmer par la CI) |
+
+## Recette agricole sur vrai serveur (08/12, pile l5quest, Chromium FR) — preuves : scratchpad `recette-agri/`
+
+| Id | Source | Sév. | Constat | État |
+|---|---|---|---|---|
+| RA-1 | recette agri | S2 | Écran « plaque de la pompe » : le texte promet « une photo de la plaque » mais la carte photo est absente au premier passage — le serveur ne sert `photo_pompe` que si `mode_pompe` vaut déjà « existante » (`sections_a_servir`), or la page est dessinée avant la réponse. Carte visible seulement après rechargement. | ouvert |
+| RA-2 | recette agri | S2 | Écran plaque sauté par intermittence (2 parcours sur 4) après « je garde ma pompe » : compteur « 8 sur 18 » → « 10 sur 19 », kW / tension / phases jamais demandés. Cause non établie (corrélé à un « Continuer » manuel quand l'avance automatique ne part pas). | ouvert |
+| RA-3 | recette agri | S4 | Reprise : décimales pré-remplies avec un point (« 10.5 ») alors que la saisie est en virgule. | ouvert |
+| RA-4 | recette agri | S4 | Écran Culture : la surface n'a pas de « Je ne sais pas » (on peut continuer en la laissant vide). | ouvert |
+| RA-5 | recette agri | S4 | Questionnaire déjà terminé rouvert : pas d'écran « déjà reçu », la page rouvre sur le premier écran vide. | ouvert |
+
+Vert : 2 parcours complets (pompe gardée diesel, aucune pompe + « je ne sais pas » partout), chaque réponse écrite
+telle quelle sur la fiche, jamais de 0 pour « je ne sais pas » ; reprise au bon écran, réponses pré-sélectionnées,
+0 envoi en avançant sans changer ; 0 réponse HTTP non 2xx, 0 erreur console, 0 défilement de côté.
+Non vu : pièces jointes photo (stockage absent de la pile), plaque écrite sur la fiche, WebKit, arabe, R0-9 (la pile
+n'a pas le correctif).
