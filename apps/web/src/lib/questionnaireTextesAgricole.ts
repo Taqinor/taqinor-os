@@ -71,9 +71,10 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
   agri_besoin: T(S.eau,
     L("De combien d'eau avez-vous besoin par jour, au plus fort de la saison ?", 'How much water do you need per day, at the peak of the season?', 'كم من الماء تحتاجون في اليوم، في ذروة الموسم؟'),
     L('En mètres cubes : 1 m³ = 1 000 litres. Une estimation suffit.', 'In cubic metres: 1 m³ = 1,000 litres. An estimate is enough.', 'بالمتر المكعب: 1 م³ = 1000 لتر. التقدير يكفي.')),
-  agri_niveau: T(S.forage,
-    L("À quelle profondeur est l'eau quand la pompe est arrêtée ?", 'How deep is the water when the pump is off?', 'على أي عمق يوجد الماء عندما تكون المضخة متوقفة؟'),
-    L("Votre foreur vous l'a peut-être dit. Plus l'eau est profonde, plus la pompe travaille.", 'Your driller may have told you. The deeper the water, the harder the pump works.', 'ربما أخبركم به الحفار. كلما كان الماء أعمق، زاد عمل المضخة.')),
+  // T1B-3 — demandé pour toute source (le devis lit le niveau de l'eau) : ni « forage » ni « pompe » dans la phrase.
+  agri_niveau: T(S.eau,
+    L("À quelle profondeur est l'eau quand on ne pompe pas ?", 'How deep is the water when nothing is being pumped?', 'على أي عمق يوجد الماء عندما لا يتم الضخ؟'),
+    L("Plus l'eau est profonde, plus il faut de puissance pour la monter.", 'The deeper the water, the more power it takes to lift it.', 'كلما كان الماء أعمق، احتجنا إلى قدرة أكبر لرفعه.')),
   agri_profondeur: T(S.forage,
     L('Quelle est la profondeur totale du forage ?', 'What is the total depth of the borehole?', 'ما هو العمق الكلي للبئر؟'),
     L("Du sol jusqu'au fond du forage.", 'From the ground to the bottom of the borehole.', 'من سطح الأرض إلى قاع البئر.')),
@@ -93,6 +94,40 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L('Quelques photos de votre installation ?', 'A few photos of your installation?', 'بعض الصور لتجهيزاتكم؟'),
     L("Elles évitent souvent un appel ou un déplacement. Continuez sans si ce n'est pas le moment.", 'They often save a call or a visit. Continue without if now is not the time.', 'غالباً ما توفر مكالمة أو تنقلاً. تابعوا بدونها إن لم يكن الوقت مناسباً.')),
 };
+
+/** Écrans qui parlent « du forage » : pour un puits (source_eau = puits) la page dit « puits » (T1B-3). */
+const VARIANTES_PUITS: Record<string, Partial<TexteEcran>> = {
+  agri_compteur_eau: {
+    surtitre: L('Votre puits', 'Your well', S.forage.ar),
+    titre: L("Avez-vous un compteur d'eau sur le puits ?", 'Do you have a water meter on the well?', TEXTES_AGRICOLES.agri_compteur_eau.titre.ar),
+  },
+  agri_profondeur: {
+    surtitre: L('Votre puits', 'Your well', S.forage.ar),
+    titre: L('Quelle est la profondeur totale du puits ?', 'What is the total depth of the well?', TEXTES_AGRICOLES.agri_profondeur.titre.ar),
+    pourquoi: L("Du sol jusqu'au fond du puits.", 'From the ground to the bottom of the well.', TEXTES_AGRICOLES.agri_profondeur.pourquoi.ar),
+  },
+  agri_debit_forage: {
+    surtitre: L('Votre puits', 'Your well', S.forage.ar),
+    titre: L("Combien d'eau votre puits peut-il donner par heure ?", 'How much water can your well give per hour?', TEXTES_AGRICOLES.agri_debit_forage.titre.ar),
+    pourquoi: L("D'après un essai de pompage ou celui qui l'a creusé : on ne pompe jamais plus que le puits ne donne.", 'From a pumping test or whoever dug it: we never pump more than the well gives.', TEXTES_AGRICOLES.agri_debit_forage.pourquoi.ar),
+  },
+};
+const SELECTEURS_ENTETE = { surtitre: '.q-eyebrow', titre: '.q-h1', pourquoi: '.q-why' } as const;
+/**
+ * Attribut `data-var` de l'en-tête d'un écran dont le texte change selon la source d'eau (T1B-3) : JSON
+ * `{ c: colonne lue, v: { valeur: { sélecteur: [fr, en, ar] } } }`, « * » = le texte de base. Le script de
+ * ParcoursAgricole.astro le rejoue à chaque choix de carte. `undefined` pour un écran sans variante.
+ */
+export function varianteEntete(id: string): string | undefined {
+  const cas = VARIANTES_PUITS[id];
+  if (!cas) return undefined;
+  const base = TEXTES_AGRICOLES[id];
+  const tuple = (t: L3): [string, string, string] => [t.fr, t.en, t.ar];
+  const texte = (t: Partial<TexteEcran>) => Object.fromEntries(
+    (Object.keys(SELECTEURS_ENTETE) as Array<keyof typeof SELECTEURS_ENTETE>).map((k) => [SELECTEURS_ENTETE[k], tuple(t[k] ?? base[k])]),
+  );
+  return JSON.stringify({ c: 'source_eau', v: { '*': texte(base), puits: texte(cas) } });
+}
 
 /** Phrase « à quoi ça sert » de la plaque quand la carte « envoyer une photo » est bien sur l'écran (RA-1). */
 const POURQUOI_PLAQUE_PHOTO = L('Le plus simple : une photo de la plaque. Sinon, recopiez la puissance, en kW ou en CV.', 'Easiest: a photo of the plate. Otherwise, copy the power, in kW or in hp.', 'الأسهل: صورة للوحة. وإلا فانقلوا القدرة، بالكيلوواط أو بالحصان.');

@@ -28,8 +28,9 @@ export function estParcoursAgricole(sections: readonly QuestionnaireSectionId[])
 
 const ALIM = 'pompe_alim_actuelle';
 const MODE = 'mode_pompe';
+const SOURCE = 'source_eau';
 /** Colonnes dont la réponse COURANTE pilote la visibilité des écrans (jetons « colonne=valeur »). */
-export const CLES_ETAT_AGRICOLE = [ALIM, MODE] as const;
+export const CLES_ETAT_AGRICOLE = [ALIM, MODE, SOURCE] as const;
 
 /** Une pompe existe (ou on ne sait pas encore) : tout sauf « aucune ». */
 const AVEC_POMPE = ['', 'diesel', 'butane', 'electrique'] as const;
@@ -39,6 +40,9 @@ const PLAQUE: Condition = { quand: { [ALIM]: AVEC_POMPE, [MODE]: ['existante'] }
 const ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'] }, avec: [ALIM] };
 // T1B-4 — tension et phases n'existent que sur la plaque d'une pompe ÉLECTRIQUE gardée (jamais un moteur diesel).
 const PLAQUE_ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'], [MODE]: ['existante'] }, avec: [ALIM, MODE] };
+// T1B-3 — profondeur totale, débit, compteur et photo « du forage » : un forage ou un puits seulement (jamais un
+// bassin ni une rivière) ; source pas encore connue = proposés, comme les écrans de la pompe.
+const POINT_EAU: Condition = { quand: { [SOURCE]: ['', 'forage', 'puits'] }, avec: [] };
 // Carburant : posé pour le butane et le gasoil (ou une alimentation pas encore connue, comme avant).
 const BUTANE: Condition = { quand: { [ALIM]: ['', 'butane'] }, avec: [ALIM] };
 const CARBURANT: Condition = { quand: { [ALIM]: ['', 'butane', 'diesel'] }, avec: [ALIM] };
@@ -84,17 +88,40 @@ export const ECRANS_AGRICOLES: readonly DefEcranAgricole[] = [
   def('agri_plaque_tension', ['pompe_actuelle_tension_v', 'pompe_actuelle_phases'], { condition: PLAQUE_ELECTRIQUE }),
   // Le technique : son eau, son forage, les profondeurs et les débits.
   def('agri_source', ['source_eau']),
-  def('agri_compteur_eau', ['compteur_eau']),
+  def('agri_compteur_eau', ['compteur_eau'], { condition: POINT_EAU }),
   def('agri_besoin', ['besoin_eau_m3j']),
   def('agri_niveau', ['niveau_statique_m']),
-  def('agri_profondeur', ['profondeur_forage_m']),
-  def('agri_debit_forage', ['debit_forage_m3h']),
+  def('agri_profondeur', ['profondeur_forage_m'], { condition: POINT_EAU }),
+  def('agri_debit_forage', ['debit_forage_m3h'], { condition: POINT_EAU }),
   def('agri_debit_pompe', ['pompe_actuelle_debit_m3h']),
   def('agri_hmt', ['pompe_hmt_m']),
 ];
 
+/** Jeton d'état : les photos qui ont un sens (voir `photosAgricoles`). */
+const CLE_PHOTOS = 'photos_utiles';
+
 /** Photos de la fin du parcours (un seul écran facultatif). */
 export const PHOTOS_AGRICOLES: readonly QuestionnaireSectionId[] = ['photo_pompe', 'photo_forage', 'photo_compteur'];
+
+/**
+ * Photos qui ont un sens pour les réponses courantes (`valeur` = réponse courante d'une colonne).
+ * T1B-3 : la photo du forage seulement pour un forage ou un puits (source pas encore connue = proposée).
+ */
+export function photosAgricoles(valeur: (cle: string) => unknown): QuestionnaireSectionId[] {
+  const lire = (cle: string) => { const v = valeur(cle); return typeof v === 'string' ? v : ''; };
+  return PHOTOS_AGRICOLES.filter((s) => s !== 'photo_forage' || ['', 'forage', 'puits'].includes(lire(SOURCE)));
+}
+/** Clé d'une liste de photos dans le jeton d'état (« pompe+forage ») ; « aucune » quand la liste est vide. */
+const clePhotos = (l: readonly QuestionnaireSectionId[]) => (l.length > 0 ? l.map((s) => s.replace('photo_', '')).join('+') : 'aucune');
+/** Toutes les listes non vides de photos qui contiennent au moins une photo SERVIE à ce lien (valeurs de `quand`). */
+const clesPhotosUtiles = (servies: ReadonlySet<QuestionnaireSectionId>): string[] => {
+  const out: string[] = [];
+  for (let masque = 1; masque < 1 << PHOTOS_AGRICOLES.length; masque++) {
+    const liste = PHOTOS_AGRICOLES.filter((_, i) => masque & (1 << i));
+    if (liste.some((s) => servies.has(s))) out.push(clePhotos(liste));
+  }
+  return out;
+};
 
 const ACCUEIL: EcranParcours = { id: 'accueil', genre: 'accueil', parts: [] };
 
@@ -125,7 +152,8 @@ export function ecransAgricoles(
   if (lieu.length > 0) position.push({ section: 'contact', champs: lieu });
   if (position.length > 0) out.push({ id: 'agri_position', genre: 'question', parts: position });
   const photos = PHOTOS_AGRICOLES.filter((s) => servies.has(s) && isPhotoSection(s)).map((section) => ({ section, champs: [] }));
-  if (photos.length > 0) out.push({ id: 'agri_photos', genre: 'question', parts: photos });
+  // L'écran photos n'est traversé que si au moins une de SES cartes a un sens pour les réponses (état `photos_utiles`).
+  if (photos.length > 0) out.push({ id: 'agri_photos', genre: 'question', parts: photos, quand: { [CLE_PHOTOS]: clesPhotosUtiles(servies) } });
   const email = garder('contact', ['email']);
   out.push({ id: 'recap', genre: 'recap', parts: email.length > 0 ? [{ section: 'contact', champs: email }] : [] });
   return out;
@@ -137,10 +165,13 @@ export function ecransAgricoles(
  * page, sinon pré-remplissage) — à joindre aux équipements cochés (ecranVisible).
  */
 export function etatAgricole(valeur: (cle: string) => unknown): string[] {
-  return CLES_ETAT_AGRICOLE.map((cle) => {
-    const v = valeur(cle);
-    return `${cle}=${typeof v === 'string' ? v : ''}`;
-  });
+  return [
+    ...CLES_ETAT_AGRICOLE.map((cle) => {
+      const v = valeur(cle);
+      return `${cle}=${typeof v === 'string' ? v : ''}`;
+    }),
+    `${CLE_PHOTOS}=${clePhotos(photosAgricoles(valeur))}`,
+  ];
 }
 
 /** 1 CV (cheval-vapeur métrique) = 0,7355 kW : la colonne `pompe_actuelle_kw` reste en kW (T1B-4). */

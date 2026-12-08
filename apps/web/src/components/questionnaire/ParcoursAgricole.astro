@@ -15,7 +15,7 @@ import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
 import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
 import {
   JOURS_SEMAINE, LIBELLES_AGRICOLES as LIB, MOIS_AGRICOLES, OPTIONS_AGRICOLES, PHOTO_CARTES_AGRICOLES,
-  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole,
+  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole, varianteEntete,
 } from '../../lib/questionnaireTextesAgricole';
 import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
@@ -46,11 +46,15 @@ const JOURS = [1, 2, 3, 4, 5, 6, 7];
 const ECRANS_CARTES = new Set(['agri_methode', 'agri_alim', 'agri_mode', 'agri_source']);
 const plaque = (cle: string) => CHAMPS_POMPAGE_CQST.find((c) => c.cle === cle)?.options ?? [];
 const numero = (cle: string) => { const n = Number(prefill[cle]); return Number.isFinite(n) && prefill[cle] != null && prefill[cle] !== '' ? String(n) : ''; };
+// Réponses déjà connues qui pilotent le texte et les cartes d'UN écran (le script les lit tant qu'aucune carte n'est touchée).
+const etatInit = JSON.stringify({ source_eau: prefillStr('source_eau'), pompe_alim_actuelle: prefillStr('pompe_alim_actuelle'), mode_pompe: prefillStr('mode_pompe') });
 const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gps')) || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
 ---
 {ecrans.map((e, i) => e.genre === 'accueil' ? null : (
-  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} aria-labelledby={`q-h-${e.id}`}>
-    <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })} id={`q-h-${e.id}`} />
+  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} data-etat={etatInit} aria-labelledby={`q-h-${e.id}`}>
+    <div class="q-contenu" data-var={varianteEntete(e.id)}>
+      <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })} id={`q-h-${e.id}`} />
+    </div>
 
     {e.id === 'agri_culture' && (
       <>
@@ -184,8 +188,11 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
 
     {e.id === 'agri_photos' && (
       <div class="q-photo-cartes">
+        {/* Chaque carte n'est montrée que si elle a un sens pour les réponses (photosAgricoles) ; le script les replie. */}
         {e.parts.map((p) => (
-          <ChampPhoto id={p.section} texte={PHOTO_TEXTES[p.section]} titre={PHOTO_CARTES_AGRICOLES[p.section]} forme="carte" />
+          <div data-photo-carte={p.section}>
+            <ChampPhoto id={p.section} texte={PHOTO_TEXTES[p.section]} titre={PHOTO_CARTES_AGRICOLES[p.section]} forme="carte" />
+          </div>
         ))}
       </div>
     )}
@@ -206,6 +213,8 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
   /* Sans piste bornée, la largeur naturelle de la saisie (44 px × 20 car.) élargissait la grille
      au-delà de l'écran : la zone défilait de côté après « Je ne sais pas » (mesuré : 576 px pour 390). */
   .q-agri .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+  /* L'enveloppe de l'en-tête (texte qui change selon la source d'eau) ne compte pas dans la mise en page. */
+  .q-agri .q-contenu { display: contents; }
   /* Choix de l'unité de la plaque (kW / CV) : même aspect que le contrôle segmenté, hors `.q-seg` pour ne pas
      entrer dans le récapitulatif (il lit la saisie avec son unité, pas le bouton). */
   .q-agri .q-unites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--q-card); border-radius: 14px; }
@@ -214,8 +223,42 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
 </style>
 
 <script>
-  import { CV_EN_KW, puissanceEnKw } from '../../lib/questionnaireParcoursAgricole';
+  import { CV_EN_KW, photosAgricoles, puissanceEnKw } from '../../lib/questionnaireParcoursAgricole';
   import { lireMontant } from '../../lib/questionnaireParcours';
+
+  // Réponse courante d'une colonne à cartes : la carte choisie, sinon la réponse déjà connue (même règle que
+  // page.ts / reponseAgricole). Pilote les textes à variante (« forage » / « puits ») et les cartes photo.
+  const etatConnu: Record<string, string> = (() => {
+    try { return JSON.parse(document.querySelector('[data-etat]')?.getAttribute('data-etat') ?? '{}'); } catch { return {}; }
+  })();
+  const valeur = (champ: string): string => {
+    const b = document.querySelector<HTMLElement>(`.q-cartes[data-champ="${champ}"] .q-carte[aria-pressed="true"]`);
+    return b ? b.dataset.valeur ?? '' : etatConnu[champ] ?? '';
+  };
+  /** Pose un texte [fr, en, ar] sur un élément `data-i18n` — déjà découpé en trois langues par page.ts, ou pas encore. */
+  const poserTexte = (el: HTMLElement, t: string[]) => {
+    const spans = Array.from(el.children);
+    if (spans.length === 3 && spans.every((c) => c.tagName === 'SPAN')) spans.forEach((c, i) => { c.textContent = t[i]; });
+    else el.textContent = t[0];
+    el.dataset.en = t[1];
+    el.dataset.ar = t[2];
+  };
+  const majEtat = () => {
+    document.querySelectorAll<HTMLElement>('[data-var]').forEach((el) => {
+      try {
+        const cfg = JSON.parse(el.dataset.var ?? '{}') as { c: string; v: Record<string, Record<string, string[]>> };
+        const cas = cfg.v[valeur(cfg.c)] ?? cfg.v['*'] ?? {};
+        for (const [sel, t] of Object.entries(cas)) { const cible = sel === '' ? el : el.querySelector<HTMLElement>(sel); if (cible) poserTexte(cible, t); }
+      } catch { /* variante illisible : le texte de base reste */ }
+    });
+    const interne = !!(window as unknown as { __Q_INIT__?: { interne?: boolean } }).__Q_INIT__?.interne;
+    const utiles = photosAgricoles(valeur);
+    document.querySelectorAll<HTMLElement>('[data-photo-carte]').forEach((el) => {
+      el.classList.toggle('hidden', !interne && !utiles.includes(el.dataset.photoCarte as never));
+    });
+  };
+  majEtat();
+  document.addEventListener('click', majEtat);
 
   // T1B-4 — puissance de la plaque en kW OU en CV : la colonne part TOUJOURS en kW. Le client tape dans l'unité
   // de sa plaque ; le champ caché #q-pompe-kw (lu par page.ts) reçoit la valeur convertie. Changer d'unité

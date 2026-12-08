@@ -10,9 +10,9 @@ import { buildQuestionnairePostBody } from '../src/lib/questionnaire';
 import { CHAMPS_POMPAGE_CQST } from '../src/lib/questionnaireChamps';
 import { type EcranParcours, champsEnvoyes, compteEtape, ecranVisible, indexReprise, restreindre } from '../src/lib/questionnaireParcours';
 import {
-  CV_EN_KW, ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole, puissanceEnKw,
+  CV_EN_KW, ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole, photosAgricoles, puissanceEnKw,
 } from '../src/lib/questionnaireParcoursAgricole';
-import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, texteEcranAgricole } from '../src/lib/questionnaireTextesAgricole';
+import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, texteEcranAgricole, varianteEntete } from '../src/lib/questionnaireTextesAgricole';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const contrat = JSON.parse(read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json')) as {
@@ -25,8 +25,9 @@ const choixContrat = (nom: string) => lp.colonnes.find((c) => c.nom === nom)?.ch
 const COLONNES = contrat.colonnes_ecrites.pompage;
 const SECTIONS = ['pompage', 'gps', 'contact', 'photo_compteur', 'photo_pompe', 'photo_forage'] as const;
 const parcours = ecransAgricoles([...SECTIONS], {});
-const etat = (alim = '', mode = '') => new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? alim : mode)));
-const visibles = (alim = '', mode = '') => parcours.filter((e) => e.genre === 'question' && ecranVisible(e, etat(alim, mode))).map((e) => e.id);
+const reponses = (alim: string, mode: string, source: string) => (c: string) => ({ pompe_alim_actuelle: alim, mode_pompe: mode, source_eau: source } as Record<string, string>)[c];
+const etat = (alim = '', mode = '', source = '') => new Set(etatAgricole(reponses(alim, mode, source)));
+const visibles = (alim = '', mode = '', source = '', p = parcours) => p.filter((e) => e.genre === 'question' && ecranVisible(e, etat(alim, mode, source))).map((e) => e.id);
 const ecran = (id: string) => parcours.find((e) => e.id === id) as EcranParcours;
 
 /** Toutes les colonnes de pompage remplies, comme si le client avait tout répondu. */
@@ -175,9 +176,59 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     for (const e of parcours) expect(ecranVisible(e, etat('aucune'), true), e.id).toBe(true);
   });
   it('état : un jeton « colonne=valeur » par colonne pilote, vide tant que rien n’est répondu', () => {
-    expect(etatAgricole(() => undefined)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=']);
-    expect(etatAgricole((c) => (c === 'mode_pompe' ? 'existante' : 'diesel'))).toEqual(['pompe_alim_actuelle=diesel', 'mode_pompe=existante']);
-    expect(etatAgricole(() => 4)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=']);
+    const photos = 'photos_utiles=pompe+forage+compteur';
+    expect(etatAgricole(() => undefined)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', photos]);
+    expect(etatAgricole((c) => (c === 'mode_pompe' ? 'existante' : c === 'source_eau' ? 'puits' : 'diesel')))
+      .toEqual(['pompe_alim_actuelle=diesel', 'mode_pompe=existante', 'source_eau=puits', photos]);
+    expect(etatAgricole(() => 4)).toEqual(['pompe_alim_actuelle=', 'mode_pompe=', 'source_eau=', photos]);
+  });
+  it('T1B-3 — profondeur totale, débit et compteur « du forage » : forage ou puits seulement ; bassin et rivière ne les voient pas', () => {
+    const SANS = ['agri_compteur_eau', 'agri_profondeur', 'agri_debit_forage'];
+    for (const source of ['forage', 'puits', '']) for (const id of SANS) expect(visibles('diesel', 'neuve', source), `${source} ${id}`).toContain(id);
+    for (const source of ['bassin', 'riviere']) {
+      const v = visibles('diesel', 'neuve', source);
+      for (const id of SANS) expect(v, `${source} ${id}`).not.toContain(id);
+      // Le niveau de l'eau et le besoin restent demandés (le devis les lit : `_POMPAGE_ESSENTIELS`, D-AGR-4).
+      expect(v).toEqual(expect.arrayContaining(['agri_source', 'agri_niveau', 'agri_besoin', 'agri_hmt']));
+    }
+    expect(visibles('aucune', '', 'riviere')).toEqual(expect.arrayContaining(['agri_niveau', 'agri_hmt']));
+  });
+  it('T1B-3 — la photo du forage n’est proposée que pour un forage ou un puits ; l’écran photos suit', () => {
+    const photos = (source: string) => photosAgricoles(reponses('diesel', 'neuve', source));
+    expect(photos('forage')).toContain('photo_forage');
+    expect(photos('puits')).toContain('photo_forage');
+    expect(photos('')).toContain('photo_forage');
+    expect(photos('bassin')).not.toContain('photo_forage');
+    expect(photos('riviere')).not.toContain('photo_forage');
+    // Un lien qui ne sert QUE la photo du forage : pour une rivière, plus aucun écran photos.
+    const seulForage = ecransAgricoles(['pompage', 'photo_forage'], {});
+    expect(visibles('diesel', 'neuve', 'puits', seulForage)).toContain('agri_photos');
+    expect(visibles('diesel', 'neuve', 'riviere', seulForage)).not.toContain('agri_photos');
+    // Et toutes les photos servies : l'écran reste (la plaque / le compteur gardent un sens pour la pompe).
+    expect(visibles('diesel', 'neuve', 'riviere')).toContain('agri_photos');
+  });
+  it('T1B-3 — le texte dit « puits » quand la source est un puits (en-tête rejoué par le script de la page)', () => {
+    for (const id of ['agri_compteur_eau', 'agri_profondeur', 'agri_debit_forage']) {
+      const cfg = JSON.parse(varianteEntete(id)!) as { c: string; v: Record<string, Record<string, string[]>> };
+      expect(cfg.c).toBe('source_eau');
+      const base = cfg.v['*']['.q-h1'];
+      const puits = cfg.v.puits['.q-h1'];
+      expect(base[0], id).toMatch(/forage/);
+      expect(puits[0], id).toMatch(/puits/);
+      expect(puits[0], id).not.toMatch(/forage/);
+      expect(puits[1], id).toMatch(/well/);
+      expect(puits[2], id).toBeTruthy();
+      expect(cfg.v.puits['.q-eyebrow'][0]).toBe('Votre puits');
+    }
+    expect(varianteEntete('agri_niveau')).toBeUndefined();
+    // Le niveau de l'eau, demandé pour toute source, ne parle ni de forage ni de « la pompe ».
+    for (const lang of ['fr', 'en'] as const) {
+      expect(TEXTES_AGRICOLES.agri_niveau.titre[lang]).not.toMatch(/forage|borehole|la pompe|the pump/i);
+      expect(TEXTES_AGRICOLES.agri_niveau.surtitre[lang]).not.toMatch(/forage|borehole/i);
+    }
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    expect(astro).toContain('data-var={varianteEntete(e.id)}');
+    expect(astro).toContain('data-photo-carte={p.section}');
   });
 });
 
