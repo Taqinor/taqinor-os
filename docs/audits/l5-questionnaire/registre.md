@@ -30,3 +30,29 @@ telle quelle sur la fiche, jamais de 0 pour « je ne sais pas » ; reprise au bo
 0 envoi en avançant sans changer ; 0 réponse HTTP non 2xx, 0 erreur console, 0 défilement de côté.
 Non vu : pièces jointes photo (stockage absent de la pile), plaque écrite sur la fiche, WebKit, arabe, R0-9 (la pile
 n'a pas le correctif).
+
+## Tour 1 — relecteur A (particulier, téléphone, Chromium FR + AR, WebKit FR) — preuves : scratchpad `tour1/A/rapport.md`
+
+Instrument : le faux serveur répondait `enregistrees: [section]` au lieu des colonnes (contrat) → depuis R0-2 chaque
+réponse passait pour « non enregistrée ». Corrigé dans la copie qui tourne (08/12) ; copie du dépôt à aligner au
+pliage du pro.
+
+| Id | Sév. | Constat | État |
+|---|---|---|---|
+| T1A-1 | S2 | Modifier depuis le récapitulatif ne revient pas au récapitulatif : le client refait tous les écrans suivants (9 pour « En journée »). | ouvert |
+| T1A-2 | S2 | « Aucun de ceux-là » (équipements) : envoyé au serveur, mais le récapitulatif dit « Pas encore répondu ». | ouvert |
+| T1A-3 | S2 | Piscine (kW) et voiture électrique (km) : zone de 580 px pour 390 px d'écran, champ de 526 px, unité hors écran ; décalage de 20 px après « Je ne sais pas » ; question coupée en arabe. | ouvert |
+| T1A-4 | S3 | Adresse tapée : disparaît de l'écran et du récapitulatif dès qu'on partage la position ; la ligne « Position » répète le texte du bouton. | ouvert |
+| T1A-5 | S3 | E-mail invalide abandonné sans message : « Merci » s'affiche, rien n'est envoyé. | ouvert |
+| T1A-6 | S3 | Compteur figé sur « 2 sur 10 » pendant 6 écrans quand les 4 équipements sont cochés (suite de R0-7). | ouvert |
+| T1A-7 | S3 | « Continuer » sans répondre avance partout sans un mot, y compris sur le montant de la facture. | ouvert |
+| T1A-8 | S3 | Arabe : flèche retour non retournée ; coordonnées « 7.58980- » (signe derrière) ; S4 : coche en miroir, « Aller au contenu » en français. | ouvert |
+| T1A-9 | S3 | WebKit (Playwright sous Windows) : titres de cartes, bouton, sur-titres, valeurs du récapitulatif sans graisse. Vrai iPhone non vu. | ouvert |
+| T1A-10 | S3 | Paysage 844×390 : ~100 px de contenu ; sur Facture le montant est sous le bouton. | ouvert |
+| T1A-11 | S4 | Clavier ouvert : « 1 mois / 2 mois » sous le bouton ; double cadre d'or au focus (été, kWh) ; « Photo ajoutée » pour 2 photos ; coordonnées GPS brutes ; « : on vous aidera » en début de ligne (Statut) ; lien mort : ligne arabe collée au bouton WhatsApp. | ouvert |
+
+Verdicts maquette (Chromium FR) : FIDÈLE × 11 (accueil, présence, équipements, chauffe-eau, VE statut, facture,
+compteur, toit, statut, batterie, récapitulatif) ; PROCHE × 5 (clim, été, position, photos, fin) ; ÉLOIGNÉ × 2
+(piscine, VE km). Parcours minimal : 14 touchers, 1 saisie (K6 tenu). Sans défaut : cibles ≥ 44 px, pas de
+défilement de page, 4 tailles de texte, retour arrière garde la réponse, double toucher, photo, GPS refusé, reprise,
+aperçu interne, lien mort. Non vu : anglais, WebKit en arabe, vrai iPhone.
