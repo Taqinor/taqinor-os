@@ -191,19 +191,22 @@ describe('navigation et « n sur N »', () => {
     expect(indexApresModification(ecrans, k('presence'), TOUS, vus, rien)).toBe(k('recap'));
   });
 
-  it('pompe gardée corrigée depuis le récapitulatif (agricole) : la plaque d’abord, puis le récapitulatif', () => {
+  it('pompe gardée corrigée depuis le récapitulatif (agricole) : la plaque s’ouvre SOUS le mode de pompe, puis les photos, puis le récapitulatif', () => {
+    // Raccourci du 08/12 : la plaque n'est plus un écran, c'est un bloc de l'écran « pompe neuve ou gardée » ;
+    // le seul écran neuf que la réponse fait apparaître est celui des photos (la photo de la plaque y prend sens).
     const agri = ecransAgricoles(['pompage', 'gps', 'photo_compteur', 'photo_pompe', 'photo_forage', 'contact'], {
       pompage: ['pompe_alim_actuelle', 'mode_pompe', 'pompe_actuelle_kw', 'pompe_actuelle_tension_v', 'pompe_actuelle_phases', 'source_eau', 'besoin_eau_m3j'],
     });
     const ka = (id: string) => agri.findIndex((e) => e.id === id);
     const etat = (v: Record<string, unknown>) => new Set(etatAgricole((c) => v[c]));
-    const avant = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'neuve' });
-    const apres = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante' });
+    const avant = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'neuve', source_eau: 'riviere' });
+    const apres = etat({ pompe_alim_actuelle: 'diesel', mode_pompe: 'existante', source_eau: 'riviere' });
     const vus = ecransVisibles(agri, avant);
-    expect(ka('agri_plaque')).toBeGreaterThan(-1);
-    expect(vus.has(ka('agri_plaque'))).toBe(false);
-    expect(indexApresModification(agri, ka('agri_mode'), apres, vus, () => false)).toBe(ka('agri_plaque'));
-    expect(indexApresModification(agri, ka('agri_plaque'), apres, vus, () => false)).toBe(ka('recap'));
+    expect(ka('agri_plaque')).toBe(-1);
+    expect(agri[ka('agri_mode')].parts[0].champs).toEqual(['mode_pompe', 'pompe_actuelle_kw', 'pompe_actuelle_tension_v', 'pompe_actuelle_phases']);
+    expect(vus.has(ka('agri_photos'))).toBe(false);
+    expect(indexApresModification(agri, ka('agri_mode'), apres, vus, () => false)).toBe(ka('agri_photos'));
+    expect(indexApresModification(agri, ka('agri_photos'), apres, vus, () => false)).toBe(ka('recap'));
   });
 
   // T1A-6 — mécanique générique des écrans de précision (`si` d'un équipement), gardée : le particulier

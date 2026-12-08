@@ -152,10 +152,12 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
     const ecrans = ecransAgricoles(['pompage'], {});
     const aucune = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'aucune' : '')));
     const diesel = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'diesel' : '')));
-    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe', 'agri_carburant', 'agri_electricite', 'agri_plaque', 'agri_plaque_tension']) {
+    // Raccourci du 08/12 : le débit de la pompe est sur l'écran des heures, la plaque sous le mode de pompe.
+    for (const id of ['agri_heures', 'agri_mode', 'agri_carburant', 'agri_electricite']) {
       expect(ecranVisible(ecrans.find((e) => e.id === id)!, aucune), id).toBe(false);
     }
-    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe']) expect(ecranVisible(ecrans.find((e) => e.id === id)!, diesel), id).toBe(true);
+    for (const id of ['agri_heures', 'agri_mode']) expect(ecranVisible(ecrans.find((e) => e.id === id)!, diesel), id).toBe(true);
+    for (const id of ['agri_debit_pompe', 'agri_plaque', 'agri_plaque_tension']) expect(ecrans.find((e) => e.id === id), id).toBeUndefined();
     expect(src).toContain('...etatAgricole(reponseAgricole),');
   });
 
@@ -432,7 +434,8 @@ describe('questionnaire — T1B-5 accueil agricole sans nombre d’étapes', () 
   it('l’agriculteur voit la durée seule ; le particulier garde « N questions, environ 1 à 2 minutes »', async () => {
     const { COQUE } = await import('../src/lib/questionnaireTextes');
     const accueil = read('../src/components/questionnaire/QAccueil.astro');
-    expect(COQUE.dureeAgri).toEqual({ fr: 'Environ 5 minutes', en: 'About 5 minutes', ar: 'حوالي 5 دقائق' });
+    // Raccourci du 08/12 au soir : 8 écrans de pompage au plus (21 avant), à peu près les mêmes réponses → 4 minutes.
+    expect(COQUE.dureeAgri).toEqual({ fr: 'Environ 4 minutes', en: 'About 4 minutes', ar: 'حوالي 4 دقائق' });
     expect(accueil).toMatch(/\{agricole\s*\?\s*<span data-i18n data-en=\{COQUE\.dureeAgri\.en\}/);
     expect(accueil).toContain('{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}');
     // Six écrans courts (08/12/2026 soir) : durée recalculée honnêtement.

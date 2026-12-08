@@ -24,7 +24,7 @@ export const COQUE = {
   ),
   // Six écrans courts (08/12/2026) : annoncé honnêtement, sans promettre moins d'une minute.
   dureeRes: L('Environ 1 à 2 minutes', 'About 1 to 2 minutes', 'من دقيقة إلى دقيقتين تقريباً'),
-  dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
+  dureeAgri: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
   // C-1 (tour 1, lane PRO) : l'accueil pro annonce une durée, pas un nombre d'étapes qui bouge avec l'activité.
   dureePro: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
   facture: L("Gardez votre dernière facture d'électricité à portée de main", 'Keep your latest electricity bill at hand', 'احتفظوا بآخر فاتورة كهرباء في متناولكم'),
