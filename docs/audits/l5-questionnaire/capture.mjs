@@ -1,3 +1,8 @@
+// Captures + mesures du questionnaire public (L5). Parcourt la page EN RÉPONDANT à chaque
+// question (cartes, montants, compteur, GPS, photo, e-mail), une capture par écran.
+//   TAG=T1 node capture.mjs                       → res (fr, ar) + pro + agri, Chromium
+//   TAG=T1 WEBKIT=1 node capture.mjs              → + WebKit 390×844 (res, fr et ar)
+//   TOKENS=res LANGS=fr VIEWS_ONLY=mobile ...     → sous-ensemble
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,22 +15,33 @@ const OUT = path.join(HERE, 'captures', process.env.TAG || 'T0');
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://127.0.0.1:4391';
 const TOKENS = (process.env.TOKENS || 'res,pro,agri').split(',');
+const LANGS = (process.env.LANGS || 'fr,ar').split(',');
+const VUES = (process.env.VIEWS_ONLY || 'mobile,desktop').split(',');
 const ONLY_WEBKIT = process.env.ONLY_WEBKIT === '1';
+const PHOTO = path.join(HERE, 'captures', 'maquette-B-facture.png');
 
 const VIEWS = {
   mobile: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
 };
 
-// Measure inside the page.
+// Réponse donnée à chaque écran du particulier (valeurs = data-valeur des cartes).
+const CARTE = {
+  presence: 'present', chauffe_eau: 'nuit', ve_statut: 'possede', compteur: 'mono',
+  toit: 'villa', statut: 'proprietaire', batterie: 'les_deux',
+};
+
+// Mesures dans la page : seul l'écran visible compte (les autres sont display:none).
 const measure = () => {
   const vis = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+    return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
   };
-  const root = document.querySelector('main') || document.body;
-  const controls = [...root.querySelectorAll('input:not([type=hidden]), select, textarea, button[type=button]')].filter(vis);
+  const root = document.querySelector('.q-app') || document.querySelector('main') || document.body;
+  // Un <input type=file> est visuellement masqué (sr-only) : on compte son <label>, qui est la cible.
+  const fichiers = [...root.querySelectorAll('label')].filter((l) => l.querySelector('input[type=file]')).filter(vis);
+  const controls = [...root.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea, button[type=button]')].filter(vis);
   const sizes = new Set();
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let n;
@@ -35,66 +51,128 @@ const measure = () => {
     if (!el || !vis(el) || ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
     sizes.add(getComputedStyle(el).fontSize);
   }
-  const tappables = [...root.querySelectorAll('button, input:not([type=hidden]), select, textarea, a[href], label')]
-    .filter(vis)
-    .filter((el) => el.tagName !== 'LABEL' || el.querySelector('input[type=radio],input[type=checkbox]'));
+  const tappables = [...root.querySelectorAll('button, input:not([type=hidden]):not([type=file]), select, textarea, a[href], summary')]
+    .filter(vis).concat(fichiers);
   let minH = null;
+  let minEl = '';
   for (const el of tappables) {
     const h = el.getBoundingClientRect().height;
-    if (minH === null || h < minH) minH = h;
+    if (minH === null || h < minH) { minH = h; minEl = (el.id || el.className || el.tagName).toString().slice(0, 40); }
   }
-  const labels = [...root.querySelectorAll('label, legend, h1, h2, h3, p, button')]
-    .filter(vis)
-    .map((e) => (e.innerText || '').trim().replace(/\s+/g, ' '))
-    .filter(Boolean);
+  const h1 = [...root.querySelectorAll('h1, legend')].filter(vis).length;
+  const bar = root.querySelector('.q-bar');
+  const scroll = root.querySelector('.q-scroll:not(.hidden)') || root.querySelector('#q-scroll');
+  const pied = root.querySelector('.q-pied');
+  const hauteur = (el) => (el && vis(el) ? el.getBoundingClientRect().height : 0);
+  const ecran = [...root.querySelectorAll('[data-ecran]')].find(vis);
   return {
-    controls: controls.length,
+    ecran: ecran ? ecran.dataset.ecranId || `groupe-${ecran.dataset.ecran}` : (document.querySelector('#q-done:not(.hidden)') ? 'merci' : '?'),
+    titres: h1,
+    controls: controls.length + fichiers.length,
+    cartes: ecran ? ecran.querySelectorAll('.q-carte').length : 0,
     fontSizes: sizes.size,
     fontSizeList: [...sizes].sort(),
     minTapH: minH === null ? null : Math.round(minH * 10) / 10,
-    scrollHeight: document.documentElement.scrollHeight,
-    texts: [...new Set(labels)],
+    minTapEl: minEl,
+    // Hauteur RÉELLE de l'écran : en-tête + contenu de la zone défilante + pied (≤ 844 = tient sans défiler).
+    hauteurContenu: Math.round(hauteur(bar) + (scroll ? [...scroll.children].filter(vis).reduce((t, c) => t + c.getBoundingClientRect().height, 0)
+      + parseFloat(getComputedStyle(scroll).paddingTop) + parseFloat(getComputedStyle(scroll).paddingBottom) : 0) + hauteur(pied)),
+    defile: scroll ? scroll.scrollHeight > scroll.clientHeight + 1 : false,
+    debordeHorizontal: document.documentElement.scrollWidth > window.innerWidth,
+    texts: [...new Set([...root.querySelectorAll('label, legend, h1, h2, p, button')].filter(vis)
+      .map((e) => (e.innerText || '').trim().replace(/\s+/g, ' ')).filter(Boolean))],
   };
 };
+
+const ecranVisible = (page) => page.evaluate(() => {
+  if (document.querySelector('#q-done:not(.hidden)')) return 'merci';
+  const el = [...document.querySelectorAll('[data-ecran]')].find((e) => !e.classList.contains('hidden') && e.getClientRects().length > 0);
+  return el ? el.dataset.ecranId || `groupe-${el.dataset.ecran}` : '?';
+});
+
+async function repondre(page, id) {
+  const sel = (s) => page.locator(`[data-ecran-id="${id}"] ${s}`);
+  const suivant = async () => { await page.locator('#q-next').click(); };
+  if (CARTE[id]) { await sel(`.q-carte[data-valeur="${CARTE[id]}"]`).click(); return; } // avance seule
+  switch (id) {
+    case 'equipements':
+      for (const v of ['equip_clim', 'equip_chauffe_eau_electrique', 'equip_voiture_electrique']) await sel(`.q-carte[data-valeur="${v}"]`).click();
+      return suivant();
+    case 'clim':
+      await sel('.q-pm[data-pas="1"]').click(); await sel('.q-pm[data-pas="1"]').click();
+      return suivant();
+    case 'piscine': await sel('input').first().fill('1,1'); return suivant();
+    case 've_km': await sel('input').first().fill('250'); return suivant();
+    case 'facture':
+      await page.locator('#q-facture-hiver').fill('1 700');
+      await sel('.q-seg button[data-valeur="2"]').click();
+      return suivant();
+    case 'ete':
+      await sel('.q-carte[data-valeur="plus"]').click();
+      await page.locator('#q-facture-ete').fill('2400');
+      return suivant();
+    case 'position':
+      await page.locator('#q-gps-btn').click();
+      await page.waitForTimeout(400);
+      return suivant();
+    case 'photos':
+      await page.locator('#q-photo_compteur-input').setInputFiles(PHOTO);
+      await page.waitForTimeout(500);
+      return suivant();
+    case 'recap':
+      if (await page.locator('#q-email').isVisible().catch(() => false)) await page.locator('#q-email').fill('amina@example.com');
+      return suivant();
+    default:
+      return suivant(); // accueil, écrans regroupés pro / agricole
+  }
+}
 
 const errors = [];
 const mesures = {};
 
-async function run(browserType, bname, token, vname, suffix) {
+// Le proxy limite à 30 POST par minute et par adresse (apiPreludeJeton) : une pause entre deux parcours.
+let premier = true;
+async function run(browserType, bname, token, vname, lang) {
+  if (!premier) await new Promise((r) => setTimeout(r, Number(process.env.PAUSE_MS ?? 62_000)));
+  premier = false;
   const browser = await browserType.launch();
-  const ctx = await browser.newContext({ ...VIEWS[vname], locale: 'fr-FR' });
+  const ctx = await browser.newContext({
+    ...VIEWS[vname], locale: lang === 'ar' ? 'ar-MA' : 'fr-FR',
+    geolocation: { latitude: 33.5731, longitude: -7.5898 }, permissions: ['geolocation'],
+  });
   const page = await ctx.newPage();
-  const tag = `${bname}:${token}:${vname}`;
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text().slice(0, 200)}`); });
-  page.on('pageerror', (e) => errors.push(`${tag} pageerror: ${String(e).slice(0, 200)}`));
+  const cle = `${token}-${vname}-${lang}${bname === 'webkit' ? '-webkit' : ''}`;
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${cle} console: ${m.text().slice(0, 200)}`); });
+  page.on('pageerror', (e) => errors.push(`${cle} pageerror: ${String(e).slice(0, 200)}`));
+  // Langue choisie comme le ferait le client (gardée par la page dans localStorage `q-lang`).
+  await ctx.addInitScript((l) => { try { localStorage.setItem('q-lang', l); } catch { /* */ } }, lang);
   await page.goto(`${BASE}/questionnaire/${token}`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
-  let i = 1;
-  for (; i <= 25; i++) {
+  // La barre d'outils du serveur de dev Astro n'existe pas en production : masquée sur les captures.
+  await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' });
+  await page.waitForTimeout(600);
+  for (let i = 1; i <= 30; i++) {
     const nn = String(i).padStart(2, '0');
-    await page.screenshot({ path: path.join(OUT, `${token}-${vname}${suffix}-${nn}.png`), fullPage: true });
-    const m = await page.evaluate(measure);
-    if (vname === 'mobile') (mesures[token + suffix] ??= []).push({ screen: nn, ...m });
-    const merci = await page.getByText(/Merci/).first().isVisible().catch(() => false);
-    const btn = page.getByRole('button', { name: /^\s*(Continuer|Envoyer|Terminer|Valider)/ }).first();
-    if (merci && !(await btn.isVisible().catch(() => false))) break;
-    if (!(await btn.isVisible().catch(() => false))) { errors.push(`${tag} no Continuer button on screen ${nn}`); break; }
-    await btn.click();
-    await page.waitForTimeout(900);
+    const id = await ecranVisible(page);
+    await page.screenshot({ path: path.join(OUT, `${cle}-${nn}-${id}.png`), fullPage: false });
+    (mesures[cle] ??= []).push({ n: nn, ...(await page.evaluate(measure)) });
+    if (id === 'merci' || id === '?') break;
+    try { await repondre(page, id); } catch (e) { errors.push(`${cle} écran ${nn} ${id}: ${String(e).slice(0, 200)}`); break; }
+    await page.waitForTimeout(1300);
+    if ((await ecranVisible(page)) === id && id !== 'recap') { errors.push(`${cle} bloqué sur ${id}`); break; }
   }
   await browser.close();
 }
 
 for (const token of TOKENS) {
-  for (const v of ['mobile', 'desktop']) {
-    if (!ONLY_WEBKIT) await run(pw.chromium, 'chromium', token, v, '');
+  const langs = token.startsWith('res') ? LANGS : ['fr'];
+  for (const lang of langs) {
+    for (const v of VUES) if (!ONLY_WEBKIT) await run(pw.chromium, 'chromium', token, v, lang);
+    if ((ONLY_WEBKIT || process.env.WEBKIT === '1') && token.startsWith('res')) {
+      try { await run(pw.webkit, 'webkit', token, 'mobile', lang); } catch (e) { errors.push('webkit failed: ' + String(e).slice(0, 300)); }
+    }
   }
 }
-if (ONLY_WEBKIT || process.env.WEBKIT === '1') {
-  try { await run(pw.webkit, 'webkit', 'res', 'mobile', '-webkit'); } catch (e) { errors.push('webkit failed: ' + String(e).slice(0, 300)); }
-}
-const mf = path.join(OUT, ONLY_WEBKIT ? 'mesures-webkit.json' : 'mesures.json');
-fs.writeFileSync(mf, JSON.stringify(mesures, null, 1));
+fs.writeFileSync(path.join(OUT, ONLY_WEBKIT ? 'mesures-webkit.json' : 'mesures.json'), JSON.stringify(mesures, null, 1));
 fs.writeFileSync(path.join(OUT, 'errors.txt'), errors.join('\n'));
 console.log('done; errors:', errors.length);
 console.log(errors.join('\n'));
