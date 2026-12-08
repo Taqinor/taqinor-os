@@ -250,7 +250,9 @@ export function brancherPro(o: OptionsPro): {
       if (id === 'releve_mt') {
         const n = new Set(Array.from(document.querySelectorAll<HTMLInputElement>('[data-mt-mois]:not(.hidden) [data-mt]'))
           .filter((i) => lireMontant(i.value) != null).map((i) => i.closest<HTMLElement>('[data-mt-mois]')?.dataset.mtMois)).size;
-        return n > 0 ? `${RESUME_MOIS[l](n)} ${REGISTRES_RESUME[l] ?? REGISTRES_RESUME.fr}` : undefined;
+        const reg = REGISTRES_RESUME[l] ?? REGISTRES_RESUME.fr;
+        // Accord français : « 1 mois détaillé », « 3 mois détaillés ».
+        return n > 0 ? `${RESUME_MOIS[l](n)} ${n === 1 && l === 'fr' ? reg.replace('détaillés', 'détaillé') : reg}` : undefined;
       }
       // Cos φ : la valeur seule (le libellé dit déjà « Cos φ »).
       if (id === 'cos_phi') return $('q-cos-phi')?.value.trim() || undefined;

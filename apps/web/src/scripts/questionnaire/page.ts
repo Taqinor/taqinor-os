@@ -496,8 +496,50 @@ function boot(init: QInit) {
       toucher(el);
       majChrome();
       if (el.closest('.q-cartes[data-champ="ete"]') && !$('q-facture-ete-wrap')?.classList.contains('hidden')) $('q-facture-ete')?.focus();
+      montrerQuestionSuivante(el);
     },
   });
+
+  /** Écran à plusieurs questions (tour 2, relecteur E) : une carte touchée amène à l'écran la
+   *  question suivante encore sans réponse — sous le pli, elle se sautait d'un « Continuer ». */
+  function montrerQuestionSuivante(el: Element) {
+    const fs = el.closest<HTMLElement>('[data-ecran][data-multi="oui"]');
+    const bloc = el.closest<HTMLElement>('[data-recap-ligne]');
+    if (!fs || !bloc || init.interne) return;
+    const sansReponse = blocsSansReponse(fs);
+    const apres = sansReponse.find((b) => bloc.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (apres) amener(apres);
+  }
+
+  /** Questions visibles d'un écran encore sans réponse (ni carte, ni saisie). */
+  function blocsSansReponse(fs: HTMLElement): HTMLElement[] {
+    return Array.from(fs.querySelectorAll<HTMLElement>('[data-recap-ligne]'))
+      .filter((b) => !b.closest('.hidden') && !b.closest('details:not([open])'))
+      .filter((b) => !b.querySelector('[aria-pressed="true"]')
+        && !Array.from(b.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]')).some((i) => i.value.trim() !== ''));
+  }
+
+  const amener = (b: HTMLElement) => {
+    const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    b.scrollIntoView({ block: 'center', behavior: reduit ? 'auto' : 'smooth' });
+  };
+
+  /** « Continuer » sur un écran à plusieurs questions dont une, sans réponse, n'est pas à l'écran :
+   *  le premier toucher la montre, le second avance (jamais bloquant). Une fois par écran. */
+  const questionMontree = new Set<number>();
+  function questionCacheeAMontrer(k: number): boolean {
+    const fs = elsDe(k).find((el) => el.dataset.multi === 'oui');
+    if (!fs || questionMontree.has(k) || !ecranARepondu(k)) return false;
+    const cachee = blocsSansReponse(fs).find((b) => {
+      const r = b.getBoundingClientRect();
+      const pied = nextBtn?.parentElement?.getBoundingClientRect().top ?? window.innerHeight;
+      return r.bottom > pied + 4 || r.top < 0;
+    });
+    if (!cachee) return false;
+    questionMontree.add(k);
+    amener(cachee);
+    return true;
+  }
 
 
   // ── GPS : partage immédiat + aperçu + POST section (pas d'attente du Continuer) ──
@@ -911,6 +953,7 @@ function boot(init: QInit) {
       return;
     }
     if (emailIncomplet()) return;
+    if (questionCacheeAMontrer(depuis)) return;
     navEnVol = true;
     nextBtn.disabled = true;
     nextSpinnerEl?.classList.remove('hidden');

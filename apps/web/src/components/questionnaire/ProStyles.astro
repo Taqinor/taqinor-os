@@ -7,7 +7,7 @@
  */
 ---
 <style is:global>
-  .q-pro .q-pro-compact .q-cartes { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q-pro .q-pro-compact .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .q-pro .q-pro-compact .q-carte { min-height: 56px; padding: 10px 12px; gap: 10px; border-radius: 14px; }
   .q-pro .q-pro-compact .q-pic { width: 36px; height: 36px; border-radius: 10px; }
   .q-pro .q-pro-compact .q-tick { width: 20px; height: 20px; }
@@ -58,7 +58,7 @@
   .q-pro .q-cartes-entete { grid-column: 1 / -1; margin: 10px 0 -2px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--q-ink-faint); }
   .q-pro .q-cartes-entete:first-child { margin-top: 0; }
   /* Toitures : une grille régulière (2 × 3), libellés seuls. */
-  .q-pro .q-pro-toitures .q-cartes { grid-template-columns: 1fr 1fr; }
+  .q-pro .q-pro-toitures .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .q-pro .q-pro-annee { margin-top: 16px; }
   .q-pro .q-pro-ecart { grid-column: 1 / -1; margin: 0; color: var(--q-accent); }
   /* Écran facultatif : un repli par groupe, rien d'ouvert d'office. */
@@ -69,6 +69,6 @@
   .q-pro .q-pro-repli .q-cartes { margin-top: 4px; }
   @media (min-width: 900px) {
     /* Bureau : la liste des activités en deux colonnes. */
-    .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: 1fr 1fr; }
+    .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
 </style>

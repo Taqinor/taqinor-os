@@ -377,7 +377,8 @@ describe('parcours pro — récapitulatif et saisies (C-8, C-9, C-13, C-14)', ()
     expect(proTs).toContain('const sur = lignes.length === 12 ? RELEVE_RESUME.annee : RELEVE_RESUME.total;');
     expect(RECAP_PRO.releve.fr).toBe('Consommation');
     // Sous-lignes de l'écran facultatif : registres en nombre de mois, cos φ sans unité répétée.
-    expect(proTs).toContain('return n > 0 ? `${RESUME_MOIS[l](n)} ${REGISTRES_RESUME[l] ?? REGISTRES_RESUME.fr}` : undefined;');
+    // Tour 2 (relecteur E) : accord « 1 mois détaillé », « 3 mois détaillés ».
+    expect(proTs).toContain("return n > 0 ? `${RESUME_MOIS[l](n)} ${n === 1 && l === 'fr' ? reg.replace('détaillés', 'détaillé') : reg}` : undefined;");
     expect(proTs).toContain("if (id === 'cos_phi') return $('q-cos-phi')?.value.trim() || undefined;");
     expect(REGISTRES_RESUME.fr).toBe('détaillés par registre');
   });

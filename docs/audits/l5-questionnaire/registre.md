@@ -140,3 +140,22 @@ l'acceptation), la page ne dessine que ce qui est servi — pas un défaut ; cos
 Notés S4 : le montant en DH est encore proposé à une usine tant que sa tension n'est pas connue (elle peut passer) ;
 après un passage de basse à moyenne tension, l'ancien montant et la phase restent sur la fiche (le calcul ne lit pas
 le montant en moyenne tension). Non vu : notifications (table vide sur la pile), photos.
+
+## Tour 2 — relecteur E, parcours pro raccourci (08/12 nuit) — `tour2/E/rapport.md`
+Verdict : un gérant finit (hôtel, usine, boutique : 13 écrans ; FR, AR, ordinateur, WebKit). C-1 à C-23 : 17 OK,
+4 partiels (C-7 dépend du serveur, C-14 exemples à 9,6 px, C-15 « usine » introuvable sur un lien commerce, C-23
+colonne étroite à l'ordinateur), 1 KO (C-11).
+Corrigés et rejoués (`tour2/E2/`) :
+- E-1 (S2) écrans regroupés : la seconde question, sous le pli, se sautait d'un « Continuer ». Une carte touchée
+  amène la question suivante à l'écran ; « Continuer » montre d'abord une question jamais vue (une fois par écran),
+  le second toucher avance. Rejoué sur l'écran kVA + phases.
+- C-11 (KO) grille de toiture : deux colonnes égales de 171 px, plus de débordement (`minmax(0, 1fr)`).
+- E-4 (S3) règles « section manquante » du serveur alignées sur la page : régime d'équipes exigé d'une usine
+  seulement (le moteur lit les heures d'un commerce) ; l'ICE, proposé dans l'écran facultatif, ne rend plus la
+  section société manquante. Contrat et test mis à jour. CHOIX À CONFIRMER par Reda (règle du 26/10 modifiée).
+- E-6 faute « chambres froids » ; E-9 accord « 1 mois détaillé ».
+Laissés (S3/S4, non bloquants) : restaurant, heures demandées deux fois (écran d'activité puis jours) ; contrat
+BT → MT depuis le récapitulatif, l'ancien montant reste affiché ; réponses de l'ancienne activité gardées après
+changement ; nombres non groupés (« 22000 DH ») ; aides de styles différents dans le facultatif ouvert ; lignes du
+facultatif sans chevron ; « usine » ne trouve que « Autre activité » sur un lien commerce.
+Non couvert par E : anglais, usine et boutique hors Chromium téléphone FR, 20 activités sur 23, clavier virtuel.

@@ -521,7 +521,8 @@ def _manquantes_pro(lead, libelles) -> dict:
     """CIQ412 — règles ``manquantes_pro`` (contrat CIQ400) : une section pro
     est MANQUANTE quand la tension, la puissance souscrite, le rythme, la
     surface ou l'identité restent inconnus. Jamais une section résidentielle."""
-    if lead.type_installation == Lead.TypeInstallation.INDUSTRIEL:
+    industriel = lead.type_installation == Lead.TypeInstallation.INDUSTRIEL
+    if industriel:
         activite_connue = not _vide(lead.secteur_industriel)
     else:
         activite_connue = not _vide(lead.categorie_commerciale)
@@ -539,13 +540,19 @@ def _manquantes_pro(lead, libelles) -> dict:
         # liste VIDE = « jamais fermé », une réponse ; None = jamais posée).
         'activite': (not activite_connue or not lead.jours_ouverture
                      or lead.heure_debut is None or lead.heure_fin is None
-                     or _vide(lead.regime_equipes)
+                     # L5 questionnaire (08/12/2026) — le régime d'équipes
+                     # n'est posé qu'à une usine : un commerce donne ses
+                     # heures, que le moteur lit seules (``_rythme_ci``).
+                     or (industriel and _vide(lead.regime_equipes))
                      or lead.fermeture_mois is None),
         'site': _site_inconnu(lead),
         'gps': not _gps_connu(lead),
         'photo_factures': not _photo_presente('photo_factures', libelles),
         'photo_poste': not _photo_presente('photo_poste', libelles),
-        'societe': (_vide(lead.societe) or _vide(lead.ice)
+        # L5 questionnaire (08/12/2026) — l'ICE est proposé dans l'écran
+        # facultatif (demandé à la signature, D-CIQ) : son absence ne rend
+        # plus la section manquante.
+        'societe': (_vide(lead.societe)
                     or _vide(lead.tva_recuperable)),
         'contact': (_vide(lead.email) or _encore_a_obtenir(lead, 'adresse')
                     or _vide(lead.ville)),

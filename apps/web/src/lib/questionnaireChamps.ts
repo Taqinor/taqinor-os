@@ -118,7 +118,7 @@ export const CAT_Q_LABELS: Record<string, L3> = {
   blanchisserie: L('Lavez-vous le linge sur place ?', 'Do you wash the linen on site?', 'هل تغسلون الأغطية في عين المكان؟'),
   reception_24h: L('La réception est-elle ouverte 24 heures sur 24 ?', 'Is the reception open 24 hours a day?', 'هل الاستقبال مفتوح 24 ساعة على 24؟'),
   chambres_froides: L('Combien de chambres froides avez-vous ?', 'How many cold rooms do you have?', 'كم عدد الغرف الباردة لديكم؟'),
-  'commerce.chambres_froides': L('Combien de meubles ou chambres froids avez-vous ?', 'How many refrigerated units or cold rooms do you have?', 'كم عدد واجهات أو غرف التبريد لديكم؟'),
+  'commerce.chambres_froides': L('Combien de meubles froids ou de chambres froides avez-vous ?', 'How many refrigerated units or cold rooms do you have?', 'كم عدد واجهات أو غرف التبريد لديكم؟'),
   horaires: L('Quels sont vos horaires de service ?', 'What are your service hours?', 'ما هي ساعات الخدمة لديكم؟'),
   cuisson: L('Cuisinez-vous à l’électricité ou au gaz ?', 'Do you cook with electricity or gas?', 'هل تطبخون بالكهرباء أم بالغاز؟'),
   ouvert_journee_ramadan: L('Pendant le Ramadan, êtes-vous ouverts en journée ?', 'During Ramadan, are you open during the day?', 'خلال رمضان، هل أنتم مفتوحون نهاراً؟'),
