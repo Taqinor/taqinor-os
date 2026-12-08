@@ -177,3 +177,23 @@ describe('questionnaire — CQSTW11 mots simples', () => {
     expect(lib).not.toContain('Les 12 dernières factures');
   });
 });
+
+// R0-8 — en arabe, la police arabe du site (Noto Sans Arabic, auto-hébergée, global.css) passe EN TÊTE
+// de la pile du questionnaire, pour les titres (`--font-display`), les cartes et les nombres
+// (`--font-sans`) : sans cela Archivo, sans glyphe arabe, prenait chaque espace et chaque « … »
+// du titre, mélangeant deux polices dans une même ligne arabe.
+describe('questionnaire — R0-8 police arabe en tête', () => {
+  const css = read('../src/components/questionnaire/QStyles.astro');
+  const regle = css.slice(css.indexOf(":root[lang='ar'] .q-app"));
+  it("la règle :root[lang='ar'] .q-app met Noto Sans Arabic avant Archivo et Hanken, pour les deux piles", () => {
+    expect(css).toContain(":root[lang='ar'] .q-app");
+    expect(regle).toMatch(/--font-sans:\s*'Noto Sans Arabic',\s*'Hanken Grotesk'/);
+    expect(regle).toMatch(/--font-display:\s*'Noto Sans Arabic',\s*'Archivo'/);
+  });
+  it('la police est celle que le site embarque déjà (aucun nouveau fichier ni service externe)', () => {
+    const global = read('../src/styles/global.css');
+    expect(global).toContain("font-family: 'Noto Sans Arabic';");
+    expect(global).toContain('/fonts/noto-sans-arabic-700.woff2');
+    expect(regle).not.toMatch(/https?:|@import|@font-face/);
+  });
+});
