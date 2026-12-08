@@ -274,7 +274,8 @@ function boot(init: QInit) {
       });
       stepsEl.classList.toggle('invisible', init.interne || currentIndex === 0 || fini);
     }
-    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang, precision);
+    // C-10 — l'écran facultatif du pro n'a pas de numéro : « Facultatif » (jamais « 14 sur 13 »).
+    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang, precision);
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
     majLibelleBouton();
     if (nextBtn) {

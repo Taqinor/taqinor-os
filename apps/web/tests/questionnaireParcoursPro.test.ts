@@ -41,6 +41,7 @@ import {
   tensionDuContrat,
 } from '../src/lib/questionnaireParcoursPro';
 import { OPTIONS_PRO, RECAP_PRO, TEXTES_PRO, recapPro } from '../src/lib/questionnaireTextesPro';
+import { COQUE } from '../src/lib/questionnaireTextes';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const contrat = JSON.parse(read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json')) as {
@@ -50,6 +51,8 @@ const leadPro = JSON.parse(read('../../../backend/django_core/apps/crm/contract_
   colonnes_pro: Array<{ nom: string; choix?: string[] }>;
 };
 const { sections, champs, prefill } = contrat.exemple_pro;
+const page = read('../src/scripts/questionnaire/page.ts');
+const accueil = read('../src/components/questionnaire/QAccueil.astro');
 const ecrans = ecransPro(sections, champs);
 const ids = ecrans.map((e) => e.id);
 const valeurs = (o: { valeur: string }[]) => o.map((x) => x.valeur).filter((v) => v !== '');
@@ -264,6 +267,32 @@ describe('parcours pro — conditions (écrans et questions dans un écran)', ()
     }
   });
 
+  it('C-10 : le compteur atteint son total à la dernière question, ne le dépasse jamais ; l’écran facultatif n’a pas de numéro', () => {
+    const cond = conditionsPro({ tension: 'bt', categorie: 'hotel', typeToiture: 'terrasse_beton' });
+    const questions = ecrans.map((e, k) => ({ e, k })).filter(({ e }) => e.genre === 'question' && ecranVisible(e, cond));
+    const comptes = questions.map(({ k }) => compteEtape(ecrans, k, cond));
+    for (const x of comptes) expect(x.n).toBeLessThanOrEqual(x.total);
+    const dernierPrincipal = questions.filter(({ e }) => !e.facultatif).at(-1)!;
+    expect(compteEtape(ecrans, dernierPrincipal.k, cond)).toEqual({ n: 13, total: 13 });
+    expect(questions.at(-1)?.e.facultatif).toBe('visite');
+    expect(page).toContain('e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang, precision)');
+  });
+
+  it('C-10 : la moyenne tension choisie AU CONTRAT ne retire pas l’écran du montant déjà passé (total stable)', () => {
+    const avant = compteEtape(ecrans, -1, conditionsPro({ tensionInitiale: '' })).total;
+    const apres = compteEtape(ecrans, -1, conditionsPro({ tension: 'mt', tensionInitiale: '' })).total;
+    expect(apres).toBe(avant);
+    // Connue en moyenne tension dès l'ouverture : le montant n'est jamais posé.
+    expect(ecrans.filter((e) => ecranVisible(e, conditionsPro({ tension: 'mt', tensionInitiale: 'mt' }))).map((e) => e.id)).not.toContain('facture_pro');
+    expect(conditionsProPrefill({ contrat_electricite: 'mt_general' }).has('facture:posee')).toBe(false);
+  });
+
+  it('C-1 : l’accueil pro annonce une durée en minutes (plus « 13 étapes »)', () => {
+    expect(COQUE.dureePro.fr).toBe('Environ 4 minutes');
+    expect(accueil).toContain('{COQUE.dureePro.fr}');
+    expect(accueil).not.toContain('étapes</span>');
+  });
+
   it('le « n sur N » suit les conditions', () => {
     const avant = compteEtape(ecrans, -1, conditionsPro({ categorie: 'cafe' })).total;
     const apres = compteEtape(ecrans, -1, conditionsPro({ categorie: 'hotel' })).total;
@@ -282,14 +311,23 @@ describe('parcours pro — reprise et « Passer »', () => {
 
   it('rien de répondu → l’accueil ; sinon le premier écran visible sans réponse', () => {
     expect(indexReprisePro(ecrans, {}, {}, c)).toBe(0);
-    const k = indexReprisePro(ecrans, { facture_hiver: 4500, releve_conso: { mois: [{ mois: '2026-11', kwh: 1 }] } }, {}, conditionsPro({ releveRempli: true, categorie: 'hotel' }));
+    const k = indexReprisePro(ecrans, { facture_hiver: 4500, releve_conso: { mois: [{ mois: '2026-11', kwh: 1 }] } }, { reseau: true }, conditionsPro({ releveRempli: true, categorie: 'hotel' }));
     expect(ecrans[k].id).toBe('contrat');
+  });
+
+  it('C-1 : première visite = l’accueil, même quand le conseiller a déjà tout pré-rempli (exemple du contrat, jeton `pro-vide`)', () => {
+    // Le pré-remplissage (ce que l'appel a appris) ne saute pas l'accueil ; seule une réponse
+    // donnée PAR CE LIEN (`repondu`) le fait.
+    expect(indexReprisePro(ecrans, prefill, {}, conditionsProPrefill(prefill))).toBe(0);
+    expect(indexReprisePro(ecrans, prefill, { reseau: true }, conditionsProPrefill(prefill))).toBeGreaterThan(0);
+    const vide = ecransPro(sections, servi(false));
+    expect(indexReprisePro(vide, {}, {}, conditionsProPrefill({}))).toBe(0);
   });
 
   it('une question de catégorie est répondue quand une clé de SON écran est connue', () => {
     const p = { releve_conso: { mois: [{ mois: '2026-11', kwh: 1 }] }, facture_hiver: 1, tension_raccordement: 'bt', contrat_electricite: 'bt_patente',
       raccordement: 'triphase', compteur_puissance_kva: 60, categorie_commerciale: 'hotel', reponses_categorie: { chambres: 20 } };
-    const k = indexReprisePro(ecrans, p, {}, conditionsPro({ categorie: 'hotel', releveRempli: true }));
+    const k = indexReprisePro(ecrans, p, { reseau: true, activite: true }, conditionsPro({ categorie: 'hotel', releveRempli: true }));
     expect(ecrans[k].id).toBe('cat.hotel.heures_piscine');
   });
 

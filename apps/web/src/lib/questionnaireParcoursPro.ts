@@ -134,7 +134,9 @@ export const COLONNES_VISITE = {
  * site, la position, la société ; puis l'écran facultatif ; l'e-mail au récapitulatif.
  */
 export const ECRANS_PRO: readonly DefEcranPro[] = [
-  { id: 'facture_pro', si: 'tension:pas_mt', parts: [{ section: RESEAU, champs: ['facture_hiver'] }, { section: 'photo_factures', champs: [] }] },
+  // `facture:posee` : pas en moyenne tension CONNUE à l'ouverture du lien (C-10 : un client qui choisit
+  // la moyenne tension au contrat ne voit pas l'écran déjà passé sortir du compte « n sur N »).
+  { id: 'facture_pro', si: 'facture:posee', parts: [{ section: RESEAU, champs: ['facture_hiver'] }, { section: 'photo_factures', champs: [] }] },
   // « Un seul mois suffit » ; les 12 mois derrière « J'ai mes factures de l'année ». La tension
   // voyage avec le relevé : les registres MT n'en sont gardés qu'en moyenne tension.
   { id: 'releve', parts: [{ section: RESEAU, champs: ['conso_mensuelle_kwh', 'releve_conso'], avec: ['tension_raccordement'] }] },
@@ -223,6 +225,9 @@ export interface ValeursPro {
   typeToiture?: string;
   /** Au moins un mois du relevé porte des kWh. */
   releveRempli?: boolean;
+  /** Tension connue à l'OUVERTURE du lien (avant toute réponse) : seule elle retire l'écran du
+   *  montant (C-10, total stable). Absente : la tension courante. */
+  tensionInitiale?: string;
 }
 
 /** Tension déduite d'un contrat d'électricité (la moyenne tension n'a qu'un Tarif Général). */
@@ -244,6 +249,7 @@ const vaut = (v: unknown, attendu: string | boolean): boolean =>
 export function conditionsPro(v: ValeursPro): Set<string> {
   const s = new Set<string>();
   s.add(v.tension === 'mt' ? 'tension:mt' : 'tension:pas_mt');
+  if ((v.tensionInitiale ?? v.tension) !== 'mt') s.add('facture:posee');
   if (v.contrat === 'bt_force_motrice') s.add('contrat:force_motrice');
   if (v.tension === 'mt' && v.releveRempli) s.add('releve:mt');
   if (v.groupe === 'oui') s.add('groupe:oui');
@@ -318,9 +324,9 @@ export function ecranReponduPro(
 }
 
 /**
- * Écran d'ouverture du lien pro : le premier écran de question VISIBLE encore sans réponse.
- * Rien de répondu → l'accueil ; tout répondu → le récapitulatif. L'écran facultatif n'arrête
- * pas la reprise.
+ * Écran d'ouverture du lien pro : l'accueil tant que le client n'a rien répondu par ce lien
+ * (C-1) ; sinon le premier écran de question VISIBLE encore sans réponse ; tout répondu → le
+ * récapitulatif. L'écran facultatif n'arrête pas la reprise.
  */
 export function indexReprisePro(
   ecrans: readonly EcranParcours[],
@@ -330,7 +336,9 @@ export function indexReprisePro(
 ): number {
   const questions = ecrans.map((e, k) => ({ e, k })).filter(({ e }) => e.genre === 'question' && ecranVisible(e, conditions));
   if (questions.length === 0) return 0;
-  if (!questions.some(({ e }) => ecranReponduPro(e, prefill, repondu))) return 0;
+  // C-1 — l'accueil à la première visite : ce que le conseiller sait déjà (pré-remplissage) ne
+  // saute pas l'accueil ; seule une réponse déjà donnée PAR CE LIEN (`repondu`) le fait.
+  if (!Object.values(repondu).some(Boolean)) return 0;
   const premier = questions.find(({ e }) => !e.facultatif && !ecranReponduPro(e, prefill, repondu));
   if (premier) return premier.k;
   const recap = ecrans.findIndex((e) => e.genre === 'recap');

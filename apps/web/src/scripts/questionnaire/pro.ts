@@ -84,8 +84,12 @@ function tensionDom(prefill: Record<string, unknown>): string | undefined {
   return tensionDuContrat(contrat) ?? carteOuConnue('tension_raccordement', prefill);
 }
 
+/** Tension connue à l'ouverture (le pré-remplissage bouge après chaque envoi) : lue une fois. */
+let tensionInitiale: string | null = null;
+
 /** Jetons de condition vrais EN CE MOMENT (le DOM d'abord, le lead pour ce que la page ne pose pas). */
 export function conditionsProDom(prefill: Record<string, unknown>): Set<string> {
+  if (tensionInitiale === null) tensionInitiale = tensionDuContrat(str(prefill.contrat_electricite)) ?? str(prefill.tension_raccordement); // '' = inconnue
   if (!document.querySelector('.q-pro')) return conditionsProPrefill(prefill);
   const categorie = carteOuConnue('categorie_commerciale', prefill);
   const lignes = document.querySelectorAll<HTMLInputElement>('.q-releve-row [data-r="kwh"]');
@@ -97,6 +101,7 @@ export function conditionsProDom(prefill: Record<string, unknown>): Set<string> 
     groupe: carteOuConnue('groupe_electrogene', prefill),
     typeSurface: carteOuConnue('type_surface', prefill),
     typeToiture: carteOuConnue('type_toiture', prefill),
+    tensionInitiale: tensionInitiale ?? '',
     releveRempli: lignes.length > 0
       ? Array.from(lignes).some((i) => lireMontant(i.value) != null)
       : relevePrefill(prefill).some((l) => str(l.kwh) !== ''),

@@ -163,7 +163,7 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
     const { TEXTES_PRO, RELEVE_ANNEE } = await import('../src/lib/questionnaireTextesPro');
     const rang = (id: string) => ECRANS_PRO.findIndex((e) => e.id === id);
     expect(rang('facture_pro')).toBe(0);
-    expect(ECRANS_PRO[0].si).toBe('tension:pas_mt');
+    expect(ECRANS_PRO[0].si).toBe('facture:posee'); // retiré si la moyenne tension est connue à l'ouverture (C-10)
     expect(rang('releve')).toBe(1);
     expect(rang('conso_un_mois')).toBe(-1);
     expect(TEXTES_PRO.releve.pourquoi.fr).toContain('Un seul mois suffit');
