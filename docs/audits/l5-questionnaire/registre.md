@@ -128,3 +128,15 @@ Restes S4 notés, non traités : total d'étapes qui se resserre en route (agric
 en arabe (deux séparateurs), libellés de lecteur d'écran (« forage » pour un puits), flèche retour depuis un écran
 ouvert du récapitulatif, interligne arabe / anglais du lien mort.
 Relais du site : 30 envois par minute et par adresse → porté à 60 (592a6165f1), comme le serveur.
+
+## Recette vrai serveur n° 3 — pro raccourci (08/12 nuit, code 592a6165f1) — `recette-pro2/`
+Vert, fiche lue champ par champ : hôtel basse tension (lead 2504 ; facture de 2 mois écrite à la moitié, pas d'écran
+pente sur terrasse béton, écran facultatif : ICE, groupe, panneaux existants écrits), usine moyenne tension (2507 ;
+relevé 3 mois, `tension_raccordement` = mt déduit du contrat, registres et cos φ écrits), commerce au plus court
+(2508 : 3 champs écrits, rien d'inventé), reprise du particulier avec décimales (« 1200,5 », renvoi identique —
+RA-3 prouvé). 0 réponse non 2xx, 0 erreur, compteur jamais au-dessus de son total, une note par section.
+Triage des écarts : fonction / RC / IF / siège / autre contact non servis à un lead pro = décision D-CIQ-11 (à
+l'acceptation), la page ne dessine que ce qui est servi — pas un défaut ; cos φ servi aux seuls industriels — voulu.
+Notés S4 : le montant en DH est encore proposé à une usine tant que sa tension n'est pas connue (elle peut passer) ;
+après un passage de basse à moyenne tension, l'ancien montant et la phase restent sur la fiche (le calcul ne lit pas
+le montant en moyenne tension). Non vu : notifications (table vide sur la pile), photos.
