@@ -8,8 +8,8 @@
  */
 import { type PropsParcours, carteToitPourPrefill, ecranSert as sert } from '../../lib/questionnaireParcours';
 import { CRENEAU_CHAUFFE_EAU_VALUES, RACCORDEMENT_VALUES } from '../../lib/questionnaire';
-import { L } from '../../lib/questionnaireChamps';
-import { TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
+import { type L3, L } from '../../lib/questionnaireChamps';
+import { type TexteEcran, TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
 import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
 import SaisieMontant from './SaisieMontant.astro';
@@ -26,6 +26,9 @@ interface Props extends PropsParcours {
 }
 const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, eteRadio, gpsTexte } = Astro.props;
 
+// Typographie française : l'espace avant « : ; ? ! » est insécable, pour qu'un signe ne commence jamais une ligne (T1A-11).
+const insecable = (l: L3): L3 => ({ ...l, fr: l.fr.replace(/ ([:;?!])/g, '\u00a0$1') });
+const typo = (t: TexteEcran): TexteEcran => ({ ...t, titre: insecable(t.titre), pourquoi: insecable(t.pourquoi) });
 const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
 // Les cartes parlent le vocabulaire du lead (monophase / triphase / inconnu) : le prefill s'y lit tel quel.
 const raccordementPrefill = (RACCORDEMENT_VALUES as readonly string[]).includes(prefillStr('raccordement')) ? [prefillStr('raccordement')] : [];
@@ -44,7 +47,7 @@ const KM = L('km', 'km', 'كم');
 ---
 {ecrans.map((e, i) => e.genre === 'accueil' ? null : (
   <section class="q-ecran hidden" data-ecran={i} data-ecran-id={e.id} aria-labelledby={`q-h-${e.id}`}>
-    <EnTeteQuestion texte={TEXTES[e.id]} id={`q-h-${e.id}`} />
+    <EnTeteQuestion texte={typo(TEXTES[e.id])} id={`q-h-${e.id}`} />
 
     {e.id === 'presence' && demande('occupation', 'occupation_jour') && (
       <Cartes champ="occupation_jour" section="occupation" options={OPTIONS.presence} choisies={un('occupation_jour')} titreId={`q-h-${e.id}`} />

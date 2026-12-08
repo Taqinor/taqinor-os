@@ -38,7 +38,7 @@ import {
   POMPE_ALIM_VALUES,
 } from '../src/lib/questionnaire';
 import { ALIM_LABELS, IRRIGATION_LABELS, SOURCE_EAU_LABELS } from '../src/lib/questionnaireChamps';
-import { ecranVisible } from '../src/lib/questionnaireParcours';
+import { ecranVisible, lireMontant } from '../src/lib/questionnaireParcours';
 import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
 import { OPTIONS_AGRICOLES } from '../src/lib/questionnaireTextesAgricole';
 
@@ -1134,5 +1134,94 @@ describe('R0-4 — écran de lien mort', () => {
     const src = lireSourceQuestionnaire();
     expect(src).toContain('<QErreurLien');
     expect(src).not.toMatch(/<a href=\{Astro\.url\.pathname\} class="q-bouton">Réessayer<\/a>/);
+  });
+});
+
+// ── Tour 1 (lane PARTICULIER + STYLES) — styles de la coque lus à la source ──
+const lireStylesQuestionnaire = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QStyles.astro', import.meta.url)), 'utf-8');
+describe('T1A-3 — un champ à nombre ne dépasse jamais la largeur de l\'écran', () => {
+  it('la colonne des écrans à nombre est `minmax(0, 1fr)` : le champ ne la pousse plus à 580 px', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.q-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+  it('le champ du montant n\'impose aucune largeur propre (width: 0 + flex-basis 0 : il prend la place qui reste)', () => {
+    expect(lireStylesQuestionnaire()).toMatch(/\.q-montant input \{ flex: 1 1 0; width: 0; min-width: 0;/);
+  });
+});
+
+describe('RA-3 — un nombre pré-rempli s\'affiche avec la virgule (FR, AR), le point (EN) ; l\'envoi ne change pas', () => {
+  const composant = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/SaisieMontant.astro', import.meta.url)), 'utf-8');
+  it('« 10,5 » et « 10.5 » partent au serveur comme le même nombre', () => {
+    expect(lireMontant('10,5')).toBe(10.5);
+    expect(lireMontant('10.5')).toBe(10.5);
+    expect(lireMontant('1200,50')).toBe(lireMontant('1200.50'));
+  });
+  it('le composant affiche la virgule d\'abord, garde le brut et suit la langue sans toucher une saisie du client', () => {
+    const src = composant();
+    expect(src).toContain("valeur.replace('.', ',')");
+    expect(src).toContain('data-brut=');
+    expect(src).toContain("attributeFilter: ['lang']");
+    expect(src).toContain('input.value !== input.dataset.affiche');
+    expect(src).toContain("document.documentElement.lang === 'en'");
+  });
+});
+
+describe('T1A-10 — écran court (paysage 844×390, clavier ouvert) : en-tête et pied compacts', () => {
+  const bloc = () => {
+    const css = lireStylesQuestionnaire();
+    const i = css.indexOf('@media (max-height: 500px) {');
+    expect(i).toBeGreaterThan(-1);
+    return css.slice(i, css.indexOf('\n  }\n', i));
+  };
+  it('le pied et l\'en-tête perdent leurs marges, la zone défilante les reprend', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-bar \{ padding: 4px 20px 0; \}/);
+    expect(b).toMatch(/\.q-pied \{ padding: 6px 20px calc\(8px \+ env\(safe-area-inset-bottom\)\); \}/);
+    expect(b).toMatch(/\.q-scroll \{ padding: 10px 20px 8px; \}/);
+  });
+  it('le bouton principal reste une cible ≥ 44 px et le champ du montant aussi', () => {
+    const b = bloc();
+    expect(b).toMatch(/\.q-cta \{ min-height: 48px; \}/);
+    expect(b).toMatch(/\.q-montant input \{ font-size: 32px; min-height: 44px; \}/);
+  });
+});
+
+describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort', () => {
+  const composant = (nom: string) => readFileSync(fileURLToPath(new URL(`../src/components/questionnaire/${nom}`, import.meta.url)), 'utf-8');
+  it('un champ à montant n\'a QU\'UN repère de focus : le trait du bas (ni cadre d\'or, ni boîte `.q-champ`)', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).not.toMatch(/\.q-montant:has\(input:focus-visible\) \{[^}]*outline/);
+    expect(css).toMatch(/\.q-montant:focus-within \{[^}]*box-shadow/);
+    expect(css).toContain('.q-champ input:not([data-montant])');
+  });
+  it('la position partagée ne montre plus de coordonnées brutes (ni le bandeau, ni la note « déjà enregistrée »)', () => {
+    const gps = composant('ChampGps.astro');
+    expect(gps).toContain('Position partagée ✓');
+    expect(gps).toContain('Position shared ✓');
+    expect(gps).toContain('تمت مشاركة الموقع ✓');
+    expect(gps).not.toMatch(/Position déjà enregistrée \(/);
+    expect(gps).not.toContain("${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}");
+  });
+  it('un « : ; ? ! » ne commence jamais une ligne en français (espace insécable) sur les écrans du particulier', () => {
+    const src = composant('ParcoursResidentiel.astro');
+    expect(src).toContain("replace(/ ([:;?!])/g, '\\u00a0$1')");
+    expect(src).toContain('<EnTeteQuestion texte={typo(TEXTES[e.id])}');
+  });
+  it('lien mort : la ligne arabe a la police arabe du site et l\'espace avant WhatsApp', () => {
+    expect(lireStylesQuestionnaire()).toContain(".q-petit[lang='ar'] { font-family: 'Noto Sans Arabic'");
+    expect(composant('QErreurLien.astro')).toContain("e.autres && 'mt-6'");
+  });
+});
+
+describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
+  it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-montant input::placeholder \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
+  });
+  it('« Je ne sais pas » coché : le champ est grisé et son exemple disparaît', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant \{ opacity: 0\.4/);
+    expect(css).toMatch(/\.q-photo-cartes:has\(\.q-nsp\[aria-pressed='true'\]\) \.q-montant input::placeholder \{ color: transparent/);
   });
 });

@@ -11,9 +11,9 @@ const { gpsDejaConnu, prefillStr, texte, carte = false, libelleCarte } = Astro.p
 ---
 {gpsDejaConnu ? (
   <p class="q-note-ok" data-i18n
-    data-en={`Position already recorded (${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}). Share it again only to correct it.`}
-    data-ar={`تم تسجيل موقعكم بالفعل (${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}). أعيدوا مشاركته فقط لتصحيحه.`}>
-    Position déjà enregistrée ({prefillStr('gps_lat')}, {prefillStr('gps_lng')}). Repartagez-la seulement pour la corriger.
+    data-en="Position already recorded ✓. Share it again only to correct it."
+    data-ar="تم تسجيل موقعكم بالفعل ✓. أعيدوا مشاركته فقط لتصحيحه.">
+    Position déjà enregistrée ✓. Repartagez-la seulement pour la corriger.
   </p>
 ) : !carte && (
   <p class="q-why" data-i18n data-en={texte.en} data-ar={texte.ar}>{texte.fr}</p>
@@ -37,3 +37,14 @@ const { gpsDejaConnu, prefillStr, texte, carte = false, libelleCarte } = Astro.p
 <p id="q-gps-error" class="q-why hidden" aria-live="polite"></p>
 <input type="hidden" id="q-gps-lat" value={prefillStr('gps_lat')} />
 <input type="hidden" id="q-gps-lng" value={prefillStr('gps_lng')} />
+<script>
+  // Le client n'a pas à lire des coordonnées (T1A-11) : la page écrit « Position enregistrée — 33.57, -7.58 »
+  // dans ce bandeau ; on le remplace aussitôt par « Position partagée ✓ » dans la langue du moment.
+  const bandeau = document.getElementById('q-gps-preview');
+  if (bandeau) {
+    const MESSAGE: Record<string, string> = { fr: 'Position partagée ✓', en: 'Position shared ✓', ar: 'تمت مشاركة الموقع ✓' };
+    new MutationObserver(() => {
+      if (/\d+\.\d+/.test(bandeau.textContent ?? '')) bandeau.textContent = MESSAGE[document.documentElement.lang] ?? MESSAGE.fr;
+    }).observe(bandeau, { childList: true, characterData: true, subtree: true });
+  }
+</script>
