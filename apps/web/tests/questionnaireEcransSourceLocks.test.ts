@@ -308,3 +308,17 @@ describe('questionnaire — T1A-2 « Aucun de ceux-là » au récapitulatif', ()
     expect(src).toContain('morceaux.push(COQUE.recapAucun[currentLang])');
   });
 });
+
+// T1A-7 / T1B-9 — « Continuer » sans réponse avançait sans un mot : le bouton le dit, sans bloquer.
+describe('questionnaire — T1A-7 « Passer cette question » sur un écran sans réponse', () => {
+  it('libellé FR/EN/AR ; recalculé à la frappe ; aucun blocage (le bouton reste actif)', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.passerQuestion).toEqual({ fr: 'Passer cette question', en: 'Skip this question', ar: 'تخطي هذا السؤال' });
+    expect(src).toContain('question && !ecranARepondu(currentIndex)');
+    expect(src).toContain('? COQUE.passerQuestion[currentLang]');
+    expect(src).toContain('majLibelleBouton(); // « Passer cette question » ↔ « Continuer » pendant la frappe (T1A-7)');
+    // Une réponse = saisie, carte, « Je ne sais pas », choix multiple répondu, segment de récap, photo, position.
+    expect(src).toContain('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir), .q-cartes[data-mode="multiple"][data-repondu="oui"], .q-seg[data-recap] [aria-pressed="true"]');
+    expect(src).toContain('(photoDataUrls[p.section]?.length ?? 0) > 0 || repondu[p.section] === true');
+  });
+});

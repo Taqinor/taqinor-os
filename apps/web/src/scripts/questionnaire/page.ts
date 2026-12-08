@@ -247,10 +247,7 @@ function boot(init: QInit) {
     }
     if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang);
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
-    if (nextLabelEl && e) {
-      const versRecap = vusAuRecap !== null && e.genre === 'question' && ecrans[destination()]?.genre === 'recap';
-      nextLabelEl.textContent = versRecap ? COQUE.revenirRecap[currentLang] : libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, c) === -1, currentLang);
-    }
+    majLibelleBouton();
     if (nextBtn) {
       const courant = elsDe(currentIndex);
       nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex || courant.some((el) => choixUniqueManquant(el));
@@ -260,6 +257,36 @@ function boot(init: QInit) {
     $('q-facture-ete-wrap')?.classList.toggle('hidden', ete !== 'plus' && ete !== 'moins');
     pro?.maj();
     if (surRecap) renderRecap();
+  }
+
+  /** Bouton principal : « Revenir au récapitulatif » (T1A-1), « Passer cette question » sur un
+   *  écran encore sans réponse (T1A-7 — jamais bloquant), sinon Continuer / Terminer / Envoyer. */
+  function majLibelleBouton() {
+    const e = ecrans[currentIndex];
+    if (!nextLabelEl || !e) return;
+    const question = e.genre === 'question';
+    const versRecap = vusAuRecap !== null && question && ecrans[destination()]?.genre === 'recap';
+    nextLabelEl.textContent = versRecap
+      ? COQUE.revenirRecap[currentLang]
+      : question && !ecranARepondu(currentIndex)
+        ? COQUE.passerQuestion[currentLang]
+        : libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, coches()) === -1, currentLang);
+  }
+
+  /** Un élément replié DANS l'écran (montant d'été sans « plus cher », bloc ville fermé) ne compte pas. */
+  const replie = (n: Element, el: Element): boolean => {
+    const cache = n.closest('.hidden');
+    return !!cache && cache !== el && el.contains(cache);
+  };
+
+  /** L'écran `k` porte-t-il une réponse EN CE MOMENT (saisie, carte, « Je ne sais pas », photo, position) ? */
+  function ecranARepondu(k: number): boolean {
+    // Photo : en file pour cet écran, ou déjà gardée par le serveur.
+    const photo = (ecrans[k]?.parts ?? []).some((p) => isPhotoSection(p.section) && ((photoDataUrls[p.section]?.length ?? 0) > 0 || repondu[p.section] === true));
+    return photo || elsDe(k).some((el) =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]')).some((inp) => inp.value.trim() !== '' && !replie(inp, el))
+      || Array.from(el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir), .q-cartes[data-mode="multiple"][data-repondu="oui"], .q-seg[data-recap] [aria-pressed="true"]')).some((n) => !replie(n, el))
+      || (!!el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat') !== ''));
   }
 
   function renderStep(focus = false) {
@@ -287,13 +314,11 @@ function boot(init: QInit) {
       el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
       // T1A-2 — choix multiple répondu sans aucune case (« Aucun de ceux-là ») : « Aucun », pas « Pas encore répondu ».
       el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]').forEach((g) => {
-        const cache = g.closest('.hidden');
-        if ((!cache || cache === el || !el.contains(cache)) && !g.querySelector('.q-carte[aria-pressed="true"]')) morceaux.push(COQUE.recapAucun[currentLang]);
+        if (!replie(g, el) && !g.querySelector('.q-carte[aria-pressed="true"]')) morceaux.push(COQUE.recapAucun[currentLang]);
       });
       el.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]').forEach((inp) => {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
-        const cache = inp.closest('.hidden');
-        if (!inp.value || (cache && cache !== el && el.contains(cache))) return;
+        if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
@@ -349,7 +374,10 @@ function boot(init: QInit) {
     for (const p of ecrans[Number(fs.dataset.ecran)]?.parts ?? []) touched.add(p.section);
   };
   ecranEls.forEach((fs) => {
-    fs.addEventListener('input', (ev) => ev.target instanceof Element && toucher(ev.target));
+    fs.addEventListener('input', (ev) => {
+      if (ev.target instanceof Element) toucher(ev.target);
+      majLibelleBouton(); // « Passer cette question » ↔ « Continuer » pendant la frappe (T1A-7)
+    });
     fs.addEventListener('change', (ev) => ev.target instanceof Element && toucher(ev.target));
   });
 
@@ -417,6 +445,7 @@ function boot(init: QInit) {
         $('q-gps-btn')?.setAttribute('aria-pressed', 'true');
         touched.add('gps');
         majAdresse();
+        majLibelleBouton();
         const result = await postSection('gps', champsDeLaPart('gps'));
         if (result.envoye && !result.manquantes) {
           repondu.gps = true;

@@ -39,6 +39,7 @@ export const COQUE = {
   recapModifier: L('Modifier', 'Edit', 'تعديل'),
   recapAucun: L('Aucun', 'None', 'لا شيء'),
   revenirRecap: L('Revenir au récapitulatif', 'Back to the summary', 'العودة إلى الملخص'),
+  passerQuestion: L('Passer cette question', 'Skip this question', 'تخطي هذا السؤال'),
   photoChoisie: L('Photo ajoutée', 'Photo added', 'تمت إضافة الصورة'),
 };
 
