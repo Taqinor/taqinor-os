@@ -1136,3 +1136,16 @@ describe('R0-4 — écran de lien mort', () => {
     expect(src).not.toMatch(/<a href=\{Astro\.url\.pathname\} class="q-bouton">Réessayer<\/a>/);
   });
 });
+
+// ── Tour 1 (lane PARTICULIER + STYLES) — styles de la coque lus à la source ──
+const lireStylesQuestionnaire = () => readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QStyles.astro', import.meta.url)), 'utf-8');
+describe('T1A-3 — un champ à nombre ne dépasse jamais la largeur de l\'écran', () => {
+  it('la colonne des écrans à nombre est `minmax(0, 1fr)` : le champ ne la pousse plus à 580 px', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).toMatch(/\.q-photo-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.q-cartes \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+  it('le champ du montant n\'impose aucune largeur propre (width: 0 + flex-basis 0 : il prend la place qui reste)', () => {
+    expect(lireStylesQuestionnaire()).toMatch(/\.q-montant input \{ flex: 1 1 0; width: 0; min-width: 0;/);
+  });
+});
