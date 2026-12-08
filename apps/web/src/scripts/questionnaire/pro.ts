@@ -11,9 +11,11 @@
 import { REPONSES_CATEGORIE_HEURES, REPONSES_CATEGORIE_QUESTIONS, type QuestionnaireLang } from '../../lib/questionnaire';
 import { lireMontant } from '../../lib/questionnaireParcours';
 import {
-  clesEcranCategorie, conditionsPro, conditionsProPrefill, ecartRegistres, relevePrefill, reponsesCategoriePrefill, lireIdCategorie, siQuestion, tensionDuContrat,
+  HEURES_PROPRES_CATEGORIE, clesEcranCategorie, conditionsPro, conditionsProPrefill, ecartRegistres, relevePrefill, reponsesCategoriePrefill, lireIdCategorie, siQuestion,
+  tensionDuContrat,
 } from '../../lib/questionnaireParcoursPro';
 import { CHERCHER_ACTIVITE, ECART_REGISTRES, REGISTRES_RESUME, RELEVE_RESUME, SANS_CONSO, UNITES } from '../../lib/questionnaireTextesPro';
+import { COQUE, UNITE_DH } from '../../lib/questionnaireTextes';
 import { choixCarte, choixMultiples } from './controles';
 
 const $ = (id: string) => document.getElementById(id) as HTMLInputElement | null;
@@ -114,6 +116,15 @@ export function lirePro(prefill: Record<string, unknown>) {
   const fermeture = choixCarte('fermeture');
   const conditions = conditionsProDom(prefill);
   const categorie = carteOuConnue('categorie_commerciale', prefill) ?? '';
+  const clePlage = HEURES_PROPRES_CATEGORIE[categorie];
+  /** La plage de l'activité, complète (« de » ET « à »), quand l'écran des horaires ne pose pas les heures. */
+  const plageActivite = (): [number, number] | undefined => {
+    if (!clePlage || conditions.has('heures:horaires')) return undefined;
+    const de = nombre(`q-rc-${categorie}-${clePlage}-de`);
+    const a = nombre(`q-rc-${categorie}-${clePlage}-a`);
+    return de !== undefined && a !== undefined ? [de, a] : undefined;
+  };
+  const heureDeLActivite = (i: 0 | 1): number | undefined => plageActivite()?.[i];
   return {
     carte: (champ: string) => carteOuConnue(champ, prefill),
     texte,
@@ -138,6 +149,10 @@ export function lirePro(prefill: Record<string, unknown>) {
       for (const cle of Object.keys(tout)) if (!ouvertes.has(cle)) delete tout[cle];
       return tout;
     },
+    /** Heures d'ouverture : celles de l'écran des horaires, ou — quand l'activité a déjà posé SES
+     *  heures d'ouverture (restaurant) et que l'écran ne les redemande pas — la plage de l'activité. */
+    heureDebut: () => heureDeLActivite(0) ?? nombre('q-heure-debut'),
+    heureFin: () => heureDeLActivite(1) ?? nombre('q-heure-fin'),
     jours: () => choixMultiples('jours_ouverture')?.map(Number),
     fermetureMois: () => (fermeture === 'oui' ? choixMultiples('fermeture_mois')?.map(Number) ?? [] : undefined),
     fermetureAucune: () => fermeture === 'non',
@@ -256,13 +271,21 @@ export function brancherPro(o: OptionsPro): {
       }
       // Cos φ : la valeur seule (le libellé dit déjà « Cos φ »).
       if (id === 'cos_phi') return $('q-cos-phi')?.value.trim() || undefined;
-      if (id !== 'releve') return undefined;
+      // Écran de la consommation (une ligne) : sans relevé, la page résume montant, période, kWh, photo.
+      if (id !== 'conso') return undefined;
       const lignes = releveDom(o.prefill()) ?? [];
       if (lignes.length === 0) return undefined;
       const mois = RESUME_MOIS[l](lignes.length);
       const total = lignes.reduce((t, x) => t + Number(x.kwh), 0);
       const sur = lignes.length === 12 ? RELEVE_RESUME.annee : RELEVE_RESUME.total;
-      return `${mois} · ${lisible(total, l)} ${UNITES.kwh[l] ?? UNITES.kwh.fr} ${sur[l] ?? sur.fr}`;
+      const annee = `${mois} · ${lisible(total, l)} ${UNITES.kwh[l] ?? UNITES.kwh.fr} ${sur[l] ?? sur.fr}`;
+      // Le montant tapé reste dit devant le relevé (« 22 000 DH (1 mois) · 12 mois · … ») : la durée de
+      // la facture entre parenthèses, pour ne pas se lire à côté du nombre de mois du relevé.
+      const dh = lireMontant($('q-facture-reseau')?.value ?? '');
+      if (dh == null) return annee;
+      const deux = document.querySelector<HTMLElement>('.q-seg[data-seg="periode"] [aria-pressed="true"]')?.dataset.valeur === '2';
+      const periode = (deux ? COQUE.deuxMois : COQUE.unMois)[l];
+      return `${lisible(dh, l)} ${UNITE_DH[l] ?? UNITE_DH.fr} (${periode}) · ${annee}`;
     },
     /** C-8 — ni montant, ni kWh, ni relevé, ni photo de facture : la phrase à montrer au récapitulatif. */
     alerteConso(l, photoGardee) {
