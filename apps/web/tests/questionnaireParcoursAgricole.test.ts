@@ -235,6 +235,22 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     // Rivière mais pompe électrique gardée : la plaque et le compteur gardent l'écran.
     expect(visibles('electrique', 'existante', 'riviere')).toContain('agri_photos');
   });
+  it('RA-4 / T1B-12 — « Je ne sais pas » sur la surface ; « 1 m³ = 1 000 litres » sur les deux écrans de débit', () => {
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    expect(astro).toContain('<CarteNeSaisPas pour="q-surface-irriguee" />');
+    for (const id of ['agri_debit_forage', 'agri_debit_pompe', 'agri_besoin']) {
+      const t = TEXTES_AGRICOLES[id].pourquoi;
+      expect(t.fr, id).toContain('1 m³ = 1 000 litres');
+      expect(t.en, id).toContain('1 m³ = 1,000 litres');
+      expect(t.ar, id).toContain('1000 لتر');
+    }
+    // La variante « puits » du débit garde l'équivalence dans les trois langues.
+    const puits = (JSON.parse(varianteEntete('agri_debit_forage')!) as { v: Record<string, Record<string, string[]>> }).v.puits['.q-why'];
+    expect(puits[0]).toContain('1 m³ = 1 000 litres');
+    expect(puits[1]).toContain('1 m³ = 1,000 litres');
+    expect(puits[2]).toContain('1000 لتر');
+    expect(TEXTES_AGRICOLES.agri_debit_pompe.pourquoi.fr).toContain('Je ne sais pas');
+  });
   it('T1B-11 — la question de hauteur ne parle de « la pompe » que si le client garde la sienne', () => {
     const base = TEXTES_AGRICOLES.agri_hmt;
     for (const t of [base.titre.fr, base.titre.en, base.titre.ar]) expect(t).toBeTruthy();

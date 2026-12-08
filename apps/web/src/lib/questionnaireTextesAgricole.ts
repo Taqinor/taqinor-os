@@ -23,6 +23,10 @@ const S = {
 };
 const NSP_SIMPLE = L("Si vous ne savez pas, touchez « Je ne sais pas » : on le mesurera.", "If you don't know, tap “I don't know”: we will measure it.", 'إن لم تعرفوا، المسوا «لا أعرف»: سنقيسه نحن.');
 
+// RA-4 / T1B-12 — l'équivalence que l'agriculteur a en tête (il pense en litres) sur les deux écrans de débit.
+const EQUIV_M3 = L('1 m³ = 1 000 litres.', '1 m³ = 1,000 litres.', '1 م³ = 1000 لتر.');
+const avec = (t: L3, e: L3): L3 => L(`${t.fr} ${e.fr}`, `${t.en} ${e.en}`, `${t.ar} ${e.ar}`);
+
 /** Titre, surtitre et « à quoi ça sert » de chaque écran du parcours agricole. */
 export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
   agri_culture: T(S.culture,
@@ -77,10 +81,10 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L("Du sol jusqu'au fond du forage.", 'From the ground to the bottom of the borehole.', 'من سطح الأرض إلى قاع البئر.')),
   agri_debit_forage: T(S.forage,
     L("Combien d'eau votre forage peut-il donner par heure ?", 'How much water can your borehole give per hour?', 'كم من الماء يمكن أن يعطي بئركم في الساعة؟'),
-    L("D'après un essai de pompage ou votre foreur : on ne pompe jamais plus que le forage ne donne.", 'From a pumping test or your driller: we never pump more than the borehole gives.', 'حسب تجربة ضخ أو حسب الحفار: لا نضخ أبداً أكثر مما يعطيه البئر.')),
+    avec(L("D'après un essai de pompage ou votre foreur : on ne pompe jamais plus que le forage ne donne.", 'From a pumping test or your driller: we never pump more than the borehole gives.', 'حسب تجربة ضخ أو حسب الحفار: لا نضخ أبداً أكثر مما يعطيه البئر.'), EQUIV_M3)),
   agri_debit_pompe: T(L('Votre pompe', 'Your pump', 'مضختكم'),
     L("Combien d'eau votre pompe actuelle sort-elle par heure ?", 'How much water does your current pump deliver per hour?', 'كم من الماء تعطي مضختكم الحالية في الساعة؟'),
-    NSP_SIMPLE),
+    avec(L('En mètres cubes par heure.', 'In cubic metres per hour.', 'بالمتر المكعب في الساعة.'), avec(EQUIV_M3, NSP_SIMPLE))),
   // T1B-11 — texte de base SANS « la pompe » (aucune pompe, ou une pompe neuve) ; « la pompe » seulement quand le client
   // garde la sienne (variante `existante`, voir VARIANTES_ENTETE).
   agri_hmt: T(S.forage,
@@ -118,7 +122,7 @@ const VARIANTES_ENTETE: Record<string, { colonne: string; cas: Record<string, Pa
   agri_debit_forage: { colonne: 'source_eau', cas: { puits: {
     surtitre: L('Votre puits', 'Your well', S.forage.ar),
     titre: L("Combien d'eau votre puits peut-il donner par heure ?", 'How much water can your well give per hour?', TEXTES_AGRICOLES.agri_debit_forage.titre.ar),
-    pourquoi: L("D'après un essai de pompage ou celui qui l'a creusé : on ne pompe jamais plus que le puits ne donne.", 'From a pumping test or whoever dug it: we never pump more than the well gives.', TEXTES_AGRICOLES.agri_debit_forage.pourquoi.ar),
+    pourquoi: L(`D'après un essai de pompage ou celui qui l'a creusé : on ne pompe jamais plus que le puits ne donne. ${EQUIV_M3.fr}`, `From a pumping test or whoever dug it: we never pump more than the well gives. ${EQUIV_M3.en}`, TEXTES_AGRICOLES.agri_debit_forage.pourquoi.ar),
   } } },
   agri_hmt: { colonne: 'mode_pompe', cas: { existante: {
     titre: L("Sur quelle hauteur totale la pompe monte-t-elle l'eau ?", 'How high in total does the pump lift the water?', 'على أي ارتفاع كلي ترفع المضخة الماء؟'),

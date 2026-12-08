@@ -68,6 +68,8 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
           <>
             <p class="q-lab" data-i18n data-en={LIB.surface.en} data-ar={LIB.surface.ar}>{LIB.surface.fr}</p>
             <SaisieMontant id="q-surface-irriguee" libelle={LIB.surface} unite={LIB.ha} valeur={numero('surface_irriguee_ha')} exemple="5" petit />
+            {/* RA-4 : la surface se laisse vide en toute connaissance (jamais un 0 envoyé). */}
+            <CarteNeSaisPas pour="q-surface-irriguee" />
           </>
         )}
       </>
