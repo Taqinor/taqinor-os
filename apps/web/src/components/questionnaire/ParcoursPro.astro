@@ -12,7 +12,7 @@ import { REPONSES_CATEGORIE_HEURES, REPONSES_CATEGORIE_QUESTIONS } from '../../l
 import { type L3, CATEGORIE_LABELS, CAT_OPTION_LABELS, HEURES_ACTIVITE_LABELS, catLabel } from '../../lib/questionnaireChamps';
 import type { OptionCarte, TexteEcran } from '../../lib/questionnaireTextes';
 import { COQUE, TEXTES, UNITE_DH } from '../../lib/questionnaireTextes';
-import { clesEcranCategorie, ecranMultiPro, lireIdCategorie, relevePrefill, reponsesCategoriePrefill, siQuestion } from '../../lib/questionnaireParcoursPro';
+import { clesEcranCategorie, ecranMultiPro, lireIdCategorie, montantPose, relevePrefill, reponsesCategoriePrefill, siQuestion } from '../../lib/questionnaireParcoursPro';
 import {
   AUCUNE_ACTIVITE, CATEGORIES, CHAMPS_PRO, CHERCHER_ACTIVITE, DE_A, FERMETURE_ETE, GPS_SITE, JOURS, KVA_PHOTO, MOIS_COURTS,
   OPTIONS_PRO, PHOTO_CARTES_PRO, PICTO_CAT_OPTION, POURQUOI_CATEGORIE, QUESTIONS_PRO, RELEVE_ANNEE, RELEVE_ANNEE_AIDE,
@@ -54,6 +54,8 @@ const plage = (cle: string, i: number): string => {
 const villeOuverte = prefillStr('ville') !== '' || prefillStr('adresse') !== '';
 const nsp = (o: { valeur: string }) => o.valeur === '';
 const releveAnneeOuvert = releve.some((l) => l.kwh !== undefined && l.kwh !== null && l.kwh !== '');
+/** Moyenne tension connue à l'ouverture du lien : pas de montant en DH, les kWh en premier. */
+const montantDepart = montantPose(prefill);
 
 const genreCategorie = (cat: string, cle: string) =>
   (REPONSES_CATEGORIE_HEURES[cat] ?? []).find((x) => x.key === cle)?.type ?? (REPONSES_CATEGORIE_QUESTIONS[cat] ?? []).find((x) => x.key === cle)?.type;
@@ -90,7 +92,8 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
 {ecrans.map((e, i) => {
   if (e.genre === 'accueil') return null;
   const c = lireIdCategorie(e.id);
-  const texte = c ? texteCategorie(c.cat, c.cle) : TEXTES_PRO[e.id] ?? TEXTES[e.id];
+  const montant = e.id === 'conso' && montantDepart && sert(e, 'reseau', 'facture_hiver');
+  const texte = c ? texteCategorie(c.cat, c.cle) : e.id === 'conso' && !montant ? TEXTES_PRO.conso_mt : TEXTES_PRO[e.id] ?? TEXTES[e.id];
   const h = `q-h-${e.id.replaceAll('.', '-')}`;
   const multi = e.genre === 'question' && ecranMultiPro(e.id);
   const clesCat = c ? clesEcranCategorie(c.cat, c.cle).filter((k) => !(c.cat === 'ecole' && k === 'fermeture_au')) : [];
@@ -98,37 +101,48 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
   <section class="q-ecran q-pro hidden" data-ecran={i} data-ecran-id={e.id} data-si={e.si} data-multi={multi ? 'oui' : undefined} aria-labelledby={h}>
     {texte && <EnTeteQuestion texte={texte} id={h} />}
 
-    {/* ── 1. Le montant de la dernière facture (comme le particulier), photo en second ── */}
-    {e.id === 'facture_pro' && (
-      <>
-        {sert(e, 'reseau', 'facture_hiver') && (
+    {/* ── 1. Votre consommation (raccourci du 08/12 soir) : le montant et « 1 mois / 2 mois » comme le
+         particulier, la photo de la facture, dessous les kWh d'un mois « si vous l'avez », l'année
+         derrière « J'ai mes factures de l'année ». Moyenne tension connue : pas de montant, les kWh
+         en premier (en grand, avec « Je ne sais pas »). UNE ligne au récapitulatif : montant, kWh et
+         relevé disent la même chose (la consommation), un seul suffit — jamais « Pas encore répondu »
+         sous un montant donné. ── */}
+    {e.id === 'conso' && (
+      <div class="q-pro-q" data-recap-ligne="conso">
+        {montant && (
           <>
-            <SaisieMontant id="q-facture-reseau" libelle={TEXTES_PRO.facture_pro.titre} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="4500" />
+            <SaisieMontant id="q-facture-reseau" libelle={TEXTES_PRO.conso.titre} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="4500" />
             <Segmente champ="periode" id="q-periode-lab" libelle={COQUE.couvre} choisie="1"
               options={[{ valeur: '1', l: COQUE.unMois }, { valeur: '2', l: COQUE.deuxMois }]} />
+            {sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
           </>
         )}
-        {sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
-      </>
-    )}
-
-    {/* ── 2. Les kWh : un mois suffit ; l'année derrière « J'ai mes factures de l'année » ── */}
-    {e.id === 'releve' && (
-      <>
-        {sert(e, 'reseau', 'conso_mensuelle_kwh') && (
-          <div class="q-photo-cartes">
-            <SaisieMontant id="q-conso-kwh-reseau" libelle={TEXTES_PRO.releve.titre} unite={UNITES.kwh} valeur={prefillStr('conso_mensuelle_kwh')} exemple="3200" />
-            <CarteNeSaisPas pour="q-conso-kwh-reseau" />
-          </div>
+        {(sert(e, 'reseau', 'conso_mensuelle_kwh') || sert(e, 'reseau', 'releve_conso')) && (
+          <>
+            {sert(e, 'reseau', 'conso_mensuelle_kwh') && (montant ? (
+              <>
+                <p class="q-lab" id={lab(h, 'kwh')} data-i18n data-en={QUESTIONS_PRO.kwh_ou.titre.en} data-ar={QUESTIONS_PRO.kwh_ou.titre.ar}>{QUESTIONS_PRO.kwh_ou.titre.fr}</p>
+                <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.kwh_ou.aide?.en} data-ar={QUESTIONS_PRO.kwh_ou.aide?.ar}>{QUESTIONS_PRO.kwh_ou.aide?.fr}</p>
+                <SaisieMontant id="q-conso-kwh-reseau" libelle={QUESTIONS_PRO.kwh_ou.titre} unite={UNITES.kwh} valeur={prefillStr('conso_mensuelle_kwh')} exemple="3200" petit />
+              </>
+            ) : (
+              <div class="q-photo-cartes">
+                <SaisieMontant id="q-conso-kwh-reseau" libelle={TEXTES_PRO.conso_mt.titre} unite={UNITES.kwh} valeur={prefillStr('conso_mensuelle_kwh')} exemple="3200" />
+                <CarteNeSaisPas pour="q-conso-kwh-reseau" />
+              </div>
+            ))}
+            {sert(e, 'reseau', 'releve_conso') && (
+              <details class="q-details q-pro-annee" open={releveAnneeOuvert || !sert(e, 'reseau', 'conso_mensuelle_kwh')}>
+                <summary class="q-lien" data-i18n data-en={RELEVE_ANNEE.en} data-ar={RELEVE_ANNEE.ar}>{RELEVE_ANNEE.fr}</summary>
+                <p class="q-petit" data-i18n data-en={RELEVE_ANNEE_AIDE.en} data-ar={RELEVE_ANNEE_AIDE.ar}>{RELEVE_ANNEE_AIDE.fr}</p>
+                <ProReleve mode="kwh" connus={releve} />
+              </details>
+            )}
+          </>
         )}
-        {sert(e, 'reseau', 'releve_conso') && (
-          <details class="q-details q-pro-annee" open={releveAnneeOuvert || !sert(e, 'reseau', 'conso_mensuelle_kwh')}>
-            <summary class="q-lien" data-i18n data-en={RELEVE_ANNEE.en} data-ar={RELEVE_ANNEE.ar}>{RELEVE_ANNEE.fr}</summary>
-            <p class="q-petit" data-i18n data-en={RELEVE_ANNEE_AIDE.en} data-ar={RELEVE_ANNEE_AIDE.ar}>{RELEVE_ANNEE_AIDE.fr}</p>
-            <ProReleve mode="kwh" connus={releve} />
-          </details>
-        )}
-      </>
+        {/* Sans montant (moyenne tension) : la photo de la facture sous les kWh. */}
+        {!montant && sert(e, 'photo_factures') && <div><ChampPhoto id="photo_factures" texte={PHOTO_CARTES_PRO.photo_factures.sous} forme="lien" /></div>}
+      </div>
     )}
 
     {/* ── 3. Le contrat, groupé par tension : la tension en est déduite ; l'option sous la force motrice ── */}
@@ -229,13 +243,35 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
       );
     })}
 
-    {/* ── 7. Questions d'usine : une usine seulement (lead industriel, ou « Autre activité ») ── */}
-    {e.id === 'secteur' && <ProChamp id="q-secteur" libelle={CHAMPS_PRO.secteur_industriel} valeur={prefillStr('secteur_industriel')} exemple="Conserverie de poisson" />}
-    {e.id === 'export_ue' && <Cartes champ="export_ue_declare" section="activite" options={OPTIONS_PRO.export_ue} choisies={parmi('export_ue_declare', OPTIONS_PRO.export_ue)} titreId={h} />}
-    {e.id === 'equipes' && <Cartes champ="regime_equipes" section="activite" options={OPTIONS_PRO.equipes} choisies={parmi('regime_equipes', OPTIONS_PRO.equipes)} titreId={h} />}
+    {/* ── 7. Votre usine (lead industriel, ou « Autre activité ») : production, export, équipes sur un écran ── */}
+    {e.id === 'usine' && (
+      <>
+        {sert(e, 'activite', 'secteur_industriel') && (
+          <div class="q-pro-q" data-recap-ligne="secteur">
+            <p class="q-lab" data-i18n data-en={QUESTIONS_PRO.secteur.titre.en} data-ar={QUESTIONS_PRO.secteur.titre.ar}>{QUESTIONS_PRO.secteur.titre.fr}</p>
+            <ProChamp id="q-secteur" libelle={CHAMPS_PRO.secteur_industriel} sansLibelle valeur={prefillStr('secteur_industriel')} exemple="Conserverie de poisson" />
+          </div>
+        )}
+        {sert(e, 'activite', 'export_ue_declare') && (
+          <div class="q-pro-q" data-recap-ligne="export_ue">
+            <p class="q-lab" id={lab(h, 'export')} data-i18n data-en={QUESTIONS_PRO.export_ue.titre.en} data-ar={QUESTIONS_PRO.export_ue.titre.ar}>{QUESTIONS_PRO.export_ue.titre.fr}</p>
+            <Cartes champ="export_ue_declare" section="activite" options={OPTIONS_PRO.export_ue} choisies={parmi('export_ue_declare', OPTIONS_PRO.export_ue)} titreId={lab(h, 'export')} />
+          </div>
+        )}
+        {sert(e, 'activite', 'regime_equipes') && (
+          <div class="q-pro-q" data-recap-ligne="equipes">
+            <p class="q-lab" id={lab(h, 'equipes')} data-i18n data-en={QUESTIONS_PRO.equipes.titre.en} data-ar={QUESTIONS_PRO.equipes.titre.ar}>{QUESTIONS_PRO.equipes.titre.fr}</p>
+            <div class="q-pro-compact">
+              <Cartes champ="regime_equipes" section="activite" options={OPTIONS_PRO.equipes} choisies={parmi('regime_equipes', OPTIONS_PRO.equipes)} titreId={lab(h, 'equipes')} />
+            </div>
+          </div>
+        )}
+      </>
+    )}
 
-    {/* ── 8. Jours + heures sur un écran ; fermeture + hors horaires sur un écran ── */}
-    {e.id === 'jours' && (
+    {/* ── 8. Vos horaires (raccourci du 08/12 soir) : jours, heures, fermeture annuelle, hors horaires ;
+         les heures ne se redemandent pas quand l'activité vient de les poser (restaurant, `heures:horaires`). ── */}
+    {e.id === 'ouverture' && (
       <>
         {sert(e, 'activite', 'jours_ouverture') && (
           <div class="q-pro-q" data-recap-ligne="jours">
@@ -245,7 +281,7 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
           </div>
         )}
         {(sert(e, 'activite', 'heure_debut') || sert(e, 'activite', 'heure_fin')) && (
-          <div class="q-pro-q" data-recap-ligne="heures">
+          <div class="q-pro-q" data-recap-ligne="heures" data-pro-si="heures:horaires">
             <p class="q-lab" data-i18n data-en={QUESTIONS_PRO.heures.titre.en} data-ar={QUESTIONS_PRO.heures.titre.ar}>{QUESTIONS_PRO.heures.titre.fr}</p>
             <div class="q-pro-plage">
               {sert(e, 'activite', 'heure_debut') && <ProChamp id="q-heure-debut" libelle={DE_A.de} valeur={prefillStr('heure_debut')} inputmode="numeric" exemple="8" unite={UNITES.h} />}
@@ -253,10 +289,6 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
             </div>
           </div>
         )}
-      </>
-    )}
-    {e.id === 'fermeture' && (
-      <>
         {sert(e, 'activite', 'fermeture_mois') && (
           <div class="q-pro-q" data-recap-ligne="fermeture">
             <p class="q-lab" id={lab(h, 'fermeture')} data-i18n data-en={QUESTIONS_PRO.fermeture.titre.en} data-ar={QUESTIONS_PRO.fermeture.titre.ar}>{QUESTIONS_PRO.fermeture.titre.fr}</p>
@@ -277,8 +309,9 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
       </>
     )}
 
-    {/* ── 9. La pose et la toiture sur un écran ; pente + orientation seulement si les panneaux suivent le toit ── */}
-    {e.id === 'surface' && (
+    {/* ── 9. Où poser les panneaux (raccourci du 08/12 soir) : la pose, la toiture d'un toit et la surface
+         sur un écran ; pente + orientation à part, seulement si les panneaux suivent le toit ── */}
+    {e.id === 'pose' && (
       <>
         {sert(e, 'site', 'type_surface') && (
           <div class="q-pro-q" data-recap-ligne="surface">
@@ -290,6 +323,16 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
             <p class="q-lab" id={lab(h, 'toiture')} data-i18n data-en={QUESTIONS_PRO.toiture_pro.titre.en} data-ar={QUESTIONS_PRO.toiture_pro.titre.ar}>{QUESTIONS_PRO.toiture_pro.titre.fr}</p>
             <div class="q-pro-compact q-pro-toitures">
               <Cartes champ="type_toiture" section="site" options={OPTIONS_PRO.toiture_pro} choisies={parmi('type_toiture', OPTIONS_PRO.toiture_pro)} titreId={lab(h, 'toiture')} />
+            </div>
+          </div>
+        )}
+        {sert(e, 'site', 'surface_toiture_m2') && (
+          <div class="q-pro-q" data-recap-ligne="surface_m2">
+            <p class="q-lab" data-i18n data-en={QUESTIONS_PRO.surface_m2.titre.en} data-ar={QUESTIONS_PRO.surface_m2.titre.ar}>{QUESTIONS_PRO.surface_m2.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={QUESTIONS_PRO.surface_m2.aide?.en} data-ar={QUESTIONS_PRO.surface_m2.aide?.ar}>{QUESTIONS_PRO.surface_m2.aide?.fr}</p>
+            <div class="q-photo-cartes">
+              <SaisieMontant id="q-site-surface" libelle={QUESTIONS_PRO.surface_m2.titre} unite={UNITES.m2} valeur={prefillStr('surface_toiture_m2')} exemple="600" petit />
+              <CarteNeSaisPas pour="q-site-surface" />
             </div>
           </div>
         )}
@@ -316,21 +359,13 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
       </>
     )}
 
-    {/* ── 10. La surface ── */}
-    {e.id === 'surface_m2' && (
-      <div class="q-photo-cartes">
-        <SaisieMontant id="q-site-surface" libelle={TEXTES_PRO.surface_m2.titre} unite={UNITES.m2} valeur={prefillStr('surface_toiture_m2')} exemple="600" />
-        <CarteNeSaisPas pour="q-site-surface" />
-      </div>
-    )}
-
-    {/* ── 11. La position (GPS) OU la ville et l'adresse ── */}
+    {/* ── 10. La position (GPS) OU la ville et l'adresse ── */}
     {e.id === 'position' && (
       <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte || !sert(e, 'gps')} gpsDejaConnu={gpsDejaConnu}
         prefillStr={prefillStr} demande={demande} texte={TEXTES_PRO.position.pourquoi} libelleCarte={GPS_SITE} />
     )}
 
-    {/* ── 12. Société, fonction et TVA sur un écran ── */}
+    {/* ── 11. Société, fonction et TVA sur un écran ── */}
     {e.id === 'societe' && (
       <>
         {sert(e, 'societe', 'societe') && <div data-recap-ligne="societe"><ProChamp id="q-societe" libelle={CHAMPS_PRO.societe} valeur={prefillStr('societe')} autocomplete="organization" /></div>}
@@ -344,7 +379,7 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
       </>
     )}
 
-    {/* ── 13. DERNIER écran, facultatif, replié : « pour gagner du temps à la visite » ── */}
+    {/* ── 12. DERNIER écran, facultatif, replié : « pour gagner du temps à la visite » ── */}
     {e.id === 'visite' && (
       <div class="q-pro-visite">
         {sertUne(e, 'societe', ['ice', 'rc', 'if_fiscal', 'adresse_siege']) && (

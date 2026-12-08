@@ -6,10 +6,10 @@
  * Un écran porte des « parts » = (section, colonnes). La SECTION reste l'unité
  * d'enregistrement du contrat (un POST par section) ; un écran n'envoie QUE ses
  * propres colonnes (le serveur n'écrase jamais par du vide). Plusieurs écrans
- * peuvent donc partager une section (énergie : facture, été, compteur, batterie).
+ * peuvent donc partager une section (énergie : facture + été, compteur + batterie).
  *
- * Particulier : une question par écran (conception.md § 4, décisions de Reda du
- * 08/12/2026) ; le pro (questionnaireParcoursPro.ts) et l'agriculteur
+ * Particulier : six écrans, deux questions courtes au plus par écran (décisions de Reda
+ * du 08/12/2026) ; le pro (questionnaireParcoursPro.ts) et l'agriculteur
  * (questionnaireParcoursAgricole.ts) suivent le même modèle.
  */
 import {
@@ -38,7 +38,8 @@ export interface EcranParcours {
   id: string;
   genre: GenreEcran;
   parts: PartEcran[];
-  /** Écran conditionnel : un équipement coché (particulier) ou un jeton de condition (pro, `conditionsPro`). */
+  /** Écran conditionnel : un jeton de condition (pro, `conditionsPro`) ; un équipement coché ouvrait une
+   *  « précision » au particulier jusqu'au 08/12/2026 (mécanique gardée, plus utilisée par son parcours). */
   si?: EquipementKey | string;
   /** Écran facultatif (pro) : nom de son groupe ; « Passer » saute tout le groupe. */
   facultatif?: string;
@@ -50,33 +51,38 @@ export interface EcranParcours {
 interface DefEcran {
   id: string;
   parts: Array<{ section: QuestionnaireSectionId; champs: readonly string[] }>;
-  si?: EquipementKey;
 }
 
 /**
- * Parcours du PARTICULIER, dans l'ordre (conception.md § 4). Surface et âge du toit
- * n'y figurent pas : décision de Reda du 08/12/2026 (aucun calcul ne les lit, le toit
- * est dessiné au calepinage).
+ * Parcours du PARTICULIER, dans l'ordre : 6 écrans de questions, AUCUN écran conditionnel.
+ * Décisions de Reda du 08/12/2026 :
+ * - surface et âge du toit retirés (aucun calcul ne les lit, le toit est dessiné au calepinage) ;
+ * - « la facture donne la quantité » : les équipements ne disent plus que À QUELLE HEURE la
+ *   maison consomme (le moteur horaire lit les cases comme des couches) — plus aucune précision
+ *   par équipement (pièces climatisées, créneau du chauffe-eau, pompe de piscine, km par semaine) ;
+ *   seule la voiture électrique garde « déjà là / prévue », sur le même écran (une voiture prévue
+ *   n'est pas encore dans la facture) ; propriétaire / locataire retiré ;
+ * - « plus c'est court, plus le client est content » : deux questions courtes par écran —
+ *   facture + été, présence + équipements, compteur + batterie (écrans `data-multi`).
+ * Un écran peut porter deux sections (présence + équipements) : un POST par section.
  */
 export const ECRANS_RESIDENTIELS: readonly DefEcran[] = [
-  { id: 'presence', parts: [{ section: 'occupation', champs: ['occupation_jour'] }] },
-  { id: 'equipements', parts: [{ section: 'equipements', champs: EQUIPEMENT_KEYS }] },
-  { id: 'clim', si: 'equip_clim', parts: [{ section: 'equipements', champs: ['equip_clim_pieces'] }] },
-  { id: 'chauffe_eau', si: 'equip_chauffe_eau_electrique', parts: [{ section: 'equipements', champs: ['equip_chauffe_eau_creneau'] }] },
-  { id: 'piscine', si: 'equip_piscine', parts: [{ section: 'equipements', champs: ['equip_piscine_pompe_kw'] }] },
-  { id: 've_statut', si: 'equip_voiture_electrique', parts: [{ section: 'equipements', champs: ['equip_ve_statut'] }] },
-  { id: 've_km', si: 'equip_voiture_electrique', parts: [{ section: 'equipements', champs: ['equip_ve_km_semaine'] }] },
   {
     id: 'facture',
     parts: [
-      { section: 'energie', champs: ['facture_hiver', 'conso_mensuelle_kwh'] },
+      { section: 'energie', champs: ['facture_hiver', 'conso_mensuelle_kwh', 'ete_differente', 'facture_ete'] },
       { section: 'photo_facture', champs: [] },
     ],
   },
-  { id: 'ete', parts: [{ section: 'energie', champs: ['ete_differente', 'facture_ete'] }] },
-  { id: 'compteur', parts: [{ section: 'energie', champs: ['raccordement'] }] },
+  {
+    id: 'presence',
+    parts: [
+      { section: 'occupation', champs: ['occupation_jour'] },
+      { section: 'equipements', champs: [...EQUIPEMENT_KEYS, 'equip_ve_statut'] },
+    ],
+  },
+  { id: 'compteur', parts: [{ section: 'energie', champs: ['raccordement', 'batterie_souhaitee'] }] },
   { id: 'toit', parts: [{ section: 'toiture', champs: ['type_toiture'] }] },
-  { id: 'statut', parts: [{ section: 'toiture', champs: ['ownership'] }] },
   {
     id: 'position',
     parts: [
@@ -84,7 +90,6 @@ export const ECRANS_RESIDENTIELS: readonly DefEcran[] = [
       { section: 'contact', champs: ['ville', 'adresse'] },
     ],
   },
-  { id: 'batterie', parts: [{ section: 'energie', champs: ['batterie_souhaitee'] }] },
   {
     id: 'photos',
     parts: [
@@ -94,8 +99,16 @@ export const ECRANS_RESIDENTIELS: readonly DefEcran[] = [
   },
 ];
 
-/** Colonnes résidentielles retirées du parcours particulier (décision de Reda, 08/12/2026). */
-export const COLONNES_NON_POSEES_PARTICULIER = ['surface_toiture_m2', 'roof_age'] as const;
+/** Colonnes que le serveur sait écrire mais que le particulier ne pose plus (décisions de Reda du
+ *  08/12/2026) : jamais dessinées ni envoyées ; une valeur déjà connue du lead n'est pas effacée. */
+export const COLONNES_NON_POSEES_PARTICULIER = [
+  'surface_toiture_m2', 'roof_age', 'ownership',
+  'equip_clim_pieces', 'equip_chauffe_eau_creneau', 'equip_piscine_pompe_kw', 'equip_ve_km_semaine',
+] as const;
+
+/** Écrans du particulier qui posent DEUX questions courtes (`data-multi`) : la carte n'avance
+ *  seule que l'écran complet, « Continuer » reste toujours là (controles.ts). */
+export const ECRANS_MULTI_PARTICULIER = ['facture', 'presence', 'compteur'] as const;
 
 const ACCUEIL: EcranParcours = { id: 'accueil', genre: 'accueil', parts: [] };
 
@@ -112,9 +125,7 @@ export function ecransResidentiels(
   const out: EcranParcours[] = [ACCUEIL];
   for (const def of ECRANS_RESIDENTIELS) {
     const parts = partsServies(def.parts, servies, champs);
-    // Une précision d'équipement n'a de sens que si son équipement est lui-même servi.
-    if (def.si && !(servies.has('equipements') && champDemande(champs, 'equipements', def.si))) continue;
-    if (parts.length > 0) out.push({ id: def.id, genre: 'question', parts, ...(def.si ? { si: def.si } : {}) });
+    if (parts.length > 0) out.push({ id: def.id, genre: 'question', parts });
   }
   out.push(ecranRecap(servies, champs));
   return out;
@@ -223,9 +234,8 @@ export function indexApresModification(
 
 /**
  * « n sur N » : rang de l'écran parmi les questions PRINCIPALES (0 sur l'accueil et le récapitulatif).
- * Un écran de précision (`si` : clim, chauffe-eau, piscine, voiture électrique) porte le numéro de
- * la question principale qui le précède — « 2 sur 10 » pour « combien de pièces climatisées ? » — et
- * la barre ne compte jamais les précisions : elle ne grandit pas quand le client coche des
+ * Un écran de précision (`si` d'un équipement — le particulier n'en a plus depuis le 08/12/2026) porte
+ * le numéro de la question principale qui le précède, et la barre ne compte jamais les précisions : elle ne grandit pas quand le client coche des
  * équipements, et l'accueil annonce le même nombre (R0-7). Un embranchement (`quand` : alimentation
  * de la pompe, pompe gardée…) n'est compté que s'il sera réellement traversé pour l'état donné ;
  * de même au pro, un écran ouvert par un jeton (`si` hors équipement : registres MT, questions de

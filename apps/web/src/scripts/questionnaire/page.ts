@@ -47,7 +47,7 @@ import {
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
-import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
+import { champsPosesAgricoles, etatAgricole } from '../../lib/questionnaireParcoursAgricole';
 import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
 import { avecUnite, recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
@@ -106,9 +106,9 @@ function montant(id: string): number | undefined {
 function montantMensuel(id: string): number | undefined {
   return factureMensuelle(lireMontant(fieldVal(id)), Number(choixSegment('periode')) || 1) ?? undefined;
 }
-/** Carte « été » → `ete_differente` : pareil = non ; plus ou moins cher = oui. */
+/** Été (contrôle segmenté sous le montant) → `ete_differente` : pareil = non ; plus ou moins cher = oui. */
 function eteDifferente(): string | undefined {
-  const v = choixCarte('ete');
+  const v = choixSegment('ete');
   return v === 'pareil' ? 'non' : v === 'plus' || v === 'moins' ? 'oui' : undefined;
 }
 /** Équipement coché → 'oui' / 'non' ; rien tant que le groupe n'a jamais été répondu. */
@@ -176,11 +176,12 @@ function boot(init: QInit) {
   function activeSectionIds(): QuestionnaireSectionId[] {
     return (ecrans[currentIndex]?.parts ?? []).map((p) => p.section);
   }
-  /** Colonnes qu'une part de l'écran courant envoie (absent = toute la section). */
+  /** Colonnes qu'une part de l'écran courant envoie (absent = toute la section) ; agricole : jamais celles
+   *  d'un bloc replié de l'écran (plaque d'une pompe neuve, compteur d'une rivière…). */
   function champsDeLaPart(section: QuestionnaireSectionId): readonly string[] | undefined {
     const e = ecrans[currentIndex];
     const part = e?.parts.find((p) => p.section === section);
-    return e && part ? champsEnvoyes(e, part) : undefined;
+    return e && part ? champsPosesAgricoles(e.id, champsEnvoyes(e, part), reponseAgricole) : undefined;
   }
 
   // ── i18n fr/en/ar (même mécanique que /devis/mon-toit, étendue à 3 langues) ──
@@ -296,8 +297,16 @@ function boot(init: QInit) {
       nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex || courant.some((el) => choixUniqueManquant(el));
       nextBtn.parentElement?.classList.toggle('hidden', init.interne || fini);
     }
-    const ete = choixCarte('ete');
+    const ete = choixSegment('ete');
     $('q-facture-ete-wrap')?.classList.toggle('hidden', ete !== 'plus' && ete !== 'moins');
+    // Voiture électrique : « déjà là / prévue » sous les cases, seulement cochée (jamais bloquant) ;
+    // décochée, le choix est retiré (ni envoyé, ni au récapitulatif).
+    const voiture = $('q-ve-statut-wrap');
+    if (voiture) {
+      const cochee = init.interne || c.has('equip_voiture_electrique');
+      voiture.classList.toggle('hidden', !cochee);
+      if (!cochee) voiture.querySelectorAll('.q-carte').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    }
     pro?.maj();
     if (surRecap) renderRecap();
   }
@@ -369,7 +378,7 @@ function boot(init: QInit) {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
         if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
-        morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value); // C-21 : « 1 chambre », « 40 غرفة »
+        morceaux.push(unite ? avecUnite(inp.value, unite, currentLang) : inp.value); // C-21 : « 1 chambre », « 40 غرفة », « 22 000 DH »
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
@@ -433,7 +442,8 @@ function boot(init: QInit) {
       if (questions.length > 0) {
         for (const w of questions) {
           const cle = w.dataset.recapLigne ?? '';
-          lignes.push(ligneRecap(k, e, (init.pro ? recapPro(cle) : RECAP_AGRICOLE[cle])?.[currentLang] ?? cle, gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
+          // Particulier (écrans à deux questions, 08/12/2026) : le libellé de la question dans RECAP.
+          lignes.push(ligneRecap(k, e, (!init.pro && RECAP[cle]?.[currentLang]) || ((init.pro ? recapPro(cle) : RECAP_AGRICOLE[cle])?.[currentLang] ?? cle), gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
         }
         return;
       }
@@ -495,7 +505,9 @@ function boot(init: QInit) {
     change: (el) => {
       toucher(el);
       majChrome();
-      if (el.closest('.q-cartes[data-champ="ete"]') && !$('q-facture-ete-wrap')?.classList.contains('hidden')) $('q-facture-ete')?.focus();
+      if (el.closest('.q-seg[data-seg="ete"]') && !$('q-facture-ete-wrap')?.classList.contains('hidden')) $('q-facture-ete')?.focus();
+      // Agricole : les blocs `data-si` de l'écran se replient / s'ouvrent AVANT de chercher la question suivante.
+      document.dispatchEvent(new Event('q:etat'));
       montrerQuestionSuivante(el);
     },
   });
@@ -515,7 +527,7 @@ function boot(init: QInit) {
   function blocsSansReponse(fs: HTMLElement): HTMLElement[] {
     return Array.from(fs.querySelectorAll<HTMLElement>('[data-recap-ligne]'))
       .filter((b) => !b.closest('.hidden') && !b.closest('details:not([open])'))
-      .filter((b) => !b.querySelector('[aria-pressed="true"]')
+      .filter((b) => !b.querySelector('[aria-pressed="true"], .q-cartes[data-mode="multiple"][data-repondu="oui"]')
         && !Array.from(b.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]')).some((i) => i.value.trim() !== ''));
   }
 
@@ -739,8 +751,8 @@ function boot(init: QInit) {
           export_ue_declare: p.carte('export_ue_declare'),
           regime_equipes: p.carte('regime_equipes'),
           jours_ouverture: p.jours(),
-          heure_debut: p.nombre('q-heure-debut'),
-          heure_fin: p.nombre('q-heure-fin'),
+          heure_debut: p.heureDebut(),
+          heure_fin: p.heureFin(),
           fermeture_mois: p.fermetureMois(),
           fermeture_aucune: p.fermetureAucune(),
           equipements_hors_horaires: p.carte('equipements_hors_horaires'),
@@ -778,17 +790,14 @@ function boot(init: QInit) {
         };
       }
       case 'toiture':
-        // Surface et âge du toit ne sont plus demandés (décision de Reda, 08/12/2026).
-        return { type_toiture: choixCarte('type_toiture') || undefined, ownership: choixCarte('ownership') || undefined };
+        // Surface, âge du toit et statut (propriétaire / locataire) ne sont plus demandés (décisions de Reda, 08/12/2026).
+        return { type_toiture: choixCarte('type_toiture') || undefined };
       case 'occupation':
         return { occupation_jour: choixCarte('occupation_jour') || undefined };
       case 'equipements': {
         const out: Record<string, unknown> = {};
         for (const key of EQUIPEMENT_KEYS) out[key] = equipement(key);
-        out.equip_piscine_pompe_kw = montant('q-equip-piscine-kw');
-        out.equip_ve_km_semaine = montant('q-equip-ve-km');
-        out.equip_clim_pieces = montant('q-equip-clim-pieces');
-        out.equip_chauffe_eau_creneau = choixCarte('equip_chauffe_eau_creneau') || undefined;
+        // Seule précision gardée (08/12/2026) : la voiture électrique déjà là ou prévue.
         out.equip_ve_statut = choixCarte('equip_ve_statut') || undefined;
         return out;
       }

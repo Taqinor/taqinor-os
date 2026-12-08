@@ -136,6 +136,8 @@ export function brancherControles(o: OptionsControles): { annuler: () => void } 
   });
 
   // ── « Aucun de ceux-là » : tout décoché, le groupe est répondu, on avance ──
+  // Écran à deux questions (particulier : présence + équipements) : l'état d'abord, l'avance
+  // seulement si l'écran est complet — jamais l'autre question sautée.
   document.querySelectorAll<HTMLButtonElement>('[data-aucun]').forEach((lien) => {
     lien.addEventListener('click', () => {
       if (fige()) return;
@@ -143,6 +145,17 @@ export function brancherControles(o: OptionsControles): { annuler: () => void } 
       if (!g) return;
       g.dataset.repondu = 'oui';
       g.querySelectorAll('.q-carte').forEach((x) => presse(x, false));
+      const ecranMulti = g.closest('[data-multi]');
+      if (ecranMulti) {
+        annuler();
+        o.programme?.(null);
+        o.change(g);
+        if (ecranComplet(ecranMulti)) {
+          o.programme?.(g);
+          avancerBientot(g);
+        }
+        return;
+      }
       o.programme?.(g);
       o.change(g);
       avancerBientot(g);

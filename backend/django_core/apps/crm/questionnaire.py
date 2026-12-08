@@ -486,10 +486,12 @@ def manquantes(lead) -> dict:
         'photo_facture': not _photo_presente('photo_facture', libelles),
         'photo_compteur': not _photo_presente('photo_compteur', libelles),
         'photo_tableau': not _photo_presente('photo_tableau', libelles),
-        'toiture': (_vide(lead.type_toiture)
-                    or lead.surface_toiture_m2 is None
-                    or lead.roof_age is None
-                    or _vide(lead.ownership)),
+        # L5, décisions de Reda du 08/12/2026 : la page du particulier ne
+        # demande plus ni surface, ni âge du toit, ni statut (propriétaire /
+        # locataire) — les exiger laissait la section « à compléter » pour
+        # toujours. Seul le type de toiture compte ; les colonnes restent
+        # écrites par la section (un ancien lien peut encore les envoyer).
+        'toiture': _vide(lead.type_toiture),
         'occupation': _vide(lead.occupation_jour),
         # Trois-états : AU MOINS UN booléen equip_* jamais posé (None).
         'equipements': any(getattr(lead, cle) is None

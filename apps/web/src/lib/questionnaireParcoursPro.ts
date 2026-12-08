@@ -13,6 +13,11 @@
  * colonne servie reste posée par un écran (`ECRANS_PRO`, épinglé par un test de parité) ; seuls
  * l'ordre, le regroupement et les conditions changent. Rien de « Q21 ».
  *
+ * Raccourci du 08/12 soir (fondateur) — au plus 10 écrans pour un commerce ou un hôtel (un de plus
+ * si le toit est incliné) : la consommation (montant, kWh, relevé) sur un écran, l'usine sur un écran, les
+ * horaires (jours, heures, fermeture, hors horaires) sur un écran, la pose et la surface sur un
+ * écran ; les heures d'un restaurant ne sont plus redemandées (`HEURES_PROPRES_CATEGORIE`).
+ *
  * Écran conditionnel : `si` = un jeton de condition (`tension:pas_mt`, `cat:hotel`…), calculé par
  * `conditionsPro` (pré-remplissage côté serveur, DOM côté client). Dans un écran qui regroupe
  * plusieurs questions, une question conditionnelle porte le même jeton (`data-pro-si`, pro.ts).
@@ -128,34 +133,45 @@ export const COLONNES_VISITE = {
 } as const;
 
 /**
- * Parcours PRO, dans l'ordre (corrections du tour 1, lane PRO). La facture d'abord (comme le
- * particulier, jamais en moyenne tension : le calcul ne lit `facture_hiver` qu'hors MT), les kWh
- * (un mois suffit), le contrat (qui donne la tension), les kVA, l'activité, les horaires, le
- * site, la position, la société ; puis l'écran facultatif ; l'e-mail au récapitulatif.
+ * Parcours PRO, dans l'ordre (tour 1, puis raccourci du 08/12 soir). La consommation d'abord (le
+ * montant comme le particulier, jamais en moyenne tension : le calcul ne lit `facture_hiver`
+ * qu'hors MT ; les kWh d'un mois sur le même écran), le contrat (qui donne la tension), les kVA,
+ * l'activité, l'usine, les horaires, la pose, la position, la société ; puis l'écran facultatif ;
+ * l'e-mail au récapitulatif.
  */
 export const ECRANS_PRO: readonly DefEcranPro[] = [
-  // `facture:posee` : pas en moyenne tension CONNUE à l'ouverture du lien (C-10 : un client qui choisit
-  // la moyenne tension au contrat ne voit pas l'écran déjà passé sortir du compte « n sur N »).
-  { id: 'facture_pro', si: 'facture:posee', parts: [{ section: RESEAU, champs: ['facture_hiver'] }, { section: 'photo_factures', champs: [] }] },
-  // « Un seul mois suffit » ; les 12 mois derrière « J'ai mes factures de l'année ». La tension
-  // voyage avec le relevé : les registres MT n'en sont gardés qu'en moyenne tension.
-  { id: 'releve', parts: [{ section: RESEAU, champs: ['conso_mensuelle_kwh', 'releve_conso'], avec: ['tension_raccordement'] }] },
+  // Raccourci du 08/12 soir (fondateur : « plus c'est court, plus le client est content ») — UN écran
+  // « Votre consommation » : le montant et « 1 mois / 2 mois » (jamais en moyenne tension CONNUE à
+  // l'ouverture : la page ne le rend pas, `montantPose`), dessous les kWh d'un mois « si vous
+  // l'avez », l'année derrière « J'ai mes factures de l'année ». La tension voyage avec le relevé :
+  // les registres MT n'en sont gardés qu'en moyenne tension. La photo de la facture sous le montant.
+  {
+    id: 'conso',
+    parts: [
+      { section: RESEAU, champs: ['facture_hiver', 'conso_mensuelle_kwh', 'releve_conso'], avec: ['tension_raccordement'] },
+      { section: 'photo_factures', champs: [] },
+    ],
+  },
   // Le contrat porte la tension (déduite, envoyée) ; l'option tarifaire apparaît sous la force motrice.
   { id: 'contrat', parts: [{ section: RESEAU, champs: ['contrat_electricite', 'tension_raccordement', 'option_tarifaire_bt'] }] },
   // kVA + phases (basse tension seulement) ; la photo de la facture, puisque la phrase la promet.
   { id: 'kva', parts: [{ section: RESEAU, champs: ['compteur_puissance_kva', 'raccordement'] }, { section: 'photo_factures', champs: [] }] },
   { id: 'categorie', parts: [{ section: ACTIVITE, champs: ['categorie_commerciale'] }] },
   ...ecransCategorie(),
-  { id: 'secteur', industrie: true, parts: [{ section: ACTIVITE, champs: ['secteur_industriel'] }] },
-  { id: 'export_ue', industrie: true, parts: [{ section: ACTIVITE, champs: ['export_ue_declare'] }] },
-  { id: 'equipes', industrie: true, parts: [{ section: ACTIVITE, champs: ['regime_equipes'] }] },
-  { id: 'jours', parts: [{ section: ACTIVITE, champs: ['jours_ouverture', 'heure_debut', 'heure_fin'] }] },
-  // `fermeture_aucune` n'est pas une colonne : « Nous ne fermons jamais » voyage dans le brut (liste vide).
-  { id: 'fermeture', parts: [{ section: ACTIVITE, champs: ['fermeture_mois', 'equipements_hors_horaires'], avec: ['fermeture_aucune'] }] },
-  { id: 'surface', parts: [{ section: 'site', champs: ['type_surface', 'type_toiture'] }] },
+  // Une usine : production, export et équipes sur UN écran (trois blocs).
+  { id: 'usine', industrie: true, parts: [{ section: ACTIVITE, champs: ['secteur_industriel', 'export_ue_declare', 'regime_equipes'] }] },
+  // Vos horaires : jours, heures (sauf si l'activité vient de les poser : jeton `heures:horaires`),
+  // fermeture annuelle, ce qui tourne hors horaires. `fermeture_aucune` n'est pas une colonne :
+  // « Nous ne fermons jamais » voyage dans le brut (liste vide).
+  {
+    // Id `ouverture`, jamais « horaires » : c'est une clé du restaurant (son service) au récapitulatif.
+    id: 'ouverture',
+    parts: [{ section: ACTIVITE, champs: ['jours_ouverture', 'heure_debut', 'heure_fin', 'fermeture_mois', 'equipements_hors_horaires'], avec: ['fermeture_aucune'] }],
+  },
+  // Où poser les panneaux : toiture / ombrière / terrain, la couverture d'un toit, la surface.
+  { id: 'pose', parts: [{ section: 'site', champs: ['type_surface', 'type_toiture', 'surface_toiture_m2'] }] },
   // Pente et orientation : seulement si les panneaux suivent le toit (lead_pro.json, entrees_ci).
   { id: 'pente', si: 'site:incline', parts: [{ section: 'site', champs: ['inclinaison_deg', 'orientation'] }] },
-  { id: 'surface_m2', parts: [{ section: 'site', champs: ['surface_toiture_m2'] }] },
   {
     id: 'position',
     parts: [
@@ -179,7 +195,7 @@ export const ECRANS_PRO: readonly DefEcranPro[] = [
 /** Écrans qui posent plusieurs questions : aucune avance seule tant que l'écran n'est pas
  *  complet, « Continuer » toujours là (aucune question n'est imposée). */
 export function ecranMultiPro(id: string): boolean {
-  if (['contrat', 'kva', 'jours', 'fermeture', 'surface', 'pente', 'societe', 'visite'].includes(id)) return true;
+  if (['conso', 'contrat', 'kva', 'usine', 'ouverture', 'pose', 'pente', 'societe', 'visite'].includes(id)) return true;
   const c = lireIdCategorie(id);
   return !!c && clesEcranCategorie(c.cat, c.cle).length > 1;
 }
@@ -242,6 +258,24 @@ export function tensionDuContrat(contrat: string | undefined): string | undefine
  *  pente déclarée décide (CORC5). Jamais sur une terrasse béton (pose lestée). */
 export const TOITURES_PENTE: readonly string[] = ['bac_acier', 'tole_metal', 'fibrociment', 'tuiles', 'autre'];
 
+/**
+ * Raccourci du 08/12 soir, point 5 — activité dont un écran pose déjà les heures d'OUVERTURE :
+ * `catégorie → clé de sa plage`. L'écran des horaires ne les redemande pas ; la page envoie la plage
+ * de l'activité dans `heure_debut` / `heure_fin` (pro.ts `heureDebut` / `heureFin`). Lu dans
+ * `crm/devis_auto.py::_rythme_ci` et `moteur_ci/charge.py::_fusionner_categorie` : le moteur
+ * AJOUTE la plage de l'activité aux heures saisies (deux plages identiques = une). Le restaurant
+ * seulement : la cuisson de nuit d'une boulangerie et la garde d'une clinique s'ajoutent aux heures
+ * d'ouverture (`CATEGORIES_PLAGES_ADDITIVES`), qui restent donc demandées.
+ */
+export const HEURES_PROPRES_CATEGORIE: Readonly<Record<string, string>> = { restaurant: 'heures' };
+
+/** Le montant en DH est-il posé sur l'écran de la consommation ? Non quand la tension connue à
+ *  l'ouverture du lien est la moyenne tension (le calcul ne lit `facture_hiver` qu'hors MT) :
+ *  les kWh passent alors en premier. Décidé au rendu, stable pendant toute la visite (C-10). */
+export function montantPose(prefill: Record<string, unknown>): boolean {
+  return conditionsProPrefill(prefill).has('facture:posee');
+}
+
 const vaut = (v: unknown, attendu: string | boolean): boolean =>
   attendu === true ? v === true || v === 'oui' : attendu === false ? v === false || v === 'non' : v === attendu;
 
@@ -258,6 +292,8 @@ export function conditionsPro(v: ValeursPro): Set<string> {
   if (toit) s.add('site:toit');
   if (toit && TOITURES_PENTE.includes(v.typeToiture ?? '')) s.add('site:incline');
   const cat = v.categorie;
+  // Les heures de l'écran des horaires, sauf si l'activité vient de poser SES heures d'ouverture.
+  if (!HEURES_PROPRES_CATEGORIE[cat ?? '']) s.add('heures:horaires');
   if (cat) s.add(`categorie:${cat}`);
   if (cat && REPONSES_CATEGORIE_QUESTIONS[cat]) {
     s.add(`cat:${cat}`);
