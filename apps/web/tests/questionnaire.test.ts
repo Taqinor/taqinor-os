@@ -33,7 +33,14 @@ import {
   eteDifferentePrefill,
   questionnaireEndpoint,
   type QuestionnaireGetResponse,
+  SOURCE_EAU_VALUES,
+  IRRIGATION_METHODE_VALUES,
+  POMPE_ALIM_VALUES,
 } from '../src/lib/questionnaire';
+import { ALIM_LABELS, IRRIGATION_LABELS, SOURCE_EAU_LABELS } from '../src/lib/questionnaireChamps';
+import { ecranVisible } from '../src/lib/questionnaireParcours';
+import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
+import { OPTIONS_AGRICOLES } from '../src/lib/questionnaireTextesAgricole';
 
 // ── Verrous de source (contrat backend, ne changent jamais sans le savoir) ──
 describe('verrous de source — contrat backend', () => {
@@ -943,9 +950,13 @@ describe('CQSTW1 — pompage : colonnes CQST3/CQST6', () => {
       .toEqual({ pompe_alim_actuelle: 'diesel' });
     expect(buildSectionReponses('pompage', { pompe_alim_actuelle: 'electrique', depense_electricite_pompe_mad_mois: '0' }))
       .toEqual({ pompe_alim_actuelle: 'electrique' });
+    // L5 (W2-AGRI) : la saisie est lue en montant ; son écran n'apparaît que pour « électrique ».
     const page = lireSourceQuestionnaire();
-    expect(page).toContain("depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe')");
-    expect(page).toContain("$('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique')");
+    expect(page).toContain("depense_electricite_pompe_mad_mois: montant('q-depense-electricite-pompe')");
+    const elec = ecransAgricoles(['pompage'], {}).find((e) => e.id === 'agri_electricite')!;
+    const avecAlim = (alim: string) => new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? alim : '')));
+    expect(ecranVisible(elec, avecAlim('electrique'))).toBe(true);
+    for (const alim of ['', 'diesel', 'butane', 'aucune']) expect(ecranVisible(elec, avecAlim(alim)), alim).toBe(false);
   });
   it('pompe neuve : une plaque laissée dans un champ masqué ne part pas', () => {
     const r = buildSectionReponses('pompage', {
@@ -981,12 +992,22 @@ describe('CQSTW3 — langue du client', () => {
     }
     expect(messageErreurQuestionnaire('reseau', 'en')).toMatch(/network/i);
   });
-  it('listes pompage traduites (data-fr/en/ar sur les options)', () => {
-    const src = lireSourceQuestionnaire();
-    for (const lab of ['SOURCE_EAU_LABELS', 'IRRIGATION_LABELS', 'ALIM_LABELS']) {
-      expect(src).toContain(`data-en={${lab}[v].en}`);
-      expect(src).toContain(`data-ar={${lab}[v].ar}`);
+  // L5 (W2-AGRI) : les listes sont des cartes (Cartes.astro porte data-en / data-ar) dont les
+  // libellés viennent du registre traduit — chaque valeur du contrat, en FR, EN et AR.
+  it('listes pompage traduites (cartes FR/EN/AR, libellés du registre)', () => {
+    const listes: Array<[string, readonly string[], Record<string, { fr: string; en: string; ar: string }>]> = [
+      ['source_eau', SOURCE_EAU_VALUES, SOURCE_EAU_LABELS],
+      ['irrigation_methode', IRRIGATION_METHODE_VALUES, IRRIGATION_LABELS],
+      ['pompe_alim_actuelle', POMPE_ALIM_VALUES, ALIM_LABELS],
+    ];
+    for (const [champ, valeurs, libelles] of listes) {
+      for (const v of valeurs) {
+        const carte = OPTIONS_AGRICOLES[champ].find((o) => o.valeur === v);
+        expect(carte?.l, `${champ}.${v}`).toEqual(libelles[v]);
+        for (const lang of ['fr', 'en', 'ar'] as const) expect(carte!.l[lang].length, `${champ}.${v}.${lang}`).toBeGreaterThan(0);
+      }
     }
+    expect(lireSourceQuestionnaire()).toContain('data-en={o.l.en} data-ar={o.l.ar}');
   });
 });
 

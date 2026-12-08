@@ -27,6 +27,9 @@ export interface PartEcran {
   section: QuestionnaireSectionId;
   /** Colonnes que l'écran dessine et envoie ; absent = toute la section (écran regroupé). */
   champs?: readonly string[];
+  /** Colonnes ENVOYÉES en plus, jamais dessinées ni lues pour la reprise : la condition dont
+   *  buildSectionReponses a besoin pour garder `champs` (alimentation, mode de pompe — agricole). */
+  avec?: readonly string[];
 }
 
 export type GenreEcran = 'accueil' | 'question' | 'recap';
@@ -37,6 +40,9 @@ export interface EcranParcours {
   parts: PartEcran[];
   /** Écran de précision : dessiné seulement quand cet équipement est coché. */
   si?: EquipementKey;
+  /** Écran conditionnel : visible seulement si, pour chaque colonne, la réponse courante (jeton
+   *  « colonne=valeur » de l'état, '' = pas encore répondu) est l'une des valeurs listées. */
+  quand?: Readonly<Record<string, readonly string[]>>;
 }
 
 interface DefEcran {
@@ -142,7 +148,15 @@ export function ecransRegroupes(groupes: readonly EcranActif[]): EcranParcours[]
 
 /** Un écran de précision n'apparaît que si son équipement est coché (l'aperçu interne montre tout). */
 export function ecranVisible(e: EcranParcours, coches: ReadonlySet<string>, interne = false): boolean {
-  return !e.si || interne || coches.has(e.si);
+  if (interne) return true;
+  if (e.si && !coches.has(e.si)) return false;
+  return !e.quand || Object.entries(e.quand).every(([cle, valeurs]) => valeurs.includes(valeurEtat(coches, cle)));
+}
+
+/** Valeur d'une colonne dans l'état (jeton « colonne=valeur ») ; '' si absente. */
+export function valeurEtat(etat: ReadonlySet<string>, cle: string): string {
+  for (const jeton of etat) if (jeton.startsWith(`${cle}=`)) return jeton.slice(cle.length + 1);
+  return '';
 }
 
 /** Index de l'écran visible suivant (ou -1), du précédent (ou -1). */
@@ -191,6 +205,7 @@ export function libelleBouton(genre: GenreEcran, dernier: boolean, lang: Questio
  *  (la précision n'est écrite que si l'équipement est « oui » — buildSectionReponses). */
 export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly string[] | undefined {
   if (!part.champs) return undefined;
+  if (part.avec) return [...(ecran.si ? [ecran.si] : []), ...part.avec, ...part.champs];
   return ecran.si ? [ecran.si, ...part.champs] : part.champs;
 }
 

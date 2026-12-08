@@ -39,6 +39,8 @@ import {
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
+import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
+import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
 // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
 // (postSection le refuse déjà avant d'y arriver, cf. init.interne ci-dessous).
@@ -96,6 +98,11 @@ function equipement(cle: string): string | undefined {
   const choisis = choixMultiples('equipements');
   return choisis === undefined ? undefined : choisis.includes(cle) ? 'oui' : 'non';
 }
+/** Parcours agricole : la carte choisie, sinon la réponse déjà connue (écran non servi). */
+function reponseAgricole(cle: string): string {
+  const v = choixCarte(cle) ?? init?.prefill[cle];
+  return typeof v === 'string' ? v : '';
+}
 /** Texte de la langue visible d'un élément `data-i18n` (après prepareI18n). */
 function texteVisible(el: Element | null | undefined): string {
   if (!el) return '';
@@ -126,8 +133,12 @@ function boot(init: QInit) {
   const doneEl = $('q-done');
   const scrollEl = $('q-scroll');
 
-  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent). */
-  const coches = (): Set<string> => new Set(choixMultiples('equipements')?.filter((k) => k) ?? []);
+  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent), plus l'état
+   *  agricole « colonne=valeur » (alimentation actuelle, mode de pompe : écrans conditionnels). */
+  const coches = (): Set<string> => new Set([
+    ...(choixMultiples('equipements')?.filter((k) => k) ?? []),
+    ...etatAgricole(reponseAgricole),
+  ]);
   const elsDe = (k: number) => ecranEls.filter((el) => Number(el.dataset.ecran) === k);
 
   /** Sections de l'écran courant — l'écran est l'unité de LECTURE, la section reste
@@ -262,7 +273,7 @@ function boot(init: QInit) {
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
-      if (morceaux.length > 0) el.querySelectorAll('.q-seg [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
+      el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       el.querySelectorAll('[data-photo][data-ok="oui"]').forEach(() => morceaux.push(COQUE.photoChoisie[currentLang]));
       if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
     }
@@ -277,7 +288,7 @@ function boot(init: QInit) {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
       const b = document.createElement('button');
       b.type = 'button';
-      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: RECAP[e.id]?.[currentLang] ?? e.id });
+      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id])?.[currentLang] ?? e.id });
       const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: resumeEcran(k) || COQUE.recapVide[currentLang] });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
@@ -332,35 +343,6 @@ function boot(init: QInit) {
       majChrome();
       if (el.closest('.q-cartes[data-champ="ete"]') && !$('q-facture-ete-wrap')?.classList.contains('hidden')) $('q-facture-ete')?.focus();
     },
-  });
-
-  // CQSTW1 — la plaque de la pompe n'apparaît qu'après « je garde ma pompe ».
-  const syncPompeActuelle = () => {
-    const aucune = fieldVal('q-pompe-alim') === 'aucune';
-    $('q-pompe-actuelle-wrap')?.classList.toggle('hidden', aucune);
-    $('q-plaque-wrap')?.classList.toggle('hidden', aucune || fieldVal('q-mode-pompe') !== 'existante');
-    $('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique');
-  };
-  $('q-mode-pompe')?.addEventListener('change', syncPompeActuelle);
-
-  // ── Pompage : 12 mois en boutons + questions carburant selon l'alimentation ──
-  document.querySelectorAll<HTMLButtonElement>('.q-mois-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (init.interne) return;
-      const on = btn.getAttribute('aria-pressed') !== 'true';
-      btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('border-brass-400', on);
-      btn.classList.toggle('bg-brass-50', on);
-      btn.classList.toggle('border-azur-900/15', !on);
-      touched.add('pompage');
-    });
-  });
-  $('q-pompe-alim')?.addEventListener('change', () => {
-    const alim = (($('q-pompe-alim') as HTMLSelectElement | null)?.value) || '';
-    const sansCarburant = alim === 'aucune' || alim === 'electrique';
-    document.querySelectorAll<HTMLElement>('.q-carburant-wrap').forEach((el) => el.classList.toggle('hidden', sansCarburant));
-    $('q-butane-wrap')?.classList.toggle('hidden', sansCarburant || alim === 'diesel');
-    syncPompeActuelle();
   });
 
   // ── CIW406 (sections pro) : MT → registres, boutons jours/mois, groupe, catégorie ──
@@ -555,7 +537,7 @@ function boot(init: QInit) {
         }
         (photoDataUrls[section] ??= []).push(url);
         touched.add(section);
-        document.querySelector(`[data-photo="${section}"]`)?.setAttribute('data-ok', 'oui');
+        document.querySelectorAll(`[data-photo="${section}"]`).forEach((c) => c.setAttribute('data-ok', 'oui'));
         if (list) list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
         if (preview && !estPdf) {
           preview.src = url;
@@ -589,30 +571,29 @@ function boot(init: QInit) {
         };
       case 'pompage':
         return {
-          source_eau: fieldVal('q-source-eau') || undefined,
-          niveau_statique_m: numOrUndef('q-niveau-statique'),
-          besoin_eau_m3j: numOrUndef('q-besoin-eau'),
-          surface_irriguee_ha: numOrUndef('q-surface-irriguee'),
+          source_eau: choixCarte('source_eau') || undefined,
+          niveau_statique_m: montant('q-niveau-statique'),
+          besoin_eau_m3j: montant('q-besoin-eau'),
+          surface_irriguee_ha: montant('q-surface-irriguee'),
           culture: fieldVal('q-culture') || undefined,
-          irrigation_methode: fieldVal('q-irrigation-methode') || undefined,
-          pompe_alim_actuelle: fieldVal('q-pompe-alim') || undefined,
-          butane_bouteilles_jour: numOrUndef('q-butane-bouteilles'),
-          carburant_prix_unitaire_mad: numOrUndef('q-carburant-prix'),
-          depense_carburant_mad_mois: numOrUndef('q-depense-carburant'),
-          mois_irrigation: Array.from(document.querySelectorAll<HTMLButtonElement>('.q-mois-btn[aria-pressed="true"]'))
-            .map((b) => Number(b.dataset.mois)),
-          jours_irrigation_semaine: numOrUndef('q-jours-irrigation'),
-          compteur_eau: radioValue('q-compteur-eau'),
-          profondeur_forage_m: numOrUndef('q-profondeur-forage'),
-          debit_forage_m3h: numOrUndef('q-debit-forage'),
-          pompe_hmt_m: numOrUndef('q-pompe-hmt'),
-          pompe_actuelle_debit_m3h: numOrUndef('q-pompe-debit'),
-          pompage_heures_jour: numOrUndef('q-pompage-heures'),
-          mode_pompe: fieldVal('q-mode-pompe') || undefined,
-          pompe_actuelle_kw: numOrUndef('q-pompe-kw'),
-          pompe_actuelle_tension_v: numOrUndef('q-pompe-tension'),
-          pompe_actuelle_phases: fieldVal('q-pompe-phases') || undefined,
-          depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe'),
+          irrigation_methode: choixCarte('irrigation_methode') || undefined,
+          pompe_alim_actuelle: reponseAgricole('pompe_alim_actuelle') || undefined,
+          butane_bouteilles_jour: montant('q-butane-bouteilles'),
+          carburant_prix_unitaire_mad: montant('q-carburant-prix'),
+          depense_carburant_mad_mois: montant('q-depense-carburant'),
+          mois_irrigation: choixMultiples('mois_irrigation')?.map(Number),
+          jours_irrigation_semaine: choixCarte('jours_irrigation_semaine') || undefined,
+          compteur_eau: choixCarte('compteur_eau'),
+          profondeur_forage_m: montant('q-profondeur-forage'),
+          debit_forage_m3h: montant('q-debit-forage'),
+          pompe_hmt_m: montant('q-pompe-hmt'),
+          pompe_actuelle_debit_m3h: montant('q-pompe-debit'),
+          pompage_heures_jour: montant('q-pompage-heures'),
+          mode_pompe: reponseAgricole('mode_pompe') || undefined,
+          pompe_actuelle_kw: montant('q-pompe-kw'),
+          pompe_actuelle_tension_v: choixSegment('pompe_actuelle_tension_v') || undefined,
+          pompe_actuelle_phases: choixSegment('pompe_actuelle_phases') || undefined,
+          depense_electricite_pompe_mad_mois: montant('q-depense-electricite-pompe'),
         };
       case 'reseau':
         return {
