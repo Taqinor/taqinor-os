@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+//
 // Ordre fondateur 25/08/2026 — « you are adding the address while the client
 // already have given its GPS position ??? … search well on the questions we
 // should ask, and also on the right order, and finally the number of pages
@@ -10,12 +12,13 @@
 // Astro et un <script> qu'aucun test comportemental n'exécute. Sans ces
 // verrous, la question d'adresse pourrait revenir sans que rien ne rougisse.
 // Même discipline « lecture de la source brute » que visiteSourceLocksTWEB.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ecranVisible } from '../src/lib/questionnaireParcours';
 import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
+import { DELAI_AVANCE_MS, brancherControles } from '../src/scripts/questionnaire/controles';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const src = lireSourceQuestionnaire();
@@ -211,5 +214,76 @@ describe('questionnaire — R0-8 police arabe en tête', () => {
     expect(global).toContain("font-family: 'Noto Sans Arabic';");
     expect(global).toContain('/fonts/noto-sans-arabic-700.woff2');
     expect(regle).not.toMatch(/https?:|@import|@font-face/);
+  });
+});
+
+// T1B-1 (tour 1, S2) — une carte à choix unique ne fait JAMAIS avancer deux fois : « Continuer » est
+// caché pendant l'attente de l'avance automatique, une seule avance programmée à la fois, liée à
+// l'écran touché, et la page sérialise la navigation (un seul « aller » en vol, garde d'arrivée).
+describe('questionnaire — T1B-1 une carte à choix unique avance UNE fois', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+  const monter = (occupe = () => false) => {
+    document.body.innerHTML = `<section data-ecran="3"><div class="q-cartes" data-mode="unique" data-champ="mode_pompe">
+      <button class="q-carte" data-valeur="existante" aria-pressed="false"></button>
+      <button class="q-carte" data-valeur="neuve" aria-pressed="false"></button></div></section>`;
+    const ordre: string[] = [];
+    const avancer = vi.fn((el: HTMLElement) => ordre.push(`avancer:${el.closest<HTMLElement>('[data-ecran]')?.dataset.ecran}`));
+    const programme = vi.fn((el: HTMLElement | null) => ordre.push(el ? 'programme' : 'programme:null'));
+    const change = vi.fn(() => ordre.push('change'));
+    const c = brancherControles({ interne: false, avancer, programme, change, occupe });
+    const cartes = Array.from(document.querySelectorAll<HTMLButtonElement>('.q-carte'));
+    return { c, cartes, avancer, programme, ordre };
+  };
+
+  it("l'avance est programmée AVANT le changement d'état (la page cache « Continuer » d'abord), puis part une fois depuis l'écran touché", () => {
+    vi.useFakeTimers();
+    const { cartes, avancer, ordre } = monter();
+    cartes[0].click();
+    expect(ordre).toEqual(['programme', 'change']);
+    vi.advanceTimersByTime(DELAI_AVANCE_MS);
+    expect(avancer).toHaveBeenCalledTimes(1);
+    expect(ordre.at(-1)).toBe('avancer:3');
+  });
+
+  it('deux touchers rapides sur les cartes = une seule avance', () => {
+    vi.useFakeTimers();
+    const { cartes, avancer } = monter();
+    cartes[0].click();
+    vi.advanceTimersByTime(100);
+    cartes[1].click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).toHaveBeenCalledTimes(1);
+  });
+
+  it("annuler() (arrivée sur un autre écran) éteint l'avance programmée", () => {
+    vi.useFakeTimers();
+    const { c, cartes, avancer } = monter();
+    cartes[0].click();
+    c.annuler();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).not.toHaveBeenCalled();
+  });
+
+  it("pendant qu'un écran s'enregistre et s'en va, un toucher de carte est ignoré", () => {
+    vi.useFakeTimers();
+    const { cartes, avancer, programme } = monter(() => true);
+    cartes[1].click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(cartes[1].getAttribute('aria-pressed')).toBe('false');
+    expect(programme).not.toHaveBeenCalled();
+    expect(avancer).not.toHaveBeenCalled();
+  });
+
+  it('la page : « Continuer » caché pendant l’attente, un seul aller en vol, avance liée à son écran, garde d’arrivée', () => {
+    expect(src).toContain('nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex ||');
+    expect(src).toContain('if (!nextBtn || navEnVol || fini || depuis !== currentIndex) return;');
+    expect(src).toContain('avancer: (depuis) => void continuer(ecranDe(depuis)),');
+    expect(src).toContain('if (performance.now() < gardeJusqua) return;');
+    expect(src).toContain("nextBtn?.setAttribute('aria-disabled', 'true');");
+    // Plus aucun « nextBtn.click() » programmatique : il doublait l'avance d'un toucher réflexe.
+    expect(src).not.toContain('nextBtn?.click()');
   });
 });

@@ -70,6 +70,9 @@ interface QInit {
 
 /** R0-3 — une photo qui n'est pas partie après 15 s est abandonnée : le client n'attend jamais dans le vide. */
 const DELAI_PHOTO_MS = 15_000;
+/** T1B-1 — juste après l'arrivée sur un écran, un toucher « réflexe » resté du choix précédent
+ *  ne fait pas avancer une seconde fois (`aria-disabled` : un vrai toucher est ignoré, un robot attend). */
+const GARDE_ARRIVEE_MS = 400;
 
 const POSITION_PARTAGEE = { fr: 'Position partagée', en: 'Position shared', ar: 'تمت مشاركة الموقع' } as const;
 
@@ -129,6 +132,12 @@ function boot(init: QInit) {
   let devisPossible = false; // CQSTW2 — dernière réponse serveur
   // R0-2 — écrans dont une réponse n'a PAS été gardée par le serveur : jamais « enregistrée », jamais au récapitulatif.
   const nonEnregistres = new Set<string>();
+  // T1B-1 — navigation sérialisée : un seul « aller » en vol ; l'écran dont une carte à choix
+  // unique va avancer seule cache « Continuer » jusqu'à l'arrivée ; garde courte après l'arrivée.
+  let navEnVol = false;
+  let avanceEnAttente = -1;
+  let gardeJusqua = 0;
+  let minuteurGarde: number | undefined;
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const progressLabelEl = $('q-progress-label');
@@ -236,7 +245,7 @@ function boot(init: QInit) {
     if (nextLabelEl && e) nextLabelEl.textContent = libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, c) === -1, currentLang);
     if (nextBtn) {
       const courant = elsDe(currentIndex);
-      nextBtn.hidden = init.interne || fini || courant.some((el) => choixUniqueManquant(el));
+      nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex || courant.some((el) => choixUniqueManquant(el));
       nextBtn.parentElement?.classList.toggle('hidden', init.interne || fini);
     }
     const ete = choixCarte('ete');
@@ -334,18 +343,27 @@ function boot(init: QInit) {
       toucher(el);
       majChrome();
     },
-    avancer: () => nextBtn?.click(),
+    avancer: () => void continuer(currentIndex),
     // « Passer » : le groupe facultatif est sauté sans rien envoyer.
     passer: () => {
+      if (navEnVol) return;
       const k = indexApresFacultatifs(ecrans, currentIndex, coches(), init.interne);
       if (k === -1) terminer();
       else aller(k);
     },
   }) : null;
 
-  brancherControles({
+  /** Index de l'écran qui porte `el`. */
+  const ecranDe = (el: Element): number => Number(el.closest<HTMLElement>('[data-ecran]')?.dataset.ecran ?? -1);
+
+  const controles = brancherControles({
     interne: init.interne,
-    avancer: () => nextBtn?.click(),
+    // L'avance automatique ne vaut que pour l'écran où la carte a été touchée (T1B-1).
+    avancer: (depuis) => void continuer(ecranDe(depuis)),
+    programme: (el) => {
+      avanceEnAttente = el ? ecranDe(el) : -1;
+    },
+    occupe: () => navEnVol,
     change: (el) => {
       toucher(el);
       majChrome();
@@ -648,7 +666,14 @@ function boot(init: QInit) {
   }
 
   function aller(k: number) {
+    controles.annuler();
+    avanceEnAttente = -1;
     currentIndex = k;
+    // T1B-1 — garde d'arrivée : le toucher resté du choix précédent ne fait pas sauter cet écran.
+    gardeJusqua = performance.now() + GARDE_ARRIVEE_MS;
+    nextBtn?.setAttribute('aria-disabled', 'true');
+    window.clearTimeout(minuteurGarde);
+    minuteurGarde = window.setTimeout(() => nextBtn?.removeAttribute('aria-disabled'), GARDE_ARRIVEE_MS);
     renderStep(true);
   }
 
@@ -672,6 +697,7 @@ function boot(init: QInit) {
 
   // « Continuer quand même » : la réponse non gardée reste à redemander par le conseiller.
   passerEl?.addEventListener('click', () => {
+    if (navEnVol) return;
     passerEl.classList.add('hidden');
     // Une photo qui n'est pas partie est abandonnée : plus dans la file, carte décochée, jamais « ajoutée ».
     for (const s of activeSectionIds().filter(isPhotoSection)) {
@@ -686,18 +712,32 @@ function boot(init: QInit) {
   });
 
   prevBtn?.addEventListener('click', () => {
+    if (navEnVol) return;
     const k = indexPrecedent(ecrans, currentIndex, coches());
     if (k >= 0) aller(k);
   });
 
-  nextBtn?.addEventListener('click', async () => {
-    if (nextBtn.disabled) return;
+  // Toucher « Continuer » : ignoré pendant la garde d'arrivée et pendant qu'un écran s'en va.
+  nextBtn?.addEventListener('click', () => {
+    if (performance.now() < gardeJusqua) return;
+    void continuer(currentIndex);
+  });
+
+  /**
+   * Enregistre l'écran `depuis` puis avance (bouton ou avance automatique d'une carte).
+   * T1B-1 — UN seul « aller » en vol : tout appel pendant l'enregistrement, ou pour un écran
+   * qui n'est plus l'écran courant, est ignoré.
+   */
+  async function continuer(depuis: number) {
+    if (!nextBtn || navEnVol || fini || depuis !== currentIndex) return;
+    controles.annuler();
     sectionErrEl?.classList.add('hidden');
     const sectionsDeLEcran = activeSectionIds();
     if (init.interne) {
       advance();
       return;
     }
+    navEnVol = true;
     nextBtn.disabled = true;
     nextSpinnerEl?.classList.remove('hidden');
     let enregistre = false;
@@ -725,6 +765,7 @@ function boot(init: QInit) {
           }
           // On reste sur l'écran, avec une issue (continuer sans) plutôt qu'un cul-de-sac.
           passerEl?.classList.toggle('hidden', !(result.manquantes || photo));
+          avanceEnAttente = -1; // on reste : « Continuer » revient avec le message
           return;
         }
         // Marquée répondue UNIQUEMENT si quelque chose est réellement parti
@@ -739,10 +780,12 @@ function boot(init: QInit) {
       if (enregistre) montrerEnregistre();
       advance();
     } finally {
+      navEnVol = false;
       nextBtn.disabled = false;
       nextSpinnerEl?.classList.add('hidden');
+      majChrome();
     }
-  });
+  }
 
   // CQSTW3 — langue d'ouverture : gardée par le client, sinon celle du navigateur.
   let langGardee: string | null = null;

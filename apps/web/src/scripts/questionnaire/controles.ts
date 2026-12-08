@@ -13,10 +13,16 @@
 export interface OptionsControles {
   /** Aperçu interne : rien ne bouge, rien n'avance. */
   interne: boolean;
-  /** Avance à l'écran suivant (carte à choix unique, « Aucun de ceux-là »). */
-  avancer: () => void;
+  /** Avance à l'écran suivant (carte à choix unique, « Aucun de ceux-là ») ; `depuis` = l'élément
+   *  touché : la page n'avance que si son écran est encore l'écran courant (T1B-1). */
+  avancer: (depuis: HTMLElement) => void;
   /** Un état a changé (bouton principal, écrans de précision, « touché »). */
   change: (el: HTMLElement) => void;
+  /** T1B-1 — une avance automatique est programmée depuis `el` (null = annulée) : la page cache
+   *  « Continuer » jusqu'à l'arrivée sur l'écran suivant. Appelé AVANT `change`. */
+  programme?: (el: HTMLElement | null) => void;
+  /** T1B-1 — `true` pendant qu'un écran s'enregistre et s'en va : les touchers sont ignorés. */
+  occupe?: () => boolean;
 }
 
 /** Délai entre le choix d'une carte et l'avance (le temps de voir la coche). */
@@ -56,11 +62,17 @@ export function choixUniqueManquant(ecran: Element): boolean {
     .some((g) => !g.querySelector('.q-carte[aria-pressed="true"]'));
 }
 
-export function brancherControles(o: OptionsControles): void {
+export function brancherControles(o: OptionsControles): { annuler: () => void } {
   let minuteur: number | undefined;
-  const avancerBientot = () => {
+  const fige = () => o.interne || o.occupe?.() === true;
+  // T1B-1 — UNE avance programmée à la fois, liée à l'élément touché (donc à son écran).
+  const avancerBientot = (el: HTMLElement) => {
     window.clearTimeout(minuteur);
-    minuteur = window.setTimeout(o.avancer, DELAI_AVANCE_MS);
+    minuteur = window.setTimeout(() => o.avancer(el), DELAI_AVANCE_MS);
+  };
+  const annuler = () => {
+    window.clearTimeout(minuteur);
+    minuteur = undefined;
   };
 
   // ── Cartes (unique / multiple) ──
@@ -68,15 +80,21 @@ export function brancherControles(o: OptionsControles): void {
     const multiple = g.dataset.mode === 'multiple';
     g.querySelectorAll<HTMLButtonElement>('.q-carte').forEach((b) => {
       b.addEventListener('click', () => {
-        if (o.interne) return;
+        if (fige()) return;
         g.dataset.repondu = 'oui';
+        const auto = !multiple && b.dataset.avance !== 'non';
         if (multiple) {
           presse(b, !estPresse(b));
         } else {
           g.querySelectorAll('.q-carte').forEach((x) => presse(x, x === b));
         }
+        if (auto) o.programme?.(g);
+        else if (!multiple) {
+          annuler();
+          o.programme?.(null);
+        }
         o.change(g);
-        if (!multiple && b.dataset.avance !== 'non') avancerBientot();
+        if (auto) avancerBientot(g);
       });
     });
   });
@@ -84,13 +102,14 @@ export function brancherControles(o: OptionsControles): void {
   // ── « Aucun de ceux-là » : tout décoché, le groupe est répondu, on avance ──
   document.querySelectorAll<HTMLButtonElement>('[data-aucun]').forEach((lien) => {
     lien.addEventListener('click', () => {
-      if (o.interne) return;
+      if (fige()) return;
       const g = groupe(lien.dataset.aucun ?? '');
       if (!g) return;
       g.dataset.repondu = 'oui';
       g.querySelectorAll('.q-carte').forEach((x) => presse(x, false));
+      o.programme?.(g);
       o.change(g);
-      avancerBientot();
+      avancerBientot(g);
     });
   });
 
@@ -98,7 +117,7 @@ export function brancherControles(o: OptionsControles): void {
   document.querySelectorAll<HTMLElement>('.q-seg').forEach((seg) => {
     seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.addEventListener('click', () => {
-        if (o.interne) return;
+        if (fige()) return;
         seg.querySelectorAll('button').forEach((x) => presse(x, x === b));
         o.change(seg);
       });
@@ -111,7 +130,7 @@ export function brancherControles(o: OptionsControles): void {
     const max = Number(c.dataset.max) || 50;
     c.querySelectorAll<HTMLButtonElement>('.q-pm').forEach((b) => {
       b.addEventListener('click', () => {
-        if (o.interne || !input) return;
+        if (fige() || !input) return;
         const actuel = Number.parseInt(input.value, 10);
         const pas = Number(b.dataset.pas) || 0;
         const base = Number.isFinite(actuel) ? actuel : 0;
@@ -126,12 +145,14 @@ export function brancherControles(o: OptionsControles): void {
   document.querySelectorAll<HTMLButtonElement>('[data-nsp-pour]').forEach((nsp) => {
     const cible = document.getElementById(nsp.dataset.nspPour ?? '') as HTMLInputElement | null;
     nsp.addEventListener('click', () => {
-      if (o.interne) return;
+      if (fige()) return;
       const on = !estPresse(nsp);
       presse(nsp, on);
       if (on && cible) cible.value = '';
+      if (!on) annuler();
+      o.programme?.(on ? nsp : null);
       o.change(nsp);
-      if (on) avancerBientot();
+      if (on) avancerBientot(nsp);
     });
     cible?.addEventListener('input', () => {
       if (cible.value !== '') presse(nsp, false);
@@ -141,7 +162,7 @@ export function brancherControles(o: OptionsControles): void {
   // ── « Je préfère écrire ma ville » : déplie ville + adresse ──
   const ouvrir = document.getElementById('q-ville-ouvrir');
   ouvrir?.addEventListener('click', () => {
-    if (o.interne) return;
+    if (fige()) return;
     const bloc = document.getElementById('q-ville-bloc');
     const on = ouvrir.getAttribute('aria-expanded') !== 'true';
     ouvrir.setAttribute('aria-expanded', String(on));
@@ -150,4 +171,6 @@ export function brancherControles(o: OptionsControles): void {
     if (on) bloc?.querySelector<HTMLInputElement>('input')?.focus();
     o.change(ouvrir);
   });
+
+  return { annuler };
 }
