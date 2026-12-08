@@ -1061,10 +1061,11 @@ describe('CQSTW6 — heures de l activité', () => {
     expect(cleanJourMois('juillet')).toBeNull();
   });
   it('la page lit les plages et pose les champs par composant', () => {
-    // L5 (W2-PRO, 08/12/2026) : chaque plage a SON écran (ParcoursPro.astro, `data-rc-plage`),
-    // deux saisies « de » / « à » que pro.ts relit en [[début, fin]].
+    // L5 (W2-PRO, 08/12/2026 ; tour 1 : trois questions de l'activité au plus par écran) : chaque
+    // plage a sa question (ParcoursPro.astro, `data-rc-plage`), deux saisies « de » / « à » que
+    // pro.ts relit en [[début, fin]].
     const src = lireSourceQuestionnaire();
-    expect(src).toContain('data-rc-plage={`${c.cat}.${c.cle}`}');
+    expect(src).toContain('data-rc-plage={`${c.cat}.${cle}`}');
     expect(src).toContain('out[q.key] = [[de, a]];');
   });
 });
@@ -1217,7 +1218,7 @@ describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort
 describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
   it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
     const css = lireStylesQuestionnaire();
-    expect(css).toMatch(/\.q-montant input::placeholder \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
+    expect(css).toMatch(/\.q-montant input::placeholder(?:, [^{]+)? \{[^}]*font-size: 0\.6em[^}]*font-style: italic/);
   });
   it('« Je ne sais pas » coché : le champ est grisé et son exemple disparaît', () => {
     const css = lireStylesQuestionnaire();

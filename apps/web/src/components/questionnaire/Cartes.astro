@@ -25,6 +25,8 @@ const { champ, section, options, multiple = false, grille = false, choisies = []
 <div class:list={['q-cartes', grille && 'q-cartes-grille']} role="group" aria-labelledby={titreId}
   data-champ={champ} data-section={section} data-mode={multiple ? 'multiple' : 'unique'} data-repondu={repondu || choisies.length > 0 ? 'oui' : 'non'}>
   {options.map((o) => (
+    <>
+    {o.entete && <p class="q-cartes-entete" data-i18n data-en={o.entete.en} data-ar={o.entete.ar}>{o.entete.fr}</p>}
     <button type="button" class="q-carte" aria-pressed={choisies.includes(o.valeur) ? 'true' : 'false'} data-valeur={o.valeur} data-avance={o.avance === false ? 'non' : 'oui'}>
       {o.picto && <span class="q-pic"><Picto nom={o.picto} /></span>}
       <span class="q-t">
@@ -33,6 +35,7 @@ const { champ, section, options, multiple = false, grille = false, choisies = []
       </span>
       <span class="q-tick"><Picto nom="coche" /></span>
     </button>
+    </>
   ))}
 </div>
 {aucun && (

@@ -163,6 +163,9 @@ export function texteEcranAgricole(id: string, o: { photoPompe?: boolean } = {})
 /** Libellé court de chaque écran dans le récapitulatif. */
 export const RECAP_AGRICOLE: Record<string, L3> = {
   agri_culture: L('Culture', 'Crop', 'الزراعة'),
+  // Lignes de l'écran culture + surface (une par question, reste du tour 1).
+  culture: L('Culture', 'Crop', 'الزراعة'),
+  surface: L('Surface irriguée', 'Irrigated area', 'المساحة المسقية'),
   agri_methode: L('Irrigation', 'Irrigation', 'السقي'),
   agri_mois: L('Mois irrigués', 'Irrigated months', 'أشهر السقي'),
   agri_jours: L('Jours par semaine', 'Days a week', 'أيام في الأسبوع'),

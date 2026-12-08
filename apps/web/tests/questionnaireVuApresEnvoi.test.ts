@@ -144,7 +144,9 @@ describe('R0-2 — une réponse que le serveur ignore n’est jamais « enregist
     expect(page).toContain('messageErreurQuestionnaire(code, currentLang)');
     expect(page).toContain('nonEnregistres.add(id)');
     // Le résumé du relevé pro (pro?.resume) passe par la même garde que les autres écrans.
-    expect(page).toMatch(/\(gardee && \(pro\?\.resume\(e\.id, currentLang\) \?\? resumeEcran\(k\)\)\) \|\| COQUE\.recapVide/);
+    expect(page).toContain("gardee ? (pro?.resume(e.id, currentLang) ?? resumeEcran(k)) : ''");
+    expect(page).toContain("gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''");
+    expect(page).toContain('const texte = facultatifVide ? COQUE.recapFacultatif[currentLang] : vide ? COQUE.recapVide[currentLang] : resumeBrut;');
     expect(page).toContain("passerEl?.addEventListener('click'");
     expect(readFileSync(fileURLToPath(new URL('../src/components/questionnaire/QPied.astro', import.meta.url)), 'utf-8')).toContain('id="q-passer"');
   });
@@ -189,7 +191,9 @@ describe('R0-3 — photo non envoyée : attente bornée, message clair, récapit
     expect(page).toMatch(/envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill, isPhotoSection\(section\) \? DELAI_PHOTO_MS : undefined\)/);
     expect(page).toContain("'photo_non_envoyee'");
     // choisie ≠ gardée : le récapitulatif lit `repondu` (posé seulement quand le serveur a gardé la photo)
-    expect(page).toMatch(/isPhotoSection\(p\.section\) && repondu\[p\.section\] === true\) morceaux\.push\(COQUE\.photoChoisie/);
+    // (tour 1, lane PRO : une photo offerte sur deux écrans n'est résumée qu'une fois — `photoIci`).
+    expect(page).toMatch(/for \(const p of photosDe\) if \(photoIci\(k, p\.section\)\) morceaux\.push\(COQUE\.photoChoisie/);
+    expect(page).toContain('if (!isPhotoSection(section) || repondu[section] !== true) return false;');
     expect(page).not.toContain('[data-photo][data-ok="oui"]');
     // « Continuer quand même » : la photo non gardée quitte la file et la carte n'est plus cochée
     expect(page).toContain("removeAttribute('data-ok')");

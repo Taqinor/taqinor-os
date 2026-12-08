@@ -59,6 +59,8 @@ const REGISTRES = [['kwh_pointe', CHAMPS_PRO.pointe], ['kwh_pleines', CHAMPS_PRO
               <input type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="—" data-mt={cle} value={val(m, cle)}
                 aria-label={`${lib.fr} — ${l.fr}`} />
             ))}
+            {/* C-13 — registres ≠ total du mois : une note douce (pro.ts), rien n'est bloqué. */}
+            <p class="q-petit q-pro-ecart hidden" data-mt-ecart={m} role="status"></p>
           </div>
         );
       })}

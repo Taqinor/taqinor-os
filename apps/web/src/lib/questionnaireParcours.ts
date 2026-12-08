@@ -229,7 +229,8 @@ export function indexApresModification(
  * équipements, et l'accueil annonce le même nombre (R0-7). Un embranchement (`quand` : alimentation
  * de la pompe, pompe gardée…) n'est compté que s'il sera réellement traversé pour l'état donné ;
  * de même au pro, un écran ouvert par un jeton (`si` hors équipement : registres MT, questions de
- * l'activité, détail du groupe…) est une vraie question, comptée quand elle est visible.
+ * l'activité, pente du toit…) est une vraie question, comptée quand elle est visible. L'écran FACULTATIF
+ * du pro (« pour gagner du temps à la visite », `facultatif`) n'est jamais compté (tour 1, lane PRO).
  */
 export function compteEtape(
   ecrans: readonly EcranParcours[],
@@ -239,7 +240,7 @@ export function compteEtape(
 ): { n: number; total: number } {
   const principales = ecrans
     .map((e, k) => ({ e, k }))
-    .filter(({ e }) => e.genre === 'question' && !estPrecision(e) && ecranVisible(e, coches, interne));
+    .filter(({ e }) => e.genre === 'question' && !estPrecision(e) && !e.facultatif && ecranVisible(e, coches, interne));
   const courant = ecrans[i];
   if (!courant || courant.genre !== 'question') return { n: 0, total: principales.length };
   const rang = principales.filter(({ k }) => k <= i).length;
@@ -268,15 +269,20 @@ export function comptePrecision(
   return { n: visibles.indexOf(i) + 1, total: visibles.length };
 }
 
-/** « 3 sur 8 » dans la langue du client ; sur un écran de précision « 2 sur 10 · précision 1 sur 4 » (T1A-6). */
+/** « précision 1 sur 4 » dans la langue du client (T1A-6) ; '' hors écran de précision. */
+export function libellePrecision(precision: { n: number; total: number } | null | undefined, lang: QuestionnaireLang): string {
+  if (!precision) return '';
+  return lang === 'en' ? `detail ${precision.n} of ${precision.total}`
+    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
+    : `précision ${precision.n} sur ${precision.total}`;
+}
+
+/** « 3 sur 8 » dans la langue du client ; avec `precision`, « 2 sur 10 · précision 1 sur 4 » (T1A-6). L'en-tête
+ *  affiche la précision SOUS la barre (`libellePrecision`) : à côté, elle réduisait la barre à 138 px. */
 export function libelleCompte(n: number, total: number, lang: QuestionnaireLang, precision?: { n: number; total: number } | null): string {
   if (n <= 0) return '';
   const base = lang === 'en' ? `${n} of ${total}` : lang === 'ar' ? `${n} من ${total}` : `${n} sur ${total}`;
-  if (!precision) return base;
-  const p = lang === 'en' ? `detail ${precision.n} of ${precision.total}`
-    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
-    : `précision ${precision.n} sur ${precision.total}`;
-  return `${base} · ${p}`;
+  return precision ? `${base} · ${libellePrecision(precision, lang)}` : base;
 }
 
 /** Libellé du bouton principal selon l'écran. */

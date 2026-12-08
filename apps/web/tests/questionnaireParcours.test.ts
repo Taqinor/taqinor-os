@@ -25,6 +25,7 @@ import {
   indexSuivant,
   libelleBouton,
   libelleCompte,
+  libellePrecision,
   limiterVu,
   lireMontant,
   montantsFacture,
@@ -194,6 +195,10 @@ describe('navigation et « n sur N »', () => {
     expect(libelleCompte(2, 10, 'en', { n: 1, total: 4 })).toBe('2 of 10 · detail 1 of 4');
     expect(libelleCompte(2, 10, 'ar', { n: 1, total: 4 })).toBe('2 من 10 · تفصيل 1 من 4');
     expect(libelleCompte(2, 10, 'fr', null)).toBe('2 sur 10');
+    // Reste du tour 1 : l'en-tête montre la précision sur sa propre ligne, sous la barre.
+    expect(libellePrecision({ n: 1, total: 4 }, 'fr')).toBe('précision 1 sur 4');
+    expect(libellePrecision({ n: 1, total: 4 }, 'ar')).toBe('تفصيل 1 من 4');
+    expect(libellePrecision(null, 'fr')).toBe('');
   });
 
   // T1B-12 — « Photos — Pas encore répondu » pour un écran facultatif volontairement passé.

@@ -40,6 +40,7 @@ import {
   indexSuivant,
   libelleBouton,
   libelleCompte,
+  libellePrecision,
   limiterVu,
   lireMontant,
   montantsFacture,
@@ -47,9 +48,8 @@ import {
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
 import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
-import { indexApresFacultatifs } from '../../lib/questionnaireParcoursPro';
 import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
-import { recapPro } from '../../lib/questionnaireTextesPro';
+import { avecUnite, recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
 // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
 // (postSection le refuse déjà avant d'y arriver, cf. init.interne ci-dessous).
@@ -150,6 +150,7 @@ function boot(init: QInit) {
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const progressLabelEl = $('q-progress-label');
+  const precisionEl = $('q-progress-precision');
   const stepsEl = $('q-steps');
   const prevBtn = $('q-prev') as HTMLButtonElement | null;
   const nextBtn = $('q-next') as HTMLButtonElement | null;
@@ -185,6 +186,12 @@ function boot(init: QInit) {
   // ── i18n fr/en/ar (même mécanique que /devis/mon-toit, étendue à 3 langues) ──
   let currentLang: QuestionnaireLang = 'fr';
   const i18nTriples: Array<{ fr: HTMLElement; en: HTMLElement; ar: HTMLElement }> = [];
+  /** C-18 — typographie française : l'espace avant « : ; ? ! » devient insécable, un signe ne commence
+   *  jamais une ligne (« ? » orphelin). Une passe pour tout texte traduit, quel que soit le parcours. */
+  function insecablesFr(el: Element) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) n.textContent = (n.textContent ?? '').replace(/ (?=[:;?!])/g, '\u00a0');
+  }
   function prepareI18n() {
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
       const enText = el.dataset.en;
@@ -192,6 +199,7 @@ function boot(init: QInit) {
       if (typeof enText !== 'string' && typeof arText !== 'string') return;
       const frSpan = document.createElement('span');
       frSpan.innerHTML = el.innerHTML;
+      insecablesFr(frSpan);
       const enSpan = document.createElement('span');
       enSpan.textContent = enText || frSpan.textContent || '';
       enSpan.hidden = true;
@@ -274,7 +282,13 @@ function boot(init: QInit) {
       });
       stepsEl.classList.toggle('invisible', init.interne || currentIndex === 0 || fini);
     }
-    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang, precision);
+    // C-10 — l'écran facultatif du pro n'a pas de numéro : « Facultatif » (jamais « 14 sur 13 »).
+    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : e?.facultatif ? COQUE.recapFacultatif[currentLang] : libelleCompte(n, total, currentLang);
+    // « précision 1 sur 4 » sous la barre (à côté, il réduisait la barre à 138 px sur un téléphone).
+    if (precisionEl) {
+      precisionEl.textContent = libellePrecision(precision, currentLang);
+      precisionEl.hidden = !precisionEl.textContent;
+    }
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
     majLibelleBouton();
     if (nextBtn) {
@@ -337,9 +351,12 @@ function boot(init: QInit) {
   }
 
   // ── Récapitulatif : une ligne par question visible, un toucher pour y revenir ──
-  function resumeEcran(k: number): string {
+  /** Résumé de l'écran `k` — ou, au pro, d'UNE question d'un écran qui en pose plusieurs (`dans`). */
+  function resumeEcran(k: number, dans: Element[] = elsDe(k)): string {
     const morceaux: string[] = [];
-    for (const el of elsDe(k)) {
+    // Sections photo dont le bouton est dans ce qui est résumé (une ligne de question ou l'écran).
+    const photosDe = (ecrans[k]?.parts ?? []).filter((p) => dans.some((el) => el.querySelector(`[data-photo-input="${p.section}"]`)));
+    for (const el of dans) {
       // T1A-4 — la carte GPS ne se résume pas par son texte de bouton : « Position partagée », puis la
       // ville et l'adresse tapées.
       if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
@@ -352,16 +369,16 @@ function boot(init: QInit) {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
         if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
-        morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
+        morceaux.push(unite ? avecUnite(inp.value, unite) : inp.value); // C-21 : « 1 chambre », « 40 غرفة »
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
-      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
-      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
-      for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
+      // et une seule fois : sur le premier écran visible qui l'offre (pro : montant puis kVA).
+      for (const p of photosDe) if (photoIci(k, p.section)) morceaux.push(COQUE.photoChoisie[currentLang]);
     }
     // T1B-12 — le nombre s'accorde : plusieurs photos gardées sur l'écran → « 2 photos ajoutées ».
-    const photos = (ecrans[k]?.parts ?? [])
-      .filter((p) => isPhotoSection(p.section) && repondu[p.section] === true)
+    const photos = photosDe
+      .filter((p) => photoIci(k, p.section))
       .reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);
     if (photos > 1) {
       const une = COQUE.photoChoisie[currentLang];
@@ -370,30 +387,58 @@ function boot(init: QInit) {
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
   }
+  /** Photo gardée par le serveur, résumée sur l'écran `k` seulement s'il est le premier visible à l'offrir. */
+  function photoIci(k: number, section: QuestionnaireSectionId): boolean {
+    if (!isPhotoSection(section) || repondu[section] !== true) return false;
+    const c = coches();
+    return ecrans.findIndex((e) => e.genre === 'question' && ecranVisible(e, c) && e.parts.some((p) => p.section === section)) === k;
+  }
+  /** Une ligne du récapitulatif (un toucher rouvre l'écran `k`). « Pas encore répondu » et
+   *  « Facultatif » se lisent autrement qu'une réponse (C-8 : `q-rv-vide`). */
+  function ligneRecap(k: number, e: EcranParcours, libelleTexte: string, resumeBrut: string): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: libelleTexte });
+    const vide = !resumeBrut;
+    // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
+    // réponse non gardée par le serveur reste « Pas encore répondu »).
+    const facultatifVide = vide && !nonEnregistres.has(e.id) && ecranFacultatif(e);
+    const texte = facultatifVide ? COQUE.recapFacultatif[currentLang] : vide ? COQUE.recapVide[currentLang] : resumeBrut;
+    const valeur = Object.assign(document.createElement('span'), { className: vide ? 'q-rv q-rv-vide' : 'q-rv', textContent: texte });
+    b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
+    b.append(libelle, valeur);
+    b.addEventListener('click', () => {
+      if (navEnVol) return;
+      vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
+      aller(k);
+    });
+    return b;
+  }
   function renderRecap() {
     const box = $('q-recap');
     if (!box) return;
     const c = coches();
-    const lignes: HTMLButtonElement[] = [];
+    const lignes: HTMLElement[] = [];
+    // C-8 — pro : aucune consommation (ni montant, ni kWh, ni photo de facture) → dit en clair, sans bloquer.
+    const alerte = pro?.alerteConso(currentLang, repondu.photo_factures === true);
+    if (alerte) lignes.push(Object.assign(document.createElement('p'), { className: 'q-recap-alerte', textContent: alerte }));
     ecrans.forEach((e, k) => {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
-      const b = document.createElement('button');
-      b.type = 'button';
-      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
       const gardee = !nonEnregistres.has(e.id);
-      const resume = (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang];
-      // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
-      // réponse non gardée par le serveur reste « Pas encore répondu »).
-      const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: facultatifVide ? COQUE.recapFacultatif[currentLang] : resume });
-      b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
-      b.append(libelle, valeur);
-      b.addEventListener('click', () => {
-        if (navEnVol) return;
-        vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
-        aller(k);
-      });
-      lignes.push(b);
+      // Un écran qui pose plusieurs questions (pro ; culture + surface de l'agriculteur) : une ligne par question visible.
+      const el = elsDe(k)[0];
+      const questions = el?.hasAttribute('data-multi')
+        ? Array.from(el.querySelectorAll<HTMLElement>('[data-recap-ligne]')).filter((w) => !replie(w, el))
+        : [];
+      if (questions.length > 0) {
+        for (const w of questions) {
+          const cle = w.dataset.recapLigne ?? '';
+          lignes.push(ligneRecap(k, e, (init.pro ? recapPro(cle) : RECAP_AGRICOLE[cle])?.[currentLang] ?? cle, gardee ? (pro?.resume(cle, currentLang) ?? resumeEcran(k, [w])) : ''));
+        }
+        return;
+      }
+      const libelle = (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id;
+      lignes.push(ligneRecap(k, e, libelle, gardee ? (pro?.resume(e.id, currentLang) ?? resumeEcran(k)) : ''));
     });
     box.replaceChildren(...lignes);
   }
@@ -434,13 +479,6 @@ function boot(init: QInit) {
       majChrome();
     },
     avancer: () => void continuer(currentIndex),
-    // « Passer » : le groupe facultatif est sauté sans rien envoyer.
-    passer: () => {
-      if (navEnVol) return;
-      const k = indexApresFacultatifs(ecrans, currentIndex, coches(), init.interne);
-      if (k === -1) terminer();
-      else aller(k);
-    },
   }) : null;
 
   /** Index de l'écran qui porte `el`. */
@@ -542,13 +580,13 @@ function boot(init: QInit) {
     });
   }
 
-  (['photo_facture', 'photo_compteur', 'photo_tableau', 'photo_pompe', 'photo_forage', 'photo_factures', 'photo_poste'] as const).forEach((section) => {
-    const input = $(`q-${section}-input`) as HTMLInputElement | null;
-    const preview = $(`q-${section}-preview`) as HTMLImageElement | null;
-    const errEl = $(`q-${section}-err`);
-    const list = $(`q-${section}-list`);
-    input?.addEventListener('change', async () => {
-      errEl?.classList.add('hidden');
+  // Une section photo peut être offerte sur deux écrans (pro : la facture sous le montant et sous
+  // les kVA) : une seule file par section, la liste et l'aperçu redits sur chaque écran.
+  document.querySelectorAll<HTMLInputElement>('input[data-photo-input]').forEach((input) => {
+    const section = input.dataset.photoInput as QuestionnaireSectionId;
+    const tous = (attr: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-photo-${attr}="${section}"]`));
+    input.addEventListener('change', async () => {
+      tous('err').forEach((el) => el.classList.add('hidden'));
       // CQSTW4 — plusieurs fichiers (photos ou PDF) ; un POST par fichier à « Continuer ».
       for (const file of Array.from(input.files ?? [])) {
         const estPdf = file.type === 'application/pdf';
@@ -561,19 +599,28 @@ function boot(init: QInit) {
             })
           : await resizeImage(file);
         if (!isValidPhotoDataUrl(url)) {
+          const errEl = input.closest('[data-ecran]')?.querySelector<HTMLElement>(`[data-photo-err="${section}"]`);
           if (errEl) {
             errEl.textContent = messageErreurQuestionnaire('photo', currentLang);
             errEl.classList.remove('hidden');
           }
           continue;
         }
+        // C-22 — le même fichier choisi une seconde fois (nouvelle tentative) : une seule fois dans la file
+        // et dans la liste.
+        if ((photoDataUrls[section] ?? []).includes(url)) continue;
         (photoDataUrls[section] ??= []).push(url);
         touched.add(section);
         document.querySelectorAll(`[data-photo="${section}"]`).forEach((c) => c.setAttribute('data-ok', 'oui'));
-        if (list) list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
-        if (preview && !estPdf) {
-          preview.src = url;
-          preview.classList.remove('hidden');
+        tous('list').forEach((list) => {
+          if (Array.from(list.children).some((li) => li.textContent === file.name)) return;
+          list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
+        });
+        if (!estPdf) {
+          tous('preview').forEach((preview) => {
+            (preview as HTMLImageElement).src = url;
+            preview.classList.remove('hidden');
+          });
         }
       }
       input.value = '';
@@ -630,14 +677,14 @@ function boot(init: QInit) {
       case 'reseau': {
         const p = lirePro(init.prefill);
         return {
-          tension_raccordement: p.carte('tension_raccordement'),
+          tension_raccordement: p.tension(),
           contrat_electricite: p.carte('contrat_electricite'),
           option_tarifaire_bt: p.carte('option_tarifaire_bt'),
           raccordement: p.carte('raccordement'),
           compteur_puissance_kva: p.nombre('q-kva'),
           conso_mensuelle_kwh: p.nombre('q-conso-kwh-reseau'),
           releve_conso: p.releve(),
-          facture_hiver: p.nombre('q-facture-reseau'),
+          facture_hiver: montantMensuel('q-facture-reseau'), // une facture de 2 mois part ramenée au mois
           cos_phi: p.nombre('q-cos-phi'),
         };
       }
@@ -808,9 +855,9 @@ function boot(init: QInit) {
       if (repondu[s] === true) continue;
       photoDataUrls[s] = [];
       touched.delete(s);
-      document.querySelector(`[data-photo="${s}"]`)?.removeAttribute('data-ok');
-      $(`q-${s}-list`)?.replaceChildren();
-      $(`q-${s}-preview`)?.classList.add('hidden');
+      document.querySelectorAll(`[data-photo="${s}"]`).forEach((c) => c.removeAttribute('data-ok'));
+      document.querySelectorAll(`[data-photo-list="${s}"]`).forEach((l) => l.replaceChildren());
+      document.querySelectorAll(`[data-photo-preview="${s}"]`).forEach((p) => p.classList.add('hidden'));
     }
     advance();
   });

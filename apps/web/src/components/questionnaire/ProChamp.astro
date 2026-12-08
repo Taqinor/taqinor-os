@@ -14,12 +14,14 @@ interface Props {
   autocomplete?: string;
   exemple?: string;
   unite?: L3;
+  /** Libellé lu par le lecteur d'écran seulement (la question est déjà écrite au-dessus). */
+  sansLibelle?: boolean;
 }
-const { id, libelle, valeur = '', type = 'text', inputmode, autocomplete = 'off', exemple = '', unite } = Astro.props;
+const { id, libelle, valeur = '', type = 'text', inputmode, autocomplete = 'off', exemple = '', unite, sansLibelle = false } = Astro.props;
 const ltr = inputmode === 'decimal' || inputmode === 'numeric' || inputmode === 'tel' || type === 'email';
 ---
 <div class="q-champ">
-  <label for={id} data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</label>
+  <label for={id} class:list={[sansLibelle && 'sr-only']} data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</label>
   <div class:list={['q-pro-saisie', unite && 'q-pro-avec-unite']}>
     <input id={id} type={type} inputmode={inputmode} autocomplete={autocomplete} dir={ltr ? 'ltr' : 'auto'} placeholder={exemple} value={valeur} />
     {unite && <span class="q-unite" data-i18n data-en={unite.en} data-ar={unite.ar}>{unite.fr}</span>}

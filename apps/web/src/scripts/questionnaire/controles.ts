@@ -56,10 +56,33 @@ export function choixSegment(champ: string): string {
   return document.querySelector<HTMLElement>(`.q-seg[data-seg="${champ}"] [aria-pressed="true"]`)?.dataset.valeur ?? '';
 }
 
-/** `true` si l'écran porte un groupe à choix unique encore sans réponse. */
+/** Un élément replié DANS l'écran (question conditionnelle fermée) ne compte pas. */
+const cacheDans = (n: Element, ecran: Element): boolean => {
+  const cache = n.closest('.hidden');
+  return !!cache && cache !== ecran && ecran.contains(cache);
+};
+
+/** `true` si l'écran porte un groupe à choix unique encore sans réponse. Un écran qui regroupe
+ *  plusieurs questions (`data-multi`, pro) garde toujours « Continuer » : rien n'y est imposé. */
 export function choixUniqueManquant(ecran: Element): boolean {
+  if (ecran.hasAttribute('data-multi')) return false;
   return Array.from(ecran.querySelectorAll<HTMLElement>('.q-cartes[data-mode="unique"]'))
-    .some((g) => !g.querySelector('.q-carte[aria-pressed="true"]'));
+    .some((g) => !cacheDans(g, ecran) && !g.querySelector('.q-carte[aria-pressed="true"]'));
+}
+
+/**
+ * Écran à plusieurs questions (`data-multi`) COMPLET : chaque groupe visible a une réponse, chaque
+ * saisie visible est remplie (ou son « Je ne sais pas » est touché). Un repli fermé (`<details>`)
+ * n'est jamais complet : l'écran facultatif n'avance jamais seul.
+ */
+export function ecranComplet(ecran: Element): boolean {
+  if (ecran.querySelector('details:not([open])')) return false;
+  const groupes = Array.from(ecran.querySelectorAll<HTMLElement>('.q-cartes')).filter((g) => !cacheDans(g, ecran));
+  const cartes = groupes.every((g) => (g.dataset.mode === 'multiple' ? g.dataset.repondu === 'oui' : !!g.querySelector('.q-carte[aria-pressed="true"]')));
+  const saisies = Array.from(ecran.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]'))
+    .filter((i) => !cacheDans(i, ecran))
+    .every((i) => i.value.trim() !== '' || ecran.querySelector(`[data-nsp-pour="${i.id}"][aria-pressed="true"]`));
+  return cartes && saisies;
 }
 
 export function brancherControles(o: OptionsControles): { annuler: () => void } {
@@ -87,6 +110,19 @@ export function brancherControles(o: OptionsControles): { annuler: () => void } 
           presse(b, !estPresse(b));
         } else {
           g.querySelectorAll('.q-carte').forEach((x) => presse(x, x === b));
+        }
+        // Écran à plusieurs questions : l'état d'abord (une question peut s'ouvrir), puis l'avance
+        // seulement si l'écran est complet.
+        const ecranMulti = g.closest('[data-multi]');
+        if (ecranMulti) {
+          annuler();
+          o.programme?.(null);
+          o.change(g);
+          if (auto && ecranComplet(ecranMulti)) {
+            o.programme?.(g);
+            avancerBientot(g);
+          }
+          return;
         }
         if (auto) o.programme?.(g);
         else if (!multiple) {
@@ -149,10 +185,12 @@ export function brancherControles(o: OptionsControles): { annuler: () => void } 
       const on = !estPresse(nsp);
       presse(nsp, on);
       if (on && cible) cible.value = '';
-      if (!on) annuler();
-      o.programme?.(on ? nsp : null);
+      const ecranMulti = nsp.closest('[data-multi]');
+      const avance = on && (!ecranMulti || ecranComplet(ecranMulti));
+      if (!avance) annuler();
+      o.programme?.(avance ? nsp : null);
       o.change(nsp);
-      if (on) avancerBientot(nsp);
+      if (avance) avancerBientot(nsp);
     });
     cible?.addEventListener('input', () => {
       if (cible.value !== '') presse(nsp, false);

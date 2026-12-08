@@ -8,8 +8,14 @@
 import Picto from './Picto.astro';
 import type { L3 } from '../../lib/questionnaireChamps';
 import { COQUE } from '../../lib/questionnaireTextes';
-interface Props { id: string; texte: L3; titre?: L3; forme?: 'bouton' | 'carte' | 'lien' }
-const { id, texte, titre, forme = 'bouton' } = Astro.props;
+interface Props {
+  id: string; texte: L3; titre?: L3; forme?: 'bouton' | 'carte' | 'lien';
+  /** La même section offerte sur un second écran (pro : la facture sous le montant ET sous les kVA) :
+   *  ids suffixés, la page relie les deux par `data-photo-*` (une file, une liste par écran). */
+  hote?: string;
+}
+const { id, texte, titre, forme = 'bouton', hote } = Astro.props;
+const sfx = hote ? `-${hote}` : '';
 ---
 {forme === 'bouton' && (
   <>
@@ -32,8 +38,8 @@ const { id, texte, titre, forme = 'bouton' } = Astro.props;
     <span data-i18n data-en="Take / choose photos or a PDF" data-ar="التقاط / اختيار صور أو ملف PDF">Prendre / choisir des photos ou un PDF</span>
   )}
   {forme === 'carte' && <span class="q-tick"><Picto nom="coche" /></span>}
-  <input type="file" accept="image/*,application/pdf" multiple id={`q-${id}-input`} class="sr-only" />
+  <input type="file" accept="image/*,application/pdf" multiple id={`q-${id}-input${sfx}`} data-photo-input={id} class="sr-only" />
 </label>
-<ul id={`q-${id}-list`} class="q-petit q-liste-fichiers"></ul>
-<img id={`q-${id}-preview`} alt="" class="q-apercu hidden" />
-<p id={`q-${id}-err`} role="alert" class="q-erreur hidden"></p>
+<ul id={`q-${id}-list${sfx}`} data-photo-list={id} class="q-petit q-liste-fichiers"></ul>
+<img id={`q-${id}-preview${sfx}`} data-photo-preview={id} alt="" class="q-apercu hidden" />
+<p id={`q-${id}-err${sfx}`} data-photo-err={id} role="alert" class="q-erreur hidden"></p>

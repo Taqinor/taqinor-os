@@ -48,10 +48,14 @@ const plaque = (cle: string) => CHAMPS_POMPAGE_CQST.find((c) => c.cle === cle)?.
 const numero = (cle: string) => { const n = Number(prefill[cle]); return Number.isFinite(n) && prefill[cle] != null && prefill[cle] !== '' ? String(n) : ''; };
 // Réponses déjà connues qui pilotent le texte et les cartes d'UN écran (le script les lit tant qu'aucune carte n'est touchée).
 const etatInit = JSON.stringify({ source_eau: prefillStr('source_eau'), pompe_alim_actuelle: prefillStr('pompe_alim_actuelle'), mode_pompe: prefillStr('mode_pompe') });
+/** Reste du tour 1 — culture ET surface sur le même écran : `data-multi` (le « Je ne sais pas » de la surface
+ *  n'avance que si la culture est tapée — controles.ts) et une ligne par question au récapitulatif (jamais
+ *  « Culture : Je ne sais pas · Blé »). */
+const cultureEtSurface = (e: (typeof ecrans)[number]) => e.id === 'agri_culture' && sert(e, 'pompage', 'culture') && sert(e, 'pompage', 'surface_irriguee_ha');
 const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gps')) || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
 ---
 {ecrans.map((e, i) => e.genre === 'accueil' ? null : (
-  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} data-etat={etatInit} aria-labelledby={`q-h-${e.id}`}>
+  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} data-etat={etatInit} data-multi={cultureEtSurface(e) ? 'oui' : undefined} aria-labelledby={`q-h-${e.id}`}>
     <div class="q-contenu" data-var={varianteEntete(e.id)}>
       <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })} id={`q-h-${e.id}`} />
     </div>
@@ -59,18 +63,18 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
     {e.id === 'agri_culture' && (
       <>
         {sert(e, 'pompage', 'culture') && (
-          <div class="q-champ q-champ-haut">
+          <div class="q-champ q-champ-haut" data-recap-ligne="culture">
             <label for="q-culture" data-i18n data-en={LIB.culture.en} data-ar={LIB.culture.ar}>{LIB.culture.fr}</label>
             <input id="q-culture" type="text" maxlength="100" autocomplete="off" value={prefillStr('culture')} />
           </div>
         )}
         {sert(e, 'pompage', 'surface_irriguee_ha') && (
-          <>
+          <div class="q-agri-q" data-recap-ligne="surface">
             <p class="q-lab" data-i18n data-en={LIB.surface.en} data-ar={LIB.surface.ar}>{LIB.surface.fr}</p>
             <SaisieMontant id="q-surface-irriguee" libelle={LIB.surface} unite={LIB.ha} valeur={numero('surface_irriguee_ha')} exemple="5" petit />
             {/* RA-4 : la surface se laisse vide en toute connaissance (jamais un 0 envoyé). */}
             <CarteNeSaisPas pour="q-surface-irriguee" />
-          </>
+          </div>
         )}
       </>
     )}
@@ -227,7 +231,7 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
      au-delà de l'écran : la zone défilait de côté après « Je ne sais pas » (mesuré : 576 px pour 390). */
   .q-agri .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
   /* L'enveloppe de l'en-tête (texte qui change selon la source d'eau) ne compte pas dans la mise en page. */
-  .q-agri .q-contenu { display: contents; }
+  .q-agri .q-contenu, .q-agri .q-agri-q { display: contents; }
   /* Choix de l'unité de la plaque (kW / CV) : même aspect que le contrôle segmenté, hors `.q-seg` pour ne pas
      entrer dans le récapitulatif (il lit la saisie avec son unité, pas le bouton). */
   .q-agri .q-unites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--q-card); border-radius: 14px; }

@@ -34,6 +34,18 @@ const RES = ['occupation', 'equipements', 'energie', 'toiture', 'gps', 'photo_fa
 const AGRI = ['pompage', 'gps', 'photo_compteur', 'photo_pompe', 'photo_forage', 'contact'];
 const PRO = ['reseau', 'activite', 'site', 'gps', 'photo_factures', 'photo_poste', 'societe', 'contact'];
 const proChamps = c.exemple_pro.champs;
+// Lane PRO du tour 1 : des liens pro servis comme le vrai serveur (crm/questionnaire.py
+// `_colonnes_du_lead`, CIQ412) — un commerce ne reçoit ni les questions d'usine ni le cos φ,
+// une usine ne reçoit ni l'activité commerciale ni ses questions ; le contact porte ville + adresse.
+function proServi(industriel) {
+  const ch = {};
+  for (const s of PRO) ch[s] = [...(proChamps[s] ?? [])];
+  const sauf = (s, cols) => { ch[s] = ch[s].filter((x) => !cols.includes(x)); };
+  if (industriel) sauf('activite', ['categorie_commerciale', 'reponses_categorie']);
+  else { sauf('activite', ['secteur_industriel', 'export_ue_declare']); sauf('reseau', ['cos_phi']); }
+  ch.contact = ['email', 'adresse', 'ville'];
+  return ch;
+}
 
 const TOKENS = {
   res: () => build(RES, cps),
@@ -45,6 +57,10 @@ const TOKENS = {
     raccordement: 'monophase', batterie_souhaitee: 'avec',
   }),
   pro: () => ({ ...build(PRO, proChamps, { ...c.exemple_pro.prefill }, { prenom: 'Karim' }), prefill: { ...nullPrefill(proChamps), ...c.exemple_pro.prefill } }),
+  // C-1 : un pro SANS aucune réponse connue (premier passage : l'accueil d'abord).
+  'pro-vide': () => build(PRO, proServi(false), {}, { prenom: 'Karim' }),
+  // Une usine (lead industriel) dont la tension moyenne tension est déjà connue de l'appel.
+  'pro-usine': () => build(PRO, proServi(true), { tension_raccordement: 'mt' }, { prenom: 'Nadia' }),
   agri: () => build(AGRI, cps, {}, { prenom: 'Brahim' }),
   'agri-prefill': () => build(AGRI, cps, {
     culture: 'Olivier', surface_irriguee_ha: 3, irrigation_methode: 'goutte', mois_irrigation: [5, 6, 7],

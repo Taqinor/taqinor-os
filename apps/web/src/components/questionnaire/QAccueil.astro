@@ -25,7 +25,7 @@ const nb = { fr: `${total} questions`, en: `${total} questions`, ar: `${total} �
         ? <span data-i18n data-en={COQUE.dureeAgri.en} data-ar={COQUE.dureeAgri.ar}>{COQUE.dureeAgri.fr}</span>
         : residentiel
         ? <span data-i18n data-en={`${nb.en}, ${COQUE.dureeRes.en.toLowerCase()}`} data-ar={`${nb.ar}، ${COQUE.dureeRes.ar}`}>{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}</span>
-        : <span data-i18n data-en={`${total} steps`} data-ar={`${total} مراحل`}>{total} étapes</span>}
+        : <span data-i18n data-en={COQUE.dureePro.en} data-ar={COQUE.dureePro.ar}>{COQUE.dureePro.fr}</span>}
     </li>
     <li><span class="q-pic"><Picto nom="facture" /></span><span data-i18n data-en={sousMain.en} data-ar={sousMain.ar}>{sousMain.fr}</span></li>
     <li><span class="q-pic"><Picto nom="coche" /></span><span data-i18n data-en={COQUE.reprise.en} data-ar={COQUE.reprise.ar}>{COQUE.reprise.fr}</span></li>

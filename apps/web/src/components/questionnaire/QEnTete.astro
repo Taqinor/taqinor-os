@@ -1,5 +1,5 @@
 ---
-/** L5 questionnaire — en-tête de la coque : flèche retour (cachée sur l'accueil), barre d'étapes, « n sur N ». */
+/** L5 questionnaire — en-tête de la coque : flèche retour (cachée sur l'accueil), barre d'étapes (et la précision dessous), « n sur N ». */
 import Picto from './Picto.astro';
 ---
 <header class="q-bar">
@@ -8,6 +8,11 @@ import Picto from './Picto.astro';
         une rotation de 180° en plus l'annulait et la flèche pointait encore à gauche. */}
     <Picto nom="retour" />
   </button>
-  <div id="q-steps" class="q-steps" aria-hidden="true"></div>
+  <div class="q-steps-col">
+    <div id="q-steps" class="q-steps" aria-hidden="true"></div>
+    {/* Reste du tour 1 — « précision 1 sur 4 » sous la barre, dans la hauteur du bouton retour : la barre
+        garde sa largeur et l'en-tête sa hauteur. */}
+    <p id="q-progress-precision" class="q-count q-count-precision" aria-live="polite" hidden></p>
+  </div>
   <p id="q-progress-label" class="q-count" aria-live="polite"></p>
 </header>
