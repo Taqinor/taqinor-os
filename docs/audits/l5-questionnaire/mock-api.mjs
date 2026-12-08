@@ -46,6 +46,11 @@ const TOKENS = {
   }),
   pro: () => ({ ...build(PRO, proChamps, { ...c.exemple_pro.prefill }, { prenom: 'Karim' }), prefill: { ...nullPrefill(proChamps), ...c.exemple_pro.prefill } }),
   agri: () => build(AGRI, cps, {}, { prenom: 'Brahim' }),
+  'agri-prefill': () => build(AGRI, cps, {
+    culture: 'Olivier', surface_irriguee_ha: 3, irrigation_methode: 'goutte', mois_irrigation: [5, 6, 7],
+    pompe_alim_actuelle: 'butane', jours_irrigation_semaine: 4,
+  }, { prenom: 'Brahim' }),
+  'agri-interne': () => build(AGRI, cps, {}, { prenom: 'Brahim', interne: true }),
   interne: () => build(RES, cps, {}, { interne: true }),
 };
 
@@ -55,6 +60,8 @@ const send = (res, code, obj) => {
 };
 const re = /^\/api\/django\/crm\/public\/questionnaire\/([^/]+)\/?$/;
 
+// PORT : un second mock pour une lane parallèle (W2-AGRI : PORT=8793) ; défaut inchangé.
+const PORT = Number(process.env.PORT || 8791);
 http.createServer((req, res) => {
   const m = re.exec(new URL(req.url, 'http://x').pathname);
   if (!m) return send(res, 404, { detail: 'Introuvable.' });
@@ -77,4 +84,4 @@ http.createServer((req, res) => {
     return;
   }
   send(res, 405, { detail: 'no' });
-}).listen(8791, '127.0.0.1', () => console.log('mock on 8791'));
+}).listen(PORT, '127.0.0.1', () => console.log(`mock on ${PORT}`));
