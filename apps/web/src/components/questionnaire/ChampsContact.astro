@@ -8,6 +8,7 @@
  * qu'une position est captée (CQSTW17).
  */
 import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { COQUE } from '../../lib/questionnaireTextes';
 interface Props {
   demande: (section: QuestionnaireSectionId, cle: string) => boolean;
   prefillStr: (cle: string) => string;
@@ -19,7 +20,9 @@ const { demande, prefillStr, champs, gpsDejaConnu } = Astro.props;
 {champs.includes('email') && demande('contact', 'email') && (
   <div class="q-champ">
     <label for="q-email" data-i18n data-en="Email (optional)" data-ar="البريد الإلكتروني (اختياري)">E-mail (facultatif)</label>
-    <input id="q-email" type="email" inputmode="email" autocomplete="email" dir="ltr" value={prefillStr('email')} />
+    <input id="q-email" type="email" inputmode="email" autocomplete="email" dir="ltr" value={prefillStr('email')} aria-describedby="q-email-err" />
+    {/* T1A-5 — e-mail tapé mais incomplet : dit sous le champ, le client reste sur l'écran (vide = permis). */}
+    <p id="q-email-err" role="alert" class="q-erreur hidden" data-i18n data-en={COQUE.emailIncomplet.en} data-ar={COQUE.emailIncomplet.ar}>{COQUE.emailIncomplet.fr}</p>
   </div>
 )}
 {champs.includes('ville') && demande('contact', 'ville') && (

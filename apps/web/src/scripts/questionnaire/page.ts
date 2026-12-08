@@ -12,6 +12,7 @@
 import {
   EQUIPEMENT_KEYS,
   buildQuestionnairePostBody,
+  cleanEmail,
   envoyerSectionQuestionnaire,
   isEmptyPostBody,
   isValidPhotoDataUrl,
@@ -781,6 +782,28 @@ function boot(init: QInit) {
     if (k >= 0) aller(k);
   });
 
+  /**
+   * T1A-5 — e-mail tapé mais incomplet sur l'écran courant : message sous le champ, on reste
+   * (sinon il était abandonné sans un mot). Vide = permis (facultatif).
+   */
+  function emailIncomplet(): boolean {
+    const champ = $('q-email') as HTMLInputElement | null;
+    const err = $('q-email-err');
+    const ici = !!champ && elsDe(currentIndex).some((el) => el.contains(champ));
+    const faux = ici && !!champ && champ.value.trim() !== '' && !cleanEmail(champ.value);
+    err?.classList.toggle('hidden', !faux);
+    if (faux) {
+      champ?.setAttribute('aria-invalid', 'true');
+      champ?.focus({ preventScroll: true });
+      err?.scrollIntoView({ block: 'center' }); // le message, pas seulement le champ, au-dessus du pied
+    } else champ?.removeAttribute('aria-invalid');
+    return faux;
+  }
+  $('q-email')?.addEventListener('input', () => {
+    $('q-email-err')?.classList.add('hidden');
+    $('q-email')?.removeAttribute('aria-invalid');
+  });
+
   // Toucher « Continuer » : ignoré pendant la garde d'arrivée et pendant qu'un écran s'en va.
   nextBtn?.addEventListener('click', () => {
     if (performance.now() < gardeJusqua) return;
@@ -801,6 +824,7 @@ function boot(init: QInit) {
       advance();
       return;
     }
+    if (emailIncomplet()) return;
     navEnVol = true;
     nextBtn.disabled = true;
     nextSpinnerEl?.classList.remove('hidden');

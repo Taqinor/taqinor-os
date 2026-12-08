@@ -342,3 +342,20 @@ describe('questionnaire — T1B-5 accueil agricole sans nombre d’étapes', () 
     expect(accueil).toContain('{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}');
   });
 });
+
+// T1A-5 — un e-mail invalide était abandonné sans un mot (« Merci » affiché, rien envoyé).
+describe('questionnaire — T1A-5 e-mail incomplet dit sous le champ', () => {
+  it('message FR/EN/AR sous le champ, on reste sur l’écran ; vide = permis', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    const { cleanEmail } = await import('../src/lib/questionnaire');
+    expect(COQUE.emailIncomplet.fr).toBe('Cette adresse e-mail semble incomplète');
+    expect(COQUE.emailIncomplet.en).not.toBe(COQUE.emailIncomplet.fr);
+    expect(COQUE.emailIncomplet.ar).not.toBe(COQUE.emailIncomplet.fr);
+    expect(cleanEmail('pas-un-email')).toBeNull();
+    const contact = read('../src/components/questionnaire/ChampsContact.astro');
+    expect(contact).toContain('aria-describedby="q-email-err"');
+    expect(contact).toContain('<p id="q-email-err" role="alert" class="q-erreur hidden" data-i18n data-en={COQUE.emailIncomplet.en}');
+    expect(src).toContain("const faux = ici && !!champ && champ.value.trim() !== '' && !cleanEmail(champ.value);");
+    expect(src).toContain('if (emailIncomplet()) return;');
+  });
+});
