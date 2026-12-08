@@ -6,8 +6,8 @@
  * réponse déjà connue sélectionnée. Surface et âge du toit ne sont plus dessinés
  * (décision de Reda du 08/12/2026).
  */
-import { type PropsParcours, ecranSert as sert } from '../../lib/questionnaireParcours';
-import { CRENEAU_CHAUFFE_EAU_VALUES, TYPE_TOITURE_VALUES } from '../../lib/questionnaire';
+import { type PropsParcours, carteToitPourPrefill, ecranSert as sert } from '../../lib/questionnaireParcours';
+import { CRENEAU_CHAUFFE_EAU_VALUES, RACCORDEMENT_VALUES } from '../../lib/questionnaire';
 import { L } from '../../lib/questionnaireChamps';
 import { TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
 import EnTeteQuestion from './EnTeteQuestion.astro';
@@ -17,8 +17,8 @@ import Segmente from './Segmente.astro';
 import Compteur from './Compteur.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
 import ChampPhoto from './ChampPhoto.astro';
-import EcranPosition from './EcranPosition.astro';
 import EcranRecap from './EcranRecap.astro';
+import PositionVille from './PositionVille.astro';
 
 interface Props extends PropsParcours {
   eteRadio: 'oui' | 'non' | '';
@@ -27,15 +27,15 @@ interface Props extends PropsParcours {
 const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, eteRadio, gpsTexte } = Astro.props;
 
 const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
-// Le lead porte « monophase/triphase » ; le questionnaire écrit « mono/tri » (webhooks.py).
-const raccordementPrefill = ({ mono: 'mono', monophase: 'mono', tri: 'tri', triphase: 'tri' } as Record<string, string>)[prefillStr('raccordement')];
+// Les cartes parlent le vocabulaire du lead (monophase / triphase / inconnu) : le prefill s'y lit tel quel.
+const raccordementPrefill = (RACCORDEMENT_VALUES as readonly string[]).includes(prefillStr('raccordement')) ? [prefillStr('raccordement')] : [];
 const equipementsPrefill = OPTIONS.equipements.map((o) => o.valeur).filter((k) => prefill[k] === true);
 const equipementsRepondus = OPTIONS.equipements.some((o) => prefill[o.valeur] === true || prefill[o.valeur] === false);
 const fHiver = Number(prefill.facture_hiver);
 const fEte = Number(prefill.facture_ete);
 const etePrefill = eteRadio === 'non' ? ['pareil'] : eteRadio === 'oui' ? [fEte >= fHiver ? 'plus' : 'moins'] : [];
 const creneauPrefill = (CRENEAU_CHAUFFE_EAU_VALUES as readonly string[]).includes(prefillStr('equip_chauffe_eau_creneau')) ? un('equip_chauffe_eau_creneau') : [];
-const toitPrefill = (TYPE_TOITURE_VALUES as readonly string[]).includes(prefillStr('type_toiture')) ? un('type_toiture') : [];
+const toitPrefill = carteToitPourPrefill(prefillStr('type_toiture')) ? [carteToitPourPrefill(prefillStr('type_toiture'))] : [];
 const villeOuverte = !sertGps() || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
 function sertGps() { return ecrans.some((e) => e.id === 'position' && sert(e, 'gps')); }
 const ETE_MONTANT = L("Montant de la facture d'été, pour la même période", 'Summer bill amount, for the same period', 'مبلغ فاتورة الصيف، لنفس المدة');
@@ -92,7 +92,7 @@ const KM = L('km', 'km', 'كم');
         {demande('energie', 'conso_mensuelle_kwh') && sert(e, 'energie', 'conso_mensuelle_kwh') && (
           <details class="q-details" open={prefillStr('conso_mensuelle_kwh') !== ''}>
             <summary class="q-lien" data-i18n data-en={COQUE.kwhLien.en} data-ar={COQUE.kwhLien.ar}>{COQUE.kwhLien.fr}</summary>
-            <SaisieMontant id="q-conso-kwh" libelle={L('Consommation du mois en kWh', "The month's consumption in kWh", 'استهلاك الشهر بالكيلوواط ساعة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
+            <SaisieMontant id="q-conso-kwh" libelle={L('kWh de cette facture', 'kWh on this bill', 'ك.و.س في هذه الفاتورة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
           </details>
         )}
         {sert(e, 'photo_facture') && <div><ChampPhoto id="photo_facture" texte={PHOTO_TEXTES.photo_facture} forme="lien" /></div>}
@@ -112,7 +112,7 @@ const KM = L('km', 'km', 'كم');
     )}
 
     {e.id === 'compteur' && demande('energie', 'raccordement') && (
-      <Cartes champ="raccordement" section="energie" options={OPTIONS.compteur} choisies={raccordementPrefill ? [raccordementPrefill] : []} titreId={`q-h-${e.id}`} />
+      <Cartes champ="raccordement" section="energie" options={OPTIONS.compteur} choisies={raccordementPrefill} titreId={`q-h-${e.id}`} />
     )}
 
     {e.id === 'toit' && demande('toiture', 'type_toiture') && (
@@ -124,7 +124,7 @@ const KM = L('km', 'km', 'كم');
     )}
 
     {e.id === 'position' && (
-      <EcranPosition gps={sert(e, 'gps')} contact={sert(e, 'contact')} ouvert={villeOuverte} gpsDejaConnu={gpsDejaConnu}
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte} gpsDejaConnu={gpsDejaConnu}
         prefillStr={prefillStr} demande={demande} texte={gpsTexte} />
     )}
 

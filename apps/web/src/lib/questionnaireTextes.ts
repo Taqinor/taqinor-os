@@ -28,6 +28,7 @@ export const COQUE = {
   langue: L('Langue', 'Language', 'اللغة'),
   aucun: L('Aucun de ceux-là', 'None of these', 'لا شيء من هذه'),
   nsp: L('Je ne sais pas', "I don't know", 'لا أعرف'),
+  continuerQuandMeme: L('Continuer quand même', 'Continue anyway', 'المتابعة على أي حال'),
   kwhLien: L('Je vois les kWh sur ma facture', 'I can see the kWh on my bill', 'أرى الكيلوواط ساعة في فاتورتي'),
   photoFacture: L('Je préfère envoyer une photo de ma facture', "I'd rather send a photo of my bill", 'أفضّل إرسال صورة لفاتورتي'),
   couvre: L('Cette facture couvre', 'This bill covers', 'هذه الفاتورة تغطي'),
@@ -171,15 +172,16 @@ export const OPTIONS: Record<string, OptionCarte[]> = {
     { valeur: 'plus', picto: 'haut', l: L('Plus élevée', 'Higher', 'أعلى'), avance: false },
     { valeur: 'moins', picto: 'bas', l: L('Plus basse', 'Lower', 'أقل'), avance: false },
   ],
+  // Valeurs = choix de crm.Lead (Raccordement, TypeToiture) : le serveur ignore tout autre mot (R0-1).
   compteur: [
-    { valeur: 'mono', picto: 'prise', l: L('Monophasé', 'Single-phase', 'أحادي الطور'), sous: L('le plus courant à la maison', 'the most common at home', 'الأكثر شيوعاً في المنازل') },
-    { valeur: 'tri', picto: 'eclair', l: L('Triphasé', 'Three-phase', 'ثلاثي الأطوار'), sous: L('souvent les grandes villas', 'often large villas', 'غالباً في الفيلات الكبيرة') },
-    { valeur: '', picto: 'question', l: L('Je ne sais pas', "I don't know", 'لا أعرف'), sous: L('pas de souci, on vérifiera', "no problem, we'll check", 'لا مشكلة، سنتحقق') },
+    { valeur: 'monophase', picto: 'prise', l: L('Monophasé', 'Single-phase', 'أحادي الطور'), sous: L('le plus courant à la maison', 'the most common at home', 'الأكثر شيوعاً في المنازل') },
+    { valeur: 'triphase', picto: 'eclair', l: L('Triphasé', 'Three-phase', 'ثلاثي الأطوار'), sous: L('souvent les grandes villas', 'often large villas', 'غالباً في الفيلات الكبيرة') },
+    { valeur: 'inconnu', picto: 'question', l: L('Je ne sais pas', "I don't know", 'لا أعرف'), sous: L('pas de souci, on vérifiera', "no problem, we'll check", 'لا مشكلة، سنتحقق') },
   ],
   toit: [
-    { valeur: 'toit_plat', picto: 'plat', l: L('Toit plat, terrasse', 'Flat roof, terrace', 'سطح مسطح'), sous: L('le plus courant au Maroc', 'the most common in Morocco', 'الأكثر شيوعاً في المغرب') },
-    { valeur: 'villa', picto: 'maison', l: L('Villa, toit en pente', 'Villa, pitched roof', 'فيلا، سطح مائل'), sous: L('tuiles', 'tiles', 'قرميد') },
-    { valeur: 'hangar', picto: 'hangar', l: L('Hangar, tôle', 'Shed, metal sheet', 'مستودع، صفائح معدنية') },
+    { valeur: 'terrasse_beton', picto: 'plat', l: L('Terrasse en béton', 'Concrete flat roof', 'سطح إسمنتي مسطح'), sous: L('le plus courant au Maroc', 'the most common in Morocco', 'الأكثر شيوعاً في المغرب') },
+    { valeur: 'tuiles', picto: 'maison', l: L('Tuiles', 'Tiles', 'قرميد'), sous: L('toit en pente', 'pitched roof', 'سطح مائل') },
+    { valeur: 'tole_metal', picto: 'hangar', l: L('Tôle / bac acier', 'Sheet metal / steel deck', 'صفائح معدنية / بكاك فولاذي'), sous: L('hangar, atelier', 'shed, workshop', 'مستودع، ورشة') },
     { valeur: 'autre', picto: 'autre', l: L('Autre', 'Other', 'أخرى') },
   ],
   statut: [
@@ -208,3 +210,35 @@ export const PHOTO_CARTES: Record<string, L3> = {
   photo_compteur: L('Photo du compteur', 'Photo of the meter', 'صورة العداد'),
   photo_tableau: L('Photo du tableau électrique', 'Photo of the electrical panel', 'صورة اللوحة الكهربائية'),
 };
+
+/** R0-4 — écran affiché à la place du questionnaire quand la page ne peut pas se charger. */
+export interface EcranErreurLien {
+  titre: string;
+  detail: string;
+  /** « Réessayer » : seulement pour une panne passagère — jamais sur un lien mort. */
+  reessayer: boolean;
+  /** Message WhatsApp prérempli. */
+  whatsapp: string;
+  /** Lien mort : la même phrase en anglais et en arabe (le serveur ignore la langue du client). */
+  autres?: { en: string; ar: string };
+}
+
+export function ecranErreurLien(statut: number, delai: boolean, detail: string | null): EcranErreurLien {
+  if (statut === 404) {
+    // Le serveur répond le même 404 opaque pour un lien inconnu et un lien expiré (voulu).
+    return {
+      titre: 'Ce lien n’est plus valide',
+      detail: 'Ce lien est inconnu ou a expiré. Demandez-en un nouveau à votre conseiller.',
+      reessayer: false,
+      whatsapp: 'Bonjour, mon lien de questionnaire ne fonctionne plus. Pouvez-vous m’en envoyer un nouveau ?',
+      autres: {
+        en: 'This link is no longer valid. Please ask your advisor for a new one.',
+        ar: 'هذا الرابط لم يعد صالحاً. اطلبوا رابطاً جديداً من مستشاركم.',
+      },
+    };
+  }
+  const whatsapp = 'Bonjour, je n’arrive pas à ouvrir mon questionnaire.';
+  if (statut === 429) return { titre: 'Trop de tentatives', detail: detail ?? 'Réessayez dans un instant.', reessayer: true, whatsapp };
+  if (delai) return { titre: 'Connexion lente', detail: detail ?? 'La connexion est lente — réessayez.', reessayer: true, whatsapp };
+  return { titre: 'Questionnaire indisponible', detail: detail ?? 'Ce questionnaire n’est pas accessible pour le moment.', reessayer: true, whatsapp };
+}

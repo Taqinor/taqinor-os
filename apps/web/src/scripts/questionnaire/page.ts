@@ -36,10 +36,13 @@ import {
   libelleCompte,
   limiterVu,
   lireMontant,
+  montantsFacture,
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
+import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
 import { indexApresFacultatifs } from '../../lib/questionnaireParcoursPro';
+import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
 import { recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
 // lib/visite.ts) : jointe aux POST de réponses, jamais à un aperçu interne
@@ -64,6 +67,9 @@ interface QInit {
   apiBase: string;
   startIndex: number;
 }
+
+/** R0-3 — une photo qui n'est pas partie après 15 s est abandonnée : le client n'attend jamais dans le vide. */
+const DELAI_PHOTO_MS = 15_000;
 
 const POSITION_PARTAGEE = { fr: 'Position partagée', en: 'Position shared', ar: 'تمت مشاركة الموقع' } as const;
 
@@ -101,6 +107,11 @@ function equipement(cle: string): string | undefined {
   const choisis = choixMultiples('equipements');
   return choisis === undefined ? undefined : choisis.includes(cle) ? 'oui' : 'non';
 }
+/** Parcours agricole : la carte choisie, sinon la réponse déjà connue (écran non servi). */
+function reponseAgricole(cle: string): string {
+  const v = choixCarte(cle) ?? init?.prefill[cle];
+  return typeof v === 'string' ? v : '';
+}
 /** Texte de la langue visible d'un élément `data-i18n` (après prepareI18n). */
 function texteVisible(el: Element | null | undefined): string {
   if (!el) return '';
@@ -112,14 +123,14 @@ function boot(init: QInit) {
   const ecrans = init.ecrans;
   const repondu: Partial<Record<QuestionnaireSectionId, boolean>> = { ...init.repondu };
   const touched = new Set<QuestionnaireSectionId>();
-  const editing = new Set<QuestionnaireSectionId>();
   const photoDataUrls: Partial<Record<QuestionnaireSectionId, string[]>> = {}; // CQSTW4 — plusieurs fichiers
   let currentIndex = Math.min(Math.max(0, init.startIndex), ecrans.length - 1);
   let fini = false;
   let devisPossible = false; // CQSTW2 — dernière réponse serveur
+  // R0-2 — écrans dont une réponse n'a PAS été gardée par le serveur : jamais « enregistrée », jamais au récapitulatif.
+  const nonEnregistres = new Set<string>();
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
-  const sectionEls = Array.from(document.querySelectorAll<HTMLFieldSetElement>('fieldset[data-section]'));
   const progressLabelEl = $('q-progress-label');
   const stepsEl = $('q-steps');
   const prevBtn = $('q-prev') as HTMLButtonElement | null;
@@ -128,12 +139,17 @@ function boot(init: QInit) {
   const nextSpinnerEl = $('q-next-spinner');
   const savedEl = $('q-saved')?.firstElementChild as HTMLElement | null;
   const sectionErrEl = $('q-section-err');
+  const passerEl = $('q-passer');
   const doneEl = $('q-done');
   const scrollEl = $('q-scroll');
 
-  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent) ; au pro, les
-   *  jetons de condition (`tension:mt`, `cat:hotel`…) lus dans les réponses. */
-  const coches = (): Set<string> => init.pro ? conditionsProDom(init.prefill) : new Set(choixMultiples('equipements')?.filter((k) => k) ?? []);
+  /** Équipements cochés EN CE MOMENT (les écrans de précision en dépendent), plus l'état
+   *  agricole « colonne=valeur » (alimentation actuelle, mode de pompe : écrans conditionnels) ;
+   *  au pro, les jetons de condition (`tension:mt`, `cat:hotel`…) lus dans les réponses. */
+  const coches = (): Set<string> => init.pro ? conditionsProDom(init.prefill) : new Set([
+    ...(choixMultiples('equipements')?.filter((k) => k) ?? []),
+    ...etatAgricole(reponseAgricole),
+  ]);
   const elsDe = (k: number) => ecranEls.filter((el) => Number(el.dataset.ecran) === k);
 
   /** Sections de l'écran courant — l'écran est l'unité de LECTURE, la section reste
@@ -231,29 +247,19 @@ function boot(init: QInit) {
 
   function renderStep(focus = false) {
     sectionErrEl?.classList.add('hidden');
+    passerEl?.classList.add('hidden');
     const c = coches();
     ecranEls.forEach((fs) => {
       const idx = Number(fs.dataset.ecran);
       const e = ecrans[idx];
       const visible = !fini && !!e && (init.interne ? ecranVisible(e, c, true) : idx === currentIndex);
       fs.classList.toggle('hidden', !visible);
-      if (!(fs instanceof HTMLFieldSetElement)) return;
-      fs.classList.toggle('flex', visible);
-      if (!visible) return;
-      // Pro / agricole : résumé « déjà répondue » — repliée mais rouvrable.
-      const id = fs.dataset.section as QuestionnaireSectionId;
-      const summary = fs.querySelector<HTMLElement>('.q-summary');
-      const fields = fs.querySelector<HTMLElement>('.q-fields');
-      const showSummary = !init.interne && repondu[id] === true && !editing.has(id);
-      summary?.classList.toggle('hidden', !showSummary);
-      summary?.classList.toggle('flex', showSummary);
-      fields?.classList.toggle('hidden', showSummary);
     });
     majChrome();
     majAdresse();
     if (focus) {
       scrollEl?.scrollTo({ top: 0 });
-      elsDe(currentIndex)[0]?.querySelector<HTMLElement>('.q-h1, legend')?.focus({ preventScroll: true });
+      elsDe(currentIndex)[0]?.querySelector<HTMLElement>('.q-h1')?.focus({ preventScroll: true });
     }
   }
 
@@ -269,8 +275,9 @@ function boot(init: QInit) {
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
-      if (morceaux.length > 0) el.querySelectorAll('.q-seg [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
-      el.querySelectorAll('[data-photo][data-ok="oui"]').forEach(() => morceaux.push(COQUE.photoChoisie[currentLang]));
+      el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
+      for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
       if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
@@ -284,8 +291,9 @@ function boot(init: QInit) {
       if (e.genre !== 'question' || !ecranVisible(e, c)) return;
       const b = document.createElement('button');
       b.type = 'button';
-      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (pro?.resume(e.id, currentLang) ?? resumeEcran(k)) || COQUE.recapVide[currentLang] });
+      const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
+      const gardee = !nonEnregistres.has(e.id);
+      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang] });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
       b.addEventListener('click', () => aller(k));
@@ -312,23 +320,11 @@ function boot(init: QInit) {
   const toucher = (el: Element) => {
     const fs = el.closest<HTMLElement>('[data-ecran]');
     if (!fs) return;
-    if (fs instanceof HTMLFieldSetElement) {
-      touched.add(fs.dataset.section as QuestionnaireSectionId);
-      return;
-    }
     for (const p of ecrans[Number(fs.dataset.ecran)]?.parts ?? []) touched.add(p.section);
   };
   ecranEls.forEach((fs) => {
     fs.addEventListener('input', (ev) => ev.target instanceof Element && toucher(ev.target));
     fs.addEventListener('change', (ev) => ev.target instanceof Element && toucher(ev.target));
-  });
-  // « Modifier » sur une section pro / agricole déjà répondue
-  sectionEls.forEach((fs) => {
-    const id = fs.dataset.section as QuestionnaireSectionId;
-    fs.querySelector('.q-modifier')?.addEventListener('click', () => {
-      editing.add(id);
-      renderStep();
-    });
   });
 
   const pro = init.pro ? brancherPro({
@@ -357,34 +353,6 @@ function boot(init: QInit) {
     },
   });
 
-  // CQSTW1 — la plaque de la pompe n'apparaît qu'après « je garde ma pompe ».
-  const syncPompeActuelle = () => {
-    const aucune = fieldVal('q-pompe-alim') === 'aucune';
-    $('q-pompe-actuelle-wrap')?.classList.toggle('hidden', aucune);
-    $('q-plaque-wrap')?.classList.toggle('hidden', aucune || fieldVal('q-mode-pompe') !== 'existante');
-    $('q-electrique-wrap')?.classList.toggle('hidden', fieldVal('q-pompe-alim') !== 'electrique');
-  };
-  $('q-mode-pompe')?.addEventListener('change', syncPompeActuelle);
-
-  // ── Pompage : 12 mois en boutons + questions carburant selon l'alimentation ──
-  document.querySelectorAll<HTMLButtonElement>('.q-mois-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (init.interne) return;
-      const on = btn.getAttribute('aria-pressed') !== 'true';
-      btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('border-brass-400', on);
-      btn.classList.toggle('bg-brass-50', on);
-      btn.classList.toggle('border-azur-900/15', !on);
-      touched.add('pompage');
-    });
-  });
-  $('q-pompe-alim')?.addEventListener('change', () => {
-    const alim = (($('q-pompe-alim') as HTMLSelectElement | null)?.value) || '';
-    const sansCarburant = alim === 'aucune' || alim === 'electrique';
-    document.querySelectorAll<HTMLElement>('.q-carburant-wrap').forEach((el) => el.classList.toggle('hidden', sansCarburant));
-    $('q-butane-wrap')?.classList.toggle('hidden', sansCarburant || alim === 'diesel');
-    syncPompeActuelle();
-  });
 
   // ── GPS : partage immédiat + aperçu + POST section (pas d'attente du Continuer) ──
   $('q-gps-btn')?.addEventListener('click', () => {
@@ -415,7 +383,7 @@ function boot(init: QInit) {
         touched.add('gps');
         majAdresse();
         const result = await postSection('gps', champsDeLaPart('gps'));
-        if (result.envoye) {
+        if (result.envoye && !result.manquantes) {
           repondu.gps = true;
           touched.delete('gps'); // déjà parti : « Continuer » ne le renvoie pas une seconde fois
           montrerEnregistre();
@@ -491,7 +459,7 @@ function boot(init: QInit) {
         }
         (photoDataUrls[section] ??= []).push(url);
         touched.add(section);
-        document.querySelector(`[data-photo="${section}"]`)?.setAttribute('data-ok', 'oui');
+        document.querySelectorAll(`[data-photo="${section}"]`).forEach((c) => c.setAttribute('data-ok', 'oui'));
         if (list) list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
         if (preview && !estPdf) {
           preview.src = url;
@@ -516,8 +484,7 @@ function boot(init: QInit) {
         return { gps_lat: numOrUndef('q-gps-lat'), gps_lng: numOrUndef('q-gps-lng') };
       case 'energie':
         return {
-          facture_hiver: montantMensuel('q-facture-hiver'),
-          conso_mensuelle_kwh: montant('q-conso-kwh'),
+          ...montantsFacture(fieldVal('q-facture-hiver'), fieldVal('q-conso-kwh'), Number(choixSegment('periode')) || 1),
           ete_differente: eteDifferente(),
           facture_ete: montantMensuel('q-facture-ete'),
           raccordement: choixCarte('raccordement') || undefined,
@@ -525,30 +492,29 @@ function boot(init: QInit) {
         };
       case 'pompage':
         return {
-          source_eau: fieldVal('q-source-eau') || undefined,
-          niveau_statique_m: numOrUndef('q-niveau-statique'),
-          besoin_eau_m3j: numOrUndef('q-besoin-eau'),
-          surface_irriguee_ha: numOrUndef('q-surface-irriguee'),
+          source_eau: choixCarte('source_eau') || undefined,
+          niveau_statique_m: montant('q-niveau-statique'),
+          besoin_eau_m3j: montant('q-besoin-eau'),
+          surface_irriguee_ha: montant('q-surface-irriguee'),
           culture: fieldVal('q-culture') || undefined,
-          irrigation_methode: fieldVal('q-irrigation-methode') || undefined,
-          pompe_alim_actuelle: fieldVal('q-pompe-alim') || undefined,
-          butane_bouteilles_jour: numOrUndef('q-butane-bouteilles'),
-          carburant_prix_unitaire_mad: numOrUndef('q-carburant-prix'),
-          depense_carburant_mad_mois: numOrUndef('q-depense-carburant'),
-          mois_irrigation: Array.from(document.querySelectorAll<HTMLButtonElement>('.q-mois-btn[aria-pressed="true"]'))
-            .map((b) => Number(b.dataset.mois)),
-          jours_irrigation_semaine: numOrUndef('q-jours-irrigation'),
-          compteur_eau: radioValue('q-compteur-eau'),
-          profondeur_forage_m: numOrUndef('q-profondeur-forage'),
-          debit_forage_m3h: numOrUndef('q-debit-forage'),
-          pompe_hmt_m: numOrUndef('q-pompe-hmt'),
-          pompe_actuelle_debit_m3h: numOrUndef('q-pompe-debit'),
-          pompage_heures_jour: numOrUndef('q-pompage-heures'),
-          mode_pompe: fieldVal('q-mode-pompe') || undefined,
-          pompe_actuelle_kw: numOrUndef('q-pompe-kw'),
-          pompe_actuelle_tension_v: numOrUndef('q-pompe-tension'),
-          pompe_actuelle_phases: fieldVal('q-pompe-phases') || undefined,
-          depense_electricite_pompe_mad_mois: numOrUndef('q-depense-electricite-pompe'),
+          irrigation_methode: choixCarte('irrigation_methode') || undefined,
+          pompe_alim_actuelle: reponseAgricole('pompe_alim_actuelle') || undefined,
+          butane_bouteilles_jour: montant('q-butane-bouteilles'),
+          carburant_prix_unitaire_mad: montant('q-carburant-prix'),
+          depense_carburant_mad_mois: montant('q-depense-carburant'),
+          mois_irrigation: choixMultiples('mois_irrigation')?.map(Number),
+          jours_irrigation_semaine: choixCarte('jours_irrigation_semaine') || undefined,
+          compteur_eau: choixCarte('compteur_eau'),
+          profondeur_forage_m: montant('q-profondeur-forage'),
+          debit_forage_m3h: montant('q-debit-forage'),
+          pompe_hmt_m: montant('q-pompe-hmt'),
+          pompe_actuelle_debit_m3h: montant('q-pompe-debit'),
+          pompage_heures_jour: montant('q-pompage-heures'),
+          mode_pompe: reponseAgricole('mode_pompe') || undefined,
+          pompe_actuelle_kw: montant('q-pompe-kw'),
+          pompe_actuelle_tension_v: choixSegment('pompe_actuelle_tension_v') || undefined,
+          pompe_actuelle_phases: choixSegment('pompe_actuelle_phases') || undefined,
+          depense_electricite_pompe_mad_mois: montant('q-depense-electricite-pompe'),
         };
       // Pro (cartes, saisies, relevé : components/questionnaire/ParcoursPro.astro) — lectures dans pro.ts.
       case 'reseau': {
@@ -641,7 +607,7 @@ function boot(init: QInit) {
   async function postSection(
     section: QuestionnaireSectionId,
     champs?: readonly string[],
-  ): Promise<{ ok: boolean; envoye: boolean; code?: string }> {
+  ): Promise<{ ok: boolean; envoye: boolean; code?: string; manquantes?: string[] }> {
     if (init.interne) return { ok: true, envoye: false };
     if (repondu[section] === true && !touched.has(section)) {
       // Rien de neuf — on ne renvoie pas une réponse inchangée.
@@ -660,9 +626,12 @@ function boot(init: QInit) {
       // Recalage orchestrateur 25/08 — POST navigateur via le proxy SAME-ORIGIN (patron
       // /api/proposition-*), jamais de cross-origin. ALEA4/ALEA46 — ce qui vient d'être
       // envoyé ne devient le « vu » du client qu'après une réponse acceptée (lib/questionnaire.ts).
-      const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill);
+      const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill, isPhotoSection(section) ? DELAI_PHOTO_MS : undefined);
       init.prefill = envoi.prefill;
       if (!envoi.result.ok) return { ok: false, envoye, code: envoi.result.code };
+      // R0-2 — « ok » du serveur ne veut pas dire « gardé » : une colonne envoyée absente de
+      // `enregistrees` n'est ni « enregistrée » ni « répondue » (la photo reste dans la file).
+      if (envoi.result.manquantes?.length) return { ok: true, envoye, manquantes: envoi.result.manquantes };
       if (photo) photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
       devisPossible = envoi.result.devisPossible === true;
       envoye = true;
@@ -701,6 +670,21 @@ function boot(init: QInit) {
     aller(k);
   }
 
+  // « Continuer quand même » : la réponse non gardée reste à redemander par le conseiller.
+  passerEl?.addEventListener('click', () => {
+    passerEl.classList.add('hidden');
+    // Une photo qui n'est pas partie est abandonnée : plus dans la file, carte décochée, jamais « ajoutée ».
+    for (const s of activeSectionIds().filter(isPhotoSection)) {
+      if (repondu[s] === true) continue;
+      photoDataUrls[s] = [];
+      touched.delete(s);
+      document.querySelector(`[data-photo="${s}"]`)?.removeAttribute('data-ok');
+      $(`q-${s}-list`)?.replaceChildren();
+      $(`q-${s}-preview`)?.classList.add('hidden');
+    }
+    advance();
+  });
+
   prevBtn?.addEventListener('click', () => {
     const k = indexPrecedent(ecrans, currentIndex, coches());
     if (k >= 0) aller(k);
@@ -724,11 +708,23 @@ function boot(init: QInit) {
       // parti reste enregistré (progressif).
       for (const section of sectionsDeLEcran) {
         const result = await postSection(section, champsDeLaPart(section));
-        if (!result.ok) {
+        if (!result.ok || result.manquantes) {
+          const photo = isPhotoSection(section);
+          if (result.manquantes && !photo) {
+            const id = ecrans[currentIndex]?.id;
+            if (id) nonEnregistres.add(id);
+          }
+          // R0-3 — une photo qui ne part pas (serveur muet, stockage coupé, réseau) : message dédié
+          // (le lien expiré et la limite de tentatives gardent le leur).
+          const code = photo && (result.manquantes || !result.code || result.code === 'echec' || result.code === 'reseau')
+            ? 'photo_non_envoyee'
+            : result.manquantes ? 'non_enregistree' : result.code;
           if (sectionErrEl) {
-            sectionErrEl.textContent = messageErreurQuestionnaire(result.code, currentLang);
+            sectionErrEl.textContent = messageErreurQuestionnaire(code, currentLang);
             sectionErrEl.classList.remove('hidden');
           }
+          // On reste sur l'écran, avec une issue (continuer sans) plutôt qu'un cul-de-sac.
+          passerEl?.classList.toggle('hidden', !(result.manquantes || photo));
           return;
         }
         // Marquée répondue UNIQUEMENT si quelque chose est réellement parti
@@ -736,9 +732,10 @@ function boot(init: QInit) {
         // rouvrable).
         if (result.envoye) repondu[section] = true;
         enregistre = enregistre || result.envoye;
-        editing.delete(section);
         touched.delete(section);
       }
+      const idEcran = ecrans[currentIndex]?.id;
+      if (idEcran) nonEnregistres.delete(idEcran);
       if (enregistre) montrerEnregistre();
       advance();
     } finally {

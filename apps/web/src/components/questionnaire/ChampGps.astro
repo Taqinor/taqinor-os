@@ -5,9 +5,9 @@
  */
 import Picto from './Picto.astro';
 import type { L3 } from '../../lib/questionnaireChamps';
-interface Props { gpsDejaConnu: boolean; prefillStr: (cle: string) => string; texte: L3; carte?: boolean; libelle?: L3 }
-const { gpsDejaConnu, prefillStr, texte, carte = false, libelle } = Astro.props;
-// `libelle` : texte de la carte de partage (« Je suis sur le site » au pro) ; absent = celui de la maison.
+interface Props { gpsDejaConnu: boolean; prefillStr: (cle: string) => string; texte: L3; carte?: boolean; libelleCarte?: L3 }
+// `libelleCarte` : texte de la carte quand le client n'est pas chez lui (agriculteur : « sur mon terrain »).
+const { gpsDejaConnu, prefillStr, texte, carte = false, libelleCarte } = Astro.props;
 ---
 {gpsDejaConnu ? (
   <p class="q-note-ok" data-i18n
@@ -21,8 +21,8 @@ const { gpsDejaConnu, prefillStr, texte, carte = false, libelle } = Astro.props;
 <button type="button" id="q-gps-btn" class:list={[carte ? 'q-carte' : 'q-bouton']} aria-pressed="false">
   {carte && <span class="q-pic"><Picto nom="epingle" /></span>}
   <span class="q-t">
-    {libelle && !gpsDejaConnu ? (
-      <span class="q-t1" data-i18n data-en={libelle.en} data-ar={libelle.ar}>{libelle.fr}</span>
+    {!gpsDejaConnu && carte && libelleCarte ? (
+      <span class="q-t1" data-i18n data-en={libelleCarte.en} data-ar={libelleCarte.ar}>{libelleCarte.fr}</span>
     ) : (
     <span class="q-t1" data-i18n
       data-en={gpsDejaConnu ? 'Update my position' : carte ? "I'm at home: share my position" : 'Share my position'}

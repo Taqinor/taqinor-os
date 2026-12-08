@@ -1,0 +1,2497 @@
+{
+ "note": "W2-AGRI 08/12/2026 — parcours agricole (token agri, alimentation diesel, pompe gardée), Chromium 390x844 et 1440x900, WebKit 390x844, FR et AR. controls = contrôles visibles CHROME COMPRIS (retour, Continuer) ; exception voulue par le brief : agri_mois (12 mois + Toute l annee). Mesures brutes par écran sous parcours.",
+ "resume": {
+  "agri-mobile-fr": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  },
+  "agri-desktop-fr": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  },
+  "agri-mobile-fr-webkit": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  },
+  "agri-mobile-ar": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  },
+  "agri-desktop-ar": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  },
+  "agri-mobile-ar-webkit": {
+   "ecrans": 22,
+   "maxTaillesTexte": 3,
+   "taillesTexte": [
+    "13px",
+    "16px",
+    "28px",
+    "34px"
+   ],
+   "minCibleTactile": 44,
+   "maxControles": 22,
+   "maxControlesHorsMois": 8,
+   "defile": [
+    "recap"
+   ],
+   "debordeHorizontal": []
+  }
+ },
+ "parcours": {
+  "agri-mobile-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 636,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 644,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 656,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 464,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 676,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 587,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 622,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 833,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 644,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 504,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 588,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 588,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 588,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 551,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 728,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1576,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ],
+  "agri-desktop-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 628,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 604,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 644,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 656,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 409,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 653,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 554,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 590,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 818,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 644,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 481,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 565,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 556,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 528,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 659,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1504,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 227,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ],
+  "agri-mobile-fr-webkit": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 636,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 648,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 656,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 464,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 680,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 557,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 587,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 625,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 834,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 648,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 506,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 589,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 589,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 534,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 557,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 589,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 557,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 553,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 731,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1577,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ],
+  "agri-mobile-ar": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 639,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 583,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 661,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 414,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 658,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 566,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 595,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 809,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 454,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 561,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 506,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 561,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 561,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 632,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1607,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ],
+  "agri-desktop-ar": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 602,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 560,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 638,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 414,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 506,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 566,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 595,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 777,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 454,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 506,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 510,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 596,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1553,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ],
+  "agri-mobile-ar-webkit": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-lang-fr",
+    "hauteurContenu": 639,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "02",
+    "ecran": "agri_culture",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 583,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "03",
+    "ecran": "agri_methode",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 630,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "04",
+    "ecran": "agri_mois",
+    "titres": 1,
+    "controls": 15,
+    "cartes": 12,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 661,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "05",
+    "ecran": "agri_jours",
+    "titres": 1,
+    "controls": 8,
+    "cartes": 7,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 414,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "06",
+    "ecran": "agri_alim",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 662,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "07",
+    "ecran": "agri_heures",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 539,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "08",
+    "ecran": "agri_carburant",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 566,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "09",
+    "ecran": "agri_mode",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 598,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "10",
+    "ecran": "agri_plaque",
+    "titres": 1,
+    "controls": 7,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 810,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "11",
+    "ecran": "agri_source",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 4,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 630,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "12",
+    "ecran": "agri_compteur_eau",
+    "titres": 1,
+    "controls": 3,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 456,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "13",
+    "ecran": "agri_besoin",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 539,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "14",
+    "ecran": "agri_niveau",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 562,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "15",
+    "ecran": "agri_profondeur",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 507,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "16",
+    "ecran": "agri_debit_forage",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 562,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "17",
+    "ecran": "agri_debit_pompe",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 539,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "18",
+    "ecran": "agri_hmt",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 1,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 562,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "19",
+    "ecran": "agri_position",
+    "titres": 1,
+    "controls": 4,
+    "cartes": 2,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 535,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "20",
+    "ecran": "agri_photos",
+    "titres": 1,
+    "controls": 5,
+    "cartes": 3,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 635,
+    "defile": false,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "21",
+    "ecran": "recap",
+    "titres": 1,
+    "controls": 22,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": 44,
+    "minTapEl": "q-prev",
+    "hauteurContenu": 1608,
+    "defile": true,
+    "debordeHorizontal": false
+   },
+   {
+    "n": "22",
+    "ecran": "merci",
+    "titres": 1,
+    "controls": 0,
+    "cartes": 0,
+    "fontSizes": 3,
+    "fontSizeList": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "minTapH": null,
+    "minTapEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false
+   }
+  ]
+ }
+}

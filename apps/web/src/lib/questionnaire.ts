@@ -235,7 +235,7 @@ export function detectQuestionnaireLang(saved: unknown, navigatorLang: unknown):
 }
 
 /** Messages d'erreur vus par le client, dans sa langue (CQSTW3) ; `expire` = CQSTW5. */
-export type QuestionnaireErreurCode = 'echec' | 'reseau' | 'limite' | 'expire' | 'requete' | 'photo';
+export type QuestionnaireErreurCode = 'echec' | 'reseau' | 'limite' | 'expire' | 'requete' | 'photo' | 'non_enregistree' | 'photo_non_envoyee';
 const MESSAGES_ERREUR: Record<QuestionnaireErreurCode, Record<QuestionnaireLang, string>> = {
   echec: {
     fr: 'Cette réponse n’a pas pu être enregistrée. Réessayez dans un instant.',
@@ -261,6 +261,18 @@ const MESSAGES_ERREUR: Record<QuestionnaireErreurCode, Record<QuestionnaireLang,
     fr: 'Fichier trop volumineux ou illisible — réessayez avec un autre fichier.',
     en: 'File too large or unreadable — try another file.',
     ar: 'الملف كبير جداً أو غير مقروء — جربوا ملفاً آخر.',
+  },
+  // R0-2 — le serveur a répondu « ok » mais n'a pas gardé la valeur : on le dit, avec une issue.
+  non_enregistree: {
+    fr: 'Cette réponse n’a pas pu être enregistrée. Réessayez, ou continuez : votre conseiller vous la redemandera.',
+    en: 'This answer could not be saved. Try again, or carry on: your advisor will ask you again.',
+    ar: 'تعذر حفظ هذا الجواب. أعيدوا المحاولة، أو تابعوا: سيسألكم مستشاركم عنه مجدداً.',
+  },
+  // R0-3 — la photo n'est pas partie (serveur muet, stockage coupé, réseau) : issue claire.
+  photo_non_envoyee: {
+    fr: 'La photo n’a pas pu être envoyée. Vous pouvez continuer sans elle : votre conseiller vous la redemandera.',
+    en: 'The photo could not be sent. You can carry on without it: your advisor will ask you for it.',
+    ar: 'تعذر إرسال الصورة. يمكنكم المتابعة بدونها: سيطلبها منكم مستشاركم.',
   },
   requete: {
     fr: 'Une erreur est survenue. Réessayez.',
@@ -316,13 +328,25 @@ export function libelleSuivant(dernier: boolean, lang: QuestionnaireLang): strin
   return t[lang];
 }
 /** CQSTW19 — case « facture d'été différente » pré-cochée : « oui » si le serveur le dit
- *  OU si la facture d'été est connue ; « non » seulement si le serveur dit false. */
-export function eteDifferentePrefill(prefill: Record<string, unknown>): 'oui' | 'non' | '' {
+ *  OU si la facture d'été est connue ; « non » seulement si le serveur dit false.
+ *
+ *  R0-6 — `repondu` (le lien) : le serveur sert `ete_differente: false` PAR DÉFAUT, que « Pareille »
+ *  ait été répondu ou non, et ne distingue pas les écrans d'une même section. Règle : section
+ *  énergie déjà répondue ET facture connue ⇒ le client a traversé l'écran « été » ; un `false`
+ *  sans facture d'été veut alors dire « Pareille » (un client qui n'a répondu que la facture
+ *  garde la même hypothèse : été identique à l'hiver, que son conseiller vérifie). */
+export function eteDifferentePrefill(
+  prefill: Record<string, unknown>,
+  repondu?: Partial<Record<QuestionnaireSectionId, boolean>>,
+): 'oui' | 'non' | '' {
   const f = prefill.facture_ete;
   const connue = (typeof f === 'string' && f !== '') || typeof f === 'number';
   // `false` est le défaut serveur : seul, il ne prouve aucune réponse du client.
   if (prefill.ete_differente === true) return 'oui';
-  return prefill.ete_differente === false && connue ? 'non' : '';
+  if (prefill.ete_differente !== false) return '';
+  const h = prefill.facture_hiver;
+  const hiverConnue = (typeof h === 'string' && h !== '') || typeof h === 'number';
+  return connue || (repondu?.energie === true && hiverConnue) ? 'non' : '';
 }
 
 // ── ÉCRANS : le regroupement des sections en pages ───────────────────────
@@ -455,12 +479,15 @@ export function initialEcranIndex(
 
 // ── Petites listes fermées (vocabulaire des champs) ─────────────────────
 
-export const RACCORDEMENT_VALUES = ['mono', 'tri'] as const;
+// R0-1 — vocabulaire du SERVEUR (crm.Lead.Raccordement) : « mono/tri » était ignoré en silence.
+// « inconnu » = la carte « Je ne sais pas » (le serveur garde alors l'énergie « à compléter »).
+export const RACCORDEMENT_VALUES = ['monophase', 'triphase', 'inconnu'] as const;
 export type RaccordementId = (typeof RACCORDEMENT_VALUES)[number];
 
-// Même vocabulaire que ROOF_TYPES (src/lib/lead.ts) — reprise DÉLIBÉRÉE du
-// vocable déjà établi ailleurs sur le site, pas une invention.
-export const TYPE_TOITURE_VALUES = ['villa', 'hangar', 'toit_plat', 'autre'] as const;
+// R0-1 — les cartes du particulier (OPTIONS.toit) parlent les choix de crm.Lead.TypeToiture
+// (sous-ensemble : le client ne distingue pas « tôle » de « bac acier » ni « fibrociment »).
+// Le tunnel public garde son propre vocabulaire (ROOF_TYPES, src/lib/lead.ts) : jamais lu ici.
+export const TYPE_TOITURE_VALUES = ['terrasse_beton', 'tuiles', 'tole_metal', 'autre'] as const;
 export type TypeToitureId = (typeof TYPE_TOITURE_VALUES)[number];
 
 export const OWNERSHIP_VALUES = ['proprietaire', 'locataire'] as const;
@@ -1203,18 +1230,60 @@ export async function envoyerSectionQuestionnaire(
   token: string,
   body: QuestionnairePostBody,
   prefill: Record<string, unknown>,
+  /** R0-3 — attente maximale (ms) : au-delà, l'envoi est abandonné (échec « réseau »). Absent = sans borne. */
+  delaiMs?: number,
 ): Promise<{ result: QuestionnairePostResult; prefill: Record<string, unknown> }> {
+  const ctl = delaiMs && typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const minuteur = ctl ? setTimeout(() => ctl.abort(), delaiMs) : undefined;
   try {
     const res = await fetchImpl(QUESTIONNAIRE_PROXY_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ token, ...body }),
+      ...(ctl ? { signal: ctl.signal } : {}),
     });
-    const result = parseQuestionnairePostResponse(res.status, await res.json().catch(() => null));
-    return { result, prefill: result.ok ? prefillApresEnvoi(prefill, body.reponses) : prefill };
+    const parsed = parseQuestionnairePostResponse(res.status, await res.json().catch(() => null));
+    // R0-2 — le serveur répond « ok » même quand il écarte une valeur hors de ses choix :
+    // seul `enregistrees` dit ce qui a été GARDÉ. Une valeur non gardée n'est pas « vue ».
+    const manquantes = parsed.ok ? colonnesNonEnregistrees(body, prefill, parsed) : [];
+    const result = manquantes.length > 0 ? { ...parsed, manquantes } : parsed;
+    const gardees = Object.fromEntries(Object.entries(body.reponses).filter(([cle]) => !manquantes.includes(cle)));
+    return { result, prefill: result.ok ? prefillApresEnvoi(prefill, gardees) : prefill };
   } catch {
     return { result: { ok: false, enregistrees: [], detail: 'Connexion impossible. Vérifiez votre réseau et réessayez.', code: 'reseau' }, prefill };
+  } finally {
+    if (minuteur) clearTimeout(minuteur);
   }
+}
+
+const reponseVide = (v: unknown): boolean => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+/** « 850.00 » (serveur) et 850 (page) sont la même valeur ; sinon comparaison de texte. */
+function memeValeur(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (reponseVide(b)) return false;
+  const na = typeof a === 'number' || typeof a === 'string' ? Number(a) : NaN;
+  const nb = typeof b === 'number' || typeof b === 'string' ? Number(b) : NaN;
+  if (typeof a !== 'boolean' && typeof b !== 'boolean' && Number.isFinite(na) && Number.isFinite(nb) && String(a).trim() !== '' && String(b).trim() !== '') return na === nb;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * R0-2 / R0-3 — colonnes (et « photo ») que l'écran a ENVOYÉES et que le serveur n'a pas
+ * gardées : valeur non vide, différente du pré-remplissage, absente de `enregistrees`
+ * ET de `ignorees` (une réponse écartée parce que l'équipe a corrigé la valeur depuis
+ * l'ouverture du lien n'est pas un échec). `false` et `0` sont des réponses.
+ */
+export function colonnesNonEnregistrees(
+  body: Pick<QuestionnairePostBody, 'reponses' | 'photo'>,
+  prefill: Record<string, unknown>,
+  result: Pick<QuestionnairePostResult, 'enregistrees' | 'ignorees'>,
+): string[] {
+  const traitees = new Set([...result.enregistrees, ...(result.ignorees ?? [])]);
+  const out = Object.entries(body.reponses)
+    .filter(([cle, v]) => !reponseVide(v) && !memeValeur(v, prefill[cle]) && !traitees.has(cle))
+    .map(([cle]) => cle);
+  if (body.photo && !result.enregistrees.includes('photo')) out.push('photo');
+  return out;
 }
 
 /**
@@ -1232,6 +1301,10 @@ export function isEmptyPostBody(body: QuestionnairePostBody): boolean {
 export interface QuestionnairePostResult {
   ok: boolean;
   enregistrees: string[];
+  /** Réponses écartées par le serveur parce que l'équipe a corrigé la valeur depuis l'ouverture du lien. */
+  ignorees?: string[];
+  /** R0-2 / R0-3 — colonnes envoyées que le serveur n'a PAS gardées (réponse « ok » quand même). */
+  manquantes?: string[];
   detail?: string;
   /** CQSTW3/5 — nature de l'échec, traduite par la page (`messageErreurQuestionnaire`). */
   code?: QuestionnaireErreurCode;
@@ -1245,11 +1318,12 @@ export function parseQuestionnairePostResponse(status: number, body: unknown): Q
   const ok = status >= 200 && status < 300 && b.ok === true;
   const enregistreesRaw = Array.isArray(b.enregistrees) ? b.enregistrees : [];
   const enregistrees = enregistreesRaw.filter((v): v is string => typeof v === 'string');
+  const ignorees = (Array.isArray(b.ignorees) ? b.ignorees : []).filter((v): v is string => typeof v === 'string');
   const detail = typeof b.detail === 'string' ? b.detail : undefined;
   // 429 du relais = trop de tentatives (le relais garde le corps commun aux proxies, sans `code`).
   const code = typeof b.code === 'string' && b.code in MESSAGES_ERREUR ? (b.code as QuestionnaireErreurCode)
     : status === 429 ? 'limite' : undefined;
-  return { ok, enregistrees, detail, ...(code ? { code } : {}), ...(b.devis_possible === true ? { devisPossible: true } : {}) };
+  return { ok, enregistrees, detail, ...(ignorees.length > 0 ? { ignorees } : {}), ...(code ? { code } : {}), ...(b.devis_possible === true ? { devisPossible: true } : {}) };
 }
 
 /** `true` tant que le jeton est un APERÇU INTERNE : aucun POST ne doit partir. */

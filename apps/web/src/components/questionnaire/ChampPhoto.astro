@@ -20,7 +20,7 @@ const { id, texte, titre, forme = 'bouton' } = Astro.props;
   </>
 )}
 <label class:list={[forme === 'carte' ? 'q-carte' : forme === 'lien' ? 'q-lien' : 'q-bouton', 'q-photo']} data-photo={id}>
-  <span class:list={[forme === 'carte' ? 'q-pic' : '']}><Picto nom={forme === 'carte' && id === 'photo_tableau' ? 'tableau' : forme === 'carte' ? 'compteur' : 'photo'} /></span>
+  <span class:list={[forme === 'carte' ? 'q-pic' : '']}><Picto nom={forme === 'carte' ? ({ photo_tableau: 'tableau', photo_pompe: 'pompe', photo_forage: 'forage' } as Record<string, string>)[id] ?? 'compteur' : 'photo'} /></span>
   {forme === 'carte' && titre ? (
     <span class="q-t">
       <span class="q-t1" data-i18n data-en={titre.en} data-ar={titre.ar}>{titre.fr}</span>

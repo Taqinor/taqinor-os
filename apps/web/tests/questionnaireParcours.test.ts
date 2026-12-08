@@ -3,17 +3,18 @@
 // reprise sur le premier écran vide, chaque écran n'envoie que ses colonnes.
 // Nouveau fichier car : nouveau module (aucun test existant de questionnaireParcours.ts).
 import { describe, expect, it } from 'vitest';
-import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, type QuestionnaireSectionId } from '../src/lib/questionnaire';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, buildSectionReponses, eteDifferentePrefill, type QuestionnaireSectionId } from '../src/lib/questionnaire';
 import {
   COLONNES_NON_POSEES_PARTICULIER,
   ECRANS_RESIDENTIELS,
+  carteToitPourPrefill,
   champsEnvoyes,
   compteEtape,
   ecranRepondu,
-  ecransRegroupes,
   ecransResidentiels,
   equipementsCoches,
-  estParcoursResidentiel,
   factureMensuelle,
   indexPrecedent,
   indexReprise,
@@ -22,6 +23,7 @@ import {
   libelleCompte,
   limiterVu,
   lireMontant,
+  montantsFacture,
   restreindre,
 } from '../src/lib/questionnaireParcours';
 import { OPTIONS, RECAP, TEXTES } from '../src/lib/questionnaireTextes';
@@ -96,22 +98,8 @@ describe('parcours du particulier — conception.md § 4', () => {
     expect(OPTIONS.chauffe_eau.map((o) => o.valeur).filter(Boolean)).toEqual(['journee', 'nuit']);
     expect(OPTIONS.ve_statut.map((o) => o.valeur)).toEqual(['possede', 'prevu']);
     expect(OPTIONS.batterie.map((o) => o.valeur).sort()).toEqual(['avec', 'les_deux', 'sans']);
-    expect(OPTIONS.compteur.map((o) => o.valeur).filter(Boolean)).toEqual(['mono', 'tri']);
+    expect(OPTIONS.compteur.map((o) => o.valeur).filter(Boolean)).toEqual(['monophase', 'triphase', 'inconnu']);
     expect(OPTIONS.statut.map((o) => o.valeur)).toEqual(['proprietaire', 'locataire']);
-  });
-});
-
-describe('pro et agricole gardent leurs écrans regroupés', () => {
-  it('estParcoursResidentiel : faux dès qu’une section pro ou agricole est servie', () => {
-    expect(estParcoursResidentiel(RES)).toBe(true);
-    expect(estParcoursResidentiel(['reseau', 'gps', 'contact'])).toBe(false);
-    expect(estParcoursResidentiel(['pompage', 'gps'])).toBe(false);
-    expect(estParcoursResidentiel([])).toBe(false);
-  });
-  it('ecransRegroupes : l’accueil puis un écran par groupe, sections entières (champs absent)', () => {
-    const e = ecransRegroupes([{ id: 'g1', actives: ['reseau'] }, { id: 'g2', actives: ['gps', 'contact'] }]);
-    expect(ids(e)).toEqual(['accueil', 'g1', 'g2']);
-    expect(e[2].parts).toEqual([{ section: 'gps' }, { section: 'contact' }]);
   });
 });
 
@@ -132,12 +120,25 @@ describe('navigation et « n sur N »', () => {
     expect(indexSuivant(ecrans, k('equipements'), AUCUN, true)).toBe(k('clim'));
   });
 
-  it('« n sur N » compte les QUESTIONS visibles (ni accueil ni récapitulatif)', () => {
+  // R0-7 : l'accueil annonçait un nombre, la barre en comptait jusqu'à 15 une fois les équipements cochés.
+  // On ne compte que les questions PRINCIPALES ; l'écran de précision d'un équipement garde le numéro de
+  // l'écran « équipements » dont il découle (« 2 sur 10 »), et la barre ne grandit jamais.
+  it('« n sur N » compte les questions PRINCIPALES (ni accueil, ni récapitulatif, ni précisions)', () => {
+    const tous = new Set(['equip_clim', 'equip_chauffe_eau_electrique', 'equip_piscine', 'equip_voiture_electrique']);
     expect(compteEtape(ecrans, 0, AUCUN)).toEqual({ n: 0, total: 10 });
     expect(compteEtape(ecrans, k('presence'), AUCUN)).toEqual({ n: 1, total: 10 });
     expect(compteEtape(ecrans, k('facture'), AUCUN)).toEqual({ n: 3, total: 10 });
-    expect(compteEtape(ecrans, k('facture'), new Set(['equip_clim']))).toEqual({ n: 4, total: 11 });
+    expect(compteEtape(ecrans, k('facture'), tous)).toEqual({ n: 3, total: 10 }); // les cases cochées ne rallongent pas
     expect(compteEtape(ecrans, k('recap'), AUCUN).n).toBe(0);
+    for (const id of ['clim', 'chauffe_eau', 'piscine', 've_statut', 've_km']) {
+      expect(compteEtape(ecrans, k(id), tous), id).toEqual({ n: 2, total: 10 });
+    }
+  });
+
+  it('l’accueil annonce le même nombre que la barre, cases cochées ou non', () => {
+    const tous = new Set(['equip_clim', 'equip_voiture_electrique']);
+    expect(compteEtape(ecrans, -1, tous).total).toBe(compteEtape(ecrans, -1, AUCUN).total);
+    expect(compteEtape(ecrans, -1, AUCUN).total).toBe(ecrans.filter((e) => e.genre === 'question' && !e.si).length);
   });
 
   it('libellés en trois langues', () => {
@@ -159,17 +160,18 @@ describe('chaque écran poste sa section avec ses SEULES colonnes', () => {
   it('une précision envoie aussi son équipement parent (sinon buildSectionReponses l’écarte)', () => {
     const e = ecran('chauffe_eau');
     expect(champsEnvoyes(e, e.parts[0])).toEqual(['equip_chauffe_eau_electrique', 'equip_chauffe_eau_creneau']);
-    const g = ecransRegroupes([{ id: 'g', actives: ['reseau'] }])[1];
+    // Une part sans `champs` (toute la section) n'est pas restreinte.
+    const g = { id: 'g', genre: 'question' as const, parts: [{ section: 'reseau' as const }] };
     expect(champsEnvoyes(g, g.parts[0])).toBeUndefined();
   });
 
   it('écran « compteur » : le corps ne porte que raccordement (le serveur n’écrase rien d’autre)', () => {
     const e = ecran('compteur');
     const champs = champsEnvoyes(e, e.parts[0]);
-    const raw = restreindre({ facture_hiver: 900, raccordement: 'tri', batterie_souhaitee: 'avec' }, champs);
+    const raw = restreindre({ facture_hiver: 900, raccordement: 'triphase', batterie_souhaitee: 'avec' }, champs);
     const prefill = { facture_hiver: 900, raccordement: null, batterie_souhaitee: null };
     const body = limiterVu(buildQuestionnairePostBody('energie', raw, null, null, prefill), champs);
-    expect(body.reponses).toEqual({ raccordement: 'tri' });
+    expect(body.reponses).toEqual({ raccordement: 'triphase' });
     expect(body.prefill_vu).toEqual({ raccordement: null });
   });
 
@@ -207,6 +209,23 @@ describe('saisie des montants (jamais type=number, jamais corrigée sous les yeu
     expect(factureMensuelle(850, 3)).toBe(850);
     expect(factureMensuelle(null, 2)).toBeNull();
   });
+  // R0-5 : le montant était divisé par deux, pas les kWh tapés à côté (même facture de 2 mois).
+  it('montantsFacture : facture de 2 mois ⇒ montant ET kWh ramenés au mois, dans le corps POST', () => {
+    const deux = montantsFacture('1 700', '640', 2);
+    expect(deux).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(buildQuestionnairePostBody('energie', deux).reponses).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(montantsFacture('850', '320', 1)).toEqual({ facture_hiver: 850, conso_mensuelle_kwh: 320 });
+    expect(montantsFacture('1700', '', 2)).toEqual({ facture_hiver: 850 });
+    expect(montantsFacture('', '641', 2)).toEqual({ conso_mensuelle_kwh: 320.5 });
+    expect(montantsFacture('abc', '', 2)).toEqual({});
+  });
+  it('la page lit les deux champs par montantsFacture, et l’étiquette dit « kWh de cette facture »', () => {
+    const page = readFileSync(fileURLToPath(new URL('../src/scripts/questionnaire/page.ts', import.meta.url)), 'utf-8');
+    expect(page).toContain("...montantsFacture(fieldVal('q-facture-hiver'), fieldVal('q-conso-kwh')");
+    expect(page).not.toContain("conso_mensuelle_kwh: montant('q-conso-kwh')");
+    const res = readFileSync(fileURLToPath(new URL('../src/components/questionnaire/ParcoursResidentiel.astro', import.meta.url)), 'utf-8');
+    expect(res).toContain("L('kWh de cette facture'");
+  });
 });
 
 describe('reprise : le premier écran encore vide dans le pré-remplissage', () => {
@@ -235,6 +254,28 @@ describe('reprise : le premier écran encore vide dans le pré-remplissage', () 
     expect(ecranRepondu(e, { ete_differente: true }, {})).toBe(true);
   });
 
+  // R0-6 : le serveur sert `ete_differente: false` par défaut, que « Pareille » soit répondu ou non.
+  // Règle : une section énergie déjà répondue ET la facture connue ⇒ l'écran « été » a été traversé.
+  it('« Pareille » est retenu à la reprise : énergie répondue + facture connue ⇒ écran « été » répondu', () => {
+    const e = ecrans[k('ete')];
+    const pareil = { ete_differente: false, facture_hiver: 900, facture_ete: null };
+    expect(ecranRepondu(e, pareil, { energie: true })).toBe(true);
+    expect(ecranRepondu(e, pareil, {})).toBe(false); // énergie jamais envoyée
+    expect(ecranRepondu(e, { ete_differente: false, facture_hiver: null }, { energie: true })).toBe(false); // facture inconnue
+    expect(ecranRepondu(e, { ete_differente: null, facture_hiver: 900 }, { energie: true })).toBe(false);
+    expect(eteDifferentePrefill(pareil, { energie: true })).toBe('non'); // la carte « Pareille » est cochée
+    expect(eteDifferentePrefill(pareil)).toBe(''); // sans `repondu` : règle historique (CQSTW19)
+  });
+
+  it('reprise après « Pareille » : on rouvre l’écran suivant, pas « été »', () => {
+    const prefill = {
+      occupation_jour: 'present', equip_clim: false, equip_piscine: false, equip_voiture_electrique: false, equip_chauffe_eau_electrique: false,
+      facture_hiver: 900, ete_differente: false, facture_ete: null, raccordement: null,
+    };
+    expect(indexReprise(ecrans, prefill, { energie: true }, equipementsCoches(prefill))).toBe(k('compteur'));
+    expect(indexReprise(ecrans, prefill, {}, equipementsCoches(prefill))).toBe(k('ete'));
+  });
+
   it('un écran photo est répondu quand sa section a été envoyée', () => {
     const p = ecrans[k('photos')];
     expect(ecranRepondu(p, {}, {})).toBe(false);
@@ -244,8 +285,50 @@ describe('reprise : le premier écran encore vide dans le pré-remplissage', () 
   it('tout répondu ⇒ le récapitulatif', () => {
     const prefill = {
       occupation_jour: 'absent', equip_clim: false, equip_piscine: false, equip_voiture_electrique: false, equip_chauffe_eau_electrique: false,
-      facture_hiver: 900, ete_differente: true, raccordement: 'mono', type_toiture: 'villa', ownership: 'locataire', gps_lat: 33.5, batterie_souhaitee: 'sans',
+      facture_hiver: 900, ete_differente: true, raccordement: 'monophase', type_toiture: 'terrasse_beton', ownership: 'locataire', gps_lat: 33.5, batterie_souhaitee: 'sans',
     };
     expect(indexReprise(ecrans, prefill, { photo_compteur: true }, AUCUN)).toBe(k('recap'));
+  });
+});
+
+// R0-1 (recette contre le vrai serveur, 08/12/2026) : la page envoyait « mono/tri » et
+// « villa/hangar/toit_plat », que le serveur ignore en silence (200, `enregistrees: []`).
+// Les cartes du particulier parlent désormais le vocabulaire des choix de crm.Lead.
+describe('R0-1 — les cartes du particulier envoient le vocabulaire du serveur', () => {
+  const lp = JSON.parse(readFileSync(fileURLToPath(new URL('../../../backend/django_core/apps/crm/contract_samples/lead_pro.json', import.meta.url)), 'utf-8')) as {
+    colonnes_pro: Array<{ nom: string; choix?: string[] }>;
+  };
+  const choix = (nom: string) => lp.colonnes_pro.find((c) => c.nom === nom)?.choix ?? [];
+  const valeurs = (cle: string) => OPTIONS[cle].map((o) => o.valeur).filter(Boolean);
+
+  it('PARITÉ : toute valeur de carte (compteur, toit) est un choix du modèle servi par le contrat', () => {
+    expect(choix('raccordement').length).toBeGreaterThan(0);
+    expect(choix('type_toiture').length).toBeGreaterThan(0);
+    for (const v of valeurs('compteur')) expect(choix('raccordement'), `compteur: ${v}`).toContain(v);
+    for (const v of valeurs('toit')) expect(choix('type_toiture'), `toit: ${v}`).toContain(v);
+  });
+
+  it('compteur : monophasé / triphasé / « je ne sais pas » = inconnu', () => {
+    expect(OPTIONS.compteur.map((o) => o.valeur)).toEqual(['monophase', 'triphase', 'inconnu']);
+  });
+
+  it('toit : terrasse béton, tuiles, tôle / bac acier, autre', () => {
+    expect(OPTIONS.toit.map((o) => o.valeur)).toEqual(['terrasse_beton', 'tuiles', 'tole_metal', 'autre']);
+  });
+
+  it('pré-remplissage : le lead porte six couvertures, les cartes en montrent quatre', () => {
+    expect(carteToitPourPrefill('terrasse_beton')).toBe('terrasse_beton');
+    expect(carteToitPourPrefill('bac_acier')).toBe('tole_metal');
+    expect(carteToitPourPrefill('fibrociment')).toBe('autre');
+    expect(carteToitPourPrefill('villa')).toBe('');
+    expect(carteToitPourPrefill('')).toBe('');
+  });
+
+  it('le corps POST garde ces valeurs (elles ne sont plus écartées par le nettoyage client)', () => {
+    for (const v of ['monophase', 'triphase', 'inconnu']) expect(buildSectionReponses('energie', { raccordement: v })).toEqual({ raccordement: v });
+    for (const v of ['terrasse_beton', 'tuiles', 'tole_metal', 'autre']) expect(buildSectionReponses('toiture', { type_toiture: v })).toEqual({ type_toiture: v });
+    // l'ancien vocabulaire de la page n'est plus jamais envoyé
+    expect(buildSectionReponses('energie', { raccordement: 'mono' })).toEqual({});
+    expect(buildSectionReponses('toiture', { type_toiture: 'villa' })).toEqual({});
   });
 });

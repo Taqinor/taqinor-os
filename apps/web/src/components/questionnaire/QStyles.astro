@@ -4,8 +4,7 @@
  * 08/12/2026, maquette docs/audits/l5-questionnaire/maquette.html `.theme-b`) : fond
  * nuit, cartes de verre, accent laiton. Échelle de texte en QUATRE tailles par écran
  * (13 · 16 · 28 · 44 px ; 34 px pour le seul titre d'accueil) — critère K7 du contrat.
- * Propriétés logiques partout (droite à gauche en arabe). Les écrans pro et agricole
- * d'avant (`.q-legacy`) sont repeints en sombre ici, en attendant leur refonte (W2).
+ * Propriétés logiques partout (droite à gauche en arabe).
  */
 ---
 <style is:global>
@@ -30,6 +29,14 @@
     background: radial-gradient(120% 60% at 50% 0%, rgb(35 66 181 / 0.10), transparent 60%), var(--q-bg);
     color: var(--q-ink);
     font-family: var(--font-sans);
+  }
+  /* R0-8 — arabe : la police arabe du site (Noto Sans Arabic, global.css) EN TÊTE des deux piles. Elle ne
+     porte que les glyphes arabes (unicode-range) : chiffres et latin passent à Hanken / Archivo derrière.
+     Avec Archivo devant (pile globale), chaque espace et chaque « … » d'un titre arabe sortait d'une autre
+     police que ses mots. */
+  :root[lang='ar'] .q-app {
+    --font-sans: 'Noto Sans Arabic', 'Hanken Grotesk', 'Hanken Fallback', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Noto Sans Arabic', 'Archivo', 'Archivo Fallback', 'Hanken Grotesk', sans-serif;
   }
   .q-col { width: 100%; max-width: 480px; margin-inline: auto; height: 100%; display: flex; flex-direction: column; min-height: 0; }
   .q-bar { padding: 18px 20px 0; display: flex; align-items: center; gap: 12px; }
@@ -136,25 +143,4 @@
   /* Aperçu interne : tous les écrans l'un sous l'autre, séparés d'un filet. */
   .q-apercu-interne .q-ecran { padding-bottom: 32px; margin-bottom: 32px; border-bottom: 1px solid var(--q-line); }
 
-  /* ── Écrans pro / agricole d'avant (W2 les refait) : repeints en sombre, lisibles ── */
-  .q-legacy { color: var(--q-ink-soft); }
-  .q-legacy .q-legend { margin: 0 0 6px; padding: 0; font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1.15; color: var(--q-ink); }
-  .q-legacy label, .q-legacy legend { color: var(--q-ink-soft); }
-  .q-legacy .text-encre { color: var(--q-ink); }
-  .q-legacy .text-encre-soft { color: var(--q-ink-soft); }
-  .q-legacy .text-encre-faint { color: var(--q-ink-faint); }
-  .q-legacy input:not([type='radio']):not([type='checkbox']):not([type='file']), .q-legacy select, .q-legacy textarea {
-    background-color: var(--q-card) !important; border: 1.5px solid var(--q-line) !important; border-radius: 12px; color: var(--q-ink) !important; min-height: 48px;
-  }
-  .q-legacy input:focus, .q-legacy select:focus { border-color: var(--q-accent) !important; box-shadow: none !important; }
-  .q-legacy input[type='radio'], .q-legacy input[type='checkbox'] { accent-color: var(--q-accent); }
-  .q-legacy .bg-blanc { background: transparent; }
-  .q-legacy [class*='border-azur-900'] { border-color: var(--q-line); }
-  .q-legacy .q-toggle-btn, .q-legacy .q-mois-btn { border-radius: 12px; color: var(--q-ink); }
-  .q-legacy .bg-brass-50 { background-color: var(--q-card-on); }
-  .q-legacy .text-azur-700 { color: var(--color-brass-300); }
-  .q-legacy .border-azur-600 { border-color: var(--q-accent); }
-  .q-legacy summary { color: var(--color-brass-300); }
-  .q-legacy .q-summary { border-radius: 12px; border-color: rgb(79 174 99 / 0.4); background: rgb(47 122 63 / 0.18); }
-  .q-legacy .text-ok-700 { color: #cdeed4; }
 </style>

@@ -22,9 +22,9 @@ import Cartes from './Cartes.astro';
 import SaisieMontant from './SaisieMontant.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
 import ChampPhoto from './ChampPhoto.astro';
-import EcranPosition from './EcranPosition.astro';
 import EcranRecap from './EcranRecap.astro';
 import Picto from './Picto.astro';
+import PositionVille from './PositionVille.astro';
 import ProChamp from './ProChamp.astro';
 import ProPastilles from './ProPastilles.astro';
 import ProReleve from './ProReleve.astro';
@@ -199,8 +199,8 @@ const passer = (e: EcranParcours) => !!e.facultatif;
       </div>
     )}
     {e.id === 'position' && (
-      <EcranPosition gps={sert(e, 'gps')} contact={sert(e, 'contact')} ouvert={villeOuverte || !sert(e, 'gps')} gpsDejaConnu={gpsDejaConnu}
-        prefillStr={prefillStr} demande={demande} texte={TEXTES_PRO.position.pourquoi} libelle={GPS_SITE} />
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte || !sert(e, 'gps')} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={TEXTES_PRO.position.pourquoi} libelleCarte={GPS_SITE} />
     )}
     {e.id === 'photos_pro' && (
       <div class="q-photo-cartes">

@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ecranVisible } from '../src/lib/questionnaireParcours';
+import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const src = lireSourceQuestionnaire();
@@ -66,15 +68,15 @@ describe('questionnaire/[token].astro — on ne redemande JAMAIS une donnée con
 });
 
 describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
-  it('regroupe les sections via ecransActifs / initialEcranIndex', () => {
-    expect(src).toContain("ecransActifs,");
-    expect(src).toContain('const ecrans = ok ? ecransActifs(sections) : [];');
-    // L5 : le particulier et le pro ont leur parcours « une question par écran » ; l'agricole
-    // garde les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de sa reprise).
-    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : pro ? ecransPro(sections, champs) : ecransRegroupes(ecrans);');
-    expect(src).toContain('residentiel ? indexReprise(parcours, prefill, repondu, coches)');
-    expect(src).toContain('pro ? indexReprisePro(parcours, prefill, repondu, coches)');
-    expect(src).toContain('initialEcranIndex(ecrans, repondu) + 1');
+  it('trois parcours « une question par écran », plus aucun écran regroupé', () => {
+    // L5 : l'agriculteur (W2-AGRI), le pro (W2-PRO) et le particulier ont chacun leur parcours ;
+    // les écrans regroupés d'avant (ecransActifs / fieldset par section) ont disparu de la page.
+    expect(src).toContain('const pro = ok && !agricole && estParcoursPro(sections);');
+    expect(src).toContain('const residentiel = ok && !agricole && !pro;');
+    expect(src).toContain('const parcours = !ok ? [] : agricole ? ecransAgricoles(sections, champs) : pro ? ecransPro(sections, champs) : ecransResidentiels(sections, champs);');
+    expect(src).toContain('pro ? indexReprisePro(parcours, prefill, repondu, coches) : indexReprise(parcours, prefill, repondu, coches)');
+    expect(src).not.toContain('ecransActifs(sections)');
+    expect(src).not.toContain('fieldset[data-section]');
   });
 
   it('la barre de progression compte les ÉCRANS de question, jamais les sections', () => {
@@ -86,8 +88,8 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
     expect(src).not.toContain('{sections.map((_, i) => (');
   });
 
-  it('chaque fieldset porte l’index de SON écran et la visibilité en dépend', () => {
-    expect(src).toContain('data-ecran={ecranIndex}');
+  it('chaque écran porte son index dans le parcours et la visibilité en dépend', () => {
+    expect(src).toContain('data-ecran={i}');
     expect(src).toContain('const idx = Number(fs.dataset.ecran);');
   });
 
@@ -109,7 +111,6 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
 
 // CQSTW8 / CQSTW9 — « Pour affiner » (pro) et pompe actuelle masquée (agricole).
 describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle', () => {
-  const donnees = read('../src/components/questionnaire/ChampsDonnees.astro');
   const chmp = read('../src/lib/questionnaireChamps.ts');
 
   it('CQSTW8 : les questions facultatives en FIN de parcours, sautées d’un toucher, libellé FR/EN/AR, rien de supprimé', async () => {
@@ -129,12 +130,19 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
   });
 
   it('CQSTW9 : les questions de la pompe actuelle sont masquées quand l’alimentation vaut « aucune »', () => {
-    expect(donnees).toContain("valeur('pompe_alim_actuelle') === 'aucune'");
-    expect(donnees).toContain('q-pompe-actuelle-wrap');
+    // L5 (W2-AGRI) : ce sont des ÉCRANS du parcours agricole, conditionnés par l'alimentation
+    // actuelle (drapeau `actuelle` du registre) ; l'état est relu à chaque toucher (page.ts).
     for (const cle of ['pompe_actuelle_debit_m3h', 'pompage_heures_jour', 'mode_pompe']) {
       expect(chmp).toMatch(new RegExp(`cle: '${cle}'[^\n]*actuelle: true`));
     }
-    expect(src).toContain("fieldVal('q-pompe-alim') === 'aucune'");
+    const ecrans = ecransAgricoles(['pompage'], {});
+    const aucune = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'aucune' : '')));
+    const diesel = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'diesel' : '')));
+    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe', 'agri_carburant', 'agri_butane', 'agri_electricite', 'agri_plaque']) {
+      expect(ecranVisible(ecrans.find((e) => e.id === id)!, aucune), id).toBe(false);
+    }
+    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe']) expect(ecranVisible(ecrans.find((e) => e.id === id)!, diesel), id).toBe(true);
+    expect(src).toContain('...etatAgricole(reponseAgricole),');
   });
 
   it('CQSTW9 : le texte GPS parle de terrain/forage à un agriculteur, de toit ailleurs', () => {
@@ -148,7 +156,6 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
 
 // CQSTW10 — résidentiel : options traduites, « facture d'été différente » jamais pré-cochée sans donnée.
 describe('questionnaire — CQSTW10 résidentiel', () => {
-  const chmp = read('../src/lib/questionnaireChamps.ts');
   it('raccordement et type de toiture portent data-fr/data-en/data-ar', async () => {
     // L5 : les <select> sont devenus des cartes ; leurs libellés FR/EN/AR vivent dans
     // OPTIONS.compteur / OPTIONS.toit (questionnaireTextes.ts) au lieu de *_RES_LABELS.
@@ -156,12 +163,12 @@ describe('questionnaire — CQSTW10 résidentiel', () => {
     expect(src).toContain('options={OPTIONS.toit}');
     const { OPTIONS } = await import('../src/lib/questionnaireTextes');
     for (const o of [...OPTIONS.compteur, ...OPTIONS.toit]) expect(o.l.fr && o.l.en && o.l.ar, o.valeur).toBeTruthy();
-    expect(chmp).toContain("L('Monophasé', 'Single-phase'");
-    expect(chmp).toContain("L('Villa', 'Villa', 'فيلا')");
+    // R0-1 : *_RES_LABELS (vocabulaire mono/tri, villa… refusé par le serveur) sont supprimés.
+    expect(read('../src/lib/questionnaireChamps.ts')).not.toMatch(/RACCORDEMENT_RES_LABELS|TOITURE_RES_LABELS/);
     expect(src).not.toContain('— Je ne sais pas</option>');
   });
   it('CQSTW19 — « facture d’été différente » pré-cochée par eteDifferentePrefill (comportement testé dans questionnaire.test.ts)', () => {
-    expect(src).toContain('const eteRadio = eteDifferentePrefill(prefill);');
+    expect(src).toContain('const eteRadio = eteDifferentePrefill(prefill, repondu);');
     expect(src).not.toContain("prefillBoolRadio('ete_differente') ===");
   });
 });
@@ -184,5 +191,25 @@ describe('questionnaire — CQSTW11 mots simples', () => {
   it('le titre des photos de factures ne dit plus « 12 dernières »', () => {
     expect(lib).toContain("Vos factures d'électricité (une suffit, 12 c'est mieux)");
     expect(lib).not.toContain('Les 12 dernières factures');
+  });
+});
+
+// R0-8 — en arabe, la police arabe du site (Noto Sans Arabic, auto-hébergée, global.css) passe EN TÊTE
+// de la pile du questionnaire, pour les titres (`--font-display`), les cartes et les nombres
+// (`--font-sans`) : sans cela Archivo, sans glyphe arabe, prenait chaque espace et chaque « … »
+// du titre, mélangeant deux polices dans une même ligne arabe.
+describe('questionnaire — R0-8 police arabe en tête', () => {
+  const css = read('../src/components/questionnaire/QStyles.astro');
+  const regle = css.slice(css.indexOf(":root[lang='ar'] .q-app"));
+  it("la règle :root[lang='ar'] .q-app met Noto Sans Arabic avant Archivo et Hanken, pour les deux piles", () => {
+    expect(css).toContain(":root[lang='ar'] .q-app");
+    expect(regle).toMatch(/--font-sans:\s*'Noto Sans Arabic',\s*'Hanken Grotesk'/);
+    expect(regle).toMatch(/--font-display:\s*'Noto Sans Arabic',\s*'Archivo'/);
+  });
+  it('la police est celle que le site embarque déjà (aucun nouveau fichier ni service externe)', () => {
+    const global = read('../src/styles/global.css');
+    expect(global).toContain("font-family: 'Noto Sans Arabic';");
+    expect(global).toContain('/fonts/noto-sans-arabic-700.woff2');
+    expect(regle).not.toMatch(/https?:|@import|@font-face/);
   });
 });

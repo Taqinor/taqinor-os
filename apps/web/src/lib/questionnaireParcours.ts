@@ -9,15 +9,15 @@
  * peuvent donc partager une section (énergie : facture, été, compteur, batterie).
  *
  * Particulier : une question par écran (conception.md § 4, décisions de Reda du
- * 08/12/2026). Pro et agricole : les écrans regroupés d'avant (`ECRANS`), dans la
- * même coque, en attendant leur refonte (lane W2).
+ * 08/12/2026) ; le pro (questionnaireParcoursPro.ts) et l'agriculteur
+ * (questionnaireParcoursAgricole.ts) suivent le même modèle.
  */
 import {
-  type EcranActif,
   type EquipementKey,
   type QuestionnaireLang,
   type QuestionnaireSectionId,
   EQUIPEMENT_KEYS,
+  TYPE_TOITURE_VALUES,
   champDemande,
   eteDifferentePrefill,
   isPhotoSection,
@@ -27,7 +27,8 @@ export interface PartEcran {
   section: QuestionnaireSectionId;
   /** Colonnes que l'écran dessine et envoie ; absent = toute la section (écran regroupé). */
   champs?: readonly string[];
-  /** Colonnes envoyées EN PLUS (parent qui conditionne la réponse, parcours pro), jamais comptées comme réponse. */
+  /** Colonnes ENVOYÉES en plus, jamais lues pour la reprise : la condition dont
+   *  buildSectionReponses a besoin pour garder `champs` (mode de pompe — agricole ; tension, contrat — pro). */
   avec?: readonly string[];
 }
 
@@ -41,6 +42,9 @@ export interface EcranParcours {
   si?: EquipementKey | string;
   /** Écran facultatif (pro) : nom de son groupe ; « Passer » saute tout le groupe. */
   facultatif?: string;
+  /** Écran conditionnel (agricole) : visible seulement si, pour chaque colonne, la réponse courante (jeton
+   *  « colonne=valeur » de l'état, '' = pas encore répondu) est l'une des valeurs listées. */
+  quand?: Readonly<Record<string, readonly string[]>>;
 }
 
 interface DefEcran {
@@ -92,17 +96,6 @@ export const ECRANS_RESIDENTIELS: readonly DefEcran[] = [
 
 /** Colonnes résidentielles retirées du parcours particulier (décision de Reda, 08/12/2026). */
 export const COLONNES_NON_POSEES_PARTICULIER = ['surface_toiture_m2', 'roof_age'] as const;
-
-/** Sections qui signent un lead pro ou agricole (le serveur ne les sert jamais à un particulier). */
-const SECTIONS_PRO_AGRI: readonly QuestionnaireSectionId[] = [
-  'pompage', 'reseau', 'activite', 'site', 'societe',
-  'photo_pompe', 'photo_forage', 'photo_factures', 'photo_poste',
-];
-
-/** `true` pour un lien de particulier : aucune section pro ou agricole n'est servie. */
-export function estParcoursResidentiel(sections: readonly QuestionnaireSectionId[]): boolean {
-  return sections.length > 0 && !sections.some((s) => SECTIONS_PRO_AGRI.includes(s));
-}
 
 const ACCUEIL: EcranParcours = { id: 'accueil', genre: 'accueil', parts: [] };
 
@@ -173,14 +166,17 @@ export interface PropsParcours {
   gpsDejaConnu: boolean;
 }
 
-/** Pro / agricole : l'accueil puis les écrans regroupés d'avant (toutes les colonnes de chaque section). */
-export function ecransRegroupes(groupes: readonly EcranActif[]): EcranParcours[] {
-  return [ACCUEIL, ...groupes.map((g) => ({ id: g.id, genre: 'question' as const, parts: g.actives.map((section) => ({ section })) }))];
-}
-
 /** Un écran de précision n'apparaît que si son équipement est coché (l'aperçu interne montre tout). */
 export function ecranVisible(e: EcranParcours, coches: ReadonlySet<string>, interne = false): boolean {
-  return !e.si || interne || coches.has(e.si);
+  if (interne) return true;
+  if (e.si && !coches.has(e.si)) return false;
+  return !e.quand || Object.entries(e.quand).every(([cle, valeurs]) => valeurs.includes(valeurEtat(coches, cle)));
+}
+
+/** Valeur d'une colonne dans l'état (jeton « colonne=valeur ») ; '' si absente. */
+export function valeurEtat(etat: ReadonlySet<string>, cle: string): string {
+  for (const jeton of etat) if (jeton.startsWith(`${cle}=`)) return jeton.slice(cle.length + 1);
+  return '';
 }
 
 /** Index de l'écran visible suivant (ou -1), du précédent (ou -1). */
@@ -193,18 +189,29 @@ export function indexPrecedent(ecrans: readonly EcranParcours[], i: number, coch
   return -1;
 }
 
-/** « n sur N » : rang de l'écran parmi les QUESTIONS visibles (0 sur l'accueil et le récapitulatif). */
+/**
+ * « n sur N » : rang de l'écran parmi les questions PRINCIPALES (0 sur l'accueil et le récapitulatif).
+ * Un écran de précision (`si` : clim, chauffe-eau, piscine, voiture électrique) porte le numéro de
+ * la question principale qui le précède — « 2 sur 10 » pour « combien de pièces climatisées ? » — et
+ * la barre ne compte jamais les précisions : elle ne grandit pas quand le client coche des
+ * équipements, et l'accueil annonce le même nombre (R0-7). Un embranchement (`quand` : alimentation
+ * de la pompe, pompe gardée…) n'est compté que s'il sera réellement traversé pour l'état donné ;
+ * de même au pro, un écran ouvert par un jeton (`si` hors équipement : registres MT, questions de
+ * l'activité, détail du groupe…) est une vraie question, comptée quand elle est visible.
+ */
 export function compteEtape(
   ecrans: readonly EcranParcours[],
   i: number,
-  coches: ReadonlySet<string>,
+  coches: ReadonlySet<string> = new Set(),
   interne = false,
 ): { n: number; total: number } {
-  const questions = ecrans
+  const principales = ecrans
     .map((e, k) => ({ e, k }))
-    .filter(({ e }) => e.genre === 'question' && ecranVisible(e, coches, interne));
-  const pos = questions.findIndex(({ k }) => k === i);
-  return { n: pos + 1, total: questions.length };
+    .filter(({ e }) => e.genre === 'question' && !estPrecision(e) && ecranVisible(e, coches, interne));
+  const courant = ecrans[i];
+  if (!courant || courant.genre !== 'question') return { n: 0, total: principales.length };
+  const rang = principales.filter(({ k }) => k <= i).length;
+  return { n: rang, total: principales.length };
 }
 
 /** « 3 sur 8 » dans la langue du client. */
@@ -225,12 +232,27 @@ export function libelleBouton(genre: GenreEcran, dernier: boolean, lang: Questio
   return t[lang];
 }
 
+/**
+ * Carte « toit » à montrer pour la valeur que le lead porte déjà (R0-1) : le client n'a que
+ * quatre cartes, le lead en connaît six — bac acier se lit « tôle / bac acier », fibrociment
+ * « autre » ; rien de reconnu → aucune carte (jamais une valeur inventée).
+ */
+export function carteToitPourPrefill(valeur: string): string {
+  const v = valeur === 'bac_acier' ? 'tole_metal' : valeur === 'fibrociment' ? 'autre' : valeur;
+  return (TYPE_TOITURE_VALUES as readonly string[]).includes(v) ? v : '';
+}
+
 /** Colonnes ENVOYÉES par une part : les siennes, plus l'équipement parent d'un écran de précision
  *  (la précision n'est écrite que si l'équipement est « oui » — buildSectionReponses). */
 export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly string[] | undefined {
   if (!part.champs) return undefined;
   const propres = part.avec ? [...part.avec, ...part.champs] : part.champs;
-  return ecran.si && (EQUIPEMENT_KEYS as readonly string[]).includes(ecran.si) ? [ecran.si, ...propres] : propres;
+  return estPrecision(ecran) ? [ecran.si as string, ...propres] : propres;
+}
+
+/** Écran de précision d'un équipement (particulier) — pas un jeton de condition du pro. */
+function estPrecision(e: EcranParcours): boolean {
+  return !!e.si && (EQUIPEMENT_KEYS as readonly string[]).includes(e.si);
 }
 
 /** Ne garde de `raw` que les colonnes de l'écran (`champs` absent = tout). */
@@ -276,6 +298,20 @@ export function factureMensuelle(montant: number | null, mois: number): number |
   return Math.round((montant / m) * 100) / 100;
 }
 
+/**
+ * Écran « facture » : le montant ET les kWh tapés pour la MÊME facture. Une facture de 2 mois
+ * part ramenée au mois pour les deux (R0-5 : seul le montant l'était). Un champ illisible ou
+ * vide est absent du résultat (le serveur n'écrase jamais par du vide).
+ */
+export function montantsFacture(montant: unknown, kwh: unknown, mois: number): { facture_hiver?: number; conso_mensuelle_kwh?: number } {
+  const out: { facture_hiver?: number; conso_mensuelle_kwh?: number } = {};
+  const dh = factureMensuelle(lireMontant(montant), mois);
+  const kw = factureMensuelle(lireMontant(kwh), mois);
+  if (dh != null) out.facture_hiver = dh;
+  if (kw != null) out.conso_mensuelle_kwh = kw;
+  return out;
+}
+
 const vide = (v: unknown): boolean =>
   v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
@@ -291,7 +327,7 @@ export function ecranRepondu(
     const cols = p.champs ?? [];
     return cols.some((c) => {
       // `ete_differente: false` est le défaut serveur : seul, il ne prouve aucune réponse.
-      if (c === 'ete_differente') return eteDifferentePrefill(prefill) !== '';
+      if (c === 'ete_differente') return eteDifferentePrefill(prefill, repondu) !== '';
       return !vide(prefill[c]);
     });
   });

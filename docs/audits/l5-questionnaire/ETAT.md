@@ -1,8 +1,8 @@
 # L5 questionnaire client — état du chantier (à lire EN PREMIER pour reprendre)
 
 Dernière écriture : 08/12/2026 par la session du poste fixe · branche `claude/loving-taussig-e78438`.
-**Prochaine action unique** : lire la réponse de Reda au lot de 4 décisions (`contrat.md` § 3), la recopier dans
-`docs/claude-memory/`, puis lancer la moitié serveur (contrat d'abord) et la lane de la coque.
+**Prochaine action unique** : plier la branche `l5q-pro` (parcours pro, QCL4 à cocher au pliage), rejouer les
+tests web, puis la recette serveur réel pro + agricole, puis le tour 1 de relecteurs neufs.
 
 ## Demande et cadre
 - Demande : améliorer le questionnaire envoyé au client — contenu (ce dont le calculateur a vraiment besoin),
@@ -35,6 +35,18 @@ Dernière écriture : 08/12/2026 par la session du poste fixe · branche `claude
    de départ, conception, maquette en deux directions, contrat. Constats de départ vus sur les captures :
    l'en-tête et le pied du site public encadrent le formulaire et la bannière des cookies le recouvre ; les boutons
    radio sont rendus sombres ; jusqu'à 35 contrôles sur un seul écran (agricole) ; cibles de 20 px.
+
+2. Décisions de Reda (08/12) : direction « Cinéma », montant d'abord, surface et âge du toit retirés, question
+   batterie ajoutée (`docs/claude-memory/questionnaire-client-l5.md`).
+3. Construction (08/12), PR #1647 : coque + blocs + parcours résidentiel (QCL1-3) ; moitié serveur (trois colonnes
+   écrites : créneau chauffe-eau, statut VE, batterie souhaitée) ; corrections R0-1 à R0-8 (`registre.md`) ;
+   parcours agricole plié à 6578f1318b (QCL5) — `compteEtape` compte les questions principales et suit les
+   embranchements `quand`. Parcours pro : branche `l5q-pro` (cc76c3fa09, f9f54407f4), pas encore pliée.
+4. Recette serveur réel : pile jetable `l5quest` (http://127.0.0.1:8031, base `l5quest`, worktree `l5quest-pile`),
+   détail et démontage dans le scratchpad `pile/README.md` ; résidentiel prouvé (lead 2421), pro et agricole à faire.
+5. Ouvert : R0-9 (une note de chatter par envoi, côté serveur) ; R0-8 partiel (tanwin arabe sous WebKit-Windows,
+   vrai Safari non vu) ; `docs/money-fields-audit.md` et `docs/on-delete-financial-audit.md` modifiés par une garde
+   locale : NE PAS les commiter.
 
 ## À dire à Reda dans le rapport final
 - Non vu : vrai téléphone, vraie écriture sur une fiche, vrai envoi de photo vers le stockage.

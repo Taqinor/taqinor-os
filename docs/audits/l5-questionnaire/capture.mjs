@@ -28,8 +28,16 @@ const VIEWS = {
 
 // Réponse donnée à chaque écran du particulier (valeurs = data-valeur des cartes).
 const CARTE = {
-  presence: 'present', chauffe_eau: 'nuit', ve_statut: 'possede', compteur: 'mono',
-  toit: 'villa', statut: 'proprietaire', batterie: 'les_deux',
+  presence: 'present', chauffe_eau: 'nuit', ve_statut: 'possede', compteur: 'monophase',
+  toit: 'tuiles', statut: 'proprietaire', batterie: 'les_deux',
+};
+// Parcours agricole (W2-AGRI) : cartes à choix unique, puis saisies (une valeur par écran).
+const CARTE_AGRI = {
+  agri_methode: 'goutte', agri_alim: 'diesel', agri_jours: '5', agri_mode: 'existante',
+  agri_source: 'forage', agri_compteur_eau: 'non',
+};
+const SAISIE_AGRI = {
+  agri_heures: '6', agri_niveau: '40', agri_besoin: '60', agri_profondeur: '120', agri_debit_pompe: '8', agri_hmt: '65',
 };
 
 // Mesures dans la page : seul l'écran visible compte (les autres sont display:none).
@@ -147,6 +155,8 @@ async function repondre(page, id) {
   const suivant = async () => { await page.locator('#q-next').click(); };
   if (await page.locator('.q-pro').count() && await repondrePro(page, id, sel, suivant)) return;
   if (CARTE[id]) { await sel(`.q-carte[data-valeur="${CARTE[id]}"]`).click(); return; } // avance seule
+  if (CARTE_AGRI[id]) { await sel(`.q-carte[data-valeur="${CARTE_AGRI[id]}"]`).click(); return; }
+  if (SAISIE_AGRI[id]) { await sel('input').first().fill(SAISIE_AGRI[id]); return suivant(); }
   switch (id) {
     case 'equipements':
       for (const v of ['equip_clim', 'equip_chauffe_eau_electrique', 'equip_voiture_electrique']) await sel(`.q-carte[data-valeur="${v}"]`).click();
@@ -170,6 +180,31 @@ async function repondre(page, id) {
       return suivant();
     case 'photos':
       await page.locator('#q-photo_compteur-input').setInputFiles(PHOTO);
+      await page.waitForTimeout(500);
+      return suivant();
+    case 'agri_culture':
+      await page.locator('#q-culture').fill('Agrumes');
+      await page.locator('#q-surface-irriguee').fill('4,5');
+      return suivant();
+    case 'agri_mois':
+      for (const m of ['4', '5', '6', '7', '8', '9']) await sel(`.q-carte[data-valeur="${m}"]`).click();
+      return suivant();
+    case 'agri_carburant':
+      await page.locator('#q-carburant-prix').fill('11,5');
+      await page.locator('#q-depense-carburant').fill('2 400');
+      return suivant();
+    case 'agri_plaque':
+      await page.locator('#q-pompe-kw').fill('5,5');
+      await sel('.q-seg[data-seg="pompe_actuelle_tension_v"] button[data-valeur="380"]').click();
+      await sel('.q-seg[data-seg="pompe_actuelle_phases"] button[data-valeur="tri"]').click();
+      return suivant();
+    case 'agri_debit_forage': await sel('.q-nsp').click(); return; // « Je ne sais pas » avance seul
+    case 'agri_position':
+      await page.locator('#q-gps-btn').click();
+      await page.waitForTimeout(400);
+      return suivant();
+    case 'agri_photos':
+      await page.locator('#q-photo_forage-input').setInputFiles(PHOTO);
       await page.waitForTimeout(500);
       return suivant();
     case 'recap':
@@ -212,13 +247,19 @@ async function run(browserType, bname, token, vname, lang) {
     try { await repondre(page, id); } catch (e) { errors.push(`${cle} écran ${nn} ${id}: ${String(e).slice(0, 200)}`); break; }
     // Pro : ~30 POST par parcours, le proxy en accepte 30 par minute — on ralentit le pas.
     await page.waitForTimeout(token === 'pro' ? 2100 : 1300);
-    if ((await ecranVisible(page)) === id && id !== 'recap') { errors.push(`${cle} bloqué sur ${id}`); break; }
+    if ((await ecranVisible(page)) === id && id !== 'recap') {
+      // Le proxy limite les POST par minute : un écran resté en place est rejoué une fois, une minute plus tard.
+      await page.waitForTimeout(61_000);
+      await repondre(page, id).catch(() => {});
+      await page.waitForTimeout(2100);
+      if ((await ecranVisible(page)) === id) { errors.push(`${cle} bloqué sur ${id}`); break; }
+    }
   }
   await browser.close();
 }
 
-// Langues et WebKit : le particulier et le pro (W2-PRO) ; l'agricole en français, Chromium.
-const multi = (token) => token.startsWith('res') || token === 'pro';
+// Langues et WebKit : les trois parcours (particulier, pro W2-PRO, agricole W2-AGRI).
+const multi = (token) => token.startsWith('res') || token === 'pro' || token === 'agri';
 for (const token of TOKENS) {
   const langs = multi(token) ? LANGS : ['fr'];
   for (const lang of langs) {
