@@ -1,0 +1,442 @@
+{
+ "res-mobile-fr": [
+  {
+   "n": "01",
+   "ecran": "accueil",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 0,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "34px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-lang-fr",
+   "hauteurContenu": 698,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "TAQINOR",
+    "Bonjour Amina. Parlons de votre maison.",
+    "Vos réponses nous servent à calculer le nombre de panneaux qu'il vous faut, ni un de plus, ni un de moins.",
+    "Français",
+    "العربية",
+    "English",
+    "Commencer"
+   ]
+  },
+  {
+   "n": "02",
+   "ecran": "presence",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 3,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 622,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "1 sur 10",
+    "VOS HABITUDES",
+    "En semaine, y a-t-il quelqu'un à la maison en journée ?",
+    "Les panneaux produisent le jour : plus la maison vit en journée, plus ils vous servent.",
+    "Oui, presque toujours quelqu'un est là toute la journée",
+    "Une partie de la journée le matin ou l'après-midi",
+    "Non, personne avant le soir tout le monde est dehors"
+   ]
+  },
+  {
+   "n": "03",
+   "ecran": "equipements",
+   "titres": 1,
+   "controls": 7,
+   "cartes": 4,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 719,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "2 sur 10",
+    "VOS ÉQUIPEMENTS",
+    "Lesquels avez-vous à la maison ?",
+    "Ce sont eux qui consomment le plus. Touchez tout ce qui vous concerne.",
+    "Climatisation",
+    "Chauffe-eau électrique",
+    "Piscine",
+    "Voiture électrique déjà là ou prévue",
+    "Aucun de ceux-là",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "04",
+   "ecran": "clim",
+   "titres": 1,
+   "controls": 5,
+   "cartes": 0,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 466,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "2 sur 10",
+    "CLIMATISATION",
+    "Combien de pièces sont climatisées ?",
+    "La clim pèse lourd en été : le nombre de pièces nous donne l'ordre de grandeur.",
+    "−",
+    "+",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "05",
+   "ecran": "chauffe_eau",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 3,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 590,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "2 sur 10",
+    "CHAUFFE-EAU",
+    "Votre chauffe-eau chauffe plutôt…",
+    "S'il chauffe le jour, les panneaux peuvent le faire tourner directement.",
+    "Le jour",
+    "La nuit",
+    "Je ne sais pas",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "06",
+   "ecran": "ve_statut",
+   "titres": 1,
+   "controls": 3,
+   "cartes": 2,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 472,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "2 sur 10",
+    "VOITURE ÉLECTRIQUE",
+    "Cette voiture électrique…",
+    "Une voiture à recharger, même à venir, change la taille de l’installation.",
+    "Je l'ai déjà",
+    "Je vais l’acheter",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "07",
+   "ecran": "ve_km",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 1,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 533,
+   "defile": false,
+   "debordeHorizontal": true,
+   "debordeEl": "LABEL#.q-montant « Combien de kilomètre » 20→578 parent q-photo-cartes",
+   "texts": [
+    "2 sur 10",
+    "VOITURE ÉLECTRIQUE",
+    "Combien de kilomètres par semaine, à peu près ?",
+    "Pour estimer l’électricité de la recharge.",
+    "Combien de kilomètres par semaine, à peu près ? km",
+    "Je ne sais pas",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "08",
+   "ecran": "facture",
+   "titres": 1,
+   "controls": 7,
+   "cartes": 0,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 700,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "3 sur 10",
+    "VOTRE ÉLECTRICITÉ",
+    "Combien payez-vous d'électricité ?",
+    "Le total à payer de votre dernière facture. C'est le chiffre qui compte le plus pour le calcul.",
+    "Montant de la facture en dirhams DH",
+    "Cette facture couvre",
+    "1 mois",
+    "2 mois",
+    "Je préfère envoyer une photo de ma facture",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "09",
+   "ecran": "ete",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 3,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 590,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "4 sur 10",
+    "VOTRE ÉLECTRICITÉ",
+    "Et en été, votre facture est…",
+    "L'été change souvent la facture : la clim, la piscine, les vacances.",
+    "Pareille",
+    "Plus élevée",
+    "Plus basse",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "10",
+   "ecran": "compteur",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 3,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 558,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "5 sur 10",
+    "VOTRE COMPTEUR",
+    "Votre compteur est…",
+    "C’est écrit sur la facture ou sur le compteur. Il décide du type d’onduleur.",
+    "Monophasé le plus courant à la maison",
+    "Triphasé souvent les grandes villas",
+    "Je ne sais pas pas de souci, on vérifiera",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "11",
+   "ecran": "toit",
+   "titres": 1,
+   "controls": 5,
+   "cartes": 4,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 620,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "6 sur 10",
+    "VOTRE TOIT",
+    "Quel est votre toit ?",
+    "Pour prévoir la bonne fixation des panneaux.",
+    "Terrasse en béton le plus courant au Maroc",
+    "Tuiles toit en pente",
+    "Tôle / bac acier hangar, atelier",
+    "Autre",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "12",
+   "ecran": "statut",
+   "titres": 1,
+   "controls": 3,
+   "cartes": 2,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 472,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "7 sur 10",
+    "VOTRE TOIT",
+    "Vous êtes…",
+    "Un locataire a besoin de l’accord du propriétaire : on vous aidera.",
+    "Propriétaire",
+    "Locataire",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "13",
+   "ecran": "position",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 2,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 528,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "8 sur 10",
+    "VOTRE ADRESSE",
+    "Où poser les panneaux ?",
+    "Le soleil n'est pas le même partout : votre position change la production.",
+    "Je suis à la maison : partager ma position",
+    "Écrire ma ville et mon adresse",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "14",
+   "ecran": "batterie",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 3,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 622,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "9 sur 10",
+    "BATTERIE",
+    "Voulez-vous de l'électricité pendant les coupures et le soir ?",
+    "Une batterie garde l’énergie du jour pour le soir. Elle se choisit maintenant ou plus tard.",
+    "Oui, avec batterie",
+    "Non, sans batterie le jour me suffit",
+    "Conseillez-moi vous recevrez les deux options",
+    "Réponse enregistrée"
+   ]
+  },
+  {
+   "n": "15",
+   "ecran": "photos",
+   "titres": 1,
+   "controls": 4,
+   "cartes": 2,
+   "fontSizes": 3,
+   "fontSizeList": [
+    "13px",
+    "16px",
+    "28px"
+   ],
+   "minTapH": 44,
+   "minTapEl": "q-prev",
+   "hauteurContenu": 586,
+   "defile": false,
+   "debordeHorizontal": false,
+   "debordeEl": "",
+   "texts": [
+    "10 sur 10",
+    "FACULTATIF",
+    "Une photo du compteur et du tableau ?",
+    "Elles évitent souvent une question au téléphone. Continuez sans si ce n’est pas le moment.",
+    "Photo du compteur Prenez une photo de votre compteur électrique.",
+    "Photo du tableau électrique Prenez une photo de votre tableau électrique, ouvert.",
+    "Continuer",
+    "Réponse enregistrée"
+   ]
+  }
+ ]
+}

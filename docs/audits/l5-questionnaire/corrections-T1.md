@@ -90,3 +90,56 @@ Fichiers : `apps/web/src/lib/questionnaireParcoursAgricole.ts`, `questionnaireTe
 6. **RA-4 / T1B-12 (S4)** — surface en hectares et carburant : carte « Je ne sais pas » ; équivalence « 1 m³ = 1 000
    litres » aussi sur les deux écrans de débit.
 Ne touche pas `page.ts` : si le récapitulatif a besoin d'un texte, il vient de `questionnaireTextesAgricole.ts`.
+
+## Lane PRO (port 4397) — raccourcir le parcours pro de 33 écrans à ~14 (tour 1, relecteur C)
+Rapport du relecteur, à lire en entier : scratchpad `tour1/C/rapport.md` (question par question : connue de tête ou
+non, lue par le calcul ou non). Cette lane est seule : elle peut éditer tout `apps/web/src/**/questionnaire*` et les
+tests `apps/web/tests/questionnaire*.test.ts`. RIEN n'est retiré du contrat : une colonne servie reste posable ; ce
+qui change, c'est l'ordre, le regroupement, les conditions, et ce qui devient facultatif en fin de parcours.
+
+Parcours cible (écrans de questions après l'accueil) — hôtel basse tension = 13, usine moyenne tension = 14 :
+1. Montant de la facture d'abord (même écran que le particulier : montant, « 1 mois / 2 mois » si la colonne le
+   permet, lien « envoyer une photo de la facture » dès cet écran). Jamais posé en moyenne tension (le calcul ne lit
+   `facture_hiver` que si tension ≠ mt).
+2. kWh : facultatif, « un seul mois suffit » ; le relevé de 12 mois reste possible derrière « J'ai mes factures de
+   l'année ». L'écran « un seul mois ? » disparaît.
+3. Contrat : il porte la tension (les cartes de contrat sont groupées basse tension / moyenne tension ; la colonne
+   `tension_raccordement` est déduite et envoyée) — plus d'écran tension séparé, plus de contradiction possible.
+   Phases : seulement en basse tension, sur le même écran que les kVA si ça tient.
+4. kVA (avec « Je ne sais pas » ; la phrase « une photo suffit » seulement si le bouton photo est sur l'écran).
+5. Activité : ajouter « Industrie / usine » (trouvée par « usine », « industrie », « fabrique ») si une catégorie du
+   contrat y correspond — lis `lead_pro.json` (`categorie_commerciale`) et ne crée AUCUNE valeur hors contrat ; sinon
+   dis-le. Sur ordinateur la liste passe en 2 colonnes.
+6. Questions de l'activité : 2 écrans au plus (les 6 de l'hôtel regroupées 3 + 3).
+7. « Que fabriquez-vous », « Export UE », « Équipes » : seulement pour une activité industrielle (regarde dans le
+   contrat à quelles catégories ces colonnes appartiennent) — jamais à un hôtel ni à un commerce.
+8. Jours + heures d'ouverture sur un écran ; fermeture annuelle + équipements hors horaires sur un écran.
+9. Où poser + type de toiture sur un écran (grille régulière : colonnes égales, marges égales). Pente et orientation :
+   un écran, seulement si les panneaux suivent le toit (bac acier, toiture inclinée) — jamais sur terrasse béton.
+10. Surface.
+11. Position : « Je suis sur le site » OU ville + adresse (même composant que le particulier).
+12. Société + votre fonction + TVA récupérable sur un écran.
+13. Un DERNIER écran facultatif, replié, « Pour gagner du temps à la visite (facultatif) » : ICE / RC / IF / siège,
+    autre personne à contacter, groupe électrogène (avec unités L et DH), panneaux existants, cos φ, registres de
+    moyenne tension. Il ne compte pas dans « n sur N ». Au récapitulatif ces lignes disent « Facultatif ».
+Autres constats à corriger dans la même lane :
+- C-1 : le pro arrive sur l'accueil à sa première visite (durée en minutes, langues) ; la reprise ne saute l'accueil
+  que si le client a déjà répondu à quelque chose — vérifie avec un jeton pro SANS réponses connues (ajoute-le au
+  faux serveur du dépôt : `pro-vide`).
+- C-8 / C-9 : récapitulatif — « Pas encore répondu » visuellement distinct d'une réponse ; la ligne kWh dit
+  « 12 mois · 167 300 kWh sur l'année » ; si aucune consommation n'est donnée (ni montant, ni kWh, ni photo), une
+  ligne le dit en clair, sans bloquer.
+- C-10 : le compteur ne dépasse jamais son total et l'atteint à la dernière question ; total stable autant que
+  possible (les écrans conditionnels comptent dès que leur condition est connue).
+- C-13 : registres (pointe + pleines + creuses) différents du total du mois → note douce sous le champ, sans bloquer.
+- C-14 : exemples gris — même traitement que le particulier (classe existante de `QStyles`), pas d'ICE plausible.
+- C-17 à C-22 : « Passer » en un seul exemplaire ; « ? » orphelin ; pas de « poste de livraison » en basse tension ;
+  unités du groupe au récapitulatif ; arabe (un seul séparateur de milliers, « 40 غرفة », kVA écrit comme sur la
+  facture) ; fichier listé une seule fois après une nouvelle tentative.
+- Restes du tour 1 (registre, « Restes du tour 1 ») : récapitulatif agricole « Culture : Je ne sais pas · Blé » ;
+  la carte « Je ne sais pas » de la surface ne saute pas la culture ; l'en-tête « 2 sur 10 · précision 1 sur 4 » ne
+  réduit pas la barre sous 200 px (mettre la précision sous la barre ou l'abréger).
+Preuves attendues : tests vitest du parcours pro (nombre d'écrans par profil : hôtel BT ≤ 14, usine MT ≤ 15, commerce
+≤ 13 ; aucune question d'usine pour un hôtel ; MT sans montant ni phases) ; un passage Playwright complet hôtel et
+usine (téléphone FR + un passage AR), captures REGARDÉES, corps des POST comparés aux colonnes du contrat (aucune
+colonne perdue : chaque colonne servie reste atteignable) ; un passage ordinateur 1440×900.
