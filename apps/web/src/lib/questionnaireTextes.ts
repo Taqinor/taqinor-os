@@ -23,7 +23,7 @@ export const COQUE = {
     'أجوبتكم تساعدنا على حساب عدد الألواح الذي تحتاجونه، لا أكثر ولا أقل.',
   ),
   dureeRes: L('Environ 2 minutes', 'About 2 minutes', 'حوالي دقيقتين'),
-  dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
+  dureeAgri: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
   // C-1 (tour 1, lane PRO) : l'accueil pro annonce une durée, pas un nombre d'étapes qui bouge avec l'activité.
   dureePro: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
   facture: L("Gardez votre dernière facture d'électricité à portée de main", 'Keep your latest electricity bill at hand', 'احتفظوا بآخر فاتورة كهرباء في متناولكم'),

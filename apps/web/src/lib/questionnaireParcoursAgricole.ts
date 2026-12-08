@@ -1,18 +1,22 @@
 /**
- * L5 questionnaire (08/12/2026, lane W2-AGRI) — le PARCOURS AGRICOLE (lead de pompage) :
- * une question (ou un petit groupe de ≤ 3 saisies liées) par écran, comme le particulier.
+ * L5 questionnaire (08/12/2026, lane W2-AGRI ; raccourci le 08/12 au soir, décision de Reda : « plus c'est
+ * court, plus le client est content, tant qu'on recueille ce qu'il faut ») — le PARCOURS AGRICOLE (lead de
+ * pompage) : HUIT écrans de pompage au plus, les questions voisines regroupées sur un même écran.
  * Logique PURE (aucun DOM) : la page la calcule côté serveur, le script client la relit.
  *
- * Ordre : de ce que l'agriculteur sait le mieux (sa culture, comment il irrigue, comment il
- * pompe aujourd'hui, ce que ça lui coûte) vers le technique (son eau, son forage, les
- * profondeurs et les débits), puis la position du terrain, les photos, le récapitulatif.
+ * Ordre : comment il pompe aujourd'hui (l'embranchement, en premier), sa pompe et ce qu'elle coûte, son projet
+ * (pompe neuve ou gardée, et alors sa plaque), son eau (source, compteur, besoin), les profondeurs (et le débit
+ * du forage, facultatif), sa culture, ses mois d'irrigation ; puis la position du terrain, les photos, le
+ * récapitulatif.
  *
- * Toutes les colonnes de la section `pompage` restent celles du contrat (colonnes_ecrites) ;
- * chaque écran n'envoie QUE ses colonnes, plus la condition dont buildSectionReponses a besoin
- * pour les garder (`avec` : l'alimentation actuelle, le mode de pompe). Les écrans de la
- * pompe actuelle disparaissent quand l'alimentation vaut « aucune » (CQSTW9) ; la plaque
- * n'apparaît que pour « je garde ma pompe » ; les dépenses suivent l'alimentation déclarée.
- * Aucune valeur par défaut n'est jamais posée pour une colonne de pompage.
+ * Toutes les colonnes de la section `pompage` restent celles du contrat (colonnes_ecrites), chacune posée sur
+ * UN écran ; chaque écran n'envoie QUE ses colonnes, plus la condition dont buildSectionReponses a besoin pour
+ * les garder (`avec` : l'alimentation actuelle). Dans un écran regroupé, une question qui n'a de sens que pour
+ * certaines réponses vit dans un BLOC (`blocs` : la plaque pour une pompe gardée, tension et phases pour une
+ * pompe électrique gardée, compteur / profondeur totale / débit « du forage » pour un forage ou un puits) :
+ * la page le replie (`data-si`) et `champsPosesAgricoles` retire sa colonne de l'envoi tant qu'il est replié.
+ * Les écrans de la pompe actuelle disparaissent quand l'alimentation vaut « aucune » (CQSTW9) ; les dépenses
+ * suivent l'alimentation déclarée. Aucune valeur par défaut n'est jamais posée pour une colonne de pompage.
  */
 import { type EcranParcours, type PartEcran, lireMontant } from './questionnaireParcours';
 import { type QuestionnaireSectionId, champDemande, isPhotoSection } from './questionnaire';
@@ -32,25 +36,39 @@ const SOURCE = 'source_eau';
 /** Colonnes dont la réponse COURANTE pilote la visibilité des écrans (jetons « colonne=valeur »). */
 export const CLES_ETAT_AGRICOLE = [ALIM, MODE, SOURCE] as const;
 
+/** Réponses qui gardent une question : `{ colonne: [valeurs] }` ('' = pas encore répondu). */
+export type Quand = Readonly<Record<string, readonly string[]>>;
 /** Une pompe existe (ou on ne sait pas encore) : tout sauf « aucune ». */
 const AVEC_POMPE = ['', 'diesel', 'butane', 'electrique'] as const;
-type Condition = { quand: Readonly<Record<string, readonly string[]>>; avec: readonly string[] };
+type Condition = { quand: Quand; avec: readonly string[] };
 const ACTUELLE: Condition = { quand: { [ALIM]: AVEC_POMPE }, avec: [ALIM] };
-const PLAQUE: Condition = { quand: { [ALIM]: AVEC_POMPE, [MODE]: ['existante'] }, avec: [ALIM, MODE] };
 const ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'] }, avec: [ALIM] };
-// T1B-4 — tension et phases n'existent que sur la plaque d'une pompe ÉLECTRIQUE gardée (jamais un moteur diesel).
-const PLAQUE_ELECTRIQUE: Condition = { quand: { [ALIM]: ['electrique'], [MODE]: ['existante'] }, avec: [ALIM, MODE] };
-// T1B-3 — profondeur totale, débit, compteur et photo « du forage » : un forage ou un puits seulement (jamais un
-// bassin ni une rivière) ; source pas encore connue = proposés, comme les écrans de la pompe.
-const POINT_EAU: Condition = { quand: { [SOURCE]: ['', 'forage', 'puits'] }, avec: [] };
 // Carburant : posé pour le butane et le gasoil (ou une alimentation pas encore connue, comme avant).
 const CARBURANT: Condition = { quand: { [ALIM]: ['', 'butane', 'diesel'] }, avec: [ALIM] };
 
-/** Condition d'une colonne du registre CQST (drapeaux `plaque` / `electrique` / `actuelle`). */
+/** Blocs DANS un écran (attribut `data-si` de la page, une colonne par bloc ; deux conditions = deux blocs emboîtés). */
+export const BLOC_BUTANE: Quand = { [ALIM]: ['', 'butane'] };
+/** La plaque n'a de sens que pour « je garde ma pompe » (jamais neuve ni « je ne sais pas »). */
+export const BLOC_PLAQUE: Quand = { [MODE]: ['existante'] };
+/** T1B-4 — tension et phases n'existent que sur la plaque d'une pompe ÉLECTRIQUE (jamais un moteur diesel). */
+export const BLOC_ELECTRIQUE: Quand = { [ALIM]: ['electrique'] };
+/** T1B-3 — compteur, profondeur totale et débit « du forage » : un forage ou un puits seulement (jamais un
+ *  bassin ni une rivière) ; source pas encore connue = proposés, comme les écrans de la pompe. */
+export const BLOC_POINT_EAU: Quand = { [SOURCE]: ['', 'forage', 'puits'] };
+const PLAQUE_ELECTRIQUE: Quand = { ...BLOC_PLAQUE, ...BLOC_ELECTRIQUE };
+
+/** Attribut `data-si` d'un bloc d'UNE colonne : « colonne:valeur1,valeur2 » (relu par ParcoursAgricole.astro). */
+export function attrSi(q: Quand): string {
+  const entrees = Object.entries(q);
+  if (entrees.length !== 1) throw new Error('data-si : une colonne par bloc (emboîter deux blocs pour deux conditions)');
+  const [[colonne, valeurs]] = entrees;
+  return `${colonne}:${valeurs.join(',')}`;
+}
+
+/** Condition d'une colonne du registre CQST (drapeaux `electrique` / `actuelle`). */
 function conditionRegistre(cle: string): Condition | undefined {
   const c = CHAMPS_POMPAGE_CQST.find((x) => x.cle === cle);
   if (!c) return undefined;
-  if (c.plaque) return PLAQUE;
   if (c.electrique) return ELECTRIQUE;
   if (c.actuelle) return ACTUELLE;
   return undefined;
@@ -62,40 +80,73 @@ interface DefEcranAgricole {
   condition?: Condition;
   /** Section photo posée sur le même écran (la plaque : « envoyer une photo » au lieu de recopier). */
   photo?: QuestionnaireSectionId;
+  /** Colonnes posées dans un bloc replié selon les réponses (toutes les conditions doivent tenir). */
+  blocs?: Readonly<Record<string, Quand>>;
 }
 
 const def = (id: string, champs: readonly string[], extra: Partial<DefEcranAgricole> = {}): DefEcranAgricole => ({
-  id, champs, condition: extra.condition ?? conditionRegistre(champs[0]), ...(extra.photo ? { photo: extra.photo } : {}),
+  id, champs, condition: extra.condition ?? conditionRegistre(champs[0]),
+  ...(extra.photo ? { photo: extra.photo } : {}), ...(extra.blocs ? { blocs: extra.blocs } : {}),
 });
 
 /** Écrans de la section `pompage`, dans l'ordre (chaque colonne du contrat exactement une fois). */
 export const ECRANS_AGRICOLES: readonly DefEcranAgricole[] = [
-  // Ce qu'il cultive et comment il irrigue.
-  def('agri_culture', ['culture', 'surface_irriguee_ha']),
-  def('agri_methode', ['irrigation_methode']),
-  def('agri_mois', ['mois_irrigation']),
-  def('agri_jours', ['jours_irrigation_semaine']),
-  // Comment il pompe aujourd'hui, et ce que ça lui coûte.
+  // L'embranchement d'abord : comment il pompe aujourd'hui décide de la suite.
   def('agri_alim', [ALIM]),
-  def('agri_heures', ['pompage_heures_jour']),
-  // T1B-6 — UN seul écran de coût du carburant : le butane y ajoute ses bouteilles par jour (le prix et la dépense
-  // sont les mêmes colonnes, libellées selon l'alimentation par la page).
-  def('agri_carburant', ['butane_bouteilles_jour', 'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois'], { condition: CARBURANT }),
+  // Sa pompe : heures par jour et ce qu'elle sort par heure (UNE question de débit ici, jamais celle du forage).
+  def('agri_heures', ['pompage_heures_jour', 'pompe_actuelle_debit_m3h']),
+  // T1B-6 — UN seul écran de coût du carburant : le butane y ajoute ses bouteilles par jour.
+  def('agri_carburant', ['butane_bouteilles_jour', 'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois'], {
+    condition: CARBURANT, blocs: { butane_bouteilles_jour: BLOC_BUTANE },
+  }),
   def('agri_electricite', ['depense_electricite_pompe_mad_mois']),
-  // Son projet : pompe neuve ou gardée (et alors sa plaque).
-  def('agri_mode', [MODE]),
-  def('agri_plaque', ['pompe_actuelle_kw'], { photo: 'photo_pompe' }),
-  def('agri_plaque_tension', ['pompe_actuelle_tension_v', 'pompe_actuelle_phases'], { condition: PLAQUE_ELECTRIQUE }),
-  // Le technique : son eau, son forage, les profondeurs et les débits.
-  def('agri_source', ['source_eau']),
-  def('agri_compteur_eau', ['compteur_eau'], { condition: POINT_EAU }),
-  def('agri_besoin', ['besoin_eau_m3j']),
-  def('agri_niveau', ['niveau_statique_m']),
-  def('agri_profondeur', ['profondeur_forage_m'], { condition: POINT_EAU }),
-  def('agri_debit_forage', ['debit_forage_m3h'], { condition: POINT_EAU }),
-  def('agri_debit_pompe', ['pompe_actuelle_debit_m3h']),
-  def('agri_hmt', ['pompe_hmt_m']),
+  // Son projet : pompe neuve ou gardée — et dessous, pour une pompe gardée, sa plaque.
+  def('agri_mode', [MODE, 'pompe_actuelle_kw', 'pompe_actuelle_tension_v', 'pompe_actuelle_phases'], {
+    photo: 'photo_pompe',
+    blocs: { pompe_actuelle_kw: BLOC_PLAQUE, pompe_actuelle_tension_v: PLAQUE_ELECTRIQUE, pompe_actuelle_phases: PLAQUE_ELECTRIQUE },
+  }),
+  // Son eau : d'où elle vient (et son compteur, pour un forage ou un puits), combien il en faut.
+  def('agri_source', [SOURCE, 'compteur_eau', 'besoin_eau_m3j'], { blocs: { compteur_eau: BLOC_POINT_EAU } }),
+  // Les profondeurs sur un écran ; le débit du forage en petite ligne facultative (posé ICI, pour tous les états).
+  def('agri_niveau', ['niveau_statique_m', 'profondeur_forage_m', 'pompe_hmt_m', 'debit_forage_m3h'], {
+    blocs: { profondeur_forage_m: BLOC_POINT_EAU, debit_forage_m3h: BLOC_POINT_EAU },
+  }),
+  // Ce qu'il cultive et comment il irrigue.
+  def('agri_culture', ['culture', 'surface_irriguee_ha', 'irrigation_methode']),
+  def('agri_mois', ['mois_irrigation', 'jours_irrigation_semaine']),
 ];
+
+/** Bloc qui garde la colonne `cle` sur l'écran `ecranId` (`undefined` = toujours posée sur cet écran). */
+export function blocAgricole(ecranId: string, cle: string): Quand | undefined {
+  return ECRANS_AGRICOLES.find((d) => d.id === ecranId)?.blocs?.[cle];
+}
+
+/** Écrans qui regroupent plusieurs questions : `data-multi` dès que deux de leurs colonnes sont servies. */
+export const ECRANS_REGROUPES: ReadonlySet<string> = new Set(['agri_heures', 'agri_mode', 'agri_source', 'agri_niveau', 'agri_culture', 'agri_mois']);
+
+/** `true` si l'écran pose plusieurs questions (page : `data-multi`, une ligne par question au récapitulatif). */
+export function ecranAgricoleRegroupe(e: EcranParcours): boolean {
+  return ECRANS_REGROUPES.has(e.id) && (e.parts.find((p) => p.section === 'pompage')?.champs?.length ?? 0) >= 2;
+}
+
+/**
+ * Colonnes réellement ENVOYÉES par un écran agricole pour les réponses courantes : celles d'un bloc replié
+ * (`blocs`) ne partent pas — une valeur laissée dans un bloc caché ne s'écrit jamais. Un écran sans bloc,
+ * ou un écran d'un autre parcours, garde sa liste telle quelle.
+ */
+export function champsPosesAgricoles(
+  ecranId: string,
+  champs: readonly string[] | undefined,
+  valeur: (cle: string) => unknown,
+): readonly string[] | undefined {
+  const blocs = ECRANS_AGRICOLES.find((d) => d.id === ecranId)?.blocs;
+  if (!champs || !blocs) return champs;
+  const lire = (cle: string) => { const v = valeur(cle); return typeof v === 'string' ? v : ''; };
+  return champs.filter((c) => {
+    const q = blocs[c];
+    return !q || Object.entries(q).every(([colonne, valeurs]) => valeurs.includes(lire(colonne)));
+  });
+}
 
 /** Jeton d'état : les photos qui ont un sens (voir `photosAgricoles`). */
 const CLE_PHOTOS = 'photos_utiles';

@@ -47,7 +47,7 @@ import {
   restreindre,
 } from '../../lib/questionnaireParcours';
 import { COQUE, RECAP } from '../../lib/questionnaireTextes';
-import { etatAgricole } from '../../lib/questionnaireParcoursAgricole';
+import { champsPosesAgricoles, etatAgricole } from '../../lib/questionnaireParcoursAgricole';
 import { RECAP_AGRICOLE } from '../../lib/questionnaireTextesAgricole';
 import { avecUnite, recapPro } from '../../lib/questionnaireTextesPro';
 // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme, additive (voir
@@ -176,11 +176,12 @@ function boot(init: QInit) {
   function activeSectionIds(): QuestionnaireSectionId[] {
     return (ecrans[currentIndex]?.parts ?? []).map((p) => p.section);
   }
-  /** Colonnes qu'une part de l'écran courant envoie (absent = toute la section). */
+  /** Colonnes qu'une part de l'écran courant envoie (absent = toute la section) ; agricole : jamais celles
+   *  d'un bloc replié de l'écran (plaque d'une pompe neuve, compteur d'une rivière…). */
   function champsDeLaPart(section: QuestionnaireSectionId): readonly string[] | undefined {
     const e = ecrans[currentIndex];
     const part = e?.parts.find((p) => p.section === section);
-    return e && part ? champsEnvoyes(e, part) : undefined;
+    return e && part ? champsPosesAgricoles(e.id, champsEnvoyes(e, part), reponseAgricole) : undefined;
   }
 
   // ── i18n fr/en/ar (même mécanique que /devis/mon-toit, étendue à 3 langues) ──
@@ -496,6 +497,8 @@ function boot(init: QInit) {
       toucher(el);
       majChrome();
       if (el.closest('.q-cartes[data-champ="ete"]') && !$('q-facture-ete-wrap')?.classList.contains('hidden')) $('q-facture-ete')?.focus();
+      // Agricole : les blocs `data-si` de l'écran se replient / s'ouvrent AVANT de chercher la question suivante.
+      document.dispatchEvent(new Event('q:etat'));
       montrerQuestionSuivante(el);
     },
   });
