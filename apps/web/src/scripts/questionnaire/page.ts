@@ -28,6 +28,7 @@ import {
   type EcranParcours,
   champsEnvoyes,
   compteEtape,
+  comptePrecision,
   ecranRepondu,
   ecranVisible,
   ecransVisibles,
@@ -240,12 +241,20 @@ function boot(init: QInit) {
     const { n, total } = compteEtape(ecrans, currentIndex, c, init.interne);
     const surRecap = e?.genre === 'recap';
     const faits = fini || surRecap ? total : Math.max(0, n);
+    // T1A-6 — sur un écran de précision, la barre avance d'une fraction du segment suivant.
+    const precision = fini || init.interne ? null : comptePrecision(ecrans, currentIndex, c, init.interne);
     if (stepsEl) {
       if (stepsEl.childElementCount !== total) stepsEl.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
-      Array.from(stepsEl.children).forEach((seg, k) => seg.classList.toggle('on', k < faits));
+      Array.from(stepsEl.children).forEach((seg, k) => {
+        seg.classList.toggle('on', k < faits);
+        const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;
+        (seg as HTMLElement).style.background = part > 0
+          ? `linear-gradient(to ${currentLang === 'ar' ? 'left' : 'right'}, var(--q-accent) ${part}%, var(--q-line) ${part}%)`
+          : '';
+      });
       stepsEl.classList.toggle('invisible', init.interne || currentIndex === 0 || fini);
     }
-    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang);
+    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang, precision);
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
     majLibelleBouton();
     if (nextBtn) {

@@ -12,6 +12,7 @@ import {
   carteToitPourPrefill,
   champsEnvoyes,
   compteEtape,
+  comptePrecision,
   ecranRepondu,
   ecransResidentiels,
   ecransVisibles,
@@ -175,6 +176,23 @@ describe('navigation et « n sur N »', () => {
     expect(vus.has(ka('agri_plaque'))).toBe(false);
     expect(indexApresModification(agri, ka('agri_mode'), apres, vus, () => false)).toBe(ka('agri_plaque'));
     expect(indexApresModification(agri, ka('agri_plaque'), apres, vus, () => false)).toBe(ka('recap'));
+  });
+
+  // T1A-6 — le compteur restait figé « 2 sur 10 » pendant 5 écrans de précision.
+  it('écran de précision : « 2 sur 10 · précision k sur N visibles », le total principal ne bouge pas', () => {
+    const tous = new Set(['equip_clim', 'equip_chauffe_eau_electrique', 'equip_piscine', 'equip_voiture_electrique']);
+    expect(['clim', 'chauffe_eau', 'piscine', 've_statut', 've_km'].map((id) => comptePrecision(ecrans, k(id), tous)))
+      .toEqual([1, 2, 3, 4, 5].map((n) => ({ n, total: 5 })));
+    const deux = new Set(['equip_piscine', 'equip_clim']);
+    expect(comptePrecision(ecrans, k('clim'), deux)).toEqual({ n: 1, total: 2 });
+    expect(comptePrecision(ecrans, k('piscine'), deux)).toEqual({ n: 2, total: 2 });
+    expect(comptePrecision(ecrans, k('facture'), tous)).toBeNull();
+    expect(comptePrecision(ecrans, k('clim'), AUCUN)).toBeNull();
+    expect(compteEtape(ecrans, k('piscine'), deux)).toEqual({ n: 2, total: 10 });
+    expect(libelleCompte(2, 10, 'fr', { n: 1, total: 4 })).toBe('2 sur 10 · précision 1 sur 4');
+    expect(libelleCompte(2, 10, 'en', { n: 1, total: 4 })).toBe('2 of 10 · detail 1 of 4');
+    expect(libelleCompte(2, 10, 'ar', { n: 1, total: 4 })).toBe('2 من 10 · تفصيل 1 من 4');
+    expect(libelleCompte(2, 10, 'fr', null)).toBe('2 sur 10');
   });
 
   it('libellés en trois langues', () => {

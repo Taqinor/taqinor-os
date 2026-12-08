@@ -322,3 +322,12 @@ describe('questionnaire — T1A-7 « Passer cette question » sur un écran sans
     expect(src).toContain('(photoDataUrls[p.section]?.length ?? 0) > 0 || repondu[p.section] === true');
   });
 });
+
+// T1A-6 — écran de précision : l'en-tête dit « 2 sur 10 · précision k sur N », la barre avance d'une fraction.
+describe('questionnaire — T1A-6 compteur des écrans de précision', () => {
+  it('la page passe comptePrecision au libellé et remplit une fraction du segment suivant', () => {
+    expect(src).toContain('const precision = fini || init.interne ? null : comptePrecision(ecrans, currentIndex, c, init.interne);');
+    expect(src).toContain('libelleCompte(n, total, currentLang, precision)');
+    expect(src).toContain('const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;');
+  });
+});

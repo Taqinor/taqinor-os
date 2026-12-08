@@ -246,12 +246,37 @@ export function compteEtape(
   return { n: rang, total: principales.length };
 }
 
-/** « 3 sur 8 » dans la langue du client. */
-export function libelleCompte(n: number, total: number, lang: QuestionnaireLang): string {
+/**
+ * T1A-6 — écran de précision (`si` d'un équipement) : son rang parmi les précisions VISIBLES de
+ * la même question principale (« précision 2 sur 5 »). `null` hors écran de précision. Le total
+ * des questions principales (compteEtape) ne bouge pas.
+ */
+export function comptePrecision(
+  ecrans: readonly EcranParcours[],
+  i: number,
+  coches: ReadonlySet<string> = new Set(),
+  interne = false,
+): { n: number; total: number } | null {
+  const e = ecrans[i];
+  if (!e || !estPrecision(e) || !ecranVisible(e, coches, interne)) return null;
+  let debut = i;
+  while (debut > 0 && estPrecision(ecrans[debut - 1])) debut--;
+  let fin = i;
+  while (fin + 1 < ecrans.length && estPrecision(ecrans[fin + 1])) fin++;
+  const visibles: number[] = [];
+  for (let k = debut; k <= fin; k++) if (ecranVisible(ecrans[k], coches, interne)) visibles.push(k);
+  return { n: visibles.indexOf(i) + 1, total: visibles.length };
+}
+
+/** « 3 sur 8 » dans la langue du client ; sur un écran de précision « 2 sur 10 · précision 1 sur 4 » (T1A-6). */
+export function libelleCompte(n: number, total: number, lang: QuestionnaireLang, precision?: { n: number; total: number } | null): string {
   if (n <= 0) return '';
-  if (lang === 'en') return `${n} of ${total}`;
-  if (lang === 'ar') return `${n} من ${total}`;
-  return `${n} sur ${total}`;
+  const base = lang === 'en' ? `${n} of ${total}` : lang === 'ar' ? `${n} من ${total}` : `${n} sur ${total}`;
+  if (!precision) return base;
+  const p = lang === 'en' ? `detail ${precision.n} of ${precision.total}`
+    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
+    : `précision ${precision.n} sur ${precision.total}`;
+  return `${base} · ${p}`;
 }
 
 /** Libellé du bouton principal selon l'écran. */
