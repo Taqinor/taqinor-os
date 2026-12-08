@@ -189,6 +189,38 @@ export function indexPrecedent(ecrans: readonly EcranParcours[], i: number, coch
   return -1;
 }
 
+/** Index des écrans visibles pour l'état donné (photo prise quand le client quitte le récapitulatif). */
+export function ecransVisibles(ecrans: readonly EcranParcours[], coches: ReadonlySet<string>, interne = false): Set<number> {
+  const out = new Set<number>();
+  ecrans.forEach((e, k) => {
+    if (ecranVisible(e, coches, interne)) out.add(k);
+  });
+  return out;
+}
+
+/**
+ * T1A-1 / T1B-8 — écran ouvert DEPUIS le récapitulatif : après la réponse, on revient au
+ * récapitulatif. Seuls les écrans NEUFS que la réponse fait apparaître (absents de `vus`, la
+ * photo prise en quittant le récapitulatif) et encore vides (`repondu` faux) passent avant.
+ * Sans récapitulatif, l'écran suivant ordinaire.
+ */
+export function indexApresModification(
+  ecrans: readonly EcranParcours[],
+  i: number,
+  coches: ReadonlySet<string>,
+  vus: ReadonlySet<number>,
+  repondu: (e: EcranParcours) => boolean,
+  interne = false,
+): number {
+  for (let k = i + 1; k < ecrans.length; k++) {
+    const e = ecrans[k];
+    if (e.genre !== 'question' || vus.has(k) || !ecranVisible(e, coches, interne)) continue;
+    if (!repondu(e)) return k;
+  }
+  const recap = ecrans.findIndex((e) => e.genre === 'recap');
+  return recap >= 0 ? recap : indexSuivant(ecrans, i, coches, interne);
+}
+
 /**
  * « n sur N » : rang de l'écran parmi les questions PRINCIPALES (0 sur l'accueil et le récapitulatif).
  * Un écran de précision (`si` : clim, chauffe-eau, piscine, voiture électrique) porte le numéro de
@@ -214,12 +246,37 @@ export function compteEtape(
   return { n: rang, total: principales.length };
 }
 
-/** « 3 sur 8 » dans la langue du client. */
-export function libelleCompte(n: number, total: number, lang: QuestionnaireLang): string {
+/**
+ * T1A-6 — écran de précision (`si` d'un équipement) : son rang parmi les précisions VISIBLES de
+ * la même question principale (« précision 2 sur 5 »). `null` hors écran de précision. Le total
+ * des questions principales (compteEtape) ne bouge pas.
+ */
+export function comptePrecision(
+  ecrans: readonly EcranParcours[],
+  i: number,
+  coches: ReadonlySet<string> = new Set(),
+  interne = false,
+): { n: number; total: number } | null {
+  const e = ecrans[i];
+  if (!e || !estPrecision(e) || !ecranVisible(e, coches, interne)) return null;
+  let debut = i;
+  while (debut > 0 && estPrecision(ecrans[debut - 1])) debut--;
+  let fin = i;
+  while (fin + 1 < ecrans.length && estPrecision(ecrans[fin + 1])) fin++;
+  const visibles: number[] = [];
+  for (let k = debut; k <= fin; k++) if (ecranVisible(ecrans[k], coches, interne)) visibles.push(k);
+  return { n: visibles.indexOf(i) + 1, total: visibles.length };
+}
+
+/** « 3 sur 8 » dans la langue du client ; sur un écran de précision « 2 sur 10 · précision 1 sur 4 » (T1A-6). */
+export function libelleCompte(n: number, total: number, lang: QuestionnaireLang, precision?: { n: number; total: number } | null): string {
   if (n <= 0) return '';
-  if (lang === 'en') return `${n} of ${total}`;
-  if (lang === 'ar') return `${n} من ${total}`;
-  return `${n} sur ${total}`;
+  const base = lang === 'en' ? `${n} of ${total}` : lang === 'ar' ? `${n} من ${total}` : `${n} sur ${total}`;
+  if (!precision) return base;
+  const p = lang === 'en' ? `detail ${precision.n} of ${precision.total}`
+    : lang === 'ar' ? `تفصيل ${precision.n} من ${precision.total}`
+    : `précision ${precision.n} sur ${precision.total}`;
+  return `${base} · ${p}`;
 }
 
 /** Libellé du bouton principal selon l'écran. */
@@ -248,6 +305,11 @@ export function champsEnvoyes(ecran: EcranParcours, part: PartEcran): readonly s
   if (!part.champs) return undefined;
   const propres = part.avec ? [...part.avec, ...part.champs] : part.champs;
   return estPrecision(ecran) ? [ecran.si as string, ...propres] : propres;
+}
+
+/** T1B-12 — écran facultatif : groupe « Passer » du pro, ou écran fait de photos seulement. */
+export function ecranFacultatif(e: EcranParcours): boolean {
+  return !!e.facultatif || (e.genre === 'question' && e.parts.length > 0 && e.parts.every((p) => isPhotoSection(p.section)));
 }
 
 /** Écran de précision d'un équipement (particulier) — pas un jeton de condition du pro. */

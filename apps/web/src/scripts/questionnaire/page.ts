@@ -12,6 +12,7 @@
 import {
   EQUIPEMENT_KEYS,
   buildQuestionnairePostBody,
+  cleanEmail,
   envoyerSectionQuestionnaire,
   isEmptyPostBody,
   isValidPhotoDataUrl,
@@ -28,8 +29,13 @@ import {
   type EcranParcours,
   champsEnvoyes,
   compteEtape,
+  comptePrecision,
+  ecranFacultatif,
+  ecranRepondu,
   ecranVisible,
+  ecransVisibles,
   factureMensuelle,
+  indexApresModification,
   indexPrecedent,
   indexSuivant,
   libelleBouton,
@@ -70,6 +76,9 @@ interface QInit {
 
 /** R0-3 — une photo qui n'est pas partie après 15 s est abandonnée : le client n'attend jamais dans le vide. */
 const DELAI_PHOTO_MS = 15_000;
+/** T1B-1 — juste après l'arrivée sur un écran, un toucher « réflexe » resté du choix précédent
+ *  ne fait pas avancer une seconde fois (`aria-disabled` : un vrai toucher est ignoré, un robot attend). */
+const GARDE_ARRIVEE_MS = 400;
 
 const POSITION_PARTAGEE = { fr: 'Position partagée', en: 'Position shared', ar: 'تمت مشاركة الموقع' } as const;
 
@@ -124,11 +133,20 @@ function boot(init: QInit) {
   const repondu: Partial<Record<QuestionnaireSectionId, boolean>> = { ...init.repondu };
   const touched = new Set<QuestionnaireSectionId>();
   const photoDataUrls: Partial<Record<QuestionnaireSectionId, string[]>> = {}; // CQSTW4 — plusieurs fichiers
+  const photosGardees: Partial<Record<QuestionnaireSectionId, number>> = {}; // T1B-12 — fichiers gardés par le serveur
   let currentIndex = Math.min(Math.max(0, init.startIndex), ecrans.length - 1);
   let fini = false;
   let devisPossible = false; // CQSTW2 — dernière réponse serveur
   // R0-2 — écrans dont une réponse n'a PAS été gardée par le serveur : jamais « enregistrée », jamais au récapitulatif.
   const nonEnregistres = new Set<string>();
+  // T1B-1 — navigation sérialisée : un seul « aller » en vol ; l'écran dont une carte à choix
+  // unique va avancer seule cache « Continuer » jusqu'à l'arrivée ; garde courte après l'arrivée.
+  let navEnVol = false;
+  let avanceEnAttente = -1;
+  let gardeJusqua = 0;
+  let minuteurGarde: number | undefined;
+  // T1A-1 — écran ouvert depuis le récapitulatif : écrans visibles à ce moment (null = parcours normal).
+  let vusAuRecap: Set<number> | null = null;
 
   const ecranEls = Array.from(document.querySelectorAll<HTMLElement>('[data-ecran]'));
   const progressLabelEl = $('q-progress-label');
@@ -185,11 +203,34 @@ function boot(init: QInit) {
       i18nTriples.push({ fr: frSpan, en: enSpan, ar: arSpan });
     });
   }
+  // CQSTW17 : l'adresse n'est plus demandée une fois la position captée — sauf si le client l'a
+  // déjà tapée : elle reste visible (T1A-4, elle ne disparaît plus sous ses yeux).
   function majAdresse() {
-    $('q-adresse-wrap')?.classList.toggle('hidden', !!($('q-gps-lat') as HTMLInputElement | null)?.value);
+    const tapee = fieldVal('q-adresse').trim() !== '';
+    $('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);
+  }
+  /**
+   * T1A-8 — aperçu de la position : les coordonnées dans un `dir="ltr"` (en arabe, « -7.58980 » et
+   * plus « 7.58980- ») ; redit dans la langue choisie quand le client change de langue.
+   */
+  let positionVue: { lat: number; lng: number } | null = null;
+  function afficherPosition() {
+    const el = $('q-gps-preview');
+    if (!el || !positionVue) return;
+    const { lat, lng } = positionVue;
+    const texte = messagePositionEnregistree(lat, lng, currentLang);
+    const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const i = texte.lastIndexOf(coords);
+    const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });
+    if (i >= 0) el.replaceChildren(texte.slice(0, i), nombres, texte.slice(i + coords.length));
+    else el.textContent = texte;
   }
   function applyLang(lang: QuestionnaireLang) {
     currentLang = lang;
+    // T1A-8 — le lien d'évitement de la mise en page (« Aller au contenu ») suit la langue.
+    const evitement = document.querySelector('a.skip-link');
+    if (evitement) evitement.textContent = COQUE.allerAuContenu[lang];
+    afficherPosition();
     try { localStorage.setItem('q-lang', lang); } catch { /* navigation privée : langue non gardée */ }
     const isAr = lang === 'ar';
     i18nTriples.forEach(({ fr, en, ar }) => {
@@ -226,23 +267,61 @@ function boot(init: QInit) {
     const { n, total } = compteEtape(ecrans, currentIndex, c, init.interne);
     const surRecap = e?.genre === 'recap';
     const faits = fini || surRecap ? total : Math.max(0, n);
+    // T1A-6 — sur un écran de précision, la barre avance d'une fraction du segment suivant.
+    const precision = fini || init.interne ? null : comptePrecision(ecrans, currentIndex, c, init.interne);
     if (stepsEl) {
       if (stepsEl.childElementCount !== total) stepsEl.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
-      Array.from(stepsEl.children).forEach((seg, k) => seg.classList.toggle('on', k < faits));
+      Array.from(stepsEl.children).forEach((seg, k) => {
+        seg.classList.toggle('on', k < faits);
+        const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;
+        (seg as HTMLElement).style.background = part > 0
+          ? `linear-gradient(to ${currentLang === 'ar' ? 'left' : 'right'}, var(--q-accent) ${part}%, var(--q-line) ${part}%)`
+          : '';
+      });
       stepsEl.classList.toggle('invisible', init.interne || currentIndex === 0 || fini);
     }
-    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang);
+    if (progressLabelEl) progressLabelEl.textContent = init.interne || fini ? '' : libelleCompte(n, total, currentLang, precision);
     if (prevBtn) prevBtn.hidden = init.interne || fini || indexPrecedent(ecrans, currentIndex, c) === -1;
-    if (nextLabelEl && e) nextLabelEl.textContent = libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, c) === -1, currentLang);
+    majLibelleBouton();
     if (nextBtn) {
       const courant = elsDe(currentIndex);
-      nextBtn.hidden = init.interne || fini || courant.some((el) => choixUniqueManquant(el));
+      nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex || courant.some((el) => choixUniqueManquant(el));
       nextBtn.parentElement?.classList.toggle('hidden', init.interne || fini);
     }
     const ete = choixCarte('ete');
     $('q-facture-ete-wrap')?.classList.toggle('hidden', ete !== 'plus' && ete !== 'moins');
     pro?.maj();
     if (surRecap) renderRecap();
+  }
+
+  /** Bouton principal : « Revenir au récapitulatif » (T1A-1), « Passer cette question » sur un
+   *  écran encore sans réponse (T1A-7 — jamais bloquant), sinon Continuer / Terminer / Envoyer. */
+  function majLibelleBouton() {
+    const e = ecrans[currentIndex];
+    if (!nextLabelEl || !e) return;
+    const question = e.genre === 'question';
+    const versRecap = vusAuRecap !== null && question && ecrans[destination()]?.genre === 'recap';
+    nextLabelEl.textContent = versRecap
+      ? COQUE.revenirRecap[currentLang]
+      : question && !ecranARepondu(currentIndex)
+        ? COQUE.passerQuestion[currentLang]
+        : libelleBouton(e.genre, indexSuivant(ecrans, currentIndex, coches()) === -1, currentLang);
+  }
+
+  /** Un élément replié DANS l'écran (montant d'été sans « plus cher », bloc ville fermé) ne compte pas. */
+  const replie = (n: Element, el: Element): boolean => {
+    const cache = n.closest('.hidden');
+    return !!cache && cache !== el && el.contains(cache);
+  };
+
+  /** L'écran `k` porte-t-il une réponse EN CE MOMENT (saisie, carte, « Je ne sais pas », photo, position) ? */
+  function ecranARepondu(k: number): boolean {
+    // Photo : en file pour cet écran, ou déjà gardée par le serveur.
+    const photo = (ecrans[k]?.parts ?? []).some((p) => isPhotoSection(p.section) && ((photoDataUrls[p.section]?.length ?? 0) > 0 || repondu[p.section] === true));
+    return photo || elsDe(k).some((el) =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]')).some((inp) => inp.value.trim() !== '' && !replie(inp, el))
+      || Array.from(el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir), .q-cartes[data-mode="multiple"][data-repondu="oui"], .q-seg[data-recap] [aria-pressed="true"]')).some((n) => !replie(n, el))
+      || (!!el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat') !== ''));
   }
 
   function renderStep(focus = false) {
@@ -267,18 +346,33 @@ function boot(init: QInit) {
   function resumeEcran(k: number): string {
     const morceaux: string[] = [];
     for (const el of elsDe(k)) {
-      el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
+      // T1A-4 — la carte GPS ne se résume pas par son texte de bouton : « Position partagée », puis la
+      // ville et l'adresse tapées.
+      if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
+      el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir):not(#q-gps-btn) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
+      // T1A-2 — choix multiple répondu sans aucune case (« Aucun de ceux-là ») : « Aucun », pas « Pas encore répondu ».
+      el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]').forEach((g) => {
+        if (!replie(g, el) && !g.querySelector('.q-carte[aria-pressed="true"]')) morceaux.push(COQUE.recapAucun[currentLang]);
+      });
       el.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="email"]').forEach((inp) => {
         // Une saisie repliée DANS l'écran (montant d'été sans « plus cher ») ne compte pas.
-        const cache = inp.closest('.hidden');
-        if (!inp.value || (cache && cache !== el && el.contains(cache))) return;
+        if (!inp.value || replie(inp, el)) return;
         const unite = texteVisible(inp.parentElement?.querySelector('.q-unite'));
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
       for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
-      if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
+    }
+    // T1B-12 — le nombre s'accorde : plusieurs photos gardées sur l'écran → « 2 photos ajoutées ».
+    const photos = (ecrans[k]?.parts ?? [])
+      .filter((p) => isPhotoSection(p.section) && repondu[p.section] === true)
+      .reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);
+    if (photos > 1) {
+      const une = COQUE.photoChoisie[currentLang];
+      const accord = photos === 2 ? COQUE.photosDeux[currentLang] : COQUE.photosN[currentLang].replace('{n}', String(photos));
+      return [...new Set(morceaux.map((m) => (m === une ? accord : m)).filter(Boolean))].join(' · ');
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
   }
@@ -293,10 +387,18 @@ function boot(init: QInit) {
       b.type = 'button';
       const libelle = Object.assign(document.createElement('span'), { className: 'q-rl', textContent: (RECAP[e.id] ?? RECAP_AGRICOLE[e.id] ?? recapPro(e.id))?.[currentLang] ?? e.id });
       const gardee = !nonEnregistres.has(e.id);
-      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang] });
+      const resume = (gardee && (pro?.resume(e.id, currentLang) ?? resumeEcran(k))) || COQUE.recapVide[currentLang];
+      // T1B-12 — un écran facultatif laissé vide dit « Facultatif », pas « Pas encore répondu » (une
+      // réponse non gardée par le serveur reste « Pas encore répondu »).
+      const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];
+      const valeur = Object.assign(document.createElement('span'), { className: 'q-rv', textContent: facultatifVide ? COQUE.recapFacultatif[currentLang] : resume });
       b.setAttribute('aria-label', `${COQUE.recapModifier[currentLang]} — ${libelle.textContent} : ${valeur.textContent}`);
       b.append(libelle, valeur);
-      b.addEventListener('click', () => aller(k));
+      b.addEventListener('click', () => {
+        if (navEnVol) return;
+        vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);
+        aller(k);
+      });
       lignes.push(b);
     });
     box.replaceChildren(...lignes);
@@ -323,7 +425,10 @@ function boot(init: QInit) {
     for (const p of ecrans[Number(fs.dataset.ecran)]?.parts ?? []) touched.add(p.section);
   };
   ecranEls.forEach((fs) => {
-    fs.addEventListener('input', (ev) => ev.target instanceof Element && toucher(ev.target));
+    fs.addEventListener('input', (ev) => {
+      if (ev.target instanceof Element) toucher(ev.target);
+      majLibelleBouton(); // « Passer cette question » ↔ « Continuer » pendant la frappe (T1A-7)
+    });
     fs.addEventListener('change', (ev) => ev.target instanceof Element && toucher(ev.target));
   });
 
@@ -334,18 +439,27 @@ function boot(init: QInit) {
       toucher(el);
       majChrome();
     },
-    avancer: () => nextBtn?.click(),
+    avancer: () => void continuer(currentIndex),
     // « Passer » : le groupe facultatif est sauté sans rien envoyer.
     passer: () => {
+      if (navEnVol) return;
       const k = indexApresFacultatifs(ecrans, currentIndex, coches(), init.interne);
       if (k === -1) terminer();
       else aller(k);
     },
   }) : null;
 
-  brancherControles({
+  /** Index de l'écran qui porte `el`. */
+  const ecranDe = (el: Element): number => Number(el.closest<HTMLElement>('[data-ecran]')?.dataset.ecran ?? -1);
+
+  const controles = brancherControles({
     interne: init.interne,
-    avancer: () => nextBtn?.click(),
+    // L'avance automatique ne vaut que pour l'écran où la carte a été touchée (T1B-1).
+    avancer: (depuis) => void continuer(ecranDe(depuis)),
+    programme: (el) => {
+      avanceEnAttente = el ? ecranDe(el) : -1;
+    },
+    occupe: () => navEnVol,
     change: (el) => {
       toucher(el);
       majChrome();
@@ -376,12 +490,14 @@ function boot(init: QInit) {
         if (latEl) latEl.value = String(lat);
         if (lngEl) lngEl.value = String(lng);
         if (previewEl) {
-          previewEl.textContent = messagePositionEnregistree(lat, lng, currentLang);
+          positionVue = { lat, lng };
+          afficherPosition();
           previewEl.classList.remove('hidden');
         }
         $('q-gps-btn')?.setAttribute('aria-pressed', 'true');
         touched.add('gps');
         majAdresse();
+        majLibelleBouton();
         const result = await postSection('gps', champsDeLaPart('gps'));
         if (result.envoye && !result.manquantes) {
           repondu.gps = true;
@@ -632,7 +748,10 @@ function boot(init: QInit) {
       // R0-2 — « ok » du serveur ne veut pas dire « gardé » : une colonne envoyée absente de
       // `enregistrees` n'est ni « enregistrée » ni « répondue » (la photo reste dans la file).
       if (envoi.result.manquantes?.length) return { ok: true, envoye, manquantes: envoi.result.manquantes };
-      if (photo) photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
+      if (photo) {
+        photoDataUrls[section] = (photoDataUrls[section] ?? []).filter((p) => p !== photo);
+        photosGardees[section] = (photosGardees[section] ?? 0) + 1;
+      }
       devisPossible = envoi.result.devisPossible === true;
       envoye = true;
     }
@@ -648,7 +767,15 @@ function boot(init: QInit) {
   }
 
   function aller(k: number) {
+    controles.annuler();
+    avanceEnAttente = -1;
     currentIndex = k;
+    if (ecrans[k]?.genre === 'recap') vusAuRecap = null;
+    // T1B-1 — garde d'arrivée : le toucher resté du choix précédent ne fait pas sauter cet écran.
+    gardeJusqua = performance.now() + GARDE_ARRIVEE_MS;
+    nextBtn?.setAttribute('aria-disabled', 'true');
+    window.clearTimeout(minuteurGarde);
+    minuteurGarde = window.setTimeout(() => nextBtn?.removeAttribute('aria-disabled'), GARDE_ARRIVEE_MS);
     renderStep(true);
   }
 
@@ -661,8 +788,16 @@ function boot(init: QInit) {
     $('q-done-titre')?.focus({ preventScroll: true });
   }
 
+  /** Écran où mène « Continuer » : le suivant, ou — ouvert depuis le récapitulatif — les écrans
+   *  neufs encore vides que la réponse fait apparaître, puis le récapitulatif (T1A-1). */
+  function destination(): number {
+    const c = coches();
+    if (vusAuRecap === null) return indexSuivant(ecrans, currentIndex, c);
+    return indexApresModification(ecrans, currentIndex, c, vusAuRecap, (e) => ecranRepondu(e, init.prefill, repondu), init.interne);
+  }
+
   function advance() {
-    const k = indexSuivant(ecrans, currentIndex, coches());
+    const k = destination();
     if (k === -1) {
       terminer();
       return;
@@ -672,6 +807,7 @@ function boot(init: QInit) {
 
   // « Continuer quand même » : la réponse non gardée reste à redemander par le conseiller.
   passerEl?.addEventListener('click', () => {
+    if (navEnVol) return;
     passerEl.classList.add('hidden');
     // Une photo qui n'est pas partie est abandonnée : plus dans la file, carte décochée, jamais « ajoutée ».
     for (const s of activeSectionIds().filter(isPhotoSection)) {
@@ -686,18 +822,55 @@ function boot(init: QInit) {
   });
 
   prevBtn?.addEventListener('click', () => {
+    if (navEnVol) return;
     const k = indexPrecedent(ecrans, currentIndex, coches());
     if (k >= 0) aller(k);
   });
 
-  nextBtn?.addEventListener('click', async () => {
-    if (nextBtn.disabled) return;
+  /**
+   * T1A-5 — e-mail tapé mais incomplet sur l'écran courant : message sous le champ, on reste
+   * (sinon il était abandonné sans un mot). Vide = permis (facultatif).
+   */
+  function emailIncomplet(): boolean {
+    const champ = $('q-email') as HTMLInputElement | null;
+    const err = $('q-email-err');
+    const ici = !!champ && elsDe(currentIndex).some((el) => el.contains(champ));
+    const faux = ici && !!champ && champ.value.trim() !== '' && !cleanEmail(champ.value);
+    err?.classList.toggle('hidden', !faux);
+    if (faux) {
+      champ?.setAttribute('aria-invalid', 'true');
+      champ?.focus({ preventScroll: true });
+      err?.scrollIntoView({ block: 'center' }); // le message, pas seulement le champ, au-dessus du pied
+    } else champ?.removeAttribute('aria-invalid');
+    return faux;
+  }
+  $('q-email')?.addEventListener('input', () => {
+    $('q-email-err')?.classList.add('hidden');
+    $('q-email')?.removeAttribute('aria-invalid');
+  });
+
+  // Toucher « Continuer » : ignoré pendant la garde d'arrivée et pendant qu'un écran s'en va.
+  nextBtn?.addEventListener('click', () => {
+    if (performance.now() < gardeJusqua) return;
+    void continuer(currentIndex);
+  });
+
+  /**
+   * Enregistre l'écran `depuis` puis avance (bouton ou avance automatique d'une carte).
+   * T1B-1 — UN seul « aller » en vol : tout appel pendant l'enregistrement, ou pour un écran
+   * qui n'est plus l'écran courant, est ignoré.
+   */
+  async function continuer(depuis: number) {
+    if (!nextBtn || navEnVol || fini || depuis !== currentIndex) return;
+    controles.annuler();
     sectionErrEl?.classList.add('hidden');
     const sectionsDeLEcran = activeSectionIds();
     if (init.interne) {
       advance();
       return;
     }
+    if (emailIncomplet()) return;
+    navEnVol = true;
     nextBtn.disabled = true;
     nextSpinnerEl?.classList.remove('hidden');
     let enregistre = false;
@@ -725,6 +898,7 @@ function boot(init: QInit) {
           }
           // On reste sur l'écran, avec une issue (continuer sans) plutôt qu'un cul-de-sac.
           passerEl?.classList.toggle('hidden', !(result.manquantes || photo));
+          avanceEnAttente = -1; // on reste : « Continuer » revient avec le message
           return;
         }
         // Marquée répondue UNIQUEMENT si quelque chose est réellement parti
@@ -739,10 +913,12 @@ function boot(init: QInit) {
       if (enregistre) montrerEnregistre();
       advance();
     } finally {
+      navEnVol = false;
       nextBtn.disabled = false;
       nextSpinnerEl?.classList.add('hidden');
+      majChrome();
     }
-  });
+  }
 
   // CQSTW3 — langue d'ouverture : gardée par le client, sinon celle du navigateur.
   let langGardee: string | null = null;

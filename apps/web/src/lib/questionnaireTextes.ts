@@ -22,6 +22,7 @@ export const COQUE = {
     'أجوبتكم تساعدنا على حساب عدد الألواح الذي تحتاجونه، لا أكثر ولا أقل.',
   ),
   dureeRes: L('Environ 2 minutes', 'About 2 minutes', 'حوالي دقيقتين'),
+  dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
   facture: L("Gardez votre dernière facture d'électricité à portée de main", 'Keep your latest electricity bill at hand', 'احتفظوا بآخر فاتورة كهرباء في متناولكم'),
   pompe: L('Gardez à portée de main ce que vous savez de votre pompe et de votre forage', 'Keep what you know about your pump and borehole at hand', 'احتفظوا في متناولكم بما تعرفونه عن مضختكم وبئركم'),
   reprise: L('Tout est enregistré : vous pouvez fermer et revenir', 'Everything is saved: you can close and come back', 'كل شيء محفوظ: يمكنكم الإغلاق والعودة'),
@@ -37,7 +38,16 @@ export const COQUE = {
   ville: L('Écrire ma ville et mon adresse', 'Type my city and address', 'كتابة مدينتي وعنواني'),
   recapVide: L('Pas encore répondu', 'Not answered yet', 'لم تتم الإجابة بعد'),
   recapModifier: L('Modifier', 'Edit', 'تعديل'),
+  recapAucun: L('Aucun', 'None', 'لا شيء'),
+  revenirRecap: L('Revenir au récapitulatif', 'Back to the summary', 'العودة إلى الملخص'),
+  passerQuestion: L('Passer cette question', 'Skip this question', 'تخطي هذا السؤال'),
+  allerAuContenu: L('Aller au contenu', 'Skip to content', 'الانتقال إلى المحتوى'),
+  emailIncomplet: L('Cette adresse e-mail semble incomplète', 'This email address looks incomplete', 'يبدو أن عنوان البريد الإلكتروني هذا غير مكتمل'),
   photoChoisie: L('Photo ajoutée', 'Photo added', 'تمت إضافة الصورة'),
+  // T1B-12 — accord du nombre de photos au récapitulatif (« {n} » remplacé par la page).
+  photosDeux: L('2 photos ajoutées', '2 photos added', 'تمت إضافة صورتين'),
+  photosN: L('{n} photos ajoutées', '{n} photos added', 'تمت إضافة {n} صور'),
+  recapFacultatif: L('Facultatif', 'Optional', 'اختياري'),
 };
 
 export const MONTANT_FACTURE = L('Montant de la facture en dirhams', 'Bill amount in dirhams', 'مبلغ الفاتورة بالدرهم');

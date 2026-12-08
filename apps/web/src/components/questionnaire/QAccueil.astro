@@ -19,7 +19,11 @@ const nb = { fr: `${total} questions`, en: `${total} questions`, ar: `${total} �
   <p class="q-why" data-i18n data-en={COQUE.accueilPourquoi.en} data-ar={COQUE.accueilPourquoi.ar}>{COQUE.accueilPourquoi.fr}</p>
   <ul class="q-list">
     <li><span class="q-pic"><Picto nom="horloge" /></span>
-      {residentiel
+      {/* T1B-5 — l'agricole a des embranchements (`quand` : alimentation, pompe gardée) : son nombre
+          d'étapes change selon les réponses, l'accueil annonce la durée seule (l'en-tête suit l'état). */}
+      {agricole
+        ? <span data-i18n data-en={COQUE.dureeAgri.en} data-ar={COQUE.dureeAgri.ar}>{COQUE.dureeAgri.fr}</span>
+        : residentiel
         ? <span data-i18n data-en={`${nb.en}, ${COQUE.dureeRes.en.toLowerCase()}`} data-ar={`${nb.ar}، ${COQUE.dureeRes.ar}`}>{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}</span>
         : <span data-i18n data-en={`${total} steps`} data-ar={`${total} مراحل`}>{total} étapes</span>}
     </li>

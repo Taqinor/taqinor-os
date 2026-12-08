@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+//
 // Ordre fondateur 25/08/2026 — « you are adding the address while the client
 // already have given its GPS position ??? … search well on the questions we
 // should ask, and also on the right order, and finally the number of pages
@@ -10,12 +12,13 @@
 // Astro et un <script> qu'aucun test comportemental n'exécute. Sans ces
 // verrous, la question d'adresse pourrait revenir sans que rien ne rougisse.
 // Même discipline « lecture de la source brute » que visiteSourceLocksTWEB.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ecranVisible } from '../src/lib/questionnaireParcours';
 import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
+import { DELAI_AVANCE_MS, brancherControles } from '../src/scripts/questionnaire/controles';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const src = lireSourceQuestionnaire();
@@ -211,5 +214,189 @@ describe('questionnaire — R0-8 police arabe en tête', () => {
     expect(global).toContain("font-family: 'Noto Sans Arabic';");
     expect(global).toContain('/fonts/noto-sans-arabic-700.woff2');
     expect(regle).not.toMatch(/https?:|@import|@font-face/);
+  });
+});
+
+// T1B-1 (tour 1, S2) — une carte à choix unique ne fait JAMAIS avancer deux fois : « Continuer » est
+// caché pendant l'attente de l'avance automatique, une seule avance programmée à la fois, liée à
+// l'écran touché, et la page sérialise la navigation (un seul « aller » en vol, garde d'arrivée).
+describe('questionnaire — T1B-1 une carte à choix unique avance UNE fois', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+  const monter = (occupe = () => false) => {
+    document.body.innerHTML = `<section data-ecran="3"><div class="q-cartes" data-mode="unique" data-champ="mode_pompe">
+      <button class="q-carte" data-valeur="existante" aria-pressed="false"></button>
+      <button class="q-carte" data-valeur="neuve" aria-pressed="false"></button></div></section>`;
+    const ordre: string[] = [];
+    const avancer = vi.fn((el: HTMLElement) => ordre.push(`avancer:${el.closest<HTMLElement>('[data-ecran]')?.dataset.ecran}`));
+    const programme = vi.fn((el: HTMLElement | null) => ordre.push(el ? 'programme' : 'programme:null'));
+    const change = vi.fn(() => ordre.push('change'));
+    const c = brancherControles({ interne: false, avancer, programme, change, occupe });
+    const cartes = Array.from(document.querySelectorAll<HTMLButtonElement>('.q-carte'));
+    return { c, cartes, avancer, programme, ordre };
+  };
+
+  it("l'avance est programmée AVANT le changement d'état (la page cache « Continuer » d'abord), puis part une fois depuis l'écran touché", () => {
+    vi.useFakeTimers();
+    const { cartes, avancer, ordre } = monter();
+    cartes[0].click();
+    expect(ordre).toEqual(['programme', 'change']);
+    vi.advanceTimersByTime(DELAI_AVANCE_MS);
+    expect(avancer).toHaveBeenCalledTimes(1);
+    expect(ordre.at(-1)).toBe('avancer:3');
+  });
+
+  it('deux touchers rapides sur les cartes = une seule avance', () => {
+    vi.useFakeTimers();
+    const { cartes, avancer } = monter();
+    cartes[0].click();
+    vi.advanceTimersByTime(100);
+    cartes[1].click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).toHaveBeenCalledTimes(1);
+  });
+
+  it("annuler() (arrivée sur un autre écran) éteint l'avance programmée", () => {
+    vi.useFakeTimers();
+    const { c, cartes, avancer } = monter();
+    cartes[0].click();
+    c.annuler();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).not.toHaveBeenCalled();
+  });
+
+  it("pendant qu'un écran s'enregistre et s'en va, un toucher de carte est ignoré", () => {
+    vi.useFakeTimers();
+    const { cartes, avancer, programme } = monter(() => true);
+    cartes[1].click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(cartes[1].getAttribute('aria-pressed')).toBe('false');
+    expect(programme).not.toHaveBeenCalled();
+    expect(avancer).not.toHaveBeenCalled();
+  });
+
+  it('la page : « Continuer » caché pendant l’attente, un seul aller en vol, avance liée à son écran, garde d’arrivée', () => {
+    expect(src).toContain('nextBtn.hidden = init.interne || fini || avanceEnAttente === currentIndex ||');
+    expect(src).toContain('if (!nextBtn || navEnVol || fini || depuis !== currentIndex) return;');
+    expect(src).toContain('avancer: (depuis) => void continuer(ecranDe(depuis)),');
+    expect(src).toContain('if (performance.now() < gardeJusqua) return;');
+    expect(src).toContain("nextBtn?.setAttribute('aria-disabled', 'true');");
+    // Plus aucun « nextBtn.click() » programmatique : il doublait l'avance d'un toucher réflexe.
+    expect(src).not.toContain('nextBtn?.click()');
+  });
+});
+
+// T1A-1 / T1B-8 — la page branche le retour au récapitulatif (logique : indexApresModification,
+// testée dans questionnaireParcours.test.ts) et dit « Revenir au récapitulatif » sur le bouton.
+describe('questionnaire — T1A-1 corriger depuis le récapitulatif y ramène', () => {
+  it('une ligne du récapitulatif photographie les écrans visibles ; « Continuer » suit indexApresModification', () => {
+    expect(src).toContain('vusAuRecap = ecransVisibles(ecrans, coches(), init.interne);');
+    expect(src).toContain('return indexApresModification(ecrans, currentIndex, c, vusAuRecap,');
+    expect(src).toContain("if (ecrans[k]?.genre === 'recap') vusAuRecap = null;");
+    expect(src).toContain('COQUE.revenirRecap[currentLang]');
+  });
+});
+
+// T1A-2 — « Aucun de ceux-là » envoyé au serveur : le récapitulatif ne dit plus « Pas encore répondu ».
+describe('questionnaire — T1A-2 « Aucun de ceux-là » au récapitulatif', () => {
+  it('un choix multiple RÉPONDU sans case cochée se résume « Aucun » (FR/EN/AR)', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.recapAucun).toEqual({ fr: 'Aucun', en: 'None', ar: 'لا شيء' });
+    expect(src).toContain(`el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]')`);
+    expect(src).toContain('morceaux.push(COQUE.recapAucun[currentLang])');
+  });
+});
+
+// T1A-7 / T1B-9 — « Continuer » sans réponse avançait sans un mot : le bouton le dit, sans bloquer.
+describe('questionnaire — T1A-7 « Passer cette question » sur un écran sans réponse', () => {
+  it('libellé FR/EN/AR ; recalculé à la frappe ; aucun blocage (le bouton reste actif)', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.passerQuestion).toEqual({ fr: 'Passer cette question', en: 'Skip this question', ar: 'تخطي هذا السؤال' });
+    expect(src).toContain('question && !ecranARepondu(currentIndex)');
+    expect(src).toContain('? COQUE.passerQuestion[currentLang]');
+    expect(src).toContain('majLibelleBouton(); // « Passer cette question » ↔ « Continuer » pendant la frappe (T1A-7)');
+    // Une réponse = saisie, carte, « Je ne sais pas », choix multiple répondu, segment de récap, photo, position.
+    expect(src).toContain('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir), .q-cartes[data-mode="multiple"][data-repondu="oui"], .q-seg[data-recap] [aria-pressed="true"]');
+    expect(src).toContain('(photoDataUrls[p.section]?.length ?? 0) > 0 || repondu[p.section] === true');
+  });
+});
+
+// T1A-6 — écran de précision : l'en-tête dit « 2 sur 10 · précision k sur N », la barre avance d'une fraction.
+describe('questionnaire — T1A-6 compteur des écrans de précision', () => {
+  it('la page passe comptePrecision au libellé et remplit une fraction du segment suivant', () => {
+    expect(src).toContain('const precision = fini || init.interne ? null : comptePrecision(ecrans, currentIndex, c, init.interne);');
+    expect(src).toContain('libelleCompte(n, total, currentLang, precision)');
+    expect(src).toContain('const part = precision && k === faits ? Math.round((precision.n / (precision.total + 1)) * 100) : 0;');
+  });
+});
+
+// T1B-5 — l'accueil agricole annonçait « 19 étapes » alors que le total suit les embranchements (14 à 20).
+describe('questionnaire — T1B-5 accueil agricole sans nombre d’étapes', () => {
+  it('l’agriculteur voit la durée seule ; le particulier garde « N questions, environ 2 minutes »', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    const accueil = read('../src/components/questionnaire/QAccueil.astro');
+    expect(COQUE.dureeAgri).toEqual({ fr: 'Environ 5 minutes', en: 'About 5 minutes', ar: 'حوالي 5 دقائق' });
+    expect(accueil).toMatch(/\{agricole\s*\?\s*<span data-i18n data-en=\{COQUE\.dureeAgri\.en\}/);
+    expect(accueil).toContain('{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}');
+  });
+});
+
+// T1A-5 — un e-mail invalide était abandonné sans un mot (« Merci » affiché, rien envoyé).
+describe('questionnaire — T1A-5 e-mail incomplet dit sous le champ', () => {
+  it('message FR/EN/AR sous le champ, on reste sur l’écran ; vide = permis', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    const { cleanEmail } = await import('../src/lib/questionnaire');
+    expect(COQUE.emailIncomplet.fr).toBe('Cette adresse e-mail semble incomplète');
+    expect(COQUE.emailIncomplet.en).not.toBe(COQUE.emailIncomplet.fr);
+    expect(COQUE.emailIncomplet.ar).not.toBe(COQUE.emailIncomplet.fr);
+    expect(cleanEmail('pas-un-email')).toBeNull();
+    const contact = read('../src/components/questionnaire/ChampsContact.astro');
+    expect(contact).toContain('aria-describedby="q-email-err"');
+    expect(contact).toContain('<p id="q-email-err" role="alert" class="q-erreur hidden" data-i18n data-en={COQUE.emailIncomplet.en}');
+    expect(src).toContain("const faux = ici && !!champ && champ.value.trim() !== '' && !cleanEmail(champ.value);");
+    expect(src).toContain('if (emailIncomplet()) return;');
+  });
+});
+
+// T1A-4 — l'adresse tapée disparaissait au partage de position ; la ligne « Position » répétait le bouton.
+describe('questionnaire — T1A-4 position au récapitulatif', () => {
+  it('« Position partagée » puis ville + adresse, jamais le texte de la carte GPS ; adresse tapée gardée à l’écran', () => {
+    expect(src).toContain(`.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir):not(#q-gps-btn) .q-t1`);
+    expect(src).toContain("if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);");
+    expect(src).toContain("$('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);");
+  });
+});
+
+// T1A-8 / T1B-10 — arabe : flèche retour non retournée (deux retournements s'annulaient), « 7.58980- »,
+// lien d'évitement en français. La coche des cartes reste non retournée (règle de QStyles, mesurée).
+describe('questionnaire — T1A-8 arabe : flèche, coordonnées, lien d’évitement', () => {
+  it('la flèche retour n’a plus que le retournement de global.css', () => {
+    const entete = read('../src/components/questionnaire/QEnTete.astro');
+    expect(entete).toContain('<Picto nom="retour" />');
+    expect(entete).not.toContain('rotate-180');
+    const global = read('../src/styles/global.css');
+    expect(global).toContain('[dir="rtl"] button svg[aria-hidden="true"]:not([fill="currentColor"]) {');
+  });
+  it('coordonnées dans un dir="ltr", lien d’évitement traduit', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(src).toContain("const nombres = Object.assign(document.createElement('span'), { dir: 'ltr', textContent: coords });");
+    expect(src).toContain('if (evitement) evitement.textContent = COQUE.allerAuContenu[lang];');
+    expect(COQUE.allerAuContenu.fr).toBe('Aller au contenu');
+    expect(COQUE.allerAuContenu.ar).not.toBe(COQUE.allerAuContenu.fr);
+  });
+});
+
+// T1B-12 — récapitulatif : « Facultatif » pour un écran facultatif vide ; « 2 photos ajoutées ».
+describe('questionnaire — T1B-12 récapitulatif : facultatif et accord des photos', () => {
+  it('textes FR/EN/AR et câblage', async () => {
+    const { COQUE } = await import('../src/lib/questionnaireTextes');
+    expect(COQUE.recapFacultatif).toEqual({ fr: 'Facultatif', en: 'Optional', ar: 'اختياري' });
+    expect(COQUE.photosDeux.fr).toBe('2 photos ajoutées');
+    expect(COQUE.photosN.fr.replace('{n}', '3')).toBe('3 photos ajoutées');
+    expect(src).toContain('const facultatifVide = gardee && ecranFacultatif(e) && resume === COQUE.recapVide[currentLang];');
+    expect(src).toContain('photosGardees[section] = (photosGardees[section] ?? 0) + 1;');
+    expect(src).toContain('.reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);');
   });
 });

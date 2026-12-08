@@ -4,7 +4,9 @@ import Picto from './Picto.astro';
 ---
 <header class="q-bar">
   <button type="button" id="q-prev" class="q-back" aria-label="Question précédente" data-attr="aria-label:retour" hidden>
-    <Picto nom="retour" class="rtl:rotate-180" />
+    {/* T1A-8 — UN seul retournement en arabe : celui de global.css (svg d'un bouton, scaleX(-1)) ;
+        une rotation de 180° en plus l'annulait et la flèche pointait encore à gauche. */}
+    <Picto nom="retour" />
   </button>
   <div id="q-steps" class="q-steps" aria-hidden="true"></div>
   <p id="q-progress-label" class="q-count" aria-live="polite"></p>
