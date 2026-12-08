@@ -55,6 +55,7 @@
   [dir='rtl'] .q-eyebrow { letter-spacing: 0; }
   .q-h1 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; color: var(--q-ink); outline: none; }
   .q-why { margin: 0 0 24px; font-size: 16px; line-height: 1.45; color: var(--q-ink-soft); }
+  .q-petit[lang='ar'] { font-family: 'Noto Sans Arabic', var(--font-sans); margin-top: 6px; }
   .q-petit { margin: 0; font-size: 13px; line-height: 1.4; color: var(--q-ink-faint); }
   .q-svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
@@ -91,14 +92,14 @@
   [dir='rtl'] .q-montant input { text-align: right; }
   .q-montant input { min-height: 48px; }
   .q-montant-petit input { font-size: 28px; }
-  .q-montant:has(input:focus-visible) { outline: 2px solid var(--q-accent); outline-offset: 4px; border-radius: 6px; }
   .q-app :is(button, summary, a[href], .q-lien):focus-visible, .q-lien:has(input:focus-visible) { outline: 2px solid var(--q-accent); outline-offset: 3px; }
   /* Un exemple n'est pas une réponse (T1B-7) : plus petit, léger, en italique et pâle — jamais le gros chiffre d'une valeur tapée. */
   .q-montant input::placeholder { color: var(--q-ink-faint); opacity: 0.4; font-size: 0.6em; font-weight: 400; font-style: italic; letter-spacing: 0; }
   /* « Je ne sais pas » coché : le champ est grisé et son exemple disparaît (il se lisait encore comme une réponse). */
   .q-photo-cartes:has(.q-nsp[aria-pressed='true']) .q-montant { opacity: 0.4; border-bottom-color: var(--q-line); }
   .q-photo-cartes:has(.q-nsp[aria-pressed='true']) .q-montant input::placeholder { color: transparent; }
-  .q-montant:focus-within { border-bottom-color: var(--color-brass-300); }
+  /* Focus d'un montant (T1A-11) : UN seul repère — le trait du bas s'éclaircit et s'épaissit ; plus de cadre d'or autour du champ souligné. */
+  .q-montant:focus-within { border-bottom-color: var(--color-brass-300); box-shadow: 0 2px 0 var(--color-brass-300); }
   .q-unite { font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
   .q-lab { margin: 22px 0 0; font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
   .q-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding: 5px; background: var(--q-card); border-radius: 14px; }
@@ -112,8 +113,8 @@
 
   .q-champ { display: grid; gap: 8px; margin-top: 16px; }
   .q-champ label { font-size: 16px; font-weight: 600; color: var(--q-ink-soft); }
-  .q-champ input { width: 100%; min-height: 56px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--q-line); background: var(--q-card); color: var(--q-ink); font: inherit; font-size: 16px; outline: 0; }
-  .q-champ input:focus { border-color: var(--q-accent); }
+  .q-champ input:not([data-montant]) { width: 100%; min-height: 56px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--q-line); background: var(--q-card); color: var(--q-ink); font: inherit; font-size: 16px; outline: 0; }
+  .q-champ input:not([data-montant]):focus { border-color: var(--q-accent); }
   .q-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 20px; border: 1.5px solid var(--q-accent); border-radius: 14px; background: none; color: var(--q-accent); font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
   .q-note-ok { margin: 0 0 16px; padding: 10px 14px; border-inline-start: 3px solid #4fae63; border-radius: 4px; background: rgb(47 122 63 / 0.18); color: #cdeed4; font-size: 16px; line-height: 1.4; }
   .q-erreur { margin: 0 0 10px; font-size: 13px; color: var(--color-alert-300); }

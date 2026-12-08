@@ -24,7 +24,7 @@ const wa = whatsappLink(WHATSAPP_LEADS, e.whatsapp);
       <p class="q-petit" lang="ar" dir="rtl">{e.autres.ar}</p>
     </>
   )}
-  <div class="flex flex-col gap-3">
+  <div class:list={['flex flex-col gap-3', e.autres && 'mt-6']}>
     {e.reessayer && <a href={adresse} class="q-bouton">Réessayer</a>}
     <a href={wa} rel="noopener" class="q-cta">Contacter sur WhatsApp</a>
   </div>

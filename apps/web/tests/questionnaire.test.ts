@@ -1187,6 +1187,33 @@ describe('T1A-10 — écran court (paysage 844×390, clavier ouvert) : en-tête 
   });
 });
 
+describe('T1A-11 — clavier ouvert, focus, coordonnées, typographie, lien mort', () => {
+  const composant = (nom: string) => readFileSync(fileURLToPath(new URL(`../src/components/questionnaire/${nom}`, import.meta.url)), 'utf-8');
+  it('un champ à montant n\'a QU\'UN repère de focus : le trait du bas (ni cadre d\'or, ni boîte `.q-champ`)', () => {
+    const css = lireStylesQuestionnaire();
+    expect(css).not.toMatch(/\.q-montant:has\(input:focus-visible\) \{[^}]*outline/);
+    expect(css).toMatch(/\.q-montant:focus-within \{[^}]*box-shadow/);
+    expect(css).toContain('.q-champ input:not([data-montant])');
+  });
+  it('la position partagée ne montre plus de coordonnées brutes (ni le bandeau, ni la note « déjà enregistrée »)', () => {
+    const gps = composant('ChampGps.astro');
+    expect(gps).toContain('Position partagée ✓');
+    expect(gps).toContain('Position shared ✓');
+    expect(gps).toContain('تمت مشاركة الموقع ✓');
+    expect(gps).not.toMatch(/Position déjà enregistrée \(/);
+    expect(gps).not.toContain("${prefillStr('gps_lat')}, ${prefillStr('gps_lng')}");
+  });
+  it('un « : ; ? ! » ne commence jamais une ligne en français (espace insécable) sur les écrans du particulier', () => {
+    const src = composant('ParcoursResidentiel.astro');
+    expect(src).toContain("replace(/ ([:;?!])/g, '\\u00a0$1')");
+    expect(src).toContain('<EnTeteQuestion texte={typo(TEXTES[e.id])}');
+  });
+  it('lien mort : la ligne arabe a la police arabe du site et l\'espace avant WhatsApp', () => {
+    expect(lireStylesQuestionnaire()).toContain(".q-petit[lang='ar'] { font-family: 'Noto Sans Arabic'");
+    expect(composant('QErreurLien.astro')).toContain("e.autres && 'mt-6'");
+  });
+});
+
 describe('T1B-7 — un exemple gris ne se lit pas comme une réponse', () => {
   it('l\'exemple est plus petit, plus léger et en italique qu\'une valeur tapée', () => {
     const css = lireStylesQuestionnaire();
