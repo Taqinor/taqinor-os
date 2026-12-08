@@ -114,6 +114,19 @@ class ManquantesTests(TestCase):
         lead.refresh_from_db()
         self.assertTrue(quest.manquantes(lead)['equipements'])
 
+    def test_toiture_manquante_seulement_si_le_type_de_toiture_est_vide(self):
+        """L5 (08/12/2026) — la page ne demande plus surface, âge du toit ni
+        statut : un lead qui ne porte QUE `type_toiture` n'a plus la section
+        toiture manquante (sinon « à compléter » pour toujours)."""
+        lead = lead_complet(self.company, surface_toiture_m2=None,
+                            roof_age=None, ownership='')
+        self.assertFalse(quest.manquantes(lead)['toiture'])
+        vide = lead_complet(self.company, type_toiture='')
+        self.assertTrue(quest.manquantes(vide)['toiture'])
+        # Les colonnes retirées de la page restent écrites par la section.
+        for col in ('surface_toiture_m2', 'roof_age', 'ownership'):
+            self.assertIn(col, quest.colonnes_ecrites('toiture'))
+
     def test_gps_manque_des_qu_une_coordonnee_est_absente(self):
         lead = lead_complet(self.company, gps_lng=None)
         self.assertTrue(quest.manquantes(lead)['gps'])

@@ -1,21 +1,29 @@
 ---
 /**
- * L5 questionnaire (08/12/2026) — parcours du PARTICULIER : une question par écran
- * (conception.md § 4). Seuls les écrans servis sont rendus (`ecransResidentiels`) ;
- * chaque contrôle est gaté sur `demande(section, champ)`. Le pré-remplissage montre la
- * réponse déjà connue sélectionnée. Surface et âge du toit ne sont plus dessinés
- * (décision de Reda du 08/12/2026).
+ * L5 questionnaire (08/12/2026) — parcours du PARTICULIER : six écrans, deux questions courtes
+ * au plus par écran (décisions de Reda du 08/12/2026 : « plus c'est court, plus le client est
+ * content, tant qu'on recueille ce qu'il faut »). Seuls les écrans servis sont rendus
+ * (`ecransResidentiels`) ; chaque contrôle est gaté sur `demande(section, champ)`. Le
+ * pré-remplissage montre la réponse déjà connue sélectionnée.
+ *
+ * Écrans à deux questions (`data-multi`, comme au pro) : facture + été, présence + équipements,
+ * compteur + batterie. Chaque question est un bloc `data-recap-ligne` (une ligne du
+ * récapitulatif) ; une carte n'avance seule que l'écran complet et « Continuer » reste toujours
+ * là (controles.ts) ; la page amène à l'écran la question suivante encore vide (page.ts).
+ *
+ * Retirés (décisions du 08/12/2026) : surface et âge du toit, propriétaire / locataire, et les
+ * précisions d'équipements (pièces climatisées, créneau du chauffe-eau, pompe de piscine, km par
+ * semaine) — la facture donne la quantité, les cases ne disent que l'heure. Seule précision
+ * gardée : la voiture électrique « déjà là / prévue », sous les cases, quand elle est cochée.
  */
-import { type PropsParcours, carteToitPourPrefill, ecranSert as sert } from '../../lib/questionnaireParcours';
-import { CRENEAU_CHAUFFE_EAU_VALUES, RACCORDEMENT_VALUES } from '../../lib/questionnaire';
+import { type PropsParcours, ECRANS_MULTI_PARTICULIER, carteToitPourPrefill, ecranSert as sert } from '../../lib/questionnaireParcours';
+import { RACCORDEMENT_VALUES, VE_STATUT_VALUES } from '../../lib/questionnaire';
 import { type L3, L } from '../../lib/questionnaireChamps';
-import { type TexteEcran, TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES } from '../../lib/questionnaireTextes';
+import { type TexteEcran, TEXTES, OPTIONS, COQUE, MONTANT_FACTURE, UNITE_DH, UNITE_KWH, PHOTO_TEXTES, PHOTO_CARTES, SOUS_QUESTIONS } from '../../lib/questionnaireTextes';
 import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
 import SaisieMontant from './SaisieMontant.astro';
 import Segmente from './Segmente.astro';
-import Compteur from './Compteur.astro';
-import CarteNeSaisPas from './CarteNeSaisPas.astro';
 import ChampPhoto from './ChampPhoto.astro';
 import EcranRecap from './EcranRecap.astro';
 import PositionVille from './PositionVille.astro';
@@ -34,105 +42,118 @@ const un = (cle: string) => (prefillStr(cle) ? [prefillStr(cle)] : []);
 const raccordementPrefill = (RACCORDEMENT_VALUES as readonly string[]).includes(prefillStr('raccordement')) ? [prefillStr('raccordement')] : [];
 const equipementsPrefill = OPTIONS.equipements.map((o) => o.valeur).filter((k) => prefill[k] === true);
 const equipementsRepondus = OPTIONS.equipements.some((o) => prefill[o.valeur] === true || prefill[o.valeur] === false);
+const voitureCochee = equipementsPrefill.includes('equip_voiture_electrique');
+const vePrefill = (VE_STATUT_VALUES as readonly string[]).includes(prefillStr('equip_ve_statut')) ? un('equip_ve_statut') : [];
 const fHiver = Number(prefill.facture_hiver);
 const fEte = Number(prefill.facture_ete);
-const etePrefill = eteRadio === 'non' ? ['pareil'] : eteRadio === 'oui' ? [fEte >= fHiver ? 'plus' : 'moins'] : [];
-const creneauPrefill = (CRENEAU_CHAUFFE_EAU_VALUES as readonly string[]).includes(prefillStr('equip_chauffe_eau_creneau')) ? un('equip_chauffe_eau_creneau') : [];
+const etePrefill = eteRadio === 'non' ? 'pareil' : eteRadio === 'oui' ? (fEte >= fHiver ? 'plus' : 'moins') : '';
 const toitPrefill = carteToitPourPrefill(prefillStr('type_toiture')) ? [carteToitPourPrefill(prefillStr('type_toiture'))] : [];
 const villeOuverte = !sertGps() || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
 function sertGps() { return ecrans.some((e) => e.id === 'position' && sert(e, 'gps')); }
+const multi = (id: string) => (ECRANS_MULTI_PARTICULIER as readonly string[]).includes(id);
 const ETE_MONTANT = L("Montant de la facture d'été, pour la même période", 'Summer bill amount, for the same period', 'مبلغ فاتورة الصيف، لنفس المدة');
-const KW = L('kW', 'kW', 'ك.و');
-const KM = L('km', 'km', 'كم');
+const Q = SOUS_QUESTIONS;
+const lab = (e: { id: string }, cle: string) => `q-h-${e.id}-${cle}`;
 ---
+<style is:global>
+  /* Été : trois choix sur une ligne (le contrôle segmenté en prévoit deux par défaut). */
+  .q-res-q .q-seg[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .q-res-q + .q-res-q { margin-top: 28px; }
+  .q-res-q > .q-lab:first-child { margin-top: 0; }
+  .q-res-q .q-lab + .q-petit { margin-top: 4px; }
+  .q-res-q .q-petit + .q-cartes, .q-res-q .q-lab + .q-cartes { margin-top: 12px; }
+</style>
 {ecrans.map((e, i) => e.genre === 'accueil' ? null : (
-  <section class="q-ecran hidden" data-ecran={i} data-ecran-id={e.id} aria-labelledby={`q-h-${e.id}`}>
+  <section class="q-ecran hidden" data-ecran={i} data-ecran-id={e.id} data-multi={e.genre === 'question' && multi(e.id) ? 'oui' : undefined} aria-labelledby={`q-h-${e.id}`}>
     <EnTeteQuestion texte={typo(TEXTES[e.id])} id={`q-h-${e.id}`} />
 
-    {e.id === 'presence' && demande('occupation', 'occupation_jour') && (
-      <Cartes champ="occupation_jour" section="occupation" options={OPTIONS.presence} choisies={un('occupation_jour')} titreId={`q-h-${e.id}`} />
-    )}
-
-    {e.id === 'equipements' && (
-      <Cartes champ="equipements" section="equipements" multiple grille titreId={`q-h-${e.id}`} aucun={COQUE.aucun}
-        repondu={equipementsRepondus} choisies={equipementsPrefill}
-        options={OPTIONS.equipements.map((o) => ({ ...o, key: o.valeur })).filter((eq) => demande('equipements', eq.key))} />
-    )}
-
-    {e.id === 'clim' && <Compteur id="q-equip-clim-pieces" titreId={`q-h-${e.id}`} valeur={prefillStr('equip_clim_pieces')} />}
-
-    {e.id === 'chauffe_eau' && (
-      <Cartes champ="equip_chauffe_eau_creneau" section="equipements" options={OPTIONS.chauffe_eau} choisies={creneauPrefill} titreId={`q-h-${e.id}`} />
-    )}
-
-    {e.id === 'piscine' && (
-      <div class="q-photo-cartes">
-        <SaisieMontant id="q-equip-piscine-kw" libelle={TEXTES.piscine.titre} unite={KW} valeur={prefillStr('equip_piscine_pompe_kw')} exemple="1,1" />
-        <CarteNeSaisPas pour="q-equip-piscine-kw" />
-      </div>
-    )}
-
-    {e.id === 've_statut' && (
-      <Cartes champ="equip_ve_statut" section="equipements" options={OPTIONS.ve_statut} choisies={un('equip_ve_statut')} titreId={`q-h-${e.id}`} />
-    )}
-
-    {e.id === 've_km' && (
-      <div class="q-photo-cartes">
-        <SaisieMontant id="q-equip-ve-km" libelle={TEXTES.ve_km.titre} unite={KM} valeur={prefillStr('equip_ve_km_semaine')} exemple="250" />
-        <CarteNeSaisPas pour="q-equip-ve-km" />
-      </div>
-    )}
-
+    {/* ── 1. Facture : le montant (1 ou 2 mois, kWh, photo) puis l'été, en petit contrôle segmenté ── */}
     {e.id === 'facture' && (
       <>
-        {demande('energie', 'facture_hiver') && sert(e, 'energie', 'facture_hiver') && (
-          <>
-            <SaisieMontant id="q-facture-hiver" libelle={MONTANT_FACTURE} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="850" />
-            <Segmente champ="periode" id="q-periode-lab" libelle={COQUE.couvre} choisie="1"
-              options={[{ valeur: '1', l: COQUE.unMois }, { valeur: '2', l: COQUE.deuxMois }]} />
-          </>
-        )}
-        {demande('energie', 'conso_mensuelle_kwh') && sert(e, 'energie', 'conso_mensuelle_kwh') && (
-          <details class="q-details" open={prefillStr('conso_mensuelle_kwh') !== ''}>
-            <summary class="q-lien" data-i18n data-en={COQUE.kwhLien.en} data-ar={COQUE.kwhLien.ar}>{COQUE.kwhLien.fr}</summary>
-            <SaisieMontant id="q-conso-kwh" libelle={L('kWh de cette facture', 'kWh on this bill', 'ك.و.س في هذه الفاتورة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
-          </details>
-        )}
-        {sert(e, 'photo_facture') && <div><ChampPhoto id="photo_facture" texte={PHOTO_TEXTES.photo_facture} forme="lien" /></div>}
-      </>
-    )}
-
-    {e.id === 'ete' && (
-      <>
-        {demande('energie', 'ete_differente') && <Cartes champ="ete" section="energie" options={OPTIONS.ete} choisies={etePrefill} titreId={`q-h-${e.id}`} />}
-        {demande('energie', 'facture_ete') && (
-          <div id="q-facture-ete-wrap" class:list={['q-champ', etePrefill[0] === 'plus' || etePrefill[0] === 'moins' ? '' : 'hidden']}>
-            <SaisieMontant id="q-facture-ete" libelle={ETE_MONTANT} unite={UNITE_DH} valeur={prefillStr('facture_ete')} exemple="1200" petit />
-            <p class="q-petit" data-i18n data-en={ETE_MONTANT.en} data-ar={ETE_MONTANT.ar}>{ETE_MONTANT.fr}</p>
+        <div class="q-res-q" data-recap-ligne="facture">
+          {demande('energie', 'facture_hiver') && sert(e, 'energie', 'facture_hiver') && (
+            <>
+              <SaisieMontant id="q-facture-hiver" libelle={MONTANT_FACTURE} unite={UNITE_DH} valeur={prefillStr('facture_hiver')} exemple="850" />
+              <Segmente champ="periode" id="q-periode-lab" libelle={COQUE.couvre} choisie="1"
+                options={[{ valeur: '1', l: COQUE.unMois }, { valeur: '2', l: COQUE.deuxMois }]} />
+            </>
+          )}
+          {demande('energie', 'conso_mensuelle_kwh') && sert(e, 'energie', 'conso_mensuelle_kwh') && (
+            <details class="q-details" open={prefillStr('conso_mensuelle_kwh') !== ''}>
+              <summary class="q-lien" data-i18n data-en={COQUE.kwhLien.en} data-ar={COQUE.kwhLien.ar}>{COQUE.kwhLien.fr}</summary>
+              <SaisieMontant id="q-conso-kwh" libelle={L('kWh de cette facture', 'kWh on this bill', 'ك.و.س في هذه الفاتورة')} unite={UNITE_KWH} valeur={prefillStr('conso_mensuelle_kwh')} exemple="350" petit />
+            </details>
+          )}
+          {sert(e, 'photo_facture') && <div><ChampPhoto id="photo_facture" texte={PHOTO_TEXTES.photo_facture} forme="lien" /></div>}
+        </div>
+        {demande('energie', 'ete_differente') && sert(e, 'energie', 'ete_differente') && (
+          <div class="q-res-q" data-recap-ligne="ete">
+            <Segmente champ="ete" id={lab(e, 'ete')} libelle={Q.ete.titre} choisie={etePrefill} options={OPTIONS.ete} recap />
+            {demande('energie', 'facture_ete') && sert(e, 'energie', 'facture_ete') && (
+              <div id="q-facture-ete-wrap" class:list={['q-champ', etePrefill === 'plus' || etePrefill === 'moins' ? '' : 'hidden']}>
+                <SaisieMontant id="q-facture-ete" libelle={ETE_MONTANT} unite={UNITE_DH} valeur={prefillStr('facture_ete')} exemple="1200" petit />
+                <p class="q-petit" data-i18n data-en={ETE_MONTANT.en} data-ar={ETE_MONTANT.ar}>{ETE_MONTANT.fr}</p>
+              </div>
+            )}
           </div>
         )}
       </>
     )}
 
-    {e.id === 'compteur' && demande('energie', 'raccordement') && (
-      <Cartes champ="raccordement" section="energie" options={OPTIONS.compteur} choisies={raccordementPrefill} titreId={`q-h-${e.id}`} />
+    {/* ── 2. Quand consommez-vous : la présence en journée, puis les cases (l'heure, pas la quantité) ── */}
+    {e.id === 'presence' && (
+      <>
+        {sert(e, 'occupation', 'occupation_jour') && demande('occupation', 'occupation_jour') && (
+          <div class="q-res-q" data-recap-ligne="presence">
+            <p class="q-lab" id={lab(e, 'presence')} data-i18n data-en={Q.presence.titre.en} data-ar={Q.presence.titre.ar}>{Q.presence.titre.fr}</p>
+            <Cartes champ="occupation_jour" section="occupation" options={OPTIONS.presence} choisies={un('occupation_jour')} titreId={lab(e, 'presence')} />
+          </div>
+        )}
+        {sert(e, 'equipements') && (
+          <div class="q-res-q" data-recap-ligne="equipements">
+            <p class="q-lab" id={lab(e, 'equipements')} data-i18n data-en={Q.equipements.titre.en} data-ar={Q.equipements.titre.ar}>{Q.equipements.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={Q.equipements.aide?.en} data-ar={Q.equipements.aide?.ar}>{Q.equipements.aide?.fr}</p>
+            <Cartes champ="equipements" section="equipements" multiple grille titreId={lab(e, 'equipements')} aucun={COQUE.aucun}
+              repondu={equipementsRepondus} choisies={equipementsPrefill}
+              options={OPTIONS.equipements.map((o) => ({ ...o, key: o.valeur })).filter((eq) => demande('equipements', eq.key))} />
+            {/* Seule précision gardée : jamais bloquante (page.ts la montre quand la voiture est cochée). */}
+            {sert(e, 'equipements', 'equip_ve_statut') && demande('equipements', 'equip_ve_statut') && (
+              <div id="q-ve-statut-wrap" class:list={['q-champ', voitureCochee ? '' : 'hidden']}>
+                <p class="q-lab" id={lab(e, 'voiture')} data-i18n data-en={Q.voiture.titre.en} data-ar={Q.voiture.titre.ar}>{Q.voiture.titre.fr}</p>
+                <Cartes champ="equip_ve_statut" section="equipements" options={OPTIONS.ve_statut} choisies={vePrefill} titreId={lab(e, 'voiture')} />
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    )}
+
+    {/* ── 3. Votre installation : le compteur, puis la batterie ── */}
+    {e.id === 'compteur' && (
+      <>
+        {sert(e, 'energie', 'raccordement') && demande('energie', 'raccordement') && (
+          <div class="q-res-q" data-recap-ligne="compteur">
+            <p class="q-lab" id={lab(e, 'compteur')} data-i18n data-en={Q.compteur.titre.en} data-ar={Q.compteur.titre.ar}>{Q.compteur.titre.fr}</p>
+            <p class="q-petit" data-i18n data-en={Q.compteur.aide?.en} data-ar={Q.compteur.aide?.ar}>{Q.compteur.aide?.fr}</p>
+            <Cartes champ="raccordement" section="energie" options={OPTIONS.compteur} choisies={raccordementPrefill} titreId={lab(e, 'compteur')} />
+          </div>
+        )}
+        {sert(e, 'energie', 'batterie_souhaitee') && demande('energie', 'batterie_souhaitee') && (
+          <div class="q-res-q" data-recap-ligne="batterie">
+            <p class="q-lab" id={lab(e, 'batterie')} data-i18n data-en={Q.batterie.titre.en} data-ar={Q.batterie.titre.ar}>{Q.batterie.titre.fr}</p>
+            <Cartes champ="batterie_souhaitee" section="energie" options={OPTIONS.batterie} choisies={un('batterie_souhaitee')} titreId={lab(e, 'batterie')} />
+          </div>
+        )}
+      </>
     )}
 
     {e.id === 'toit' && demande('toiture', 'type_toiture') && (
       <Cartes champ="type_toiture" section="toiture" options={OPTIONS.toit} choisies={toitPrefill} titreId={`q-h-${e.id}`} />
     )}
 
-    {e.id === 'statut' && demande('toiture', 'ownership') && (
-      <Cartes champ="ownership" section="toiture" options={OPTIONS.statut} choisies={un('ownership')} titreId={`q-h-${e.id}`} />
-    )}
-
     {e.id === 'position' && (
       <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte} gpsDejaConnu={gpsDejaConnu}
         prefillStr={prefillStr} demande={demande} texte={gpsTexte} />
-    )}
-
-    {e.id === 'batterie' && demande('energie', 'batterie_souhaitee') && (
-      <Cartes champ="batterie_souhaitee" section="energie" options={OPTIONS.batterie} choisies={un('batterie_souhaitee')} titreId={`q-h-${e.id}`} />
     )}
 
     {e.id === 'photos' && (
