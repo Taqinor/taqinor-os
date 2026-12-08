@@ -80,7 +80,7 @@ describe('prefill_vu après un envoi réussi (ALEA4)', () => {
 
   it('la page envoie par envoyerSectionQuestionnaire et en reprend le prefill', () => {
     const src = lireSourceQuestionnaire();
-    expect(src).toMatch(/const envoi = await envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill\);/);
+    expect(src).toMatch(/const envoi = await envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill, /);
     expect(src).toMatch(/init\.prefill = envoi\.prefill;/);
   });
 });
@@ -140,7 +140,8 @@ describe('R0-2 — une réponse que le serveur ignore n’est jamais « enregist
   it('la page : écran gardé avec le message, « Continuer quand même », jamais « enregistrée » ni au récapitulatif', () => {
     const page = readFileSync(fileURLToPath(new URL('../src/scripts/questionnaire/page.ts', import.meta.url)), 'utf-8');
     expect(page).toMatch(/if \(envoi\.result\.manquantes\?\.length\) return \{ ok: true, envoye, manquantes/);
-    expect(page).toContain("messageErreurQuestionnaire(result.manquantes ? 'non_enregistree' : result.code, currentLang)");
+    expect(page).toContain("result.manquantes ? 'non_enregistree' : result.code");
+    expect(page).toContain('messageErreurQuestionnaire(code, currentLang)');
     expect(page).toContain('nonEnregistres.add(id)');
     expect(page).toMatch(/\(gardee && resumeEcran\(k\)\) \|\| COQUE\.recapVide/);
     expect(page).toContain("passerEl?.addEventListener('click'");
@@ -150,6 +151,47 @@ describe('R0-2 — une réponse que le serveur ignore n’est jamais « enregist
   it('le message du client est dit en clair, dans sa langue, avec une issue (R0-2)', () => {
     expect(messageErreurQuestionnaire('non_enregistree', 'fr')).toBe('Cette réponse n’a pas pu être enregistrée. Réessayez, ou continuez : votre conseiller vous la redemandera.');
     for (const l of ['en', 'ar'] as const) expect(messageErreurQuestionnaire('non_enregistree', l)).not.toBe(messageErreurQuestionnaire('echec', l));
+  });
+});
+
+// R0-3 (recette contre le vrai serveur) : stockage des photos coupé = 30 s d'attente sans un mot,
+// puis le récapitulatif affichait « Photo ajoutée ». L'attente est bornée côté client, la photo non
+// gardée est dite en clair, et seule une photo GARDÉE par le serveur compte au récapitulatif.
+describe('R0-3 — photo non envoyée : attente bornée, message clair, récapitulatif honnête', () => {
+  const url = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBD';
+  const corps = () => buildQuestionnairePostBody('photo_compteur', {}, url, undefined, {});
+
+  it('un serveur qui ne répond pas est abandonné après le délai : échec réseau, jamais d’attente infinie', async () => {
+    const lent = vi.fn((_u: string, init?: RequestInit) => new Promise<Response>((_res, rej) => {
+      init?.signal?.addEventListener('abort', () => rej(new DOMException('Aborted', 'AbortError')));
+    }));
+    const t0 = Date.now();
+    const envoi = await envoyerSectionQuestionnaire(lent as unknown as typeof fetch, 'jeton-1', corps(), {}, 40);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(envoi.result).toMatchObject({ ok: false, code: 'reseau' });
+  });
+
+  it('sans délai demandé, aucun signal d’abandon n’est posé (sections de texte inchangées)', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true, enregistrees: ['photo'] }), { status: 200 }));
+    await envoyerSectionQuestionnaire(f as unknown as typeof fetch, 'jeton-1', corps(), {});
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBeUndefined();
+  });
+
+  it('le message photo est clair, avec une issue, dans les trois langues', () => {
+    expect(messageErreurQuestionnaire('photo_non_envoyee', 'fr')).toBe('La photo n’a pas pu être envoyée. Vous pouvez continuer sans elle : votre conseiller vous la redemandera.');
+    for (const l of ['en', 'ar'] as const) expect(messageErreurQuestionnaire('photo_non_envoyee', l)).not.toBe(messageErreurQuestionnaire('echec', l));
+  });
+
+  it('la page : 15 s maximum, message photo, « Photo ajoutée » seulement pour une photo gardée', () => {
+    const page = readFileSync(fileURLToPath(new URL('../src/scripts/questionnaire/page.ts', import.meta.url)), 'utf-8');
+    expect(page).toMatch(/DELAI_PHOTO_MS = 15_000/);
+    expect(page).toMatch(/envoyerSectionQuestionnaire\(fetch, init\.token, body, init\.prefill, isPhotoSection\(section\) \? DELAI_PHOTO_MS : undefined\)/);
+    expect(page).toContain("'photo_non_envoyee'");
+    // choisie ≠ gardée : le récapitulatif lit `repondu` (posé seulement quand le serveur a gardé la photo)
+    expect(page).toMatch(/isPhotoSection\(p\.section\) && repondu\[p\.section\] === true\) morceaux\.push\(COQUE\.photoChoisie/);
+    expect(page).not.toContain('[data-photo][data-ok="oui"]');
+    // « Continuer quand même » : la photo non gardée quitte la file et la carte n'est plus cochée
+    expect(page).toContain("removeAttribute('data-ok')");
   });
 });
 

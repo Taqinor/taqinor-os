@@ -60,6 +60,9 @@ interface QInit {
   startIndex: number;
 }
 
+/** R0-3 — une photo qui n'est pas partie après 15 s est abandonnée : le client n'attend jamais dans le vide. */
+const DELAI_PHOTO_MS = 15_000;
+
 const POSITION_PARTAGEE = { fr: 'Position partagée', en: 'Position shared', ar: 'تمت مشاركة الموقع' } as const;
 
 const init = (window as unknown as { __Q_INIT__?: QInit }).__Q_INIT__;
@@ -267,7 +270,8 @@ function boot(init: QInit) {
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
       if (morceaux.length > 0) el.querySelectorAll('.q-seg [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
-      el.querySelectorAll('[data-photo][data-ok="oui"]').forEach(() => morceaux.push(COQUE.photoChoisie[currentLang]));
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
+      for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
       if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
@@ -720,7 +724,7 @@ function boot(init: QInit) {
       // Recalage orchestrateur 25/08 — POST navigateur via le proxy SAME-ORIGIN (patron
       // /api/proposition-*), jamais de cross-origin. ALEA4/ALEA46 — ce qui vient d'être
       // envoyé ne devient le « vu » du client qu'après une réponse acceptée (lib/questionnaire.ts).
-      const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill);
+      const envoi = await envoyerSectionQuestionnaire(fetch, init.token, body, init.prefill, isPhotoSection(section) ? DELAI_PHOTO_MS : undefined);
       init.prefill = envoi.prefill;
       if (!envoi.result.ok) return { ok: false, envoye, code: envoi.result.code };
       // R0-2 — « ok » du serveur ne veut pas dire « gardé » : une colonne envoyée absente de
@@ -767,6 +771,15 @@ function boot(init: QInit) {
   // « Continuer quand même » : la réponse non gardée reste à redemander par le conseiller.
   passerEl?.addEventListener('click', () => {
     passerEl.classList.add('hidden');
+    // Une photo qui n'est pas partie est abandonnée : plus dans la file, carte décochée, jamais « ajoutée ».
+    for (const s of activeSectionIds().filter(isPhotoSection)) {
+      if (repondu[s] === true) continue;
+      photoDataUrls[s] = [];
+      touched.delete(s);
+      document.querySelector(`[data-photo="${s}"]`)?.removeAttribute('data-ok');
+      $(`q-${s}-list`)?.replaceChildren();
+      $(`q-${s}-preview`)?.classList.add('hidden');
+    }
     advance();
   });
 
@@ -794,16 +807,22 @@ function boot(init: QInit) {
       for (const section of sectionsDeLEcran) {
         const result = await postSection(section, champsDeLaPart(section));
         if (!result.ok || result.manquantes) {
-          if (result.manquantes) {
+          const photo = isPhotoSection(section);
+          if (result.manquantes && !photo) {
             const id = ecrans[currentIndex]?.id;
             if (id) nonEnregistres.add(id);
           }
+          // R0-3 — une photo qui ne part pas (serveur muet, stockage coupé, réseau) : message dédié
+          // (le lien expiré et la limite de tentatives gardent le leur).
+          const code = photo && (result.manquantes || !result.code || result.code === 'echec' || result.code === 'reseau')
+            ? 'photo_non_envoyee'
+            : result.manquantes ? 'non_enregistree' : result.code;
           if (sectionErrEl) {
-            sectionErrEl.textContent = messageErreurQuestionnaire(result.manquantes ? 'non_enregistree' : result.code, currentLang);
+            sectionErrEl.textContent = messageErreurQuestionnaire(code, currentLang);
             sectionErrEl.classList.remove('hidden');
           }
-          // Une réponse que le serveur n'a pas gardée : on reste sur l'écran, avec une issue plutôt qu'un cul-de-sac.
-          passerEl?.classList.toggle('hidden', !result.manquantes);
+          // On reste sur l'écran, avec une issue (continuer sans) plutôt qu'un cul-de-sac.
+          passerEl?.classList.toggle('hidden', !(result.manquantes || photo));
           return;
         }
         // Marquée répondue UNIQUEMENT si quelque chose est réellement parti

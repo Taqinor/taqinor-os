@@ -235,7 +235,7 @@ export function detectQuestionnaireLang(saved: unknown, navigatorLang: unknown):
 }
 
 /** Messages d'erreur vus par le client, dans sa langue (CQSTW3) ; `expire` = CQSTW5. */
-export type QuestionnaireErreurCode = 'echec' | 'reseau' | 'limite' | 'expire' | 'requete' | 'photo' | 'non_enregistree';
+export type QuestionnaireErreurCode = 'echec' | 'reseau' | 'limite' | 'expire' | 'requete' | 'photo' | 'non_enregistree' | 'photo_non_envoyee';
 const MESSAGES_ERREUR: Record<QuestionnaireErreurCode, Record<QuestionnaireLang, string>> = {
   echec: {
     fr: 'Cette réponse n’a pas pu être enregistrée. Réessayez dans un instant.',
@@ -267,6 +267,12 @@ const MESSAGES_ERREUR: Record<QuestionnaireErreurCode, Record<QuestionnaireLang,
     fr: 'Cette réponse n’a pas pu être enregistrée. Réessayez, ou continuez : votre conseiller vous la redemandera.',
     en: 'This answer could not be saved. Try again, or carry on: your advisor will ask you again.',
     ar: 'تعذر حفظ هذا الجواب. أعيدوا المحاولة، أو تابعوا: سيسألكم مستشاركم عنه مجدداً.',
+  },
+  // R0-3 — la photo n'est pas partie (serveur muet, stockage coupé, réseau) : issue claire.
+  photo_non_envoyee: {
+    fr: 'La photo n’a pas pu être envoyée. Vous pouvez continuer sans elle : votre conseiller vous la redemandera.',
+    en: 'The photo could not be sent. You can carry on without it: your advisor will ask you for it.',
+    ar: 'تعذر إرسال الصورة. يمكنكم المتابعة بدونها: سيطلبها منكم مستشاركم.',
   },
   requete: {
     fr: 'Une erreur est survenue. Réessayez.',
@@ -1212,12 +1218,17 @@ export async function envoyerSectionQuestionnaire(
   token: string,
   body: QuestionnairePostBody,
   prefill: Record<string, unknown>,
+  /** R0-3 — attente maximale (ms) : au-delà, l'envoi est abandonné (échec « réseau »). Absent = sans borne. */
+  delaiMs?: number,
 ): Promise<{ result: QuestionnairePostResult; prefill: Record<string, unknown> }> {
+  const ctl = delaiMs && typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const minuteur = ctl ? setTimeout(() => ctl.abort(), delaiMs) : undefined;
   try {
     const res = await fetchImpl(QUESTIONNAIRE_PROXY_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ token, ...body }),
+      ...(ctl ? { signal: ctl.signal } : {}),
     });
     const parsed = parseQuestionnairePostResponse(res.status, await res.json().catch(() => null));
     // R0-2 — le serveur répond « ok » même quand il écarte une valeur hors de ses choix :
@@ -1228,6 +1239,8 @@ export async function envoyerSectionQuestionnaire(
     return { result, prefill: result.ok ? prefillApresEnvoi(prefill, gardees) : prefill };
   } catch {
     return { result: { ok: false, enregistrees: [], detail: 'Connexion impossible. Vérifiez votre réseau et réessayez.', code: 'reseau' }, prefill };
+  } finally {
+    if (minuteur) clearTimeout(minuteur);
   }
 }
 
