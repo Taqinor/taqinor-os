@@ -1,0 +1,34 @@
+---
+/** L5 questionnaire — accueil : « Bonjour <prénom> », durée, ce qu'il faut sous la main, langues. */
+import Picto from './Picto.astro';
+import { COQUE } from '../../lib/questionnaireTextes';
+interface Props { prenom: string; residentiel: boolean; agricole: boolean; total: number; interne: boolean }
+const { prenom, residentiel, agricole, total, interne } = Astro.props;
+const sousMain = agricole ? COQUE.pompe : COQUE.facture;
+const nb = { fr: `${total} questions`, en: `${total} questions`, ar: `${total} أسئلة` };
+---
+<section class="q-ecran q-hello" data-ecran="0" data-ecran-id="accueil" aria-labelledby="q-h-accueil">
+  <p class="q-logo">TAQINOR</p>
+  {interne && <p class="q-interne" id="q-interne-banner" data-i18n data-en={COQUE.interne.en} data-ar={COQUE.interne.ar}>{COQUE.interne.fr}</p>}
+  <h1 class="q-h1" id="q-h-accueil" tabindex="-1">
+    <span data-i18n data-en="Hello" data-ar="مرحباً">Bonjour</span>{prenom ? <> <span>{prenom}</span></> : null}.<br />
+    {residentiel
+      ? <span data-i18n data-en={COQUE.maison.en} data-ar={COQUE.maison.ar}>{COQUE.maison.fr}</span>
+      : <span data-i18n data-en={COQUE.projet.en} data-ar={COQUE.projet.ar}>{COQUE.projet.fr}</span>}
+  </h1>
+  <p class="q-why" data-i18n data-en={COQUE.accueilPourquoi.en} data-ar={COQUE.accueilPourquoi.ar}>{COQUE.accueilPourquoi.fr}</p>
+  <ul class="q-list">
+    <li><span class="q-pic"><Picto nom="horloge" /></span>
+      {residentiel
+        ? <span data-i18n data-en={`${nb.en}, ${COQUE.dureeRes.en.toLowerCase()}`} data-ar={`${nb.ar}، ${COQUE.dureeRes.ar}`}>{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}</span>
+        : <span data-i18n data-en={`${total} steps`} data-ar={`${total} مراحل`}>{total} étapes</span>}
+    </li>
+    <li><span class="q-pic"><Picto nom="facture" /></span><span data-i18n data-en={sousMain.en} data-ar={sousMain.ar}>{sousMain.fr}</span></li>
+    <li><span class="q-pic"><Picto nom="coche" /></span><span data-i18n data-en={COQUE.reprise.en} data-ar={COQUE.reprise.ar}>{COQUE.reprise.fr}</span></li>
+  </ul>
+  <div class="q-langs" role="group" aria-label="Langue" data-attr="aria-label:langue">
+    <button type="button" id="q-lang-fr" class="q-lang-btn" aria-pressed="true" lang="fr">Français</button>
+    <button type="button" id="q-lang-ar" class="q-lang-btn" aria-pressed="false" lang="ar">العربية</button>
+    <button type="button" id="q-lang-en" class="q-lang-btn" aria-pressed="false" lang="en">English</button>
+  </div>
+</section>
