@@ -1,0 +1,220 @@
+---
+/**
+ * L5 questionnaire (08/12/2026, lane W2-AGRI) — parcours AGRICOLE (lead de pompage) : une
+ * question par écran, pour un agriculteur sur son téléphone, dans son champ. Seuls les écrans
+ * servis sont rendus (`ecransAgricoles`, lib/questionnaireParcoursAgricole.ts) ; un contrôle
+ * n'est dessiné que si sa colonne est dans une part de l'écran (donc servie : champDemande).
+ * Le pré-remplissage montre la réponse déjà connue sélectionnée — sauf les jours d'irrigation,
+ * jamais pré-remplis (AGQ34, D-AGQ-6). Aucune saisie numérique native : `inputmode="decimal"`
+ * (SaisieMontant), la page ne refuse ni ne corrige un nombre tapé. Aucun volume journalier calculé.
+ */
+import type { ComponentProps } from 'astro/types';
+import type { EcranParcours } from '../../lib/questionnaireParcours';
+import type { QuestionnaireSectionId } from '../../lib/questionnaire';
+import { MOIS_IRRIGATION_VALUES } from '../../lib/questionnaire';
+import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
+import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
+import {
+  JOURS_SEMAINE, LIBELLES_AGRICOLES as LIB, MOIS_AGRICOLES, OPTIONS_AGRICOLES, PHOTO_CARTES_AGRICOLES,
+  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE,
+} from '../../lib/questionnaireTextesAgricole';
+import EnTeteQuestion from './EnTeteQuestion.astro';
+import Cartes from './Cartes.astro';
+import SaisieMontant from './SaisieMontant.astro';
+import CarteNeSaisPas from './CarteNeSaisPas.astro';
+import ChampsContact from './ChampsContact.astro';
+import ChampPhoto from './ChampPhoto.astro';
+import Picto from './Picto.astro';
+import PositionVille from './PositionVille.astro';
+import type ParcoursResidentiel from './ParcoursResidentiel.astro';
+
+/** Les mêmes props que le parcours du particulier, sans la réponse « été » (aucune facture ici). */
+type Props = Omit<ComponentProps<typeof ParcoursResidentiel>, 'eteRadio'>;
+const { ecrans, prefill, prefillStr, demande, gpsDejaConnu, gpsTexte } = Astro.props;
+
+const sert = (e: EcranParcours, section: QuestionnaireSectionId, champ?: string) =>
+  e.parts.some((p) => p.section === section && (champ === undefined || (p.champs ?? []).includes(champ)));
+/** Valeur pré-remplie gardée seulement si c'est l'une des cartes (jamais une carte inventée). */
+const choisie = (champ: string) => {
+  const v = prefillStr(champ);
+  return (OPTIONS_AGRICOLES[champ] ?? []).some((o) => o.valeur === v && v !== '') ? [v] : [];
+};
+const ouiNon = prefill.compteur_eau === true ? ['oui'] : prefill.compteur_eau === false ? ['non'] : [];
+const moisPrefill: number[] = Array.isArray(prefill.mois_irrigation)
+  ? (prefill.mois_irrigation as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12)
+  : [];
+const toutLAnnee = MOIS_IRRIGATION_VALUES.every((m) => moisPrefill.includes(m));
+const JOURS = [1, 2, 3, 4, 5, 6, 7];
+/** Écrans d'un seul choix fermé en cartes à pictogramme. */
+const ECRANS_CARTES = new Set(['agri_methode', 'agri_alim', 'agri_mode', 'agri_source']);
+const plaque = (cle: string) => CHAMPS_POMPAGE_CQST.find((c) => c.cle === cle)?.options ?? [];
+const numero = (cle: string) => { const n = Number(prefill[cle]); return Number.isFinite(n) && prefill[cle] != null && prefill[cle] !== '' ? String(n) : ''; };
+const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gps')) || prefillStr('ville') !== '' || prefillStr('adresse') !== '';
+---
+{ecrans.map((e, i) => e.genre === 'accueil' ? null : (
+  <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} aria-labelledby={`q-h-${e.id}`}>
+    <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : TEXTES_AGRICOLES[e.id]} id={`q-h-${e.id}`} />
+
+    {e.id === 'agri_culture' && (
+      <>
+        {sert(e, 'pompage', 'culture') && (
+          <div class="q-champ q-champ-haut">
+            <label for="q-culture" data-i18n data-en={LIB.culture.en} data-ar={LIB.culture.ar}>{LIB.culture.fr}</label>
+            <input id="q-culture" type="text" maxlength="100" autocomplete="off" value={prefillStr('culture')} />
+          </div>
+        )}
+        {sert(e, 'pompage', 'surface_irriguee_ha') && (
+          <>
+            <p class="q-lab" data-i18n data-en={LIB.surface.en} data-ar={LIB.surface.ar}>{LIB.surface.fr}</p>
+            <SaisieMontant id="q-surface-irriguee" libelle={LIB.surface} unite={LIB.ha} valeur={numero('surface_irriguee_ha')} exemple="5" petit />
+          </>
+        )}
+      </>
+    )}
+
+    {ECRANS_CARTES.has(e.id) && (
+      <Cartes champ={e.parts[0].champs?.[0] ?? ''} section="pompage" options={OPTIONS_AGRICOLES[e.parts[0].champs?.[0] ?? '']}
+        choisies={choisie(e.parts[0].champs?.[0] ?? '')} titreId={`q-h-${e.id}`} />
+    )}
+
+    {e.id === 'agri_compteur_eau' && (
+      <Cartes champ="compteur_eau" section="pompage" options={OPTIONS_AGRICOLES.compteur_eau} choisies={ouiNon} titreId={`q-h-${e.id}`} />
+    )}
+
+    {e.id === 'agri_mois' && (
+      <>
+        <div class="q-cartes q-mois" role="group" aria-labelledby={`q-h-${e.id}`} data-champ="mois_irrigation" data-section="pompage"
+          data-mode="multiple" data-repondu={moisPrefill.length > 0 ? 'oui' : 'non'}>
+          {MOIS_IRRIGATION_VALUES.map((m) => (
+            <button type="button" class="q-carte" aria-pressed={moisPrefill.includes(m) ? 'true' : 'false'} data-valeur={m}>
+              <span class="q-t1" data-i18n data-en={MOIS_AGRICOLES[m].en} data-ar={MOIS_AGRICOLES[m].ar}>{MOIS_AGRICOLES[m].fr}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" class="q-lien" data-tout="mois_irrigation" aria-pressed={toutLAnnee ? 'true' : 'false'}
+          data-i18n data-en={TOUTE_ANNEE.en} data-ar={TOUTE_ANNEE.ar}>{TOUTE_ANNEE.fr}</button>
+      </>
+    )}
+
+    {e.id === 'agri_jours' && (
+      <>
+        {/* AGQ34 (D-AGQ-6) : jamais pré-rempli, aucun défaut — le client touche son nombre de jours. */}
+        <div class="q-cartes q-jours" role="group" aria-labelledby={`q-h-${e.id}`} data-champ="jours_irrigation_semaine" data-section="pompage" data-mode="unique" data-repondu="non">
+          {JOURS.map((j) => (
+            <button type="button" class="q-carte" aria-pressed="false" data-valeur={j} data-avance="oui">
+              <span class="q-t1" dir="ltr">{j}</span>
+            </button>
+          ))}
+        </div>
+        <p class="q-petit q-sous-grille" data-i18n data-en={JOURS_SEMAINE.en} data-ar={JOURS_SEMAINE.ar}>{JOURS_SEMAINE.fr}</p>
+      </>
+    )}
+
+    {SAISIES_AGRICOLES[e.id] && sert(e, 'pompage', SAISIES_AGRICOLES[e.id].cle) && (
+      <div class="q-photo-cartes">
+        <SaisieMontant id={SAISIES_AGRICOLES[e.id].id} libelle={TEXTES_AGRICOLES[e.id].titre} unite={SAISIES_AGRICOLES[e.id].unite}
+          valeur={numero(SAISIES_AGRICOLES[e.id].cle)} exemple={SAISIES_AGRICOLES[e.id].exemple} />
+        <CarteNeSaisPas pour={SAISIES_AGRICOLES[e.id].id} />
+      </div>
+    )}
+
+    {e.id === 'agri_carburant' && (
+      <>
+        {sert(e, 'pompage', 'carburant_prix_unitaire_mad') && (
+          <>
+            <p class="q-lab q-lab-haut" data-i18n data-en={LIB.prix.en} data-ar={LIB.prix.ar}>{LIB.prix.fr}</p>
+            <SaisieMontant id="q-carburant-prix" libelle={LIB.prix} unite={LIB.dh} valeur={numero('carburant_prix_unitaire_mad')} exemple="12" petit />
+          </>
+        )}
+        {sert(e, 'pompage', 'depense_carburant_mad_mois') && (
+          <>
+            <p class="q-lab" data-i18n data-en={LIB.depense.en} data-ar={LIB.depense.ar}>{LIB.depense.fr}</p>
+            <SaisieMontant id="q-depense-carburant" libelle={LIB.depense} unite={LIB.dhMois} valeur={numero('depense_carburant_mad_mois')} exemple="1500" petit />
+          </>
+        )}
+      </>
+    )}
+
+    {e.id === 'agri_plaque' && (
+      <>
+        {sert(e, 'photo_pompe') && (
+          <label class="q-carte q-photo" for="q-photo_pompe-input" data-photo="photo_pompe">
+            <span class="q-pic"><Picto nom="photo" /></span>
+            <span class="q-t">
+              <span class="q-t1" data-i18n data-en={LIB.photoPlaque.en} data-ar={LIB.photoPlaque.ar}>{LIB.photoPlaque.fr}</span>
+              <span class="q-s" data-i18n data-en={LIB.photoPlaqueSous.en} data-ar={LIB.photoPlaqueSous.ar}>{LIB.photoPlaqueSous.fr}</span>
+            </span>
+            <span class="q-tick"><Picto nom="coche" /></span>
+          </label>
+        )}
+        {sert(e, 'pompage', 'pompe_actuelle_kw') && (
+          <>
+            <p class="q-lab" data-i18n data-en={LIB.puissance.en} data-ar={LIB.puissance.ar}>{LIB.puissance.fr}</p>
+            <SaisieMontant id="q-pompe-kw" libelle={LIB.puissance} unite={LIB.kw} valeur={numero('pompe_actuelle_kw')} exemple="5,5" petit />
+          </>
+        )}
+        {([['pompe_actuelle_tension_v', LIB.tension], ['pompe_actuelle_phases', LIB.phases]] as const).filter(([cle]) => sert(e, 'pompage', cle)).map(([cle, lib]) => (
+          <>
+            <p class="q-lab" id={`q-lab-${cle}`} data-i18n data-en={lib.en} data-ar={lib.ar}>{lib.fr}</p>
+            <div class="q-seg" role="group" aria-labelledby={`q-lab-${cle}`} data-seg={cle} data-recap="oui">
+              {plaque(cle).map((o) => (
+                <button type="button" aria-pressed={prefillStr(cle) === o.value ? 'true' : 'false'} data-valeur={o.value}
+                  data-i18n data-en={o.libelle.en} data-ar={o.libelle.ar}>{o.libelle.fr}</button>
+              ))}
+            </div>
+          </>
+        ))}
+      </>
+    )}
+
+    {e.id === 'agri_position' && (
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={gpsTexte} libelleCarte={LIB.gps} />
+    )}
+
+    {e.id === 'agri_photos' && (
+      <div class="q-photo-cartes">
+        {e.parts.map((p) => (
+          <ChampPhoto id={p.section} texte={PHOTO_TEXTES[p.section]} titre={PHOTO_CARTES_AGRICOLES[p.section]} forme="carte" />
+        ))}
+      </div>
+    )}
+
+    {e.genre === 'recap' && <div id="q-recap" class="q-recap"></div>}
+    {e.genre === 'recap' && <ChampsContact demande={demande} prefillStr={prefillStr} champs={['email']} gpsDejaConnu={gpsDejaConnu} />}
+  </section>
+))}
+
+<style is:global>
+  /* Parcours agricole : grille des mois (3 × 4), rangée des jours (1 à 7), champ texte en tête. */
+  .q-agri .q-mois { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .q-agri .q-mois .q-carte, .q-agri .q-jours .q-carte { min-height: 52px; padding: 8px 4px; justify-content: center; text-align: center; border-radius: 14px; }
+  .q-agri .q-jours { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .q-agri .q-jours .q-carte { min-height: 60px; padding: 0; }
+  .q-agri .q-jours .q-t1 { font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; }
+  .q-agri .q-sous-grille { margin-top: 10px; text-align: center; }
+  .q-agri .q-champ-haut, .q-agri .q-lab-haut { margin-top: 0; }
+  /* Sans piste bornée, la largeur naturelle de la saisie (44 px × 20 car.) élargissait la grille
+     au-delà de l'écran : la zone défilait de côté après « Je ne sais pas » (mesuré : 576 px pour 390). */
+  .q-agri .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+</style>
+
+<script>
+  // « Toute l'année » : touche les 12 mois d'un coup (ou les retire tous) ; reste juste quand
+  // le client touche un mois à la main. Un événement `change` marque l'écran « touché » (page.ts).
+  document.querySelectorAll<HTMLButtonElement>('[data-tout]').forEach((b) => {
+    const g = document.querySelector<HTMLElement>(`.q-cartes[data-champ="${b.dataset.tout}"]`);
+    if (!g) return;
+    const cartes = () => Array.from(g.querySelectorAll<HTMLElement>('.q-carte'));
+    const tout = () => cartes().every((c) => c.getAttribute('aria-pressed') === 'true');
+    const maj = () => b.setAttribute('aria-pressed', String(tout()));
+    b.addEventListener('click', () => {
+      const on = !tout();
+      cartes().forEach((c) => c.setAttribute('aria-pressed', String(on)));
+      g.dataset.repondu = 'oui';
+      maj();
+      g.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    g.addEventListener('click', maj);
+  });
+</script>

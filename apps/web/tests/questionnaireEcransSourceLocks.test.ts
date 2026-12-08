@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { lireSourceQuestionnaire } from './astroBlocsHelper';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ecranVisible } from '../src/lib/questionnaireParcours';
+import { ecransAgricoles, etatAgricole } from '../src/lib/questionnaireParcoursAgricole';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const src = lireSourceQuestionnaire();
@@ -69,10 +71,10 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
   it('regroupe les sections via ecransActifs / initialEcranIndex', () => {
     expect(src).toContain("ecransActifs,");
     expect(src).toContain('const ecrans = ok ? ecransActifs(sections) : [];');
-    // L5 : le particulier a son parcours « une question par écran » ; pro / agricole gardent
-    // les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de leur reprise).
-    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : ecransRegroupes(ecrans);');
-    expect(src).toContain('residentiel ? indexReprise(parcours, prefill, repondu, coches)');
+    // L5 : le particulier et l'agriculteur (W2-AGRI) ont leur parcours « une question par écran » ;
+    // le pro garde les écrans regroupés, précédés de l'accueil (d'où le « + 1 » de sa reprise).
+    expect(src).toContain('const parcours = !ok ? [] : residentiel ? ecransResidentiels(sections, champs) : agricole ? ecransAgricoles(sections, champs) : ecransRegroupes(ecrans);');
+    expect(src).toContain('residentiel || agricole ? indexReprise(parcours, prefill, repondu, coches)');
     expect(src).toContain('initialEcranIndex(ecrans, repondu) + 1');
   });
 
@@ -110,7 +112,6 @@ describe('questionnaire/[token].astro — pagination par ÉCRAN', () => {
 describe('questionnaire — CQSTW8 repli facultatif, CQSTW9 pompe actuelle', () => {
   const affiner = read('../src/components/questionnaire/ChampsAffiner.astro');
   const repli = read('../src/components/questionnaire/Repli.astro');
-  const donnees = read('../src/components/questionnaire/ChampsDonnees.astro');
   const chmp = read('../src/lib/questionnaireChamps.ts');
 
   it('CQSTW8 : un <details> natif fermé, libellé FR/EN/AR, rien de supprimé', () => {
@@ -125,12 +126,19 @@ describe('questionnaire — CQSTW8 repli facultatif, CQSTW9 pompe actuelle', () 
   });
 
   it('CQSTW9 : les questions de la pompe actuelle sont masquées quand l’alimentation vaut « aucune »', () => {
-    expect(donnees).toContain("valeur('pompe_alim_actuelle') === 'aucune'");
-    expect(donnees).toContain('q-pompe-actuelle-wrap');
+    // L5 (W2-AGRI) : ce sont des ÉCRANS du parcours agricole, conditionnés par l'alimentation
+    // actuelle (drapeau `actuelle` du registre) ; l'état est relu à chaque toucher (page.ts).
     for (const cle of ['pompe_actuelle_debit_m3h', 'pompage_heures_jour', 'mode_pompe']) {
       expect(chmp).toMatch(new RegExp(`cle: '${cle}'[^\n]*actuelle: true`));
     }
-    expect(src).toContain("fieldVal('q-pompe-alim') === 'aucune'");
+    const ecrans = ecransAgricoles(['pompage'], {});
+    const aucune = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'aucune' : '')));
+    const diesel = new Set(etatAgricole((c) => (c === 'pompe_alim_actuelle' ? 'diesel' : '')));
+    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe', 'agri_carburant', 'agri_butane', 'agri_electricite', 'agri_plaque']) {
+      expect(ecranVisible(ecrans.find((e) => e.id === id)!, aucune), id).toBe(false);
+    }
+    for (const id of ['agri_heures', 'agri_mode', 'agri_debit_pompe']) expect(ecranVisible(ecrans.find((e) => e.id === id)!, diesel), id).toBe(true);
+    expect(src).toContain('...etatAgricole(reponseAgricole),');
   });
 
   it('CQSTW9 : le texte GPS parle de terrain/forage à un agriculteur, de toit ailleurs', () => {

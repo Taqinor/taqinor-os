@@ -86,14 +86,21 @@ describe('questionnaire — pompage : choix fermés = contrat', () => {
     expect([...lib.POMPE_ALIM_VALUES]).toEqual(choix('pompe_alim_actuelle'));
   });
 
-  it('page : champs numériques step="any" et 12 mois en boutons', () => {
-    expect(src).toContain('data-mois={m}');
-    expect(src).toContain('MOIS_IRRIGATION_VALUES');
-    // L5 : le bloc toiture (qui suivait pompage) n'est plus dans la boucle : on coupe à la fin du fieldset.
-    const debutPompage = src.indexOf("id === 'pompage'");
-    const bloc = src.slice(debutPompage, src.indexOf('</fieldset>', debutPompage));
-    expect(bloc).not.toMatch(/step="1"/);
-    expect(bloc).toContain('step="any"');
+  // L5 (W2-AGRI, 08/12/2026) — la garantie « step="any" » devient : aucun type="number" (la page ne
+  // refuse ni ne corrige un nombre tapé), saisie `inputmode="decimal"`, tout <form> en novalidate ;
+  // les 12 mois restent des boutons (cartes à choix multiple).
+  it('parcours agricole : aucun type="number", inputmode decimal, novalidate, 12 mois en cartes', () => {
+    const agri = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    const saisie = read('../src/components/questionnaire/SaisieMontant.astro');
+    expect(agri).toContain('data-champ="mois_irrigation"');
+    expect(agri).toContain('MOIS_IRRIGATION_VALUES.map((m)');
+    expect(agri).toContain('<SaisieMontant');
+    for (const f of [agri, saisie]) {
+      expect(f).not.toMatch(/<input\b[^>]*type="number"/);
+      expect(f).not.toMatch(/<input\b[^>]*\bstep=/);
+    }
+    expect(saisie).toContain('type="text" inputmode="decimal"');
+    for (const form of src.match(/<form\b[^>]*>/g) ?? []) expect(form).toMatch(/novalidate/i);
   });
 });
 

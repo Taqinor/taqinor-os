@@ -1,21 +1,11 @@
 /**
  * Registre des libellés et champs du questionnaire client (données seulement).
  * Sorti de pages/questionnaire/[token].astro (CQSTW1) pour que la page ne
- * grossisse plus : libellés FR/EN/AR des listes fermées, champs numériques du
- * bloc pompage et, ci-dessous, les champs ajoutés par CQST3/CQST6.
+ * grossisse plus : libellés FR/EN/AR des listes fermées et, ci-dessous, les champs
+ * de pompage ajoutés par CQST3/CQST6 (le parcours agricole lit leurs drapeaux).
  */
 export type L3 = { fr: string; en: string; ar: string };
 export const L = (fr: string, en: string, ar: string): L3 => ({ fr, en, ar });
-export const POMPAGE_NUM = {
-  niveau_statique_m: { id: 'q-niveau-statique', fr: "À quelle profondeur se trouve l'eau quand la pompe est arrêtée ? (m)", en: 'How deep is the water when the pump is off? (m)', ar: 'على أي عمق يوجد الماء عندما تكون المضخة متوقفة؟ (م)' },
-  besoin_eau_m3j: { id: 'q-besoin-eau', fr: "De combien de mètres cubes d'eau avez-vous besoin par jour au plus fort de la saison ? (m³/jour)", en: 'How many cubic metres of water do you need per day at the peak of the season? (m³/day)', ar: 'كم متراً مكعباً من الماء تحتاجون يومياً في ذروة الموسم؟ (م³/اليوم)' },
-  surface_irriguee_ha: { id: 'q-surface-irriguee', fr: "Combien d'hectares irriguez-vous ? (ha)", en: 'How many hectares do you irrigate? (ha)', ar: 'كم هكتاراً تسقون؟ (هكتار)' },
-  // AGQ34 (D-AGQ-6) — jamais pré-remplie (aucun défaut).
-  jours_irrigation_semaine: { id: 'q-jours-irrigation', fr: 'Combien de jours par semaine irriguez-vous en saison ? (1 à 7)', en: 'How many days a week do you irrigate in season? (1 to 7)', ar: 'كم يوماً في الأسبوع تسقون خلال الموسم؟ (من 1 إلى 7)' },
-  butane_bouteilles_jour: { id: 'q-butane-bouteilles', fr: 'Combien de bouteilles de butane par jour en saison ? (bouteilles de 12 kg)', en: 'How many butane cylinders per day in season? (12 kg cylinders)', ar: 'كم قنينة بوتان في اليوم خلال الموسم؟ (قنينات 12 كلغ)' },
-  carburant_prix_unitaire_mad: { id: 'q-carburant-prix', fr: 'Vous la payez combien, la bouteille (ou le litre de gasoil) ? (MAD)', en: 'How much do you pay for a cylinder (or a litre of diesel)? (MAD)', ar: 'بكم تشترون القنينة (أو لتر الغازوال)؟ (درهم)' },
-  depense_carburant_mad_mois: { id: 'q-depense-carburant', fr: 'Combien dépensez-vous en carburant par mois ? (MAD/mois)', en: 'How much do you spend on fuel per month? (MAD/month)', ar: 'كم تنفقون على الوقود شهرياً؟ (درهم/الشهر)' },
-} as const;
 export const SOURCE_EAU_LABELS: Record<string, L3> = {
   puits: L('Puits', 'Well', 'بئر'), forage: L('Forage', 'Borehole', 'ثقب (فوراج)'),
   bassin: L('Bassin', 'Reservoir', 'حوض'), riviere: L('Rivière', 'River', 'واد'),

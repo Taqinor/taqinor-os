@@ -18,9 +18,8 @@ import Segmente from './Segmente.astro';
 import Compteur from './Compteur.astro';
 import CarteNeSaisPas from './CarteNeSaisPas.astro';
 import ChampsContact from './ChampsContact.astro';
-import ChampGps from './ChampGps.astro';
 import ChampPhoto from './ChampPhoto.astro';
-import Picto from './Picto.astro';
+import PositionVille from './PositionVille.astro';
 
 interface Props {
   ecrans: EcranParcours[];
@@ -133,23 +132,8 @@ const KM = L('km', 'km', 'كم');
     )}
 
     {e.id === 'position' && (
-      <div class="q-photo-cartes">
-        {sert(e, 'gps') && <ChampGps gpsDejaConnu={gpsDejaConnu} prefillStr={prefillStr} texte={gpsTexte} carte />}
-        {sert(e, 'contact') && (
-          <>
-            {sert(e, 'gps') && (
-              <button type="button" class="q-carte" id="q-ville-ouvrir" aria-expanded={villeOuverte ? 'true' : 'false'} aria-controls="q-ville-bloc" aria-pressed={villeOuverte ? 'true' : 'false'}>
-                <span class="q-pic"><Picto nom="texte" /></span>
-                <span class="q-t"><span class="q-t1" data-i18n data-en={COQUE.ville.en} data-ar={COQUE.ville.ar}>{COQUE.ville.fr}</span></span>
-                <span class="q-tick"><Picto nom="coche" /></span>
-              </button>
-            )}
-            <div id="q-ville-bloc" class:list={[villeOuverte ? '' : 'hidden']}>
-              <ChampsContact demande={demande} prefillStr={prefillStr} champs={['ville', 'adresse']} gpsDejaConnu={gpsDejaConnu} />
-            </div>
-          </>
-        )}
-      </div>
+      <PositionVille gps={sert(e, 'gps')} contact={sert(e, 'contact')} villeOuverte={villeOuverte} gpsDejaConnu={gpsDejaConnu}
+        prefillStr={prefillStr} demande={demande} texte={gpsTexte} />
     )}
 
     {e.id === 'batterie' && demande('energie', 'batterie_souhaitee') && (
