@@ -21,7 +21,7 @@ Statut : ouvert / corrigé (sha) / contre-vérifié ok.
 |---|---|---|---|---|
 | RA-1 | recette agri | S2 | Écran « plaque de la pompe » : le texte promet « une photo de la plaque » mais la carte photo est absente au premier passage — le serveur ne sert `photo_pompe` que si `mode_pompe` vaut déjà « existante » (`sections_a_servir`), or la page est dessinée avant la réponse. Carte visible seulement après rechargement. | corrigé 4391a6717e, à contre-vérifier |
 | RA-2 | recette agri | S2 | Écran plaque sauté par intermittence (2 parcours sur 4) après « je garde ma pompe » : compteur « 8 sur 18 » → « 10 sur 19 », kW / tension / phases jamais demandés. Cause non établie (corrélé à un « Continuer » manuel quand l'avance automatique ne part pas). | corrigé f3ea809e02 (cause = T1B-1), à contre-vérifier |
-| RA-3 | recette agri | S4 | Reprise : décimales pré-remplies avec un point (« 10.5 ») alors que la saisie est en virgule. | ouvert |
+| RA-3 | recette agri | S4 | Reprise : décimales pré-remplies avec un point (« 10.5 ») alors que la saisie est en virgule. | corrigé 3b52ebd5f3, à contre-vérifier |
 | RA-4 | recette agri | S4 | Écran Culture : la surface n'a pas de « Je ne sais pas » (on peut continuer en la laissant vide). | corrigé 5e88be0778, à contre-vérifier |
 | RA-5 | recette agri | S4 | Questionnaire déjà terminé rouvert : pas d'écran « déjà reçu », la page rouvre sur le premier écran vide. | ouvert |
 
@@ -41,15 +41,15 @@ pliage du pro.
 |---|---|---|---|
 | T1A-1 | S2 | Modifier depuis le récapitulatif ne revient pas au récapitulatif : le client refait tous les écrans suivants (9 pour « En journée »). | corrigé 2200d48a40, à contre-vérifier |
 | T1A-2 | S2 | « Aucun de ceux-là » (équipements) : envoyé au serveur, mais le récapitulatif dit « Pas encore répondu ». | corrigé 698b7ceaea, à contre-vérifier |
-| T1A-3 | S2 | Piscine (kW) et voiture électrique (km) : zone de 580 px pour 390 px d'écran, champ de 526 px, unité hors écran ; décalage de 20 px après « Je ne sais pas » ; question coupée en arabe. | ouvert |
+| T1A-3 | S2 | Piscine (kW) et voiture électrique (km) : zone de 580 px pour 390 px d'écran, champ de 526 px, unité hors écran ; décalage de 20 px après « Je ne sais pas » ; question coupée en arabe. | corrigé 786b42de6f, à contre-vérifier |
 | T1A-4 | S3 | Adresse tapée : disparaît de l'écran et du récapitulatif dès qu'on partage la position ; la ligne « Position » répète le texte du bouton. | corrigé 3900ea1967, à contre-vérifier |
 | T1A-5 | S3 | E-mail invalide abandonné sans message : « Merci » s'affiche, rien n'est envoyé. | corrigé 309de3cc07, à contre-vérifier |
 | T1A-6 | S3 | Compteur figé sur « 2 sur 10 » pendant 6 écrans quand les 4 équipements sont cochés (suite de R0-7). | corrigé 4bf46beca7, à contre-vérifier |
 | T1A-7 | S3 | « Continuer » sans répondre avance partout sans un mot, y compris sur le montant de la facture. | corrigé 9bc9a2411b, à contre-vérifier |
 | T1A-8 | S3 | Arabe : flèche retour non retournée ; coordonnées « 7.58980- » (signe derrière) ; S4 : coche en miroir, « Aller au contenu » en français. | corrigé 2fa35f6cdc, à contre-vérifier |
-| T1A-9 | S3 | WebKit (Playwright sous Windows) : titres de cartes, bouton, sur-titres, valeurs du récapitulatif sans graisse. Vrai iPhone non vu. | ouvert |
-| T1A-10 | S3 | Paysage 844×390 : ~100 px de contenu ; sur Facture le montant est sous le bouton. | ouvert |
-| T1A-11 | S4 | Clavier ouvert : « 1 mois / 2 mois » sous le bouton ; double cadre d'or au focus (été, kWh) ; « Photo ajoutée » pour 2 photos ; coordonnées GPS brutes ; « : on vous aidera » en début de ligne (Statut) ; lien mort : ligne arabe collée au bouton WhatsApp. | ouvert |
+| T1A-9 | S3 | WebKit (Playwright sous Windows) : titres de cartes, bouton, sur-titres, valeurs du récapitulatif sans graisse. Vrai iPhone non vu. | non corrigé — propre au WebKit de Playwright sous Windows (polices variables rendues à la graisse par défaut ; une instance statique tient). Vrai iPhone à voir par Reda avant de toucher aux polices du site |
+| T1A-10 | S3 | Paysage 844×390 : ~100 px de contenu ; sur Facture le montant est sous le bouton. | corrigé 08eb34fbf5, à contre-vérifier |
+| T1A-11 | S4 | Clavier ouvert : « 1 mois / 2 mois » sous le bouton ; double cadre d'or au focus (été, kWh) ; « Photo ajoutée » pour 2 photos ; coordonnées GPS brutes ; « : on vous aidera » en début de ligne (Statut) ; lien mort : ligne arabe collée au bouton WhatsApp. | corrigé f5c01dc809 + ca33dea2a4, à contre-vérifier |
 
 Verdicts maquette (Chromium FR) : FIDÈLE × 11 (accueil, présence, équipements, chauffe-eau, VE statut, facture,
 compteur, toit, statut, batterie, récapitulatif) ; PROCHE × 5 (clim, été, position, photos, fin) ; ÉLOIGNÉ × 2
@@ -67,7 +67,7 @@ aperçu interne, lien mort. Non vu : anglais, WebKit en arabe, vrai iPhone.
 | T1B-4 | S2 | Plaque d'une pompe diesel : tension et phases demandées (sans objet), kW seulement, pas de « Je ne sais pas ». | corrigé d03138bba8, à contre-vérifier |
 | T1B-5 | S3 | Total d'étapes qui change (19 → 14 ; 20 pour butane + pompe gardée alors que l'accueil annonce 19). | corrigé f219e9601e, à contre-vérifier |
 | T1B-6 | S3 | Coût du carburant : libellé « bouteille ou litre » en diesel ; deux écrans en butane ; récapitulatif sans « / jour » ni unité du prix. | corrigé 94e93926af, à contre-vérifier |
-| T1B-7 | S3 | Exemples gris pris pour des réponses ; « 60 » encore affiché à côté de « Je ne sais pas » coché. | ouvert |
+| T1B-7 | S3 | Exemples gris pris pour des réponses ; « 60 » encore affiché à côté de « Je ne sais pas » coché. | corrigé 5dbd6b07ec, à contre-vérifier |
 | T1B-8 | S3 | = T1A-1 (corriger depuis le récapitulatif fait retraverser les écrans). | corrigé 2200d48a40, à contre-vérifier |
 | T1B-9 | S3 | = T1A-7 (« Continuer » sans répondre). | corrigé 9bc9a2411b, à contre-vérifier |
 | T1B-10 | S3 | = T1A-8 (flèche retour en arabe). | corrigé 2fa35f6cdc, à contre-vérifier |
@@ -77,3 +77,11 @@ aperçu interne, lien mort. Non vu : anglais, WebKit en arabe, vrai iPhone.
 Verdicts : FIDÈLE × 5 (alimentation, projet, source, compteur, position), PROCHE pour le reste, aucun ÉLOIGNÉ.
 Sans défaut : cibles ≥ 44 px, aucun défilement de côté (page et zones internes), arabe sans français résiduel.
 Branche la plus courte : 16 touchers, 0 saisie. Non vu : vrai serveur, anglais, ordinateur, WebKit en arabe.
+
+
+## Restes du tour 1 (à traiter au tour suivant, avec le pro)
+- Récapitulatif agricole, écran Culture : « Culture : Je ne sais pas · Blé » (le « je ne sais pas » de la surface se colle à la culture).
+- Carte « Je ne sais pas » de la surface : avance tout de suite, peut sauter la culture non encore tapée.
+- Coordonnées GPS : remplacées à l'écran par un observateur dans `ChampGps.astro` ; le vrai correctif est `messagePositionEnregistree` (`src/lib/questionnaire.ts`) + son test.
+- En-tête « 2 sur 10 · précision 1 sur 4 » : la barre d'étapes tombe à ~140 px.
+- Pompe diesel ou butane gardée : tension et phases plus demandées (choix de lane, à confirmer par Reda).
