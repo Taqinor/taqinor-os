@@ -359,3 +359,12 @@ describe('questionnaire — T1A-5 e-mail incomplet dit sous le champ', () => {
     expect(src).toContain('if (emailIncomplet()) return;');
   });
 });
+
+// T1A-4 — l'adresse tapée disparaissait au partage de position ; la ligne « Position » répétait le bouton.
+describe('questionnaire — T1A-4 position au récapitulatif', () => {
+  it('« Position partagée » puis ville + adresse, jamais le texte de la carte GPS ; adresse tapée gardée à l’écran', () => {
+    expect(src).toContain(`.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir):not(#q-gps-btn) .q-t1`);
+    expect(src).toContain("if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);");
+    expect(src).toContain("$('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);");
+  });
+});

@@ -201,8 +201,11 @@ function boot(init: QInit) {
       i18nTriples.push({ fr: frSpan, en: enSpan, ar: arSpan });
     });
   }
+  // CQSTW17 : l'adresse n'est plus demandée une fois la position captée — sauf si le client l'a
+  // déjà tapée : elle reste visible (T1A-4, elle ne disparaît plus sous ses yeux).
   function majAdresse() {
-    $('q-adresse-wrap')?.classList.toggle('hidden', !!($('q-gps-lat') as HTMLInputElement | null)?.value);
+    const tapee = fieldVal('q-adresse').trim() !== '';
+    $('q-adresse-wrap')?.classList.toggle('hidden', !tapee && !!($('q-gps-lat') as HTMLInputElement | null)?.value);
   }
   function applyLang(lang: QuestionnaireLang) {
     currentLang = lang;
@@ -321,7 +324,10 @@ function boot(init: QInit) {
   function resumeEcran(k: number): string {
     const morceaux: string[] = [];
     for (const el of elsDe(k)) {
-      el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
+      // T1A-4 — la carte GPS ne se résume pas par son texte de bouton : « Position partagée », puis la
+      // ville et l'adresse tapées.
+      if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
+      el.querySelectorAll('.q-carte[aria-pressed="true"]:not(#q-ville-ouvrir):not(#q-gps-btn) .q-t1').forEach((t) => morceaux.push(texteVisible(t)));
       // T1A-2 — choix multiple répondu sans aucune case (« Aucun de ceux-là ») : « Aucun », pas « Pas encore répondu ».
       el.querySelectorAll('.q-cartes[data-mode="multiple"][data-repondu="oui"]').forEach((g) => {
         if (!replie(g, el) && !g.querySelector('.q-carte[aria-pressed="true"]')) morceaux.push(COQUE.recapAucun[currentLang]);
@@ -335,7 +341,6 @@ function boot(init: QInit) {
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
       // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
       for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
-      if (el.querySelector('#q-gps-btn') && fieldVal('q-gps-lat')) morceaux.push(POSITION_PARTAGEE[currentLang]);
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
   }
