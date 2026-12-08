@@ -752,7 +752,8 @@ class ColonnesEcritesTests(TestCase):
         self.assertEqual(lead.batterie_souhaitee, 'les_deux')
         # Le chatter journalise l'ancienne et la nouvelle valeur.
         self.assertTrue(LeadActivity.objects.filter(
-            lead=lead, body__contains='Batterie souhait').exists())
+            lead=lead, kind=LeadActivity.Kind.MODIFICATION,
+            field='batterie_souhaitee').exists())
 
     def test_persistance_un_nouveau_get_rend_les_valeurs_ecrites(self):
         lead = lead_complet(self.company)
