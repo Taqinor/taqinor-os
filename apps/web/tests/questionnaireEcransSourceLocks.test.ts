@@ -156,7 +156,7 @@ describe('questionnaire — CQSTW10 résidentiel', () => {
     expect(src).not.toContain('— Je ne sais pas</option>');
   });
   it('CQSTW19 — « facture d’été différente » pré-cochée par eteDifferentePrefill (comportement testé dans questionnaire.test.ts)', () => {
-    expect(src).toContain('const eteRadio = eteDifferentePrefill(prefill);');
+    expect(src).toContain('const eteRadio = eteDifferentePrefill(prefill, repondu);');
     expect(src).not.toContain("prefillBoolRadio('ete_differente') ===");
   });
 });

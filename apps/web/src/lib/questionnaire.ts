@@ -328,13 +328,25 @@ export function libelleSuivant(dernier: boolean, lang: QuestionnaireLang): strin
   return t[lang];
 }
 /** CQSTW19 — case « facture d'été différente » pré-cochée : « oui » si le serveur le dit
- *  OU si la facture d'été est connue ; « non » seulement si le serveur dit false. */
-export function eteDifferentePrefill(prefill: Record<string, unknown>): 'oui' | 'non' | '' {
+ *  OU si la facture d'été est connue ; « non » seulement si le serveur dit false.
+ *
+ *  R0-6 — `repondu` (le lien) : le serveur sert `ete_differente: false` PAR DÉFAUT, que « Pareille »
+ *  ait été répondu ou non, et ne distingue pas les écrans d'une même section. Règle : section
+ *  énergie déjà répondue ET facture connue ⇒ le client a traversé l'écran « été » ; un `false`
+ *  sans facture d'été veut alors dire « Pareille » (un client qui n'a répondu que la facture
+ *  garde la même hypothèse : été identique à l'hiver, que son conseiller vérifie). */
+export function eteDifferentePrefill(
+  prefill: Record<string, unknown>,
+  repondu?: Partial<Record<QuestionnaireSectionId, boolean>>,
+): 'oui' | 'non' | '' {
   const f = prefill.facture_ete;
   const connue = (typeof f === 'string' && f !== '') || typeof f === 'number';
   // `false` est le défaut serveur : seul, il ne prouve aucune réponse du client.
   if (prefill.ete_differente === true) return 'oui';
-  return prefill.ete_differente === false && connue ? 'non' : '';
+  if (prefill.ete_differente !== false) return '';
+  const h = prefill.facture_hiver;
+  const hiverConnue = (typeof h === 'string' && h !== '') || typeof h === 'number';
+  return connue || (repondu?.energie === true && hiverConnue) ? 'non' : '';
 }
 
 // ── ÉCRANS : le regroupement des sections en pages ───────────────────────

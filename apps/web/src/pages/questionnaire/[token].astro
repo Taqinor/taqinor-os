@@ -216,7 +216,7 @@ const carburantMasque = alimPrefill === 'aucune' || alimPrefill === 'electrique'
 const butaneMasque = carburantMasque || alimPrefill === 'diesel';
 /** Le lead porte-t-il déjà sa position ? (les DEUX coordonnées, jamais une
  *  seule) — sert à dire au client qu'on ne la lui redemande pas. */
-const eteRadio = eteDifferentePrefill(prefill); // CQSTW19
+const eteRadio = eteDifferentePrefill(prefill, repondu); // CQSTW19 + R0-6
 const gpsDejaConnu = prefillStr('gps_lat') !== '' && prefillStr('gps_lng') !== '';
 
 // ── CIW406 — sections PRO (réseau, activité, site, société) ──────────────

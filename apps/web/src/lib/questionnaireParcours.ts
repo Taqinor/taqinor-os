@@ -277,7 +277,7 @@ export function ecranRepondu(
     const cols = p.champs ?? [];
     return cols.some((c) => {
       // `ete_differente: false` est le défaut serveur : seul, il ne prouve aucune réponse.
-      if (c === 'ete_differente') return eteDifferentePrefill(prefill) !== '';
+      if (c === 'ete_differente') return eteDifferentePrefill(prefill, repondu) !== '';
       return !vide(prefill[c]);
     });
   });

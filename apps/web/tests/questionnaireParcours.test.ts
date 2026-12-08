@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, buildSectionReponses, type QuestionnaireSectionId } from '../src/lib/questionnaire';
+import { EQUIPEMENT_KEYS, buildQuestionnairePostBody, buildSectionReponses, eteDifferentePrefill, type QuestionnaireSectionId } from '../src/lib/questionnaire';
 import {
   COLONNES_NON_POSEES_PARTICULIER,
   ECRANS_RESIDENTIELS,
@@ -254,6 +254,28 @@ describe('reprise : le premier écran encore vide dans le pré-remplissage', () 
     expect(ecranRepondu(e, { ete_differente: false }, {})).toBe(false);
     expect(ecranRepondu(e, { ete_differente: false, facture_ete: 900 }, {})).toBe(true);
     expect(ecranRepondu(e, { ete_differente: true }, {})).toBe(true);
+  });
+
+  // R0-6 : le serveur sert `ete_differente: false` par défaut, que « Pareille » soit répondu ou non.
+  // Règle : une section énergie déjà répondue ET la facture connue ⇒ l'écran « été » a été traversé.
+  it('« Pareille » est retenu à la reprise : énergie répondue + facture connue ⇒ écran « été » répondu', () => {
+    const e = ecrans[k('ete')];
+    const pareil = { ete_differente: false, facture_hiver: 900, facture_ete: null };
+    expect(ecranRepondu(e, pareil, { energie: true })).toBe(true);
+    expect(ecranRepondu(e, pareil, {})).toBe(false); // énergie jamais envoyée
+    expect(ecranRepondu(e, { ete_differente: false, facture_hiver: null }, { energie: true })).toBe(false); // facture inconnue
+    expect(ecranRepondu(e, { ete_differente: null, facture_hiver: 900 }, { energie: true })).toBe(false);
+    expect(eteDifferentePrefill(pareil, { energie: true })).toBe('non'); // la carte « Pareille » est cochée
+    expect(eteDifferentePrefill(pareil)).toBe(''); // sans `repondu` : règle historique (CQSTW19)
+  });
+
+  it('reprise après « Pareille » : on rouvre l’écran suivant, pas « été »', () => {
+    const prefill = {
+      occupation_jour: 'present', equip_clim: false, equip_piscine: false, equip_voiture_electrique: false, equip_chauffe_eau_electrique: false,
+      facture_hiver: 900, ete_differente: false, facture_ete: null, raccordement: null,
+    };
+    expect(indexReprise(ecrans, prefill, { energie: true }, equipementsCoches(prefill))).toBe(k('compteur'));
+    expect(indexReprise(ecrans, prefill, {}, equipementsCoches(prefill))).toBe(k('ete'));
   });
 
   it('un écran photo est répondu quand sa section a été envoyée', () => {
