@@ -12,7 +12,7 @@ import { type EcranParcours, champsEnvoyes, compteEtape, ecranVisible, indexRepr
 import {
   ECRANS_AGRICOLES, ecransAgricoles, estParcoursAgricole, etatAgricole,
 } from '../src/lib/questionnaireParcoursAgricole';
-import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES } from '../src/lib/questionnaireTextesAgricole';
+import { OPTIONS_AGRICOLES, RECAP_AGRICOLE, SAISIES_AGRICOLES, TEXTES_AGRICOLES, texteEcranAgricole } from '../src/lib/questionnaireTextesAgricole';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const contrat = JSON.parse(read('../../../backend/django_core/apps/crm/contract_samples/questionnaire_lead.json')) as {
@@ -72,6 +72,22 @@ describe('parcours agricole — reconnaissance et écrans servis', () => {
     expect(ecran('agri_plaque').parts.map((p) => p.section)).toEqual(['pompage', 'photo_pompe']);
     const sansPhoto = ecransAgricoles(['pompage'], {}).find((e) => e.id === 'agri_plaque')!;
     expect(sansPhoto.parts.map((p) => p.section)).toEqual(['pompage']);
+  });
+
+  it('RA-1 — la phrase « une photo de la plaque » n’existe que si la carte photo est servie ; sinon l’écran demande seulement ce qui est écrit', () => {
+    const sansPhoto = ecransAgricoles(['pompage'], {}).find((e) => e.id === 'agri_plaque')!;
+    expect(sansPhoto.parts.some((p) => p.section === 'photo_pompe')).toBe(false);
+    for (const lang of ['fr', 'en', 'ar'] as const) {
+      expect(texteEcranAgricole('agri_plaque', { photoPompe: false }).pourquoi[lang]).not.toMatch(/photo|صورة/i);
+      expect(texteEcranAgricole('agri_plaque').pourquoi[lang]).not.toMatch(/photo|صورة/i);
+      expect(texteEcranAgricole('agri_plaque', { photoPompe: true }).pourquoi[lang]).toMatch(/photo|صورة/i);
+    }
+    // Les autres écrans ne changent pas selon la photo.
+    expect(texteEcranAgricole('agri_mode', { photoPompe: true })).toBe(TEXTES_AGRICOLES.agri_mode);
+    // La page choisit le texte d'après la section réellement servie à CET écran.
+    const astro = read('../src/components/questionnaire/ParcoursAgricole.astro');
+    expect(astro).toContain("texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })");
+    expect(astro).toContain("sert(e, 'photo_pompe') && (");
   });
 
   it('position (GPS + ville / adresse), photos à la fin, e-mail au récapitulatif', () => {

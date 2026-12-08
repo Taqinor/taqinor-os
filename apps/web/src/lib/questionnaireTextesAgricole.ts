@@ -57,7 +57,8 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L('Une pompe gardée doit pouvoir marcher au solaire : on le vérifiera avec vous.', 'A kept pump must be able to run on solar: we will check it with you.', 'المضخة التي نحتفظ بها يجب أن تشتغل بالطاقة الشمسية: سنتحقق من ذلك معكم.')),
   agri_plaque: T(L('Votre pompe', 'Your pump', 'مضختكم'),
     L("Qu'est-ce qui est écrit sur la plaque de la pompe ?", "What is written on the pump's plate?", 'ماذا مكتوب على لوحة المضخة؟'),
-    L('Le plus simple : une photo de la plaque. Sinon, recopiez ce que vous voyez.', 'Easiest: a photo of the plate. Otherwise, copy what you see.', 'الأسهل: صورة للوحة. وإلا فانقلوا ما ترونه.')),
+    // Sans carte photo sur l'écran (section `photo_pompe` non servie, RA-1), la phrase ne promet pas de photo.
+    L('Recopiez ce que vous voyez écrit sur la plaque.', 'Copy what you see written on the plate.', 'انقلوا ما ترونه مكتوباً على اللوحة.')),
   agri_source: T(S.eau,
     L("D'où vient l'eau ?", 'Where does the water come from?', 'من أين يأتي الماء؟'),
     L("Un forage, un puits ou une rivière ne se pompent pas de la même façon.", 'A borehole, a well or a river are not pumped the same way.', 'الثقب والبئر والواد لا يُضخ منها بنفس الطريقة.')),
@@ -89,6 +90,19 @@ export const TEXTES_AGRICOLES: Record<string, TexteEcran> = {
     L('Quelques photos de votre installation ?', 'A few photos of your installation?', 'بعض الصور لتجهيزاتكم؟'),
     L("Elles évitent souvent un appel ou un déplacement. Continuez sans si ce n'est pas le moment.", 'They often save a call or a visit. Continue without if now is not the time.', 'غالباً ما توفر مكالمة أو تنقلاً. تابعوا بدونها إن لم يكن الوقت مناسباً.')),
 };
+
+/** Phrase « à quoi ça sert » de la plaque quand la carte « envoyer une photo » est bien sur l'écran (RA-1). */
+const POURQUOI_PLAQUE_PHOTO = L('Le plus simple : une photo de la plaque. Sinon, recopiez ce que vous voyez.', 'Easiest: a photo of the plate. Otherwise, copy what you see.', 'الأسهل: صورة للوحة. وإلا فانقلوا ما ترونه.');
+
+/**
+ * Texte d'un écran selon ce que le serveur sert (RA-1) : la plaque ne promet « une photo » que si la
+ * section `photo_pompe` est servie — le serveur ne la sert qu'à un lead qui garde déjà sa pompe,
+ * jamais au premier passage d'un client neuf.
+ */
+export function texteEcranAgricole(id: string, o: { photoPompe?: boolean } = {}): TexteEcran {
+  const t = TEXTES_AGRICOLES[id];
+  return id === 'agri_plaque' && o.photoPompe ? { ...t, pourquoi: POURQUOI_PLAQUE_PHOTO } : t;
+}
 
 /** Libellé court de chaque écran dans le récapitulatif. */
 export const RECAP_AGRICOLE: Record<string, L3> = {

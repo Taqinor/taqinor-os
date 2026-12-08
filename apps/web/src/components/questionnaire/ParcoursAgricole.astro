@@ -15,7 +15,7 @@ import { CHAMPS_POMPAGE_CQST } from '../../lib/questionnaireChamps';
 import { TEXTES, PHOTO_TEXTES } from '../../lib/questionnaireTextes';
 import {
   JOURS_SEMAINE, LIBELLES_AGRICOLES as LIB, MOIS_AGRICOLES, OPTIONS_AGRICOLES, PHOTO_CARTES_AGRICOLES,
-  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE,
+  SAISIES_AGRICOLES, TEXTES_AGRICOLES, TOUTE_ANNEE, texteEcranAgricole,
 } from '../../lib/questionnaireTextesAgricole';
 import EnTeteQuestion from './EnTeteQuestion.astro';
 import Cartes from './Cartes.astro';
@@ -50,7 +50,7 @@ const villeOuverte = !ecrans.some((e) => e.id === 'agri_position' && sert(e, 'gp
 ---
 {ecrans.map((e, i) => e.genre === 'accueil' ? null : (
   <section class="q-ecran q-agri hidden" data-ecran={i} data-ecran-id={e.id} aria-labelledby={`q-h-${e.id}`}>
-    <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : TEXTES_AGRICOLES[e.id]} id={`q-h-${e.id}`} />
+    <EnTeteQuestion texte={e.genre === 'recap' ? TEXTES.recap : texteEcranAgricole(e.id, { photoPompe: sert(e, 'photo_pompe') })} id={`q-h-${e.id}`} />
 
     {e.id === 'agri_culture' && (
       <>
