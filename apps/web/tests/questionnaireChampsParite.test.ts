@@ -33,6 +33,12 @@ const SECTIONS_POSEES_AVANT_LA_PAGE: Readonly<Record<string, string>> = {
 const COLONNES_NON_DESSINEES: Readonly<Record<string, string>> = {
   'toiture.surface_toiture_m2': 'décision de Reda du 08/12/2026 (L5) — le toit se dessine au calepinage',
   'toiture.roof_age': 'décision de Reda du 08/12/2026 (L5) — aucun calcul ne lit l’âge du toit',
+  'toiture.ownership': 'décision de Reda du 08/12/2026 soir (L5) — propriétaire ou locataire retiré du tout',
+  // « La facture donne la quantité » : les cases d'équipements ne disent plus que l'heure (08/12/2026 soir).
+  'equipements.equip_piscine_pompe_kw': 'décision de Reda du 08/12/2026 soir (L5) — la facture donne la quantité',
+  'equipements.equip_ve_km_semaine': 'décision de Reda du 08/12/2026 soir (L5) — la facture donne la quantité',
+  'equipements.equip_clim_pieces': 'décision de Reda du 08/12/2026 soir (L5) — la facture donne la quantité',
+  'equipements.equip_chauffe_eau_creneau': 'décision de Reda du 08/12/2026 soir (L5) — la facture donne la quantité',
 };
 
 describe('questionnaire — parité colonnes_ecrites ↔ collectSectionRaw', () => {

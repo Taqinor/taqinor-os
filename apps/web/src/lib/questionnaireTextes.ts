@@ -22,7 +22,8 @@ export const COQUE = {
     'Your answers let us work out how many panels you need — not one more, not one less.',
     'أجوبتكم تساعدنا على حساب عدد الألواح الذي تحتاجونه، لا أكثر ولا أقل.',
   ),
-  dureeRes: L('Environ 2 minutes', 'About 2 minutes', 'حوالي دقيقتين'),
+  // Six écrans courts (08/12/2026) : annoncé honnêtement, sans promettre moins d'une minute.
+  dureeRes: L('Environ 1 à 2 minutes', 'About 1 to 2 minutes', 'من دقيقة إلى دقيقتين تقريباً'),
   dureeAgri: L('Environ 5 minutes', 'About 5 minutes', 'حوالي 5 دقائق'),
   // C-1 (tour 1, lane PRO) : l'accueil pro annonce une durée, pas un nombre d'étapes qui bouge avec l'activité.
   dureePro: L('Environ 4 minutes', 'About 4 minutes', 'حوالي 4 دقائق'),
@@ -57,76 +58,34 @@ export const MONTANT_FACTURE = L('Montant de la facture en dirhams', 'Bill amoun
 export const UNITE_DH = L('DH', 'MAD', 'درهم');
 export const UNITE_KWH = L('kWh', 'kWh', 'ك.و.س');
 
+/** Écrans du particulier (six questions, décisions de Reda du 08/12/2026). Un écran qui pose deux
+ *  questions courtes (facture, presence, compteur) porte un titre d'écran ici et le libellé de
+ *  chacune de ses questions dans `SOUS_QUESTIONS`. */
 export const TEXTES: Record<string, TexteEcran> = {
-  presence: {
-    surtitre: L('Vos habitudes', 'Your habits', 'عاداتكم'),
-    titre: L("En semaine, y a-t-il quelqu'un à la maison en journée ?", 'On weekdays, is someone at home during the day?', 'في أيام الأسبوع، هل يوجد أحد في المنزل خلال النهار؟'),
-    pourquoi: L('Les panneaux produisent le jour : plus la maison vit en journée, plus ils vous servent.', 'Panels produce during the day: the more your home is lived in by day, the more they help.', 'الألواح تنتج في النهار: كلما عاش المنزل نهاراً، زادت فائدتها.'),
-  },
-  equipements: {
-    surtitre: L('Vos équipements', 'Your appliances', 'تجهيزاتكم'),
-    titre: L('Lesquels avez-vous à la maison ?', 'Which ones do you have at home?', 'أيها لديكم في المنزل؟'),
-    pourquoi: L('Ce sont eux qui consomment le plus. Touchez tout ce qui vous concerne.', 'They use the most power. Tap everything that applies.', 'هي الأكثر استهلاكاً. اختاروا كل ما ينطبق عليكم.'),
-  },
-  clim: {
-    surtitre: L('Climatisation', 'Air conditioning', 'التكييف'),
-    titre: L('Combien de pièces sont climatisées ?', 'How many rooms are air-conditioned?', 'كم غرفة مكيّفة؟'),
-    pourquoi: L("La clim pèse lourd en été : le nombre de pièces nous donne l'ordre de grandeur.", 'Air conditioning weighs heavily in summer: the number of rooms gives us the scale.', 'التكييف يستهلك كثيراً في الصيف: عدد الغرف يعطينا فكرة عن الحجم.'),
-  },
-  chauffe_eau: {
-    surtitre: L('Chauffe-eau', 'Water heater', 'سخان الماء'),
-    titre: L('Votre chauffe-eau chauffe plutôt…', 'Your water heater mostly heats…', 'سخان الماء يسخّن غالباً…'),
-    pourquoi: L("S'il chauffe le jour, les panneaux peuvent le faire tourner directement.", 'If it heats by day, the panels can run it directly.', 'إذا كان يسخّن في النهار، يمكن للألواح تشغيله مباشرة.'),
-  },
-  piscine: {
-    surtitre: L('Piscine', 'Swimming pool', 'المسبح'),
-    titre: L('Quelle est la puissance de la pompe de la piscine ?', 'What is the power of the pool pump?', 'ما هي قدرة مضخة المسبح؟'),
-    pourquoi: L('Elle est écrite sur la plaque de la pompe, en kW. Sinon, ce n\'est pas grave.', "It is written on the pump's plate, in kW. If not, that's fine.", 'مكتوبة على لوحة المضخة بالكيلوواط. وإلا فلا بأس.'),
-  },
-  ve_statut: {
-    surtitre: L('Voiture électrique', 'Electric car', 'السيارة الكهربائية'),
-    titre: L('Cette voiture électrique…', 'This electric car…', 'هذه السيارة الكهربائية…'),
-    pourquoi: L('Une voiture à recharger, même à venir, change la taille de l’installation.', 'A car to charge, even a future one, changes the size of the system.', 'سيارة للشحن، حتى لو كانت مستقبلية، تغيّر حجم التركيب.'),
-  },
-  ve_km: {
-    surtitre: L('Voiture électrique', 'Electric car', 'السيارة الكهربائية'),
-    titre: L('Combien de kilomètres par semaine, à peu près ?', 'Roughly how many kilometres a week?', 'كم كيلومتراً في الأسبوع تقريباً؟'),
-    pourquoi: L('Pour estimer l’électricité de la recharge.', 'To estimate the electricity used for charging.', 'لتقدير الكهرباء المستعملة في الشحن.'),
-  },
   facture: {
     surtitre: L('Votre électricité', 'Your electricity', 'كهرباؤكم'),
     titre: L("Combien payez-vous d'électricité ?", 'How much do you pay for electricity?', 'كم تدفعون مقابل الكهرباء؟'),
     pourquoi: L("Le total à payer de votre dernière facture. C'est le chiffre qui compte le plus pour le calcul.", 'The total due on your latest bill. It is the figure that matters most.', 'المبلغ الإجمالي لآخر فاتورة. إنه الرقم الأهم في الحساب.'),
   },
-  ete: {
-    surtitre: L('Votre électricité', 'Your electricity', 'كهرباؤكم'),
-    titre: L('Et en été, votre facture est…', 'And in summer, your bill is…', 'وفي الصيف، فاتورتكم…'),
-    pourquoi: L("L'été change souvent la facture : la clim, la piscine, les vacances.", 'Summer often changes the bill: air conditioning, pool, holidays.', 'الصيف يغيّر الفاتورة غالباً: التكييف، المسبح، العطل.'),
+  presence: {
+    surtitre: L('Vos habitudes', 'Your habits', 'عاداتكم'),
+    titre: L('Quand consommez-vous ?', 'When do you use electricity?', 'متى تستهلكون الكهرباء؟'),
+    pourquoi: L('Les panneaux produisent le jour : plus vous consommez en journée, plus ils vous servent.', 'Panels produce during the day: the more you use by day, the more they help.', 'الألواح تنتج في النهار: كلما استهلكتم نهاراً، زادت فائدتها.'),
   },
   compteur: {
-    surtitre: L('Votre compteur', 'Your meter', 'عدادكم'),
-    titre: L('Votre compteur est…', 'Your meter is…', 'عدادكم…'),
-    pourquoi: L('C’est écrit sur la facture ou sur le compteur. Il décide du type d’onduleur.', 'It is written on the bill or on the meter. It decides the type of inverter.', 'مكتوب في الفاتورة أو على العداد. يحدد نوع العاكس.'),
+    surtitre: L('Votre électricité', 'Your electricity', 'كهرباؤكم'),
+    titre: L('Votre installation', 'Your installation', 'تركيبكم'),
+    pourquoi: L('Le compteur décide du type d’onduleur ; la batterie, de l’électricité le soir.', 'The meter decides the type of inverter; the battery, your power in the evening.', 'العداد يحدد نوع العاكس؛ والبطارية، الكهرباء في المساء.'),
   },
   toit: {
     surtitre: L('Votre toit', 'Your roof', 'سطحكم'),
     titre: L('Quel est votre toit ?', 'What is your roof like?', 'كيف هو سطحكم؟'),
     pourquoi: L('Pour prévoir la bonne fixation des panneaux.', 'So we plan the right mounting for the panels.', 'لنتوقع طريقة التثبيت المناسبة للألواح.'),
   },
-  statut: {
-    surtitre: L('Votre toit', 'Your roof', 'سطحكم'),
-    titre: L('Vous êtes…', 'You are…', 'أنتم…'),
-    pourquoi: L('Un locataire a besoin de l’accord du propriétaire : on vous aidera.', "A tenant needs the owner's agreement: we will help you.", 'المستأجر يحتاج موافقة المالك: سنساعدكم.'),
-  },
   position: {
     surtitre: L('Votre adresse', 'Your address', 'عنوانكم'),
     titre: L('Où poser les panneaux ?', 'Where would the panels go?', 'أين نضع الألواح؟'),
     pourquoi: L("Le soleil n'est pas le même partout : votre position change la production.", 'Sunshine varies by place: your location changes the production.', 'الشمس تختلف من مكان لآخر: موقعكم يغيّر الإنتاج.'),
-  },
-  batterie: {
-    surtitre: L('Batterie', 'Battery', 'البطارية'),
-    titre: L("Voulez-vous de l'électricité pendant les coupures et le soir ?", 'Do you want electricity during outages and in the evening?', 'هل تريدون الكهرباء أثناء الانقطاعات وفي المساء؟'),
-    pourquoi: L('Une batterie garde l’énergie du jour pour le soir. Elle se choisit maintenant ou plus tard.', 'A battery keeps daytime energy for the evening. It can be chosen now or later.', 'البطارية تحفظ طاقة النهار للمساء. يمكن اختيارها الآن أو لاحقاً.'),
   },
   photos: {
     surtitre: L('Facultatif', 'Optional', 'اختياري'),
@@ -140,20 +99,37 @@ export const TEXTES: Record<string, TexteEcran> = {
   },
 };
 
-/** Libellé court de chaque écran dans le récapitulatif (une ligne = un écran, jamais deux fois le même mot). */
+/** Question d'un écran qui en pose deux (`data-recap-ligne` = la clé) : libellé visible au-dessus
+ *  de ses cartes, phrase d'aide facultative. */
+export const SOUS_QUESTIONS: Record<string, { titre: L3; aide?: L3 }> = {
+  ete: { titre: L('Et en été, votre facture est…', 'And in summer, your bill is…', 'وفي الصيف، فاتورتكم…') },
+  presence: {
+    titre: L("En semaine, y a-t-il quelqu'un à la maison en journée ?", 'On weekdays, is someone at home during the day?', 'في أيام الأسبوع، هل يوجد أحد في المنزل خلال النهار؟'),
+  },
+  equipements: {
+    titre: L('Avez-vous ces appareils ?', 'Do you have these appliances?', 'هل لديكم هذه الأجهزة؟'),
+    aide: L('Cela nous dit à quelles heures vous consommez.', 'It tells us at what times you use electricity.', 'هذا يخبرنا في أي ساعات تستهلكون الكهرباء.'),
+  },
+  // Seule précision gardée (décision de Reda du 08/12/2026) : une voiture prévue n'est pas encore dans la facture.
+  voiture: { titre: L('Cette voiture électrique…', 'This electric car…', 'هذه السيارة الكهربائية…') },
+  compteur: {
+    titre: L('Votre compteur est…', 'Your meter is…', 'عدادكم…'),
+    aide: L('C’est écrit sur la facture ou sur le compteur.', 'It is written on the bill or on the meter.', 'مكتوب في الفاتورة أو على العداد.'),
+  },
+  batterie: {
+    titre: L("Voulez-vous de l'électricité pendant les coupures et le soir ?", 'Do you want electricity during outages and in the evening?', 'هل تريدون الكهرباء أثناء الانقطاعات وفي المساء؟'),
+  },
+};
+
+/** Libellé court de chaque ligne du récapitulatif : un écran, ou une question d'un écran qui en pose
+ *  deux (même clé que `data-recap-ligne`) ; jamais deux fois le même mot. */
 export const RECAP: Record<string, L3> = {
-  presence: L('En journée', 'During the day', 'خلال النهار'),
-  equipements: L('Équipements', 'Appliances', 'التجهيزات'),
-  clim: L('Pièces climatisées', 'Air-conditioned rooms', 'الغرف المكيّفة'),
-  chauffe_eau: L('Chauffe-eau', 'Water heater', 'سخان الماء'),
-  piscine: L('Pompe de piscine', 'Pool pump', 'مضخة المسبح'),
-  ve_statut: L('Voiture électrique', 'Electric car', 'السيارة الكهربائية'),
-  ve_km: L('Km par semaine', 'Km per week', 'كم في الأسبوع'),
   facture: L('Facture', 'Bill', 'الفاتورة'),
   ete: L('En été', 'In summer', 'في الصيف'),
+  presence: L('En journée', 'During the day', 'خلال النهار'),
+  equipements: L('Équipements', 'Appliances', 'التجهيزات'),
   compteur: L('Compteur', 'Meter', 'العداد'),
   toit: L('Toit', 'Roof', 'السطح'),
-  statut: L('Logement', 'Home', 'السكن'),
   position: L('Position', 'Location', 'الموقع'),
   batterie: L('Batterie', 'Battery', 'البطارية'),
   photos: L('Photos', 'Photos', 'الصور'),
@@ -171,19 +147,16 @@ export const OPTIONS: Record<string, OptionCarte[]> = {
     { valeur: 'equip_piscine', picto: 'piscine', l: L('Piscine', 'Swimming pool', 'مسبح') },
     { valeur: 'equip_voiture_electrique', picto: 'voiture', l: L('Voiture électrique', 'Electric car', 'سيارة كهربائية'), sous: L('déjà là ou prévue', 'current or planned', 'حالية أو مرتقبة') },
   ],
-  chauffe_eau: [
-    { valeur: 'journee', picto: 'soleil', l: L('Le jour', 'During the day', 'في النهار') },
-    { valeur: 'nuit', picto: 'lune', l: L('La nuit', 'At night', 'في الليل') },
-    { valeur: '', picto: 'question', l: L('Je ne sais pas', "I don't know", 'لا أعرف') },
-  ],
+  // Sous les cases, quand la voiture est cochée : jamais d'avance seule (le client coche peut-être encore).
   ve_statut: [
-    { valeur: 'possede', picto: 'voiture', l: L("Je l'ai déjà", 'I already have it', 'لدي بالفعل') },
-    { valeur: 'prevu', picto: 'horloge', l: L('Je vais l’acheter', "I'm going to buy one", 'سأشتريها') },
+    { valeur: 'possede', picto: 'voiture', l: L("Je l'ai déjà", 'I already have it', 'لدي بالفعل'), avance: false },
+    { valeur: 'prevu', picto: 'horloge', l: L('Je vais l’acheter', "I'm going to buy one", 'سأشتريها'), avance: false },
   ],
+  // Contrôle segmenté sous le montant (écran « facture ») ; le montant d'été n'apparaît que si différente.
   ete: [
-    { valeur: 'pareil', picto: 'egal', l: L('Pareille', 'About the same', 'مماثلة') },
-    { valeur: 'plus', picto: 'haut', l: L('Plus élevée', 'Higher', 'أعلى'), avance: false },
-    { valeur: 'moins', picto: 'bas', l: L('Plus basse', 'Lower', 'أقل'), avance: false },
+    { valeur: 'pareil', l: L('Pareille', 'About the same', 'مماثلة') },
+    { valeur: 'plus', l: L('Plus élevée', 'Higher', 'أعلى') },
+    { valeur: 'moins', l: L('Plus basse', 'Lower', 'أقل') },
   ],
   // Valeurs = choix de crm.Lead (Raccordement, TypeToiture) : le serveur ignore tout autre mot (R0-1).
   compteur: [
@@ -196,10 +169,6 @@ export const OPTIONS: Record<string, OptionCarte[]> = {
     { valeur: 'tuiles', picto: 'maison', l: L('Tuiles', 'Tiles', 'قرميد'), sous: L('toit en pente', 'pitched roof', 'سطح مائل') },
     { valeur: 'tole_metal', picto: 'hangar', l: L('Tôle / bac acier', 'Sheet metal / steel deck', 'صفائح معدنية / بكاك فولاذي'), sous: L('hangar, atelier', 'shed, workshop', 'مستودع، ورشة') },
     { valeur: 'autre', picto: 'autre', l: L('Autre', 'Other', 'أخرى') },
-  ],
-  statut: [
-    { valeur: 'proprietaire', picto: 'cle', l: L('Propriétaire', 'Owner', 'مالك') },
-    { valeur: 'locataire', picto: 'contrat', l: L('Locataire', 'Tenant', 'مستأجر') },
   ],
   batterie: [
     { valeur: 'avec', picto: 'batterie', l: L('Oui, avec batterie', 'Yes, with a battery', 'نعم، مع بطارية') },

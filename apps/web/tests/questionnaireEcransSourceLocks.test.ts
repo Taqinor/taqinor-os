@@ -49,16 +49,22 @@ describe('questionnaire/[token].astro — on ne redemande JAMAIS une donnée con
     for (const cle of ['facture_hiver', 'ete_differente', 'raccordement']) {
       expect(src).toContain(`demande('energie', '${cle}')`);
     }
-    for (const cle of ['type_toiture', 'ownership']) {
+    for (const cle of ['type_toiture']) {
       expect(src).toContain(`demande('toiture', '${cle}')`);
     }
-    // L5 (décision de Reda du 08/12/2026) : surface et âge du toit ne sont plus DESSINÉS au
-    // particulier (aucun calcul ne les lit, le toit se dessine au calepinage) — ni gate, ni champ.
-    for (const cle of ['surface_toiture_m2', 'roof_age']) {
+    expect(src).toContain("demande('energie', 'batterie_souhaitee')");
+    expect(src).toContain("demande('equipements', 'equip_ve_statut')");
+    // L5 (décisions de Reda du 08/12/2026) : surface et âge du toit, puis propriétaire / locataire,
+    // ne sont plus DESSINÉS au particulier — ni gate, ni champ.
+    for (const cle of ['surface_toiture_m2', 'roof_age', 'ownership']) {
       expect(src).not.toContain(`demande('toiture', '${cle}')`);
     }
     expect(src).not.toContain('id="q-roof-age"');
     expect(src).not.toContain('id="q-surface-toiture"');
+    expect(src).not.toContain('champ="ownership"');
+    // « La facture donne la quantité » (08/12/2026 soir) : plus aucune précision d'équipement dessinée.
+    for (const id of ['q-equip-clim-pieces', 'q-equip-piscine-kw', 'q-equip-ve-km']) expect(src).not.toContain(`id="${id}"`);
+    expect(src).not.toContain('champ="equip_chauffe_eau_creneau"');
     expect(src).toContain("demande('equipements', eq.key)");
   });
 
@@ -295,6 +301,83 @@ describe('questionnaire — T1B-1 une carte à choix unique avance UNE fois', ()
   });
 });
 
+// Particulier, six écrans (décision de Reda du 08/12/2026 soir) : deux questions courtes par écran
+// (facture + été, présence + équipements, compteur + batterie). Jamais d'avance seule tant que
+// l'écran n'est pas complet, « Continuer » toujours là (data-multi), la voiture électrique
+// « déjà là / prévue » sous les cases ne bloque rien.
+describe('particulier — écrans à deux questions (data-multi)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+  const monter = () => {
+    document.body.innerHTML = `<section data-ecran="2" data-multi="oui">
+      <div data-recap-ligne="presence"><div class="q-cartes" data-mode="unique" data-champ="occupation_jour">
+        <button class="q-carte" data-valeur="present" aria-pressed="false"></button></div></div>
+      <div data-recap-ligne="equipements"><div class="q-cartes" data-mode="multiple" data-champ="equipements" data-repondu="non">
+        <button class="q-carte" data-valeur="equip_voiture_electrique" aria-pressed="false"></button></div>
+        <button class="q-lien" data-aucun="equipements"></button>
+        <div id="q-ve-statut-wrap" class="hidden"><div class="q-cartes" data-mode="unique" data-champ="equip_ve_statut">
+          <button class="q-carte" data-valeur="prevu" data-avance="non" aria-pressed="false"></button></div></div></div>
+    </section>`;
+    const avancer = vi.fn();
+    brancherControles({ interne: false, avancer, change: () => {} });
+    return { avancer, q: (s: string) => document.querySelector<HTMLButtonElement>(s)! };
+  };
+
+  it('« Aucun de ceux-là » avant la présence : pas d’avance (la question du dessus n’est pas sautée)', () => {
+    vi.useFakeTimers();
+    const { avancer, q } = monter();
+    q('[data-aucun]').click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).not.toHaveBeenCalled();
+    expect(q('[data-champ="equipements"]').dataset.repondu).toBe('oui');
+    // La présence touchée ensuite complète l'écran : il avance, une fois.
+    q('[data-valeur="present"]').click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS);
+    expect(avancer).toHaveBeenCalledTimes(1);
+  });
+
+  it('la présence seule ne fait pas avancer tant que les cases n’ont pas de réponse', () => {
+    vi.useFakeTimers();
+    const { avancer, q } = monter();
+    q('[data-valeur="present"]').click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).not.toHaveBeenCalled();
+  });
+
+  it('la carte « déjà là / prévue » n’avance jamais seule ; elle n’impose rien', async () => {
+    vi.useFakeTimers();
+    const { avancer, q } = monter();
+    q('[data-valeur="present"]').click();
+    q('[data-valeur="equip_voiture_electrique"]').click();
+    q('#q-ve-statut-wrap').classList.remove('hidden');
+    q('[data-valeur="prevu"]').click();
+    vi.advanceTimersByTime(DELAI_AVANCE_MS * 3);
+    expect(avancer).not.toHaveBeenCalled();
+    const { choixUniqueManquant } = await import('../src/scripts/questionnaire/controles');
+    q('[data-valeur="prevu"]').setAttribute('aria-pressed', 'false');
+    expect(choixUniqueManquant(q('section'))).toBe(false); // « Continuer » reste là
+  });
+
+  it('balisage : les trois écrans regroupés sont data-multi, une ligne de récapitulatif par question', async () => {
+    const res = read('../src/components/questionnaire/ParcoursResidentiel.astro');
+    const { ECRANS_MULTI_PARTICULIER } = await import('../src/lib/questionnaireParcours');
+    const { RECAP } = await import('../src/lib/questionnaireTextes');
+    expect([...ECRANS_MULTI_PARTICULIER]).toEqual(['facture', 'presence', 'compteur']);
+    expect(res).toContain("data-multi={e.genre === 'question' && multi(e.id) ? 'oui' : undefined}");
+    const lignes = [...res.matchAll(/data-recap-ligne="([a-z_]+)"/g)].map((m) => m[1]);
+    expect(lignes).toEqual(['facture', 'ete', 'presence', 'equipements', 'compteur', 'batterie']);
+    for (const cle of lignes) expect(RECAP[cle]?.ar, cle).toBeTruthy();
+    // Le libellé d'une question du particulier vient de RECAP (la page le lit avant l'agricole).
+    expect(src).toContain('(!init.pro && RECAP[cle]?.[currentLang]) ||');
+    // L'été : contrôle segmenté qui compte comme une réponse ; la voiture montrée seulement cochée.
+    expect(res).toContain('<Segmente champ="ete"');
+    expect(src).toContain("const v = choixSegment('ete');");
+    expect(src).toContain("const cochee = init.interne || c.has('equip_voiture_electrique');");
+  });
+});
+
 // T1A-1 / T1B-8 — la page branche le retour au récapitulatif (logique : indexApresModification,
 // testée dans questionnaireParcours.test.ts) et dit « Revenir au récapitulatif » sur le bouton.
 describe('questionnaire — T1A-1 corriger depuis le récapitulatif y ramène', () => {
@@ -346,12 +429,14 @@ describe('questionnaire — T1A-6 compteur des écrans de précision', () => {
 
 // T1B-5 — l'accueil agricole annonçait « 19 étapes » alors que le total suit les embranchements (14 à 20).
 describe('questionnaire — T1B-5 accueil agricole sans nombre d’étapes', () => {
-  it('l’agriculteur voit la durée seule ; le particulier garde « N questions, environ 2 minutes »', async () => {
+  it('l’agriculteur voit la durée seule ; le particulier garde « N questions, environ 1 à 2 minutes »', async () => {
     const { COQUE } = await import('../src/lib/questionnaireTextes');
     const accueil = read('../src/components/questionnaire/QAccueil.astro');
     expect(COQUE.dureeAgri).toEqual({ fr: 'Environ 5 minutes', en: 'About 5 minutes', ar: 'حوالي 5 دقائق' });
     expect(accueil).toMatch(/\{agricole\s*\?\s*<span data-i18n data-en=\{COQUE\.dureeAgri\.en\}/);
     expect(accueil).toContain('{nb.fr}, {COQUE.dureeRes.fr.toLowerCase()}');
+    // Six écrans courts (08/12/2026 soir) : durée recalculée honnêtement.
+    expect(COQUE.dureeRes).toEqual({ fr: 'Environ 1 à 2 minutes', en: 'About 1 to 2 minutes', ar: 'من دقيقة إلى دقيقتين تقريباً' });
   });
 });
 
