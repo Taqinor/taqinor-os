@@ -7,7 +7,8 @@
 import { type L3, L } from './questionnaireChamps';
 
 export interface TexteEcran { surtitre: L3; titre: L3; pourquoi: L3 }
-export interface OptionCarte { valeur: string; l: L3; sous?: L3; picto?: string; avance?: boolean }
+/** `entete` : petit titre posé AVANT la carte dans le même groupe (contrats « basse / moyenne tension », pro). */
+export interface OptionCarte { valeur: string; l: L3; sous?: L3; picto?: string; avance?: boolean; entete?: L3 }
 
 export const COQUE = {
   retour: L('Question précédente', 'Previous question', 'السؤال السابق'),

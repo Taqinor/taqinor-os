@@ -117,17 +117,21 @@ describe('questionnaire — CQSTW8 questions facultatives, CQSTW9 pompe actuelle
   const chmp = read('../src/lib/questionnaireChamps.ts');
 
   it('CQSTW8 : les questions facultatives en FIN de parcours, sautées d’un toucher, libellé FR/EN/AR, rien de supprimé', async () => {
-    // L5 (W2-PRO, 08/12/2026) : le repli <details> devient un groupe d'écrans facultatifs
-    // (groupe électrogène, PV existant, cos φ) en fin de parcours, avec « Passer ».
+    // L5 (W2-PRO, 08/12/2026) : le repli <details> devient un groupe d'écrans facultatifs en fin de
+    // parcours, avec « Passer ». Tour 1 (lane PRO) : UN seul dernier écran facultatif, « pour gagner
+    // du temps à la visite », replié par groupe (groupe électrogène, PV existant, cos φ, ICE…).
     const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
-    const fin = ECRANS_PRO.slice(-4);
-    expect(fin.map((e) => e.id)).toEqual(['groupe', 'groupe_detail', 'pv_existant', 'cos_phi']);
-    expect(fin.every((e) => e.facultatif === 'affiner')).toBe(true);
-    expect(chmp).toContain("L('Pour affiner (facultatif)', 'To refine (optional)'");
+    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const fin = ECRANS_PRO.at(-1)!;
+    expect(fin.id).toBe('visite');
+    expect(fin.facultatif).toBe('visite');
+    for (const c of ['groupe_electrogene', 'groupe_kva', 'pv_existant_kwc', 'cos_phi']) expect(fin.parts.some((p) => p.champs.includes(c)), c).toBe(true);
+    expect(TEXTES_PRO.visite.titre).toEqual({ fr: 'Pour gagner du temps à la visite', en: 'To save time at the visit', ar: 'لربح الوقت عند الزيارة' });
     for (const id of ['q-groupe-kva', 'q-groupe-litres', 'q-groupe-depense', 'q-pv-existant', 'q-cos-phi']) expect(src).toContain(`id="${id}"`);
     expect(src).toContain('data-passer');
-    // Le mois unique (repli des kWh mois par mois) n'apparaît que sans relevé : écran conditionnel.
-    expect(ECRANS_PRO.find((e) => e.id === 'conso_un_mois')?.si).toBe('releve:vide');
+    // Tour 1 : plus d'écran « un seul mois » — le mois unique est la saisie de l'écran des kWh.
+    expect(ECRANS_PRO.find((e) => e.id === 'conso_un_mois')).toBeUndefined();
+    expect(src).toContain('id="q-conso-kwh-reseau"');
     expect(src).toContain('id="q-facture-reseau"');
     expect(src).toContain('id="q-releve-rows"');
   });
@@ -182,10 +186,12 @@ describe('questionnaire — CQSTW11 mots simples', () => {
   const lib = read('../src/lib/questionnaire.ts');
   it('contrat et ICE ont une aide FR/EN/AR sous le libellé', async () => {
     // L5 (W2-PRO) : l'aide est la phrase sous le titre de l'écran (EnTeteQuestion, `q-why`).
-    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    // Tour 1 : l'ICE est une question de l'écran facultatif — son aide sous SON libellé.
+    const { QUESTIONS_PRO, TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
     const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
     expect(TEXTES_PRO.contrat.pourquoi).toBe(AIDES_FACTURE.contrat);
-    expect(TEXTES_PRO.identifiants.pourquoi).toBe(AIDES_FACTURE.ice);
+    expect(QUESTIONS_PRO.identifiants.aide).toBe(AIDES_FACTURE.ice);
+    expect(src).toContain('QUESTIONS_PRO.identifiants.aide');
     expect(src).toContain('<EnTeteQuestion texte={texte} id={h} />');
     expect(chmp).toContain('patenté » = le compteur d\'un commerce');
     expect(chmp).toContain('force motrice » = le compteur des machines');

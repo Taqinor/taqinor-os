@@ -154,16 +154,25 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
     expect(TEXTES_PRO.position.pourquoi.fr).toContain('votre position permet un calcul heure par heure de la production');
   });
 
-  it('fondateur 26/10/2026 : les kWh mois par mois sont la question principale, un seul mois le repli', async () => {
+  // Tour 1 (08/12/2026, relecteur C, corrections-T1.md « Lane PRO » points 1-2) : REMPLACE l'épingle
+  // du fondateur du 26/10 « les kWh mois par mois d'abord, un seul mois en repli » — 33 écrans pour un
+  // hôtel ; le montant passe d'abord (comme le particulier, jamais en moyenne tension), puis les kWh :
+  // un mois suffit, les douze mois restent posables derrière « J'ai mes factures de l'année ».
+  it('tour 1 : le montant d’abord (hors MT), puis les kWh — un mois suffit, l’année derrière un bouton', async () => {
     const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
-    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { TEXTES_PRO, RELEVE_ANNEE } = await import('../src/lib/questionnaireTextesPro');
     const rang = (id: string) => ECRANS_PRO.findIndex((e) => e.id === id);
-    expect(rang('releve')).toBe(0);
-    expect(rang('releve')).toBeLessThan(rang('conso_un_mois'));
-    expect(rang('conso_un_mois')).toBeLessThan(rang('tension'));
-    expect(TEXTES_PRO.releve.titre.fr).toContain('mois par mois');
+    expect(rang('facture_pro')).toBe(0);
+    expect(ECRANS_PRO[0].si).toBe('tension:pas_mt');
+    expect(rang('releve')).toBe(1);
+    expect(rang('conso_un_mois')).toBe(-1);
+    expect(TEXTES_PRO.releve.pourquoi.fr).toContain('Un seul mois suffit');
     expect(`${TEXTES_PRO.releve.surtitre.fr} ${TEXTES_PRO.releve.titre.fr}`.toLowerCase()).not.toContain('facultatif');
-    expect(TEXTES_PRO.conso_un_mois.titre.fr).toContain("qu'un seul mois");
+    expect(RELEVE_ANNEE.fr).toBe("J'ai mes factures de l'année");
+    const debut = balisagePro.indexOf("{e.id === 'releve' && (");
+    const blocReleve = balisagePro.slice(debut, balisagePro.indexOf('\n    )}', debut));
+    expect(blocReleve).toContain('<ProReleve mode="kwh"');
+    expect(blocReleve).toContain('{RELEVE_ANNEE.fr}');
   });
 
   it('les sections pro du contrat sont TOUTES des sections connues de la page', async () => {
@@ -212,13 +221,21 @@ describe('questionnaire pro — parité exemple_pro ↔ collectSectionRaw', () =
 
 // CQSTW7 — zéro jargon sans aide : kVA, option tarifaire, cos φ, BT/MT disent où les lire.
 describe('questionnaire pro — aides « où le lire sur votre facture » (CQSTW7)', () => {
-  for (const cle of ['tension', 'option_bt', 'kva', 'cos_phi'] as const) {
+  it('kva : aide FR/EN/AR sous le titre de son écran', async () => {
+    // L5 (W2-PRO) : l'aide est la phrase sous le titre de SON écran (EnTeteQuestion → `q-why`).
+    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
+    expect(TEXTES_PRO.kva.pourquoi).toBe(AIDES_FACTURE.kva);
+    expect(src).toContain('<p class="q-why" data-i18n data-en={texte.pourquoi.en} data-ar={texte.pourquoi.ar}>{texte.pourquoi.fr}</p>');
+  });
+  // Tour 1 : tension, option tarifaire et cos φ sont des questions DANS un écran (contrat, visite) :
+  // l'aide est sous LEUR libellé (QUESTIONS_PRO.<clé>.aide), rendue par le balisage pro.
+  for (const cle of ['tension', 'option_bt', 'cos_phi'] as const) {
     it(`${cle} : aide FR/EN/AR sous le libellé`, async () => {
-      // L5 (W2-PRO) : l'aide est la phrase sous le titre de SON écran (EnTeteQuestion → `q-why`).
-      const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+      const { QUESTIONS_PRO } = await import('../src/lib/questionnaireTextesPro');
       const { AIDES_FACTURE } = await import('../src/lib/questionnaireChamps');
-      expect(TEXTES_PRO[cle].pourquoi).toBe(AIDES_FACTURE[cle]);
-      expect(src).toContain('<p class="q-why" data-i18n data-en={texte.pourquoi.en} data-ar={texte.pourquoi.ar}>{texte.pourquoi.fr}</p>');
+      expect(QUESTIONS_PRO[cle].aide).toBe(AIDES_FACTURE[cle]);
+      expect(balisagePro).toContain(`QUESTIONS_PRO.${cle}.aide`);
     });
   }
   it('les aides disent « où le lire » dans les trois langues', async () => {
@@ -241,11 +258,16 @@ describe('questionnaire pro — aides « où le lire sur votre facture » (CQSTW
     }
   });
   it('cos φ et option tarifaire sont marqués facultatifs', async () => {
-    // L5 (W2-PRO) : la mention est dans le surtitre de leur écran.
-    const { TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
-    expect(TEXTES_PRO.option_bt.surtitre.fr).toContain('(facultatif)');
-    expect(TEXTES_PRO.option_bt.surtitre.en).toContain('(optional)');
-    expect(TEXTES_PRO.cos_phi.surtitre.fr).toContain('(facultatif)');
-    expect(TEXTES_PRO.cos_phi.surtitre.en).toContain('(optional)');
+    // Tour 1 : l'option tarifaire porte « (facultatif) » dans son libellé ; le cos φ est sur le
+    // dernier écran, tout entier « Facultatif ».
+    const { QUESTIONS_PRO, TEXTES_PRO } = await import('../src/lib/questionnaireTextesPro');
+    const { ECRANS_PRO } = await import('../src/lib/questionnaireParcoursPro');
+    expect(QUESTIONS_PRO.option_bt.titre.fr).toContain('(facultatif)');
+    expect(QUESTIONS_PRO.option_bt.titre.en).toContain('(optional)');
+    expect(TEXTES_PRO.visite.surtitre.fr).toBe('Facultatif');
+    expect(TEXTES_PRO.visite.surtitre.en).toBe('Optional');
+    const visite = ECRANS_PRO.find((e) => e.id === 'visite');
+    expect(visite?.facultatif).toBe('visite');
+    expect(visite?.parts.some((p) => p.champs.includes('cos_phi'))).toBe(true);
   });
 });

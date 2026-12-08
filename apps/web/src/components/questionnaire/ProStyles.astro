@@ -48,4 +48,27 @@
   .q-pro .q-pro-passer { display: flex; margin-inline: auto; margin-top: 20px; }
   /* Une saisie dans une grille ne doit jamais élargir l'écran (la largeur naturelle d'un champ à 44 px dépasse 390 px). */
   .q-pro .q-photo-cartes { grid-template-columns: minmax(0, 1fr); }
+
+  /* Tour 1 — plusieurs questions liées sur un écran : chacune son libellé (q-lab), un écart net. */
+  .q-pro .q-pro-q + .q-pro-q, .q-pro .q-photo-cartes + .q-pro-q { margin-top: 8px; }
+  .q-pro .q-pro-q > .q-lab:first-child { margin-top: 22px; }
+  .q-pro .q-pro-q:first-of-type > .q-lab:first-child { margin-top: 0; }
+  .q-pro .q-pro-q > .q-lab + .q-cartes, .q-pro .q-pro-q > .q-petit + .q-cartes { margin-top: 10px; }
+  .q-pro .q-pro-court { max-width: 220px; }
+  /* Contrats groupés par tension : l'en-tête occupe toute la ligne de la grille. */
+  .q-pro .q-cartes-entete { grid-column: 1 / -1; margin: 10px 0 -2px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--q-ink-faint); }
+  .q-pro .q-cartes-entete:first-child { margin-top: 0; }
+  /* Toitures : une grille régulière (2 × 3), libellés seuls. */
+  .q-pro .q-pro-toitures .q-cartes { grid-template-columns: 1fr 1fr; }
+  .q-pro .q-pro-annee { margin-top: 16px; }
+  /* Écran facultatif : un repli par groupe, rien d'ouvert d'office. */
+  .q-pro .q-pro-visite { display: grid; gap: 10px; }
+  .q-pro .q-pro-repli { border: 1.5px solid var(--q-line); border-radius: 14px; padding: 0 14px; background: var(--q-card); }
+  .q-pro .q-pro-repli > summary { min-height: 52px; display: flex; align-items: center; font-size: 16px; font-weight: 600; color: var(--q-ink); cursor: pointer; }
+  .q-pro .q-pro-repli[open] { padding-bottom: 14px; }
+  .q-pro .q-pro-repli .q-cartes { margin-top: 4px; }
+  @media (min-width: 900px) {
+    /* Bureau : la liste des activités en deux colonnes. */
+    .q-pro .q-pro-categories .q-pro-compact .q-cartes { grid-template-columns: 1fr 1fr; }
+  }
 </style>

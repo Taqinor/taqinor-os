@@ -229,7 +229,8 @@ export function indexApresModification(
  * équipements, et l'accueil annonce le même nombre (R0-7). Un embranchement (`quand` : alimentation
  * de la pompe, pompe gardée…) n'est compté que s'il sera réellement traversé pour l'état donné ;
  * de même au pro, un écran ouvert par un jeton (`si` hors équipement : registres MT, questions de
- * l'activité, détail du groupe…) est une vraie question, comptée quand elle est visible.
+ * l'activité, pente du toit…) est une vraie question, comptée quand elle est visible. L'écran FACULTATIF
+ * du pro (« pour gagner du temps à la visite », `facultatif`) n'est jamais compté (tour 1, lane PRO).
  */
 export function compteEtape(
   ecrans: readonly EcranParcours[],
@@ -239,7 +240,7 @@ export function compteEtape(
 ): { n: number; total: number } {
   const principales = ecrans
     .map((e, k) => ({ e, k }))
-    .filter(({ e }) => e.genre === 'question' && !estPrecision(e) && ecranVisible(e, coches, interne));
+    .filter(({ e }) => e.genre === 'question' && !estPrecision(e) && !e.facultatif && ecranVisible(e, coches, interne));
   const courant = ecrans[i];
   if (!courant || courant.genre !== 'question') return { n: 0, total: principales.length };
   const rang = principales.filter(({ k }) => k <= i).length;

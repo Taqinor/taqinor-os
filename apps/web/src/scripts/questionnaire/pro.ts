@@ -10,7 +10,9 @@
  */
 import { REPONSES_CATEGORIE_HEURES, REPONSES_CATEGORIE_QUESTIONS, type QuestionnaireLang } from '../../lib/questionnaire';
 import { lireMontant } from '../../lib/questionnaireParcours';
-import { conditionsPro, conditionsProPrefill, relevePrefill, reponsesCategoriePrefill, lireIdCategorie } from '../../lib/questionnaireParcoursPro';
+import {
+  clesEcranCategorie, conditionsPro, conditionsProPrefill, relevePrefill, reponsesCategoriePrefill, lireIdCategorie, siQuestion, tensionDuContrat,
+} from '../../lib/questionnaireParcoursPro';
 import { CHERCHER_ACTIVITE, UNITES } from '../../lib/questionnaireTextesPro';
 import { choixCarte, choixMultiples } from './controles';
 
@@ -72,22 +74,32 @@ export function reponsesCategorieDom(cat: string): Record<string, unknown> {
   return out;
 }
 
+/**
+ * Tension du site : déduite du contrat choisi (tour 1 : plus d'écran « tension » qui pouvait le
+ * contredire), sinon les cartes de tension (lien qui sert la tension sans le contrat), sinon la
+ * valeur connue du lead. « Je ne sais pas » au contrat : la tension connue reste.
+ */
+function tensionDom(prefill: Record<string, unknown>): string | undefined {
+  const contrat = document.querySelector('.q-cartes[data-champ="contrat_electricite"]') ? choixCarte('contrat_electricite') : undefined;
+  return tensionDuContrat(contrat) ?? carteOuConnue('tension_raccordement', prefill);
+}
+
 /** Jetons de condition vrais EN CE MOMENT (le DOM d'abord, le lead pour ce que la page ne pose pas). */
 export function conditionsProDom(prefill: Record<string, unknown>): Set<string> {
   if (!document.querySelector('.q-pro')) return conditionsProPrefill(prefill);
   const categorie = carteOuConnue('categorie_commerciale', prefill);
   const lignes = document.querySelectorAll<HTMLInputElement>('.q-releve-row [data-r="kwh"]');
   return conditionsPro({
-    tension: carteOuConnue('tension_raccordement', prefill),
+    tension: tensionDom(prefill),
     contrat: carteOuConnue('contrat_electricite', prefill),
     categorie,
     reponsesCategorie: document.querySelector('[data-ecran-id^="cat."]') ? reponsesCategorieDom(categorie ?? '') : reponsesCategoriePrefill(prefill),
     groupe: carteOuConnue('groupe_electrogene', prefill),
     typeSurface: carteOuConnue('type_surface', prefill),
+    typeToiture: carteOuConnue('type_toiture', prefill),
     releveRempli: lignes.length > 0
       ? Array.from(lignes).some((i) => lireMontant(i.value) != null)
       : relevePrefill(prefill).some((l) => str(l.kwh) !== ''),
-    contact2Nom: $('q-cs-nom') ? !!texte('q-cs-nom') : str(prefill.contact_secondaire_nom) !== '',
   });
 }
 
@@ -102,19 +114,23 @@ export function lirePro(prefill: Record<string, unknown>) {
     texte,
     nombre,
     releve: () => releveDom(prefill),
-    /** Réponses de la catégorie : seules les clés dont l'écran est ouvert (heures de piscine sans piscine : rien). */
+    tension: () => tensionDom(prefill),
+    /** Réponses de la catégorie : seules les clés posées en ce moment (écran visible, question
+     *  conditionnelle ouverte — heures de piscine sans piscine : rien). */
     reponsesCategorie: (): Record<string, unknown> | undefined => {
       if (!categorie || !document.querySelector(`[data-ecran-id^="cat.${categorie}."]`)) return undefined;
       const tout = reponsesCategorieDom(categorie);
-      const ouvertes = new Set(
-        Array.from(document.querySelectorAll<HTMLElement>(`[data-ecran-id^="cat.${categorie}."]`))
-          .filter((el) => {
-            const si = el.dataset.si;
-            return !si || conditions.has(si);
-          })
-          .map((el) => lireIdCategorie(el.dataset.ecranId ?? '')?.cle),
-      );
-      for (const cle of Object.keys(tout)) if (!ouvertes.has(cle) && !ouvertes.has(cleMere(categorie, cle))) delete tout[cle];
+      const ouvertes = new Set<string>();
+      document.querySelectorAll<HTMLElement>(`[data-ecran-id^="cat.${categorie}."]`).forEach((el) => {
+        const si = el.dataset.si;
+        const c = lireIdCategorie(el.dataset.ecranId ?? '');
+        if (!c || (si && !conditions.has(si))) return;
+        for (const cle of clesEcranCategorie(c.cat, c.cle)) {
+          const mere = cleMere(categorie, cle);
+          if (!siQuestion(categorie, mere) || conditions.has(`cat:${categorie}:${mere}`)) ouvertes.add(cle);
+        }
+      });
+      for (const cle of Object.keys(tout)) if (!ouvertes.has(cle)) delete tout[cle];
       return tout;
     },
     jours: () => choixMultiples('jours_ouverture')?.map(Number),
@@ -154,8 +170,8 @@ export function brancherPro(o: OptionsPro): { maj: () => void; resume: (id: stri
     if (!document.querySelector('.q-releve-row.hidden')) ajouter.classList.add('hidden');
     o.change(ajouter);
   });
-  // Un kWh tapé ouvre / ferme les écrans qui en dépendent (un seul mois, registres MT).
-  document.querySelectorAll<HTMLInputElement>('.q-releve-row input, #q-cs-nom').forEach((inp) => {
+  // Un kWh tapé ouvre / ferme ce qui en dépend (les registres MT de l'écran facultatif).
+  document.querySelectorAll<HTMLInputElement>('.q-releve-row input').forEach((inp) => {
     inp.addEventListener('input', () => o.change(inp));
   });
 
@@ -204,16 +220,12 @@ export function brancherPro(o: OptionsPro): { maj: () => void; resume: (id: stri
 
   let lang = '';
   return {
-    /** Récapitulatif du relevé : « 3 mois · 10 350 kWh » plutôt que douze nombres. */
+    /** Récapitulatif du relevé : « 3 mois · 10 350 kWh » plutôt que douze nombres (sans relevé : la page résume). */
     resume(id, l) {
-      if (id !== 'releve' && id !== 'releve_mt') return undefined;
+      if (id !== 'releve') return undefined;
       const lignes = releveDom(o.prefill()) ?? [];
-      if (lignes.length === 0) return '';
+      if (lignes.length === 0) return undefined;
       const mois = RESUME_MOIS[l](lignes.length);
-      if (id === 'releve_mt') {
-        const avecRegistres = lignes.filter((x) => 'kwh_pointe' in x || 'kwh_pleines' in x || 'kwh_creuses' in x).length;
-        return avecRegistres > 0 ? RESUME_MOIS[l](avecRegistres) : '';
-      }
       const total = lignes.reduce((t, x) => t + Number(x.kwh), 0);
       return `${mois} · ${new Intl.NumberFormat(l === 'ar' ? 'ar-MA' : l === 'en' ? 'en-GB' : 'fr-FR').format(Math.round(total))} ${UNITES.kwh[l] ?? UNITES.kwh.fr}`;
     },
@@ -226,6 +238,10 @@ export function brancherPro(o: OptionsPro): { maj: () => void; resume: (id: stri
       );
       document.querySelectorAll<HTMLElement>('[data-mt-mois]').forEach((l) => l.classList.toggle('hidden', !remplis.has(l.dataset.mtMois)));
       majFermeture();
+      // Questions conditionnelles DANS un écran (option sous la force motrice, phases en BT, toiture
+      // d'un toit, détails du groupe, registres MT, heures de piscine…).
+      const c = conditionsProDom(o.prefill());
+      document.querySelectorAll<HTMLElement>('[data-pro-si]').forEach((el) => el.classList.toggle('hidden', !c.has(el.dataset.proSi ?? '')));
       const l = document.documentElement.lang as QuestionnaireLang;
       if (cherche && l !== lang) {
         lang = l;

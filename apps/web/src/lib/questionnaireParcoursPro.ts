@@ -1,24 +1,28 @@
 /**
- * L5 questionnaire (08/12/2026, lane W2-PRO) — parcours du lead COMMERCIAL / INDUSTRIEL :
- * une question (ou un petit groupe de ≤ 3 saisies liées) par écran, dans la même coque
- * que le particulier (lib/questionnaireParcours.ts). Logique PURE (aucun DOM) : la page
- * calcule la liste côté serveur, le script client (scripts/questionnaire/pro.ts) relit
- * les conditions dans le DOM.
+ * L5 questionnaire (08/12/2026, lane W2-PRO ; raccourci au tour 1, relecteur C) — parcours du
+ * lead COMMERCIAL / INDUSTRIEL dans la même coque que le particulier
+ * (lib/questionnaireParcours.ts). Logique PURE (aucun DOM) : la page calcule la liste côté
+ * serveur, le script client (scripts/questionnaire/pro.ts) relit les conditions dans le DOM.
  *
- * Contenu inchangé (décisions du fondateur des 03/10 et 26-27/10/2026) : mêmes questions,
- * même ordre d'importance, mêmes valeurs fermées, mêmes colonnes, même corps POST ; rien
- * de « Q21 » (budget, délai, décideur, concurrents). Seuls le découpage en écrans et
- * l'ordre des questions facultatives (CQSTW8, regroupées à la FIN) changent.
+ * Tour 1 (relecteur C : 33 écrans pour un hôtel) — environ 13 écrans : le montant de la facture
+ * d'abord (comme le particulier, jamais en moyenne tension), les kWh (un mois suffit, l'année
+ * derrière un bouton), le contrat qui porte la tension, les kVA avec les phases, l'activité et
+ * ses questions sur deux écrans au plus, les questions d'usine pour une usine seulement, des
+ * écrans qui regroupent deux questions liées, puis UN dernier écran facultatif « pour gagner du
+ * temps à la visite » qui ne compte pas dans « n sur N ». RIEN n'est retiré du contrat : chaque
+ * colonne servie reste posée par un écran (`ECRANS_PRO`, épinglé par un test de parité) ; seuls
+ * l'ordre, le regroupement et les conditions changent. Rien de « Q21 ».
  *
- * Écran conditionnel : `si` = un jeton de condition (`tension:mt`, `cat:hotel`…), calculé
- * par `conditionsPro` à partir des réponses (pré-remplissage côté serveur, DOM côté client).
- * Écran facultatif : `facultatif` = nom du groupe ; « Passer » saute tout le groupe.
+ * Écran conditionnel : `si` = un jeton de condition (`tension:pas_mt`, `cat:hotel`…), calculé par
+ * `conditionsPro` (pré-remplissage côté serveur, DOM côté client). Dans un écran qui regroupe
+ * plusieurs questions, une question conditionnelle porte le même jeton (`data-pro-si`, pro.ts).
  */
 import {
   type QuestionnaireSectionId,
   REPONSES_CATEGORIE_HEURES,
   REPONSES_CATEGORIE_QUESTIONS,
   RELEVE_CONSO_MAX_MOIS,
+  champDemande,
 } from './questionnaire';
 import { type EcranParcours, ecranRecap, ecranRepondu, ecranVisible, partsServies } from './questionnaireParcours';
 
@@ -33,6 +37,9 @@ export interface DefEcranPro {
   parts: readonly DefPart[];
   si?: string;
   facultatif?: string;
+  /** Question d'usine : posée à un lead industriel (activité commerciale non servie), sinon
+   *  seulement pour « Autre activité » — jamais à un hôtel ni à un commerce. */
+  industrie?: boolean;
 }
 
 /** Sections qui signent un lead commercial / industriel (contrat `segment_pro.sections_pro`). */
@@ -43,7 +50,7 @@ export function estParcoursPro(sections: readonly QuestionnaireSectionId[]): boo
   return !sections.includes('pompage') && sections.some((s) => SECTIONS_PRO.includes(s));
 }
 
-/** Préfixe des écrans « question propre à la catégorie » : `cat.<categorie>.<cle>`. */
+/** Préfixe des écrans « questions propres à la catégorie » : `cat.<categorie>.<première clé>`. */
 export const ECRAN_CATEGORIE = 'cat.';
 export const idEcranCategorie = (cat: string, cle: string) => `${ECRAN_CATEGORIE}${cat}.${cle}`;
 export function lireIdCategorie(id: string): { cat: string; cle: string } | null {
@@ -60,32 +67,50 @@ export function lireIdCategorie(id: string): { cat: string; cle: string } | null
 export const SI_QUESTION_CATEGORIE: Readonly<Record<string, Readonly<Record<string, string | boolean>>>> = {
   'hotel.heures_piscine': { piscine: true },
 };
-function siQuestion(cat: string, cle: string): Readonly<Record<string, string | boolean>> | undefined {
+export function siQuestion(cat: string, cle: string): Readonly<Record<string, string | boolean>> | undefined {
   return SI_QUESTION_CATEGORIE[`${cat}.${cle}`] ?? (REPONSES_CATEGORIE_HEURES[cat] ?? []).find((q) => q.key === cle)?.si;
 }
-/** Une clé posée sur l'écran d'une autre (« du … au … » : un seul écran, deux saisies). */
+/** Une clé saisie avec une autre (« du … au … » : deux saisies, une question). */
 export const AVEC_ECRAN_CATEGORIE: Readonly<Record<string, string>> = { 'ecole.fermeture_au': 'fermeture_du' };
-/** Clés saisies sur l'écran `cat.<cat>.<cle>` : la sienne, puis celles qui la suivent. */
-export function clesEcranCategorie(cat: string, cle: string): string[] {
-  return [cle, ...Object.entries(AVEC_ECRAN_CATEGORIE).filter(([k, v]) => v === cle && k.startsWith(`${cat}.`)).map(([k]) => k.slice(cat.length + 1))];
-}
-/** Clés posées pour une catégorie, dans l'ordre : questions propres puis heures de l'activité. */
+/** Clés posées pour une catégorie, dans l'ordre : questions propres puis heures de l'activité
+ *  (le restaurant pose ses heures juste après son service, qui les décide). */
 export function clesCategorie(cat: string): string[] {
-  return [...(REPONSES_CATEGORIE_QUESTIONS[cat] ?? []).map((q) => q.key), ...(REPONSES_CATEGORIE_HEURES[cat] ?? []).map((q) => q.key)];
+  const cles = [...(REPONSES_CATEGORIE_QUESTIONS[cat] ?? []).map((q) => q.key), ...(REPONSES_CATEGORIE_HEURES[cat] ?? []).map((q) => q.key)];
+  const ordre = ORDRE_CATEGORIE[cat];
+  return ordre ? [...ordre.filter((c) => cles.includes(c)), ...cles.filter((c) => !ordre.includes(c))] : cles;
+}
+const ORDRE_CATEGORIE: Readonly<Record<string, readonly string[]>> = {
+  restaurant: ['chambres_froides', 'horaires', 'heures', 'cuisson', 'ouvert_journee_ramadan'],
+};
+/** Au plus trois questions de l'activité par écran (relecteur C : les six de l'hôtel en 3 + 3). */
+export const QUESTIONS_CATEGORIE_PAR_ECRAN = 3;
+
+/** Écrans de catégorie : la liste des clés de chaque écran (au plus 3 questions, « du … au … » ensemble). */
+export function groupesCategorie(cat: string): string[][] {
+  const questions = clesCategorie(cat).filter((c) => !AVEC_ECRAN_CATEGORIE[`${cat}.${c}`]);
+  const groupes: string[][] = [];
+  for (let i = 0; i < questions.length; i += QUESTIONS_CATEGORIE_PAR_ECRAN) groupes.push(questions.slice(i, i + QUESTIONS_CATEGORIE_PAR_ECRAN));
+  return groupes;
+}
+/** Clés saisies sur l'écran `cat.<cat>.<cle>` : celles de son groupe, avec les saisies jumelles. */
+export function clesEcranCategorie(cat: string, cle: string): string[] {
+  const groupe = groupesCategorie(cat).find((g) => g[0] === cle) ?? [cle];
+  return groupe.flatMap((k) => [k, ...Object.entries(AVEC_ECRAN_CATEGORIE).filter(([j, v]) => v === k && j.startsWith(`${cat}.`)).map(([j]) => j.slice(cat.length + 1))]);
 }
 
 const RESEAU = 'reseau' as const;
 const ACTIVITE = 'activite' as const;
 
-/** Écrans de catégorie : un par question propre, conditionnés par la catégorie (et `siQuestion`). */
+/** Un écran par groupe de questions ; il n'apparaît que pour sa catégorie (et, si TOUTES ses
+ *  questions ont la même condition propre, seulement quand elle est vraie). */
 function ecransCategorie(): DefEcranPro[] {
   const out: DefEcranPro[] = [];
   for (const cat of Object.keys(REPONSES_CATEGORIE_QUESTIONS)) {
-    for (const cle of clesCategorie(cat)) {
-      if (AVEC_ECRAN_CATEGORIE[`${cat}.${cle}`]) continue;
+    for (const groupe of groupesCategorie(cat)) {
+      const conditionnel = groupe.every((cle) => siQuestion(cat, cle));
       out.push({
-        id: idEcranCategorie(cat, cle),
-        si: siQuestion(cat, cle) ? `cat:${cat}:${cle}` : `cat:${cat}`,
+        id: idEcranCategorie(cat, groupe[0]),
+        si: conditionnel ? `cat:${cat}:${groupe[0]}` : `cat:${cat}`,
         parts: [{ section: ACTIVITE, champs: ['reponses_categorie'], avec: ['categorie_commerciale'] }],
       });
     }
@@ -93,38 +118,42 @@ function ecransCategorie(): DefEcranPro[] {
   return out;
 }
 
+/** Colonnes du DERNIER écran, facultatif (« pour gagner du temps à la visite ») — ni le devis
+ *  ni le calcul n'en ont besoin (`identite_entreprise.requis_pour.devis = []`, champs
+ *  informatifs, registres et cos φ par la photo de facture ou la visite). */
+export const COLONNES_VISITE = {
+  societe: ['ice', 'rc', 'if_fiscal', 'adresse_siege', 'contact_secondaire_nom', 'contact_secondaire_fonction', 'contact_secondaire_telephone', 'contact_secondaire_email'],
+  activite: ['groupe_electrogene', 'groupe_kva', 'groupe_litres_mois', 'groupe_depense_mad_mois', 'pv_existant_kwc'],
+  reseau: ['cos_phi', 'releve_conso'],
+} as const;
+
 /**
- * Parcours PRO, dans l'ordre. Ordre d'importance gardé : la consommation mois par mois
- * d'abord (question PRINCIPALE, fondateur 26/10/2026), le mois unique en repli, puis la
- * facture ; l'activité ; le site ; la position ; les photos ; la société ; puis les questions
- * facultatives (« Pour affiner », CQSTW8) ; l'e-mail au récapitulatif.
+ * Parcours PRO, dans l'ordre (corrections du tour 1, lane PRO). La facture d'abord (comme le
+ * particulier, jamais en moyenne tension : le calcul ne lit `facture_hiver` qu'hors MT), les kWh
+ * (un mois suffit), le contrat (qui donne la tension), les kVA, l'activité, les horaires, le
+ * site, la position, la société ; puis l'écran facultatif ; l'e-mail au récapitulatif.
  */
 export const ECRANS_PRO: readonly DefEcranPro[] = [
-  { id: 'releve', parts: [{ section: RESEAU, champs: ['releve_conso'], avec: ['tension_raccordement'] }] },
-  { id: 'facture_pro', parts: [{ section: RESEAU, champs: ['facture_hiver'] }] },
-  { id: 'conso_un_mois', si: 'releve:vide', parts: [{ section: RESEAU, champs: ['conso_mensuelle_kwh'] }] },
-  { id: 'tension', parts: [{ section: RESEAU, champs: ['tension_raccordement'] }] },
-  // Registres MT : seulement en moyenne tension ET quand des mois portent déjà des kWh.
-  { id: 'releve_mt', si: 'releve:mt', parts: [{ section: RESEAU, champs: ['releve_conso'], avec: ['tension_raccordement'] }] },
-  { id: 'contrat', parts: [{ section: RESEAU, champs: ['contrat_electricite'] }] },
-  { id: 'option_bt', si: 'contrat:force_motrice', parts: [{ section: RESEAU, champs: ['option_tarifaire_bt'], avec: ['contrat_electricite'] }] },
-  { id: 'phase', parts: [{ section: RESEAU, champs: ['raccordement'] }] },
-  { id: 'kva', parts: [{ section: RESEAU, champs: ['compteur_puissance_kva'] }] },
+  { id: 'facture_pro', si: 'tension:pas_mt', parts: [{ section: RESEAU, champs: ['facture_hiver'] }, { section: 'photo_factures', champs: [] }] },
+  // « Un seul mois suffit » ; les 12 mois derrière « J'ai mes factures de l'année ». La tension
+  // voyage avec le relevé : les registres MT n'en sont gardés qu'en moyenne tension.
+  { id: 'releve', parts: [{ section: RESEAU, champs: ['conso_mensuelle_kwh', 'releve_conso'], avec: ['tension_raccordement'] }] },
+  // Le contrat porte la tension (déduite, envoyée) ; l'option tarifaire apparaît sous la force motrice.
+  { id: 'contrat', parts: [{ section: RESEAU, champs: ['contrat_electricite', 'tension_raccordement', 'option_tarifaire_bt'] }] },
+  // kVA + phases (basse tension seulement) ; la photo de la facture, puisque la phrase la promet.
+  { id: 'kva', parts: [{ section: RESEAU, champs: ['compteur_puissance_kva', 'raccordement'] }, { section: 'photo_factures', champs: [] }] },
   { id: 'categorie', parts: [{ section: ACTIVITE, champs: ['categorie_commerciale'] }] },
   ...ecransCategorie(),
-  { id: 'secteur', parts: [{ section: ACTIVITE, champs: ['secteur_industriel'] }] },
-  { id: 'export_ue', parts: [{ section: ACTIVITE, champs: ['export_ue_declare'] }] },
-  { id: 'equipes', parts: [{ section: ACTIVITE, champs: ['regime_equipes'] }] },
-  { id: 'jours', parts: [{ section: ACTIVITE, champs: ['jours_ouverture'] }] },
-  { id: 'heures', parts: [{ section: ACTIVITE, champs: ['heure_debut', 'heure_fin'] }] },
+  { id: 'secteur', industrie: true, parts: [{ section: ACTIVITE, champs: ['secteur_industriel'] }] },
+  { id: 'export_ue', industrie: true, parts: [{ section: ACTIVITE, champs: ['export_ue_declare'] }] },
+  { id: 'equipes', industrie: true, parts: [{ section: ACTIVITE, champs: ['regime_equipes'] }] },
+  { id: 'jours', parts: [{ section: ACTIVITE, champs: ['jours_ouverture', 'heure_debut', 'heure_fin'] }] },
   // `fermeture_aucune` n'est pas une colonne : « Nous ne fermons jamais » voyage dans le brut (liste vide).
-  { id: 'fermeture', parts: [{ section: ACTIVITE, champs: ['fermeture_mois'], avec: ['fermeture_aucune'] }] },
-  { id: 'hors_horaires', parts: [{ section: ACTIVITE, champs: ['equipements_hors_horaires'] }] },
-  { id: 'surface', parts: [{ section: 'site', champs: ['type_surface'] }] },
-  { id: 'toiture_pro', si: 'site:toit', parts: [{ section: 'site', champs: ['type_toiture'] }] },
+  { id: 'fermeture', parts: [{ section: ACTIVITE, champs: ['fermeture_mois', 'equipements_hors_horaires'], avec: ['fermeture_aucune'] }] },
+  { id: 'surface', parts: [{ section: 'site', champs: ['type_surface', 'type_toiture'] }] },
+  // Pente et orientation : seulement si les panneaux suivent le toit (lead_pro.json, entrees_ci).
+  { id: 'pente', si: 'site:incline', parts: [{ section: 'site', champs: ['inclinaison_deg', 'orientation'] }] },
   { id: 'surface_m2', parts: [{ section: 'site', champs: ['surface_toiture_m2'] }] },
-  { id: 'pente', si: 'site:toit', parts: [{ section: 'site', champs: ['inclinaison_deg'] }] },
-  { id: 'orientation', si: 'site:toit', parts: [{ section: 'site', champs: ['orientation'] }] },
   {
     id: 'position',
     parts: [
@@ -132,18 +161,26 @@ export const ECRANS_PRO: readonly DefEcranPro[] = [
       { section: 'contact', champs: ['ville', 'adresse'] },
     ],
   },
-  { id: 'photos_pro', parts: [{ section: 'photo_factures', champs: [] }, { section: 'photo_poste', champs: [] }] },
-  { id: 'societe', parts: [{ section: 'societe', champs: ['societe', 'adresse_siege', 'fonction_contact'] }] },
-  { id: 'identifiants', parts: [{ section: 'societe', champs: ['ice', 'rc', 'if_fiscal'] }] },
-  { id: 'tva', parts: [{ section: 'societe', champs: ['tva_recuperable'] }] },
-  { id: 'contact2', facultatif: 'contact2', parts: [{ section: 'societe', champs: ['contact_secondaire_nom', 'contact_secondaire_fonction'] }] },
-  { id: 'contact2_coord', facultatif: 'contact2', si: 'contact2:nom', parts: [{ section: 'societe', champs: ['contact_secondaire_telephone', 'contact_secondaire_email'] }] },
-  // CQSTW8 — « Pour affiner (facultatif) » : groupe électrogène, PV existant, cos φ, à la fin.
-  { id: 'groupe', facultatif: 'affiner', parts: [{ section: ACTIVITE, champs: ['groupe_electrogene'] }] },
-  { id: 'groupe_detail', facultatif: 'affiner', si: 'groupe:oui', parts: [{ section: ACTIVITE, champs: ['groupe_kva', 'groupe_litres_mois', 'groupe_depense_mad_mois'], avec: ['groupe_electrogene'] }] },
-  { id: 'pv_existant', facultatif: 'affiner', parts: [{ section: ACTIVITE, champs: ['pv_existant_kwc'] }] },
-  { id: 'cos_phi', facultatif: 'affiner', parts: [{ section: RESEAU, champs: ['cos_phi'] }] },
+  { id: 'societe', parts: [{ section: 'societe', champs: ['societe', 'fonction_contact', 'tva_recuperable'] }] },
+  {
+    id: 'visite',
+    facultatif: 'visite',
+    parts: [
+      { section: 'societe', champs: COLONNES_VISITE.societe },
+      { section: ACTIVITE, champs: COLONNES_VISITE.activite },
+      { section: RESEAU, champs: COLONNES_VISITE.reseau, avec: ['tension_raccordement'] },
+      { section: 'photo_poste', champs: [] },
+    ],
+  },
 ];
+
+/** Écrans qui posent plusieurs questions : aucune avance seule tant que l'écran n'est pas
+ *  complet, « Continuer » toujours là (aucune question n'est imposée). */
+export function ecranMultiPro(id: string): boolean {
+  if (['contrat', 'kva', 'jours', 'fermeture', 'surface', 'pente', 'societe', 'visite'].includes(id)) return true;
+  const c = lireIdCategorie(id);
+  return !!c && clesEcranCategorie(c.cat, c.cle).length > 1;
+}
 
 const ACCUEIL: EcranParcours = { id: 'accueil', genre: 'accueil', parts: [] };
 
@@ -156,11 +193,16 @@ export function ecransPro(
   champs: Partial<Record<QuestionnaireSectionId, string[]>>,
 ): EcranParcours[] {
   const servies = new Set(sections);
+  // Un lead commercial a l'activité commerciale : les questions d'usine ne s'y posent que
+  // pour « Autre activité ». Un lead industriel n'a pas d'activité commerciale (serveur, CIQ412).
+  const commercial = servies.has(ACTIVITE) && champDemande(champs, ACTIVITE, 'categorie_commerciale');
   const out: EcranParcours[] = [ACCUEIL];
   for (const def of ECRANS_PRO) {
     const parts = partsServies(def.parts, servies, champs);
-    if (parts.length === 0) continue;
-    out.push({ id: def.id, genre: 'question', parts, ...(def.si ? { si: def.si } : {}), ...(def.facultatif ? { facultatif: def.facultatif } : {}) });
+    // Un écran fait de la seule photo (la facture en MT, les kVA non servis) n'est pas une question.
+    if (parts.length === 0 || (parts.every((p) => (p.champs ?? []).length === 0) && def.id !== 'visite')) continue;
+    const si = def.industrie ? (commercial ? 'categorie:autre' : undefined) : def.si;
+    out.push({ id: def.id, genre: 'question', parts, ...(si ? { si } : {}), ...(def.facultatif ? { facultatif: def.facultatif } : {}) });
   }
   out.push(ecranRecap(servies, champs));
   return out;
@@ -170,6 +212,7 @@ export function ecransPro(
 
 /** Réponses qui décident des écrans conditionnels (lues dans le pré-remplissage ou le DOM). */
 export interface ValeursPro {
+  /** Tension du site : déduite du contrat choisi, sinon celle déjà connue du lead. */
   tension?: string;
   contrat?: string;
   categorie?: string;
@@ -177,11 +220,22 @@ export interface ValeursPro {
   reponsesCategorie?: Record<string, unknown>;
   groupe?: string;
   typeSurface?: string;
+  typeToiture?: string;
   /** Au moins un mois du relevé porte des kWh. */
   releveRempli?: boolean;
-  /** Un nom de second contact est donné. */
-  contact2Nom?: boolean;
 }
+
+/** Tension déduite d'un contrat d'électricité (la moyenne tension n'a qu'un Tarif Général). */
+export function tensionDuContrat(contrat: string | undefined): string | undefined {
+  if (!contrat) return undefined;
+  if (contrat === 'mt_general') return 'mt';
+  return contrat.startsWith('bt_') ? 'bt' : undefined;
+}
+
+/** Couvertures où les panneaux suivent le toit (ventes/domain/etude_ci.py `POSE_DU_TOIT_LEAD` :
+ *  bac acier, tôle, fibrociment → pose bac acier ; tuiles → toiture inclinée) ; « autre » : la
+ *  pente déclarée décide (CORC5). Jamais sur une terrasse béton (pose lestée). */
+export const TOITURES_PENTE: readonly string[] = ['bac_acier', 'tole_metal', 'fibrociment', 'tuiles', 'autre'];
 
 const vaut = (v: unknown, attendu: string | boolean): boolean =>
   attendu === true ? v === true || v === 'oui' : attendu === false ? v === false || v === 'non' : v === attendu;
@@ -189,15 +243,16 @@ const vaut = (v: unknown, attendu: string | boolean): boolean =>
 /** Jetons de condition vrais pour ces réponses (`ecranVisible` lit `coches.has(e.si)`). */
 export function conditionsPro(v: ValeursPro): Set<string> {
   const s = new Set<string>();
-  if (v.tension === 'mt') s.add('tension:mt');
+  s.add(v.tension === 'mt' ? 'tension:mt' : 'tension:pas_mt');
   if (v.contrat === 'bt_force_motrice') s.add('contrat:force_motrice');
-  if (!v.releveRempli) s.add('releve:vide');
   if (v.tension === 'mt' && v.releveRempli) s.add('releve:mt');
   if (v.groupe === 'oui') s.add('groupe:oui');
   // Ombrière ou terrain : ni couverture, ni pente, ni orientation de toit. Inconnu = un toit.
-  if (!['ombriere', 'terrain'].includes(v.typeSurface ?? '')) s.add('site:toit');
-  if (v.contact2Nom) s.add('contact2:nom');
+  const toit = !['ombriere', 'terrain'].includes(v.typeSurface ?? '');
+  if (toit) s.add('site:toit');
+  if (toit && TOITURES_PENTE.includes(v.typeToiture ?? '')) s.add('site:incline');
   const cat = v.categorie;
+  if (cat) s.add(`categorie:${cat}`);
   if (cat && REPONSES_CATEGORIE_QUESTIONS[cat]) {
     s.add(`cat:${cat}`);
     const rc = v.reponsesCategorie ?? {};
@@ -225,21 +280,28 @@ export function relevePrefill(prefill: Record<string, unknown>): Array<Record<st
 
 /** Conditions lues dans le pré-remplissage (premier rendu, « n sur N », reprise). */
 export function conditionsProPrefill(prefill: Record<string, unknown>): Set<string> {
+  const contrat = str(prefill.contrat_electricite);
   return conditionsPro({
-    tension: str(prefill.tension_raccordement),
-    contrat: str(prefill.contrat_electricite),
+    tension: tensionDuContrat(contrat) ?? str(prefill.tension_raccordement),
+    contrat,
     categorie: str(prefill.categorie_commerciale),
     reponsesCategorie: reponsesCategoriePrefill(prefill),
     groupe: str(prefill.groupe_electrogene),
     typeSurface: str(prefill.type_surface),
+    typeToiture: str(prefill.type_toiture),
     releveRempli: relevePrefill(prefill).some((l) => str(l.kwh) !== ''),
-    contact2Nom: str(prefill.contact_secondaire_nom) !== '',
   });
 }
 
-// ── Reprise et « Passer » ───────────────────────────────────────────────
+// ── Reprise ─────────────────────────────────────────────────────────────
 
-/** Écran répondu : une question de catégorie l'est quand SA clé est connue ; sinon la règle commune. */
+const connu = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+/**
+ * Écran répondu (reprise). Questions de catégorie : une de SES clés est connue. Contrat : le
+ * contrat est connu (la tension seule, souvent connue de l'appel, ne le répond pas). kVA : la
+ * photo de la facture, aussi offerte sur l'écran du montant, ne répond pas aux kVA.
+ */
 export function ecranReponduPro(
   e: EcranParcours,
   prefill: Record<string, unknown>,
@@ -247,16 +309,18 @@ export function ecranReponduPro(
 ): boolean {
   const c = lireIdCategorie(e.id);
   if (c) {
-    const v = reponsesCategoriePrefill(prefill)[c.cle];
-    return v !== undefined && v !== null && v !== '';
+    const rc = reponsesCategoriePrefill(prefill);
+    return clesEcranCategorie(c.cat, c.cle).some((cle) => connu(rc[cle]));
   }
+  if (e.id === 'contrat') return connu(prefill.contrat_electricite) || connu(prefill.option_tarifaire_bt);
+  if (e.id === 'kva') return ecranRepondu({ ...e, parts: e.parts.filter((p) => p.section !== 'photo_factures') }, prefill, repondu);
   return ecranRepondu(e, prefill, repondu);
 }
 
 /**
  * Écran d'ouverture du lien pro : le premier écran de question VISIBLE encore sans réponse.
- * Rien de répondu → l'accueil ; tout répondu → le récapitulatif. Un écran facultatif n'arrête
- * pas la reprise (le client l'a peut-être passé).
+ * Rien de répondu → l'accueil ; tout répondu → le récapitulatif. L'écran facultatif n'arrête
+ * pas la reprise.
  */
 export function indexReprisePro(
   ecrans: readonly EcranParcours[],
@@ -266,9 +330,8 @@ export function indexReprisePro(
 ): number {
   const questions = ecrans.map((e, k) => ({ e, k })).filter(({ e }) => e.genre === 'question' && ecranVisible(e, conditions));
   if (questions.length === 0) return 0;
-  const faits = questions.map(({ e }) => ecranReponduPro(e, prefill, repondu));
-  if (!faits.some(Boolean)) return 0;
-  const premier = questions.find(({ e }, i) => !faits[i] && !e.facultatif);
+  if (!questions.some(({ e }) => ecranReponduPro(e, prefill, repondu))) return 0;
+  const premier = questions.find(({ e }) => !e.facultatif && !ecranReponduPro(e, prefill, repondu));
   if (premier) return premier.k;
   const recap = ecrans.findIndex((e) => e.genre === 'recap');
   return recap >= 0 ? recap : questions[questions.length - 1].k;

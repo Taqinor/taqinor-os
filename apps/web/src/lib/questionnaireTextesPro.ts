@@ -1,71 +1,43 @@
 /**
- * L5 questionnaire (08/12/2026, lane W2-PRO) — textes FR / EN / AR du parcours PRO (commerce,
- * industrie). Données seulement. Les questions gardent le sens décidé par le fondateur
- * (03/10, 26-27/10/2026 : contrat `lead_pro.json`) ; elles sont seulement coupées en écrans.
- * Sous chaque titre, une phrase : à quoi sert la question, ou « où le lire sur votre
- * facture » (AIDES_FACTURE, CQSTW7). Aucun chiffre promis. Rien de Q21.
+ * L5 questionnaire (08/12/2026, lane W2-PRO ; tour 1, lane PRO) — textes FR / EN / AR du parcours
+ * PRO (commerce, industrie). Données seulement. Les questions gardent le sens décidé par le
+ * fondateur (03/10, 26-27/10/2026 : contrat `lead_pro.json`) ; au tour 1 plusieurs questions
+ * liées partagent un écran : l'écran a un titre (TEXTES_PRO), chaque question son libellé
+ * (QUESTIONS_PRO). Sous chaque titre, une phrase : à quoi sert la question, ou « où le lire sur
+ * votre facture » (AIDES_FACTURE, CQSTW7). Aucun chiffre promis. Rien de Q21.
  */
-import { type L3, L, AIDES_FACTURE, CATEGORIE_LABELS, POUR_AFFINER } from './questionnaireChamps';
+import { type L3, L, AIDES_FACTURE, CATEGORIE_LABELS } from './questionnaireChamps';
 import type { OptionCarte, TexteEcran } from './questionnaireTextes';
 import { lireIdCategorie } from './questionnaireParcoursPro';
 
 const FACTURE = L('Sur votre facture', 'On your bill', 'في فاتورتكم');
 const CONSO = L('Votre consommation', 'Your consumption', 'استهلاككم');
-const RACCORD = L('Votre raccordement', 'Your grid connection', 'الربط بالشبكة');
 const ACTIVITE = L('Votre activité', 'Your activity', 'نشاطكم');
 const HORAIRES = L('Vos horaires', 'Your hours', 'أوقات عملكم');
 const SITE = L('Votre site', 'Your site', 'موقعكم');
 const SOCIETE = L('Votre société', 'Your company', 'شركتكم');
 const FACULTATIF = L('Facultatif', 'Optional', 'اختياري');
 
+/** Titre de chaque ÉCRAN (questions de catégorie : ParcoursPro.astro les compose). */
 export const TEXTES_PRO: Record<string, TexteEcran> = {
-  releve: {
-    surtitre: CONSO,
-    titre: L('Combien de kWh consommez-vous, mois par mois ?', 'How many kWh do you use, month by month?', 'كم كيلوواط ساعة تستهلكون، شهراً بشهر؟'),
-    pourquoi: L(
-      "C'est écrit sur chaque facture. Commencez par le mois le plus récent ; jusqu'à douze mois.",
-      'It is written on each bill. Start with the most recent month; up to twelve months.',
-      'مكتوب في كل فاتورة. ابدؤوا بآخر شهر؛ حتى اثني عشر شهراً.',
-    ),
-  },
   facture_pro: {
     surtitre: FACTURE,
     titre: L('Quel est le montant de votre dernière facture ?', 'What is the amount of your latest bill?', 'ما هو مبلغ آخر فاتورة لكم؟'),
-    pourquoi: L('Le total à payer, en dirhams, pour un mois.', 'The total due, in dirhams, for one month.', 'المبلغ الإجمالي بالدرهم، عن شهر واحد.'),
+    pourquoi: L('Le total à payer, en dirhams. À peu près suffit.', 'The total due, in dirhams. Roughly is enough.', 'المبلغ الإجمالي بالدرهم. تقريباً يكفي.'),
   },
-  conso_un_mois: {
+  releve: {
     surtitre: CONSO,
-    titre: L("Vous n'avez qu'un seul mois sous la main ? Combien de kWh ce mois-là ?", 'Only one month at hand? How many kWh that month?', 'ليس لديكم إلا شهر واحد؟ كم كيلوواط ساعة في ذلك الشهر؟'),
-    pourquoi: L('Le chiffre est sur votre facture.', 'The figure is on your bill.', 'الرقم مكتوب في فاتورتكم.'),
-  },
-  tension: {
-    surtitre: RACCORD,
-    titre: L('Votre site est raccordé en…', 'Your site is connected to…', 'موقعكم مربوط بـ…'),
-    pourquoi: AIDES_FACTURE.tension,
-  },
-  releve_mt: {
-    surtitre: L('Moyenne tension', 'Medium voltage', 'الضغط المتوسط'),
-    titre: L('Et par registre, mois par mois ?', 'And per register, month by month?', 'وحسب السجل، شهراً بشهر؟'),
+    titre: L('Combien de kWh sur votre dernière facture ?', 'How many kWh on your latest bill?', 'كم كيلوواط ساعة في آخر فاتورة لكم؟'),
     pourquoi: L(
-      'Pointe, heures pleines, heures creuses : les trois lignes en kWh de votre facture moyenne tension.',
-      'Peak, standard and off-peak hours: the three kWh lines of your medium-voltage bill.',
-      'الذروة، الساعات العادية، الساعات الدنيا: الأسطر الثلاثة بالكيلوواط ساعة في فاتورة الضغط المتوسط.',
+      "Un seul mois suffit. C'est le nombre suivi de « kWh » sur la facture.",
+      'One month is enough. It is the number followed by “kWh” on the bill.',
+      'شهر واحد يكفي. هو الرقم المتبوع بـ «kWh» في الفاتورة.',
     ),
   },
   contrat: {
     surtitre: FACTURE,
     titre: L("Quel est votre contrat d'électricité ?", 'What is your electricity contract?', 'ما هو نوع عقد الكهرباء لديكم؟'),
     pourquoi: AIDES_FACTURE.contrat,
-  },
-  option_bt: {
-    surtitre: L('Force motrice (facultatif)', 'Motive power (optional)', 'القوة المحركة (اختياري)'),
-    titre: L('Êtes-vous en option normale ou en option bi-horaire ?', 'Are you on the standard option or the two-rate option?', 'هل أنتم على الخيار العادي أم خيار التوقيتين؟'),
-    pourquoi: AIDES_FACTURE.option_bt,
-  },
-  phase: {
-    surtitre: RACCORD,
-    titre: L('Votre installation est en…', 'Your installation is…', 'تركيبكم الكهربائي…'),
-    pourquoi: L("C'est écrit sur votre facture ou sur votre compteur.", 'It is written on your bill or on your meter.', 'مكتوب في فاتورتكم أو على عدادكم.'),
   },
   kva: {
     surtitre: FACTURE,
@@ -98,26 +70,20 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
   },
   jours: {
     surtitre: HORAIRES,
-    titre: L('Quels jours êtes-vous ouverts ou en production ?', 'Which days are you open or in production?', 'في أي أيام أنتم مفتوحون أو في حالة إنتاج؟'),
-    pourquoi: L('Touchez chaque jour ouvert.', 'Tap every open day.', 'المسوا كل يوم عمل.'),
-  },
-  heures: {
-    surtitre: HORAIRES,
-    titre: L('Votre journée de travail commence et se termine à quelle heure ?', 'What time does your working day start and end?', 'في أي ساعة يبدأ يوم عملكم وينتهي؟'),
-    pourquoi: L('En heures, de 0 à 24.', 'In hours, from 0 to 24.', 'بالساعات، من 0 إلى 24.'),
+    titre: L('Quand êtes-vous ouverts ?', 'When are you open?', 'متى تكونون مفتوحين؟'),
+    pourquoi: L(
+      "Les panneaux produisent le jour : vos horaires décident de ce qu'ils couvrent.",
+      'Panels produce during the day: your hours decide what they cover.',
+      'الألواح تنتج في النهار: أوقات عملكم تحدد ما تغطيه.',
+    ),
   },
   fermeture: {
     surtitre: HORAIRES,
-    titre: L("Fermez-vous certains mois de l'année ?", 'Do you close in certain months of the year?', 'هل تغلقون في بعض أشهر السنة؟'),
-    pourquoi: L('Pour des congés ou une saison creuse.', 'For holidays or a low season.', 'للعطل أو لموسم هادئ.'),
-  },
-  hors_horaires: {
-    surtitre: HORAIRES,
-    titre: L('Des équipements tournent-ils la nuit ou hors de vos horaires ?', 'Does any equipment run at night or outside your hours?', 'هل توجد أجهزة تشتغل في الليل أو خارج أوقات العمل؟'),
+    titre: L("Votre année, et vos nuits", 'Your year, and your nights', 'سنتكم ولياليكم'),
     pourquoi: L(
-      'Chambres froides, frigos, fours de nuit, pompes : ils consomment quand les panneaux ne produisent pas.',
-      'Cold rooms, fridges, night ovens, pumps: they use power when the panels do not produce.',
-      'غرف التبريد، الثلاجات، الأفران الليلية، المضخات: تستهلك عندما لا تنتج الألواح.',
+      'Les panneaux ne produisent que le jour : on regarde quand vous consommez.',
+      'Panels only produce during the day: we look at when you use power.',
+      'الألواح لا تنتج إلا في النهار: ننظر متى تستهلكون.',
     ),
   },
   surface: {
@@ -125,25 +91,19 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
     titre: L('Où pourrait-on poser les panneaux ?', 'Where could the panels go?', 'أين يمكن وضع الألواح؟'),
     pourquoi: L("La pose n'est pas la même sur un toit, une ombrière ou un terrain.", 'Mounting differs on a roof, a canopy or open ground.', 'التركيب يختلف فوق سطح أو مظلة أو أرض.'),
   },
-  toiture_pro: {
+  pente: {
     surtitre: SITE,
-    titre: L('Comment est faite votre toiture ?', 'What is your roof made of?', 'مم يتكوّن سطحكم؟'),
-    pourquoi: L('Pour prévoir la bonne fixation des panneaux.', 'So we plan the right mounting for the panels.', 'لنتوقع طريقة التثبيت المناسبة للألواح.'),
+    titre: L('La pente et l’orientation de votre toit', 'Your roof’s slope and direction', 'ميل سطحكم واتجاهه'),
+    pourquoi: L(
+      'Les panneaux suivront votre toit : sa pente et son orientation changent la production. « Je ne sais pas » convient.',
+      'The panels will follow your roof: its slope and direction change the production. “I don’t know” is fine.',
+      'الألواح ستتبع سطحكم: ميله واتجاهه يغيّران الإنتاج. «لا أعرف» كافٍ.',
+    ),
   },
   surface_m2: {
     surtitre: SITE,
     titre: L('Quelle surface est disponible pour les panneaux, à peu près ?', 'Roughly how much surface is available for the panels?', 'كم تقريباً من المساحة متاحة للألواح؟'),
     pourquoi: L('En mètres carrés. Une estimation suffit.', 'In square metres. An estimate is enough.', 'بالمتر المربع. التقدير يكفي.'),
-  },
-  pente: {
-    surtitre: SITE,
-    titre: L('Quelle est la pente de votre toit, en degrés ?', 'What is the slope of your roof, in degrees?', 'ما هو ميل سطحكم بالدرجات؟'),
-    pourquoi: L('Mettez 0 pour un toit plat.', 'Enter 0 for a flat roof.', 'اكتبوا 0 لسطح مسطح.'),
-  },
-  orientation: {
-    surtitre: SITE,
-    titre: L('Vers où est tourné votre toit ?', 'Which way does your roof face?', 'إلى أي اتجاه يتجه سطحكم؟'),
-    pourquoi: L('Pour calculer la production heure par heure.', 'To calculate production hour by hour.', 'لحساب الإنتاج ساعة بساعة.'),
   },
   position: {
     surtitre: SITE,
@@ -154,75 +114,82 @@ export const TEXTES_PRO: Record<string, TexteEcran> = {
       'شاركوا موقع منشأتكم: موقعكم يسمح بحساب الإنتاج ساعة بساعة.',
     ),
   },
-  photos_pro: {
-    surtitre: FACULTATIF,
-    titre: L('Une photo de vos factures et du compteur ?', 'A photo of your bills and the meter?', 'صورة لفواتيركم وللعداد؟'),
-    pourquoi: L(
-      'Elles évitent souvent une question au téléphone. Continuez sans si ce n’est pas le moment.',
-      'They often save a phone question. Continue without if now is not the time.',
-      'غالباً ما توفر سؤالاً بالهاتف. تابعوا بدونها إن لم يكن الوقت مناسباً.',
-    ),
-  },
   societe: {
     surtitre: SOCIETE,
     titre: L('À quel nom établir le devis ?', 'In whose name should the quote be made out?', 'باسم من نحرر عرض الثمن؟'),
     pourquoi: L('Ces informations figureront sur le devis et la facture.', 'This information will appear on the quote and invoice.', 'ستظهر هذه المعلومات في عرض الثمن والفاتورة.'),
   },
-  identifiants: {
-    surtitre: SOCIETE,
-    titre: L('Les identifiants de votre société', 'Your company identifiers', 'معرّفات شركتكم'),
-    pourquoi: AIDES_FACTURE.ice,
-  },
-  tva: {
-    surtitre: SOCIETE,
-    titre: L('Votre entreprise récupère-t-elle la TVA sur ses achats ?', 'Does your company recover VAT on its purchases?', 'هل تسترجع شركتكم الضريبة على القيمة المضافة على مشترياتها؟'),
-    pourquoi: L('Cela décide si le devis se lit hors taxes ou toutes taxes comprises.', 'It decides whether the quote reads excluding or including tax.', 'هذا يحدد هل يُقرأ عرض الثمن دون احتساب الرسوم أم مع احتسابها.'),
-  },
-  contact2: {
+  visite: {
     surtitre: FACULTATIF,
-    titre: L('Une autre personne à inclure dans les échanges ?', 'Anyone else we should include in the discussion?', 'هل هناك شخص آخر نُدرجه في النقاش؟'),
-    pourquoi: L('Son nom et sa fonction. Passez si ce n’est pas utile.', 'Their name and role. Skip if not needed.', 'اسمه ووظيفته. تجاوزوا إن لم يكن ذلك مفيداً.'),
-  },
-  contact2_coord: {
-    surtitre: FACULTATIF,
-    titre: L('Comment la joindre ?', 'How can we reach them?', 'كيف نتواصل معه؟'),
-    pourquoi: L('Pouvons-nous lui envoyer le devis ?', 'May we send them the quote?', 'هل يمكننا إرسال عرض الثمن إليه؟'),
-  },
-  groupe: {
-    surtitre: POUR_AFFINER,
-    titre: L('Avez-vous un groupe électrogène sur le site ?', 'Do you have a generator on site?', 'هل لديكم مولد كهربائي في الموقع؟'),
-    pourquoi: L('Ces dernières questions affinent l’étude. Passez si vous préférez.', 'These last questions refine the study. Skip if you prefer.', 'هذه الأسئلة الأخيرة تدقق الدراسة. تجاوزوها إن شئتم.'),
-  },
-  groupe_detail: {
-    surtitre: POUR_AFFINER,
-    titre: L('Votre groupe électrogène', 'Your generator', 'مولدكم الكهربائي'),
-    pourquoi: L('Ce que vous savez suffit ; laissez vide le reste.', 'What you know is enough; leave the rest empty.', 'ما تعرفونه يكفي؛ اتركوا الباقي فارغاً.'),
-  },
-  pv_existant: {
-    surtitre: POUR_AFFINER,
-    titre: L('Avez-vous déjà des panneaux solaires installés ? De quelle puissance ?', 'Do you already have solar panels installed? What power?', 'هل لديكم ألواح شمسية مركّبة؟ بأي قدرة؟'),
-    pourquoi: L('En kWc, écrite sur le dossier de votre installation.', 'In kWp, written in your installation file.', 'بالكيلوواط ذروة، مكتوبة في ملف تركيبكم.'),
-  },
-  cos_phi: {
-    surtitre: POUR_AFFINER,
-    titre: L("Votre facture indique-t-elle un cosinus phi ou une pénalité d'énergie réactive ? Quelle valeur ?", 'Does your bill show a power factor (cos φ) or a reactive-energy penalty? What value?', 'هل تُظهر فاتورتكم معامل القدرة (cos φ) أو غرامة الطاقة غير الفعالة؟ ما قيمته؟'),
-    pourquoi: AIDES_FACTURE.cos_phi,
+    titre: L('Pour gagner du temps à la visite', 'To save time at the visit', 'لربح الوقت عند الزيارة'),
+    pourquoi: L(
+      'Rien n’est obligatoire : ouvrez seulement ce que vous avez sous la main.',
+      'Nothing is required: open only what you have at hand.',
+      'لا شيء إلزامي: افتحوا فقط ما هو في متناولكم.',
+    ),
   },
 };
 
-/** Sous la saisie du kVA : jamais « facultatif » (fondateur 26/10/2026), la photo de la facture suffit. */
+/** Libellé (et aide) de chaque QUESTION posée dans un écran qui en regroupe plusieurs. */
+export const QUESTIONS_PRO: Record<string, { titre: L3; aide?: L3 }> = {
+  option_bt: { titre: L('Option normale ou bi-horaire ? (facultatif)', 'Standard or two-rate option? (optional)', 'الخيار العادي أم خيار التوقيتين؟ (اختياري)'), aide: AIDES_FACTURE.option_bt },
+  tension: { titre: L('Votre site est raccordé en…', 'Your site is connected to…', 'موقعكم مربوط بـ…'), aide: AIDES_FACTURE.tension },
+  phase: { titre: L('Votre installation est en…', 'Your installation is…', 'تركيبكم الكهربائي…'), aide: L("C'est écrit sur votre facture ou sur votre compteur.", 'It is written on your bill or on your meter.', 'مكتوب في فاتورتكم أو على عدادكم.') },
+  jours: { titre: L('Les jours ouverts ou en production', 'Open or production days', 'أيام العمل أو الإنتاج') },
+  heures: { titre: L('Votre journée commence et se termine à…', 'Your day starts and ends at…', 'يبدأ يومكم وينتهي على الساعة…'), aide: L('En heures, de 0 à 24.', 'In hours, from 0 to 24.', 'بالساعات، من 0 إلى 24.') },
+  fermeture: { titre: L("Fermez-vous certains mois de l'année ?", 'Do you close in certain months of the year?', 'هل تغلقون في بعض أشهر السنة؟') },
+  hors_horaires: {
+    titre: L('Des équipements tournent-ils la nuit ou hors de vos horaires ?', 'Does any equipment run at night or outside your hours?', 'هل توجد أجهزة تشتغل في الليل أو خارج أوقات العمل؟'),
+    aide: L('Chambres froides, frigos, fours de nuit, pompes.', 'Cold rooms, fridges, night ovens, pumps.', 'غرف التبريد، الثلاجات، الأفران الليلية، المضخات.'),
+  },
+  toiture_pro: { titre: L('Comment est faite votre toiture ?', 'What is your roof made of?', 'مم يتكوّن سطحكم؟') },
+  pente: { titre: L('La pente, en degrés', 'The slope, in degrees', 'الميل، بالدرجات') },
+  orientation: { titre: L('Vers où est-il tourné ?', 'Which way does it face?', 'إلى أي اتجاه يتجه؟') },
+  tva: {
+    titre: L('Votre entreprise récupère-t-elle la TVA sur ses achats ?', 'Does your company recover VAT on its purchases?', 'هل تسترجع شركتكم الضريبة على القيمة المضافة على مشترياتها؟'),
+    aide: L('Cela décide si le devis se lit hors taxes ou toutes taxes comprises.', 'It decides whether the quote reads excluding or including tax.', 'هذا يحدد هل يُقرأ عرض الثمن دون احتساب الرسوم أم مع احتسابها.'),
+  },
+  // Écran facultatif « pour gagner du temps à la visite » : un repli par groupe.
+  identifiants: { titre: L('Identifiants de la société (ICE, RC, IF, siège)', 'Company identifiers (ICE, RC, IF, head office)', 'معرّفات الشركة (ICE، RC، IF، المقر)'), aide: AIDES_FACTURE.ice },
+  contact2: { titre: L('Une autre personne à contacter', 'Someone else to contact', 'شخص آخر للتواصل'), aide: L('Pouvons-nous lui envoyer le devis ?', 'May we send them the quote?', 'هل يمكننا إرسال عرض الثمن إليه؟') },
+  groupe: { titre: L('Un groupe électrogène sur le site', 'A generator on site', 'مولد كهربائي في الموقع') },
+  pv_existant: { titre: L('Des panneaux solaires déjà installés', 'Solar panels already installed', 'ألواح شمسية مركّبة سابقاً'), aide: L('En kWc, écrite sur le dossier de votre installation.', 'In kWp, written in your installation file.', 'بالكيلوواط ذروة، مكتوبة في ملف تركيبكم.') },
+  cos_phi: { titre: L('Un cos φ ou une pénalité d’énergie réactive', 'A power factor (cos φ) or reactive-energy penalty', 'معامل القدرة (cos φ) أو غرامة الطاقة غير الفعالة'), aide: AIDES_FACTURE.cos_phi },
+  releve_mt: {
+    titre: L('Les registres de votre facture moyenne tension', 'The registers of your medium-voltage bill', 'سجلات فاتورة الضغط المتوسط'),
+    aide: L(
+      'Pointe, heures pleines, heures creuses : les trois lignes en kWh, pour les mois saisis.',
+      'Peak, standard and off-peak hours: the three kWh lines, for the months entered.',
+      'الذروة، الساعات العادية، الساعات الدنيا: الأسطر الثلاثة بالكيلوواط ساعة، للأشهر المدخلة.',
+    ),
+  },
+  photo_poste: { titre: L('Une photo du compteur', 'A photo of the meter', 'صورة للعداد') },
+};
+
+/** Sous la saisie du kVA : jamais « facultatif » (fondateur 26/10/2026), la photo de la facture suffit
+ *  — et le bouton photo est sur l'écran (tour 1, point 4). */
 export const KVA_PHOTO = L(
   'Si vous ne la trouvez pas, une photo de votre facture nous suffit.',
   "If you can't find it, a photo of your bill is enough.",
   'إن لم تجدوها، تكفينا صورة لفاتورتكم.',
 );
 
-/** Phrase sous le titre d'une question propre à la catégorie (selon son genre). */
+/** Écran des kWh : un mois suffit, l'année derrière ce bouton. */
+export const RELEVE_ANNEE = L("J'ai mes factures de l'année", 'I have my bills for the year', 'لدي فواتير السنة');
+export const RELEVE_ANNEE_AIDE = L(
+  "Mois par mois, en commençant par le plus récent ; jusqu'à douze mois.",
+  'Month by month, starting with the most recent; up to twelve months.',
+  'شهراً بشهر، بدءاً بآخر شهر؛ حتى اثني عشر شهراً.',
+);
+
+/** Phrase sous le titre des questions propres à la catégorie. */
 export const POURQUOI_CATEGORIE: Record<'number' | 'choix' | 'heures', L3> = {
   number: L('Un ordre de grandeur suffit.', 'A rough figure is enough.', 'رقم تقريبي يكفي.'),
   choix: L('Chaque réponse précise votre consommation, heure par heure.', 'Each answer refines your consumption, hour by hour.', 'كل جواب يدقق استهلاككم ساعة بساعة.'),
   heures: L('Pour placer votre consommation aux bonnes heures.', 'To place your consumption at the right hours.', 'لوضع استهلاككم في الساعات الصحيحة.'),
 };
+/** Titre d'un écran qui pose plusieurs questions de l'activité. */
+export const TITRE_CATEGORIE = L('Quelques précisions sur votre activité', 'A few details about your activity', 'بعض التفاصيل عن نشاطكم');
 
 const OUI_NON: OptionCarte[] = [
   { valeur: 'oui', picto: 'coche', l: L('Oui', 'Yes', 'نعم') },
@@ -232,17 +199,21 @@ const NSP = (valeur: string, sous?: L3): OptionCarte => ({ valeur, picto: 'quest
 
 /** Cartes des listes fermées (valeurs = contrat `lead_pro.json`, épinglées par un test). */
 export const OPTIONS_PRO: Record<string, OptionCarte[]> = {
+  // Repli seulement : un lien qui sert la tension SANS le contrat (la tension vient d'habitude du contrat).
   tension: [
     { valeur: 'bt', picto: 'compteur', l: L('Basse tension (BT)', 'Low voltage (LV)', 'ضغط منخفض (BT)'), sous: L('compteur ordinaire', 'standard meter', 'عداد عادي') },
     { valeur: 'mt', picto: 'eclair', l: L('Moyenne tension (MT)', 'Medium voltage (MV)', 'ضغط متوسط (MT)'), sous: L('poste de transformation', 'transformer substation', 'محطة تحويل') },
     NSP('ne_sait_pas', L("ce n'est pas grave", "that's fine", 'لا بأس')),
   ],
+  // Tour 1 : les contrats groupés par tension — la tension en est DÉDUITE (plus de contradiction).
   contrat: [
-    { valeur: 'bt_patente', picto: 'contrat', l: L('Patenté (commerce)', 'Business', 'مهني (تجاري)'), sous: L('basse tension', 'low voltage', 'ضغط منخفض') },
-    { valeur: 'bt_force_motrice', picto: 'eclair', l: L('Force motrice', 'Motive power', 'القوة المحركة'), sous: L('basse tension, pour les machines', 'low voltage, for machines', 'ضغط منخفض، للآلات') },
-    { valeur: 'bt_domestique', picto: 'maison', l: L('Domestique', 'Domestic', 'منزلي'), sous: L('basse tension', 'low voltage', 'ضغط منخفض') },
-    { valeur: 'mt_general', picto: 'compteur', l: L('Moyenne tension', 'Medium voltage', 'ضغط متوسط') },
-    NSP('ne_sait_pas'),
+    { valeur: 'bt_patente', picto: 'contrat', l: L('Patenté (commerce)', 'Business', 'مهني (تجاري)'),
+      entete: L('Basse tension — compteur ordinaire', 'Low voltage — standard meter', 'ضغط منخفض — عداد عادي') },
+    { valeur: 'bt_force_motrice', picto: 'eclair', l: L('Force motrice', 'Motive power', 'القوة المحركة'), sous: L('pour les machines', 'for machines', 'للآلات'), avance: false },
+    { valeur: 'bt_domestique', picto: 'maison', l: L('Domestique', 'Domestic', 'منزلي') },
+    { valeur: 'mt_general', picto: 'compteur', l: L('Moyenne tension', 'Medium voltage', 'ضغط متوسط'), sous: L('tarif général', 'general tariff', 'التعريفة العامة'),
+      entete: L('Moyenne tension — poste de transformation', 'Medium voltage — transformer substation', 'ضغط متوسط — محطة تحويل') },
+    { ...NSP('ne_sait_pas'), entete: L('Pas sûr ?', 'Not sure?', 'لستم متأكدين؟') },
   ],
   option_bt: [
     { valeur: 'normale', picto: 'egal', l: L('Option normale', 'Standard option', 'الخيار العادي') },
@@ -305,7 +276,8 @@ export const OPTIONS_PRO: Record<string, OptionCarte[]> = {
 /** Cartes d'une question de catégorie à choix (`select`) — libellés CAT_OPTION_LABELS. */
 export const PICTO_CAT_OPTION: Record<string, string> = { midi: 'soleil', soir: 'lune', continu: 'horloge', electrique: 'prise' };
 
-/** Catégories, dans l'ordre du contrat (`lead_pro.json`). */
+/** Catégories, dans l'ordre du contrat (`lead_pro.json`). Aucune « usine » : le contrat n'en a pas
+ *  (une usine est un lead industriel, servi « que fabriquez-vous » à la place — serveur CIQ412). */
 export const CATEGORIES = Object.keys(CATEGORIE_LABELS);
 
 export const CHERCHER_ACTIVITE = L('Chercher : hôtel, boulangerie, atelier…', 'Search: hotel, bakery, workshop…', 'ابحثوا: فندق، مخبزة، ورشة…');
@@ -325,6 +297,8 @@ export const UNITES = {
   m3: L('m³', 'm³', 'م³'),
   c: L('°C', '°C', '°م'),
   cos: L('cos φ', 'cos φ', 'cos φ'),
+  litres: L('L', 'L', 'ل'),
+  dh: L('DH', 'DH', 'درهم'),
   aucune: L('', '', ''),
 };
 export const DE_A = { de: L('De', 'From', 'من'), a: L('À', 'To', 'إلى') };
@@ -342,9 +316,9 @@ export const CHAMPS_PRO: Record<string, L3> = {
   contact_secondaire_fonction: L('Sa fonction', 'Their role', 'وظيفته'),
   contact_secondaire_telephone: L('Son téléphone', 'Their phone', 'هاتفه'),
   contact_secondaire_email: L('Son e-mail', 'Their e-mail', 'بريده الإلكتروني'),
-  groupe_kva: L('Sa puissance, en kVA', 'Its power, in kVA', 'قدرته بالكيلوفولت أمبير (kVA)'),
-  groupe_litres_mois: L('Litres de gasoil par mois', 'Litres of diesel per month', 'لترات الغازوال في الشهر'),
-  groupe_depense_mad_mois: L('Dépense en gasoil par mois (MAD)', 'Diesel spend per month (MAD)', 'مصروف الغازوال في الشهر (درهم)'),
+  groupe_kva: L('Sa puissance', 'Its power', 'قدرته'),
+  groupe_litres_mois: L('Gasoil par mois', 'Diesel per month', 'الغازوال في الشهر'),
+  groupe_depense_mad_mois: L('Dépense en gasoil par mois', 'Diesel spend per month', 'مصروف الغازوال في الشهر'),
   pointe: L('Pointe', 'Peak', 'الذروة'),
   pleines: L('Pleines', 'Standard', 'العادية'),
   creuses: L('Creuses', 'Off-peak', 'الدنيا'),
@@ -357,7 +331,7 @@ export const PHOTO_CARTES_PRO: Record<string, { titre: L3; sous: L3 }> = {
     sous: L("jusqu'à douze mois ; une seule suffit", 'up to twelve months; one is enough', 'حتى اثني عشر شهراً؛ واحدة تكفي'),
   },
   photo_poste: {
-    titre: L('Le compteur ou le poste de livraison', 'The meter or delivery substation', 'العداد أو محطة التسليم'),
+    titre: L('Le compteur', 'The meter', 'العداد'),
     sous: L('une photo nette suffit', 'one clear photo is enough', 'صورة واضحة تكفي'),
   },
 };
@@ -379,17 +353,18 @@ export const JOURS: Record<number, L3> = {
   5: L('Ven', 'Fri', 'جم'), 6: L('Sam', 'Sat', 'سب'), 7: L('Dim', 'Sun', 'أح'),
 };
 
-/** Libellé court de chaque écran pro dans le récapitulatif. */
+/**
+ * Libellé court au récapitulatif : d'un écran, ou d'une LIGNE d'un écran qui pose plusieurs
+ * questions (`data-recap-ligne` dans ParcoursPro.astro).
+ */
 export const RECAP_PRO: Record<string, L3> = {
-  releve: L('kWh par mois', 'kWh per month', 'ك.و.س في الشهر'),
-  releve_mt: L('Registres MT', 'MV registers', 'سجلات الضغط المتوسط'),
   facture_pro: L('Dernière facture', 'Latest bill', 'آخر فاتورة'),
-  conso_un_mois: L('kWh d’un mois', 'kWh for one month', 'ك.و.س لشهر واحد'),
-  tension: L('Tension', 'Voltage', 'الضغط'),
+  releve: L('Consommation', 'Consumption', 'الاستهلاك'),
   contrat: L('Contrat', 'Contract', 'العقد'),
   option_bt: L('Option tarifaire', 'Tariff option', 'الخيار التعريفي'),
-  phase: L('Phases', 'Phases', 'الأطوار'),
+  tension: L('Tension', 'Voltage', 'الضغط'),
   kva: L('Puissance souscrite', 'Subscribed power', 'القدرة المشترك بها'),
+  phase: L('Phases', 'Phases', 'الأطوار'),
   categorie: L('Activité', 'Activity', 'النشاط'),
   secteur: L('Production', 'Production', 'الإنتاج'),
   export_ue: L('Export vers l’UE', 'EU exports', 'التصدير إلى الاتحاد الأوروبي'),
@@ -404,16 +379,17 @@ export const RECAP_PRO: Record<string, L3> = {
   pente: L('Pente', 'Slope', 'الميل'),
   orientation: L('Orientation', 'Orientation', 'الاتجاه'),
   position: L('Position', 'Location', 'الموقع'),
-  photos_pro: L('Photos', 'Photos', 'الصور'),
   societe: L('Société', 'Company', 'الشركة'),
-  identifiants: L('ICE, RC, IF', 'ICE, RC, IF', 'ICE، RC، IF'),
+  fonction: L('Votre fonction', 'Your role', 'وظيفتكم'),
   tva: L('TVA récupérable', 'VAT recoverable', 'الضريبة المسترجعة'),
+  visite: L('Pour la visite', 'For the visit', 'للزيارة'),
+  identifiants: L('ICE, RC, IF', 'ICE, RC, IF', 'ICE، RC، IF'),
   contact2: L('Autre contact', 'Other contact', 'شخص آخر'),
-  contact2_coord: L('Ses coordonnées', 'Their details', 'معلومات التواصل معه'),
   groupe: L('Groupe électrogène', 'Generator', 'المولد'),
-  groupe_detail: L('Le groupe', 'The generator', 'المولد'),
   pv_existant: L('Panneaux existants', 'Existing panels', 'الألواح الحالية'),
   cos_phi: L('Cos φ', 'Cos φ', 'cos φ'),
+  releve_mt: L('Registres MT', 'MV registers', 'سجلات الضغط المتوسط'),
+  photo_poste: L('Photo du compteur', 'Meter photo', 'صورة العداد'),
 };
 
 /** Libellé court des questions propres à la catégorie (récapitulatif). */
@@ -437,7 +413,7 @@ export const RECAP_CATEGORIE: Record<string, L3> = {
   heures_garde: L('Heures de garde', 'Night-shift hours', 'ساعات الحراسة'),
   internat: L('Internat', 'Boarding', 'الداخلية'),
   fermeture_estivale: L("Fermeture l'été", 'Summer closure', 'إغلاق الصيف'),
-  fermeture_du: L('Fermeture du', 'Closed from', 'الإغلاق من'),
+  fermeture_du: L("Fermeture d'été", 'Summer closure dates', 'تواريخ إغلاق الصيف'),
   fermeture_au: L('Fermeture au', 'Closed until', 'الإغلاق إلى'),
   surface_m2: L('Surface', 'Area', 'المساحة'),
   chauffe: L("Chauffe de l'eau", 'Water heating', 'تسخين الماء'),
@@ -457,12 +433,13 @@ export const UNITE_CATEGORIE: Record<string, L3> = {
   temperature_consigne: UNITES.c, volume_m3: UNITES.m3,
 };
 
-/** Titre de l'écran « fermeture d'été » d'une école (deux dates sur le même écran). */
+/** Titre d'une fermeture d'été d'école (deux dates, une question). */
 export const FERMETURE_ETE = L("Votre fermeture d'été va du … au … ?", 'Your summer closure runs from … to …?', 'إغلاق الصيف لديكم من … إلى …؟');
 
-/** Libellé court d'un écran pro dans le récapitulatif (questions de catégorie comprises). */
+/** Libellé court d'un écran ou d'une ligne pro dans le récapitulatif (questions de catégorie comprises). */
 export function recapPro(id: string): L3 | undefined {
   if (RECAP_PRO[id]) return RECAP_PRO[id];
+  if (RECAP_CATEGORIE[id]) return RECAP_CATEGORIE[id];
   const c = lireIdCategorie(id);
   return c ? RECAP_CATEGORIE[c.cle] : undefined;
 }

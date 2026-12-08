@@ -355,13 +355,13 @@ function boot(init: QInit) {
         morceaux.push(unite ? `${inp.value} ${unite}` : inp.value);
       });
       el.querySelectorAll(morceaux.length > 0 ? '.q-seg [aria-pressed="true"]' : '.q-seg[data-recap] [aria-pressed="true"]').forEach((t) => morceaux.push(texteVisible(t)));
-      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
-      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie.
-      for (const p of ecrans[k]?.parts ?? []) if (isPhotoSection(p.section) && repondu[p.section] === true) morceaux.push(COQUE.photoChoisie[currentLang]);
+      // Une photo compte seulement quand le serveur l'a GARDÉE (`repondu`), pas quand elle est choisie —
+      // et une seule fois : sur le premier écran visible qui l'offre (pro : montant puis kVA).
+      for (const p of ecrans[k]?.parts ?? []) if (photoIci(k, p.section)) morceaux.push(COQUE.photoChoisie[currentLang]);
     }
     // T1B-12 — le nombre s'accorde : plusieurs photos gardées sur l'écran → « 2 photos ajoutées ».
     const photos = (ecrans[k]?.parts ?? [])
-      .filter((p) => isPhotoSection(p.section) && repondu[p.section] === true)
+      .filter((p) => photoIci(k, p.section))
       .reduce((t, p) => t + Math.max(1, photosGardees[p.section] ?? 0), 0);
     if (photos > 1) {
       const une = COQUE.photoChoisie[currentLang];
@@ -369,6 +369,12 @@ function boot(init: QInit) {
       return [...new Set(morceaux.map((m) => (m === une ? accord : m)).filter(Boolean))].join(' · ');
     }
     return [...new Set(morceaux.filter(Boolean))].join(' · ');
+  }
+  /** Photo gardée par le serveur, résumée sur l'écran `k` seulement s'il est le premier visible à l'offrir. */
+  function photoIci(k: number, section: QuestionnaireSectionId): boolean {
+    if (!isPhotoSection(section) || repondu[section] !== true) return false;
+    const c = coches();
+    return ecrans.findIndex((e) => e.genre === 'question' && ecranVisible(e, c) && e.parts.some((p) => p.section === section)) === k;
   }
   function renderRecap() {
     const box = $('q-recap');
@@ -542,13 +548,13 @@ function boot(init: QInit) {
     });
   }
 
-  (['photo_facture', 'photo_compteur', 'photo_tableau', 'photo_pompe', 'photo_forage', 'photo_factures', 'photo_poste'] as const).forEach((section) => {
-    const input = $(`q-${section}-input`) as HTMLInputElement | null;
-    const preview = $(`q-${section}-preview`) as HTMLImageElement | null;
-    const errEl = $(`q-${section}-err`);
-    const list = $(`q-${section}-list`);
-    input?.addEventListener('change', async () => {
-      errEl?.classList.add('hidden');
+  // Une section photo peut être offerte sur deux écrans (pro : la facture sous le montant et sous
+  // les kVA) : une seule file par section, la liste et l'aperçu redits sur chaque écran.
+  document.querySelectorAll<HTMLInputElement>('input[data-photo-input]').forEach((input) => {
+    const section = input.dataset.photoInput as QuestionnaireSectionId;
+    const tous = (attr: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-photo-${attr}="${section}"]`));
+    input.addEventListener('change', async () => {
+      tous('err').forEach((el) => el.classList.add('hidden'));
       // CQSTW4 — plusieurs fichiers (photos ou PDF) ; un POST par fichier à « Continuer ».
       for (const file of Array.from(input.files ?? [])) {
         const estPdf = file.type === 'application/pdf';
@@ -561,6 +567,7 @@ function boot(init: QInit) {
             })
           : await resizeImage(file);
         if (!isValidPhotoDataUrl(url)) {
+          const errEl = input.closest('[data-ecran]')?.querySelector<HTMLElement>(`[data-photo-err="${section}"]`);
           if (errEl) {
             errEl.textContent = messageErreurQuestionnaire('photo', currentLang);
             errEl.classList.remove('hidden');
@@ -570,10 +577,12 @@ function boot(init: QInit) {
         (photoDataUrls[section] ??= []).push(url);
         touched.add(section);
         document.querySelectorAll(`[data-photo="${section}"]`).forEach((c) => c.setAttribute('data-ok', 'oui'));
-        if (list) list.append(Object.assign(document.createElement('li'), { textContent: file.name }));
-        if (preview && !estPdf) {
-          preview.src = url;
-          preview.classList.remove('hidden');
+        tous('list').forEach((list) => list.append(Object.assign(document.createElement('li'), { textContent: file.name })));
+        if (!estPdf) {
+          tous('preview').forEach((preview) => {
+            (preview as HTMLImageElement).src = url;
+            preview.classList.remove('hidden');
+          });
         }
       }
       input.value = '';
@@ -630,14 +639,14 @@ function boot(init: QInit) {
       case 'reseau': {
         const p = lirePro(init.prefill);
         return {
-          tension_raccordement: p.carte('tension_raccordement'),
+          tension_raccordement: p.tension(),
           contrat_electricite: p.carte('contrat_electricite'),
           option_tarifaire_bt: p.carte('option_tarifaire_bt'),
           raccordement: p.carte('raccordement'),
           compteur_puissance_kva: p.nombre('q-kva'),
           conso_mensuelle_kwh: p.nombre('q-conso-kwh-reseau'),
           releve_conso: p.releve(),
-          facture_hiver: p.nombre('q-facture-reseau'),
+          facture_hiver: montantMensuel('q-facture-reseau'), // une facture de 2 mois part ramenée au mois
           cos_phi: p.nombre('q-cos-phi'),
         };
       }
@@ -808,9 +817,9 @@ function boot(init: QInit) {
       if (repondu[s] === true) continue;
       photoDataUrls[s] = [];
       touched.delete(s);
-      document.querySelector(`[data-photo="${s}"]`)?.removeAttribute('data-ok');
-      $(`q-${s}-list`)?.replaceChildren();
-      $(`q-${s}-preview`)?.classList.add('hidden');
+      document.querySelectorAll(`[data-photo="${s}"]`).forEach((c) => c.removeAttribute('data-ok'));
+      document.querySelectorAll(`[data-photo-list="${s}"]`).forEach((l) => l.replaceChildren());
+      document.querySelectorAll(`[data-photo-preview="${s}"]`).forEach((p) => p.classList.add('hidden'));
     }
     advance();
   });
