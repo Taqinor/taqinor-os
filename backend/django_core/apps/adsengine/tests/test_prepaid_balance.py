@@ -456,3 +456,24 @@ class CheckPrepaidBalanceTests(TestCase):
         old.refresh_from_db()
         self.assertTrue(old.resolved)
         self.assertEqual(self._open().count(), 0)
+
+    def test_old_alarm_closes_even_without_current_spend(self):
+        # Aucune dépense sur 7 j : seule une alarme posée sur de l'argent
+        # restant survit à ce cas — pas celle posée sur le montant dû.
+        old = self._old_alarm()
+        self._check(_prepay('120.00'))
+        old.refresh_from_db()
+        self.assertTrue(old.resolved)
+        self.assertEqual(self._open().get().severity, SEVERITY_INFO)
+
+    def test_old_alarm_is_rewritten_when_funds_are_really_low(self):
+        # Prépayé, plafond presque atteint : l'alarme continue, mais sur le
+        # bon chiffre et avec le bon message.
+        self._spend_100_per_day()
+        old = self._old_alarm()
+        alarm = self._check(_prepay('120.00'))
+        self.assertEqual(alarm.pk, old.pk)
+        self.assertFalse(alarm.resolved)
+        self.assertEqual(alarm.detail['funds_left'], 120.0)
+        self.assertNotIn('balance', alarm.detail)
+        self.assertNotIn('olde', alarm.message)

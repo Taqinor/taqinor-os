@@ -383,13 +383,15 @@ def check_prepaid_balance(company, conn, client):
 
     if det.insufficient_data:
         if existing is not None and existing.severity != SEVERITY_INFO:
-            if funds_left is not None:
-                # Chiffre connu mais plus de dépense courante (souvent : la
-                # diffusion s'est arrêtée faute de fonds) — l'alarme reste.
+            if (funds_left is not None
+                    and (existing.detail or {}).get('funds_left') is not None):
+                # Alarme posée sur de l'argent restant, chiffre toujours connu,
+                # mais plus de dépense courante (souvent : la diffusion s'est
+                # arrêtée faute de fonds) — l'alarme reste.
                 return existing
-            # Plus aucun chiffre d'argent restant : l'alarme ouverte ne repose
-            # plus sur rien — on la résout (chemin normal), puis on pose la
-            # note INFO de dégradation.
+            # Plus aucun chiffre d'argent restant, ou alarme d'avant le
+            # correctif (posée sur le montant dû) : elle ne repose sur rien —
+            # on la résout (chemin normal), puis on pose la note INFO.
             existing.resolved = True
             existing.detail = detail
             existing.save(update_fields=['resolved', 'detail', 'updated_at'])
