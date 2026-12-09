@@ -786,7 +786,6 @@ function boot(init: QInit) {
           contact_secondaire_telephone: p.texte('q-cs-tel'),
           contact_secondaire_email: p.texte('q-cs-email'),
           contact_secondaire_fonction: p.texte('q-cs-fonction'),
-          tva_recuperable: p.carte('tva_recuperable'),
         };
       }
       case 'toiture':

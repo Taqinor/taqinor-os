@@ -195,7 +195,7 @@ describe('parcours pro — écrans (tour 1 : 13 au lieu de 33 ; raccourci du 08/
   });
 
   it('société, fonction et TVA sur un écran ; ICE, second contact, groupe, panneaux, cos φ, registres et photo du compteur sur le dernier, facultatif', () => {
-    expect(ecrans.find((e) => e.id === 'societe')?.parts).toEqual([{ section: 'societe', champs: ['societe', 'fonction_contact', 'tva_recuperable'] }]);
+    expect(ecrans.find((e) => e.id === 'societe')?.parts).toEqual([{ section: 'societe', champs: ['societe', 'fonction_contact'] }]);
     const visite = ecrans.find((e) => e.id === 'visite')!;
     expect(visite.facultatif).toBe('visite');
     const cols = visite.parts.flatMap((p) => p.champs ?? []);

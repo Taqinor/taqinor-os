@@ -48,6 +48,9 @@ const CARBURANT: Condition = { quand: { [ALIM]: ['', 'butane', 'diesel'] }, avec
 
 /** Blocs DANS un écran (attribut `data-si` de la page, une colonne par bloc ; deux conditions = deux blocs emboîtés). */
 export const BLOC_BUTANE: Quand = { [ALIM]: ['', 'butane'] };
+/** Fondateur 09/12/2026 — le prix du litre et la dépense par mois ne se demandent qu'au GASOIL : la bouteille de
+ *  butane a un prix réglementé, le même partout (le serveur le pose), ses bouteilles par jour suffisent. */
+export const BLOC_GASOIL: Quand = { [ALIM]: ['', 'diesel'] };
 /** La plaque n'a de sens que pour « je garde ma pompe » (jamais neuve ni « je ne sais pas »). */
 export const BLOC_PLAQUE: Quand = { [MODE]: ['existante'] };
 /** T1B-4 — tension et phases n'existent que sur la plaque d'une pompe ÉLECTRIQUE (jamais un moteur diesel). */
@@ -97,7 +100,8 @@ export const ECRANS_AGRICOLES: readonly DefEcranAgricole[] = [
   def('agri_heures', ['pompage_heures_jour', 'pompe_actuelle_debit_m3h']),
   // T1B-6 — UN seul écran de coût du carburant : le butane y ajoute ses bouteilles par jour.
   def('agri_carburant', ['butane_bouteilles_jour', 'carburant_prix_unitaire_mad', 'depense_carburant_mad_mois'], {
-    condition: CARBURANT, blocs: { butane_bouteilles_jour: BLOC_BUTANE },
+    condition: CARBURANT,
+    blocs: { butane_bouteilles_jour: BLOC_BUTANE, carburant_prix_unitaire_mad: BLOC_GASOIL, depense_carburant_mad_mois: BLOC_GASOIL },
   }),
   def('agri_electricite', ['depense_electricite_pompe_mad_mois']),
   // Son projet : pompe neuve ou gardée — et dessous, pour une pompe gardée, sa plaque.

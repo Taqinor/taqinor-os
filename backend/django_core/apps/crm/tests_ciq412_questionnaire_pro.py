@@ -118,7 +118,11 @@ class QuestionnairePro(TestCase):
         societe = dict(societe='Hôtel SARL', ice='001234567000089',
                        tva_recuperable='oui')
         self.assertFalse(quest.manquantes(self._pro(**societe))['societe'])
+        # Fondateur 09/12/2026 — la TVA n'est plus demandée : sans elle, la
+        # section n'est pas manquante ; sans raison sociale, si.
         lead = self._pro(**dict(societe, tva_recuperable=None))
+        self.assertFalse(quest.manquantes(lead)['societe'])
+        lead = self._pro(**dict(societe, societe=''))
         self.assertTrue(quest.manquantes(lead)['societe'])
         # L5 questionnaire (08/12/2026) — l'ICE est facultatif sur la page.
         lead = self._pro(**dict(societe, ice=''))
@@ -243,13 +247,30 @@ class QuestionnairePro(TestCase):
             lead = self._pro(**dict(complet, **{vide: None}))
             self.assertFalse(quest.manquantes(lead)['reseau'], vide)
 
+    def test_tva_recuperable_posee_oui_sans_la_demander(self):
+        # Fondateur 09/12/2026 — une réponse du client pose « oui » sur une
+        # fiche où rien n'est dit ; une valeur déjà saisie n'est pas touchée.
+        lead = self._pro()
+        lien = QuestionnaireLien.objects.create(
+            company=self.company, lead=lead, questions={'societe': True})
+        res = self.client.post(
+            PUBLIC.format(lien.token),
+            data=json.dumps({'section': 'societe',
+                             'reponses': {'societe': 'Hôtel SARL'}}),
+            content_type='application/json')
+        self.assertEqual(res.status_code, 200, res.content)
+        lead.refresh_from_db()
+        self.assertEqual(lead.tva_recuperable, 'oui')
+        deja = self._pro(tva_recuperable='non')
+        self.assertEqual(quest._tva_recuperable_par_defaut(
+            deja, {'societe': 'X'}), {'societe': 'X'})
+
     def test_societe_ne_pose_avant_le_devis_que_nom_ice_tva(self):
         # CQST7 (D-CIQ-11) — RC, IF, siège, fonction et contact secondaire se
         # donnent à l'acceptation ; déjà connus, ils reviennent pré-remplis.
         lead = self._pro()
         champs = quest.champs_a_poser(lead, ['societe'])['societe']
-        self.assertEqual(sorted(champs),
-                         ['ice', 'societe', 'tva_recuperable'])
+        self.assertEqual(sorted(champs), ['ice', 'societe'])
         connu = self._pro(rc='12345')
         self.assertIn('rc', quest.champs_a_poser(connu, ['societe'])['societe'])
 

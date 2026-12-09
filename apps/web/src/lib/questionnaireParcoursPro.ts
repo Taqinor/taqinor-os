@@ -179,7 +179,7 @@ export const ECRANS_PRO: readonly DefEcranPro[] = [
       { section: 'contact', champs: ['ville', 'adresse'] },
     ],
   },
-  { id: 'societe', parts: [{ section: 'societe', champs: ['societe', 'fonction_contact', 'tva_recuperable'] }] },
+  { id: 'societe', parts: [{ section: 'societe', champs: ['societe', 'fonction_contact'] }] },
   {
     id: 'visite',
     facultatif: 'visite',

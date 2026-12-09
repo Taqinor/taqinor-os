@@ -365,17 +365,11 @@ const OPTIONS_CATEGORIES = CATEGORIES.map((cat) => ({ valeur: cat, l: CATEGORIE_
         prefillStr={prefillStr} demande={demande} texte={TEXTES_PRO.position.pourquoi} libelleCarte={GPS_SITE} />
     )}
 
-    {/* ── 11. Société, fonction et TVA sur un écran ── */}
+    {/* ── 11. Société et fonction sur un écran (la TVA ne se demande plus : fondateur 09/12/2026) ── */}
     {e.id === 'societe' && (
       <>
         {sert(e, 'societe', 'societe') && <div data-recap-ligne="societe"><ProChamp id="q-societe" libelle={CHAMPS_PRO.societe} valeur={prefillStr('societe')} autocomplete="organization" /></div>}
         {sert(e, 'societe', 'fonction_contact') && <div data-recap-ligne="fonction"><ProChamp id="q-fonction" libelle={CHAMPS_PRO.fonction_contact} valeur={prefillStr('fonction_contact')} autocomplete="organization-title" /></div>}
-        {sert(e, 'societe', 'tva_recuperable') && (
-          <div class="q-pro-q" data-recap-ligne="tva">
-            <p class="q-lab" id={lab(h, 'tva')} data-i18n data-en={QUESTIONS_PRO.tva.titre.en} data-ar={QUESTIONS_PRO.tva.titre.ar}>{QUESTIONS_PRO.tva.titre.fr}</p>
-            <Cartes champ="tva_recuperable" section="societe" options={OPTIONS_PRO.tva} choisies={parmi('tva_recuperable', OPTIONS_PRO.tva)} titreId={lab(h, 'tva')} />
-          </div>
-        )}
       </>
     )}
 

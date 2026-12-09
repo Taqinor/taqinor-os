@@ -349,7 +349,7 @@
       "reseau (pro)": "CQST1 (27/10/2026, remplace la règle du 26/10) — tension inconnue (vide, « ne sait pas » ou défaut visible du site), puissance souscrite nulle, OU un groupe requis du devis automatique porté par cette section manque (devis_auto.champs_manquants_detail : consommation — une facture en MAD ne compte qu'avec un contrat BT déclaré —, contrat d'électricité sauf site MT, phase). « ne_sait_pas » (contrat) et « inconnu » (phase) comptent comme VIDES, comme pour le devis.",
       "site (pro)": "Fondateur 26/10/2026 — surface_toiture_m2 nulle, type_surface vide, OU type_toiture vide quand la surface est une toiture (une ombrière ou un terrain n’a pas de couverture).",
       "activite (pro)": "Fondateur 26/10/2026 — catégorie (commerce) ou secteur (industrie) vide, jours d’ouverture vides, heure de début ou de fin nulle, regime_equipes vide (lead INDUSTRIEL seulement depuis le 08/12/2026 : la page ne pose les équipes qu'à une usine, un commerce donne ses heures), OU fermeture_mois nul (une liste VIDE = « nous ne fermons jamais », une réponse).",
-      "societe (pro)": "Fondateur 26/10/2026 — societe OU tva_recuperable vide (08/12/2026 : l'ICE, proposé dans l'écran facultatif de la page et demandé à la signature, ne rend plus la section manquante). CQST7 (D-CIQ-11) — avant l'acceptation, la page ne POSE que societe, ice et tva_recuperable : rc, if_fiscal, adresse_siege, fonction_contact et le contact secondaire ne sont servis (champs) que s'ils sont déjà connus."
+      "societe (pro)": "Fondateur 09/12/2026 — societe vide seulement : la TVA récupérable n'est plus demandée au client (une réponse du client à une section pro la pose « oui » sur une fiche où rien n'est dit) ; 08/12/2026 : l'ICE, proposé dans l'écran facultatif de la page et demandé à la signature, ne rend plus la section manquante. CQST7 (D-CIQ-11) — avant l'acceptation, la page ne POSE que societe et ice : rc, if_fiscal, adresse_siege, fonction_contact et le contact secondaire ne sont servis (champs) que s'ils sont déjà connus."
     }
   },
   "segment_agricole": "AGR411 — filtre de SEGMENT (`crm.questionnaire.sections_du_lead`). Lead AGRICOLE : sections pompage, photo_pompe, photo_forage, gps, contact, photo_compteur ; l'envoi sans corps ne coche que pompage, photo_pompe, photo_forage, gps et contact MANQUANTS ; occupation, equipements, energie, toiture, photo_facture et photo_tableau sont REFUSÉES en 400 avec un message qui nomme la section. Les colonnes orales (autorisation de prélèvement, aide FDA reçue, décideur) ne sont jamais posées par écrit. Lead NON agricole : périmètre historique, identique à l'octet (les sections de pompage y restent inconnues).",
@@ -416,8 +416,7 @@
         "contact_secondaire_nom",
         "contact_secondaire_telephone",
         "contact_secondaire_email",
-        "contact_secondaire_fonction",
-        "tva_recuperable"
+        "contact_secondaire_fonction"
       ],
       "photo_factures": [],
       "photo_poste": [],
@@ -468,7 +467,6 @@
       "contact_secondaire_telephone": null,
       "contact_secondaire_email": null,
       "contact_secondaire_fonction": null,
-      "tva_recuperable": null,
       "gps_lat": null,
       "gps_lng": null
     },
