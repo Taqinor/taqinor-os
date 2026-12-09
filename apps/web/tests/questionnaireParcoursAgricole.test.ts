@@ -11,7 +11,7 @@ import { buildQuestionnairePostBody } from '../src/lib/questionnaire';
 import { CHAMPS_POMPAGE_CQST } from '../src/lib/questionnaireChamps';
 import { type EcranParcours, champsEnvoyes, compteEtape, ecranVisible, indexReprise, restreindre } from '../src/lib/questionnaireParcours';
 import {
-  BLOC_BUTANE, BLOC_ELECTRIQUE, BLOC_PLAQUE, BLOC_POINT_EAU, CV_EN_KW, ECRANS_AGRICOLES, attrSi, blocAgricole, champsPosesAgricoles,
+  BLOC_BUTANE, BLOC_ELECTRIQUE, BLOC_GASOIL, BLOC_PLAQUE, BLOC_POINT_EAU, CV_EN_KW, ECRANS_AGRICOLES, attrSi, blocAgricole, champsPosesAgricoles,
   ecranAgricoleRegroupe, ecransAgricoles, estParcoursAgricole, etatAgricole, photosAgricoles, puissanceEnKw,
 } from '../src/lib/questionnaireParcoursAgricole';
 import {
@@ -256,6 +256,8 @@ describe('parcours agricole — écrans selon l’alimentation actuelle et le mo
     expect(attrSi(BLOC_BUTANE)).toBe('pompe_alim_actuelle:,butane');
     expect(astro).toContain('data-si={attrSi(BLOC_BUTANE)}');
     expect(astro).toContain('<CarteNeSaisPas pour="q-carburant-prix" />');
+    expect(astro).toContain('<CarteNeSaisPas pour="q-butane-bouteilles" />');
+    expect(attrSi(BLOC_GASOIL)).toBe('pompe_alim_actuelle:,diesel');
     expect(astro).toContain('data-nsp-tout');
     expect(astro).not.toContain("e.id === 'agri_butane'");
   });
@@ -384,9 +386,9 @@ describe('parcours agricole — corps POST de chaque écran', () => {
     expect(reponsesEcran('agri_mois', 'diesel', 'neuve')).toEqual({ mois_irrigation: [4, 5, 6], jours_irrigation_semaine: 5 });
   });
   it('dépenses : celles de l’alimentation déclarée, jamais les autres', () => {
-    expect(reponsesEcran('agri_carburant', 'butane', '')).toEqual({
-      pompe_alim_actuelle: 'butane', butane_bouteilles_jour: 2, carburant_prix_unitaire_mad: 12, depense_carburant_mad_mois: 1500,
-    });
+    // Butane (fondateur 09/12/2026) : les bouteilles par jour seulement — le prix de la bouteille est réglementé.
+    expect(reponsesEcran('agri_carburant', 'butane', '')).toEqual({ pompe_alim_actuelle: 'butane', butane_bouteilles_jour: 2 });
+    expect(posees('agri_carburant', 'butane', '')).not.toContain('carburant_prix_unitaire_mad');
     // Gasoil : le champ « bouteilles » est replié par la page ; même rempli, il ne part jamais.
     expect(posees('agri_carburant', 'diesel', '')).not.toContain('butane_bouteilles_jour');
     expect(reponsesEcran('agri_carburant', 'diesel', '')).toEqual({ pompe_alim_actuelle: 'diesel', carburant_prix_unitaire_mad: 12, depense_carburant_mad_mois: 1500 });

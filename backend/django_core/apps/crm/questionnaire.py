@@ -127,7 +127,9 @@ CHAMPS_PAR_SECTION = {
     'societe': ('societe', 'ice', 'rc', 'if_fiscal', 'adresse_siege',
                 'fonction_contact', 'contact_secondaire_nom',
                 'contact_secondaire_telephone', 'contact_secondaire_email',
-                'contact_secondaire_fonction', 'tva_recuperable'),
+                # Fondateur 09/12/2026 — `tva_recuperable` n'est plus une
+                # colonne du questionnaire (posée par le serveur).
+                'contact_secondaire_fonction'),
     'photo_factures': (),
     'photo_poste': (),
 }
@@ -381,6 +383,63 @@ def _sans_pompe_actuelle(lead, reponses=None) -> bool:
     return str(alim or '').strip().lower() == 'aucune'
 
 
+#: Fondateur 09/12/2026 — « le prix d'une bouteille de butane est fixe dans
+#: tout le Maroc » : la page ne le demande plus. Le serveur pose le repère de
+#: détail du profil société (``reperes_energie_agricole.butane_12kg_detail``)
+#: quand il est renseigné, sinon ce prix réglementé de la bouteille de 12 kg.
+PRIX_BUTANE_12KG_REGLEMENTE_MAD = 50
+
+
+def _prix_butane_reglemente(lead, champs):
+    """Pompe au butane dont le client n'a pas donné le prix : le prix
+    réglementé de la bouteille est posé (jamais par-dessus un prix déjà
+    saisi pour du butane). Un prix resté d'une ancienne pompe au gasoil est
+    remplacé : il ne vaut pas pour une bouteille."""
+    from decimal import Decimal, InvalidOperation
+
+    alim = champs.get('pompe_alim_actuelle',
+                      getattr(lead, 'pompe_alim_actuelle', None))
+    if str(alim or '').strip().lower() != 'butane':
+        return champs
+    if champs.get('carburant_prix_unitaire_mad') is not None:
+        return champs
+    deja = getattr(lead, 'carburant_prix_unitaire_mad', None)
+    if deja is not None and getattr(
+            lead, 'pompe_alim_actuelle', None) == 'butane':
+        return champs
+    bouteilles = champs.get('butane_bouteilles_jour',
+                            getattr(lead, 'butane_bouteilles_jour', None))
+    if bouteilles in (None, ''):
+        return champs
+    prix = PRIX_BUTANE_12KG_REGLEMENTE_MAD
+    try:
+        from apps.parametres.selectors import reperes_energie_agricole_affiches
+        for repere in reperes_energie_agricole_affiches(lead.company):
+            if repere.get('cle') == 'butane_12kg_detail':
+                prix = repere['valeur']
+    except Exception:  # noqa: BLE001 — un repère illisible ne bloque rien
+        logger.exception('repère butane illisible (lead %s)', lead.pk)
+    try:
+        prix = Decimal(str(prix))
+    except (InvalidOperation, TypeError, ValueError):
+        prix = Decimal(PRIX_BUTANE_12KG_REGLEMENTE_MAD)
+    if prix <= 0:
+        prix = Decimal(PRIX_BUTANE_12KG_REGLEMENTE_MAD)
+    champs['carburant_prix_unitaire_mad'] = prix
+    return champs
+
+
+def _tva_recuperable_par_defaut(lead, champs):
+    """Fondateur 09/12/2026 — la page ne demande plus si la société récupère
+    la TVA : sur une fiche où rien n'est dit, une réponse du client pose
+    « oui » (le devis se chiffre hors taxes). Une valeur déjà saisie par
+    l'équipe ou par le client n'est jamais touchée."""
+    if (champs and _vide(lead.tva_recuperable)
+            and 'tva_recuperable' not in champs):
+        champs['tva_recuperable'] = 'oui'
+    return champs
+
+
 def _remise_a_zero_sans_pompe(lead, champs):
     """CQST9 — appliqué APRÈS la garde d'écrasement (QJR597) : l'alimentation
     retenue est celle qui survit (sinon celle du lead). « aucune » ⇒ rien de
@@ -554,8 +613,10 @@ def _manquantes_pro(lead, libelles) -> dict:
         # L5 questionnaire (08/12/2026) — l'ICE est proposé dans l'écran
         # facultatif (demandé à la signature, D-CIQ) : son absence ne rend
         # plus la section manquante.
-        'societe': (_vide(lead.societe)
-                    or _vide(lead.tva_recuperable)),
+        # Fondateur 09/12/2026 — la TVA ne se demande plus (une société
+        # la récupère : posée « oui » à l'enregistrement, voir
+        # ``_tva_recuperable_par_defaut``).
+        'societe': _vide(lead.societe),
         'contact': (_vide(lead.email) or _encore_a_obtenir(lead, 'adresse')
                     or _vide(lead.ville)),
     }
@@ -625,8 +686,9 @@ def champs_a_poser(lead, sections) -> dict:
 
 #: CQST7 (D-CIQ-11) — l'identité complète de l'entreprise se donne À
 #: L'ACCEPTATION (signataire, siège…) : avant le devis, le questionnaire ne
-#: demande que la raison sociale, l'ICE (jamais bloquant) et la TVA
-#: récupérable (HT ou TTC). Une valeur déjà connue revient pré-remplie.
+#: demande que la raison sociale et l'ICE (jamais bloquant). Fondateur
+#: 09/12/2026 — la TVA récupérable n'est plus demandée au client. Une
+#: valeur déjà connue revient pré-remplie.
 _SOCIETE_A_L_ACCEPTATION = frozenset({
     'rc', 'if_fiscal', 'adresse_siege', 'fonction_contact',
     'contact_secondaire_nom', 'contact_secondaire_telephone',
@@ -1078,6 +1140,9 @@ def appliquer_section(lien, section, reponses=None, photo=None,
                 lead, section, champs, prefill_vu, ignorees)
         if section == 'pompage':
             champs = _depense_electrique_seulement(lead, _remise_a_zero_sans_pompe(lead, champs))
+            champs = _prix_butane_reglemente(lead, champs)
+        if section in _SECTIONS_PRO_COLONNES:
+            champs = _tva_recuperable_par_defaut(lead, champs)
         if champs:
             # Instantané AVANT écriture : le chatter compare l'ancien au
             # nouveau via le mécanisme existant (activity.log_changes).
