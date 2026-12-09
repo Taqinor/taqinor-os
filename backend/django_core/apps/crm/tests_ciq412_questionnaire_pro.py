@@ -72,7 +72,8 @@ class QuestionnairePro(TestCase):
                          surface_toiture_m2=Decimal('650'),
                          type_surface='toiture',
                          type_toiture='terrasse_beton',
-                         societe='Hôtel Exemple SARL',
+                         # 09/12/2026 — société manquante = raison sociale
+                         # vide (la TVA ne se demande plus).
                          email='h@example.ma', ville='Marrakech',
                          adresse='Route X')
         res = self._mint(lead)
