@@ -2683,15 +2683,15 @@ class MetaConnectionHealthView(APIView):
         # l'argent RESTANT (``funds_left``), jamais l'ancienne clé ``balance``
         # du détail, qui portait le montant DÛ ; sans ce chiffre, pas de
         # runway non plus (celui d'une alarme d'avant le correctif est faux).
-        funds_left = bal_detail.get('funds_left')
         statuses.append({
             'key': 'prepaid_balance',
             # OK tant qu'aucune alerte de fonds bas n'est ouverte ; None-safe.
             'ok': bal_alert is None or bal_alert.severity == 'info',
             'detail': (bal_alert.message if bal_alert else ''),
             'days_runway': (bal_detail.get('days_runway')
-                            if funds_left is not None else None),
-            'balance': funds_left,
+                            if bal_detail.get('funds_left') is not None
+                            else None),
+            'balance': bal_detail.get('funds_left'),
             'currency': bal_detail.get('currency', ''),
         })
         # MRY0 (lot A) — tuile « Webhook leads temps réel ». Les appels Graph

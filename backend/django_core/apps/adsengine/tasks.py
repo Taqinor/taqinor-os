@@ -320,70 +320,21 @@ def check_prepaid_balance(company, conn, client):
             daily[snap.date] = daily.get(snap.date, 0.0) + float(snap.spend)
     avg_daily = median(daily.values()) if daily else 0.0
 
-    def _num(value):
-        try:
-            return round(float(value), 2) if value is not None else None
-        except (TypeError, ValueError):
-            return None
-
-    # Mode de paiement : lu, jamais deviné (``None`` = non communiqué).
-    is_prepay = info.get('is_prepay_account')
-    if is_prepay is True:
-        mode = anomaly.PAYMENT_PREPAY
-    elif is_prepay is False:
-        mode = anomaly.PAYMENT_POSTPAY
-    else:
-        is_prepay, mode = None, anomaly.PAYMENT_UNKNOWN
-    # L'argent restant n'est retenu que pour un compte prépayé, avec sa source.
-    source = str(info.get('funds_left_source') or '')
-    funds_left = _num(info.get('funds_left'))
-    if mode != anomaly.PAYMENT_PREPAY or not source or funds_left is None:
-        funds_left, source = None, ''
-    funding_display = (str(info.get('funding_display') or '')
-                       if mode == anomaly.PAYMENT_PREPAY else '')
-    currency = info.get('currency') or (conn.currency or '')
-
-    det = anomaly.detect_low_balance(
-        funds_left, avg_daily, currency=currency, payment_mode=mode,
-        source=source, funding_display=funding_display)
+    # Mode de paiement, argent restant (avec sa source) et ``detail`` de
+    # l'alerte : ``anomaly.evaluer_tresorerie`` (pur).
+    det, detail = anomaly.evaluer_tresorerie(
+        info, avg_daily, currency=conn.currency or '')
 
     entity_key = 'prepaid_balance'
     existing = (EngineAlert.objects
                 .filter(company=company, entity_key=entity_key, resolved=False)
                 .order_by('-created_at').first())
-    detail = dict(det.computed)
-    detail.update({
-        'kind': anomaly.KIND_LOW_BALANCE,
-        # Comment le compte est payé, et d'où vient le chiffre.
-        'payment_mode': mode,
-        'is_prepay_account': is_prepay,
-        'funds_left_source': source,
-        'funding_type': info.get('funding_type'),
-        'funding_type_name': str(info.get('funding_type_name') or ''),
-        'funding_display': funding_display,
-        # Montants lus chez Meta, pour mémoire (jamais pris pour un solde).
-        'amount_due': _num(info.get('amount_due')),
-        'spend_cap': _num(info.get('spend_cap')),
-        'amount_spent': _num(info.get('amount_spent')),
-        'currency': currency,
-    })
 
-    if det.fired:
-        if existing is None:
-            return EngineAlert.objects.create(
-                company=company, alert_type=EngineAlert.Type.ANOMALIE,
-                message=det.message_fr, severity=det.severity,
-                entity_key=entity_key, detail=detail)
-        existing.message = det.message_fr
-        existing.severity = det.severity
-        existing.detail = detail
-        existing.save(update_fields=['message', 'severity', 'detail',
-                                     'updated_at'])
-        return existing
-
-    if det.insufficient_data:
-        if existing is not None and existing.severity != SEVERITY_INFO:
-            if (funds_left is not None
+    if det.fired or det.insufficient_data:
+        # ``det.severity`` : warning/critical (alarme) ou info (dégradation).
+        if (det.insufficient_data and existing is not None
+                and existing.severity != SEVERITY_INFO):
+            if (detail.get('funds_left') is not None
                     and (existing.detail or {}).get('funds_left') is not None):
                 # Alarme posée sur de l'argent restant, chiffre toujours connu,
                 # mais plus de dépense courante (souvent : la diffusion s'est
@@ -396,16 +347,17 @@ def check_prepaid_balance(company, conn, client):
             existing.detail = detail
             existing.save(update_fields=['resolved', 'detail', 'updated_at'])
             existing = None
-        # Dégradation documentée : UNE alerte INFO, tenue à jour.
+        # Une seule alerte ouverte, tenue à jour (alarme ou note INFO).
         if existing is None:
             return EngineAlert.objects.create(
                 company=company, alert_type=EngineAlert.Type.ANOMALIE,
-                message=det.message_fr, severity=SEVERITY_INFO,
+                message=det.message_fr, severity=det.severity,
                 entity_key=entity_key, detail=detail)
-        if existing.message != det.message_fr or existing.detail != detail:
-            existing.message = det.message_fr
-            existing.detail = detail
-            existing.save(update_fields=['message', 'detail', 'updated_at'])
+        existing.message = det.message_fr
+        existing.severity = det.severity
+        existing.detail = detail
+        existing.save(update_fields=['message', 'severity', 'detail',
+                                     'updated_at'])
         return existing
 
     # Runway sain : résoudre une alerte ouverte le cas échéant.

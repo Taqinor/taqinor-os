@@ -736,6 +736,64 @@ def detect_low_balance(funds_left, avg_daily_spend, *,
                      KIND_LOW_BALANCE, '', computed)
 
 
+def evaluer_tresorerie(info, avg_daily_spend, *, currency='',
+                       min_days_runway=BALANCE_MIN_DAYS_RUNWAY):
+    """PUB97 — De la lecture ``MetaClient.get_account_balance`` au verdict.
+
+    Renvoie ``(Detection, detail)`` : le verdict de ``detect_low_balance`` et le
+    ``detail`` de l'alerte, qui garde COMMENT le compte est payé
+    (``payment_mode``, ``is_prepay_account``, type et libellé du moyen de
+    paiement) et D'OÙ vient le chiffre (``funds_left_source``), plus les
+    montants lus chez Meta pour mémoire (``amount_due`` = le montant DÛ, jamais
+    pris pour un solde). Fonction PURE.
+
+    Le mode de paiement est LU (``None`` = non communiqué ⇒ inconnu), jamais
+    deviné ; l'argent restant n'est retenu que pour un compte prépayé et avec
+    sa source — une lecture qui ne porte qu'un montant dû ne donne aucun
+    chiffre, donc aucune alarme."""
+    def _num(value):
+        try:
+            return round(float(value), 2) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    is_prepay = info.get('is_prepay_account')
+    if is_prepay is True:
+        mode = PAYMENT_PREPAY
+    elif is_prepay is False:
+        mode = PAYMENT_POSTPAY
+    else:
+        is_prepay, mode = None, PAYMENT_UNKNOWN
+    source = str(info.get('funds_left_source') or '')
+    funds_left = _num(info.get('funds_left'))
+    if mode != PAYMENT_PREPAY or not source or funds_left is None:
+        funds_left, source = None, ''
+    # Le libellé Meta du moyen de paiement n'est gardé que pour un prépayé.
+    funding_display = (str(info.get('funding_display') or '')
+                       if mode == PAYMENT_PREPAY else '')
+    currency = info.get('currency') or currency
+
+    det = detect_low_balance(
+        funds_left, avg_daily_spend, min_days_runway=min_days_runway,
+        currency=currency, payment_mode=mode, source=source,
+        funding_display=funding_display)
+    detail = dict(det.computed)
+    detail.update({
+        'kind': KIND_LOW_BALANCE,
+        'payment_mode': mode,
+        'is_prepay_account': is_prepay,
+        'funds_left_source': source,
+        'funding_type': info.get('funding_type'),
+        'funding_type_name': str(info.get('funding_type_name') or ''),
+        'funding_display': funding_display,
+        'amount_due': _num(info.get('amount_due')),
+        'spend_cap': _num(info.get('spend_cap')),
+        'amount_spent': _num(info.get('amount_spent')),
+        'currency': currency,
+    })
+    return det, detail
+
+
 # ── Matérialisation (câblage DB — le seul point non pur du module) ────────────
 def record_anomaly(company, detection, *, entity_type='', entity_meta_id='',
                    rule_policy=None, alert=None, now=None):
