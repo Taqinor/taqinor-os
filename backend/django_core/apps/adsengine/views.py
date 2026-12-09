@@ -2671,20 +2671,27 @@ class MetaConnectionHealthView(APIView):
             {'key': 'paused', 'ok': True,
              'detail': 'Le client naît en pause (règle de sécurité).'},
         ]
-        # PUB97 — tuile solde prépayé Meta : lit la dernière alerte trésorerie
-        # non résolue (posée par la synchro), sans jamais appeler l'API en direct.
+        # PUB97 — tuile trésorerie du compte Meta : lit la dernière alerte
+        # trésorerie non résolue (posée par la synchro), sans jamais appeler
+        # l'API en direct.
         bal_alert = (EngineAlert.objects
                      .filter(company=company, entity_key='prepaid_balance',
                              resolved=False)
                      .order_by('-created_at').first())
         bal_detail = (bal_alert.detail or {}) if bal_alert else {}
+        # ERR-PUB97-MONTANT-DU-PRIS-POUR-SOLDE — ``balance`` de la tuile =
+        # l'argent RESTANT (``funds_left``), jamais l'ancienne clé ``balance``
+        # du détail, qui portait le montant DÛ ; sans ce chiffre, pas de
+        # runway non plus (celui d'une alarme d'avant le correctif est faux).
+        funds_left = bal_detail.get('funds_left')
         statuses.append({
             'key': 'prepaid_balance',
-            # OK tant qu'aucune alerte de solde bas n'est ouverte ; None-safe.
+            # OK tant qu'aucune alerte de fonds bas n'est ouverte ; None-safe.
             'ok': bal_alert is None or bal_alert.severity == 'info',
             'detail': (bal_alert.message if bal_alert else ''),
-            'days_runway': bal_detail.get('days_runway'),
-            'balance': bal_detail.get('balance'),
+            'days_runway': (bal_detail.get('days_runway')
+                            if funds_left is not None else None),
+            'balance': funds_left,
             'currency': bal_detail.get('currency', ''),
         })
         # MRY0 (lot A) — tuile « Webhook leads temps réel ». Les appels Graph

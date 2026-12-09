@@ -268,19 +268,28 @@ def _sync_level_insights(company, conn, client, *, level,
 
 
 def check_prepaid_balance(company, conn, client):
-    """PUB97 — Surveillance du solde prépayé Meta (trésorerie).
+    """PUB97 — Surveillance des fonds restants d'un compte Meta PRÉPAYÉ.
 
-    Meta Maroc = prépayé : à zéro, la diffusion s'arrête et ressemble à « pas de
-    données » (angle mort du guard zéro-délivrance qui exige spend>0). On lit le
-    solde/funding du compte, on estime le runway = solde / dépense quotidienne
-    courante (médiane 7 j, niveau campagne), et on émet une ``EngineAlert`` typée
-    quand le solde couvre moins de N jours. DÉDUP par ``entity_key`` : une seule
-    alerte ouverte à la fois ; résolue quand le solde redevient sain. Best-effort
-    (jamais bloquant pour la synchro). Renvoie l'``EngineAlert`` touchée ou None.
+    À zéro, la diffusion d'un compte prépayé s'arrête et ressemble à « pas de
+    données » (angle mort du guard zéro-délivrance qui exige spend>0). On lit
+    la trésorerie du compte (``client.get_account_balance``), on estime le
+    runway = argent restant / dépense quotidienne courante (médiane 7 j, niveau
+    campagne), et on émet une ``EngineAlert`` typée quand il couvre moins de N
+    jours. DÉDUP par ``entity_key`` : une seule alerte ouverte à la fois ;
+    résolue quand le runway redevient sain. Best-effort (jamais bloquant pour
+    la synchro). Renvoie l'``EngineAlert`` touchée ou None.
 
-    Dégradation documentée : si l'API n'expose pas ``balance`` (mode de
-    financement sans solde prépayé), on pose une alerte INFO unique et on n'alarme
-    jamais à tort."""
+    ERR-PUB97-MONTANT-DU-PRIS-POUR-SOLDE — l'argent restant n'est JAMAIS le
+    champ Graph ``balance`` (« Bill amount due » : le montant DÛ, qui monte
+    avec la dépense). Le runway n'est calculé que pour un compte prépayé
+    CONFIRMÉ (``is_prepay_account`` vrai) et sur un chiffre dont la source est
+    nommée (``funds_left`` + ``funds_left_source``). Le ``detail`` de l'alerte
+    garde le mode de paiement et la source du chiffre.
+
+    Dégradation documentée (jamais une alarme à tort) : compte post-payé, mode
+    de paiement inconnu, ou prépayé sans chiffre de fonds restants ⇒ UNE alerte
+    INFO, tenue à jour. Une alarme (warning/critical) encore ouverte à ce
+    moment-là est d'abord résolue : elle ne repose plus sur rien."""
     import datetime as _dt
     from statistics import median
 
@@ -300,7 +309,7 @@ def check_prepaid_balance(company, conn, client):
         return None
 
     # Dépense quotidienne courante : médiane des spends campagne des 7 derniers
-    # jours (unités majeures de la devise du compte, comme le solde normalisé).
+    # jours (unités majeures de la devise du compte, comme les montants lus).
     today = _dt.date.today()
     since = today - _dt.timedelta(days=6)
     ct = ContentType.objects.get_for_model(AdCampaignMirror)
@@ -311,18 +320,53 @@ def check_prepaid_balance(company, conn, client):
             daily[snap.date] = daily.get(snap.date, 0.0) + float(snap.spend)
     avg_daily = median(daily.values()) if daily else 0.0
 
-    balance = info.get('balance')
+    def _num(value):
+        try:
+            return round(float(value), 2) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    # Mode de paiement : lu, jamais deviné (``None`` = non communiqué).
+    is_prepay = info.get('is_prepay_account')
+    if is_prepay is True:
+        mode = anomaly.PAYMENT_PREPAY
+    elif is_prepay is False:
+        mode = anomaly.PAYMENT_POSTPAY
+    else:
+        is_prepay, mode = None, anomaly.PAYMENT_UNKNOWN
+    # L'argent restant n'est retenu que pour un compte prépayé, avec sa source.
+    source = str(info.get('funds_left_source') or '')
+    funds_left = _num(info.get('funds_left'))
+    if mode != anomaly.PAYMENT_PREPAY or not source or funds_left is None:
+        funds_left, source = None, ''
+    funding_display = (str(info.get('funding_display') or '')
+                       if mode == anomaly.PAYMENT_PREPAY else '')
+    currency = info.get('currency') or (conn.currency or '')
+
     det = anomaly.detect_low_balance(
-        float(balance) if balance is not None else None, avg_daily,
-        currency=info.get('currency') or (conn.currency or ''))
+        funds_left, avg_daily, currency=currency, payment_mode=mode,
+        source=source, funding_display=funding_display)
 
     entity_key = 'prepaid_balance'
     existing = (EngineAlert.objects
                 .filter(company=company, entity_key=entity_key, resolved=False)
                 .order_by('-created_at').first())
     detail = dict(det.computed)
-    detail['kind'] = anomaly.KIND_LOW_BALANCE
-    detail['has_balance_field'] = info.get('has_balance_field', False)
+    detail.update({
+        'kind': anomaly.KIND_LOW_BALANCE,
+        # Comment le compte est payé, et d'où vient le chiffre.
+        'payment_mode': mode,
+        'is_prepay_account': is_prepay,
+        'funds_left_source': source,
+        'funding_type': info.get('funding_type'),
+        'funding_type_name': str(info.get('funding_type_name') or ''),
+        'funding_display': funding_display,
+        # Montants lus chez Meta, pour mémoire (jamais pris pour un solde).
+        'amount_due': _num(info.get('amount_due')),
+        'spend_cap': _num(info.get('spend_cap')),
+        'amount_spent': _num(info.get('amount_spent')),
+        'currency': currency,
+    })
 
     if det.fired:
         if existing is None:
@@ -338,15 +382,31 @@ def check_prepaid_balance(company, conn, client):
         return existing
 
     if det.insufficient_data:
-        # Dégradation documentée (solde indisponible) : une alerte INFO unique.
+        if existing is not None and existing.severity != SEVERITY_INFO:
+            if funds_left is not None:
+                # Chiffre connu mais plus de dépense courante (souvent : la
+                # diffusion s'est arrêtée faute de fonds) — l'alarme reste.
+                return existing
+            # Plus aucun chiffre d'argent restant : l'alarme ouverte ne repose
+            # plus sur rien — on la résout (chemin normal), puis on pose la
+            # note INFO de dégradation.
+            existing.resolved = True
+            existing.detail = detail
+            existing.save(update_fields=['resolved', 'detail', 'updated_at'])
+            existing = None
+        # Dégradation documentée : UNE alerte INFO, tenue à jour.
         if existing is None:
             return EngineAlert.objects.create(
                 company=company, alert_type=EngineAlert.Type.ANOMALIE,
                 message=det.message_fr, severity=SEVERITY_INFO,
                 entity_key=entity_key, detail=detail)
+        if existing.message != det.message_fr or existing.detail != detail:
+            existing.message = det.message_fr
+            existing.detail = detail
+            existing.save(update_fields=['message', 'detail', 'updated_at'])
         return existing
 
-    # Solde sain : résoudre une alerte ouverte le cas échéant.
+    # Runway sain : résoudre une alerte ouverte le cas échéant.
     if existing is not None:
         existing.resolved = True
         existing.detail = detail
