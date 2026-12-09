@@ -395,7 +395,7 @@ def _prix_butane_reglemente(lead, champs):
     réglementé de la bouteille est posé (jamais par-dessus un prix déjà
     saisi pour du butane). Un prix resté d'une ancienne pompe au gasoil est
     remplacé : il ne vaut pas pour une bouteille."""
-    from decimal import Decimal
+    from decimal import Decimal, InvalidOperation
 
     alim = champs.get('pompe_alim_actuelle',
                       getattr(lead, 'pompe_alim_actuelle', None))
@@ -421,7 +421,7 @@ def _prix_butane_reglemente(lead, champs):
         logger.exception('repère butane illisible (lead %s)', lead.pk)
     try:
         prix = Decimal(str(prix))
-    except Exception:  # noqa: BLE001
+    except (InvalidOperation, TypeError, ValueError):
         prix = Decimal(PRIX_BUTANE_12KG_REGLEMENTE_MAD)
     if prix <= 0:
         prix = Decimal(PRIX_BUTANE_12KG_REGLEMENTE_MAD)
