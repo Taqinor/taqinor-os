@@ -42,3 +42,15 @@ content, tant qu'on recueille ce qu'il faut » — Claude doit relire et recoupe
   peut pas rendre une section manquante (toiture du particulier = type de toit seulement).
 - Manque connu, non corrigé : le devis automatique agricole exige la phase du site, que le parcours agricole ne
   demande pas.
+
+Reda, 09/12/2026 : « why you ask if company pays VAT ? we are in morocco » et « price of one butane bottle is
+fixed at 50 dh in all morocco » (PR 1649, fusionnée ; site en ligne, ERP à déployer par Reda — refusé « pas
+maintenant » le 10/12).
+
+- **La TVA n'est plus demandée à une entreprise.** Dès qu'une section entreprise est répondue et que la fiche n'a
+  rien, le serveur pose « TVA récupérable : oui » (étude hors taxes). Une valeur déjà saisie n'est jamais écrasée.
+- **Le prix de la bouteille de butane n'est plus demandé.** Le client au butane ne donne que ses bouteilles par
+  jour ; le serveur pose le prix du repère société (`reperes_energie_agricole.butane_12kg_detail`), sinon 50 DH.
+  Prix du litre et dépense par mois ne restent demandés qu'au gasoil.
+- Tant que l'ERP n'est pas déployé, ces deux valeurs ne sont pas posées : un client au butane qui répond entre-temps
+  n'a pas ses économies calculées.
