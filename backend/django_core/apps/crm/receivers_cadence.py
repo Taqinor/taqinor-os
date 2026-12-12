@@ -521,10 +521,10 @@ def _suivi_on_visite_terminee(sender, visite, lead_id, user, retour,
 
 def _constat_apres_coup(visite):
     """Vrai si la visite constatée était prévue AVANT aujourd'hui."""
-    from django.utils import timezone
+    from core.dates import aujourd_hui_local
 
     prevue = getattr(visite, 'date_prevue', None)
-    return prevue is not None and prevue < timezone.localdate()
+    return prevue is not None and prevue < aujourd_hui_local()
 
 
 def note_constat_visite(visite, auteur=''):
