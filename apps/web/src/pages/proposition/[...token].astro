@@ -567,7 +567,7 @@ const resyncDate = ok ? resyncApresEnvoi(data!) : null;
 const offerState = ok ? resolveOfferState(data!) : 'live';
 // CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
 const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
-const versSigner = libellesVersSigner(visiteFermee); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
+const versSigner = libellesVersSigner(visiteFermee, visiteClient?.etat); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
@@ -5938,10 +5938,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       <div class="pt-8" data-contact-token={token}>
         <div class="cine-card rounded-2xl p-6 sm:p-7">
           <p class="v2-body text-lune" data-i18n
-            data-fr="Une question avant de signer ? Parlons-en — sans engagement, et sans appel commercial non sollicité."
-            data-en="A question before signing? Let's talk — no obligation, and no unsolicited sales call."
-            data-ar="سؤال قبل التوقيع؟ لنتحدث — بدون التزام، وبدون مكالمات تجارية غير مرغوبة.">
-            Une question avant de signer ? Parlons-en — sans engagement, et sans appel commercial non sollicité.
+            data-fr={versSigner.question.fr}
+            data-en={versSigner.question.en}
+            data-ar={versSigner.question.ar}>
+            {versSigner.question.fr}
           </p>
           {/* WJ58 — promesse de délai honnête near la CTA de contact (WG9
                résolu par le fondateur, 2026-07-03 : « sous 1 h, 7j/7 »). Badge

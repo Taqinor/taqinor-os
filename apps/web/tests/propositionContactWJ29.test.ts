@@ -14,9 +14,11 @@ import {
   creneauxProposes,
   jourCasablanca,
   joursOuvres,
+  defilementCentre,
   joursAProposer,
   lireVisiteClient,
   messageEchecVisite,
+  partagerJours,
   signatureOuverte,
   visiteEndpoint,
 } from '../src/lib/proposition/visite';
@@ -183,6 +185,19 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
     expect(messageEchecVisite(502, phrase, 'fr')).toMatch(/Réessayez/);
     expect(messageEchecVisite(0, undefined, 'en')).toMatch(/Try again/);
     expect(messageEchecVisite(409, undefined, 'en')).toBe('Your request could not be recorded. Please message us on WhatsApp.');
+  });
+
+  it('R1-06 — partagerJours : cinq jours d’emblée, le reste replié', () => {
+    const dix = joursOuvres('2026-12-12');
+    expect(partagerJours(dix)).toEqual({ visibles: dix.slice(0, 5), autres: dix.slice(5) });
+    expect(partagerJours(dix.slice(0, 3))).toEqual({ visibles: dix.slice(0, 3), autres: [] });
+  });
+
+  it('R1-02 — defilementCentre : la confirmation au centre de l’écran, calculé (pas d’ancrage)', () => {
+    // Confirmation à −168 px (au-dessus de l'écran, WebKit), 55 px de haut, écran de 844 px.
+    expect(defilementCentre(3000, -168, 55, 844)).toBe(Math.round(3000 - 168 - (844 - 55) / 2));
+    expect(defilementCentre(0, 100, 55, 844)).toBe(0);
+    expect(defilementCentre(500, 200, 2000, 844)).toBe(700);
   });
 
   it('visiteEndpoint : même montage que décliner', () => {
