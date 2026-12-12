@@ -1,25 +1,25 @@
 # État — L5 « visite d'abord, signature après »
 
-## Reprendre ici (12/12/2026, après assemblage)
-- Contrat CADV127 : sur `main` (PR #1652 fusionnée).
-- PR de construction : #1653 (`dev-visite-dabord`), Auto-fix allumé, fusion automatique NON demandée : elle attend
-  les rejeux en direct. Lanes foldées : B1 (CADV129, 130, 141, 139, 140), B2 (CADV122-124, 133, 134), A (CADV128,
-  131, 132), W (CADV135-137), couture (porte du portail client, 7 specs e2e, aide `cocherDevisFinal`).
-- Jamais joué : aucun test backend avant la CI de #1653 ; aucune spec e2e ; aucun écran en direct.
-- `docs/openapi-schema.yml` édité à la main : si `backend-openapi` est rouge, prendre l'artefact
-  `openapi-schema-regenere`.
-- Constats déjà connus, à traiter au tour 1 :
-  1. Portail client : le bouton « Accepter » reste affiché sur un devis envoyé non final (`acceptable` vrai) ; le
-     refus dit « depuis cette page » alors que le portail n'a pas de bouton de visite.
-  2. Site : jours fériés non exclus des créneaux (le serveur revalide) ; dates des puces calculées au rendu serveur.
-  3. `apdf` P3 : comparaison souple des conditions avec un PDF rendu avant la coche.
-  4. Darija et arabe des nouveaux textes à relire par un arabophone.
-- Ensuite : lire la CI, corriger ; monter l'instrument de revue (pile locale sur la branche) ; tour 1 de relecteurs
-  neufs sur P1-P13 de `CONTRAT.md` à 390 px ; spec `frontend/e2e/acceptation/visite-dabord.spec.js` ; critique du
-  diff serveur ; cocher les tâches avec l'enregistrement d'acceptation ; fusion.
-- Types d'agents légers non offerts dans cette session : lanes en `general-purpose` avec le brief en fichier.
-- Avant le déploiement de l'ERP : montrer à Reda la liste des lignes de société que `parametres/0150` réécrirait.
-- Gestes de Reda : déploiement ; relecture du darija ; confirmer les trois choix de `CONTRAT.md` §3.
+## Reprendre ici (12/12/2026, fin de session)
+- PR de construction : #1653 (`dev-visite-dabord`). Contrat CADV127 sur `main` par #1652.
+- Tours joués sur la pile de revue `vdab` (WebKit et Chromium à 390 px, bureau en contrôle) :
+  tour 1 (client, équipe, critique serveur) → 20 constats corrigés ; tour 2 (relecteurs neufs) → corrections tenues,
+  1 régression (Ma journée) et 12 finitions corrigées ; tour 3 → tout tenu, spec d'acceptation écrite ;
+  critique finale du delta → 1 à corriger avant fusion (plafond des demandes par lien : 3 par heure, 6 par jour)
+  et 6 autres, toutes corrigées ; tour 4 = contre-vérification en direct de cette dernière vague.
+- Acceptation : `frontend/e2e/acceptation/visite-dabord.spec.js`, 6 étapes, 3 passages verts de suite ;
+  enregistrement `docs/audits/acceptation/CADV/`. Tâches CADV122-124, 127-137, 139-141 cochées.
+- Production, lue le 12/12 : `MessageTemplate` ne porte AUCUNE ligne société → la migration `parametres/0150`
+  ne réécrit rien ; les nouveaux textes J1, J2, J7, J14 viennent du code dès le déploiement.
+- Laissé tel quel, antérieur à la branche : portail client large de 1 024 px à 390 px (la phrase y est coupée) ;
+  même visite en deux cartes sur l'onglet Visite ; compte du portail dans la liste des techniciens ; texte de
+  développeur (`courbes_journalieres.py`) dans le panneau d'appel ; « Confirmer la visite (veille) » datée après
+  une visite du jour ; un samedi, la demande n'apparaît que sous « 7 prochains jours » et la notification du
+  responsable part lundi 8 h 30 (règle « pas de week-end ») ; la fiche garde le dernier onglet de la session.
+- Non joué en direct : avenant sur devis accepté (P12) ; site déployé avant l'ERP (P11, prouvé par test seulement) ;
+  deux demandes réellement simultanées (verrou posé, testé en séquence).
+- Gestes de Reda : déploiement de l'ERP (`scripts/deploy-prod.ps1`) ; relecture du darija et de l'arabe par un
+  arabophone ; confirmer les trois choix de `CONTRAT.md` §3 ; décider D-CADV-1, 2, 3 du rapport de cadence.
 
 ## Recherche (rapport seulement, décision de Reda du 12/12)
 - Cadence de suivi et reconquête : aucun code, aucun réglage touché. Rapport PDF remis à Reda le 12/12 (deux
