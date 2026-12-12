@@ -350,7 +350,8 @@
       "nom": "Karim Bennani",
       "signee_le": "2026-09-15T11:42:07+00:00",
       "url": "/api/django/visites/visites/7/signature-image/"
-    }
+    },
+    "devis_final_propose": null
   },
   "gabarit_regle": "AGR5 (Groupe AGR, audit L3 du devis agricole, 02/10/2026 ; D-AGR-4) — CONTRAT D'ABORD (PACT10). Aujourd'hui ce contrat ne décrit qu'une checklist TOITURE (reflet de apps/visites/visite_checklist.py) et « terminer » est refusé tant qu'un élément manque : un technicien sur un forage doit inventer des mesures de toit. L'agrégat gagne la clé `gabarit` ('toiture' | 'point_eau'), fixée à la création de la visite ; le gabarit `point_eau` (visite « relevé du point d'eau », posée AVANT le devis quand le niveau d'eau ou le débit du forage est inconnu) REMPLACE les catégories toiture/tableau/local_onduleur/cheminement par point_eau, pompe_existante, electricite, site_pv, administratif, general (`gabarit_point_eau`, `exemple_point_eau`). `photo_toit` vaut null en point_eau. AUCUN seuil ni verdict (règle VT1 : le module montre, le bureau d'études juge). Un `sauf_si` rend une mesure requise facultative quand le technicien coche l'impossibilité (`niveau_non_mesurable`, `debit_non_mesurable`). `retour_lead_point_eau` = la table mesure → colonne Lead du contrat crm `lead_pompage.json` (AGR1), appliquée à la VALIDATION de la visite (jamais avant) ; une mesure sans colonne Lead (niveau dynamique, conduite, refoulement) n'est pas recopiée ; AGV3 : la plaque de la pompe existante (kW, tension 220/380 V, alimentation mono/tri → phases) est recopiée sur les colonnes pompe_actuelle_kw / pompe_actuelle_tension_v / pompe_actuelle_phases : le moteur la lit par `visites.selectors.mesures_point_eau_pour_lead` (AGR413), provenance lead/mesure_visite. L'`exemple` toiture est IDENTIQUE à l'octet : la clé `gabarit` (« toiture ») y entrera avec la tâche backend qui la sert (`getVisite` est sous contrat de forme : une clé que la vue ne renvoie pas encore rougirait `check_api_shapes.py`). Valeurs ILLUSTRATIVES.",
   "gabarit_point_eau": {
@@ -1044,7 +1045,8 @@
         }
       ]
     },
-    "signature": null
+    "signature": null,
+    "devis_final_propose": null
   },
   "retour_lead_point_eau": [
     {
@@ -1805,7 +1807,8 @@
         }
       ]
     },
-    "signature": null
+    "signature": null,
+    "devis_final_propose": null
   },
   "exemple_ci_mt": {
     "id": 7,
@@ -2104,7 +2107,8 @@
         }
       ]
     },
-    "signature": null
+    "signature": null,
+    "devis_final_propose": null
   },
   "exemple_ci_commerce": {
     "id": 7,
@@ -2355,7 +2359,13 @@
         }
       ]
     },
-    "signature": null
+    "signature": null,
+    "devis_final_propose": null
+  },
+  "exemple_devis_final_propose": {
+    "devis_id": 214,
+    "reference": "DEV-202609-0012",
+    "deja_final": false
   },
   "non_releves_motifs": [
     "acces_refuse",
