@@ -340,23 +340,29 @@ class AccepterDevisPortailTests(TestCase):
     def test_envoye_non_final_409_visite_avant_signature(self):
         """CADV132 — « visite d'abord, signature après » : un devis envoyé
         sans « Devis final » ne se signe pas plus au portail qu'au lien ; même
-        409 que le contrat ``proposal_accept.json::ajout_cadv127_refus_visite``,
-        rien n'est écrit."""
+        code 409 que le contrat ``proposal_accept.json::ajout_cadv127_refus_visite``
+        mais la phrase du PORTAIL (S3 : il n'a pas de bloc visite), rien n'est
+        écrit ; la liste ne propose plus « Accepter »."""
         import json
         from pathlib import Path
 
         from apps.portail.models import AcceptationDevisPortail
+        from apps.ventes.selectors_portail import VISITE_AVANT_SIGNATURE_PORTAIL
         contrat = json.loads((Path(__file__).resolve().parents[2] / 'ventes'
                               / 'contract_samples' / 'proposal_accept.json')
                              .read_text(encoding='utf-8'))
         attendu = contrat['ajout_cadv127_refus_visite']['reponse_409']
         Devis.objects.filter(pk=self.devis.pk).update(etude_params={})
         self.api.force_authenticate(user=self.user_a)
+        liste = self.api.get('/api/django/portail/mes-devis/').json()['results']
+        self.assertIs(next(d for d in liste if d['id'] == self.devis.pk)['acceptable'], False)
         res = self.api.post(
             self.url, {'nom': 'Sami', 'consent_esign': True,
                        'accepte_conditions': True}, format='json')
         self.assertEqual(res.status_code, 409, res.content)
-        self.assertEqual(res.json(), attendu)
+        self.assertEqual(res.json(), {
+            'code': attendu['code'], 'detail': VISITE_AVANT_SIGNATURE_PORTAIL})
+        self.assertNotIn('depuis cette page', res.json()['detail'])
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.statut, Devis.Statut.ENVOYE)
         self.assertFalse(AcceptationDevisPortail.objects.filter(

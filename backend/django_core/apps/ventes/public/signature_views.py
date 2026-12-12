@@ -68,18 +68,19 @@ VISITE_AVANT_SIGNATURE = ('La signature se fera sur le devis final, après la vi
                           'technique. Demandez votre visite gratuite depuis cette page.')
 
 
-def refus_visite_avant_signature(devis):
+def refus_visite_avant_signature(devis, detail=VISITE_AVANT_SIGNATURE):
     """CADV132 (fondateur 12/12/2026, « visite d'abord, signature après ») —
     409 ``visite_avant_signature`` quand le devis serait signable au jeton
     mais que sa signature attend le devis final (``payload_visite.signature_ouverte``,
     la règle que la page lit) ; ``None`` sinon. Hors du cas signable, les
     autres gardes disent elles-mêmes pourquoi. Rien n'est écrit. Portes :
-    ``proposal_accept``, ``proposal_request_otp``, ``proposal_virement_declare``."""
+    ``proposal_accept``, ``proposal_request_otp``, ``proposal_virement_declare``
+    (et le portail, avec sa propre phrase ``detail`` : il n'a pas de bloc visite)."""
     from .payload_visite import signature_ouverte
     if signature_ouverte(devis) or not signable_au_jeton(devis):
         return None
     return _noindex(Response(
-        {'detail': VISITE_AVANT_SIGNATURE, 'code': 'visite_avant_signature'},
+        {'detail': detail, 'code': 'visite_avant_signature'},
         status=status.HTTP_409_CONFLICT))
 
 
