@@ -788,10 +788,9 @@ class TextesApresDevisVisiteMigrationTests(TestCase):
             with self.subTest(cle=cle, champ=champ):
                 table = (MESSAGE_TEMPLATE_DEFAULTS if champ == 'corps_fr'
                          else MESSAGE_TEMPLATE_DEFAULTS_DARIJA)
-                stop = ''
-                if cle == 'j1_pdf':
-                    stop = STOP_FR if champ == 'corps_fr' else STOP_DARIJA
-                self.assertEqual(nouveau, table[cle] + stop)
+                # La phrase STOP de j1_pdf est DÉJÀ dans le défaut servi
+                # (`_poser_porte_de_sortie`, cf. test_j1_pdf_porte_le_lien…).
+                self.assertEqual(nouveau, table[cle])
                 self.assertNotEqual(ancien, nouveau)
 
     def test_a_reecrite_b_intacte_retour_arriere_et_idempotence(self):
