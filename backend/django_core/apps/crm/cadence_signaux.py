@@ -664,6 +664,11 @@ def _creneaux_en_francais(creneaux):
     return ', '.join(morceaux)
 
 
+#: R2-04 — libellé de l'étape « Planifier la visite » née d'une demande du
+#: CLIENT (même début que la note lue par ``panneau_appel``).
+LIBELLE_DEMANDE_VISITE_CLIENT = 'Le client a demandé une visite'
+
+
 def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                                 devis_reference=''):
     """CADV130 — le CLIENT demande une visite technique depuis son devis.
@@ -673,28 +678,42 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
     note) et prévient le responsable, son supérieur et la direction
     (``client_contact_request``, comme ``notify_client_contact_request``).
     Ne crée ni ``VisiteTerrain`` ni ``LeadActivity`` à issue, n'écrit jamais au
-    client. Un lead opposé, perdu, archivé ou signé reçoit la note seulement.
-    Best-effort : jamais d'exception propagée (la demande du client prime)."""
+    client. Un lead opposé, perdu, archivé ou signé n'a pas d'étape (la
+    cadence n'en pose pas) mais la note ET la notification partent toujours,
+    comme ``notify_client_contact_request`` : la page promet un appel.
+    Les DERNIERS créneaux gagnent : l'étape ouverte reprend la note de la
+    nouvelle demande ; une demande identique à la précédente n'écrit ni note
+    ni notification. Best-effort : jamais d'exception propagée."""
     try:
+        from .cadence_config import DEBUT_NOTE_DEMANDE_VISITE
         quand = _creneaux_en_francais(creneaux)
         ref = (devis_reference or '').strip()
         origine = f'le devis {ref}' if ref else 'son devis'
-        corps = f'Demande de visite depuis {origine}'
+        corps = f'{DEBUT_NOTE_DEMANDE_VISITE} {origine}'
         if quand:
             corps += f' : {quand}'
         texte = (texte or '').strip()[:500]
         if texte:
             corps += f' — « {texte} »'
-        activity.journal_systeme(
-            company=lead.company, lead=lead,
-            kind=LeadActivity.Kind.NOTE, body=corps)
-        if _refus_touche_signal(lead):
-            return
-        note = 'Le client a demandé une visite'
-        note += f' : {quand}' if quand else ''
-        poser_filet_visite_a_planifier(
-            lead, None, devis_id=devis_id, note=note + '.')
-        recipients = lead_notification_recipients(lead)
+        derniere = (LeadActivity.objects
+                    .filter(lead=lead, kind=LeadActivity.Kind.NOTE,
+                            body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
+                    .order_by('-created_at', '-pk').values_list('body', flat=True)
+                    .first())
+        nouvelle = derniere != corps
+        if nouvelle:
+            activity.journal_systeme(
+                company=lead.company, lead=lead,
+                kind=LeadActivity.Kind.NOTE, body=corps)
+        if not _refus_touche_signal(lead):
+            note = LIBELLE_DEMANDE_VISITE_CLIENT
+            note += f' : {quand}' if quand else ''
+            # R2-04 — libellé « Le client a demandé une visite » (pas
+            # « convenue ») ; la note porte ses créneaux.
+            poser_filet_visite_a_planifier(
+                lead, None, devis_id=devis_id, note=note + '.',
+                libelle=LIBELLE_DEMANDE_VISITE_CLIENT)
+        recipients = lead_notification_recipients(lead) if nouvelle else []
         if not recipients:
             return
         from apps.notifications.services import notify_many
@@ -704,6 +723,10 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                    + (f' : {quand}' if quand else '') + '.']
         if texte:
             parties.append(f'Message : « {texte} »')
+        if getattr(lead, 'ne_plus_contacter', False):
+            # APUB39 — la demande ne lève jamais l'opposition à elle seule.
+            parties.append("Opposition loi 09-08 active : la lever sur la "
+                           "fiche après l'appel.")
         if wa_url:
             parties.append(f'Répondre maintenant : {wa_url}')
         notify_many(

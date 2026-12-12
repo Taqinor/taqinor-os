@@ -1645,4 +1645,23 @@ def etat_visite_client(lead):
                 'heure_debut': choisie['heure_debut']}
     if cadence_filet._etape_visite_ouverte(lead, CLE_PLANIFIER) is not None:
         return {'etat': 'demandee', **rien}
+    if _demande_visite_recente(lead):
+        return {'etat': 'demandee', **rien}
     return {'etat': 'a_demander', **rien}
+
+
+def _demande_visite_recente(lead):
+    """CADV130 — le client a-t-il demandé sa visite depuis son devis dans la
+    fenêtre des créneaux (note d'historique) ? Vrai aussi pour un lead sans
+    étape (perdu, archivé, opposé, signé) : sa demande est partie."""
+    from django.utils import timezone
+
+    from .cadence_config import (
+        DEBUT_NOTE_DEMANDE_VISITE, JOURS_NOTE_DEMANDE_VISITE,
+    )
+    from .models import LeadActivity
+
+    depuis = timezone.now() - datetime.timedelta(days=JOURS_NOTE_DEMANDE_VISITE)
+    return LeadActivity.objects.filter(
+        lead=lead, kind=LeadActivity.Kind.NOTE, created_at__gte=depuis,
+        body__startswith=DEBUT_NOTE_DEMANDE_VISITE).exists()

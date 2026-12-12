@@ -536,7 +536,9 @@ class DemandeVisiteClientTests(TestCase):
         self._noter()
         self.assertEqual(self._etapes().count(), 1)
 
-    def test_lead_oppose_perdu_ou_signe_recoit_la_note_seulement(self):
+    def test_lead_oppose_perdu_ou_signe_note_et_notification_sans_etape(self):
+        # S1 (revue r3, décision du 12/12) : la page promet un appel, la
+        # notification part toujours ; seule l'étape suit la cadence.
         from apps.crm import stages
         from apps.crm.models import LeadActivity
         cas = {'oppose': {'ne_plus_contacter': True}, 'perdu': {'perdu': True},
@@ -550,4 +552,37 @@ class DemandeVisiteClientTests(TestCase):
             self.assertTrue(LeadActivity.objects.filter(
                 lead=lead, body__startswith='Demande de visite').exists(), nom)
             self.assertFalse(self._etapes(lead).exists(), nom)
-            self.assertEqual(Notification.objects.count(), 0, nom)
+            self.assertTrue(Notification.objects.filter(
+                event_type='client_contact_request',
+                recipient=self.owner).exists(), nom)
+
+    def test_seconde_demande_autres_creneaux_les_derniers_gagnent(self):
+        # A2/A3 — une étape, sa note reprend les derniers créneaux ; une note
+        # et une notification par demande DIFFÉRENTE, rien pour un doublon.
+        from apps.crm.models import LeadActivity
+        self._noter()
+        self.CRENEAUX = [{'jour': '2026-09-21', 'moment': 'apres_midi'}]
+        self._noter()
+        self._noter()
+        etape = self._etapes().get()
+        self.assertIn('lundi 21 après-midi', etape.note)
+        self.assertNotIn('mercredi 16', etape.note)
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Demande de visite depuis').count(), 2)
+        self.assertEqual(Notification.objects.filter(
+            recipient=self.owner, event_type='client_contact_request').count(), 2)
+
+    def test_etape_nee_d_une_demande_client_le_dit_sans_toucher_les_autres(self):
+        # R2-04 — « Le client a demandé une visite », jamais « convenue » ;
+        # l'étape posée par l'équipe (« visite acceptée ») garde son libellé.
+        from apps.crm import cadence_filet
+        from apps.crm.cadence_config import CLE_PLANIFIER
+        from apps.crm.cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
+        self._noter()
+        etape = self._etapes().get()
+        self.assertEqual(etape.libelle, LIBELLE_DEMANDE_VISITE_CLIENT)
+        self.assertEqual(etape.cle, CLE_PLANIFIER)
+        self.assertIsNotNone(cadence_filet._etape_visite_ouverte(self.lead, CLE_PLANIFIER))
+        autre = _make_lead(self.company, owner=self.owner, nom='equipe')
+        equipe = cadence_filet.poser_filet_visite_a_planifier(autre, self.owner)
+        self.assertNotEqual(equipe.libelle, LIBELLE_DEMANDE_VISITE_CLIENT)

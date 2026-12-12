@@ -16,7 +16,7 @@
     "texte": "Je suis chez moi le matin."
   },
   "corps": {
-    "creneaux": "liste de 1 à 3 objets `{jour, moment}` : `jour` = `AAAA-MM-JJ`, un jour OUVRÉ des 15 prochains jours (ni passé, ni doublon) ; `moment` ∈ `matin` | `apres_midi`.",
+    "creneaux": "liste de 1 à 3 objets `{jour, moment}` : `jour` = `AAAA-MM-JJ`, un jour OUVRÉ des 15 prochains jours (ni passé, ni doublon) — la page les prend dans `proposal_data.visite_client.jours_proposes` ; `moment` ∈ `matin` | `apres_midi`.",
     "texte": "facultatif, 500 caractères au plus."
   },
   "reponse_200": {
@@ -39,5 +39,5 @@
     "detail": "Ce devis est déjà accepté.",
     "code": "statut"
   },
-  "regles": "Gardes dans l'ordre de `proposal_decliner` : 404 jeton inconnu, 403 aperçu interne, 409 brouillon, 403 `otp_required`, 400 corps invalide (avec le `champ`), 409 `statut` si le devis est accepté. Idempotent 1 h par lien (`already_sent: true`). 30 requêtes par minute et par IP côté serveur (429 au-delà), 10 par minute côté proxy. Rien n'est envoyé au client."
+  "regles": "Gardes dans l'ordre de `proposal_decliner` : 404 jeton inconnu, 403 aperçu interne, 409 brouillon, 403 `otp_required`, 400 corps invalide (avec le `champ`), 409 `statut` si le devis est accepté. Une demande IDENTIQUE renvoyée dans l'heure est idempotente (`already_sent: true`) ; d'autres créneaux remplacent les précédents (les derniers gagnent). Un 400 sur un jour nomme ce jour (JJ/MM/AAAA). 30 requêtes par minute et par IP côté serveur (429 au-delà), 10 par minute côté proxy. Rien n'est envoyé au client."
 }

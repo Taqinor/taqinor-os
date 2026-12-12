@@ -7,8 +7,9 @@
  *   « signature ouverte » : la page reste exactement celle d'avant.
  * - Le client DEMANDE une visite (1 à 3 créneaux souhaités), il ne réserve rien : le
  *   conseiller confirme la date.
- * - Jours ouvrés côté site : lundi → vendredi (aucun calendrier des fériés n'existe côté web) ;
- *   le serveur revalide chaque jour avec le calendrier de la société.
+ * - Jours proposés : ceux que le serveur sert (`visite_client.jours_proposes`, calendrier de la
+ *   société, fériés compris — la règle que sa validation relit). Absents (ERP plus ancien) : repli
+ *   lundi → vendredi côté site ; le serveur revalide chaque jour.
  */
 
 export type EtatVisite = 'a_demander' | 'demandee' | 'planifiee' | 'faite';
@@ -19,6 +20,8 @@ export interface VisiteClient {
   date_prevue: string | null;
   heure_debut: string | null;
   signature_ouverte: boolean;
+  /** S2 — jours servis par l'ERP ; absente si non servie ou illisible (repli lundi → vendredi). */
+  jours_proposes?: string[] | null;
 }
 
 export type MomentVisite = 'matin' | 'apres_midi';
@@ -30,6 +33,8 @@ export interface CreneauVisite {
 
 export const MAX_CRENEAUX = 3;
 export const JOURS_PROPOSES = 10;
+/** R1-06 — jours visibles d'emblée (le reste derrière « Voir plus de dates »). */
+export const JOURS_VISIBLES = 5;
 export const TEXTE_VISITE_MAX = 500;
 
 const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,7 +49,11 @@ export function lireVisiteClient(data: unknown): VisiteClient | null {
   if (!etat || typeof v.signature_ouverte !== 'boolean') return null;
   const date = typeof v.date_prevue === 'string' && JOUR_ISO.test(v.date_prevue) ? v.date_prevue : null;
   const heure = typeof v.heure_debut === 'string' && HEURE.test(v.heure_debut) ? v.heure_debut.slice(0, 5) : null;
-  return { etat, date_prevue: date, heure_debut: heure, signature_ouverte: v.signature_ouverte };
+  const jours = Array.isArray(v.jours_proposes)
+    ? v.jours_proposes.filter((j): j is string => typeof j === 'string' && JOUR_ISO.test(j))
+    : [];
+  const lu: VisiteClient = { etat, date_prevue: date, heure_debut: heure, signature_ouverte: v.signature_ouverte };
+  return jours.length ? { ...lu, jours_proposes: jours } : lu;
 }
 
 /** Vrai sauf quand le serveur dit explicitement que la signature attend la visite. */
@@ -70,6 +79,17 @@ export function joursOuvres(aujourdhui: string, n: number = JOURS_PROPOSES): str
     if (semaine !== 0 && semaine !== 6) jours.push(d.toISOString().slice(0, 10));
   }
   return jours;
+}
+
+/** S2 — les jours du bloc : ceux du serveur s'il en sert, sinon le repli lundi → vendredi. */
+export function joursAProposer(visite: Pick<VisiteClient, 'jours_proposes'> | null | undefined, aujourdhui: string): string[] {
+  const serveur = (visite?.jours_proposes ?? []).filter((j) => typeof j === 'string' && JOUR_ISO.test(j));
+  return serveur.length ? serveur.slice(0, JOURS_PROPOSES) : joursOuvres(aujourdhui);
+}
+
+/** R1-06 — les jours montrés d'emblée et ceux repliés derrière « Voir plus de dates ». */
+export function partagerJours(jours: readonly string[]): { visibles: string[]; autres: string[] } {
+  return { visibles: jours.slice(0, JOURS_VISIBLES), autres: jours.slice(JOURS_VISIBLES) };
 }
 
 /** Matin et après-midi de chacun des 10 prochains jours ouvrés. */
@@ -133,11 +153,18 @@ export const TXT_VISITE = {
     ar: 'تمت الزيارة — عرضكم النهائي قيد الإعداد.',
   },
   trop: { fr: 'Trois créneaux au plus.', en: 'Three times at most.', ar: 'ثلاثة مواعيد على الأكثر.' },
+  plusDeDates: { fr: 'Voir plus de dates', en: 'See more dates', ar: 'عرض تواريخ أخرى' },
+  ajouterMot: { fr: 'Ajouter un mot', en: 'Add a note', ar: 'إضافة كلمة' },
   invalide: { fr: 'Choisissez entre un et trois créneaux.', en: 'Choose between one and three times.', ar: 'اختاروا ما بين موعد واحد وثلاثة مواعيد.' },
   reessayer: {
     fr: 'L’envoi n’a pas abouti. Réessayez dans un instant, ou écrivez-nous sur WhatsApp.',
     en: 'Sending failed. Try again in a moment, or message us on WhatsApp.',
     ar: 'لم يتم الإرسال. أعيدوا المحاولة بعد لحظات، أو راسلونا على واتساب.',
+  },
+  autreJour: {
+    fr: 'Ce jour n’est plus proposé : choisissez un autre jour.',
+    en: 'This day is no longer available: please pick another day.',
+    ar: 'هذا اليوم لم يعد متاحاً: اختاروا يوماً آخر.',
   },
   refus: {
     fr: 'Votre demande n’a pas pu être enregistrée. Écrivez-nous sur WhatsApp.',
@@ -178,12 +205,47 @@ export function phrasePlanifiee(v: Pick<VisiteClient, 'date_prevue' | 'heure_deb
   };
 }
 
+/**
+ * La phrase affichée quand la demande échoue : panne → « réessayez » ; 400 (un créneau refusé) →
+ * la phrase du serveur en FR (elle nomme le jour), sinon « choisissez un autre jour » traduit ;
+ * autre refus → la phrase du serveur en FR, sinon « écrivez-nous sur WhatsApp ».
+ */
+export function messageEchecVisite(status: number, detail: unknown, lang: Lang): string {
+  if (status === 0 || status === 429 || status >= 500) return TXT_VISITE.reessayer[lang];
+  const serveur = lang === 'fr' && typeof detail === 'string' && detail.trim() ? detail : '';
+  if (status === 400) return serveur || TXT_VISITE.autreJour[lang];
+  return serveur || TXT_VISITE.refus[lang];
+}
+
+/**
+ * Position de défilement qui centre un élément (`haut`/`hauteur` = son rectangle à l'écran) :
+ * calculée, jamais laissée à l'ancrage de défilement du moteur (R1-02 : WebKit ne l'a pas).
+ */
+export function defilementCentre(scrollY: number, haut: number, hauteur: number, ecran: number): number {
+  return Math.max(0, Math.round(scrollY + haut - Math.max(0, ecran - hauteur) / 2));
+}
+
+/** Après l'envoi (390 px) : la confirmation revient au centre de l'écran et prend le focus. */
+function montrerConfirmation(racine: HTMLElement, recue: HTMLElement | null | undefined): void {
+  const cible = recue ?? racine;
+  const reduit = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Après la mise en page qui a caché le formulaire (le bloc a rétréci au-dessus du doigt).
+  requestAnimationFrame(() => {
+    const r = cible.getBoundingClientRect();
+    window.scrollTo({ top: defilementCentre(window.scrollY, r.top, r.height, window.innerHeight), behavior: reduit ? 'auto' : 'smooth' });
+    if (!recue) return;
+    if (!recue.hasAttribute('tabindex')) recue.setAttribute('tabindex', '-1');
+    recue.focus({ preventScroll: true });
+  });
+}
+
 /** Script du bloc (`[data-visite-technique]`) : 3 créneaux au plus, envoi, état « demandée » sans rechargement. */
 export function installerVisite(token: string, langue: () => Lang): void {
   const racine = document.querySelector<HTMLElement>('[data-visite-technique]');
   const form = racine?.querySelector<HTMLFormElement>('#visite-form');
   if (!racine || !form || !token) return;
   const erreur = racine.querySelector<HTMLElement>('#visite-erreur');
+  const limite = racine.querySelector<HTMLElement>('#visite-limite');
   const bouton = racine.querySelector<HTMLButtonElement>('#visite-envoyer');
   const libelle = racine.querySelector<HTMLElement>('#visite-envoyer-libelle');
   const cases = () => [...form.querySelectorAll<HTMLInputElement>('input[name="creneau"]')];
@@ -192,13 +254,26 @@ export function installerVisite(token: string, langue: () => Lang): void {
     erreur.textContent = texte;
     erreur.hidden = !texte;
   };
+  // R1-03 — « Trois créneaux au plus » s'annonce SOUS la légende, près des pastilles touchées.
+  const direLimite = (texte: string): void => {
+    if (!limite) return dire(texte);
+    limite.textContent = texte;
+    limite.hidden = !texte;
+  };
   form.addEventListener('change', (ev) => {
     const cible = ev.target as HTMLInputElement;
     if (cible.name !== 'creneau') return;
     if (cible.checked && cases().filter((c) => c.checked).length > MAX_CRENEAUX) {
       cible.checked = false;
-      dire(TXT_VISITE.trop[langue()]);
-    } else dire('');
+      direLimite(TXT_VISITE.trop[langue()]);
+    } else direLimite('');
+  });
+  // R1-06 — « Voir plus de dates » déplie les jours repliés.
+  const plus = racine.querySelector<HTMLButtonElement>('#visite-plus');
+  plus?.addEventListener('click', () => {
+    racine.querySelector<HTMLElement>('#visite-jours-suite')?.removeAttribute('hidden');
+    plus.setAttribute('aria-expanded', 'true');
+    plus.hidden = true;
   });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -226,15 +301,15 @@ export function installerVisite(token: string, langue: () => Lang): void {
     }
     if (status >= 200 && status < 300) {
       form.hidden = true;
-      racine.querySelector<HTMLElement>('#visite-demandee')?.removeAttribute('hidden');
+      const recue = racine.querySelector<HTMLElement>('#visite-demandee');
+      recue?.removeAttribute('hidden');
       racine.dataset.visiteTechnique = 'demandee';
+      montrerConfirmation(racine, recue);
       return;
     }
     if (bouton) bouton.disabled = false;
     if (libelle) libelle.textContent = TXT_VISITE.bouton[langue()];
-    const panne = status === 0 || status === 429 || status >= 500;
-    const lu = langue() === 'fr' && typeof detail === 'string' && detail ? detail : TXT_VISITE.refus[langue()];
-    dire(panne ? TXT_VISITE.reessayer[langue()] : lu);
+    dire(messageEchecVisite(status, detail, langue()));
   });
 }
 
@@ -243,7 +318,10 @@ export function installerVisite(token: string, langue: () => Lang): void {
  * collante, carte de taille). Signature ouverte : ceux d'hier, au mot près ; fermée : la visite
  * (le bloc visite vit dans `#signer`, l'ancre ne change pas).
  */
-export function libellesVersSigner(fermee: boolean): Record<'hero' | 'cta' | 'nav' | 'collant' | 'taille', T3> {
+export function libellesVersSigner(
+  fermee: boolean,
+  etat: EtatVisite = 'a_demander',
+): Record<'hero' | 'cta' | 'nav' | 'collant' | 'taille' | 'question', T3> {
   if (!fermee) {
     return {
       hero: {
@@ -255,18 +333,51 @@ export function libellesVersSigner(fermee: boolean): Record<'hero' | 'cta' | 'na
       nav: { fr: 'Signer', en: 'Sign', ar: 'التوقيع' },
       collant: { fr: 'Signer', en: 'Sign', ar: 'توقيع' },
       taille: { fr: 'C’est mon devis — aller à la signature', en: 'This is my quote — go to signing', ar: 'هذا عرضي — الانتقال إلى التوقيع' },
+      question: {
+        fr: 'Une question avant de signer ? Parlons-en — sans engagement, et sans appel commercial non sollicité.',
+        en: "A question before signing? Let's talk — no obligation, and no unsolicited sales call.",
+        ar: 'سؤال قبل التوقيع؟ لنتحدث — بدون التزام، وبدون مكالمات تجارية غير مرغوبة.',
+      },
     };
   }
+  // R1-04 — jamais « Réserver » : rien n'est réservé, le client DEMANDE ; le libellé suit l'état.
+  const faite = etat === 'faite';
+  const cta: T3 = {
+    a_demander: TXT_VISITE.bouton,
+    demandee: { fr: 'Ma demande de visite', en: 'My visit request', ar: 'طلب زيارتي' },
+    planifiee: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
+    faite: { fr: 'Visite faite', en: 'Visit done', ar: 'تمت الزيارة' },
+  }[etat];
   return {
-    hero: {
-      fr: 'Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — la signature se fera sur le devis final, après la visite technique gratuite.',
-      en: 'Here is your personalized solar proposal. Everything is detailed below — you will sign the final quote, after the free technical visit.',
-      ar: 'إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يتم التوقيع على العرض النهائي، بعد الزيارة التقنية المجانية.',
-    },
-    cta: { fr: 'Réserver ma visite technique gratuite', en: 'Book my free technical visit', ar: 'حجز زيارتي التقنية المجانية' },
+    hero: faite
+      ? {
+          fr: 'Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — votre visite technique est faite : votre devis final est en préparation.',
+          en: 'Here is your personalized solar proposal. Everything is detailed below — your technical visit is done: your final quote is being prepared.',
+          ar: 'إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — تمت زيارتكم التقنية: عرضكم النهائي قيد الإعداد.',
+        }
+      : {
+          fr: 'Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — la signature se fera sur le devis final, après la visite technique gratuite.',
+          en: 'Here is your personalized solar proposal. Everything is detailed below — you will sign the final quote, after the free technical visit.',
+          ar: 'إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يتم التوقيع على العرض النهائي، بعد الزيارة التقنية المجانية.',
+        },
+    cta,
     nav: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
     collant: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
-    taille: { fr: 'C’est mon devis — demander la visite', en: 'This is my quote — request the visit', ar: 'هذا عرضي — طلب الزيارة' },
+    taille: etat === 'a_demander'
+      ? { fr: 'C’est mon devis — demander la visite', en: 'This is my quote — request the visit', ar: 'هذا عرضي — طلب الزيارة' }
+      : { fr: `C’est mon devis — ${cta.fr.toLowerCase()}`, en: `This is my quote — ${cta.en.toLowerCase()}`, ar: `هذا عرضي — ${cta.ar}` },
+    // R1-08 — le bloc contact ne parle plus de signer sur un devis qui n'est pas final.
+    question: faite
+      ? {
+          fr: 'Une question avant votre devis final ? Parlons-en — sans engagement, et sans appel commercial non sollicité.',
+          en: "A question before your final quote? Let's talk — no obligation, and no unsolicited sales call.",
+          ar: 'سؤال قبل عرضكم النهائي؟ لنتحدث — بدون التزام، وبدون مكالمات تجارية غير مرغوبة.',
+        }
+      : {
+          fr: 'Une question avant votre visite ? Parlons-en — sans engagement, et sans appel commercial non sollicité.',
+          en: "A question before your visit? Let's talk — no obligation, and no unsolicited sales call.",
+          ar: 'سؤال قبل زيارتكم؟ لنتحدث — بدون التزام، وبدون مكالمات تجارية غير مرغوبة.',
+        },
   };
 }
 

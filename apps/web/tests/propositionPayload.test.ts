@@ -438,6 +438,7 @@ const NON_LU: Readonly<Record<string, string>> = {
   'visite_client.date_prevue': 'CADV128 — date de la visite calée (état `planifiee` seulement) : lue par le bloc visite (CADV136), jamais par le lecteur typé.',
   'visite_client.heure_debut': 'CADV128 — heure de la visite calée, quand elle est connue : lue par le bloc visite (CADV136), jamais par le lecteur typé.',
   'visite_client.signature_ouverte': 'CADV128 — signature en ligne ouverte (devis final, accepté, agricole) ou fermée jusqu’au devis final : lue par la page en CADV136/CADV137 ; absente, la page lit « ouverte » (décalage de déploiement).',
+  'visite_client.jours_proposes[]': 'S2 (revue r3) — les jours (ISO) que le bloc visite peut proposer, calculés par le serveur avec le calendrier de la société (fériés compris) : lus par `lib/proposition/visite.ts::joursAProposer` (CADV136), jamais par le lecteur typé ; absents, la page retombe sur lundi-vendredi.',
   // ── Les blocs à CONTRAT DÉDIÉ (voir `CONTRAT_DEDIE`) ─────────────────────
   'conception_electrique': 'Conception électrique : sa forme complète est gardée par son propre contrat PACT10 `conception_electrique.json` ; ici elle n’est qu’illustrative.',
   'offres_tailles': 'Les trois tailles proposées : forme gardée par `offres_tailles.json` et lue par `lib/offresTailles.ts`, pas par le lecteur typé.',

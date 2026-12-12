@@ -411,9 +411,32 @@ describe('CADV137 — libellés des entrées vers #signer', () => {
     const fermee = libellesVersSigner(true);
     expect(fermee.nav).toEqual({ fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' });
     expect(fermee.collant.fr).toBe('Ma visite');
-    expect(fermee.cta.fr).toBe('Réserver ma visite technique gratuite');
+    // R1-04 — jamais « Réserver » (rien n'est réservé) : le client demande.
+    expect(fermee.cta).toEqual({ fr: 'Demander ma visite gratuite', en: 'Request my free visit', ar: 'طلب زيارتي المجانية' });
     expect(fermee.taille.fr).toBe('C’est mon devis — demander la visite');
     expect(fermee.hero.fr).toContain('la signature se fera sur le devis final, après la visite');
+    expect(ouverte.question.fr).toContain('avant de signer');
+    expect(fermee.question.fr).toContain('avant votre visite');
+  });
+
+  it('R1-04 / R1-08 — le libellé suit l’état de la visite, en trois langues, sans « Réserver »', () => {
+    expect(libellesVersSigner(true, 'demandee').cta).toEqual({ fr: 'Ma demande de visite', en: 'My visit request', ar: 'طلب زيارتي' });
+    expect(libellesVersSigner(true, 'planifiee').cta).toEqual({ fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' });
+    const faite = libellesVersSigner(true, 'faite');
+    expect(faite.cta).toEqual({ fr: 'Visite faite', en: 'Visit done', ar: 'تمت الزيارة' });
+    expect(faite.hero.fr).not.toContain('après la visite');
+    expect(faite.hero.fr).toContain('votre devis final est en préparation');
+    expect(faite.question.fr).not.toContain('signer');
+    for (const etat of ['a_demander', 'demandee', 'planifiee', 'faite'] as const) {
+      const l = libellesVersSigner(true, etat);
+      for (const t of [l.cta, l.taille, l.hero, l.nav, l.collant, l.question]) {
+        expect(t.fr).not.toMatch(/Réserver|réserv/);
+        expect(t.en).not.toMatch(/Book/);
+        expect(t.ar).not.toContain('حجز');
+        expect(t.fr && t.en && t.ar).toBeTruthy();
+      }
+      expect(l.question.fr).not.toContain('avant de signer');
+    }
   });
 
   it('le chapitre « signer » et la carte de taille lisent ces libellés, l’ancre reste #signer', () => {

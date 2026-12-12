@@ -264,6 +264,20 @@ describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR
     expect(html).toMatch(/id="visite-demandee"[^>]*hidden/);
     expect(html).toContain('href="https://wa.me/212600000000"');
     expect(html).toContain('min-h-11');
+    // R1-06 — cinq jours d'emblée, les cinq autres repliés derrière « Voir plus de dates » ;
+    // le mot facultatif replié derrière « Ajouter un mot ».
+    expect(html).toMatch(/id="visite-jours-suite"[^>]*hidden/);
+    expect(html.slice(html.indexOf('id="visite-jours-suite"'))).toContain('value="2026-12-21|matin"');
+    expect(html.slice(0, html.indexOf('id="visite-jours-suite"'))).toContain('value="2026-12-18|apres_midi"');
+    expect(html).toContain('id="visite-plus"');
+    expect(html).toMatch(/<details[\s\S]*Ajouter un mot[\s\S]*id="visite-texte"[\s\S]*<\/details>/);
+    // R1-03 — la limite s'annonce près des pastilles (avant la grille), en role="status".
+    expect(html.indexOf('id="visite-limite"')).toBeLessThan(html.indexOf('name="creneau"'));
+    expect(html).toMatch(/id="visite-limite"[^>]*role="status"/);
+    // R1-01 — la pastille ne prend plus `.btn-pill` (son :hover plein masquait l'état coché).
+    expect(html).not.toMatch(/<label class="btn-pill[^"]*"[^>]*>\s*<input type="checkbox" name="creneau"/);
+    // R1-07 — WhatsApp en contour avec son icône, plus de vert plein.
+    expect(html).not.toContain('background: #25d366');
     for (const attr of ['data-fr="Demander ma visite gratuite"', 'data-en="Request my free visit"', 'data-ar="طلب زيارتي المجانية"']) {
       expect(html).toContain(attr);
     }
@@ -302,7 +316,9 @@ describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR
     expect(premiereEtape(ouverte)).toBe('Signature');
     vi.unstubAllGlobals();
     const fermee = await rendrePage({ ...sansDrapeau, visite_client: VISITE.exemple_a_demander });
-    expect(fermee).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Réserver ma visite technique gratuite"/);
+    expect(fermee).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Demander ma visite gratuite"/);
+    expect(fermee).not.toContain('Réserver ma visite');
+    expect(fermee).toContain('data-fr="Une question avant votre visite ? Parlons-en');
     expect(fermee).toContain('la signature se fera sur le devis final, après la visite technique gratuite.');
     expect(fermee).not.toContain('vous pouvez la signer en ligne');
     expect((fermee.match(/data-fr="Ma visite"/g) ?? []).length).toBeGreaterThanOrEqual(2); // chapitre + barre collante

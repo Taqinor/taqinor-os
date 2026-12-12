@@ -14,7 +14,11 @@ import {
   creneauxProposes,
   jourCasablanca,
   joursOuvres,
+  defilementCentre,
+  joursAProposer,
   lireVisiteClient,
+  messageEchecVisite,
+  partagerJours,
   signatureOuverte,
   visiteEndpoint,
 } from '../src/lib/proposition/visite';
@@ -161,6 +165,39 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
       creneaux: [c('2026-12-15'), c('2026-12-15', 'apres_midi')],
     });
     expect(corpsDemandeVisite([c('2026-12-15')], ` ${'x'.repeat(600)} `)?.texte).toHaveLength(500);
+  });
+
+  it('S2 — joursAProposer : les jours servis par l’ERP (fériés exclus), repli lundi → vendredi sans eux', () => {
+    const lu = lireVisiteClient({ visite_client: { etat: 'a_demander', date_prevue: null, heure_debut: null, signature_ouverte: false, jours_proposes: ['2026-12-31', 'pas-un-jour', '2027-01-02'] } });
+    expect(lu?.jours_proposes).toEqual(['2026-12-31', '2027-01-02']);
+    expect(joursAProposer(lu, '2026-12-29')).toEqual(['2026-12-31', '2027-01-02']);
+    expect(joursAProposer(lu, '2026-12-29')).not.toContain('2027-01-01');
+    expect(joursAProposer({ jours_proposes: undefined }, '2026-12-12')).toEqual(joursOuvres('2026-12-12'));
+    expect(joursAProposer(null, '2026-12-12')).toHaveLength(10);
+  });
+
+  it('S2 — 400 : la phrase du serveur en FR, « choisissez un autre jour » traduit en EN/AR', () => {
+    const phrase = 'Le 01/01/2027 n’est pas proposé pour une visite : choisissez un autre jour parmi ceux affichés.';
+    expect(messageEchecVisite(400, phrase, 'fr')).toBe(phrase);
+    expect(messageEchecVisite(400, phrase, 'en')).toBe('This day is no longer available: please pick another day.');
+    expect(messageEchecVisite(400, phrase, 'ar')).toBe('هذا اليوم لم يعد متاحاً: اختاروا يوماً آخر.');
+    expect(messageEchecVisite(400, '', 'fr')).toBe('Ce jour n’est plus proposé : choisissez un autre jour.');
+    expect(messageEchecVisite(502, phrase, 'fr')).toMatch(/Réessayez/);
+    expect(messageEchecVisite(0, undefined, 'en')).toMatch(/Try again/);
+    expect(messageEchecVisite(409, undefined, 'en')).toBe('Your request could not be recorded. Please message us on WhatsApp.');
+  });
+
+  it('R1-06 — partagerJours : cinq jours d’emblée, le reste replié', () => {
+    const dix = joursOuvres('2026-12-12');
+    expect(partagerJours(dix)).toEqual({ visibles: dix.slice(0, 5), autres: dix.slice(5) });
+    expect(partagerJours(dix.slice(0, 3))).toEqual({ visibles: dix.slice(0, 3), autres: [] });
+  });
+
+  it('R1-02 — defilementCentre : la confirmation au centre de l’écran, calculé (pas d’ancrage)', () => {
+    // Confirmation à −168 px (au-dessus de l'écran, WebKit), 55 px de haut, écran de 844 px.
+    expect(defilementCentre(3000, -168, 55, 844)).toBe(Math.round(3000 - 168 - (844 - 55) / 2));
+    expect(defilementCentre(0, 100, 55, 844)).toBe(0);
+    expect(defilementCentre(500, 200, 2000, 844)).toBe(700);
   });
 
   it('visiteEndpoint : même montage que décliner', () => {

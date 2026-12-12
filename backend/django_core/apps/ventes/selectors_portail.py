@@ -111,6 +111,13 @@ def _empreinte_portail(devis):
     return empreinte_contenu(devis) if signable_au_jeton(devis) else None
 
 
+#: S3 (revue r3) — la phrase du 409 ``visite_avant_signature`` AU PORTAIL : il
+#: n'a pas de bloc « Demander ma visite » (la phrase du lien y renverrait).
+VISITE_AVANT_SIGNATURE_PORTAIL = (
+    'La signature se fera sur le devis final, après la visite technique. '
+    'Votre conseiller vous contacte pour la planifier.')
+
+
 def garde_empreinte_portail(request, devis):
     """ADVS20 — LA garde du lien public pour l'acceptation au portail :
     ``(refus, empreinte_attendue)``. ``refus`` est la réponse 409 à rendre telle
@@ -125,7 +132,8 @@ def garde_empreinte_portail(request, devis):
         _empreinte_recue, _refus_empreinte, refus_visite_avant_signature,
         signable_au_jeton,
     )
-    refus = refus_visite_avant_signature(devis)
+    refus = refus_visite_avant_signature(
+        devis, detail=VISITE_AVANT_SIGNATURE_PORTAIL)
     if refus is None:
         refus = _refus_empreinte(request, devis)
     if refus is not None:
@@ -142,12 +150,16 @@ def virement_facture_portail(facture):
 
 def _acceptable_portail(devis):
     """Vrai si ``accept_devis`` accepterait ce devis (ERR33 : brouillon /
-    envoyé ; ADEV52 : pas expiré). Une seule source pour l'écran portail."""
+    envoyé ; ADEV52 : pas expiré) ET si la garde du portail le laisserait
+    signer (CADV132/S3 : ``payload_visite.signature_ouverte``, la règle que
+    lisent la page publique et ``garde_empreinte_portail``). Une seule source
+    pour l'écran portail."""
     from .models import Devis
+    from .public.payload_visite import signature_ouverte
     from .utils.expiry import is_expired
 
     return (devis.statut in (Devis.Statut.BROUILLON, Devis.Statut.ENVOYE)
-            and not is_expired(devis))
+            and not is_expired(devis) and signature_ouverte(devis))
 
 
 def _conditions_portail(devis):

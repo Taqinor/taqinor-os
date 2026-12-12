@@ -480,7 +480,7 @@ def _config_visite(lead, cle):
 
 
 def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
-                        config=None, note=''):
+                        config=None, note='', libelle=''):
     """Crée UNE étape de visite à la date LOCALE ``quand`` (un ``date``).
 
     Recalée sur la fenêtre d'appel/message de la société (MRY8), comme toute
@@ -498,12 +498,25 @@ def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
     echeance = _jour_de_visite_configure(lead, config, quand)
     etape = _etape_visite_ouverte(lead, cle)
     if etape is not None:
+        champs = []
+        if note and etape.note != note:
+            # CADV130 — une nouvelle demande du client : ses DERNIERS
+            # créneaux remplacent les anciens (le panneau d'appel lit la note).
+            etape.note = note
+            champs.append('note')
+        if libelle and etape.libelle != libelle:
+            # R2-04 — l'étape née d'une demande du CLIENT le dit (rien n'est
+            # « convenu ») ; reconnue par sa clé, jamais par ce libellé.
+            etape.libelle = libelle
+            champs.append('libelle')
+        if champs:
+            etape.save(update_fields=champs)
         # COCKPIT-CONTRÔLE — recalage sur la nouvelle date de visite : un
         # déplacement du MOTEUR (l'origine suit, rien n'est compté).
         return deplacer_echeance_etape(etape, echeance)
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence=VISITE_CADENCE, ordre=ordre,
-        canal=_canal_configure(config), libelle=config['libelle'], cle=cle,
+        canal=_canal_configure(config), libelle=libelle or config['libelle'], cle=cle,
         template_cle=config['template_cle'],
         due_at=echeance,
         due_date=echeance.astimezone(horaires.CASABLANCA).date(),
@@ -511,7 +524,8 @@ def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
         note=note or 'Posée automatiquement : visite technique planifiée.')
 
 
-def poser_filet_visite_a_planifier(lead, user, *, devis_id=None, note=''):
+def poser_filet_visite_a_planifier(lead, user, *, devis_id=None, note='',
+                                   libelle=''):
     """Le client a dit OUI au principe de la visite : reste à caler la date.
 
     Une étape d'APPEL due AUJOURD'HUI — pas demain : un accord de principe se
@@ -531,7 +545,7 @@ def poser_filet_visite_a_planifier(lead, user, *, devis_id=None, note=''):
         lead, cle=CLE_PLANIFIER, ordre=VISITE_ORDRE_FILET,
         quand=aujourd_hui_local() + datetime.timedelta(
             days=config['delai_jours']),
-        devis_id=devis_id, config=config, note=note)
+        devis_id=devis_id, config=config, note=note, libelle=libelle)
     if devis_id is not None and etape.devis_id is None:
         etape.devis_id = devis_id
         etape.save(update_fields=['devis'])
