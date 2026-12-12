@@ -60,6 +60,7 @@ from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
 from .public.payload_onduleur import onduleur_ecretage_public
+from .public.payload_visite import visite_client as visite_client_public
 from .public.payload_comparaison_pose import comparaison_pose_publique
 from .public.pose_modules import pose_du_module, pose_du_pan
 from .public.visionneuse_soleil import visionneuse_soleil_publique
@@ -1390,6 +1391,7 @@ def proposal_data(request, token):
             'date': data['date'],
             'client_name': data['client_name'],
             'statut': devis.statut,
+            'visite_client': visite_client_public(devis),  # CADV128 — visite d'abord (12/12)
             # APDF110 — la société ÉMETTRICE est celle du devis du jeton.
             'emetteur': _emetteur_public(devis),
             # QJR536 (contrat QJR501) — ``null`` tant que CE devis n'est pas
@@ -1400,8 +1402,7 @@ def proposal_data(request, token):
             # de v1 ne sert JAMAIS le contenu de v2 : c'est un lien, pas une
             # redirection ; le statut n'est pas touché (règle #4).
             'remplace_par': _remplace_par_public(devis),
-            # QJR536 (D-QJR5-6) — le champ Notes du devis est un texte CLIENT
-            # ('' si vide).
+            # QJR536 (D-QJR5-6) — le champ Notes du devis est un texte CLIENT ('' si vide).
             'note_client': (devis.note or '').strip(),
             # LA PLOMBERIE INTERNE NE FRANCHIT PAS LA FRONTIÈRE. ``data`` porte
             # des clés de travail préfixées ``_`` (``_company_id``,
@@ -1424,9 +1425,8 @@ def proposal_data(request, token):
                           if synthese_ci_pub is not None
                           else _mode_kpis(data)),
             'roof_image_url': roof_url,
-            # QJ26 — layout de toiture ASSAINI (géométrie + par-pan uniquement,
-            # jamais de prix/marge/champ interne). None quand absent → le PNG
-            # poster (roof_image_url) reste le repli.
+            # QJ26 — layout de toiture ASSAINI (géométrie + par-pan uniquement, jamais de
+            # prix/marge/champ interne). None quand absent → le PNG poster (roof_image_url) reste le repli.
             # L-SECT (DÉCISION FONDATEUR, 24/08/2026 — « le client ne voit pas
             # ses panneaux sur son toit ») : le calepinage 3D est désormais
             # VISIBLE AUX DEUX NIVEAUX par défaut. Il n'est plus omis parce que
