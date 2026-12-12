@@ -9,6 +9,15 @@ import {
   buildContactBody,
   normalizeContactResponse,
 } from '../src/lib/proposition';
+import {
+  corpsDemandeVisite,
+  creneauxProposes,
+  jourCasablanca,
+  joursOuvres,
+  lireVisiteClient,
+  signatureOuverte,
+  visiteEndpoint,
+} from '../src/lib/proposition/visite';
 
 describe('WJ29 — contactEndpoint (URL backend attendue)', () => {
   it('construit la même convention que /accept/ avec /contact/', () => {
@@ -99,5 +108,59 @@ describe('WJ29 — normalizeContactResponse (dégradation TOUJOURS propre)', () 
     const r = normalizeContactResponse(200, true);
     expect(r.ok).toBe(false);
     expect(r.degraded).toBe(true);
+  });
+});
+
+// CADV135 — « Visite d'abord, signature après » : logique PURE de la visite (lib/proposition/visite.ts).
+describe('CADV135 — visite technique : état, créneaux, corps de la demande', () => {
+  it('visite_client ABSENT → signature ouverte (le site part avant l’ERP : page d’aujourd’hui)', () => {
+    expect(signatureOuverte({ reference: 'DEV-1' })).toBe(true);
+    expect(signatureOuverte(null)).toBe(true);
+    expect(signatureOuverte({ visite_client: { etat: 'inconnu', signature_ouverte: false } })).toBe(true);
+    expect(signatureOuverte({ visite_client: { etat: 'a_demander', date_prevue: null, heure_debut: null, signature_ouverte: false } })).toBe(false);
+  });
+
+  it('lireVisiteClient garde date et heure (HH:MM) seulement quand elles sont bien formées', () => {
+    expect(lireVisiteClient({ visite_client: { etat: 'planifiee', date_prevue: '2026-12-16', heure_debut: '10:00:00', signature_ouverte: false } }))
+      .toEqual({ etat: 'planifiee', date_prevue: '2026-12-16', heure_debut: '10:00', signature_ouverte: false });
+    expect(lireVisiteClient({ visite_client: { etat: 'planifiee', date_prevue: 'demain', heure_debut: 7, signature_ouverte: false } }))
+      .toEqual({ etat: 'planifiee', date_prevue: null, heure_debut: null, signature_ouverte: false });
+  });
+
+  it('creneauxProposes : matin et après-midi sur 10 jours ouvrés, sans le jour même ni le week-end', () => {
+    const samedi = creneauxProposes('2026-12-12');
+    expect(samedi).toHaveLength(20);
+    expect(samedi[0]).toEqual({ jour: '2026-12-14', moment: 'matin' });
+    expect(samedi[1]).toEqual({ jour: '2026-12-14', moment: 'apres_midi' });
+    expect(samedi.at(-1)).toEqual({ jour: '2026-12-25', moment: 'apres_midi' });
+    expect(samedi.some((c) => c.jour === '2026-12-19' || c.jour === '2026-12-20')).toBe(false);
+    const lundi = joursOuvres('2026-12-14');
+    expect(lundi[0]).toBe('2026-12-15');
+    expect(lundi).not.toContain('2026-12-14');
+    expect(lundi.at(-1)).toBe('2026-12-28');
+    expect(joursOuvres('pas-une-date')).toEqual([]);
+  });
+
+  it('jourCasablanca lit le jour civil à Casablanca', () => {
+    expect(jourCasablanca(new Date('2026-12-14T23:30:00Z'))).toBe('2026-12-15');
+  });
+
+  it('corpsDemandeVisite refuse 0 ou plus de 3 créneaux, un doublon ou une forme inconnue', () => {
+    const c = (jour: string, moment = 'matin') => ({ jour, moment });
+    expect(corpsDemandeVisite([], '')).toBeNull();
+    expect(corpsDemandeVisite([c('2026-12-15'), c('2026-12-16'), c('2026-12-17'), c('2026-12-18')], '')).toBeNull();
+    expect(corpsDemandeVisite([c('2026-12-15'), c('2026-12-15')], '')).toBeNull();
+    expect(corpsDemandeVisite([c('2026-12-15', 'soir')], '')).toBeNull();
+    expect(corpsDemandeVisite([c('15/12/2026')], '')).toBeNull();
+    expect(corpsDemandeVisite('2026-12-15', '')).toBeNull();
+    expect(corpsDemandeVisite([c('2026-12-15'), c('2026-12-15', 'apres_midi')], '  ')).toEqual({
+      creneaux: [c('2026-12-15'), c('2026-12-15', 'apres_midi')],
+    });
+    expect(corpsDemandeVisite([c('2026-12-15')], ` ${'x'.repeat(600)} `)?.texte).toHaveLength(500);
+  });
+
+  it('visiteEndpoint : même montage que décliner', () => {
+    expect(visiteEndpoint('https://api.taqinor.ma/', 'a/b')).toBe('https://api.taqinor.ma/api/django/ventes/proposal/a%2Fb/visite/');
+    expect(visiteEndpoint('', 'tok')).toBe('https://api.taqinor.ma/api/django/ventes/proposal/tok/visite/');
   });
 });
