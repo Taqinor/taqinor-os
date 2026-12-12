@@ -62,7 +62,22 @@ def _etat_visite(devis):
             'heure_debut': _heure(lu.get('heure_debut')) if planifiee else None}
 
 
+def _jours_proposes(devis):
+    """S2 — les jours que la page peut proposer (``domain.demande_visite``,
+    la règle que la validation relit) ; ``[]`` si illisible (la page retombe
+    alors sur son propre calcul)."""
+    try:
+        from ..domain.demande_visite import jours_proposes
+        return jours_proposes(devis.company)
+    except Exception:  # noqa: BLE001 — la page se sert toujours (D-ENF22-BLE001)
+        logger.warning('S2 : jours proposés illisibles (%s)',
+                       getattr(devis, 'reference', '?'), exc_info=True)
+        return []
+
+
 def visite_client(devis):
-    """``{etat, date_prevue, heure_debut, signature_ouverte}`` (contrat
-    ``ajout_cadv127_visite_client``). Un devis sans lead : ``a_demander``."""
-    return {**_etat_visite(devis), 'signature_ouverte': signature_ouverte(devis)}
+    """``{etat, date_prevue, heure_debut, signature_ouverte, jours_proposes}``
+    (contrat ``ajout_cadv127_visite_client``). Un devis sans lead :
+    ``a_demander``."""
+    return {**_etat_visite(devis), 'signature_ouverte': signature_ouverte(devis),
+            'jours_proposes': _jours_proposes(devis)}

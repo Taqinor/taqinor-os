@@ -7,8 +7,9 @@
  *   « signature ouverte » : la page reste exactement celle d'avant.
  * - Le client DEMANDE une visite (1 à 3 créneaux souhaités), il ne réserve rien : le
  *   conseiller confirme la date.
- * - Jours ouvrés côté site : lundi → vendredi (aucun calendrier des fériés n'existe côté web) ;
- *   le serveur revalide chaque jour avec le calendrier de la société.
+ * - Jours proposés : ceux que le serveur sert (`visite_client.jours_proposes`, calendrier de la
+ *   société, fériés compris — la règle que sa validation relit). Absents (ERP plus ancien) : repli
+ *   lundi → vendredi côté site ; le serveur revalide chaque jour.
  */
 
 export type EtatVisite = 'a_demander' | 'demandee' | 'planifiee' | 'faite';
@@ -19,6 +20,8 @@ export interface VisiteClient {
   date_prevue: string | null;
   heure_debut: string | null;
   signature_ouverte: boolean;
+  /** S2 — jours servis par l'ERP ; absente si non servie ou illisible (repli lundi → vendredi). */
+  jours_proposes?: string[] | null;
 }
 
 export type MomentVisite = 'matin' | 'apres_midi';
@@ -44,7 +47,11 @@ export function lireVisiteClient(data: unknown): VisiteClient | null {
   if (!etat || typeof v.signature_ouverte !== 'boolean') return null;
   const date = typeof v.date_prevue === 'string' && JOUR_ISO.test(v.date_prevue) ? v.date_prevue : null;
   const heure = typeof v.heure_debut === 'string' && HEURE.test(v.heure_debut) ? v.heure_debut.slice(0, 5) : null;
-  return { etat, date_prevue: date, heure_debut: heure, signature_ouverte: v.signature_ouverte };
+  const jours = Array.isArray(v.jours_proposes)
+    ? v.jours_proposes.filter((j): j is string => typeof j === 'string' && JOUR_ISO.test(j))
+    : [];
+  const lu: VisiteClient = { etat, date_prevue: date, heure_debut: heure, signature_ouverte: v.signature_ouverte };
+  return jours.length ? { ...lu, jours_proposes: jours } : lu;
 }
 
 /** Vrai sauf quand le serveur dit explicitement que la signature attend la visite. */
@@ -70,6 +77,12 @@ export function joursOuvres(aujourdhui: string, n: number = JOURS_PROPOSES): str
     if (semaine !== 0 && semaine !== 6) jours.push(d.toISOString().slice(0, 10));
   }
   return jours;
+}
+
+/** S2 — les jours du bloc : ceux du serveur s'il en sert, sinon le repli lundi → vendredi. */
+export function joursAProposer(visite: Pick<VisiteClient, 'jours_proposes'> | null | undefined, aujourdhui: string): string[] {
+  const serveur = (visite?.jours_proposes ?? []).filter((j) => typeof j === 'string' && JOUR_ISO.test(j));
+  return serveur.length ? serveur.slice(0, JOURS_PROPOSES) : joursOuvres(aujourdhui);
 }
 
 /** Matin et après-midi de chacun des 10 prochains jours ouvrés. */
@@ -139,6 +152,11 @@ export const TXT_VISITE = {
     en: 'Sending failed. Try again in a moment, or message us on WhatsApp.',
     ar: 'لم يتم الإرسال. أعيدوا المحاولة بعد لحظات، أو راسلونا على واتساب.',
   },
+  autreJour: {
+    fr: 'Ce jour n’est plus proposé : choisissez un autre jour.',
+    en: 'This day is no longer available: please pick another day.',
+    ar: 'هذا اليوم لم يعد متاحاً: اختاروا يوماً آخر.',
+  },
   refus: {
     fr: 'Votre demande n’a pas pu être enregistrée. Écrivez-nous sur WhatsApp.',
     en: 'Your request could not be recorded. Please message us on WhatsApp.',
@@ -176,6 +194,27 @@ export function phrasePlanifiee(v: Pick<VisiteClient, 'date_prevue' | 'heure_deb
     en: `Visit scheduled on ${d('en')}${h ? ` at ${h}` : ''}.`,
     ar: `الزيارة مقررة يوم ${d('ar')}${h ? ` على الساعة ${h}` : ''}.`,
   };
+}
+
+/**
+ * La phrase affichée quand la demande échoue : panne → « réessayez » ; 400 (un créneau refusé) →
+ * la phrase du serveur en FR (elle nomme le jour), sinon « choisissez un autre jour » traduit ;
+ * autre refus → la phrase du serveur en FR, sinon « écrivez-nous sur WhatsApp ».
+ */
+export function messageEchecVisite(status: number, detail: unknown, lang: Lang): string {
+  if (status === 0 || status === 429 || status >= 500) return TXT_VISITE.reessayer[lang];
+  const serveur = lang === 'fr' && typeof detail === 'string' && detail.trim() ? detail : '';
+  if (status === 400) return serveur || TXT_VISITE.autreJour[lang];
+  return serveur || TXT_VISITE.refus[lang];
+}
+
+/** Après l'envoi (390 px) : le bloc revient au centre de l'écran et la confirmation prend le focus. */
+function montrerConfirmation(racine: HTMLElement, recue: HTMLElement | null | undefined): void {
+  const reduit = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  racine.scrollIntoView?.({ block: 'center', behavior: reduit ? 'auto' : 'smooth' });
+  if (!recue) return;
+  if (!recue.hasAttribute('tabindex')) recue.setAttribute('tabindex', '-1');
+  recue.focus?.({ preventScroll: true });
 }
 
 /** Script du bloc (`[data-visite-technique]`) : 3 créneaux au plus, envoi, état « demandée » sans rechargement. */
@@ -226,15 +265,15 @@ export function installerVisite(token: string, langue: () => Lang): void {
     }
     if (status >= 200 && status < 300) {
       form.hidden = true;
-      racine.querySelector<HTMLElement>('#visite-demandee')?.removeAttribute('hidden');
+      const recue = racine.querySelector<HTMLElement>('#visite-demandee');
+      recue?.removeAttribute('hidden');
       racine.dataset.visiteTechnique = 'demandee';
+      montrerConfirmation(racine, recue);
       return;
     }
     if (bouton) bouton.disabled = false;
     if (libelle) libelle.textContent = TXT_VISITE.bouton[langue()];
-    const panne = status === 0 || status === 429 || status >= 500;
-    const lu = langue() === 'fr' && typeof detail === 'string' && detail ? detail : TXT_VISITE.refus[langue()];
-    dire(panne ? TXT_VISITE.reessayer[langue()] : lu);
+    dire(messageEchecVisite(status, detail, langue()));
   });
 }
 

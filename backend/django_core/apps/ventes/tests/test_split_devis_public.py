@@ -323,11 +323,17 @@ class ComportementPublicTests(TestCase):
         """CADV128 — devis envoyé non final, sans lead : ``a_demander`` et la
         signature fermée (contrat ``ajout_cadv127_visite_client``)."""
         devis = make_devis(self.company, self.user, self.client_obj, 'DEV-CADV128-1')
+        from apps.ventes.domain.demande_visite import JOURS_PROPOSES, jours_proposes
         resp = self._data(self._lien(devis))
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['visite_client'], {
+        servi = resp.json()['visite_client']
+        self.assertEqual(servi, {
             'etat': 'a_demander', 'date_prevue': None, 'heure_debut': None,
-            'signature_ouverte': False})
+            'signature_ouverte': False,
+            'jours_proposes': jours_proposes(self.company)})
+        # S2 — les jours proposés : ISO, triés, à partir de demain.
+        self.assertEqual(len(servi['jours_proposes']), JOURS_PROPOSES)
+        self.assertEqual(servi['jours_proposes'], sorted(servi['jours_proposes']))
 
     def test_cadv128_signature_ouverte_final_accepte_agricole(self):
         """CADV128 — « Devis final » coché, devis accepté ou agricole : vrai."""
@@ -359,6 +365,7 @@ class ComportementPublicTests(TestCase):
                         return_value=lu) as etat:
             servi = payload_visite.visite_client(devis)
         etat.assert_called_once_with(devis.lead)
+        servi.pop('jours_proposes')  # S2 — couvert par le test CADV128 ci-dessus.
         self.assertEqual(servi, {'etat': 'planifiee', 'date_prevue': '2026-12-16',
                                  'heure_debut': '10:00', 'signature_ouverte': False})
         with mock.patch('apps.crm.cadence_selectors.etat_visite_client',

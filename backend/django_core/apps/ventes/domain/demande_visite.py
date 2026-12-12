@@ -24,7 +24,11 @@ MESSAGE_RECUE = 'Demande reçue — votre conseiller vous appelle pour fixer la 
 MESSAGE_NOMBRE = 'Choisissez entre un et trois créneaux.'
 MESSAGE_CRENEAU = ("Un créneau n'est pas lisible : choisissez un jour et un "
                    "moment (matin ou après-midi).")
-MESSAGE_JOUR = 'Choisissez des jours ouvrés dans les 15 prochains jours.'
+#: S2 (revue r3) — le refus NOMME le jour refusé (``{jour}`` = JJ/MM/AAAA).
+MESSAGE_JOUR = ("Le {jour} n'est pas proposé pour une visite : choisissez un "
+                "autre jour parmi ceux affichés.")
+#: Nombre de jours servis à la page (``visite_client.jours_proposes``).
+JOURS_PROPOSES = 10
 MESSAGE_DOUBLON = 'Vous avez choisi deux fois le même créneau.'
 MESSAGE_TEXTE = 'Votre message doit faire 500 caractères au plus.'
 
@@ -50,21 +54,39 @@ def lire_demande(company, creneaux, texte):
         raise DemandeInvalide(MESSAGE_TEXTE, 'texte')
     if not isinstance(creneaux, list) or not 1 <= len(creneaux) <= CRENEAUX_MAX:
         raise DemandeInvalide(MESSAGE_NOMBRE, 'creneaux')
-    from apps.notifications.calendar_utils import jours_ouvres_entre
-    from core.dates import aujourd_hui_local
-    aujourdhui = aujourd_hui_local()
-    ouvres = jours_ouvres_entre(
-        company, aujourdhui, aujourdhui + datetime.timedelta(days=FENETRE_JOURS))
+    ouvres = _jours_ouvres_de_la_fenetre(company)
     lus = []
     for creneau in creneaux:
         jour, moment = _creneau(creneau)
         if jour not in ouvres:
-            raise DemandeInvalide(MESSAGE_JOUR, 'creneaux')
+            raise DemandeInvalide(
+                MESSAGE_JOUR.format(jour=jour.strftime('%d/%m/%Y')), 'creneaux')
         cle = {'jour': jour.isoformat(), 'moment': moment}
         if cle in lus:
             raise DemandeInvalide(MESSAGE_DOUBLON, 'creneaux')
         lus.append(cle)
     return lus, texte.strip()
+
+
+def _jours_ouvres_de_la_fenetre(company):
+    """Les jours ouvrés de la société d'aujourd'hui (Casablanca) à +15 j
+    inclus : LA règle de la validation et des jours servis à la page."""
+    from apps.notifications.calendar_utils import jours_ouvres_entre
+    from core.dates import aujourd_hui_local
+    aujourdhui = aujourd_hui_local()
+    return jours_ouvres_entre(
+        company, aujourdhui, aujourdhui + datetime.timedelta(days=FENETRE_JOURS))
+
+
+def jours_proposes(company):
+    """S2 (revue r3) — les jours (ISO) que la page PEUT proposer : les
+    ``JOURS_PROPOSES`` premiers jours ouvrés de la fenêtre validée, à partir de
+    demain — le calendrier de la société (fériés compris), jamais un
+    lundi-vendredi codé ailleurs. Servi dans ``visite_client``."""
+    from core.dates import aujourd_hui_local
+    aujourdhui = aujourd_hui_local()
+    return [j.isoformat() for j in sorted(_jours_ouvres_de_la_fenetre(company))
+            if j > aujourdhui][:JOURS_PROPOSES]
 
 
 def _creneau(creneau):

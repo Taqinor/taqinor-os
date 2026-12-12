@@ -475,3 +475,20 @@ class DemandeVisiteTests(ContactRequestBase):
         self.assertTrue(self._visite(second).data['already_sent'])
         self.assertEqual(LeadActivity.objects.filter(
             lead=self.lead, body__startswith='Demande de visite depuis').count(), 2)
+
+    def test_jour_ferie_ni_propose_ni_accepte_refus_nomme_le_jour(self):
+        # S2 — une seule règle : le jour férié de la société n'est pas servi
+        # dans ``jours_proposes`` et le refus 400 nomme le jour refusé.
+        import datetime
+        from apps.notifications.models import Holiday
+        from apps.ventes.domain.demande_visite import jours_proposes
+        ferie = self._jours(1)[0]
+        Holiday.objects.create(company=self.company, nom='Férié société',
+                               date=datetime.date.fromisoformat(ferie))
+        self.assertNotIn(ferie, jours_proposes(self.company))
+        self.assertTrue(jours_proposes(self.company))
+        resp = self._visite({'creneaux': [{'jour': ferie, 'moment': 'matin'}]})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.data['champ'], 'creneaux')
+        self.assertIn(datetime.date.fromisoformat(ferie).strftime('%d/%m/%Y'),
+                      resp.data['detail'])

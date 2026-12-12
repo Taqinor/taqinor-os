@@ -14,7 +14,9 @@ import {
   creneauxProposes,
   jourCasablanca,
   joursOuvres,
+  joursAProposer,
   lireVisiteClient,
+  messageEchecVisite,
   signatureOuverte,
   visiteEndpoint,
 } from '../src/lib/proposition/visite';
@@ -161,6 +163,26 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
       creneaux: [c('2026-12-15'), c('2026-12-15', 'apres_midi')],
     });
     expect(corpsDemandeVisite([c('2026-12-15')], ` ${'x'.repeat(600)} `)?.texte).toHaveLength(500);
+  });
+
+  it('S2 — joursAProposer : les jours servis par l’ERP (fériés exclus), repli lundi → vendredi sans eux', () => {
+    const lu = lireVisiteClient({ visite_client: { etat: 'a_demander', date_prevue: null, heure_debut: null, signature_ouverte: false, jours_proposes: ['2026-12-31', 'pas-un-jour', '2027-01-02'] } });
+    expect(lu?.jours_proposes).toEqual(['2026-12-31', '2027-01-02']);
+    expect(joursAProposer(lu, '2026-12-29')).toEqual(['2026-12-31', '2027-01-02']);
+    expect(joursAProposer(lu, '2026-12-29')).not.toContain('2027-01-01');
+    expect(joursAProposer({ jours_proposes: undefined }, '2026-12-12')).toEqual(joursOuvres('2026-12-12'));
+    expect(joursAProposer(null, '2026-12-12')).toHaveLength(10);
+  });
+
+  it('S2 — 400 : la phrase du serveur en FR, « choisissez un autre jour » traduit en EN/AR', () => {
+    const phrase = 'Le 01/01/2027 n’est pas proposé pour une visite : choisissez un autre jour parmi ceux affichés.';
+    expect(messageEchecVisite(400, phrase, 'fr')).toBe(phrase);
+    expect(messageEchecVisite(400, phrase, 'en')).toBe('This day is no longer available: please pick another day.');
+    expect(messageEchecVisite(400, phrase, 'ar')).toBe('هذا اليوم لم يعد متاحاً: اختاروا يوماً آخر.');
+    expect(messageEchecVisite(400, '', 'fr')).toBe('Ce jour n’est plus proposé : choisissez un autre jour.');
+    expect(messageEchecVisite(502, phrase, 'fr')).toMatch(/Réessayez/);
+    expect(messageEchecVisite(0, undefined, 'en')).toMatch(/Try again/);
+    expect(messageEchecVisite(409, undefined, 'en')).toBe('Your request could not be recorded. Please message us on WhatsApp.');
   });
 
   it('visiteEndpoint : même montage que décliner', () => {

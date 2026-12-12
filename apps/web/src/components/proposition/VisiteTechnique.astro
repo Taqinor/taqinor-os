@@ -11,7 +11,7 @@
  */
 import {
   TXT_VISITE as T,
-  joursOuvres,
+  joursAProposer,
   jourCasablanca,
   libelleJour,
   MOMENTS_VISITE,
@@ -28,7 +28,8 @@ interface Props {
 }
 
 const { visite, waLink, apercuInterne = false, aujourdhui = jourCasablanca() } = Astro.props;
-const jours = visite.etat === 'a_demander' ? joursOuvres(aujourdhui) : [];
+// S2 — les jours servis par l'ERP (calendrier de la société) ; repli lundi → vendredi sans eux.
+const jours = visite.etat === 'a_demander' ? joursAProposer(visite, aujourdhui) : [];
 const prevue = phrasePlanifiee(visite);
 const pastille = 'btn-pill flex min-h-11 cursor-pointer items-center justify-center px-3 text-sm has-[:checked]:border-brass-400 has-[:checked]:bg-brass-400/15 has-[:checked]:text-brass-300';
 ---
@@ -71,7 +72,7 @@ const pastille = 'btn-pill flex min-h-11 cursor-pointer items-center justify-cen
   )}
 
   {(visite.etat === 'a_demander' || visite.etat === 'demandee') && (
-    <p id="visite-demandee" class="v2-body mt-5 text-brass-300" role="status" aria-live="polite" hidden={visite.etat === 'a_demander'}
+    <p id="visite-demandee" tabindex="-1" class="v2-body mt-5 text-brass-300 outline-none" role="status" aria-live="polite" hidden={visite.etat === 'a_demander'}
       data-i18n data-fr={T.demandee.fr} data-en={T.demandee.en} data-ar={T.demandee.ar}>{T.demandee.fr}</p>
   )}
   {visite.etat === 'planifiee' && (
