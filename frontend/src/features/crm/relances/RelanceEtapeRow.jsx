@@ -15,6 +15,7 @@ import fetchAllPages from '../../../utils/fetchAllPages'
 import PanneauProposerVisite from './PanneauProposerVisite'
 import PanneauScriptAppel from './PanneauScriptAppel'
 import PlanifierVisiteModal from './PlanifierVisiteModal'
+import { creneauxDemandeClient } from './visiteGuidance'
 import { suiteAnnoncee, suiteDuSaut } from './suite'
 import {
   typeEtape, reponsesDeLEtape, estTache, estTacheSansAppel as estTacheSansAppel_,
@@ -1799,6 +1800,7 @@ export default function RelanceEtapeRow({
         etapeId={gestePlanification && gestePlanification !== 'replanification' ? etape.id : undefined}
         noteEtape={gestePlanification && gestePlanification !== 'replanification' ? note.trim() : undefined}
         replanifier={gestePlanification === 'replanification'}
+        creneauxClient={creneauxDemandeClient(etape) || undefined}
         onSansDate={gestePlanification === 'planification' ? enregistrerSansDate : undefined}
       />
     </li>
