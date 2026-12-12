@@ -578,6 +578,22 @@ def definir_langue_preferee(lead, user, langue):
     return True
 
 
+def definir_frein_principal(lead, user, frein):
+    """CADV118 — pose ``Lead.frein_principal`` dit à l'appel de décision et le
+    JOURNALISE comme la fiche (ligne « modification », ancien → nouveau) —
+    jumeau de ``definir_langue_preferee``. L'appelant a validé ``frein``
+    (``cadence_reponses.refus_frein_principal``). Idempotente."""
+    import copy
+
+    if (lead.frein_principal or '') == frein:
+        return False
+    avant = copy.copy(lead)
+    lead.frein_principal = frein
+    lead.save(update_fields=['frein_principal'])
+    activity.log_changes(avant, lead, user)
+    return True
+
+
 # ── CAD-F ── CAD64 — le repli de langue devient VISIBLE ─────────────────────
 #
 # Deux causes, un seul effet silencieux. (1) La langue de la relance se lisait

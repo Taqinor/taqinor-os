@@ -79,7 +79,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       },
       {
         "id": 418,
@@ -171,7 +172,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": true
+        "lead_devis_envoye": true,
+        "appel_decision": false
       }
     ],
     "file": {
@@ -256,7 +258,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       },
       {
         "id": 441,
@@ -312,7 +315,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       }
     ]
   },
@@ -402,7 +406,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       }
     ]
   },
@@ -484,7 +489,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       }
     ]
   },
@@ -570,7 +576,8 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
       }
     ]
   },
@@ -659,7 +666,8 @@
         "visite_id": 77,
         "visite_retour_disponible": true,
         "lead_segment": "",
-        "lead_devis_envoye": true
+        "lead_devis_envoye": true,
+        "appel_decision": false
       }
     ]
   },
@@ -782,7 +790,103 @@
         "visite_id": null,
         "visite_retour_disponible": false,
         "lead_segment": "commercial",
-        "lead_devis_envoye": false
+        "lead_devis_envoye": false,
+        "appel_decision": false
+      }
+    ]
+  },
+  "exemple_appel_decision": {
+    "count": 1,
+    "results": [
+      {
+        "id": 431,
+        "lead": 1490,
+        "lead_nom": "Salma Idrissi",
+        "lead_owner_nom": "meryem",
+        "lead_telephone": "",
+        "lead_whatsapp": "",
+        "lead_email": "",
+        "lead_langue": "fr",
+        "lead_score": 41,
+        "lead_priorite": "normale",
+        "cadence": "apres_devis",
+        "ordre": 8,
+        "due_date": "2026-09-15",
+        "due_at": "2026-09-15T10:00:00Z",
+        "canal": "appel",
+        "libelle": "Appel de décision",
+        "template_cle": "appel_suivi_j11",
+        "statut": "a_faire",
+        "note": "",
+        "overdue": false,
+        "devis": 903,
+        "devis_reference": "DEV-2609-0042",
+        "traite_le": null,
+        "traite_par_nom": "",
+        "statut_libelle": "À faire",
+        "message_ouvert_le": null,
+        "canal_adapte": "",
+        "lead_est_junk": false,
+        "lead_contact_preference": "",
+        "lead_pii_masquee": false,
+        "conditions_suite": {},
+        "suites": {
+          "joint": [
+            "touche_suivante"
+          ],
+          "visite_acceptee": [
+            "etape_planifier_visite"
+          ],
+          "non_joint": [
+            "touche_suivante"
+          ],
+          "rappel": [
+            "touche_suivante_a_la_date"
+          ],
+          "refuse": [
+            "relances_arretees",
+            "etape_decider_suite"
+          ],
+          "plus_tard": [
+            "veille_meme_touche"
+          ],
+          "attente_accord": [
+            "veille_meme_touche"
+          ],
+          "question_prix": [
+            "question_prix_pause"
+          ],
+          "devis_modifie": [
+            "etape_devis_modifie"
+          ],
+          "decision_famille": [
+            "etiquette_decision",
+            "touche_suivante"
+          ],
+          "decision_proprietaire": [
+            "etiquette_decision",
+            "touche_suivante"
+          ],
+          "ne_plus_contacter": [
+            "ne_plus_contacter"
+          ],
+          "sauter": [
+            "touche_suivante"
+          ]
+        },
+        "cle": "",
+        "type_etape": "suivi_appel",
+        "est_tache": false,
+        "nb_reports": 0,
+        "rappel_convenu_le": null,
+        "due_initial_at": "2026-09-15T10:00:00Z",
+        "posee_le": "2026-09-05T13:00:00Z",
+        "visite_prevue_le": null,
+        "visite_id": null,
+        "visite_retour_disponible": false,
+        "lead_segment": "",
+        "lead_devis_envoye": true,
+        "appel_decision": true
       }
     ]
   },

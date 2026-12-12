@@ -1,6 +1,7 @@
 {
  "appel": "POST relance-etapes reporter",
  "corps": {
+  "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",
   "canal_adapte": "",

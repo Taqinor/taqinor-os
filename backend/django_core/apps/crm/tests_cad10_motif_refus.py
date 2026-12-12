@@ -32,6 +32,11 @@ MERCREDI = datetime.datetime(2026, 9, 23, 10, 0, tzinfo=horaires.CASABLANCA)
 CONTRATS = Path(__file__).resolve().parent / 'contract_samples'
 
 
+def _contrat():
+    return json.loads((CONTRATS / 'relance_etape_v2.json')
+                      .read_text(encoding='utf-8'))
+
+
 class _Base(TestCase):
     slug = 'cad10'
 
@@ -118,6 +123,124 @@ class RefusNommeTests(_Base):
         resp = self._refus(outcome='non_joint', motif_refus='Prix')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('« Refus »', resp.data['erreurs']['motif_refus'])
+
+    # ── CADV118 — l'appel de décision (J+14 du suivi après devis) ──────────
+    def _appel_de_decision(self, nom, ordre=8, **sur_le_lead):
+        """Une touche OUVERTE de rang ``ordre`` du suivi après devis. Le
+        barreau d'ordre 8 (appel, 14 jours) est RENOMMÉ « Appel avec Karim »
+        dans le gabarit de la société : il se reconnaît par son barreau,
+        jamais par son libellé."""
+        from apps.parametres.models_relance import CadenceRelanceEtape
+        CadenceRelanceEtape.seed_cadence(self.company, 'apres_devis')
+        CadenceRelanceEtape.objects.filter(
+            company=self.company, cadence='apres_devis', ordre=8,
+        ).update(libelle='Appel avec Karim')
+        self.n_leads = getattr(self, 'n_leads', 10) + 1
+        lead = Lead.objects.create(
+            company=self.company, nom=nom, stage=stages.QUOTE_SENT,
+            owner=self.acteur, telephone=f'+2126610010{self.n_leads}',
+            **sur_le_lead)
+        quand = MERCREDI + datetime.timedelta(hours=1)
+        return RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence='apres_devis',
+            ordre=ordre, canal=RelanceEtape.Canal.APPEL,
+            libelle='Appel avec Karim' if ordre == 8 else 'Appel de suivi J+7',
+            due_at=quand,
+            due_date=quand.astimezone(horaires.CASABLANCA).date())
+
+    def _fait(self, touche, **corps):
+        return self.api.post(
+            f'/api/django/crm/relance-etapes/{touche.pk}/fait/', corps,
+            format='json')
+
+    def test_joint_sans_frein_sur_l_appel_de_decision_rend_409(self):
+        bloc = _contrat()['ajout_cadv117_frein_decision']
+        touche = self._appel_de_decision('Villa Tazi')
+        lead = touche.lead
+        for corps in ({'outcome': 'joint'},
+                      {'outcome': 'joint', 'frein_principal': 'trop cher'}):
+            resp = self._fait(touche, **corps)
+            self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertEqual(resp.data, bloc['exemple_409'])
+        touche.refresh_from_db()
+        lead.refresh_from_db()
+        self.assertEqual(touche.statut, RelanceEtape.Statut.A_FAIRE)
+        self.assertIn(lead.frein_principal, ('', None))
+        # Avec le frein : la touche est close, le frein posé, UNE ligne de
+        # chatter « modification » — et jamais « perdu ».
+        resp = self._fait(touche, outcome='joint', frein_principal='prix')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        touche.refresh_from_db()
+        lead.refresh_from_db()
+        self.assertEqual(touche.statut, RelanceEtape.Statut.FAIT)
+        self.assertEqual(touche.outcome, 'joint')
+        self.assertEqual(lead.frein_principal, 'prix')
+        self.assertFalse(lead.perdu)
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=lead, kind=LeadActivity.Kind.MODIFICATION,
+            field='frein_principal').count(), 1)
+        # Aucun frein demandé : frein déjà posé, pas de réponse, « ne plus me
+        # contacter », ou toute autre touche d'appel du suivi.
+        sans_frein = (
+            (self._appel_de_decision('Villa Frein', frein_principal='timing'),
+             {'outcome': 'joint'}),
+            (self._appel_de_decision('Villa Répondeur'),
+             {'outcome': 'non_joint'}),
+            (self._appel_de_decision('Villa Stop'),
+             {'reponse': 'ne_plus_contacter'}),
+            (self._appel_de_decision('Villa J7', ordre=6),
+             {'outcome': 'joint'}),
+        )
+        for autre, corps in sans_frein:
+            with self.subTest(lead=autre.lead.nom):
+                resp = self._fait(autre, **corps)
+                self.assertEqual(resp.status_code, 200, resp.data)
+        sans_frein[0][0].lead.refresh_from_db()
+        self.assertEqual(sans_frein[0][0].lead.frein_principal, 'timing')
+
+    def test_classer_le_dossier_perdu_avec_motif_sur_l_appel_de_decision(self):
+        touche = self._appel_de_decision('Villa Classée')
+        resp = self._fait(touche, reponse='perdu')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('motif_perte', resp.data['erreurs'])
+        resp = self._fait(touche, reponse='perdu', motif_perte='Prix')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        touche.refresh_from_db()
+        touche.lead.refresh_from_db()
+        self.assertEqual(touche.statut, RelanceEtape.Statut.FAIT)
+        self.assertTrue(touche.lead.perdu)
+        self.assertEqual(touche.lead.motif_perte, 'Prix')
+        # Sur toute autre touche d'appel du suivi : refusé, rien n'est écrit.
+        autre = self._appel_de_decision('Villa J7', ordre=6)
+        resp = self._fait(autre, reponse='perdu', motif_perte='Prix')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('reponse', resp.data['erreurs'])
+        autre.lead.refresh_from_db()
+        self.assertFalse(autre.lead.perdu)
+
+    def test_la_reponse_a_la_forme_du_contrat_cadv117(self):
+        contrat = _contrat()
+        bloc = contrat['ajout_cadv117_frein_decision']
+        # Les six freins : copie conforme de `Lead.FreinPrincipal`.
+        self.assertEqual([(f['valeur'], f['libelle']) for f in bloc['freins']],
+                         list(Lead.FreinPrincipal.choices))
+        touche = self._appel_de_decision('Villa Contrat')
+        autre = self._appel_de_decision('Villa J7', ordre=6)
+        resp = self.api.get('/api/django/crm/relance-etapes/',
+                            {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        lignes = {ligne['id']: ligne
+                  for ligne in resp.data.get('results', resp.data)}
+        self.assertIs(lignes[touche.pk]['appel_decision'], True)
+        self.assertIs(lignes[autre.pk]['appel_decision'], False)
+        self.assertIs(lignes[self.etape.pk]['appel_decision'], False)
+        forme = set(contrat['exemple']['results'][0])
+        self.assertEqual(set(contrat['exemple_appel_decision']['results'][0]),
+                         forme)
+        resp = self._fait(touche, **bloc['corps_fait'])
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(set(resp.data) - {'prochaine_touche'}, forme)
+        self.assertIs(resp.data['appel_decision'], True)
 
 
 class ContratPartageTests(_Base):
