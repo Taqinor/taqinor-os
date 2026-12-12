@@ -46,6 +46,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # `ajout_cadv117_frein_decision`) — vrai sur la seule touche d'appel de
     # décision du suivi après devis (le frein principal y est exigé).
     appel_decision = serializers.SerializerMethodField()
+    # T5-01 — le frein principal DÉJÀ posé sur le lead, servi sur l'appel de
+    # décision seulement ('' ailleurs) : l'écran le présélectionne.
+    lead_frein_principal = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
@@ -106,6 +109,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     visite_prevue_le = serializers.SerializerMethodField()
     visite_id = serializers.SerializerMethodField()
     visite_retour_disponible = serializers.SerializerMethodField()
+    # T5-02 — visite PLANIFIÉE ou FAITE (champs du lead dérivés de la visite,
+    # aucune requête) : l'écran ne propose plus la visite.
+    lead_visite_prevue_ou_faite = serializers.SerializerMethodField()
     # COCKPIT-CONTRÔLE (30/09/2026, contrat `relance_etape_v2`, note
     # `cockpit_controle`) — la touche TYPÉE et ses deux traces : le type de la
     # table du parcours (`suite_touche.type_etape`), la TÂCHE (traitable dès
@@ -151,6 +157,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_devis_envoye',
             # CADV118 — additif (contrat `relance_etape_v2.json`).
             'appel_decision',
+            # T5-01 — additif (contrat `relance_etape_v2.json`).
+            'lead_frein_principal',
+            # T5-02 — additif (contrat `relance_etape_v2.json`).
+            'lead_visite_prevue_ou_faite',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -241,6 +251,13 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         if obj.company_id not in cache:
             cache[obj.company_id] = ordres_appel_decision(obj.company_id)
         return est_appel_de_decision(obj, cache[obj.company_id])
+
+    def get_lead_frein_principal(self, obj) -> str:
+        """T5-01 — ``Lead.frein_principal`` sur l'appel de décision, ``''``
+        partout ailleurs (lead déjà chargé : aucune requête de plus)."""
+        if not self.get_appel_decision(obj):
+            return ''
+        return getattr(obj.lead, 'frein_principal', '') or ''
 
     def get_lead_contact_preference(self, obj) -> str:
         """CAD82 — ``whatsapp_only`` | ``phone_ok`` | '' (rien de posé)."""
@@ -400,6 +417,17 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         jour = getattr(obj.lead, 'visite_prevue_le', None)
         return jour.isoformat() if jour else None
 
+    @staticmethod
+    def _visite_prevue_ou_faite(lead) -> bool:
+        """T5-02 — LA règle sans requête : ``Lead.visite_prevue_le`` (date
+        posée par la visite, vidée à son annulation — ACVI69) ou
+        ``Lead.visite_effectuee`` (posée à la fin de la visite)."""
+        return bool(getattr(lead, 'visite_prevue_le', None)
+                    or getattr(lead, 'visite_effectuee', False))
+
+    def get_lead_visite_prevue_ou_faite(self, obj) -> bool:
+        return self._visite_prevue_ou_faite(obj.lead)
+
     def _visite_du_lead(self, obj):
         """``(id, retour_disponible)`` de la visite terrain la PLUS RÉCENTE
         du lead, lue par le sélecteur de l'app visites (frontière M3 : jamais
@@ -420,8 +448,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         pour 6). Best-effort : une lecture en échec rend ``(None, False)``,
         jamais une erreur de file."""
         lead = obj.lead
-        if not (getattr(lead, 'visite_prevue_le', None)
-                or getattr(lead, 'visite_effectuee', False)):
+        if not self._visite_prevue_ou_faite(lead):
             return None, False
         cache = self.context.setdefault('_param_cad_visites', {})
         if lead.pk not in cache:
@@ -429,8 +456,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             if instances is not None:
                 candidats = {
                     t.lead_id for t in instances
-                    if (getattr(t.lead, 'visite_prevue_le', None)
-                        or getattr(t.lead, 'visite_effectuee', False))}
+                    if self._visite_prevue_ou_faite(t.lead)}
             else:
                 candidats = {lead.pk}
             try:

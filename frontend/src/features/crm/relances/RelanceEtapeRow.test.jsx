@@ -256,6 +256,22 @@ describe('CAD44 RelanceEtapeRow — agir en avance', () => {
     expect(screen.queryByRole('button', { name: /^Fait$/ })).not.toBeInTheDocument()
   })
 
+  // T5-02 — visite planifiée ou faite (clé SERVIE, aucune règle d'écran) : le
+  // coaching « Proposer la visite » disparaît ; le texte ne la propose plus non plus.
+  it('T5-02 — plus de « Proposer la visite » quand le serveur dit la visite planifiée ou faite', () => {
+    const [debrief] = exempleContrat('crm', 'relance_etape_v2', 'exemple_debrief_visite').results
+    expect(ETAPE_APRES_DEVIS.lead_visite_prevue_ou_faite).toBe(false)
+    expect(debrief.lead_visite_prevue_ou_faite).toBe(true)
+    for (const etape of [debrief, { ...ETAPE_APRES_DEVIS, lead_visite_prevue_ou_faite: true }]) {
+      const { unmount } = render(
+        <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
+      )
+      expect(screen.queryByTestId('panneau-proposer-visite')).not.toBeInTheDocument()
+      expect(screen.queryByText("Client d'accord → Planifier la visite")).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
   // SUIVI-BLOCAGE (30/09/2026) — le verrou protège un geste NON fait : un
   // message déjà ouvert depuis l'ERP (trace serveur RLC3) sur une touche à
   // venir A eu lieu — « Fait » s'ouvre, avec la mention « traitée en avance ».
@@ -1015,9 +1031,35 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(options.map((o) => [o.value, o.textContent]))
       .toEqual(FREIN.freins.map((f) => [f.valeur, f.libelle]))
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+    // T5-03 — avant tout geste : une aide NEUTRE en clair, jamais un refus rouge.
+    expect(screen.getByTestId('aide-frein-principal'))
+      .toHaveTextContent('Choisissez le frein principal du client avant de confirmer.')
+    expect(screen.queryByTestId('erreur-frein-principal')).not.toBeInTheDocument()
+    expect(champ).not.toHaveClass('is-invalid')
     fireEvent.change(champ, { target: { value: FREIN.corps_fait.frein_principal } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_DECISION.id, FREIN.corps_fait))
+  })
+
+  it('T5-01 — le frein déjà posé sur le lead est présélectionné, Confirmer actif ; il se change et part', async () => {
+    const etape = { ...ETAPE_DECISION, lead_frein_principal: 'compare' }
+    const onFait = ouvrirDecision(etape)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    const champ = screen.getByLabelText('Frein principal (obligatoire)')
+    expect(champ).toHaveValue('compare')
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
+    fireEvent.change(champ, { target: { value: FREIN.corps_fait.frein_principal } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(etape.id, FREIN.corps_fait))
+  })
+
+  it('T5-01 — le frein connu, gardé tel quel, part avec « Client joint »', async () => {
+    const etape = { ...ETAPE_DECISION, lead_frein_principal: 'compare' }
+    const onFait = ouvrirDecision(etape)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(
+      etape.id, { outcome: 'joint', frein_principal: 'compare' }))
   })
 
   it('non joint (et « Ne plus me contacter ») n’exige aucun frein', () => {
@@ -1050,8 +1092,12 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     fireEvent.change(screen.getByLabelText('Frein principal (obligatoire)'), { target: { value: 'prix' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     const message = await screen.findByTestId('erreur-frein-principal')
-    expect(message).toHaveTextContent(FREIN.exemple_409.erreurs.frein_principal)
+    // T5-03 — une phrase en clair avec les six LIBELLÉS, jamais le nom technique ni les clés.
+    expect(message).toHaveTextContent('Le frein principal du client n’a pas été enregistré : choisissez-le parmi '
+      + `${FREIN.freins.map((f) => f.libelle).join(', ')}.`)
+    expect(message.textContent).not.toMatch(/frein_principal|compare,|valeur requise/)
     expect(screen.getByTestId('frein-principal')).toContainElement(message)
+    expect(screen.queryByTestId('aide-frein-principal')).not.toBeInTheDocument()
     expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeInTheDocument()

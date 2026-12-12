@@ -20,6 +20,7 @@ import { suiteAnnoncee, suiteDuSaut } from './suite'
 import {
   typeEtape, reponsesDeLEtape, FREINS_DECISION, estTache, estTacheSansAppel as estTacheSansAppel_,
   organiserReponses, proposerDarija, confirmationMessageExigee, gesteVisible,
+  AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
@@ -739,8 +740,11 @@ export default function RelanceEtapeRow({
     : '')
   // CADV119 — le frein n'est exigé que sur l'appel de décision, « Client joint ».
   const exigeFrein = Boolean(etape.appel_decision) && reponseChoisie?.outcome === 'joint'
+  // T5-01 — le frein DÉJÀ posé sur le lead (servi) est présélectionné ; la commerciale peut le changer.
+  const freinEffectif = frein || etape.lead_frein_principal || ''
+  // T5-03 — en rouge seulement après un refus ; avant tout geste, une aide neutre.
   const messageFrein = erreurFrein
-    || (exigeFrein && !frein ? '« Frein principal » : choisissez le frein principal.' : '')
+  const aideFrein = exigeFrein && !freinEffectif && !erreurFrein ? AIDE_FREIN_DECISION : ''
   // CAD11 — les motifs JUNK de la société ; celui proposé par défaut est le
   // motif nommé par la réponse s'il existe, sinon le premier de la liste.
   const motifsJunk = (motifs ?? []).filter((m) => m.est_junk)
@@ -770,7 +774,7 @@ export default function RelanceEtapeRow({
     // CIQ509 — la raison d'attente refusée s'affiche SOUS son sélecteur.
     if (erreurs?.raison_attente) setErreurRaison(erreurs.raison_attente)
     // CADV119 — le frein refusé (409) s'affiche SOUS son sélecteur, le choix reste.
-    if (erreurs?.frein_principal) setErreurFrein(erreurs.frein_principal)
+    if (erreurs?.frein_principal) setErreurFrein(REFUS_FREIN_DECISION)
     // CAD63 — la langue refusée s'affiche SOUS sa case.
     if (erreurs?.langue) setErreurLangue(erreurs.langue)
     // SUIVI-REFUS — Fait, Sauter et Reporter passent ici, et le parent ne
@@ -820,7 +824,7 @@ export default function RelanceEtapeRow({
     if (reponseChoisie.date && rappelPasse) return 'La date est déjà passée.'
     if (reponseChoisie.motif_perte && !motifPerte) return 'Choisissez le motif de perte.'
     if (reponseChoisie.raison && !raisonEffective) return 'Choisissez la raison de l’attente.'
-    if (exigeFrein && !frein) return 'Choisissez le frein principal.'
+    if (exigeFrein && !freinEffectif) return 'Choisissez le frein principal.'
     if (reponseChoisie.confirmation && !confirmationCochee) {
       return `Cochez la case « ${reponseChoisie.confirmation} » ci-dessus.`
     }
@@ -882,7 +886,7 @@ export default function RelanceEtapeRow({
     // la réponse (liste fermée du serveur, valeur lue dans la table).
     if (reponseChoisie.raison && raisonEffective) payload.raison_attente = raisonEffective
     // CADV119 — appel de décision joint : le frein part avec la réponse.
-    if (exigeFrein && frein) payload.frein_principal = frein
+    if (exigeFrein && freinEffectif) payload.frein_principal = freinEffectif
     // CAD11 — « perdu, motif junk » seulement si la case est COCHÉE.
     if (reponseChoisie.junk && perduJunk && motifJunkEffectif) {
       payload.perdu_junk = motifJunkEffectif
@@ -1128,8 +1132,9 @@ export default function RelanceEtapeRow({
           LIT seulement — historique du suivi — n'a pas d'action à proposer).
           CAD44 : une touche À VENIR (`enAvance`) le garde — il accompagne
           l'appel passé en avance. Rendu dans les DEUX modes (compact ET
-          cockpit), jamais seulement compact. */}
-      {!readOnly && (
+          cockpit), jamais seulement compact. T5-02 : plus proposée une fois la
+          visite planifiée ou faite (`lead_visite_prevue_ou_faite`, servi). */}
+      {!readOnly && !etape.lead_visite_prevue_ou_faite && (
         <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
       )}
       {/* CAD152 — le panneau d'appel guidé, FRÈRE du coaching visite : gaté
@@ -1522,7 +1527,7 @@ export default function RelanceEtapeRow({
               <select
                 id={`frein-principal-${etape.id}`}
                 className={messageFrein ? 'form-select is-invalid' : 'form-select'}
-                value={frein}
+                value={freinEffectif}
                 onChange={(e) => { setFrein(e.target.value); setErreurFrein('') }}
               >
                 <option value="">— Choisir le frein —</option>
@@ -1535,6 +1540,7 @@ export default function RelanceEtapeRow({
                   {messageFrein}
                 </p>
               )}
+              {aideFrein && <p className="text-xs text-muted-foreground" data-testid="aide-frein-principal">{aideFrein}</p>}
             </div>
           )}
           {/* CAD10 — le seul moment où la raison du refus est connue : la
