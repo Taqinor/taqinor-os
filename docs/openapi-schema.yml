@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5371, operations: 8241, components: 4151}
+counts: {paths: 5373, operations: 8243, components: 4154}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4062,6 +4062,7 @@ operations:
 - get /api/django/ventes/proposal/{token}/pdf/ -> django_ventes_proposal_pdf_retrieve
 - get /api/django/ventes/proposal/{token}/roof-image/ -> django_ventes_proposal_roof_image_retrieve
 - post /api/django/ventes/proposal/{token}/virement/ -> django_ventes_proposal_virement_create
+- post /api/django/ventes/proposal/{token}/visite/ -> django_ventes_proposal_visite_create
 - post /api/django/ventes/proposal/{token}/vu/ -> django_ventes_proposal_vu_create
 - get /api/django/ventes/recettes-mes/ -> django_ventes_recettes_mes_list
 - post /api/django/ventes/recettes-mes/ -> django_ventes_recettes_mes_create
@@ -8183,6 +8184,7 @@ operations:
 - get /api/v1/ventes/proposal/{token}/pdf/ -> v1_ventes_proposal_pdf_retrieve
 - get /api/v1/ventes/proposal/{token}/roof-image/ -> v1_ventes_proposal_roof_image_retrieve
 - post /api/v1/ventes/proposal/{token}/virement/ -> v1_ventes_proposal_virement_create
+- post /api/v1/ventes/proposal/{token}/visite/ -> v1_ventes_proposal_visite_create
 - post /api/v1/ventes/proposal/{token}/vu/ -> v1_ventes_proposal_vu_create
 - get /api/v1/ventes/recettes-mes/ -> v1_ventes_recettes_mes_list
 - post /api/v1/ventes/recettes-mes/ -> v1_ventes_recettes_mes_create
@@ -12949,6 +12951,9 @@ components:
 - PublicDeclinRequestRequest
 - PublicDeclinResponse
 - PublicDemandeAchat
+- PublicDemandeVisiteRefus
+- PublicDemandeVisiteRequestRequest
+- PublicDemandeVisiteResponse
 - PublicDesabonnerReponse
 - PublicDevis
 - PublicDevisCreateReponse

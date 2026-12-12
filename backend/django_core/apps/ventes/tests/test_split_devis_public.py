@@ -199,6 +199,7 @@ _CLES_POSTERIEURES_AU_GOLDEN = frozenset({
     'date_expiration', 'pdf_disponible', 'emetteur', 'gain_net_25_ans',
     'visionneuse_soleil',
     'rib_sous_echeancier',  # T4-U1-009 — clé de rendu du « Devis final » C&I / agricole (nouveaux rendus)
+    'visite_client',  # CADV128 — prouvée par ComportementPublicTests.test_cadv128_*
 })
 
 
@@ -305,6 +306,9 @@ class ComportementPublicTests(TestCase):
         res['engagement_cumul'] = _figer(json.loads(json.dumps(
             lien.engagement, default=str)))
 
+        # CADV132 — « Devis final » coché après les lectures (digests intacts) :
+        # la demande de code de signature garde son comportement capturé.
+        Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
         res['otp_demande'] = _reponse(self.http.post(
             f'/api/django/public/proposal/{lien.token}/otp/', {},
             content_type='application/json'))
@@ -314,6 +318,53 @@ class ComportementPublicTests(TestCase):
             '/api/django/public/pay/inconnu/webhook/', {},
             content_type='application/json'))
         return res
+
+    def test_cadv128_visite_client_servie_signature_fermee_sans_lead(self):
+        """CADV128 — devis envoyé non final, sans lead : ``a_demander`` et la
+        signature fermée (contrat ``ajout_cadv127_visite_client``)."""
+        devis = make_devis(self.company, self.user, self.client_obj, 'DEV-CADV128-1')
+        resp = self._data(self._lien(devis))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['visite_client'], {
+            'etat': 'a_demander', 'date_prevue': None, 'heure_debut': None,
+            'signature_ouverte': False})
+
+    def test_cadv128_signature_ouverte_final_accepte_agricole(self):
+        """CADV128 — « Devis final » coché, devis accepté ou agricole : vrai."""
+        from apps.ventes.models import Devis
+        from apps.ventes.public.payload_visite import signature_ouverte
+        devis = make_devis(self.company, self.user, self.client_obj, 'DEV-CADV128-2')
+        self.assertFalse(signature_ouverte(devis))
+        devis.etude_params = {**(devis.etude_params or {}), 'devis_final': True}
+        self.assertTrue(signature_ouverte(devis))
+        devis.etude_params = {}
+        devis.statut = Devis.Statut.ACCEPTE
+        self.assertTrue(signature_ouverte(devis))
+        devis.statut = Devis.Statut.ENVOYE
+        devis.mode_installation = 'agricole'
+        self.assertTrue(signature_ouverte(devis))
+
+    def test_cadv128_etat_lu_du_crm_date_et_heure(self):
+        """CADV128 — l'état vient de ``etat_visite_client`` (crm) ; date et
+        heure ne sont servies qu'à l'état ``planifiee``, au format du contrat."""
+        import datetime
+        from unittest import mock
+        from apps.ventes.public import payload_visite
+        devis = make_devis(self.company, self.user, self.client_obj, 'DEV-CADV128-3')
+        from apps.crm.models import Lead
+        devis.lead = Lead.objects.create(company=self.company, nom='Prospect Visite')
+        lu = {'etat': 'planifiee', 'date_prevue': datetime.date(2026, 12, 16),
+              'heure_debut': datetime.time(10, 0)}
+        with mock.patch('apps.crm.cadence_selectors.etat_visite_client',
+                        return_value=lu) as etat:
+            servi = payload_visite.visite_client(devis)
+        etat.assert_called_once_with(devis.lead)
+        self.assertEqual(servi, {'etat': 'planifiee', 'date_prevue': '2026-12-16',
+                                 'heure_debut': '10:00', 'signature_ouverte': False})
+        with mock.patch('apps.crm.cadence_selectors.etat_visite_client',
+                        return_value={'etat': 'demandee', 'date_prevue': None,
+                                      'heure_debut': None}):
+            self.assertEqual(payload_visite.visite_client(devis)['etat'], 'demandee')
 
     def test_digests_identiques(self):
         # Horloge figée au jour de la capture du golden : le payload public

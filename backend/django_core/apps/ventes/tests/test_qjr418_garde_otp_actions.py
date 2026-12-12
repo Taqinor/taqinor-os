@@ -139,6 +139,9 @@ class InventaireDesActionsPubliquesTests(TestCase):
         'proposal_decliner':
             'ADEV98 + revue du 24/10/2026 (F) — décliner engage la relation '
             '(note au lead, vendeur notifié) : même garde que l\'acceptation.',
+        'proposal_demande_visite':
+            'CADV131 — demander la visite engage la relation (note et étape au '
+            'lead, vendeur notifié) : même garde que le déclin.',
         'proposal_vu':
             'ADEV98 — balise de lecture HUMAINE émise par la page APRÈS '
             'qu\'elle a été lue : sur un lien sous code non déverrouillé, '

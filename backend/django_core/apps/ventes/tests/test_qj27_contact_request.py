@@ -304,3 +304,136 @@ class DeclinPropositionTests(ContactRequestBase):
         resp = self._decliner({'motif': 'concurrent'})
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.data['code'], 'statut')
+
+
+class DemandeVisiteTests(ContactRequestBase):
+    """CADV131 — « Demander ma visite gratuite » : créneaux souhaités, mêmes
+    refus et même ordre que le déclin, idempotent une heure, aucune visite
+    créée, rien envoyé au client."""
+
+    def _jours(self, n=2):
+        import datetime
+        from apps.notifications.calendar_utils import jours_ouvres_entre
+        from core.dates import aujourd_hui_local
+        aujourdhui = aujourd_hui_local()
+        ouvres = sorted(jours_ouvres_entre(
+            self.company, aujourdhui + datetime.timedelta(days=1),
+            aujourdhui + datetime.timedelta(days=14)))
+        return [j.isoformat() for j in ouvres[:n]]
+
+    def _corps(self, n=2):
+        moments = ('matin', 'apres_midi', 'matin')
+        return {'creneaux': [{'jour': j, 'moment': moments[i]}
+                             for i, j in enumerate(self._jours(n))],
+                'texte': 'Plutôt le matin'}
+
+    def _visite(self, body, token=None):
+        return self.api.post(
+            f'/api/django/ventes/proposal/{token or self.link.token}/visite/',
+            body, format='json')
+
+    def test_deux_creneaux_200_une_fois_puis_already_sent(self):
+        from unittest import mock
+        corps = self._corps()
+        with mock.patch('apps.crm.cadence_signaux.noter_demande_visite_client') as noter:
+            resp = self._visite(corps)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertEqual(resp.data, {
+                'detail': 'Demande reçue — votre conseiller vous appelle pour fixer la date.',
+                'already_sent': False})
+            again = self._visite(corps)
+        self.assertTrue(again.data['already_sent'])
+        noter.assert_called_once_with(
+            self.lead, devis_id=self.devis.pk, creneaux=corps['creneaux'],
+            texte='Plutôt le matin', devis_reference='DEV-QJ27-0001')
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, Devis.Statut.ENVOYE)
+
+    def test_effet_reel_note_sur_le_lead_sans_visite_creee(self):
+        from apps.visites.selectors import visites_pour_lead
+        resp = self._visite(self._corps(1))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertTrue(LeadActivity.objects.filter(
+            lead=self.lead, body__icontains='Demande de visite').exists())
+        self.assertEqual(list(visites_pour_lead(self.lead)), [])
+
+    def test_corps_invalide_400_avec_champ_sans_effet(self):
+        import datetime
+        from apps.ventes.models import DevisActivity
+        j1, j2 = self._jours(2)
+        passe = (datetime.date.fromisoformat(j1) - datetime.timedelta(days=30)).isoformat()
+        loin = (datetime.date.fromisoformat(j1) + datetime.timedelta(days=60)).isoformat()
+        quatre = [{'jour': j1, 'moment': 'matin'}, {'jour': j1, 'moment': 'apres_midi'},
+                  {'jour': j2, 'moment': 'matin'}, {'jour': j2, 'moment': 'apres_midi'}]
+        avant = (LeadActivity.objects.filter(lead=self.lead).count(),
+                 DevisActivity.objects.filter(devis=self.devis).count())
+        cas = (
+            ({'creneaux': []}, 'creneaux'),
+            ({}, 'creneaux'),
+            ({'creneaux': quatre}, 'creneaux'),
+            ({'creneaux': [{'jour': passe, 'moment': 'matin'}]}, 'creneaux'),
+            ({'creneaux': [{'jour': loin, 'moment': 'matin'}]}, 'creneaux'),
+            ({'creneaux': [{'jour': j1, 'moment': 'soir'}]}, 'creneaux'),
+            ({'creneaux': [{'jour': 'demain', 'moment': 'matin'}]}, 'creneaux'),
+            ({'creneaux': [{'jour': j1, 'moment': 'matin'},
+                           {'jour': j1, 'moment': 'matin'}]}, 'creneaux'),
+            ({'creneaux': [{'jour': j1, 'moment': 'matin'}], 'texte': 'x' * 501}, 'texte'),
+        )
+        for corps, champ in cas:
+            with self.subTest(corps=corps):
+                resp = self._visite(corps)
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertEqual(resp.data['champ'], champ)
+                self.assertTrue(resp.data['detail'])
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.CLIENT_CONTACT_REQUEST).exists())
+        self.assertEqual((LeadActivity.objects.filter(lead=self.lead).count(),
+                          DevisActivity.objects.filter(devis=self.devis).count()), avant)
+
+    def test_gardes_dans_l_ordre_du_declin(self):
+        from apps.ventes.services import emettre_preuve_lecture
+        corps = self._corps()
+        self.assertEqual(self._visite(corps, token='inconnu').status_code, 404)
+        self.assertEqual(self._visite(
+            corps, token=self.link.jeton_interne_effectif()).status_code, 403)
+        self.link.otp_lecture = True
+        self.link.save(update_fields=['otp_lecture'])
+        resp = self._visite(corps)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(resp.data['detail'], 'otp_required')
+        self.api.credentials(
+            HTTP_X_PROPOSITION_PREUVE=emettre_preuve_lecture(self.link))
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.ACCEPTE)
+        resp = self._visite(corps)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.data, {'detail': 'Ce devis est déjà accepté.', 'code': 'statut'})
+        Devis.objects.filter(pk=self.devis.pk).update(statut=Devis.Statut.BROUILLON)
+        self.assertEqual(self._visite(corps).status_code, 409)
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.CLIENT_CONTACT_REQUEST).exists())
+
+    def test_devis_sans_lead_note_devis_et_createur_notifie(self):
+        from apps.ventes.models import DevisActivity
+        Devis.objects.filter(pk=self.devis.pk).update(lead=None)
+        resp = self._visite(self._corps())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertTrue(DevisActivity.objects.filter(
+            devis=self.devis, body__icontains='visite technique').exists())
+        self.assertEqual(set(Notification.objects.filter(
+            event_type=EventType.CLIENT_CONTACT_REQUEST,
+        ).values_list('recipient_id', flat=True)), {self.owner.pk, self.boss.pk})
+
+    def test_cache_indisponible_jamais_500(self):
+        from unittest import mock
+        with mock.patch.object(cache, 'add', side_effect=RuntimeError('cache en panne')):
+            resp = self._visite(self._corps())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertFalse(resp.data['already_sent'])
+
+    def test_trente_et_unieme_post_de_la_minute_429(self):
+        from unittest import mock
+        corps = self._corps(1)
+        with mock.patch('apps.crm.cadence_signaux.noter_demande_visite_client'):
+            codes = [self._visite(corps).status_code for _ in range(31)]
+        self.assertEqual(codes[:30], [200] * 30)
+        self.assertEqual(codes[30], 429)

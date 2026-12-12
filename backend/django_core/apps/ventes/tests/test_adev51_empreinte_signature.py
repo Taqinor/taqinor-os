@@ -39,7 +39,7 @@ class EmpreinteSignatureTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, reference='DEV-ADEV51-0001',
             client=client_obj, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132 — devis final
         produit = Produit.objects.create(
             company=self.company, nom='Panneau 550W', sku='ADEV51-P',
             prix_vente=Decimal('1100'), quantite_stock=50)

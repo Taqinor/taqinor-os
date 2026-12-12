@@ -71,7 +71,7 @@ class ExpirationUneRegleTests(TestCase):
             company=self.company, reference=f'DEV-ADEV52-{self.n:03d}',
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'), created_by=self.admin,
-            date_validite=date_validite)
+            date_validite=date_validite, etude_params={'devis_final': True})  # CADV132 — devis final
         for i, (nom, qte, pu) in enumerate((
                 ('Onduleur réseau Deye 8kW', '1', '14000'),
                 ('Panneau 550W', '10', '1100'))):

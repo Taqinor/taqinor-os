@@ -268,6 +268,8 @@ class OtpParNavigateurTests(TestCase):
         self.client_obj = make_client_obj(
             self.company, email='asec23@example.com')
         self.devis = make_devis(self.company, self.client_obj, 'DV-ASEC23-1')
+        Devis.objects.filter(pk=self.devis.pk).update(etude_params={'devis_final': True})  # CADV132
+        self.devis.refresh_from_db()
         from apps.ventes.models import LigneDevis
         self.ligne = LigneDevis.objects.create(
             devis=self.devis, designation='Batterie supplémentaire 5 kWh',
