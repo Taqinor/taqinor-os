@@ -516,6 +516,106 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
             recipient=sans_droit,
             event_type=EventType.VISITE_TERRAIN_A_VALIDER).exists())
 
+    # ── CADV133 — « Visite faite » constatée en un geste, sans relevé ─────────
+
+    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON):
+        """Visite VIDE (aucune photo, aucune mesure) datée de ``jours_avant``
+        jours avant AUJOURDHUI ; ``terminer {constat}`` sous horloge fixe.
+        Renvoie ``(réponse, visite relue, événements visite_terminee)``."""
+        from core.events import visite_terminee
+
+        # Le responsable du lead (≠ l'acteur) : prévenu du retour, jamais
+        # comme valideur.
+        self.lead.owner = self.bureau
+        self.lead.save(update_fields=['owner'])
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            statut=statut,
+            date_prevue=AUJOURDHUI - datetime.timedelta(days=jours_avant))
+        recus = []
+        self.etapes_avant = self._etapes_ouvertes().count()
+
+        def espion(sender, **kwargs):
+            recus.append(kwargs)
+
+        visite_terminee.connect(espion, dispatch_uid='vcad-espion-constat')
+        try:
+            with frozen(MAINTENANT):
+                reponse = self.api.post(
+                    f'/api/django/visites/visites/{visite.pk}/terminer/',
+                    {'constat': True}, format='json')
+        finally:
+            visite_terminee.disconnect(dispatch_uid='vcad-espion-constat')
+        visite.refresh_from_db()
+        return reponse, visite, recus
+
+    def _etapes_ouvertes(self):
+        from apps.crm.models import RelanceEtape
+
+        return RelanceEtape.objects.filter(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
+
+    def test_constat_hier_debrief_pour_demain_sans_valideurs(self):
+        from apps.crm.models import LeadActivity
+
+        reponse, visite, recus = self._constater(1)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['statut'], 'terminee')
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+        self.assertIsNotNone(visite.date_realisee)
+        self.lead.refresh_from_db()
+        self.assertTrue(self.lead.visite_effectuee)
+        self.assertTrue(LeadActivity.objects.filter(
+            lead=self.lead, body__contains=services.NOTE_CONSTAT).exists())
+        self.assertEqual([r['reprise'] for r in recus], [False])
+        self.assertGreater(self._etapes_ouvertes().count(), self.etapes_avant)
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.bureau, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.VISITE_TERRAIN_A_VALIDER).exists())
+
+    def test_constat_d_une_visite_ancienne_rattrapage_sans_debrief(self):
+        reponse, visite, recus = self._constater(5)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+        self.assertEqual([r['reprise'] for r in recus], [True])
+        self.assertEqual(self._etapes_ouvertes().count(), self.etapes_avant)
+        self.assertFalse(Notification.objects.filter(event_type__in=[
+            EventType.VISITE_RETOUR_TERRAIN,
+            EventType.VISITE_TERRAIN_A_VALIDER]).exists())
+
+    def test_constat_avant_la_date_refuse_en_clair(self):
+        reponse, visite, recus = self._constater(-1)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('16/09/2026', reponse.data['detail'])
+        self.assertNotIn('409', reponse.data['detail'])
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.BROUILLON)
+        self.assertIsNone(visite.date_realisee)
+        self.assertEqual(recus, [])
+
+    def test_constat_idempotent_et_valider_refuse_toujours_l_incomplet(self):
+        _, visite, _ = self._constater(0, statut=VisiteTerrain.Statut.EN_COURS)
+        date_realisee = visite.date_realisee
+        rendue, refus = services.constater_visite_faite(visite, self.commercial)
+        self.assertIsNone(refus)
+        self.assertEqual(rendue.date_realisee, date_realisee)
+        valider = auth(self.bureau).post(
+            f'/api/django/visites/visites/{visite.pk}/valider/', {},
+            format='json')
+        self.assertGreaterEqual(valider.status_code, 400, valider.data)
+        visite.refresh_from_db()
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+
+    def test_terminer_sans_constat_garde_la_completude(self):
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            date_prevue=AUJOURDHUI)
+        reponse = self.api.post(
+            f'/api/django/visites/visites/{visite.pk}/terminer/',
+            {'constat': 'oui'}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('manquants', reponse.data)
+
 
 QUALIFICATION_VALIDE = {
     'temperature': 'chaud',

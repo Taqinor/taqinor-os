@@ -1000,6 +1000,13 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         refus = self._refus_si_gelee(visite)
         if refus is not None:
             return refus
+        # CADV133 — ``{"constat": true}`` : « Visite faite » sans relevé (même
+        # action, aucune transition ni permission nouvelle).
+        if isinstance(request.data, dict) and request.data.get('constat') is True:
+            constatee, refus = services.constater_visite_faite(visite, request.user)
+            if refus:
+                return Response({'detail': refus}, status=status.HTTP_409_CONFLICT)
+            return self._agregat(constatee)
         # AVIS32 — LE geste « terminer » (garde de complétude, idempotence,
         # effets) vit dans le service, partagé avec le rejeu hors ligne.
         terminee, manquants = services.terminer_visite(visite, request.user)

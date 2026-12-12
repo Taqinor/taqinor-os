@@ -2440,5 +2440,22 @@
       },
       "regle": "Un clic de l'utilisateur, jamais automatique ; aucun bouton quand `devis_final_propose` est `null` ou `deja_final` vaut vrai ; un refus (403, 409) s'affiche en clair sous le bouton."
     }
+  },
+  "ajout_cadv133_constat": {
+    "pourquoi": "CADV133 (décision de Reda du 12/12/2026 : « most of the visits planned were done but not mentioned ») — « Visite faite » en UN geste, sans relevé. Aucune action ni transition nouvelle : le corps `{\"constat\": true}` sur l'action EXISTANTE `terminer` (goldens L5 intacts).",
+    "appel": "POST /api/django/visites/visites/<pk>/terminer/",
+    "corps": {
+      "constat": true
+    },
+    "regle": "Seulement une visite `brouillon` ou `en_cours` datée d'aujourd'hui ou avant ; la garde de complétude (photos, mesures, checklist) n'est PAS appliquée, `valider` la refuse toujours. Écrit `terminee` + `date_realisee`, pose `Lead.visite_effectuee`, note au journal du lead « Visite constatée faite — aucun relevé saisi sur place. ». Visite datée de moins de trois jours : retour publié normalement (appel « Débrief visite » posé pour demain, responsable prévenu s'il n'est pas l'acteur). Plus ancienne : rattrapage (`visite_terminee` émis avec `reprise=True`), notes au journal seulement, ni débrief ni notification. Les valideurs ne sont jamais prévenus. Une visite déjà `terminee`, `validee` ou `annulee` est rendue telle quelle (une `validee`/`annulee` garde le refus 409 de gel de `terminer`). Le rejeu hors ligne de `terminer` ne porte jamais `constat`.",
+    "reponse": "l'agrégat complet de la visite (forme `exemple`), `statut: \"terminee\"`, `devis_final_propose` servi (CADV123)",
+    "exemple_409": {
+      "detail": "Cette visite est prévue le 16/09/2026 : elle ne peut pas être dite faite avant cette date."
+    },
+    "refus_409": [
+      "visite datée de demain ou plus tard",
+      "visite sans date prévue",
+      "visite renvoyée par le bureau d'études (`a_refaire`)"
+    ]
   }
 }
