@@ -212,11 +212,13 @@ def emettre_visite_planifiee(visite, user):
     return visite
 
 
-def emettre_visite_terminee(visite, user, reprise=False):
+def emettre_visite_terminee(visite, user, reprise=False, constat=False):
     """Publie ``visite_terminee`` avec le RETOUR TERRAIN pré-composé.
 
     ``reprise`` (ACVI61) : « terminer » qui suit un renvoi (``a_refaire``) — le
     lead a déjà reçu son retour, le CRM n'écrit qu'une note.
+    ``constat`` (CADV133, R2-14) : « Visite faite » sans relevé — le CRM écrit
+    alors LA note du geste (une seule) et prévient le responsable du devis final.
 
     Le récap de ``visite_validee`` ne porte que des MESURES : les remarques
     libres du technicien (« le tableau est saturé », « accès par le garage »)
@@ -240,7 +242,8 @@ def emettre_visite_terminee(visite, user, reprise=False):
         visite_terminee.send(
             sender=VisiteTerrain, visite=visite, lead_id=visite.lead_id,
             user=user, retour=selectors.retour_visite(visite),
-            qualification=visite.qualification, reprise=reprise)
+            qualification=visite.qualification, reprise=reprise,
+            constat=constat)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning("emettre visite terminee : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -414,7 +417,6 @@ def terminer_visite(visite, user):
 
 #: CADV133 — au-delà, la visite est un RATTRAPAGE : une note, aucun débrief.
 JOURS_CONSTAT_AVEC_DEBRIEF = 3
-NOTE_CONSTAT = 'Visite constatée faite — aucun relevé saisi sur place.'
 
 
 def constater_visite_faite(visite, user):
@@ -452,8 +454,10 @@ def constater_visite_faite(visite, user):
         visite.date_realisee = timezone.now()
         visite.save(update_fields=['statut', 'date_realisee'])
         synchroniser_rdv(visite, user)
-    journaliser_visite(visite, user, 'terminee', detail=NOTE_CONSTAT)
-    emettre_visite_terminee(visite, user, reprise='constat' if reprise else False)
+    # R2-14 — UNE note au journal du lead : celle que le CRM écrit à la
+    # réception de l'événement (``constat``), jamais une seconde ici.
+    emettre_visite_terminee(visite, user, reprise='constat' if reprise else False,
+                            constat=True)
     return visite, None
 
 
