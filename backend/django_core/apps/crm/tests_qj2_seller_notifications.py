@@ -361,6 +361,58 @@ class ChaineAcceptationTests(TestCase):
         Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
         self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
 
+    def _lead_visite_sans_retour(self, prevue=datetime.date(2026, 11, 20), statut=None):
+        from apps.crm import stages
+        from apps.visites.models import VisiteTerrain
+
+        lead = Lead.objects.create(
+            company=self.company, nom='Aziz Benali', owner=self.owner,
+            stage=stages.FOLLOW_UP, visite_prevue_le=prevue)
+        VisiteTerrain.objects.create(
+            company=self.company, lead=lead, date_prevue=prevue,
+            statut=statut or VisiteTerrain.Statut.BROUILLON)
+        return lead
+
+    def test_visite_sans_retour_a_3_jours_alerte_une_seule_fois(self):
+        """CADV121 — mutants : retirer le marqueur ⇒ le second passage renvoie
+        une 2ᵉ notification ; alerter dès 2 jours ⇒ le cas « J+2 » échoue."""
+        from apps.visites.models import VisiteTerrain
+
+        lead = self._lead_visite_sans_retour()
+        appels = self._alertes(EventType.RELANCE_DUE)
+        self.assertEqual(len(appels), 1)
+        self.assertIn(self.owner, appels[0].args[0])
+        self.assertIn(self.direction, appels[0].args[0])
+        self.assertEqual(appels[0].kwargs['title'], 'Visite sans retour — Aziz Benali')
+        self.assertIn('20/11/2026', appels[0].kwargs['body'])
+        self.assertEqual(lead.activites.filter(
+            body__startswith='Visite sans retour').count(), 1)
+        self.assertEqual(self._alertes(EventType.RELANCE_DUE), [])
+        lead.refresh_from_db()
+        self.assertFalse(lead.visite_effectuee)
+        self.assertEqual(VisiteTerrain.objects.get(lead=lead).statut,
+                         VisiteTerrain.Statut.BROUILLON)
+
+        # Re-planifiée à une autre date : une nouvelle alerte est permise.
+        Lead.objects.filter(pk=lead.pk).update(
+            visite_prevue_le=datetime.date(2026, 11, 19))
+        self.assertEqual(len(self._alertes(EventType.RELANCE_DUE)), 1)
+
+    def test_visite_sans_retour_silencieuse_hors_cas(self):
+        from apps.visites.models import VisiteTerrain
+
+        S = VisiteTerrain.Statut
+        # J+2 : pas encore.
+        self._lead_visite_sans_retour(prevue=datetime.date(2026, 11, 21))
+        # Fiche close ou annulée (dont « Visite faite » en un geste : terminee).
+        for statut in (S.TERMINEE, S.VALIDEE, S.ANNULEE):
+            self._lead_visite_sans_retour(statut=statut)
+        # Retour déjà remonté, lead perdu, archivé ou « ne plus contacter ».
+        for champ in ({'visite_effectuee': True}, {'perdu': True},
+                      {'is_archived': True}, {'ne_plus_contacter': True}):
+            Lead.objects.filter(pk=self._lead_visite_sans_retour().pk).update(**champ)
+        self.assertEqual(self._alertes(EventType.RELANCE_DUE), [])
+
 
 class NotifySellerAcceptedTests(TestCase):
     """Tests pour la notification vendeur à l'acceptation (QJ2 event c).

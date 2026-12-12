@@ -1039,15 +1039,51 @@ def alerter_brouillons_a_envoyer(company, maintenant):
     return envoyees
 
 
+#: CADV121 — une visite acceptée sans retour 3 jours après sa date prévue est signalée.
+_VISITE_SANS_RETOUR_JOURS = 3
+
+
+def alerter_visites_sans_retour(company, maintenant):
+    """CADV121 — le responsable et la direction sont prévenus UNE fois par date
+    prévue d'une visite sans retour (fiche ni terminée, ni validée, ni annulée,
+    ``visite_effectuee`` faux) ; une visite re-planifiée peut alerter de nouveau."""
+    from apps.notifications.types_evenements import EventType
+    from apps.visites.selectors import lead_ids_visite_close_ou_annulee
+
+    from . import horaires
+
+    seuil = (maintenant.astimezone(horaires.CASABLANCA).date()
+             - datetime.timedelta(days=_VISITE_SANS_RETOUR_JOURS))
+    leads = list(Lead.objects.filter(
+        company=company, perdu=False, is_archived=False, ne_plus_contacter=False,
+        visite_effectuee=False, visite_prevue_le__lte=seuil))
+    closes = set(lead_ids_visite_close_ou_annulee(
+        company.pk, [lead.pk for lead in leads]).values_list('lead_id', flat=True))
+    envoyees = 0
+    for lead in (lead for lead in leads if lead.pk not in closes):
+        try:
+            prevue = f'{lead.visite_prevue_le:%d/%m/%Y}'
+            envoyees += _alerter_une_fois(
+                lead, company, f'Visite sans retour — prévue le {prevue}.',
+                _responsable_et_direction(lead, company), EventType.RELANCE_DUE,
+                f'Visite sans retour — {lead.nom}',
+                f'Visite prévue le {prevue}, aucun retour du terrain.')
+        except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
+            logger.warning('alerter_visites_sans_retour : lead %s en échec',
+                           lead.pk, exc_info=True)
+    return envoyees
+
+
 def traiter_alertes_du_matin(maintenant=None):
     """CADV120 — les alertes de 08:45, dans la tâche ``crm.traiter_chaine_acceptation``
     (aucune entrée de beat nouvelle). Rend le nombre d'alertes parties par genre."""
     from authentication.selectors import active_companies
 
     maintenant = maintenant or timezone.now()
-    bilan = {'brouillons': 0}
+    bilan = {'brouillons': 0, 'visites': 0}
     for company in active_companies():
         bilan['brouillons'] += alerter_brouillons_a_envoyer(company, maintenant)
+        bilan['visites'] += alerter_visites_sans_retour(company, maintenant)
     return bilan
 
 

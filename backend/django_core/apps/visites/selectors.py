@@ -1274,6 +1274,18 @@ def lead_ids_visite_a_venir(company_id, today):
     ).values('lead_id')
 
 
+def lead_ids_visite_close_ou_annulee(company_id, lead_ids):
+    """CADV121 — parmi ``lead_ids``, les leads dont la DERNIÈRE fiche est terminée,
+    validée ou annulée (sous-requête ; lecture cross-app pour ``apps.crm``, M3)."""
+    from django.db.models import OuterRef, Subquery
+    from .models import VisiteTerrain as V
+    derniere = (V.objects.filter(company_id=company_id, lead=OuterRef('lead'))
+                .order_by('-created_at', '-pk').values('pk')[:1])
+    return V.objects.filter(
+        company_id=company_id, lead_id__in=lead_ids, pk=Subquery(derniere),
+        statut__in=(V.Statut.TERMINEE, V.Statut.VALIDEE, V.Statut.ANNULEE)).values('lead_id')
+
+
 def visites_export_dsr(company, lead_ids):
     """ASOC67 — export DSR des visites des leads ``lead_ids`` (société bornée)."""
     from .models import VisiteTerrain
