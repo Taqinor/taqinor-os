@@ -595,7 +595,9 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         visite_terminee.connect(espion, dispatch_uid='vcad-espion-constat')
         try:
             with frozen(MAINTENANT):
-                reponse = self.api.post(
+                # Jeton émis SOUS l'horloge gelée : celui du setUp (heure
+                # réelle) serait daté après MAINTENANT, donc refusé (401).
+                reponse = auth(self.commercial).post(
                     f'/api/django/visites/visites/{visite.pk}/terminer/',
                     {'constat': True}, format='json')
         finally:
