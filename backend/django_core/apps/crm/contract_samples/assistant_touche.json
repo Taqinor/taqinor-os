@@ -250,7 +250,8 @@
       "type_etape": "suivi_appel",
       "est_tache": false,
       "message_ouvert_le": null,
-      "appel_decision": true
+      "appel_decision": true,
+      "lead_frein_principal": ""
     },
     "lead": {
       "lead_id": 412,

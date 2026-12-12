@@ -739,8 +739,10 @@ export default function RelanceEtapeRow({
     : '')
   // CADV119 — le frein n'est exigé que sur l'appel de décision, « Client joint ».
   const exigeFrein = Boolean(etape.appel_decision) && reponseChoisie?.outcome === 'joint'
+  // T5-01 — le frein DÉJÀ posé sur le lead (servi) est présélectionné ; la commerciale peut le changer.
+  const freinEffectif = frein || etape.lead_frein_principal || ''
   const messageFrein = erreurFrein
-    || (exigeFrein && !frein ? '« Frein principal » : choisissez le frein principal.' : '')
+    || (exigeFrein && !freinEffectif ? '« Frein principal » : choisissez le frein principal.' : '')
   // CAD11 — les motifs JUNK de la société ; celui proposé par défaut est le
   // motif nommé par la réponse s'il existe, sinon le premier de la liste.
   const motifsJunk = (motifs ?? []).filter((m) => m.est_junk)
@@ -820,7 +822,7 @@ export default function RelanceEtapeRow({
     if (reponseChoisie.date && rappelPasse) return 'La date est déjà passée.'
     if (reponseChoisie.motif_perte && !motifPerte) return 'Choisissez le motif de perte.'
     if (reponseChoisie.raison && !raisonEffective) return 'Choisissez la raison de l’attente.'
-    if (exigeFrein && !frein) return 'Choisissez le frein principal.'
+    if (exigeFrein && !freinEffectif) return 'Choisissez le frein principal.'
     if (reponseChoisie.confirmation && !confirmationCochee) {
       return `Cochez la case « ${reponseChoisie.confirmation} » ci-dessus.`
     }
@@ -882,7 +884,7 @@ export default function RelanceEtapeRow({
     // la réponse (liste fermée du serveur, valeur lue dans la table).
     if (reponseChoisie.raison && raisonEffective) payload.raison_attente = raisonEffective
     // CADV119 — appel de décision joint : le frein part avec la réponse.
-    if (exigeFrein && frein) payload.frein_principal = frein
+    if (exigeFrein && freinEffectif) payload.frein_principal = freinEffectif
     // CAD11 — « perdu, motif junk » seulement si la case est COCHÉE.
     if (reponseChoisie.junk && perduJunk && motifJunkEffectif) {
       payload.perdu_junk = motifJunkEffectif
@@ -1522,7 +1524,7 @@ export default function RelanceEtapeRow({
               <select
                 id={`frein-principal-${etape.id}`}
                 className={messageFrein ? 'form-select is-invalid' : 'form-select'}
-                value={frein}
+                value={freinEffectif}
                 onChange={(e) => { setFrein(e.target.value); setErreurFrein('') }}
               >
                 <option value="">— Choisir le frein —</option>

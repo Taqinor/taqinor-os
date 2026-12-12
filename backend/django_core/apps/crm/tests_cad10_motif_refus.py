@@ -226,6 +226,10 @@ class RefusNommeTests(_Base):
                          list(Lead.FreinPrincipal.choices))
         touche = self._appel_de_decision('Villa Contrat')
         autre = self._appel_de_decision('Villa J7', ordre=6)
+        # T5-01 — le frein DÉJÀ posé est servi sur l'appel de décision seul.
+        connu = self._appel_de_decision('Villa Connu', frein_principal='compare')
+        autre_connu = self._appel_de_decision(
+            'Villa J7 Connu', ordre=6, frein_principal='prix')
         resp = self.api.get('/api/django/crm/relance-etapes/',
                             {'scope': 'all'})
         self.assertEqual(resp.status_code, 200, resp.data)
@@ -234,6 +238,11 @@ class RefusNommeTests(_Base):
         self.assertIs(lignes[touche.pk]['appel_decision'], True)
         self.assertIs(lignes[autre.pk]['appel_decision'], False)
         self.assertIs(lignes[self.etape.pk]['appel_decision'], False)
+        self.assertEqual(
+            {pk: lignes[pk]['lead_frein_principal'] for pk in (
+                touche.pk, connu.pk, autre_connu.pk, self.etape.pk)},
+            {touche.pk: '', connu.pk: 'compare', autre_connu.pk: '',
+             self.etape.pk: ''})
         forme = set(contrat['exemple']['results'][0])
         self.assertEqual(set(contrat['exemple_appel_decision']['results'][0]),
                          forme)

@@ -269,6 +269,12 @@
    "nom": "appel_decision",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "lead_frein_principal",
+   "read_only": true,
+   "required": false
   }
  ]
 }

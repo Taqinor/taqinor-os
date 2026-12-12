@@ -46,6 +46,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # `ajout_cadv117_frein_decision`) — vrai sur la seule touche d'appel de
     # décision du suivi après devis (le frein principal y est exigé).
     appel_decision = serializers.SerializerMethodField()
+    # T5-01 — le frein principal DÉJÀ posé sur le lead, servi sur l'appel de
+    # décision seulement ('' ailleurs) : l'écran le présélectionne.
+    lead_frein_principal = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
@@ -151,6 +154,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_devis_envoye',
             # CADV118 — additif (contrat `relance_etape_v2.json`).
             'appel_decision',
+            # T5-01 — additif (contrat `relance_etape_v2.json`).
+            'lead_frein_principal',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -241,6 +246,13 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         if obj.company_id not in cache:
             cache[obj.company_id] = ordres_appel_decision(obj.company_id)
         return est_appel_de_decision(obj, cache[obj.company_id])
+
+    def get_lead_frein_principal(self, obj) -> str:
+        """T5-01 — ``Lead.frein_principal`` sur l'appel de décision, ``''``
+        partout ailleurs (lead déjà chargé : aucune requête de plus)."""
+        if not self.get_appel_decision(obj):
+            return ''
+        return getattr(obj.lead, 'frein_principal', '') or ''
 
     def get_lead_contact_preference(self, obj) -> str:
         """CAD82 — ``whatsapp_only`` | ``phone_ok`` | '' (rien de posé)."""

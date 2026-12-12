@@ -19,6 +19,7 @@
   "lead_devis_envoye": true,
   "lead_email": "",
   "lead_est_junk": false,
+  "lead_frein_principal": "",
   "lead_langue": "fr",
   "lead_nom": "Prospect Golden Trois",
   "lead_owner_nom": "golden-http-comm",

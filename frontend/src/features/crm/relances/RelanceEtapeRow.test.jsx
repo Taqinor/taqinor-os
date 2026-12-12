@@ -1020,6 +1020,27 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_DECISION.id, FREIN.corps_fait))
   })
 
+  it('T5-01 — le frein déjà posé sur le lead est présélectionné, Confirmer actif ; il se change et part', async () => {
+    const etape = { ...ETAPE_DECISION, lead_frein_principal: 'compare' }
+    const onFait = ouvrirDecision(etape)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    const champ = screen.getByLabelText('Frein principal (obligatoire)')
+    expect(champ).toHaveValue('compare')
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
+    fireEvent.change(champ, { target: { value: FREIN.corps_fait.frein_principal } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(etape.id, FREIN.corps_fait))
+  })
+
+  it('T5-01 — le frein connu, gardé tel quel, part avec « Client joint »', async () => {
+    const etape = { ...ETAPE_DECISION, lead_frein_principal: 'compare' }
+    const onFait = ouvrirDecision(etape)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(
+      etape.id, { outcome: 'joint', frein_principal: 'compare' }))
+  })
+
   it('non joint (et « Ne plus me contacter ») n’exige aucun frein', () => {
     ouvrirDecision()
     fireEvent.click(screen.getByRole('button', { name: 'Pas joint' }))

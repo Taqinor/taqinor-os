@@ -80,7 +80,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       },
       {
         "id": 418,
@@ -173,7 +174,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": true,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ],
     "file": {
@@ -259,7 +261,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       },
       {
         "id": 441,
@@ -316,7 +319,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -407,7 +411,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -490,7 +495,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -577,7 +583,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -667,7 +674,8 @@
         "visite_retour_disponible": true,
         "lead_segment": "",
         "lead_devis_envoye": true,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -791,7 +799,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "commercial",
         "lead_devis_envoye": false,
-        "appel_decision": false
+        "appel_decision": false,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -886,7 +895,8 @@
         "visite_retour_disponible": false,
         "lead_segment": "",
         "lead_devis_envoye": true,
-        "appel_decision": true
+        "appel_decision": true,
+        "lead_frein_principal": ""
       }
     ]
   },
@@ -914,7 +924,8 @@
   "ajout_cadv117_frein_decision": {
     "pourquoi": "CADV117 (stratégie v2 du 23/11/2026, décision de Reda du 23/11 ; rapport de conversion du 12/12/2026) — sur les appels de décision à J+14 du suivi après devis, aucun accord ni refus n'est noté et `Lead.frein_principal` est vide partout : la raison de ne pas signer n'est enregistrée nulle part. Le contrat part le premier, seul (PACT10).",
     "champ_servi": {
-      "appel_decision": "booléen servi sur CHAQUE touche ; vrai seulement sur l'appel de décision du suivi après devis (barreau `apres_devis`, canal appel, 14 jours — reconnu par le barreau du gabarit, jamais par le libellé)."
+      "appel_decision": "booléen servi sur CHAQUE touche ; vrai seulement sur l'appel de décision du suivi après devis (barreau `apres_devis`, canal appel, 14 jours — reconnu par le barreau du gabarit, jamais par le libellé).",
+      "lead_frein_principal": "T5-01 (revue du 12/12/2026) — chaîne servie sur CHAQUE touche : le frein principal DÉJÀ posé sur le lead (une des six valeurs) quand `appel_decision` est vrai, `\"\"` sinon (et partout ailleurs). L'écran le présélectionne dans « Frein principal » : la commerciale peut le changer, et il part avec « Client joint »."
     },
     "exemple_appel_decision": {
       "id": 431,
