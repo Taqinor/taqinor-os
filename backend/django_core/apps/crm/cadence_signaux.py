@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from . import activity, stages
 from .cadence_config import CLE_DEVIS, q_etape
-from .cadence_filet import _poser_etape_de_filet
+from .cadence_filet import (
+    _poser_etape_de_filet, poser_filet_visite_a_planifier)
 from .cadence_plan import (
     _prochaine_touche_a_faire,
     _recaler_file,
@@ -643,6 +644,79 @@ def notify_client_contact_request(devis_reference: str, lead,
         logging.getLogger(__name__).warning(
             'QJ27: notify_client_contact_request échoué pour lead #%s '
             'devis %s : %s', getattr(lead, 'pk', '?'), devis_reference, exc)
+
+
+_JOURS_FR = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi',
+             'dimanche')
+_MOMENTS_FR = {'matin': 'matin', 'apres_midi': 'après-midi'}
+
+
+def _creneaux_en_francais(creneaux):
+    """« mardi 16 matin, jeudi 18 après-midi » (créneaux illisibles ignorés)."""
+    morceaux = []
+    for creneau in creneaux or ():
+        try:
+            jour = datetime.date.fromisoformat(creneau['jour'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        morceau = f'{_JOURS_FR[jour.weekday()]} {jour.day}'
+        moment = _MOMENTS_FR.get(creneau.get('moment'))
+        morceaux.append(f'{morceau} {moment}' if moment else morceau)
+    return ', '.join(morceaux)
+
+
+def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
+                                devis_reference=''):
+    """CADV130 — le CLIENT demande une visite technique depuis son devis.
+
+    Écrit une note système (créneaux en français parlé), pose UNE étape
+    « Planifier la visite » due aujourd'hui (idempotente, les créneaux dans sa
+    note) et prévient le responsable, son supérieur et la direction
+    (``client_contact_request``, comme ``notify_client_contact_request``).
+    Ne crée ni ``VisiteTerrain`` ni ``LeadActivity`` à issue, n'écrit jamais au
+    client. Un lead opposé, perdu, archivé ou signé reçoit la note seulement.
+    Best-effort : jamais d'exception propagée (la demande du client prime)."""
+    try:
+        quand = _creneaux_en_francais(creneaux)
+        ref = (devis_reference or '').strip()
+        origine = f'le devis {ref}' if ref else 'son devis'
+        corps = f'Demande de visite depuis {origine}'
+        if quand:
+            corps += f' : {quand}'
+        texte = (texte or '').strip()[:500]
+        if texte:
+            corps += f' — « {texte} »'
+        activity.journal_systeme(
+            company=lead.company, lead=lead,
+            kind=LeadActivity.Kind.NOTE, body=corps)
+        if _refus_touche_signal(lead):
+            return
+        note = 'Le client a demandé une visite'
+        note += f' : {quand}' if quand else ''
+        poser_filet_visite_a_planifier(
+            lead, None, devis_id=devis_id, note=note + '.')
+        recipients = lead_notification_recipients(lead)
+        if not recipients:
+            return
+        from apps.notifications.services import notify_many
+        nom = (getattr(lead, 'nom', '') or '').strip() or 'Le client'
+        wa_url = _build_lead_wa_reply_url(lead)
+        parties = [f'{nom} demande une visite technique depuis {origine}'
+                   + (f' : {quand}' if quand else '') + '.']
+        if texte:
+            parties.append(f'Message : « {texte} »')
+        if wa_url:
+            parties.append(f'Répondre maintenant : {wa_url}')
+        notify_many(
+            recipients, 'client_contact_request',
+            'Le client demande une visite technique'
+            + (f' — {ref}' if ref else ''),
+            body='\n'.join(parties),
+            link=f'/crm/leads?lead={lead.pk}', company=lead.company)
+    except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
+        logging.getLogger(__name__).warning(
+            'CADV130: noter_demande_visite_client échoué pour lead #%s : %s',
+            getattr(lead, 'pk', '?'), exc)
 
 
 #: ACRM63 — source de registre et libellé de chatter d'une opposition levée

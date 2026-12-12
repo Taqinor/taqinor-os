@@ -484,3 +484,70 @@ class ActionsClientPageDevisDansHistoriqueTests(TestCase):
                                 created_by=None)
         enregistrer_declin(devis, motif='prix')
         self.assertTrue(any(c.startswith('Le client décline la proposition') for c in self._corps()))
+
+
+class DemandeVisiteClientTests(TestCase):
+    """CADV130 — le client demande une visite depuis son devis : une note, UNE
+    étape « Planifier la visite », une notification ; jamais de visite."""
+
+    CRENEAUX = [{'jour': '2026-09-16', 'moment': 'matin'},
+                {'jour': '2026-09-18', 'moment': 'apres_midi'}]
+
+    def setUp(self):
+        self.company = _make_company('co-visite')
+        self.owner = _make_user(self.company, 'owner_visite')
+        self.lead = _make_lead(self.company, owner=self.owner)
+
+    def _noter(self, lead=None, **extra):
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+        noter_demande_visite_client(
+            lead or self.lead, devis_id=None, creneaux=self.CRENEAUX,
+            devis_reference='DEV-CADV130-1', **extra)
+
+    def _etapes(self, lead=None):
+        from apps.crm.cadence_config import CLE_PLANIFIER
+        from apps.crm.models import RelanceEtape
+        return RelanceEtape.objects.filter(
+            lead=lead or self.lead, statut=RelanceEtape.Statut.A_FAIRE,
+            cle=CLE_PLANIFIER)
+
+    def test_note_etape_et_notification_sans_visite(self):
+        from apps.crm.models import LeadActivity
+        from apps.visites.models import VisiteTerrain
+        self._noter(texte='Plutot le matin')
+        note = LeadActivity.objects.get(
+            lead=self.lead, body__startswith='Demande de visite depuis')
+        self.assertIsNone(note.user_id)
+        self.assertIn('DEV-CADV130-1', note.body)
+        self.assertIn('mercredi 16 matin, vendredi 18 après-midi', note.body)
+        self.assertIn('Plutot le matin', note.body)
+        etape = self._etapes().get()
+        self.assertIn('mercredi 16 matin', etape.note)
+        n = Notification.objects.get(
+            recipient=self.owner, event_type='client_contact_request')
+        self.assertIn('vendredi 18 après-midi', n.body)
+        self.assertEqual(VisiteTerrain.objects.count(), 0)
+        # Aucune issue (outcome) humaine n'est écrite.
+        self.assertFalse(LeadActivity.objects.filter(
+            lead=self.lead).exclude(outcome='').exists())
+
+    def test_un_second_appel_ne_cree_pas_une_seconde_etape(self):
+        self._noter()
+        self._noter()
+        self.assertEqual(self._etapes().count(), 1)
+
+    def test_lead_oppose_perdu_ou_signe_recoit_la_note_seulement(self):
+        from apps.crm import stages
+        from apps.crm.models import LeadActivity
+        cas = {'oppose': {'ne_plus_contacter': True}, 'perdu': {'perdu': True},
+               'signe': {'stage': stages.SIGNED}}
+        for nom, champs in cas.items():
+            lead = _make_lead(self.company, owner=self.owner, nom=nom)
+            Lead.objects.filter(pk=lead.pk).update(**champs)
+            lead.refresh_from_db()
+            Notification.objects.all().delete()
+            self._noter(lead)
+            self.assertTrue(LeadActivity.objects.filter(
+                lead=lead, body__startswith='Demande de visite').exists(), nom)
+            self.assertFalse(self._etapes(lead).exists(), nom)
+            self.assertEqual(Notification.objects.count(), 0, nom)
