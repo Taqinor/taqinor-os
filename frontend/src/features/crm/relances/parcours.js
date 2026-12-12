@@ -129,6 +129,12 @@ export const FREINS_DECISION = {
   aucun: 'Aucun frein', prix: 'Prix', compare: 'Compare d’autres devis',
   timing: 'Timing', technique: 'Technique', confiance: 'Confiance',
 }
+// T5-03 (règle D-ACAL-228) — sous le sélecteur, des phrases en clair : l'aide
+// AVANT tout geste, et le refus 409 dit avec les LIBELLÉS, jamais le nom technique
+// ni les clés (le corps du 409 du serveur, lu par d'autres, reste inchangé).
+export const AIDE_FREIN_DECISION = 'Choisissez le frein principal du client avant de confirmer.'
+export const REFUS_FREIN_DECISION = `Le frein principal du client n’a pas été enregistré : choisissez-le parmi ${
+  Object.values(FREINS_DECISION).join(', ')}.`
 
 /** Les réponses que la ligne PROPOSE sur cette touche, dans l'ordre de la
  *  table. Sur le type générique, les précisions d'appel (Répondeur, Occupé,

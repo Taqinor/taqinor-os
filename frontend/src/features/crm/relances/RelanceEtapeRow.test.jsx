@@ -1015,6 +1015,11 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(options.map((o) => [o.value, o.textContent]))
       .toEqual(FREIN.freins.map((f) => [f.valeur, f.libelle]))
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+    // T5-03 — avant tout geste : une aide NEUTRE en clair, jamais un refus rouge.
+    expect(screen.getByTestId('aide-frein-principal'))
+      .toHaveTextContent('Choisissez le frein principal du client avant de confirmer.')
+    expect(screen.queryByTestId('erreur-frein-principal')).not.toBeInTheDocument()
+    expect(champ).not.toHaveClass('is-invalid')
     fireEvent.change(champ, { target: { value: FREIN.corps_fait.frein_principal } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_DECISION.id, FREIN.corps_fait))
@@ -1071,8 +1076,12 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     fireEvent.change(screen.getByLabelText('Frein principal (obligatoire)'), { target: { value: 'prix' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     const message = await screen.findByTestId('erreur-frein-principal')
-    expect(message).toHaveTextContent(FREIN.exemple_409.erreurs.frein_principal)
+    // T5-03 — une phrase en clair avec les six LIBELLÉS, jamais le nom technique ni les clés.
+    expect(message).toHaveTextContent('Le frein principal du client n’a pas été enregistré : choisissez-le parmi '
+      + `${FREIN.freins.map((f) => f.libelle).join(', ')}.`)
+    expect(message.textContent).not.toMatch(/frein_principal|compare,|valeur requise/)
     expect(screen.getByTestId('frein-principal')).toContainElement(message)
+    expect(screen.queryByTestId('aide-frein-principal')).not.toBeInTheDocument()
     expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeInTheDocument()

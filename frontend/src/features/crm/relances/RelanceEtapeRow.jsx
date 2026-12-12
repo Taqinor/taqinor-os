@@ -20,6 +20,7 @@ import { suiteAnnoncee, suiteDuSaut } from './suite'
 import {
   typeEtape, reponsesDeLEtape, FREINS_DECISION, estTache, estTacheSansAppel as estTacheSansAppel_,
   organiserReponses, proposerDarija, confirmationMessageExigee, gesteVisible,
+  AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
@@ -741,8 +742,9 @@ export default function RelanceEtapeRow({
   const exigeFrein = Boolean(etape.appel_decision) && reponseChoisie?.outcome === 'joint'
   // T5-01 — le frein DÉJÀ posé sur le lead (servi) est présélectionné ; la commerciale peut le changer.
   const freinEffectif = frein || etape.lead_frein_principal || ''
+  // T5-03 — en rouge seulement après un refus ; avant tout geste, une aide neutre.
   const messageFrein = erreurFrein
-    || (exigeFrein && !freinEffectif ? '« Frein principal » : choisissez le frein principal.' : '')
+  const aideFrein = exigeFrein && !freinEffectif && !erreurFrein ? AIDE_FREIN_DECISION : ''
   // CAD11 — les motifs JUNK de la société ; celui proposé par défaut est le
   // motif nommé par la réponse s'il existe, sinon le premier de la liste.
   const motifsJunk = (motifs ?? []).filter((m) => m.est_junk)
@@ -772,7 +774,7 @@ export default function RelanceEtapeRow({
     // CIQ509 — la raison d'attente refusée s'affiche SOUS son sélecteur.
     if (erreurs?.raison_attente) setErreurRaison(erreurs.raison_attente)
     // CADV119 — le frein refusé (409) s'affiche SOUS son sélecteur, le choix reste.
-    if (erreurs?.frein_principal) setErreurFrein(erreurs.frein_principal)
+    if (erreurs?.frein_principal) setErreurFrein(REFUS_FREIN_DECISION)
     // CAD63 — la langue refusée s'affiche SOUS sa case.
     if (erreurs?.langue) setErreurLangue(erreurs.langue)
     // SUIVI-REFUS — Fait, Sauter et Reporter passent ici, et le parent ne
@@ -1537,6 +1539,7 @@ export default function RelanceEtapeRow({
                   {messageFrein}
                 </p>
               )}
+              {aideFrein && <p className="text-xs text-muted-foreground" data-testid="aide-frein-principal">{aideFrein}</p>}
             </div>
           )}
           {/* CAD10 — le seul moment où la raison du refus est connue : la
