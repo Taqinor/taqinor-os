@@ -766,3 +766,69 @@ class TextesProposentLaVisiteTests(SimpleTestCase):
         # J14 garde « plus de temps » À CÔTÉ de la visite, jamais seul.
         self.assertIn("S'il vous faut plus de temps",
                       MESSAGE_TEMPLATE_DEFAULTS['appel_suivi_j11'])
+
+
+class TextesApresDevisVisiteMigrationTests(TestCase):
+    """CADV140 — 0150 : une ligne au texte d'avant reçoit le nouveau, un texte
+    retouché non ; réversible ; idempotente."""
+
+    class _Registre:
+        @staticmethod
+        def get_model(app_label, model_name):
+            assert (app_label, model_name) == ('parametres', 'MessageTemplate')
+            return MessageTemplate
+
+    def _module(self):
+        from importlib import import_module
+        return import_module(
+            'apps.parametres.migrations.0150_textes_apres_devis_visite')
+
+    def test_le_nouveau_texte_de_la_migration_est_le_defaut_du_code(self):
+        for cle, champ, ancien, nouveau in self._module()._paires():
+            with self.subTest(cle=cle, champ=champ):
+                table = (MESSAGE_TEMPLATE_DEFAULTS if champ == 'corps_fr'
+                         else MESSAGE_TEMPLATE_DEFAULTS_DARIJA)
+                stop = ''
+                if cle == 'j1_pdf':
+                    stop = STOP_FR if champ == 'corps_fr' else STOP_DARIJA
+                self.assertEqual(nouveau, table[cle] + stop)
+                self.assertNotEqual(ancien, nouveau)
+
+    def test_a_reecrite_b_intacte_retour_arriere_et_idempotence(self):
+        module = self._module()
+        anciens = {(c, ch): a for c, ch, a, _ in module._paires()}
+        nouveaux = {(c, ch): n for c, ch, _, n in module._paires()}
+        a = Company.objects.create(nom='CADV140a', slug='cadv140-a')
+        b = Company.objects.create(nom='CADV140b', slug='cadv140-b')
+        for cle in CLES_VISITE:
+            MessageTemplate.objects.create(
+                company=a, cle=cle, corps_fr=anciens[(cle, 'corps_fr')],
+                corps_darija=anciens[(cle, 'corps_darija')])
+            MessageTemplate.objects.create(
+                company=b, cle=cle,
+                corps_fr=anciens[(cle, 'corps_fr')] + ' Merci !',
+                corps_darija='')
+
+        def lu(societe, cle):
+            return MessageTemplate.objects.get(company=societe, cle=cle)
+
+        module.vers_visite(self._Registre, None)
+        module.vers_visite(self._Registre, None)  # idempotente
+        for cle in CLES_VISITE:
+            with self.subTest(cle=cle):
+                self.assertEqual(lu(a, cle).corps_fr,
+                                 nouveaux[(cle, 'corps_fr')])
+                self.assertEqual(lu(a, cle).corps_darija,
+                                 nouveaux[(cle, 'corps_darija')])
+                self.assertEqual(lu(b, cle).corps_fr,
+                                 anciens[(cle, 'corps_fr')] + ' Merci !')
+                self.assertEqual(lu(b, cle).corps_darija, '')
+        module.vers_ancien(self._Registre, None)
+        for cle in CLES_VISITE:
+            with self.subTest(cle=cle):
+                self.assertEqual(lu(a, cle).corps_fr,
+                                 anciens[(cle, 'corps_fr')])
+                self.assertEqual(lu(a, cle).corps_darija,
+                                 anciens[(cle, 'corps_darija')])
+                self.assertEqual(lu(b, cle).corps_fr,
+                                 anciens[(cle, 'corps_fr')] + ' Merci !')
