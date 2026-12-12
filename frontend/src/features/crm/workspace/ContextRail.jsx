@@ -57,6 +57,15 @@ export default function ContextRail({
   const [tab, setTab] = useState(readTab)
   const changeTab = useCallback((v) => { setTab(v); writeTab(v) }, [])
 
+  // T3 — `?onglet=` (lien de notification) ne sert qu'une fois : retiré de l'adresse
+  // après lecture, sinon chaque lead ouvert ensuite s'ouvrirait sur cet onglet.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('onglet')) return
+    url.searchParams.delete('onglet')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [])
+
   // Câblage inter-lanes (lane 4) : « n » / actions de la palette ⌘K ouvrent
   // le bon onglet puis focusent le composer correspondant. Le focus part au
   // frame suivant (l'onglet doit être monté par Radix avant le querySelector).
