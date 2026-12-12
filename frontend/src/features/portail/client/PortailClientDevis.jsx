@@ -32,6 +32,12 @@ import { formatMAD, formatDate } from '../../../lib/format'
    consentement, comme la case de la page /proposition.
    ========================================================================== */
 
+/* T2-05 — la phrase du portail pour `motif_non_acceptable === 'visite_avant_signature'`
+   (la même que le 409 `VISITE_AVANT_SIGNATURE_PORTAIL` du serveur). */
+const MOTIF_VISITE_AVANT_SIGNATURE =
+  'La signature se fera sur le devis final, après la visite technique. '
+  + 'Votre conseiller vous contacte pour la planifier.'
+
 const CHAMPS_ENTREPRISE = [
   { cle: 'raison_sociale', label: 'Raison sociale', placeholder: 'Nom de la société' },
   { cle: 'signataire_qualite', label: 'Qualité du signataire', placeholder: 'Ex. directeur général, gérant' },
@@ -196,6 +202,13 @@ export default function PortailClientDevis() {
                   </Button>
                 )}
               </div>
+              {/* T2-05 (contrat mes_devis_liste.json) — à la place du bouton : le
+                  serveur dit POURQUOI (règle `signature_ouverte`), jamais recopiée ici. */}
+              {!d.acceptable && d.motif_non_acceptable === 'visite_avant_signature' && (
+                <p className="text-sm text-muted-foreground" data-testid={`devis-visite-avant-signature-${d.id}`}>
+                  {MOTIF_VISITE_AVANT_SIGNATURE}
+                </p>
+              )}
             </Card>
           ))}
         </ul>

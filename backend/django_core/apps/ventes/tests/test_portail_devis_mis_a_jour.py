@@ -82,3 +82,13 @@ class TestPortailDevisMisAJour(TestCase):
         d = self._devis('DEV-ERRP-NONFINAL', 'envoye')
         self.assertIs(self._lignes()[d.id]['acceptable'], signature_ouverte(d))
         self.assertIs(self._lignes()[d.id]['acceptable'], False)
+        # T2-05 — le portail dit POURQUOI (même règle, aucune copie).
+        self.assertEqual(self._lignes()[d.id]['motif_non_acceptable'],
+                         'visite_avant_signature')
+
+    def test_motif_null_quand_acceptable_ou_hors_visite(self):
+        final = self._devis('DEV-T205-FINAL', 'envoye', {'devis_final': True})
+        refuse = self._devis('DEV-T205-REFUSE', 'refuse')
+        lignes = self._lignes()
+        self.assertIsNone(lignes[final.id]['motif_non_acceptable'])
+        self.assertIsNone(lignes[refuse.id]['motif_non_acceptable'])

@@ -14,6 +14,7 @@
         "total_ttc": "48500.00",
         "accepte": false,
         "acceptable": true,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": "2026-09-29T14:05:00+00:00",
         "deux_options": true,
         "options": [
@@ -45,6 +46,7 @@
         "total_ttc": "36000.00",
         "accepte": true,
         "acceptable": false,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": null,
         "deux_options": false,
         "options": null,
@@ -63,6 +65,26 @@
         "total_ttc": "36000.00",
         "accepte": false,
         "acceptable": false,
+        "motif_non_acceptable": null,
+        "mis_a_jour_le": null,
+        "deux_options": false,
+        "options": null,
+        "exige_identite_entreprise": false,
+        "conditions_titre": "Conditions générales du devis",
+        "conditions": null,
+        "empreinte_contenu": null
+      },
+      {
+        "id": 414,
+        "reference": "DEV-202609-0014",
+        "statut": "envoye",
+        "statut_display": "Envoyé",
+        "date_creation": "2026-09-28T10:12:00+00:00",
+        "date_validite": "2026-10-28",
+        "total_ttc": "48500.00",
+        "accepte": false,
+        "acceptable": false,
+        "motif_non_acceptable": "visite_avant_signature",
         "mis_a_jour_le": null,
         "deux_options": false,
         "options": null,
@@ -86,6 +108,7 @@
         "total_ttc": "48500.00",
         "accepte": false,
         "acceptable": true,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": "2026-09-29T14:05:00+00:00",
         "deux_options": true,
         "options": [
@@ -110,6 +133,7 @@
         "total_ttc": "36000.00",
         "accepte": true,
         "acceptable": false,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": null,
         "deux_options": false,
         "options": null,
@@ -131,6 +155,7 @@
         "total_ttc": "48500.00",
         "accepte": false,
         "acceptable": true,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": "2026-09-29T14:05:00+00:00",
         "deux_options": true,
         "options": [
@@ -161,6 +186,7 @@
         "total_ttc": "36000.00",
         "accepte": true,
         "acceptable": false,
+        "motif_non_acceptable": null,
         "mis_a_jour_le": null,
         "deux_options": false,
         "options": null,
@@ -219,5 +245,6 @@
     "deja_accepte": "ADOC127 — un devis déjà au statut « accepte » SANS preuve d'acceptation portail (accepté AILLEURS, ex. par le commercial en interne) répond 409 {detail:'Ce devis est déjà accepté.'} sans créer ni signer d'AcceptationDevisPortail ni écrire d'audit ; un devis déjà accepté AU PORTAIL puis re-posté répond 200 (corps de « 200 »), preuve et horodatage d'origine inchangés."
   },
   "acceptable": "ERR-PORTAIL-ACCEPTER-DEVIS-REFUSE — booléen ADDITIF sur chaque élément : vrai si `accept_devis` accepterait ce devis (statut brouillon/envoyé ET non expiré, ventes/domain/cycle_vie.py + utils/expiry.is_expired). SOURCE UNIQUE : l'écran n'affiche « Accepter » que si `acceptable` est vrai — jamais une liste de statuts recopiée côté front.",
+  "motif_non_acceptable": "T2-05 (revue tour 2) — chaîne | null ADDITIVE sur chaque élément : POURQUOI « Accepter » manque quand la seule raison est la visite. `visite_avant_signature` = devis envoyé, non expiré, dont la signature en ligne attend le devis final (la règle `payload_visite.signature_ouverte`, la même que `acceptable` et que la garde 409) ; null sinon (accepté, refusé, expiré, ou acceptable). L'écran affiche alors « La signature se fera sur le devis final, après la visite technique. Votre conseiller vous contacte pour la planifier. » à la place du bouton — jamais une règle recopiée côté front.",
   "empreinte_contenu": "ADVS20 (C-ADVS-025) — chaîne | null sur chaque élément : l'empreinte du contenu signable au moment de la lecture (`modifiabilite.empreinte_contenu_signable`, la même que le lien public, `proposal_accept.json`), null hors signable (accepté, expiré, remplacé). L'écran la renvoie telle quelle à l'acceptation ; `exemple_deux_options` et `exemple_conditions` restent des illustrations sans cette clé."
 }

@@ -80,6 +80,10 @@ def devis_du_client_portail(company, client_id, *, limit=200,
         # afficher « Accepter » : mêmes règles que ``accept_devis`` (statut en
         # cours + non expiré), jamais une liste de statuts côté front.
         'acceptable': _acceptable_portail(d),
+        # T2-05 (revue tour 2) — POURQUOI pas de bouton « Accepter » quand la
+        # seule raison est la visite : ``visite_avant_signature`` (même
+        # règle ``signature_ouverte`` que ``acceptable``), sinon null.
+        'motif_non_acceptable': _motif_non_acceptable_portail(d),
         # QJR565 (contrat portail ``mes_devis_liste.json``) — date de la
         # dernière correction après envoi (``etude_params.resync_apres_envoi``),
         # null sinon — JAMAIS updated_at.
@@ -118,6 +122,10 @@ VISITE_AVANT_SIGNATURE_PORTAIL = (
     'Votre conseiller vous contacte pour la planifier.')
 
 
+#: T2-05 — valeur de ``motif_non_acceptable`` (contrat ``mes_devis_liste.json``).
+MOTIF_VISITE_AVANT_SIGNATURE = 'visite_avant_signature'
+
+
 def garde_empreinte_portail(request, devis):
     """ADVS20 — LA garde du lien public pour l'acceptation au portail :
     ``(refus, empreinte_attendue)``. ``refus`` est la réponse 409 à rendre telle
@@ -154,12 +162,28 @@ def _acceptable_portail(devis):
     signer (CADV132/S3 : ``payload_visite.signature_ouverte``, la règle que
     lisent la page publique et ``garde_empreinte_portail``). Une seule source
     pour l'écran portail."""
+    return (_acceptable_hors_visite(devis)
+            and _motif_non_acceptable_portail(devis) is None)
+
+
+def _acceptable_hors_visite(devis):
     from .models import Devis
-    from .public.payload_visite import signature_ouverte
     from .utils.expiry import is_expired
 
     return (devis.statut in (Devis.Statut.BROUILLON, Devis.Statut.ENVOYE)
-            and not is_expired(devis) and signature_ouverte(devis))
+            and not is_expired(devis))
+
+
+def _motif_non_acceptable_portail(devis):
+    """T2-05 — ``'visite_avant_signature'`` quand le devis serait acceptable
+    SANS la règle « visite d'abord » (``signature_ouverte`` fermée), sinon
+    ``None`` : le client lit pourquoi le bouton manque. Aucune seconde
+    formulation de la règle."""
+    from .public.payload_visite import signature_ouverte
+
+    if _acceptable_hors_visite(devis) and not signature_ouverte(devis):
+        return MOTIF_VISITE_AVANT_SIGNATURE
+    return None
 
 
 def _conditions_portail(devis):
