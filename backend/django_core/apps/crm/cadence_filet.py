@@ -1040,7 +1040,7 @@ def alerter_brouillons_a_envoyer(company, maintenant):
 
 
 #: CADV121 — une visite acceptée sans retour 3 jours après sa date prévue est signalée.
-_VISITE_SANS_RETOUR_JOURS = 3
+_VISITE_SANS_RETOUR_JOURS = 3  # rattrapage borné aux 60 derniers jours, comme l'acompte
 
 
 def alerter_visites_sans_retour(company, maintenant):
@@ -1056,7 +1056,8 @@ def alerter_visites_sans_retour(company, maintenant):
              - datetime.timedelta(days=_VISITE_SANS_RETOUR_JOURS))
     leads = list(Lead.objects.filter(
         company=company, perdu=False, is_archived=False, ne_plus_contacter=False,
-        visite_effectuee=False, visite_prevue_le__lte=seuil))
+        visite_effectuee=False, visite_prevue_le__lte=seuil,
+        visite_prevue_le__gte=seuil - datetime.timedelta(days=_ACOMPTE_A_EMETTRE_FENETRE_JOURS)))
     closes = set(lead_ids_visite_close_ou_annulee(
         company.pk, [lead.pk for lead in leads]).values_list('lead_id', flat=True))
     envoyees = 0
