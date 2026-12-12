@@ -259,6 +259,32 @@ class RetourVisiteSelectorTests(VisiteCadenceBase):
         self.assertEqual(selectors.retour_visite(visite)['notes'],
                          'Tableau saturé')
 
+    def test_lead_ids_visite_close_ou_annulee(self):
+        """CADV121 — la DERNIÈRE fiche décide ; une autre société n'est jamais lue."""
+        S = VisiteTerrain.Statut
+
+        def ids(lead=self.lead, company=self.company):
+            return set(selectors.lead_ids_visite_close_ou_annulee(
+                company.pk, [lead.pk]).values_list('lead_id', flat=True))
+
+        self.assertEqual(ids(), set())
+        VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, statut=S.TERMINEE)
+        self.assertEqual(ids(), {self.lead.pk})
+        VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, statut=S.BROUILLON)
+        self.assertEqual(ids(), set())
+        for statut in (S.ANNULEE, S.VALIDEE):
+            VisiteTerrain.objects.create(
+                company=self.company, lead=self.lead, statut=statut)
+            self.assertEqual(ids(), {self.lead.pk})
+        VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, statut=S.EN_COURS)
+        self.assertEqual(ids(), set())
+        VisiteTerrain.objects.create(
+            company=self.autre, lead=self.lead_autre, statut=S.TERMINEE)
+        self.assertEqual(ids(self.lead_autre, self.company), set())
+
     def test_retour_terrain_gele_apres_terminer(self):
         # ACVI55 — même gel ALEA7 que les notes : la correction passe par un
         # renvoi du bureau d'études.

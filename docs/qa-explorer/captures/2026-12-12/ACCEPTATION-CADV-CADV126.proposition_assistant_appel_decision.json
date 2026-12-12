@@ -1,0 +1,100 @@
+{
+ "geste=fait&outcome=joint": {
+  "status": 200,
+  "proposition": null,
+  "proposition_refus": "« Frein principal » (frein_principal) : valeur requise parmi : aucun, prix, compare, timing, technique, confiance.",
+  "cles": [
+   "touche",
+   "lead",
+   "message",
+   "appel",
+   "refus",
+   "hors_fenetre",
+   "proposition",
+   "proposition_refus"
+  ]
+ },
+ "geste=fait&outcome=joint&frein_principal=prix": {
+  "status": 200,
+  "proposition": {
+   "geste": "fait",
+   "libelle": "T5 B1 Assistant — Appel de décision : client joint",
+   "effet": "La touche est faite et la prise de contact s'arrête ; le suivi pose l'étape suivante.",
+   "corps": {
+    "outcome": "joint",
+    "frein_principal": "prix"
+   }
+  },
+  "proposition_refus": null,
+  "cles": [
+   "touche",
+   "lead",
+   "message",
+   "appel",
+   "refus",
+   "hors_fenetre",
+   "proposition",
+   "proposition_refus"
+  ]
+ },
+ "geste=fait&outcome=joint&frein_principal=cher": {
+  "status": 200,
+  "proposition": null,
+  "proposition_refus": "« Frein principal » (frein_principal) : valeur requise parmi : aucun, prix, compare, timing, technique, confiance.",
+  "cles": [
+   "touche",
+   "lead",
+   "message",
+   "appel",
+   "refus",
+   "hors_fenetre",
+   "proposition",
+   "proposition_refus"
+  ]
+ },
+ "geste=fait&outcome=non_joint": {
+  "status": 200,
+  "proposition": {
+   "geste": "fait",
+   "libelle": "T5 B1 Assistant — Appel de décision : pas de réponse",
+   "effet": "La touche est faite ; la touche suivante du protocole est programmée à son délai. Annulable 24 h.",
+   "corps": {
+    "outcome": "non_joint"
+   }
+  },
+  "proposition_refus": null,
+  "cles": [
+   "touche",
+   "lead",
+   "message",
+   "appel",
+   "refus",
+   "hors_fenetre",
+   "proposition",
+   "proposition_refus"
+  ]
+ },
+ "geste=fait&outcome=joint&frein_principal=aucun": {
+  "status": 200,
+  "proposition": {
+   "geste": "fait",
+   "libelle": "T5 B1 Assistant — Appel de décision : client joint",
+   "effet": "La touche est faite et la prise de contact s'arrête ; le suivi pose l'étape suivante.",
+   "corps": {
+    "outcome": "joint",
+    "frein_principal": "aucun"
+   }
+  },
+  "proposition_refus": null,
+  "cles": [
+   "touche",
+   "lead",
+   "message",
+   "appel",
+   "refus",
+   "hors_fenetre",
+   "proposition",
+   "proposition_refus"
+  ]
+ }
+}

@@ -1,0 +1,228 @@
+{
+  "sha": "6dc3274cc16ca0dbc282da25e5adf1d1024ca560",
+  "date": "2026-12-12",
+  "groupe": "CADV",
+  "verdict": "PASS",
+  "couvre": [
+    "CADV118",
+    "CADV119",
+    "CADV120",
+    "CADV121",
+    "CADV125",
+    "CADV126"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "CADV119.joint_frein_obligatoire_390_webkit",
+      "taches": [
+        "CADV119"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV119.joint_frein_obligatoire_390_webkit.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "WebKit 390x844 tactile, lead T5 A2 : Client joint => selecteur Frein principal (6 valeurs), Confirmer desactive ; Prix => Confirmer actif ; POST fait outcome joint + frein_principal prix -> 200"
+    },
+    {
+      "id": "CADV118+119.frein_ecrit_relu_pipeline",
+      "taches": [
+        "CADV118",
+        "CADV119"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV118+119.frein_ecrit_relu_pipeline.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Chromium 390 lead T5 A1 : apres Confirmer, Lead.frein_principal = prix, UNE ligne modification frein_principal, fiche relue onglet Suivi commercial = Prix"
+    },
+    {
+      "id": "CADV118.post_direct_409_rien_ecrit",
+      "taches": [
+        "CADV118"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV119.refus_409_sous_le_champ.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "POST fait outcome joint sans frein, avec cher, avec vide -> 409 erreurs.frein_principal ; frein, etape et historique inchanges (lead T5 A4) ; frein deja pose (T5 A9) -> 200 sans frein ; autres etapes (J+28, J+10) perdu -> 409"
+    },
+    {
+      "id": "CADV118.libelle_renomme_regle_tenue",
+      "taches": [
+        "CADV118"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV118.libelle_renomme_regle_tenue.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Libelle du barreau ordre 8 renomme dans les reglages de cadence : etape T5 A8 appel_decision vrai, POST joint sans frein -> 409, ecran demande le frein"
+    },
+    {
+      "id": "CADV119.classer_le_dossier_motif",
+      "taches": [
+        "CADV119"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV119.classer_le_dossier_motif.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Classer le dossier => motif de perte obligatoire ; POST reponse perdu + motif_perte -> 200 ; lead perdu, motif pose, plus aucune relance ouverte (T5 A5)"
+    },
+    {
+      "id": "CADV119.refus_409_sous_le_champ",
+      "taches": [
+        "CADV119"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV119.refus_409_sous_le_champ.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "409 du serveur INJECTE par route Playwright (seul 4xx excuse) : message sous le selecteur, choix Timing garde, aucun toast ; Autre reponse (5 membres), Pas joint (4 membres), Plus tard, Visite acceptee, Refuse : aucun selecteur"
+    },
+    {
+      "id": "CADV126.proposition_assistant_appel_decision",
+      "taches": [
+        "CADV126"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV126.proposition_assistant_appel_decision.json",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "GET assistant/touches/647 : joint sans frein -> proposition null + refus nomme ; frein prix ou aucun -> proposition avec corps.frein_principal ; cher -> refuse ; non_joint -> proposition ; autre etape -> aucun frein demande ; frein deja pose (T5 B2) -> proposition"
+    },
+    {
+      "id": "CADV120+121.cloche_responsable",
+      "taches": [
+        "CADV120",
+        "CADV121"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV120+121.cloche_responsable.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "traiter_chaine_acceptation(maintenant) dans le shell de vdab-django : brouillon 47 h rien, 49 h UNE notification responsable + direction, 2e passage rien, lead jamais joint rien ; visite sans retour J+3 UNE, J+2 rien, faite en un toucher rien, annulee rien, au-dela de 60 jours rien ; cloche de demo_resp apres livraison des differees"
+    },
+    {
+      "id": "CADV125+120+121.cloche_direction",
+      "taches": [
+        "CADV125",
+        "CADV120",
+        "CADV121"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV125+120+121.cloche_direction.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": "Acompte : accepte il y a 7 j avec facture d acompte brouillon -> UNE notification direction ; emise -> rien ; 6 j -> rien ; aucun Subject d e-mail dans les sorties, destinataires = demo_admin et demo_resp seulement ; cloche de demo_admin"
+    }
+  ]
+}

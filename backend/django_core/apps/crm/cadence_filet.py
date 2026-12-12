@@ -973,6 +973,159 @@ def traiter_chaine_acceptation(maintenant=None):
             except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
                 logger.warning('traiter_chaine_acceptation : devis %s en échec',
                                devis.pk, exc_info=True)
+    _traiter_alertes_du_matin(maintenant)
+    return bilan
+
+
+#: CADV120 — un brouillon de plus de 48 h sur un lead déjà joint est signalé.
+_BROUILLON_AGE_HEURES = 48
+
+
+def _alerter_une_fois(lead, company, marqueur, destinataires, evenement, titre, corps):
+    """CADV120 — UNE notification pour ``marqueur`` : jamais deux fois (la
+    ligne de chatter marqueur est la mémoire), jamais sans destinataire.
+    Rend vrai quand l'alerte part. Rien n'est envoyé au client."""
+    from apps.notifications.services import notify_many
+
+    if not destinataires or lead.activites.filter(body=marqueur).exists():
+        return False
+    notify_many(destinataires, evenement, title=titre, body=corps,
+                link=f'/crm/leads?lead={lead.pk}', company=company)
+    journal_systeme(company=company, lead=lead, kind=LeadActivity.Kind.NOTE,
+                    body=marqueur)
+    return True
+
+
+def _responsable_et_direction(lead, company):
+    """Le responsable du lead (actif) puis la direction, sans doublon."""
+    from .dispatch import _destinataires_direction
+
+    vus, sortie = set(), []
+    responsable = lead.owner if lead.owner_id else None
+    for user in [responsable, *_destinataires_direction(company)]:
+        if user is not None and user.is_active and user.pk not in vus:
+            vus.add(user.pk)
+            sortie.append(user)
+    return sortie
+
+
+def _alerter_brouillons_a_envoyer(company, maintenant):
+    """CADV120 — un devis resté ``brouillon`` plus de 48 h sur un lead déjà
+    joint (la définition du compteur « Joints sans devis » du cockpit) :
+    le responsable et la direction sont prévenus UNE fois par devis."""
+    from apps.notifications.types_evenements import EventType
+    from apps.ventes.selectors import dernier_devis_relancable_du_lead
+
+    from .cadence_selectors import leads_joints_sans_devis
+
+    actifs = Lead.objects.filter(company=company, perdu=False, is_archived=False,
+                                 ne_plus_contacter=False)
+    limite = maintenant - datetime.timedelta(hours=_BROUILLON_AGE_HEURES)
+    envoyees = 0
+    for lead in leads_joints_sans_devis(actifs, company):
+        try:
+            devis = dernier_devis_relancable_du_lead(lead, brouillon_compris=True)
+            if devis is None or devis.statut != 'brouillon' or devis.date_creation > limite:
+                continue
+            heures = int((maintenant - devis.date_creation).total_seconds() // 3600)
+            envoyees += _alerter_une_fois(
+                lead, company, f'Devis brouillon à envoyer — {devis.reference}.',
+                _responsable_et_direction(lead, company), EventType.DEVIS_NUDGE_DUE,
+                f'Devis à envoyer — {lead.nom}',
+                f'Devis {devis.reference} resté brouillon depuis {heures} h.')
+        except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
+            logger.warning('_alerter_brouillons_a_envoyer : lead %s en échec',
+                           lead.pk, exc_info=True)
+    return envoyees
+
+
+#: CADV121 — une visite acceptée sans retour 3 jours après sa date prévue est signalée.
+_VISITE_SANS_RETOUR_JOURS = 3  # rattrapage borné aux 60 derniers jours, comme l'acompte
+
+
+def _alerter_visites_sans_retour(company, maintenant):
+    """CADV121 — le responsable et la direction sont prévenus UNE fois par date
+    prévue d'une visite sans retour (fiche ni terminée, ni validée, ni annulée,
+    ``visite_effectuee`` faux) ; une visite re-planifiée peut alerter de nouveau."""
+    from apps.notifications.types_evenements import EventType
+    from apps.visites.selectors import lead_ids_visite_close_ou_annulee
+
+    from . import horaires
+
+    seuil = (maintenant.astimezone(horaires.CASABLANCA).date()
+             - datetime.timedelta(days=_VISITE_SANS_RETOUR_JOURS))
+    leads = list(Lead.objects.filter(
+        company=company, perdu=False, is_archived=False, ne_plus_contacter=False,
+        visite_effectuee=False, visite_prevue_le__lte=seuil,
+        visite_prevue_le__gte=seuil - datetime.timedelta(days=_ACOMPTE_A_EMETTRE_FENETRE_JOURS)))
+    closes = set(lead_ids_visite_close_ou_annulee(
+        company.pk, [lead.pk for lead in leads]).values_list('lead_id', flat=True))
+    envoyees = 0
+    for lead in (lead for lead in leads if lead.pk not in closes):
+        try:
+            prevue = f'{lead.visite_prevue_le:%d/%m/%Y}'
+            envoyees += _alerter_une_fois(
+                lead, company, f'Visite sans retour — prévue le {prevue}.',
+                _responsable_et_direction(lead, company), EventType.RELANCE_DUE,
+                f'Visite sans retour — {lead.nom}',
+                f'Visite prévue le {prevue}, aucun retour du terrain.')
+        except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
+            logger.warning('_alerter_visites_sans_retour : lead %s en échec',
+                           lead.pk, exc_info=True)
+    return envoyees
+
+
+#: CADV125 — la facture d'acompte doit être ÉMISE 7 jours après l'acceptation ; le
+#: rattrapage est borné aux acceptations des 60 derniers jours (jamais l'historique).
+_ACOMPTE_A_EMETTRE_JOURS = 7
+_ACOMPTE_A_EMETTRE_FENETRE_JOURS = 60
+
+
+def _alerter_acompte_non_emis(company, maintenant):
+    """CADV125 — la direction est prévenue UNE fois par devis accepté depuis 7
+    jours ou plus sans facture d'acompte ÉMISE (un brouillon compte comme non
+    émise). Il s'agit d'ÉMETTRE : jamais un mot sur l'encaissement."""
+    from apps.notifications.types_evenements import EventType
+    from apps.ventes.selectors import devis_signes_en_vigueur, tranche_facturee
+
+    from . import horaires
+    from .dispatch import _destinataires_direction
+
+    jour = maintenant.astimezone(horaires.CASABLANCA).date()
+    echus = devis_signes_en_vigueur(company).filter(
+        lead__isnull=False,
+        date_acceptation__lte=jour - datetime.timedelta(days=_ACOMPTE_A_EMETTRE_JOURS),
+        date_acceptation__gte=jour - datetime.timedelta(
+            days=_ACOMPTE_A_EMETTRE_FENETRE_JOURS)).select_related('lead')
+    envoyees = 0
+    for devis in echus:
+        try:
+            if tranche_facturee(devis, 'acompte'):
+                continue
+            envoyees += _alerter_une_fois(
+                devis.lead, company,
+                f"Facture d'acompte à émettre — devis {devis.reference}.",
+                _destinataires_direction(company), EventType.DEVIS_ACCEPTED,
+                f"Facture d'acompte à émettre — {devis.lead.nom}",
+                f'Devis {devis.reference} accepté le {devis.date_acceptation:%d/%m/%Y}, '
+                "facture d'acompte non émise.")
+        except Exception:  # noqa: BLE001 — ACVI85 : un devis en échec n'arrête rien (D-ENF22-BLE001)
+            logger.warning('_alerter_acompte_non_emis : devis %s en échec',
+                           devis.pk, exc_info=True)
+    return envoyees
+
+
+def _traiter_alertes_du_matin(maintenant=None):
+    """CADV120 — les alertes de 08:45, dans la tâche ``crm.traiter_chaine_acceptation``
+    (aucune entrée de beat nouvelle). Rend le nombre d'alertes parties par genre."""
+    from authentication.selectors import active_companies
+
+    maintenant = maintenant or timezone.now()
+    bilan = {'brouillons': 0, 'visites': 0, 'acomptes': 0}
+    for company in active_companies():
+        bilan['brouillons'] += _alerter_brouillons_a_envoyer(company, maintenant)
+        bilan['visites'] += _alerter_visites_sans_retour(company, maintenant)
+        bilan['acomptes'] += _alerter_acompte_non_emis(company, maintenant)
     return bilan
 
 

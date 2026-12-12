@@ -235,5 +235,62 @@
     "hors_fenetre": null,
     "proposition": null,
     "proposition_refus": "Date de rappel passée : le 2026-11-10 est avant aujourd'hui."
+  },
+  "exemple_proposition_refusee_frein": {
+    "touche": {
+      "id": 1287,
+      "lead": 412,
+      "lead_nom": "Salma Idrissi",
+      "cadence": "apres_devis",
+      "canal": "appel",
+      "libelle": "Appel de décision",
+      "template_cle": "appel_suivi_j11",
+      "statut": "a_faire",
+      "due_date": "2026-11-13",
+      "type_etape": "suivi_appel",
+      "est_tache": false,
+      "message_ouvert_le": null,
+      "appel_decision": true,
+      "lead_frein_principal": "",
+      "lead_visite_prevue_ou_faite": false
+    },
+    "lead": {
+      "lead_id": 412,
+      "nom": "Salma Idrissi",
+      "ville": "Rabat",
+      "etape": "NEW",
+      "langue": "fr"
+    },
+    "message": null,
+    "appel": {
+      "telephone": "+212661112233",
+      "script": {
+        "message": "Bonjour, je vous appelle au sujet de votre projet solaire.",
+        "langue": "fr",
+        "placeholders_manquants": []
+      },
+      "champs_a_poser": [
+        {
+          "champ": "occupation_jour",
+          "libelle": "Présence en journée",
+          "question": "Question à l'appel : « Y a-t-il quelqu'un à la maison en journée ? »",
+          "nature": "choix",
+          "choix": [
+            {
+              "valeur": "present",
+              "libelle": "Présent en journée"
+            },
+            {
+              "valeur": "absent",
+              "libelle": "Absent en journée"
+            }
+          ]
+        }
+      ]
+    },
+    "refus": null,
+    "hors_fenetre": null,
+    "proposition": null,
+    "proposition_refus": "« Frein principal » (frein_principal) : valeur requise parmi : aucun, prix, compare, timing, technique, confiance."
   }
 }

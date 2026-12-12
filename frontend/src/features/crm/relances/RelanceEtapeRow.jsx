@@ -18,8 +18,9 @@ import PlanifierVisiteModal from './PlanifierVisiteModal'
 import { creneauxDemandeClient, libelleFaiteParPlanification } from './visiteGuidance'
 import { suiteAnnoncee, suiteDuSaut } from './suite'
 import {
-  typeEtape, reponsesDeLEtape, estTache, estTacheSansAppel as estTacheSansAppel_,
+  typeEtape, reponsesDeLEtape, FREINS_DECISION, estTache, estTacheSansAppel as estTacheSansAppel_,
   organiserReponses, proposerDarija, confirmationMessageExigee, gesteVisible,
+  AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
@@ -518,6 +519,10 @@ export default function RelanceEtapeRow({
   // table du parcours, obligatoire) et le refus du serveur sous son champ.
   const [raisonAttente, setRaisonAttente] = useState('')
   const [erreurRaison, setErreurRaison] = useState('')
+  // CADV119 — appel de décision, « Client joint » : le FREIN principal (obligatoire)
+  // et le refus 409 du serveur sous son champ.
+  const [frein, setFrein] = useState('')
+  const [erreurFrein, setErreurFrein] = useState('')
   // Le GROUPE de réponses déplié (« Pas joint », « Plus tard… », « Autre réponse »)
   // : sa clé, '' quand aucune seconde rangée n'est ouverte. Présentation seule —
   // la réponse choisie reste `reponseId`, avec sa clé serveur.
@@ -607,7 +612,7 @@ export default function RelanceEtapeRow({
     setReportDate(''); setReportHeure(''); setErreurOutcome('')
     setSansOuverture(false); setConfirmationCochee(false); setReportMode(''); setErreurRappel('')
     setMotifRefus(''); setErreurMotif(''); setMotifPerte('')
-    setRaisonAttente(''); setErreurRaison(''); setGroupeOuvert('')
+    setRaisonAttente(''); setErreurRaison(''); setFrein(''); setErreurFrein(''); setGroupeOuvert('')
     setPerduJunk(false); setMotifJunk('')
     setQueDarija(false); setErreurLangue('')
     setTypePiece(''); setFichierPiece(null); setErreurPiece('')
@@ -660,7 +665,7 @@ export default function RelanceEtapeRow({
     const r = reponsesDisponibles[idx]
     if (!r) return
     setReponseId((cur) => (basculer && cur === r.id ? null : r.id)); setErreurOutcome('')
-    setErreurMotif(''); setErreurRaison(''); setConfirmationCochee(false)
+    setErreurMotif(''); setErreurRaison(''); setErreurFrein(''); setConfirmationCochee(false)
     if (r && (r.outcome === 'refuse' || r.junk || r.motif_perte)) chargerMotifs()
   }
   // Un groupe se déplie avec son PREMIER membre déjà choisi (Confirmer marche
@@ -733,6 +738,13 @@ export default function RelanceEtapeRow({
   const messageRaison = erreurRaison || (reponseChoisie?.raison && !raisonEffective
     ? '« Raison de l’attente » : choisissez la raison de l’attente.'
     : '')
+  // CADV119 — le frein n'est exigé que sur l'appel de décision, « Client joint ».
+  const exigeFrein = Boolean(etape.appel_decision) && reponseChoisie?.outcome === 'joint'
+  // T5-01 — le frein DÉJÀ posé sur le lead (servi) est présélectionné ; la commerciale peut le changer.
+  const freinEffectif = frein || etape.lead_frein_principal || ''
+  // T5-03 — en rouge seulement après un refus ; avant tout geste, une aide neutre.
+  const messageFrein = erreurFrein
+  const aideFrein = exigeFrein && !freinEffectif && !erreurFrein ? AIDE_FREIN_DECISION : ''
   // CAD11 — les motifs JUNK de la société ; celui proposé par défaut est le
   // motif nommé par la réponse s'il existe, sinon le premier de la liste.
   const motifsJunk = (motifs ?? []).filter((m) => m.est_junk)
@@ -761,6 +773,8 @@ export default function RelanceEtapeRow({
     if (erreurs?.motif_perte) setErreurMotif(erreurs.motif_perte)
     // CIQ509 — la raison d'attente refusée s'affiche SOUS son sélecteur.
     if (erreurs?.raison_attente) setErreurRaison(erreurs.raison_attente)
+    // CADV119 — le frein refusé (409) s'affiche SOUS son sélecteur, le choix reste.
+    if (erreurs?.frein_principal) setErreurFrein(REFUS_FREIN_DECISION)
     // CAD63 — la langue refusée s'affiche SOUS sa case.
     if (erreurs?.langue) setErreurLangue(erreurs.langue)
     // SUIVI-REFUS — Fait, Sauter et Reporter passent ici, et le parent ne
@@ -770,7 +784,7 @@ export default function RelanceEtapeRow({
     // le geste ; sans message du tout, la phrase claire du statut HTTP.
     const rangee = champ || erreurs?.rappel_le || erreurs?.motif_refus
       || erreurs?.perdu_junk || erreurs?.motif_perte || erreurs?.langue
-      || erreurs?.raison_attente
+      || erreurs?.raison_attente || erreurs?.frein_principal
     if (!rangee) {
       const premier = erreurs
         ? Object.values(erreurs).flat().find((m) => typeof m === 'string' && m) : null
@@ -810,6 +824,7 @@ export default function RelanceEtapeRow({
     if (reponseChoisie.date && rappelPasse) return 'La date est déjà passée.'
     if (reponseChoisie.motif_perte && !motifPerte) return 'Choisissez le motif de perte.'
     if (reponseChoisie.raison && !raisonEffective) return 'Choisissez la raison de l’attente.'
+    if (exigeFrein && !freinEffectif) return 'Choisissez le frein principal.'
     if (reponseChoisie.confirmation && !confirmationCochee) {
       return `Cochez la case « ${reponseChoisie.confirmation} » ci-dessus.`
     }
@@ -870,6 +885,8 @@ export default function RelanceEtapeRow({
     // CIQ509 — « En attente d'un accord » : la raison de l'attente part avec
     // la réponse (liste fermée du serveur, valeur lue dans la table).
     if (reponseChoisie.raison && raisonEffective) payload.raison_attente = raisonEffective
+    // CADV119 — appel de décision joint : le frein part avec la réponse.
+    if (exigeFrein && freinEffectif) payload.frein_principal = freinEffectif
     // CAD11 — « perdu, motif junk » seulement si la case est COCHÉE.
     if (reponseChoisie.junk && perduJunk && motifJunkEffectif) {
       payload.perdu_junk = motifJunkEffectif
@@ -1115,8 +1132,9 @@ export default function RelanceEtapeRow({
           LIT seulement — historique du suivi — n'a pas d'action à proposer).
           CAD44 : une touche À VENIR (`enAvance`) le garde — il accompagne
           l'appel passé en avance. Rendu dans les DEUX modes (compact ET
-          cockpit), jamais seulement compact. */}
-      {!readOnly && (
+          cockpit), jamais seulement compact. T5-02 : plus proposée une fois la
+          visite planifiée ou faite (`lead_visite_prevue_ou_faite`, servi). */}
+      {!readOnly && !etape.lead_visite_prevue_ou_faite && (
         <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
       )}
       {/* CAD152 — le panneau d'appel guidé, FRÈRE du coaching visite : gaté
@@ -1496,6 +1514,33 @@ export default function RelanceEtapeRow({
                   {messageRaison}
                 </p>
               )}
+            </div>
+          )}
+          {/* CADV119 — appel de décision, « Client joint » : le FREIN principal est
+              OBLIGATOIRE (six valeurs, jamais une liste de plus) ; le refus 409 du
+              serveur s'affiche SOUS le champ. */}
+          {exigeFrein && (
+            <div className="flex flex-col gap-1" data-testid="frein-principal">
+              <Label className="text-xs" htmlFor={`frein-principal-${etape.id}`}>
+                Frein principal (obligatoire)
+              </Label>
+              <select
+                id={`frein-principal-${etape.id}`}
+                className={messageFrein ? 'form-select is-invalid' : 'form-select'}
+                value={freinEffectif}
+                onChange={(e) => { setFrein(e.target.value); setErreurFrein('') }}
+              >
+                <option value="">— Choisir le frein —</option>
+                {Object.entries(FREINS_DECISION).map(([valeur, libelle]) => (
+                  <option key={valeur} value={valeur}>{libelle}</option>
+                ))}
+              </select>
+              {messageFrein && (
+                <p className="text-xs text-danger" role="alert" data-testid="erreur-frein-principal">
+                  {messageFrein}
+                </p>
+              )}
+              {aideFrein && <p className="text-xs text-muted-foreground" data-testid="aide-frein-principal">{aideFrein}</p>}
             </div>
           )}
           {/* CAD10 — le seul moment où la raison du refus est connue : la

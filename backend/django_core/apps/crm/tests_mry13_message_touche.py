@@ -667,3 +667,128 @@ class PanneauVisiteClientTests(_Base):
     def test_planifiee_et_faite_n_affichent_rien(self):
         Lead.objects.filter(pk=self.lead.pk).update(visite_effectuee=True)
         self.assertEqual(self._bloc(), {'etat': 'faite', 'ligne': None})
+
+
+class PhraseDeVisiteTests(_Base):
+    """FIX-VISITE (12/12/2026) — la phrase « visite technique gratuite, sans
+    engagement » du WhatsApp J1 et des scripts d'appel J2 / J7 / J14 n'est pas
+    rendue quand la visite est planifiée ou faite (``etat_visite_client``), ou
+    que le devis de la touche est final ; le reste du texte est intact, et un
+    texte de la société sans cette phrase n'est jamais retouché."""
+    slug = 'fix-visite'
+    CLES = (('j1_pdf', 'whatsapp'), ('appel_suivi_j2', 'appel'),
+            ('appel_suivi_j7', 'appel'), ('appel_suivi_j11', 'appel'))
+    VISITE = {'fr': 'visite technique gratuite', 'darija': 'زيارة تقنية'}
+
+    def setUp(self):
+        super().setUp()
+        client = Client.objects.create(
+            company=self.company, nom='Client', email='fix-visite@ex.com')
+        self.devis = Devis.objects.create(
+            company=self.company, reference='DEV-FIX-VISITE', client=client,
+            lead=self.lead, statut='envoye', taux_tva=Decimal('20.00'))
+
+    def _rendus(self, langue='fr'):
+        rendus = {}
+        for ordre, (cle, canal) in enumerate(self.CLES, start=1):
+            touche = RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, ordre=ordre,
+                canal=canal, due_date=LUNDI.date(), due_at=LUNDI,
+                cadence='apres_devis', template_cle=cle, devis=self.devis)
+            rendus[cle] = message_pour_etape(
+                touche, user=self.acteur, langue=langue)['message']
+            touche.delete()
+        return rendus
+
+    def _visite_proposee(self, langue='fr'):
+        return {cle: self.VISITE[langue] in texte
+                for cle, texte in self._rendus(langue).items()}
+
+    def test_les_phrases_sont_celles_des_defauts(self):
+        from apps.crm.cadence_messages import PHRASES_VISITE_PAR_DEFAUT
+        from apps.parametres.models_messages import (
+            MESSAGE_TEMPLATE_DEFAULTS_DARIJA)
+        defauts = {'fr': MESSAGE_TEMPLATE_DEFAULTS,
+                   'darija': MESSAGE_TEMPLATE_DEFAULTS_DARIJA}
+        for langue, phrases in PHRASES_VISITE_PAR_DEFAUT.items():
+            self.assertEqual(set(phrases), {cle for cle, _ in self.CLES})
+            for cle, phrase in phrases.items():
+                with self.subTest(langue=langue, cle=cle):
+                    self.assertIn(phrase, defauts[langue][cle])
+                    self.assertNotIn(self.VISITE[langue],
+                                     defauts[langue][cle].replace(phrase, ''))
+
+    def test_rien_ou_seulement_demandee_la_visite_reste_proposee(self):
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+        tous = {cle: True for cle, _ in self.CLES}
+        self.assertEqual(self._visite_proposee(), tous)
+        noter_demande_visite_client(
+            self.lead, creneaux=[{'jour': '2026-09-16', 'moment': 'matin'}])
+        self.assertEqual(self._visite_proposee(), tous)
+        self.assertEqual(self._visite_proposee('darija'), tous)
+
+    def test_visite_faite_aucune_phrase_le_reste_intact(self):
+        self.lead.visite_effectuee = True
+        self.lead.save(update_fields=['visite_effectuee'])
+        aucun = {cle: False for cle, _ in self.CLES}
+        self.assertEqual(self._visite_proposee(), aucun)
+        self.assertEqual(self._visite_proposee('darija'), aucun)
+        rendus = self._rendus()
+        self.assertIn('Je suis là pour la moindre question. Répondez STOP',
+                      rendus['j1_pdf'])
+        self.assertTrue(rendus['appel_suivi_j2'].endswith(
+            'ce qui mérite une explication.'))
+        self.assertIn('on le regarde ensemble.', rendus['appel_suivi_j7'])
+        self.assertIn("réflexion ? S'il vous faut plus de temps",
+                      rendus['appel_suivi_j11'])
+
+    def test_visite_planifiee_aucune_phrase(self):
+        with mock.patch('apps.crm.cadence_selectors.etat_visite_client',
+                        return_value={'etat': 'planifiee'}):
+            self.assertEqual(self._visite_proposee(),
+                             {cle: False for cle, _ in self.CLES})
+
+    def test_devis_final_aucune_phrase(self):
+        self.devis.etude_params = {'devis_final': True}
+        self.devis.save(update_fields=['etude_params'])
+        self.assertEqual(self._visite_proposee(),
+                         {cle: False for cle, _ in self.CLES})
+
+    def test_un_texte_de_la_societe_sans_la_phrase_n_est_pas_retouche(self):
+        maison = ('Bonjour {prenom}, je peux passer pour une visite technique '
+                  'gratuite quand vous voulez.')
+        MessageTemplate.objects.create(
+            company=self.company, cle='appel_suivi_j7', corps_fr=maison)
+        self.lead.visite_effectuee = True
+        self.lead.save(update_fields=['visite_effectuee'])
+        self.assertEqual(self._rendus()['appel_suivi_j7'],
+                         maison.replace('{prenom}', 'Aziz'))
+
+    def test_la_touche_sert_l_etat_qui_retire_le_panneau_de_visite(self):
+        """T5-02 — ``lead_visite_prevue_ou_faite`` (sans requête) : faux sans
+        visite (la phrase est rendue), vrai dès que la visite pose sa date ou
+        est faite (la phrase est retirée). Le devis final n'y entre pas (lu
+        dans ``etude_params``, jamais chargé par la file — ACVI77)."""
+        from apps.crm.serializers_cadence import RelanceEtapeSerializer
+
+        def servi():
+            self.lead.refresh_from_db()
+            touche = RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, ordre=1, canal='appel',
+                due_date=LUNDI.date(), due_at=LUNDI, cadence='apres_devis',
+                template_cle='appel_suivi_j7', devis=self.devis)
+            with self.assertNumQueries(0):
+                valeur = (RelanceEtapeSerializer()
+                          .get_lead_visite_prevue_ou_faite(touche))
+            touche.delete()
+            return valeur
+
+        self.assertIs(servi(), False)
+        self.assertTrue(all(self._visite_proposee().values()))
+        Lead.objects.filter(pk=self.lead.pk).update(
+            visite_prevue_le=LUNDI.date())
+        self.assertIs(servi(), True)
+        Lead.objects.filter(pk=self.lead.pk).update(
+            visite_prevue_le=None, visite_effectuee=True)
+        self.assertIs(servi(), True)
+        self.assertFalse(any(self._visite_proposee().values()))

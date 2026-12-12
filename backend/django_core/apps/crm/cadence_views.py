@@ -742,6 +742,17 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
             if refus:
                 return Response({'erreurs': {'rappel_le': refus}},
                                 status=status.HTTP_400_BAD_REQUEST)
+        # CADV118 — l'appel de décision « joint » exige le frein principal :
+        # refus 409 nommé, puis posé et journalisé (dernier refus possible).
+        from .cadence_messages import definir_frein_principal
+        from .cadence_reponses import refus_frein_principal
+        frein, refus = refus_frein_principal(
+            etape, outcome, request.data.get('frein_principal'))
+        if refus:
+            return Response({'erreurs': {'frein_principal': refus}},
+                            status=status.HTTP_409_CONFLICT)
+        if frein:
+            definir_frein_principal(etape.lead, request.user, frein)
         from .cadence_config import CLE_MESSAGE_CRENEAU, CLE_PLANIFIER
         from .cadence_touche import marquer_etape_relance
         from .cadence_plan import est_etape_de_filet, reporter_prochaine_touche

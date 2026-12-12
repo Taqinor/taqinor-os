@@ -242,10 +242,16 @@ class ChaineAcceptationTests(TestCase):
             lead=self.lead, statut=Devis.Statut.ACCEPTE,
             taux_tva=Decimal('20'), date_acceptation=datetime.date(2026, 11, 9))
 
-    def _passage(self, paye=False):
+    def _passage(self, paye=False, emise=True):
+        """``emise`` simule ``tranche_facturee`` (CADV125 : isole l'escalade
+        J+14) ; ``None`` laisse la vraie lecture des factures."""
         from apps.crm.cadence_filet import traiter_chaine_acceptation
+        from apps.ventes import selectors as ventes_selectors
+        reel = ventes_selectors.tranche_facturee
         with mock.patch('apps.ventes.selectors.acompte_paye_pour_devis',
                         return_value=paye), mock.patch(
+                'apps.ventes.selectors.tranche_facturee',
+                side_effect=reel if emise is None else (lambda *_a: emise)), mock.patch(
                 'apps.notifications.services.notify_many') as envoi:
             bilan = traiter_chaine_acceptation(self.INSTANT)
         return bilan, envoi
@@ -300,6 +306,169 @@ class ChaineAcceptationTests(TestCase):
         self.assertEqual(bilan['escalades'], 1)
         destinataires = envoi.call_args.args[0]
         self.assertTrue(all(u.company_id == self.company.pk for u in destinataires))
+
+    def _alertes(self, evenement):
+        """Un passage quotidien ; les appels de ``notify_many`` du type demandé."""
+        _bilan, envoi = self._passage()
+        return [c for c in envoi.call_args_list if c.args[1] == evenement]
+
+    def _lead_joint_avec_brouillon(self, heures):
+        from apps.crm import stages
+        from apps.crm.models import Client, LeadActivity
+        from apps.ventes.models import Devis
+
+        lead = Lead.objects.create(
+            company=self.company, nom='Karim Tazi', owner=self.owner,
+            stage=stages.FOLLOW_UP, telephone='+212661778801')
+        LeadActivity.objects.bulk_create([LeadActivity(
+            company=self.company, lead=lead, user=self.owner,
+            kind=LeadActivity.Kind.APPEL, outcome='joint', body='appel')])
+        client = Client.objects.create(company=self.company, nom='Karim Tazi 2')
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-J14-0002', client=client,
+            lead=lead, statut=Devis.Statut.BROUILLON, taux_tva=Decimal('20'))
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.INSTANT - datetime.timedelta(hours=heures))
+        return lead, devis
+
+    def test_brouillon_de_plus_de_48h_sur_lead_joint_alerte_une_seule_fois(self):
+        """CADV120 — mutants : retirer le marqueur ⇒ le second passage renvoie
+        une 2ᵉ notification ; seuil à 24 h ⇒ le brouillon de 47 h alerte."""
+        from apps.ventes.models import Devis
+
+        lead, devis = self._lead_joint_avec_brouillon(heures=49)
+        appels = self._alertes(EventType.DEVIS_NUDGE_DUE)
+        self.assertEqual(len(appels), 1)
+        destinataires = appels[0].args[0]
+        self.assertIn(self.owner, destinataires)
+        self.assertIn(self.direction, destinataires)
+        self.assertEqual(appels[0].kwargs['title'], 'Devis à envoyer — Karim Tazi')
+        self.assertIn('DEV-J14-0002', appels[0].kwargs['body'])
+        self.assertIn('49 h', appels[0].kwargs['body'])
+        self.assertEqual(lead.activites.filter(
+            body='Devis brouillon à envoyer — DEV-J14-0002.').count(), 1)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        self.assertEqual(lead.activites.filter(
+            body__startswith='Devis brouillon à envoyer').count(), 1)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
+
+    def test_brouillon_de_47h_envoye_ou_lead_jamais_joint_sans_alerte(self):
+        from apps.crm.models import LeadActivity
+        from apps.ventes.models import Devis
+
+        lead, devis = self._lead_joint_avec_brouillon(heures=47)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.INSTANT - datetime.timedelta(hours=60))
+        LeadActivity.objects.filter(lead=lead).update(outcome='')
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        LeadActivity.objects.filter(lead=lead).update(outcome='joint')
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+
+    def _lead_visite_sans_retour(self, prevue=datetime.date(2026, 11, 20), statut=None):
+        from apps.crm import stages
+        from apps.visites.models import VisiteTerrain
+
+        lead = Lead.objects.create(
+            company=self.company, nom='Aziz Benali', owner=self.owner,
+            stage=stages.FOLLOW_UP, visite_prevue_le=prevue)
+        VisiteTerrain.objects.create(
+            company=self.company, lead=lead, date_prevue=prevue,
+            statut=statut or VisiteTerrain.Statut.BROUILLON)
+        return lead
+
+    def test_visite_sans_retour_a_3_jours_alerte_une_seule_fois(self):
+        """CADV121 — mutants : retirer le marqueur ⇒ le second passage renvoie
+        une 2ᵉ notification ; alerter dès 2 jours ⇒ le cas « J+2 » échoue."""
+        from apps.visites.models import VisiteTerrain
+
+        lead = self._lead_visite_sans_retour()
+        appels = self._alertes(EventType.RELANCE_DUE)
+        self.assertEqual(len(appels), 1)
+        self.assertIn(self.owner, appels[0].args[0])
+        self.assertIn(self.direction, appels[0].args[0])
+        self.assertEqual(appels[0].kwargs['title'], 'Visite sans retour — Aziz Benali')
+        self.assertIn('20/11/2026', appels[0].kwargs['body'])
+        self.assertEqual(lead.activites.filter(
+            body__startswith='Visite sans retour').count(), 1)
+        self.assertEqual(self._alertes(EventType.RELANCE_DUE), [])
+        lead.refresh_from_db()
+        self.assertFalse(lead.visite_effectuee)
+        self.assertEqual(VisiteTerrain.objects.get(lead=lead).statut,
+                         VisiteTerrain.Statut.BROUILLON)
+
+        # Re-planifiée à une autre date : une nouvelle alerte est permise.
+        Lead.objects.filter(pk=lead.pk).update(
+            visite_prevue_le=datetime.date(2026, 11, 19))
+        self.assertEqual(len(self._alertes(EventType.RELANCE_DUE)), 1)
+
+    def test_visite_sans_retour_silencieuse_hors_cas(self):
+        from apps.visites.models import VisiteTerrain
+
+        S = VisiteTerrain.Statut
+        # J+2 : pas encore.
+        self._lead_visite_sans_retour(prevue=datetime.date(2026, 11, 21))
+        # Fiche close ou annulée (dont « Visite faite » en un geste : terminee).
+        for statut in (S.TERMINEE, S.VALIDEE, S.ANNULEE):
+            self._lead_visite_sans_retour(statut=statut)
+        # Retour déjà remonté, lead perdu, archivé ou « ne plus contacter ».
+        for champ in ({'visite_effectuee': True}, {'perdu': True},
+                      {'is_archived': True}, {'ne_plus_contacter': True}):
+            Lead.objects.filter(pk=self._lead_visite_sans_retour().pk).update(**champ)
+        self.assertEqual(self._alertes(EventType.RELANCE_DUE), [])
+
+    def _facture_acompte(self, statut):
+        from apps.ventes.models import Facture
+
+        return Facture.objects.create(
+            company=self.company, reference=f'FAC-J14-{statut}',
+            devis=self.devis, client=self.devis.client, statut=statut,
+            type_facture='acompte', montant_ht=Decimal('4500'),
+            montant_tva=Decimal('900'), montant_ttc=Decimal('5400'))
+
+    def _alertes_acompte(self):
+        _bilan, envoi = self._passage(paye=True, emise=None)
+        return [c for c in envoi.call_args_list if c.args[1] == EventType.DEVIS_ACCEPTED]
+
+    def test_acompte_non_emis_a_7_jours_alerte_la_direction_une_seule_fois(self):
+        """CADV125 — mutants : compter un brouillon comme émis ⇒ le cas « brouillon »
+        échoue ; retirer la borne de 60 jours ⇒ le cas « 90 jours » échoue."""
+        from apps.ventes.models import Devis, Facture
+
+        brouillon = self._facture_acompte(Facture.Statut.BROUILLON)
+        appels = self._alertes_acompte()
+        self.assertEqual(len(appels), 1)
+        self.assertIn(self.direction, appels[0].args[0])
+        self.assertEqual(appels[0].kwargs['title'],
+                         "Facture d'acompte à émettre — Karim Tazi")
+        self.assertIn('DEV-J14-0001', appels[0].kwargs['body'])
+        self.assertIn('09/11/2026', appels[0].kwargs['body'])
+        self.assertNotIn('encaiss', appels[0].kwargs['body'].lower())
+        self.assertEqual(self.lead.activites.filter(
+            body__startswith="Facture d'acompte à émettre").count(), 1)
+        self.assertEqual(self._alertes_acompte(), [])
+        brouillon.refresh_from_db()
+        self.assertEqual(brouillon.statut, Facture.Statut.BROUILLON)
+
+        # Émise ou payée : rien (un nouveau devis neutralise le marqueur).
+        for statut in (Facture.Statut.EMISE, Facture.Statut.PAYEE):
+            with self.subTest(statut=statut):
+                Facture.objects.filter(pk=brouillon.pk).update(statut=statut)
+                self.lead.activites.all().delete()
+                self.assertEqual(self._alertes_acompte(), [])
+        # Facture de nouveau en brouillon ; J+6, acceptation de 90 jours, devis
+        # sans lead : rien (seule la date ou le lead fait taire l'alerte).
+        Facture.objects.filter(pk=brouillon.pk).update(statut=Facture.Statut.BROUILLON)
+        self.lead.activites.all().delete()
+        for jour in (datetime.date(2026, 11, 17), datetime.date(2026, 8, 25)):
+            with self.subTest(acceptation=jour):
+                Devis.objects.filter(pk=self.devis.pk).update(date_acceptation=jour)
+                self.assertEqual(self._alertes_acompte(), [])
+        Devis.objects.filter(pk=self.devis.pk).update(
+            date_acceptation=datetime.date(2026, 11, 9), lead=None)
+        self.assertEqual(self._alertes_acompte(), [])
 
 
 class NotifySellerAcceptedTests(TestCase):

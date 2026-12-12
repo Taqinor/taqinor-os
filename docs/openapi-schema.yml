@@ -8452,7 +8452,7 @@ query_params:
   get /api/django/crm/assistant/collegues/: limite q
   get /api/django/crm/assistant/leads/: etape limite q
   get /api/django/crm/assistant/leads/{lead_id}/message-visite/: cle langue
-  get /api/django/crm/assistant/touches/{touche_id}/: geste langue mode motif_perte motif_refus note outcome perdu_junk raison_attente rappel_heure rappel_le reponse
+  get /api/django/crm/assistant/touches/{touche_id}/: frein_principal geste langue mode motif_perte motif_refus note outcome perdu_junk raison_attente rappel_heure rappel_le reponse
   get /api/django/crm/canaux/: ordering page page_size search
   get /api/django/crm/clients/: ordering page page_size search
   get /api/django/crm/clients/dormants/: seuil
@@ -9310,7 +9310,7 @@ query_params:
   get /api/v1/crm/assistant/collegues/: limite q
   get /api/v1/crm/assistant/leads/: etape limite q
   get /api/v1/crm/assistant/leads/{lead_id}/message-visite/: cle langue
-  get /api/v1/crm/assistant/touches/{touche_id}/: geste langue mode motif_perte motif_refus note outcome perdu_junk raison_attente rappel_heure rappel_le reponse
+  get /api/v1/crm/assistant/touches/{touche_id}/: frein_principal geste langue mode motif_perte motif_refus note outcome perdu_junk raison_attente rappel_heure rappel_le reponse
   get /api/v1/crm/canaux/: ordering page page_size search
   get /api/v1/crm/clients/: ordering page page_size search
   get /api/v1/crm/clients/dormants/: seuil
