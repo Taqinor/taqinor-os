@@ -541,8 +541,11 @@ def _notifier_devis_final_a_cocher(lead, acteur, visite):
     """T2-02 — « Visite faite » notée par un autre que le responsable du lead :
     le responsable apprend que le devis envoyé attend sa coche « Devis final ».
 
-    Seulement si un devis ENVOYÉ, pas encore final, existe et que le
-    responsable peut le cocher (même garde que la route ``etude-params``) ;
+    Seulement si un devis relançable (brouillon compris), pas encore final,
+    existe et que le responsable peut le cocher (même garde que la route
+    ``etude-params``) ; F6 (revue r4) — c'est LE devis de l'encadré de l'onglet
+    Visite (``visites.selectors._devis_final_propose``, même sélecteur, même
+    ``brouillon_compris``) : la cloche et l'onglet nomment le même devis ;
     jamais à soi-même. Une fois par visite : le constat est idempotent (une
     visite déjà terminée ne ré-émet rien). Rend la notification, ou ``None``
     (l'appelant garde alors la notification de retour habituelle)."""
@@ -555,7 +558,7 @@ def _notifier_devis_final_a_cocher(lead, acteur, visite):
         from apps.ventes.selectors import dernier_devis_relancable_du_lead
         from apps.ventes.selectors_assistant import ecrit_l_etude_du_devis
 
-        devis = dernier_devis_relancable_du_lead(lead)
+        devis = dernier_devis_relancable_du_lead(lead, brouillon_compris=True)
         if devis is None or (devis.etude_params or {}).get('devis_final') is True:
             return None
         if not ecrit_l_etude_du_devis(destinataire, devis.id):

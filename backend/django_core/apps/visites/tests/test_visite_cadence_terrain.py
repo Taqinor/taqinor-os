@@ -755,6 +755,21 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self.assertIn('Tableau saturé, accès par le garage.', notes[0])
         self.assertIn(selectors.phrase(QUALIFICATION_VALIDE), notes[0])
 
+    def test_f6_cloche_et_onglet_nomment_le_meme_devis_avec_une_v2_brouillon(self):
+        # F6 (revue r4) — un brouillon plus récent que le devis envoyé : la
+        # cloche « Devis final à cocher » nomme le devis de l'encadré de l'onglet.
+        envoye = self._devis_envoye()
+        _terrain.Devis.objects.create(
+            company=self.company, reference='DEV-VCAD-0002', client=envoye.client,
+            lead=self.lead, statut=_terrain.Devis.Statut.BROUILLON,
+            taux_tva=_terrain.Decimal('20.00'))
+        resp = self._responsable_qui_coche()
+        _, visite, _ = self._constater(0, owner=resp)
+        propose = selectors._devis_final_propose(visite, resp)
+        self.assertEqual(propose['reference'], 'DEV-VCAD-0002')
+        self.assertIn('le devis DEV-VCAD-0002 attend', Notification.objects.get(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN).body)
+
     def test_constat_avant_la_date_refuse_en_clair(self):
         reponse, visite, recus = self._constater(-1)
         self.assertEqual(reponse.status_code, 409, reponse.data)
