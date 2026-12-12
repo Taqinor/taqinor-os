@@ -8,7 +8,7 @@
  *
  * Jamais LEAD_WEBHOOK_URL ici (secret réservé à la capture, cf. WJ109).
  */
-import { resolveApiBase } from './_apiBase';
+import { entetesIpVisiteur, entetesJsonPreuve, resolveApiBase } from './_apiBase';
 import { jsonResponse } from '../../lib/apiJson';
 import { clientIpFromRequest, rateLimit } from '../../lib/rateLimit';
 
@@ -84,4 +84,33 @@ export async function corpsAvecToken(
   const token = typeof body.token === 'string' ? body.token.trim() : '';
   if (!token) return jsonResponse({ ok: false, status: 400, detail: 'Lien de proposition manquant.' }, 400);
   return { body, token };
+}
+
+/**
+ * Relais commun d'un signal client `proposition-*` (déclin ADEV98, demande de visite CADV135) :
+ * POST JSON `corps` vers `url` avec la preuve de CE navigateur et son IP (ASEC53), puis
+ * `{ ok, status, detail, already_sent? }`. Un amont injoignable ne devient JAMAIS `ok: true` (502).
+ */
+export async function relaisSignalClient(request: Request, url: string, corps: unknown): Promise<Response> {
+  const clientIp = clientIpFromRequest(request);
+  const ip = clientIp && clientIp !== 'unknown' ? clientIp : '';
+  const relais = await relayJson(url, {
+    method: 'POST',
+    headers: { ...entetesJsonPreuve(request), ...entetesIpVisiteur(ip) }, // ASEC53 — preuve de CE navigateur.
+    body: JSON.stringify(corps),
+  });
+  if (!relais) {
+    return jsonResponse({ ok: false, status: 502, detail: 'Service momentanément indisponible. Veuillez réessayer.' }, 502);
+  }
+  const status = relais.status >= 200 && relais.status < 600 ? relais.status : 502;
+  const payload = (relais.payload ?? {}) as { detail?: unknown; already_sent?: unknown };
+  return jsonResponse(
+    {
+      ok: status >= 200 && status < 300,
+      status,
+      detail: typeof payload.detail === 'string' ? payload.detail : '',
+      ...(payload.already_sent === true ? { already_sent: true } : {}),
+    },
+    status,
+  );
 }
