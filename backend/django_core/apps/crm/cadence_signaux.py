@@ -664,6 +664,11 @@ def _creneaux_en_francais(creneaux):
     return ', '.join(morceaux)
 
 
+#: R2-04 — libellé de l'étape « Planifier la visite » née d'une demande du
+#: CLIENT (même début que la note lue par ``panneau_appel``).
+LIBELLE_DEMANDE_VISITE_CLIENT = 'Le client a demandé une visite'
+
+
 def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                                 devis_reference=''):
     """CADV130 — le CLIENT demande une visite technique depuis son devis.
@@ -701,10 +706,13 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                 company=lead.company, lead=lead,
                 kind=LeadActivity.Kind.NOTE, body=corps)
         if not _refus_touche_signal(lead):
-            note = 'Le client a demandé une visite'
+            note = LIBELLE_DEMANDE_VISITE_CLIENT
             note += f' : {quand}' if quand else ''
+            # R2-04 — libellé « Le client a demandé une visite » (pas
+            # « convenue ») ; la note porte ses créneaux.
             poser_filet_visite_a_planifier(
-                lead, None, devis_id=devis_id, note=note + '.')
+                lead, None, devis_id=devis_id, note=note + '.',
+                libelle=LIBELLE_DEMANDE_VISITE_CLIENT)
         recipients = lead_notification_recipients(lead) if nouvelle else []
         if not recipients:
             return

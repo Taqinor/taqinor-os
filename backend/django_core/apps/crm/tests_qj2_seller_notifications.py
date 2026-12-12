@@ -571,3 +571,18 @@ class DemandeVisiteClientTests(TestCase):
             lead=self.lead, body__startswith='Demande de visite depuis').count(), 2)
         self.assertEqual(Notification.objects.filter(
             recipient=self.owner, event_type='client_contact_request').count(), 2)
+
+    def test_etape_nee_d_une_demande_client_le_dit_sans_toucher_les_autres(self):
+        # R2-04 — « Le client a demandé une visite », jamais « convenue » ;
+        # l'étape posée par l'équipe (« visite acceptée ») garde son libellé.
+        from apps.crm import cadence_filet
+        from apps.crm.cadence_config import CLE_PLANIFIER
+        from apps.crm.cadence_signaux import LIBELLE_DEMANDE_VISITE_CLIENT
+        self._noter()
+        etape = self._etapes().get()
+        self.assertEqual(etape.libelle, LIBELLE_DEMANDE_VISITE_CLIENT)
+        self.assertEqual(etape.cle, CLE_PLANIFIER)
+        self.assertIsNotNone(cadence_filet._etape_visite_ouverte(self.lead, CLE_PLANIFIER))
+        autre = _make_lead(self.company, owner=self.owner, nom='equipe')
+        equipe = cadence_filet.poser_filet_visite_a_planifier(autre, self.owner)
+        self.assertNotEqual(equipe.libelle, LIBELLE_DEMANDE_VISITE_CLIENT)
