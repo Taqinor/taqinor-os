@@ -572,7 +572,8 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
 
     # ── CADV133 — « Visite faite » constatée en un geste, sans relevé ─────────
 
-    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON, owner=None):
+    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON, owner=None,
+                   **champs):
         """Visite VIDE (aucune photo, aucune mesure) datée de ``jours_avant``
         jours avant AUJOURDHUI ; ``terminer {constat}`` sous horloge fixe.
         Renvoie ``(réponse, visite relue, événements visite_terminee)``."""
@@ -585,7 +586,7 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         visite = VisiteTerrain.objects.create(
             company=self.company, lead=self.lead, commercial=self.commercial,
             statut=statut,
-            date_prevue=AUJOURDHUI - datetime.timedelta(days=jours_avant))
+            date_prevue=AUJOURDHUI - datetime.timedelta(days=jours_avant), **champs)
         recus = []
         self.etapes_avant = self._etapes_ouvertes().count()
 
@@ -702,6 +703,20 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self._constater(5, owner=self.commercial)
         self.assertFalse(Notification.objects.filter(
             recipient=self.commercial, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+
+    def test_f3_constat_garde_le_retour_et_la_qualification_du_terrain(self):
+        # F3 (revue r4) — « Visite faite » sur une visite en cours qui porte
+        # déjà un retour : UNE note = la phrase du constat PUIS le retour composé.
+        reponse, _, _ = self._constater(
+            0, statut=VisiteTerrain.Statut.EN_COURS,
+            retour_terrain='Tableau saturé, accès par le garage.',
+            qualification=dict(QUALIFICATION_VALIDE))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertTrue(notes[0].startswith('Visite technique faite aujourd’hui'), notes[0])
+        self.assertIn('Tableau saturé, accès par le garage.', notes[0])
+        self.assertIn(selectors.phrase(QUALIFICATION_VALIDE), notes[0])
 
     def test_constat_avant_la_date_refuse_en_clair(self):
         reponse, visite, recus = self._constater(-1)

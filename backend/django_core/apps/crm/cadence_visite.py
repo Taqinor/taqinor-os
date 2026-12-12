@@ -831,16 +831,25 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
 
     R2-14 — ``constat`` : la phrase de « Visite faite » sans relevé (faite
     aujourd'hui / notée faite après coup), composée par l'abonné ; elle
-    REMPLACE l'en-tête du retour : une seule note au journal pour ce geste.
+    ouvre la note : une seule note au journal pour ce geste. F3 (revue r4) —
+    une visite qui porte déjà un retour (texte libre, commentaire de photo ou
+    qualification) le garde : la phrase du constat est suivie du retour composé.
 
     ``STAGES.py`` n'est pas touché. Renvoie l'étape de débrief, ou ``None``."""
-    corps = constat or _composer_note_retour_visite(
+    corps = _composer_note_retour_visite(
         retour, auteur=auteur, qualification=qualification)
+    if constat:
+        porte_un_retour = bool(
+            ((retour or {}).get('notes') or '').strip()
+            or _lignes_qualification(qualification)
+            or any(((p or {}).get('commentaire') or '').strip()
+                   for p in (retour or {}).get('commentaires_photos') or []))
+        corps = f'{constat}\n{corps}' if porte_un_retour else constat
     if reprise:
         activity.journal_systeme(
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
-            body=((constat or 'Visite technique notée faite après coup, sans relevé.')
+            body=((corps if constat else 'Visite technique notée faite après coup, sans relevé.')
                   if reprise == 'constat' else
                   f'Visite technique terminée de nouveau après renvoi.\n{corps}'))
         return None
