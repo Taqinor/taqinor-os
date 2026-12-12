@@ -130,5 +130,12 @@
       "detail": "Aucun moyen d'envoyer le code : contactez votre conseiller.",
       "code": "aucun_canal"
     }
+  },
+  "ajout_cadv127_refus_visite": {
+    "pourquoi": "CADV127 (fondateur 12/12/2026) — CONTRAT D'ABORD. Refus de signature avant le devis final : toutes les portes de signature de la page publique (accepter, demande d'OTP de signature, virement d'acompte) rendent ce 409 `{detail, code}` SANS aucun effet de bord, tant que `visite_client.signature_ouverte` est faux (`proposal_data.json::ajout_cadv127_visite_client`). Posé par CADV132 ; CADV132 ajoute alors `visite_avant_signature` à la liste FERMÉE `codes_409` ci-dessus (ce bloc ne la modifie pas). La phrase est affichée telle quelle par la page, sans numéro d'erreur.",
+    "reponse_409": {
+      "detail": "La signature se fera sur le devis final, après la visite technique. Demandez votre visite gratuite depuis cette page.",
+      "code": "visite_avant_signature"
+    }
   }
 }
