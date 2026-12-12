@@ -76,7 +76,8 @@ class _BaseOptions(TestCase):
             company=self.company, reference=ref, client=self.client_obj,
             statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'),
             mode_installation='residentiel',
-            etude_params=({'scenario': scenario} if scenario else {}))
+            etude_params={**({'scenario': scenario} if scenario else {}),
+                          'devis_final': True})  # CADV132
         for nom, qte, pu, variante in lignes:
             creer_ligne(devis, produit=self._produit(nom, pu),
                         designation=nom, quantite=Decimal(qte),

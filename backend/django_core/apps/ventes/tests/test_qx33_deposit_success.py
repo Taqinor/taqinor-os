@@ -39,7 +39,7 @@ class Qx33DepositSuccessTests(TestCase):
             company=self.company, reference=f'DEV-{MONTH}-QX3301',
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'), remise_globale=Decimal('10'),
-            created_by=self.seller)
+            created_by=self.seller, etude_params={'devis_final': True})  # CADV132 — devis final
         produit = self._produit()
         LigneDevis.objects.create(
             devis=self.devis, produit=produit, designation='Panneau',

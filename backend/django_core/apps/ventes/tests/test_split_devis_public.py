@@ -306,6 +306,9 @@ class ComportementPublicTests(TestCase):
         res['engagement_cumul'] = _figer(json.loads(json.dumps(
             lien.engagement, default=str)))
 
+        # CADV132 — « Devis final » coché après les lectures (digests intacts) :
+        # la demande de code de signature garde son comportement capturé.
+        Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
         res['otp_demande'] = _reponse(self.http.post(
             f'/api/django/public/proposal/{lien.token}/otp/', {},
             content_type='application/json'))

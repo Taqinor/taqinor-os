@@ -152,7 +152,8 @@ class BrouillonNonServiTests(TestCase):
 
     def test_envoye_servi(self):
         Devis.objects.filter(pk=self.devis.pk).update(
-            statut=Devis.Statut.ENVOYE)
+            statut=Devis.Statut.ENVOYE,
+            etude_params={'devis_final': True})  # CADV132 — devis final
         lecture = self.http.get(self._url('data'))
         self.assertEqual(lecture.status_code, 200)
         # ADEV51 — la signature renvoie l'empreinte du contenu LU (servie
