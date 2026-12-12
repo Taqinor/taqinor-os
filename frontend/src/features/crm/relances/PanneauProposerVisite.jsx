@@ -23,7 +23,8 @@ export default function PanneauProposerVisite({ etape, onPlanifier }) {
   // constantes agricoles ; sinon les textes du fondateur, tels quels.
   const consignes = guidanceVisite(etape.lead_segment)
   // R2-04 — étape née d'une demande du client : il a déjà donné ses créneaux.
-  const guidance = guidanceDemandeClient(etape) ?? consignes.phases[phase]
+  const demandeClient = guidanceDemandeClient(etape)
+  const guidance = demandeClient ?? consignes.phases[phase]
 
   return (
     <div className="mt-1.5 rounded-md border border-dashed border-border p-2" data-testid="panneau-proposer-visite">
@@ -36,7 +37,8 @@ export default function PanneauProposerVisite({ etape, onPlanifier }) {
         {ouvert ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
           : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
         <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>Proposer la visite</span>
+        {/* T2-07 — le client a déjà demandé : on fixe, on ne propose plus. */}
+        <span>{demandeClient ? 'Fixer la visite demandée' : 'Proposer la visite'}</span>
         <Badge tone={PHASE_TONE[phase] ?? 'neutral'}>{guidance.titre}</Badge>
       </button>
       {ouvert && (
