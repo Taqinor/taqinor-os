@@ -52,6 +52,28 @@ describe('VISCAD6 — panneau « Proposer la visite » (apres_devis uniquement)'
     expect(screen.getByText('Client d\'accord → Planifier la visite')).toBeInTheDocument()
   })
 
+  it('T2-07 — étape née d’une demande du client : titre « Fixer la visite demandée », les autres gardent « Proposer »', () => {
+    const demande = {
+      ...ETAPE_APRES_DEVIS, cle: 'planifier', libelle: 'Le client a demandé une visite',
+      note: 'Le client a demandé une visite : lundi 14 matin.',
+    }
+    render(
+      <RelanceEtapeRow
+        etape={demande} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop}
+      />,
+    )
+    const panneau = screen.getByTestId('panneau-proposer-visite')
+    expect(panneau).toHaveTextContent('Fixer la visite demandée')
+    expect(panneau).not.toHaveTextContent('Proposer la visite')
+    cleanup()
+    render(
+      <RelanceEtapeRow
+        etape={ETAPE_APRES_DEVIS} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop}
+      />,
+    )
+    expect(screen.getByTestId('panneau-proposer-visite')).toHaveTextContent('Proposer la visite')
+  })
+
   it('ABSENT pour une cadence autre que apres_devis (contact/réveil/générique)', () => {
     render(
       <RelanceEtapeRow

@@ -44,8 +44,10 @@ export default function VisiteFaiteBouton({ visite, onFait, resultat }) {
   const confirm = useConfirm()
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState(null)
+  // T2-01 — l'agrégat local est rangé AVEC l'id de sa visite : un bouton réutilisé
+  // pour une autre visite (même place à l'écran) ne porte jamais l'état d'une autre.
   const [faiteLocale, setFaite] = useState(null)
-  const faite = resultat ?? faiteLocale
+  const faite = resultat ?? (faiteLocale?.id === visite?.id ? faiteLocale.data : null)
 
   if (faite) {
     const propose = faite.devis_final_propose
@@ -56,7 +58,7 @@ export default function VisiteFaiteBouton({ visite, onFait, resultat }) {
         <p role="status" className="text-sm font-medium">
           {resteACocher ? `Visite notée faite. ${PHRASE_RESTE_A_COCHER}` : 'Visite notée faite.'}
         </p>
-        {!resteACocher && <DevisFinalPropose propose={propose} />}
+        {!resteACocher && <DevisFinalPropose key={propose?.devis_id ?? 'aucun'} propose={propose} />}
       </div>
     )
   }
@@ -75,7 +77,7 @@ export default function VisiteFaiteBouton({ visite, onFait, resultat }) {
     setErreur(null)
     try {
       const { data } = await visitesApi.constaterVisite(visite.id)
-      setFaite(data)
+      setFaite({ id: visite.id, data })
       onFait?.(data)
     } catch (err) {
       setErreur(err?.response?.data?.detail

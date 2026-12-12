@@ -25,7 +25,13 @@ import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
 // création par le shell (LeadWorkspace ne rend `<ContextRail>` qu'en édition).
 
 const TAB_KEY = 'taqinor.lw.contextTab'
+// T2-02 — un lien de notification ouvre un onglet précis (`?onglet=visite`).
+const ONGLETS_PAR_LIEN = ['visite', 'devis', 'historique', 'activites', 'pieces']
 const readTab = () => {
+  try {
+    const demande = new URLSearchParams(window.location.search).get('onglet')
+    if (ONGLETS_PAR_LIEN.includes(demande)) return demande
+  } catch { /* lecture de l'adresse impossible : onglet mémorisé */ }
   try { return sessionStorage.getItem(TAB_KEY) || 'historique' } catch { return 'historique' }
 }
 const writeTab = (v) => {

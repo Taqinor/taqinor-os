@@ -793,7 +793,7 @@ def _requalifier_debrief(etape, cle, config=None):
 
 
 def appliquer_retour_visite(lead, user, retour, auteur='',
-                            qualification=None, reprise=False):
+                            qualification=None, reprise=False, constat=''):
     """Le technicien est reparti : son retour redescend, et on rappelle.
 
     1. UNE note de chatter portant, dans cet ordre, la QUALIFICATION du client
@@ -829,14 +829,18 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
     ACVI61 — ``reprise`` (terminer après un renvoi) : le retour a déjà produit
     sa suite ; UNE note système, aucune touche ni notification.
 
+    R2-14 — ``constat`` : la phrase de « Visite faite » sans relevé (faite
+    aujourd'hui / notée faite après coup), composée par l'abonné ; elle
+    REMPLACE l'en-tête du retour : une seule note au journal pour ce geste.
+
     ``STAGES.py`` n'est pas touché. Renvoie l'étape de débrief, ou ``None``."""
-    corps = _composer_note_retour_visite(retour, auteur=auteur,
-                                         qualification=qualification)
+    corps = constat or _composer_note_retour_visite(
+        retour, auteur=auteur, qualification=qualification)
     if reprise:
         activity.journal_systeme(
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
-            body=('Visite technique notée faite après coup, sans relevé.'
+            body=((constat or 'Visite technique notée faite après coup, sans relevé.')
                   if reprise == 'constat' else
                   f'Visite technique terminée de nouveau après renvoi.\n{corps}'))
         return None

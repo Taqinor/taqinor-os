@@ -219,6 +219,29 @@ describe('CADV134 — Visite faite en un geste', () => {
     expect(carte).toHaveTextContent('Terminée — à revoir')
     expect(carte).not.toHaveTextContent('Planifiée')
     expect(visitesApi.getVisitesResume).toHaveBeenCalledTimes(1)
+    // T2-02 (b) — l'encadré de la visite notée faite ici n'est jamais doublé.
+    expect(screen.getAllByTestId('devis-final-propose')).toHaveLength(1)
+  })
+
+  it('T2-02 (b) — visite déjà faite, devis pas encore final : « Devis final » offert sur l’onglet à qui peut cocher', async () => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ id: 3, statut: 'terminee', date_prevue: '2026-12-11' })] })
+    visitesApi.getVisite.mockResolvedValue({
+      data: { ...AGREGAT, statut: 'terminee', date_prevue: '2026-12-11', devis_final_propose: PROPOSE },
+    })
+    monter()
+    const carte = await screen.findByTestId('visite-carte-riche')
+    expect(carte).toContainElement(screen.getByTestId('devis-final-propose'))
+    expect(screen.getAllByTestId('devis-final-propose')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Marquer « Devis final »' })).toBeInTheDocument()
+    for (const propose of [{ ...PROPOSE, peut_cocher: false }, { ...PROPOSE, deja_final: true }]) {
+      cleanup()
+      visitesApi.getVisite.mockResolvedValue({
+        data: { ...AGREGAT, statut: 'terminee', date_prevue: '2026-12-11', devis_final_propose: propose },
+      })
+      monter()
+      await screen.findByTestId('visite-carte-riche')
+      expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+    }
   })
 
   it('R2-02/R2-03 — sans droit de cocher : pas de bouton « Devis final », une phrase qui dit qui coche', async () => {

@@ -572,7 +572,7 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
 
     # ── CADV133 — « Visite faite » constatée en un geste, sans relevé ─────────
 
-    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON):
+    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON, owner=None):
         """Visite VIDE (aucune photo, aucune mesure) datée de ``jours_avant``
         jours avant AUJOURDHUI ; ``terminer {constat}`` sous horloge fixe.
         Renvoie ``(réponse, visite relue, événements visite_terminee)``."""
@@ -580,7 +580,7 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
 
         # Le responsable du lead (≠ l'acteur) : prévenu du retour, jamais
         # comme valideur.
-        self.lead.owner = self.bureau
+        self.lead.owner = owner or self.bureau
         self.lead.save(update_fields=['owner'])
         visite = VisiteTerrain.objects.create(
             company=self.company, lead=self.lead, commercial=self.commercial,
@@ -612,8 +612,6 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
             lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
 
     def test_constat_hier_debrief_pour_demain_sans_valideurs(self):
-        from apps.crm.models import LeadActivity
-
         reponse, visite, recus = self._constater(1)
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(reponse.data['statut'], 'terminee')
@@ -621,9 +619,13 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self.assertIsNotNone(visite.date_realisee)
         self.lead.refresh_from_db()
         self.assertTrue(self.lead.visite_effectuee)
-        self.assertTrue(LeadActivity.objects.filter(
-            lead=self.lead, body__contains=services.NOTE_CONSTAT).exists())
+        # R2-14 — UNE note pour le geste, honnête : prévue hier = après coup.
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique du 14/09/2026 notée faite après coup', notes[0])
+        self.assertIn('aucun relevé saisi sur place', notes[0])
         self.assertEqual([r['reprise'] for r in recus], [False])
+        self.assertEqual([r['constat'] for r in recus], [True])
         self.assertGreater(self._etapes_ouvertes().count(), self.etapes_avant)
         self.assertTrue(Notification.objects.filter(
             recipient=self.bureau, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
@@ -636,9 +638,70 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
         self.assertEqual([r['reprise'] for r in recus], ['constat'])
         self.assertEqual(self._etapes_ouvertes().count(), self.etapes_avant)
+        # R2-14 (cas e) — une seule note, plus « terminée par le commercial » en double.
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique du 10/09/2026 notée faite après coup', notes[0])
         self.assertFalse(Notification.objects.filter(event_type__in=[
             EventType.VISITE_RETOUR_TERRAIN,
             EventType.VISITE_TERRAIN_A_VALIDER]).exists())
+
+    def _notes_visite(self):
+        from apps.crm.models import LeadActivity
+
+        return list(LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__contains='Visite technique').values_list('body', flat=True))
+
+    def _devis_envoye(self):
+        client = _terrain.Client.objects.create(
+            company=self.company, nom='Bennani Karim', email='vcad@example.com',
+            telephone='+212600000009')
+        return _terrain.Devis.objects.create(
+            company=self.company, reference='DEV-VCAD-0001', client=client,
+            lead=self.lead, statut=_terrain.Devis.Statut.ENVOYE,
+            taux_tva=_terrain.Decimal('20.00'))
+
+    def _responsable_qui_coche(self):
+        return User.objects.create_user(
+            username='vcad-resp-admin', password='x', company=self.company,
+            is_superuser=True, is_staff=True)
+
+    def test_t2_02_le_responsable_apprend_que_le_devis_final_l_attend(self):
+        self._devis_envoye()
+        resp = self._responsable_qui_coche()
+        reponse, _, _ = self._constater(0, owner=resp)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        notifs = Notification.objects.filter(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN)
+        self.assertEqual(notifs.count(), 1, list(notifs.values_list('body', flat=True)))
+        self.assertEqual(
+            notifs.get().body,
+            'Visite faite chez Karim : le devis DEV-VCAD-0001 attend votre coche « Devis final ».')
+        self.assertIn('onglet=visite', notifs.get().link)
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique faite aujourd’hui', notes[0])
+
+    def test_t2_02_rattrapage_prevenu_apres_coup_et_jamais_a_soi_meme(self):
+        devis = self._devis_envoye()
+        resp = self._responsable_qui_coche()
+        self._constater(5, owner=resp)
+        self.assertEqual(Notification.objects.get(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN).body, (
+            'Visite notée faite après coup chez Karim : le devis DEV-VCAD-0001 '
+            'attend votre coche « Devis final ».'))
+        # Devis déjà final : aucune notification « Devis final ».
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
+        Notification.objects.all().delete()
+        self._constater(5, owner=resp)
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+        # Le responsable qui note lui-même : rien.
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={})
+        self._constater(5, owner=self.commercial)
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.commercial, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
 
     def test_constat_avant_la_date_refuse_en_clair(self):
         reponse, visite, recus = self._constater(-1)

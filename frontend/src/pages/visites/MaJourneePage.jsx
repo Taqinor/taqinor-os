@@ -547,7 +547,9 @@ export default function MaJourneePage() {
                       : (epinglee.date_prevue && epinglee.date_prevue < baseSemaine)
                         ? 'Visite en retard' : 'Prochaine visite'}
                   </h2>
-                  {carteVisite(epinglee, { epinglee: true })}
+                  {/* T2-01 — la carte épinglée change de visite quand la précédente est faite :
+                      clé = id de la visite, sinon l'état de la précédente reste sous le nom suivant. */}
+                  <div key={epinglee.id}>{carteVisite(epinglee, { epinglee: true })}</div>
                 </section>
               )}
               {suivantes.length > 0 && (

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   phaseVisite, PHASE_GUIDANCE, SIGNAUX_ACHAT, REGLE_OBJECTION, visitePassee,
   REGLE_VRAI_CLIENT, guidanceVisite, guidanceDemandeClient, LIBELLE_DEMANDE_VISITE_CLIENT,
+  libelleFaiteParPlanification,
 } from './visiteGuidance.js'
 
 // VISCAD — table ordre -> jour du gabarit apres_devis par défaut
@@ -173,4 +174,14 @@ test('CIQ516 — guidanceVisite(commercial|industriel) : ni charpente, ni maison
     ].filter(Boolean).join(' ')
     assert.ok(!/\d/.test(textes))
   }
+})
+
+test('T2-05 — « Planifier la visite » close par la planification se lit « Faite », pas « Annulée (moteur) »', () => {
+  const etape = { cle: 'planifier', statut: 'annulee', note: 'visite planifiée', visite_prevue_le: '2026-12-17' }
+  assert.equal(libelleFaiteParPlanification(etape), 'Faite — visite planifiée le 17/12/2026')
+  assert.equal(libelleFaiteParPlanification({ ...etape, visite_prevue_le: null }), 'Faite — visite planifiée')
+  // Toute autre annulation moteur garde son libellé.
+  assert.equal(libelleFaiteParPlanification({ ...etape, note: 'dossier parqué au Froid' }), null)
+  assert.equal(libelleFaiteParPlanification({ ...etape, cle: 'appel' }), null)
+  assert.equal(libelleFaiteParPlanification({ ...etape, statut: 'a_faire' }), null)
 })

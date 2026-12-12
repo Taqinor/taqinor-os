@@ -502,15 +502,76 @@ def _suivi_on_visite_terminee(sender, visite, lead_id, user, retour,
         if user is not None:
             auteur = (user.get_full_name() or user.username or '')
         reprise = kwargs.get('reprise') or False
-        etape = appliquer_retour_visite(lead, user, retour, auteur=auteur,
-                                        qualification=qualification,
-                                        reprise=reprise)
+        # CADV133 — « Visite faite » sans relevé : UNE note honnête (R2-14) et,
+        # si un devis envoyé attend sa coche, le responsable en est prévenu (T2-02).
+        constat = bool(kwargs.get('constat')) or reprise == 'constat'
+        etape = appliquer_retour_visite(
+            lead, user, retour, auteur=auteur, qualification=qualification,
+            reprise=reprise,
+            constat=note_constat_visite(visite, auteur) if constat else '')
+        if constat and _notifier_devis_final_a_cocher(lead, user, visite):
+            return
         if not reprise:
             _notifier_responsable_retour_visite(lead, user, etape)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(
             'VISITE-CADENCE : retour terrain non traité pour le lead #%s',
             lead_id, exc_info=True)
+
+
+def _constat_apres_coup(visite):
+    """Vrai si la visite constatée était prévue AVANT aujourd'hui."""
+    from django.utils import timezone
+
+    prevue = getattr(visite, 'date_prevue', None)
+    return prevue is not None and prevue < timezone.localdate()
+
+
+def note_constat_visite(visite, auteur=''):
+    """R2-14 — LA note du journal pour « Visite faite » sans relevé : faite
+    aujourd'hui, ou notée faite après coup (avec sa date prévue)."""
+    par = f' par {auteur}' if auteur else ''
+    if _constat_apres_coup(visite):
+        return (f'Visite technique du {visite.date_prevue:%d/%m/%Y} notée faite '
+                f'après coup{par} — aucun relevé saisi sur place.')
+    return f'Visite technique faite aujourd’hui, notée{par} — aucun relevé saisi sur place.'
+
+
+def _notifier_devis_final_a_cocher(lead, acteur, visite):
+    """T2-02 — « Visite faite » notée par un autre que le responsable du lead :
+    le responsable apprend que le devis envoyé attend sa coche « Devis final ».
+
+    Seulement si un devis ENVOYÉ, pas encore final, existe et que le
+    responsable peut le cocher (même garde que la route ``etude-params``) ;
+    jamais à soi-même. Une fois par visite : le constat est idempotent (une
+    visite déjà terminée ne ré-émet rien). Rend la notification, ou ``None``
+    (l'appelant garde alors la notification de retour habituelle)."""
+    destinataire = getattr(lead, 'owner', None)
+    if destinataire is None or (
+            acteur is not None and getattr(acteur, 'id', None) == destinataire.id):
+        return None
+    try:
+        from apps.notifications.services import notify
+        from apps.ventes.selectors import dernier_devis_relancable_du_lead
+        from apps.ventes.selectors_assistant import ecrit_l_etude_du_devis
+
+        devis = dernier_devis_relancable_du_lead(lead)
+        if devis is None or (devis.etude_params or {}).get('devis_final') is True:
+            return None
+        if not ecrit_l_etude_du_devis(destinataire, devis.id):
+            return None
+        prenom = (lead.prenom or lead.nom or '').strip()
+        debut = (f'Visite notée faite après coup chez {prenom}'
+                 if _constat_apres_coup(visite) else f'Visite faite chez {prenom}')
+        return notify(
+            destinataire, 'visite_retour_terrain', f'Devis final à cocher — {prenom}',
+            body=f'{debut} : le devis {devis.reference} attend votre coche « Devis final ».',
+            link=f'/crm/leads?lead={lead.pk}&onglet=visite', company=lead.company)
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning(
+            'VISITE-CADENCE : notification « Devis final » non envoyée '
+            '(lead #%s)', getattr(lead, 'pk', '?'), exc_info=True)
+        return None
 
 
 def _notifier_responsable_retour_visite(lead, acteur, etape=None):

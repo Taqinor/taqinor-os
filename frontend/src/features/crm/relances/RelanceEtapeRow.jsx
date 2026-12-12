@@ -15,7 +15,7 @@ import fetchAllPages from '../../../utils/fetchAllPages'
 import PanneauProposerVisite from './PanneauProposerVisite'
 import PanneauScriptAppel from './PanneauScriptAppel'
 import PlanifierVisiteModal from './PlanifierVisiteModal'
-import { creneauxDemandeClient } from './visiteGuidance'
+import { creneauxDemandeClient, libelleFaiteParPlanification } from './visiteGuidance'
 import { suiteAnnoncee, suiteDuSaut } from './suite'
 import {
   typeEtape, reponsesDeLEtape, estTache, estTacheSansAppel as estTacheSansAppel_,
@@ -304,6 +304,7 @@ function StatutBadge({ etape }) {
       </Badge>
     )
   }
+  if (libelleFaiteParPlanification(etape)) return <Badge tone="success">{libelleFaiteParPlanification(etape)}</Badge>
   if (etape.statut === 'annulee') {
     return (
       <Badge tone="outline">

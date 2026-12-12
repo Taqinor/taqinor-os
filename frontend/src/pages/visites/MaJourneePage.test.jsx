@@ -15,7 +15,7 @@
      4. l'état vide honnête.
 */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -456,6 +456,29 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()
     expect(screen.getByTestId('devis-final-propose')).toHaveTextContent(propose.reference)
     expect(getMaJournee).toHaveBeenCalledTimes(1)
+  })
+
+  it('T2-01 — la visite suivante monte en « Prochaine visite » avec SON bouton, sans l’état de la précédente', async () => {
+    const p = (n) => String(n).padStart(2, '0')
+    const d = new Date()
+    const aujourdhui = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    const base = { ...V, statut: 'brouillon', date_prevue: aujourdhui, arrivee_le: null, en_route_le: null }
+    const y1 = { ...base, id: 41, lead_nom: 'Client Un', heure_debut: '08:00' }
+    const y2 = { ...base, id: 42, lead_nom: 'Client Deux', heure_debut: '08:30' }
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, date: aujourdhui, en_retard_count: 0, visites: [y1, y2] } })
+    const propose = exempleContrat('visites', 'visite_terrain', 'exemple_devis_final_propose')
+    constaterVisite.mockResolvedValue({ data: { id: 41, statut: 'terminee', devis_final_propose: propose } })
+    window.confirm = vi.fn(() => true)
+    const user = userEvent.setup()
+    rendre()
+    await user.click(await screen.findByRole('button', { name: 'Visite faite — Client Un' }))
+    const carte2 = await screen.findByTestId('journee-visite-42')
+    await waitFor(() => expect(within(carte2).getByRole('button', { name: 'Visite faite — Client Deux' })).toBeInTheDocument())
+    expect(within(carte2).queryByText(/Visite notée faite/)).not.toBeInTheDocument()
+    expect(within(carte2).queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+    const faites = screen.getByRole('region', { name: 'Faites · 1' })
+    expect(within(faites).getByTestId('journee-visite-41')).toHaveTextContent('Visite notée faite.')
+    expect(within(faites).getByTestId('devis-final-propose')).toHaveTextContent(propose.reference)
   })
 
   it('finale L5 (C2) — sans réseau, la journée gardée sur l’appareil s’ouvre et le dit', async () => {

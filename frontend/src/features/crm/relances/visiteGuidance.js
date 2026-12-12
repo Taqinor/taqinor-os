@@ -208,6 +208,17 @@ export function guidanceDemandeClient(etape) {
   }
 }
 
+// T2-05 — l'étape « Planifier la visite » close PARCE QUE la visite vient
+// d'être planifiée (`crm/cadence_visite.py` : statut `annulee`, note
+// `MOTIF_VISITE_PLANIFIEE` « visite planifiée ») : c'est le geste de la
+// commerciale, il se lit « Faite », jamais « Annulée (moteur) ». Toute autre
+// annulation moteur garde son libellé. `null` hors de ce cas.
+export function libelleFaiteParPlanification(etape) {
+  if (etape?.statut !== 'annulee' || etape?.cle !== 'planifier' || etape?.note !== 'visite planifiée') return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(etape.visite_prevue_le ?? ''))
+  return m ? `Faite — visite planifiée le ${m[3]}/${m[2]}/${m[1]}` : 'Faite — visite planifiée'
+}
+
 // Statut RÉEL des visites du module `apps/visites` (VISCAD1, distinct des
 // statuts RelanceEtape) — tons de badge SEULEMENT, le LIBELLÉ affiché reste
 // TOUJOURS `statut_libelle` (rendu serveur, jamais réinventé ici).

@@ -15,6 +15,7 @@ import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import MessageVisiteDialog from '../relances/MessageVisiteDialog'
 import VisiteFaiteBouton from '../../visites/VisiteFaiteBouton'
+import DevisFinalPropose from '../../visites/DevisFinalPropose'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
 
 // AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
@@ -112,6 +113,8 @@ export default function VisiteTab({ leadId }) {
   const [creating, setCreating] = useState(false)
   const [riche, setRiche] = useState(null)
   const [messageType, setMessageType] = useState(null)
+  // T2-02 (b) — visite notée faite ICI : son encadré vit dans le bouton.
+  const [constatIci, setConstatIci] = useState(null)
 
   const load = useCallback(() => {
     if (!leadId) return
@@ -140,6 +143,7 @@ export default function VisiteTab({ leadId }) {
   useEffect(() => { load() }, [load])
 
   const apresConstat = (agregat) => {
+    setConstatIci(agregat.id)
     setRiche(agregat)
     setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
       ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,
@@ -161,6 +165,14 @@ export default function VisiteTab({ leadId }) {
 
   if (loading) return <Spinner />
 
+  // T2-02 (b) — visite déjà faite (par un autre, un autre jour) dont le devis
+  // attend encore sa coche : l'encadré est offert à qui PEUT cocher, ici, sans
+  // passer par « Ouvrir la visite » (`devis_final_propose` servi par l'agrégat).
+  const proposeDejaFaite = riche && constatIci !== riche.id
+    && ['terminee', 'validee'].includes(riche.statut)
+    && riche.devis_final_propose?.peut_cocher === true && !riche.devis_final_propose.deja_final
+    ? riche.devis_final_propose : null
+
   return (
     <div className="space-y-3" data-testid="visite-tab">
       <div className="flex items-center justify-between">
@@ -178,7 +190,8 @@ export default function VisiteTab({ leadId }) {
           {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé ;
               R2-09 : la carte et la ligne prennent le statut renvoyé (sans
               recharger : un rechargement démonterait l'encadré « Devis final »). */}
-          <VisiteFaiteBouton visite={riche} onFait={apresConstat} />
+          <VisiteFaiteBouton key={riche.id} visite={riche} onFait={apresConstat} />
+          {proposeDejaFaite && <DevisFinalPropose key={proposeDejaFaite.devis_id} propose={proposeDejaFaite} />}
         </CarteVisiteRiche>
       )}
       {riche && (
