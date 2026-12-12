@@ -943,7 +943,7 @@ class DevisFinalProposeTests(_terrain.VisiteTerrainBase):
         devis, visite_id = self._devis(), self.creer_visite()
         for statut in ('brouillon', 'en_cours', 'a_refaire', 'annulee'):
             self.assertIsNone(self._propose(visite_id, statut), statut)
-        _terrain.Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.REFUSE)
+        _terrain.Devis.objects.filter(pk=devis.pk).update(statut=_terrain.Devis.Statut.REFUSE)
         self.assertIsNone(self._propose(visite_id, 'terminee'))
 
     def test_forme_du_contrat_cadv122(self):
