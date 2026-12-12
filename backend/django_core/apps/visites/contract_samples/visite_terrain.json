@@ -2411,5 +2411,24 @@
       "mesure": "reactif_secours.groupe_kva",
       "colonne_lead": "groupe_kva"
     }
-  ]
+  ],
+  "ajout_cadv122_devis_final_propose": {
+    "pourquoi": "CADV122 (stratégie v2 du 23/11/2026 ; décision de Reda du 23/11/2026 ; case « Devis final » du fondateur, 19/11/2026) — CONTRAT D'ABORD (PACT10). La case « Devis final » n'est posée que depuis le panneau devis du lead ; à la clôture d'une visite, l'écran de visite doit la PROPOSER. L'agrégat gagne la clé `devis_final_propose` (producteur CADV123, écran CADV124). Aucune clé `exemple*` n'est touchée par ce bloc.",
+    "champ_servi": "devis_final_propose",
+    "forme": {
+      "devis_id": 214,
+      "reference": "DEV-202609-0012",
+      "deja_final": false
+    },
+    "forme_nulle": null,
+    "regle": "Non nul SEULEMENT quand la visite est `terminee` ou `validee`, pour le devis le plus récent encore relançable du lead (`ventes.selectors.dernier_devis_relancable_du_lead`, brouillon compris) ; `deja_final` = `etude_params.devis_final` du devis vaut vrai. `null` pour une visite `brouillon`, `en_cours`, `a_refaire` ou `annulee`, et pour un lead sans devis relançable. Lecture seule : jamais de montant, jamais de `prix_achat`, aucun statut de devis écrit.",
+    "geste_ecran": {
+      "contrat": "apps/ventes/contract_samples/devis_final.json",
+      "appel": "PATCH /api/django/ventes/devis/<devis_id>/etude-params/",
+      "corps": {
+        "devis_final": true
+      },
+      "regle": "Un clic de l'utilisateur, jamais automatique ; aucun bouton quand `devis_final_propose` est `null` ou `deja_final` vaut vrai ; un refus (403, 409) s'affiche en clair sous le bouton."
+    }
+  }
 }
