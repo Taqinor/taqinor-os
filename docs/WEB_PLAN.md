@@ -936,59 +936,11 @@ each for Lydec/Redal/Amendis).
 
 ### CADV — visite d'abord, signature après (fondateur, 12/12/2026) · format v3
 
-- [ ] CADV135 — **Poser la logique pure de la visite (état, créneaux des 10 jours ouvrés, corps de la demande) et le proxy `/api/proposition-visite`** :
-  - Constat : aucun module web ne sait lire `visite_client` ni poster une demande ; `lib/proposition.ts` est un mur (5 259).
-  - Given/When/Then : Étant donné `visite_client` absent, quand on lit `signatureOuverte(data)`, alors vrai (décalage de déploiement du site et de l'ERP). `creneauxProposes(aujourdhui)` rend matin et après-midi sur 10 jours ouvrés sans le jour même. `corpsDemandeVisite` refuse 0 ou plus de 3 créneaux. Le proxy relaie same-origin, à 10/min, et un amont injoignable donne 502, jamais `ok:true`.
-  - Persistance : sans objet.
-  - Emplacement : `apps/web/src/lib/proposition/visite.ts` (nouveau), `apps/web/src/pages/api/proposition-visite.ts` (nouveau, copie de `proposition-decliner.ts`).
-  - Code net : ≤ +110, ≤ +55.
-  - Appelants : CADV136 et CADV137.
-  - Assertions existantes : `pages/api/_enregistre-ou-lettre-morte.test.ts` (RELAIS l.70-90 : une entrée).
-  - Jumeaux : `lib/propositionSignaux.ts::corpsDeclin`.
-  - Listes figées : RELAIS.
-  - Contrat partagé : `proposal_visite.json` (web) ; `check_api_shapes` (c) résout la route.
-  - Test rouge d'abord : `apps/web/tests/propositionContactWJ29.test.ts`.
-  - Preuve en direct : par CADV136.
-  - Hors périmètre : le balisage.
-  - (gen manuel bf3d89d)
-  - Files: apps/web/src/lib/proposition/visite.ts, apps/web/src/pages/api/proposition-visite.ts, apps/web/src/pages/api/_enregistre-ou-lettre-morte.test.ts, apps/web/tests/propositionContactWJ29.test.ts
-  - (ROUTINE) (@after: CADV131) (@lane: visite-web) (@model: sonnet)
+- [ ] CADV135 — **Poser la logique pure de la visite (état, créneaux des 10 jours ouvrés, corps de la demande) et le proxy `/api/proposition-visite`** : Constat : aucun module web ne sait lire `visite_client` ni poster une demande ; `lib/proposition.ts` est un mur (5 259). Given/When/Then : Étant donné `visite_client` absent, quand on lit `signatureOuverte(data)`, alors vrai (décalage de déploiement du site et de l'ERP). `creneauxProposes(aujourdhui)` rend matin et après-midi sur 10 jours ouvrés sans le jour même. `corpsDemandeVisite` refuse 0 ou plus de 3 créneaux. Le proxy relaie same-origin, à 10/min, et un amont injoignable donne 502, jamais `ok:true`. Persistance : sans objet. Emplacement : `apps/web/src/lib/proposition/visite.ts` (nouveau), `apps/web/src/pages/api/proposition-visite.ts` (nouveau, copie de `proposition-decliner.ts`). Code net : ≤ +110, ≤ +55. Appelants : CADV136 et CADV137. Assertions existantes : `pages/api/_enregistre-ou-lettre-morte.test.ts` (RELAIS l.70-90 : une entrée). Jumeaux : `lib/propositionSignaux.ts::corpsDeclin`. Listes figées : RELAIS. Contrat partagé : `proposal_visite.json` (web) ; `check_api_shapes` (c) résout la route. Test rouge d'abord : `apps/web/tests/propositionContactWJ29.test.ts`. Preuve en direct : par CADV136. Hors périmètre : le balisage. (gen manuel bf3d89d) Files: apps/web/src/lib/proposition/visite.ts, apps/web/src/pages/api/proposition-visite.ts, apps/web/src/pages/api/_enregistre-ou-lettre-morte.test.ts, apps/web/tests/propositionContactWJ29.test.ts (ROUTINE) (@after: CADV131) (@lane: visite-web) (@model: sonnet)
 
-- [ ] CADV136 — **Remplacer le formulaire de signature par le bloc « Visite technique gratuite » (créneaux, demande, quatre états, FR/EN/AR) tant que la signature est fermée** :
-  - Constat : `#sign-form` (`[...token].astro` l.6423) s'affiche pour tout devis envoyé vivant ; 533 visites sur 563 sont sur mobile (L3-1 l.214).
-  - Given/When/Then : Étant donné `signature_ouverte=false` et l'état `a_demander`, quand la page se rend à 390 px, alors `#signer` montre les pastilles (3 au plus), le bouton « Demander ma visite gratuite » et le WhatsApp ; `#sign-form` est absent. Après l'envoi : « Demande reçue — votre conseiller vous appelle pour fixer la date », état gardé au rechargement (`demandee` servi). `planifiee` montre la date ; `faite` montre « devis final en préparation ». Avec `signature_ouverte=true`, rendu identique à aujourd'hui.
-  - Persistance : par CADV130/131 (état relu du serveur).
-  - Emplacement : `apps/web/src/components/proposition/VisiteTechnique.astro` (nouveau, balisage et script) ; la page ne garde qu'une condition autour de `#sign-form`.
-  - Code net : ≤ +260 (composant), page ≤ 0 net.
-  - Appelants : la page.
-  - Assertions existantes : `propositionContreSignatureItem66.test.ts`, `propositionAccept*`.
-  - Jumeaux : le bloc contact (l.5940-6034) pour le style et le retour d'erreur.
-  - Listes figées : les clés i18n FR/EN/AR.
-  - Contrat partagé : `visite_client`.
-  - Test rouge d'abord : `apps/web/tests/propositionFoldWJ114.test.ts` (rendu du composant).
-  - Preuve en direct : capture 390 px des quatre états sur la pile locale, à côté de l'actuel.
-  - Hors périmètre : le hero.
-  - (gen manuel bf3d89d)
-  - Files: apps/web/src/components/proposition/VisiteTechnique.astro, apps/web/src/pages/proposition/[...token].astro, apps/web/tests/propositionFoldWJ114.test.ts
-  - (ROUTINE) (@after: CADV135, CADV128) (@lane: visite-web) (@model: sonnet)
+- [ ] CADV136 — **Remplacer le formulaire de signature par le bloc « Visite technique gratuite » (créneaux, demande, quatre états, FR/EN/AR) tant que la signature est fermée** : Constat : `#sign-form` (`[...token].astro` l.6423) s'affiche pour tout devis envoyé vivant ; 533 visites sur 563 sont sur mobile (L3-1 l.214). Given/When/Then : Étant donné `signature_ouverte=false` et l'état `a_demander`, quand la page se rend à 390 px, alors `#signer` montre les pastilles (3 au plus), le bouton « Demander ma visite gratuite » et le WhatsApp ; `#sign-form` est absent. Après l'envoi : « Demande reçue — votre conseiller vous appelle pour fixer la date », état gardé au rechargement (`demandee` servi). `planifiee` montre la date ; `faite` montre « devis final en préparation ». Avec `signature_ouverte=true`, rendu identique à aujourd'hui. Persistance : par CADV130/131 (état relu du serveur). Emplacement : `apps/web/src/components/proposition/VisiteTechnique.astro` (nouveau, balisage et script) ; la page ne garde qu'une condition autour de `#sign-form`. Code net : ≤ +260 (composant), page ≤ 0 net. Appelants : la page. Assertions existantes : `propositionContreSignatureItem66.test.ts`, `propositionAccept*`. Jumeaux : le bloc contact (l.5940-6034) pour le style et le retour d'erreur. Listes figées : les clés i18n FR/EN/AR. Contrat partagé : `visite_client`. Test rouge d'abord : `apps/web/tests/propositionFoldWJ114.test.ts` (rendu du composant). Preuve en direct : capture 390 px des quatre états sur la pile locale, à côté de l'actuel. Hors périmètre : le hero. (gen manuel bf3d89d) Files: apps/web/src/components/proposition/VisiteTechnique.astro, apps/web/src/pages/proposition/[...token].astro, apps/web/tests/propositionFoldWJ114.test.ts (ROUTINE) (@after: CADV135, CADV128) (@lane: visite-web) (@model: sonnet)
 
-- [ ] CADV137 — **Faire mener le hero, la navigation, la barre collante, la carte de taille et « Prochaines étapes » à la visite tant que la signature est fermée** :
-  - Constat : huit entrées mènent à `#signer` (l.2268, 2451-2456, 2613, 5328, 7541) et `nextSteps` (`lib/proposition.ts:3713`) met la signature avant la visite.
-  - Given/When/Then : Étant donné `signature_ouverte=false`, quand la page se rend, alors `#prop-fold-cta` dit « Réserver ma visite technique gratuite » et ancre le bloc visite, la phrase du hero annonce « signature sur le devis final, après la visite », la navigation et la barre collante disent « Ma visite », la carte de taille dit « C’est mon devis — demander la visite » et les étapes commencent par la visite. Avec `signature_ouverte=true`, tout est inchangé. `visite_client` sort de `NON_LU`.
-  - Persistance : sans objet.
-  - Emplacement : la page (≤ 0 net, libellés pris dans `lib/proposition/visite.ts`), `lib/proposition.ts::nextSteps` (mur : net 0).
-  - Code net : page ≤ 0, `proposition.ts` 0, `visite.ts` ≤ +40.
-  - Appelants : sans objet.
-  - Assertions existantes : `propositionFoldWJ114.test.ts` l.161-169 (`href="#signer"` : cas `signature_ouverte=true` gardé, nouveau cas fermé), `propositionChaptersPV80.test.ts`, `perceivedPerfWJ34.test.ts`, `tailleDetailChargeable.test.ts`, `propositionPayload.test.ts` (`NON_LU`).
-  - Jumeaux : le filtre C&I « Devis final » des étapes (l.2155-2159).
-  - Listes figées : `NON_LU`.
-  - Contrat partagé : `visite_client`.
-  - Test rouge d'abord : `apps/web/tests/propositionChaptersPV80.test.ts`.
-  - Preuve en direct : capture 390 px du premier écran, avant/après.
-  - Hors périmètre : la section paiement.
-  - (gen manuel bf3d89d)
-  - Files: apps/web/src/pages/proposition/[...token].astro, apps/web/src/lib/proposition.ts, apps/web/src/lib/proposition/visite.ts, apps/web/tests/propositionFoldWJ114.test.ts, apps/web/tests/propositionChaptersPV80.test.ts, apps/web/tests/perceivedPerfWJ34.test.ts, apps/web/tests/tailleDetailChargeable.test.ts, apps/web/tests/propositionPayload.test.ts
-  - (ROUTINE) (@after: CADV136) (@lane: visite-web) (@model: sonnet)
+- [ ] CADV137 — **Faire mener le hero, la navigation, la barre collante, la carte de taille et « Prochaines étapes » à la visite tant que la signature est fermée** : Constat : huit entrées mènent à `#signer` (l.2268, 2451-2456, 2613, 5328, 7541) et `nextSteps` (`lib/proposition.ts:3713`) met la signature avant la visite. Given/When/Then : Étant donné `signature_ouverte=false`, quand la page se rend, alors `#prop-fold-cta` dit « Réserver ma visite technique gratuite » et ancre le bloc visite, la phrase du hero annonce « signature sur le devis final, après la visite », la navigation et la barre collante disent « Ma visite », la carte de taille dit « C’est mon devis — demander la visite » et les étapes commencent par la visite. Avec `signature_ouverte=true`, tout est inchangé. `visite_client` sort de `NON_LU`. Persistance : sans objet. Emplacement : la page (≤ 0 net, libellés pris dans `lib/proposition/visite.ts`), `lib/proposition.ts::nextSteps` (mur : net 0). Code net : page ≤ 0, `proposition.ts` 0, `visite.ts` ≤ +40. Appelants : sans objet. Assertions existantes : `propositionFoldWJ114.test.ts` l.161-169 (`href="#signer"` : cas `signature_ouverte=true` gardé, nouveau cas fermé), `propositionChaptersPV80.test.ts`, `perceivedPerfWJ34.test.ts`, `tailleDetailChargeable.test.ts`, `propositionPayload.test.ts` (`NON_LU`). Jumeaux : le filtre C&I « Devis final » des étapes (l.2155-2159). Listes figées : `NON_LU`. Contrat partagé : `visite_client`. Test rouge d'abord : `apps/web/tests/propositionChaptersPV80.test.ts`. Preuve en direct : capture 390 px du premier écran, avant/après. Hors périmètre : la section paiement. (gen manuel bf3d89d) Files: apps/web/src/pages/proposition/[...token].astro, apps/web/src/lib/proposition.ts, apps/web/src/lib/proposition/visite.ts, apps/web/tests/propositionFoldWJ114.test.ts, apps/web/tests/propositionChaptersPV80.test.ts, apps/web/tests/perceivedPerfWJ34.test.ts, apps/web/tests/tailleDetailChargeable.test.ts, apps/web/tests/propositionPayload.test.ts (ROUTINE) (@after: CADV136) (@lane: visite-web) (@model: sonnet)
 
 ## DONE LOG (agent appends one plain-language line per completed task)
 - 2026-11-17 — vague d'acceptation 6 (branche dev-all-acc6, rejeux sur runner GitHub + relecture adverse fraîche par tâche) : cochées ADCG55.

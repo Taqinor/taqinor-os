@@ -390,41 +390,9 @@
 
 ### CADV — textes après-devis
 
-- [ ] CADV139 — **Réécrire les textes par défaut J1, J2, J7 et J14 de l'après-devis pour proposer la visite technique gratuite, réservable depuis le devis** :
-  - Constat : `visite_proposition` n'a été ouvert aucune fois en 3 mois et le script J14 `appel_suivi_j11` offre « plus de temps » sans visite (rapport L3-3 l.145-160) ; textes à `models_messages.py` l.165, 288-299.
-  - Given/When/Then : Étant donné une société sans ligne éditée, quand on rend `j1_pdf`, `appel_suivi_j2`, `appel_suivi_j7` et `appel_suivi_j11` (FR + darija), alors chacun propose la visite gratuite et `j1_pdf` porte `{lien}` et garde sa phrase STOP (CADV34) ; aucun placeholder inconnu ni crochet.
-  - Persistance : constantes de code.
-  - Emplacement : `apps/parametres/models_messages.py` (1 762).
-  - Code net : ≤ +12.
-  - Appelants : `crm/cadence_messages.py::message_pour_etape`, `panneau_appel`.
-  - Assertions existantes : `parametres/tests_mry12_messages_relance.py`, `tests_cad62_darija_apres_devis.py`, `crm/tests_cad153_script_guide.py` (propriétaire lead : ne pas le toucher sans `@atomique` ; si un texte y est figé, la tâche part en TRANSVERSE).
-  - Jumeaux : les variantes agricole et C&I des mêmes clés (l.1023-1193).
-  - Listes figées : la liste des placeholders l.579.
-  - Contrat partagé : sans objet.
-  - Test rouge d'abord : `tests_mry12_messages_relance.py` (nouvelle assertion « visite » sur les 4 clés).
-  - Preuve en direct : panneau d'appel J7 sur la pile locale.
-  - Hors périmètre : l'ordre et le nombre des barreaux (`models_relance.py`).
-  - (gen manuel bf3d89d)
-  - Files: backend/django_core/apps/parametres/models_messages.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py
-  - (ROUTINE) (@after: CADV127) (@lane: visite-crm) (@model: sonnet)
+- [ ] CADV139 — **Réécrire les textes par défaut J1, J2, J7 et J14 de l'après-devis pour proposer la visite technique gratuite, réservable depuis le devis** : Constat : `visite_proposition` n'a été ouvert aucune fois en 3 mois et le script J14 `appel_suivi_j11` offre « plus de temps » sans visite (rapport L3-3 l.145-160) ; textes à `models_messages.py` l.165, 288-299. Given/When/Then : Étant donné une société sans ligne éditée, quand on rend `j1_pdf`, `appel_suivi_j2`, `appel_suivi_j7` et `appel_suivi_j11` (FR + darija), alors chacun propose la visite gratuite et `j1_pdf` porte `{lien}` et garde sa phrase STOP (CADV34) ; aucun placeholder inconnu ni crochet. Persistance : constantes de code. Emplacement : `apps/parametres/models_messages.py` (1 762). Code net : ≤ +12. Appelants : `crm/cadence_messages.py::message_pour_etape`, `panneau_appel`. Assertions existantes : `parametres/tests_mry12_messages_relance.py`, `tests_cad62_darija_apres_devis.py`, `crm/tests_cad153_script_guide.py` (propriétaire lead : ne pas le toucher sans `@atomique` ; si un texte y est figé, la tâche part en TRANSVERSE). Jumeaux : les variantes agricole et C&I des mêmes clés (l.1023-1193). Listes figées : la liste des placeholders l.579. Contrat partagé : sans objet. Test rouge d'abord : `tests_mry12_messages_relance.py` (nouvelle assertion « visite » sur les 4 clés). Preuve en direct : panneau d'appel J7 sur la pile locale. Hors périmètre : l'ordre et le nombre des barreaux (`models_relance.py`). (gen manuel bf3d89d) Files: backend/django_core/apps/parametres/models_messages.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py (ROUTINE) (@after: CADV127) (@lane: visite-crm) (@model: sonnet)
 
-- [ ] CADV140 — **Migrer les textes J1, J2, J7 et J14 déjà semés en base, seulement là où ils égalent l'ancien défaut, de façon réversible** :
-  - Constat : une ligne `MessageTemplate` éditée remplace le défaut du code (`models_messages.py:696`) ; NON vérifié en production si une société a édité ces quatre textes.
-  - Given/When/Then : Étant donné une société A au texte d'origine et une société B au texte modifié, quand on migre, alors A porte le nouveau texte, B est intacte, la migration inverse rend l'ancien texte à A, et une seconde exécution ne change rien.
-  - Persistance : migration de données `parametres/0150_…`.
-  - Emplacement : `apps/parametres/migrations/` (patron `0134_gabarit_apres_devis_v4.py`).
-  - Code net : ≤ +80.
-  - Appelants : sans objet.
-  - Assertions existantes : aucune.
-  - Jumeaux : les variantes de marché et de langue des mêmes clés.
-  - Listes figées : sans objet.
-  - Contrat partagé : sans objet.
-  - Test rouge d'abord : `tests_mry12_messages_relance.py` (classe migration).
-  - Preuve en direct : `showmigrations parametres` sur la pile locale, puis la liste des sociétés réécrites montrée à Reda avant le déploiement (règle des réparations après liste).
-  - Hors périmètre : les textes édités par une société.
-  - (gen manuel bf3d89d)
-  - Files: backend/django_core/apps/parametres/migrations/0150_textes_apres_devis_visite.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py
-  - (SCHEMA) (@after: CADV139) (@lane: visite-crm) (@model: sonnet)
+- [ ] CADV140 — **Migrer les textes J1, J2, J7 et J14 déjà semés en base, seulement là où ils égalent l'ancien défaut, de façon réversible** : Constat : une ligne `MessageTemplate` éditée remplace le défaut du code (`models_messages.py:696`) ; NON vérifié en production si une société a édité ces quatre textes. Given/When/Then : Étant donné une société A au texte d'origine et une société B au texte modifié, quand on migre, alors A porte le nouveau texte, B est intacte, la migration inverse rend l'ancien texte à A, et une seconde exécution ne change rien. Persistance : migration de données `parametres/0150_…`. Emplacement : `apps/parametres/migrations/` (patron `0134_gabarit_apres_devis_v4.py`). Code net : ≤ +80. Appelants : sans objet. Assertions existantes : aucune. Jumeaux : les variantes de marché et de langue des mêmes clés. Listes figées : sans objet. Contrat partagé : sans objet. Test rouge d'abord : `tests_mry12_messages_relance.py` (classe migration). Preuve en direct : `showmigrations parametres` sur la pile locale, puis la liste des sociétés réécrites montrée à Reda avant le déploiement (règle des réparations après liste). Hors périmètre : les textes édités par une société. (gen manuel bf3d89d) Files: backend/django_core/apps/parametres/migrations/0150_textes_apres_devis_visite.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py (SCHEMA) (@after: CADV139) (@lane: visite-crm) (@model: sonnet)
 
 ## DONE LOG
 - 2026-11-23 go-deep L5 du calepinage, vague D FUSIONNÉE (PR Taqinor/taqinor-os#1530, 23 h 33 UTC) : APAR92 marquée « code livré, preuve en direct due » — orthographes courantes et noms arabes des villes de la table reconnus (D-ACAL-95), ordre des candidats fixé ; vérifié en lecture seule sur la production : les 49 devis envoyés ou acceptés sans GPS gardent la même ville.

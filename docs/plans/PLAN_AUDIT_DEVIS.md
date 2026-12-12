@@ -1138,59 +1138,11 @@ Contre-visite de clôture `vérifie ADEV` du 04/11/2026 (base `e62ca97aa`, dossi
 
 ### CADV — lane A devis
 
-- [ ] CADV128 — **Servir `visite_client` (état, date, heure, `signature_ouverte`) dans la proposition publique, depuis un module à part** :
-  - Constat : la page ne sait pas si une visite est demandée, calée ou faite ; `quote.devis_final` atteint la page (`builder.py:1820`) mais rien ne dit si la signature est ouverte.
-  - Given/When/Then : Étant donné un devis envoyé non final de marché résidentiel, quand on lit `/proposal/<token>/data`, alors `visite_client.signature_ouverte` vaut faux et `etat` vient de `etat_visite_client`. Après coche « Devis final », ou pour un devis accepté, un devis agricole ou un devis signé électroniquement : vrai. Un devis sans lead donne l'état `a_demander`.
-  - Persistance : lecture seule, calculée à la lecture (les devis déjà envoyés suivent, règle du 05/12).
-  - Emplacement : `apps/ventes/public/payload_visite.py` (nouveau : `signature_ouverte(devis)`, `visite_client(devis)`), ≤ 3 lignes dans `public_views.py` (mur, 2 253, payload l.1380-1440).
-  - Code net : ≤ +60 (nouveau), ≤ +3 (`public_views.py`).
-  - Appelants : la page (CADV137), la garde (CADV132).
-  - Assertions existantes : les tests de clés du payload (`test_public_proposal`, propriétaire devis).
-  - Jumeaux : `drapeaux_visite_avant_signature` (`regles_calcul.py:435`).
-  - Listes figées : `quote_publique` retire les clés `_…` (`noyau.py:179`), donc pas de souligné.
-  - Contrat partagé : `ajout_cadv127_visite_client`.
-  - Test rouge d'abord : `apps/ventes/tests/test_split_devis_public.py::ComportementPublicTests`.
-  - Preuve en direct : `curl` du payload sur la pile locale pour deux devis.
-  - Hors périmètre : la page.
-  - (gen manuel bf3d89d)
-  - Files: backend/django_core/apps/ventes/public/payload_visite.py, backend/django_core/apps/ventes/public_views.py, backend/django_core/apps/ventes/tests/test_split_devis_public.py
-  - (ROUTINE) (@after: CADV127, CADV129) (@lane: visite-devis) (@model: sonnet)
+- [ ] CADV128 — **Servir `visite_client` (état, date, heure, `signature_ouverte`) dans la proposition publique, depuis un module à part** : Constat : la page ne sait pas si une visite est demandée, calée ou faite ; `quote.devis_final` atteint la page (`builder.py:1820`) mais rien ne dit si la signature est ouverte. Given/When/Then : Étant donné un devis envoyé non final de marché résidentiel, quand on lit `/proposal/<token>/data`, alors `visite_client.signature_ouverte` vaut faux et `etat` vient de `etat_visite_client`. Après coche « Devis final », ou pour un devis accepté, un devis agricole ou un devis signé électroniquement : vrai. Un devis sans lead donne l'état `a_demander`. Persistance : lecture seule, calculée à la lecture (les devis déjà envoyés suivent, règle du 05/12). Emplacement : `apps/ventes/public/payload_visite.py` (nouveau : `signature_ouverte(devis)`, `visite_client(devis)`), ≤ 3 lignes dans `public_views.py` (mur, 2 253, payload l.1380-1440). Code net : ≤ +60 (nouveau), ≤ +3 (`public_views.py`). Appelants : la page (CADV137), la garde (CADV132). Assertions existantes : les tests de clés du payload (`test_public_proposal`, propriétaire devis). Jumeaux : `drapeaux_visite_avant_signature` (`regles_calcul.py:435`). Listes figées : `quote_publique` retire les clés `_…` (`noyau.py:179`), donc pas de souligné. Contrat partagé : `ajout_cadv127_visite_client`. Test rouge d'abord : `apps/ventes/tests/test_split_devis_public.py::ComportementPublicTests`. Preuve en direct : `curl` du payload sur la pile locale pour deux devis. Hors périmètre : la page. (gen manuel bf3d89d) Files: backend/django_core/apps/ventes/public/payload_visite.py, backend/django_core/apps/ventes/public_views.py, backend/django_core/apps/ventes/tests/test_split_devis_public.py (ROUTINE) (@after: CADV127, CADV129) (@lane: visite-devis) (@model: sonnet)
 
-- [ ] CADV131 — **Ouvrir `POST /proposal/<token>/visite/` (créneaux souhaités) avec les gardes, le débit et l'idempotence du déclin** :
-  - Constat : la page n'a aucun moyen de demander une visite. Seuls existent « contact » (l.123) et « décliner » (l.723).
-  - Given/When/Then : Étant donné un lien valide, quand on poste deux créneaux, alors 200 `{detail, already_sent:false}` et `noter_demande_visite_client` est appelé une fois ; un second POST dans l'heure donne `already_sent:true` sans nouvel effet. Un aperçu interne : 403 ; un brouillon : 409 ; un OTP de lecture absent : 403 `otp_required` ; 0 ou 4 créneaux, une date passée ou un doublon : 400 avec `champ` ; un devis accepté : 409 `statut`. Un devis sans lead : note sur le devis et notification au créateur. Le 31e POST dans la minute : 429.
-  - Persistance : par CADV130 (lead) ou la note du devis.
-  - Emplacement : `public/visite_views.py` (nouveau), `domain/demande_visite.py` (nouveau, jumeau de `declin_client.py`), une ligne dans `urls.py`, la forme dans `openapi_shapes.py`.
-  - Code net : ≤ +90, ≤ +70, +2, ≤ +12.
-  - Appelants : le proxy CADV135.
-  - Assertions existantes : le balayage des throttles des vues publiques (YRBAC9, `_views.py`).
-  - Jumeaux : `proposal_decliner` (l.723-783), mêmes refus et même ordre.
-  - Listes figées : les routes publiques listées dans `test_split_devis_public.py::ScannerEndpointsPublicsTests`.
-  - Contrat partagé : `proposal_visite.json`.
-  - Test rouge d'abord : `apps/ventes/tests/test_qj27_contact_request.py` (nouvelle classe `DemandeVisiteTests` sur `ContactRequestBase`).
-  - Preuve en direct : curl du POST sur la pile locale, étape visible dans la file.
-  - Hors périmètre : la création de `VisiteTerrain`.
-  - (gen manuel bf3d89d)
-  - Files: backend/django_core/apps/ventes/public/visite_views.py, backend/django_core/apps/ventes/domain/demande_visite.py, backend/django_core/apps/ventes/urls.py, backend/django_core/apps/ventes/openapi_shapes.py, backend/django_core/apps/ventes/tests/test_qj27_contact_request.py, backend/django_core/apps/ventes/tests/test_split_devis_public.py
-  - (ROUTINE) (@after: CADV127, CADV130) (@lane: visite-devis) (@model: sonnet)
+- [ ] CADV131 — **Ouvrir `POST /proposal/<token>/visite/` (créneaux souhaités) avec les gardes, le débit et l'idempotence du déclin** : Constat : la page n'a aucun moyen de demander une visite. Seuls existent « contact » (l.123) et « décliner » (l.723). Given/When/Then : Étant donné un lien valide, quand on poste deux créneaux, alors 200 `{detail, already_sent:false}` et `noter_demande_visite_client` est appelé une fois ; un second POST dans l'heure donne `already_sent:true` sans nouvel effet. Un aperçu interne : 403 ; un brouillon : 409 ; un OTP de lecture absent : 403 `otp_required` ; 0 ou 4 créneaux, une date passée ou un doublon : 400 avec `champ` ; un devis accepté : 409 `statut`. Un devis sans lead : note sur le devis et notification au créateur. Le 31e POST dans la minute : 429. Persistance : par CADV130 (lead) ou la note du devis. Emplacement : `public/visite_views.py` (nouveau), `domain/demande_visite.py` (nouveau, jumeau de `declin_client.py`), une ligne dans `urls.py`, la forme dans `openapi_shapes.py`. Code net : ≤ +90, ≤ +70, +2, ≤ +12. Appelants : le proxy CADV135. Assertions existantes : le balayage des throttles des vues publiques (YRBAC9, `_views.py`). Jumeaux : `proposal_decliner` (l.723-783), mêmes refus et même ordre. Listes figées : les routes publiques listées dans `test_split_devis_public.py::ScannerEndpointsPublicsTests`. Contrat partagé : `proposal_visite.json`. Test rouge d'abord : `apps/ventes/tests/test_qj27_contact_request.py` (nouvelle classe `DemandeVisiteTests` sur `ContactRequestBase`). Preuve en direct : curl du POST sur la pile locale, étape visible dans la file. Hors périmètre : la création de `VisiteTerrain`. (gen manuel bf3d89d) Files: backend/django_core/apps/ventes/public/visite_views.py, backend/django_core/apps/ventes/domain/demande_visite.py, backend/django_core/apps/ventes/urls.py, backend/django_core/apps/ventes/openapi_shapes.py, backend/django_core/apps/ventes/tests/test_qj27_contact_request.py, backend/django_core/apps/ventes/tests/test_split_devis_public.py (ROUTINE) (@after: CADV127, CADV130) (@lane: visite-devis) (@model: sonnet)
 
-- [ ] CADV132 — **Refuser la signature publique avant le devis final (409 `visite_avant_signature`, message clair) sur toutes les portes de signature** :
-  - Constat : `signable_au_jeton` accepte tout devis envoyé non échu, donc un premier devis se signe sans visite.
-  - Given/When/Then : Étant donné un devis envoyé non final avec `visite_avant_signature`, quand on poste `accept`, ou une demande d'OTP de signature, ou un virement d'acompte, alors 409 `{code:'visite_avant_signature', detail:« La signature se fera sur le devis final, après la visite technique… »}` est rendu sans aucun effet de bord. Après « Devis final », un devis agricole ou un avenant d'un devis accepté : inchangé. L'acceptation par l'équipe dans l'ERP : inchangée.
-  - Persistance : aucune écriture.
-  - Emplacement : `public/signature_views.py::signable_au_jeton` (783), qui appelle `payload_visite.signature_ouverte`.
-  - Code net : ≤ +20.
-  - Appelants : TOUS les appelants de `signable_au_jeton`, et les vues d'acceptation qui ne passeraient pas par lui (grep `geste_cycle_permis.*ACCEPTER`).
-  - Assertions existantes : 28 modules de test postent sur l'acceptation publique. Leurs fixtures cochent « Devis final » via le helper commun, à identifier par grep (sinon, une ligne par module).
-  - Jumeaux : `proposal_accept.json` (bloc `ajout_cadv127_refus_visite`) ; les specs e2e `frontend/e2e/acceptation/*` qui signent (7 par grep) sèment un devis final.
-  - Listes figées : les codes de refus d'acceptation affichés par la page (`lib/proposition.ts`, à lister).
-  - Contrat partagé : `proposal_accept.json`.
-  - Test rouge d'abord : `apps/ventes/tests/test_adev2_contrat_proposal_accept.py`.
-  - Preuve en direct : pile locale, POST accept sur un premier devis donne 409, puis 200 après coche.
-  - Hors périmètre : les avenants et l'ERP.
-  - (gen manuel bf3d89d)
-  - Files: backend/django_core/apps/ventes/public/signature_views.py, backend/django_core/apps/ventes/tests/test_adev2_contrat_proposal_accept.py
-  - (ARCH) (@after: CADV128) (@lane: visite-devis) (@model: opus)
+- [ ] CADV132 — **Refuser la signature publique avant le devis final (409 `visite_avant_signature`, message clair) sur toutes les portes de signature** : Constat : `signable_au_jeton` accepte tout devis envoyé non échu, donc un premier devis se signe sans visite. Given/When/Then : Étant donné un devis envoyé non final avec `visite_avant_signature`, quand on poste `accept`, ou une demande d'OTP de signature, ou un virement d'acompte, alors 409 `{code:'visite_avant_signature', detail:« La signature se fera sur le devis final, après la visite technique… »}` est rendu sans aucun effet de bord. Après « Devis final », un devis agricole ou un avenant d'un devis accepté : inchangé. L'acceptation par l'équipe dans l'ERP : inchangée. Persistance : aucune écriture. Emplacement : `public/signature_views.py::signable_au_jeton` (783), qui appelle `payload_visite.signature_ouverte`. Code net : ≤ +20. Appelants : TOUS les appelants de `signable_au_jeton`, et les vues d'acceptation qui ne passeraient pas par lui (grep `geste_cycle_permis.*ACCEPTER`). Assertions existantes : 28 modules de test postent sur l'acceptation publique. Leurs fixtures cochent « Devis final » via le helper commun, à identifier par grep (sinon, une ligne par module). Jumeaux : `proposal_accept.json` (bloc `ajout_cadv127_refus_visite`) ; les specs e2e `frontend/e2e/acceptation/*` qui signent (7 par grep) sèment un devis final. Listes figées : les codes de refus d'acceptation affichés par la page (`lib/proposition.ts`, à lister). Contrat partagé : `proposal_accept.json`. Test rouge d'abord : `apps/ventes/tests/test_adev2_contrat_proposal_accept.py`. Preuve en direct : pile locale, POST accept sur un premier devis donne 409, puis 200 après coche. Hors périmètre : les avenants et l'ERP. (gen manuel bf3d89d) Files: backend/django_core/apps/ventes/public/signature_views.py, backend/django_core/apps/ventes/tests/test_adev2_contrat_proposal_accept.py (ARCH) (@after: CADV128) (@lane: visite-devis) (@model: opus)
 
 ## DONE LOG
 
