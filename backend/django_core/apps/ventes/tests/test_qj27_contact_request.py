@@ -492,3 +492,10 @@ class DemandeVisiteTests(ContactRequestBase):
         self.assertEqual(resp.data['champ'], 'creneaux')
         self.assertIn(datetime.date.fromisoformat(ferie).strftime('%d/%m/%Y'),
                       resp.data['detail'])
+        # T2-08 — le jour refusé en ISO, pour que la page le nomme en EN/AR.
+        self.assertEqual(resp.data['jour_refuse'], ferie)
+
+    def test_autre_400_sans_jour_refuse(self):
+        resp = self._visite({'creneaux': []})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertNotIn('jour_refuse', resp.data)

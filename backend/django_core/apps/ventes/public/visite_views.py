@@ -62,8 +62,10 @@ def proposal_demande_visite(request, token):
         creneaux, texte = lire_demande(
             link.devis.company, corps.get('creneaux'), corps.get('texte'))
     except DemandeInvalide as exc:
-        return _noindex(Response({'detail': exc.detail, 'champ': exc.champ},
-                                 status=status.HTTP_400_BAD_REQUEST))
+        corps_400 = {'detail': exc.detail, 'champ': exc.champ}
+        if exc.jour_refuse:
+            corps_400['jour_refuse'] = exc.jour_refuse
+        return _noindex(Response(corps_400, status=status.HTTP_400_BAD_REQUEST))
     if link.devis.statut == 'accepte':
         return _noindex(Response(
             {'detail': 'Ce devis est déjà accepté.', 'code': 'statut'},

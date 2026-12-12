@@ -36,10 +36,13 @@ MESSAGE_TEXTE = 'Votre message doit faire 500 caractères au plus.'
 class DemandeInvalide(Exception):
     """Corps refusé : ``detail`` (phrase affichée) et ``champ`` fautif."""
 
-    def __init__(self, detail, champ):
+    def __init__(self, detail, champ, jour_refuse=None):
         super().__init__(detail)
         self.detail = detail
         self.champ = champ
+        #: T2-08 — le jour refusé en ISO (``AAAA-MM-JJ``), ou ``None`` : la
+        #: page le nomme dans SA langue (la phrase ``detail`` reste française).
+        self.jour_refuse = jour_refuse
 
 
 def lire_demande(company, creneaux, texte):
@@ -60,7 +63,8 @@ def lire_demande(company, creneaux, texte):
         jour, moment = _creneau(creneau)
         if jour not in ouvres:
             raise DemandeInvalide(
-                MESSAGE_JOUR.format(jour=jour.strftime('%d/%m/%Y')), 'creneaux')
+                MESSAGE_JOUR.format(jour=jour.strftime('%d/%m/%Y')), 'creneaux',
+                jour_refuse=jour.isoformat())
         cle = {'jour': jour.isoformat(), 'moment': moment}
         if cle in lus:
             raise DemandeInvalide(MESSAGE_DOUBLON, 'creneaux')

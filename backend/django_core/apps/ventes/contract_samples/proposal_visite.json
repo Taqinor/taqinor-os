@@ -31,6 +31,11 @@
     "detail": "Choisissez entre un et trois créneaux.",
     "champ": "creneaux"
   },
+  "reponse_400_jour": {
+    "detail": "Le 24/12/2026 n'est pas proposé pour une visite : choisissez un autre jour parmi ceux affichés.",
+    "champ": "creneaux",
+    "jour_refuse": "2026-12-24"
+  },
   "reponse_403": {
     "detail": "Un code de vérification est nécessaire.",
     "code": "otp_required"
@@ -39,5 +44,5 @@
     "detail": "Ce devis est déjà accepté.",
     "code": "statut"
   },
-  "regles": "Gardes dans l'ordre de `proposal_decliner` : 404 jeton inconnu, 403 aperçu interne, 409 brouillon, 403 `otp_required`, 400 corps invalide (avec le `champ`), 409 `statut` si le devis est accepté. Une demande IDENTIQUE renvoyée dans l'heure est idempotente (`already_sent: true`) ; d'autres créneaux remplacent les précédents (les derniers gagnent). Un 400 sur un jour nomme ce jour (JJ/MM/AAAA). 30 requêtes par minute et par IP côté serveur (429 au-delà), 10 par minute côté proxy. Rien n'est envoyé au client."
+  "regles": "Gardes dans l'ordre de `proposal_decliner` : 404 jeton inconnu, 403 aperçu interne, 409 brouillon, 403 `otp_required`, 400 corps invalide (avec le `champ`), 409 `statut` si le devis est accepté. Une demande IDENTIQUE renvoyée dans l'heure est idempotente (`already_sent: true`) ; d'autres créneaux remplacent les précédents (les derniers gagnent). Un 400 sur un jour nomme ce jour (JJ/MM/AAAA) et porte `jour_refuse` (ISO, T2-08) : la page le nomme dans sa langue ; absent des autres 400. 30 requêtes par minute et par IP côté serveur (429 au-delà), 10 par minute côté proxy. Rien n'est envoyé au client."
 }
