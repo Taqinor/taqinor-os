@@ -42,6 +42,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # sur le débrief d'une visite faite AVANT tout devis, les réponses de devis
     # (question de prix, devis modifié, décision à plusieurs) n'ont pas de sens.
     lead_devis_envoye = serializers.SerializerMethodField()
+    # CADV118 (contrat `relance_etape_v2.json`, bloc
+    # `ajout_cadv117_frein_decision`) — vrai sur la seule touche d'appel de
+    # décision du suivi après devis (le frein principal y est exigé).
+    appel_decision = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
@@ -145,6 +149,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'rappel_convenu_le',
             # 17/11/2026 — additif (contrat `relance_etape_v2.json`).
             'lead_devis_envoye',
+            # CADV118 — additif (contrat `relance_etape_v2.json`).
+            'appel_decision',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -223,6 +229,18 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             cache['avec'] |= leads_ayant_recu_un_devis(obj.company_id, ids)
             cache['lus'] |= ids
         return obj.lead_id in cache['avec']
+
+    def get_appel_decision(self, obj) -> bool:
+        """CADV118 — ``cadence_config.est_appel_de_decision`` ; les ordres du
+        barreau lus UNE fois par société pour toute la réponse."""
+        from .cadence_config import est_appel_de_decision, ordres_appel_decision
+
+        if obj.cadence != 'apres_devis':
+            return False
+        cache = self.context.setdefault('_cadv118_ordres_decision', {})
+        if obj.company_id not in cache:
+            cache[obj.company_id] = ordres_appel_decision(obj.company_id)
+        return est_appel_de_decision(obj, cache[obj.company_id])
 
     def get_lead_contact_preference(self, obj) -> str:
         """CAD82 — ``whatsapp_only`` | ``phone_ok`` | '' (rien de posé)."""

@@ -376,7 +376,7 @@ def _vocabulaire_touche():
     langues de relance, gestes."""
     from apps.crm.assistant_touches import GESTES
     from apps.crm.cadence_reponses import (
-        RAISONS_ATTENTE_VALEURS, REPONSES_TOUCHE)
+        FREINS_VALEURS, RAISONS_ATTENTE_VALEURS, REPONSES_TOUCHE)
     from apps.crm.models import LeadActivity
     from apps.crm.schema_docs import LANGUES_RELANCE
 
@@ -386,6 +386,7 @@ def _vocabulaire_touche():
         'reponses': list(REPONSES_TOUCHE),
         'raisons': list(RAISONS_ATTENTE_VALEURS),
         'langues': list(LANGUES_RELANCE),
+        'freins': list(FREINS_VALEURS),
     }
 
 
@@ -411,6 +412,8 @@ def _entrees_proposer_reponse():
                             'description': 'Motif (reponse=perdu).'},
             'raison_attente': {'type': 'string', 'enum': voc['raisons'],
                                'description': 'reponse=attente_accord.'},
+            'frein_principal': {'type': 'string', 'enum': voc['freins'],
+                                'description': "outcome=joint, appel de décision."},
             'rappel_le': {'type': 'string', 'format': 'date',
                           'description': 'AAAA-MM-JJ ; pas dans le passé.'},
             'rappel_heure': {'type': 'string', 'description': 'HH:MM.'},

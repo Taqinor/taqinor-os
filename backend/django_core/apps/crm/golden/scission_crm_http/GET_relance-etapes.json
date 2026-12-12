@@ -4,6 +4,7 @@
   "count": 5,
   "results": [
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -81,6 +82,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -158,6 +160,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -235,6 +238,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -312,6 +316,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",

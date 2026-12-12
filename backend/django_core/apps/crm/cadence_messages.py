@@ -578,6 +578,22 @@ def definir_langue_preferee(lead, user, langue):
     return True
 
 
+def definir_frein_principal(lead, user, frein):
+    """CADV118 — pose ``Lead.frein_principal`` dit à l'appel de décision et le
+    JOURNALISE comme la fiche (ligne « modification », ancien → nouveau) —
+    jumeau de ``definir_langue_preferee``. L'appelant a validé ``frein``
+    (``cadence_reponses.refus_frein_principal``). Idempotente."""
+    import copy
+
+    if (lead.frein_principal or '') == frein:
+        return False
+    avant = copy.copy(lead)
+    lead.frein_principal = frein
+    lead.save(update_fields=['frein_principal'])
+    activity.log_changes(avant, lead, user)
+    return True
+
+
 # ── CAD-F ── CAD64 — le repli de langue devient VISIBLE ─────────────────────
 #
 # Deux causes, un seul effet silencieux. (1) La langue de la relance se lisait
@@ -704,6 +720,82 @@ def _gabarit_de_l_etape_moteur(etape):
         'template_cle', '') or ''
 
 
+#: FIX-VISITE (12/12/2026, défaut du lot « visite d'abord », PR 1653) — la
+#: phrase « visite technique gratuite, sans engagement » des textes PAR DÉFAUT
+#: (``parametres.models_messages``) du WhatsApp J1 et des scripts d'appel J2 /
+#: J7 / J14, COPIE EXACTE par langue puis par gabarit. ``_sans_phrase_visite``
+#: la retire au rendu quand la visite est planifiée ou faite, ou que le devis
+#: de la touche est final ; un texte de la société qui ne la contient pas reste
+#: intact. Garde : ``tests_mry13_message_touche`` échoue si un défaut change
+#: sans elle.
+PHRASES_VISITE_PAR_DEFAUT = {
+    'fr': {
+        'j1_pdf': (
+            ' Si vous le souhaitez, vous pouvez demander une visite technique'
+            ' gratuite, sans engagement, depuis votre devis : {lien}.'),
+        'appel_suivi_j2': (
+            ' Si vous le souhaitez, je peux aussi organiser une visite'
+            ' technique gratuite, sans engagement.'),
+        'appel_suivi_j7': (
+            ' Je peux aussi organiser une visite technique gratuite, sans'
+            ' engagement, quand cela vous arrange.'),
+        'appel_suivi_j11': (
+            ' Avant de décider, je peux organiser une visite technique'
+            ' gratuite, sans engagement, pour confirmer les points techniques'
+            ' chez vous.'),
+    },
+    'darija': {
+        'j1_pdf': (
+            ' وإلا بغيتو، تقدرو تطلبو زيارة تقنية بلا فلوس، ما كتلزمكم بوالو،'
+            ' من العرض ديالكم: {lien}.'),
+        'appel_suivi_j2': (
+            ' وإلا بغيتو، نقدر ننظم ليكم زيارة تقنية بلا فلوس، ما كتلزمكم'
+            ' بوالو.'),
+        'appel_suivi_j7': (
+            ' ونقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، ف'
+            ' الوقت اللي يناسبكم.'),
+        'appel_suivi_j11': (
+            ' قبل ما تقررو، نقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم'
+            ' بوالو، باش نأكدو النقط التقنية عندكم.'),
+    },
+}
+
+
+def _visite_reglee_pour_la_touche(etape):
+    """FIX-VISITE — la visite n'est plus à proposer : planifiée ou faite (LA
+    règle du panneau d'appel, ``cadence_selectors.etat_visite_client``), ou le
+    devis de la touche (à défaut le dernier relançable) est final. Illisible ⇒
+    ``False`` (la phrase reste : jamais un rendu cassé)."""
+    try:
+        from apps.ventes.selectors import (
+            dernier_devis_relancable_du_lead, get_devis_by_pk)
+
+        from .cadence_selectors import etat_visite_client
+
+        if etat_visite_client(etape.lead)['etat'] in ('planifiee', 'faite'):
+            return True
+        devis = (get_devis_by_pk(etape.devis_id) if etape.devis_id
+                 else dernier_devis_relancable_du_lead(etape.lead))
+        params = getattr(devis, 'etude_params', None)
+        return isinstance(params, dict) and params.get('devis_final') is True
+    except Exception:  # noqa: BLE001 — le message reste rendu (D-ENF22-BLE001)
+        logger.warning('FIX-VISITE: état de visite illisible (étape #%s)',
+                       getattr(etape, 'pk', '?'), exc_info=True)
+        return False
+
+
+def _sans_phrase_visite(corps, cle, langue, etape):
+    """FIX-VISITE — ``corps`` sans la phrase de visite du défaut de ``cle``
+    quand la visite est réglée (``_visite_reglee_pour_la_touche``) ; tout autre
+    texte (personnalisé sans cette phrase, autre gabarit) est rendu tel quel."""
+    phrase = PHRASES_VISITE_PAR_DEFAUT.get(langue, {}).get(cle)
+    if not phrase or phrase not in (corps or ''):
+        return corps
+    if not _visite_reglee_pour_la_touche(etape):
+        return corps
+    return corps.replace(phrase, '')
+
+
 def message_pour_etape(etape, *, request=None, user=None, cle=None,
                        langue=None):
     """MRY13 — Le message d'UNE touche, rendu côté serveur.
@@ -794,6 +886,8 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
     else:
         corps = _corps_pour_segment(corps, cle_rendue, lead, langue_texte)
     objet_gabarit = forme['objet'] if forme else ''
+    # FIX-VISITE — plus de visite proposée quand elle est réglée.
+    corps = _sans_phrase_visite(corps, cle_rendue, langue_texte, etape)
 
     civilite, prenom = _civilite_et_prenom(lead, langue_texte)
     # CAD65 — civilité inconnue : salutation neutre, jamais omise.
