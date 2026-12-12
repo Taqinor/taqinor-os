@@ -32,7 +32,7 @@
     "date": "2026-08-15",
     "client_name": "Amine Benali",
     "statut": "envoye",
-    "visite_client": {"etat": "a_demander", "date_prevue": null, "heure_debut": null, "signature_ouverte": false},
+    "visite_client": {"etat": "faite", "date_prevue": null, "heure_debut": null, "signature_ouverte": true},
     "emetteur": {"nom": "SOLAIRE EXEMPLE SARL", "forme_juridique": "SARL", "capital_social": "50 000,00 MAD", "rc": "12345", "ice": "001111111000011"},
     "quote": {
       "ref": "DEV-2026-000412",

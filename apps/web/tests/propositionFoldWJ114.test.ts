@@ -232,7 +232,8 @@ describe('CADV136 — la page : signature ouverte sans `visite_client`, visite �
   afterEach(() => vi.unstubAllGlobals());
 
   it('`visite_client` ABSENT (ERP pas encore déployé) → `#sign-form` rendu, aucun bloc visite', async () => {
-    const html = await rendrePage(contrat.exemple);
+    const { visite_client: _absente, ...sansVisite } = contrat.exemple; // l'exemple du contrat la porte
+    const html = await rendrePage(sansVisite);
     expect(html).toContain('id="sign-form"');
     expect(html).not.toContain('data-visite-technique');
   });

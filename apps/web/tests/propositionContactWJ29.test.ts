@@ -142,7 +142,11 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
   });
 
   it('jourCasablanca lit le jour civil à Casablanca', () => {
-    expect(jourCasablanca(new Date('2026-12-14T23:30:00Z'))).toBe('2026-12-15');
+    // Instants choisis pour ne pas dépendre du décalage de Casablanca (UTC+0 ou UTC+1 selon la
+    // version de tzdata du runner) mais trahir une lecture à l'heure locale de la machine
+    // (Amérique : la veille ; Asie : le lendemain).
+    expect(jourCasablanca(new Date('2026-12-15T00:30:00Z'))).toBe('2026-12-15');
+    expect(jourCasablanca(new Date('2026-12-14T22:30:00Z'))).toBe('2026-12-14');
   });
 
   it('corpsDemandeVisite refuse 0 ou plus de 3 créneaux, un doublon ou une forme inconnue', () => {
