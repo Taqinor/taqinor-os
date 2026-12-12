@@ -456,6 +456,8 @@ class TestAucuneActionClientViaJetonInterne(TestCase):
             self._post('otp/', self.link.token_interne))
 
     def test_otp_signature_public_inchange(self):
+        # CADV132 — « Devis final » coché : le code de signature part.
+        type(self.devis).objects.filter(pk=self.devis.pk).update(etude_params={'devis_final': True})
         resp = self._post('otp/', self.link.token)
         self.assertEqual(resp.status_code, 200, resp.content)
 

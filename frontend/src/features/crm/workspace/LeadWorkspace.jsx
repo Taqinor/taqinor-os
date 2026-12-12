@@ -1122,7 +1122,13 @@ export default function LeadWorkspace({
     return (
       <>
         <Sheet open onOpenChange={(o) => { if (!o) requestClose() }}>
-          <SheetContent side="bottom" showClose={false} className="lw-sheet p-0">
+          {/* R2-01 — même garde que le Dialog ci-dessous (bug E4) : une boîte de
+              confirmation racine (« Visite faite ») est un portail frère, vu
+              comme « extérieur » — sa confirmation fermait la fiche. */}
+          <SheetContent
+            side="bottom" showClose={false} className="lw-sheet p-0"
+            onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
+          >
             {renderBody(SheetTitle)}
           </SheetContent>
         </Sheet>

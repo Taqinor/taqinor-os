@@ -233,7 +233,7 @@ class EndpointDevisEtTicketGatingTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, reference='DEV-NTPRT6-1',
             client=self.client_crm, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132
         self.facture = Facture.objects.create(
             company=self.company, reference='FAC-NTPRT6-1',
             client=self.client_crm, statut=Facture.Statut.EMISE,

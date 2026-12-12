@@ -52,3 +52,22 @@ describe('PortailClientDevis — ERR-PORTAIL-ACCEPTER-DEVIS-REFUSE', () => {
       .toHaveLength(lignes.filter((l) => l.acceptable).length)
   })
 })
+
+describe('PortailClientDevis — T2-05 visite d’abord', () => {
+  it('un devis envoyé non final dit pourquoi il n’a pas de bouton « Accepter »', async () => {
+    portailApi.devis.liste.mockResolvedValue(reponseContrat('portail', 'mes_devis_liste'))
+    const lignes = exempleContrat('portail', 'mes_devis_liste').results
+    const attente = lignes.find((l) => l.motif_non_acceptable === 'visite_avant_signature')
+    expect(attente).toBeTruthy()
+    expect(attente.acceptable).toBe(false)
+    renderPage()
+    await screen.findByText(attente.reference)
+    expect(screen.getByTestId(`devis-visite-avant-signature-${attente.id}`).textContent).toBe(
+      'La signature se fera sur le devis final, après la visite technique. '
+      + 'Votre conseiller vous contacte pour la planifier.')
+    // Ni sur un devis acceptable, ni sur un refusé / accepté (motif null).
+    for (const l of lignes.filter((x) => x.id !== attente.id)) {
+      expect(screen.queryByTestId(`devis-visite-avant-signature-${l.id}`)).toBeNull()
+    }
+  })
+})

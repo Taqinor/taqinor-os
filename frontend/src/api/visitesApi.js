@@ -104,6 +104,9 @@ const visitesApi = {
   // 400 possible : `{manquants:[...], message}` — l'écran affiche la liste du
   // serveur, jamais une re-dérivation locale.
   terminerVisite: (id, config) => api.post(`/visites/visites/${id}/terminer/`, undefined, config),
+  // CADV133 — « Visite faite » sans relevé (`ajout_cadv133_constat`) : en
+  // ligne seulement, jamais par la file hors ligne ; 409 `{detail}` en clair.
+  constaterVisite: (id) => api.post(`/visites/visites/${id}/terminer/`, { constat: true }),
   // AVIS29 (D-VIS-4) — signature facultative du client : `{nom, data_url}`
   // (PNG « data:image/png;base64,… ») → l'agrégat complet ; 400 `{erreurs}`.
   signerVisite: (id, payload) => api.post(`/visites/visites/${id}/signature/`, payload),

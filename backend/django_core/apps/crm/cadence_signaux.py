@@ -10,7 +10,9 @@ from django.utils import timezone
 
 from . import activity, stages
 from .cadence_config import CLE_DEVIS, q_etape
-from .cadence_filet import _poser_etape_de_filet
+from .cadence_filet import (
+    _poser_etape_de_filet, poser_filet_visite_a_planifier)
+from .cadence_messages import _JOURS_FR
 from .cadence_plan import (
     _prochaine_touche_a_faire,
     _recaler_file,
@@ -643,6 +645,146 @@ def notify_client_contact_request(devis_reference: str, lead,
         logging.getLogger(__name__).warning(
             'QJ27: notify_client_contact_request échoué pour lead #%s '
             'devis %s : %s', getattr(lead, 'pk', '?'), devis_reference, exc)
+
+
+_MOMENTS_FR = {'matin': 'matin', 'apres_midi': 'après-midi'}
+
+
+def _creneaux_en_francais(creneaux):
+    """« mardi 16 matin, jeudi 18 après-midi » (créneaux illisibles ignorés)."""
+    morceaux = []
+    for creneau in creneaux or ():
+        try:
+            jour = datetime.date.fromisoformat(creneau['jour'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        morceau = f'{_JOURS_FR[jour.weekday()]} {jour.day}'
+        moment = _MOMENTS_FR.get(creneau.get('moment'))
+        morceaux.append(f'{morceau} {moment}' if moment else morceau)
+    return ', '.join(morceaux)
+
+
+#: R2-04 — libellé de l'étape « Planifier la visite » née d'une demande du
+#: CLIENT (même début que la note lue par ``panneau_appel``).
+LIBELLE_DEMANDE_VISITE_CLIENT = 'Le client a demandé une visite'
+
+
+def _jour_fr(iso):
+    """« JJ/MM/AAAA » d'une date (ou date-heure) ISO, sinon ``''``."""
+    try:
+        return datetime.date.fromisoformat((iso or '')[:10]).strftime('%d/%m/%Y')
+    except ValueError:
+        return ''
+
+
+def _visite_deja_la(lead):
+    """F7 (revue r4) — la phrase « Le client redemande une visite alors
+    qu'une visite est déjà planifiée le … / déjà faite le … » quand le lead a
+    une visite À VENIR ou FAITE (la règle de ``etat_visite_client``), sinon
+    ``None`` (une visite passée non terminée ne bloque pas la demande)."""
+    from apps.visites.selectors import visites_pour_lead
+    from core.dates import aujourd_hui_local
+
+    from .cadence_selectors import etat_visite_client
+
+    etat = etat_visite_client(lead)
+    debut = "Le client redemande une visite alors qu'une visite est déjà"
+    if etat['etat'] == 'faite':
+        faites = [v for v in visites_pour_lead(lead)
+                  if v['statut'] in ('terminee', 'validee')]
+        jour = _jour_fr(faites[0]['date_prevue'] or faites[0]['date_realisee']) if faites else ''
+        return f'{debut} faite' + (f' le {jour}' if jour else '') + '.'
+    if (etat['etat'] == 'planifiee'
+            and (etat['date_prevue'] or '') >= aujourd_hui_local().isoformat()):
+        return f"{debut} planifiée le {_jour_fr(etat['date_prevue'])}."
+    return None
+
+
+def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
+                                devis_reference=''):
+    """CADV130 — le CLIENT demande une visite technique depuis son devis.
+
+    Écrit une note système (créneaux en français parlé), pose UNE étape
+    « Planifier la visite » due aujourd'hui (idempotente, les créneaux dans sa
+    note) et prévient le responsable, son supérieur et la direction
+    (``client_contact_request``, comme ``notify_client_contact_request``).
+    Ne crée ni ``VisiteTerrain`` ni ``LeadActivity`` à issue, n'écrit jamais au
+    client. Un lead opposé, perdu, archivé ou signé n'a pas d'étape (la
+    cadence n'en pose pas) mais la note ET la notification partent toujours,
+    comme ``notify_client_contact_request`` : la page promet un appel.
+    Les DERNIERS créneaux gagnent : l'étape ouverte reprend la note de la
+    nouvelle demande ; une demande identique à la précédente n'écrit ni note
+    ni notification. F7 (revue r4) — une visite à venir ou faite : la note et
+    la notification (« … déjà planifiée / faite le … »), jamais d'étape.
+    Best-effort : jamais d'exception propagée."""
+    try:
+        from .cadence_config import DEBUT_NOTE_DEMANDE_VISITE
+        quand = _creneaux_en_francais(creneaux)
+        ref = (devis_reference or '').strip()
+        origine = f'le devis {ref}' if ref else 'son devis'
+        corps = f'{DEBUT_NOTE_DEMANDE_VISITE} {origine}'
+        if quand:
+            corps += f' : {quand}'
+        texte = (texte or '').strip()[:500]
+        if texte:
+            corps += f' — « {texte} »'
+        from django.db import transaction
+        with transaction.atomic():
+            # F5 (revue r4) — verrou de ligne sur le lead : deux demandes
+            # simultanées lisent la note et l'étape l'une APRÈS l'autre (la
+            # seconde met à jour l'étape de la première, jamais une deuxième).
+            Lead.objects.select_for_update().filter(pk=lead.pk).first()
+            derniere = (LeadActivity.objects
+                        .filter(lead=lead, kind=LeadActivity.Kind.NOTE,
+                                body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
+                        .order_by('-created_at', '-pk').values_list('body', flat=True)
+                        .first())
+            # F1 (revue r4) — le message libre ne fait pas une NOUVELLE demande :
+            # un mot changé seul est noté, mais ne re-notifie personne.
+            nouvelle = (derniere or '').split(' — « ', 1)[0] != corps.split(' — « ', 1)[0]
+            if derniere != corps:
+                activity.journal_systeme(
+                    company=lead.company, lead=lead,
+                    kind=LeadActivity.Kind.NOTE, body=corps)
+            # F7 (revue r4) — visite à venir ou faite : note et notification,
+            # jamais une nouvelle étape « Planifier la visite ».
+            deja = _visite_deja_la(lead)
+            if deja is None and not _refus_touche_signal(lead):
+                note = LIBELLE_DEMANDE_VISITE_CLIENT
+                note += f' : {quand}' if quand else ''
+                # R2-04 — libellé « Le client a demandé une visite » (pas
+                # « convenue ») ; la note porte ses créneaux.
+                poser_filet_visite_a_planifier(
+                    lead, None, devis_id=devis_id, note=note + '.',
+                    libelle=LIBELLE_DEMANDE_VISITE_CLIENT)
+        recipients = lead_notification_recipients(lead) if nouvelle else []
+        if not recipients:
+            return
+        from apps.notifications.services import notify_many
+        nom = (getattr(lead, 'nom', '') or '').strip() or 'Le client'
+        wa_url = _build_lead_wa_reply_url(lead)
+        parties = [f'{nom} demande une visite technique depuis {origine}'
+                   + (f' : {quand}' if quand else '') + '.']
+        if deja:
+            parties.insert(0, deja)
+        if texte:
+            parties.append(f'Message : « {texte} »')
+        if getattr(lead, 'ne_plus_contacter', False):
+            # APUB39 — la demande ne lève jamais l'opposition à elle seule.
+            parties.append("Opposition loi 09-08 active : la lever sur la "
+                           "fiche après l'appel.")
+        if wa_url:
+            parties.append(f'Répondre maintenant : {wa_url}')
+        notify_many(
+            recipients, 'client_contact_request',
+            'Le client demande une visite technique'
+            + (f' — {ref}' if ref else ''),
+            body='\n'.join(parties),
+            link=f'/crm/leads?lead={lead.pk}', company=lead.company)
+    except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
+        logging.getLogger(__name__).warning(
+            'CADV130: noter_demande_visite_client échoué pour lead #%s : %s',
+            getattr(lead, 'pk', '?'), exc)
 
 
 #: ACRM63 — source de registre et libellé de chatter d'une opposition levée

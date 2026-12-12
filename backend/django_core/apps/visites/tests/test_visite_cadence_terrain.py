@@ -36,6 +36,7 @@ from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.visites import qualification, selectors, services
 from apps.visites.models import VisiteMedia, VisiteTerrain
+from apps.visites.tests import test_visite_terrain as _terrain
 from authentication.models import Company
 
 User = get_user_model()
@@ -327,6 +328,103 @@ class VisitesPourLeadTests(VisiteCadenceBase):
     def test_lead_absent_rend_une_liste_vide(self):
         self.assertEqual(selectors.visites_pour_lead(None), [])
 
+    # CADV129 — l'état de visite vu du client (une lecture pure du CRM).
+    def _etat(self):
+        from apps.crm.cadence_selectors import etat_visite_client
+
+        with frozen(MAINTENANT):
+            return etat_visite_client(Lead.objects.get(pk=self.lead.pk))
+
+    def _visite(self, statut=VisiteTerrain.Statut.BROUILLON, jours=3,
+                **extra):
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, statut=statut,
+            date_prevue=AUJOURDHUI + datetime.timedelta(days=jours), **extra)
+
+    def test_etat_visite_client_a_demander_sans_rien(self):
+        self.assertEqual(self._etat(), {
+            'etat': 'a_demander', 'date_prevue': None, 'heure_debut': None})
+
+    def test_etat_visite_client_demandee_avec_etape_planifier_ouverte(self):
+        from apps.crm import cadence_filet
+
+        with frozen(MAINTENANT):
+            cadence_filet.poser_filet_visite_a_planifier(
+                self.lead, self.bureau)
+        self.assertEqual(self._etat()['etat'], 'demandee')
+
+    def test_etat_visite_client_planifiee_avec_date_et_heure(self):
+        self._visite(heure_debut=datetime.time(9, 30))
+        etat = self._etat()
+        self.assertEqual(etat['etat'], 'planifiee')
+        self.assertEqual(etat['date_prevue'], '2026-09-18')
+        self.assertEqual(etat['heure_debut'], '09:30')
+
+    def test_etat_visite_client_passee_non_terminee_reste_planifiee(self):
+        self._visite(jours=-2)
+        etat = self._etat()
+        self.assertEqual(etat['etat'], 'planifiee')
+        self.assertEqual(etat['date_prevue'], '2026-09-13')
+
+    def test_etat_visite_client_faite_si_terminee_ou_validee(self):
+        for statut in (VisiteTerrain.Statut.TERMINEE,
+                       VisiteTerrain.Statut.VALIDEE):
+            VisiteTerrain.objects.all().delete()
+            self._visite(statut=statut, jours=-1)
+            self.assertEqual(self._etat()['etat'], 'faite', statut)
+
+    def test_etat_visite_client_faite_si_lead_visite_effectuee(self):
+        Lead.objects.filter(pk=self.lead.pk).update(visite_effectuee=True)
+        self.assertEqual(self._etat()['etat'], 'faite')
+
+    def test_etat_visite_client_ignore_une_visite_annulee(self):
+        self._visite(statut=VisiteTerrain.Statut.ANNULEE)
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
+    def _demande_client(self, quand):
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+
+        with frozen(quand):
+            noter_demande_visite_client(
+                self.lead, creneaux=[{'jour': '2026-09-17', 'moment': 'matin'}],
+                devis_reference='DEV-F4')
+
+    def test_f4_demande_puis_etape_close_sans_visite_redevient_a_demander(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        self.assertEqual(self._etat()['etat'], 'demandee')
+        etapes = RelanceEtape.objects.filter(q_etape(CLE_PLANIFIER), lead=self.lead)
+        self.assertEqual(etapes.count(), 1)
+        etapes.update(statut=RelanceEtape.Statut.ANNULEE,
+                      traite_le=MAINTENANT - datetime.timedelta(hours=1))
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
+    def test_f4_demande_puis_visite_annulee_redevient_a_demander(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        # Comme en vrai : planifier la visite retire l'étape « Planifier la visite »
+        # (sans date de traitement ici : seule la visite annulée doit décider).
+        RelanceEtape.objects.filter(q_etape(CLE_PLANIFIER), lead=self.lead).update(
+            statut=RelanceEtape.Statut.ANNULEE, traite_le=None)
+        with frozen(MAINTENANT - datetime.timedelta(hours=1)):
+            self._visite(statut=VisiteTerrain.Statut.ANNULEE)
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
+    def test_f4_lead_perdu_sans_etape_reste_demandee(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
+        Lead.objects.filter(pk=self.lead.pk).update(perdu=True)
+        self.lead.refresh_from_db()
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        self.assertFalse(RelanceEtape.objects.filter(
+            q_etape(CLE_PLANIFIER), lead=self.lead).exists())
+        self.assertEqual(self._etat()['etat'], 'demandee')
+
 
 class TerminerPublieLeRetourTests(VisiteCadenceBase):
     """``terminer`` — l'événement ET la notification qui manquaient."""
@@ -515,6 +613,201 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self.assertFalse(Notification.objects.filter(
             recipient=sans_droit,
             event_type=EventType.VISITE_TERRAIN_A_VALIDER).exists())
+
+    # ── CADV133 — « Visite faite » constatée en un geste, sans relevé ─────────
+
+    def _constater(self, jours_avant, statut=VisiteTerrain.Statut.BROUILLON, owner=None,
+                   **champs):
+        """Visite VIDE (aucune photo, aucune mesure) datée de ``jours_avant``
+        jours avant AUJOURDHUI ; ``terminer {constat}`` sous horloge fixe.
+        Renvoie ``(réponse, visite relue, événements visite_terminee)``."""
+        from core.events import visite_terminee
+
+        # Le responsable du lead (≠ l'acteur) : prévenu du retour, jamais
+        # comme valideur.
+        self.lead.owner = owner or self.bureau
+        self.lead.save(update_fields=['owner'])
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            statut=statut,
+            date_prevue=AUJOURDHUI - datetime.timedelta(days=jours_avant), **champs)
+        recus = []
+        self.etapes_avant = self._etapes_ouvertes().count()
+
+        def espion(sender, **kwargs):
+            recus.append(kwargs)
+
+        visite_terminee.connect(espion, dispatch_uid='vcad-espion-constat')
+        try:
+            with frozen(MAINTENANT):
+                # Jeton émis SOUS l'horloge gelée : celui du setUp (heure
+                # réelle) serait daté après MAINTENANT, donc refusé (401).
+                reponse = auth(self.commercial).post(
+                    f'/api/django/visites/visites/{visite.pk}/terminer/',
+                    {'constat': True}, format='json')
+        finally:
+            visite_terminee.disconnect(dispatch_uid='vcad-espion-constat')
+        visite.refresh_from_db()
+        return reponse, visite, recus
+
+    def _etapes_ouvertes(self):
+        from apps.crm.models import RelanceEtape
+
+        return RelanceEtape.objects.filter(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
+
+    def test_constat_hier_debrief_pour_demain_sans_valideurs(self):
+        reponse, visite, recus = self._constater(1)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data['statut'], 'terminee')
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+        self.assertIsNotNone(visite.date_realisee)
+        self.lead.refresh_from_db()
+        self.assertTrue(self.lead.visite_effectuee)
+        # R2-14 — UNE note pour le geste, honnête : prévue hier = après coup.
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique du 14/09/2026 notée faite après coup', notes[0])
+        self.assertIn('aucun relevé saisi sur place', notes[0])
+        self.assertEqual([r['reprise'] for r in recus], [False])
+        self.assertEqual([r['constat'] for r in recus], [True])
+        self.assertGreater(self._etapes_ouvertes().count(), self.etapes_avant)
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.bureau, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.VISITE_TERRAIN_A_VALIDER).exists())
+
+    def test_constat_d_une_visite_ancienne_rattrapage_sans_debrief(self):
+        reponse, visite, recus = self._constater(5)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+        self.assertEqual([r['reprise'] for r in recus], ['constat'])
+        self.assertEqual(self._etapes_ouvertes().count(), self.etapes_avant)
+        # R2-14 (cas e) — une seule note, plus « terminée par le commercial » en double.
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique du 10/09/2026 notée faite après coup', notes[0])
+        self.assertFalse(Notification.objects.filter(event_type__in=[
+            EventType.VISITE_RETOUR_TERRAIN,
+            EventType.VISITE_TERRAIN_A_VALIDER]).exists())
+
+    def _notes_visite(self):
+        from apps.crm.models import LeadActivity
+
+        return list(LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__contains='Visite technique').values_list('body', flat=True))
+
+    def _devis_envoye(self):
+        client = _terrain.Client.objects.create(
+            company=self.company, nom='Bennani Karim', email='vcad@example.com',
+            telephone='+212600000009')
+        return _terrain.Devis.objects.create(
+            company=self.company, reference='DEV-VCAD-0001', client=client,
+            lead=self.lead, statut=_terrain.Devis.Statut.ENVOYE,
+            taux_tva=_terrain.Decimal('20.00'))
+
+    def _responsable_qui_coche(self):
+        return User.objects.create_user(
+            username='vcad-resp-admin', password='x', company=self.company,
+            is_superuser=True, is_staff=True)
+
+    def test_t2_02_le_responsable_apprend_que_le_devis_final_l_attend(self):
+        self._devis_envoye()
+        resp = self._responsable_qui_coche()
+        reponse, _, _ = self._constater(0, owner=resp)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        notifs = Notification.objects.filter(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN)
+        self.assertEqual(notifs.count(), 1, list(notifs.values_list('body', flat=True)))
+        self.assertEqual(
+            notifs.get().body,
+            'Visite faite chez Karim : le devis DEV-VCAD-0001 attend votre coche « Devis final ».')
+        self.assertIn('onglet=visite', notifs.get().link)
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('Visite technique faite aujourd’hui', notes[0])
+
+    def test_t2_02_rattrapage_prevenu_apres_coup_et_jamais_a_soi_meme(self):
+        devis = self._devis_envoye()
+        resp = self._responsable_qui_coche()
+        self._constater(5, owner=resp)
+        self.assertEqual(Notification.objects.get(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN).body, (
+            'Visite notée faite après coup chez Karim : le devis DEV-VCAD-0001 '
+            'attend votre coche « Devis final ».'))
+        # Devis déjà final : aucune notification « Devis final ».
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
+        Notification.objects.all().delete()
+        self._constater(5, owner=resp)
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+        # Le responsable qui note lui-même : rien.
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={})
+        self._constater(5, owner=self.commercial)
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.commercial, event_type=EventType.VISITE_RETOUR_TERRAIN).exists())
+
+    def test_f3_constat_garde_le_retour_et_la_qualification_du_terrain(self):
+        # F3 (revue r4) — « Visite faite » sur une visite en cours qui porte
+        # déjà un retour : UNE note = la phrase du constat PUIS le retour composé.
+        reponse, _, _ = self._constater(
+            0, statut=VisiteTerrain.Statut.EN_COURS,
+            retour_terrain='Tableau saturé, accès par le garage.',
+            qualification=dict(QUALIFICATION_VALIDE))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        notes = self._notes_visite()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertTrue(notes[0].startswith('Visite technique faite aujourd’hui'), notes[0])
+        self.assertIn('Tableau saturé, accès par le garage.', notes[0])
+        self.assertIn(selectors.phrase(QUALIFICATION_VALIDE), notes[0])
+
+    def test_f6_cloche_et_onglet_nomment_le_meme_devis_avec_une_v2_brouillon(self):
+        # F6 (revue r4) — un brouillon plus récent que le devis envoyé : la
+        # cloche « Devis final à cocher » nomme le devis de l'encadré de l'onglet.
+        envoye = self._devis_envoye()
+        _terrain.Devis.objects.create(
+            company=self.company, reference='DEV-VCAD-0002', client=envoye.client,
+            lead=self.lead, statut=_terrain.Devis.Statut.BROUILLON,
+            taux_tva=_terrain.Decimal('20.00'))
+        resp = self._responsable_qui_coche()
+        _, visite, _ = self._constater(0, owner=resp)
+        propose = selectors._devis_final_propose(visite, resp)
+        self.assertEqual(propose['reference'], 'DEV-VCAD-0002')
+        self.assertIn('le devis DEV-VCAD-0002 attend', Notification.objects.get(
+            recipient=resp, event_type=EventType.VISITE_RETOUR_TERRAIN).body)
+
+    def test_constat_avant_la_date_refuse_en_clair(self):
+        reponse, visite, recus = self._constater(-1)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('16/09/2026', reponse.data['detail'])
+        self.assertNotIn('409', reponse.data['detail'])
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.BROUILLON)
+        self.assertIsNone(visite.date_realisee)
+        self.assertEqual(recus, [])
+
+    def test_constat_idempotent_et_valider_refuse_toujours_l_incomplet(self):
+        _, visite, _ = self._constater(0, statut=VisiteTerrain.Statut.EN_COURS)
+        date_realisee = visite.date_realisee
+        rendue, refus = services.constater_visite_faite(visite, self.commercial)
+        self.assertIsNone(refus)
+        self.assertEqual(rendue.date_realisee, date_realisee)
+        valider = auth(self.bureau).post(
+            f'/api/django/visites/visites/{visite.pk}/valider/', {},
+            format='json')
+        self.assertGreaterEqual(valider.status_code, 400, valider.data)
+        visite.refresh_from_db()
+        self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
+
+    def test_terminer_sans_constat_garde_la_completude(self):
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            date_prevue=AUJOURDHUI)
+        reponse = self.api.post(
+            f'/api/django/visites/visites/{visite.pk}/terminer/',
+            {'constat': 'oui'}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('manquants', reponse.data)
 
 
 QUALIFICATION_VALIDE = {
@@ -763,3 +1056,71 @@ class RetourTerrainHorsLigneVersionTests(VisiteCadenceBase):
         self.visite.refresh_from_db()
         self.assertEqual(self.visite.retour_terrain, 'Tableau saturé.')
         self.assertEqual(self.visite.mesures['toiture']['longueur_m'], 12.5)
+
+
+class DevisFinalProposeTests(_terrain.VisiteTerrainBase):
+    """CADV123 — ``devis_final_propose`` (ici : ``test_visite_terrain.py`` ne grossit plus)."""
+
+    _devis = _terrain.PanneauClientDevisTests._devis
+
+    def _propose(self, visite_id, statut):
+        """CADV123 — ``devis_final_propose`` servi pour la visite à ``statut``."""
+        VisiteTerrain.objects.filter(pk=visite_id).update(statut=statut)
+        return self.api.get(
+            f'/api/django/visites/visites/{visite_id}/').data['devis_final_propose']
+
+    def test_devis_final_propose_apres_la_cloture(self):
+        devis, visite_id = self._devis(), self.creer_visite()
+        for statut in (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE):
+            self.assertEqual(self._propose(visite_id, statut), {
+                'devis_id': devis.id, 'reference': 'DEV-VT4-0001', 'deja_final': False,
+                'peut_cocher': False})
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
+        self.assertIs(self._propose(visite_id, 'terminee')['deja_final'], True)
+        self.assertEqual(_terrain.Devis.objects.get(pk=devis.pk).statut, _terrain.Devis.Statut.ENVOYE)
+
+    def test_devis_final_propose_nul_visite_ouverte(self):
+        devis, visite_id = self._devis(), self.creer_visite()
+        for statut in ('brouillon', 'en_cours', 'a_refaire', 'annulee'):
+            self.assertIsNone(self._propose(visite_id, statut), statut)
+        _terrain.Devis.objects.filter(pk=devis.pk).update(statut=_terrain.Devis.Statut.REFUSE)
+        self.assertIsNone(self._propose(visite_id, 'terminee'))
+
+    def test_r2_02_peut_cocher_suit_la_garde_et_la_portee_d_etude_params(self):
+        """R2-02 — un rôle terrain sans écriture Ventes : « Devis final » proposé mais
+        ``peut_cocher`` faux, comme la route ``etude-params`` qui le refuse ; un
+        administrateur de la société : vrai."""
+        devis, visite_id = self._devis(), self.creer_visite()
+        self.assertIs(self._propose(visite_id, 'terminee')['peut_cocher'], False)
+        refus = self.api.patch(f'/api/django/ventes/devis/{devis.id}/etude-params/',
+                               {'devis_final': True}, format='json')
+        self.assertIn(refus.status_code, (403, 404), refus.data)
+        admin = User.objects.create_user(username='vt4-admin-r202', password='x',
+                                         company=self.company, is_superuser=True,
+                                         is_staff=True)
+        servi = selectors._devis_final_propose(VisiteTerrain.objects.get(pk=visite_id), admin)
+        self.assertEqual(servi, {'devis_id': devis.id, 'reference': 'DEV-VT4-0001',
+                                 'deja_final': False, 'peut_cocher': True})
+
+    def test_r2_03_sans_panneau_devis_jamais_nomme_mais_reste_a_cocher(self):
+        """R2-03 — un technicien (sans le panneau devis) : le devis n'est pas
+        nommé, ``peut_cocher`` faux — l'écran dit que le responsable le coche."""
+        self._devis()
+        visite_id = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=visite_id).update(statut='terminee')
+        tech = _terrain.make_user(self.company, 'vt4-tech-r203',
+                                  ['crm_voir', 'visites_voir', 'visites_modifier'])
+        self.assertEqual(
+            selectors._devis_final_propose(VisiteTerrain.objects.get(pk=visite_id), tech),
+            {'devis_id': None, 'reference': None, 'deja_final': False, 'peut_cocher': False})
+
+    def test_forme_du_contrat_cadv122(self):
+        contrat = _terrain.echantillon('visite_terrain')
+        forme = contrat['ajout_cadv122_devis_final_propose']['forme']
+        self.assertEqual(contrat['exemple_devis_final_propose'], forme)
+        self._devis()
+        servi = self._propose(self.creer_visite(), 'terminee')
+        self.assertEqual(sorted(servi), sorted(forme))
+        self.assertTrue(all('devis_final_propose' in contrat[k] for k in (
+            'exemple', 'exemple_point_eau', 'exemple_ci', 'exemple_ci_mt',
+            'exemple_ci_commerce')))

@@ -30,7 +30,8 @@ MONTH = timezone.now().strftime('%Y%m')
 def _make_devis(company, client, ref):
     devis = Devis.objects.create(
         company=company, reference=ref, client=client,
-        statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+        statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'),
+        etude_params={'devis_final': True})  # CADV132 — devis final
     produit = Produit.objects.create(
         company=company, nom='Panneau', sku=f'{ref}-PV',
         prix_vente=Decimal('1000'), quantite_stock=100)

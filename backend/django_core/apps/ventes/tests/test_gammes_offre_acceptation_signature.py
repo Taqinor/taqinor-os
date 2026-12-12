@@ -16,7 +16,9 @@ from rest_framework.test import APIClient
 
 from apps.ventes.models import ShareLink
 from apps.ventes.public.signature_views import empreinte_contenu
-from apps.ventes.tests._gammes_offre_common import GammeBase, url_accept
+from apps.ventes.tests._gammes_offre_common import (
+    GammeBase, cocher_devis_final, url_accept,
+)
 
 
 class TestAcceptationSignature(GammeBase):
@@ -55,6 +57,7 @@ class TestAcceptationSignature(GammeBase):
         # ADEV11 : l'acceptation par jeton client exige un devis envoyé.
         Devis.objects.filter(pk__in=[source.pk, soeur.pk]).update(
             statut=Devis.Statut.ENVOYE)
+        cocher_devis_final(soeur)  # CADV132
         lien_soeur = ShareLink.for_devis(soeur)
         APIClient().post(url_accept(lien_soeur.token), {
             'nom': 'Salma Alaoui', 'consent_esign': True,

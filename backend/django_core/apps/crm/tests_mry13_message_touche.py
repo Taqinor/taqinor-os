@@ -627,3 +627,43 @@ class FormeEmailPersonnaliseeTests(TestCase):
         self.assertIn(FRAGMENT_FORME, forme_email('j9_validite')['corps'])
         self.assertIn(FRAGMENT_FORME, rendus['email']['message'])
         self.assertNotIn(FRAGMENT_FORME, rendus['whatsapp']['message'])
+
+
+class PanneauVisiteClientTests(_Base):
+    """CADV141 — la ligne de visite en tête du panneau d'appel."""
+    slug = 'cadv141-panneau'
+
+    def _devis(self, **etude):
+        client = Client.objects.create(
+            company=self.company, nom='Client', email='cadv141@ex.com')
+        return Devis.objects.create(
+            company=self.company, reference='DEV-CADV141', client=client,
+            lead=self.lead, statut='envoye', taux_tva=Decimal('20.00'),
+            etude_params=etude)
+
+    def _bloc(self):
+        from apps.crm import panneau_appel
+        return panneau_appel.panneau_appel(
+            Lead.objects.get(pk=self.lead.pk))['visite_client']
+
+    def test_demandee_affiche_les_creneaux_en_tete(self):
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+        noter_demande_visite_client(
+            self.lead, creneaux=[{'jour': '2026-09-16', 'moment': 'matin'}])
+        self.assertEqual(self._bloc(), {
+            'etat': 'demandee',
+            'ligne': 'Le client a demandé une visite : mercredi 16 matin'})
+
+    def test_a_demander_propose_la_visite_tant_que_le_devis_nest_pas_final(self):
+        self.assertEqual(self._bloc(), {'etat': 'a_demander', 'ligne': None})
+        devis = self._devis()
+        self.assertEqual(self._bloc(), {
+            'etat': 'a_demander',
+            'ligne': 'Proposer la visite technique gratuite'})
+        devis.etude_params = {'devis_final': True}
+        devis.save(update_fields=['etude_params'])
+        self.assertEqual(self._bloc(), {'etat': 'a_demander', 'ligne': None})
+
+    def test_planifiee_et_faite_n_affichent_rien(self):
+        Lead.objects.filter(pk=self.lead.pk).update(visite_effectuee=True)
+        self.assertEqual(self._bloc(), {'etat': 'faite', 'ligne': None})

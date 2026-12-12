@@ -47,7 +47,7 @@ class _BaseEmpreinte(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, reference='DEV-QJR144-%s' % self.slug[-3:],
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132 — devis final
         produit = Produit.objects.create(
             company=self.company, nom='Panneau 710W',
             sku='QJR144-PAN-%s' % self.company.pk,

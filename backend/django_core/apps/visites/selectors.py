@@ -404,6 +404,34 @@ def _visite_devis(lead):
         return []
 
 
+def _devis_final_propose(visite, user=None):
+    """CADV123 — le devis à proposer « Devis final » à la clôture de la visite.
+
+    Non nul seulement pour une visite ``terminee`` / ``validee`` : le devis le
+    plus récent encore relançable du lead (brouillon compris), lu par le
+    SELECTOR de ``apps.ventes`` (frontière M3). Jamais de montant, aucune
+    écriture (contrat ``ajout_cadv122_devis_final_propose``).
+    R2-02/R2-03 — ``peut_cocher`` : la garde ET la portée de la route
+    ``etude-params`` pour ``user`` ; un lecteur sans droit au panneau devis
+    (technicien) reçoit ``devis_id``/``reference`` nuls (le devis n'est jamais
+    nommé) et ``peut_cocher: false`` — l'écran dit qui coche.
+    """
+    from apps.ventes.selectors import dernier_devis_relancable_du_lead
+    from apps.ventes.selectors_assistant import ecrit_l_etude_du_devis
+
+    if visite.statut not in (visite.Statut.TERMINEE, visite.Statut.VALIDEE):
+        return None
+    devis = dernier_devis_relancable_du_lead(visite.lead, brouillon_compris=True)
+    if devis is None:
+        return None
+    deja_final = (devis.etude_params or {}).get('devis_final') is True
+    if not lit_le_panneau_devis(user):
+        return {'devis_id': None, 'reference': None, 'deja_final': deja_final,
+                'peut_cocher': False}
+    return {'devis_id': devis.id, 'reference': devis.reference, 'deja_final': deja_final,
+            'peut_cocher': user is None or ecrit_l_etude_du_devis(user, devis.id)}
+
+
 def _completude_chiffree(manquants, total):
     """AVIS2 — ``pourcent`` / ``faits`` / ``total`` d'après la règle des
     manquants (``_visite_exigences``) ; sans exigence : 100 %."""
@@ -654,6 +682,9 @@ def contexte_visite_terrain(visite, user=None):
         'liens': _visite_liens(visite, devis),
         # AVIS29 (D-VIS-4) — la signature facultative du client, ou ``None``.
         'signature': signature_de_visite(visite),
+        # CADV123 — « Devis final » proposé à la clôture ; R2-02/R2-03 : qui
+        # peut le cocher (``peut_cocher``), jamais le devis nommé sans droit.
+        'devis_final_propose': _devis_final_propose(visite, user),
     }
     if _gabarit(visite) == 'ci':
         # CIQ601 — les mesures « non relevées » et leur motif (contrat
@@ -1250,6 +1281,17 @@ def visites_export_dsr(company, lead_ids):
              'date_prevue': v.date_prevue.isoformat() if v.date_prevue else None,
              'retour_terrain': v.retour_terrain or ''} for v in VisiteTerrain.objects.filter(
                 company=company, lead_id__in=list(lead_ids)).order_by('pk')]
+
+
+def visite_annulee_creee_depuis(lead, depuis):
+    """F4 (revue r4) — une visite de ce lead, planifiée (créée) depuis
+    ``depuis`` puis ANNULÉE, existe-t-elle ? Lecture cross-app pour ``apps.crm``
+    (frontière M3), bornée par la société du lead. UN EXISTS."""
+    from .models import VisiteTerrain
+
+    return lead is not None and VisiteTerrain.objects.filter(
+        lead=lead, company_id=lead.company_id, created_at__gte=depuis,
+        statut=VisiteTerrain.Statut.ANNULEE).exists()
 
 
 def visites_pour_lead(lead):

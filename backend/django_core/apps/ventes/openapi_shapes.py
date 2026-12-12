@@ -584,6 +584,16 @@ DeclinResponse = _ser('PublicDeclinResponse', {
     'already_sent': s.BooleanField(),
 })
 
+# CADV131 — demande de visite (créneaux souhaités, contrat proposal_visite.json).
+VisiteRequest = _ser('PublicDemandeVisiteRequest', {
+    'creneaux': s.ListField(child=s.DictField()),
+    'texte': s.CharField(required=False, allow_blank=True),
+})
+VisiteResponse = _ser('PublicDemandeVisiteResponse', {
+    'detail': s.CharField(), 'already_sent': s.BooleanField()})
+VisiteRefusChamp = _ser('PublicDemandeVisiteRefus', {
+    'detail': s.CharField(), 'champ': s.CharField()})
+
 OtpEnvoye = _ser('PublicOtpEnvoye', {'detail': s.CharField()})
 OtpAucunCanal = _ser('PublicOtpAucunCanal', {
     'detail': s.CharField(),

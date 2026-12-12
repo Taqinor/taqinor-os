@@ -7,6 +7,7 @@ import { initState } from './draftCore'
 import ContextRail from './ContextRail'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
+import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
 import recordsApi from '../../../api/recordsApi'
 
 expect.extend(axeMatchers)
@@ -50,6 +51,9 @@ vi.mock('../../../api/crmApi', () => ({
     getLeadSalleVenteAnalytics: vi.fn(() => Promise.resolve({ data: null })),
   },
 }))
+
+// T2-02 — l'onglet Visite peut s'ouvrir par lien : son contenu n'est pas l'objet ici.
+vi.mock('./VisiteTab', () => ({ default: () => <div data-testid="visite-tab" /> }))
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 beforeEach(() => { try { sessionStorage.clear() } catch { /* noop */ } })
@@ -112,6 +116,47 @@ describe('LW19 — ContextRail : onglets + badges', () => {
     screen.getByRole('tab', { name: 'Historique' }).focus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: /devis/i })).toHaveFocus()
+  })
+
+  it('T2-02 — un lien de notification `?onglet=visite` ouvre l’onglet Visite', () => {
+    window.history.pushState({}, '', '/crm/leads?lead=7&onglet=visite')
+    try {
+      renderWithStore(<ContextRail {...baseProps()} />)
+      expect(screen.getByRole('tab', { name: 'Visite' })).toHaveAttribute('data-state', 'active')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('F2 — sous le routeur, `?onglet=` est retiré PAR le routeur et fermer la fiche ne le remet pas', async () => {
+    const user = userEvent.setup()
+    // Hôte minimal : même geste que LeadsPage.closeForm (retire `lead` via setSearchParams).
+    function Hote() {
+      const [params, setParams] = useSearchParams()
+      const location = useLocation()
+      return (
+        <>
+          <output data-testid="adresse">{location.search}</output>
+          {params.has('lead') && <ContextRail {...baseProps()} />}
+          <button type="button" onClick={() => setParams((prev) => {
+            const next = new URLSearchParams(prev)
+            next.delete('lead')
+            return next
+          }, { replace: true })}>Fermer</button>
+        </>
+      )
+    }
+    window.history.pushState({}, '', '/crm/leads?lead=7&onglet=visite')
+    try {
+      renderWithStore(<BrowserRouter><Hote /></BrowserRouter>)
+      expect(screen.getByRole('tab', { name: 'Visite' })).toHaveAttribute('data-state', 'active')
+      await waitFor(() => expect(screen.getByTestId('adresse').textContent).toBe('?lead=7'))
+      await user.click(screen.getByRole('button', { name: 'Fermer' }))
+      expect(screen.getByTestId('adresse').textContent).toBe('')
+      expect(window.location.search).toBe('')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 
   it('un remontage relit l\'onglet mémorisé en session', () => {

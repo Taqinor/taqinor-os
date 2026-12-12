@@ -13,9 +13,7 @@ export const prerender = false;
 import type { APIRoute } from 'astro';
 import { corpsDeclin, declinerEndpoint } from '../../lib/propositionSignaux';
 import { crossSiteRejection, isSameOriginRequest } from '../../lib/lead';
-import { clientIpFromRequest } from '../../lib/rateLimit';
-import { corpsAvecToken, jsonResponse as json, relayJson, resolveApiBase } from './_proxy';
-import { entetesIpVisiteur, entetesJsonPreuve } from './_apiBase';
+import { corpsAvecToken, jsonResponse as json, relaisSignalClient, resolveApiBase } from './_proxy';
 
 export const POST: APIRoute = async ({ request }) => {
   if (!isSameOriginRequest(request)) return crossSiteRejection();
@@ -27,25 +25,5 @@ export const POST: APIRoute = async ({ request }) => {
   const corps = corpsDeclin(body.motif, body.texte);
   if (!corps) return json({ ok: false, status: 400, detail: 'Choisissez un motif.' }, 400);
 
-  const clientIp = clientIpFromRequest(request);
-  const ip = clientIp && clientIp !== 'unknown' ? clientIp : '';
-  const relais = await relayJson(declinerEndpoint(resolveApiBase(), token), {
-    method: 'POST',
-    headers: { ...entetesJsonPreuve(request), ...entetesIpVisiteur(ip) }, // ASEC53 — preuve de CE navigateur.
-    body: JSON.stringify(corps),
-  });
-  if (!relais) {
-    return json({ ok: false, status: 502, detail: 'Service momentanément indisponible. Veuillez réessayer.' }, 502);
-  }
-  const status = relais.status >= 200 && relais.status < 600 ? relais.status : 502;
-  const payload = (relais.payload ?? {}) as { detail?: unknown; already_sent?: unknown };
-  return json(
-    {
-      ok: status >= 200 && status < 300,
-      status,
-      detail: typeof payload.detail === 'string' ? payload.detail : '',
-      ...(payload.already_sent === true ? { already_sent: true } : {}),
-    },
-    status,
-  );
+  return relaisSignalClient(request, declinerEndpoint(resolveApiBase(), token), corps);
 };

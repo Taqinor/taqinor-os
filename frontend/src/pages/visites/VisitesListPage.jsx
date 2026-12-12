@@ -33,6 +33,7 @@ import { formatDate } from '../../lib/format'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { STATUT_VISITE_LABEL } from './visiteHelpers'
 import { StatutVisite, CompletudeVisite } from './StatutVisite'
+import VisiteFaiteBouton from '../../features/visites/VisiteFaiteBouton'
 
 function MessageErreur({ children }) {
   return (
@@ -434,12 +435,16 @@ export default function VisitesListPage() {
     || `${v.lead_nom ?? ''} ${v.ville ?? ''}`.toLowerCase().includes(q))
   const actives = affichees.filter((v) => v.statut !== 'annulee')
   const annulees = affichees.filter((v) => v.statut === 'annulee')
+  const apresConstat = (agregat) => setVisites((liste) => liste.map((v) => (
+    v.id === agregat.id ? { ...v, statut: agregat.statut } : v)))
   const carteVisite = (v) => (
-    <li key={v.id}>
+    // R2-10 — la visite et son « Visite faite » forment UNE carte (bordure
+    // commune) ; le bouton reste hors de la zone cliquable (role=button).
+    <li key={v.id} className="rounded-xl border border-border bg-card shadow-card">
       <Card
         role="button"
         tabIndex={0}
-        className="flex min-h-14 cursor-pointer items-center justify-between gap-3 p-3 text-foreground"
+        className="flex min-h-14 cursor-pointer items-center justify-between gap-3 border-0 p-3 text-foreground shadow-none"
         onClick={() => navigate(`/visites/${v.id}`)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/visites/${v.id}`) } }}
       >
@@ -466,6 +471,11 @@ export default function VisitesListPage() {
           <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
         </span>
       </Card>
+      {/* CADV134 — visite passée non notée : « Visite faite » sans relevé, puis « Devis final » ;
+          R2-09 : la pastille prend le statut renvoyé, sans recharger. */}
+      <div className="px-3 pb-3 empty:hidden">
+        <VisiteFaiteBouton visite={v} onFait={apresConstat} />
+      </div>
     </li>
   )
 

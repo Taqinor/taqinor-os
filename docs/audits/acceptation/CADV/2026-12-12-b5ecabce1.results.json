@@ -1,0 +1,173 @@
+{
+  "sha": "b5ecabce125b04b32bc120cfd29188ae5af05136",
+  "date": "2026-12-12",
+  "groupe": "CADV",
+  "verdict": "PASS",
+  "couvre": [
+    "CADV124",
+    "CADV127",
+    "CADV128",
+    "CADV129",
+    "CADV130",
+    "CADV131",
+    "CADV132",
+    "CADV133",
+    "CADV134",
+    "CADV135",
+    "CADV136",
+    "CADV137",
+    "CADV139",
+    "CADV140",
+    "CADV141"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "K5.parcours_visite_dabord",
+      "taches": [
+        "CADV128",
+        "CADV129",
+        "CADV130",
+        "CADV131",
+        "CADV132",
+        "CADV133",
+        "CADV136"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-K5.parcours_visite_dabord.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CADV127.formes_servies_du_contrat",
+      "taches": [
+        "CADV127"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV127.formes_servies_du_contrat.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CADV134+124.visite_faite_390_puis_devis_final",
+      "taches": [
+        "CADV134",
+        "CADV124"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV134+124.visite_faite_390_puis_devis_final.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CADV141.panneau_appel_premiere_ligne",
+      "taches": [
+        "CADV141"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV141.panneau_appel_premiere_ligne.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CADV135+137.entrees_page_client_390",
+      "taches": [
+        "CADV135",
+        "CADV137"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV135+137.entrees_page_client_390.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CADV139+140.textes_apres_devis_servis",
+      "taches": [
+        "CADV139",
+        "CADV140"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-12/ACCEPTATION-CADV-CADV139+140.textes_apres_devis_servis.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    }
+  ]
+}

@@ -18,7 +18,9 @@ from apps.ventes.models import Devis, ShareLink
 from apps.ventes.public.payload_variantes import _gammes_public
 from apps.ventes.services import gamme_soeur
 from apps.ventes.public.signature_views import empreinte_contenu
-from apps.ventes.tests._gammes_offre_common import GammeBase, url_accept
+from apps.ventes.tests._gammes_offre_common import (
+    GammeBase, cocher_devis_final, url_accept,
+)
 
 
 class TestAcceptationChoix(GammeBase):
@@ -39,6 +41,7 @@ class TestAcceptationChoix(GammeBase):
         # ADEV11 : l'acceptation par jeton client exige un devis envoyé.
         Devis.objects.filter(pk__in=[source.pk, soeur.pk]).update(
             statut=Devis.Statut.ENVOYE)
+        cocher_devis_final(soeur)  # CADV132
         lien_soeur = ShareLink.for_devis(soeur)
         APIClient().post(url_accept(lien_soeur.token), {
             'nom': 'Salma Alaoui', 'consent_esign': True,

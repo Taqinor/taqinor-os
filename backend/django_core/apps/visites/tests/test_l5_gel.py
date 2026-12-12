@@ -240,7 +240,9 @@ CLES_CONTEXTE = [
     # K10 (correction nommée, 05/12/2026) — AVIS2 ajoute le créneau et les liens.
     'heure_debut', 'duree_minutes', 'fin_prevue', 'liens',
     # K10 (correction nommée, 05/12/2026) — AVIS29 ajoute la signature du client.
-    'signature']
+    'signature',
+    # K10 (correction nommée, 12/12/2026) — CADV123 ajoute le devis final proposé.
+    'devis_final_propose']
 #: Ajoutées pour le gabarit ``ci`` (même fonction, bloc ``if gabarit == 'ci'``).
 CLES_CONTEXTE_CI = ['_non_releves', 'releve_ci', 'declare']
 

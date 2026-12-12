@@ -66,9 +66,29 @@ class TestPortailDevisMisAJour(TestCase):
     def test_acceptable_servi_par_le_serveur(self):
         # ERR-PORTAIL-ACCEPTER-DEVIS-REFUSE — « Accepter » ne se propose que
         # pour un devis que accept_devis accepterait (une seule source).
+        # CADV132/S3 — « Devis final » coché : la signature est ouverte.
         attendu = {'envoye': True, 'accepte': False, 'refuse': False,
                    'expire': False}
-        ids = {s: self._devis('DEV-ERRP-%s' % s, s).id for s in attendu}
+        ids = {s: self._devis('DEV-ERRP-%s' % s, s, {'devis_final': True}).id
+               for s in attendu}
         lignes = self._lignes()
         for statut, ok in attendu.items():
             self.assertIs(lignes[ids[statut]]['acceptable'], ok, statut)
+
+    def test_envoye_non_final_pas_acceptable_au_portail(self):
+        # S3 (revue r3) — même règle que la garde (signature_ouverte) : un
+        # devis envoyé pas encore final ne propose pas « Accepter ».
+        from apps.ventes.public.payload_visite import signature_ouverte
+        d = self._devis('DEV-ERRP-NONFINAL', 'envoye')
+        self.assertIs(self._lignes()[d.id]['acceptable'], signature_ouverte(d))
+        self.assertIs(self._lignes()[d.id]['acceptable'], False)
+        # T2-05 — le portail dit POURQUOI (même règle, aucune copie).
+        self.assertEqual(self._lignes()[d.id]['motif_non_acceptable'],
+                         'visite_avant_signature')
+
+    def test_motif_null_quand_acceptable_ou_hors_visite(self):
+        final = self._devis('DEV-T205-FINAL', 'envoye', {'devis_final': True})
+        refuse = self._devis('DEV-T205-REFUSE', 'refuse')
+        lignes = self._lignes()
+        self.assertIsNone(lignes[final.id]['motif_non_acceptable'])
+        self.assertIsNone(lignes[refuse.id]['motif_non_acceptable'])

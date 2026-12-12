@@ -87,7 +87,8 @@ class _BaseDeuxOptions(TestCase):
             company=self.company, reference='DEV-QJR135-%s' % self.slug[-3:],
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'), mode_installation='residentiel',
-            etude_params={'scenario': 'Les deux (Sans + Avec)'})
+            etude_params={'scenario': 'Les deux (Sans + Avec)',
+                          'devis_final': True})  # CADV132
         # Champs PV DIVERGENTS (L-2OPT) : l'option « sans » vend 8 panneaux,
         # l'option « avec » en vend 14 — les deux totaux s'écartent nettement.
         for nom, qte, pu, variante in (

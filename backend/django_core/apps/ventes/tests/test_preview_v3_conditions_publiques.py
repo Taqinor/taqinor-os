@@ -197,6 +197,7 @@ class PreviewV3ConditionsPubliquesTests(TestCase):
     def test_acompte_est_le_meme_chiffre_avant_et_apres_signature(self):
         """La page et l'écran de succès lisent LE MÊME helper — donc jamais
         deux acomptes pour un seul devis."""
+        Devis.objects.filter(pk=self.devis.pk).update(etude_params={'devis_final': True})  # CADV132
         payload = self._payload()
         avant = payload['acompte']
         # ADEV51 — le corps renvoie l'empreinte SERVIE à la lecture.

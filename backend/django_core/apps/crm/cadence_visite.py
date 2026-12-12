@@ -793,7 +793,7 @@ def _requalifier_debrief(etape, cle, config=None):
 
 
 def appliquer_retour_visite(lead, user, retour, auteur='',
-                            qualification=None, reprise=False):
+                            qualification=None, reprise=False, constat=''):
     """Le technicien est reparti : son retour redescend, et on rappelle.
 
     1. UNE note de chatter portant, dans cet ordre, la QUALIFICATION du client
@@ -829,14 +829,29 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
     ACVI61 — ``reprise`` (terminer après un renvoi) : le retour a déjà produit
     sa suite ; UNE note système, aucune touche ni notification.
 
+    R2-14 — ``constat`` : la phrase de « Visite faite » sans relevé (faite
+    aujourd'hui / notée faite après coup), composée par l'abonné ; elle
+    ouvre la note : une seule note au journal pour ce geste. F3 (revue r4) —
+    une visite qui porte déjà un retour (texte libre, commentaire de photo ou
+    qualification) le garde : la phrase du constat est suivie du retour composé.
+
     ``STAGES.py`` n'est pas touché. Renvoie l'étape de débrief, ou ``None``."""
-    corps = _composer_note_retour_visite(retour, auteur=auteur,
-                                         qualification=qualification)
+    corps = _composer_note_retour_visite(
+        retour, auteur=auteur, qualification=qualification)
+    if constat:
+        porte_un_retour = bool(
+            ((retour or {}).get('notes') or '').strip()
+            or _lignes_qualification(qualification)
+            or any(((p or {}).get('commentaire') or '').strip()
+                   for p in (retour or {}).get('commentaires_photos') or []))
+        corps = f'{constat}\n{corps}' if porte_un_retour else constat
     if reprise:
         activity.journal_systeme(
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
-            body=f'Visite technique terminée de nouveau après renvoi.\n{corps}')
+            body=((corps if constat else 'Visite technique notée faite après coup, sans relevé.')
+                  if reprise == 'constat' else
+                  f'Visite technique terminée de nouveau après renvoi.\n{corps}'))
         return None
     # Relevé du 25/09/2026 — la visite a EU LIEU : une « Confirmer la visite
     # (veille) » encore ouverte (retour saisi avant que la confirmation soit

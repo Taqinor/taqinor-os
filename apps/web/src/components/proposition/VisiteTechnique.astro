@@ -1,0 +1,163 @@
+---
+/**
+ * CADV136 — bloc « Visite technique gratuite » (fondateur, 12/12/2026 : « visite d'abord, signature
+ * après »). Rendu par la page À LA PLACE de `#sign-form` tant que le serveur sert
+ * `visite_client.signature_ouverte = false` (une clé absente garde la signature : rien n'est rendu
+ * ici). Quatre états servis par l'ERP : a_demander (créneaux + demande), demandee, planifiee, faite.
+ * Le client DEMANDE (1 à 3 créneaux souhaités) ; son conseiller confirme la date. Pensé pour 390 px :
+ * pastilles de 44 px, une colonne, aucun défilement horizontal. Le script vit dans
+ * `lib/proposition/visite.ts::installerVisite`, appelé par le script de la page (garde : la route
+ * reste à trois blocs <script>).
+ */
+import {
+  TXT_VISITE as T,
+  joursAProposer,
+  jourCasablanca,
+  libelleJour,
+  MOMENTS_VISITE,
+  partagerJours,
+  phrasePlanifiee,
+  type VisiteClient,
+} from '../../lib/proposition/visite';
+
+interface Props {
+  visite: VisiteClient;
+  waLink: string;
+  apercuInterne?: boolean;
+  /** Jour de référence `AAAA-MM-JJ` (tests) ; par défaut aujourd'hui à Casablanca. */
+  aujourdhui?: string;
+}
+
+const { visite, waLink, apercuInterne = false, aujourdhui = jourCasablanca() } = Astro.props;
+// S2 — les jours servis par l'ERP (calendrier de la société) ; repli lundi → vendredi sans eux.
+const jours = visite.etat === 'a_demander' ? joursAProposer(visite, aujourdhui) : [];
+// R1-07 — l'icône WhatsApp de la page (même tracé que « Discuter sur WhatsApp » du pli).
+const WA_PATH = 'M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.1h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.11.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.37c0-4.54 3.7-8.23 8.24-8.23 2.2 0 4.27.86 5.83 2.42a8.18 8.18 0 0 1 2.41 5.82c0 4.54-3.7 8.23-8.23 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43l-.48-.01c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.57.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z';
+// R1-06 — cinq jours d'emblée, le reste derrière « Voir plus de dates ».
+const { visibles, autres } = partagerJours(jours);
+const prevue = phrasePlanifiee(visite);
+// R1-01 — la pastille n'utilise PAS `.btn-pill` (hors couche, son :hover plein écrasait l'état
+// coché, et restait collé au doigt sur mobile) : `.creneau` ci-dessous, l'état coché d'abord.
+const pastille = 'creneau flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-semibold';
+---
+
+<div data-visite-technique={visite.etat} class="result-fade">
+  <p class="fig text-xl text-brass-300" data-i18n data-fr={T.titre.fr} data-en={T.titre.en} data-ar={T.titre.ar}>{T.titre.fr}</p>
+  <p class="v2-body mt-1 text-lune-soft" data-i18n data-fr={T.apres.fr} data-en={T.apres.en} data-ar={T.apres.ar}>{T.apres.fr}</p>
+
+  {visite.etat === 'a_demander' && (
+    <form id="visite-form" class="mt-5" novalidate>
+      <p class="v2-body text-lune" data-i18n data-fr={T.intro.fr} data-en={T.intro.en} data-ar={T.intro.ar}>{T.intro.fr}</p>
+      <fieldset class="mt-5">
+        <legend class="text-sm text-lune-soft" data-i18n data-fr={T.dispos.fr} data-en={T.dispos.en} data-ar={T.dispos.ar}>{T.dispos.fr}</legend>
+        {/* R1-03 — la limite s'annonce ICI, près des pastilles. T2-02 : sa ligne est RÉSERVÉE
+             (min-h) pour que son apparition ne descende jamais la grille sous le doigt. */}
+        <p id="visite-limite" class="mt-2 min-h-5 text-sm text-alert-300" role="status" aria-live="polite"></p>
+        {/* T2-01 — UNE seule grille : les jours repliés sont des cellules `hidden` (data-suite) de
+             la même grille, donc alignées sur les cinq premiers jours. */}
+        <div id="visite-jours" class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2">
+          {[...visibles, ...autres].map((jour, rang) => {
+            const suite = rang >= visibles.length;
+            return (
+              <>
+                <span class="text-sm text-lune" data-suite={suite ? '' : undefined} hidden={suite} data-i18n data-fr={libelleJour(jour, 'fr')} data-en={libelleJour(jour, 'en')} data-ar={libelleJour(jour, 'ar')}>{libelleJour(jour, 'fr')}</span>
+                {MOMENTS_VISITE.map((moment) => (
+                  <label class={pastille} data-suite={suite ? '' : undefined} hidden={suite}>
+                    <input type="checkbox" name="creneau" value={`${jour}|${moment}`} disabled={apercuInterne} class="sr-only" />
+                    <span data-i18n data-fr={T[moment].fr} data-en={T[moment].en} data-ar={T[moment].ar}>{T[moment].fr}</span>
+                  </label>
+                ))}
+              </>
+            );
+          })}
+        </div>
+        {autres.length > 0 && (
+          <button id="visite-plus" type="button" aria-expanded="false" aria-controls="visite-jours"
+            class="mt-3 min-h-11 text-sm text-brass-300 underline underline-offset-4"
+            data-i18n data-fr={T.plusDeDates.fr} data-en={T.plusDeDates.en} data-ar={T.plusDeDates.ar}>{T.plusDeDates.fr}</button>
+        )}
+      </fieldset>
+      {/* R1-06 — le mot facultatif replié : le bouton d'envoi reste près des pastilles. */}
+      <details class="mt-4">
+        <summary class="min-h-11 cursor-pointer py-2 text-sm text-lune-soft" data-i18n data-fr={T.ajouterMot.fr} data-en={T.ajouterMot.en} data-ar={T.ajouterMot.ar}>{T.ajouterMot.fr}</summary>
+        <label for="visite-texte" class="mt-2 block text-sm text-lune-soft" data-i18n data-fr={T.mot.fr} data-en={T.mot.en} data-ar={T.mot.ar}>{T.mot.fr}</label>
+        <textarea id="visite-texte" name="texte" rows="2" maxlength="500" disabled={apercuInterne}
+          class="mt-2 w-full rounded-xl border border-white/15 bg-nuit-800/60 p-3 text-base text-lune placeholder:text-lune-faint"
+          data-i18n-placeholder data-placeholder-fr={T.exemple.fr} data-placeholder-en={T.exemple.en} data-placeholder-ar={T.exemple.ar}
+          placeholder={T.exemple.fr}></textarea>
+      </details>
+      <p id="visite-erreur" class="mt-3 text-sm text-alert-300" role="alert" hidden></p>
+      <button id="visite-envoyer" type="submit" disabled={apercuInterne}
+        class="btn-pill glow-hero mt-4 min-h-12 w-full scroll-mb-28 justify-center px-6 py-3 text-base font-bold sm:w-auto"
+        style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)">
+        <span id="visite-envoyer-libelle" data-i18n data-fr={T.bouton.fr} data-en={T.bouton.en} data-ar={T.bouton.ar}>{T.bouton.fr}</span>
+      </button>
+    </form>
+  )}
+
+  {(visite.etat === 'a_demander' || visite.etat === 'demandee') && (
+    <p id="visite-demandee" tabindex="-1" class="v2-body mt-5 text-brass-300 outline-none" role="status" aria-live="polite" hidden={visite.etat === 'a_demander'}
+      data-i18n data-fr={T.demandee.fr} data-en={T.demandee.en} data-ar={T.demandee.ar}>{T.demandee.fr}</p>
+  )}
+  {visite.etat === 'planifiee' && (
+    <p id="visite-planifiee" class="v2-body mt-5 text-brass-300" data-i18n data-fr={prevue.fr} data-en={prevue.en} data-ar={prevue.ar}>{prevue.fr}</p>
+  )}
+  {visite.etat === 'faite' && (
+    <p id="visite-faite" class="v2-body mt-5 text-brass-300" data-i18n data-fr={T.faite.fr} data-en={T.faite.en} data-ar={T.faite.ar}>{T.faite.fr}</p>
+  )}
+
+  {/* R1-07 — une seule action pleine (la demande) : WhatsApp en contour, avec son icône, comme
+       le « Discuter sur WhatsApp » du pli. */}
+  <a href={apercuInterne ? undefined : waLink} aria-disabled={apercuInterne || undefined} target="_blank" rel="noopener noreferrer"
+    data-contact-channel="whatsapp"
+    class={`btn-pill mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 border-white/25 text-lune sm:w-auto${apercuInterne ? ' pointer-events-none opacity-50' : ''}`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={WA_PATH}/>
+    </svg>
+    <span data-i18n data-fr="Discuter sur WhatsApp" data-en="Chat on WhatsApp" data-ar="الدردشة على واتساب">Discuter sur WhatsApp</span>
+  </a>
+</div>
+
+<style>
+  /* R1-01 — l'état COCHÉ porte son propre style (fond doré plein, coche visible), jamais le
+     survol ; le survol n'existe que là où un pointeur survole vraiment (pas de survol collé au
+     doigt sur mobile). Jetons de la page seulement. */
+  .creneau {
+    border: 1.5px solid var(--color-brass-400);
+    color: var(--color-brass-300);
+    background: transparent;
+  }
+  .creneau:has(:checked) {
+    background: var(--color-brass-400);
+    color: var(--color-nuit);
+  }
+  /* T2-01 — la place de la coche est RÉSERVÉE dans toute pastille (invisible tant que non cochée) :
+     cocher ne change jamais la largeur de la colonne. */
+  .creneau::before {
+    content: '✓';
+    display: inline-block;
+    width: 1em;
+    margin-inline-end: 0.2em;
+    visibility: hidden;
+  }
+  .creneau:has(:checked)::before {
+    visibility: visible;
+  }
+  [data-suite][hidden] {
+    display: none !important;
+  }
+  .creneau:has(:focus-visible) {
+    outline: 2px solid var(--color-brass-300);
+    outline-offset: 2px;
+  }
+  .creneau:has(:disabled) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  @media (hover: hover) {
+    .creneau:not(:has(:checked)):hover {
+      border-color: var(--color-brass-300);
+      color: var(--color-lune);
+    }
+  }
+</style>

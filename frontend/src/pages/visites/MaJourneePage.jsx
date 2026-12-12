@@ -38,6 +38,7 @@ import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
+import VisiteFaiteBouton from '../../features/visites/VisiteFaiteBouton'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { telHref } from '../../lib/contactLinks'
 import {
@@ -197,6 +198,8 @@ export default function MaJourneePage() {
   const [creneaux, setCreneaux] = useState([])
   const [depuisCopie, setDepuisCopie] = useState(false)
   const [contact, setContact] = useState({ id: null, panel: null })
+  // R2-09 — agrégats renvoyés par « Visite faite », par visite.
+  const [constats, setConstats] = useState({})
 
   const load = useCallback(() => {
     setLoading(true)
@@ -441,6 +444,13 @@ export default function MaJourneePage() {
               </Button>
             )}
           </div>
+          {/* CADV134 — « Visite faite » sans relevé (aujourd'hui ou avant), puis « Devis final » ;
+              R2-09 : la carte prend le statut renvoyé (plus de « Prévue » ni « En route ») ;
+              l'agrégat est gardé ici car la carte passe dans « Faites » (remontée). */}
+          <VisiteFaiteBouton
+            visite={v} resultat={constats[v.id]}
+            onFait={(agregat) => { setConstats((c) => ({ ...c, [v.id]: agregat })); appliquer(v.id, agregat) }}
+          />
           {/* T11 (K8) — Appeler / WhatsApp / Itinéraire : une rangée à parts égales. */}
           {(tel || wa || geo) && <div className="grid auto-cols-fr grid-flow-col gap-2">
             {tel && (
@@ -537,7 +547,9 @@ export default function MaJourneePage() {
                       : (epinglee.date_prevue && epinglee.date_prevue < baseSemaine)
                         ? 'Visite en retard' : 'Prochaine visite'}
                   </h2>
-                  {carteVisite(epinglee, { epinglee: true })}
+                  {/* T2-01 — la carte épinglée change de visite quand la précédente est faite :
+                      clé = id de la visite, sinon l'état de la précédente reste sous le nom suivant. */}
+                  <div key={epinglee.id}>{carteVisite(epinglee, { epinglee: true })}</div>
                 </section>
               )}
               {suivantes.length > 0 && (

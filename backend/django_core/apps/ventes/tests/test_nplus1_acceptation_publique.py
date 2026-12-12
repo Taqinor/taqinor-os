@@ -78,7 +78,7 @@ class AcceptationNPlus1Tests(TestCase):
             company=self.company, reference=f'DEV-{MONTH}-{suffixe}',
             client=self.client_obj, statut=statut,
             taux_tva=Decimal('20'), remise_globale=Decimal('10'),
-            created_by=self.seller)
+            created_by=self.seller, etude_params={'devis_final': True})  # CADV132 — devis final
         for i, (nom, qte) in enumerate((
                 ('Panneau Canadien Solar 710W', '10'),
                 ('Onduleur réseau Huawei 10kW Triphasé', '1'),

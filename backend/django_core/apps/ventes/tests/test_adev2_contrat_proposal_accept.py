@@ -12,7 +12,7 @@ Run :
 import json
 from pathlib import Path
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 ECHANTILLONS = Path(__file__).resolve().parent.parent / 'contract_samples'
 DEPOT = Path(__file__).resolve().parents[5]
@@ -22,6 +22,7 @@ CODES_409 = [
     'version_remplacee', 'inactive', 'expiree', 'brouillon',
     'empreinte_perimee', 'validation_requise', 'statut',
     'vente_active_existante', 'ice_divergent',
+    'visite_avant_signature',  # CADV132
 ]
 CLES_ADDITIVES = {
     'economies_cumul_25_ans', 'empreinte_contenu', 'offre_expiree',
@@ -153,3 +154,82 @@ class ContratProposalAcceptTests(SimpleTestCase):
         for nom in ('proposal_accept.json', 'proposal_data.json'):
             with self.subTest(nom=nom):
                 self.assertEqual(_lire(WEB / nom), _lire(ECHANTILLONS / nom))
+
+
+class RefusVisiteAvantSignatureTests(TestCase):
+    """CADV132 (fondateur 12/12/2026) — avant le devis final, les trois portes
+    de signature de la page publique rendent le 409 ``visite_avant_signature``
+    du contrat, sans aucun effet ; après « Devis final », l'agricole et
+    l'acceptation par l'équipe : inchangés."""
+
+    def setUp(self):
+        import uuid
+        from decimal import Decimal
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, ShareLink
+        from authentication.models import Company
+        cache.clear()
+        self.company = Company.objects.create(nom='cadv132', slug='cadv132')
+        client = Client.objects.create(company=self.company, nom='Client', prenom='CADV132')
+        self.devis = Devis.objects.create(
+            company=self.company, reference='DEV-CADV132-1', client=client,
+            statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+        self.link = ShareLink.objects.create(
+            company=self.company, devis=self.devis, token=str(uuid.uuid4()))
+        self.api = APIClient()
+        self.refus = _lire(ECHANTILLONS / 'proposal_accept.json')[
+            'ajout_cadv127_refus_visite']['reponse_409']
+
+    def _post(self, suffixe, corps=None):
+        return self.api.post(f'/api/django/public/proposal/{self.link.token}/{suffixe}/',
+                             corps or {}, format='json')
+
+    def _corps_signature(self):
+        from apps.ventes.public.signature_views import empreinte_contenu
+        return {'nom': 'M. Client', 'consent_esign': True,
+                'empreinte_contenu': empreinte_contenu(self.devis)}
+
+    def _cocher_devis_final(self):
+        from apps.ventes.models import Devis
+        Devis.objects.filter(pk=self.devis.pk).update(etude_params={'devis_final': True})
+        self.devis.refresh_from_db()
+
+    def test_trois_portes_409_contrat_sans_effet(self):
+        from django.core.cache import cache
+        from apps.ventes.domain.cycle_vie import _otp_cache_key
+        from apps.ventes.models import Devis, DevisSignature
+        for porte, corps in (('accept', self._corps_signature()), ('otp', {}), ('virement', {})):
+            with self.subTest(porte=porte):
+                resp = self._post(porte, corps)
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertEqual(resp.data, self.refus)
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, Devis.Statut.ENVOYE)
+        self.assertEqual(self.devis.accepte_par_nom or '', '')
+        self.assertFalse(DevisSignature.objects.filter(devis=self.devis).exists())
+        self.assertIsNone(cache.get(_otp_cache_key(self.link.token)))
+        self.assertIn('visite_avant_signature', _lire(ECHANTILLONS / 'proposal_accept.json')['codes_409'])
+
+    def test_devis_final_coche_signe_comme_avant(self):
+        from apps.ventes.models import Devis
+        self._cocher_devis_final()
+        resp = self._post('accept', self._corps_signature())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
+
+    def test_agricole_garde_la_signature(self):
+        from apps.ventes.models import Devis
+        Devis.objects.filter(pk=self.devis.pk).update(mode_installation='agricole')
+        self.devis.refresh_from_db()
+        resp = self._post('otp')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertNotEqual(resp.data.get('code'), 'visite_avant_signature')
+
+    def test_acceptation_par_l_equipe_inchangee(self):
+        from apps.ventes.models import Devis
+        from apps.ventes.services import accept_devis
+        accepte = accept_devis(devis=self.devis, user=None, nom='M. Client', ip='81.0.0.1')
+        self.assertEqual(accepte.statut, Devis.Statut.ACCEPTE)
