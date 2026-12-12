@@ -23,6 +23,7 @@ import OnduleurEcretage from '../../components/proposition/OnduleurEcretage.astr
 import ComparaisonPose from '../../components/proposition/ComparaisonPose.astro';
 import { avenantASigner } from '../../lib/avenant';
 import BandeauAvenant from '../../components/proposition/BandeauAvenant.astro';
+import VisiteTechnique from '../../components/proposition/VisiteTechnique.astro';
 // LOT 6 (SCHEL-W2) — schéma électrique du devis (remplace le schéma unifilaire quand le backend le sert).
 import SchemaElectrique from '../../components/proposition/SchemaElectrique.astro';
 import { choisirSld } from '../../lib/schemaElectrique';
@@ -303,6 +304,7 @@ import {
 import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise, type Libelles } from '../../lib/proposition/retour';
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
+import { lireVisiteClient } from '../../lib/proposition/visite';
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -563,6 +565,8 @@ const resyncDate = ok ? resyncApresEnvoi(data!) : null;
 // inventée) : pilote la suppression du formulaire de signature + du CTA collant
 // pour toute offre qui n'est plus signable.
 const offerState = ok ? resolveOfferState(data!) : 'live';
+// CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
+const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
@@ -6418,8 +6422,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             </div>
           )}
 
-          {/* Formulaire de signature — masqué si l'offre est morte (WJ82) ou
-               si le jeton est un aperçu interne (L-INTPREV / LANE T-WEB). */}
+          {/* Signature — masquée si l'offre est morte (WJ82) ou en aperçu interne (L-INTPREV) ; CADV136 : la visite d'abord. */}
+          {visiteFermee && visiteClient ? (<VisiteTechnique visite={visiteClient} waLink={waLinkDiscuss} apercuInterne={apercuInterne} />) : (
           <form id="sign-form" novalidate hidden={offerState !== 'live' || apercuInterne}>
             {/* ── WJ44 · Bandeau d'offre échue, directement au-dessus du formulaire
                  de signature — le client ne doit jamais découvrir l'expiration
@@ -6966,6 +6970,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               </p>
             )}
           </form>
+          )}
         </div>
 
         {/* ── PREVIEW-V3C (16/09/2026) · CE QUI A QUITTÉ L'ÉTAPE DE SIGNATURE
@@ -7586,6 +7591,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   import { installerGardePdfSigne } from '../../lib/propositionPdfSigne';
   // ADEV98 — balise de lecture humaine + « Décliner / demander un délai ».
   import { installerBaliseVu, installerDeclin } from '../../lib/propositionSignaux';
+  import { installerVisite } from '../../lib/proposition/visite'; // CADV136 — bloc « Visite technique gratuite ».
   // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme (voir lib/visite.ts) :
   // jointe au beacon d'engagement /api/proposition-track ci-dessous, jamais à
   // un aperçu interne (trackProposalEvent le refuse déjà, cf. cfg.apercuInterne).
@@ -8766,6 +8772,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     // un aperçu interne) et « Décliner / demander un délai ».
     installerBaliseVu(cfg.token, !!cfg.apercuInterne);
     installerDeclin(cfg.token, () => currentLang);
+    installerVisite(cfg.token, () => currentLang);
 
     let submitting = false;
     form?.addEventListener('submit', async (e) => {

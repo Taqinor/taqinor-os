@@ -99,6 +99,145 @@ export function corpsDemandeVisite(
   return t ? { creneaux: propres, texte: t } : { creneaux: propres };
 }
 
+// ── CADV136 — textes du bloc « Visite technique gratuite » (FR / EN / AR) ──────────────────
+type Lang = 'fr' | 'en' | 'ar';
+type T3 = Record<Lang, string>;
+
+export const TXT_VISITE = {
+  titre: { fr: 'Visite technique gratuite', en: 'Free technical visit', ar: 'زيارة تقنية مجانية' },
+  apres: {
+    fr: 'La signature se fera sur le devis final, après la visite.',
+    en: 'You will sign the final quote, after the visit.',
+    ar: 'يتم التوقيع على العرض النهائي، بعد الزيارة.',
+  },
+  intro: {
+    fr: 'Avant votre devis final, nous passons chez vous vérifier le toit et l’installation électrique. Choisissez jusqu’à trois moments qui vous arrangent : votre conseiller vous appelle pour fixer la date.',
+    en: 'Before your final quote, we come to your home to check the roof and the electrical installation. Pick up to three times that suit you: your advisor will call you to set the date.',
+    ar: 'قبل عرضكم النهائي، نزوركم للتحقق من السطح ومن التركيب الكهربائي. اختاروا حتى ثلاثة مواعيد تناسبكم، وسيتصل بكم مستشاركم لتحديد التاريخ.',
+  },
+  dispos: { fr: 'Vos disponibilités (trois au plus)', en: 'Your availability (three at most)', ar: 'أوقات توفركم (ثلاثة على الأكثر)' },
+  matin: { fr: 'Matin', en: 'Morning', ar: 'صباحاً' },
+  apres_midi: { fr: 'Après-midi', en: 'Afternoon', ar: 'بعد الظهر' },
+  mot: { fr: 'Un mot pour votre conseiller (facultatif)', en: 'A note for your advisor (optional)', ar: 'كلمة لمستشاركم (اختياري)' },
+  exemple: { fr: 'Ex. : je suis chez moi le matin.', en: 'E.g.: I am home in the morning.', ar: 'مثال: أكون في المنزل صباحاً.' },
+  bouton: { fr: 'Demander ma visite gratuite', en: 'Request my free visit', ar: 'طلب زيارتي المجانية' },
+  envoi: { fr: 'Envoi…', en: 'Sending…', ar: 'جارٍ الإرسال…' },
+  demandee: {
+    fr: 'Demande reçue — votre conseiller vous appelle pour fixer la date.',
+    en: 'Request received — your advisor will call you to set the date.',
+    ar: 'تم استلام طلبكم — سيتصل بكم مستشاركم لتحديد التاريخ.',
+  },
+  faite: {
+    fr: 'Visite faite — votre devis final est en préparation.',
+    en: 'Visit done — your final quote is being prepared.',
+    ar: 'تمت الزيارة — عرضكم النهائي قيد الإعداد.',
+  },
+  trop: { fr: 'Trois créneaux au plus.', en: 'Three times at most.', ar: 'ثلاثة مواعيد على الأكثر.' },
+  invalide: { fr: 'Choisissez entre un et trois créneaux.', en: 'Choose between one and three times.', ar: 'اختاروا ما بين موعد واحد وثلاثة مواعيد.' },
+  reessayer: {
+    fr: 'L’envoi n’a pas abouti. Réessayez dans un instant, ou écrivez-nous sur WhatsApp.',
+    en: 'Sending failed. Try again in a moment, or message us on WhatsApp.',
+    ar: 'لم يتم الإرسال. أعيدوا المحاولة بعد لحظات، أو راسلونا على واتساب.',
+  },
+  refus: {
+    fr: 'Votre demande n’a pas pu être enregistrée. Écrivez-nous sur WhatsApp.',
+    en: 'Your request could not be recorded. Please message us on WhatsApp.',
+    ar: 'تعذر تسجيل طلبكم. راسلونا على واتساب.',
+  },
+} satisfies Record<string, T3>;
+
+const SEMAINE: Record<Lang, string[]> = {
+  fr: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+};
+// Mois marocains (jeu de la locale ar-MA, comme `formatDateLang`) ; tables plutôt qu'Intl (rendu workerd).
+const MOIS: Record<Lang, string[]> = {
+  fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'],
+};
+
+/** « lun. 14 déc. » / « Mon 14 Dec » / « الاثنين 14 دجنبر » — `jour` en `AAAA-MM-JJ`. */
+export function libelleJour(jour: string, lang: Lang): string {
+  if (!JOUR_ISO.test(jour)) return jour;
+  const [a, m, j] = jour.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1, j));
+  return `${SEMAINE[lang][d.getUTCDay()]} ${j} ${MOIS[lang][m - 1]}`;
+}
+
+/** « Visite prévue le lun. 14 déc. à 10 h 00. » — sans heure connue, la phrase s'arrête à la date. */
+export function phrasePlanifiee(v: Pick<VisiteClient, 'date_prevue' | 'heure_debut'>): T3 {
+  const d = (l: Lang) => (v.date_prevue ? libelleJour(v.date_prevue, l) : '');
+  const h = v.heure_debut;
+  if (!v.date_prevue) return { fr: 'Visite prévue.', en: 'Visit scheduled.', ar: 'الزيارة مقررة.' };
+  return {
+    fr: `Visite prévue le ${d('fr')}${h ? ` à ${h.replace(':', ' h ')}` : ''}.`,
+    en: `Visit scheduled on ${d('en')}${h ? ` at ${h}` : ''}.`,
+    ar: `الزيارة مقررة يوم ${d('ar')}${h ? ` على الساعة ${h}` : ''}.`,
+  };
+}
+
+/** Script du bloc (`[data-visite-technique]`) : 3 créneaux au plus, envoi, état « demandée » sans rechargement. */
+export function installerVisite(token: string, langue: () => Lang): void {
+  const racine = document.querySelector<HTMLElement>('[data-visite-technique]');
+  const form = racine?.querySelector<HTMLFormElement>('#visite-form');
+  if (!racine || !form || !token) return;
+  const erreur = racine.querySelector<HTMLElement>('#visite-erreur');
+  const bouton = racine.querySelector<HTMLButtonElement>('#visite-envoyer');
+  const libelle = racine.querySelector<HTMLElement>('#visite-envoyer-libelle');
+  const cases = () => [...form.querySelectorAll<HTMLInputElement>('input[name="creneau"]')];
+  const dire = (texte: string): void => {
+    if (!erreur) return;
+    erreur.textContent = texte;
+    erreur.hidden = !texte;
+  };
+  form.addEventListener('change', (ev) => {
+    const cible = ev.target as HTMLInputElement;
+    if (cible.name !== 'creneau') return;
+    if (cible.checked && cases().filter((c) => c.checked).length > MAX_CRENEAUX) {
+      cible.checked = false;
+      dire(TXT_VISITE.trop[langue()]);
+    } else dire('');
+  });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const choisis = cases().filter((c) => c.checked).map((c) => {
+      const [jour, moment] = c.value.split('|');
+      return { jour, moment };
+    });
+    const corps = corpsDemandeVisite(choisis, racine.querySelector<HTMLTextAreaElement>('#visite-texte')?.value);
+    if (!corps) return dire(TXT_VISITE.invalide[langue()]);
+    if (bouton) bouton.disabled = true;
+    if (libelle) libelle.textContent = TXT_VISITE.envoi[langue()];
+    dire('');
+    let status = 0;
+    let detail = '';
+    try {
+      const res = await fetch('/api/proposition-visite', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...corps }),
+      });
+      status = res.status;
+      detail = ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail as string;
+    } catch {
+      status = 0;
+    }
+    if (status >= 200 && status < 300) {
+      form.hidden = true;
+      racine.querySelector<HTMLElement>('#visite-demandee')?.removeAttribute('hidden');
+      racine.dataset.visiteTechnique = 'demandee';
+      return;
+    }
+    if (bouton) bouton.disabled = false;
+    if (libelle) libelle.textContent = TXT_VISITE.bouton[langue()];
+    const panne = status === 0 || status === 429 || status >= 500;
+    const lu = langue() === 'fr' && typeof detail === 'string' && detail ? detail : TXT_VISITE.refus[langue()];
+    dire(panne ? TXT_VISITE.reessayer[langue()] : lu);
+  });
+}
+
 /** URL amont — même montage que « décliner » (`/api/django/ventes/proposal/<token>/…/`). */
 export function visiteEndpoint(apiBase: string, token: string): string {
   const base = (apiBase || 'https://api.taqinor.ma').replace(/\/+$/, '');
