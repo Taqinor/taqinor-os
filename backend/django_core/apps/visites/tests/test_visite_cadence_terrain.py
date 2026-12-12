@@ -402,7 +402,14 @@ class VisitesPourLeadTests(VisiteCadenceBase):
         self.assertEqual(self._etat()['etat'], 'a_demander')
 
     def test_f4_demande_puis_visite_annulee_redevient_a_demander(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
         self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        # Comme en vrai : planifier la visite retire l'étape « Planifier la visite »
+        # (sans date de traitement ici : seule la visite annulée doit décider).
+        RelanceEtape.objects.filter(q_etape(CLE_PLANIFIER), lead=self.lead).update(
+            statut=RelanceEtape.Statut.ANNULEE, traite_le=None)
         with frozen(MAINTENANT - datetime.timedelta(hours=1)):
             self._visite(statut=VisiteTerrain.Statut.ANNULEE)
         self.assertEqual(self._etat()['etat'], 'a_demander')
