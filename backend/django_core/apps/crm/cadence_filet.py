@@ -1074,16 +1074,57 @@ def alerter_visites_sans_retour(company, maintenant):
     return envoyees
 
 
+#: CADV125 — la facture d'acompte doit être ÉMISE 7 jours après l'acceptation ; le
+#: rattrapage est borné aux acceptations des 60 derniers jours (jamais l'historique).
+_ACOMPTE_A_EMETTRE_JOURS = 7
+_ACOMPTE_A_EMETTRE_FENETRE_JOURS = 60
+
+
+def alerter_acompte_non_emis(company, maintenant):
+    """CADV125 — la direction est prévenue UNE fois par devis accepté depuis 7
+    jours ou plus sans facture d'acompte ÉMISE (un brouillon compte comme non
+    émise). Il s'agit d'ÉMETTRE : jamais un mot sur l'encaissement."""
+    from apps.notifications.types_evenements import EventType
+    from apps.ventes.selectors import devis_signes_en_vigueur, tranche_facturee
+
+    from . import horaires
+    from .dispatch import _destinataires_direction
+
+    jour = maintenant.astimezone(horaires.CASABLANCA).date()
+    echus = devis_signes_en_vigueur(company).filter(
+        lead__isnull=False,
+        date_acceptation__lte=jour - datetime.timedelta(days=_ACOMPTE_A_EMETTRE_JOURS),
+        date_acceptation__gte=jour - datetime.timedelta(
+            days=_ACOMPTE_A_EMETTRE_FENETRE_JOURS)).select_related('lead')
+    envoyees = 0
+    for devis in echus:
+        try:
+            if tranche_facturee(devis, 'acompte'):
+                continue
+            envoyees += _alerter_une_fois(
+                devis.lead, company,
+                f"Facture d'acompte à émettre — devis {devis.reference}.",
+                _destinataires_direction(company), EventType.DEVIS_ACCEPTED,
+                f"Facture d'acompte à émettre — {devis.lead.nom}",
+                f'Devis {devis.reference} accepté le {devis.date_acceptation:%d/%m/%Y}, '
+                "facture d'acompte non émise.")
+        except Exception:  # noqa: BLE001 — ACVI85 : un devis en échec n'arrête rien (D-ENF22-BLE001)
+            logger.warning('alerter_acompte_non_emis : devis %s en échec',
+                           devis.pk, exc_info=True)
+    return envoyees
+
+
 def traiter_alertes_du_matin(maintenant=None):
     """CADV120 — les alertes de 08:45, dans la tâche ``crm.traiter_chaine_acceptation``
     (aucune entrée de beat nouvelle). Rend le nombre d'alertes parties par genre."""
     from authentication.selectors import active_companies
 
     maintenant = maintenant or timezone.now()
-    bilan = {'brouillons': 0, 'visites': 0}
+    bilan = {'brouillons': 0, 'visites': 0, 'acomptes': 0}
     for company in active_companies():
         bilan['brouillons'] += alerter_brouillons_a_envoyer(company, maintenant)
         bilan['visites'] += alerter_visites_sans_retour(company, maintenant)
+        bilan['acomptes'] += alerter_acompte_non_emis(company, maintenant)
     return bilan
 
 
