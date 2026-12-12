@@ -536,7 +536,9 @@ class DemandeVisiteClientTests(TestCase):
         self._noter()
         self.assertEqual(self._etapes().count(), 1)
 
-    def test_lead_oppose_perdu_ou_signe_recoit_la_note_seulement(self):
+    def test_lead_oppose_perdu_ou_signe_note_et_notification_sans_etape(self):
+        # S1 (revue r3, décision du 12/12) : la page promet un appel, la
+        # notification part toujours ; seule l'étape suit la cadence.
         from apps.crm import stages
         from apps.crm.models import LeadActivity
         cas = {'oppose': {'ne_plus_contacter': True}, 'perdu': {'perdu': True},
@@ -550,4 +552,6 @@ class DemandeVisiteClientTests(TestCase):
             self.assertTrue(LeadActivity.objects.filter(
                 lead=lead, body__startswith='Demande de visite').exists(), nom)
             self.assertFalse(self._etapes(lead).exists(), nom)
-            self.assertEqual(Notification.objects.count(), 0, nom)
+            self.assertTrue(Notification.objects.filter(
+                event_type='client_contact_request',
+                recipient=self.owner).exists(), nom)
