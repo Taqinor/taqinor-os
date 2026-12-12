@@ -115,11 +115,19 @@ def garde_empreinte_portail(request, devis):
     """ADVS20 — LA garde du lien public pour l'acceptation au portail :
     ``(refus, empreinte_attendue)``. ``refus`` est la réponse 409 à rendre telle
     quelle, ``None`` sinon ; l'empreinte reçue n'est attendue que si le devis est
-    signable."""
+    signable.
+
+    CADV132 (fondateur 12/12/2026, « visite d'abord, signature après ») — le
+    portail est une porte de signature CLIENT comme le lien : même refus 409
+    ``visite_avant_signature`` (``refus_visite_avant_signature``, la règle que
+    la page lit), rendu AVANT l'empreinte et sans rien écrire."""
     from .public.signature_views import (
-        _empreinte_recue, _refus_empreinte, signable_au_jeton,
+        _empreinte_recue, _refus_empreinte, refus_visite_avant_signature,
+        signable_au_jeton,
     )
-    refus = _refus_empreinte(request, devis)
+    refus = refus_visite_avant_signature(devis)
+    if refus is None:
+        refus = _refus_empreinte(request, devis)
     if refus is not None:
         return refus, None
     return None, (_empreinte_recue(request) if signable_au_jeton(devis) else None)

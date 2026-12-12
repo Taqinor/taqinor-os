@@ -112,7 +112,9 @@ export default function PortailClientDevis() {
         toast.error(data?.detail || "L'acceptation n'a pas abouti.")
       }
       // ADVS20 — corrigé depuis la lecture : relire le devis avant de signer.
-      if (data?.code === 'empreinte_perimee') {
+      // CADV132 — signature avant le devis final : le refus servi est toasté
+      // par l'intercepteur ; la fenêtre de signature se ferme.
+      if (['empreinte_perimee', 'visite_avant_signature'].includes(data?.code)) {
         setASigner(null)
         charger()
       }

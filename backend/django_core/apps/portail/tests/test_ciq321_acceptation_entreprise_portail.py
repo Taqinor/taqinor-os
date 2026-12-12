@@ -68,7 +68,8 @@ class AcceptationEntreprisePortail(TestCase):
         return Devis.objects.create(
             company=self.company, reference=f'DEV-CIQ321-{self.n:03d}',
             client=client or self.client_a, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'), mode_installation=mode)
+            taux_tva=Decimal('20'), mode_installation=mode,
+            etude_params={'devis_final': True})  # CADV132
 
     def _post(self, devis, corps, user=None):
         self.api.force_authenticate(user=user or self.user_a)

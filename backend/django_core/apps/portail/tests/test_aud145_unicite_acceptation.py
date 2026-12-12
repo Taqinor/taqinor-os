@@ -77,7 +77,7 @@ class UniciteAcceptationPortailTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, reference='DEV-AUD145-1',
             client=self.client_crm, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132
         self.user = make_portal_user(
             self.company, 'aud145-portail-a', self.client_crm.id)
         self.url = f'/api/django/portail/mes-devis/{self.devis.id}/accepter/'
