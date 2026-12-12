@@ -114,6 +114,12 @@ vi.mock('../../api/visitesApi', () => ({
   },
 }))
 
+// CADV124 — la seule écriture du devis depuis la visite : la case « Devis final ».
+const { patchEtudeParams } = vi.hoisted(() => ({ patchEtudeParams: vi.fn() }))
+vi.mock('../../api/ventesApi', () => ({
+  default: { patchEtudeParams: (...a) => patchEtudeParams(...a) },
+}))
+
 // VISITE-QUALIF — `toast.message` (le rappel non bloquant de fin de visite)
 // est espionné ; `success`/`error` sont neutralisés aussi (aucun <Toaster/>
 // monté ici — pas besoin des vrais appels sonner pour ces cas).
@@ -145,7 +151,7 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
 
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
-import { documentContrat } from '../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
 function withProviders() {
@@ -1763,5 +1769,61 @@ describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
     await screen.findByTestId('visite-verifier')
     expect(screen.getAllByText('Retour terrain : Enregistré sur l’appareil')).toHaveLength(1)
+  })
+})
+
+/* CADV124 — « Devis final » proposé à la clôture : la proposition vient du
+   contrat partagé (`exemple_devis_final_propose`), le clic écrit le même champ
+   que le panneau devis du lead, rien n'est posé sans clic. */
+describe('VisiteWizardPage — CADV124 (Devis final proposé)', () => {
+  const PROPOSE = exempleContrat('visites', 'visite_terrain', 'exemple_devis_final_propose')
+  const terminee = (propose) => ({
+    data: {
+      ...exempleContrat('visites', 'visite_terrain'), id: 7, statut: 'terminee', modifiable: false,
+      devis_final_propose: propose,
+    },
+  })
+
+  it('l’encadré propose le devis du contrat, et rien n’est posé sans clic', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    withProviders()
+    const bloc = await screen.findByTestId('devis-final-propose')
+    expect(bloc).toHaveTextContent(`Marquer le devis ${PROPOSE.reference} comme « Devis final » ?`)
+    expect(patchEtudeParams).not.toHaveBeenCalled()
+  })
+
+  it('le clic écrit devis_final sans autre champ', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockResolvedValue({ data: { etude_params: { devis_final: true } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    expect(patchEtudeParams).toHaveBeenCalledTimes(1)
+    expect(patchEtudeParams).toHaveBeenCalledWith(PROPOSE.devis_id, { devis_final: true })
+    expect(await screen.findByText(`Devis final enregistré pour le devis ${PROPOSE.reference}.`)).toBeInTheDocument()
+  })
+
+  it('rien si déjà final ou nul', async () => {
+    getVisite.mockResolvedValue(terminee({ ...PROPOSE, deja_final: true }))
+    const { unmount } = withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+    unmount()
+    getVisite.mockResolvedValue(terminee(null))
+    withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+  })
+
+  it('le 403 s’affiche en clair sous le bouton', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockRejectedValue({ response: { status: 403, data: { detail: 'Forbidden' } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    const alerte = await screen.findByTestId('devis-final-erreur')
+    expect(alerte).toHaveTextContent('Votre rôle ne permet pas de modifier les devis')
+    expect(alerte).not.toHaveTextContent('403')
+    expect(toastError).not.toHaveBeenCalled()
   })
 })
