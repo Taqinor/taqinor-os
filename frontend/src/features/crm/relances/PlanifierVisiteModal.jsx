@@ -100,6 +100,10 @@ export default function PlanifierVisiteModal({
   etapeId,
   noteEtape,
   replanifier = false,
+  // R2-06 — les créneaux que le CLIENT a demandés (texte de la note de l'étape
+  // « Le client a demandé une visite » ; aucune forme structurée n'est servie) :
+  // rappelés en tête du formulaire pour ne pas avoir à s'en souvenir.
+  creneauxClient,
 }) {
   const [date, setDate] = useState('')
   const [commercial, setCommercial] = useState('')
@@ -207,6 +211,11 @@ export default function PlanifierVisiteModal({
         </DialogHeader>
         <form onSubmit={soumettre} noValidate className="flex flex-col gap-3">
           {bandeauErreurs.length > 0 && <FormErrorSummary errors={bandeauErreurs} />}
+          {creneauxClient && (
+            <p className="rounded-md border border-border bg-muted/40 p-2 text-sm font-medium" data-testid="creneaux-client">
+              Créneaux demandés par le client : {creneauxClient}
+            </p>
+          )}
           <FormField
             label="Date prévue" required htmlFor="pv-date-prevue"
             error={erreurs.date_prevue?.[0]} errorKind="required"

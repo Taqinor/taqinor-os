@@ -55,7 +55,7 @@ const MESSAGES_VISITE = [
   ['en_route', 'En route'], ['compte_rendu', 'Compte rendu'],
 ]
 
-function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage }) {
+function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
   const statut = ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
   const fin = heureFin(visite.fin_prevue)
@@ -86,6 +86,8 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage }) {
           {devis.length > 0 && `Devis ${devis.map((d) => d.reference).join(', ')}`}
         </p>
       )}
+      {/* CADV134 / R2-11 — « Visite faite » DANS la carte de sa visite. */}
+      {children}
       <Button type="button" className="min-h-12 w-full" onClick={onOuvrir}>
         Ouvrir la visite
       </Button>
@@ -137,6 +139,13 @@ export default function VisiteTab({ leadId }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage (D-ENF22)
   useEffect(() => { load() }, [load])
 
+  const apresConstat = (agregat) => {
+    setRiche(agregat)
+    setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
+      ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,
+    } : v)))
+  }
+
   const creerVisite = async () => {
     setCreating(true)
     try {
@@ -165,10 +174,13 @@ export default function VisiteTab({ leadId }) {
           visite={riche} ligne={visites[0]}
           onOuvrir={() => navigate(`/visites/${riche.id}`)}
           onMessage={setMessageType}
-        />
+        >
+          {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé ;
+              R2-09 : la carte et la ligne prennent le statut renvoyé (sans
+              recharger : un rechargement démonterait l'encadré « Devis final »). */}
+          <VisiteFaiteBouton visite={riche} onFait={apresConstat} />
+        </CarteVisiteRiche>
       )}
-      {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé. */}
-      {riche && <VisiteFaiteBouton visite={riche} />}
       {riche && (
         <MessageVisiteDialog
           leadId={leadId} visiteId={riche.id} type={messageType || 'confirmation'}

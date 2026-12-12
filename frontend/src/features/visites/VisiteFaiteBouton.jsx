@@ -8,7 +8,7 @@ import { useState } from 'react'
 import visitesApi from '../../api/visitesApi'
 import { Button } from '../../ui'
 import { useConfirm } from '../../providers/confirm-context'
-import DevisFinalPropose from './DevisFinalPropose'
+import DevisFinalPropose, { PHRASE_RESTE_A_COCHER } from './DevisFinalPropose'
 
 /** Même seuil que le serveur (`JOURS_CONSTAT_AVEC_DEBRIEF`). */
 export const JOURS_AVEC_DEBRIEF = 3
@@ -37,17 +37,26 @@ function phraseSuite(visite, aujourdhui = jourLocal()) {
       + 'est ajoutée au dossier.'
 }
 
-export default function VisiteFaiteBouton({ visite, onFait }) {
+// `onFait(agregat)` : l'écran met sa carte à jour (R2-09) ; `resultat` (option) :
+// l'agrégat gardé par l'écran, quand la carte change de section au rendu
+// suivant (Ma journée : « Faites ») et que ce bouton est remonté.
+export default function VisiteFaiteBouton({ visite, onFait, resultat }) {
   const confirm = useConfirm()
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState(null)
-  const [faite, setFaite] = useState(null)
+  const [faiteLocale, setFaite] = useState(null)
+  const faite = resultat ?? faiteLocale
 
   if (faite) {
+    const propose = faite.devis_final_propose
+    // R2-03 — qui ne peut pas cocher sait que quelqu'un d'autre le fera.
+    const resteACocher = propose?.peut_cocher === false && !propose.deja_final
     return (
       <div className="space-y-2" data-testid={`visite-faite-${visite.id}`}>
-        <p role="status" className="text-sm font-medium">Visite notée faite.</p>
-        <DevisFinalPropose propose={faite.devis_final_propose} />
+        <p role="status" className="text-sm font-medium">
+          {resteACocher ? `Visite notée faite. ${PHRASE_RESTE_A_COCHER}` : 'Visite notée faite.'}
+        </p>
+        {!resteACocher && <DevisFinalPropose propose={propose} />}
       </div>
     )
   }

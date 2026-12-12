@@ -936,7 +936,8 @@ class DevisFinalProposeTests(_terrain.VisiteTerrainBase):
         devis, visite_id = self._devis(), self.creer_visite()
         for statut in (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE):
             self.assertEqual(self._propose(visite_id, statut), {
-                'devis_id': devis.id, 'reference': 'DEV-VT4-0001', 'deja_final': False})
+                'devis_id': devis.id, 'reference': 'DEV-VT4-0001', 'deja_final': False,
+                'peut_cocher': False})
         _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
         self.assertIs(self._propose(visite_id, 'terminee')['deja_final'], True)
         self.assertEqual(_terrain.Devis.objects.get(pk=devis.pk).statut, _terrain.Devis.Statut.ENVOYE)
@@ -947,6 +948,34 @@ class DevisFinalProposeTests(_terrain.VisiteTerrainBase):
             self.assertIsNone(self._propose(visite_id, statut), statut)
         _terrain.Devis.objects.filter(pk=devis.pk).update(statut=_terrain.Devis.Statut.REFUSE)
         self.assertIsNone(self._propose(visite_id, 'terminee'))
+
+    def test_r2_02_peut_cocher_suit_la_garde_et_la_portee_d_etude_params(self):
+        """R2-02 — un rôle terrain sans écriture Ventes : « Devis final » proposé mais
+        ``peut_cocher`` faux, comme la route ``etude-params`` qui le refuse ; un
+        administrateur de la société : vrai."""
+        devis, visite_id = self._devis(), self.creer_visite()
+        self.assertIs(self._propose(visite_id, 'terminee')['peut_cocher'], False)
+        refus = self.api.patch(f'/api/django/ventes/devis/{devis.id}/etude-params/',
+                               {'devis_final': True}, format='json')
+        self.assertIn(refus.status_code, (403, 404), refus.data)
+        admin = User.objects.create_user(username='vt4-admin-r202', password='x',
+                                         company=self.company, is_superuser=True,
+                                         is_staff=True)
+        servi = selectors._devis_final_propose(VisiteTerrain.objects.get(pk=visite_id), admin)
+        self.assertEqual(servi, {'devis_id': devis.id, 'reference': 'DEV-VT4-0001',
+                                 'deja_final': False, 'peut_cocher': True})
+
+    def test_r2_03_sans_panneau_devis_jamais_nomme_mais_reste_a_cocher(self):
+        """R2-03 — un technicien (sans le panneau devis) : le devis n'est pas
+        nommé, ``peut_cocher`` faux — l'écran dit que le responsable le coche."""
+        self._devis()
+        visite_id = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=visite_id).update(statut='terminee')
+        tech = _terrain.make_user(self.company, 'vt4-tech-r203',
+                                  ['crm_voir', 'visites_voir', 'visites_modifier'])
+        self.assertEqual(
+            selectors._devis_final_propose(VisiteTerrain.objects.get(pk=visite_id), tech),
+            {'devis_id': None, 'reference': None, 'deja_final': False, 'peut_cocher': False})
 
     def test_forme_du_contrat_cadv122(self):
         contrat = _terrain.echantillon('visite_terrain')

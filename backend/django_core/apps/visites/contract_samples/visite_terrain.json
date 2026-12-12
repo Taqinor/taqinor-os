@@ -2365,7 +2365,8 @@
   "exemple_devis_final_propose": {
     "devis_id": 214,
     "reference": "DEV-202609-0012",
-    "deja_final": false
+    "deja_final": false,
+    "peut_cocher": true
   },
   "non_releves_motifs": [
     "acces_refuse",
@@ -2428,9 +2429,17 @@
     "forme": {
       "devis_id": 214,
       "reference": "DEV-202609-0012",
-      "deja_final": false
+      "deja_final": false,
+      "peut_cocher": true
+    },
+    "forme_sans_panneau_devis": {
+      "devis_id": null,
+      "reference": null,
+      "deja_final": false,
+      "peut_cocher": false
     },
     "forme_nulle": null,
+    "regle_r2": "R2-02/R2-03 (revue L5 du 12/12/2026) — `peut_cocher` = la garde déclarée de `PATCH etude-params` (`IsResponsableOrAdmin`, écriture Ventes) ET la portée de `DevisViewSet` pour l'utilisateur qui lit (`ventes.selectors_assistant.ecrit_l_etude_du_devis`). Faux : l'écran n'offre pas le bouton et dit « Le devis final reste à cocher par le responsable du dossier. ». Un lecteur sans le panneau devis (technicien) reçoit `forme_sans_panneau_devis` : le devis n'est jamais nommé.",
     "regle": "Non nul SEULEMENT quand la visite est `terminee` ou `validee`, pour le devis le plus récent encore relançable du lead (`ventes.selectors.dernier_devis_relancable_du_lead`, brouillon compris) ; `deja_final` = `etude_params.devis_final` du devis vaut vrai. `null` pour une visite `brouillon`, `en_cours`, `a_refaire` ou `annulee`, et pour un lead sans devis relançable. Lecture seule : jamais de montant, jamais de `prix_achat`, aucun statut de devis écrit.",
     "geste_ecran": {
       "contrat": "apps/ventes/contract_samples/devis_final.json",

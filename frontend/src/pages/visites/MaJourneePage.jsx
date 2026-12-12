@@ -198,6 +198,8 @@ export default function MaJourneePage() {
   const [creneaux, setCreneaux] = useState([])
   const [depuisCopie, setDepuisCopie] = useState(false)
   const [contact, setContact] = useState({ id: null, panel: null })
+  // R2-09 — agrégats renvoyés par « Visite faite », par visite.
+  const [constats, setConstats] = useState({})
 
   const load = useCallback(() => {
     setLoading(true)
@@ -442,8 +444,13 @@ export default function MaJourneePage() {
               </Button>
             )}
           </div>
-          {/* CADV134 — « Visite faite » sans relevé (aujourd'hui ou avant), puis « Devis final ». */}
-          <VisiteFaiteBouton visite={v} />
+          {/* CADV134 — « Visite faite » sans relevé (aujourd'hui ou avant), puis « Devis final » ;
+              R2-09 : la carte prend le statut renvoyé (plus de « Prévue » ni « En route ») ;
+              l'agrégat est gardé ici car la carte passe dans « Faites » (remontée). */}
+          <VisiteFaiteBouton
+            visite={v} resultat={constats[v.id]}
+            onFait={(agregat) => { setConstats((c) => ({ ...c, [v.id]: agregat })); appliquer(v.id, agregat) }}
+          />
           {/* T11 (K8) — Appeler / WhatsApp / Itinéraire : une rangée à parts égales. */}
           {(tel || wa || geo) && <div className="grid auto-cols-fr grid-flow-col gap-2">
             {tel && (
