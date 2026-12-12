@@ -501,7 +501,7 @@ def _suivi_on_visite_terminee(sender, visite, lead_id, user, retour,
         auteur = ''
         if user is not None:
             auteur = (user.get_full_name() or user.username or '')
-        reprise = bool(kwargs.get('reprise'))
+        reprise = kwargs.get('reprise') or False
         etape = appliquer_retour_visite(lead, user, retour, auteur=auteur,
                                         qualification=qualification,
                                         reprise=reprise)

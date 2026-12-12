@@ -453,7 +453,7 @@ def constater_visite_faite(visite, user):
         visite.save(update_fields=['statut', 'date_realisee'])
         synchroniser_rdv(visite, user)
     journaliser_visite(visite, user, 'terminee', detail=NOTE_CONSTAT)
-    emettre_visite_terminee(visite, user, reprise=reprise)
+    emettre_visite_terminee(visite, user, reprise='constat' if reprise else False)
     return visite, None
 
 

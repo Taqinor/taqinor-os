@@ -836,7 +836,9 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
         activity.journal_systeme(
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
-            body=f'Visite technique terminée de nouveau après renvoi.\n{corps}')
+            body=('Visite technique notée faite après coup, sans relevé.'
+                  if reprise == 'constat' else
+                  f'Visite technique terminée de nouveau après renvoi.\n{corps}'))
         return None
     # Relevé du 25/09/2026 — la visite a EU LIEU : une « Confirmer la visite
     # (veille) » encore ouverte (retour saisi avant que la confirmation soit

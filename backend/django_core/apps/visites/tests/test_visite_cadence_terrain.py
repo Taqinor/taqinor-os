@@ -36,6 +36,7 @@ from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.visites import qualification, selectors, services
 from apps.visites.models import VisiteMedia, VisiteTerrain
+from apps.visites.tests import test_visite_terrain as _terrain
 from authentication.models import Company
 
 User = get_user_model()
@@ -631,7 +632,7 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         reponse, visite, recus = self._constater(5)
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
-        self.assertEqual([r['reprise'] for r in recus], [True])
+        self.assertEqual([r['reprise'] for r in recus], ['constat'])
         self.assertEqual(self._etapes_ouvertes().count(), self.etapes_avant)
         self.assertFalse(Notification.objects.filter(event_type__in=[
             EventType.VISITE_RETOUR_TERRAIN,
@@ -916,3 +917,42 @@ class RetourTerrainHorsLigneVersionTests(VisiteCadenceBase):
         self.visite.refresh_from_db()
         self.assertEqual(self.visite.retour_terrain, 'Tableau saturé.')
         self.assertEqual(self.visite.mesures['toiture']['longueur_m'], 12.5)
+
+
+class DevisFinalProposeTests(_terrain.VisiteTerrainBase):
+    """CADV123 — ``devis_final_propose`` (ici : ``test_visite_terrain.py`` ne grossit plus)."""
+
+    _devis = _terrain.PanneauClientDevisTests._devis
+
+    def _propose(self, visite_id, statut):
+        """CADV123 — ``devis_final_propose`` servi pour la visite à ``statut``."""
+        VisiteTerrain.objects.filter(pk=visite_id).update(statut=statut)
+        return self.api.get(
+            f'/api/django/visites/visites/{visite_id}/').data['devis_final_propose']
+
+    def test_devis_final_propose_apres_la_cloture(self):
+        devis, visite_id = self._devis(), self.creer_visite()
+        for statut in (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE):
+            self.assertEqual(self._propose(visite_id, statut), {
+                'devis_id': devis.id, 'reference': 'DEV-VT4-0001', 'deja_final': False})
+        _terrain.Devis.objects.filter(pk=devis.pk).update(etude_params={'devis_final': True})
+        self.assertIs(self._propose(visite_id, 'terminee')['deja_final'], True)
+        self.assertEqual(_terrain.Devis.objects.get(pk=devis.pk).statut, _terrain.Devis.Statut.ENVOYE)
+
+    def test_devis_final_propose_nul_visite_ouverte(self):
+        devis, visite_id = self._devis(), self.creer_visite()
+        for statut in ('brouillon', 'en_cours', 'a_refaire', 'annulee'):
+            self.assertIsNone(self._propose(visite_id, statut), statut)
+        _terrain.Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.REFUSE)
+        self.assertIsNone(self._propose(visite_id, 'terminee'))
+
+    def test_forme_du_contrat_cadv122(self):
+        contrat = _terrain.echantillon('visite_terrain')
+        forme = contrat['ajout_cadv122_devis_final_propose']['forme']
+        self.assertEqual(contrat['exemple_devis_final_propose'], forme)
+        self._devis()
+        servi = self._propose(self.creer_visite(), 'terminee')
+        self.assertEqual(sorted(servi), sorted(forme))
+        self.assertTrue(all('devis_final_propose' in contrat[k] for k in (
+            'exemple', 'exemple_point_eau', 'exemple_ci', 'exemple_ci_mt',
+            'exemple_ci_commerce')))
