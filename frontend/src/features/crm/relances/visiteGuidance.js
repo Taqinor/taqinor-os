@@ -177,6 +177,37 @@ export function guidanceVisite(segment) {
   }
 }
 
+// R2-04 — l'étape « Planifier la visite » (`cle` 'planifier',
+// `parametres/models_relance.py CLE_PLANIFIER`) née d'une demande du CLIENT
+// porte ce libellé (`crm/cadence_signaux.py LIBELLE_DEMANDE_VISITE_CLIENT`) et
+// sa note « Le client a demandé une visite : <créneaux>. » (les DERNIERS
+// créneaux). Le client a déjà choisi : plus de « proposez en choix alternatif ».
+export const LIBELLE_DEMANDE_VISITE_CLIENT = 'Le client a demandé une visite'
+
+/** Les créneaux demandés par le client, lus dans la note de l'étape
+ *  (« jeudi 17 matin, vendredi 18 après-midi »), '' si la note n'en porte
+ *  pas, `null` si l'étape n'est pas née d'une demande du client. */
+export function creneauxDemandeClient(etape) {
+  if (etape?.cle !== 'planifier' || etape?.libelle !== LIBELLE_DEMANDE_VISITE_CLIENT) return null
+  const note = String(etape.note ?? '').trim()
+  if (!note.startsWith(LIBELLE_DEMANDE_VISITE_CLIENT)) return ''
+  return note.slice(LIBELLE_DEMANDE_VISITE_CLIENT.length).replace(/^\s*:\s*/, '').replace(/\.\s*$/, '').trim()
+}
+
+/** Le coaching d'une étape née d'une demande du client, ou `null` (les autres
+ *  origines gardent leur coaching par phase). */
+export function guidanceDemandeClient(etape) {
+  const creneaux = creneauxDemandeClient(etape)
+  if (creneaux == null) return null
+  return {
+    titre: 'Le client a demandé une visite',
+    texte: creneaux
+      ? `Appelez pour fixer la date parmi ses créneaux : ${creneaux}`
+      : 'Appelez pour fixer la date de la visite qu’il a demandée.',
+    script: null,
+  }
+}
+
 // Statut RÉEL des visites du module `apps/visites` (VISCAD1, distinct des
 // statuts RelanceEtape) — tons de badge SEULEMENT, le LIBELLÉ affiché reste
 // TOUJOURS `statut_libelle` (rendu serveur, jamais réinventé ici).

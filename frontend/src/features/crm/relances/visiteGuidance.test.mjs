@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   phaseVisite, PHASE_GUIDANCE, SIGNAUX_ACHAT, REGLE_OBJECTION, visitePassee,
-  REGLE_VRAI_CLIENT, guidanceVisite,
+  REGLE_VRAI_CLIENT, guidanceVisite, guidanceDemandeClient, LIBELLE_DEMANDE_VISITE_CLIENT,
 } from './visiteGuidance.js'
 
 // VISCAD — table ordre -> jour du gabarit apres_devis par défaut
@@ -122,6 +122,23 @@ test('CIQ516 — les textes du fondateur sont inchangés (octet pour octet)', ()
   assert.equal(REGLE_VRAI_CLIENT,
     'La visite se fait avec le client lui-même — jamais le gardien ni la bonne. '
     + 'Confirmez sa présence au créneau choisi.')
+})
+
+test('R2-04 — étape « planifier » née d\'une demande du client : ses créneaux, plus de « choix alternatif »', () => {
+  const etape = {
+    cle: 'planifier', cadence: 'apres_devis', ordre: 9, libelle: LIBELLE_DEMANDE_VISITE_CLIENT,
+    note: 'Le client a demandé une visite : jeudi 17 matin, vendredi 18 après-midi.',
+  }
+  const g = guidanceDemandeClient(etape)
+  assert.equal(g.texte, 'Appelez pour fixer la date parmi ses créneaux : jeudi 17 matin, vendredi 18 après-midi')
+  assert.equal(g.script, null)
+  assert.doesNotMatch(JSON.stringify(g), /choix alternatif/)
+  // Sans créneau dans la note : une phrase, jamais une liste vide.
+  assert.doesNotMatch(guidanceDemandeClient({ ...etape, note: '' }).texte, /:\s*$/)
+  // Les autres origines de l'étape gardent leur coaching par phase.
+  assert.equal(guidanceDemandeClient({ ...etape, libelle: 'Planifier la visite technique convenue' }), null)
+  assert.equal(guidanceDemandeClient({ ...etape, cle: 'debrief' }), null)
+  assert.equal(guidanceDemandeClient(null), null)
 })
 
 test('CSV7 — pro : jamais « pas pour le changer », le discours dit « préliminaire » (bandeau du PDF)', () => {

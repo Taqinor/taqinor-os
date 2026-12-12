@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { MapPin, ChevronDown, ChevronRight, MessageCircle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
-import { phaseVisite, guidanceVisite } from './visiteGuidance'
+import { phaseVisite, guidanceVisite, guidanceDemandeClient } from './visiteGuidance'
 import MessageVisiteDialog from './MessageVisiteDialog'
 
 const PHASE_TONE = { 1: 'neutral', 2: 'info', 3: 'primary' }
@@ -22,7 +22,8 @@ export default function PanneauProposerVisite({ etape, onPlanifier }) {
   // AGR532 — consignes selon le segment servi (`lead_segment`) : agricole →
   // constantes agricoles ; sinon les textes du fondateur, tels quels.
   const consignes = guidanceVisite(etape.lead_segment)
-  const guidance = consignes.phases[phase]
+  // R2-04 — étape née d'une demande du client : il a déjà donné ses créneaux.
+  const guidance = guidanceDemandeClient(etape) ?? consignes.phases[phase]
 
   return (
     <div className="mt-1.5 rounded-md border border-dashed border-border p-2" data-testid="panneau-proposer-visite">
