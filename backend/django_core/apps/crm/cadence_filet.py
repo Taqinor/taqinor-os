@@ -480,7 +480,7 @@ def _config_visite(lead, cle):
 
 
 def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
-                        config=None):
+                        config=None, note=''):
     """Crée UNE étape de visite à la date LOCALE ``quand`` (un ``date``).
 
     Recalée sur la fenêtre d'appel/message de la société (MRY8), comme toute
@@ -508,10 +508,10 @@ def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
         due_at=echeance,
         due_date=echeance.astimezone(horaires.CASABLANCA).date(),
         devis_id=devis_id,
-        note='Posée automatiquement : visite technique planifiée.')
+        note=note or 'Posée automatiquement : visite technique planifiée.')
 
 
-def poser_filet_visite_a_planifier(lead, user, *, devis_id=None):
+def poser_filet_visite_a_planifier(lead, user, *, devis_id=None, note=''):
     """Le client a dit OUI au principe de la visite : reste à caler la date.
 
     Une étape d'APPEL due AUJOURD'HUI — pas demain : un accord de principe se
@@ -531,7 +531,7 @@ def poser_filet_visite_a_planifier(lead, user, *, devis_id=None):
         lead, cle=CLE_PLANIFIER, ordre=VISITE_ORDRE_FILET,
         quand=aujourd_hui_local() + datetime.timedelta(
             days=config['delai_jours']),
-        devis_id=devis_id, config=config)
+        devis_id=devis_id, config=config, note=note)
     if devis_id is not None and etape.devis_id is None:
         etape.devis_id = devis_id
         etape.save(update_fields=['devis'])
