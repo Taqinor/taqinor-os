@@ -27,6 +27,7 @@ const arriverVisite = vi.fn()
 const getVisites = vi.fn()
 const getVisitesResume = vi.fn()
 const getVisite = vi.fn()
+const constaterVisite = vi.fn()
 const naviguer = vi.fn()
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -42,6 +43,7 @@ vi.mock('../../api/visitesApi', () => ({
     getVisite: (...a) => getVisite(...a),
     demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
     arriverVisite: (...a) => arriverVisite(...a),
+    constaterVisite: (...a) => constaterVisite(...a),
   },
 }))
 
@@ -435,6 +437,25 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(await screen.findByRole('heading', { name: 'Visite en retard' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Prochaine visite' })).not.toBeInTheDocument()
     expect(screen.getByText(/En retard de 6 jours \(29\/11\)/)).toBeInTheDocument()
+  })
+
+  it('R2-09 — « Visite faite » : la carte quitte « Prévue » / « En route » sans recharger, « Devis final » reste proposé', async () => {
+    const p = (n) => String(n).padStart(2, '0')
+    const d = new Date()
+    const aujourdhui = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    const visite = { ...V, statut: 'brouillon', date_prevue: aujourdhui, arrivee_le: null, en_route_le: null }
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, date: aujourdhui, en_retard_count: 0, visites: [visite] } })
+    const propose = exempleContrat('visites', 'visite_terrain', 'exemple_devis_final_propose')
+    constaterVisite.mockResolvedValue({ data: { id: visite.id, statut: 'terminee', devis_final_propose: propose } })
+    window.confirm = vi.fn(() => true)
+    const user = userEvent.setup()
+    rendre()
+    expect(await screen.findByRole('button', { name: 'En route' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Visite faite/ }))
+    expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('devis-final-propose')).toHaveTextContent(propose.reference)
+    expect(getMaJournee).toHaveBeenCalledTimes(1)
   })
 
   it('finale L5 (C2) — sans réseau, la journée gardée sur l’appareil s’ouvre et le dit', async () => {

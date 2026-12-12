@@ -204,6 +204,35 @@ describe('CADV134 — Visite faite en un geste', () => {
     expect(screen.queryByRole('button', { name: /^Visite faite/ })).not.toBeInTheDocument()
   })
 
+  it('R2-09/R2-11 — le bouton est DANS la carte, qui passe à « terminée » sans recharger', async () => {
+    avecVisite('2026-12-12')
+    visitesApi.constaterVisite.mockResolvedValue({
+      data: { ...AGREGAT, statut: 'terminee', devis_final_propose: PROPOSE },
+    })
+    monter()
+    const carte = await screen.findByTestId('visite-carte-riche')
+    const bouton = screen.getByRole('button', { name: /^Visite faite/ })
+    expect(carte).toContainElement(bouton)
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
+    expect(carte).toContainElement(screen.getByTestId('devis-final-propose'))
+    expect(carte).toHaveTextContent('Terminée — à revoir')
+    expect(carte).not.toHaveTextContent('Planifiée')
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledTimes(1)
+  })
+
+  it('R2-02/R2-03 — sans droit de cocher : pas de bouton « Devis final », une phrase qui dit qui coche', async () => {
+    avecVisite('2026-12-12')
+    visitesApi.constaterVisite.mockResolvedValue({
+      data: { ...AGREGAT, statut: 'terminee', devis_final_propose: { ...PROPOSE, peut_cocher: false } },
+    })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(await screen.findByText(
+      'Visite notée faite. Le devis final reste à cocher par le responsable du dossier.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Devis final/ })).not.toBeInTheDocument()
+  })
+
   it('un 409 affiche son detail sous le bouton', async () => {
     avecVisite('2026-12-11')
     const detail = 'Cette visite est prévue le 13/12/2026 : elle ne peut pas être dite faite avant cette date.'
