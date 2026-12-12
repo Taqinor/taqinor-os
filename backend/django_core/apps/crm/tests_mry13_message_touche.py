@@ -763,3 +763,32 @@ class PhraseDeVisiteTests(_Base):
         self.lead.save(update_fields=['visite_effectuee'])
         self.assertEqual(self._rendus()['appel_suivi_j7'],
                          maison.replace('{prenom}', 'Aziz'))
+
+    def test_la_touche_sert_l_etat_qui_retire_le_panneau_de_visite(self):
+        """T5-02 — ``lead_visite_prevue_ou_faite`` (sans requête) : faux sans
+        visite (la phrase est rendue), vrai dès que la visite pose sa date ou
+        est faite (la phrase est retirée). Le devis final n'y entre pas (lu
+        dans ``etude_params``, jamais chargé par la file — ACVI77)."""
+        from apps.crm.serializers_cadence import RelanceEtapeSerializer
+
+        def servi():
+            self.lead.refresh_from_db()
+            touche = RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, ordre=1, canal='appel',
+                due_date=LUNDI.date(), due_at=LUNDI, cadence='apres_devis',
+                template_cle='appel_suivi_j7', devis=self.devis)
+            with self.assertNumQueries(0):
+                valeur = (RelanceEtapeSerializer()
+                          .get_lead_visite_prevue_ou_faite(touche))
+            touche.delete()
+            return valeur
+
+        self.assertIs(servi(), False)
+        self.assertTrue(all(self._visite_proposee().values()))
+        Lead.objects.filter(pk=self.lead.pk).update(
+            visite_prevue_le=LUNDI.date())
+        self.assertIs(servi(), True)
+        Lead.objects.filter(pk=self.lead.pk).update(
+            visite_prevue_le=None, visite_effectuee=True)
+        self.assertIs(servi(), True)
+        self.assertFalse(any(self._visite_proposee().values()))

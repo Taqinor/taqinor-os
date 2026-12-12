@@ -1132,8 +1132,9 @@ export default function RelanceEtapeRow({
           LIT seulement — historique du suivi — n'a pas d'action à proposer).
           CAD44 : une touche À VENIR (`enAvance`) le garde — il accompagne
           l'appel passé en avance. Rendu dans les DEUX modes (compact ET
-          cockpit), jamais seulement compact. */}
-      {!readOnly && (
+          cockpit), jamais seulement compact. T5-02 : plus proposée une fois la
+          visite planifiée ou faite (`lead_visite_prevue_ou_faite`, servi). */}
+      {!readOnly && !etape.lead_visite_prevue_ou_faite && (
         <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
       )}
       {/* CAD152 — le panneau d'appel guidé, FRÈRE du coaching visite : gaté

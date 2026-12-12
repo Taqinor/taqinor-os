@@ -251,7 +251,8 @@
       "est_tache": false,
       "message_ouvert_le": null,
       "appel_decision": true,
-      "lead_frein_principal": ""
+      "lead_frein_principal": "",
+      "lead_visite_prevue_ou_faite": false
     },
     "lead": {
       "lead_id": 412,

@@ -256,6 +256,22 @@ describe('CAD44 RelanceEtapeRow — agir en avance', () => {
     expect(screen.queryByRole('button', { name: /^Fait$/ })).not.toBeInTheDocument()
   })
 
+  // T5-02 — visite planifiée ou faite (clé SERVIE, aucune règle d'écran) : le
+  // coaching « Proposer la visite » disparaît ; le texte ne la propose plus non plus.
+  it('T5-02 — plus de « Proposer la visite » quand le serveur dit la visite planifiée ou faite', () => {
+    const [debrief] = exempleContrat('crm', 'relance_etape_v2', 'exemple_debrief_visite').results
+    expect(ETAPE_APRES_DEVIS.lead_visite_prevue_ou_faite).toBe(false)
+    expect(debrief.lead_visite_prevue_ou_faite).toBe(true)
+    for (const etape of [debrief, { ...ETAPE_APRES_DEVIS, lead_visite_prevue_ou_faite: true }]) {
+      const { unmount } = render(
+        <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
+      )
+      expect(screen.queryByTestId('panneau-proposer-visite')).not.toBeInTheDocument()
+      expect(screen.queryByText("Client d'accord → Planifier la visite")).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
   // SUIVI-BLOCAGE (30/09/2026) — le verrou protège un geste NON fait : un
   // message déjà ouvert depuis l'ERP (trace serveur RLC3) sur une touche à
   // venir A eu lieu — « Fait » s'ouvre, avec la mention « traitée en avance ».

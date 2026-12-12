@@ -28,6 +28,7 @@
   "lead_score": null,
   "lead_segment": "",
   "lead_telephone": "+212661000001",
+  "lead_visite_prevue_ou_faite": false,
   "lead_whatsapp": "",
   "libelle": "Premier appel",
   "message_ouvert_le": null,

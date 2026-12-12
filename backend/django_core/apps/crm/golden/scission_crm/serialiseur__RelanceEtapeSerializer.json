@@ -275,6 +275,12 @@
    "nom": "lead_frein_principal",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "lead_visite_prevue_ou_faite",
+   "read_only": true,
+   "required": false
   }
  ]
 }
