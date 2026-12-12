@@ -167,7 +167,8 @@ MESSAGE_TEMPLATE_DEFAULTS.update({
         "envoyé votre proposition solaire — est-ce que le PDF s'ouvre bien "
         "de votre côté ? Prenez le temps de la regarder tranquillement, et "
         "dites-moi ce qui vous a le plus parlé. Je suis là pour la moindre "
-        "question.",
+        "question. Si vous le souhaitez, vous pouvez demander une visite "
+        "technique gratuite, sans engagement, depuis votre devis : {lien}.",
     'j4_preuve':
         "Voici une installation comparable à la vôtre, posée en {mois_preuve} à {ville_preuve} : {lien_preuve}. "
         "Puissance installée : {puissance_preuve} kWc. Petite vidéo du chantier : {lien_video_preuve}.",
@@ -288,15 +289,17 @@ MESSAGE_TEMPLATE_DEFAULTS.update({
     'appel_suivi_j2':
         "Bonjour {civilite} {prenom}, {conseiller} de {marque}. Je vous appelle au sujet de la proposition solaire "
         "que je vous ai envoyée : avez-vous pu la regarder ? Dites-moi ce qui vous paraît clair et ce qui mérite une "
-        "explication.",
+        "explication. Si vous le souhaitez, je peux aussi organiser une visite technique gratuite, sans engagement.",
     'appel_suivi_j7':
         "Bonjour {civilite} {prenom}, {conseiller} de {marque}. Je reviens vers vous au sujet de votre proposition "
         "solaire : qu'est-ce qui reste à éclaircir avant de décider ? Si un point vous freine, le budget, la pose ou "
-        "le calendrier, on le regarde ensemble.",
+        "le calendrier, on le regarde ensemble. Je peux aussi organiser une visite technique gratuite, sans "
+        "engagement, quand cela vous arrange.",
     'appel_suivi_j11':
         "Bonjour {civilite} {prenom}, {conseiller} de {marque}. Je fais le point avec vous sur votre proposition "
-        "solaire : où en est votre réflexion ? S'il vous faut plus de temps ou d'autres informations, dites-le-moi "
-        "simplement.",
+        "solaire : où en est votre réflexion ? Avant de décider, je peux organiser une visite technique gratuite, sans "
+        "engagement, pour confirmer les points techniques chez vous. S'il vous faut plus de temps ou d'autres "
+        "informations, dites-le-moi simplement.",
     # CAD125 (21/09/2026) — LE DOSSIER INSTITUTIONNEL, ENFIN UNE PAROLE.
     # `Lead.regularisation_8221` est capté et LU par le scoring, mais par
     # aucune logique de message : aucune des clés de relance ne parlait d'une
@@ -425,14 +428,17 @@ MESSAGE_TEMPLATE_DEFAULTS_DARIJA = {
     # un locuteur natif (CADM1, à faire avant tout usage réel).
     'appel_suivi_j2':
         "السلام عليكم {civilite} {prenom}، {conseiller} من {marque}. كنعيط ليكم بخصوص العرض ديال الطاقة الشمسية اللي "
-        "صيفطت ليكم: واش قدرتو تشوفوه؟ قولوا ليا شنو اللي واضح ليكم وشنو اللي خاصو شرح.",
+        "صيفطت ليكم: واش قدرتو تشوفوه؟ قولوا ليا شنو اللي واضح ليكم وشنو اللي خاصو شرح. "
+        "وإلا بغيتو، نقدر ننظم ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو.",
     'appel_suivi_j7':
         "السلام عليكم {civilite} {prenom}، {conseiller} من {marque}. كنرجع ليكم بخصوص العرض ديال الطاقة الشمسية "
         "ديالكم: شنو باقي خاصو يتوضح قبل ما تقررو؟ إلا كانت شي نقطة مخلياكم مترددين، الميزانية، التركيب ولا الوقت، "
-        "نشوفوها مع بعضياتنا.",
+        "نشوفوها مع بعضياتنا. "
+        "ونقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، ف الوقت اللي يناسبكم.",
     'appel_suivi_j11':
         "السلام عليكم {civilite} {prenom}، {conseiller} من {marque}. بغيت نديرو النقطة معاكم على العرض ديال الطاقة "
-        "الشمسية ديالكم: فين وصلتو ف التفكير؟ إلا خاصكم شي وقت زايد ولا شي معلومات أخرى، غير قولوها ليا بلا حرج.",
+        "الشمسية ديالكم: فين وصلتو ف التفكير؟ قبل ما تقررو، نقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، "
+        "باش نأكدو النقط التقنية عندكم. إلا خاصكم شي وقت زايد ولا شي معلومات أخرى، غير قولوها ليا بلا حرج.",
     # CAD-F — CAD62 (21/09/2026) — les 11 clés qui manquaient au repli darija de
     # la marche après-devis, du réveil et de l'après-signature. Même patron que
     # `visite_proposition`/`visite_confirmation` ci-dessus : traduction phrase
@@ -442,7 +448,8 @@ MESSAGE_TEMPLATE_DEFAULTS_DARIJA = {
     # natif (CADM1, à faire avant tout envoi réel, comme les deux clés visite).
     'j1_pdf':
         "السلام عليكم {civilite} {prenom}، كنتمنى تكونو بخير. صيفطت ليكم العرض ديال الطاقة الشمسية ديالكم — واش كيحل "
-        "عندكم مزيان الـ PDF؟ خدو الوقت باش تشوفوه بشوية، وقولوا ليا شنو اللي عجبكم بزاف. أنا هنا لأي سؤال.",
+        "عندكم مزيان الـ PDF؟ خدو الوقت باش تشوفوه بشوية، وقولوا ليا شنو اللي عجبكم بزاف. أنا هنا لأي سؤال. "
+        "وإلا بغيتو، تقدرو تطلبو زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، من العرض ديالكم: {lien}.",
     'j4_preuve':
         "هادي تجهيزة شبيهة بديالكم، تركبات ف {mois_preuve} ف {ville_preuve} : {lien_preuve}. القوة المركبة: "
         "{puissance_preuve} kWc.",

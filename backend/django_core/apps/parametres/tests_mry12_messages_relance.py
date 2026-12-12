@@ -731,3 +731,38 @@ class LignesStockeesAuTexteDAvantTests(TestCase):
             lu[(brut.pk, 'j4_preuve')].corps_fr,
             MessageTemplate.objects.get(
                 company=brut, cle='j4_preuve').corps_fr)
+
+
+#: CADV139 — les quatre textes de l'après-devis qui proposent la visite.
+CLES_VISITE = ('j1_pdf', 'appel_suivi_j2', 'appel_suivi_j7', 'appel_suivi_j11')
+
+
+class TextesProposentLaVisiteTests(SimpleTestCase):
+    """CADV139 — J1, J2, J7 et J14 proposent la visite technique gratuite."""
+
+    def test_fr_et_darija_proposent_la_visite_gratuite(self):
+        for cle in CLES_VISITE:
+            with self.subTest(cle=cle):
+                fr = MESSAGE_TEMPLATE_DEFAULTS[cle]
+                da = MESSAGE_TEMPLATE_DEFAULTS_DARIJA[cle]
+                self.assertIn('visite technique gratuite, sans engagement', fr)
+                self.assertIn('زيارة تقنية بلا فلوس', da)
+                self.assertIn('{conseiller}' if cle != 'j1_pdf' else '{prenom}',
+                              fr)
+
+    def test_j1_pdf_porte_le_lien_et_garde_la_phrase_stop(self):
+        fr = MESSAGE_TEMPLATE_DEFAULTS['j1_pdf']
+        da = MESSAGE_TEMPLATE_DEFAULTS_DARIJA['j1_pdf']
+        self.assertIn('depuis votre devis : {lien}.', fr)
+        self.assertIn('من العرض ديالكم: {lien}.', da)
+        self.assertTrue(fr.endswith(STOP_FR))
+        self.assertTrue(da.endswith(STOP_DARIJA))
+
+    def test_les_appels_ne_promettent_ni_prix_ni_delai_ni_lien(self):
+        for cle in CLES_VISITE[1:]:
+            with self.subTest(cle=cle):
+                self.assertNotIn('{lien}', MESSAGE_TEMPLATE_DEFAULTS[cle])
+                self.assertNotIn('STOP', MESSAGE_TEMPLATE_DEFAULTS[cle])
+        # J14 garde « plus de temps » À CÔTÉ de la visite, jamais seul.
+        self.assertIn("S'il vous faut plus de temps",
+                      MESSAGE_TEMPLATE_DEFAULTS['appel_suivi_j11'])
