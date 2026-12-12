@@ -412,6 +412,51 @@ def terminer_visite(visite, user):
     return visite, []
 
 
+#: CADV133 — au-delà, la visite est un RATTRAPAGE : une note, aucun débrief.
+JOURS_CONSTAT_AVEC_DEBRIEF = 3
+NOTE_CONSTAT = 'Visite constatée faite — aucun relevé saisi sur place.'
+
+
+def constater_visite_faite(visite, user):
+    """CADV133 — « Visite faite » en un geste, SANS relevé. ``(visite, refus)``.
+
+    Contourne la garde de complétude de :func:`terminer_visite` (``valider``
+    refuse toujours une visite incomplète : le feu vert n'est pas faussé).
+    Brouillon / en cours daté d'aujourd'hui ou avant seulement ; même verrou et
+    même idempotence que ``terminer_visite``. Datée de moins de trois jours :
+    retour publié normalement (débrief pour demain) ; plus ancienne :
+    ``reprise=True`` (une note, aucun débrief). Les valideurs ne sont PAS
+    prévenus : il n'y a rien à valider."""
+    from django.db import transaction
+    from django.utils import timezone
+
+    from .models import VisiteTerrain
+
+    S = VisiteTerrain.Statut
+    with transaction.atomic():
+        visite = VisiteTerrain.objects.select_for_update().get(pk=visite.pk)
+        if visite.statut in (S.TERMINEE, S.VALIDEE, S.ANNULEE):
+            return visite, None
+        if visite.statut not in (S.BROUILLON, S.EN_COURS):
+            return None, ("Cette visite a été renvoyée par le bureau d'études : "
+                          'complétez le relevé demandé, puis terminez-la.')
+        jour = timezone.localdate()
+        if visite.date_prevue is None:
+            return None, ("Cette visite n'a pas de date prévue : planifiez-la "
+                          'avant de la dire faite.')
+        if visite.date_prevue > jour:
+            return None, (f'Cette visite est prévue le {visite.date_prevue:%d/%m/%Y} : '
+                          'elle ne peut pas être dite faite avant cette date.')
+        reprise = (jour - visite.date_prevue).days >= JOURS_CONSTAT_AVEC_DEBRIEF
+        visite.statut = S.TERMINEE
+        visite.date_realisee = timezone.now()
+        visite.save(update_fields=['statut', 'date_realisee'])
+        synchroniser_rdv(visite, user)
+    journaliser_visite(visite, user, 'terminee', detail=NOTE_CONSTAT)
+    emettre_visite_terminee(visite, user, reprise=reprise)
+    return visite, None
+
+
 #: Gestes réservés à l'ASSIGNÉ (comme en ligne : ``_refus_si_pas_l_assigne``).
 GESTES_ASSIGNE_SEUL = ('demarrer_route', 'arriver', 'qualification')
 GESTES_HORS_LIGNE = GESTES_ASSIGNE_SEUL + ('retour_terrain', 'terminer')

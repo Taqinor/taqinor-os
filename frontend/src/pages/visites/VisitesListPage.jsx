@@ -33,6 +33,7 @@ import { formatDate } from '../../lib/format'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { STATUT_VISITE_LABEL } from './visiteHelpers'
 import { StatutVisite, CompletudeVisite } from './StatutVisite'
+import VisiteFaiteBouton from '../../features/visites/VisiteFaiteBouton'
 
 function MessageErreur({ children }) {
   return (
@@ -435,7 +436,7 @@ export default function VisitesListPage() {
   const actives = affichees.filter((v) => v.statut !== 'annulee')
   const annulees = affichees.filter((v) => v.statut === 'annulee')
   const carteVisite = (v) => (
-    <li key={v.id}>
+    <li key={v.id} className="space-y-1">
       <Card
         role="button"
         tabIndex={0}
@@ -466,6 +467,8 @@ export default function VisitesListPage() {
           <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
         </span>
       </Card>
+      {/* CADV134 — visite passée non notée : « Visite faite » sans relevé, puis « Devis final ». */}
+      <VisiteFaiteBouton visite={v} />
     </li>
   )
 

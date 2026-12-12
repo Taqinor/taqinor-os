@@ -38,6 +38,7 @@ import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
+import VisiteFaiteBouton from '../../features/visites/VisiteFaiteBouton'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { telHref } from '../../lib/contactLinks'
 import {
@@ -441,6 +442,8 @@ export default function MaJourneePage() {
               </Button>
             )}
           </div>
+          {/* CADV134 — « Visite faite » sans relevé (aujourd'hui ou avant), puis « Devis final ». */}
+          <VisiteFaiteBouton visite={v} />
           {/* T11 (K8) — Appeler / WhatsApp / Itinéraire : une rangée à parts égales. */}
           {(tel || wa || geo) && <div className="grid auto-cols-fr grid-flow-col gap-2">
             {tel && (

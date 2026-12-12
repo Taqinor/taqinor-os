@@ -404,6 +404,25 @@ def _visite_devis(lead):
         return []
 
 
+def _devis_final_propose(visite):
+    """CADV123 — le devis à proposer « Devis final » à la clôture de la visite.
+
+    Non nul seulement pour une visite ``terminee`` / ``validee`` : le devis le
+    plus récent encore relançable du lead (brouillon compris), lu par le
+    SELECTOR de ``apps.ventes`` (frontière M3). Jamais de montant, aucune
+    écriture (contrat ``ajout_cadv122_devis_final_propose``).
+    """
+    from apps.ventes.selectors import dernier_devis_relancable_du_lead
+
+    if visite.statut not in (visite.Statut.TERMINEE, visite.Statut.VALIDEE):
+        return None
+    devis = dernier_devis_relancable_du_lead(visite.lead, brouillon_compris=True)
+    if devis is None:
+        return None
+    return {'devis_id': devis.id, 'reference': devis.reference,
+            'deja_final': (devis.etude_params or {}).get('devis_final') is True}
+
+
 def _completude_chiffree(manquants, total):
     """AVIS2 — ``pourcent`` / ``faits`` / ``total`` d'après la règle des
     manquants (``_visite_exigences``) ; sans exigence : 100 %."""
@@ -654,6 +673,10 @@ def contexte_visite_terrain(visite, user=None):
         'liens': _visite_liens(visite, devis),
         # AVIS29 (D-VIS-4) — la signature facultative du client, ou ``None``.
         'signature': signature_de_visite(visite),
+        # CADV123 — « Devis final » proposé à la clôture (lecteur du panneau
+        # devis seulement : un lecteur sans droit reçoit ``None``).
+        'devis_final_propose': (_devis_final_propose(visite)
+                                if lit_le_panneau_devis(user) else None),
     }
     if _gabarit(visite) == 'ci':
         # CIQ601 — les mesures « non relevées » et leur motif (contrat

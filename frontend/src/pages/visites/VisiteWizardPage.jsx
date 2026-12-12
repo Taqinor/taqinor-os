@@ -52,6 +52,7 @@ import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import PreVisitePanel from './PreVisitePanel'
+import DevisFinalPropose from '../../features/visites/DevisFinalPropose'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
@@ -800,6 +801,8 @@ function VisiteWizard() {
           {visite.raison_lecture_seule || PHRASE_CORRECTION}
         </p>
       )}
+      {/* CADV124 — « Devis final » proposé à la clôture, un clic, jamais tout seul. */}
+      <DevisFinalPropose key={visite.devis_final_propose?.devis_id} propose={visite.devis_final_propose} />
 
       {/* AVIS22 — page « Vérifier avant de terminer » (GOV.UK) : chaque section,
           ses manquants SERVEUR et un lien « Modifier ». Le corps de la visite
