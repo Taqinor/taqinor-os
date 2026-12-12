@@ -1,0 +1,92 @@
+// CADV134 — « Visite faite » en un geste (décision de Reda du 12/12/2026 : les
+// visites se font sans être notées). Bouton seulement pour une visite
+// brouillon / en cours datée d'aujourd'hui ou avant ; la boîte de confirmation
+// DIT la suite AVANT le geste ; puis `terminer {constat: true}` (CADV133,
+// contrat `ajout_cadv133_constat`) et l'encadré « Devis final » (CADV124).
+// Un refus du serveur (409) s'affiche tel quel sous le bouton.
+import { useState } from 'react'
+import visitesApi from '../../api/visitesApi'
+import { Button } from '../../ui'
+import { useConfirm } from '../../providers/confirm-context'
+import DevisFinalPropose from './DevisFinalPropose'
+
+/** Même seuil que le serveur (`JOURS_CONSTAT_AVEC_DEBRIEF`). */
+export const JOURS_AVEC_DEBRIEF = 3
+
+function jourLocal(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/** Jours écoulés depuis `date_prevue` (« AAAA-MM-JJ »), ou null. */
+function joursDepuis(datePrevue, aujourdhui = jourLocal()) {
+  if (!datePrevue) return null
+  return Math.round((Date.parse(aujourdhui) - Date.parse(String(datePrevue).slice(0, 10))) / 86400000)
+}
+
+function peutConstater(visite, aujourdhui = jourLocal()) {
+  const jours = joursDepuis(visite?.date_prevue, aujourdhui)
+  return ['brouillon', 'en_cours'].includes(visite?.statut) && jours != null && jours >= 0
+}
+
+function phraseSuite(visite, aujourdhui = jourLocal()) {
+  return joursDepuis(visite?.date_prevue, aujourdhui) < JOURS_AVEC_DEBRIEF
+    ? 'La visite sera notée faite, sans relevé. Un appel « Débrief visite » sera posé pour demain '
+      + '(ou la préparation du devis si aucun devis n’est encore parti).'
+    : 'La visite sera notée faite, sans relevé. Aucune relance : visite ancienne, seule une note '
+      + 'est ajoutée au dossier.'
+}
+
+export default function VisiteFaiteBouton({ visite, onFait }) {
+  const confirm = useConfirm()
+  const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState(null)
+  const [faite, setFaite] = useState(null)
+
+  if (faite) {
+    return (
+      <div className="space-y-2" data-testid={`visite-faite-${visite.id}`}>
+        <p role="status" className="text-sm font-medium">Visite notée faite.</p>
+        <DevisFinalPropose propose={faite.devis_final_propose} />
+      </div>
+    )
+  }
+  if (!peutConstater(visite)) return null
+
+  const constater = async () => {
+    const ok = await confirm({
+      title: 'Noter cette visite comme faite ?',
+      description: phraseSuite(visite),
+      confirmLabel: 'Visite faite',
+      cancelLabel: 'Annuler',
+      destructive: false,
+    })
+    if (!ok) return
+    setEnCours(true)
+    setErreur(null)
+    try {
+      const { data } = await visitesApi.constaterVisite(visite.id)
+      setFaite(data)
+      onFait?.(data)
+    } catch (err) {
+      setErreur(err?.response?.data?.detail
+        || 'La visite n’a pas pu être notée faite : vérifiez votre connexion puis réessayez.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const nom = visite.lead_nom ?? visite.client_panel?.lead_nom
+  return (
+    <div className="space-y-1">
+      <Button
+        type="button" variant="outline" className="min-h-12 w-full" disabled={enCours}
+        aria-label={nom ? `Visite faite — ${nom}` : 'Visite faite'}
+        onClick={(e) => { e.stopPropagation(); constater() }}
+      >
+        {enCours ? 'Enregistrement…' : 'Visite faite'}
+      </Button>
+      {erreur && <p role="alert" className="text-xs text-destructive" data-testid="visite-faite-erreur">{erreur}</p>}
+    </div>
+  )
+}

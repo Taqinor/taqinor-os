@@ -3,7 +3,7 @@
 // récente (créneau, technicien, complétude, photos, liens, « Ouvrir la visite »).
 // Formes lues : visite_resume.json / visite_terrain.json (lane L0).
 import {
-  describe, it, expect, vi, afterEach,
+  describe, it, expect, vi, afterEach, beforeEach,
 } from 'vitest'
 import {
   render, screen, cleanup, waitFor, fireEvent,
@@ -16,7 +16,9 @@ vi.mock('react-router-dom', async (orig) => ({
   useNavigate: () => navigate,
 }))
 vi.mock('../../../api/visitesApi', () => ({
-  default: { getVisitesResume: vi.fn(), getVisite: vi.fn(), createVisite: vi.fn() },
+  default: {
+    getVisitesResume: vi.fn(), getVisite: vi.fn(), createVisite: vi.fn(), constaterVisite: vi.fn(),
+  },
 }))
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
 
@@ -28,6 +30,7 @@ vi.mock('../relances/MessageVisiteDialog', () => ({
 
 import visitesApi from '../../../api/visitesApi'
 import VisiteTab from './VisiteTab'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 const ligne = (o) => ({
   id: 1, statut: 'brouillon', statut_libelle: 'Planifiée', gabarit: 'toiture',
@@ -134,5 +137,79 @@ describe('AVIS54 — messages client de la visite', () => {
       expect(d.dataset.type).toBe(type)
       expect(d.dataset.lead).toBe('118')
     }
+  })
+})
+
+/* CADV134 — « Visite faite » sur la carte visite du lead : la boîte dit la suite
+   AVANT le geste, puis `terminer {constat: true}` (CADV133) et l'encadré
+   « Devis final » (CADV124). Horloge figée au 12/12/2026 (Date seule). */
+describe('CADV134 — Visite faite en un geste', () => {
+  const PROPOSE = exempleContrat('visites', 'visite_terrain', 'exemple_devis_final_propose')
+  const avecVisite = (date_prevue, statut = 'brouillon') => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ id: 3, statut, date_prevue })] })
+    visitesApi.getVisite.mockResolvedValue({ data: { ...AGREGAT, statut, date_prevue } })
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 12, 10, 0))
+    window.confirm = vi.fn(() => true)
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('visite d’avant-hier : la boîte annonce le débrief, puis constat et « Devis final » proposé', async () => {
+    avecVisite('2026-12-10')
+    visitesApi.constaterVisite.mockResolvedValue({
+      data: { ...AGREGAT, statut: 'terminee', devis_final_propose: PROPOSE },
+    })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /^Visite faite/ })
+    expect(bouton.className).toMatch(/min-h-12/)
+    expect(bouton.className).toMatch(/w-full/)
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
+    expect(window.confirm.mock.calls[0][0]).toContain('« Débrief visite » sera posé pour demain')
+    expect(visitesApi.constaterVisite).toHaveBeenCalledWith(3)
+    expect(screen.getByTestId('devis-final-propose')).toHaveTextContent(PROPOSE.reference)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('visite ancienne : la boîte dit qu’aucune relance ne sera posée', async () => {
+    avecVisite('2026-12-01', 'en_cours')
+    visitesApi.constaterVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'terminee', devis_final_propose: null } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
+    expect(window.confirm.mock.calls[0][0]).toContain('Aucune relance : visite ancienne')
+    expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+  })
+
+  it('annuler la boîte n’envoie rien', async () => {
+    avecVisite('2026-12-12')
+    window.confirm = vi.fn(() => false)
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    await waitFor(() => expect(window.confirm).toHaveBeenCalled())
+    expect(visitesApi.constaterVisite).not.toHaveBeenCalled()
+  })
+
+  it('une visite future ou déjà terminée n’a pas de bouton', async () => {
+    avecVisite('2026-12-13')
+    monter()
+    await screen.findByTestId('visite-carte-riche')
+    expect(screen.queryByRole('button', { name: /^Visite faite/ })).not.toBeInTheDocument()
+    cleanup()
+    avecVisite('2026-12-01', 'terminee')
+    monter()
+    await screen.findByTestId('visite-carte-riche')
+    expect(screen.queryByRole('button', { name: /^Visite faite/ })).not.toBeInTheDocument()
+  })
+
+  it('un 409 affiche son detail sous le bouton', async () => {
+    avecVisite('2026-12-11')
+    const detail = 'Cette visite est prévue le 13/12/2026 : elle ne peut pas être dite faite avant cette date.'
+    visitesApi.constaterVisite.mockRejectedValue({ response: { status: 409, data: { detail } } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(await screen.findByTestId('visite-faite-erreur')).toHaveTextContent(detail)
   })
 })

@@ -14,6 +14,7 @@ import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import MessageVisiteDialog from '../relances/MessageVisiteDialog'
+import VisiteFaiteBouton from '../../visites/VisiteFaiteBouton'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
 
 // AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
@@ -166,6 +167,8 @@ export default function VisiteTab({ leadId }) {
           onMessage={setMessageType}
         />
       )}
+      {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé. */}
+      {riche && <VisiteFaiteBouton visite={riche} />}
       {riche && (
         <MessageVisiteDialog
           leadId={leadId} visiteId={riche.id} type={messageType || 'confirmation'}
