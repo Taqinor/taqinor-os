@@ -1,0 +1,43 @@
+{
+  "endpoint": "POST /api/django/public/proposal/<token>/visite/",
+  "forme_serveur": "partielle",
+  "pourquoi": "CADV127 (fondateur 12/12/2026, « visite d'abord, signature après ») — CONTRAT D'ABORD, posé SEUL sur main, backend + copie jumelle `apps/web/src/contract_samples/proposal_visite.json` (JSON-égales : `scripts/check_api_shapes.py`). Demande de visite faite par le client depuis la page publique : des créneaux SOUHAITÉS, jamais une réservation (aucune `VisiteTerrain` n'est créée ; le commercial confirme la date). Route posée par CADV131, proxy web par CADV135. `exemple` est le corps de la requête ; les réponses sont dans `reponse_200`, `reponse_400`, `reponse_403`, `reponse_409`.",
+  "exemple": {
+    "creneaux": [
+      {
+        "jour": "2026-12-16",
+        "moment": "matin"
+      },
+      {
+        "jour": "2026-12-18",
+        "moment": "apres_midi"
+      }
+    ],
+    "texte": "Je suis chez moi le matin."
+  },
+  "corps": {
+    "creneaux": "liste de 1 à 3 objets `{jour, moment}` : `jour` = `AAAA-MM-JJ`, un jour OUVRÉ des 15 prochains jours (ni passé, ni doublon) ; `moment` ∈ `matin` | `apres_midi`.",
+    "texte": "facultatif, 500 caractères au plus."
+  },
+  "reponse_200": {
+    "detail": "Demande reçue — votre conseiller vous appelle pour fixer la date.",
+    "already_sent": false
+  },
+  "reponse_200_deja_envoyee": {
+    "detail": "Demande reçue — votre conseiller vous appelle pour fixer la date.",
+    "already_sent": true
+  },
+  "reponse_400": {
+    "detail": "Choisissez entre un et trois créneaux.",
+    "champ": "creneaux"
+  },
+  "reponse_403": {
+    "detail": "Un code de vérification est nécessaire.",
+    "code": "otp_required"
+  },
+  "reponse_409": {
+    "detail": "Ce devis est déjà accepté.",
+    "code": "statut"
+  },
+  "regles": "Gardes dans l'ordre de `proposal_decliner` : 404 jeton inconnu, 403 aperçu interne, 409 brouillon, 403 `otp_required`, 400 corps invalide (avec le `champ`), 409 `statut` si le devis est accepté. Idempotent 1 h par lien (`already_sent: true`). 30 requêtes par minute et par IP côté serveur (429 au-delà), 10 par minute côté proxy. Rien n'est envoyé au client."
+}

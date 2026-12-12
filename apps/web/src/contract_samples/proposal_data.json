@@ -3665,5 +3665,44 @@
       "omissions": []
     }
   },
-  "notes_cprs": "CPRS (27/10/2026) — la page sert les chiffres et les mots du PDF : en C&I, quote.puissance_kwc / nb_panneaux / prod_kwh et monthly_production / monthly_consumption = ceux de l'option servie (synthese_ci.systeme, synthese_ci.energie.par_mois) ; quote.libelles_document et quote.etude.etude_ci ne partent plus ; sources/motifs internes de synthese_ci et synthese_agricole traduits (mots du PDF) ou null ; synthese_ci.a_confirmer ne garde que 'a_chiffrer_visite', synthese_ci.omissions que les blocs 'argent*'."
+  "notes_cprs": "CPRS (27/10/2026) — la page sert les chiffres et les mots du PDF : en C&I, quote.puissance_kwc / nb_panneaux / prod_kwh et monthly_production / monthly_consumption = ceux de l'option servie (synthese_ci.systeme, synthese_ci.energie.par_mois) ; quote.libelles_document et quote.etude.etude_ci ne partent plus ; sources/motifs internes de synthese_ci et synthese_agricole traduits (mots du PDF) ou null ; synthese_ci.a_confirmer ne garde que 'a_chiffrer_visite', synthese_ci.omissions que les blocs 'argent*'.",
+  "ajout_cadv127_visite_client": {
+    "pourquoi": "CADV127 (fondateur 12/12/2026, « visite d'abord, signature après ») — CONTRAT D'ABORD, posé SEUL sur main. Clé ADDITIVE `visite_client` de `proposal_data` : tant que `signature_ouverte` est faux, la page remplace le formulaire de signature par le bloc « Visite technique gratuite » et le serveur refuse la signature (409 `visite_avant_signature`, voir `proposal_accept.json::ajout_cadv127_refus_visite`). Servie par CADV128 (`apps/ventes/public/payload_visite.py`, `etat` lu par `etat_visite_client` de CADV129), lue par la page en CADV135-CADV137. Une clé ABSENTE se lit comme `signature_ouverte = true` (décalage de déploiement : le site part à la fusion, l'ERP seulement quand Reda le lance).",
+    "forme": {
+      "etat": "texte FERMÉ : `a_demander` (rien demandé), `demandee` (une étape « Planifier la visite » ouverte), `planifiee` (une visite datée), `faite` (visite terminée ou validée, ou `Lead.visite_effectuee`). Un devis sans lead donne `a_demander`.",
+      "date_prevue": "`AAAA-MM-JJ` ou null — seulement quand `etat` vaut `planifiee`.",
+      "heure_debut": "`HH:MM` ou null — seulement quand `etat` vaut `planifiee` et que l'heure est connue.",
+      "signature_ouverte": "booléen calculé à la lecture : `devis_final_enregistre(devis) OR devis.statut != 'envoye' OR NOT visite_avant_signature_ouverte(devis)`. Devis agricole, devis accepté (avenants) et devis signé électroniquement : vrai."
+    },
+    "exemple_a_demander": {
+      "etat": "a_demander",
+      "date_prevue": null,
+      "heure_debut": null,
+      "signature_ouverte": false
+    },
+    "exemple_demandee": {
+      "etat": "demandee",
+      "date_prevue": null,
+      "heure_debut": null,
+      "signature_ouverte": false
+    },
+    "exemple_planifiee": {
+      "etat": "planifiee",
+      "date_prevue": "2026-12-16",
+      "heure_debut": "10:00",
+      "signature_ouverte": false
+    },
+    "exemple_faite": {
+      "etat": "faite",
+      "date_prevue": null,
+      "heure_debut": null,
+      "signature_ouverte": false
+    },
+    "exemple_signature_ouverte": {
+      "etat": "faite",
+      "date_prevue": null,
+      "heure_debut": null,
+      "signature_ouverte": true
+    }
+  }
 }

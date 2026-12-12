@@ -689,7 +689,12 @@ const FRAGMENTS_DOCUMENTATION: Readonly<Record<string, string>> = {
   // serveur sert déjà cette forme (option servie, textes assainis), la page
   // /proposition C&I (CPRW) la lira et rangera chaque clé dans CLES_LUES / NON_LU.
   'exemple_ci_deux_options.': 'Fragment d’exemple CPRS11 : la charge utile publique RÉELLE d’un devis C&I à deux options (`option_batterie`, totaux par option, `synthese_ci` assainie), posée avant que la page /proposition C&I (CPRW) la lise.',
-  'notes_cprs_deux_options': 'Notes de contrat CPRS11 : d’où vient le fragment `exemple_ci_deux_options` (rendu réel anonymisé) et ce que veut dire `option_batterie` — documentation, jamais une valeur lue par la page.',
+  // CADV127 (contrat d'abord PACT10, 12/12/2026, « visite d'abord, signature
+  // après ») — même patron que ADEV2 : le serveur servira `visite_client`
+  // (CADV128), la page le lira (CADV137) et rangera alors chaque clé dans
+  // CLES_LUES / NON_LU.
+  'ajout_cadv127_visite_client.': 'Fragment CADV127 : la clé additive `visite_client` (état de la visite, date, heure, `signature_ouverte`) posée avant son serveur (CADV128) et sa page (CADV137) ; absente, la page lit « signature ouverte » (décalage de déploiement).',
+  'notes_cprs_deux_options':'Notes de contrat CPRS11 : d’où vient le fragment `exemple_ci_deux_options` (rendu réel anonymisé) et ce que veut dire `option_batterie` — documentation, jamais une valeur lue par la page.',
   'notes_cprs': 'Notes de contrat CPRS1-CPRS8 : chiffres C&I de l’option servie, clés internes qui ne partent plus (`libelles_document`, `etude_ci`, `tarif_mt_mention`) et textes traduits par les fonctions du PDF — documentation, jamais une valeur lue par la page.',
   'notes_fixweb.': 'Notes de contrat FIX-WEB (28/10/2026) : sens de `garantie_mois` sur les lignes et du gain net 25 ans servi, et pourquoi la page lit la même clé que le PDF — documentation, jamais une valeur lue par la page.',
   'exemple_roof_layout_riche.':'Fragment d’exemple ACAL18 : le `roof_layout` riche (zones, modules, retraits, exclusions, surfaces de pose) que la page /proposition recevra quand `_safe_roof_layout` sera élargie (D08-T21/T22) — posé seul avant ses deux moitiés.',
