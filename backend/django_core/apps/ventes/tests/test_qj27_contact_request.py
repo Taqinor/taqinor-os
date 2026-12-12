@@ -495,6 +495,43 @@ class DemandeVisiteTests(ContactRequestBase):
         # T2-08 — le jour refusé en ISO, pour que la page le nomme en EN/AR.
         self.assertEqual(resp.data['jour_refuse'], ferie)
 
+    def _notes_visite(self):
+        return LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Demande de visite depuis').count()
+
+    def _notifs_visite(self):
+        return Notification.objects.filter(
+            event_type=EventType.CLIENT_CONTACT_REQUEST, recipient=self.owner).count()
+
+    def test_quatrieme_demande_distincte_de_l_heure_n_ecrit_rien(self):
+        # F1 (revue r4) — au plus 3 demandes écrites par lien et par heure :
+        # la 4e répond le même succès amical (``already_sent``) sans rien écrire.
+        from apps.crm.models import RelanceEtape
+        jours = self._jours(4)
+        corps = [{'creneaux': [{'jour': j, 'moment': 'matin'}]} for j in jours]
+        for c in corps[:3]:
+            self.assertFalse(self._visite(c).data['already_sent'])
+        avant = (self._notes_visite(), self._notifs_visite(),
+                 list(RelanceEtape.objects.filter(lead=self.lead).values_list('pk', 'note')))
+        resp = self._visite(corps[3])
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {
+            'detail': 'Demande reçue — votre conseiller vous appelle pour fixer la date.',
+            'already_sent': True})
+        self.assertEqual((self._notes_visite(), self._notifs_visite(),
+                          list(RelanceEtape.objects.filter(lead=self.lead)
+                               .values_list('pk', 'note'))), avant)
+
+    def test_message_seul_change_note_sans_renotifier(self):
+        # F1 (revue r4) — le message libre ne rend pas la demande « nouvelle ».
+        j1 = self._jours(1)[0]
+        creneaux = [{'jour': j1, 'moment': 'matin'}]
+        self.assertFalse(self._visite({'creneaux': creneaux, 'texte': 'A'}).data['already_sent'])
+        self.assertEqual(self._notifs_visite(), 1)
+        self.assertFalse(self._visite({'creneaux': creneaux, 'texte': 'B'}).data['already_sent'])
+        self.assertEqual(self._notes_visite(), 2)
+        self.assertEqual(self._notifs_visite(), 1)
+
     def test_autre_400_sans_jour_refuse(self):
         resp = self._visite({'creneaux': []})
         self.assertEqual(resp.status_code, 400, resp.data)

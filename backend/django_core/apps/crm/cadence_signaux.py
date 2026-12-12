@@ -700,8 +700,10 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                             body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
                     .order_by('-created_at', '-pk').values_list('body', flat=True)
                     .first())
-        nouvelle = derniere != corps
-        if nouvelle:
+        # F1 (revue r4) — le message libre ne fait pas une NOUVELLE demande :
+        # un mot changé seul est noté, mais ne re-notifie personne.
+        nouvelle = (derniere or '').split(' — « ', 1)[0] != corps.split(' — « ', 1)[0]
+        if derniere != corps:
             activity.journal_systeme(
                 company=lead.company, lead=lead,
                 kind=LeadActivity.Kind.NOTE, body=corps)

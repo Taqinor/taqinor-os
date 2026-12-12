@@ -29,6 +29,10 @@ MESSAGE_JOUR = ("Le {jour} n'est pas proposé pour une visite : choisissez un "
                 "autre jour parmi ceux affichés.")
 #: Nombre de jours servis à la page (``visite_client.jours_proposes``).
 JOURS_PROPOSES = 10
+#: F1 (revue r4) — plafond des demandes ÉCRITES par lien public : au-delà,
+#: la page reçoit la même réponse que ``already_sent`` et rien n'est écrit.
+DEMANDES_MAX_HEURE = 3
+DEMANDES_MAX_JOUR = 6
 MESSAGE_DOUBLON = 'Vous avez choisi deux fois le même créneau.'
 MESSAGE_TEXTE = 'Votre message doit faire 500 caractères au plus.'
 

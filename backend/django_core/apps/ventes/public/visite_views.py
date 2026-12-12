@@ -39,7 +39,9 @@ def proposal_demande_visite(request, token):
     et un mot facultatif. Consigné et notifié par
     ``domain.demande_visite`` ; une demande IDENTIQUE est idempotente une
     heure par lien (``already_sent``), une demande aux créneaux différents
-    remplace la précédente ; un cache en panne ne donne jamais un 500."""
+    remplace la précédente, au plus ``DEMANDES_MAX_HEURE`` par heure et
+    ``DEMANDES_MAX_JOUR`` par jour et par lien (au-delà : réponse
+    ``already_sent``, rien d'écrit) ; un cache en panne ne donne jamais un 500."""
     link = _resolve_proposal_link(token, refuser_brouillon=False)
     if link is None:
         return _not_found()
@@ -81,6 +83,9 @@ def proposal_demande_visite(request, token):
         empreinte = hashlib.sha256(json.dumps(
             [creneaux, texte], sort_keys=True).encode()).hexdigest()[:16]
         deja = not cache.add(f'cadv-visite:{link.pk}:{empreinte}', True, 3600)
+        # F1 (revue r4) — au plus N demandes ÉCRITES par lien (heure, jour) :
+        # au-delà, même réponse amicale que ``already_sent``, rien d'écrit.
+        deja = deja or _plafond_atteint(cache, link.pk)
     except Exception:  # noqa: BLE001 — un cache indisponible ne bloque rien (D-ENF22-BLE001)
         logger.warning('%s : échec ignoré (dégradé)', 'proposal_demande_visite',
                        exc_info=True)
@@ -88,3 +93,17 @@ def proposal_demande_visite(request, token):
     if not deja:
         enregistrer_demande_visite(link.devis, creneaux=creneaux, texte=texte)
     return _noindex(Response({'detail': MESSAGE_RECUE, 'already_sent': deja}))
+
+
+def _plafond_atteint(cache, link_pk):
+    """Compte une demande écrite de plus sur ce lien ; ``True`` si elle
+    dépasse ``DEMANDES_MAX_HEURE`` (heure) ou ``DEMANDES_MAX_JOUR`` (jour).
+    Une demande refusée à l'heure n'entame pas le compte du jour."""
+    from ..domain.demande_visite import DEMANDES_MAX_HEURE, DEMANDES_MAX_JOUR
+    for cle, duree, plafond in (
+            (f'cadv-visite-n-h:{link_pk}', 3600, DEMANDES_MAX_HEURE),
+            (f'cadv-visite-n-j:{link_pk}', 86400, DEMANDES_MAX_JOUR)):
+        cache.add(cle, 0, duree)
+        if cache.incr(cle) > plafond:
+            return True
+    return False
