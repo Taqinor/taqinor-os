@@ -993,3 +993,75 @@ describe('Case « message non ouvert » — ne bloque pas un refus ni une opposi
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
   })
 })
+
+// CADV119 — l'appel de décision exige le frein principal quand le client est
+// joint. La touche, les six valeurs, les corps et le 409 viennent du contrat
+// COMMITTÉ (`ajout_cadv117_frein_decision`) — jamais retapés à la main.
+const ETAPE_DECISION = exempleContrat('crm', 'relance_etape_v2', 'exemple_appel_decision').results[0]
+const FREIN = exempleContrat('crm', 'relance_etape_v2', 'ajout_cadv117_frein_decision')
+
+function ouvrirDecision(etape = ETAPE_DECISION, onFait = vi.fn(() => Promise.resolve({}))) {
+  render(<RelanceEtapeRow etape={etape} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+  fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+  return onFait
+}
+
+describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision', () => {
+  it('joint sur l’appel de décision exige le frein (liste du contrat) et l’envoie', async () => {
+    const onFait = ouvrirDecision()
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    const champ = screen.getByLabelText('Frein principal (obligatoire)')
+    const options = [...champ.querySelectorAll('option')].filter((o) => o.value)
+    expect(options.map((o) => [o.value, o.textContent]))
+      .toEqual(FREIN.freins.map((f) => [f.valeur, f.libelle]))
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+    fireEvent.change(champ, { target: { value: FREIN.corps_fait.frein_principal } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_DECISION.id, FREIN.corps_fait))
+  })
+
+  it('non joint (et « Ne plus me contacter ») n’exige aucun frein', () => {
+    ouvrirDecision()
+    fireEvent.click(screen.getByRole('button', { name: 'Pas joint' }))
+    for (const nom of ['Pas de réponse', 'Répondeur', 'Occupé', 'Numéro invalide']) {
+      fireEvent.click(screen.getByRole('button', { name: nom }))
+      expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
+    }
+    cliquerDans('Autre réponse', 'Ne plus me contacter')
+    expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
+  })
+
+  it('« Classer le dossier » poste perdu + le motif de perte choisi', async () => {
+    const onFait = ouvrirDecision()
+    fireEvent.click(screen.getByRole('button', { name: 'Classer le dossier' }))
+    const motif = await screen.findByLabelText('Motif de perte (obligatoire)')
+    await screen.findByRole('option', { name: 'Prix' })
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+    fireEvent.change(motif, { target: { value: 'Prix' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(
+      ETAPE_DECISION.id, { reponse: FREIN.corps_classer.reponse, motif_perte: 'Prix' }))
+  })
+
+  it('le 409 du serveur s’affiche SOUS le champ, la touche reste ouverte et le choix gardé', async () => {
+    const onFait = vi.fn(() => Promise.reject({ response: { status: 409, data: FREIN.exemple_409 } }))
+    ouvrirDecision(ETAPE_DECISION, onFait)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.change(screen.getByLabelText('Frein principal (obligatoire)'), { target: { value: 'prix' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    const message = await screen.findByTestId('erreur-frein-principal')
+    expect(message).toHaveTextContent(FREIN.exemple_409.erreurs.frein_principal)
+    expect(screen.getByTestId('frein-principal')).toContainElement(message)
+    expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
+    expect(screen.getByRole('button', { name: 'Confirmer' })).toBeInTheDocument()
+    expect(toastInfo).not.toHaveBeenCalled()
+  })
+
+  it('sur toute autre touche rien ne change : ni frein ni « Classer le dossier »', () => {
+    ouvrirDecision(ETAPE_APPEL)
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classer le dossier' })).not.toBeInTheDocument()
+  })
+})
