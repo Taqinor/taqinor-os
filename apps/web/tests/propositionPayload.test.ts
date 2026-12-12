@@ -433,6 +433,11 @@ const NON_LU: Readonly<Record<string, string>> = {
   // ── QJR536 (contrat QJR501) ──────────────────────────────────────────────
   'remplace_par': 'Version qui remplace ce devis : lue par `resolveRemplacement` / `resolveOfferState` (état « retirée », plus de signature, lien vers la version en vigueur) dans le frontmatter — jamais par le lecteur typé du devis. Garde propre : `tests/propositionRemplacee.test.ts`.',
 
+  // ── CADV128 (12/12/2026) — servie par le serveur, lue par la page en CADV137 ──
+  'visite_client.etat': 'CADV128 — état de la visite vu du client (a_demander, demandee, planifiee, faite), servi par `payload_visite.visite_client` ; lu par la page en CADV136/CADV137 (bloc « Visite technique gratuite »), jamais par le lecteur typé.',
+  'visite_client.date_prevue': 'CADV128 — date de la visite calée (état `planifiee` seulement) : lue par le bloc visite (CADV136), jamais par le lecteur typé.',
+  'visite_client.heure_debut': 'CADV128 — heure de la visite calée, quand elle est connue : lue par le bloc visite (CADV136), jamais par le lecteur typé.',
+  'visite_client.signature_ouverte': 'CADV128 — signature en ligne ouverte (devis final, accepté, agricole) ou fermée jusqu’au devis final : lue par la page en CADV136/CADV137 ; absente, la page lit « ouverte » (décalage de déploiement).',
   // ── Les blocs à CONTRAT DÉDIÉ (voir `CONTRAT_DEDIE`) ─────────────────────
   'conception_electrique': 'Conception électrique : sa forme complète est gardée par son propre contrat PACT10 `conception_electrique.json` ; ici elle n’est qu’illustrative.',
   'offres_tailles': 'Les trois tailles proposées : forme gardée par `offres_tailles.json` et lue par `lib/offresTailles.ts`, pas par le lecteur typé.',
