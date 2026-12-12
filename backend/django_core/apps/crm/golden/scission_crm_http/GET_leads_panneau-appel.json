@@ -685,6 +685,10 @@
    "rang": 2,
    "statut": "a_faire",
    "template_cle": ""
+  },
+  "visite_client": {
+   "etat": "a_demander",
+   "ligne": null
   }
  },
  "statut": 200

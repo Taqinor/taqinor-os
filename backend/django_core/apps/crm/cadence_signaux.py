@@ -12,6 +12,7 @@ from . import activity, stages
 from .cadence_config import CLE_DEVIS, q_etape
 from .cadence_filet import (
     _poser_etape_de_filet, poser_filet_visite_a_planifier)
+from .cadence_messages import _JOURS_FR
 from .cadence_plan import (
     _prochaine_touche_a_faire,
     _recaler_file,
@@ -646,8 +647,6 @@ def notify_client_contact_request(devis_reference: str, lead,
             'devis %s : %s', getattr(lead, 'pk', '?'), devis_reference, exc)
 
 
-_JOURS_FR = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi',
-             'dimanche')
 _MOMENTS_FR = {'matin': 'matin', 'apres_midi': 'après-midi'}
 
 
