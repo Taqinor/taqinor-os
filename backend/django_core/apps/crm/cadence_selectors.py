@@ -320,6 +320,32 @@ def _chaine_devis_partis(company, ids):
     return partis | suivis
 
 
+def leads_joints_sans_devis(actifs, company):
+    """CADV120 — LA définition unique de « joint sans devis » (compteur du
+    cockpit ET alerte du matin) : parmi ``actifs``, les leads hors Signé/Froid
+    dont la dernière issue humaine est un « joint » et sans devis parti."""
+    from django.db.models import OuterRef, Subquery
+
+    from . import stages
+    from .cadence_plan import ISSUES_CLIENT_JOINT
+    from .models import LeadActivity
+
+    derniere_issue = (LeadActivity.objects
+                      .filter(lead=OuterRef('pk'), user__isnull=False)
+                      .exclude(outcome='')
+                      .order_by('-created_at', '-pk'))
+    joints = list(
+        actifs.exclude(stage__in=[stages.SIGNED, stages.COLD])
+        .annotate(
+            derniere_issue=Subquery(derniere_issue.values('outcome')[:1]),
+            derniere_issue_le=Subquery(
+                derniere_issue.values('created_at')[:1]))
+        .filter(derniere_issue__in=ISSUES_CLIENT_JOINT)
+        .only('id', 'nom', 'prenom', 'telephone', 'owner'))
+    partis = _chaine_devis_partis(company, [lead.pk for lead in joints])
+    return [lead for lead in joints if lead.pk not in partis]
+
+
 def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     """Les trois compteurs PERSONNELS de la chaîne commerciale (forme
     ``chaine_commerciale``), chacun avec ses ``limite`` dossiers les plus
@@ -355,17 +381,16 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     croissante). Coût : une requête par compteur, une pour les prochaines
     étapes, une par lot de devis — jamais une par lead (sauf l'assigné des
     ``limite`` visites servies)."""
-    from django.db.models import F, OuterRef, Subquery
+    from django.db.models import F
 
     from authentication.scoping import scope_queryset
     from core.dates import aujourd_hui_local
 
-    from . import horaires, stages
+    from . import horaires
     from .cadence_config import CLE_DEVIS, q_etape
-    from .models import Lead, LeadActivity, RelanceEtape
+    from .models import Lead, RelanceEtape
     from .controle_suivi import etape_en_retard, seuil_retard
     from .serializers import pii_masquee_pour
-    from .cadence_plan import ISSUES_CLIENT_JOINT
 
     today = aujourd_hui_local()
     # ALEA32 — LA définition unique de « en retard » (jours COMPTÉS).
@@ -378,20 +403,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
                              ne_plus_contacter=False)
 
     # ── 1. Joints sans devis ────────────────────────────────────────────────
-    derniere_issue = (LeadActivity.objects
-                      .filter(lead=OuterRef('pk'), user__isnull=False)
-                      .exclude(outcome='')
-                      .order_by('-created_at', '-pk'))
-    joints = list(
-        actifs.exclude(stage__in=[stages.SIGNED, stages.COLD])
-        .annotate(
-            derniere_issue=Subquery(derniere_issue.values('outcome')[:1]),
-            derniere_issue_le=Subquery(
-                derniere_issue.values('created_at')[:1]))
-        .filter(derniere_issue__in=ISSUES_CLIENT_JOINT)
-        .only('id', 'nom', 'prenom', 'telephone'))
-    partis = _chaine_devis_partis(company, [lead.pk for lead in joints])
-    joints = [lead for lead in joints if lead.pk not in partis]
+    joints = leads_joints_sans_devis(actifs, company)
     prochaines = {}
     if joints:
         for lead_id, libelle, due_date in (

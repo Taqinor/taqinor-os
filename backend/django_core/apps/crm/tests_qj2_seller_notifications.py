@@ -301,6 +301,66 @@ class ChaineAcceptationTests(TestCase):
         destinataires = envoi.call_args.args[0]
         self.assertTrue(all(u.company_id == self.company.pk for u in destinataires))
 
+    def _alertes(self, evenement):
+        """Un passage quotidien ; les appels de ``notify_many`` du type demandé."""
+        _bilan, envoi = self._passage()
+        return [c for c in envoi.call_args_list if c.args[1] == evenement]
+
+    def _lead_joint_avec_brouillon(self, heures):
+        from apps.crm import stages
+        from apps.crm.models import Client, LeadActivity
+        from apps.ventes.models import Devis
+
+        lead = Lead.objects.create(
+            company=self.company, nom='Karim Tazi', owner=self.owner,
+            stage=stages.FOLLOW_UP, telephone='+212661778801')
+        LeadActivity.objects.bulk_create([LeadActivity(
+            company=self.company, lead=lead, user=self.owner,
+            kind=LeadActivity.Kind.APPEL, outcome='joint', body='appel')])
+        client = Client.objects.create(company=self.company, nom='Karim Tazi 2')
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-J14-0002', client=client,
+            lead=lead, statut=Devis.Statut.BROUILLON, taux_tva=Decimal('20'))
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.INSTANT - datetime.timedelta(hours=heures))
+        return lead, devis
+
+    def test_brouillon_de_plus_de_48h_sur_lead_joint_alerte_une_seule_fois(self):
+        """CADV120 — mutants : retirer le marqueur ⇒ le second passage renvoie
+        une 2ᵉ notification ; seuil à 24 h ⇒ le brouillon de 47 h alerte."""
+        from apps.ventes.models import Devis
+
+        lead, devis = self._lead_joint_avec_brouillon(heures=49)
+        appels = self._alertes(EventType.DEVIS_NUDGE_DUE)
+        self.assertEqual(len(appels), 1)
+        destinataires = appels[0].args[0]
+        self.assertIn(self.owner, destinataires)
+        self.assertIn(self.direction, destinataires)
+        self.assertEqual(appels[0].kwargs['title'], 'Devis à envoyer — Karim Tazi')
+        self.assertIn('DEV-J14-0002', appels[0].kwargs['body'])
+        self.assertIn('49 h', appels[0].kwargs['body'])
+        self.assertEqual(lead.activites.filter(
+            body='Devis brouillon à envoyer — DEV-J14-0002.').count(), 1)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        self.assertEqual(lead.activites.filter(
+            body__startswith='Devis brouillon à envoyer').count(), 1)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
+
+    def test_brouillon_de_47h_envoye_ou_lead_jamais_joint_sans_alerte(self):
+        from apps.crm.models import LeadActivity
+        from apps.ventes.models import Devis
+
+        lead, devis = self._lead_joint_avec_brouillon(heures=47)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.INSTANT - datetime.timedelta(hours=60))
+        LeadActivity.objects.filter(lead=lead).update(outcome='')
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+        LeadActivity.objects.filter(lead=lead).update(outcome='joint')
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        self.assertEqual(self._alertes(EventType.DEVIS_NUDGE_DUE), [])
+
 
 class NotifySellerAcceptedTests(TestCase):
     """Tests pour la notification vendeur à l'acceptation (QJ2 event c).
