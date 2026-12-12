@@ -1,6 +1,7 @@
 import {
   useState, useEffect, useCallback, useRef,
 } from 'react'
+import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { Tabs, TabsList, TabsTrigger, TabsContent, Button } from '../../../ui'
 import ActivitiesPanel from '../../../components/ActivitiesPanel'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
@@ -36,6 +37,25 @@ const writeTab = (v) => {
   ecrireStockage('session', TAB_KEY, v)
 }
 
+// F2 (revue r4) — retire `?onglet=` par le routeur, une seule fois au montage
+// (l'onglet a déjà été lu par `readTab` au premier rendu du rail).
+function RetirerOngletDuLien() {
+  const [params, setParams] = useSearchParams()
+  const aOnglet = params.has('onglet')
+  const fait = useRef(false)
+  useEffect(() => {
+    if (fait.current) return
+    fait.current = true
+    if (!aOnglet) return
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('onglet')
+      return next
+    }, { replace: true })
+  }, [aOnglet, setParams])
+  return null
+}
+
 // LW20/LW22 — composer (note en cours) + sélection WhatsApp DOIVENT vivre sur
 // le MOTEUR (state.composer / state.wa, blueprint D2) pour que la navigation
 // J/K/◀▶ (LOAD_LEAD) les vide ATOMIQUEMENT — sinon une note tapée sur le lead A
@@ -59,12 +79,16 @@ export default function ContextRail({
 
   // T3 — `?onglet=` (lien de notification) ne sert qu'une fois : retiré de l'adresse
   // après lecture, sinon chaque lead ouvert ensuite s'ouvrirait sur cet onglet.
+  // F2 (revue r4) — sous un routeur, retiré PAR le routeur (`RetirerOngletDuLien`) :
+  // un `history.replaceState` qu'il ne voit pas était remis par `closeForm`.
+  const dansRouteur = useInRouterContext()
   useEffect(() => {
+    if (dansRouteur) return
     const url = new URL(window.location.href)
     if (!url.searchParams.has('onglet')) return
     url.searchParams.delete('onglet')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-  }, [])
+  }, [dansRouteur])
 
   // Câblage inter-lanes (lane 4) : « n » / actions de la palette ⌘K ouvrent
   // le bon onglet puis focusent le composer correspondant. Le focus part au
@@ -178,6 +202,7 @@ export default function ContextRail({
 
   return (
     <aside className="lw-zone lw-rail-context" data-testid="lw-context-rail">
+      {dansRouteur && <RetirerOngletDuLien />}
       {/* ALEA71 — la conception RANGÉE du lead (moteur unique), lue, jamais calculée. */}
       <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} />
       <Tabs value={tab} onValueChange={changeTab}>

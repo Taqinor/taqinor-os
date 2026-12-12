@@ -7,6 +7,7 @@ import { initState } from './draftCore'
 import ContextRail from './ContextRail'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
+import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
 import recordsApi from '../../../api/recordsApi'
 
 expect.extend(axeMatchers)
@@ -122,6 +123,37 @@ describe('LW19 — ContextRail : onglets + badges', () => {
     try {
       renderWithStore(<ContextRail {...baseProps()} />)
       expect(screen.getByRole('tab', { name: 'Visite' })).toHaveAttribute('data-state', 'active')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('F2 — sous le routeur, `?onglet=` est retiré PAR le routeur et fermer la fiche ne le remet pas', async () => {
+    const user = userEvent.setup()
+    // Hôte minimal : même geste que LeadsPage.closeForm (retire `lead` via setSearchParams).
+    function Hote() {
+      const [params, setParams] = useSearchParams()
+      const location = useLocation()
+      return (
+        <>
+          <output data-testid="adresse">{location.search}</output>
+          {params.has('lead') && <ContextRail {...baseProps()} />}
+          <button type="button" onClick={() => setParams((prev) => {
+            const next = new URLSearchParams(prev)
+            next.delete('lead')
+            return next
+          }, { replace: true })}>Fermer</button>
+        </>
+      )
+    }
+    window.history.pushState({}, '', '/crm/leads?lead=7&onglet=visite')
+    try {
+      renderWithStore(<BrowserRouter><Hote /></BrowserRouter>)
+      expect(screen.getByRole('tab', { name: 'Visite' })).toHaveAttribute('data-state', 'active')
+      await waitFor(() => expect(screen.getByTestId('adresse').textContent).toBe('?lead=7'))
+      await user.click(screen.getByRole('button', { name: 'Fermer' }))
+      expect(screen.getByTestId('adresse').textContent).toBe('')
+      expect(window.location.search).toBe('')
     } finally {
       window.history.pushState({}, '', '/')
     }
