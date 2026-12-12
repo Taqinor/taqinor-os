@@ -806,5 +806,43 @@
         "raison_attente": "« Raison de l'attente » (raison_attente) : valeur requise parmi : direction, financement, bailleur_murs, budget_exercice, consultation, administration."
       }
     }
+  },
+  "ajout_cadv117_frein_decision": {
+    "pourquoi": "CADV117 (stratégie v2 du 23/11/2026, décision de Reda du 23/11 ; rapport de conversion du 12/12/2026) — sur les appels de décision à J+14 du suivi après devis, aucun accord ni refus n'est noté et `Lead.frein_principal` est vide partout : la raison de ne pas signer n'est enregistrée nulle part. Le contrat part le premier, seul (PACT10).",
+    "champ_servi": {
+      "appel_decision": "booléen servi sur CHAQUE touche ; vrai seulement sur l'appel de décision du suivi après devis (barreau `apres_devis`, canal appel, 14 jours — reconnu par le barreau du gabarit, jamais par le libellé)."
+    },
+    "exemple_appel_decision": {
+      "id": 431,
+      "lead": 1489,
+      "cadence": "apres_devis",
+      "ordre": 8,
+      "canal": "appel",
+      "libelle": "Appel de décision",
+      "statut": "a_faire",
+      "appel_decision": true
+    },
+    "corps_fait": {
+      "outcome": "joint",
+      "frein_principal": "prix"
+    },
+    "corps_classer": {
+      "reponse": "perdu",
+      "motif_perte": "<motif actif de la société>"
+    },
+    "freins": [
+      {"valeur": "aucun", "libelle": "Aucun frein"},
+      {"valeur": "prix", "libelle": "Prix"},
+      {"valeur": "compare", "libelle": "Compare d’autres devis"},
+      {"valeur": "timing", "libelle": "Timing"},
+      {"valeur": "technique", "libelle": "Technique"},
+      {"valeur": "confiance", "libelle": "Confiance"}
+    ],
+    "regle": "Sur une touche `appel_decision`, `frein_principal` est OBLIGATOIRE quand `outcome='joint'` et que le lead n'a encore aucun frein ; absent ou hors liste ⇒ 409 qui nomme `frein_principal` et liste les six valeurs, rien n'est écrit ; un frein déjà posé sur le lead suffit ; ignoré pour toute autre issue et sur toute autre touche. « Classer le dossier » (`corps_classer`) est offert sur cette touche et ne se pose jamais sans le geste.",
+    "exemple_409": {
+      "erreurs": {
+        "frein_principal": "« Frein principal » (frein_principal) : valeur requise parmi : aucun, prix, compare, timing, technique, confiance."
+      }
+    }
   }
 }
