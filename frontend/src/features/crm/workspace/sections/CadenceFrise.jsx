@@ -15,7 +15,7 @@ import { toastError } from '../../../../lib/toast'
 import RelanceEtapeRow from '../../relances/RelanceEtapeRow'
 import ToucheMessageDialog from '../../relances/ToucheMessageDialog'
 import { traiterGesteTouche } from '../../relances/refusGeste'
-import { STATUT_VISITE_TONE, visitePassee } from '../../relances/visiteGuidance'
+import { STATUT_VISITE_TONE, visitePassee, libelleFaiteParPlanification } from '../../relances/visiteGuidance'
 
 const CADENCE_LABELS = {
   contact: 'Contact',
@@ -408,8 +408,13 @@ export default function CadenceFrise({
                     {heureDueAt(etape.traite_le) ? ` · ${heureDueAt(etape.traite_le)}` : ''}
                   </span>
                 )}
-                {etape.statut === 'annulee' && <span>Annulée (moteur)</span>}
-                {etape.note && <span className="text-muted-foreground">— {etape.note}</span>}
+                {/* T2-05 — planifier la visite = étape faite, pas une annulation. */}
+                {libelleFaiteParPlanification(etape) ? <span>{libelleFaiteParPlanification(etape)}</span> : (
+                  <>
+                    {etape.statut === 'annulee' && <span>Annulée (moteur)</span>}
+                    {etape.note && <span className="text-muted-foreground">— {etape.note}</span>}
+                  </>
+                )}
                 {/* RLC1 — le retour arrière : une touche traitée par erreur se
                     défait pendant 24 h, ICI, sur la frise. Jamais sur une
                     annulation MOTEUR (ce n'est le geste de personne). */}
