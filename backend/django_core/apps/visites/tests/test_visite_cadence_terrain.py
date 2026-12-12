@@ -381,6 +381,43 @@ class VisitesPourLeadTests(VisiteCadenceBase):
         self._visite(statut=VisiteTerrain.Statut.ANNULEE)
         self.assertEqual(self._etat()['etat'], 'a_demander')
 
+    def _demande_client(self, quand):
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+
+        with frozen(quand):
+            noter_demande_visite_client(
+                self.lead, creneaux=[{'jour': '2026-09-17', 'moment': 'matin'}],
+                devis_reference='DEV-F4')
+
+    def test_f4_demande_puis_etape_close_sans_visite_redevient_a_demander(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        self.assertEqual(self._etat()['etat'], 'demandee')
+        etapes = RelanceEtape.objects.filter(q_etape(CLE_PLANIFIER), lead=self.lead)
+        self.assertEqual(etapes.count(), 1)
+        etapes.update(statut=RelanceEtape.Statut.ANNULEE,
+                      traite_le=MAINTENANT - datetime.timedelta(hours=1))
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
+    def test_f4_demande_puis_visite_annulee_redevient_a_demander(self):
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        with frozen(MAINTENANT - datetime.timedelta(hours=1)):
+            self._visite(statut=VisiteTerrain.Statut.ANNULEE)
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
+    def test_f4_lead_perdu_sans_etape_reste_demandee(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+
+        Lead.objects.filter(pk=self.lead.pk).update(perdu=True)
+        self.lead.refresh_from_db()
+        self._demande_client(MAINTENANT - datetime.timedelta(hours=2))
+        self.assertFalse(RelanceEtape.objects.filter(
+            q_etape(CLE_PLANIFIER), lead=self.lead).exists())
+        self.assertEqual(self._etat()['etat'], 'demandee')
+
 
 class TerminerPublieLeRetourTests(VisiteCadenceBase):
     """``terminer`` — l'événement ET la notification qui manquaient."""

@@ -1283,6 +1283,17 @@ def visites_export_dsr(company, lead_ids):
                 company=company, lead_id__in=list(lead_ids)).order_by('pk')]
 
 
+def visite_annulee_creee_depuis(lead, depuis):
+    """F4 (revue r4) — une visite de ce lead, planifiée (créée) depuis
+    ``depuis`` puis ANNULÉE, existe-t-elle ? Lecture cross-app pour ``apps.crm``
+    (frontière M3), bornée par la société du lead. UN EXISTS."""
+    from .models import VisiteTerrain
+
+    return lead is not None and VisiteTerrain.objects.filter(
+        lead=lead, company_id=lead.company_id, created_at__gte=depuis,
+        statut=VisiteTerrain.Statut.ANNULEE).exists()
+
+
 def visites_pour_lead(lead):
     """Les visites techniques d'un lead, de la PLUS RÉCENTE à la plus ancienne.
 

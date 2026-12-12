@@ -1653,15 +1653,29 @@ def etat_visite_client(lead):
 def _demande_visite_recente(lead):
     """CADV130 — le client a-t-il demandé sa visite depuis son devis dans la
     fenêtre des créneaux (note d'historique) ? Vrai aussi pour un lead sans
-    étape (perdu, archivé, opposé, signé) : sa demande est partie."""
+    étape (perdu, archivé, opposé, signé) : sa demande est partie.
+
+    F4 (revue r4) — la note ne vaut que tant qu'aucun événement PLUS RÉCENT ne
+    la contredit : une étape « Planifier la visite » close après elle
+    (annulée, sautée, faite sans visite) ou une visite planifiée après elle
+    puis annulée. Le client peut alors redemander."""
     from django.utils import timezone
 
+    from apps.visites.selectors import visite_annulee_creee_depuis
+
     from .cadence_config import (
-        DEBUT_NOTE_DEMANDE_VISITE, JOURS_NOTE_DEMANDE_VISITE,
+        CLE_PLANIFIER, DEBUT_NOTE_DEMANDE_VISITE, JOURS_NOTE_DEMANDE_VISITE, q_etape,
     )
-    from .models import LeadActivity
+    from .models import LeadActivity, RelanceEtape
 
     depuis = timezone.now() - datetime.timedelta(days=JOURS_NOTE_DEMANDE_VISITE)
-    return LeadActivity.objects.filter(
-        lead=lead, kind=LeadActivity.Kind.NOTE, created_at__gte=depuis,
-        body__startswith=DEBUT_NOTE_DEMANDE_VISITE).exists()
+    note_le = (LeadActivity.objects
+               .filter(lead=lead, kind=LeadActivity.Kind.NOTE, created_at__gte=depuis,
+                       body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
+               .order_by('-created_at').values_list('created_at', flat=True).first())
+    if note_le is None:
+        return False
+    etape_close = (lead.relance_etapes
+                   .filter(q_etape(CLE_PLANIFIER), traite_le__gte=note_le)
+                   .exclude(statut=RelanceEtape.Statut.A_FAIRE).exists())
+    return not (etape_close or visite_annulee_creee_depuis(lead, note_le))
