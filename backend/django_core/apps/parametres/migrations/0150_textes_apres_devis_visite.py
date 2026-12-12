@@ -90,7 +90,10 @@ def _remplacer(apps, de_l_ancien):
     Message = apps.get_model('parametres', 'MessageTemplate')
     for cle, champ, ancien, nouveau in _paires():
         de, vers = (ancien, nouveau) if de_l_ancien else (nouveau, ancien)
-        Message.objects.filter(cle=cle, **{champ: de}).update(**{champ: vers})
+        # Ligne par ligne (comme 0146) : jamais un UPDATE global non borné.
+        for ligne in Message.objects.filter(cle=cle, **{champ: de}).iterator():
+            setattr(ligne, champ, vers)
+            ligne.save(update_fields=[champ])
 
 
 def vers_visite(apps, schema_editor):
