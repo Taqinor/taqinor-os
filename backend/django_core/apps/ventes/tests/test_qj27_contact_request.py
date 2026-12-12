@@ -532,6 +532,56 @@ class DemandeVisiteTests(ContactRequestBase):
         self.assertEqual(self._notes_visite(), 2)
         self.assertEqual(self._notifs_visite(), 1)
 
+    def _etapes_planifier(self):
+        from apps.crm.cadence_config import CLE_PLANIFIER, q_etape
+        from apps.crm.models import RelanceEtape
+        return RelanceEtape.objects.filter(
+            q_etape(CLE_PLANIFIER), lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
+
+    def test_f7_visite_deja_planifiee_note_et_notifie_sans_etape(self):
+        import datetime
+        from apps.visites.models import VisiteTerrain
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local() + datetime.timedelta(days=4)
+        VisiteTerrain.objects.create(company=self.company, lead=self.lead,
+                                     statut=VisiteTerrain.Statut.BROUILLON, date_prevue=jour)
+        resp = self._visite(self._corps(1))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._notes_visite(), 1)
+        self.assertFalse(self._etapes_planifier().exists())
+        n = Notification.objects.get(
+            event_type=EventType.CLIENT_CONTACT_REQUEST, recipient=self.owner)
+        self.assertIn("Le client redemande une visite alors qu'une visite est déjà "
+                      f"planifiée le {jour:%d/%m/%Y}", n.body)
+
+    def test_f7_visite_deja_faite_note_et_notifie_sans_etape(self):
+        import datetime
+        from apps.visites.models import VisiteTerrain
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local() - datetime.timedelta(days=3)
+        VisiteTerrain.objects.create(company=self.company, lead=self.lead,
+                                     statut=VisiteTerrain.Statut.TERMINEE, date_prevue=jour)
+        resp = self._visite(self._corps(1))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._notes_visite(), 1)
+        self.assertFalse(self._etapes_planifier().exists())
+        n = Notification.objects.get(
+            event_type=EventType.CLIENT_CONTACT_REQUEST, recipient=self.owner)
+        self.assertIn("Le client redemande une visite alors qu'une visite est déjà "
+                      f"faite le {jour:%d/%m/%Y}", n.body)
+
+    def test_f5_deux_demandes_aux_creneaux_differents_une_seule_etape(self):
+        # F5 (revue r4) — en séquence (la concurrence réelle n'est pas
+        # testable ici) : la seconde demande reprend l'étape de la première.
+        from apps.crm.cadence_signaux import noter_demande_visite_client
+        j1, j2 = self._jours(2)
+        for jour in (j1, j2):
+            noter_demande_visite_client(
+                self.lead, devis_id=self.devis.pk, devis_reference='DEV-QJ27-0001',
+                creneaux=[{'jour': jour, 'moment': 'matin'}])
+        self.assertEqual(self._etapes_planifier().count(), 1)
+        self.assertEqual(self._notes_visite(), 2)
+
     def test_autre_400_sans_jour_refuse(self):
         resp = self._visite({'creneaux': []})
         self.assertEqual(resp.status_code, 400, resp.data)

@@ -669,6 +669,37 @@ def _creneaux_en_francais(creneaux):
 LIBELLE_DEMANDE_VISITE_CLIENT = 'Le client a demandé une visite'
 
 
+def _jour_fr(iso):
+    """« JJ/MM/AAAA » d'une date (ou date-heure) ISO, sinon ``''``."""
+    try:
+        return datetime.date.fromisoformat((iso or '')[:10]).strftime('%d/%m/%Y')
+    except ValueError:
+        return ''
+
+
+def _visite_deja_la(lead):
+    """F7 (revue r4) — la phrase « Le client redemande une visite alors
+    qu'une visite est déjà planifiée le … / déjà faite le … » quand le lead a
+    une visite À VENIR ou FAITE (la règle de ``etat_visite_client``), sinon
+    ``None`` (une visite passée non terminée ne bloque pas la demande)."""
+    from apps.visites.selectors import visites_pour_lead
+    from core.dates import aujourd_hui_local
+
+    from .cadence_selectors import etat_visite_client
+
+    etat = etat_visite_client(lead)
+    debut = "Le client redemande une visite alors qu'une visite est déjà"
+    if etat['etat'] == 'faite':
+        faites = [v for v in visites_pour_lead(lead)
+                  if v['statut'] in ('terminee', 'validee')]
+        jour = _jour_fr(faites[0]['date_prevue'] or faites[0]['date_realisee']) if faites else ''
+        return f'{debut} faite' + (f' le {jour}' if jour else '') + '.'
+    if (etat['etat'] == 'planifiee'
+            and (etat['date_prevue'] or '') >= aujourd_hui_local().isoformat()):
+        return f"{debut} planifiée le {_jour_fr(etat['date_prevue'])}."
+    return None
+
+
 def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
                                 devis_reference=''):
     """CADV130 — le CLIENT demande une visite technique depuis son devis.
@@ -683,7 +714,9 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
     comme ``notify_client_contact_request`` : la page promet un appel.
     Les DERNIERS créneaux gagnent : l'étape ouverte reprend la note de la
     nouvelle demande ; une demande identique à la précédente n'écrit ni note
-    ni notification. Best-effort : jamais d'exception propagée."""
+    ni notification. F7 (revue r4) — une visite à venir ou faite : la note et
+    la notification (« … déjà planifiée / faite le … »), jamais d'étape.
+    Best-effort : jamais d'exception propagée."""
     try:
         from .cadence_config import DEBUT_NOTE_DEMANDE_VISITE
         quand = _creneaux_en_francais(creneaux)
@@ -695,26 +728,35 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
         texte = (texte or '').strip()[:500]
         if texte:
             corps += f' — « {texte} »'
-        derniere = (LeadActivity.objects
-                    .filter(lead=lead, kind=LeadActivity.Kind.NOTE,
-                            body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
-                    .order_by('-created_at', '-pk').values_list('body', flat=True)
-                    .first())
-        # F1 (revue r4) — le message libre ne fait pas une NOUVELLE demande :
-        # un mot changé seul est noté, mais ne re-notifie personne.
-        nouvelle = (derniere or '').split(' — « ', 1)[0] != corps.split(' — « ', 1)[0]
-        if derniere != corps:
-            activity.journal_systeme(
-                company=lead.company, lead=lead,
-                kind=LeadActivity.Kind.NOTE, body=corps)
-        if not _refus_touche_signal(lead):
-            note = LIBELLE_DEMANDE_VISITE_CLIENT
-            note += f' : {quand}' if quand else ''
-            # R2-04 — libellé « Le client a demandé une visite » (pas
-            # « convenue ») ; la note porte ses créneaux.
-            poser_filet_visite_a_planifier(
-                lead, None, devis_id=devis_id, note=note + '.',
-                libelle=LIBELLE_DEMANDE_VISITE_CLIENT)
+        from django.db import transaction
+        with transaction.atomic():
+            # F5 (revue r4) — verrou de ligne sur le lead : deux demandes
+            # simultanées lisent la note et l'étape l'une APRÈS l'autre (la
+            # seconde met à jour l'étape de la première, jamais une deuxième).
+            Lead.objects.select_for_update().filter(pk=lead.pk).first()
+            derniere = (LeadActivity.objects
+                        .filter(lead=lead, kind=LeadActivity.Kind.NOTE,
+                                body__startswith=DEBUT_NOTE_DEMANDE_VISITE)
+                        .order_by('-created_at', '-pk').values_list('body', flat=True)
+                        .first())
+            # F1 (revue r4) — le message libre ne fait pas une NOUVELLE demande :
+            # un mot changé seul est noté, mais ne re-notifie personne.
+            nouvelle = (derniere or '').split(' — « ', 1)[0] != corps.split(' — « ', 1)[0]
+            if derniere != corps:
+                activity.journal_systeme(
+                    company=lead.company, lead=lead,
+                    kind=LeadActivity.Kind.NOTE, body=corps)
+            # F7 (revue r4) — visite à venir ou faite : note et notification,
+            # jamais une nouvelle étape « Planifier la visite ».
+            deja = _visite_deja_la(lead)
+            if deja is None and not _refus_touche_signal(lead):
+                note = LIBELLE_DEMANDE_VISITE_CLIENT
+                note += f' : {quand}' if quand else ''
+                # R2-04 — libellé « Le client a demandé une visite » (pas
+                # « convenue ») ; la note porte ses créneaux.
+                poser_filet_visite_a_planifier(
+                    lead, None, devis_id=devis_id, note=note + '.',
+                    libelle=LIBELLE_DEMANDE_VISITE_CLIENT)
         recipients = lead_notification_recipients(lead) if nouvelle else []
         if not recipients:
             return
@@ -723,6 +765,8 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
         wa_url = _build_lead_wa_reply_url(lead)
         parties = [f'{nom} demande une visite technique depuis {origine}'
                    + (f' : {quand}' if quand else '') + '.']
+        if deja:
+            parties.insert(0, deja)
         if texte:
             parties.append(f'Message : « {texte} »')
         if getattr(lead, 'ne_plus_contacter', False):
