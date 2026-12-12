@@ -4,6 +4,7 @@
 // panne réseau -> même message honnête qui renvoie vers WhatsApp), jamais une
 // erreur technique brute affichée au client.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   contactEndpoint,
   buildContactBody,
@@ -18,6 +19,7 @@ import {
   joursAProposer,
   lireVisiteClient,
   messageEchecVisite,
+  messageRefusAcceptation409,
   partagerJours,
   signatureOuverte,
   visiteEndpoint,
@@ -198,6 +200,25 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
     expect(defilementCentre(3000, -168, 55, 844)).toBe(Math.round(3000 - 168 - (844 - 55) / 2));
     expect(defilementCentre(0, 100, 55, 844)).toBe(0);
     expect(defilementCentre(500, 200, 2000, 844)).toBe(700);
+  });
+
+  it('A4 — un 409 de l’acceptation n’est jamais un succès : phrase du serveur en FR, traduite sinon', () => {
+    const visite = { detail: 'La signature se fera sur le devis final, après la visite technique. Demandez votre visite gratuite depuis cette page.', code: 'visite_avant_signature' };
+    expect(messageRefusAcceptation409(visite, 'fr')).toBe(visite.detail);
+    expect(messageRefusAcceptation409(visite, 'en')).toMatch(/^You will sign the final quote, after the technical visit\./);
+    expect(messageRefusAcceptation409(visite, 'ar')).toContain('بعد الزيارة التقنية');
+    // « déjà accepté » en 409 = accepté HORS du lien (ADVS31) : un refus nommé, jamais « signé ».
+    const deja = { detail: 'Ce devis est déjà accepté.', code: 'statut' };
+    expect(messageRefusAcceptation409(deja, 'fr')).toBe('Ce devis est déjà accepté.');
+    expect(messageRefusAcceptation409({ detail: 'Inconnu.', code: 'xyz' }, 'en')).toBe('This proposal cannot be signed online right now. Please contact your advisor.');
+    expect(messageRefusAcceptation409(null, 'fr')).toMatch(/ne peut pas être signée en ligne/);
+  });
+
+  it('A4 — la page ne bascule plus sur « signé » sur un 409', () => {
+    const page = readFileSync(new URL('../src/pages/proposition/[...token].astro', import.meta.url), 'utf-8');
+    const branche = page.slice(page.indexOf('if (res.status === 409) {'), page.indexOf('if (res.status === 409) {') + 200);
+    expect(branche).toContain('showError(messageRefusAcceptation409(data, currentLang))');
+    expect(branche).not.toContain('showSuccess');
   });
 
   it('visiteEndpoint : même montage que décliner', () => {
