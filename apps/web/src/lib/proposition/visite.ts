@@ -313,6 +313,33 @@ export function installerVisite(token: string, langue: () => Lang): void {
   });
 }
 
+/** Le code 409 du refus « visite d'abord » (contrat `proposal_accept.json::ajout_cadv127_refus_visite`). */
+export const CODE_VISITE_AVANT_SIGNATURE = 'visite_avant_signature';
+
+const VISITE_AVANT_SIGNATURE_TXT: T3 = {
+  fr: 'La signature se fera sur le devis final, après la visite technique.',
+  en: 'You will sign the final quote, after the technical visit. Request your free visit on this page, or message us on WhatsApp.',
+  ar: 'يتم التوقيع على العرض النهائي، بعد الزيارة التقنية. اطلبوا زيارتكم المجانية من هذه الصفحة، أو راسلونا على واتساب.',
+};
+const REFUS_409_TXT: T3 = {
+  fr: 'Cette proposition ne peut pas être signée en ligne pour le moment. Contactez votre conseiller.',
+  en: 'This proposal cannot be signed online right now. Please contact your advisor.',
+  ar: 'لا يمكن توقيع هذا العرض إلكترونياً حالياً. تواصلوا مع مستشاركم.',
+};
+
+/**
+ * A4 (revue r3) — la phrase d'un 409 de `/api/proposition-accept`. Un 409 n'est JAMAIS un succès
+ * (contrat `proposal_accept.json::reponses_409` : le double envoi au lien répond 200 ; « déjà
+ * accepté » en 409 = accepté HORS du lien, un refus nommé — ADVS31). En FR : la phrase du serveur ;
+ * hors FR : une phrase traduite (visite d'abord : la sienne), jamais un texte français brut.
+ */
+export function messageRefusAcceptation409(payload: unknown, lang: Lang): string {
+  const corps = (payload && typeof payload === 'object' ? payload : {}) as { detail?: unknown; code?: unknown };
+  const detail = typeof corps.detail === 'string' ? corps.detail.trim() : '';
+  if (lang === 'fr' && detail) return detail;
+  return (corps.code === CODE_VISITE_AVANT_SIGNATURE ? VISITE_AVANT_SIGNATURE_TXT : REFUS_409_TXT)[lang];
+}
+
 /**
  * CADV137 — les libellés des entrées vers `#signer` (phrase du hero, CTA du pli, chapitre, barre
  * collante, carte de taille). Signature ouverte : ceux d'hier, au mot près ; fermée : la visite

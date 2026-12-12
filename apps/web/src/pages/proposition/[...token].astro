@@ -7583,7 +7583,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   import { installerGardePdfSigne } from '../../lib/propositionPdfSigne';
   // ADEV98 — balise de lecture humaine + « Décliner / demander un délai ».
   import { installerBaliseVu, installerDeclin } from '../../lib/propositionSignaux';
-  import { installerVisite } from '../../lib/proposition/visite'; // CADV136 — bloc « Visite technique gratuite ».
+  import { installerVisite, messageRefusAcceptation409 } from '../../lib/proposition/visite'; // CADV136 ; A4 (409 jamais un succès).
   // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme (voir lib/visite.ts) :
   // jointe au beacon d'engagement /api/proposition-track ci-dessous, jamais à
   // un aperçu interne (trackProposalEvent le refuse déjà, cf. cfg.apercuInterne).
@@ -8907,10 +8907,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
           if (!showFieldError('entreprise.ice', data.detail ?? '')) showError(data.detail ?? '');
           return;
         }
-        // 400 / 409 / 404 : message backend inline. 409 = déjà accepté →
-        // on bascule quand même sur l'état confirmé (double-clic sûr).
+        // A4 — un 409 n'est JAMAIS « signé » (le double envoi répond 200, contrat ADEV2) : la phrase
+        // du serveur (visite d'abord, déjà accepté hors du lien…), traduite hors FR ; formulaire rendu.
         if (res.status === 409) {
-          showSuccess(data.accepte_par_nom || nom.trim(), undefined, signatureDataUrl, true);
+          showError(messageRefusAcceptation409(data, currentLang));
           return;
         }
         // WJ108 — LATENT : ce chemin ne se déclenche QUE si le backend a le
