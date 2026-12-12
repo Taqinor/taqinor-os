@@ -56,6 +56,13 @@ CADENCE_DE_LA_CLE = {
 LIBELLE_DEVIS_ANCIEN = 'Prochaine étape — envoyer le devis ou fixer un rappel'
 _LIBELLES_ANCIENS = {CLE_DEVIS: (LIBELLE_DEVIS_ANCIEN,)}
 
+#: CADV130 — début de la note d'historique d'une demande de visite du CLIENT
+#: (écrite par ``cadence_signaux.noter_demande_visite_client``, relue par
+#: ``cadence_selectors.etat_visite_client``) ; une seule source du texte.
+DEBUT_NOTE_DEMANDE_VISITE = 'Demande de visite depuis'
+#: … elle compte comme « demandée » pendant la fenêtre des créneaux proposés.
+JOURS_NOTE_DEMANDE_VISITE = 15
+
 
 def libelles_par_defaut(*cles):
     """Les libellés PAR DÉFAUT (gabarit livré) de ces clés, anciens libellés

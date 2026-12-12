@@ -437,3 +437,29 @@ class DemandeVisiteTests(ContactRequestBase):
             codes = [self._visite(corps).status_code for _ in range(31)]
         self.assertEqual(codes[:30], [200] * 30)
         self.assertEqual(codes[30], 429)
+
+    def test_lead_hors_cadence_notifie_quand_meme_et_page_dit_demandee(self):
+        """S1 — perdu, archivé, opposé ou signé : pas d'étape, mais la
+        commerciale est prévenue (la page promet un appel) et la page relue
+        sert « demandee », jamais le formulaire vide."""
+        from apps.crm.cadence_config import CLE_PLANIFIER
+        from apps.crm.models import RelanceEtape
+        from apps.ventes.public.payload_visite import visite_client
+        Lead.objects.filter(pk=self.lead.pk).update(perdu=True)
+        resp = self._visite(self._corps(1))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(set(Notification.objects.filter(
+            event_type=EventType.CLIENT_CONTACT_REQUEST,
+        ).values_list('recipient_id', flat=True)), {self.owner.pk, self.boss.pk})
+        self.assertFalse(RelanceEtape.objects.filter(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE,
+            cle=CLE_PLANIFIER).exists())
+        self.devis.refresh_from_db()
+        self.assertEqual(visite_client(self.devis)['etat'], 'demandee')
+
+    def test_opposition_notifiee_avec_la_phrase_de_levee(self):
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+        self.assertEqual(self._visite(self._corps(1)).status_code, 200)
+        n = Notification.objects.get(
+            event_type=EventType.CLIENT_CONTACT_REQUEST, recipient=self.owner)
+        self.assertIn("la lever sur la fiche après l'appel", n.body)
