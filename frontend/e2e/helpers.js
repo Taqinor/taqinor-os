@@ -396,8 +396,19 @@ export async function lireJson(res, quoi) {
  *  `{devis_final: true}`). Sans elle, un devis ENVOYÉ refuse toute signature
  *  client (lien public, code, virement, portail : 409 `visite_avant_signature`).
  *  À appeler AVANT de lire l'empreinte servie (la case entre dans le contenu
- *  signable). `r` = contexte responsable ou administrateur. */
-export async function cocherDevisFinal(r, devisId) {
+ *  signable). `r` = contexte responsable ou administrateur. `visiteFaite` : coche
+ *  d'abord « Visite effectuée » du lead (site C&I qui exige la visite avant le devis final). */
+export async function cocherDevisFinal(r, devisId, { visiteFaite = false } = {}) {
+  if (visiteFaite) {
+    // T4-X6-004 — un site commercial / industriel aux données inconnues exige la visite AVANT
+    // le devis final (409 sinon) : la case « Visite effectuée » de la fiche du lead, comme l'écran.
+    const devis = await lireJson(await r.get(`${API_DJANGO}/ventes/devis/${devisId}/`), `lecture du devis ${devisId}`)
+    const leadId = devis.lead?.id ?? devis.lead
+    expect(leadId, `le devis ${devisId} porte un lead`).toBeTruthy()
+    await lireJson(await r.patch(`${API_DJANGO}/crm/leads/${leadId}/`, {
+      data: { visite_effectuee: true },
+    }), `« Visite effectuée » cochée sur le lead ${leadId}`)
+  }
   return lireJson(await r.patch(`${API_DJANGO}/ventes/devis/${devisId}/etude-params/`, {
     timeout: 120_000, data: { devis_final: true },
   }), `« Devis final » coché sur le devis ${devisId}`)
