@@ -13,13 +13,12 @@ from .openapi_params import qstr
 import logging
 
 from django.http import HttpResponse
-from rest_framework import status
+from rest_framework import serializers as drf_serializers, status
 from rest_framework.decorators import (
     authentication_classes, api_view, permission_classes, throttle_classes,
 )
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers as drf_serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
