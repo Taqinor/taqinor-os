@@ -51,6 +51,9 @@ vi.mock('../../../api/crmApi', () => ({
   },
 }))
 
+// T2-02 — l'onglet Visite peut s'ouvrir par lien : son contenu n'est pas l'objet ici.
+vi.mock('./VisiteTab', () => ({ default: () => <div data-testid="visite-tab" /> }))
+
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 beforeEach(() => { try { sessionStorage.clear() } catch { /* noop */ } })
 
@@ -112,6 +115,16 @@ describe('LW19 — ContextRail : onglets + badges', () => {
     screen.getByRole('tab', { name: 'Historique' }).focus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: /devis/i })).toHaveFocus()
+  })
+
+  it('T2-02 — un lien de notification `?onglet=visite` ouvre l’onglet Visite', () => {
+    window.history.pushState({}, '', '/crm/leads?lead=7&onglet=visite')
+    try {
+      renderWithStore(<ContextRail {...baseProps()} />)
+      expect(screen.getByRole('tab', { name: 'Visite' })).toHaveAttribute('data-state', 'active')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 
   it('un remontage relit l\'onglet mémorisé en session', () => {
