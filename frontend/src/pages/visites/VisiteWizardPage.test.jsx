@@ -1826,4 +1826,23 @@ describe('VisiteWizardPage — CADV124 (Devis final proposé)', () => {
     expect(alerte).not.toHaveTextContent('403')
     expect(toastError).not.toHaveBeenCalled()
   })
+
+  it('R2-02 — le 404 hors portée ne s’affiche jamais en anglais', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockRejectedValue({ response: { status: 404, data: { detail: 'No Devis matches the given query.' } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    const alerte = await screen.findByTestId('devis-final-erreur')
+    expect(alerte).toHaveTextContent('Ce devis n’est pas dans vos dossiers')
+    expect(alerte).not.toHaveTextContent('No Devis')
+  })
+
+  it('R2-02 — `peut_cocher: false` servi : pas de bouton, la phrase qui dit qui coche', async () => {
+    getVisite.mockResolvedValue(terminee({ ...PROPOSE, peut_cocher: false }))
+    withProviders()
+    expect(await screen.findByTestId('devis-final-reste-a-cocher'))
+      .toHaveTextContent('Le devis final reste à cocher par le responsable du dossier.')
+    expect(screen.queryByRole('button', { name: 'Marquer « Devis final »' })).not.toBeInTheDocument()
+  })
 })

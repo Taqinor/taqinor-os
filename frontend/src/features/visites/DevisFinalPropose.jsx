@@ -11,12 +11,21 @@ import { Button } from '../../ui'
 
 export const REFUS_DROIT_DEVIS = 'Votre rôle ne permet pas de modifier les devis : '
   + 'demandez au commercial responsable du dossier de cocher « Devis final ».'
+// R2-02 — la route répond 404 (anglais « No Devis matches… ») hors de la portée
+// du devis : jamais affiché tel quel.
+export const REFUS_PORTEE_DEVIS = 'Ce devis n’est pas dans vos dossiers : '
+  + 'demandez au commercial responsable du dossier de cocher « Devis final ».'
+// R2-02/R2-03 — `peut_cocher: false` (servi) : pas de bouton, cette phrase.
+export const PHRASE_RESTE_A_COCHER = 'Le devis final reste à cocher par le responsable du dossier.'
 
 export default function DevisFinalPropose({ propose }) {
   const [enCours, setEnCours] = useState(false)
   const [fait, setFait] = useState(false)
   const [erreur, setErreur] = useState(null)
   if (!propose || (propose.deja_final && !fait)) return null
+  if (propose.peut_cocher === false) {
+    return <p role="status" className="mb-3 text-sm" data-testid="devis-final-reste-a-cocher">{PHRASE_RESTE_A_COCHER}</p>
+  }
 
   const marquer = async () => {
     setEnCours(true)
@@ -25,7 +34,8 @@ export default function DevisFinalPropose({ propose }) {
       await ventesApi.patchEtudeParams(propose.devis_id, { devis_final: true })
       setFait(true)
     } catch (err) {
-      setErreur(err?.response?.status === 403 ? REFUS_DROIT_DEVIS
+      const code = err?.response?.status
+      setErreur(code === 403 ? REFUS_DROIT_DEVIS : code === 404 ? REFUS_PORTEE_DEVIS
         : (err?.response?.data?.detail
           || "Le choix « Devis final » n'a pas pu être enregistré : vérifiez votre connexion puis réessayez."))
     } finally {
