@@ -178,7 +178,7 @@ export default function VisiteTab({ leadId }) {
           {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé ;
               R2-09 : la carte et la ligne prennent le statut renvoyé (sans
               recharger : un rechargement démonterait l'encadré « Devis final »). */}
-          <VisiteFaiteBouton visite={riche} onFait={apresConstat} />
+          <VisiteFaiteBouton key={riche.id} visite={riche} onFait={apresConstat} />
         </CarteVisiteRiche>
       )}
       {riche && (
