@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lirePageProposition } from './astroBlocsHelper';
+import { libellesVersSigner } from '../src/lib/proposition/visite';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const PROPOSITION = lirePageProposition();
@@ -396,5 +397,29 @@ describe('PV80 — i18n : tout nouveau texte porte ses trois langues', () => {
     expect(CODE).not.toContain("Ce qui sera pose");
     // Les libellés livrés portent bien l'apostrophe typographique.
     expect(PROPOSITION).toContain('data-fr="Sur l’année"');
+  });
+});
+
+// CADV137 — « visite d'abord » : le chapitre `#signer` et les autres entrées disent « Ma visite »
+// quand la signature est fermée ; ouverte, les libellés d'hier au mot près.
+describe('CADV137 — libellés des entrées vers #signer', () => {
+  it('ouverte : les libellés d’hier ; fermée : la visite', () => {
+    const ouverte = libellesVersSigner(false);
+    expect(ouverte.nav).toEqual({ fr: 'Signer', en: 'Sign', ar: 'التوقيع' });
+    expect(ouverte.cta.fr).toBe('Signer en ligne');
+    expect(ouverte.taille.fr).toBe('C’est mon devis — aller à la signature');
+    const fermee = libellesVersSigner(true);
+    expect(fermee.nav).toEqual({ fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' });
+    expect(fermee.collant.fr).toBe('Ma visite');
+    expect(fermee.cta.fr).toBe('Réserver ma visite technique gratuite');
+    expect(fermee.taille.fr).toBe('C’est mon devis — demander la visite');
+    expect(fermee.hero.fr).toContain('la signature se fera sur le devis final, après la visite');
+  });
+
+  it('le chapitre « signer » et la carte de taille lisent ces libellés, l’ancre reste #signer', () => {
+    expect(PROPOSITION).toContain("{ href: '#signer', ...versSigner.nav },");
+    expect(PROPOSITION).toContain('data-fr={versSigner.taille.fr}');
+    expect(PROPOSITION).toContain('data-fr={versSigner.collant.fr}');
+    expect(PROPOSITION).toContain("visite_avant_signature === true || visiteFermee)");
   });
 });

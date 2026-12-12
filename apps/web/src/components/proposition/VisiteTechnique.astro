@@ -1,0 +1,89 @@
+---
+/**
+ * CADV136 — bloc « Visite technique gratuite » (fondateur, 12/12/2026 : « visite d'abord, signature
+ * après »). Rendu par la page À LA PLACE de `#sign-form` tant que le serveur sert
+ * `visite_client.signature_ouverte = false` (une clé absente garde la signature : rien n'est rendu
+ * ici). Quatre états servis par l'ERP : a_demander (créneaux + demande), demandee, planifiee, faite.
+ * Le client DEMANDE (1 à 3 créneaux souhaités) ; son conseiller confirme la date. Pensé pour 390 px :
+ * pastilles de 44 px, une colonne, aucun défilement horizontal. Le script vit dans
+ * `lib/proposition/visite.ts::installerVisite`, appelé par le script de la page (garde : la route
+ * reste à trois blocs <script>).
+ */
+import {
+  TXT_VISITE as T,
+  joursOuvres,
+  jourCasablanca,
+  libelleJour,
+  MOMENTS_VISITE,
+  phrasePlanifiee,
+  type VisiteClient,
+} from '../../lib/proposition/visite';
+
+interface Props {
+  visite: VisiteClient;
+  waLink: string;
+  apercuInterne?: boolean;
+  /** Jour de référence `AAAA-MM-JJ` (tests) ; par défaut aujourd'hui à Casablanca. */
+  aujourdhui?: string;
+}
+
+const { visite, waLink, apercuInterne = false, aujourdhui = jourCasablanca() } = Astro.props;
+const jours = visite.etat === 'a_demander' ? joursOuvres(aujourdhui) : [];
+const prevue = phrasePlanifiee(visite);
+const pastille = 'btn-pill flex min-h-11 cursor-pointer items-center justify-center px-3 text-sm has-[:checked]:border-brass-400 has-[:checked]:bg-brass-400/15 has-[:checked]:text-brass-300';
+---
+
+<div data-visite-technique={visite.etat} class="result-fade">
+  <p class="fig text-xl text-brass-300" data-i18n data-fr={T.titre.fr} data-en={T.titre.en} data-ar={T.titre.ar}>{T.titre.fr}</p>
+  <p class="v2-body mt-1 text-lune-soft" data-i18n data-fr={T.apres.fr} data-en={T.apres.en} data-ar={T.apres.ar}>{T.apres.fr}</p>
+
+  {visite.etat === 'a_demander' && (
+    <form id="visite-form" class="mt-5" novalidate>
+      <p class="v2-body text-lune" data-i18n data-fr={T.intro.fr} data-en={T.intro.en} data-ar={T.intro.ar}>{T.intro.fr}</p>
+      <fieldset class="mt-5">
+        <legend class="text-sm text-lune-soft" data-i18n data-fr={T.dispos.fr} data-en={T.dispos.en} data-ar={T.dispos.ar}>{T.dispos.fr}</legend>
+        <div class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2">
+          {jours.map((jour) => (
+            <>
+              <span class="text-sm text-lune" data-i18n data-fr={libelleJour(jour, 'fr')} data-en={libelleJour(jour, 'en')} data-ar={libelleJour(jour, 'ar')}>{libelleJour(jour, 'fr')}</span>
+              {MOMENTS_VISITE.map((moment) => (
+                <label class={pastille}>
+                  <input type="checkbox" name="creneau" value={`${jour}|${moment}`} disabled={apercuInterne} class="sr-only" />
+                  <span data-i18n data-fr={T[moment].fr} data-en={T[moment].en} data-ar={T[moment].ar}>{T[moment].fr}</span>
+                </label>
+              ))}
+            </>
+          ))}
+        </div>
+      </fieldset>
+      <label for="visite-texte" class="mt-5 block text-sm text-lune-soft" data-i18n data-fr={T.mot.fr} data-en={T.mot.en} data-ar={T.mot.ar}>{T.mot.fr}</label>
+      <textarea id="visite-texte" name="texte" rows="2" maxlength="500" disabled={apercuInterne}
+        class="mt-2 w-full rounded-xl border border-white/15 bg-nuit-800/60 p-3 text-base text-lune placeholder:text-lune-faint"
+        data-i18n-placeholder data-placeholder-fr={T.exemple.fr} data-placeholder-en={T.exemple.en} data-placeholder-ar={T.exemple.ar}
+        placeholder={T.exemple.fr}></textarea>
+      <p id="visite-erreur" class="mt-3 text-sm text-alert-300" role="alert" hidden></p>
+      <button id="visite-envoyer" type="submit" disabled={apercuInterne}
+        class="btn-pill glow-hero mt-4 min-h-12 w-full justify-center px-6 py-3 text-base font-bold sm:w-auto"
+        style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)">
+        <span id="visite-envoyer-libelle" data-i18n data-fr={T.bouton.fr} data-en={T.bouton.en} data-ar={T.bouton.ar}>{T.bouton.fr}</span>
+      </button>
+    </form>
+  )}
+
+  {(visite.etat === 'a_demander' || visite.etat === 'demandee') && (
+    <p id="visite-demandee" class="v2-body mt-5 text-brass-300" role="status" aria-live="polite" hidden={visite.etat === 'a_demander'}
+      data-i18n data-fr={T.demandee.fr} data-en={T.demandee.en} data-ar={T.demandee.ar}>{T.demandee.fr}</p>
+  )}
+  {visite.etat === 'planifiee' && (
+    <p id="visite-planifiee" class="v2-body mt-5 text-brass-300" data-i18n data-fr={prevue.fr} data-en={prevue.en} data-ar={prevue.ar}>{prevue.fr}</p>
+  )}
+  {visite.etat === 'faite' && (
+    <p id="visite-faite" class="v2-body mt-5 text-brass-300" data-i18n data-fr={T.faite.fr} data-en={T.faite.en} data-ar={T.faite.ar}>{T.faite.fr}</p>
+  )}
+
+  <a href={apercuInterne ? undefined : waLink} aria-disabled={apercuInterne || undefined} target="_blank" rel="noopener noreferrer"
+    class={`btn-pill mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 sm:w-auto${apercuInterne ? ' pointer-events-none opacity-50' : ''}`}
+    style="background: #25d366; color: #062b14; border-color: #25d366">
+    <span data-i18n data-fr="Discuter sur WhatsApp" data-en="Chat on WhatsApp" data-ar="الدردشة على واتساب">Discuter sur WhatsApp</span>
+  </a>
+</div>
