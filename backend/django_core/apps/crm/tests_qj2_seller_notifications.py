@@ -555,3 +555,19 @@ class DemandeVisiteClientTests(TestCase):
             self.assertTrue(Notification.objects.filter(
                 event_type='client_contact_request',
                 recipient=self.owner).exists(), nom)
+
+    def test_seconde_demande_autres_creneaux_les_derniers_gagnent(self):
+        # A2/A3 — une étape, sa note reprend les derniers créneaux ; une note
+        # et une notification par demande DIFFÉRENTE, rien pour un doublon.
+        from apps.crm.models import LeadActivity
+        self._noter()
+        self.CRENEAUX = [{'jour': '2026-09-21', 'moment': 'apres_midi'}]
+        self._noter()
+        self._noter()
+        etape = self._etapes().get()
+        self.assertIn('lundi 21 après-midi', etape.note)
+        self.assertNotIn('mercredi 16', etape.note)
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Demande de visite depuis').count(), 2)
+        self.assertEqual(Notification.objects.filter(
+            recipient=self.owner, event_type='client_contact_request').count(), 2)

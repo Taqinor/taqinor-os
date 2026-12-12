@@ -463,3 +463,15 @@ class DemandeVisiteTests(ContactRequestBase):
         n = Notification.objects.get(
             event_type=EventType.CLIENT_CONTACT_REQUEST, recipient=self.owner)
         self.assertIn("la lever sur la fiche après l'appel", n.body)
+
+    def test_seconde_demande_dans_l_heure_autres_creneaux_pas_jetee(self):
+        # A3 — d'autres créneaux dans l'heure sont enregistrés ; la même
+        # demande renvoyée reste ``already_sent``.
+        j1, j2 = self._jours(2)
+        premier = {'creneaux': [{'jour': j1, 'moment': 'matin'}]}
+        second = {'creneaux': [{'jour': j2, 'moment': 'apres_midi'}]}
+        self.assertFalse(self._visite(premier).data['already_sent'])
+        self.assertFalse(self._visite(second).data['already_sent'])
+        self.assertTrue(self._visite(second).data['already_sent'])
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Demande de visite depuis').count(), 2)

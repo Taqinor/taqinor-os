@@ -37,8 +37,9 @@ logger = logging.getLogger(__name__)
 def proposal_demande_visite(request, token):
     """Le client choisit un à trois créneaux souhaités (``{jour, moment}``)
     et un mot facultatif. Consigné et notifié par
-    ``domain.demande_visite`` ; idempotent une heure par lien
-    (``already_sent``), un cache en panne ne donne jamais un 500."""
+    ``domain.demande_visite`` ; une demande IDENTIQUE est idempotente une
+    heure par lien (``already_sent``), une demande aux créneaux différents
+    remplace la précédente ; un cache en panne ne donne jamais un 500."""
     link = _resolve_proposal_link(token, refuser_brouillon=False)
     if link is None:
         return _not_found()
@@ -69,8 +70,15 @@ def proposal_demande_visite(request, token):
             status=status.HTTP_409_CONFLICT))
     deja = False
     try:
+        import hashlib
+        import json
+
         from django.core.cache import cache
-        deja = not cache.add(f'cadv-visite:{link.pk}', True, 3600)
+        # A2/A3 — la clé porte LA demande : la même, renvoyée dans l'heure,
+        # n'écrit rien ; d'autres créneaux passent (les derniers gagnent).
+        empreinte = hashlib.sha256(json.dumps(
+            [creneaux, texte], sort_keys=True).encode()).hexdigest()[:16]
+        deja = not cache.add(f'cadv-visite:{link.pk}:{empreinte}', True, 3600)
     except Exception:  # noqa: BLE001 — un cache indisponible ne bloque rien (D-ENF22-BLE001)
         logger.warning('%s : échec ignoré (dégradé)', 'proposal_demande_visite',
                        exc_info=True)

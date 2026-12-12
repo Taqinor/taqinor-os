@@ -498,6 +498,11 @@ def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
     echeance = _jour_de_visite_configure(lead, config, quand)
     etape = _etape_visite_ouverte(lead, cle)
     if etape is not None:
+        if note and etape.note != note:
+            # CADV130 — une nouvelle demande du client : ses DERNIERS
+            # créneaux remplacent les anciens (le panneau d'appel lit la note).
+            etape.note = note
+            etape.save(update_fields=['note'])
         # COCKPIT-CONTRÔLE — recalage sur la nouvelle date de visite : un
         # déplacement du MOTEUR (l'origine suit, rien n'est compté).
         return deplacer_echeance_etape(etape, echeance)
