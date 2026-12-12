@@ -401,13 +401,18 @@ export async function lireJson(res, quoi) {
 export async function cocherDevisFinal(r, devisId, { visiteFaite = false } = {}) {
   if (visiteFaite) {
     // T4-X6-004 — un site commercial / industriel aux données inconnues exige la visite AVANT
-    // le devis final (409 sinon) : la case « Visite effectuée » de la fiche du lead, comme l'écran.
+    // le devis final (409 sinon).
     const devis = await lireJson(await r.get(`${API_DJANGO}/ventes/devis/${devisId}/`), `lecture du devis ${devisId}`)
     const leadId = devis.lead?.id ?? devis.lead
     expect(leadId, `le devis ${devisId} porte un lead`).toBeTruthy()
-    await lireJson(await r.patch(`${API_DJANGO}/crm/leads/${leadId}/`, {
-      data: { visite_effectuee: true },
-    }), `« Visite effectuée » cochée sur le lead ${leadId}`)
+    // « Visite effectuée » ne se coche pas à la main (400) : elle se pose quand la visite
+    // technique est terminée — une visite du jour, puis « Visite faite » en un geste (CADV133).
+    const visite = await lireJson(await r.post(`${API_DJANGO}/visites/visites/`, {
+      data: { lead: leadId, date_prevue: isoDansJours(0) },
+    }), `visite du jour créée pour le lead ${leadId}`)
+    await lireJson(await r.post(`${API_DJANGO}/visites/visites/${visite.id}/terminer/`, {
+      data: { constat: true },
+    }), `« Visite faite » sur la visite ${visite.id}`)
   }
   return lireJson(await r.patch(`${API_DJANGO}/ventes/devis/${devisId}/etude-params/`, {
     timeout: 120_000, data: { devis_final: true },
