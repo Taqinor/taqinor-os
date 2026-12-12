@@ -386,6 +386,46 @@
 
 - [ ] APOD79 — **Refuser à un non-Directeur l'import de configuration qui ajoute ou retire le droit `passe_outre_directeur` d'un rôle ; fini quand `POST /parametres/config-import/` d'un Administrateur dont un rôle importé porte ce code répond 400 sans rien écrire, et qu'un Directeur l'importe** : Constat : C-APOD-001 (C5, S2, sonde docs/audits/sondes/APOD/C-APOD-001.py repro sur 1a7cf659e), voie d'import — `backend/django_core/apps/parametres/views_config.py::_import_roles` écrit `Role.permissions` par `Role.objects.create` ou `existing.permissions = …` sans `RoleSerializer` : la règle d'APOD1 (« seul le Directeur octroie le passe-outre », posée dans `RoleSerializer.validate_permissions`) ne s'y applique pas ; un Administrateur (`IsAdminRole` sur `::config_import`) importe un rôle « Comptable » qui porte le code et C-APOD-001 reste ouvert ; Priorité : P1. Given une société, un rôle personnalisé « Comptable » sans le code, un Administrateur et un Directeur When l'Administrateur POST `/api/django/parametres/config-import/?mode=overwrite` `{roles: [{nom: "Comptable", permissions: [..., "passe_outre_directeur"]}]}`, puis un import qui le crée sur un rôle neuf, puis le Directeur fait le premier Then Administrateur ⇒ 400 `{roles: ["Seul le Directeur octroie le passe-outre."]}`, rien d'écrit (import entier annulé, tout-ou-rien d'APAR29) ; Directeur ⇒ 200, rôle relu avec le code ; un import sans le code reste 200. Persistance : relire le rôle « Comptable » après le refus ⇒ permissions d'avant ; aucune ligne `SettingsAuditLog` du refus. Emplacement : `backend/django_core/apps/parametres/views_config.py::_import_roles` (628 l.). Code net : avant toute écriture d'un rôle, si `user is not None and not est_directeur(user)` (`backend/django_core/core/passe_outre.py::est_directeur`, fondation) et que la présence du code diffère entre les permissions importées et celles du rôle existant (absent ⇒ ensemble vide), lever `ImportInvalide({'roles': ['Seul le Directeur octroie le passe-outre.']})` ; même message qu'APOD1 ; lignes nettes ≤ 10. Appelants : `audit_tache appelants backend/django_core/apps/parametres/views_config.py::_import_roles` → Python 1 (`::config_import`, sous `transaction.atomic`, `ImportInvalide` ⇒ 400) ← `POST /parametres/config-import/` ← `frontend/src/pages/parametres/ExportSauvegarde.jsx` (1 écran, `api.post` direct). Assertions existantes : `backend/django_core/apps/parametres/tests_aud808_config_import_audit.py::Aud808ConfigImportRolesAuditTest::test_overwrite_role_permissions_writes_audit_row` (admin, sans le code) → reste vert ; `backend/django_core/apps/parametres/tests_apar29_import_valide.py::ImportValideTests` → reste vert. Jumeaux : `backend/django_core/apps/adminops/config_package_service.py::appliquer_import` → APOD1 (propriétaire securite) ; `RoleSerializer.validate_permissions` → APOD1. Listes figées : aucune (grep `_import_roles|views_config` dans `scripts/` : 0). Contrat partagé : n/a — même route, même forme de 400 (`ImportInvalide.erreurs`). Test rouge d'abord : `backend/django_core/apps/parametres/tests_aud808_config_import_audit.py::Aud808ConfigImportRolesAuditTest::test_import_passe_outre_reserve_au_directeur`, rouge sur 1a7cf659e (200, code écrit) ; mutant : garde retirée ⇒ échec. Preuve en direct : pile locale, Paramètres → Export / sauvegarde, l'Administrateur importe un bundle dont un rôle porte le code ⇒ refus affiché, rôle inchangé ; le Directeur ⇒ accepté. Hors périmètre : APOD1 (registre, `RoleSerializer`, import de package adminops) ; les rôles système (jamais importés). (gen manuel 1a7cf659e) Files: `backend/django_core/apps/parametres/views_config.py`, `backend/django_core/apps/parametres/tests_aud808_config_import_audit.py` (AUTH) (@after: APOD1) (@decision: D-APOD-1=marque_dediee) (@model: opus)
 
+## Groupe CADV — visite d'abord, signature après (fondateur, 12/12/2026) · format v3
+
+### CADV — textes après-devis
+
+- [ ] CADV139 — **Réécrire les textes par défaut J1, J2, J7 et J14 de l'après-devis pour proposer la visite technique gratuite, réservable depuis le devis** :
+  - Constat : `visite_proposition` n'a été ouvert aucune fois en 3 mois et le script J14 `appel_suivi_j11` offre « plus de temps » sans visite (rapport L3-3 l.145-160) ; textes à `models_messages.py` l.165, 288-299.
+  - Given/When/Then : Étant donné une société sans ligne éditée, quand on rend `j1_pdf`, `appel_suivi_j2`, `appel_suivi_j7` et `appel_suivi_j11` (FR + darija), alors chacun propose la visite gratuite et `j1_pdf` porte `{lien}` et garde sa phrase STOP (CADV34) ; aucun placeholder inconnu ni crochet.
+  - Persistance : constantes de code.
+  - Emplacement : `apps/parametres/models_messages.py` (1 762).
+  - Code net : ≤ +12.
+  - Appelants : `crm/cadence_messages.py::message_pour_etape`, `panneau_appel`.
+  - Assertions existantes : `parametres/tests_mry12_messages_relance.py`, `tests_cad62_darija_apres_devis.py`, `crm/tests_cad153_script_guide.py` (propriétaire lead : ne pas le toucher sans `@atomique` ; si un texte y est figé, la tâche part en TRANSVERSE).
+  - Jumeaux : les variantes agricole et C&I des mêmes clés (l.1023-1193).
+  - Listes figées : la liste des placeholders l.579.
+  - Contrat partagé : sans objet.
+  - Test rouge d'abord : `tests_mry12_messages_relance.py` (nouvelle assertion « visite » sur les 4 clés).
+  - Preuve en direct : panneau d'appel J7 sur la pile locale.
+  - Hors périmètre : l'ordre et le nombre des barreaux (`models_relance.py`).
+  - (gen manuel bf3d89d)
+  - Files: backend/django_core/apps/parametres/models_messages.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py
+  - (ROUTINE) (@after: CADV127) (@lane: visite-crm) (@model: sonnet)
+
+- [ ] CADV140 — **Migrer les textes J1, J2, J7 et J14 déjà semés en base, seulement là où ils égalent l'ancien défaut, de façon réversible** :
+  - Constat : une ligne `MessageTemplate` éditée remplace le défaut du code (`models_messages.py:696`) ; NON vérifié en production si une société a édité ces quatre textes.
+  - Given/When/Then : Étant donné une société A au texte d'origine et une société B au texte modifié, quand on migre, alors A porte le nouveau texte, B est intacte, la migration inverse rend l'ancien texte à A, et une seconde exécution ne change rien.
+  - Persistance : migration de données `parametres/0150_…`.
+  - Emplacement : `apps/parametres/migrations/` (patron `0134_gabarit_apres_devis_v4.py`).
+  - Code net : ≤ +80.
+  - Appelants : sans objet.
+  - Assertions existantes : aucune.
+  - Jumeaux : les variantes de marché et de langue des mêmes clés.
+  - Listes figées : sans objet.
+  - Contrat partagé : sans objet.
+  - Test rouge d'abord : `tests_mry12_messages_relance.py` (classe migration).
+  - Preuve en direct : `showmigrations parametres` sur la pile locale, puis la liste des sociétés réécrites montrée à Reda avant le déploiement (règle des réparations après liste).
+  - Hors périmètre : les textes édités par une société.
+  - (gen manuel bf3d89d)
+  - Files: backend/django_core/apps/parametres/migrations/0150_textes_apres_devis_visite.py, backend/django_core/apps/parametres/tests_mry12_messages_relance.py
+  - (SCHEMA) (@after: CADV139) (@lane: visite-crm) (@model: sonnet)
+
 ## DONE LOG
 - 2026-11-23 go-deep L5 du calepinage, vague D FUSIONNÉE (PR Taqinor/taqinor-os#1530, 23 h 33 UTC) : APAR92 marquée « code livré, preuve en direct due » — orthographes courantes et noms arabes des villes de la table reconnus (D-ACAL-95), ordre des candidats fixé ; vérifié en lecture seule sur la production : les 49 devis envoyés ou acceptés sans GPS gardent la même ville.
 - 2026-11-19 — AERR169 coché : la double lecture venait de `ParametresEntreprise.jsx` (`if (loading)` démontait les sections à chaque relecture du profil) ; écran d'attente limité au premier chargement (commit f65d5c103, test rouge d'abord dans `ParametresEntreprise.droitModifier.test.jsx`) ; acceptation runner PASS `docs/audits/acceptation/AERR/2026-11-19-c1eb7c160.md` (500 ⇒ 1 lecture 1 toast ; 404 ⇒ 1 lecture 1 toast).
