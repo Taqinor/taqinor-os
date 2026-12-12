@@ -304,7 +304,7 @@ import {
 import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise, type Libelles } from '../../lib/proposition/retour';
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
-import { lireVisiteClient } from '../../lib/proposition/visite';
+import { libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -567,6 +567,7 @@ const resyncDate = ok ? resyncApresEnvoi(data!) : null;
 const offerState = ok ? resolveOfferState(data!) : 'live';
 // CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
 const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
+const versSigner = libellesVersSigner(visiteFermee); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
@@ -2157,9 +2158,8 @@ const estPreVisite = ok && !heroHasRealPrice;
 
 // AGQ33 (D-AGQ-11) — agricole : les étapes servies (AGQ30), sans délai chiffré.
 // Devis final C&I (visite faite, `synthese_ci.devis_final`) : la visite technique n’est plus annoncée.
-// Fondateur 03/12/2026 — nouveaux rendus (`quote.visite_avant_signature`, le
-// drapeau que lit aussi le PDF) : la visite gratuite d'abord, puis la signature.
-const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true)
+// Fondateur 03/12/2026 (`quote.visite_avant_signature`, lu aussi par le PDF) et CADV137 (signature fermée) : la visite d'abord.
+const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true || visiteFermee)
   .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'));
 const assumptions = ok ? proposalAssumptions(data!) : [];
 // (fondateur 2026-08-18) « Suivi de production via l'application de votre
@@ -2269,7 +2269,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   ...(showEconomiesChapitre ? [{ href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }] : []),
   { href: '#options', fr: 'Options', en: 'Options', ar: 'الخيارات' },
   { href: '#confiance', fr: 'Taqinor', en: 'Taqinor', ar: 'تاقينور' },
-  { href: '#signer', fr: 'Signer', en: 'Sign', ar: 'التوقيع' },
+  { href: '#signer', ...versSigner.nav },
 ];
 ---
 
@@ -2452,11 +2452,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             Bonjour {clientName},
           </h1>
           <p class="v2-body cine-in cine-in-2 mt-4 max-w-xl text-lune" data-i18n
-            data-fr="Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — vous pouvez la signer en ligne en bas de page."
-            data-en="Here is your personalized solar proposal. Everything is detailed below — you can sign it online at the bottom of the page."
-            data-ar="إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يمكنكم التوقيع إلكترونياً أسفل الصفحة.">
-            Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous —
-            vous pouvez la signer en ligne en bas de page.
+            data-fr={versSigner.hero.fr} data-en={versSigner.hero.en} data-ar={versSigner.hero.ar}>
+            {versSigner.hero.fr}
           </p>
 
           {/* ── WJ114 · « DÉCIDER EN 10 SECONDES » ───────────────────────────
@@ -2617,9 +2614,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 href="#signer"
                 class="btn-pill inline-flex w-full items-center justify-center sm:w-auto"
                 style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-                data-i18n data-fr="Signer en ligne" data-en="Sign online" data-ar="التوقيع إلكترونياً"
+                data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}
               >
-                Signer en ligne
+                {versSigner.cta.fr}
               </a>
             ) : (
               <a
@@ -5333,12 +5330,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                                 class="btn-pill inline-flex w-full items-center justify-center px-4 py-2 text-sm font-semibold"
                                 style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
                                 data-taille-cta="signer"
-                                data-i18n
-                                data-fr="C’est mon devis — aller à la signature"
-                                data-en="This is my quote — go to signing"
-                                data-ar="هذا عرضي — الانتقال إلى التوقيع"
+                                data-i18n data-fr={versSigner.taille.fr} data-en={versSigner.taille.en} data-ar={versSigner.taille.ar}
                               >
-                                C’est mon devis — aller à la signature
+                                {versSigner.taille.fr}
                               </a>
                             ) : (
                               <button
@@ -7546,10 +7540,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               href="#signer"
               class="btn-pill shrink-0 whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-              data-i18n data-fr="Signer" data-en="Sign" data-ar="توقيع"
-            >
-              Signer
-            </a>
+              data-i18n data-fr={versSigner.collant.fr} data-en={versSigner.collant.en} data-ar={versSigner.collant.ar}
+            >{versSigner.collant.fr}</a>
           ) : (
             <a
               href={waLink}

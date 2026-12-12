@@ -288,6 +288,28 @@ describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR
     expect(html).toContain('Discuter sur WhatsApp');
   });
 
+  it('CADV137 — signature fermée : hero, CTA du pli, chapitre, barre collante et étapes mènent à la visite', async () => {
+    const sansDrapeau = { ...contrat.exemple, quote: { ...contrat.exemple.quote, visite_avant_signature: false } };
+    const premiereEtape = (html: string) => {
+      const et = html.indexOf('data-fr="Et après ?"');
+      return et < 0 ? undefined : /<li[\s\S]*?>1\.<\/p>[\s\S]*?data-fr="([^"]+)"/.exec(html.slice(et))?.[1];
+    };
+    const ouverte = await rendrePage(sansDrapeau);
+    expect(ouverte).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Signer en ligne"/);
+    expect(ouverte).toContain('vous pouvez la signer en ligne en bas de page.');
+    expect(ouverte).not.toContain('Ma visite');
+    expect(premiereEtape(ouverte)).toBe('Signature');
+    vi.unstubAllGlobals();
+    const fermee = await rendrePage({ ...sansDrapeau, visite_client: VISITE.exemple_a_demander });
+    expect(fermee).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Réserver ma visite technique gratuite"/);
+    expect(fermee).toContain('la signature se fera sur le devis final, après la visite technique gratuite.');
+    expect(fermee).not.toContain('vous pouvez la signer en ligne');
+    expect((fermee.match(/data-fr="Ma visite"/g) ?? []).length).toBeGreaterThanOrEqual(2); // chapitre + barre collante
+    expect(fermee).toMatch(/id="sticky-cta"[\s\S]*data-fr="Ma visite"/);
+    expect(premiereEtape(fermee)).toBe('Visite technique');
+    vi.unstubAllGlobals();
+  });
+
   it('aperçu interne : créneaux et bouton désactivés', async () => {
     const html = await rendreBloc(VISITE.exemple_a_demander, true);
     expect(html).toMatch(/id="visite-envoyer"[^>]*disabled/);

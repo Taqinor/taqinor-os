@@ -238,6 +238,38 @@ export function installerVisite(token: string, langue: () => Lang): void {
   });
 }
 
+/**
+ * CADV137 — les libellés des entrées vers `#signer` (phrase du hero, CTA du pli, chapitre, barre
+ * collante, carte de taille). Signature ouverte : ceux d'hier, au mot près ; fermée : la visite
+ * (le bloc visite vit dans `#signer`, l'ancre ne change pas).
+ */
+export function libellesVersSigner(fermee: boolean): Record<'hero' | 'cta' | 'nav' | 'collant' | 'taille', T3> {
+  if (!fermee) {
+    return {
+      hero: {
+        fr: 'Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — vous pouvez la signer en ligne en bas de page.',
+        en: 'Here is your personalized solar proposal. Everything is detailed below — you can sign it online at the bottom of the page.',
+        ar: 'إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يمكنكم التوقيع إلكترونياً أسفل الصفحة.',
+      },
+      cta: { fr: 'Signer en ligne', en: 'Sign online', ar: 'التوقيع إلكترونياً' },
+      nav: { fr: 'Signer', en: 'Sign', ar: 'التوقيع' },
+      collant: { fr: 'Signer', en: 'Sign', ar: 'توقيع' },
+      taille: { fr: 'C’est mon devis — aller à la signature', en: 'This is my quote — go to signing', ar: 'هذا عرضي — الانتقال إلى التوقيع' },
+    };
+  }
+  return {
+    hero: {
+      fr: 'Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — la signature se fera sur le devis final, après la visite technique gratuite.',
+      en: 'Here is your personalized solar proposal. Everything is detailed below — you will sign the final quote, after the free technical visit.',
+      ar: 'إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يتم التوقيع على العرض النهائي، بعد الزيارة التقنية المجانية.',
+    },
+    cta: { fr: 'Réserver ma visite technique gratuite', en: 'Book my free technical visit', ar: 'حجز زيارتي التقنية المجانية' },
+    nav: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
+    collant: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
+    taille: { fr: 'C’est mon devis — demander la visite', en: 'This is my quote — request the visit', ar: 'هذا عرضي — طلب الزيارة' },
+  };
+}
+
 /** URL amont — même montage que « décliner » (`/api/django/ventes/proposal/<token>/…/`). */
 export function visiteEndpoint(apiBase: string, token: string): string {
   const base = (apiBase || 'https://api.taqinor.ma').replace(/\/+$/, '');
