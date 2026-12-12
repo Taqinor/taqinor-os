@@ -973,7 +973,7 @@ def traiter_chaine_acceptation(maintenant=None):
             except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
                 logger.warning('traiter_chaine_acceptation : devis %s en échec',
                                devis.pk, exc_info=True)
-    traiter_alertes_du_matin(maintenant)
+    _traiter_alertes_du_matin(maintenant)
     return bilan
 
 
@@ -1009,7 +1009,7 @@ def _responsable_et_direction(lead, company):
     return sortie
 
 
-def alerter_brouillons_a_envoyer(company, maintenant):
+def _alerter_brouillons_a_envoyer(company, maintenant):
     """CADV120 — un devis resté ``brouillon`` plus de 48 h sur un lead déjà
     joint (la définition du compteur « Joints sans devis » du cockpit) :
     le responsable et la direction sont prévenus UNE fois par devis."""
@@ -1034,7 +1034,7 @@ def alerter_brouillons_a_envoyer(company, maintenant):
                 f'Devis à envoyer — {lead.nom}',
                 f'Devis {devis.reference} resté brouillon depuis {heures} h.')
         except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
-            logger.warning('alerter_brouillons_a_envoyer : lead %s en échec',
+            logger.warning('_alerter_brouillons_a_envoyer : lead %s en échec',
                            lead.pk, exc_info=True)
     return envoyees
 
@@ -1043,7 +1043,7 @@ def alerter_brouillons_a_envoyer(company, maintenant):
 _VISITE_SANS_RETOUR_JOURS = 3  # rattrapage borné aux 60 derniers jours, comme l'acompte
 
 
-def alerter_visites_sans_retour(company, maintenant):
+def _alerter_visites_sans_retour(company, maintenant):
     """CADV121 — le responsable et la direction sont prévenus UNE fois par date
     prévue d'une visite sans retour (fiche ni terminée, ni validée, ni annulée,
     ``visite_effectuee`` faux) ; une visite re-planifiée peut alerter de nouveau."""
@@ -1070,7 +1070,7 @@ def alerter_visites_sans_retour(company, maintenant):
                 f'Visite sans retour — {lead.nom}',
                 f'Visite prévue le {prevue}, aucun retour du terrain.')
         except Exception:  # noqa: BLE001 — ACVI85 : un lead en échec n'arrête rien (D-ENF22-BLE001)
-            logger.warning('alerter_visites_sans_retour : lead %s en échec',
+            logger.warning('_alerter_visites_sans_retour : lead %s en échec',
                            lead.pk, exc_info=True)
     return envoyees
 
@@ -1081,7 +1081,7 @@ _ACOMPTE_A_EMETTRE_JOURS = 7
 _ACOMPTE_A_EMETTRE_FENETRE_JOURS = 60
 
 
-def alerter_acompte_non_emis(company, maintenant):
+def _alerter_acompte_non_emis(company, maintenant):
     """CADV125 — la direction est prévenue UNE fois par devis accepté depuis 7
     jours ou plus sans facture d'acompte ÉMISE (un brouillon compte comme non
     émise). Il s'agit d'ÉMETTRE : jamais un mot sur l'encaissement."""
@@ -1110,12 +1110,12 @@ def alerter_acompte_non_emis(company, maintenant):
                 f'Devis {devis.reference} accepté le {devis.date_acceptation:%d/%m/%Y}, '
                 "facture d'acompte non émise.")
         except Exception:  # noqa: BLE001 — ACVI85 : un devis en échec n'arrête rien (D-ENF22-BLE001)
-            logger.warning('alerter_acompte_non_emis : devis %s en échec',
+            logger.warning('_alerter_acompte_non_emis : devis %s en échec',
                            devis.pk, exc_info=True)
     return envoyees
 
 
-def traiter_alertes_du_matin(maintenant=None):
+def _traiter_alertes_du_matin(maintenant=None):
     """CADV120 — les alertes de 08:45, dans la tâche ``crm.traiter_chaine_acceptation``
     (aucune entrée de beat nouvelle). Rend le nombre d'alertes parties par genre."""
     from authentication.selectors import active_companies
@@ -1123,9 +1123,9 @@ def traiter_alertes_du_matin(maintenant=None):
     maintenant = maintenant or timezone.now()
     bilan = {'brouillons': 0, 'visites': 0, 'acomptes': 0}
     for company in active_companies():
-        bilan['brouillons'] += alerter_brouillons_a_envoyer(company, maintenant)
-        bilan['visites'] += alerter_visites_sans_retour(company, maintenant)
-        bilan['acomptes'] += alerter_acompte_non_emis(company, maintenant)
+        bilan['brouillons'] += _alerter_brouillons_a_envoyer(company, maintenant)
+        bilan['visites'] += _alerter_visites_sans_retour(company, maintenant)
+        bilan['acomptes'] += _alerter_acompte_non_emis(company, maintenant)
     return bilan
 
 

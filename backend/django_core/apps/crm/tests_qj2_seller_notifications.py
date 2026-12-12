@@ -423,7 +423,7 @@ class ChaineAcceptationTests(TestCase):
         from apps.ventes.models import Facture
 
         return Facture.objects.create(
-            company=self.company, reference=f'FAC-J14-{Facture.objects.count() + 1:04d}',
+            company=self.company, reference=f'FAC-J14-{statut}',
             devis=self.devis, client=self.devis.client, statut=statut,
             type_facture='acompte', montant_ht=Decimal('4500'),
             montant_tva=Decimal('900'), montant_ttc=Decimal('5400'))
