@@ -40,7 +40,7 @@ import { expect, test, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { RACINE, aujourdHui } from './_enregistrement.js'
 import {
-  API_DJANGO, PNG_1PX, assurerSessionPage, lireJson, listeDe,
+  API_DJANGO, PNG_1PX, assurerSessionPage, cocherDevisFinal, lireJson, listeDe,
   telephoneMobileUnique, textePdf, uniq,
 } from '../helpers.js'
 
@@ -401,6 +401,8 @@ etape('P3', ['APDF99', 'APDF36', 'APDF48'], async ({ page, context, suivi, testI
   const browser = context.browser()
   expect(p2.devis, 'P2 doit avoir monté le devis du client arabe').toBeTruthy()
   const d = p2.devis
+  // CADV132 — visite faite : « Devis final » coché, l'acceptation au portail est ouverte (avant toute lecture servie).
+  await cocherDevisFinal(page.request, d.id)
   const pub = await lireJson(await page.request.get(`${API}/public/proposal/${p2.jeton}/data/`, T), 'données publiques')
   expect(Array.isArray(pub.conditions) && pub.conditions.length > 0, 'conditions publiques servies').toBeTruthy()
   // Compte portail du client : provisionné, mot de passe d'essai posé côté serveur.

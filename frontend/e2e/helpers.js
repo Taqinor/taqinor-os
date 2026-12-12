@@ -391,6 +391,18 @@ export async function lireJson(res, quoi) {
   return res.json()
 }
 
+/** CADV132 (« visite d'abord, signature après ») — coche « Devis final » comme
+ *  l'écran (LeadDevisPanel / DevisFinalPropose : PATCH `etude-params`
+ *  `{devis_final: true}`). Sans elle, un devis ENVOYÉ refuse toute signature
+ *  client (lien public, code, virement, portail : 409 `visite_avant_signature`).
+ *  À appeler AVANT de lire l'empreinte servie (la case entre dans le contenu
+ *  signable). `r` = contexte responsable ou administrateur. */
+export async function cocherDevisFinal(r, devisId) {
+  return lireJson(await r.patch(`${API_DJANGO}/ventes/devis/${devisId}/etude-params/`, {
+    timeout: 120_000, data: { devis_final: true },
+  }), `« Devis final » coché sur le devis ${devisId}`)
+}
+
 /** Liste d'une réponse DRF paginée ou non. */
 export const listeDe = (corps) => (Array.isArray(corps) ? corps : (corps?.results || []))
 

@@ -19,7 +19,7 @@
 // Base partagée, workers: 1 : nettoyage best-effort en afterAll.
 import { test, expect } from '@playwright/test'
 import {
-  API_DJANGO as API, KWH_INDUSTRIEL, choisirMarche, declarerProfilCi, lireJson, uniq, ouvrirAffinerCi,
+  API_DJANGO as API, KWH_INDUSTRIEL, choisirMarche, cocherDevisFinal, declarerProfilCi, lireJson, uniq, ouvrirAffinerCi,
   nombrePagesPdf, textePdf, cliquerCreerDevis, retirerLignesPrixARenseigner, tariferPostesCiDemo,
   retablirPrixPartages,
 } from './helpers'
@@ -232,6 +232,8 @@ test('CIQ346 — page /proposition : ni « heures les plus chères » ni « CBAM
 test('CIQ346 — signature entreprise (raison sociale, qualité, ICE) → copie signée complète', async ({ request }) => {
   test.setTimeout(180_000)
   expect(etat.token, 'le test du lien doit précéder').toBeTruthy()
+  // CADV132 — visite faite : « Devis final » coché, la signature en ligne est ouverte (avant la lecture : la case entre dans l'empreinte).
+  await cocherDevisFinal(request, etat.devisId)
   // ADEV51 — la signature renvoie l'empreinte du contenu LU (servie par /data/).
   const lu = await lireJson(await request.get(`${API}/public/proposal/${etat.token}/data/`), 'lecture de la proposition')
   const accepte = await lireJson(await request.post(`${API}/ventes/proposal/${etat.token}/accept/`, {
