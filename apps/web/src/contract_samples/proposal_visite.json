@@ -1,5 +1,5 @@
 {
-  "endpoint": "POST /api/django/public/proposal/<token>/visite/",
+  "endpoint": "POST /api/django/ventes/proposal/<token>/visite/",
   "forme_serveur": "partielle",
   "pourquoi": "CADV127 (fondateur 12/12/2026, « visite d'abord, signature après ») — CONTRAT D'ABORD, posé SEUL sur main, backend + copie jumelle `apps/web/src/contract_samples/proposal_visite.json` (JSON-égales : `scripts/check_api_shapes.py`). Demande de visite faite par le client depuis la page publique : des créneaux SOUHAITÉS, jamais une réservation (aucune `VisiteTerrain` n'est créée ; le commercial confirme la date). Route posée par CADV131, proxy web par CADV135. `exemple` est le corps de la requête ; les réponses sont dans `reponse_200`, `reponse_400`, `reponse_403`, `reponse_409`.",
   "exemple": {
