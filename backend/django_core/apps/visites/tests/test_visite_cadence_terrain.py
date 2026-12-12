@@ -327,6 +327,59 @@ class VisitesPourLeadTests(VisiteCadenceBase):
     def test_lead_absent_rend_une_liste_vide(self):
         self.assertEqual(selectors.visites_pour_lead(None), [])
 
+    # CADV129 — l'état de visite vu du client (une lecture pure du CRM).
+    def _etat(self):
+        from apps.crm.cadence_selectors import etat_visite_client
+
+        with frozen(MAINTENANT):
+            return etat_visite_client(Lead.objects.get(pk=self.lead.pk))
+
+    def _visite(self, statut=VisiteTerrain.Statut.BROUILLON, jours=3,
+                **extra):
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, statut=statut,
+            date_prevue=AUJOURDHUI + datetime.timedelta(days=jours), **extra)
+
+    def test_etat_visite_client_a_demander_sans_rien(self):
+        self.assertEqual(self._etat(), {
+            'etat': 'a_demander', 'date_prevue': None, 'heure_debut': None})
+
+    def test_etat_visite_client_demandee_avec_etape_planifier_ouverte(self):
+        from apps.crm import cadence_filet
+
+        with frozen(MAINTENANT):
+            cadence_filet.poser_filet_visite_a_planifier(
+                self.lead, self.bureau)
+        self.assertEqual(self._etat()['etat'], 'demandee')
+
+    def test_etat_visite_client_planifiee_avec_date_et_heure(self):
+        self._visite(heure_debut=datetime.time(9, 30))
+        etat = self._etat()
+        self.assertEqual(etat['etat'], 'planifiee')
+        self.assertEqual(etat['date_prevue'], '2026-09-18')
+        self.assertEqual(etat['heure_debut'], '09:30')
+
+    def test_etat_visite_client_passee_non_terminee_reste_planifiee(self):
+        self._visite(jours=-2)
+        etat = self._etat()
+        self.assertEqual(etat['etat'], 'planifiee')
+        self.assertEqual(etat['date_prevue'], '2026-09-13')
+
+    def test_etat_visite_client_faite_si_terminee_ou_validee(self):
+        for statut in (VisiteTerrain.Statut.TERMINEE,
+                       VisiteTerrain.Statut.VALIDEE):
+            VisiteTerrain.objects.all().delete()
+            self._visite(statut=statut, jours=-1)
+            self.assertEqual(self._etat()['etat'], 'faite', statut)
+
+    def test_etat_visite_client_faite_si_lead_visite_effectuee(self):
+        Lead.objects.filter(pk=self.lead.pk).update(visite_effectuee=True)
+        self.assertEqual(self._etat()['etat'], 'faite')
+
+    def test_etat_visite_client_ignore_une_visite_annulee(self):
+        self._visite(statut=VisiteTerrain.Statut.ANNULEE)
+        self.assertEqual(self._etat()['etat'], 'a_demander')
+
 
 class TerminerPublieLeRetourTests(VisiteCadenceBase):
     """``terminer`` — l'événement ET la notification qui manquaient."""

@@ -1611,3 +1611,38 @@ def leads_reveil_sans_historique(company):
     return Lead.objects.filter(
         company=company, pk__in=avec_reveil - joints - chiffres,
     ).order_by('pk')
+
+
+def etat_visite_client(lead):
+    """CADV129 — où en est la visite technique de ce lead, vue du CLIENT.
+
+    Lecture seule : ``{'etat', 'date_prevue', 'heure_debut'}``. ``etat`` vaut
+    ``faite`` (visite terminée ou validée, ou lead « visite effectuée »),
+    sinon ``planifiee`` (une visite non annulée porte une date : la prochaine
+    à venir, à défaut la plus récente, même passée et non terminée), sinon
+    ``demandee`` (une étape « Planifier la visite » est ouverte), sinon
+    ``a_demander``. Date et heure ne sont remplies que pour ``planifiee``.
+    Les visites passent par le sélecteur de l'app visites (frontière M3)."""
+    from apps.visites.selectors import visites_pour_lead
+    from core.dates import aujourd_hui_local
+
+    from . import cadence_filet
+    from .cadence_config import CLE_PLANIFIER
+
+    rien = {'date_prevue': None, 'heure_debut': None}
+    visites = [v for v in visites_pour_lead(lead) if v['statut'] != 'annulee']
+    if (getattr(lead, 'visite_effectuee', False)
+            or any(v['statut'] in ('terminee', 'validee') for v in visites)):
+        return {'etat': 'faite', **rien}
+    datees = [v for v in visites if v['date_prevue']]
+    if datees:
+        aujourdhui = aujourd_hui_local().isoformat()
+        a_venir = sorted((v for v in datees if v['date_prevue'] >= aujourdhui),
+                         key=lambda v: v['date_prevue'])
+        # Sans visite à venir : la plus récente (la liste est triée ainsi).
+        choisie = a_venir[0] if a_venir else datees[0]
+        return {'etat': 'planifiee', 'date_prevue': choisie['date_prevue'],
+                'heure_debut': choisie['heure_debut']}
+    if cadence_filet._etape_visite_ouverte(lead, CLE_PLANIFIER) is not None:
+        return {'etat': 'demandee', **rien}
+    return {'etat': 'a_demander', **rien}
