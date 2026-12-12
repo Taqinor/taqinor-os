@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lirePageProposition } from './astroBlocsHelper';
-import { libellesVersSigner } from '../src/lib/proposition/visite';
+import { ctaEstUnStatut, libellesVersSigner } from '../src/lib/proposition/visite';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const PROPOSITION = lirePageProposition();
@@ -423,7 +423,10 @@ describe('CADV137 — libellés des entrées vers #signer', () => {
     expect(libellesVersSigner(true, 'demandee').cta).toEqual({ fr: 'Ma demande de visite', en: 'My visit request', ar: 'طلب زيارتي' });
     expect(libellesVersSigner(true, 'planifiee').cta).toEqual({ fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' });
     const faite = libellesVersSigner(true, 'faite');
-    expect(faite.cta).toEqual({ fr: 'Visite faite', en: 'Visit done', ar: 'تمت الزيارة' });
+    expect(faite.cta).toEqual({ fr: 'Votre devis final arrive', en: 'Your final quote is on its way', ar: 'عرضكم النهائي في الطريق' }); // T2-06 : un état, pas une action
+    expect(ctaEstUnStatut(true, 'faite')).toBe(true);
+    expect(ctaEstUnStatut(true, 'planifiee')).toBe(false);
+    expect(ctaEstUnStatut(false, 'faite')).toBe(false);
     expect(faite.hero.fr).not.toContain('après la visite');
     expect(faite.hero.fr).toContain('votre devis final est en préparation');
     expect(faite.question.fr).not.toContain('signer');

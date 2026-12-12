@@ -103,13 +103,15 @@ export async function relaisSignalClient(request: Request, url: string, corps: u
     return jsonResponse({ ok: false, status: 502, detail: 'Service momentanément indisponible. Veuillez réessayer.' }, 502);
   }
   const status = relais.status >= 200 && relais.status < 600 ? relais.status : 502;
-  const payload = (relais.payload ?? {}) as { detail?: unknown; already_sent?: unknown };
+  const payload = (relais.payload ?? {}) as { detail?: unknown; already_sent?: unknown; jour_refuse?: unknown };
   return jsonResponse(
     {
       ok: status >= 200 && status < 300,
       status,
       detail: typeof payload.detail === 'string' ? payload.detail : '',
       ...(payload.already_sent === true ? { already_sent: true } : {}),
+      // T2-08 — le jour refusé (ISO) que la page nomme dans sa langue.
+      ...(typeof payload.jour_refuse === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.jour_refuse) ? { jour_refuse: payload.jour_refuse } : {}),
     },
     status,
   );

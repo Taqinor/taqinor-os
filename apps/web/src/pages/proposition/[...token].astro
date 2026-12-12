@@ -304,7 +304,7 @@ import {
 import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise, type Libelles } from '../../lib/proposition/retour';
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
-import { libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
+import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -567,6 +567,7 @@ const resyncDate = ok ? resyncApresEnvoi(data!) : null;
 const offerState = ok ? resolveOfferState(data!) : 'live';
 // CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
 const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
+const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 — visite faite, devis final pas prêt : une ligne d'état, pas un bouton.
 const versSigner = libellesVersSigner(visiteFermee, visiteClient?.etat); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
@@ -2608,7 +2609,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               contact plus bas) : aucun nouveau lien, aucun nouveau numéro. */}
           <div class="cine-in cine-in-3 mt-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {heroHasRealPrice ? (
+            {heroHasRealPrice && ctaStatut ? (
+              <p id="prop-fold-cta-statut" class="fig text-lg text-brass-300" role="status"
+                data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}>{versSigner.cta.fr}</p>
+            ) : heroHasRealPrice ? (
               <a
                 id="prop-fold-cta"
                 href="#signer"

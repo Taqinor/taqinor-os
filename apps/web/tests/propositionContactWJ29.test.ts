@@ -13,6 +13,7 @@ import {
 import {
   corpsDemandeVisite,
   creneauxProposes,
+  defilementPourVoir,
   jourCasablanca,
   joursOuvres,
   defilementCentre,
@@ -186,6 +187,12 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
     expect(messageEchecVisite(400, '', 'fr')).toBe('Ce jour n’est plus proposé : choisissez un autre jour.');
     expect(messageEchecVisite(502, phrase, 'fr')).toMatch(/Réessayez/);
     expect(messageEchecVisite(0, undefined, 'en')).toMatch(/Try again/);
+    // T2-08 — hors FR, le jour refusé (ISO servi avec le 400) est nommé dans la langue de la page.
+    expect(messageEchecVisite(400, phrase, 'en', '2027-01-01')).toBe('Fri 1 Jan is no longer available: please pick another day.');
+    expect(messageEchecVisite(400, phrase, 'ar', '2027-01-01')).toBe('يوم الجمعة 1 يناير لم يعد متاحاً: اختاروا يوماً آخر.');
+    expect(messageEchecVisite(400, phrase, 'fr', '2027-01-01')).toBe(phrase);
+    expect(messageEchecVisite(400, '', 'fr', '2027-01-01')).toBe('Le ven. 1 janv. n’est plus proposé : choisissez un autre jour.');
+    expect(messageEchecVisite(400, phrase, 'en', 'pas-un-jour')).toBe('This day is no longer available: please pick another day.');
     expect(messageEchecVisite(409, undefined, 'en')).toBe('Your request could not be recorded. Please message us on WhatsApp.');
   });
 
@@ -193,6 +200,12 @@ describe('CADV135 — visite technique : état, créneaux, corps de la demande',
     const dix = joursOuvres('2026-12-12');
     expect(partagerJours(dix)).toEqual({ visibles: dix.slice(0, 5), autres: dix.slice(5) });
     expect(partagerJours(dix.slice(0, 3))).toEqual({ visibles: dix.slice(0, 3), autres: [] });
+  });
+
+  it('T2-03 — defilementPourVoir : le bas du bouton remonte au-dessus de la barre collante, 0 s’il se voit déjà', () => {
+    expect(defilementPourVoir(868, 844, 68)).toBe(868 - (844 - 68 - 12));
+    expect(defilementPourVoir(700, 844, 68)).toBe(0);
+    expect(defilementPourVoir(780, 844, 0)).toBe(0);
   });
 
   it('R1-02 — defilementCentre : la confirmation au centre de l’écran, calculé (pas d’ancrage)', () => {

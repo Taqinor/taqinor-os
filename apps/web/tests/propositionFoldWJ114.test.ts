@@ -266,9 +266,15 @@ describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR
     expect(html).toContain('min-h-11');
     // R1-06 — cinq jours d'emblée, les cinq autres repliés derrière « Voir plus de dates » ;
     // le mot facultatif replié derrière « Ajouter un mot ».
-    expect(html).toMatch(/id="visite-jours-suite"[^>]*hidden/);
-    expect(html.slice(html.indexOf('id="visite-jours-suite"'))).toContain('value="2026-12-21|matin"');
-    expect(html.slice(0, html.indexOf('id="visite-jours-suite"'))).toContain('value="2026-12-18|apres_midi"');
+    // T2-01 — UNE seule grille : les jours repliés sont des cellules `hidden` (data-suite) de la même.
+    expect((html.match(/id="visite-jours"/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('visite-jours-suite');
+    expect(html).toMatch(/<label[^>]*data-suite[^>]*hidden[^>]*>\s*<input[^>]*value="2026-12-21\|matin"/);
+    expect(html).not.toMatch(/<label[^>]*data-suite[^>]*>\s*<input[^>]*value="2026-12-18\|apres_midi"/);
+    expect(html).toMatch(/id="visite-plus"[^>]*aria-expanded="false"/);
+    // T2-02 — la ligne de la limite est réservée (jamais `hidden`).
+    expect(html).toMatch(/id="visite-limite"[^>]*min-h-5/);
+    expect(html).not.toMatch(/id="visite-limite"[^>]*\shidden/);
     expect(html).toContain('id="visite-plus"');
     expect(html).toMatch(/<details[\s\S]*Ajouter un mot[\s\S]*id="visite-texte"[\s\S]*<\/details>/);
     // R1-03 — la limite s'annonce près des pastilles (avant la grille), en role="status".
@@ -301,6 +307,14 @@ describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR
     const html = await rendreBloc(VISITE.exemple_faite);
     expect(html).toContain('Visite faite — votre devis final est en préparation.');
     expect(html).toContain('Discuter sur WhatsApp');
+  });
+
+  it('T2-06 — visite faite, devis final pas prêt : une ligne d’état, aucun bouton primaire', async () => {
+    const sansDrapeau = { ...contrat.exemple, quote: { ...contrat.exemple.quote, visite_avant_signature: false } };
+    const html = await rendrePage({ ...sansDrapeau, visite_client: VISITE.exemple_faite });
+    expect(html).toMatch(/<p id="prop-fold-cta-statut"[^>]*data-fr="Votre devis final arrive"[^>]*data-en="Your final quote is on its way"/);
+    expect(html).not.toMatch(/<a[^>]*id="prop-fold-cta"/);
+    vi.unstubAllGlobals();
   });
 
   it('CADV137 — signature fermée : hero, CTA du pli, chapitre, barre collante et étapes mènent à la visite', async () => {

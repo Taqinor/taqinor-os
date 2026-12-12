@@ -147,6 +147,7 @@ export const TXT_VISITE = {
     en: 'Request received — your advisor will call you to set the date.',
     ar: 'تم استلام طلبكم — سيتصل بكم مستشاركم لتحديد التاريخ.',
   },
+  devisFinalArrive: { fr: 'Votre devis final arrive', en: 'Your final quote is on its way', ar: 'عرضكم النهائي في الطريق' },
   faite: {
     fr: 'Visite faite — votre devis final est en préparation.',
     en: 'Visit done — your final quote is being prepared.',
@@ -165,6 +166,11 @@ export const TXT_VISITE = {
     fr: 'Ce jour n’est plus proposé : choisissez un autre jour.',
     en: 'This day is no longer available: please pick another day.',
     ar: 'هذا اليوم لم يعد متاحاً: اختاروا يوماً آخر.',
+  },
+  autreJourNomme: {
+    fr: 'Le {jour} n’est plus proposé : choisissez un autre jour.',
+    en: '{jour} is no longer available: please pick another day.',
+    ar: 'يوم {jour} لم يعد متاحاً: اختاروا يوماً آخر.',
   },
   refus: {
     fr: 'Votre demande n’a pas pu être enregistrée. Écrivez-nous sur WhatsApp.',
@@ -210,9 +216,13 @@ export function phrasePlanifiee(v: Pick<VisiteClient, 'date_prevue' | 'heure_deb
  * la phrase du serveur en FR (elle nomme le jour), sinon « choisissez un autre jour » traduit ;
  * autre refus → la phrase du serveur en FR, sinon « écrivez-nous sur WhatsApp ».
  */
-export function messageEchecVisite(status: number, detail: unknown, lang: Lang): string {
+export function messageEchecVisite(status: number, detail: unknown, lang: Lang, jourRefuse?: unknown): string {
   if (status === 0 || status === 429 || status >= 500) return TXT_VISITE.reessayer[lang];
   const serveur = lang === 'fr' && typeof detail === 'string' && detail.trim() ? detail : '';
+  // T2-08 — hors FR, le jour refusé (`jour_refuse`, ISO, servi avec le 400) est NOMMÉ dans la langue de la page.
+  if (status === 400 && !serveur && typeof jourRefuse === 'string' && JOUR_ISO.test(jourRefuse)) {
+    return TXT_VISITE.autreJourNomme[lang].replace('{jour}', libelleJour(jourRefuse, lang));
+  }
   if (status === 400) return serveur || TXT_VISITE.autreJour[lang];
   return serveur || TXT_VISITE.refus[lang];
 }
@@ -223,6 +233,22 @@ export function messageEchecVisite(status: number, detail: unknown, lang: Lang):
  */
 export function defilementCentre(scrollY: number, haut: number, hauteur: number, ecran: number): number {
   return Math.max(0, Math.round(scrollY + haut - Math.max(0, ecran - hauteur) / 2));
+}
+
+/** Défilement (px, ≥ 0) qui ramène le bas d'un élément au-dessus de la barre collante ; 0 si déjà visible. */
+export function defilementPourVoir(bas: number, ecran: number, barre: number, marge = 12): number {
+  return Math.max(0, Math.round(bas - (ecran - barre - marge)));
+}
+
+/** T2-03 — le bouton d'envoi doit se voir sans défilement de plus (barre collante comprise). */
+function montrerEnvoi(bouton: HTMLElement | null): void {
+  if (!bouton) return;
+  const barre = document.getElementById('sticky-cta');
+  const hauteurBarre = barre && !barre.hidden ? barre.getBoundingClientRect().height : 0;
+  const delta = defilementPourVoir(bouton.getBoundingClientRect().bottom, window.innerHeight, hauteurBarre);
+  if (delta <= 0) return;
+  const reduit = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollBy({ top: delta, behavior: reduit ? 'auto' : 'smooth' });
 }
 
 /** Après l'envoi (390 px) : la confirmation revient au centre de l'écran et prend le focus. */
@@ -257,8 +283,7 @@ export function installerVisite(token: string, langue: () => Lang): void {
   // R1-03 — « Trois créneaux au plus » s'annonce SOUS la légende, près des pastilles touchées.
   const direLimite = (texte: string): void => {
     if (!limite) return dire(texte);
-    limite.textContent = texte;
-    limite.hidden = !texte;
+    limite.textContent = texte; // T2-02 — la ligne est réservée dans le gabarit : jamais `hidden`.
   };
   form.addEventListener('change', (ev) => {
     const cible = ev.target as HTMLInputElement;
@@ -267,12 +292,18 @@ export function installerVisite(token: string, langue: () => Lang): void {
       cible.checked = false;
       direLimite(TXT_VISITE.trop[langue()]);
     } else direLimite('');
+    // T3-03 — au PREMIER créneau choisi seulement (jamais à chaque toucher) : le bouton d'envoi
+    // sort de dessous la barre collante s'il y est resté.
+    if (cible.checked && cases().filter((c) => c.checked).length === 1) montrerEnvoi(bouton);
   });
-  // R1-06 — « Voir plus de dates » déplie les jours repliés.
+  // R1-06 — « Voir plus de dates » déplie les jours repliés (cellules de LA grille, T2-01).
   const plus = racine.querySelector<HTMLButtonElement>('#visite-plus');
   plus?.addEventListener('click', () => {
-    racine.querySelector<HTMLElement>('#visite-jours-suite')?.removeAttribute('hidden');
+    const suite = [...racine.querySelectorAll<HTMLElement>('[data-suite]')];
+    suite.forEach((el) => el.removeAttribute('hidden'));
     plus.setAttribute('aria-expanded', 'true');
+    // T2-04 — le focus va au premier créneau montré (avant de cacher le bouton qui le portait).
+    suite.find((el) => el.querySelector('input'))?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
     plus.hidden = true;
   });
   form.addEventListener('submit', async (ev) => {
@@ -288,6 +319,7 @@ export function installerVisite(token: string, langue: () => Lang): void {
     dire('');
     let status = 0;
     let detail = '';
+    let jourRefuse = '';
     try {
       const res = await fetch('/api/proposition-visite', {
         method: 'POST',
@@ -295,7 +327,9 @@ export function installerVisite(token: string, langue: () => Lang): void {
         body: JSON.stringify({ token, ...corps }),
       });
       status = res.status;
-      detail = ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail as string;
+      const corps400 = (await res.json().catch(() => ({}))) as { detail?: unknown; jour_refuse?: unknown };
+      detail = corps400.detail as string;
+      if (typeof corps400.jour_refuse === 'string') jourRefuse = corps400.jour_refuse;
     } catch {
       status = 0;
     }
@@ -309,7 +343,7 @@ export function installerVisite(token: string, langue: () => Lang): void {
     }
     if (bouton) bouton.disabled = false;
     if (libelle) libelle.textContent = TXT_VISITE.bouton[langue()];
-    dire(messageEchecVisite(status, detail, langue()));
+    dire(messageEchecVisite(status, detail, langue(), jourRefuse));
   });
 }
 
@@ -369,11 +403,13 @@ export function libellesVersSigner(
   }
   // R1-04 — jamais « Réserver » : rien n'est réservé, le client DEMANDE ; le libellé suit l'état.
   const faite = etat === 'faite';
+  // T2-06 — « Visite faite » est un ÉTAT, pas une action : le texte qui prend la place du bouton
+  // dit où en est le client (le bouton « Signer en ligne » revient seul avec le devis final).
   const cta: T3 = {
     a_demander: TXT_VISITE.bouton,
     demandee: { fr: 'Ma demande de visite', en: 'My visit request', ar: 'طلب زيارتي' },
     planifiee: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
-    faite: { fr: 'Visite faite', en: 'Visit done', ar: 'تمت الزيارة' },
+    faite: TXT_VISITE.devisFinalArrive,
   }[etat];
   return {
     hero: faite
@@ -392,7 +428,9 @@ export function libellesVersSigner(
     collant: { fr: 'Ma visite', en: 'My visit', ar: 'زيارتي' },
     taille: etat === 'a_demander'
       ? { fr: 'C’est mon devis — demander la visite', en: 'This is my quote — request the visit', ar: 'هذا عرضي — طلب الزيارة' }
-      : { fr: `C’est mon devis — ${cta.fr.toLowerCase()}`, en: `This is my quote — ${cta.en.toLowerCase()}`, ar: `هذا عرضي — ${cta.ar}` },
+      : faite
+        ? { fr: 'C’est mon devis — voir ma visite', en: 'This is my quote — see my visit', ar: 'هذا عرضي — الاطلاع على زيارتي' }
+        : { fr: `C’est mon devis — ${cta.fr.toLowerCase()}`, en: `This is my quote — ${cta.en.toLowerCase()}`, ar: `هذا عرضي — ${cta.ar}` },
     // R1-08 — le bloc contact ne parle plus de signer sur un devis qui n'est pas final.
     question: faite
       ? {
@@ -412,4 +450,9 @@ export function libellesVersSigner(
 export function visiteEndpoint(apiBase: string, token: string): string {
   const base = (apiBase || 'https://api.taqinor.ma').replace(/\/+$/, '');
   return `${base}/api/django/ventes/proposal/${encodeURIComponent(token)}/visite/`;
+}
+
+/** T2-06 — vrai quand le « bouton » du pli n'est qu'une ligne d'état (visite faite, devis final pas encore prêt). */
+export function ctaEstUnStatut(fermee: boolean, etat: EtatVisite = 'a_demander'): boolean {
+  return fermee && etat === 'faite';
 }

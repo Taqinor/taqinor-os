@@ -50,26 +50,29 @@ const pastille = 'creneau flex min-h-11 cursor-pointer items-center justify-cent
       <p class="v2-body text-lune" data-i18n data-fr={T.intro.fr} data-en={T.intro.en} data-ar={T.intro.ar}>{T.intro.fr}</p>
       <fieldset class="mt-5">
         <legend class="text-sm text-lune-soft" data-i18n data-fr={T.dispos.fr} data-en={T.dispos.en} data-ar={T.dispos.ar}>{T.dispos.fr}</legend>
-        {/* R1-03 — la limite s'annonce ICI, près des pastilles, jamais sous le pli. */}
-        <p id="visite-limite" class="mt-2 text-sm text-alert-300" role="status" aria-live="polite" hidden></p>
-        {[visibles, autres].map((groupe, i) => groupe.length > 0 && (
-          <div id={i === 0 ? 'visite-jours' : 'visite-jours-suite'} hidden={i === 1}
-            class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2">
-            {groupe.map((jour) => (
+        {/* R1-03 — la limite s'annonce ICI, près des pastilles. T2-02 : sa ligne est RÉSERVÉE
+             (min-h) pour que son apparition ne descende jamais la grille sous le doigt. */}
+        <p id="visite-limite" class="mt-2 min-h-5 text-sm text-alert-300" role="status" aria-live="polite"></p>
+        {/* T2-01 — UNE seule grille : les jours repliés sont des cellules `hidden` (data-suite) de
+             la même grille, donc alignées sur les cinq premiers jours. */}
+        <div id="visite-jours" class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2">
+          {[...visibles, ...autres].map((jour, rang) => {
+            const suite = rang >= visibles.length;
+            return (
               <>
-                <span class="text-sm text-lune" data-i18n data-fr={libelleJour(jour, 'fr')} data-en={libelleJour(jour, 'en')} data-ar={libelleJour(jour, 'ar')}>{libelleJour(jour, 'fr')}</span>
+                <span class="text-sm text-lune" data-suite={suite ? '' : undefined} hidden={suite} data-i18n data-fr={libelleJour(jour, 'fr')} data-en={libelleJour(jour, 'en')} data-ar={libelleJour(jour, 'ar')}>{libelleJour(jour, 'fr')}</span>
                 {MOMENTS_VISITE.map((moment) => (
-                  <label class={pastille}>
+                  <label class={pastille} data-suite={suite ? '' : undefined} hidden={suite}>
                     <input type="checkbox" name="creneau" value={`${jour}|${moment}`} disabled={apercuInterne} class="sr-only" />
                     <span data-i18n data-fr={T[moment].fr} data-en={T[moment].en} data-ar={T[moment].ar}>{T[moment].fr}</span>
                   </label>
                 ))}
               </>
-            ))}
-          </div>
-        ))}
+            );
+          })}
+        </div>
         {autres.length > 0 && (
-          <button id="visite-plus" type="button" aria-expanded="false" aria-controls="visite-jours-suite"
+          <button id="visite-plus" type="button" aria-expanded="false" aria-controls="visite-jours"
             class="mt-3 min-h-11 text-sm text-brass-300 underline underline-offset-4"
             data-i18n data-fr={T.plusDeDates.fr} data-en={T.plusDeDates.en} data-ar={T.plusDeDates.ar}>{T.plusDeDates.fr}</button>
         )}
@@ -85,7 +88,7 @@ const pastille = 'creneau flex min-h-11 cursor-pointer items-center justify-cent
       </details>
       <p id="visite-erreur" class="mt-3 text-sm text-alert-300" role="alert" hidden></p>
       <button id="visite-envoyer" type="submit" disabled={apercuInterne}
-        class="btn-pill glow-hero mt-4 min-h-12 w-full justify-center px-6 py-3 text-base font-bold sm:w-auto"
+        class="btn-pill glow-hero mt-4 min-h-12 w-full scroll-mb-28 justify-center px-6 py-3 text-base font-bold sm:w-auto"
         style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)">
         <span id="visite-envoyer-libelle" data-i18n data-fr={T.bouton.fr} data-en={T.bouton.en} data-ar={T.bouton.ar}>{T.bouton.fr}</span>
       </button>
@@ -128,9 +131,20 @@ const pastille = 'creneau flex min-h-11 cursor-pointer items-center justify-cent
     background: var(--color-brass-400);
     color: var(--color-nuit);
   }
-  .creneau:has(:checked)::before {
+  /* T2-01 — la place de la coche est RÉSERVÉE dans toute pastille (invisible tant que non cochée) :
+     cocher ne change jamais la largeur de la colonne. */
+  .creneau::before {
     content: '✓';
-    margin-inline-end: 0.35em;
+    display: inline-block;
+    width: 1em;
+    margin-inline-end: 0.2em;
+    visibility: hidden;
+  }
+  .creneau:has(:checked)::before {
+    visibility: visible;
+  }
+  [data-suite][hidden] {
+    display: none !important;
   }
   .creneau:has(:focus-visible) {
     outline: 2px solid var(--color-brass-300);
