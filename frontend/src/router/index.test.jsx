@@ -1,14 +1,9 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { render, screen, cleanup } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import ventesApi from '../api/ventesApi'
-import FicheDevisParId from '../features/ventes/FicheDevisParId'
-
-// ACAL866 (a) — la fiche `/ventes/devis/:id` lit le devis par son identifiant (bloc en fin de fichier).
-vi.mock('../api/ventesApi', () => ({ default: { getDevisById: vi.fn() } }))
+import { moduleConfigs } from './moduleRoutes'
+import { estAutoriseEntree, REPLI_ROLES } from './moduleGating'
 
 /* O165 — Découpage des routes + chargement différé.
  *
@@ -97,58 +92,51 @@ describe('router code-splitting contract (O165)', () => {
   })
 })
 
-/* ACAL866 (a) — D-ACAL-247 (fondateur, 06/12) : après « Générer le devis », « Voir le devis » ouvre la FICHE du devis
-   créé, pas la liste. L'adresse `/ventes/devis/:id` (celle du lien de l'atelier, `AtelierCoque.jsx`, et de
-   « Voir le devis », `CarteDevisCree.jsx`) n'existait pas : elle mène maintenant à l'écran EXISTANT qui montre UN
-   devis par son identifiant — la liste des devis ouverte sur l'aperçu de CE devis (`?devis=<id>&apercu=1`, QX12 +
-   EZ3/APX14 : lignes, total, PDF de proposition). Un identifiant inconnu (ou d'une autre société : le serveur
-   répond 404) dit « Ce devis est introuvable », jamais une page blanche. */
-describe('ACAL866 (a) — /ventes/devis/:id ouvre la fiche du devis', () => {
-  afterEach(() => { cleanup(); vi.clearAllMocks() })
+/* ACAL866 (a) — D-ACAL-247 (fondateur, 06/12) puis décision du 15/12/2026 : « Voir le devis » ouvre la FICHE du devis,
+   un vrai écran de détail (en-tête, lignes, totaux, aperçu PDF et actions de la liste) à `/ventes/devis/:id` — plus
+   une redirection vers la liste. Ici : la route monte bien la fiche et porte la MÊME garde que la liste des devis
+   (un Technicien est renvoyé en /403). Le comportement de l'écran (rendu, introuvable, réseau en échec, jamais de
+   prix d'achat) est prouvé en montant la fiche dans `features/ventes/FicheDevisParId.test.jsx`. */
+describe('ACAL866 (a) — /ventes/devis/:id monte l’écran de détail du devis', () => {
+  const ligneRoute = source.split('\n').find((l) => l.includes("path: '/ventes/devis/:id',"))
 
-  function Adresse() {
-    const { pathname, search } = useLocation()
-    return <p data-testid="adresse">{`${pathname}${search}`}</p>
-  }
-  const rendre = (chemin) => render(
-    <MemoryRouter initialEntries={[chemin]}>
-      <Routes>
-        <Route path="/ventes/devis/:id" element={<FicheDevisParId />} />
-        <Route path="/ventes/devis" element={<Adresse />} />
-      </Routes>
-    </MemoryRouter>,
-  )
-
-  it('la route est déclarée dans le routeur et monte la fiche', () => {
+  it('la route est déclarée dans le routeur et monte la fiche (import différé)', () => {
     expect(source).toMatch(/path: '\/ventes\/devis\/:id', [^\n]*<FicheDevisParId \/>/)
     expect(source).toMatch(/const FicheDevisParId = lazy\(\(\) => import\('\.\.\/features\/ventes\/FicheDevisParId'\)\)/)
   })
 
-  it('un identifiant lu par le serveur ouvre l’écran du devis sur son aperçu', async () => {
-    ventesApi.getDevisById.mockResolvedValue({ data: { id: 62, reference: 'DEV-202610-0042' } })
-    rendre('/ventes/devis/62')
-    expect(await screen.findByTestId('adresse')).toHaveTextContent('/ventes/devis?devis=62&apercu=1')
-    expect(ventesApi.getDevisById).toHaveBeenCalledWith(62)
+  /* La garde de la route de la fiche est LUE dans le routeur (ses trois arguments de `roleLoader`), puis COMPARÉE à la
+     vraie entrée `/ventes/devis` de la config du module ventes et JOUÉE par `estAutoriseEntree` (la règle que
+     `roleLoader` applique, source unique avec la Sidebar). */
+  const gardeDeLaRoute = () => {
+    const m = ligneRoute.match(/moduleLoader\('([a-z]+)', roleLoader\((\[[^\]]*\]), '([a-z_]+)', (REPLI_ROLES)\)\)/)
+    expect(m, 'la route de la fiche doit être gardée par moduleLoader(roleLoader(roles, perm, REPLI_ROLES))').not.toBeNull()
+    return { cle: m[1], roles: JSON.parse(m[2].replace(/'/g, '"')), perm: m[3], permRepliPalier: REPLI_ROLES }
+  }
+  const configListe = moduleConfigs.find((c) => (c.routes ?? []).some((r) => r.path === '/ventes/devis'))
+  const entreeListe = configListe.routes.find((r) => r.path === '/ventes/devis')
+
+  it('la route de la fiche porte la même garde que la liste des devis (module, rôles, permission, repli)', () => {
+    const garde = gardeDeLaRoute()
+    expect(garde.cle).toBe(configListe.key)
+    expect(garde.roles).toEqual(entreeListe.roles)
+    expect(garde.perm).toBe(entreeListe.perm)
+    expect(garde.permRepliPalier).toBe(entreeListe.permRepliPalier)
+    expect(ligneRoute).not.toContain('loader: authLoader')
   })
 
-  it('un identifiant inconnu ou d’une autre société (404) : « Ce devis est introuvable »', async () => {
-    ventesApi.getDevisById.mockRejectedValue({ response: { status: 404 } })
-    rendre('/ventes/devis/999')
-    expect(await screen.findByText('Ce devis est introuvable')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Voir la liste des devis' })).toHaveAttribute('href', '/ventes/devis')
-    expect(screen.queryByTestId('adresse')).toBeNull()
-  })
-
-  it('un identifiant illisible n’appelle pas le serveur et dit introuvable', async () => {
-    rendre('/ventes/devis/abc')
-    expect(await screen.findByText('Ce devis est introuvable')).toBeTruthy()
-    expect(ventesApi.getDevisById).not.toHaveBeenCalled()
-  })
-
-  it('le serveur injoignable : dit qu’il n’a pas pu être ouvert, sans le dire introuvable', async () => {
-    ventesApi.getDevisById.mockRejectedValue({ message: 'Network Error' })
-    rendre('/ventes/devis/62')
-    expect(await screen.findByText('Ce devis n’a pas pu être ouvert')).toBeTruthy()
-    expect(screen.queryByText('Ce devis est introuvable')).toBeNull()
+  it('cette garde refuse un Technicien, accepte un Commercial et un compte légacy du palier normal', () => {
+    const garde = gardeDeLaRoute()
+    // Technicien : rôle fin, permissions servies SANS `ventes_voir` → refusé (la route renvoie vers /403).
+    expect(estAutoriseEntree(garde, 'normal', ['installation_voir', 'sav_voir'])).toBe(false)
+    expect(estAutoriseEntree(garde, 'technicien', [])).toBe(false)
+    // Commercial : porte `ventes_voir` → accepté.
+    expect(estAutoriseEntree(garde, 'normal', ['ventes_voir', 'ventes_creer'])).toBe(true)
+    // Compte légacy (aucune permission servie) : garde son palier, comme le serveur.
+    expect(estAutoriseEntree(garde, 'normal', [])).toBe(true)
+    // Même verdict que la liste, pour les mêmes comptes.
+    for (const [tier, perms] of [['normal', ['sav_voir']], ['normal', ['ventes_voir']], ['technicien', []], ['admin', []]]) {
+      expect(estAutoriseEntree(garde, tier, perms)).toBe(estAutoriseEntree(entreeListe, tier, perms))
+    }
   })
 })

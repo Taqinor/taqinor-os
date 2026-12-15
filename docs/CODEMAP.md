@@ -495,7 +495,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 `/commissions`); authenticated shell: `/apps` (HomeMenu — the front door),
 `/app-non-activee`, `/dashboard`, `/dashboards-tv`, `/onboarding/demarrage`,
 `/aide/lexique`, `/annonces`, `/ged`, `/ia/agent`, `/ia/actions`, `/ia/ocr`,
-`/ventes/devis/:id/3d`, `/ventes/devis/:id/design`, `/devis-design/:id`.
+`/ventes/devis/:id` (fiche d'un devis : `features/ventes/FicheDevisParId.jsx`, garde de la liste des devis), `/ventes/devis/:id/3d`, `/ventes/devis/:id/design`, `/devis-design/:id`.
 
 **Per module (`features/<x>/module.config.jsx`)**
 
