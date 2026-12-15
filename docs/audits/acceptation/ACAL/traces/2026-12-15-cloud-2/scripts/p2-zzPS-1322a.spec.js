@@ -1,0 +1,36 @@
+import { test } from '@playwright/test'
+import { carteRefusee, amorcer, ouvrir, cap, ecrire, OUT } from './_e2lib'
+test('1322r', async ({ page }) => {
+  test.setTimeout(700_000)
+  const r = { reqs: [] }; const st = {}
+  page.on('request', q => { if (/remise|remettre|pack-technique|\/ged\//i.test(q.url()) && q.method() !== 'GET') st[q.url() + q.method()] = Date.now() })
+  page.on('response', async s => { const q = s.request(); const k = q.url() + q.method(); if (st[k]) r.reqs.push({ m: q.method(), u: q.url().slice(-80), s: s.status(), ms: Date.now() - st[k] }) })
+  await carteRefusee(page.context()); await amorcer(page); await page.setViewportSize({ width: 1440, height: 900 })
+  await ouvrir(page, 2, '?mode=expert'); await page.waitForTimeout(3000)
+  await page.getByTestId('cal-etape-documents').click(); await page.waitForTimeout(4000)
+  const carte = page.getByTestId('cal-doc-sortie-rapport_etude'); await carte.scrollIntoViewIfNeeded()
+  r.avant_remise = await carte.innerText()
+  await page.getByTestId('cal-doc-remettre-rapport_etude').click()
+  const t0 = Date.now()
+  await page.getByTestId('cal-doc-remise-retour-rapport_etude').waitFor({ timeout: 240000 }).catch(() => {})
+  r.remise_ms = Date.now() - t0
+  r.retour_remise = await page.getByTestId('cal-doc-remise-retour-rapport_etude').innerText().catch(() => null)
+  r.erreurs1 = await page.evaluate(() => [...document.querySelectorAll('[data-testid=cal-doc-erreur]')].map(e => e.innerText))
+  await carte.scrollIntoViewIfNeeded(); await carte.screenshot({ path: `${OUT}/captures/ACAL1322r_1_rapport_range.png` })
+  r.apres_remise = await carte.innerText()
+  ecrire('ACAL1322r', r)
+  const b = page.getByTestId('cal-doc-bouton-pack_technique'); await b.scrollIntoViewIfNeeded()
+  const t1 = Date.now(); await b.click()
+  await page.getByTestId('cal-doc-post-resultat').waitFor({ timeout: 300000 }).catch(() => {})
+  r.pack_affiche_ms = Date.now() - t1
+  await page.waitForTimeout(1500)
+  const pr = page.getByTestId('cal-doc-post-resultat'); await pr.scrollIntoViewIfNeeded()
+  r.post_texte = await pr.innerText().catch(() => null)
+  await pr.screenshot({ path: `${OUT}/captures/ACAL1322r_2_pack_compose.png` }).catch(() => {})
+  ecrire('ACAL1322r', r)
+  await page.getByTestId('cal-doc-post-lien-ged').click(); await page.waitForTimeout(5000)
+  r.url_ged = page.url()
+  r.ged_texte = (await page.evaluate(() => document.body.innerText)).slice(0, 1500)
+  await cap(page, 'ACAL1322r_3_ged')
+  ecrire('ACAL1322r', r)
+})
