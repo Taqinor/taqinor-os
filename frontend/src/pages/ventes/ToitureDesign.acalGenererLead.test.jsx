@@ -10,8 +10,11 @@ import userEvent from '@testing-library/user-event'
 
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
 
-import { initRoofToolPro8, rendreLead, reinitialiserBoot, simulerApiLead }
+import '../../test/toitureDesignHarnessCalepinage'
+import { initRoofToolPro8, rendreLead, rendreCalepinage, reinitialiserBoot, simulerApiLead }
   from '../../test/toitureDesignHarness'
+import calepinageApi from '../../api/calepinageApi'
+import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import api from '../../api/axios'
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '@rooflib/shadingEngine'
 import CONTRAT from '../../../../backend/django_core/apps/ventes/contract_samples/devis_from_layout.json'
@@ -73,5 +76,26 @@ describe('ToitureDesign — mode lead : palette d’accès solaire (F6)', () => 
     rendreLead(88)
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(couleurAccesActive(0)).toEqual(solarAccessColorRGB(0))
+  })
+  // ACAL1340 — le démarrage de l'atelier pose la palette bleu nuit → or aussi en Expert et sur l'onglet Horizon,
+  // sans passer par l'étape Panneaux.
+  it('ACAL1340 — atelier ouvert en Expert sur l’onglet Horizon : palette bleu nuit → or, jamais celle du site', async () => {
+    const clef = 'calepinage.mode_expert.anonyme'
+    try {
+      window.localStorage.setItem(clef, '1')
+      choisirPaletteAcces('site')
+      calepinageApi.calepinages.designContext.mockResolvedValue(
+        reponseContrat('calepinage', 'calepinage_design_context'))
+      const id = exempleContrat('calepinage', 'calepinage_design_context').calepinage.id
+      rendreCalepinage(id, '?mode=expert&onglet=horizon')
+      const coque = await screen.findByTestId('cal-coque')
+      await waitFor(() => expect(coque).toHaveAttribute('data-expert', '1'))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+      expect(await screen.findByRole('tab', { name: /Horizon lointain/ })).toHaveAttribute('aria-selected', 'true')
+      expect(couleurAccesActive(0)).toEqual({ r: 0x1f / 255, g: 0x3b / 255, b: 0x73 / 255 })
+      expect(couleurAccesActive(0)).not.toEqual(solarAccessColorRGB(0))
+    } finally {
+      try { window.localStorage.removeItem(clef) } catch { /* ignoré */ }
+    }
   })
 })
