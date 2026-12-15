@@ -102,6 +102,31 @@ class TestBlocCalepinageSerializer(TestCase):
             bloc['plan_pose_pdf_url'],
             f'/calepinage/calepinages/{calepinage.id}/plan-pose.pdf/')
 
+    def test_acal903_le_bloc_servi_suit_l_echantillon_du_contrat(self):
+        # Le contrat partagé (lu par l'écran) est LU, pas recopié : mêmes
+        # clés, et chaque URL a la forme de celle de l'échantillon.
+        import re
+
+        chemin = (pathlib.Path(__file__).resolve().parent / 'contract_samples'
+                  / 'calepinage_retenu.json')
+        echantillon = json.loads(
+            chemin.read_text(encoding='utf-8'))['exemple']['calepinage']
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_obj, devis=self.devis,
+            resultat={'pose': {'kwc': 8.64, 'total_modules': 12}})
+        with bascule_autorisee():
+            CalepinageVariante.objects.create(
+                company=self.company, calepinage=calepinage, nom='V1',
+                retenue=True)
+        chantier = make_installation(self.company, self.client_obj, self.devis)
+
+        bloc = InstallationSerializer(chantier).data['calepinage']
+        self.assertEqual(set(bloc), set(echantillon))
+        self.assertIn('plan_pose_pdf_url', bloc)
+        for cle in [c for c in echantillon if c.endswith('_url')]:
+            self.assertEqual(re.sub(r'\d+', '<n>', bloc[cle]),
+                             re.sub(r'\d+', '<n>', echantillon[cle]), cle)
+
     def test_installation_ne_gagne_aucun_champ_calepinage(self):
         """Aucune migration chantier n'accompagne CAL245 : le bloc est un
         SerializerMethodField calculé, jamais une colonne persistée."""
