@@ -398,6 +398,16 @@ class PompageTest(unittest.TestCase):
                                site=SITE, identite=IDENTITE, styles=STYLES,
                                paginer=False)
 
+    def test_acal834_entrees_saisies_et_nom_de_la_pompe_imprimes(self):
+        """ACAL834 : le rapport imprime les entrées saisies (heures, débit, réservoir, besoin) et la pompe retenue."""
+        page = self.page(copy.deepcopy(POMPAGE_STOCKE))
+        for libelle, valeur in (('Heures de pompage par jour', '7,0'),
+                                ('Débit souhaité (m³/h)', '8,0'),
+                                ('Réservoir (m³)', '60,0'),
+                                ('Besoin (m³/jour)', '45,0')):
+            self.assertIn('%s</th><td class="valeur">%s' % (libelle, valeur), page)
+        self.assertIn('Pompe immergée OSP 30-8', page)
+
     def test_pompage_enregistre_imprime_tel_que_servi(self):
         from datetime import datetime
         from core.dates import TZ_METIER
