@@ -147,6 +147,23 @@ describe('ACAL1285 — le pied des étapes 4 et 5 dans la coque', () => {
   }, 60_000)
 })
 
+describe('ACAL1727 — le bouton de pied de Résultats ouvre l’étape suivante', () => {
+  it('ACAL1727 — un clic sur « Préparer les documents » ouvre Documents : « Étape 5 sur 5 », « Les documents », et l’étape active du rail change', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    await userEvent.click(screen.getByTestId('cal-etape-resultats'))
+    await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent('Étape 4 sur 5'))
+    const pied = await screen.findByTestId('cal-resultats-pied', {}, { timeout: 15_000 })
+    await userEvent.click(within(pied).getByRole('button', { name: /Préparer les documents/ }))
+    await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent('Étape 5 sur 5'))
+    expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(ECRANS_ETAPE.documents.titre)
+    expect(screen.getByTestId('cal-etape-documents')).toHaveAttribute('aria-current', 'step')
+  }, 60_000)
+})
+
 describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre est un enregistrement', () => {
   const clef = 'calepinage.mode_expert.anonyme'
   afterEach(() => { try { window.localStorage.removeItem(clef) } catch { /* ignoré */ } })
