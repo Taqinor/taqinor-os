@@ -1548,3 +1548,65 @@ describe('ACAL1828 — la dalle du pan suit le thème de l’atelier', () => {
     expect(() => suivreThemeDalles(null, creerTeintesDalle(), () => {})()).not.toThrow();
   });
 });
+
+// ACAL1828 (revue) — le pan ACTIF passe par `renderScene` -> `buildZoneMeshes` (et non par `buildBareZoneRing`, celui des voisins).
+describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exclusion des pans couverts par la photo', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  function monter(classe: string, mapboxToken?: string) {
+    const dom = new JSDOM(`<!doctype html><html class="${classe}"><body></body></html>`);
+    const racine = dom.window.document.documentElement;
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: racine, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    const ctx = {
+      opts: { productionAtelier: {}, mapboxToken }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    const rendre = () => scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
+    // La dalle du pan : le seul matériau de scène de rugosité 0,95 / opaque (celle d'un voisin est translucide).
+    const dalle = () => groupe.parent!.children.map((m) => (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)
+      .find((m) => m && m.roughness === 0.95 && m.opacity === 1)!;
+    return { racine, scene, rendre, dalle };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('pan actif : sombre = couleur mélangée (voile de nuit), clair = couleur d’origine, et la bascule le repeint', async () => {
+    const sombre = monter('dark');
+    sombre.rendre();
+    expect(sombre.dalle().color.getHex()).toBe(teinteDalleSelonTheme(0xb9bfca, true));
+    expect(sombre.dalle().color.getHex()).not.toBe(0xb9bfca);
+    sombre.racine.classList.remove('dark');
+    await tick();
+    expect(sombre.dalle().color.getHex()).toBe(0xb9bfca);
+    const clair = monter('');
+    clair.rendre();
+    expect(clair.dalle().color.getHex()).toBe(0xb9bfca);
+  });
+
+  it('pan couvert par la photo du toit : jamais assombri en thème sombre (rendu d’origine, puis rendu suivant, puis bascule)', async () => {
+    class FausseImage { crossOrigin = ''; onload: (() => void) | null = null; set src(_u: string) { setTimeout(() => this.onload?.(), 0); } }
+    vi.stubGlobal('Image', FausseImage);
+    const { racine, rendre, dalle } = monter('dark', 'pk.test');
+    rendre();
+    expect(dalle().color.getHex()).toBe(teinteDalleSelonTheme(0xb9bfca, true)); // photo pas encore arrivée : le pan suit le thème
+    await tick(); // l'image arrive (chemin onload)
+    expect(dalle().map).toBeTruthy();
+    expect(dalle().color.getHex()).toBe(0xffffff);
+    racine.classList.remove('dark'); await tick(); racine.classList.add('dark'); await tick(); // bascule : ne repeint pas une dalle photo
+    expect(dalle().color.getHex()).toBe(0xffffff);
+    rendre(); // nouveau rendu, même emprise : la dalle neuve prend la photo déjà chargée (chemin « roofTexKey »)
+    expect(dalle().map).toBeTruthy();
+    racine.classList.remove('dark'); await tick(); racine.classList.add('dark'); await tick();
+    expect(dalle().color.getHex()).toBe(0xffffff);
+  });
+});
