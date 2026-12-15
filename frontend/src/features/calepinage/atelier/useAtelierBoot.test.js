@@ -524,6 +524,28 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(kwcFrais({ simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971 } } })).toBeNull()
   })
 
+  /* Critique lot 25 (k) A1 — `total.kwc` ne compte que les RACCORDÉS (ACAL1602) ; le Total et la bande comparent le kWc de
+     TOUS les posés (`zones.ts::kwcTotal`). La puissance relayée est donc celle de la pose (`pose.kwc`), comme `sources.js`. */
+  it('critique k A1 — 2 panneaux non raccordés sur 16 : le P50 reste ; une puissance vraiment différente le retire', async () => {
+    const { chiffrageAvecSimulation, kwcFrais, p50Frais } = await import('./simulationFraiche')
+    const { texteTotalProduction, p50ADate } = await import('@roofpro/affichageErp')
+    const fr = (n) => n.toLocaleString('fr-FR')
+    const servi = (r) => chiffrageAvecSimulation(null, p50Frais(r), null, kwcFrais(r))
+    // 16 × 710 W posés = 11,36 kWc ; 14 raccordés = 9,94 kWc (ce que compte `total.kwc`).
+    const partiel = { simule: true, simulation_perimee: false, pose: { total_modules: 16, kwc: 11.36 }, production: { total: { p50_kwh: 15700, kwc: 9.94 } } }
+    expect(kwcFrais(partiel)).toBe(11.36)
+    expect(p50ADate(servi(partiel), 11.36)).toBe(15700)
+    expect(texteTotalProduction(30000, 11.36, true, servi(partiel))).toBe(`${fr(15700)} kWh/an · simulation`)
+    // Tous raccordés : les deux puissances coïncident, le P50 reste.
+    const complet = { simule: true, simulation_perimee: false, pose: { total_modules: 16, kwc: 11.36 }, production: { total: { p50_kwh: 17971, kwc: 11.36 } } }
+    expect(p50ADate(servi(complet), 11.36)).toBe(17971)
+    // Puissance vraiment différente (le Total à 19,17 kWc) : le P50 d'une pose de 11,36 kWc n'est jamais montré.
+    expect(p50ADate(servi(partiel), 19.17)).toBeNull()
+    expect(texteTotalProduction(30000, 19.17, true, servi(partiel))).not.toContain(fr(15700))
+    // Bloc `pose` absent (ancien résultat) : repli sur `total.kwc`.
+    expect(kwcFrais({ ...partiel, pose: undefined })).toBe(9.94)
+  })
+
   /* ACAL1612 — le chemin RÉEL : `chiffrageAvecSimulation` (le seul producteur du bloc `simulation` lu par l'atelier) puis
      `texteTotalProduction`. L'écart « estimation de l'atelier / P50 servi » est calculé à UN seul endroit (`affichageErp.ts`)
      depuis deux valeurs servies ; aucune clé `ecart_pct` n'est injectée à la main (le défaut passait inaperçu ainsi). */

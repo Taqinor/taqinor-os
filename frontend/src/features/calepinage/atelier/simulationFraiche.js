@@ -70,10 +70,12 @@ export function p50Frais(resultat) {
     ? nombre(resultat?.production?.total?.p50_kwh) : null
 }
 
-/** Lot 25 — la puissance (kWc) de la pose que la simulation FRAÎCHE a simulée (`production.total.kwc`, celle de « Puissance
-    installée »), sinon `null`. Le P50 n'est lisible qu'à côté de CETTE puissance (`affichageErp.ts::p50ADate`). */
+/** Lot 25 — la puissance (kWc) de la pose que la simulation FRAÎCHE a simulée, sinon `null`. Le P50 n'est lisible qu'à côté
+    de CETTE puissance (`affichageErp.ts::p50ADate`), que le Total et la bande comparent au kWc de TOUS les panneaux posés
+    (`zones.ts::kwcTotal`). `total.kwc` ne compte que les raccordés depuis ACAL1602 : on lit donc `pose.kwc` d'abord, puis
+    `total.kwc` (ancien résultat sans bloc `pose`), comme `panneaux/sources.js::productionPubliee`. */
 export function kwcFrais(resultat) {
-  return p50Frais(resultat) == null ? null : nombre(resultat?.production?.total?.kwc)
+  return p50Frais(resultat) == null ? null : nombre(resultat?.pose?.kwc ?? resultat?.production?.total?.kwc)
 }
 
 /** ACAL1612 — ce que la simulation FRAÎCHE a servi sur la durée, tel quel : `projection` (années et P50 servis) et le motif
