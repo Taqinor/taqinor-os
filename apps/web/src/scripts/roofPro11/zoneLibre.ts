@@ -9,6 +9,20 @@ import { cadrageAnneaux, type LngLat, type OptionsCadrage } from '../../lib/roof
 
 export interface MargesCouvertes { haut: number; gauche: number; droite: number; bas: number }
 
+// ACAL551 (reprise) — les marges que l'hôte a mesurées en dernier pour UNE carte (`apiCamera.cadrerToit`), lues par la bulle
+// de cause du glissé (`silhouetteGlisse.ts`) sans passer par l'éditeur : le cadrage du toit et la bulle bornent la même zone.
+const margesParCarte = new WeakMap<object, MargesCouvertes>();
+
+/** Retient (ou oublie, `undefined`) les marges mesurées pour `carte`. */
+export function retenirMargesCarte(carte: object, marges: MargesCouvertes | undefined): void {
+  if (marges) margesParCarte.set(carte, marges);
+  else margesParCarte.delete(carte);
+}
+
+/** Les dernières marges mesurées pour `carte`, `undefined` sans mesure (plein écran, site public). */
+export const margesCarte = (carte: unknown): MargesCouvertes | undefined =>
+  (carte !== null && typeof carte === 'object' ? margesParCarte.get(carte) : undefined);
+
 /** Le centre de la carte qui place `centre` au milieu de la zone visible, décalée de (`dxPx`, `dyPx`) pixels (vers l'est,
  *  vers le bas) du centre de la carte. Vue du dessus, cap nul (mètres par pixel de MapLibre, tuiles 512 px). */
 export function centreDecale(centre: LngLat, zoom: number, dxPx: number, dyPx: number): LngLat {

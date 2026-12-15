@@ -6,7 +6,7 @@ import api from '../../../api/axios'
 import calepinageApi from '../../../api/calepinageApi'
 import {
   productionAtelierDepuisChiffrage, adresseSansDoublon, MESSAGE_ACCES_REFUSE,
-  cadrerToitAtelier, ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
+  ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
   useAtelierBoot, imageryDesReglages, // ACAL1421
 } from './useAtelierBoot'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
@@ -167,13 +167,10 @@ describe('R2-03 / R2-20', () => {
 })
 
 describe('F6 — cadrage du toit par l’atelier ERP', () => {
-  it('demande le cadrage avec le plafond relevé de l’atelier (22, le site public garde 19)', () => {
-    const cadrerToit = vi.fn(() => true)
-    expect(cadrerToitAtelier({ cadrerToit })).toBe(true)
-    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 0 })
+  it('plafond de zoom relevé de l’atelier : 22 (le site public garde 19)', () => {
     expect(ZOOM_MAX_CADRAGE_ATELIER).toBe(22)
   })
-  it('H1 — tablette : le cadrage vise la partie de la carte AU-DESSUS du tiroir (pixels couverts mesurés)', () => {
+  it('H1 — tablette : le tiroir couvre le bas de la carte, les pixels couverts sont mesurés', () => {
     const boite = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) })
     const racine = (tiroir) => ({
       getElementById: (id) => (id === 'rp9-map' ? boite(64, 820) : null),
@@ -182,13 +179,55 @@ describe('F6 — cadrage du toit par l’atelier ERP', () => {
     expect(hauteurCouverteParTiroir(racine(boite(540, 820)))).toBe(280)
     expect(hauteurCouverteParTiroir(racine(null)), 'bureau : aucun tiroir').toBe(0)
     expect(hauteurCouverteParTiroir(null)).toBe(0)
-    const cadrerToit = vi.fn(() => true)
-    cadrerToitAtelier({ cadrerToit }, racine(boite(540, 820)))
-    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 280 })
   })
-  it('sans constructeur ou sans `cadrerToit` : rien, jamais une erreur', () => {
-    expect(cadrerToitAtelier(null)).toBe(false)
-    expect(cadrerToitAtelier({})).toBe(false)
+
+  // ACAL1422 (reprise 2) — le chemin RÉEL : `onHydrationTerminee` (appelé au `load` de la carte, APRÈS `onApiReady`, donc après
+  // le premier cadrage de la coque) cadrait SANS marges : le toit passait sous le panneau et la caméra perdait les marges que
+  // `cadrerALaFermeture` et la bulle du glissé relisent. Vrai `useAtelierBoot` (mode calepinage), constructeur et réseau doublés.
+  it('ACAL1422 — hydratation terminée : le toit est cadré dans la zone libre (marges mesurées de la coque), jamais sans marges', async () => {
+    const racine = (rect) => ({ getBoundingClientRect: () => rect, closest: () => null })
+    const carte = { top: 0, bottom: 900, left: 0, right: 1440, width: 1440, height: 900 }
+    const boites = {
+      '#rp9-map': carte,
+      '[data-testid="cal-barre-projet"]': { ...carte, bottom: 72 },
+      '[data-testid="cal-rail-etapes"]': { ...carte, right: 92, width: 76, height: 700 },
+      '#rp9-studio-inspecteur:not([data-tiroir="1"])': { ...carte, left: 1040 },
+      '[data-testid="cal-barre-outils-carte"]': { ...carte, top: 816 },
+    }
+    const doc = {
+      getElementById: (id) => (id === 'rp9-map' ? racine(carte) : null),
+      querySelector: (sel) => (boites[sel] ? racine(boites[sel]) : null),
+    }
+    const lecture = vi.spyOn(document, 'getElementById').mockImplementation((id) => doc.getElementById(id))
+    const requete = vi.spyOn(document, 'querySelector').mockImplementation((sel) => doc.querySelector(sel))
+    initRoofToolPro8.mockClear()
+    const cadrerToit = vi.fn(() => true)
+    const builderApi = { current: { cadrerToit, setFond: () => {}, setAffectationChaines: () => {} } }
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    try {
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      initRoofToolPro8.mock.calls[0][0].onHydrationTerminee()
+      expect(cadrerToit).toHaveBeenCalledTimes(1)
+      expect(cadrerToit).toHaveBeenCalledWith({
+        zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 84,
+        margesPx: { haut: 72, gauche: 92, droite: 400, bas: 84 },
+      })
+    } finally {
+      lecture.mockRestore()
+      requete.mockRestore()
+      window.__taqinorRoofBooted = false
+    }
   })
 })
 
