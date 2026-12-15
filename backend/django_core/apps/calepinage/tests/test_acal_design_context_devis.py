@@ -427,3 +427,46 @@ class ResultatsDeLaConceptionTest(_DevisDeuxOptions):
                               / 'calepinage_resultat.json').read_text(encoding='utf-8'))
         self.assertEqual(sorted(reponse.data['conception']), sorted(contrat['acal2015_conception']))
         self.assertIn('conception', contrat['exemple'])
+
+
+class ApresGenererDevisTest(BaseApiCalepinage):
+    """ACAL1957 (moitié serveur) — après « Générer le devis » (POST réel, catalogue
+    semé, aucun mock), le design-context relu ne dit plus « Aucune ligne de
+    panneau » ; la cible reste celle de la CONCEPTION (ACAL2012, D-ACAL-97)."""
+
+    def setUp(self):
+        import copy
+        from decimal import Decimal
+
+        from apps.calepinage.services.layout import enregistrer_layout
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        super().setUp()
+        seed_catalogue(self.company)
+        Lead.objects.filter(pk=self.lead.pk).update(taille_souhaitee_kwc=Decimal('5'))
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='QA-ACAL1957')
+        enregistrer_layout(self.calepinage, copy.deepcopy({
+            'areas': [{'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]], 'obstacles': [],
+                       'roofType': 'flat', 'pitch': 10, 'azimuth': 180}],
+            'scenario': 'reseau',
+            'result': {'panels': 12, 'kwc': 6.6, 'annualKwh': 10800, 'savings': 9200}}),
+            user=self.user)
+
+    def _contexte(self):
+        reponse = self.api.get(url_contexte(self.calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_acal1957_apres_generer_devis_aucun_avertissement_sans_panneau(self):
+        creation = self.api.post(f'{url_detail(self.calepinage.pk)}generer-devis/', {}, format='json')
+        self.assertEqual(creation.status_code, 201, creation.data)
+        devis = Devis.objects.get(pk=creation.data['devis'])
+        self.assertTrue(any(ligne.quantite > 0 and 'anneau' in (ligne.designation or '')
+                            for ligne in devis.lignes.all()), 'le devis généré porte des panneaux')
+        contexte = self._contexte()
+        self.assertEqual(contexte['calepinage']['devis_lie']['id'], devis.pk)
+        self.assertFalse(any('Aucune ligne de panneau' in message
+                             for message in contexte['avertissements']), contexte['avertissements'])
+        # La cible reste celle de la conception, relue à l'identique (relire = rouvrir).
+        self.assertEqual(self._contexte()['cible'], contexte['cible'])
