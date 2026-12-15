@@ -668,7 +668,7 @@ describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kW
     const { annualShadeFactor } = await import('../src/lib/shadingEngine');
     const facteur = annualShadeFactor(profil as never, (enregistre as { shading12x24: number[][] }).shading12x24, 33.59);
     expect(facteur, 'l’ombre de la cheminée est bien comptée').toBeLessThan(0.99);
-    expect(lectureSession / lectureNue, 'la pastille perd exactement l’ombrage pesé par le rendement').toBeCloseTo(facteur, 2);
+    expect(lectureSession / lectureNue, 'la pastille perd exactement l’ombrage pesé par le rendement').toBeCloseTo(facteur, 3);
 
     // Rechargement : la réponse du rendement est RETENUE tant que la première lecture n'est pas faite.
     let liberer: () => void = () => {};
@@ -733,7 +733,12 @@ describe('suite pro-11 — ACAL1407 : la même perte d’ombrage dans la note et
     expect(txt('rp9-status')).toContain('Obstacle ajouté');
     expect(note.textContent, 'avant « Effacer » : l’ombre de 30 m pèse lourd').not.toContain('perte : moins de 1 %');
     (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
-    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61988, 33.59]), 8), 0.3);
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const lireAn1 = () => Number((txt('rp9-reco-band').match(/Année 1 ~([\d\s\u00a0\u202f]+) kWh\/an/)?.[1] ?? '').replace(/[^\d]/g, ''));
+    const an1SansOmbre = lireAn1();
+    expect(an1SansOmbre, 'bande « Année 1 » sans aucune ombre : un kWh lisible').toBeGreaterThan(0);
+    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61996, 33.59]), 8), 1.5);
     api().appliquerSection('environment', copie([poteau]));
     heure.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
@@ -751,5 +756,8 @@ describe('suite pro-11 — ACAL1407 : la même perte d’ombrage dans la note et
     const attendu = textePerteOmbrage(facteur);
     expect(attendu, 'le poteau pèse au moins un peu').not.toBeNull();
     expect(note.textContent).toContain(attendu!);
+    // Le lien : le kWh de la bande baisse avec le poteau, du même rapport que la perte dite par la note.
+    expect(an1, 'avec le poteau la bande « Année 1 » perd du kWh').toBeLessThan(an1SansOmbre);
+    expect(an1 / an1SansOmbre, 'rapport des deux bandes = facteur annuel dit par la note').toBeCloseTo(facteur, 3);
   }, 300000);
 });
