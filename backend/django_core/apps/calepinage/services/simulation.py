@@ -89,8 +89,8 @@ __all__ = [
     'SOURCE_ENTREE_CHAINE', 'SimulationRefusee', 'VERSION_SIMULATION',
     'construire_contexte', 'empreinte_simulation', 'fichier_meteo_depose',
     'lire_compagnon_meteo', 'lire_piece_meteo',
-    'recalculer_simulations_societe', 'simuler_calepinage',
-    'verifier_simulable',
+    'rafraichir_empreinte_pose', 'recalculer_simulations_societe',
+    'simuler_calepinage', 'verifier_simulable',
 ]
 
 logger = logging.getLogger(__name__)
@@ -1467,6 +1467,44 @@ def _ecrire_les_blocs(calepinage, variante, blocs):
         _annoncer_simulation(calepinage)
 
 
+def rafraichir_empreinte_pose(calepinage, variante=None):
+    """ACAL2070 (reprise) — sur « déjà calculé », renomme la pose simulée.
+
+    Une retouche qui change ``layout_hash`` SANS changer l'entrée de la
+    simulation (ensoleillement recalculé, horodatage volatil, obstacle hors
+    toit) laisse le résultat servable : la simulation répond « déjà calculé ».
+    Sans ce rafraîchissement, la liste (``lecture_liste.production_annuelle``)
+    ne servirait plus jamais son P50. Écrit la SEULE clé
+    :data:`~.comparaison.CLE_EMPREINTE_POSE` par le même chemin que
+    :func:`_ecrire_les_blocs` (variante : sa fusion propre ; calepinage :
+    ``modifier_resultat`` sous verrou) : ni autre bloc, ni date de calcul, ni
+    version moteur, ni annonce de simulation. Un résultat rangé SANS la clé
+    (avant ACAL2070) reste tel quel. Rend ``True`` quand la clé est réécrite ;
+    rien n'est écrit (aucune requête) quand elle nomme déjà la pose courante."""
+    porteur = variante if variante is not None else calepinage
+    courante = empreinte_pose_du_porteur(porteur)
+    resultat = getattr(porteur, 'resultat', None)
+    rangee = (resultat.get(CLE_EMPREINTE_POSE)
+              if isinstance(resultat, dict) else None)
+    if not courante or not isinstance(rangee, str) or not rangee \
+            or rangee == courante:
+        return False
+    if variante is not None:
+        _ecrire_resultat_variante(variante, {CLE_EMPREINTE_POSE: courante})
+        return True
+
+    from .resultat import modifier_resultat
+
+    def _renommer(frais):
+        # Relu sous verrou : seule une clé encore rangée est renommée.
+        if isinstance(frais.get(CLE_EMPREINTE_POSE), str) \
+                and frais.get(CLE_EMPREINTE_POSE):
+            frais[CLE_EMPREINTE_POSE] = courante
+
+    modifier_resultat(calepinage, _renommer)
+    return True
+
+
 @au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
@@ -1519,6 +1557,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     porteur = variante if variante is not None else calepinage
     entete = _simulation_enregistree(porteur)
     if not forcer and empreinte_deja_calculee(porteur, empreinte):
+        if enregistrer:
+            rafraichir_empreinte_pose(calepinage, variante)
         return {
             'deja_calcule': True,
             'calcule_le': entete.get('calcule_le'),

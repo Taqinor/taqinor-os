@@ -479,6 +479,190 @@ class PoseModifieeApresSimulationTest(BaseApiCalepinage):
             roof_layout=retouche, layout_hash=layout_hash(retouche))
         self.assertIsNone(self._production(calepinage))
 
+    # ── ACAL2070 (reprise) — « déjà calculé » renomme la pose simulée ──────────
+
+    def _layout_ensoleille(self, calcule_le):
+        import copy
+
+        from .test_calx5_simulation import LAYOUT
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['zones'][0]['geometry']['solarAccess'] = {
+            'values': [1.0] * 12, 'computedAt': calcule_le}
+        return layout
+
+    def _simule_en_base(self):
+        """Un calepinage EN BASE simulé par la vraie chaîne (météo rejouée,
+        matériel et réglages du cas) : son P50 est servi par la liste."""
+        from apps.calepinage.services.simulation import simuler_calepinage
+        from apps.ventes.domain.geometrie import layout_hash
+
+        from .acal_livrables_helpers import patch_materiel
+        from .test_calx5_simulation import _ClientRejoue
+
+        layout = self._layout_ensoleille('2026-10-01T10:00:00Z')
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, titre='Simule en base',
+            roof_layout=layout, layout_hash=layout_hash(layout))
+        with patch_materiel():
+            rendu = simuler_calepinage(calepinage, client=_ClientRejoue(),
+                                       enregistrer=True)
+        self.assertFalse(rendu['deja_calcule'])
+        calepinage.refresh_from_db()
+        p50 = int(round(calepinage.resultat['production']['total']['p50_kwh']))
+        self.assertEqual(self._production(calepinage), p50)
+        return calepinage, p50
+
+    def _hash_entree(self, calepinage):
+        from apps.calepinage.services.simulation import construire_contexte
+
+        from .acal_livrables_helpers import patch_materiel
+
+        with patch_materiel():
+            return construire_contexte(calepinage)[1]['hash_entree']
+
+    def _retoucher(self, calepinage, layout):
+        """La pose enregistrée change : document ET empreinte imprimée."""
+        from apps.ventes.domain.geometrie import layout_hash
+
+        Calepinage.objects.filter(pk=calepinage.pk).update(
+            roof_layout=layout, layout_hash=layout_hash(layout))
+        calepinage.refresh_from_db()
+
+    def _simuler_au_bouton(self, calepinage):
+        from unittest import mock
+
+        from .acal_livrables_helpers import patch_materiel
+
+        with patch_materiel(), mock.patch('core.jobs.submit') as soumettre:
+            soumettre.return_value = mock.Mock(
+                pk=1, statut='pending', kind='calepinage', progress_pct=0,
+                message_erreur='')
+            return self.api.post(
+                f'/api/django/calepinage/calepinages/{calepinage.pk}/simuler/',
+                {}, format='json')
+
+    def _sans_cle_de_pose(self, resultat):
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+
+        return {cle: valeur for cle, valeur in resultat.items()
+                if cle != CLE_EMPREINTE_POSE}
+
+    def test_simuler_deja_calcule_rend_le_chiffre_d_une_pose_retouchee_sans_effet(self):
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+
+        calepinage, p50 = self._simule_en_base()
+        avant_hash, avant_pose = self._hash_entree(calepinage), calepinage.layout_hash
+        avant = calepinage.resultat
+
+        # Ensoleillement recalculé : l'empreinte imprimée bouge, pas l'entrée.
+        self._retoucher(calepinage, self._layout_ensoleille('2026-10-06T08:00:00Z'))
+        self.assertNotEqual(calepinage.layout_hash, avant_pose)
+        self.assertEqual(self._hash_entree(calepinage), avant_hash)
+        self.assertIsNone(self._production(calepinage))
+
+        reponse = self._simuler_au_bouton(calepinage)
+
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertTrue(reponse.data['deja_calcule'])
+        self.assertEqual(self._production(calepinage), p50)  # le chiffre REVIENT
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.resultat[CLE_EMPREINTE_POSE], calepinage.layout_hash)
+        # Seule la clé de la pose est réécrite : blocs et date du calcul intacts.
+        self.assertEqual(self._sans_cle_de_pose(calepinage.resultat),
+                         self._sans_cle_de_pose(avant))
+
+    def test_simuler_recalcule_une_pose_retouchee_avec_effet(self):
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+
+        calepinage, _p50 = self._simule_en_base()
+        avant_hash, avant_pose = self._hash_entree(calepinage), calepinage.layout_hash
+
+        retouche = self._layout_ensoleille('2026-10-01T10:00:00Z')
+        retouche['zones'][0]['geometry']['tiltDeg'] = 30.0
+        self._retoucher(calepinage, retouche)
+        self.assertNotEqual(self._hash_entree(calepinage), avant_hash)
+
+        reponse = self._simuler_au_bouton(calepinage)
+
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])  # recalcul lancé
+        self.assertIsNone(self._production(calepinage))
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.resultat[CLE_EMPREINTE_POSE], avant_pose)
+
+    def test_la_tache_deja_calcule_rend_aussi_le_chiffre(self):
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .acal_livrables_helpers import patch_materiel
+        from .test_calx5_simulation import _ClientRejoue
+
+        calepinage, p50 = self._simule_en_base()
+        self._retoucher(calepinage, self._layout_ensoleille('2026-10-06T08:00:00Z'))
+        self.assertIsNone(self._production(calepinage))
+
+        with patch_materiel():
+            rendu = simuler_calepinage(calepinage, client=_ClientRejoue(),
+                                       enregistrer=True)
+
+        self.assertTrue(rendu['deja_calcule'])
+        self.assertEqual(self._production(calepinage), p50)
+
+    def test_la_simulation_automatique_a_jour_rend_aussi_le_chiffre(self):
+        from unittest import mock
+
+        from apps.calepinage.services.simulation_auto import (
+            ETAT_A_JOUR, lancer_simulation_automatique)
+
+        from .acal_livrables_helpers import patch_materiel
+
+        calepinage, p50 = self._simule_en_base()
+        self._retoucher(calepinage, self._layout_ensoleille('2026-10-06T08:00:00Z'))
+        self.assertIsNone(self._production(calepinage))
+
+        with patch_materiel(), mock.patch(
+                'apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14):
+            rendu = lancer_simulation_automatique(calepinage, user=self.user)
+
+        self.assertEqual(rendu['etat'], ETAT_A_JOUR)
+        self.assertEqual(self._production(calepinage), p50)
+
+    def test_la_variante_deja_calcule_renomme_sa_pose_sans_toucher_le_calepinage(self):
+        from apps.calepinage.models import CalepinageVariante
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+        from apps.calepinage.services.simulation import simuler_calepinage
+        from apps.ventes.domain.geometrie import layout_hash
+
+        from .acal_livrables_helpers import patch_materiel
+        from .test_calx5_simulation import _ClientRejoue
+
+        calepinage, _p50 = self._simule_en_base()
+        du_calepinage = calepinage.resultat
+        layout = self._layout_ensoleille('2026-10-01T10:00:00Z')
+        variante = CalepinageVariante.objects.create(
+            company=self.company, calepinage=calepinage, nom='Variante',
+            roof_layout=layout, layout_hash=layout_hash(layout))
+        with patch_materiel():
+            simuler_calepinage(calepinage, variante=variante,
+                               client=_ClientRejoue(), enregistrer=True)
+        variante.refresh_from_db()
+        avant = variante.resultat
+        retouche = self._layout_ensoleille('2026-10-06T08:00:00Z')
+        CalepinageVariante.objects.filter(pk=variante.pk).update(
+            roof_layout=retouche, layout_hash=layout_hash(retouche))
+        variante.refresh_from_db()
+
+        with patch_materiel():
+            rendu = simuler_calepinage(calepinage, variante=variante,
+                                       client=_ClientRejoue(), enregistrer=True)
+
+        self.assertTrue(rendu['deja_calcule'])
+        variante.refresh_from_db()
+        calepinage.refresh_from_db()
+        self.assertEqual(variante.resultat[CLE_EMPREINTE_POSE], variante.layout_hash)
+        self.assertEqual(self._sans_cle_de_pose(variante.resultat),
+                         self._sans_cle_de_pose(avant))
+        self.assertEqual(calepinage.resultat, du_calepinage)
+
 
 #: Un champ au sol de 12 modules de 580 Wc (6,96 kWc) : la puissance du document.
 SOL_12 = {'version': 2, 'pin': {'lat': 33.57, 'lng': -7.59}, 'zones': [],
