@@ -49,7 +49,7 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
-import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS } from '../atelier/simulationFraiche'
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE } from '../atelier/simulationFraiche'
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -764,6 +764,20 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
       await waitFor(() => expect(screen.queryByTestId('calx48-simulation-en-cours')).toBeNull())
       expect(screen.getByTestId('calx48-lancer-bouton')).not.toBeDisabled()
       expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    })
+
+    /* Lot 25 — le calepinage a disparu (404) pendant la relecture : l'onglet le dit en clair au lieu de rester sur
+       « Simulation en cours » (ni numéro ni nom technique). */
+    it('relecture arrêtée sur un 404 : l\'onglet dit que la simulation n\'est plus suivie', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      await suivreSimulationDuServeur(1)
+      rendre()
+      await screen.findByTestId('cal236-panneau')
+      expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_EN_COURS)
+      calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      await waitFor(() => expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+      expect(screen.getByTestId('calx48-simulation-en-cours')).not.toHaveTextContent(/en cours/i)
     })
 
     it('au démontage, la relecture s\'arrête', async () => {

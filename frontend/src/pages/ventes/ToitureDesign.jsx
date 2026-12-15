@@ -568,15 +568,15 @@ function AtelierToiture({
   // Économies et le Total passent de l'estimation à la valeur du serveur. Mode lead : aucun chiffrage, rien à poser.
   // T4-X2-006 — la production SIMULÉE fraîche de la pose (relue après chaque enregistrement et tant que la simulation
   // automatique tourne) : le Total de la vue Expert la lit quand aucune conception ne la chiffre à cette taille.
-  const { p50: p50Simulation, duree: dureeSimulation } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
+  const { p50: p50Simulation, duree: dureeSimulation, kwc: kwcSimulation } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
   useEffect(() => {
     // R2-13 — le compte « · K au devis » suit le devis relu ; `cible.panneaux` n'est celui du DEVIS que si `source === 'devis'`.
     if (estCalepinage && contexte) {
       const cibleActive = cibleActiveDuContexte(contexte) // QJR40 : jamais contexte.cible seul
-      builderApi.current?.majChiffrage?.(chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation),
+      builderApi.current?.majChiffrage?.(chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation, kwcSimulation),
         cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
     }
-  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation])
+  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation, kwcSimulation])
 
   // ACAL83 — UNE fonction relit design-context après chaque enregistrement
   // réussi : `contexte` (geometrie, avertissements, modifiable, cible) n'était
