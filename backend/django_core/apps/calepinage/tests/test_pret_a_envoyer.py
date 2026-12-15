@@ -909,6 +909,15 @@ class ObstacleHorsPanTest(SimpleTestCase):
                   'centerLat': 33.57005, 'centerLng': -7.58995}
         self.assertEqual(self._controle(dedans, disque)['etat'], 'ok')
 
+    def test_acal863_disque_qui_depasse_a_regler_sans_chiffre(self):
+        """ACAL863 : un disque dont le pourtour sort du pan est « a_regler », sans aucun chiffre."""
+        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 2.0,
+                  'centerLat': 33.57009, 'centerLng': -7.58995}
+        controle = self._controle(disque)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertTrue(controle['valeur_texte'].endswith('dépasse du pan A'))
+        self.assertNotRegex(controle['valeur_texte'], r'\d')
+
     def test_contour_absent_info(self):
         dedans = {'type': 'ventilation', 'centerLat': 33.57005,
                   'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}

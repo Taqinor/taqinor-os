@@ -166,7 +166,7 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
   })
 
   it('ACAL2037 — le N de la mention est la longueur de la liste affichée (mention servie, et repli du décompte)', () => {
-    const nombreAnnonce = () => Number(screen.getByTestId('acal52-mention').textContent.match(/(\d+) pertes?/)[1])
+    const nombreAnnonce = () => Number(/(\d+) pertes?/.exec(screen.getByTestId('acal52-mention').textContent)[1])
     const tailleListe = () => within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem').length
     const servie = { ...borneHaute.production.total, mention: 'borne haute — 1 perte non renseignée',
       socle_manquant: ['qualite_module'] }
@@ -906,6 +906,20 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     simule()
     rendreAvec(vide)
     const motif = vide.omissions.find((o) => o.grandeur === 'production_annuelle_kwh').motif
+    expect(await screen.findByTestId('acal995-devis-annonce'))
+      .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
+  })
+
+  it('ACAL995 — indisponible ⇒ « Le devis n’est pas encore chiffré : <motif servi> » comme non servi', async () => {
+    const vide = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide').chiffrage
+    const motif = 'le moteur du devis n’a pas pu chiffrer cette pose'
+    const indisponible = {
+      ...vide,
+      production_annuelle_kwh: { ...vide.production_annuelle_kwh, etat: 'indisponible' },
+      omissions: [{ grandeur: 'production_annuelle_kwh', motif }],
+    }
+    simule()
+    rendreAvec(indisponible)
     expect(await screen.findByTestId('acal995-devis-annonce'))
       .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
   })

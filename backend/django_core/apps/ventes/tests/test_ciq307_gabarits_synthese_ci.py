@@ -151,6 +151,24 @@ class GabaritsLisentSyntheseCi(_ReglesCourantes):
                     self.assertIn("horaires déclarés", render.build_html(renderer._augment(
                         dict(copy.deepcopy(declare), **drapeaux))))
 
+    def test_acal1227_alerte_facture_ete_jamais_imprimee_au_pdf(self):
+        """ACAL1227 — l'alerte interne « facture d'été non lue » n'est jamais imprimée au PDF C&I."""
+        from apps.ventes.domain.suppositions_ci import MESSAGE_FACTURE_ETE_NON_LUE
+        alerte = {"code": "facture_ete_non_lue", "message": MESSAGE_FACTURE_ETE_NON_LUE,
+                  "interne": True}
+        ouvert = {"phrases_profil_ouvertes": True}
+        for nom, sample, renderer, render, _pages in GABARITS:
+            with self.subTest(gabarit=nom):
+                sans = _data(sample)
+                avec = _data(sample)
+                avec["etude"]["etude_ci"]["alertes"] = [alerte]
+                html_sans = render.build_html(renderer._augment(dict(copy.deepcopy(sans), **ouvert)))
+                html_avec = render.build_html(renderer._augment(dict(copy.deepcopy(avec), **ouvert)))
+                self.assertNotIn("Facture d'été non prise en compte", html_avec)
+                self.assertNotIn("Facture d&#39;été non prise en compte", html_avec)
+                self.assertEqual(html_avec, html_sans)
+                self.assertEqual(synthese_ci(avec).get("methode"), synthese_ci(sans).get("methode"))
+
     def test_sous_reserve_bandeau_et_a_confirmer(self):
         for nom, sample, renderer, render, _pages in GABARITS:
             with self.subTest(gabarit=nom):

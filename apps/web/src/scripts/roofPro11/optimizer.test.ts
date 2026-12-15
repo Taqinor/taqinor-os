@@ -5,7 +5,7 @@
 // panneaux tiennent (le compte baisse), jamais l'inverse.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
-import { montagePlat } from './montageOptimiseur.testutil';
+import { depsQuiNotent, montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
 import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
@@ -469,10 +469,7 @@ describe('ACAL1903 — « Production visée » : le maximum est celui que « + �
       pinned: new Set(verrou ? ['orient'] : []), sel: { family: 'south', tilt: 'reco', orient: verrou ?? 'auto', azimuth: 'south', margin: 'keep' },
       v4YieldCache: new Map(), overhangM: 0, documentRelu: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, useRecommended: true } as unknown as Ctx;
     let dessinee = -1;
-    const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
-      syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800,
-      obstructionRings: vi.fn(() => []), obstructionClearances: () => [], setStatus: vi.fn() };
-    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+    const opt = createOptimizer(ctx, depsQuiNotent((n) => { dessinee = n; }));
     opt.liveResolveFlat(); // la pose affichée : 5 panneaux
     const plus = () => { ctx.neededPanels = clampNeeded(Number.MAX_SAFE_INTEGER); opt.liveResolveFlat(); return dessinee; };
     return { opt, plus, fin: () => { g.document = avant; } };

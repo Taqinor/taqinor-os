@@ -255,6 +255,21 @@ class Declaration(BaseApiCalepinage):
         self.assertEqual(entree_stockee(self.calepinage)['hors_reseau'][
             'seuils'], SEUILS)
 
+    def test_acal1667_demarrage_sous_la_veille_s_enregistre_tel_quel_et_l_avertissement_est_servi(self):
+        """ACAL1667 — groupe démarrant sous la veille : enregistré tel quel, jamais refusé, avertissement servi."""
+        from apps.calepinage.services.electrique import entree_electrique_servie
+
+        entree = {'actif': True, 'jours_autonomie': 2,
+                  'seuils': dict(SEUILS), 'groupe': dict(GROUPE)}
+        self.assertLess(GROUPE['soc_demarrage_pct'], SEUILS['veille_pct'])
+        enregistrer_entree(self.calepinage, {'hors_reseau': entree})  # ne lève rien
+        self.calepinage.refresh_from_db()
+        stocke = entree_stockee(self.calepinage)['hors_reseau']
+        self.assertEqual(stocke['groupe'], GROUPE)
+        self.assertEqual(stocke['seuils'], SEUILS)
+        servi = entree_electrique_servie(self.calepinage, entree_stockee(self.calepinage))
+        self.assertTrue(any('il ne tournera jamais' in a for a in servi['avertissements']))
+
     def test_acal800_groupe_d_appoint_enregistre_et_faute_nommee(self):
         groupe = dict(GROUPE)
         reseau = {'actif': True, 'jours_autonomie': 2}

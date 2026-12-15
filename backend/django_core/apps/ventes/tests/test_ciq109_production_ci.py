@@ -342,6 +342,26 @@ class TestBaseDeLaPoseCI(unittest.TestCase):
                     if k not in etude_ci.cles_hors_empreinte()}
         self.assertEqual(bloc['empreinte'], etude_ci._empreinte(stockees, 50.0, [], None))
 
+    def test_acal1195_base_absente_garde_le_bloc_range_et_dit_le_motif(self):
+        """ACAL1195 : base None au niveau 15 => bloc figé gardé et motif du diagnostic aux hypothèses."""
+        from unittest import mock
+
+        from apps.ventes.horaire import productible_pose
+        with mock.patch.object(productible_pose, 'diagnostic_base_de_production',
+                               return_value=(None, 'simulation périmée')):
+            bloc, etudier, _w, _l = self._rafraichir(self._devis())
+        kwargs = etudier.call_args.kwargs
+        self.assertIsNone(kwargs['base_production'])
+        self.assertEqual(kwargs['production_figee'], self.FIGEE)
+        self.assertTrue(any('simulation périmée' in str(h.get('source'))
+                            for h in bloc['hypotheses']), bloc['hypotheses'])
+
+    def test_acal1195_bac_acier_et_base_servie_aucune_alerte_a_confirmer(self):
+        """ACAL1195 : bac acier + calepinage servi => aucune alerte production_a_confirmer_calepinage."""
+        _p, _h, alertes = _bloc('Casablanca', toit={'type_pose': 'bac_acier'},
+                                calepinage={'id': 1, 'kwh_kwc_mensuel': [100.0] * 12})
+        self.assertNotIn('production_a_confirmer_calepinage', {a['code'] for a in alertes})
+
     def test_devis_envoye_garde_son_bloc_fige(self):
         _b, etudier, _w, servi_lu = self._rafraichir(self._devis(statut='envoye'))
         self.assertFalse(servi_lu.called)

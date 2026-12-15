@@ -75,6 +75,20 @@ class EnregistrementTest(BaseLayout):
         self.assertEqual(relu.layout_hash, rendu['layout_hash'])
         self.assertEqual(relu.roof_layout, LAYOUT_MODIFIE)
 
+    def test_acal1006_une_personne_qui_enregistre_passe_rapide_a_complet_jamais_l_inverse(self):
+        """ACAL1006 — une personne qui enregistre passe `rapide` à `complet` ; sans personne, `rapide`."""
+        from django.contrib.auth import get_user_model
+        personne = get_user_model().objects.create_user(
+            username='cal_1006', password='x', company=self.company)
+        Calepinage.objects.filter(pk=self.pivot.pk).update(etat_conception='rapide')
+        self.pivot.refresh_from_db()
+        enregistrer_layout(self.pivot, LAYOUT, user=None)
+        self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).etat_conception, 'rapide')
+        enregistrer_layout(self.pivot, LAYOUT_MODIFIE, user=personne)
+        self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).etat_conception, 'complet')
+        enregistrer_layout(self.pivot, LAYOUT, user=personne)
+        self.assertEqual(Calepinage.objects.get(pk=self.pivot.pk).etat_conception, 'complet')
+
     def test_la_variante_retenue_suit_la_conception(self):
         # ACON25 (D-ACAL-2) — retenir A puis modifier la conception : A suit,
         # son résultat est périmé ; re-retenir A garde la conception modifiée.

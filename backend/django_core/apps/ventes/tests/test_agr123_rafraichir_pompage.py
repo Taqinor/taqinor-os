@@ -456,6 +456,28 @@ class PoseReellePompageTests(_Base):
         self.assertNotIn('plan_irradiation', site['production'])
         self.assertNotIn('plan', site['pvgis_fige'] or {})
 
+    def test_acal1201_besoin_et_conceptions_gardent_les_profils_du_site(self):
+        """ACAL1201 : `_besoin` et les deux `_conception` reçoivent les profils du site, jamais ceux de la pose."""
+        # Profils de la pose de FORME différente (décalés de 3 h) : l'invariance
+        # des heures de pic par un facteur ne peut pas masquer un mélange.
+        pose = [jour[3:] + jour[:3] for jour in PROFILS]
+        self.assertNotEqual(pose, PROFILS)
+        devis = self._devis(15, 'DEV-AGR123-1518')
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi',
+                        return_value=self._servi()), \
+                mock.patch('apps.ventes.domain.pompage_pose.profils_horaires_pose',
+                           return_value=pose), \
+                mock.patch.object(pompage, '_besoin', wraps=pompage._besoin) as besoin, \
+                mock.patch.object(pompage, '_conception', wraps=pompage._conception) as conception:
+            pompage.rafraichir_etude_pompage_devis(devis)
+        devis.refresh_from_db()
+        plan = devis.etude_params['production']['plan_irradiation']
+        self.assertEqual(plan['source'], 'pose_calepinage')   # la pose a bien été servie
+        self.assertTrue(besoin.call_args_list)
+        self.assertGreaterEqual(len(conception.call_args_list), 2)
+        for appel in besoin.call_args_list + conception.call_args_list:
+            self.assertEqual(appel.kwargs['profils'], PROFILS)
+
     def test_envoye_garde_son_m3_jour_apres_re_simulation(self):
         devis = self._devis(15, 'DEV-AGR123-1516')
         avant, _lu = self._rafraichir(devis, self._servi())

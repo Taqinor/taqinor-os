@@ -123,8 +123,10 @@ class AcalDryrunInclinaison20Tests(TestCase):
     def test_ecriture_avalee_comptee_rendu_incomplet(self):
         out, _ = self._jouer(builder=builder_qui_avale)
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
-        self.assertIn(
-            f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
+        # le devis figure dans la section « rendu incomplet » (jamais dans la LISTE des changements)
+        self.assertRegex(
+            out, rf'rendu incomplet \(le moteur a tenté[^\n]*\n  devis {self.a.pk} \(réf\. DEV-ACAL2061-A, '
+                 rf'société {self.co.pk}, envoye, niveau 14\) : \d+ écriture\(s\) tentée\(s\)')
         self.assertIn('changent : 0', out)
 
     def test_liste_vide_jamais_dite_si_des_devis_ne_sont_pas_evalues(self):
@@ -159,5 +161,6 @@ class AcalDryrunInclinaison20Tests(TestCase):
         with self.assertRaisesMessage(CommandError, "identifiants de devis (--ids) : « abc » n'est pas un nombre"):
             self._jouer('--ids', f'{self.a.pk},abc')
         inconnue = (Modele._meta.get_field('company').related_model.objects.order_by('-pk').first().pk) + 1000
-        with self.assertRaisesMessage(CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
+        with self.assertRaisesMessage(
+                CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
             call_command('acal_dryrun_inclinaison_20', '--company', str(inconnue), stdout=StringIO())
