@@ -581,6 +581,17 @@
   .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-panneau-etape { flex: 1 1 100%; width: auto; }
   .cal-coque[data-expert='1'] .cal-coque-sur-carte { position: static; }
   .cal-coque[data-expert='1'] .cal-coque-sur-carte .cal-toit-bulle { position: static; width: auto; margin: 8px 12px; }
+  /* ACAL2088 (suite au rejeu, 700 / 768 / 1 000 px) — le centre tenait dans ses 520 px : sous la carte d'adresse (≈ 230 px) et
+     au-dessus des réglages du tracé (≈ 96 px), la carte ne gardait que 187 px, la pile de zoom sortait de la carte et la ligne
+     d'état (posée pour le Guidé, 220 px au-dessus du bas de la scène) tombait sur la bulle « 1 · Localisez le toit… » et sur
+     le « + » du zoom. La carte garde 360 px au moins (la scène grandit, le corps défile) ; la ligne d'état se range dans le
+     flux, sous les réglages du tracé, comme la bulle : elle ne se pose plus sur rien. */
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { flex: 1 0 auto; min-height: 360px; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-map { min-height: 360px; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene > .cal-coque-statut {
+    position: static; align-self: flex-end; max-width: calc(100% - 24px); margin: 8px 12px;
+  }
   /* ACAL1272 (tablette) — « Terminer le tracé » / « Annuler le dernier point » partageaient la bande du repère « Soleil »
      (96 px) : ils se posent au-dessus de lui (barre 56 + écart 12 + Soleil 56 + écart 12), jamais dans sa bande. */
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }

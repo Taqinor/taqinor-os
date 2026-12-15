@@ -470,6 +470,27 @@ test('ACAL2088 : Expert 640-1023 px, le panneau passe sous le centre (champ d’
   assert.ok(bulle.some((d) => d.position === 'static'), 'la bulle n’est plus posée en absolu sur les rangées du constructeur')
 })
 
+/* ACAL2088 (suite au rejeu) — à 700/768/1 000 px en Expert, le centre wrappé ne gardait que ≈ 187 px de carte
+   (pile de zoom coupée) et la pastille d'état, placée pour le Guidé, tombait sur la bulle et sur le zoom +.
+   Règle qui tient : la carte garde au moins 360 px (la scène grandit), la pastille passe dans le flux sous
+   les rangées ; l'étape Résultats (centre plein cadre) n'est pas visée. */
+test('ACAL2088 (rejeu) : Expert 640-1023 px, carte d’au moins 360 px et pastille d’état dans le flux, hors Résultats', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel))
+  const horsResultats = (rs) => rs.length > 0 && rs.every((r) => /:not\(\[data-etape='resultats'\]\)/.test(r.sel))
+  const scene = regle(/data-expert='1'\]\s+\.cal-coque-scene$/)
+  assert.ok(horsResultats(scene), 'règle de la scène de l’Expert, hors Résultats')
+  assert.ok(scene.some((r) => declarations(r.corps).flex === '1 0 auto'), 'la scène grandit au lieu d’écraser la carte')
+  const carte = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)$/)
+  assert.ok(horsResultats(carte), 'règle du cadre de carte de l’Expert, hors Résultats')
+  assert.ok(carte.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'le cadre de carte garde au moins 360 px')
+  const map = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)\s+#rp9-map$/)
+  assert.ok(map.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'la carte elle-même garde au moins 360 px')
+  const statut = regle(/data-expert='1'\].*\.cal-coque-scene\s*>\s*\.cal-coque-statut$/)
+  assert.ok(horsResultats(statut), 'règle de la pastille d’état de l’Expert, hors Résultats')
+  assert.ok(statut.some((r) => declarations(r.corps).position === 'static'), 'la pastille n’est plus posée en absolu sur la bulle ni sur le zoom')
+})
+
 test('ACAL2030 : Expert, les listes déroulantes du constructeur prennent le cadre du champ du Guidé (filet fort, surface, 44 px, rayon de champ)', () => {
   const guide = declarations(regles(feuille('calepinage/51-etape-toit.css')).find((r) => /(^|\s)\.cal-toit-saisie$/.test(r.sel)).corps)
   const liste = regles(feuille('roofbuilder.css'))
