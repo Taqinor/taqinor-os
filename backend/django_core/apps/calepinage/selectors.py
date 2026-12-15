@@ -568,11 +568,23 @@ def _lu_pour_le_detail(cle, lire, copie=True):
 
 def lead_lu(company, lead_id):
     """Le lead du calepinage, corbeille comprise (ACAL178), par le sélecteur du CRM ;
-    lu une fois dans :func:`detail_lu_une_fois` (la même instance, en lecture seule),
-    à chaque appel ailleurs."""
-    from apps.crm.selectors import get_company_lead
+    lu une fois dans :func:`detail_lu_une_fois` (la même instance, en lecture seule) ;
+    sous :func:`page_de_liste`, en une requête pour tous les leads de la page ; à chaque
+    appel ailleurs."""
+    from apps.crm.selectors import get_company_lead, get_company_leads_by_ids
     if company is None or not lead_id:
         return get_company_lead(company, lead_id, avec_corbeille=True)
+    page = _PAGE.get()
+    if page is not None:
+        societe = _societe(company)
+        if (societe, str(lead_id)) not in page['leads']:
+            ids = {str(lead_id)} | {str(ligne.lead_id) for ligne in lignes_rangees_de_la_page(company)
+                                    if getattr(ligne, 'lead_id', None)}
+            ids = [pk for pk in ids if (societe, pk) not in page['leads']]
+            lus = {str(pk): lead for pk, lead in
+                   get_company_leads_by_ids(company, ids, avec_corbeille=True).items()}
+            page['leads'].update({(societe, pk): lus.get(pk) for pk in ids})
+        return copy.copy(page['leads'][(societe, str(lead_id))])
     return _lu_pour_le_detail(
         ('lead', _societe(company), str(lead_id)),
         lambda: get_company_lead(company, lead_id, avec_corbeille=True), copie=False)
@@ -583,7 +595,8 @@ def lead_lu(company, lead_id):
 #: ``societe`` : ``(nom, société) -> valeur`` (lectures identiques pour toute la
 #: société, servies en COPIE) ; ``devis`` : ``(société, pk) -> devis`` de la page
 #: (préchargés par la vue) ; ``a_prelire`` : les devis dont le calepinage n'est pas
-#: encore cherché ; ``meteo`` : ``(société, calepinage) -> pièces météo candidates``.
+#: encore cherché ; ``meteo`` : ``(société, calepinage) -> pièces météo candidates`` ;
+#: ``leads`` : ``(société, lead) -> lead`` (corbeille comprise).
 _PAGE = contextvars.ContextVar('calepinage_page_de_liste', default=None)
 
 
@@ -591,8 +604,8 @@ _PAGE = contextvars.ContextVar('calepinage_page_de_liste', default=None)
 def page_de_liste():
     """ACAL2085 — le bloc de la LISTE des devis (``DevisViewSet.list``, par la porte
     ``ventes.horaire.productible_pose.lignes_de_la_page``), et d'elle seule : les
-    lectures identiques pour toute la société y sont faites UNE fois, les calepinages
-    et les pièces météo des devis de la page en UNE requête groupée chacun, le devis
+    lectures identiques pour toute la société y sont faites UNE fois, les calepinages,
+    leurs leads et les pièces météo des devis de la page en UNE requête groupée chacun, le devis
     de la page n'est pas relu. Contient :func:`lignes_lues_une_fois`. Rien ne survit
     au bloc (ni d'une requête à l'autre, ni d'une société à l'autre : la société est
     dans chaque clé) ; tout enregistrement d'un calepinage, d'une variante ou des
@@ -602,7 +615,7 @@ def page_de_liste():
         with lignes_lues_une_fois():
             yield
         return
-    jeton = _PAGE.set({'societe': {}, 'devis': {}, 'a_prelire': {}, 'meteo': {}})
+    jeton = _PAGE.set({'societe': {}, 'devis': {}, 'a_prelire': {}, 'meteo': {}, 'leads': {}})
     try:
         with lignes_lues_une_fois():
             yield
