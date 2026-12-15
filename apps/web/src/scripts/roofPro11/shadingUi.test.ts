@@ -52,6 +52,7 @@ import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 
 import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
 import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
+import { declarationSoleilPriseDeVue } from '../../lib/shadingEngine'; // ACAL496
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
 
 describe('CAL60 — effectiveBuildingHeightM', () => {
@@ -1595,6 +1596,40 @@ describe('R72 D1 — refus d’une ombre : le champ qui manque est nommé', () =
     noterSaisieRefusee('hier', 'page du fournisseur');
     expect(cliquer()).toContain('Date de la photo illisible');
     poserImageCapture(null);
+  });
+});
+
+// ACAL496 — C2 : l'écran joue le soleil de la prise de vue (date + heure solaire), jamais un 45° fixe.
+describe('ACAL496 — hauteur déduite et ligne « soleil à X° » jouées par l’écran', () => {
+  const LAT = 33.5005;
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  it('ACAL496 — date 21/03 + 10,5 h : hauteur = ombre × tan(élévation du soleil) et la ligne le dit', () => {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: RING, closed: true, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], centroid: [-7.5995, LAT], centroidLat: LAT, activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statuts: string[] = [];
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: (m) => statuts.push(m), recalcDisplays: () => {}, applyHeatmap: () => {} });
+    poserImageCapture({ date: '2025-03-21', source: 'page du fournisseur' });
+    const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+    h.value = '10.5';
+    h.dispatchEvent(new Event('input'));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const pied: [number, number] = [-7.5995, 33.5003];
+    ui.handleMapClick(pied);
+    ui.handleMapClick([pied[0], pied[1] + 10 / M_PAR_DEG]);
+    poserImageCapture(null);
+    const elev = sunDirection(LAT, 80, 10.5).elevationDeg;
+    expect(Math.abs(elev - 45)).toBeGreaterThan(3);
+    expect(ctx.shadeObstructions).toHaveLength(1);
+    expect(ctx.shadeObstructions[0].heightM).toBeCloseTo(10 * Math.tan((elev * Math.PI) / 180), 1);
+    const ligne = declarationSoleilPriseDeVue(LAT, '2025-03-21', 10.5);
+    expect(ligne.ok).toBe(true);
+    expect(statuts[statuts.length - 1]).toContain(ligne.ok ? ligne.ligne : '');
+    expect(statuts[statuts.length - 1]).toMatch(/soleil à \d+,\d° le 21\/03 à 10,5 h solaire/);
   });
 });
 
