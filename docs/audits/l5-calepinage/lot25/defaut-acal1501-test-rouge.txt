@@ -1,0 +1,47 @@
+--- tests-b/apps/web/src/scripts/roofPro11/shadingUi.test.ts	2026-12-15 17:14:44.146581395 +0000
++++ defaut-1501-shadingUi.test.ts.txt	2026-12-15 17:14:44.143830901 +0000
+@@ -50,6 +50,7 @@
+ import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
+ import * as THREE from 'three'; // ACAL1299
+ import { fallbackPerKwc } from '../../lib/productionEngine';
++import { createProdWindow } from './prodWindow'; // ACAL1501
+ import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
+ import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
+ 
+@@ -1183,6 +1184,36 @@
+     expect(apres.shadeAnnualFactor).toBeGreaterThan(0.5); // jamais la saturation du centroïde (≈ 0,28)
+   });
+ 
++  // ACAL1501 — le rendement PVGIS arrive APRÈS la réouverture : le facteur annuel est rafraîchi, il n'attend pas un geste.
++  it('ACAL1501 — le rendement arrivé après la réouverture rafraîchit le facteur annuel (celui de la session de pose)', () => {
++    // Un rendement qui n'est PAS le repli : même total, mais la journée type décalée de trois heures vers le matin.
++    const repli = fallbackPerKwc();
++    const decale = (p: number[]) => [...p.slice(3), ...p.slice(0, 3)];
++    const jours = repli.typicalDayByMonth.map(decale);
++    const nbJours = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++    const rendement = { ...repli, source: 'pvgis' as const, typicalDayByMonth: jours,
++      monthlyKwh: jours.map((j, m) => j.reduce((a, b) => a + b, 0) * nbJours[m]) };
++    const avant = ctxPan(cheminee(0, 0.5));
++    avant.prodPerKwc = rendement;
++    const session = matriceOmbrageDesSources(avant, 6, rangee(1.5)).factors;
++    const facteurSession = annualShadeFactor(rendement, session, LAT);
++    expect(Math.abs(facteurSession - annualShadeFactor(repli, session, LAT))).toBeGreaterThan(1e-4); // le test sait distinguer
++    avant.shadeFactors = session;
++    const doc = serializeLayout(avant);
++    const apres = ctxPan(cheminee(0, 0.5));
++    appliquerHydratationAuCtx(apres, hydrateFromDevis({ id: 7, geometrie: { roof_layout: doc }, cibleVendue: false }));
++    // Arrivée du rendement : le vrai chemin de réception de l'atelier ERP (`productionAtelier`, sans fenêtre de production).
++    Object.assign(apres, {
++      liveResult: { winner: { placedCount: 5, kwc: 3.6, annualKwh: 6000, tiltDeg: 10, azimuthDeg: 180, savingsLow: 1, savingsHigh: 2 }, target: 6000 },
++      opts: { productionAtelier: () => rendement },
++    });
++    createProdWindow(apres, {} as never, {
++      graphs: {} as never, renderConsumption: () => {}, renderLayoutPanel: () => {}, snapshotActiveAreaResult: () => {}, renderAreasPanel: () => {},
++    }).syncProductionWindow();
++    expect(apres.prodPerKwc).toBe(rendement);
++    expect(apres.shadeAnnualFactor).toBeCloseTo(facteurSession, 9);
++  });
++
+   // ACAL2031 — figé SANS `opts.chiffrage` (site public ; l'aperçu `/preview/toiture-3d-pro-11` est retiré du build,
+   // ACAL332) : la moyenne sur les panneaux POSÉS (D-ACAL-83) n'est pas réservée à l'ERP.
+   it('sans chiffrage : l’ombrage recalculé est la moyenne des panneaux posés, pas la grille du pan', () => {

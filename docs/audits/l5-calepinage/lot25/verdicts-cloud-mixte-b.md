@@ -2,18 +2,82 @@
 
 Session cloud, 15/12/2026. Code jugé sur `origin/main` 19b2535bc. Mutants exécutés dans des arbres de travail jetables, restaurés après chaque essai. Tests Django qui exigent la base : mutant « raisonné » (pas de pgvector dans la session).
 
-## Totaux (55 tâches jugées sur 58)
+## Totaux (58 tâches jugées sur 58)
 
 Une tâche peut porter plusieurs verdicts (une moitié prouvée, une autre non) ; chaque mention est comptée.
 
-- TEST NOMMÉ : 51
-- TEST À ÉCRIRE : 17
-- ÉCRAN : 27
-- DÉFAUT : 11
+- TEST NOMMÉ : 54
+- TEST À ÉCRIRE : 18
+- ÉCRAN : 30
+- DÉFAUT : 13
 - TEXTE : 10
 
 Tâches à verdict `TEST NOMMÉ` seul, sans réserve d'écran ni de test manquant (7) : ACAL1411, ACAL1532, ACAL1622, ACAL1663, ACAL1704, ACAL1735, ACAL1749.
 
+## Défauts (le code ne fait pas ce que la clause dit) — non corrigés
+
+| Gravité | Tâche | Défaut | Où |
+|---|---|---|---|
+| S2 | ACAL2082 | Non livré : le P50 d'une simulation faite pour une autre taille s'affiche au Total « Toutes les zones » et dans la bande Année 1 à côté du kWc courant. `p50ADate` n'a pas la garde de taille que portent `productionServie` et `couvertureServie`. Relu par l'orchestrateur de cette session dans le code. | `apps/web/src/scripts/roofPro11/affichageErp.ts::p50ADate` ; `frontend/src/features/calepinage/atelier/simulationFraiche.js::chiffrageAvecSimulation` |
+| S3 | ACAL1720 | Non fait (construit puis retiré au lot 7) : une pose remplacée d'un bloc ne repart pas de 1, la numérotation continue. Le test existant fige le comportement contraire. | `apps/web/src/scripts/roofPro11/numerotation.ts::creerRegistre` |
+| S3 | ACAL1732 | Non fait : le panneau choisi ne s'écrit que sur le pan actif, et le message d'état garde les mots « Zone 2 », « repavé », « cotes » que la tâche proscrit. | `apps/web/src/scripts/roofPro11/zones.ts::choisirModuleDuPanActif` |
+| S3 | ACAL1534 | La mention de source du plan de lestage n'est pas reformulée en une phrase (quatre libellés collés). Le commit de la tâche le dit lui-même. | `backend/django_core/apps/calepinage/services/plan_lestage.py::_bandeau` |
+| S3 | ACAL1928 | Moitié écran : la liste des pertes manquantes s'affiche en codes internes (par exemple `lid`), le serveur ne les traduit pas. | `frontend/src/features/calepinage/production/BandeauProvenanceProduction.jsx::BandeauBorneHaute` ; `services/chaine_pertes.py::completude_de_la_chaine` |
+| S3 | ACAL2015 | État « brouillon lié » : trois productions annuelles à l'écran au lieu d'une ; le test existant ne lit qu'un attribut. Sonde exécutée par le vérificateur. | détail dans la section ACAL2015 |
+| S3 | ACAL1917 | « Couvrir la facture » perd sa part de couverture au rechargement (gardée dans un état local) ; « Le plus » n'a pas de part tant que la carte n'est pas posée. Le serveur ne sert cette part que pour la taille de la conception : à trancher, la tâche « écran seul » ne peut pas l'atteindre sans inventer un chiffre. | `frontend/src/features/calepinage/atelier/coque/etapes/EtapePanneaux.jsx` (état `gardee`) |
+| S3 | ACAL1661 | Raisonné, non reproduit à l'écran : faire tourner la vue pendant le recalcul d'ouverture compte comme un geste et affiche « Modifications non enregistrées » sans édition. | `suivreGestes.js:13` |
+| S3 | ACAL1501 | CONFIRMÉ par un test rouge sans mutant : quand le rendement PVGIS arrive après l'ouverture, le facteur annuel d'ombrage reste celui calculé avec le rendement de repli (écart d'environ 3 points sur le cas joué), donc le kWh/an change à la réouverture. Test rouge joint, non commité : `defaut-acal1501-test-rouge.txt` à côté de ce fichier. | `apps/web/src/scripts/roofPro11/prodWindow.ts` (écritures de `ctx.prodPerKwc` sans recalcul de `ctx.shadeAnnualFactor`) ; `hydratation.ts` |
+| S4 | ACAL1741 | La bulle dit « valeur non publiée » sans la raison, que le serveur sert pourtant (`p90_kwh_motif`) et que la tuile affiche. Ou corriger le texte de la tâche. | `frontend/src/features/calepinage/commun/useExplications.js::remplirPhrase` |
+| S4 | ACAL1808 | Au doigt, la consigne dit « Terminer le tracé » et jamais « Touchez le premier coin pour fermer ». | `etatVide.ts:16` et `:56` |
+| S4 | ACAL1828 | La photo aérienne de la carte n'est jamais assombrie en thème sombre (seuls le fond posé et le fond neutre le sont). | `mapDraw.ts::peindreFondSelonTheme` |
+| S4 | ACAL2030 | Rayon du cadre des champs en Expert 8 px, 10 px dans le Guidé ; le test compare à la variable, pas à la règle du Guidé. | `frontend/src/styles/roofbuilder.css` ; `51-etape-toit.css:119-127` |
+| S4 | ACAL2037 | « Parmi elles, celles qui bloquent… » présente la liste comme une partie du compte alors qu'elle est maintenant le compte entier. | `BandeauProvenanceProduction.jsx` l.350-352 |
+
+## Textes à corriger (clause contredite par une décision ou une tâche postérieure)
+
+Phrase proposée dans la section de chaque tâche : ACAL1552 (D-ACAL-251), ACAL1612 (D-ACAL-86, ACAL2022), ACAL1721 (D-ACAL-234), ACAL1923 (D-ACAL-145), ACAL1951 (D-ACAL-255, remplacée par ACAL2012 et ACAL2025), ACAL1952 (ACAL2013), ACAL1956 (D-ACAL-224, D-ACAL-90 renversé), ACAL1957 (ACAL2012), ACAL2023 (aucun montant sur la vue client : décision à numéroter), ACAL1504 (phrase attendue périmée depuis ACAL1966), ACAL1622 (le bouton s'appelle « Réessayer », pas « Relancer »).
+## Tests écrits — branche `cloud/tests-mixte-b` (partie de `origin/dev-lot25`, 19 commits)
+
+Tous verts dans la session (vitest, `node --test`, ou unittest sans base), eslint propre sur les fichiers de `frontend`, chacun vu rouge sous son mutant puis le code du produit restauré. Aucun code du produit, golden, `contract_samples` ou liste d'exceptions modifié. Rejoués par l'orchestrateur de la session après report sur la branche : tous les fichiers touchés. Mutants rejoués une seconde fois par lui : ACAL1509, ACAL1754, ACAL1619.
+
+| Tâche | Test (`chemin::nom`) | Mutant d'une ligne, vu rouge |
+|---|---|---|
+| ACAL1404 | `apps/web/src/scripts/roofPro11/panStats.test.ts` « ACAL1404 — pan existant rouvert : case, année, cotes, liste » | `zones.ts` : `caseEl.checked = !!actif?.existant` → `= false` ⇒ « expected false to be true ». Le compteur de pans n'est pas vérifié (aucun élément compteur trouvé dans le moteur). |
+| ACAL1412 | `apps/web/src/scripts/roofPro11/poseSurfaces.test.ts` « … le document sérialisé après l'enregistrement du contour ne porte plus le pan de tracé » | `poseSurfaces.ts` : `const retire = … retirerPanDeTrace(...)` → `const retire = false` ⇒ « expected [ 'z1', 'z2' ] to deeply equal [ 'z1' ] » |
+| ACAL1421 | `frontend/src/features/calepinage/atelier/useAtelierBoot.test.js` « … boot d'un calepinage : le pays réglé par la société part en imagery » | `useAtelierBoot.js` : retrait de `imagery: imageryDesReglages(reglagesAtelier)` ⇒ « expected undefined to deeply equal { pays: 'ma' } » |
+| ACAL1504 (note) | `apps/web/src/scripts/roofPro11/entreeMoteur.degagements.test.ts` « 3 × 1,5 m aux 4 rives de la table société : la note dit les retraits saisis sur 4 arêtes » | `optimizer.ts` : `retraitsParArete()` → `{}` dans l'appel `mesurerPanVide` ⇒ la note redevient « le retrait de rive… » |
+| ACAL1504 (nombre posé) | même fichier, cas 10 × 7 : `avec.pose > 0` et `avec.pose < sans.pose` | RÉSERVE : aucun mutant d'UNE ligne ne le rougit (le chemin est gardé à trois endroits, `optimizer.ts` l.843, 1038, 1446) ; rouge seulement avec les trois ensemble (« expected 20 to be less than 20 »). |
+| ACAL1505 | `apps/web/src/scripts/roofPro11/matrix.test.ts` « ACAL1505 — le balayage vise la facture du lead » > « facture du lead faible ⇒ carte « Couvre le besoin » ; énorme ⇒ phrase « Aucune pose ne couvre le besoin » » | `optimizer.ts` : `const bill = factureCarte()` → `monthlyBill()` ⇒ « expected false to be true » |
+| ACAL1509 (serveur) | `backend/django_core/apps/calepinage/tests/test_cal234_affectation_manuelle.py::VerdictTest::test_table_complete_avec_optimiseurs_sans_bloquant_et_relue_telle_quelle` | `services/chaines.py` : `if ligne.get('optimiseur') is not None:` → `if False:` ⇒ FAIL (liste des modules marqués vide) |
+| ACAL1548 | `frontend/src/features/calepinage/DossiersReglementaires.test.jsx` « ACAL1548 — la date « Vérifié le » se lit même sans fichier déposé… » (assertion renforcée : « Vérifié le 19/10/2025 ») | `DossiersReglementaires.jsx` : retrait de `{formatDate(gabarit.verifie_le)}` ⇒ rouge (avant ce renfort, ce mutant restait vert) |
+| ACAL1619 (écran) | `frontend/src/features/calepinage/reglages/ReglagesSimulation.test.jsx` « ACAL1619 — la ligne chaleur de « à renseigner » ouvre son champ monté » | `production/lienManque.js` : ne plus préfixer `calx69-` ⇒ « Received: "/calepinage/reglages#thermique_par_pose" ». Le premier jet (commit 1f9fb41b1f, dans `PanneauProduction.test.jsx` de plus de 2 000 lignes) est retiré par le commit 950a637016. Limite : le test appelle `lienManque` (la fonction que `ResultatIncomplet.jsx` appelle) et monte l'écran des réglages ; il ne rend pas la ligne dans le résultat incomplet. |
+| ACAL1721 | `backend/django_core/apps/calepinage/tests/test_calx314_provenance_exports.py::DxfPlanNumeroPanChaineTest::test_les_blocs_des_modules_du_plan_portent_le_nom_module_pose` | `services/export_dxf.py` : `BLOC_MODULE_POSE = 'MODULE_POSE'` → `'MODULE'` ⇒ « False is not true : {'MODULE'} » |
+| ACAL1754 | `apps/web/src/scripts/roofPro11/mapDraw.test.ts` « ACAL1754 — le fournisseur CHOISI par la société nomme la ligne « Image : » » | `mapDraw.ts` : `resolveImageryProvider(opts.imagery,` → `({ pays: opts.imagery.pays },` ⇒ « expected 'Image : MapTiler…' to match /^Image : Mapbox Satellite/ » |
+| ACAL2023 (serveur) | `backend/django_core/apps/ventes/tests/test_chiffrage_conception.py::ChiffrerConceptionTest::test_acal2023_le_motif_en_cours_est_reconnu_par_l_ecran` | `chiffrage_conception.py` : `MOTIF_EN_COURS = 'premier calcul de la conception lancé'` ⇒ « Regex didn't match: '(?i)en cours' » |
+| ACAL2037 (écran) | `frontend/src/features/calepinage/production/BandeauProvenanceProduction.test.jsx` « ACAL2037 — le N de la mention est la longueur de la liste affichée (mention servie, et repli du décompte) » | `BandeauProvenanceProduction.jsx` : `${manquants.length}` → `${manquants.length + 1}` ⇒ « expected 3 to be 2 ». RÉSERVE : seule la moitié « repli du décompte » rougit ; la moitié « mention servie » ne peut rougir sous aucun mutant de l'écran, qui affiche la mention telle quelle (elle est tenue côté serveur par `test_phrase_de_completude_juste`). |
+| ACAL2047 (écran) | `frontend/src/api/calepinageApi.golden.test.mjs` « ACAL2047 — depuisModele pose l'en-tête Idempotency-Key… » | `frontend/src/api/calepinage/projet.js` : `'Idempotency-Key'` → `'X-Cle-Mutante'` ⇒ `not ok` |
+| ACAL2086 | `frontend/src/features/calepinage/atelier/coque/etapes/EtapeSchema.test.jsx` « Étape Résultats — simulation longue (ACAL2086) » (module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes) | `EtapeResultats.jsx` : arrêt de la relecture après 12 passages ⇒ « Unable to find … cal-resultats-tuiles » |
+| ACAL2088 (teinte) | `apps/web/src/scripts/roofPro11/scene3d.test.ts` « … carte d'accès : la teinte est linéarisée dans l'atelier, brute sur la page en lecture seule » | `scene3d.ts` : `!readOnly` → `true` ⇒ « expected 1 to be close to 2.33… » |
+| ACAL2088 (tiroir) | `frontend/src/features/calepinage/atelier/coque/usePlanALEntreeDEtape.test.jsx` « CoqueAtelier — la poignée du tiroir rejoue le cadrage (ACAL2088) » | `CoqueAtelier.jsx` : `deplie` retiré de l'appel du crochet ⇒ « expected 1 to be greater than 1 » |
+| ACAL1661 | `frontend/src/pages/ventes/ToitureDesign.acalConceptionUnique.test.jsx` « ACAL1661 — la visite des étapes du rail n'arme rien » | `RailGuide.jsx` : `<nav>` → `<div>` ⇒ « expected <p class="cal-etat-modifie" …> to be null ». Le rail n'a pas d'étape « Batterie » : le test visite Panneaux, Résultats, Documents. |
+
+Une fois ces tests intégrés, trois tâches de plus n'ont plus ni test manquant ni réserve d'écran : ACAL1421, ACAL1509, ACAL1548 (leur preuve en direct éventuelle reste due à part). ACAL1501 porte le verdict « TEST À ÉCRIRE » dans sa section : il est devenu un DÉFAUT confirmé (tableau des défauts).
+
+### À part, NON exécuté ici — branche `cloud/tests-mixte-b-a-jouer-en-ci`
+
+- ACAL1957 (moitié serveur) : `backend/django_core/apps/calepinage/tests/test_acal_design_context_devis.py::ApresGenererDevisTest::test_acal1957_apres_generer_devis_aucun_avertissement_sans_panneau`. Il exige la base (pas de pgvector dans la session) : jamais lancé, mutant raisonné seulement. Le constructeur du devis y est remplacé par une doublure, donc il ne prouve pas que la vraie génération pose des lignes de panneau. À jouer en CI avant de s'en servir ; s'il est rouge, le jeter.
+
+### Non écrit
+
+- ACAL1501 : le test écrit est rouge sans mutant, c'est un défaut (voir plus haut), il n'est pas commité.
+
+### Constat hors liste
+
+- Sur `origin/dev-lot25`, `frontend/src/api/calepinageApi.golden.test.mjs` a un test rouge avant tout ajout de cette session : « SPL291 — chaque clé figée appelle le MÊME verbe/URL/corps/config » (`moteur.resultat` porte `config: {silencieuxExpiration: true}`, le golden dit `null`). Le même fichier est vert sur `origin/main` (16 sur 16). Non touché.
+
+## Contre-vérification par l'orchestrateur de la session
+
+Un verdict `TEST NOMMÉ` relu par paquet, test et code lus : ACAL1411 (paquet 1), ACAL1532 (paquet 2), ACAL1704 (paquet 3), ACAL1749 (paquet 4, sur la section du vérificateur), ACAL1980 (paquet 5), ACAL1939 (paquet 6). Aucun faux. Le défaut S2 d'ACAL2082 a aussi été relu dans le code.
 
 
 ## Tableau
@@ -75,9 +139,9 @@ Tâches à verdict `TEST NOMMÉ` seul, sans réserve d'écran ni de test manquan
 | ACAL2086 | TEST NOMMÉ (serveur ; Panneaux ; Production) + TEST À ÉCRIRE (Résultats au-delà de 60 s) + ÉCRAN (preuve en direct due) | voir « ACAL2086 » plus bas |
 | ACAL2087 | TEST NOMMÉ (lien, route, fiche, totaux servis, aucune liste, introuvable) + ÉCRAN (preuve en direct à 1440 et 390 px, due) | voir « ACAL2087 » plus bas |
 | ACAL2088 | TEST NOMMÉ (les quatre reprises, au niveau unitaire) + TEST À ÉCRIRE (deux câblages : teinte réservée à l'atelier dans `createScene3d`, `deplie` passé par la coque) + ÉCRAN (le « fini quand » est le rejeu des huit tâches, dû) | voir « ACAL2088 » plus bas |
-| ACAL1661 | (en cours) | |
-| ACAL1917 | (en cours) | |
-| ACAL1939 | (en cours) | |
+| ACAL1661 | TEST NOMMÉ (ouverture sans geste, geste ⇒ modifié) + TEST À ÉCRIRE (visite des étapes dans l'écran réel) + DÉFAUT S3 (geste de vue au démarrage, raisonné) + ÉCRAN | voir « ACAL1661 » plus bas |
+| ACAL1917 | TEST NOMMÉ (« Le plus » : panneaux + kWc à l'ouverture) + DÉFAUT S3 (« Couvrir la facture » perd son % au rechargement ; « Le plus » sans % tant que non posée) + ÉCRAN | voir « ACAL1917 » plus bas |
+| ACAL1939 | TEST NOMMÉ (défilement après montage) + ÉCRAN (contenu visible à 1440 × 900) | voir « ACAL1939 » plus bas |
 
 ## Détail par tâche
 
@@ -599,4 +663,30 @@ Tâches à verdict `TEST NOMMÉ` seul, sans réserve d'écran ni de test manquan
 - TROU 2 : `CoqueAtelier.jsx:312` passe `deplie` au crochet ; mutant **exécuté : vert** : retirer `deplie` de l'appel ⇒ `src/features/calepinage/atelier/coque` `Tests 362 passed (362)`. Test à écrire dans le module de test de la coque qui monte le tiroir (`CoqueAtelier*.test.jsx`) : déplier le tiroir ⇒ `cadrerDansZoneLibre` rappelé.
 - Non mutés ici (tests présents, commits du lot 24) : ACAL1828 dalle au thème (`scene3d.test.ts`, f66ac37ff6), ACAL574 D1 (`zones.test.ts:961`), ACAL554 D2 (`zones.test.ts:1359`).
 - ÉCRAN (BLOCKED, exigé par « fini quand ») : pile de revue, 1440 × 900 puis tablette 768 × 1024 (tiroir), un toit posé : rejouer le geste de chacune des huit tâches (ACAL549 pan plat 3 × 1,5 m retrait 0,80 m via une ligne de « Comparer les poses » : la note nomme le retrait ; ACAL1408/1515 carte d'accès : teinte = légende, 72,5 % ≠ 80,3 % ; ACAL554 « Appliquer ces réglages à… » depuis un pan plat puis ↶ ; ACAL574 type de toit d'un pan existant refusé ; ACAL1422 déplier / replier le tiroir : le toit recadré ; ACAL1828 thème clair/sombre de la dalle ; ACAL1504 retrait saisi) ; puis la page publique, carte d'accès allumée, comparée à une capture d'avant le lot 24.
+
+### ACAL1661 — TEST NOMMÉ (ouverture sans geste, geste ⇒ modifié) + TEST À ÉCRIRE (visite des étapes dans l'écran réel) + DÉFAUT S3 (geste de vue au démarrage, raisonné) + ÉCRAN
+
+- Emplacement réel ≠ emplacement prévu : la correction n'est pas dans `useDocumentCalepinage.js` (aucune marque ACAL1661 dans ce fichier ni dans son test). Elle est dans `frontend/src/ui/suivreGestes.js::suivreGestes` (premier geste en capture ; l.22 onglet `role="tab"` exclu, l.23 `nav`/`tablist` exclus) et `frontend/src/pages/ventes/ToitureDesign.jsx::sceneEstModifiee` l.386 (sans geste, la référence suit la scène ⇒ `false`), branché l.393-399. Le bandeau `BarreEnregistrement.jsx` reçoit `modifiee` depuis `ToitureDesign.jsx:1510`, OU `ecartAuServi` (`CoqueAtelier.jsx:332-336`, écart de pose au document relu = jumeau ACAL1552 / D-ACAL-75, hors périmètre).
+- Clause « ouverture sans geste ⇒ pas modifié ; un geste puis une retouche ⇒ modifié » : `frontend/src/pages/ventes/ToitureDesign.test.jsx::ACAL1661 — sans geste, ce que l'outil réécrit seul n'arme rien ; un geste puis une retouche, si (course comprise)` (l.271-288 : `expect(beforeunloadArme()).toBe(false)` après 3,3 s de réécriture sans geste ; `toBe(true)` après `keyDown` + retouche). Mutant **exécuté : rouge** : l.386 garde → `if (false)` ⇒ `Tests 1 failed | 56 passed (57)`, le cas ACAL1661 échoue.
+- Clause « cliquer un onglet / une barre de navigation n'est pas un geste » : `frontend/src/features/calepinage/brouillon.test.mjs` l.900-908 (onglet) et l.925 `R5A-N5 — naviguer n'est pas éditer…` ; ils exercent le vrai `suivreGestes` (sur un modèle de `sceneEstModifiee` recopié, pas sur l'écran). Mutant **exécuté : rouge** : suppression de la l.23 (`NAVIGATION_INTRA_PAGE`) ⇒ `not ok 52 - R5A-N5…`, `# fail 1`.
+- TROU (« visite des onglets Batterie, Documents, Résultats ») : dans l'atelier ces « onglets » sont les étapes du rail `frontend/src/features/calepinage/commun/RailGuide.jsx` (boutons `cal-etape-*` dans un `<nav>` l.38 et l.88) ; c'est ce `<nav>` seul qui rend leur clic non-geste. Mutant **exécuté : vert (non détecté)** : `<nav>` → `<div>` aux l.38/75/88/123 ⇒ `src/features/calepinage` + `ToitureDesign.test.jsx` `Test Files 119 passed (119)`, `Tests 3017 passed (3017)`. Test à écrire dans `ToitureDesign.test.jsx` (bloc ACAL85, à côté de l.271) : ouvrir, `userEvent.click` sur `cal-etape-batterie`, `cal-etape-documents`, `cal-etape-resultats`, laisser la scène se réécrire seule (`serializeLayout.mockReturnValue(...)`, > 2 sondages), `expect(beforeunloadArme()).toBe(false)` ; mutant : `<nav>` → `<div>` dans RailGuide ⇒ rouge. Persistance « rien n'est écrit » : couverte par `ToitureDesign.test.jsx` « scène inchangée → Fermer sans confirmation » (raisonné, non muté).
+- DÉFAUT S3 (raisonné, non reproduit à l'écran ; noté PARTIELLE dans le journal du plan l.2127) : `suivreGestes.js:13` compte tout `pointerdown` hors onglet/nav, y compris sur le canevas 3D. Entrée : ouvrir un calepinage enregistré dont la pose se recalcule à l'ouverture, faire tourner la vue (glisser sur le canevas) avant la fin du recalcul ⇒ la référence est figée avant la réécriture ⇒ « Modifications non enregistrées » sans édition. Correctif hors de ce lot (distinguer geste de vue / geste d'édition sur le canevas).
+- D-ACAL-180 (masquer Enregistrer tant que rien n'a changé) : appliqué dans `BarreEnregistrement.jsx` l.8-11/37-56 (lu, non muté ici).
+- ÉCRAN (BLOCKED, exigé par « fini quand ») : pile de revue, 1440 × 900, un calepinage enregistré : ouvrir sans toucher, cliquer les étapes Batterie, Documents, Résultats, attendre 5 s ⇒ capture du bandeau « ✓ Enregistré à HH:MM », sans bouton ; puis déplacer un panneau ⇒ « Modifications non enregistrées » ; rouvrir sans geste ⇒ « Enregistré » à la même heure (rien d'écrit). Rejouer aussi la rotation de vue pendant le démarrage (DÉFAUT ci-dessus).
+
+### ACAL1917 — TEST NOMMÉ (« Le plus » : panneaux + kWc à l'ouverture) + DÉFAUT S3 (« Couvrir la facture » perd son % au rechargement ; « Le plus » sans % tant que non posée) + ÉCRAN
+
+- Aucun commit ACAL1917 sur origin/main ni origin/dev-lot25 (`git log --grep=ACAL1917` vide ; dev-lot25 ne touche que `EtapeResultats.test.jsx` dans `coque/etapes/`). La tâche n'est pas livrée ; une partie de sa clause l'était déjà (ACAL1514/1829/1613).
+- Clause « Le plus de panneaux chiffrée dès l'ouverture » (panneaux + kWc) : `frontend/src/features/calepinage/atelier/coque/etapes/EtapePanneaux.jsx` l.354-362 (`parTenue` = `besoin.tiennent` × `figures.watt`, `figuresMax = max ? figures : (memoire.max ?? parTenue)`). Tests : `EtapePanneaux.test.jsx::la carte non choisie garde ses chiffres : « Le plus de panneaux » dès l'ouverture…` (l.546, assertion l.555 `expect(max).toHaveTextContent('20 panneaux · 14,20 kWc')`) et `« Le plus de panneaux » est chiffrée à l'ouverture même si la note ne dit aucun nombre` (l.413). Mutant **exécuté : rouge** : l.360 `parTenue` → `null` ⇒ `Tests 4 failed | 121 passed (125)`.
+- DÉFAUT S3 (non fait), clause « Couvrir la facture garde sa part après rechargement » : la part gardée vit dans un `useState` (`gardee`, `EtapePanneaux.jsx` l.330-333), perdu au rechargement ; le repli `pctServi = couvertureServie(servi.chiffrage, cible.kwc)` (l.335 ; `apps/web/src/scripts/roofPro11/affichageErp.ts::couvertureServie` l.234-236) ne rend le % que si le kWc servi = kWc de la carte. Entrée : cible facture 12 panneaux, « Le plus » choisi, 27 panneaux enregistrés, rechargement ⇒ `chiffrage.kwc` = taille des 27 ≠ `cible.kwc` ⇒ pas de « ≈ … % de la consommation » sur « Couvrir la facture ». Ce comportement est même verrouillé par `EtapePanneaux.test.jsx::ACAL1613 — la carte recommandée non posée dit sa part : la conception servie a une autre taille` (l.802, `expect(facture).not.toHaveTextContent('%')`, raisonné, non exécuté isolément).
+- DÉFAUT lié (non fait), clause « Le plus porte son % à l'ouverture » : `parTenue` n'a pas de `couverture` ⇒ `part(figuresMax)` (l.361) rend `null` tant que la carte n'est pas posée.
+- Nœud à trancher avant de coder (pas une décision existante, aucune ligne de decisions.yml ne cite ACAL1917) : le serveur ne sert la part (`chiffrage.couverture_pct`) que pour la taille de la conception ; donner un % à l'autre carte exige soit une valeur servie pour cette taille (contrat partagé, contraire à « front seul » de la tâche), soit de la recalculer au front (nombre non tracé, interdit par la règle ACAL1613/ACAL2022 rappelée l.302-304 et l.333-334). Le « fini quand » (« trois chiffres sur les deux cartes ») n'est pas atteignable dans le périmètre écrit.
+- ÉCRAN (BLOCKED) : pile de revue, 1440 × 900, calepinage 2049 : ouvrir l'étape Panneaux (capture des deux cartes), choisir « Le plus de panneaux », enregistrer, recharger (capture) ; puis 2042 : la carte « Le plus » à l'ouverture.
+
+### ACAL1939 — TEST NOMMÉ (défilement après montage) + ÉCRAN (contenu visible à 1440 × 900)
+
+- Code : `frontend/src/features/calepinage/production/ResultatIncomplet.jsx::voirLesEtapes` l.253-260 : `onVoirEtapes()` puis `requestAnimationFrame(() => document.querySelector('[data-zone="avance"]')?.scrollIntoView({ block: 'start' }))`. Appelant : `EtapeResultats.jsx` l.539-540 (`voirEtapes = () => setAvanceOuvert(true)`), l.584 (`onVoirEtapes={voirEtapes}`), cible `data-zone="avance"` l.607. `PanneauProduction.jsx` ne passe pas `onVoirEtapes` (grep vide) : un seul chemin.
+- Test : `frontend/src/features/calepinage/atelier/coque/etapes/EtapeResultats.test.jsx::ACAL1939 — « Voir les étapes » défile jusqu'au détail APRÈS son montage, pas avant…` (l.600-623) ; assertions l.616 (`defilements.length > 0`), l.618 (`every(d => d.zone === 'avance' && d.ouvert)`), l.619 (`options` = `{ block: 'start' }`). Mutant **exécuté : rouge** : l.257 défilement synchrone, avant le montage (`;(… ? (f) => f() : null)?.(…)`) ⇒ `AssertionError: expected false to be true`, `Tests 1 failed | 128 passed (129)`. (Un premier essai sans `;` cassait la ligne par ASI, `onVoirEtapes(...) is not a function` : écarté, refait.)
+- Limite : jsdom ne mesure rien ; le test prouve « détail ouvert au moment du défilement, aligné en haut », pas « contenu lisible sans défiler à 1440 × 900 ». Aucun commit ACAL1939 trouvé par `git log --grep` (main, dev-lot25) : le code est sur main sans marque de commit.
+- ÉCRAN (BLOCKED, exigé par « fini quand ») : pile de revue, 1440 × 900, calepinage 2043 (Résultats incomplet), cliquer « Voir les étapes » ⇒ capture : le haut du détail « Détail des pertes et réglages » au bord haut et ses premières lignes lisibles (avant : défilement 0 → 164 px, détail à y = 828) ; rejouer le cas « 18 pertes » jamais joué. Jumeau ACAL1936 (étape Électrique) non vérifié ici.
 
