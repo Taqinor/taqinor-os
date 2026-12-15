@@ -367,6 +367,16 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     expect(bouton.classList.contains('cal-bouton-or-grand')).toBe(true)
   }, 30_000)
 
+  it('ACAL1726 — l’étape Documents guidée monte le bouton or avec sa flèche « → » ; l’Expert, bouton à filet, n’en porte pas', async () => {
+    rendreA('?onglet=documents')
+    const bouton = await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    expect(bouton.querySelector('svg')).not.toBeNull()
+    cleanup()
+    rendreA('?onglet=documents&mode=expert')
+    await waitFor(() => expect(dansActions()).not.toBeNull())
+    expect(screen.getByTestId('cal-generer-devis').querySelector('svg')).toBeNull()
+  }, 30_000)
+
   it('ACAL867 — dans la coque : le bouton est porté dans l’emplacement ouvert par l’écran de l’étape (portail), une seule fois', async () => {
     const emplacement = document.createElement('div')
     emplacement.setAttribute('data-testid', 'cal-etape-documents-devis')
