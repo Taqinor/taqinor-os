@@ -61,7 +61,43 @@ Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamai
 **Correction : en cours** sur `cloud/serveur-pans` (depuis `origin/main`).
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
-Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés ; à blanc par défaut, écriture sur option explicite, sauvegarde pour retour arrière, rejouable sans effet. En cours, depuis `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`) fusionnée avec `origin/main`. Rien n'est exécuté contre la production.
+Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
+**Verdict : FAIT**, commit `7cc2047c34`, poussé. Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
+
+Ce qui existait déjà : la commande à blanc `acal_dryrun_niveau_15_seul` (elle prenait tout devis sous 15, sans filtre de statut, et n'écrivait jamais) ; le garde-fou `--confirmer-production` ; la ligne d'historique du devis à chaque changement de niveau. Les brouillons jamais envoyés montent déjà au niveau 15 à leur resynchronisation : la commande ne les monte pas.
+
+Ce qui a été ajouté, dans la même commande (pas de doublon) :
+- `--statuts` vaut `envoye,expire` par défaut ; demander `accepte`, `refuse`, `brouillon` ou un statut inconnu est refusé en clair.
+- Sans option : à blanc, rien n'est écrit.
+- `--appliquer` exige `--company` et `--sauvegarde`, plus `--confirmer-production` en production. Par devis : l'ancien niveau est rangé dans la sauvegarde AVANT l'écriture, puis une transaction relit le devis sous verrou, écrit le seul niveau et ajoute une ligne à l'historique du devis. Aucun rendu, aucun PDF, aucun envoi, aucun changement de statut.
+- `--retour-arriere --sauvegarde <fichier>` ne ramène un devis que s'il est toujours au niveau 15, au même statut et non signé.
+- Rejouable : un second passage n'écrit rien ; un passage interrompu se reprend.
+
+Lignes de commande :
+- à blanc : `python manage.py acal_dryrun_niveau_15_seul --company <ID>`
+- écriture : `python manage.py acal_dryrun_niveau_15_seul --company <ID> --appliquer --sauvegarde <CHEMIN>.json [--confirmer-production]`
+- retour arrière : `python manage.py acal_dryrun_niveau_15_seul --company <ID> --retour-arriere --sauvegarde <CHEMIN>.json [--confirmer-production]`
+
+Sauvegarde : un fichier JSON écrit de façon atomique, par devis l'ancien niveau, le statut et les dates de montée et de retour ; ni référence ni montant.
+
+Ce que la montée modifie : sur le devis, la seule colonne du niveau de règles (ni le verrou de version ni la date de modification ne bougent), plus une ligne d'historique par montée et par retour. **Chiffres servis au client qui peuvent changer au prochain rendu d'un devis monté** (noms de champs, d'après la mesure à blanc déjà faite, `listes-a-blanc.md`) : `savings_method`, `cashflow_avec`, `cashflow_sans`, `roi_a`, `eco_s_monthly`, `eco_a_monthly`, `eco_a_ann`, `avec_bullets`, `sans_bullets`, `prod_kwh`, et le drapeau `regles_pose_reelle`. Un devis de niveau 1 à 12 saute directement à 15 et reçoit donc aussi les règles intermédiaires. C'est l'effet voulu par la décision ; l'à blanc les montre avant.
+
+Tests (base RAPIDE), module existant `test_acal_dryrun_niveau_15_seul` :
+- rouge d'abord : `FAILED (failures=2, errors=8)` sur 15 tests ; puis `Ran 15 tests — OK` (rien écrit par défaut ; seuls envoyé et expiré montent ; accepté, refusé, brouillon inchangés ; refus clair ; autre société jamais touchée ; sauvegarde puis retour = état d'origine ; second passage = 0 écriture ; aucun statut changé ; reprise après interruption ; retour refusé sur un devis changé depuis).
+- mutants joués puis retirés : filtre de statut retiré → 4 échecs dont `test_seuls_envoye_et_expire_montent` ; écrire sans `--appliquer` → `test_defaut_n_ecrit_rien` rouge.
+- les trois modules `test_acal_dryrun_*` + `apps.parametres.tests_pvgis_profils` : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il vient de la branche de départ ou de la base rapide — tranché en 5.3.
+- flake8 et py_compile propres.
+
+Choix pris par défaut, à confirmer par l'orchestrateur :
+1. La commande garde son nom `acal_dryrun_…` alors qu'elle sait désormais écrire.
+2. À blanc sans `--company`, toutes les sociétés sont lues ; l'écriture exige `--company`.
+3. Le retour arrière est refusé si le statut a changé depuis la montée ou si le devis a été signé.
+4. La lane a tenu D-ACAL-243 et D-ACAL-210 pour levées par la décision du 15/12.
+5. Le mode écriture ne ré-affiche pas les écarts de chiffres : lancer l'à blanc juste avant.
+6. Trace : l'historique du devis seulement (comme les autres écritures de niveau), pas de ligne au journal d'audit général.
+7. Ligne de co-auteur du commit : celle du modèle qui l'a écrit (Opus 5.5).
+
+Non vérifié : base migrée ; aucune exécution sur des données réelles.
 
 ## 5. Branches serveur jamais testées avec une base
 Chaque branche est testée sur une fusion LOCALE avec `origin/dev-lot24` (non poussée), parce qu'elles ont une centaine de commits de retard.
