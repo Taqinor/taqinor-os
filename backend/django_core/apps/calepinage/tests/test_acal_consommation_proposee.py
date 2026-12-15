@@ -476,6 +476,8 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertEqual([s['code'] for s in suppose], ['consommation_facture_lead'])
         self.assertEqual(suppose[0]['champ'], "fiche du lead : facture d'hiver et facture d'été")
         self.assertEqual(suppose[0]['valeur'], 4380.0)
+        # Critique O (A3) — la facture se renseigne sur la fiche du lead : la cible servie y mène.
+        self.assertEqual(suppose[0]['cible'], {'lead': self.calepinage.lead_id, 'champ': 'facture'})
         self.assertEqual(supposition_conso_du_lead({'courbe_origine': 'layout'}, self.calepinage), [])
         self.assertEqual(supposition_conso_du_lead(None, self.calepinage), [])
 

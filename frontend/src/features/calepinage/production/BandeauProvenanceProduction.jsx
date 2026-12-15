@@ -283,9 +283,11 @@ export function Suppose({ suppose, calepinageId = null, integre = false }) {
               </span>
             )}
             {repli.libelle}
-            {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte. */}
-            <span className="block text-muted-foreground">
-              {'À renseigner : '}
+            {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte.
+                Critique O (A3) — « À renseigner » seulement quand la valeur est vraiment absente (`valeur` nulle) ;
+                une valeur servie (repli du moteur, constat) est « À vérifier », le mot du pompage. */}
+            <span className="block text-muted-foreground" data-testid="acal980-etiquette">
+              {repli.valeur == null ? 'À renseigner : ' : 'À vérifier : '}
               {repli.cible && id
                 ? <Link to={lienManque(id, repli.cible)} className="text-primary-text underline">{repli.champ}</Link>
                 : repli.champ}

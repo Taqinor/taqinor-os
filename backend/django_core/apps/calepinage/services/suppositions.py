@@ -31,6 +31,15 @@ CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
 # `lienManque`) ; les allées ont leur propre écran des réglages de la société.
 CIBLE_FICHES = {'onglet': 'fiches'}
 CIBLE_ALLEE = {'onglet': 'reglages', 'champ': 'allees'}
+# Critique O (A3) — les constats de production portent aussi leur lien : l'onduleur se choisit à l'étape
+# Électrique (la même cible que le contrôle « Matériel électrique » de « Prêt à envoyer ? ») ; la facture du
+# lead se lit sur la fiche du lead (`lead` : son id, que `lienManque` mène à `/crm/leads/<id>`).
+CIBLE_ONDULEUR_ATELIER = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
+
+
+def cible_fiche_du_lead(lead_id):
+    """La cible de la fiche du lead ``lead_id`` (``None`` sans lead : aucun lien inventé)."""
+    return {'lead': lead_id, 'champ': 'facture'} if lead_id else None
 
 
 def reference_de_longueur(calepinage):
@@ -130,7 +139,7 @@ def supposition_conso_du_lead(consommation, calepinage):
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ_facture_du_lead(lead, calepinage.company) if lead is not None else 'fiche du lead',
-        'cible': None}]
+        'cible': cible_fiche_du_lead(lead_id)}]
 
 
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).
@@ -174,4 +183,4 @@ def supposition_onduleur_de_l_atelier(materiel, calepinage):
             " (« %s »)" % designation if designation else '', ' ; '.join(autres)),
         'valeur': designation or None,
         'champ': CHAMP_ONDULEUR_ATELIER,
-        'cible': None}]
+        'cible': dict(CIBLE_ONDULEUR_ATELIER)}]

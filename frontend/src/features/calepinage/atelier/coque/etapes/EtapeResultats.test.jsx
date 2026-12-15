@@ -1744,7 +1744,7 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     expect(screen.queryByText('Ce qui est supposé')).toBeNull()
     expect(within(section).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByTestId('acal980-longueur_chaine_dossier')).toHaveTextContent('Longueur de chaîne de dossier : 16 modules')
-    expect(screen.getByTestId('acal980-allee_par_defaut')).toHaveTextContent('À renseigner : panneau Allées de l’atelier')
+    expect(screen.getByTestId('acal980-allee_par_defaut')).toHaveTextContent('À vérifier : panneau Allées de l’atelier') // critique O (A3) : valeur servie
     expect(screen.getByTestId('cal-resultats-tuiles').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -1762,7 +1762,7 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     expect(within(screen.getByTestId('acal980-allee_par_defaut')).getByRole('link', { name: /Allées de l’atelier/ }))
       .toHaveAttribute('href', '/calepinage/reglages/allees')
     const sans = screen.getByTestId('acal980-sans_cible')
-    expect(sans).toHaveTextContent('À renseigner : un champ sans cible')
+    expect(sans).toHaveTextContent('À vérifier : un champ sans cible') // critique O (A3) : valeur servie
     expect(within(sans).queryByRole('link')).toBeNull()
   })
 

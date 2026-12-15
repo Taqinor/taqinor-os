@@ -306,7 +306,10 @@ class SupposeTest(SimpleTestCase):
                          "production calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau 5 kW ») ; "
                          "l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)")
         self.assertEqual(entree['champ'], "étape Électrique de l'atelier (onduleur)")
-        self.assertIsNone(entree['cible'])
+        # Critique O (A3) — le constat mène à l'étape Électrique (la cible du contrôle « Matériel électrique »).
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+        self.assertEqual(entree['cible'], {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''})
+        self.assertEqual(entree['cible'], CIBLE_MATERIEL)
 
     def test_onduleur_de_l_atelier_absent_des_deux_options_les_nomme_toutes_deux(self):
         libelle = self._onduleur_atelier(11, 'Onduleur réseau 8 kW')[0]['libelle']
