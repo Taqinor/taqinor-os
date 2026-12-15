@@ -400,6 +400,47 @@ def lire_ids(opts):
     return [int(x) for x in valeurs] or None
 
 
+def exiger_liste_relue(opts):
+    """F1 : toute écriture est liée à la liste relue à blanc (``--ids``)."""
+    ids = lire_ids(opts)
+    if not ids:
+        raise CommandError('Option --ids : obligatoire avec --appliquer. Donnez la liste relue à blanc '
+                           '(identifiants internes séparés par des virgules, ex. 12,34) : seuls ces devis '
+                           'sont écrits.' + RIEN_ECRIT)
+    return list(dict.fromkeys(ids))
+
+
+def controler_liste_relue(ids, trouves, traces, statuts, cible, societe):
+    """F1 : relit chaque devis de la liste AVANT toute écriture. Rend les devis
+    déjà montés par cette commande (reprise : rien à faire) ; refuse TOUT le lot,
+    en nommant chaque devis et la raison, si l'un a changé depuis la relecture
+    (statut, niveau, signature) ou n'est pas de la société."""
+    refus, deja = [], []
+    for pk in ids:
+        devis = trouves.get(pk)
+        if devis is None:
+            refus.append(f'devis {pk} : introuvable dans la société {societe}')
+        elif devis.signe_electroniquement:
+            refus.append(f'devis {pk} : signé électroniquement : un devis signé ne monte jamais')
+        elif devis.regles_calcul >= cible:
+            if devis.regles_calcul == cible and traces.get(pk, (None,))[0] == MONTE:
+                deja.append(pk)
+            else:
+                refus.append(f'devis {pk} : déjà au niveau {devis.regles_calcul} : rien à monter')
+        elif devis.statut not in STATUTS_VISES:
+            refus.append(f'devis {pk} : statut « {LIBELLES_STATUT.get(devis.statut, devis.statut)} » : '
+                         'seuls les devis envoyés et expirés montent')
+        elif devis.statut not in statuts:
+            refus.append(f'devis {pk} : statut « {devis.statut} » : hors des statuts demandés '
+                         f'(--statuts {",".join(statuts)})')
+    if refus:
+        nombre = (f'{len(refus)} devis ne peut pas monter' if len(refus) == 1
+                  else f'{len(refus)} devis ne peuvent pas monter')
+        raise CommandError(f'Liste --ids refusée : {nombre}.{RIEN_ECRIT} Relancez à blanc pour relire la '
+                           'liste, puis donnez-la à nouveau.\n' + '\n'.join(refus))
+    return deja
+
+
 def signaler_echecs(ecrire, echecs):
     """Nomme les devis en échec (identifiant interne) et termine en erreur
     (code de sortie non nul) s'il y en a : relancer la même commande les reprend."""
@@ -458,8 +499,16 @@ class Command(BaseCommand):
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
+        # F1 : l'écriture ne prend que la liste relue ; elle est donnée prête à copier.
+        pied = []
+        if bilan.candidats:
+            pied.append('pour monter toute la LISTE relue : --appliquer --ids '
+                        + ','.join(str(d.pk) for d in bilan.candidats))
+        if bilan.changent:
+            pied.append('pour ne monter que les devis qui changent : --appliquer --ids '
+                        + ','.join(str(d.pk) for d, _ in bilan.changent))
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats,
-                       montants=False)  # D-ACAL-243 : liste sans montant
+                       montants=False, pied=pied)  # D-ACAL-243 : liste sans montant
 
     def _ecrire(self, statuts, opts):
         from core import checks
@@ -467,13 +516,18 @@ class Command(BaseCommand):
             raise CommandError('Option --sauvegarde : donnez le chemin du fichier où ranger les anciennes '
                                'valeurs (obligatoire pour monter).' + RIEN_ECRIT)
         exiger_societe(opts)
+        ids = exiger_liste_relue(opts)
         if checks.environnement_de_production() and not opts.get('confirmer_production'):
             raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
                                + RIEN_ECRIT)
         societe, cible = opts['company'], niveau_cible()
+        trouves = {devis.pk: devis for devis in devis_du_perimetre(opts).iterator()}
+        deja = controler_liste_relue(ids, trouves, traces_en_base(societe, cible, ids), statuts, cible, societe)
         bilan = Bilan('tri', libelle_hors_statut='hors statut')
-        for devis in devis_du_perimetre(opts).iterator():
-            bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
+        for pk in ids:
+            if pk not in deja:
+                devis = trouves[pk]
+                bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
         candidats = bilan.candidats
         if opts.get('limit') is not None:
             candidats = candidats[:max(opts['limit'], 0)]
@@ -484,6 +538,8 @@ class Command(BaseCommand):
                f'{", ".join(statuts)}) ; sauvegarde : {opts["sauvegarde"]}')
         if sauvegarde.annonce():
             ecrire(sauvegarde.annonce())
+        for pk in deja:
+            ecrire(f'  devis {pk} : déjà monté au niveau {cible} par cette commande, rien à faire')
         montes, echecs = 0, []
         for devis in candidats:
             try:
@@ -511,6 +567,8 @@ class Command(BaseCommand):
         ``--appliquer`` ; le fichier, s'il est donné, n'est qu'une copie contrôlée."""
         from core import checks
         exiger_societe(opts)
+        if ecrire_en_base:
+            exiger_liste_relue(opts)
         if ecrire_en_base and checks.environnement_de_production() and not opts.get('confirmer_production'):
             raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
                                + RIEN_ECRIT)

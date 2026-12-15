@@ -344,13 +344,14 @@ class Bilan:
             else:
                 self.identiques.append(devis)
 
-    def imprimer(self, ecrire, etat, detail=False, liste=None, montants=True):
+    def imprimer(self, ecrire, etat, detail=False, liste=None, montants=True, pied=()):
         """``liste`` : devis à lister (par défaut ceux dont une figure change, puis
         ceux au rendu incomplet : leur chiffre n'est pas fiable, le fondateur doit
         les voir) ; chacun porte les figures qui changent (ou son motif).
         ``montants=False`` (D-ACAL-243) : par devis, identifiant interne, statut,
         ancien niveau et NOMS des figures seulement — ni valeur avant / après, ni
-        écart, ni référence, ni société."""
+        écart, ni référence, ni société.
+        ``pied`` : lignes écrites juste avant le verdict final sur la LISTE."""
         entete = _entete if montants else _entete_sans_montant
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
@@ -427,6 +428,8 @@ class Bilan:
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))
         # Un devis non évalué n'a pas été comparé : une liste vide ne prouve alors rien.
         non_evalues = len(self.sans_pvgis) + len(self.impossibles) + len(self.incomplets) + len(self.non_rendus)
+        for ligne in pied:
+            ecrire(ligne)
         if not listes and non_evalues:
             ecrire(f'LISTE NON CONCLUANTE : aucun devis listé, mais {non_evalues} devis non évalué(s) ; '
                    'la liste n\'est pas concluante')

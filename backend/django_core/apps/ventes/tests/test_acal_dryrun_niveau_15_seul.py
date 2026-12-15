@@ -111,6 +111,15 @@ class AcalDryrunNiveau15SeulTests(TestCase):
                       'la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 3', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
 
+    def test_liste_donne_les_ids_a_relire(self):
+        """F1 : la sortie à blanc donne les identifiants de la LISTE relue, prêts
+        pour --appliquer --ids (toute la liste, puis ceux qui changent)."""
+        out, _ = self._jouer()
+        self.assertIn(f'pour monter toute la LISTE relue : --appliquer --ids {self.a.pk},{self.b.pk},'
+                      f'{self.d.pk}\n', out)
+        self.assertIn(f'pour ne monter que les devis qui changent : --appliquer --ids {self.a.pk}\n', out)
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+
     def test_ids_et_limit(self):
         out, _ = self._jouer('--ids', str(self.c.pk))
         self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
@@ -225,7 +234,15 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertNotIn('société', out)
         permis = ({str(d.pk) for d in (self.a, self.b, self.d, self.s, self.c)} | {'2065', '3', '10', '12', '14', '15'}
                   | {str(n) for n in range(10)})
-        nombres = re.findall(r'\d+(?:[.,]\d+)?', out)
+        # F1 : les lignes prêtes à copier pour --ids sont fixées mot pour mot (identifiants seuls)...
+        pieds = [ligne for ligne in out.splitlines() if ligne.startswith('pour ')]
+        self.assertEqual(pieds, [f'pour monter toute la LISTE relue : --appliquer --ids {self.a.pk},{self.b.pk},'
+                                 f'{self.d.pk}',
+                                 f'pour ne monter que les devis qui changent : --appliquer --ids {self.a.pk},'
+                                 f'{self.b.pk},{self.d.pk}'])
+        # ... et tout le reste ne porte aucun nombre hors identifiant, niveau, comptes.
+        reste = '\n'.join(ligne for ligne in out.splitlines() if ligne not in pieds)
+        nombres = re.findall(r'\d+(?:[.,]\d+)?', reste)
         self.assertEqual([n for n in nombres if n not in permis], [])  # aucun nombre hors identifiant, niveau, comptes
 
 
@@ -233,8 +250,10 @@ class AcalNiveau15AppliquerTests(TestCase):
     """Décision du fondateur du 15/12/2026 : ``--appliquer`` monte au niveau 15
     les devis ENVOYÉS et EXPIRÉS seulement ; acceptés et refusés jamais ;
     brouillons hors de cette commande. Sauvegarde JSON et ``--retour-arriere``.
-    Mutants : retirer le filtre de statut ⇒ ``test_seuls_envoye_et_expire_montent``
-    rouge ; écrire sans ``--appliquer`` ⇒ ``test_defaut_n_ecrit_rien`` rouge."""
+    Mutants : retirer le filtre de statut sous verrou ⇒
+    ``test_statut_change_entre_le_tri_et_le_verrou`` rouge ; écrire sans
+    ``--appliquer`` ⇒ ``test_defaut_n_ecrit_rien`` rouge ; écrire sans
+    ``--ids`` ⇒ ``test_appliquer_exige_la_liste_relue`` rouge (F1)."""
 
     def setUp(self):
         import tempfile
@@ -279,12 +298,18 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertFalse(recalcul.called)
         return buf.getvalue()
 
-    def _appliquer(self, *args):
-        return self._jouer('--appliquer', '--sauvegarde', self.sauvegarde, *args)
+    def _liste_relue(self, noms='EX'):
+        return ','.join(str(self.dev[n].pk) for n in noms)
+
+    def _appliquer(self, *args, ids=None):
+        """F1 : l'écriture est liée à la liste relue (--ids), ici E et X."""
+        return self._jouer('--appliquer', '--sauvegarde', self.sauvegarde, '--ids', ids or self._liste_relue(),
+                           *args)
 
     def _ramener(self, *args):
-        """B2 : le retour arrière est à blanc par défaut ; il n'écrit qu'avec --appliquer."""
-        return self._jouer('--retour-arriere', '--appliquer', '--sauvegarde', self.sauvegarde, *args)
+        """B2 : le retour arrière est à blanc par défaut ; il n'écrit qu'avec --appliquer (F1 : et --ids)."""
+        return self._jouer('--retour-arriere', '--appliquer', '--sauvegarde', self.sauvegarde,
+                           '--ids', self._liste_relue(), *args)
 
     def test_defaut_n_ecrit_rien(self):
         import os
@@ -312,6 +337,47 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertEqual(sorted((a['devis_id'], a['field'], a['old_value'], a['new_value']) for a in self._activites()),
                          sorted((self.dev[n].pk, 'regles_calcul', '12', '15') for n in 'EX'))
 
+    def test_appliquer_exige_la_liste_relue(self):
+        """F1 : écrire (montée ou retour) exige --ids, la liste relue ; sans elle,
+        refus clair et rien n'est écrit, aucun fichier créé."""
+        import os
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        for args in (('--appliquer',), ('--retour-arriere', '--appliquer')):
+            with self.assertRaisesMessage(CommandError, 'Option --ids : obligatoire avec --appliquer'):
+                self._jouer(*args, '--sauvegarde', self.sauvegarde)
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))
+
+    def test_liste_relue_refusee_si_un_devis_a_change_depuis(self):
+        """F1 : un identifiant de la liste qui a changé depuis (statut, niveau,
+        signature) ou n'est pas de la société : refus clair qui nomme chaque devis
+        et dit pourquoi, en français simple ; RIEN n'est écrit, même pour les
+        devis encore bons (mutant : sans le contrôle ⇒ écriture ⇒ rouge)."""
+        import os
+        from django.core.management.base import CommandError
+        haut = make_devis(self.co, self.user, self.client_devis, 'DEV-ACAL2065W-H')
+        Devis.objects.filter(pk=haut.pk).update(statut='envoye', regles_calcul=16)
+        avant, journal = self._devis(), self._activites()
+        ids = ','.join(str(pk) for pk in (self.dev['E'].pk, self.dev['X'].pk, self.dev['A'].pk, self.dev['R'].pk,
+                                          self.dev['B'].pk, self.dev['S'].pk, haut.pk, self.etranger.pk))
+        with self.assertRaises(CommandError) as refus:
+            self._appliquer(ids=ids)
+        message = str(refus.exception)
+        self.assertIn("Liste --ids refusée : 6 devis ne peuvent pas monter. Rien n'a été écrit.", message)
+        for attendu in (f'devis {self.dev["A"].pk} : statut « accepté » : seuls les devis envoyés et expirés montent',
+                        f'devis {self.dev["R"].pk} : statut « refusé » : seuls les devis envoyés et expirés montent',
+                        f'devis {self.dev["B"].pk} : statut « brouillon » : seuls les devis envoyés et expirés montent',
+                        f'devis {self.dev["S"].pk} : signé électroniquement : un devis signé ne monte jamais',
+                        f'devis {haut.pk} : déjà au niveau 16 : rien à monter',
+                        f'devis {self.etranger.pk} : introuvable dans la société {self.co.pk}'):
+            self.assertIn(attendu, message)
+        self.assertNotIn(f'devis {self.dev["E"].pk} :', message)
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))
+
     def test_accepte_refuse_et_brouillon_refuses_clairement(self):
         from django.core.management.base import CommandError
         avant = self._devis()
@@ -328,7 +394,10 @@ class AcalNiveau15AppliquerTests(TestCase):
         avant = self._devis()[self.etranger.pk]
         self._appliquer()
         self.assertEqual(self._devis()[self.etranger.pk], avant)
-        self._jouer('--appliquer', '--sauvegarde', self.sauvegarde + '.x', '--ids', str(self.etranger.pk))
+        from django.core.management.base import CommandError
+        with self.assertRaisesMessage(CommandError, f'devis {self.etranger.pk} : introuvable dans la société '
+                                                    f'{self.co.pk}'):
+            self._jouer('--appliquer', '--sauvegarde', self.sauvegarde + '.x', '--ids', str(self.etranger.pk))
         self.assertEqual(self._devis()[self.etranger.pk], avant)  # --ids ne franchit pas la société
 
     def test_ecrire_exige_societe_et_sauvegarde(self):
@@ -407,12 +476,12 @@ class AcalNiveau15AppliquerTests(TestCase):
             company=self.autre, devis_id=x, kind=DevisActivity.Kind.MODIFICATION, field='regles_calcul',
             field_label='Règles de calcul', old_value='3', new_value='15',
             body=DevisActivity.objects.filter(devis_id=x).first().body)
-        out = self._jouer('--retour-arriere', '--appliquer')
+        out = self._jouer('--retour-arriere', '--appliquer', '--ids', self._liste_relue())
         self.assertIn("devis revenus à leur niveau d'avant : 2", out)
         self.assertIn(f'  devis {e} : niveau 15 -> 12\n', out)
         self.assertEqual(self._devis(), avant)  # champ par champ, toutes sociétés
         journal = self._activites()
-        out = self._jouer('--retour-arriere', '--appliquer')  # déjà revenus : rien à écrire
+        out = self._jouer('--retour-arriere', '--appliquer', '--ids', self._liste_relue())  # déjà revenus : rien à écrire
         self.assertIn("devis revenus à leur niveau d'avant : 0", out)
         self.assertIn('déjà revenus à leur niveau d\'avant (rien à faire) : 2', out)
         self.assertEqual(self._activites(), journal)
@@ -510,7 +579,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         lignes = self._ramener().splitlines()
         self.assertTrue(lignes[0].startswith('ACAL2065 — RETOUR ARRIÈRE'))
         self.assertEqual(lignes[1], annonce)
-        lignes = self._appliquer().splitlines()
+        lignes = self._appliquer(ids=self._liste_relue('E')).splitlines()  # F1 : X (16) n'est plus candidat
         self.assertEqual(lignes[1], annonce.replace('2 devis déjà montés, 0 déjà revenus',
                                                     '1 devis déjà montés, 1 déjà revenus'))
 
@@ -531,11 +600,11 @@ class AcalNiveau15AppliquerTests(TestCase):
             texte = 'pas du JSON {' if contenu is None else json.dumps(contenu)
             with open(self.sauvegarde, 'w', encoding='utf-8') as fichier:
                 fichier.write(texte)
-            for mode in ('--appliquer', '--retour-arriere'):
+            for mode in ('--appliquer', '--retour-arriere'):  # F1 : --appliquer avec la liste relue
                 with self.assertRaisesMessage(CommandError, attendu):
-                    self._jouer(mode, '--sauvegarde', self.sauvegarde)
+                    self._jouer(mode, '--sauvegarde', self.sauvegarde, '--ids', self._liste_relue())
                 with self.assertRaisesMessage(CommandError, "Rien n'a été écrit."):
-                    self._jouer(mode, '--sauvegarde', self.sauvegarde)
+                    self._jouer(mode, '--sauvegarde', self.sauvegarde, '--ids', self._liste_relue())
             with open(self.sauvegarde, encoding='utf-8') as fichier:
                 self.assertEqual(fichier.read(), texte)
         self.assertEqual(self._devis(), avant)
@@ -652,7 +721,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         buf = StringIO()
         with self._echec_pour(x), self.assertRaisesMessage(CommandError, '1 devis en échec'):
             call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--appliquer',
-                         '--sauvegarde', self.sauvegarde, stdout=buf)
+                         '--sauvegarde', self.sauvegarde, '--ids', f'{e},{x},{y}', stdout=buf)
         out = buf.getvalue()
         niveaux = dict(Devis.objects.filter(pk__in=[e, x, y]).values_list('pk', 'regles_calcul'))
         self.assertEqual(niveaux, {e: 15, x: 12, y: 15})  # rien d'à moitié écrit pour X
@@ -672,7 +741,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         buf = StringIO()
         with self._echec_pour(x), self.assertRaisesMessage(CommandError, '1 devis en échec'):
             call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--retour-arriere',
-                         '--appliquer', '--sauvegarde', self.sauvegarde, stdout=buf)
+                         '--appliquer', '--sauvegarde', self.sauvegarde, '--ids', f'{e},{x},{y}', stdout=buf)
         out = buf.getvalue()
         niveaux = dict(Devis.objects.filter(pk__in=[e, x, y]).values_list('pk', 'regles_calcul'))
         self.assertEqual(niveaux, {e: 12, x: 15, y: 12})
@@ -719,7 +788,8 @@ class AcalNiveau15RenduReelTests(TestCase):
 
     def _commande(self, *args):
         call_command('acal_dryrun_niveau_15_seul', '--company', str(self.devis.company_id), *args,
-                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', stdout=StringIO())
+                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', '--ids', str(self.devis.pk),
+                     stdout=StringIO())
 
     def test_monte_puis_ramene_rend_les_memes_chiffres(self):
         from freezegun import freeze_time
@@ -797,7 +867,8 @@ class AcalNiveau15EmpreinteTests(TestCase):
 
     def _commande(self, *args):
         call_command('acal_dryrun_niveau_15_seul', '--company', str(self.company.pk), *args,
-                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', stdout=StringIO())
+                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', '--ids', str(self.devis.pk),
+                     stdout=StringIO())
 
     def _niveau(self):
         return Devis.objects.get(pk=self.devis.pk).regles_calcul
