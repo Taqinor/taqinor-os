@@ -1698,6 +1698,28 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
     expect(r?.annualKwh).toBeCloseTo(4500, 6);
     expect(lire([])).toBeNull();
   });
+  // R95 n° 1 — atelier ERP rouvert, hors disposition : la pose TENUE (16) est le Total, jamais la proposition du solveur (27).
+  it('ERP, pose tenue de 16 hors disposition, solveur à 27 : 16 panneaux au kWc de 16 ; site public : le solveur', () => {
+    const lire = (opts: unknown) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 27, kwc: 19.17, annualKwh: 27000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: false, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(Array.from({ length: 16 }, (_, i) => i)) }, opts,
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const erp = lire({ chiffrage: null });
+    expect(erp?.panels).toBe(16);
+    expect(erp?.kwc).toBeCloseTo(11.36, 9);
+    expect(lire(undefined)?.panels).toBe(27); // la page publique ne change pas d'un chiffre
+  });
 });
 
 // ACAL1612 — la bande « Dans la durée » n'invente plus de taux de dégradation (la fiche n'en porte pas) et le Total

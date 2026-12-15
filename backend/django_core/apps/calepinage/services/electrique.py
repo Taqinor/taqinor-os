@@ -1806,6 +1806,16 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
     blocs, perimee, motif, calcule_le = _simulation_servie(
         porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+    if not perimee:
+        # R95 n° 2 — l'empreinte de simulation ne compte pas la conception du lead : recalculée
+        # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version
+        # pendant que le chiffrage du lead lisait la nouvelle. Le bloc servi (une copie) relit la
+        # conception COURANTE du calepinage (celle que la simulation lit aussi, variante comprise).
+        from .etapes.autoconsommation import (kwc_des_pans_poses, relire_les_taux_a_la_conception,
+                                              taux_de_la_conception)
+
+        relire_les_taux_a_la_conception(blocs.get('autoconsommation'), taux_de_la_conception(calepinage),
+                                        kwc_des_pans_poses(pose.get('pans')))
     # Lot 22 (reprise R62) — un fichier météo de moins de douze mois : LA
     # phrase des écrans (mois manquants, geste), clé servie SEULEMENT alors.
     from .periode_meteo import periode_servie

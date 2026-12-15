@@ -129,16 +129,20 @@ def supposition_conso_du_lead(consommation, calepinage):
     base par an que la simulation a RÉELLEMENT employés ; ``champ`` : le champ de la fiche du lead."""
     if (consommation or {}).get('courbe_origine') != 'facture_lead':
         return []
-    from .consommation import _lire_lead, champ_facture_du_lead
+    from .consommation import CHAMP_KWH_DECLARE, _lire_lead, champ_facture_du_lead
 
     lead_id = getattr(calepinage, 'lead_id', None)
     lead = _lire_lead(calepinage.company, lead_id) if lead_id else None
+    champ = champ_facture_du_lead(lead, calepinage.company) if lead is not None else 'fiche du lead'
+    # Relecture « reprises-o », B3 — les kWh DÉCLARÉS sur la fiche servent : la phrase le dit.
+    source = ('consommation déclarée sur la fiche du lead' if champ == CHAMP_KWH_DECLARE
+              else 'consommation tirée de la facture du lead')
     return [{
         'code': 'consommation_facture_lead',
-        'libelle': ("consommation tirée de la facture du lead (rien n'est saisi dans l'atelier : "
+        'libelle': (source + " (rien n'est saisi dans l'atelier : "
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
-        'champ': champ_facture_du_lead(lead, calepinage.company) if lead is not None else 'fiche du lead',
+        'champ': champ,
         'cible': cible_fiche_du_lead(lead_id)}]
 
 

@@ -512,6 +512,27 @@ class FactureDuLeadDansLaSimulationTest(_Base):
             {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
         self.assertEqual(suppose[0]['champ'], CHAMP_KWH_DECLARE)
 
+    def test_les_kwh_declares_sont_dits_par_la_simulation_et_la_supposition(self):
+        """Relecture « reprises-o », B3 — les kWh DÉCLARÉS servent : la simulation (constructeur du
+        contexte puis cascade) et la supposition disent « consommation déclarée sur la fiche du
+        lead », jamais « facture du lead »."""
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        from .test_calx189_courbe_charge import serie_de_test
+
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        declaration = self._declaration()
+        self.assertIs(declaration['facture_lead']['kwh_declares'], True)
+        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('consommation déclarée sur la fiche du lead' in t for t in bloc['avertissements']))
+        self.assertFalse(any('facture du lead' in t for t in bloc['avertissements']))
+        suppose = supposition_conso_du_lead(
+            {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
+        self.assertIn('consommation déclarée sur la fiche du lead', suppose[0]['libelle'])
+        self.assertNotIn('facture', suppose[0]['libelle'])
+
     def _empreinte(self):
         from apps.calepinage.services.simulation import construire_contexte
 
@@ -549,11 +570,54 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.save()
         self.assertEqual(self._empreinte(), avant)
 
+    def test_une_saisie_sans_courbe_suit_la_fiche_que_la_cascade_lit(self):
+        """Relecture « reprises-o », B2 — une consommation IMPOSÉE (méthode « appareils ») sans
+        aucune courbe : la cascade descend à la facture du lead, l'empreinte la suit donc ;
+        changer la facture périme la simulation. Une saisie AVEC courbe ne bouge pas (test d'à
+        côté)."""
+        from .test_calx189_courbe_charge import serie_de_test
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['consumption'] = {'methode': 'appareils', 'source': {'origine': 'atelier'}}
+        self.calepinage.roof_layout = layout
+        self.calepinage.save()
+        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        avant = self._empreinte()
+        self.lead.facture_hiver = Decimal('800')
+        self.lead.save()
+        self.assertNotEqual(self._empreinte(), avant)  # rouge : la facture ne périmait rien
+
     def test_lead_sans_facture_comportement_d_avant(self):
         self.lead.facture_hiver = None
         self.lead.facture_ete = None
         self.lead.save()
         self.assertNotIn('facture_lead', self._declaration())
+
+
+class LaCascadeAtteintLaFactureTest(SimpleTestCase):
+    """Relecture « reprises-o », B2 — la présence des sources qui précèdent la facture du lead
+    suit la cascade elle-même : même ordre, et chaque saisie lisible l'arrête."""
+
+    def test_les_presences_suivent_l_ordre_de_la_cascade(self):
+        from apps.calepinage.services import courbe_charge
+
+        self.assertEqual([o for o, _ in courbe_charge._PRESENCES_AVANT_LA_FACTURE],
+                         [o for o, _ in courbe_charge._SOURCES_DE_BASE][:-1])
+        self.assertEqual(courbe_charge._SOURCES_DE_BASE[-1][0], 'facture_lead')
+
+    def test_chaque_saisie_arrete_la_cascade_avant_la_facture(self):
+        from apps.calepinage.services.courbe_charge import la_cascade_atteint_la_facture_du_lead as atteint
+
+        vide = {'layout': {'consumption': {'methode': 'appareils'}}}
+        self.assertTrue(atteint(vide))
+        self.assertTrue(atteint({'layout': {'consumption': {'courbe24': [0.0] * 24}}}))
+        for saisie in ({'layout': {'consumption': {'courbe24': [1.0] * 24}}},
+                       {'import_intervalle': {'valeurs': [1.0]}},
+                       {'profil_mensuel': [{'mois': 1, 'kwh': 300}]},
+                       {'annuel_kwh': 4000},
+                       {'layout': {'consumption': {'courbe24': [1.0] * 3}}}):
+            self.assertFalse(atteint(dict(vide, **saisie)), saisie)
 
 
 class ProfilsTypesPutEnBaseTest(BaseApiCalepinage):

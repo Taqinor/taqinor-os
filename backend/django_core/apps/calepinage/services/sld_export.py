@@ -174,7 +174,7 @@ def _dessin_et_tableau(calepinage):
             bloquant) — aucun fichier n'est produit, et le message est celui
             du service électrique, tel quel.
     """
-    from core.electrique.schema import lignes_tableau
+    from core.electrique.schema import blocs_du_schema, lignes_tableau
 
     from .electrique import (
         _reglages_electrique_societe, conception_du_calepinage,
@@ -199,14 +199,22 @@ def _dessin_et_tableau(calepinage):
         conception, donnees, norme, gabarit=gabarit_de_schema(norme),
         # REP-sld-export — les MÊMES réglages société que le SVG (sld.py).
         reglages=_reglages_electrique_societe(calepinage))
+    entree = getattr(conception, 'entree', None)
+    branches = branches_onduleur_de_la_conception(conception)
     dessin = rendu_du_schema(
-        getattr(conception, 'entree', None), resultat,
+        entree, resultat,
         edition=edition_sld(calepinage), gabarit=gabarit,
         cartouche=cartouche_du_calepinage(calepinage),
         # CALX238 — le DXF transpose le MÊME dessin que le SVG : il reçoit
         # donc les mêmes branches d'onduleur.
-        branches_onduleur=branches_onduleur_de_la_conception(conception))
-    return dessin, lignes_tableau(resultat, standard=gabarit['standard'])
+        branches_onduleur=branches)
+    # ACAL1713 — sans norme (aucune protection), le tableau du DXF liste les
+    # équipements dessinés, comme la planche SVG.
+    blocs = (blocs_du_schema(entree, resultat, standard=gabarit['standard'],
+                             branches_onduleur=branches or None)
+             if entree is not None else None)
+    return dessin, lignes_tableau(resultat, standard=gabarit['standard'],
+                                  entree=entree, blocs=blocs)
 
 
 def _document_dxf(dessin, lignes):

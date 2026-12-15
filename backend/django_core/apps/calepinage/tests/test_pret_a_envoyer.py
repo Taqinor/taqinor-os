@@ -940,7 +940,12 @@ class PansVidesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertIn('pan B', controle['valeur_texte'])
         self.assertIn('pan C', controle['valeur_texte'])
-        self.assertEqual(controle['geste'], 'Remplir le pan')
+        # ACAL1734 — toit entièrement vide : « Poser les panneaux », jamais le
+        # jargon interne « non pavé ».
+        self.assertEqual(controle['valeur_texte'],
+                         'aucun panneau posé : le pan B et le pan C sont vides')
+        self.assertNotIn('non pavé', controle['valeur_texte'])
+        self.assertEqual(controle['geste'], 'Poser les panneaux')
 
     def test_tous_garnis_ok_et_sans_pan_info(self):
         # Hors pompage, « sans pan » reste une information (règle ACAL864 inchangée).

@@ -514,6 +514,15 @@ MOTIF_FACTURE_LEAD_NON_RESIDENTIELLE = (
     '(classe « {classe} ») : une facture seule ne donne pas le profil horaire '
     "d'une activité. Saisissez la consommation dans l'atelier.")
 
+#: Relecture « reprises-o », B3 — quand ce sont les kWh DÉCLARÉS sur la fiche du lead qui servent
+#: (``kwh_declares`` posé par le constructeur du contexte, règle CAD166), la phrase le dit :
+#: jamais « facture du lead ».
+CONSO_DECLAREE_SUR_LA_FICHE = 'consommation déclarée sur la fiche du lead'
+MOTIF_KWH_DECLARES_NON_RESIDENTIELS = (
+    'La ' + CONSO_DECLAREE_SUR_LA_FICHE + ' est connue, mais le lead n\'est pas résidentiel '
+    '(classe « {classe} ») : une consommation mensuelle seule ne donne pas le profil horaire '
+    "d'une activité. Saisissez la consommation dans l'atelier.")
+
 
 def _base_facture_lead(points, declaration, avertissements):
     """ACAL1608 — repli : la courbe que ``consommation.py`` PROPOSE pour la
@@ -526,14 +535,18 @@ def _base_facture_lead(points, declaration, avertissements):
     if not isinstance(courbe24, list) or len(courbe24) != 24:
         return None
     classe = proposition.get('classe') or 'non renseignée'
+    declares = proposition.get('kwh_declares') is True
     if classe != 'residentiel':
-        avertissements.append(
-            MOTIF_FACTURE_LEAD_NON_RESIDENTIELLE.format(classe=classe))
+        avertissements.append((MOTIF_KWH_DECLARES_NON_RESIDENTIELS if declares
+                               else MOTIF_FACTURE_LEAD_NON_RESIDENTIELLE).format(classe=classe))
         return None
-    return _repeter_courbe24(
-        points, courbe24, proposition.get('saisons'),
+    origine = ('tirées de la ' + CONSO_DECLAREE_SUR_LA_FICHE + " (kWh mensuels répartis "
+               "également, rien n'a été saisi dans l'atelier)") if declares else (
         'proposées pour la facture du lead (barème de la société, rien '
-        "n'a été saisi dans l'atelier)", 'des factures du lead',
+        "n'a été saisi dans l'atelier)")
+    return _repeter_courbe24(
+        points, courbe24, proposition.get('saisons'), origine,
+        'de la fiche du lead' if declares else 'des factures du lead',
         avertissements)
 
 
@@ -545,6 +558,42 @@ _SOURCES_DE_BASE = (
     ('profil_type', _base_profil_type),
     ('facture_lead', _base_facture_lead),
 )
+
+
+def _layout_present(declaration):
+    layout = declaration.get('layout')
+    return bool(layout) and profil_depuis_layout(layout).get('courbe24') is not None
+
+
+def _import_present(declaration):
+    importe = declaration.get('import_intervalle')
+    valeurs = importe.get('valeurs') if isinstance(importe, dict) else importe
+    return bool(importe) and bool(valeurs)
+
+
+#: Relecture « reprises-o », B2 — la présence de chaque source qui PRÉCÈDE ``facture_lead``
+#: dans :data:`_SOURCES_DE_BASE` (même ordre, mêmes tests que leurs fabriques, sans série
+#: météo) : la cascade n'atteint la facture du lead que si aucune n'est présente.
+_PRESENCES_AVANT_LA_FACTURE = (
+    ('layout', _layout_present),
+    ('import_intervalle', _import_present),
+    ('profil_mensuel', lambda declaration: bool(_kwh_par_mois(dict(declaration)))),
+    ('profil_type', lambda declaration: declaration.get('annuel_kwh') not in (None, '')),
+)
+
+
+def la_cascade_atteint_la_facture_du_lead(declaration):
+    """Relecture « reprises-o », B2 — la cascade de :func:`_courbe_de_base` prendrait-elle la
+    facture du lead (aucune source saisie avant elle) ? Lecture pure. Une source présente mais
+    illisible compte comme présente : la cascade la refuse, elle n'en descend pas."""
+    declaration = declaration if isinstance(declaration, dict) else {}
+    for _origine, presente in _PRESENCES_AVANT_LA_FACTURE:
+        try:
+            if presente(declaration):
+                return False
+        except (CourbeChargeInvalide, TypeError, ValueError):
+            return False
+    return True
 
 
 #: Les sources qui portent une énergie (et non une courbe journalière) : sur
