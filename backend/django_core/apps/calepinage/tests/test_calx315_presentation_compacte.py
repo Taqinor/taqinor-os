@@ -182,11 +182,21 @@ class MiseEnPagePage2Test(unittest.TestCase):
     DEVIS_DIVERGENT = {'mode_installation': 'residentiel', 'prod_kwh': 6000, 'deux_options': True,
                        'panneaux_divergents': True, 'prod_kwh_sans': 5000, 'prod_kwh_avec': 6000}
 
+    @staticmethod
+    def _conception_du_contrat(option):
+        """La conception retenue À LA FORME DU CONTRAT (``calepinage_conception_retenue.json``, lu tel quel,
+        jamais modifié) : clé ``option``, ``module.quantite`` de l'option ; ``None`` = aucune option lisible."""
+        contrat = json.loads((pathlib.Path(__file__).resolve().parent.parent / 'contract_samples'
+                              / 'calepinage_conception_retenue.json').read_text(encoding='utf-8'))
+        if option is None:
+            return {cle: v for cle, v in contrat['exemple'].items() if cle not in ('option', 'module')}
+        return copy.deepcopy(contrat['exemple' if option == 'sans' else 'exemple_option_avec'])
+
     def _bloc_devis_lie(self, quote, option_retenue):
         """Le bloc ``production_devis`` que ``_construire_presentation`` range, sur le chemin de
         production (``_production_du_devis_lie`` → sélecteur ventes), rendu du devis doublé."""
         from apps.calepinage.services.documents.presentation_compacte import _production_du_devis_lie
-        conception = {'option_retenue': option_retenue, 'module': {'quantite': 12}}
+        conception = self._conception_du_contrat(option_retenue)
         with mock.patch('apps.calepinage.services.devis._devis_lie_actif',
                         return_value=SimpleNamespace(pk=7, reference='DEV-LOT25')), \
                 mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie',
@@ -197,16 +207,18 @@ class MiseEnPagePage2Test(unittest.TestCase):
     def test_options_divergentes_kwh_de_l_option_retenue(self):
         """Lot 25 (R2-14) — options aux productions divergentes : la présentation imprime le kWh de
         l'option RETENUE (celle dont les modules sont imprimés), jamais un blanc, jamais l'autre."""
-        for option, attendu in (('sans', '5000'), ('avec', '6000')):
+        # Modules du contrat : 35 pour l'option « sans », 48 pour « avec » — la taille suit l'option.
+        for option, attendu, modules in (('sans', '5000', 35), ('avec', '6000', 48)):
             with self.subTest(option=option):
                 bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, option)
                 self.assertEqual(bloc['kwh'], Decimal(attendu))
                 html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, 12 module(s))' % attendu, html)
+                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))' % (attendu, modules), html)
 
     def test_options_divergentes_sans_option_retenue_les_deux_etiquetees(self):
         bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, None)
         self.assertIsNone(bloc['kwh'])
+        self.assertIsNone(bloc['modules'])  # pas d'option retenue : aucune taille d'UNE option collée aux deux
         html = _html_de_presentation(dict(presentation(), production_devis=bloc))
         self.assertIn('sans batterie : 5000 kWh/an · avec batterie : 6000 kWh/an', html)
 

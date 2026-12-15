@@ -230,7 +230,9 @@ def _production_du_devis_lie(calepinage):
     module = conception.get('module') or {}
     # Lot 25 — options aux productions divergentes : le kWh de l'option RETENUE (celle dont les modules
     # sont imprimés), tel que le PDF du devis l'imprime ; sans option retenue, les deux, étiquetées.
-    option = conception.get('option_retenue')
+    # La clé du contrat ``calepinage_conception_retenue.json`` est ``option`` (``option_retenue`` est celle de
+    # la conception du LEAD, une autre forme).
+    option = conception.get('option')
     kwh_par_option = None
     if option in ('sans', 'avec'):
         kwh = production_imprimee_du_devis(devis, option=option)
