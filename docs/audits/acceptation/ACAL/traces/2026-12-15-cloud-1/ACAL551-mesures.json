@@ -1,0 +1,113 @@
+{
+  "cal": 42,
+  "avant": {
+    "couches": [],
+    "note": "Placement libre du dossier rechargé — 6 panneaux reposés à l'identique.",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "from": {
+    "x": 568.5099999735348,
+    "y": 675.8162392882474
+  },
+  "to": {
+    "x": 697.6599999735349,
+    "y": 585.4112439990367
+  },
+  "pendantDur": {
+    "couches": [
+      {
+        "id": "rp9-glisse-silhouette",
+        "paint": {
+          "fill-color": [
+            "match",
+            [
+              "get",
+              "nature"
+            ],
+            "dur",
+            "#ff6b6b",
+            "#f3cc66"
+          ],
+          "fill-opacity": 0.45
+        },
+        "nfeat": null
+      }
+    ],
+    "note": "Ici : il tomberait sur un obstacle (ou son dégagement).",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "apresDur": {
+    "couches": [
+      {
+        "id": "rp9-glisse-silhouette",
+        "paint": {
+          "fill-color": [
+            "match",
+            [
+              "get",
+              "nature"
+            ],
+            "dur",
+            "#ff6b6b",
+            "#f3cc66"
+          ],
+          "fill-opacity": 0.45
+        },
+        "nfeat": null
+      }
+    ],
+    "note": "Déplacement refusé : il tomberait sur un obstacle (ou son dégagement) — rien n’a bougé.",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "pendantAmbre": {
+    "couches": [
+      {
+        "id": "rp9-glisse-silhouette",
+        "paint": {
+          "fill-color": [
+            "match",
+            [
+              "get",
+              "nature"
+            ],
+            "dur",
+            "#ff6b6b",
+            "#f3cc66"
+          ],
+          "fill-opacity": 0.45
+        },
+        "nfeat": null
+      }
+    ],
+    "note": "Ici : le panneau sortirait du toit.",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "apresAmbre": {
+    "couches": [
+      {
+        "id": "rp9-glisse-silhouette",
+        "paint": {
+          "fill-color": [
+            "match",
+            [
+              "get",
+              "nature"
+            ],
+            "dur",
+            "#ff6b6b",
+            "#f3cc66"
+          ],
+          "fill-opacity": 0.45
+        },
+        "nfeat": null
+      }
+    ],
+    "note": "Déplacement refusé : le panneau sortirait du toit — rien n’a bougé.",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

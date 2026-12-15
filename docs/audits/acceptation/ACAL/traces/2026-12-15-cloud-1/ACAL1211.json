@@ -1,0 +1,17 @@
+{
+  "sans": {
+    "phrase": 0,
+    "ancienne": 0,
+    "texte": null,
+    "lienHref": null,
+    "urlApresClic": "http://localhost:4174/ventes/devis/nouveau?lead=96",
+    "nouvelOnglet": false,
+    "champ": 1
+  },
+  "avec": {
+    "phrase": 0,
+    "ancienne": 0,
+    "texte": null,
+    "lienHref": null
+  }
+}

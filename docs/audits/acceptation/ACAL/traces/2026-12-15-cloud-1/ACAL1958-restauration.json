@@ -1,0 +1,7 @@
+{
+  "message": "Réglages enregistrés.",
+  "erreurs": [],
+  "ligne": "Mode météo (année type ou fenêtre pluriannuelle)\n\nHelioScope — TMY weather file primer\n\nUne valeur de la liste\n\nValeur\n— aucune —\nAnnée type (TMY)\nPlusieurs années réelles\nSource\n— aucune —\nRéglage société\nMesure\nSaisie\nTexte cité\nRéférence (facultatif)",
+  "mode": "pluriannuel",
+  "fenetre": "[2020,2020]"
+}

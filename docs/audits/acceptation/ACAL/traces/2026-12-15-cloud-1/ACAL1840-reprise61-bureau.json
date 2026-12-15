@@ -1,0 +1,18 @@
+{
+  "url": "http://localhost:4174/calepinage/61/client",
+  "err": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "texte": "E1-1651 mxp3oxuc2\nMarrakech\nGlissez pour tourner autour\nSoleil\n20 juin · 12 h\n6 h\n9 h\n12 h\n15 h\n18 h\nHiver\nÉté\nVotre toit produirait\n6 818\nEstimation de la pose\nkWh par an\n6\npanneaux\n79 %\nde votre consommation\nEstimation de la pose : pertes par défaut. Les montants figurent dans le devis.\nRetour à l’atelier\nEnvoyer le lien\n\nAucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.",
+  "tuilesKwh": [
+    "Votre toit produirait\n6 818\nEstimation de la pose\nkWh par an"
+  ],
+  "tuiles": [
+    "client-tuiles|Votre toit produirait 6 818 Estimation de la pose kWh par an 6 panneaux 79 % de votre consommation Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.",
+    "client-tuile-kwh|Votre toit produirait 6 818 Estimation de la pose kWh par an",
+    "client-tuile-panneaux|6 panneaux",
+    "client-tuile-couverture|79 % de votre consommation"
+  ],
+  "motsInterdits": false,
+  "kwhVisibles": []
+}

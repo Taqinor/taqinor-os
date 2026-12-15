@@ -4,16 +4,16 @@ Session cloud du 15/12/2026. Code joué : `origin/dev-lot25` 2909ce1b8b, sur une
 Liste : les tâches classées `ÉCRAN` dans `verdicts-cloud-ecrans-a.md` et `verdicts-cloud-outil-toit.md`, moins celles déjà prises par `tri-demo.md` (ACAL1193, 1508, 1643, 1644). Les tâches de la zone outil-toit dont le verdict des tests est composé (« + ÉCRAN ») ne sont jouées que pour leur clause d'écran : leur reste (test à écrire, texte, défaut) demeure.
 Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le texte entier ; détail clause par clause dans `docs/audits/acceptation/ACAL/traces/2026-12-15-cloud-1/verdicts/verdicts-P<n>.md`, traces et captures dans le même dossier.
 
-## Totaux (24 jugées sur 59)
+## Totaux (32 jugées sur 59)
 
 | verdict | nombre |
 |---|---|
-| SANS RÉSERVE | 2 |
-| AVEC TEST NOMMÉ | 4 |
-| NON COCHABLE | 12 |
-| DÉFAUT | 2 |
-| POSTE | 4 |
-| EN ATTENTE | 35 |
+| SANS RÉSERVE | 3 |
+| AVEC TEST NOMMÉ | 5 |
+| NON COCHABLE | 14 |
+| DÉFAUT | 3 |
+| POSTE | 7 |
+| EN ATTENTE | 27 |
 
 ## Défauts (à part)
 
@@ -21,6 +21,7 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 |---|---|---|---|
 | ACAL384 | `calepinage-visuel.spec.js` avec `--update-snapshots` sur dev-lot25 | « chaque écran a sa capture de référence » (8 bases) | 1 base sur 8 se pose (`calepinage-liste-clair`) ; la spec attend `cal-rail-onglets`, caché en Guidé ; `cal-onglet-panneau` est en `display: contents` (boîte 0 × 0, la capture expire) ; la base atelier obtenue est un aplat magenta |
 | ACAL1301 | calepinage sans norme électrique choisie, `?onglet=schema`, 1440 × 900, clair et sombre | « le schéma occupe le centre (jamais coupé) » | le lien « Le côté réseau n'est pas encore dimensionné : choisissez la norme électrique dans les régla… » passe sous la carte Onduleur et sa fin est coupée (`SchemaUnifilairePanel.jsx::SchemaEnBlocs`, un `<text>` sans retour à la ligne) ; captures `ACAL1301-clair-schema.png`, `-sombre-schema.png` |
+| ACAL1838 | `/calepinage/<id>/client`, 1440 × 900, calepinage simulé | clause 5 : « Soleil · 21 juin · 12 h », curseur 6 h–21 h | curseur 6 h–18 h (`atelier/BuilderToit.jsx`, `rp9-sun-hour` min 6 max 18) ; date « 20 juin » (solstice 2028 calculé, non compté comme défaut : à arbitrer face à la maquette) ; capture `ACAL1838-ecran.png` |
 
 ### Constats hors liste, vus en passant
 
@@ -32,6 +33,9 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 - Calepinage simulé de la pile 2 : le rail dit Résultats « en cours » quand la barre de progression marque l'étape 4 « fait » ; le libellé « Documents » du rail déborde de sa pastille.
 - `calepinage-maquettes.spec.js` annonce « État atteint » pour une planche prise carte indisponible : la spec ne regarde pas le bandeau de carte refusée.
 - Schéma unifilaire dans le panneau latéral (Expert > Électrique) : bande très fine, libellés illisibles (vu par le joueur, non jugé).
+- Résultats : « 4465 kWh par an » s'affiche sans séparateur de milliers (vu en jugeant ACAL1833).
+- Onglet Batterie (vu en reprise d'ACAL970) : le refus dit « signalé en rouge » mais la liste n'a pas de contour rouge ; un même avertissement météo s'affiche 3 fois ; la déclaration serait perdue si l'on clique « Recalculer » avant « Enregistrer » (dit par le joueur, non rejoué).
+- Vue client : pilule « Simulation à jour » là où la maquette écrit « Estimation », et « de votre consommation » au lieu de « de votre facture » (vu par le joueur d'ACAL1837, non retenu par le vérificateur comme clause : à arbitrer).
 
 ## Verdicts
 
@@ -42,8 +46,8 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL423 | ecrans-a | ÉCRAN | P1 | NON COCHABLE | 390 × 844 : pas de défilement horizontal, aucune cible sous 44 px ; mais 4 touches sur 16 seulement aboutissent (la carte passée en plein écran couvre les suivantes). À rejouer en touchant « Plein écran » en dernier ; cas iPhone/WebKit = POSTE. |
 | ACAL432 | ecrans-a | ÉCRAN | P1 | AVEC TEST NOMMÉ | Fiche et « Générer le devis » montrés en clair et en sombre, refus « Approbation » nommé. `frontend/src/features/calepinage/langageVisuel.test.mjs::ACAL479 : aucune classe héritée du site public, nulle part, sans exception` ; `BoutonDevis.test.jsx::refus 400 {approbation} : le bandeau dit « Approbation »`. |
 | ACAL792 | ecrans-a | ÉCRAN | P1 | NON COCHABLE | Montrés : 3 fenêtres au plus, refus du recouvrement sous la fenêtre fautive, corps posté. Manquent : un enregistrement réussi de « 10 h–14 h à 80 % » et la preuve PA2.5 (relancer, lire l'état de charge visé). |
-| ACAL521 | ecrans-a | ÉCRAN | P1 | POSTE | Exige WebKit (iPhone) : geste écrit dans `verdicts/verdicts-P1.md`. En Chromium émulé le refus de permission passe ; les 12 visées ne s'enregistrent pas (« Conception illisible », base saturée pendant le rejeu : reprise prévue). |
-| ACAL970 | ecrans-a | ÉCRAN | P1 | NON COCHABLE | État non simulé conforme (colonnes séparées, « — », listes de l'ERP, libellé cliquable). État simulé et batterie déclarée non atteints (reprise prévue). |
+| ACAL521 | ecrans-a | ÉCRAN | P1 | POSTE | Exige WebKit (iPhone, boussole). Reprise en Chromium émulé : douze visées puis « Profil d'horizon enregistré » vus ; « Caler le fond » non jouable sans carte. Geste au poste dans `verdicts/verdicts-P1.md`. |
+| ACAL970 | ecrans-a | ÉCRAN | P1 | AVEC TEST NOMMÉ | Reprise : tableau « Par pan » simulé en colonnes distinctes, listes de 44 px, libellé cliquable ; batterie déclarée refusée en clair par l'onduleur choisi. Tests : `PanneauProduction.test.jsx` (l.237), `PanneauBatterie.test.jsx` (l.738, l.109). |
 | ACAL1028 | ecrans-a | ÉCRAN | P1 | NON COCHABLE | Le croquis de la fiche incomplète n'a jamais été atteint (les captures montrent le vrai schéma) : état de données à fabriquer. Fiche complète et « sans toit » conformes. |
 | ACAL1275 | ecrans-a | ÉCRAN | P2 | AVEC TEST NOMMÉ | 390 px : la question « Confirmer et générer » est entière, sans toast ni défilement horizontal. `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx::ACAL1275…` (l.207) porte « conception inchangée » et le toast d'Enregistrer. |
 | ACAL1301 | ecrans-a | ÉCRAN | P2 | DÉFAUT | Voir « Défauts ». Le reste est montré (blocs, zoom, légende, cartouche, note bleue, PDF et DXF). |
@@ -53,14 +57,14 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL1806 | ecrans-a | ÉCRAN | P2 | NON COCHABLE | 14 planches écrites à la taille native. Planche Main rejouée : 12 des 15 libellés manquants viennent de l'état de démonstration (carte refusée, scène non enregistrée) ; 3 sont de vrais écarts face à `Main.dc.html` (« Retour aux calepinages », « Outils de dessin », « Tracer un pan » : absents de `frontend/src`). La planche n'est toujours pas prise sur un écran chargé et le test utilisateur de la partie 2 reste dû. |
 | ACAL1807 | ecrans-a | ÉCRAN | P2 | POSTE | Exige WebKit iPhone 13. Chromium tactile : carte visible 366 px, tiroir 96 px, poignée qui bascule ; non montrés : l'état 2004, la bande sur une ligne, le menu de 44 px. |
 | ACAL1809 | ecrans-a | ÉCRAN | P2 | POSTE | Exige WebKit iPhone 13. Chromium : bon bouton selon le pointeur, 44 px de haut, ouvre /releve ou /client ; compte de contrôles non comparé à la base. |
-| ACAL1826 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1827 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1833 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1834 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1835 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1836 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1837 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1838 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
+| ACAL1826 | ecrans-a | ÉCRAN | P3 | SANS RÉSERVE | Liste contre `Liste.dc.html` à la même taille : carte 1408 × 581 rayon 22, pied, pastille et bouton doré aux mesures de la maquette ; les écarts restants viennent du contenu réel. Captures `ACAL1826-ecran.png`, `-maquette.png`. |
+| ACAL1827 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | Cotes du toit entier 12,4 × 8,6 (D-ACAL-226) non montrées : les pans ont été posés par l'API, sans « Créer le toit » ; « Obstacles · 2 » visible seulement après défilement. À rejouer par le geste. |
+| ACAL1833 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | Tuile Raccordement « Conforme » non atteinte ; clauses 2 et 6 sans capture ; bloc Indice de performance 344 px de haut contre 135 dans la maquette. |
+| ACAL1834 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | État de la maquette (9 contrôles sur 10) non atteint : cartes étirées à 174–191 px contre 146 ; « Télécharger » et la carte de note hors capture. |
+| ACAL1835 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit tablette. En Chromium : environ 29 contrôles visibles contre ≤ 19 attendus, et aucune spec ne le mesure (à regarder au poste). |
+| ACAL1836 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone (caméra, boussole). En Chromium chaque écart mesuré est tenu. |
+| ACAL1837 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone et une 3D prête : le conseil « Glissez un doigt » n'est pas montré ; le reste est tenu en Chromium. |
+| ACAL1838 | ecrans-a | ÉCRAN | P3 | DÉFAUT | Voir « Défauts ». |
 | ACAL1840 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Joués : complet (une seule tuile, sans « au plus », à 1440 et 390) et sans simulation (pas de tuile). L'état incomplet avec « Estimation de la pose » n'est pas atteint (reprise en cours). |
 | ACAL1617 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Pleine largeur en Expert tenue (1316 px, pas de débordement, Toit à 384 px). Manquent : tuiles VAN/TRI/LCOE (aucun devis lié), graphe d'écrêtage, comparaison à `Resultats.dc.html`. |
 | ACAL1725 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | Quatre groupes visibles, ceux sans point repliés avec leur compte ; défilement interne 0 de `cal-pret-groupes` à `.cdoc-ecran` (19 contrôles, cas plus dur que le texte). Captures `ACAL1725-*`. |
