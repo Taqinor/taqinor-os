@@ -310,3 +310,47 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
+
+
+class RafaleJobJoueTest(TestCase):
+    """ACAL2033 — le job resté en file, une fois JOUÉ, simule le DERNIER état enregistré."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _enregistrer = calx5.SimulationAutomatiqueTest._enregistrer
+    _jobs = calx5.SimulationAutomatiqueTest._jobs
+
+    def test_acal2033_le_job_en_file_joue_simule_la_derniere_pose_de_la_rafale(self):
+        """ACAL2033 — dix poses différentes enregistrées, un job : joué, son résultat relu porte la dernière empreinte et ses modules."""
+        import copy
+
+        from apps.calepinage import tasks
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.simulation import CLE_SIMULATION, construire_contexte
+
+        from .acal_livrables_helpers import patch_materiel
+
+        premiere = None
+        for rang in range(10):
+            pose = copy.deepcopy(calx5.LAYOUT)
+            pose['zones'][0]['geometry']['count'] += rang
+            premiere = premiere or pose
+            self._enregistrer(pose)
+        self.assertEqual(self._jobs().count(), 1)
+        job = self._jobs().get()
+        derniere = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            attendu = construire_contexte(derniere)[1]['hash_entree']
+            premier = construire_contexte(Calepinage(company=self.societe, roof_layout=premiere))[1]['hash_entree']
+        self.assertNotEqual(attendu, premier)
+
+        with patch_materiel(), mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue):
+            tasks.simuler_calepinage(job_id=job.pk, company_id=self.societe.pk, calepinage_id=self.calepinage.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        simulation = Calepinage.objects.get(pk=self.calepinage.pk).resultat[CLE_SIMULATION]
+        self.assertEqual(simulation['hash_entree'], attendu)
+        modules = derniere.roof_layout['zones'][0]['geometry']['count']
+        self.assertEqual(modules, calx5.LAYOUT['zones'][0]['geometry']['count'] + 9)
+        production = Calepinage.objects.get(pk=self.calepinage.pk).resultat['production']
+        self.assertEqual(len(production['par_module']), modules)
