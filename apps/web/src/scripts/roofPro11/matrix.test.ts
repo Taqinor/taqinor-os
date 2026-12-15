@@ -341,6 +341,15 @@ describe('ACAL546 — comparatif sans montant (atelier ERP)', () => {
     }
   });
 
+  it('ACAL546 — les puces d’objectif sont rangées au-dessus du tableau (premier enfant de rp9-compare-wrap)', () => {
+    document.body.innerHTML =
+      '<div id="rp9-compare-wrap" data-sans-montant="1"><table><tbody id="rp9-compare"></tbody></table></div>';
+    matrice(makeCtx()).paintComparison();
+    const wrap = document.getElementById('rp9-compare-wrap')!;
+    expect(wrap.firstElementChild!.id).toBe('rp9-cible');
+    expect(wrap.querySelector('table')!.previousElementSibling!.id).toBe('rp9-cible');
+  });
+
   it('sans l’attribut (aperçu public), la sixième cellule en MAD reste', () => {
     const ctx = makeCtx();
     matrice(ctx).paintComparison();
