@@ -166,7 +166,7 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
   })
 
   it('ACAL2037 — le N de la mention est la longueur de la liste affichée (mention servie, et repli du décompte)', () => {
-    const nombreAnnonce = () => Number(screen.getByTestId('acal52-mention').textContent.match(/(\d+) pertes?/)[1])
+    const nombreAnnonce = () => Number(/(\d+) pertes?/.exec(screen.getByTestId('acal52-mention').textContent)[1])
     const tailleListe = () => within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem').length
     const servie = { ...borneHaute.production.total, mention: 'borne haute — 1 perte non renseignée',
       socle_manquant: ['qualite_module'] }

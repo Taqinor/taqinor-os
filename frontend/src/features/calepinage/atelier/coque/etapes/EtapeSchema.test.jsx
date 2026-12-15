@@ -433,7 +433,8 @@ describe('Étape Résultats — lien vers le devis envoyé (ACAL1956)', () => {
     const bloc = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))
     const ligne = exempleContrat('ventes', 'conception_lead', 'exemple').ecart_devis[0]
     bloc.devis_envoye.ecart_devis = [ligne, { ...ligne, valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...servi, conception: bloc } })
+    servi.conception = bloc
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
     render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
     const lien = await screen.findByRole('link', { name: bloc.devis_envoye.reference })
     expect(lien).toHaveAttribute('href', `/ventes/devis/${bloc.devis_envoye.devis}`)
