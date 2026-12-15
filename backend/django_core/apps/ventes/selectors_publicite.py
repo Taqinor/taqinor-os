@@ -271,6 +271,7 @@ def faits_temoignage_devis(company, devis_id):
     economie_annuelle, ville}`` — chiffres tirés de l'ÉTUDE du devis (faits du
     projet réel, jamais inventés ; ``None`` par champ absent). ``signed`` reflète
     le statut « Accepté » (un deal signé)."""
+    from .domain.etude_schema import PRODUCTION_CALEPINAGE
     from .models import Devis
 
     devis = (Devis.objects.filter(pk=devis_id, company=company)
@@ -296,7 +297,11 @@ def faits_temoignage_devis(company, devis_id):
         'client_nom': str(client) if client is not None else '',
         'puissance_kwc': _num('puissance_kwc', 'kwc', 'champ_kwc'),
         'production_kwh': _num('annualKwh', 'production_annuelle_kwh'),
-        'economie_annuelle': _num('economies_annuelles', 'savings'),
+        # Lot 25 (D-ACAL-256) : l'économie portée par un plan de toit
+        # (marque ``calepinage``) n'est plus lue ; ni la clé ``savings``.
+        'economie_annuelle': (
+            None if etude.get('production_source') == PRODUCTION_CALEPINAGE
+            else _num('economies_annuelles')),
         'ville': (etude.get('ville') or '').strip() or None,
         'reference': devis.reference,
     }
