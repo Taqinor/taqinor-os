@@ -910,6 +910,30 @@ describe('PanneauBatterie — réglages propres à la stratégie (ACAL792)', () 
     expect(poste()).toEqual({ batterie: { strategie: 'peak_shaving', part_effacable_pct: 60, plafond_effacable_kw: 5 } })
   })
 
+  it('ACAL792 — « Effacement de pointe » : les deux libellés exacts se lisent sur les champs', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'peak_shaving' } })
+    expect(screen.getByLabelText('Part de la consommation qu’on accepte d’effacer (%)')).toBe(document.getElementById('acal792-part'))
+    expect(screen.getByLabelText('Puissance effaçable maximale (kW)')).toBe(document.getElementById('acal792-plafond'))
+  })
+
+  it('ACAL792 — l’exemple du contrat « exemple_commande_avancee » se relit en fenêtres et se reposte à l’identique', async () => {
+    const { batterie } = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_commande_avancee')
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValue({ data: { entree: { ...VIDE.entree, batterie } } })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    expect(document.getElementById('acal792-charge-0-debut')).toHaveValue(batterie.fenetres.charge[0].heures[0])
+    expect(document.getElementById('acal792-charge-0-soc')).toHaveValue(batterie.fenetres.charge[0].soc_cible_pct)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+    await screen.findByTestId('acal167-message')
+    expect(poste().batterie.strategie).toBe(batterie.strategie)
+    expect(poste().batterie.fenetres).toEqual(batterie.fenetres)
+  })
+
   it('hors mode expert, aucun de ces réglages n’existe', async () => {
     rendreExpert(false)
     await screen.findByTestId('acal167-declaration')
