@@ -1572,7 +1572,9 @@ def _relever_regles_du_brouillon(devis):
     Reprise (critique simulation-resynchro) — seul un brouillon JAMAIS envoyé
     (``date_envoi`` vide, la règle de ``electrical_service.
     _brouillon_jamais_envoye``) : un devis envoyé puis repassé en brouillon a
-    été reçu par le client à son niveau, il le garde."""
+    été reçu par le client à son niveau, il le garde.
+
+    Rend ``True`` quand le niveau a été relevé (sinon ``False``)."""
     from apps.ventes.domain.regles_calcul import (
         REGLES_COURANTES, REGLES_POSE_REELLE_2111, regles_au_moins)
     from apps.ventes.models import Devis, DevisActivity
@@ -1580,7 +1582,7 @@ def _relever_regles_du_brouillon(devis):
             or devis.statut != Devis.Statut.BROUILLON
             or getattr(devis, 'date_envoi', None) is not None
             or regles_au_moins(devis, REGLES_POSE_REELLE_2111)):
-        return
+        return False
     ancien = devis.regles_calcul
     devis.regles_calcul = REGLES_COURANTES
     devis.save(update_fields=['regles_calcul'])
@@ -1589,6 +1591,7 @@ def _relever_regles_du_brouillon(devis):
         field='regles_calcul', field_label='Règles de calcul',
         old_value=str(ancien), new_value=str(REGLES_COURANTES),
         body='Règles courantes appliquées à la resynchronisation du brouillon.')
+    return True
 
 
 def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
@@ -1619,6 +1622,13 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     """
     resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
     if isinstance(resultat, dict) and resultat.get('inchange'):
+        # ACAL1709 (décision du 15/12/2026, « Passer au vert ») — un BROUILLON jamais envoyé
+        # dont aucune ligne ne change passe lui aussi au niveau courant, et ses études
+        # repartent de ce niveau : « Un seul chiffre de production » passe au vert, ou reste
+        # orange avec sa phrase si un écart réel demeure. Un envoyé ou un accepté : rien.
+        if _relever_regles_du_brouillon(devis):
+            from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+            rafraichir_etudes_du_devis(devis)
         return resultat
     # AGNR64 — TTC neuf : échéancier re-basé, ou gardé et signalé au chatter.
     from apps.ventes.domain.catalogue_events import (

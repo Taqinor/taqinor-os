@@ -253,6 +253,52 @@ class ResyncParite(TestCase):
         self.assertFalse(DevisActivity.objects.filter(
             devis=repasse, field='regles_calcul').exists())
 
+    def test_acal1709_brouillon_inchange_passe_au_niveau_courant(self):
+        """ACAL1709 (décision du 15/12/2026, « Passer au vert ») — « Resynchroniser le
+        devis » sur un BROUILLON resté sous le niveau 15 dont aucune ligne ne change
+        (``inchange``) le porte au niveau courant et refait ses études à ce niveau :
+        « Un seul chiffre » lit ``regles_a_jour`` vrai. Un ENVOYÉ inchangé garde son
+        niveau et ses études. Rouge sur la tête : ``inchange`` rendait avant le relèvement."""
+        from unittest import mock
+
+        from apps.ventes.domain import etudes
+        from apps.ventes.domain.regles_calcul import (
+            REGLES_COURANTES, REGLES_POSE_REELLE_2111)
+        from apps.ventes.domain.resynchronisation import resynchroniser_conception
+        from apps.ventes.selectors_calepinage import production_annoncee_du_devis
+
+        ancien = REGLES_POSE_REELLE_2111 - 1
+        brouillon = self._devis()
+        self.assertEqual(self._sync_module(brouillon, 16).status_code, 200)
+        Devis.objects.filter(pk=brouillon.pk).update(regles_calcul=ancien)
+        vu = []
+        origine = etudes.rafraichir_etudes_du_devis
+
+        def _espion(devis, *a, **k):
+            vu.append(Devis.objects.get(pk=devis.pk).regles_calcul)
+            return origine(devis, *a, **k)
+
+        with mock.patch.object(etudes, 'rafraichir_etudes_du_devis', _espion):
+            r = self._sync_module(brouillon, 16)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data['inchange'])
+        self.assertEqual(vu, [REGLES_COURANTES])
+        brouillon.refresh_from_db()
+        self.assertEqual(brouillon.regles_calcul, REGLES_COURANTES)
+        self.assertTrue(production_annoncee_du_devis(
+            brouillon.pk, self.company)['regles_a_jour'])
+
+        envoye = self._devis()
+        resynchroniser_conception(envoye, _layout(16), self.user, emettre=False)
+        Devis.objects.filter(pk=envoye.pk).update(regles_calcul=ancien, statut='envoye')
+        envoye.refresh_from_db()
+        avant = json.dumps(envoye.etude_params, sort_keys=True, default=str)
+        rendu = resynchroniser_conception(envoye, _layout(16), self.user, emettre=False)
+        self.assertTrue(rendu['inchange'])
+        envoye.refresh_from_db()
+        self.assertEqual(envoye.regles_calcul, ancien)
+        self.assertEqual(json.dumps(envoye.etude_params, sort_keys=True, default=str), avant)
+
     def test_resync_inchange_ne_rafraichit_rien(self):
         devis = self._devis()
         self.assertEqual(self._sync_module(devis, 16).status_code, 200)
