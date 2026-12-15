@@ -269,6 +269,44 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
       } finally { vi.useRealTimers() }
     })
 
+    /* Lot 24 / O-7 (reprise P1) — une relecture déjà EN VOL avant un enregistrement ne sert pas la nouvelle pose : la réponse
+       (le P50 de l'ANCIENNE pose) n'est ni affichée comme à jour au Total (`ToitureDesign.jsx`, `useSimulationEtDuree`) ni
+       publiée aux autres écrans, et une relecture repart pour la nouvelle pose. */
+    it('une relecture en vol pendant un enregistrement ne publie pas l’ancienne pose, et une relecture repart', async () => {
+      const { useSimulationEtDuree, INTERVALLE_SIMULATION_MS, ecouterResultat } = await import('./simulationFraiche')
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        let repondre
+        const lente = new Promise((resolve) => { repondre = resolve })
+        const ancienne = { data: { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 11111 } } } }
+        const nouvelle = { data: { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 22222 } } } }
+        calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours).mockReturnValueOnce(lente).mockResolvedValue(enCours)
+        const publies = []
+        const arreter = ecouterResultat(3010, (r) => publies.push(r))
+        const { result, rerender } = renderHook(({ src }) => useSimulationEtDuree(3010, src), { initialProps: { src: 'enregistre-1' } })
+        await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+        await tours(1, INTERVALLE_SIMULATION_MS) // la relecture 2 part et reste en vol
+        expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
+        rerender({ src: 'enregistre-2' }) // l'enregistrement 2 arrive pendant ce temps
+        await act(async () => { repondre(ancienne) }) // la relecture lente répond avec la simulation de l'ancienne pose
+        await tours(1, 0)
+        expect(result.current.p50).toBeNull() // jamais le chiffre de l'ancienne pose comme « à jour »
+        expect(publies.some((r) => r?.production?.total?.p50_kwh === 11111)).toBe(false)
+        expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(3) // une relecture est repartie
+        calepinageApi.calepinages.resultat.mockResolvedValue(nouvelle)
+        await tours(2, INTERVALLE_SIMULATION_MS)
+        await waitFor(() => expect(result.current.p50).toBe(22222)) // la boucle de la nouvelle pose a repris
+        arreter()
+      } finally { vi.useRealTimers() }
+    })
+
+    it('relireResultatPartage : deux poses différentes ne partagent pas une lecture en vol', async () => {
+      const { relireResultatPartage } = await import('./simulationFraiche')
+      calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(fait)
+      await Promise.all([relireResultatPartage(3011, 'a'), relireResultatPartage(3011, 'b')])
+      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
+    })
+
     /* UNE relecture partagée : le Total du constructeur (`useSimulationEtDuree`, ToitureDesign.jsx) et le résumé « Avancé »
        (`useSimulationFraiche`, ResumeAtelier.jsx) reprennent le résultat relu par n'importe quel écran (étape Panneaux,
        onglet Production) — plus de bande à 27 197 kWh pendant que le Total garde l'estimation. */

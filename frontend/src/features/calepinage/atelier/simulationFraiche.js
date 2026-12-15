@@ -75,17 +75,28 @@ export function publierResultat(calepinageId, resultat) {
 }
 
 const lecturesEnVol = new Map()
+const sourcesCourantes = new Map()
+
+/** La version de la pose (calepinage + enregistrement, `source` de `useSimulationEtDuree` / étape Panneaux) que la dernière
+    relecture d'un écran a demandée pour `calepinageId` ; '' tant qu'aucun écran n'en a donné. */
+export const sourceCourante = (calepinageId) => sourcesCourantes.get(String(calepinageId)) ?? ''
 
 /** Lot 24 / O-7 — LA relecture de `resultat/` d'un calepinage, commune à tous les écrans (étape Panneaux, onglet Production,
     Total du constructeur, résumé « Avancé ») : une lecture déjà en vol est reprise (jamais deux requêtes en même temps pour
-    le même calepinage) et le résultat relu est PUBLIÉ (`publierResultat`) : chaque écran affiche le même chiffre. Un échec
-    réseau est rendu à l'appelant (la boucle `useRelectureTantQueSimulation` réessaie au tour suivant). */
-export function relireResultatPartage(calepinageId) {
-  const cle = String(calepinageId)
+    le même calepinage ET la même version de la pose) et le résultat relu est PUBLIÉ (`publierResultat`) : chaque écran
+    affiche le même chiffre. Un échec réseau est rendu à l'appelant (la boucle `useRelectureTantQueSimulation` réessaie).
+    `source` = la version de la pose que l'écran affiche (le calepinage et son dernier enregistrement) : une lecture partie
+    AVANT un enregistrement ne sert jamais la demande d'après (elle porte la simulation de l'ancienne pose), et sa réponse,
+    devenue celle d'une version dépassée, n'est PAS publiée : l'appelant la compare à `sourceCourante` et l'ignore. Sans
+    `source`, l'écran suit la version que les autres écrans ont donnée en dernier. */
+export function relireResultatPartage(calepinageId, source) {
+  if (source != null) sourcesCourantes.set(String(calepinageId), String(source))
+  const version = sourceCourante(calepinageId)
+  const cle = `${calepinageId}|${version}`
   if (lecturesEnVol.has(cle)) return lecturesEnVol.get(cle)
   const lecture = Promise.resolve()
     .then(() => calepinageApi.calepinages.resultat(calepinageId))
-    .then((rep) => { if (rep?.data) publierResultat(calepinageId, rep.data); return rep })
+    .then((rep) => { if (rep?.data && sourceCourante(calepinageId) === version) publierResultat(calepinageId, rep.data); return rep })
     .finally(() => { lecturesEnVol.delete(cle) })
   lecturesEnVol.set(cle, lecture)
   return lecture
@@ -133,29 +144,36 @@ export function useSimulationFraiche(calepinageId, rechargerLe) {
     Même règle que l'étape Panneaux : relue tant que le serveur dit « en cours » (sans plafond), un échec réseau de
     relecture garde ce qui est affiché et réessaie, arrêt au démontage (`useRelectureTantQueSimulation`). */
 export function useSimulationEtDuree(calepinageId, rechargerLe) {
-  const [etat, setEtat] = useState({ p50: null, duree: null, cle: null })
-  useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({ p50: p50Frais(resultat), duree: dureeFraiche(resultat), cle: calepinageId })),
-    [calepinageId])
   // La lecture appartient à UNE source (calepinage + enregistrement) : une autre source repart d'une lecture neuve.
   const source = `${calepinageId ?? ''}|${rechargerLe ?? ''}`
+  const sourceRef = useRef(source)
+  useEffect(() => { sourceRef.current = source })
+  const [etat, setEtat] = useState({ p50: null, duree: null, cle: null, source: null })
+  // Un résultat publié par un autre écran vaut pour la version de la pose que cet écran affiche.
+  useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({
+    p50: p50Frais(resultat), duree: dureeFraiche(resultat), cle: calepinageId, source: sourceRef.current,
+  })), [calepinageId])
   const [enCours, setEnCours] = useState({ source, vrai: false })
   const lire = useCallback(async () => {
-    const rep = await relireResultatPartage(calepinageId) // publie : les autres écrans reprennent le même chiffre
+    const rep = await relireResultatPartage(calepinageId, source) // publie : les autres écrans reprennent le même chiffre
+    // Une réponse reçue pour une version dépassée de la pose (enregistrement survenu entre-temps) n'est jamais rangée comme fraîche.
+    if (sourceRef.current !== source || sourceCourante(calepinageId) !== source) return
     const d = rep?.data
-    setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId })
+    setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId, source })
     setEnCours({ source, vrai: p50Frais(d) == null && d?.simulation_automatique?.en_cours === true })
   }, [calepinageId, source])
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
     Promise.resolve().then(() => lire()).catch(() => {
-      if (!annule) setEtat({ p50: null, duree: null, cle: calepinageId })
+      if (!annule && sourceRef.current === source) setEtat({ p50: null, duree: null, cle: calepinageId, source })
     })
     return () => { annule = true }
-  }, [calepinageId, lire])
+  }, [calepinageId, lire, source])
   // La relecture ne rend jamais d'erreur au hook (elle réessaie) ; son résultat est ignoré après un changement de source.
   useRelectureTantQueSimulation(enCours.source === source && enCours.vrai, lire, source)
   const modifiee = usePoseModifiee(calepinageId)
-  return etat.cle === calepinageId && !modifiee ? etat : SANS_SIMULATION
+  // Le chiffre affiché est celui de la version de la pose affichée : après un enregistrement, l'ancien ne reste pas « à jour ».
+  return etat.cle === calepinageId && etat.source === source && !modifiee ? etat : SANS_SIMULATION
 }
 const SANS_SIMULATION = { p50: null, duree: null, cle: null }
