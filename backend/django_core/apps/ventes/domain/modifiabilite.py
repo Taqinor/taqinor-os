@@ -885,14 +885,23 @@ def _etude_saisie(etude):
 def empreinte_visible(devis):
     """Ce que le CLIENT voit de ce devis, relu en BASE (jamais l'instance en
     mémoire, qui peut être périmée ou déjà mutée) : ``{lignes, entete, note,
-    option, conception, etude}``."""
+    option, conception, etude, tranches, regles}``.
+
+    ACAL2065 R2 (choix le plus sûr, à confirmer par le fondateur) — ``regles``
+    = le niveau de règles de calcul : il change les chiffres que la page montre
+    sans toucher au contenu saisi (montée au niveau 15, retour arrière). Une
+    page lue avant la montée ne fait donc jamais accepter d'anciens chiffres :
+    409 ``empreinte_perimee``, puis acceptée après rechargement. Conséquence :
+    l'empreinte de tous les devis change une fois au déploiement. Hors de
+    l'en-tête (``CHAMPS_ENTETE_VISIBLES`` reste la liste restaurable) ; les
+    gestes tracés (:func:`fin_de_geste_devis`) ne comparent que leurs clés."""
     from apps.ventes.models import Devis, LigneDevis
     from apps.ventes.utils.echeancier import tranches_normalisees
 
     relu = Devis.objects.select_related('company').filter(pk=devis.pk).first()
     ligne_devis = (Devis.objects.filter(pk=devis.pk)
                    .values(*_CHAMPS_ENTETE_VISIBLES, 'note', 'etude_params',
-                           'layout_hash')
+                           'layout_hash', 'regles_calcul')
                    .first()) or {}
     # ATOT20 — une ligne sans taux (« Vide = taux global du devis ») et la
     # même ligne réécrite avec le taux du DEVIS sont le MÊME contenu visible :
@@ -931,6 +940,8 @@ def empreinte_visible(devis):
         # ASOC40 (D-ASOC-1) — tranches EFFECTIVES : échéancier propre, sinon jalons société.
         'tranches': [(t.get('key'), str(t.get('valeur')), t.get('unite'))
                      for t in (tranches_normalisees(relu) if relu else [])],
+        # ACAL2065 R2 — le niveau de règles (voir la docstring).
+        'regles': ligne_devis.get('regles_calcul'),
     }
 
 
@@ -1049,7 +1060,8 @@ def empreinte_contenu_signable(devis, synthese=None, link=None):
     """ADEV51 (C-ADEV-018) — empreinte du CONTENU signable de ce devis :
     SHA-256 de :func:`empreinte_visible` (lignes, en-tête, note, option,
     conception, étude saisie — relus en base). Une correction SUR PLACE d'un
-    envoyé (D-QJR5-1) la change ; rien d'autre ne la change.
+    envoyé (D-QJR5-1) la change, comme un changement du niveau de règles
+    (ACAL2065 R2) ; rien d'autre ne la change.
 
     ADEV96 — en commercial / industriel, elle couvre AUSSI les chiffres de
     l'étude que la page montre (:func:`figures_etude_scellees` de la

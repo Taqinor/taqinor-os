@@ -574,3 +574,86 @@ class AcalNiveau15RenduReelTests(TestCase):
         for cle in origine:
             with self.subTest(champ=cle):
                 self.assertEqual(ramene[cle], origine[cle])
+
+
+class AcalNiveau15EmpreinteTests(TestCase):
+    """R2 (choix le plus sûr, À CONFIRMER PAR LE FONDATEUR) — le niveau de
+    règles entre dans l'empreinte visible (``modifiabilite.empreinte_visible``,
+    clé ``regles``) : une page client lue au niveau 12, puis le devis monté à 15
+    par la commande, l'acceptation avec l'ancienne empreinte reçoit le refus
+    EXISTANT 409 ``empreinte_perimee`` (« rechargez la page ») et rien n'est
+    écrit ; relue, elle réussit. Conséquence assumée : l'empreinte de TOUS les
+    devis change une fois au déploiement (une page ouverte à ce moment reçoit
+    ce refus une fois). La preuve de signature (``DevisSignature.content_hash``,
+    ``verifier_contenu``) ne dépend pas de cette empreinte. Mutant : retirer la
+    clé ``regles`` ⇒ rouge. Même devis que ADEV51 (lecture et acceptation
+    publiques réelles)."""
+
+    def setUp(self):
+        import tempfile
+        from apps.ventes.tests.test_adev51_empreinte_signature import EmpreinteSignatureTests
+        EmpreinteSignatureTests.setUp(self)
+        Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=12)
+        self.dossier = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, self.dossier, True)
+
+    def _lire(self):
+        from apps.ventes.tests.test_adev51_empreinte_signature import EmpreinteSignatureTests
+        return EmpreinteSignatureTests._lire(self)
+
+    def _signer(self, empreinte=None):
+        from apps.ventes.tests.test_adev51_empreinte_signature import EmpreinteSignatureTests
+        return EmpreinteSignatureTests._signer(self, empreinte)
+
+    def _refus_existant_rien_ecrit(self, resp):
+        from apps.ventes.domain.modifiabilite import EMPREINTE_PERIMEE
+        from apps.ventes.tests.test_adev51_empreinte_signature import EmpreinteSignatureTests
+        EmpreinteSignatureTests._assert_rien_ecrit(self, resp)  # 409, contrat mot pour mot, rien d'écrit
+        self.assertEqual(resp.data['detail'], EMPREINTE_PERIMEE)
+        self.assertIn('rechargez la page', resp.data['detail'])
+
+    def _commande(self, *args):
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.company.pk), *args,
+                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', stdout=StringIO())
+
+    def _niveau(self):
+        return Devis.objects.get(pk=self.devis.pk).regles_calcul
+
+    def test_page_lue_au_12_montee_a_15_refus_puis_relue_acceptee(self):
+        lue_12 = self._lire()['empreinte_contenu']
+        self._commande('--appliquer')
+        self.assertEqual(self._niveau(), 15)
+        self._refus_existant_rien_ecrit(self._signer(lue_12))  # (i) anciens chiffres jamais acceptés
+        lue_15 = self._lire()['empreinte_contenu']
+        self.assertNotEqual(lue_15, lue_12)
+        resp = self._signer(lue_15)  # (ii) après rechargement : acceptée
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(Devis.objects.get(pk=self.devis.pk).statut, Devis.Statut.ACCEPTE)
+        signature = DevisSignature.objects.get(devis=self.devis)
+        intacte, _version = signature.verifier_contenu()
+        self.assertIs(intacte, True)  # la preuve de signature reste vérifiable
+
+    def test_page_lue_au_15_retour_arriere_refus_puis_relue_acceptee(self):
+        self._commande('--appliquer')
+        lue_15 = self._lire()['empreinte_contenu']
+        self._commande('--retour-arriere')
+        self.assertEqual(self._niveau(), 12)
+        self._refus_existant_rien_ecrit(self._signer(lue_15))
+        resp = self._signer(self._lire()['empreinte_contenu'])
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+    def test_devis_jamais_monte_empreinte_stable_changee_une_fois_au_deploiement(self):
+        """(iii) Même contenu, jamais monté : l'empreinte est stable d'une lecture
+        à l'autre et la page sert celle de l'acceptation ; elle n'est PAS celle
+        d'avant R2 (clé ``regles`` ajoutée) : changement unique au déploiement."""
+        import hashlib
+        import json
+        from apps.ventes.domain.modifiabilite import empreinte_contenu_signable, empreinte_visible
+        contenu = empreinte_visible(self.devis)
+        self.assertEqual(contenu['regles'], 12)
+        lue = self._lire()['empreinte_contenu']
+        self.assertEqual(lue, empreinte_contenu_signable(self.devis))
+        self.assertEqual(self._lire()['empreinte_contenu'], lue)
+        sans_niveau = json.dumps({c: v for c, v in contenu.items() if c != 'regles'},
+                                 sort_keys=True, ensure_ascii=False, default=str)
+        self.assertNotEqual(lue, hashlib.sha256(sans_niveau.encode('utf-8')).hexdigest())
