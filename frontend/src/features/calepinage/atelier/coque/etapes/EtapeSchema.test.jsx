@@ -341,18 +341,40 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
   // cheminement n'est tracé, `core/electrique/schema_electrique.py::_liaison`). Servies : écrites ; absentes : dit en clair.
   it('ACAL1831 — liaisons non servies : le panneau dit que sections et longueurs ne sont pas calculées et ouvre « Cheminement & câbles »', async () => {
     servir()
+    const s = sld()
+    s.schema_electrique.calibres_masques = false // norme choisie : seul le cheminement manque
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: s })
     const { panneau } = rendre()
     const cables = await within(panneau).findByTestId('csch-cables')
     expect(cables).toHaveTextContent('Sections et longueurs de câble : non calculées')
+    expect(cables).not.toHaveTextContent('norme')
     expect(cables).toHaveTextContent('Cheminement & câbles')
     expect(cables.textContent).not.toMatch(/\d\s*mm²|\d\s*m\b/)
     fireEvent.click(within(cables).getByRole('button', { name: /Tracer les liaisons/ }))
     expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet')).toBe('cheminement-cables')
   })
 
+  // Reprise B1 — sans norme électrique choisie, le serveur masque les calibres (`calibres_masques`) même si des liaisons sont
+  // tracées : la cause est la norme, pas le cheminement ; le lien mène au champ « Norme électrique » des réglages.
+  it('ACAL1831 — norme électrique non choisie (calibres masqués) : la phrase le dit et le lien mène au champ Norme des réglages', async () => {
+    servir()
+    const s = sld()
+    s.schema_electrique.calibres_masques = true
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: s })
+    const { panneau } = rendre()
+    const cables = await within(panneau).findByTestId('csch-cables')
+    expect(cables).toHaveTextContent('norme électrique')
+    expect(cables).toHaveTextContent('non choisie')
+    expect(cables).not.toHaveTextContent('Tracer les liaisons')
+    expect(within(cables).queryByRole('button', { name: /Tracer les liaisons/ })).toBeNull()
+    const lien = within(cables).getByRole('link', { name: /Choisir la norme électrique/ })
+    expect(lien.getAttribute('href')).toBe('/calepinage/reglages#norme')
+  })
+
   it('ACAL1831 — liaisons servies : section et longueur écrites par côté, la part absente dite « non calculée »', async () => {
     servir()
     const s = sld()
+    s.schema_electrique.calibres_masques = false
     s.schema_electrique.liaisons = { dc: { section_mm2: 6, longueur_m: 18.5 }, ac: { section_mm2: 10, longueur_m: null } }
     calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: s })
     const { panneau } = rendre()
