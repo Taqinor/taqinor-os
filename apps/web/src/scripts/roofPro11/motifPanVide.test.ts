@@ -154,7 +154,7 @@ describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 6 : phrase d�
       const { ctx, deps } = montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, 6);
       const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
       createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
-      const note = g.document.getElementById('rp9-need-note')!.textContent ?? '';
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
       expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.');
       const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
       expect(ecrireMotifsDansDocument(doc)).toBe(true);
