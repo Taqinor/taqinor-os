@@ -7783,6 +7783,17 @@ decisions:
     date: "2026-12-15"
     source: "fondateur, 15/12/2026, question interactive, réponse : vrai nombre, dit, sans consigne interne (règle : un chiffre client est réel ou omis)"
     taches: []
+  - id: D-ACAL-274
+    question: "ACAL2065 étape 2 : où est notée la trace qui permet de ramener un devis monté au niveau 15 à son niveau d'avant ?"
+    options:
+      - cle: historique_du_devis
+        texte: "Dans la ligne de l'historique du devis, écrite dans la même transaction que la montée et relue par le retour arrière ; le fichier de sauvegarde n'en est qu'une copie ; SANS migration ni table dédiée ; la montée reste une commande lancée après relecture de la liste à blanc. À confirmer par le fondateur"
+      - cle: migration_et_table
+        texte: "Une migration à part avec une table des identifiants montés notée avant la montée (patron de 0165)"
+    reponse: historique_du_devis
+    date: "2026-12-15"
+    source: "orchestrateur, 15/12/2026, arbitrage pris par l'orchestrateur, à confirmer par le fondateur (branche cloud/serveur-niveau15 : commande acal_dryrun_niveau_15_seul, --appliquer et --retour-arriere)"
+    taches: [ACAL2065]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
