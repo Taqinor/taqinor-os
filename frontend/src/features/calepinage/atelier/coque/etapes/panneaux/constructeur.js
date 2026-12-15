@@ -196,10 +196,13 @@ export function lireConstructeur(avant = null) {
   const besoin = lireBesoin()
   const figures = lireFigures()
   const max = poseMax(besoin, figures)
-  const memoire = { max: max ? figures : (avant?.memoire?.max ?? null) }
+  const module = lireModule()
+  // Lot 24 — la mémoire dit la taille d'UN module : un autre module (ou une autre puissance unitaire) l'invalide.
+  const memoireValable = avant?.module?.valeur === module.valeur && avant?.figures?.watt === figures.watt
+  const memoire = { max: max ? figures : (memoireValable ? (avant?.memoire?.max ?? null) : null) }
   return {
     besoin, figures, max, memoire,
-    module: lireModule(),
+    module,
     orientation: lireOrientation(),
     sensRetenu: lireSensRetenu(),
     ombre: lireOmbre(),

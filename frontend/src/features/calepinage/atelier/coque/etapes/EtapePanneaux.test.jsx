@@ -566,6 +566,24 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(facture).not.toHaveTextContent('105')
   })
 
+  /* Lot 24 / T2 — « Le plus de panneaux » posé garde ses chiffres en mémoire ; après un changement de module, ces chiffres
+     (l'ancienne puissance unitaire) ne valent plus : la carte relit ce que le constructeur dit tenir avec le NOUVEAU module. */
+  it('« Le plus de panneaux » ne garde pas l’ancienne taille après un changement de module', async () => {
+    monterConstructeur({ besoin: '20', panneaux: '20 × 710 W', kwc: '14,20 kWc', cover: '105 %', tiennent: '20',
+      note: '20 posés — seuls 20 tiennent en plein sud.' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc'))
+    // le module change (580 W) : le script repose 20 panneaux sur une pose qui n'est plus le plafond (25 tiennent)
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    document.getElementById('rp9-need-input').value = '20'
+    document.getElementById('rp9-need-note').setAttribute('data-tiennent', '25')
+    document.getElementById('rp9-reco-panels').textContent = '20 × 580 W'
+    document.getElementById('rp9-reco-kwc').textContent = '11,60 kWc'
+    await waitFor(() => expect(max).toHaveTextContent('25 panneaux · 14,50 kWc'), { timeout: 3000 })
+    expect(max).not.toHaveTextContent('14,20')
+  })
+
   it('lead C&I : la carte dit la raison servie (cible-factures/ refus), sans renvoyer renseigner une facture saisie', async () => {
     servir()
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus'))
