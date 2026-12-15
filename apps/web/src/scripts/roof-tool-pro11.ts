@@ -2657,8 +2657,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       recalc();
       // ACAL28 — un pan qui porte sa pose enregistrée est REPOSÉ à ses positions (comme le
       // boot pour la zone active), jamais re-pavé sur l'optimum.
-      const geo = a.geometrieEnregistree;
-      if (geo?.panels?.length) layoutEditor.hydrateLayout(geo.panels, geo.origin, geo.mode === 'free' ? 'free' : 'lattice');
+      // ACAL1330 — un pan enregistré SANS panneau (`panels: []`) se rouvre vide, comme au chargement du document : jamais re-pavé.
+      layoutEditor.rejouerPoseEnregistree(a.geometrieEnregistree);
     } else {
       renderAreasPanel();
       setStatus('Zone vide sélectionnée — tracez son contour.');

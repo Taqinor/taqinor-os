@@ -487,6 +487,20 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     const finFonction = SOURCE_ENTREE.indexOf('\n  function ', debutFonction + 10);
     expect(debutFonction).toBeGreaterThan(0);
     expect(appel).toBeGreaterThan(debutFonction);
+    expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
+  });
+
+  it('le changement de pan rejoue la pose enregistrée du pan rouvert, VIDE comprise : jamais un re-pavage', () => {
+    // ACAL1330 (lot 24) — second appelant de production : `loadArea` (roof-tool-pro11.ts, bascule d'un pan à l'autre).
+    // Un pan enregistré à 0 panneau (`panels: []`) doit se rouvrir vide ; l'ancien test « a des panneaux ? » le re-pavait.
+    expect(SOURCE_ENTREE).not.toContain('if (geo?.panels?.length) layoutEditor.hydrateLayout(');
+    const debutFonction = SOURCE_ENTREE.indexOf('function loadArea(');
+    expect(debutFonction).toBeGreaterThan(0);
+    const figee = SOURCE_ENTREE.indexOf('ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id)', debutFonction);
+    expect(figee).toBeGreaterThan(debutFonction);
+    const appel = SOURCE_ENTREE.indexOf('layoutEditor.rejouerPoseEnregistree(a.geometrieEnregistree)', figee);
+    expect(appel).toBeGreaterThan(figee);
+    const finFonction = SOURCE_ENTREE.indexOf('\n  function ', debutFonction + 10);
     expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
   });
 });
