@@ -106,7 +106,9 @@ class PerteDesModulesEquipes(SimpleTestCase):
         etape = next(e for e in cascade['etapes']
                      if e['etape'] == 'optimiseur')
         self.assertEqual(etape['motif_omission'], '')
-        self.assertAlmostEqual(etape['entree']['perte_pct'], 0.2, 6)
+        # 2 modules équipés sur 10 × (100 − rendement de la fiche) : la valeur se lit de sa source, jamais recopiée.
+        attendu = 2 / 10 * (100.0 - FICHE['rendement_pct'])
+        self.assertAlmostEqual(etape['entree']['perte_pct'], attendu, 6)
 
 
 class Omissions(SimpleTestCase):
