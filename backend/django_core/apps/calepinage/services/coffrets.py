@@ -391,9 +391,11 @@ def coffret_ac(conception, branches):
     if branches:
         departs = len(branches)
         calibre_tete = None
+        # CALX210 : chaque départ porte son propre organe (code gardé ici,
+        # jamais dans le texte montré).
         omissions: Tuple[str, ...] = () if not organes_ac else (
             "calibre de tête non calculé : en régime micro-onduleurs chaque "
-            "départ porte son propre organe (CALX210), il n'y a pas de protection "
+            "départ porte son propre organe, il n'y a pas de protection "
             "de tête commune à calibrer",)
         return CoffretAc(departs=departs, organes=len(organes_ac),
                          calibre_tete_a=calibre_tete,

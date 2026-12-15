@@ -1,0 +1,3029 @@
+{
+ "contrat": "K7 : 1 question par écran, ≤ 4 tailles de texte, cibles ≥ 44 px, écrans à cartes ≤ 844 px de haut (mobile)",
+ "parcours": {
+  "res-mobile-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 622,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 719,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 466,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 590,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 472,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 700,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 590,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 558,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 620,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 472,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 528,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 622,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 586,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1263,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "res-desktop-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 628,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 590,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 685,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 466,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 558,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 472,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 533,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 696,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 558,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 558,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 620,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 472,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 528,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 590,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 573,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1239,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 227,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "res-mobile-fr-webkit": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 625,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 721,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 466,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 593,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 474,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 534,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 700,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 593,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 561,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 624,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 474,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 530,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 625,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 588,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1264,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "res-mobile-ar": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 625,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 595,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 667,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 448,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 477,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 538,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 649,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 454,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 510,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 595,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 565,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1299,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "res-desktop-ar": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 602,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 572,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 667,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 424,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 454,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 506,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 649,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 540,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 626,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 454,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 510,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 572,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 510,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1272,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "res-mobile-ar-webkit": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 625,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "presence",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 598,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "equipements",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 668,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "clim",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 448,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "chauffe_eau",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 543,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "ve_statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 479,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "ve_km",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 1,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 539,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "facture",
+    "titres": 1,
+    "controles": 7,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 649,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "09",
+    "ecran": "ete",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 543,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "10",
+    "ecran": "compteur",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 543,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "11",
+    "ecran": "toit",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 4,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 630,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "12",
+    "ecran": "statut",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 456,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "13",
+    "ecran": "position",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 512,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "14",
+    "ecran": "batterie",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 3,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 598,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "15",
+    "ecran": "photos",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 2,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 567,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "16",
+    "ecran": "recap",
+    "titres": 1,
+    "controles": 17,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1300,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "17",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 230,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "pro-mobile-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "groupe-1",
+    "titres": 2,
+    "controles": 12,
+    "cartes": 0,
+    "taillesTexte": [
+     "12px",
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 38,
+    "cibleMinEl": "q-releve-add",
+    "hauteurContenu": 1443,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": false,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "groupe-2",
+    "titres": 8,
+    "controles": 42,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 20,
+    "cibleMinEl": "h-5 w-5 accent-azur-600",
+    "hauteurContenu": 2061,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "groupe-3",
+    "titres": 2,
+    "controles": 8,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 950,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "groupe-4",
+    "titres": 2,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 815,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "groupe-5",
+    "titres": 1,
+    "controles": 13,
+    "cartes": 0,
+    "taillesTexte": [
+     "12px",
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1329,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": false,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "groupe-6",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 360,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "pro-desktop-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 628,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "groupe-1",
+    "titres": 2,
+    "controles": 12,
+    "cartes": 0,
+    "taillesTexte": [
+     "12px",
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 38,
+    "cibleMinEl": "q-releve-add",
+    "hauteurContenu": 1351,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": false,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "groupe-2",
+    "titres": 8,
+    "controles": 42,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 20,
+    "cibleMinEl": "h-5 w-5 accent-azur-600",
+    "hauteurContenu": 1821,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "groupe-3",
+    "titres": 2,
+    "controles": 8,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 907,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "groupe-4",
+    "titres": 2,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 675,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "groupe-5",
+    "titres": 1,
+    "controles": 13,
+    "cartes": 0,
+    "taillesTexte": [
+     "12px",
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 1293,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": false,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "07",
+    "ecran": "groupe-6",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 360,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "08",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 227,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "agri-mobile-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 698,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "groupe-1",
+    "titres": 3,
+    "controles": 33,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 20,
+    "cibleMinEl": "q-compteur-eau-oui",
+    "hauteurContenu": 2446,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "groupe-2",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 398,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "groupe-3",
+    "titres": 3,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 964,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "groupe-4",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 584,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 250,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ],
+  "agri-desktop-fr": [
+   {
+    "n": "01",
+    "ecran": "accueil",
+    "titres": 1,
+    "controles": 4,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "34px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-lang-fr",
+    "hauteurContenu": 628,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "02",
+    "ecran": "groupe-1",
+    "titres": 3,
+    "controles": 33,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "14px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 20,
+    "cibleMinEl": "q-compteur-eau-oui",
+    "hauteurContenu": 2172,
+    "defile": true,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": false,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "03",
+    "ecran": "groupe-2",
+    "titres": 1,
+    "controles": 3,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 398,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "04",
+    "ecran": "groupe-3",
+    "titres": 3,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 805,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": false,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "05",
+    "ecran": "groupe-4",
+    "titres": 1,
+    "controles": 5,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": 44,
+    "cibleMinEl": "q-prev",
+    "hauteurContenu": 584,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   },
+   {
+    "n": "06",
+    "ecran": "merci",
+    "titres": 1,
+    "controles": 0,
+    "cartes": 0,
+    "taillesTexte": [
+     "13px",
+     "16px",
+     "28px"
+    ],
+    "cibleMin": null,
+    "cibleMinEl": "",
+    "hauteurContenu": 227,
+    "defile": false,
+    "debordeHorizontal": false,
+    "k7": {
+     "uneQuestion": true,
+     "tailles": true,
+     "cibles": true,
+     "hauteur": true
+    }
+   }
+  ]
+ }
+}

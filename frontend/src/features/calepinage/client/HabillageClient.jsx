@@ -168,7 +168,8 @@ export default function HabillageClient({
   // « Réessayer » : seulement ce qui a échoué — le démarrage de la 3D (relancé par la vue client) et la vue tenue ;
   // les tuiles déjà montrées restent.
   const reessayer = () => { setEssai((n) => n + 1); onReessayer?.() }
-  // ACAL2023 — les chiffres sont ceux de la conception courante servie (`donnees.tuiles`) : aucune estimation lue sur l'atelier.
+  // ACAL2023 / lot 23 — les chiffres sont ceux de l'étape Résultats (`donnees.tuiles`, `tuilesClient`) : le P50 de la simulation
+  // à jour, sinon la conception courante servie ; aucune estimation lue sur le constructeur de l'atelier.
   const { tuiles } = donnees
   return (
     <>

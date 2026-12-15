@@ -50,7 +50,8 @@
     "validation_requise",
     "statut",
     "vente_active_existante",
-    "ice_divergent"
+    "ice_divergent",
+    "visite_avant_signature"
   ],
   "reponses_409": {
     "forme": "Toute réponse 409 de l'acceptation porte EXACTEMENT `{detail, code}` : `detail` = phrase française affichée telle quelle par la page, `code` ∈ `codes_409` (liste FERMÉE — un code hors liste est un bug du serveur). La page ne traite JAMAIS un 409 comme un succès. Revue du 24/10/2026 (point D) : `accept` émet aussi `statut` quand le devis relu sous verrou n'est plus en cours (refusé, expiré, annulé… — `detail` nomme le statut actuel) et `inactive` quand le devis du lien est introuvable sous verrou ; `validation_requise` couvre aussi l'étude C&I illisible à la signature (`detail` : « Votre proposition doit être revalidée par votre conseiller avant signature : contactez-le. »). Les `detail` des exemples ci-dessous sont ILLUSTRATIFS.",
@@ -89,6 +90,10 @@
     "ice_divergent": {
       "detail": "L'ICE saisi (000000000000000) ne correspond pas à l'ICE enregistré pour votre société (111111111111111). Vérifiez-le ou contactez votre conseiller avant de signer.",
       "code": "ice_divergent"
+    },
+    "visite_avant_signature": {
+      "detail": "La signature se fera sur le devis final, après la visite technique. Demandez votre visite gratuite depuis cette page.",
+      "code": "visite_avant_signature"
     }
   },
   "avenant_signe": {
@@ -129,6 +134,13 @@
     "reponse_409": {
       "detail": "Aucun moyen d'envoyer le code : contactez votre conseiller.",
       "code": "aucun_canal"
+    }
+  },
+  "ajout_cadv127_refus_visite": {
+    "pourquoi": "CADV127 (fondateur 12/12/2026) — CONTRAT D'ABORD. Refus de signature avant le devis final : toutes les portes de signature de la page publique (accepter, demande d'OTP de signature, virement d'acompte) rendent ce 409 `{detail, code}` SANS aucun effet de bord, tant que `visite_client.signature_ouverte` est faux (`proposal_data.json::ajout_cadv127_visite_client`). Posé par CADV132 ; CADV132 ajoute alors `visite_avant_signature` à la liste FERMÉE `codes_409` ci-dessus (ce bloc ne la modifie pas). La phrase est affichée telle quelle par la page, sans numéro d'erreur.",
+    "reponse_409": {
+      "detail": "La signature se fera sur le devis final, après la visite technique. Demandez votre visite gratuite depuis cette page.",
+      "code": "visite_avant_signature"
     }
   }
 }

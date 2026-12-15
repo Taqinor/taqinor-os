@@ -238,10 +238,9 @@ def _bloc_materiel(pompe, variateur, langue='fr'):
                     _n(point.get('hmt_m'), langue))]
     if variateur:
         paires += [(libelle('pmp_variateur', langue),
-                    escape(str(variateur.get('nom') or '—'))),
-                   (libelle('pmp_variateur_insuffisant', langue),
-                    libelle('pmp_oui' if variateur.get('insuffisant')
-                            else 'pmp_non', langue))]
+                    escape(str(variateur.get('nom') or '—')))]
+        # La réserve « variateur insuffisant » reste sur l'écran du vendeur :
+        # le document du client n'en parle jamais (décision du fondateur).
     return _table(paires) if paires else ''
 
 

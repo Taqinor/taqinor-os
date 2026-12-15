@@ -71,6 +71,13 @@ interface Props {
    * logique de consentement est strictement inchangee. Defaut `false`.
    */
   consentInline?: boolean;
+  /**
+   * L5 questionnaire (08/12/2026) — page « application » plein écran : ni en-tête
+   * ni pied du site, ni bandeau de consentement (page privée tokenisée, `noindex`).
+   * La balise de visite reste branchée et gardée comme partout (aperçu interne +
+   * consentement `tq_consent` déjà donné ailleurs sur le site). Défaut `false`.
+   */
+  nu?: boolean;
 }
 const {
   title,
@@ -86,6 +93,7 @@ const {
   footerMinimal = false,
   skipVisitBeacon = false,
   consentInline = false,
+  nu = false,
 } = Astro.props;
 // WJ76 — repli sur `title` quand la page ne fournit pas de titre de partage
 // dédié : rendu STRICTEMENT inchangé pour toutes les pages existantes.
@@ -334,7 +342,7 @@ const jsonLd = {
     {/* W216 — Lien d'évitement accessible : premier élément focusable du corps.
          Masqué visuellement jusqu'au focus clavier, puis affiché en brass. */}
     <a href="#main" class="skip-link">Aller au contenu</a>
-    {lang === 'ar' ? <Bidi><Header /></Bidi> : <Header />}
+    {!nu && (lang === 'ar' ? <Bidi><Header /></Bidi> : <Header />)}
     <main id="main">
       {/* WAUD44 — pages arabes : « 82-21 » et les montants ne se retournent plus (lib/bidi). */}
       {lang === 'ar' ? <Bidi><slot /></Bidi> : <slot />}
@@ -342,7 +350,7 @@ const jsonLd = {
     {/* PV81 — pied de page réduit (documents privés tokenisés) : qui a
            envoyé, comment joindre, et les deux liens légaux obligatoires.
            Aucun plan de site — voir la prop `footerMinimal` ci-dessus. */}
-    {footerMinimal ? (
+    {!nu && <Fragment>{footerMinimal ? (
       <footer class="border-t border-white/10 px-4 py-8 text-center text-sm text-lune-faint">
         <p class="font-semibold text-lune">{NAP.name}</p>
         <p class="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
@@ -357,11 +365,11 @@ const jsonLd = {
       </footer>
     ) : (
       lang === 'ar' ? <Bidi><Footer /></Bidi> : <Footer />
-    )}
+    )}</Fragment>}
     {/* WB31 — Bandeau minimal de consentement analytics/tracking : fournit
          le signal `tq_consent` (localStorage) lu par la capture fbclid/UTM
          ci-dessus (WB29) et par le funnel beacon (WB30). */}
-    <ConsentBanner inline={consentInline} />
+    {!nu && <ConsentBanner inline={consentInline} />}
     {/* LANE T-WEB (25/08/2026) — Balise de visite site entier : empreinte
          d'appareil anonyme + durée cumulée par page (lib/visite.ts,
          demarrerBalise). Le pont define:vars→window est nécessaire pour faire

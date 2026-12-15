@@ -537,13 +537,12 @@ class PompageTest(unittest.TestCase):
         # Restes-b 4 — « aucun variateur du catalogue… » et « des pompes
         # compatibles existent dans l'autre tension… » sont des notes internes :
         # omises du PDF en français comme en anglais (même mécanisme que R70).
-        # Le tableau du matériel garde sa ligne « variateur insuffisant », dite
-        # sans « sous-dimensionné » ni « undersized ».
+        # Le tableau du matériel ne porte plus de ligne « variateur insuffisant »
+        # (elle disait toujours « non ») : la réserve reste à l'écran du vendeur.
         from apps.calepinage.services.rapport import pompage
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['avertissements'] = list(self.NOTES_CATALOGUE)
-        for langue, ligne in (('fr', 'Variateur insuffisant'),
-                              ('en', 'Insufficient drive')):
+        for langue, ligne in (('fr', 'Variateur'), ('en', 'Drive')):
             with self.subTest(langue=langue):
                 page = pompage.html_de_section(
                     {'resultat_stocke': stocke, 'langue': langue})
@@ -552,7 +551,8 @@ class PompageTest(unittest.TestCase):
                                  'catalogue drive', 'undersized',
                                  'sous-dimensionné', 'Un variateur adapté',
                                  'A suitable drive', 'variateurs proposés',
-                                 'drives offered'):
+                                 'drives offered', 'Variateur insuffisant',
+                                 'Insufficient drive'):
                     self.assertNotIn(interdit, page)
                 self.assertIn(ligne, page)
         for note in self.NOTES_CATALOGUE:

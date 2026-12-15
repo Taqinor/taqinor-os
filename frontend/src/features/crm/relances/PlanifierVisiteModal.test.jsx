@@ -61,6 +61,18 @@ function monter(props = {}) {
   return { ...utils, onOpenChange, onPlanifie }
 }
 
+describe('R2-06 PlanifierVisiteModal — créneaux demandés par le client', () => {
+  it('rappelés en tête du formulaire (texte servi par la note de l’étape), absents sinon', async () => {
+    monter({ creneauxClient: 'mardi 15 matin, mercredi 16 après-midi' })
+    expect(await screen.findByTestId('creneaux-client'))
+      .toHaveTextContent('Créneaux demandés par le client : mardi 15 matin, mercredi 16 après-midi')
+    cleanup()
+    monter()
+    await waitFor(() => expect(screen.getByLabelText(/Date prévue/)).toBeInTheDocument())
+    expect(screen.queryByTestId('creneaux-client')).not.toBeInTheDocument()
+  })
+})
+
 describe('AVIS10 PlanifierVisiteModal — créneau', () => {
   const choisirDate = async () => {
     await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())

@@ -40,7 +40,10 @@ logger = logging.getLogger(__name__)
 #: calcul ne lit (la grille tarifaire canonique vit dans `apps/ventes/pricing/`)
 #: et qui se DÉRIVE de la facture et de la consommation. La poser à l'oral
 #: ferait perdre une des cinq questions que l'appel 1 peut tenir.
-CHAMPS_JAMAIS_DEMANDES = ('tranche_onee',)
+# L5 questionnaire (08/12/2026) — ``batterie_souhaitee`` est posée au client par
+# écrit ; le panneau d'appel reste tel qu'il était (le champ n'a pas de texte
+# de question orale).
+CHAMPS_JAMAIS_DEMANDES = ('tranche_onee', 'batterie_souhaitee')
 
 #: CAD149 + décision fondateur du 21/09/2026 (Q21) — les questions qui ne se
 #: posent QU'À L'ORAL : elles restent hors du questionnaire envoyé au client
@@ -928,6 +931,45 @@ def profil_suppose_servi(lead):
         return False
 
 
+LIGNE_PROPOSER_VISITE = 'Proposer la visite technique gratuite'
+_DEBUT_DEMANDE_VISITE = 'Le client a demandé une visite'
+
+
+def visite_client_servie(lead):
+    """CADV141 — ``{etat, ligne}`` : l'état de visite du lead (lu par
+    ``etat_visite_client``) et la ligne à afficher EN TÊTE du panneau.
+
+    ``demandee`` : « Le client a demandé une visite : créneaux… » (la note de
+    l'étape « Planifier la visite »). ``a_demander`` avec un devis ENVOYÉ pas
+    encore final : « Proposer la visite technique gratuite ». Sinon ``ligne``
+    vaut ``None`` (rien n'est affiché). Illisible ⇒ ``None``, jamais bloquant."""
+    try:
+        from apps.ventes.selectors import dernier_devis_relancable_du_lead
+
+        from . import cadence_filet
+        from .cadence_config import CLE_PLANIFIER
+        from .cadence_selectors import etat_visite_client
+
+        etat = etat_visite_client(lead)['etat']
+        ligne = None
+        if etat == 'demandee':
+            etape = cadence_filet._etape_visite_ouverte(lead, CLE_PLANIFIER)
+            note = ((etape.note if etape else '') or '').strip().rstrip('.')
+            ligne = (note if note.startswith(_DEBUT_DEMANDE_VISITE)
+                     else 'Une visite est à planifier avec le client')
+        elif etat == 'a_demander':
+            devis = dernier_devis_relancable_du_lead(lead)
+            final = getattr(devis, 'etude_params', None)
+            if devis is not None and not (
+                    isinstance(final, dict) and final.get('devis_final') is True):
+                ligne = LIGNE_PROPOSER_VISITE
+        return {'etat': etat, 'ligne': ligne}
+    except Exception:  # noqa: BLE001 — le panneau reste servi (D-ENF22-BLE001)
+        logger.warning('CADV141: état de visite illisible (lead #%s)',
+                       getattr(lead, 'pk', '?'), exc_info=True)
+        return None
+
+
 def panneau_appel(lead, *, request=None, user=None) -> dict:
     """Le panneau d'appel guidé d'UN lead — lecture seule, aucun effet de bord."""
     etape = _touche_en_cours(lead)
@@ -947,4 +989,5 @@ def panneau_appel(lead, *, request=None, user=None) -> dict:
         'equipements': ([] if _segment_pro(lead) else drapeaux_equipements(lead)),
         'fenetre_du_jour': fenetre_du_jour_servie(lead),
         'profil_suppose': profil_suppose_servi(lead),
+        'visite_client': visite_client_servie(lead),
     }

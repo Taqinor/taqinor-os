@@ -249,12 +249,52 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
   // Lot 22 (reprise finale, consigne coordinateur) — le formulaire public est l'arrivée des demandes : une surface
   // au-dessus de la borne N'EMPÊCHE JAMAIS l'envoi. Le message est affiché à l'envoi, puis la demande part (le serveur
   // écarte la surface comme avant).
+  // Le corps du gestionnaire d'envoi : de `addEventListener('submit'` jusqu'à l'appel `fetch(` (l'envoi réel).
+  // Retourne les violations (liste vide = aucune sortie anticipée ne dépend de la surface : la demande part).
+  const violationsEnvoi = (source: string): string[] => {
+    const debut = source.indexOf("addEventListener('submit'");
+    const fin = source.indexOf('fetch(', debut);
+    if (debut < 0 || fin < 0) return ['gestionnaire d’envoi introuvable'];
+    const corps = source.slice(debut, fin);
+    const violations: string[] = [];
+    const appel = corps.indexOf('verifierSurface();');
+    if (appel < 0) violations.push('verifierSurface(); absent du gestionnaire');
+    if (/!\s*verifierSurface\(\)/.test(corps)) violations.push('verifierSurface() sert de condition d’arrêt');
+    // Entre l'affichage du message et l'envoi : aucune sortie anticipée, quelle qu'elle soit.
+    if (appel >= 0 && /\b(return|throw)\b|preventDefault/.test(corps.slice(appel))) {
+      violations.push('sortie anticipée entre verifierSurface() et fetch(');
+    }
+    // Avant : seule la sortie du téléphone est permise ; toute sortie qui touche à la surface est interdite.
+    for (const m of corps.matchAll(/\b(return|throw)\b/g)) {
+      const contexte = corps.slice(Math.max(0, (m.index ?? 0) - 160), (m.index ?? 0) + 40);
+      if (/surface|area|roofArea/i.test(contexte)) violations.push(`sortie liée à la surface : ${contexte.trim()}`);
+    }
+    // Un seul preventDefault (celui du début) : un second pourrait bloquer l'envoi selon la surface.
+    if ((corps.match(/preventDefault/g) ?? []).length !== 1) violations.push('preventDefault supplémentaire');
+    return violations;
+  };
+
   it('à l’envoi, une surface trop grande affiche le message mais n’empêche pas la demande de partir', () => {
     const composant = read('src/components/DiagnosticFormEnriched.astro');
-    const envoi = composant.slice(composant.indexOf("addEventListener('submit'"), composant.indexOf('chargeUtileCommune(fd)'));
-    expect(envoi).toContain('verifierSurface();'); // message affiché à l'envoi
-    expect(envoi).not.toMatch(/!\s*verifierSurface\(\)/); // jamais une condition d'arrêt
-    expect(envoi.slice(envoi.indexOf('verifierSurface();'))).not.toMatch(/\breturn\b/); // rien n'arrête l'envoi après
+    expect(violationsEnvoi(composant)).toEqual([]);
+    // La garde est vivante : elle tombe sur des sorties anticipées liées à la surface (avant ou après l'appel).
+    const debut = composant.indexOf("addEventListener('submit'");
+    const muter = (remplace: string) =>
+      composant.slice(0, debut) + composant.slice(debut).replace('    verifierSurface();', remplace);
+    const avant = muter("    if (areaEl?.value) return;\n    verifierSurface();");
+    const apres = muter("    verifierSurface();\n    if (areaErr?.textContent) {\n      return;\n    }");
+    expect(avant).not.toBe(composant);
+    expect(apres).not.toBe(composant);
+    expect(violationsEnvoi(avant)).not.toEqual([]);
+    expect(violationsEnvoi(apres)).not.toEqual([]);
+  });
+
+  it('le formulaire public garde `novalidate` sur la balise <form> (sans lui, `max=` bloquerait l’envoi)', () => {
+    const composant = read('src/components/DiagnosticFormEnriched.astro');
+    const balise = (composant.match(/<form\b[^>]*>/) ?? [''])[0];
+    expect(balise).toMatch(/\snovalidate(?=[\s=>])/);
+    const sans = composant.replace(/(<form\b[^>]*?)\snovalidate(?=[\s=>])/, '$1');
+    expect((sans.match(/<form\b[^>]*>/) ?? [''])[0]).not.toMatch(/\snovalidate(?=[\s=>])/);
   });
 
   it('une surface écrite par l’outil de tracé efface un message d’erreur périmé (événement « input »)', () => {
