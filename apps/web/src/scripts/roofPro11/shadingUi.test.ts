@@ -1794,7 +1794,7 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
           expect(1 - ctx.shadeAnnualFactor).toBeGreaterThan(0.02); // l'ombre de 30 m pèse (≈ 2,8 %) avant d'être effacée
           ui.reset();
         }
-        ctx.environment.push(poteau);
+        ctx.environment!.push(poteau);
         ui.recomputeShading();
         const verdict = document.querySelector('#rp9-solar-access div.mt-1.text-white')?.textContent ?? '';
         const note = document.getElementById('rp9-shade-note')?.textContent ?? '';
