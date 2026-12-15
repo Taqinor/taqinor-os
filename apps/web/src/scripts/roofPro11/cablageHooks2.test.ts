@@ -21,6 +21,7 @@ import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './fond
 import { type Ctx } from './context';
 import { createShadingUi } from './shadingUi'; // ACAL1641
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
+import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
 
 /** Les SOURCES câblés ici (pages à effets de bord, non importables en test). Chemins
  *  depuis le dossier de travail (`apps/web`), comme `cablageLot2.test.ts`. */
@@ -293,9 +294,11 @@ describe('CALX122 câblage — l’ombrage d’un module s’affiche au survol',
   });
 
   it('l’entrée l’alimente avec la cellule SURVOLÉE et le texte de `shadingUi`', () => {
-    expect(SOURCE_ENTREE).toContain('const cellule = layoutEditor.layoutPanelAt(e.point);');
-    expect(SOURCE_ENTREE).toContain('shadingUi.moduleShadeTooltip(cellule), // CALX122 câblage');
-    expect(SOURCE_ENTREE).toContain("map.on('mouseout', () => infoBulleOmbrage.cacher());");
+    // ACAL1641 — la fermeture vit dans `survolModules.ts` (jouée par le test ACAL1641 plus bas) ; l'entrée la branche.
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage);');
+    const survol = source('src/scripts/roofPro11/survolModules.ts');
+    expect(survol).toContain('const c = cellule(e.point);');
+    expect(survol).toContain("map.on('mouseout', () => bulle.cacher());");
     // Le hit-test est exposé par l'éditeur (interface, append-only).
     const editeur = source('src/scripts/roofPro11/layoutEditor.ts');
     expect(editeur).toContain('layoutPanelAt, // CALX122 câblage');
@@ -366,7 +369,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       ...(rows ? { affectationColoration: buildAffectationColoring(rows, 'chaine') } : {}),
     } as unknown as Ctx;
     const map = new Proxy({}, { get: () => () => undefined }) as never;
-    return createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    return Object.assign(createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} }), { ctx });
   }
 
   it('affectation servie : le module raccordé dit « · chaîne 1 », le module hors chaîne « · non raccordé »', () => {
@@ -382,6 +385,41 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
   it('aucune affectation servie : l’info-bulle ne dit NI chaîne NI « non raccordé » (rien d’inventé)', () => {
     const ui = atelier(null);
     expect(ui.moduleShadeTooltip(0)).not.toMatch(/chaîne|raccordé/);
+  });
+
+  // Clause « When on survole un module en Déplacer les panneaux » JOUÉE : l'affectation passe par `poserAffectationChaines`
+  // (le corps de `setAffectationChaines`), le survol par `brancherSurvolModules` (la fermeture `mousemove` de l'entrée),
+  // avec le texte de `moduleShadeTooltip` et la vraie bulle ; l'entrée est vérifiée sur sa source.
+  it('ACAL1641 — survol joué en « Déplacer les panneaux » : « · chaîne 1 », « · non raccordé », bulle cachée ailleurs', () => {
+    const ui = atelier(null);
+    const ctx = ui.ctx as Ctx;
+    Object.assign(ctx, { layoutMode: true, obstacleMode: false, layoutState: {} });
+    const ecouteurs = new Map<string, (e?: unknown) => void>();
+    const carte = { on: (type: string, f: (e?: unknown) => void) => void ecouteurs.set(type, f) };
+    const bulle = creerInfoBulleOmbrage();
+    brancherSurvolModules(carte as never, ctx, (p) => p as number | null, ui.moduleShadeTooltip, bulle);
+    const survoler = (cellule: number | null) => ecouteurs.get('mousemove')!({ point: cellule, originalEvent: { clientX: 40, clientY: 30 } });
+    poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
+    survoler(0);
+    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    survoler(1);
+    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).not.toContain('chaîne');
+    survoler(null); // hors module : rien
+    expect(bulle.texte()).toBe('');
+    survoler(0);
+    ecouteurs.get('mouseout')!();
+    expect(bulle.texte()).toBe('');
+    ctx.layoutMode = false; // hors « Déplacer les panneaux » : rien
+    survoler(0);
+    expect(bulle.texte()).toBe('');
+    ctx.layoutMode = true;
+    poserAffectationChaines(ctx, []); // table vide : ni chaîne ni « non raccordé » (rien d'inventé)
+    survoler(0);
+    expect(bulle.texte()).not.toMatch(/chaîne|raccordé/);
+    expect(bulle.texte()).not.toBe('');
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
   });
 
   it('ACAL729 — chaque module dit SON accès annuel (pas celui du premier), et un module hors plan ne dit rien', () => {

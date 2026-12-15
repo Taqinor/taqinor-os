@@ -162,6 +162,7 @@ import { bandesDuPan, enveloppeAccesSolaire, type MemoAcces } from './roofPro11/
 import { etiquette, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
 import { poserSourceCellulesSurAllees } from './roofPro11/teinteAllees'; // CALX403 câblage
 import { creerInfoBulleOmbrage } from './roofPro11/infoBulleOmbrage'; // CALX122 câblage
+import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; // ACAL1641 — survol et affectation, testables
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './roofPro11/fondDocument'; // CALX107 câblage
 import { monterAtelierPose } from './roofPro11/poseSurfaces'; // ACAL26 — liste rafraîchie après hydratation
 import {
@@ -225,7 +226,7 @@ import {
   rotationDepuisMolette,
   surLeFond,
 } from './roofPro11/calageFondUi'; // CALX108 câblage
-import { buildAffectationColoring, createScene3d, projectPlanView, panelQuadsLngLat, type AffectationMode, type AffectationRow } from './roofPro11/scene3d';
+import { createScene3d, projectPlanView, panelQuadsLngLat, type AffectationMode, type AffectationRow } from './roofPro11/scene3d';
 import {
   createOptimizer,
   departagerRemplissage,
@@ -1659,24 +1660,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // Sans mesure d'ombrage, `moduleShadeTooltip` DIT que rien n'est renseigné : l'info-bulle
   // affiche cette phrase, jamais un chiffre à la place d'une mesure absente.
   const infoBulleOmbrage = creerInfoBulleOmbrage({ hote: map.getContainer?.() ?? null });
-  map.on('mousemove', (e) => {
-    if (!ctx.layoutMode || ctx.obstacleMode || !ctx.layoutState) {
-      infoBulleOmbrage.cacher();
-      return;
-    }
-    const cellule = layoutEditor.layoutPanelAt(e.point);
-    if (cellule == null) {
-      infoBulleOmbrage.cacher();
-      return;
-    }
-    const point = (e.originalEvent ?? null) as MouseEvent | null;
-    infoBulleOmbrage.montrer(
-      shadingUi.moduleShadeTooltip(cellule), // CALX122 câblage
-      point?.clientX ?? 0,
-      point?.clientY ?? 0,
-    );
-  });
-  map.on('mouseout', () => infoBulleOmbrage.cacher());
+  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641
 
   const updateCompass = () => {
     if (compassArrow) compassArrow.style.transform = `rotate(${-map.getBearing()}deg)`;
@@ -4313,8 +4297,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // MPPT) teinte les modules du pan actif ; table vide ou non servie ⇒ teinte éteinte.
     // Aucune écriture : la teinte est dérivée du résultat serveur, jamais sérialisée.
     setAffectationChaines: (rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine') => {
-      const coloring = buildAffectationColoring(rows, mode);
-      ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
+      poserAffectationChaines(ctx, rows, mode); // ACAL1641
       optimizer.repeindreCarte(); // ACAL1914 — l'estimation de la carte ne compte que les panneaux raccordés
       scene3d.rafraichirAffectation();
     },
