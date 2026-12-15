@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { INTERVALLE_SIMULATION_MS, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { PHRASE_SIMULATION_EN_COURS, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -90,29 +90,6 @@ function sansPuissanceNulle(figures, site = null) {
 }
 const selectData = { select: (r) => r?.data ?? null }
 const sansParenthese = (t) => (t ?? '').replace(/\s*\([^)]*\)\s*$/, '')
-
-/** Lot 24 / O-7 — tant que le serveur dit la simulation en file ou en cours, `relire` est appelé toutes les
-    `INTERVALLE_SIMULATION_MS`, SANS plafond (une simulation dure environ 2 minutes ; elle s'arrête quand le serveur ne
-    dit plus « en cours », ou au démontage). Un échec réseau n'arrête rien : le tour suivant réessaie, ce qui est
-    affiché reste. Le tour suivant est planifié quand la relecture est finie (jamais deux en vol). */
-function useRelectureTantQueSimulation(enCours, relire, source) {
-  const relireRef = useRef(relire)
-  useEffect(() => { relireRef.current = relire })
-  useEffect(() => {
-    if (!enCours) return undefined
-    let vivant = true
-    let minuteur = null
-    const tour = () => {
-      minuteur = window.setTimeout(async () => {
-        minuteur = null
-        try { await relireRef.current() } catch { /* réessaie au tour suivant */ }
-        if (vivant) tour()
-      }, INTERVALLE_SIMULATION_MS)
-    }
-    tour()
-    return () => { vivant = false; if (minuteur != null) window.clearTimeout(minuteur) }
-  }, [enCours, source])
-}
 
 /** Les lectures servies de l'écran, par l'outil commun `useResource` (une lecture chacune ; résultat relu à
     chaque enregistrement). */
@@ -632,7 +609,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const causeARefaire = phraseSimulationARefaire(resultat)
   // Lot 23 / O-7 — en file ou en cours (servi `simulation_automatique.en_cours`) : « en cours », jamais « à refaire ».
   const enCoursTexte = !publiee && simulationEnCours
-    ? 'Simulation en cours : la production simulée de la pose enregistrée s’affichera ici à sa fin.' : null
+    ? PHRASE_SIMULATION_EN_COURS : null
   const aRefaireTexte = !publiee && aRefaire && !simulationEnCours
     ? (causeARefaire === SIMULATION_A_REFAIRE ? `${causeARefaire} Relancez-la à l’étape Les résultats.` : causeARefaire)
     : null

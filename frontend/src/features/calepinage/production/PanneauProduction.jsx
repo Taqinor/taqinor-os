@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -30,6 +30,7 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import { reprendreSimulationAuto } from './simulationAuto'
+import { PHRASE_SIMULATION_EN_COURS, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -140,7 +141,7 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
 
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque = [], intervalleMs = 2000, onTermine,
-  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null,
+  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false,
 }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
@@ -159,7 +160,10 @@ export function BoutonCalculer({
     },
     surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du calcul de fond a été interrompu.' }),
   })
-  const { enCours, job } = suiviJob
+  // Lot 24 / O-7 — la simulation partie seule par le chemin du moteur n'a pas de job : le SERVEUR la dit en cours
+  // (`serveurEnCours`) ; le bouton le dit aussi et ne relance rien (un second calcul).
+  const { job } = suiviJob
+  const enCours = suiviJob.enCours || serveurEnCours
 
   // ACAL1650 — les lignes du refus sont publiées : la liste et le rail disent le MÊME compte que lui.
   const lignesRefus = refus?.manquants
@@ -256,6 +260,11 @@ export function BoutonCalculer({
 
       {/* L'AVANCEMENT PUBLIÉ par la tâche de fond — jamais une barre qui
           avance toute seule pour faire patienter (CAL79). */}
+      {serveurEnCours && !suiviJob.enCours && (
+        <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-simulation-en-cours">
+          {PHRASE_SIMULATION_EN_COURS}
+        </p>
+      )}
       {enCours && job?.job_id && (
         <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-avancement">
           Calcul de fond n°{job.job_id} —{' '}
@@ -502,18 +511,32 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data, loading, error, refetch } = useResource(
+  const { data: donneesEcran, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.resultat(id), id,
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer »), pas « Production indisponible ».
     { select: (r) => r.data, errorMessage: (e) => (estDelaiDepasse(e) ? MESSAGE_CALCUL_LENT : 'Production indisponible.') },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
+  // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
+  // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
+  // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
+  const [relu, setRelu] = useState(null)
+  const lu = relu?.id === id ? relu.data : donneesEcran
+  const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
+  const relireEnSilence = useCallback(async () => {
+    const r = await calepinageApi.calepinages.resultat(id) // un échec n'arrête rien : le tour suivant réessaie
+    setRelu({ id, data: r?.data ?? null })
+  }, [id])
+  useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
+  const relireEcran = useCallback(() => { setRelu(null); return refetch() }, [refetch])
 
   if (loading || error) {
     return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
   }
 
+  // Les valeurs lues : celles de la dernière relecture silencieuse quand il y en a une (`lu`), sinon celles de l'écran.
+  const data = lu
   const production = data?.production || null
   // CALX70 : un document qui a changé depuis le dernier calcul reste `simule:
   // false`, mais le motif « périmé » remplace celui de « jamais lancé ».
@@ -541,7 +564,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         Production
         {data?.simule === true && !perime && <Pourquoi cle="production.p50_kwh" valeurs={data} />}
       </h2>
-      {perime
+      {serveurEnCours ? null : perime
         ? <BandeauPerime motif={data?.motif} />
         : (!data?.simule && <BandeauNonSimule avertissements={data?.avertissements} />)}
       <BoutonCalculer
@@ -550,7 +573,8 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         avertissements={data?.simule ? [] : autresAvertissements}
         manque={parcours?.manque ?? []}
         intervalleMs={intervalleMs}
-        onTermine={refetch}
+        onTermine={relireEcran}
+        serveurEnCours={serveurEnCours}
       />
       <BlocBase base={production?.base} />
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime}

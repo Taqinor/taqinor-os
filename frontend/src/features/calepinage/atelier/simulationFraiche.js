@@ -1,14 +1,41 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
 /* T4-X2-006 — LA production SIMULÉE de la pose, quand elle est fraîche, pour la vue Expert de l'atelier : la ligne de
    résumé (`ResumeAtelier`) et la case « Production » du Total (relayée au constructeur par `chiffrageAvecSimulation`).
    Une seule règle de fraîcheur — celle que `ResumeAtelier` appliquait déjà : `simule` vrai, `simulation_perimee` faux,
    un P50 servi. La simulation automatique part APRÈS l'enregistrement : tant que le serveur la dit en cours
-   (`simulation_automatique.en_cours`), la lecture est refaite, un nombre borné de fois. Aucun calcul ici. */
+   (`simulation_automatique.en_cours`), la lecture est refaite, SANS plafond (une simulation dure environ 2 minutes ;
+   Lot 24 / O-7). Aucun calcul ici. */
 
 export const RELECTURES_SIMULATION = 12
 export const INTERVALLE_SIMULATION_MS = 5000
+
+/** La phrase dite par chaque écran tant que le serveur dit la simulation en file ou en cours (étape Panneaux, onglet Production). */
+export const PHRASE_SIMULATION_EN_COURS = 'Simulation en cours : la production simulée de la pose enregistrée s’affichera ici à sa fin.'
+
+/** Lot 24 / O-7 — tant que le serveur dit la simulation en file ou en cours, `relire` est appelé toutes les
+    `INTERVALLE_SIMULATION_MS`, SANS plafond (une simulation dure environ 2 minutes ; elle s'arrête quand le serveur ne
+    dit plus « en cours », ou au démontage). Un échec réseau n'arrête rien : le tour suivant réessaie, ce qui est
+    affiché reste. Le tour suivant est planifié quand la relecture est finie (jamais deux en vol). */
+export function useRelectureTantQueSimulation(enCours, relire, source) {
+  const relireRef = useRef(relire)
+  useEffect(() => { relireRef.current = relire })
+  useEffect(() => {
+    if (!enCours) return undefined
+    let vivant = true
+    let minuteur = null
+    const tour = () => {
+      minuteur = window.setTimeout(async () => {
+        minuteur = null
+        try { await relireRef.current() } catch { /* réessaie au tour suivant */ }
+        if (vivant) tour()
+      }, INTERVALLE_SIMULATION_MS)
+    }
+    tour()
+    return () => { vivant = false; if (minuteur != null) window.clearTimeout(minuteur) }
+  }, [enCours, source])
+}
 
 const nombre = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 

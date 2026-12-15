@@ -6,7 +6,7 @@
    une grandeur `null` s'affiche « non calculée » (jamais `0`), et un pan sans
    module affiche un vrai `0` distinct de « non calculée ». */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -49,6 +49,7 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS } from '../atelier/simulationFraiche'
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -721,6 +722,58 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     expect(screen.queryByText('Simulation en cours…')).toBeNull()
     expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
     expect(calepinageApi.moteur.resultat).not.toHaveBeenCalled()
+  })
+
+  /* Lot 24 / O-7 — la simulation partie seule par le chemin du moteur est servie `en_cours: true, job_id: null` : l'onglet
+     disait « périmé » + « Relancer la simulation » (un SECOND calcul) pendant tout le calcul, sans se relire. */
+  describe('Lot 24 / O-7 — en cours SANS job_id', () => {
+    const enCoursSansJob = () => servieAvecSimulationAuto('exemple_perime', { en_cours: true, job_id: null, manquants: [] })
+    const finie = () => ({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    beforeEach(() => { viderSimulationsAuto(); vi.useFakeTimers({ shouldAdvanceTime: true }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('dit « Simulation en cours », ne dit pas périmé, ne propose aucun relancement, et ne poste aucun calcul', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      await suivreSimulationDuServeur(1)
+      rendre()
+      await screen.findByTestId('cal236-panneau')
+      expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_EN_COURS)
+      const bouton = screen.getByTestId('calx48-lancer-bouton')
+      expect(bouton).toHaveTextContent('Simulation en cours…')
+      expect(bouton).toBeDisabled()
+      expect(screen.queryByText(/Relancer la simulation/)).toBeNull()
+      expect(screen.queryByTestId('calx48-perime')).toBeNull()
+      expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    })
+
+    it('relit l\'état jusqu\'à la fin (au-delà de 12 tours, malgré un échec réseau), puis affiche le résultat sans clic', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      await suivreSimulationDuServeur(1)
+      rendre()
+      await screen.findByTestId('cal236-panneau')
+      const avant = calepinageApi.calepinages.resultat.mock.calls.length
+      calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau coupé'))
+      for (let i = 0; i < 15; i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      }
+      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(avant + 15)
+      expect(screen.getByTestId('calx48-simulation-en-cours')).toBeInTheDocument()
+      calepinageApi.calepinages.resultat.mockResolvedValue(finie())
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      await waitFor(() => expect(screen.queryByTestId('calx48-simulation-en-cours')).toBeNull())
+      expect(screen.getByTestId('calx48-lancer-bouton')).not.toBeDisabled()
+      expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    })
+
+    it('au démontage, la relecture s\'arrête', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      const { unmount } = rendre()
+      await screen.findByTestId('cal236-panneau')
+      unmount()
+      const n = calepinageApi.calepinages.resultat.mock.calls.length
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS * 3) })
+      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(n)
+    })
   })
 
   it('complet : ni bandeau ni masquage', async () => {
