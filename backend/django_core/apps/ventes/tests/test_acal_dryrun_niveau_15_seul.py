@@ -157,6 +157,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         import tempfile
         self.co, self.autre = make_company('acal2065w'), make_company('acal2065x')
         user, client = make_user(self.co), make_client(self.co)
+        self.user, self.client_devis = user, client
         self.dev = {}
         for nom, statut in (('E', 'envoye'), ('X', 'expire'), ('A', 'accepte'), ('R', 'refuse'),
                             ('B', 'brouillon')):
@@ -349,3 +350,61 @@ class AcalNiveau15AppliquerTests(TestCase):
             self._jouer('--dry-run', '--retour-arriere', '--sauvegarde', self.sauvegarde)
         self.assertEqual(self._devis(), monte)
         self.assertEqual(self._activites(), journal)
+
+    def _troisieme_candidat(self):
+        """E, X puis Y (envoyé, niveau 12) : X est le candidat du milieu."""
+        devis = make_devis(self.co, self.user, self.client_devis, 'DEV-ACAL2065W-Y')
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', regles_calcul=12)
+        self.dev['Y'] = devis
+        return self.dev['E'].pk, self.dev['X'].pk, devis.pk
+
+    def _echec_pour(self, pk):
+        """Fait lever l'écriture (après l'update, dans la transaction du devis) pour ``pk`` seulement."""
+        from apps.ventes.management.commands import acal_dryrun_niveau_15_seul as commande
+        vrai = commande._journaliser
+
+        def journaliser(devis, *args):
+            if devis.pk == pk:
+                raise RuntimeError('panne provoquée')
+            return vrai(devis, *args)
+        return mock.patch.object(commande, '_journaliser', side_effect=journaliser)
+
+    def test_echec_d_un_devis_isole_le_lot_continue_et_se_reprend(self):
+        """Un devis qui échoue : sa transaction est annulée, la sauvegarde ne le dit
+        pas monté, il est nommé, les autres montent, sortie non nulle ; relancer le
+        reprend (mutant : sans l'isolement ⇒ le lot s'arrête ⇒ rouge)."""
+        import json
+        from django.core.management.base import CommandError
+        e, x, y = self._troisieme_candidat()
+        buf = StringIO()
+        with self._echec_pour(x), self.assertRaisesMessage(CommandError, '1 devis en échec'):
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--appliquer',
+                         '--sauvegarde', self.sauvegarde, stdout=buf)
+        out = buf.getvalue()
+        niveaux = dict(Devis.objects.filter(pk__in=[e, x, y]).values_list('pk', 'regles_calcul'))
+        self.assertEqual(niveaux, {e: 15, x: 12, y: 15})  # rien d'à moitié écrit pour X
+        self.assertEqual(sorted(a['devis_id'] for a in self._activites()), sorted([e, y]))
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            entrees = json.load(fichier)['devis']
+        self.assertIsNone(entrees[str(x)]['monte_le'])
+        self.assertEqual(entrees[str(x)]['regles_calcul'], 12)
+        self.assertIn(f'  devis {x} (expire) : ÉCHEC, rien n\'a été écrit pour ce devis (RuntimeError)', out)
+        self.assertIn('devis montés au niveau 15 : 2', out)
+        self.assertIn(f'devis en échec : 1 (identifiants internes : {x})', out)
+        out = self._appliquer()  # reprise : le devis resté monte, les autres ne bougent plus
+        self.assertIn('devis montés au niveau 15 : 1', out)
+        self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 15)
+        self.assertNotIn('échec', out)
+        # Retour arrière : même isolement
+        buf = StringIO()
+        with self._echec_pour(x), self.assertRaisesMessage(CommandError, '1 devis en échec'):
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--retour-arriere',
+                         '--sauvegarde', self.sauvegarde, stdout=buf)
+        out = buf.getvalue()
+        niveaux = dict(Devis.objects.filter(pk__in=[e, x, y]).values_list('pk', 'regles_calcul'))
+        self.assertEqual(niveaux, {e: 12, x: 15, y: 12})
+        self.assertIn(f'  devis {x} : ÉCHEC, rien n\'a été écrit pour ce devis (RuntimeError)', out)
+        self.assertIn(f'devis en échec : 1 (identifiants internes : {x})', out)
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn("devis revenus à leur niveau d'avant : 1", out)
+        self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 12)

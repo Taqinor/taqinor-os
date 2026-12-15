@@ -25,7 +25,10 @@ UNE transaction par devis, le niveau est relu sous verrou et posé à 15 par
 ni ``updated_at``, ni statut), avec une ligne de chatter ``DevisActivity``
 (convention de ``domain.resynchronisation``). Aucun rendu, aucun PDF, aucun
 envoi, aucune notification. Un second passage n'écrit rien ; un passage
-interrompu se reprend avec le même fichier.
+interrompu se reprend avec le même fichier. Un devis en échec (erreur pendant
+sa transaction) est annulé seul, nommé, et le lot continue ; la commande se
+termine alors en erreur (code non nul) et la relancer le reprend. De même au
+retour arrière.
 
 ``--retour-arriere`` (mêmes gardes) : chaque devis noté dans la sauvegarde,
 toujours au niveau 15, toujours au statut noté et toujours non signé, revient
@@ -37,6 +40,7 @@ est dite. L'entrée est marquée ``retour_le`` : un second retour n'écrit rien.
     python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere --sauvegarde CHEMIN.json [--confirmer-production]
 """
 import json
+import logging
 import os
 import tempfile
 
@@ -56,6 +60,8 @@ STATUTS_INTERDITS = {'accepte': '« Accepté »', 'refuse': '« Refusé »'}
 #: Format du fichier de sauvegarde (lu par ``--retour-arriere``).
 FORMAT_SAUVEGARDE = 'acal2065-niveau-15/1'
 RIEN_ECRIT = " Rien n'a été écrit."
+
+logger = logging.getLogger(__name__)
 
 
 def niveau_cible():
@@ -209,6 +215,16 @@ def ramener_un_devis(pk, societe, entree, cible):
         return None
 
 
+def signaler_echecs(ecrire, echecs):
+    """Nomme les devis en échec (identifiant interne) et termine en erreur
+    (code de sortie non nul) s'il y en a : relancer la même commande les reprend."""
+    if not echecs:
+        return
+    ecrire(f'devis en échec : {len(echecs)} (identifiants internes : {", ".join(str(pk) for pk in echecs)})')
+    raise CommandError(f'{len(echecs)} devis en échec : rien n\'a été écrit pour eux, les autres sont faits. '
+                       'Relancez la même commande pour les reprendre.')
+
+
 class Command(BaseCommand):
     help = ("ACAL2065 — devis envoyés et expirés, non signés, sous le niveau de règles 15 : À BLANC par "
             "défaut (liste et figures client qui changeraient) ; --appliquer les monte au niveau 15 "
@@ -276,10 +292,17 @@ class Command(BaseCommand):
         ecrire = self.stdout.write
         ecrire(f'ACAL2065 — ÉCRITURE : montée au niveau {cible} seul (société {societe}, statuts visés : '
                f'{", ".join(statuts)}) ; sauvegarde : {opts["sauvegarde"]}')
-        montes = 0
+        montes, echecs = 0, []
         for devis in candidats:
-            sauvegarde.noter(devis)  # l'ancienne valeur est rangée AVANT l'écriture
-            ancien = monter_un_devis(devis, statuts, cible)
+            try:
+                sauvegarde.noter(devis)  # l'ancienne valeur est rangée AVANT l'écriture
+                ancien = monter_un_devis(devis, statuts, cible)
+            except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le lot ; sa transaction est annulée
+                logger.warning('ACAL2065 : montée impossible pour le devis %s', devis.pk, exc_info=True)
+                echecs.append(devis.pk)
+                ecrire(f'  devis {devis.pk} ({devis.statut}) : ÉCHEC, rien n\'a été écrit pour ce devis '
+                       f'({type(exc).__name__})')
+                continue
             if ancien is None:
                 ecrire(f'  devis {devis.pk} ({devis.statut}) : changé entre-temps, non touché')
                 continue
@@ -289,15 +312,22 @@ class Command(BaseCommand):
         ecrire(f'signés électroniquement, intouchés : {len(bilan.signes)} ; statut non visé, intouchés : '
                f'{len(bilan.hors_statut)}')
         ecrire(f'devis montés au niveau {cible} : {montes}')
+        signaler_echecs(ecrire, echecs)
 
     def _retour_arriere(self, sauvegarde, societe, cible):
         ecrire = self.stdout.write
         ecrire(f'ACAL2065 — RETOUR ARRIÈRE depuis {sauvegarde.chemin} (société {societe})')
-        revenus = 0
+        revenus, echecs = 0, []
         for pk, entree in sorted(sauvegarde.entrees.items(), key=lambda e: int(e[0])):
             if entree.get('retour_le'):
                 continue
-            refus = ramener_un_devis(int(pk), societe, entree, cible)
+            try:
+                refus = ramener_un_devis(int(pk), societe, entree, cible)
+            except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le retour ; sa transaction est annulée
+                logger.warning('ACAL2065 : retour arrière impossible pour le devis %s', pk, exc_info=True)
+                echecs.append(int(pk))
+                ecrire(f'  devis {pk} : ÉCHEC, rien n\'a été écrit pour ce devis ({type(exc).__name__})')
+                continue
             if refus:
                 ecrire(f'  devis {pk} : {refus}')
                 continue
@@ -305,3 +335,4 @@ class Command(BaseCommand):
             revenus += 1
             ecrire(f'  devis {pk} : niveau {cible} -> {entree["regles_calcul"]}')
         ecrire(f'devis revenus à leur niveau d\'avant : {revenus}')
+        signaler_echecs(ecrire, echecs)
