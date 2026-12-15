@@ -1438,7 +1438,12 @@ describe('ACAL935 — le refus d’une surface sans module : aucun nom de code �
 })
 
 describe('ACAL2056 (D-ACAL-223) — un devis signé n’offre plus « Resynchroniser le devis »', () => {
-  it('devis lié signé : la phrase décidée, aucun bouton ; non signé : le bouton reste', async () => {
+  const servir = (valeur_texte, etat = 'info') => publierLecturePret(DETAIL.id, null, [
+    { code: 'un_seul_chiffre', etat, valeur_texte, cible: { etape: 'panneaux' } }])
+  afterEach(() => perimerLecturePret(DETAIL.id, Number.MAX_SAFE_INTEGER))
+
+  it('signé aux anciennes règles : aucun bouton, la phrase TELLE QUE SERVIE ; non signé : le bouton, sans phrase', async () => {
+    servir(MESSAGE_DEVIS_SIGNE)
     const signe = { ...DETAIL, devis: { ...DETAIL.devis, signe: true } }
     const { unmount } = rendre({ detail: signe })
     expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
@@ -1448,6 +1453,20 @@ describe('ACAL2056 (D-ACAL-223) — un devis signé n’offre plus « Resynchron
     rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: false } } })
     expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
     expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+  })
+
+  it('signé À JOUR (le serveur dit que le devis imprimera la pose) : ni bouton ni phrase', async () => {
+    servir('Le devis imprimera la production de cette pose', 'ok')
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: true } } })
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/production standard de la ville/)
+  })
+
+  it('signé sans lecture « Prêt à envoyer ? » en mémoire : aucune phrase, aucun bouton', async () => {
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: true } } })
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
   })
 })
 

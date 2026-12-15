@@ -9,6 +9,7 @@ const lectures = new Map() // id → { [etape]: nombre de contrôles à régler 
 const abonnes = new Set()
 const completes = new Set() // ids dont la lecture publiée couvre TOUTES les étapes (une lecture sans `filtre` a eu lieu)
 const tentees = new Set() // ids dont la relecture complète a déjà été lancée (une seule, réussie ou non)
+const phrasesUnSeulChiffre = new Map() // id → `valeur_texte` SERVIE du contrôle `un_seul_chiffre` (D-ACAL-223 : la phrase d'un devis signé)
 const pointsLus = new Map() // id → [{ code, etape }] : les points à régler / bloquants de la dernière lecture servie
 /* Reprise R42 — la lecture publiée n'était jamais périmée : un point corrigé puis enregistré restait « 1 à régler » sur le
    rail, qui la préfère au parcours. Chaque lecture porte un RANG (horloge croissante, sans date) : une publication est
@@ -29,9 +30,11 @@ export function publierLecturePret(calepinageId, filtre, controles) {
   if (calepinageId == null || !Array.isArray(controles)) return
   const cle = String(calepinageId)
   const comptes = {}
+  const phraseAvant = phrasesUnSeulChiffre.get(cle) ?? null
   for (const c of controles) {
     const etape = groupeDuControle(c)
     if (filtre && etape !== filtre) continue
+    if (c.code === 'un_seul_chiffre') phrasesUnSeulChiffre.set(cle, typeof c.valeur_texte === 'string' ? c.valeur_texte : null)
     comptes[etape] = (comptes[etape] ?? 0) + (c.etat === 'a_regler' || c.etat === 'bloquant' ? 1 : 0)
   }
   if (filtre) comptes[filtre] = comptes[filtre] ?? 0
@@ -44,7 +47,8 @@ export function publierLecturePret(calepinageId, filtre, controles) {
   pointsLus.set(cle, [...(filtre ? (pointsLus.get(cle) ?? []).filter((p) => p.etape !== filtre) : []), ...points])
   const avant = lectures.get(cle)
   const apres = filtre ? { ...(avant ?? {}), ...comptes } : comptes
-  if (avant && JSON.stringify(avant) === JSON.stringify(apres) && pointsAvant === JSON.stringify(pointsLus.get(cle))) return
+  if (avant && JSON.stringify(avant) === JSON.stringify(apres) && pointsAvant === JSON.stringify(pointsLus.get(cle))
+    && phraseAvant === (phrasesUnSeulChiffre.get(cle) ?? null)) return
   lectures.set(cle, apres)
   abonnes.forEach((f) => f())
 }
@@ -63,6 +67,9 @@ export function completerLecturePret(calepinageId, controles, rang = rangDeLectu
     const etape = groupeDuControle(c)
     if (etape in avant) continue
     const ouvert = c.etat === 'a_regler' || c.etat === 'bloquant'
+    if (c.code === 'un_seul_chiffre' && !phrasesUnSeulChiffre.has(cle)) {
+      phrasesUnSeulChiffre.set(cle, typeof c.valeur_texte === 'string' ? c.valeur_texte : null)
+    }
     comptes[etape] = (comptes[etape] ?? 0) + (ouvert ? 1 : 0)
     if (ouvert) points.push({ code: c.code, etape })
   }
@@ -93,6 +100,7 @@ export function perimerLecturePret(calepinageId, rang) {
     return
   }
   completes.delete(cle)
+  if (!gardees.includes(groupeDuControle({ code: 'un_seul_chiffre' }))) phrasesUnSeulChiffre.delete(cle)
   pointsLus.set(cle, (pointsLus.get(cle) ?? []).filter((p) => gardees.includes(p.etape)))
   rangs.set(cle, Object.fromEntries(gardees.map((e) => [e, rangsAvant[e]])))
   if (gardees.length) lectures.set(cle, Object.fromEntries(gardees.map((e) => [e, avant[e]])))
@@ -241,11 +249,18 @@ export function useAReglerPret(calepinageId) {
   return useSyncExternalStore(abonner, () => (cle ? lectures.get(cle) ?? null : null), () => null)
 }
 
-/** ACAL935 (D3) — le TOTAL du rail : la somme des points à régler de toutes les étapes lues (Électrique + Résultats…),
-    sur la MÊME lecture que `useAReglerPret`. `null` tant qu'aucune lecture, ou si la lecture est à relire / en cours. */
+/** ACAL935 (D3) — le TOTAL du rail (somme des étapes lues). */
 export function totalAReglerPret(lecture) {
   if (!lecture) return null
   return Object.values(lecture).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0)
+}
+
+/** D-ACAL-223 — la phrase que la lecture « Prêt à envoyer ? » SERT pour la ligne « Un seul chiffre de production »
+    (`null` tant qu'aucune lecture ne l'a servie). Jamais recopiée côté écran : seul le serveur sait si le devis signé est resté
+    aux anciennes règles. */
+export function usePhraseUnSeulChiffre(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonner, () => (cle ? phrasesUnSeulChiffre.get(cle) ?? null : null), () => null)
 }
 
 /** ACAL1980 (revue) — vrai quand la lecture servie liste CE contrôle (par son code) parmi les points à régler. */

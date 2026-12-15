@@ -7,7 +7,7 @@ import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
-import { totalAReglerPret, useAReglerPret, useEtatLecturePret } from './commun/lecturePretAEnvoyer'
+import { totalAReglerPret, useAReglerPret, useEtatLecturePret, usePhraseUnSeulChiffre } from './commun/lecturePretAEnvoyer'
 import calepinageApi from '../../api/calepinageApi'
 import { genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
@@ -141,9 +141,10 @@ function surfacesNonChiffrees(detail) {
   return surfaces.filter((s) => s.chiffree === false).map((s) => s.cle)
 }
 
-/* ACAL2056 (D-ACAL-223) — un devis SIGNÉ électroniquement n'est pas resynchronisé : aucun geste n'est offert, l'écran
-   dit la phrase décidée, MOT POUR MOT (la même que la ligne « Un seul chiffre de production » du serveur,
-   `pret_a_envoyer.py::SIGNE_GARDE_LA_VILLE`). Le fait vient du serveur (`detail.devis.signe`), jamais deviné ici. */
+/* ACAL2056 (D-ACAL-223) — un devis SIGNÉ électroniquement n'est pas resynchronisé : aucun geste n'est offert. La phrase
+   décidée (`pret_a_envoyer.py::SIGNE_GARDE_LA_VILLE`) n'est dite que si le serveur la SERT (lecture « Prêt à envoyer ? » :
+   devis signé resté aux anciennes règles) ; cette constante ne sert qu'à la reconnaître. Le fait « signé » vient du serveur
+   (`detail.devis.signe`), jamais deviné ici. */
 export const MESSAGE_DEVIS_SIGNE = 'Ce devis est signé : il garde la production standard de la ville, '
   + 'il ne sera pas modifié.'
 
@@ -344,6 +345,7 @@ function BoutonDevisCalepinage({
   const lectureRail = useAReglerPret(calepinageId)
   const lectureRailPerimee = useEtatLecturePret(calepinageId)
   const totalRail = lectureRailPerimee ? null : totalAReglerPret(lectureRail)
+  const phraseServie = usePhraseUnSeulChiffre(calepinageId)
   const titreCarte = retour?.etatTitre && totalRail > 0
     ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : retour?.etatTitre ?? null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
@@ -762,7 +764,10 @@ function BoutonDevisCalepinage({
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
       {devisFigeSigne ? (
-        <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{MESSAGE_DEVIS_SIGNE}</p>
+        // D-ACAL-223 — la phrase du devis signé resté aux anciennes règles se lit telle que le serveur la SERT (ligne « Un seul
+        // chiffre de production » de « Prêt à envoyer ? ») ; un devis signé à jour, ou sans lecture en mémoire : aucune phrase.
+        phraseServie === MESSAGE_DEVIS_SIGNE
+          ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
       ) : devisLie ? (
         <button
           type="button"
