@@ -140,3 +140,13 @@ test('ACAL1260 — CV seuls : rien n\'est écrit dans le kW de plaque (le serveu
   assert.equal(releve.saisie['plaque.kw'], '5.5')
   assert.equal(releve.provenances.filter((p) => p.colonne === 'pompe_actuelle_kw').length, 1)
 })
+
+test('ACAL1260 — tension seule : les phases de plaque suivent la règle de l\'alimentation ; ambiguë ⇒ rien ; phases relevées prioritaires', () => {
+  assert.equal(entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 380)])).saisie['plaque.phases'], 'tri')
+  assert.equal(entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 230)])).saisie['plaque.phases'], 'mono')
+  assert.equal('plaque.phases' in entreesPompageDuLead(lead([entree('pompe_actuelle_tension_v', 300)])).saisie, false)
+  const releve = entreesPompageDuLead(lead([
+    entree('pompe_actuelle_tension_v', 380), entree('pompe_actuelle_phases', 1),
+  ]))
+  assert.equal(releve.saisie['plaque.phases'], 'mono')
+})

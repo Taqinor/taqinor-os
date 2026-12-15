@@ -17,6 +17,8 @@
 // déclaré » ; sinon débit × heures de la pompe actuelle ⇒ « Pompe actuelle » ;
 // sinon le débit souhaité seul (mode laissé vide, parité AGQ41).
 
+import { tensionPlaque } from './sizingReducer.js'
+
 // colonne du lead → état d'écran du générateur (texte tel que tapé)
 const ECRAN_PAR_COLONNE = {
   pompe_hmt_m: 'pompeHmt',
@@ -202,6 +204,13 @@ export function entreesPompageDuLead(lead) {
   // le serveur en dérive le kW (`pompe.kw_derive`, affiché sous le champ par
   // PanneauAgricole) et garde l'alerte « kW de plaque à relever ». Aucune
   // conversion CV → kW ici : un seul calcul, celui du serveur.
+  // ACAL1260 — tension seule relevée sur la plaque : `plaque.phases` (la clé
+  // que lit le serveur) suit la même règle que l'alimentation du générateur
+  // (`tensionPlaque`) ; ambiguë ⇒ rien ; des phases relevées priment.
+  if (!saisie['plaque.phases']) {
+    const phases = tensionPlaque(saisie['plaque.tension_v'])
+    if (phases) saisie['plaque.phases'] = phases
+  }
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {
     saisie['besoin.mode'] = 'volume_declare'
