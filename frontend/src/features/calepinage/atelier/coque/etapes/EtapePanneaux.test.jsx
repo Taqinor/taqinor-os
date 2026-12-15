@@ -26,6 +26,8 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
+import { INTERVALLE_SIMULATION_MS, ecouterResultat, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
 const REGISTRE = JSON.parse(readFileSync(
@@ -103,6 +105,8 @@ function servir({
   calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: cible } })
   calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: CATALOGUE } })
   calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel } })
+  // Lot 24 — `vi.clearAllMocks` ne vide PAS la file des `...Once` : un `mockRejectedValueOnce` non consommé fuirait dans le test suivant.
+  calepinageApi.calepinages.resultat.mockReset()
   calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: REGISTRE } })
 }
@@ -562,6 +566,41 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(max).toHaveAttribute('aria-pressed', 'true')
     expect(facture).toHaveTextContent('≈ 63 % de la consommation') // gardée, pas perdue au clic
     expect(facture).not.toHaveTextContent('105')
+  })
+
+  /* Lot 24 / T2 — « Le plus de panneaux » posé garde ses chiffres en mémoire ; après un changement de module, ces chiffres
+     (l'ancienne puissance unitaire) ne valent plus : la carte relit ce que le constructeur dit tenir avec le NOUVEAU module. */
+  it('« Le plus de panneaux » ne garde pas l’ancienne taille après un changement de module', async () => {
+    monterConstructeur({ besoin: '20', panneaux: '20 × 710 W', kwc: '14,20 kWc', cover: '105 %', tiennent: '20',
+      note: '20 posés — seuls 20 tiennent en plein sud.' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc'))
+    // le module change (580 W) : le script repose 20 panneaux sur une pose qui n'est plus le plafond (25 tiennent)
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    document.getElementById('rp9-need-input').value = '20'
+    document.getElementById('rp9-need-note').setAttribute('data-tiennent', '25')
+    document.getElementById('rp9-reco-panels').textContent = '20 × 580 W'
+    document.getElementById('rp9-reco-kwc').textContent = '11,60 kWc'
+    await waitFor(() => expect(max).toHaveTextContent('25 panneaux · 14,50 kWc'), { timeout: 3000 })
+    expect(max).not.toHaveTextContent('14,20')
+  })
+
+  /* Lot 24 / J2 — la mémoire ne dit que le plafond DU MOMENT où il était posé : même module, mais toit agrandi (ou retraits,
+     orientation, obstacles changés) ⇒ ce qui tient a changé ; la carte dit ce que le constructeur dit tenir MAINTENANT. */
+  it('« Le plus de panneaux » ne garde pas l’ancien plafond quand le toit change (même module)', async () => {
+    monterConstructeur({ besoin: '20', panneaux: '20 × 710 W', kwc: '14,20 kWc', cover: '105 %', tiennent: '20',
+      note: '20 posés — seuls 20 tiennent en plein sud.' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc'))
+    // même module (710 W) ; le toit est agrandi : 30 tiennent, la pose reste à 12 (ce n'est plus le plafond)
+    document.getElementById('rp9-need-input').value = '12'
+    document.getElementById('rp9-need-note').setAttribute('data-tiennent', '30')
+    document.getElementById('rp9-reco-panels').textContent = '12 × 710 W'
+    document.getElementById('rp9-reco-kwc').textContent = '8,52 kWc'
+    await waitFor(() => expect(max).toHaveTextContent('30 panneaux · 21,30 kWc'), { timeout: 3000 })
+    expect(max).not.toHaveTextContent('20 panneaux')
   })
 
   it('lead C&I : la carte dit la raison servie (cible-factures/ refus), sans renvoyer renseigner une facture saisie', async () => {
@@ -1151,6 +1190,137 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
     expect(puce).not.toHaveTextContent('estimation')
   })
+
+  /* Lot 23 / O-2 (rejeu R85) — cheminée relevée, ombre ≈ 22 %, « Modifications non enregistrées » : la bande gardait
+     « Production la première année » de la pose ENREGISTRÉE (même nombre de panneaux). La pose à l'écran n'a jamais été
+     simulée : le chiffre simulé est omis, l'écran dit la production du constructeur sous son propre nom. */
+  it('O-2 — scène modifiée non enregistrée : aucune production « simulée » de la pose enregistrée', async () => {
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: servi })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    act(() => publierPoseModifiee(7, true))
+    expect(puce).not.toHaveTextContent('Production la première année')
+    // Espaces normalisés (la valeur rendue est insécable) : sinon l'assertion « absent » passerait à vide.
+    expect(sansEspaces(puce.textContent)).not.toContain(sansEspaces(kwh(servi.production.total.p50_kwh)))
+    expect(puce).toHaveTextContent('Production · conception')
+    act(() => publierPoseModifiee(7, false)) // enregistrée : la simulation servie redevient celle de l'écran
+    expect(puce).toHaveTextContent('Production la première année')
+  })
+
+  /* Lot 23 / O-7 (rejeu R85) — après « Enregistrer », la simulation partie seule est en file : le serveur la dit
+     (`simulation_automatique.en_cours`). La bande dit « Simulation en cours », jamais « à refaire … Relancez-la » ; elle
+     relit le résultat d'elle-même et le chiffre revient à la fin, sans nouvel enregistrement. */
+  const sansEspaces = (texte) => String(texte).replace(/\s/g, '')
+  const PERIME_EN_COURS = () => {
+    const perime = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    return { ...perime, simulation_automatique: { ...perime.simulation_automatique, en_cours: true, job_id: 7 } }
+  }
+
+  it('O-7 — simulation en file après l’enregistrement : « Simulation en cours », jamais « à refaire … Relancez-la »', async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    expect(puce).not.toHaveTextContent('Simulation à refaire')
+    expect(puce).not.toHaveTextContent('Relancez')
+  })
+
+  it('O-7 — la simulation finie est relue d’elle-même : son chiffre s’affiche sans nouvel enregistrement', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+      servir({ resultat: PERIME_EN_COURS() })
+      monterConstructeur()
+      rendre()
+      const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+      await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+      for (let i = 0; i < 3; i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      }
+      await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+      expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
+      expect(puce).not.toHaveTextContent('Simulation en cours')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /* Lot 24 / O-7 (reprise 2) — la relecture n'a pas de plafond de 60 s (une simulation dure ~2 min), survit à un échec
+     réseau sans vider la bande, et ne laisse aucun minuteur après le démontage. */
+  const avecMinuteursSimules = async (corps) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try { await corps() } finally { vi.useRealTimers() }
+  }
+  const tours = async (n) => {
+    for (let i = 0; i < n; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+  }
+
+  it('O-7 — toujours « en cours » après 60 s : la relecture continue, la bande dit toujours « Simulation en cours »', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    await tours(13) // 65 s : au-delà des anciens 12 × 5 s
+    const appels = calepinageApi.calepinages.resultat.mock.calls.length
+    await tours(3)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(appels + 3)
+    expect(puce).toHaveTextContent('Simulation en cours')
+  }))
+
+  it('O-7 — un échec réseau puis un succès : la bande garde son état, puis l’état final est lu', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    await tours(1)
+    expect(puce).toHaveTextContent('Simulation en cours') // l'échec ne vide rien
+    await tours(8) // deux échecs espacent la relecture (5 s, puis 10 s, puis 20 s) : le succès arrive à 35 s
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
+  }))
+
+  it('O-7 — la relecture de la bande est PUBLIÉE : le Total du constructeur et le résumé « Avancé » reprennent le même résultat', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    const recus = []
+    const arreter = ecouterResultat(7, (r) => recus.push(r)) // le même abonnement que `useSimulationEtDuree` (Total, Avancé)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    await tours(2)
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(recus.length).toBeGreaterThanOrEqual(1)
+    expect(recus[recus.length - 1]).toEqual(frais)
+    arreter()
+  }))
+
+  it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    const { unmount } = rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    const avant = calepinageApi.calepinages.resultat.mock.calls.length
+    await tours(2)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant) // la relecture tournait bien
+    unmount()
+    const appels = calepinageApi.calepinages.resultat.mock.calls.length
+    await tours(6)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(appels)
+  }))
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
     servir({ resultat: { simule: true, simulation_perimee: false,
