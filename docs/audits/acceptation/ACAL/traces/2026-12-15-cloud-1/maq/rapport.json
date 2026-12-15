@@ -6,18 +6,17 @@
       "tactile": false,
       "theme": "clair",
       "v1_disponible": true,
-      "url_reelle": "/calepinage/3?onglet=pente",
+      "url_reelle": "/calepinage/49?onglet=pente",
       "banc": {
-        "calepinage": 3,
+        "calepinage": 49,
         "variante": "complet",
         "materiel": {
-          "ok": true,
-          "module": "Panneau Canadian Solar 710W",
-          "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+          "ok": false,
+          "raison": "le serveur a refusé la désignation (HTTP 500)"
         },
         "simulation": {
           "etat": "non_lancee",
-          "raison": "le serveur a refusé la simulation (HTTP 409)"
+          "raison": "pas de simulation sans matériel : le serveur a refusé la désignation (HTTP 500)"
         }
       },
       "etat_atteint": true,
