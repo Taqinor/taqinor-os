@@ -449,6 +449,31 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
 
       expect(await screen.findByTestId('acal788-duree-erreur')).toHaveTextContent(motif)
     })
+
+    it('rien n’est prérempli : durée vide, appareil ajouté vide, aucune valeur postée', async () => {
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+      rendre()
+
+      await screen.findByTestId('acal167-declaration')
+      fireEvent.change(champ('strategie'), { target: { value: 'backup' } })
+      expect(document.getElementById('acal788-duree')).toHaveValue(null)
+      fireEvent.click(screen.getByTestId('acal788-ajouter'))
+      for (const cle of ['nom', 'puissance_continue_kw', 'puissance_pointe_kw', 'quantite']) {
+        const zone = document.getElementById(`acal788-0-${cle}`)
+        expect(zone.value).toBe('')
+      }
+      fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+      await screen.findByTestId('acal167-message')
+      // Aucune valeur inventée : l'appareil ajouté part avec quatre null, pas de durée.
+      expect(poste()).toEqual({
+        batterie: {
+          strategie: 'backup',
+          appareils: [{ nom: null, puissance_continue_kw: null, puissance_pointe_kw: null, quantite: null }],
+          reserve_backup_kwh: null,
+        },
+      })
+    })
   })
 
   describe('ACAL799 — les coupures : trois questions, énergie non fournie et heures tenues', () => {
