@@ -342,10 +342,13 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     })
 
     it('relireResultatPartage : deux poses différentes ne partagent pas une lecture en vol', async () => {
-      const { relireResultatPartage } = await import('./simulationFraiche')
+      const { relireResultatPartage, declarerSource } = await import('./simulationFraiche')
       calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(fait)
-      await Promise.all([relireResultatPartage(3011, 'a'), relireResultatPartage(3011, 'b')])
-      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
+      declarerSource(3011, 'a')
+      const a = relireResultatPartage(3011)
+      declarerSource(3011, 'b') // un enregistrement : la lecture de « a » en vol est dépassée
+      await Promise.all([a, relireResultatPartage(3011)])
+      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2) // « a » (jetée), puis UNE seule lecture pour « b » (la relance de « a » et l'appel direct la partagent)
     })
 
     /* Lot 24 / O-7 (reprise 2) — une erreur DÉFINITIVE (session expirée, droit retiré, calepinage supprimé) arrête la
@@ -355,7 +358,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
       const avancer = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
       const appels = () => calepinageApi.calepinages.resultat.mock.calls.length
 
-      it.each([401, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
+      it.each([400, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
         const { useSimulationEtDuree, INTERVALLE_SIMULATION_MS } = await import('./simulationFraiche')
         vi.useFakeTimers()
         try {
@@ -368,6 +371,46 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
           await avancer(5 * 60 * 1000)
           expect(appels()).toBe(2)
           expect(result.current.p50).toBeNull()
+        } finally { vi.useRealTimers() }
+      })
+
+      /* Lot 25 — une session expirée (401) ne se rejoue pas à l'identique mais ne ferme rien : l'écran reste ouvert, on se
+         reconnecte EN PLACE (modale) et la relecture reprend d'elle-même, espacée (5 s, 10, 20, plafond 60 s). */
+      it('un 401 (session expirée) n’arrête pas la relecture : elle reprend après la reconnexion', async () => {
+        const { useSimulationEtDuree } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours)
+            .mockRejectedValueOnce(erreurHttp(401)).mockRejectedValueOnce(erreurHttp(401)).mockResolvedValue(fait)
+          const { result } = renderHook(() => useSimulationEtDuree(3042, 'enregistre-g'))
+          await avancer(0)
+          await avancer(5000) // 401
+          await avancer(10000) // 401 encore (la modale de reconnexion est ouverte)
+          expect(appels()).toBe(3)
+          expect(result.current.p50).toBeNull()
+          await avancer(20000) // reconnecté : la relecture est repartie d'elle-même
+          expect(appels()).toBe(4)
+          expect(result.current.p50).toBe(27197)
+        } finally { vi.useRealTimers() }
+      })
+
+      /* Lot 25 — quand la relecture s'est arrêtée, l'écran le dit en clair (`PHRASE_SIMULATION_NON_SUIVIE`) au lieu de rester
+         sur « Simulation en cours » ; jamais pour une coupure qui réessaie. */
+      it('la relecture arrêtée sur une erreur définitive le dit ; une coupure qui réessaie ne le dit pas', async () => {
+        const { useRelectureTantQueSimulation } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          let erreur = erreurHttp(404)
+          const relire = vi.fn(() => Promise.reject(erreur))
+          const { result, rerender } = renderHook(({ src }) => useRelectureTantQueSimulation(true, relire, src), { initialProps: { src: 'a' } })
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(true)
+          erreur = erreurHttp(503)
+          rerender({ src: 'b' }) // une autre pose : la relecture repart, rien n'est dit
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(false)
         } finally { vi.useRealTimers() }
       })
 
@@ -503,6 +546,21 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(dureeFraiche(frais)).toEqual({ projection: [{ annee: 1, p50_kwh: 27197 }, { annee: 25, p50_kwh: 22000 }], motif_omission: '' })
     expect(dureeFraiche({ ...frais, simulation_perimee: true })).toBeNull()
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
+  })
+
+  /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
+     des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
+  it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
+    const { useSimulationEtDuree, chiffrageAvecSimulation, kwcFrais } = await import('./simulationFraiche')
+    const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971, kwc: 11.36 } } }
+    calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue({ data: frais })
+    const { result } = renderHook(() => useSimulationEtDuree(3051, 'enregistre-k'))
+    await waitFor(() => expect(result.current.p50).toBe(17971))
+    expect(result.current.kwc).toBe(11.36)
+    expect(chiffrageAvecSimulation(null, result.current.p50, null, result.current.kwc)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } })
+    expect(chiffrageAvecSimulation(null, 17971)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true } }) // puissance inconnue : rien d'inventé
+    expect(kwcFrais({ ...frais, simulation_perimee: true })).toBeNull() // jamais la puissance d'une simulation périmée
+    expect(kwcFrais({ simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971 } } })).toBeNull()
   })
 
   /* ACAL1612 — le chemin RÉEL : `chiffrageAvecSimulation` (le seul producteur du bloc `simulation` lu par l'atelier) puis

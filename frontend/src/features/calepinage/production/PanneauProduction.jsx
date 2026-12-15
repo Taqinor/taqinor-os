@@ -30,7 +30,7 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -141,7 +141,7 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
 
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque = [], intervalleMs = 2000, onTermine,
-  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false,
+  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false, relectureArretee = false,
 }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
@@ -262,7 +262,7 @@ export function BoutonCalculer({
           avance toute seule pour faire patienter (CAL79). */}
       {serveurEnCours && !suiviJob.enCours && (
         <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-simulation-en-cours">
-          {PHRASE_SIMULATION_EN_COURS}
+          {relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS}
         </p>
       )}
       {enCours && job?.job_id && (
@@ -532,7 +532,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
     if (sourceCourante(id) !== version) return // un enregistrement est survenu pendant la lecture : sa réponse est dépassée
     setRelu({ id, data: r?.data ?? null })
   }, [id])
-  useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
+  const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
   const relireEcran = useCallback(() => { setRelu(null); return refetch() }, [refetch])
 
   if (loading || error) {
@@ -578,7 +578,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         manque={parcours?.manque ?? []}
         intervalleMs={intervalleMs}
         onTermine={relireEcran}
-        serveurEnCours={serveurEnCours}
+        serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
       <BlocBase base={production?.base} />
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime}
