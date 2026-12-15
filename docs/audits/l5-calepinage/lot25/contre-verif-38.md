@@ -2,9 +2,9 @@
 
 Révision lue : 19b2535bc. Verdicts d'origine : `origin/cloud/verdicts-<zone>`. Un lot par relecteur neuf ; mutants exécutés quand vitest ou Python sans base suffisait.
 
-Avancement : 16 sur 38 contre-vérifiés — 13 CONFIRMÉ, 3 REJETÉ.
+Avancement : 23 sur 38 contre-vérifiés — 16 CONFIRMÉ, 7 REJETÉ.
 
-Rejetés : ACAL508, ACAL1641, ACAL1966
+Rejetés : ACAL508, ACAL1641, ACAL1966, ACAL1196, ACAL1237, ACAL1639, ACAL1672
 
 ## Lot outil-toit-1
 
@@ -50,4 +50,18 @@ Non vérifié : les TestCase à base (CommandeDryRun ACAL1173, CommandeAzimutSur
 - ACAL1173 : « sans rien écrire » est vérifié par un instantané (roof_layout, layout_hash, quantite, statut), pas par une capture de requêtes. Aucun calepinage archivé ni d'une autre société dans le jeu de test, donc le filtre « actif » n'est pas affirmé.
 - ACAL1194 : ACAL921 est déjà dans 19b2535bc (niveau 15). La colonne « aujourd'hui » (+90) ne vaut plus que pour un devis au niveau 14. L'outil est donc périmé pour son usage.
 - ACAL704 : la valeur s'affiche « 2650.0 » et non « 2 650 ». Ce format n'a pas changé depuis 684d77f02.
+
+## Lot serveur-2
+
+| Tâche | Zone | Verdict | Test (chemin::nom) ou clause manquante | Preuve exécutée (mutant : rouge / resté vert / non exécutable) |
+|---|---|---|---|---|
+| ACAL1196 | serveur | REJETÉ | « Fini quand » `roof_layout: null` dans la charge utile publique non testé : les tests appellent `_safe_roof_layout` directement. Le motif journalisé et l'absence de calepinage par option ne sont pas testés non plus (Remarque du verdict). | mutant non exécutable (base). Lecture : public_views.py l.579-583, l.1375, l.1438 ; aucun test de la vue publique avec une conception rapide (grep etat_conception). |
+| ACAL1237 | serveur | REJETÉ | Persistance « re-rendre deux fois ⇒ même PDF » non testée. Le test bout à bout (test_acal_ombrage_etude_devis.py::test_acal1237_sans_conso_meme_kwh_an_brouillon_et_envoye) n'affirme pas `avant` non nul : il passe à vide si None == None. | Mutant `ecrire` retiré (domain/envoi.py l.523) : rouge sur BaseDeProductionSansBaseTest::test_acal1237_geler_range_la_base_lue_avant_la_bascule (unitaire simulé). Test bout à bout : mutant non exécutable (base). |
+| ACAL1249 | serveur | CONFIRMÉ | apps/calepinage/tests/test_acal_generer_devis_portes.py::SurfacesCocheesSansBaseTest::test_selection_ancienne_avec_pan_existant_a_jour | Mutant selectors_calepinage.py l.218 → `return list(selection)` : rouge (1 échec sur 27). Pivots SimpleNamespace sans save, donc « rien n'est écrit » tient. |
+| ACAL1636 | serveur | CONFIRMÉ | apps/calepinage/tests/test_calx298_section_site.py::ModelesEmployesTest::test_acal1636_pvgis_nomme_la_transposition | Mutant rapport/site.py l.219 `== 'seriescalc'` → `== '__x__'` : rouge (run_ut, 1 échec sur 5). La production écrit `service='seriescalc'` (pvgis_serie.py, simulation.py). |
+| ACAL1639 | serveur | REJETÉ | Branche « Poser les panneaux » inatteignable en production : un toit tracé sans module donne `plans_poses=[]`, donc la cible est « toit ». Le test injecte un `{'plans':[{'modules':0}]}` fait main. | Sonde exécutée s2bin/exp1639.py (construire_contexte + manquants_de_simulation) : 4 cas, dont un toit avec sommets et 0 module, tous à cible 'toit'. |
+| ACAL1649 | serveur | CONFIRMÉ | apps/calepinage/tests/test_acal_refus_simulation.py::ManquantsDeSimulationTest::test_acal1649_le_refus_meteo_se_dit_sans_cle_brute | Mutant manquants_simulation.py l.75 → `refus.motif` : rouge (3 échecs sur 14). Sonde exp1649.py via verifier_simulable avec reglages {} et None : phrase métier en tête. |
+| ACAL1672 | serveur | REJETÉ | Persistance « relire / rouvrir ⇒ identique » non testée (réserve du verdict) : aucun test n'affirme `resultat['incertitude'].composantes` stocké puis relu. | Mutant non exécuté. Sonde exp1672.py (`_simuler` complet) : 4 composantes avec leur source, σ 0,041964, aller-retour JSON identique. P90 masqué (base incomplète). |
+
+Non vérifié : tests DB non exécutés (ACAL1196, bout à bout ACAL1237, tests API ACAL1639/1649) ; tests vitest d'écran (PanneauProduction.test.jsx l.468-469, ACAL1639) ; valeurs IEA-PVPS T13-12 tableau 15 non comparées à la source ; vacuité du test bout à bout ACAL1237 déduite, non exécutée (réglages société réels via `_reglages_du_cas`).
 
