@@ -117,4 +117,20 @@ describe('CIQ639 — seuils 82-21 sourcés et réglages C&I', () => {
     expect(payloadReglagesCi({ recette_isolement_min_mohm: '1,5' }).recette_isolement_min_mohm)
       .toBe('1.5')
   })
+
+  it('ACAL669 — une valeur servie se relit dans le champ ; le refus 409 s’affiche sous CE champ', () => {
+    const champ0 = formReglagesCi({ ...PROFIL_VIERGE, recette_isolement_min_mohm: '1.00' })
+    const { unmount } = render(<SeuilsEtReglagesCiFields form={champ0} set={vi.fn()} />)
+    expect(screen.getByLabelText("Résistance d'isolement minimale à la recette (MΩ)"))
+      .toHaveValue(1)
+    unmount()
+    const message = "La résistance d'isolement minimale doit être comprise entre 0 (exclu) et 1 000 MΩ."
+    render(<SeuilsEtReglagesCiFields form={formReglagesCi(PROFIL_VIERGE)} set={vi.fn()}
+                                      erreur={{ recette_isolement_min_mohm: [message] }} />)
+    const champ = screen.getByLabelText("Résistance d'isolement minimale à la recette (MΩ)")
+    expect(champ).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByLabelText("Délai d'intervention du suivi (heures)"))
+      .not.toHaveAttribute('aria-invalid', 'true')
+  })
 })

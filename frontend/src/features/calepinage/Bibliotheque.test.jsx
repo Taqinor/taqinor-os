@@ -209,6 +209,26 @@ describe('CAL201 — les quatre listes, depuis les DEUX endpoints réels', () =>
     expect(screen.queryByTestId('cal-biblio-modele-exemple-99')).toBeNull()
   })
 
+  it('ACAL895 — la clé `exemple` lue par l’écran est celle de l’échantillon calepinage_modeles', async () => {
+    const ligne = exempleContrat('calepinage', 'calepinage_modeles')
+    // La clé servie existe dans l'échantillon : sinon le test ne prouve rien.
+    expect(Object.keys(ligne)).toContain('exemple')
+    mocks.hasPermission.mockReturnValue(true)
+    mocks.getParametres.mockResolvedValue({ data: REGLAGES })
+    mocks.getModeles.mockResolvedValue({
+      data: [
+        { ...ligne, exemple: true },
+        { ...ligne, id: ligne.id + 1, titre: 'Mon modèle' },
+      ],
+    })
+    render(<Bibliotheque />)
+
+    expect(await screen.findByTestId(`cal-biblio-modele-exemple-${ligne.id}`))
+      .toHaveTextContent('Exemple')
+    // La ligne ordinaire de l'échantillon (`exemple: false`) n'a pas de badge.
+    expect(screen.queryByTestId(`cal-biblio-modele-exemple-${ligne.id + 1}`)).toBeNull()
+  })
+
   it('aucun modèle marqué : le DIT', async () => {
     mocks.hasPermission.mockReturnValue(true)
     mocks.getParametres.mockResolvedValue({ data: REGLAGES })

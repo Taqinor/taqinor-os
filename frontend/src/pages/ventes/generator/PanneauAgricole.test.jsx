@@ -312,6 +312,7 @@ describe('résultat serveur (AGR129)', () => {
     const nommes = screen.getByTestId('taille-sans-prix-recommandee')
     expect(nommes.textContent).toContain('Structure au sol pompage')
     expect(nommes.textContent).toContain('Câble DC')
+    expect(nommes.textContent.trim()).toMatch(/^prix à renseigner : Structure au sol pompage, Câble DC$/i)
     expect(carte.textContent).not.toMatch(/MAD|DH/)
   })
 
@@ -450,6 +451,12 @@ describe('résultat serveur (AGR129)', () => {
     expect(ligne().textContent).toBe("Production d'eau calculée sur l'ensoleillement de référence "
       + 'du site (25°, est) : la conception a changé depuis la simulation')
     expect(ligne().className).toContain('text-sm')
+    // ACAL1202 clause 3 — le repli dit qu'aucun ensoleillement du site n'a servi.
+    rerender(<PanneauAgricole {...PROPS_VIDES} apercuPompage={{ donnees: {
+      ...REPONSE, production: { ...REPONSE.production,
+        plan_irradiation: { source: 'repli', pans: [], plan_reference: null, motif: null } } } }} />)
+    expect(ligne().textContent).toBe(
+      "Production d'eau calculée sans ensoleillement du site : débit × heures du réglage société")
     rerender(<PanneauAgricole {...PROPS_VIDES} apercuPompage={{ donnees: {
       ...REPONSE, production: { ...REPONSE.production, plan_irradiation: undefined } } }} />)
     expect(ligne()).toBeNull()

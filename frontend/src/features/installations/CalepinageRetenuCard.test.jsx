@@ -14,6 +14,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 import CalepinageRetenuCard from './CalepinageRetenuCard'
 import calepinageApi from '../../api/calepinageApi'
 import { downloadBlob } from '../../utils/downloadBlob'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 vi.mock('../../api/calepinageApi', () => ({
   default: { calepinages: { telechargerDocument: vi.fn() } },
@@ -65,6 +66,18 @@ describe('CalepinageRetenuCard (CAL213)', () => {
     expect(downloadBlob).toHaveBeenCalledWith('blob', 'plan-pose.pdf')
     await userEvent.click(screen.getByRole('button', { name: 'Plan de pose 3D' }))
     expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/103/3d')
+  })
+
+  it('ACAL903 : le bouton PDF suit la clé plan_pose_pdf_url de l’échantillon calepinage_retenu', async () => {
+    const bloc = exempleContrat('installations', 'calepinage_retenu').calepinage
+    expect(Object.keys(bloc)).toContain('plan_pose_pdf_url')
+    calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: 'blob' })
+    render(wrap(<CalepinageRetenuCard calepinage={bloc} />))
+    await userEvent.click(screen.getByRole('button', { name: 'Plan de pose (PDF)' }))
+    expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledWith(
+      bloc.plan_pose_pdf_url, undefined, { suppressErrorToast: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Plan de pose 3D' }))
+    expect(navigateMock).toHaveBeenCalledWith(bloc.plan_pose_url)
   })
 
   it('ACAL903 : un refus du serveur s’affiche sous le bouton', async () => {

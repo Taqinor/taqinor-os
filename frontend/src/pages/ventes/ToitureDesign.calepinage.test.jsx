@@ -1622,6 +1622,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     serializeLayout.mockReturnValue({ ...LAYOUT, scene: { sunDay: 172, sunHour: 15 }, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
       .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+    expect(calepinageApi.calepinages.designContext).toHaveBeenCalledTimes(1) // ACAL993 — le contexte est lu UNE fois à l'ouverture, jamais à chaque geste ni modification
   }, 20000)
 
   it('H1 — lecture de démarrage sans réponse (délai de 20 s dépassé) : relancée UNE fois, l’atelier démarre sans erreur', async () => {

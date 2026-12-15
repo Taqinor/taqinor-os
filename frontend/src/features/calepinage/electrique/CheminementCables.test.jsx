@@ -11,17 +11,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const CONTRAT = documentContrat('calepinage', 'calepinage_troncons')
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { troncons: vi.fn(), layout: vi.fn(), entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn() } },
+  default: { calepinages: { troncons: vi.fn(), layout: vi.fn(), entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), explications: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import CheminementCables from './CheminementCables'
 import { celluleLongueur, libelleCote, libelleOrigine } from './CheminementCables.helpers'
-import { documentContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
 
 const servir = (data) => { calepinageApi.calepinages.troncons.mockResolvedValue({ data }) }
 const refuser404 = () => {
@@ -111,6 +113,28 @@ describe('CheminementCables (CALX229)', () => {
 
     expect(await screen.findByTestId('calx229-total-dc')).toHaveTextContent('0,70 %')
     expect(screen.getByTestId('calx229-total-ac')).toHaveTextContent('1,18 %')
+  })
+
+  it('ACAL874 — les chutes DC/AC cumulées, la section et la longueur de chaque tronçon portent leur « ? » (phrase du registre, valeur servie)', async () => {
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    servir(CONTRAT.exemple)
+
+    rendre()
+
+    const totaux = await screen.findByTestId('calx229-totaux')
+    expect(totaux.querySelectorAll('[data-grandeur="electrique.chute_dc_cumulee"]')).toHaveLength(1)
+    expect(totaux.querySelectorAll('[data-grandeur="electrique.chute_ac_cumulee"]')).toHaveLength(1)
+    for (const t of CONTRAT.exemple.troncons) {
+      const ligne = await screen.findByTestId(`calx229-troncon-${t.id}`)
+      expect(ligne.querySelectorAll('[data-grandeur="electrique.longueur_troncon"]')).toHaveLength(1)
+      expect(ligne.querySelectorAll('[data-grandeur="electrique.section_troncon"]')).toHaveLength(1)
+    }
+    // La bulle de la chute DC dit la valeur servie, pas un chiffre écrit.
+    fireEvent.click(totaux.querySelector('[data-grandeur="electrique.chute_dc_cumulee"]'))
+    expect(await screen.findByText(/Chute de tension cumulée côté courant continu, des panneaux jusqu.à l.onduleur : 0,7 %/))
+      .toBeInTheDocument()
   })
 
   it('aucun tracé : l’exemple_vide du contrat, une omission qui le dit', async () => {

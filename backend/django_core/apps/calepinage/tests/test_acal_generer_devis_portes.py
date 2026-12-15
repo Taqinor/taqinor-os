@@ -202,6 +202,23 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
                 self.assertIsNone(document)
                 self.assertEqual(pied.call_args.args[0], 'c' * 64)
 
+    def test_acal968_zone_decochee_retire_le_result_racine_champ_decoche_le_garde(self):
+        """ACAL968 (clause 5) — une ZONE décochée retire le ``result`` racine
+        de la copie ; un champ au sol décoché le laisse ; le document source
+        reste intact."""
+        from apps.calepinage.services.devis import _layout_des_surfaces
+
+        doc = copy.deepcopy(DOC_TOIT_ET_SOL)
+        doc['result'] = {'count': 218, 'kwc': 120.0}
+        source = copy.deepcopy(doc)
+        champ_seul = _layout_des_surfaces(doc, ['s1'])
+        self.assertNotIn('result', champ_seul)
+        self.assertEqual(champ_seul['zones'], [])
+        zone_seule = _layout_des_surfaces(doc, ['z1'])
+        self.assertEqual(zone_seule['result'], {'count': 218, 'kwc': 120.0})
+        self.assertEqual(zone_seule['poseSurfaces'], [])
+        self.assertEqual(doc, source)
+
     def test_pan_pave_sans_kwc_lisible_pas_de_faux_409(self):
         """Soupçon 2 — pan A 10 × 585 W + pan B 6 modules sans puissance,
         ``result`` racine 9,36 kWc : la composition lit 9,36 ; la garde ne
@@ -1211,6 +1228,40 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         self.assertEqual(sync.status_code, 200, sync.data)
         devis.refresh_from_db()
         self.assertEqual(panneaux(devis), 176)
+
+
+    def test_acal968_dedup_sur_le_hash_de_la_copie_cochee(self):
+        """ACAL968 (clause 6) — deux POST avec la même sélection rendent le
+        MÊME devis (``deduplique``), dont ``layout_hash`` est celui de la COPIE
+        cochée (pas celui du calepinage entier)."""
+        from apps.calepinage.services.devis import empreinte_des_surfaces
+
+        doc = {
+            'scenario': 'reseau',
+            'zones': [{'id': 'z1', 'label': 'Zone 1', 'roofType': 'flat',
+                       'vertices': [[0, 0], [30, 0], [30, 20], [0, 20]],
+                       'geometry': {'count': 42, 'kwc': 23.1, 'azimuthDeg': 180.0, 'tiltDeg': 10.0},
+                       'result': {'count': 42, 'kwc': 23.1}}],
+            'poseSurfaces': [{'id': 's1', 'kind': 'sol', 'label': 'Champ au sol 1', 'moduleWc': 550,
+                              'contourM': [[0, 0], [40, 0], [40, 25], [0, 25]], 'areaM2': 1000,
+                              'rowAzimuthDeg': 90, 'tiltDeg': 25,
+                              'engine': {'modules': 176, 'tables': [], 'rowPitchM': 4.2}}]}
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='QA-ACAL968-DEDUP')
+        enregistrer_layout(calepinage, doc, user=self.user)
+        calepinage.refresh_from_db()
+        url = url_generer(calepinage.pk)
+        premier = self.api.post(url, {'surfaces_chiffrees': ['s1']}, format='json')
+        self.assertEqual(premier.status_code, 201, premier.data)
+        second = self.api.post(url, {'surfaces_chiffrees': ['s1']}, format='json')
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertTrue(second.data['deduplique'])
+        self.assertEqual(second.data['devis'], premier.data['devis'])
+        devis = Devis.objects.get(pk=premier.data['devis'])
+        attendu = empreinte_des_surfaces(calepinage.roof_layout, ['s1'])
+        self.assertTrue(attendu)
+        self.assertEqual(devis.layout_hash, attendu)
+        self.assertNotEqual(devis.layout_hash, calepinage.layout_hash)
 
 
 class GenererDevisConcurrentTest(TransactionTestCase):
