@@ -30,6 +30,7 @@ import {
 import { isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof'; // ACAL77 ; T4-U1-024
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { montreALEtape } from './presentationCarte'; // ACAL2080
 import { insertionSurContour, supprimerSommet, metresParPixel } from './snap';
 import { $, esc } from './dom';
 import { type Ctx } from './context';
@@ -1736,14 +1737,17 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   /** Tente de saisir un SOMMET sous le pointeur pour le déplacer. Renvoie true si un glissé
    *  démarre (→ on neutralise le pan de la carte). N'opère que sur un tracé FERMÉ, hors mode
    *  obstacle / disposition (mêmes gardes que le glissé d'obstacle). */
+  /** ACAL2080 — la disposition (rangées ou pose libre) ne retient les gestes de sommet qu'à l'étape où elle se règle :
+   *  restée ouverte depuis l'étape Panneaux, elle laissait les coins inertes à l'étape Toit. Sans étape déclarée : inchangé. */
+  const dispositionBloqueSommets = () => Boolean(ctx.layoutMode) && montreALEtape(map, 'panneaux');
   function tryBeginVertexMove(lngLat: LngLat, point: maplibregl.Point): boolean {
-    if (!ctx.closed || ctx.obstacleMode || ctx.layoutMode) return false;
+    if (!ctx.closed || ctx.obstacleMode || dispositionBloqueSommets()) return false;
     if (glisseEnv) return false; // CALX105 — un marqueur d'environnement est déjà saisi
     if (modeTrace) return false; // CALX103/104/403 — un tracé à la volée est armé
     const idx = vertexAtPoint(point);
     // CALX91 — Alt maintenue : le geste est une SUPPRESSION (déjà traitée au mousedown),
     // jamais un glissé — sinon les deux partiraient ensemble.
-    if (gesteSommet({ sommet: idx, altEnfoncee: altEtat.enfoncee, ferme: ctx.closed, modeObstacle: ctx.obstacleMode, modeDisposition: ctx.layoutMode }) !== 'deplacer') {
+    if (gesteSommet({ sommet: idx, altEnfoncee: altEtat.enfoncee, ferme: ctx.closed, modeObstacle: ctx.obstacleMode, modeDisposition: dispositionBloqueSommets() }) !== 'deplacer') {
       return false;
     }
     if (idx == null) return false;
@@ -1847,7 +1851,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       altEnfoncee: altEtat.enfoncee,
       ferme: ctx.closed,
       modeObstacle: ctx.obstacleMode,
-      modeDisposition: ctx.layoutMode,
+      modeDisposition: dispositionBloqueSommets(), // ACAL2080 — même garde que le glissé
     });
     if (geste !== 'supprimer' || idx == null) return;
     e.preventDefault?.();

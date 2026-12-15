@@ -1976,4 +1976,23 @@ describe('parcours pro-11 — ACAL1422 : la fermeture du toit passe par la camé
     expect(poses.length, 'à `idle`, le toit est re-posé').toBeGreaterThan(avant);
     expect(poses.at(-1)!.zoom).toBe(dernier.zoom);
   }, 300000);
+
+  // ACAL2080 — la disposition (rangées ou pose libre) ouverte à l'étape Panneaux reste active au retour au Toit : le coin glisse quand même.
+  it('ACAL2080 — étape Toit, disposition restée ouverte depuis Panneaux : glisser un coin le déplace', async () => {
+    await bootAtelier();
+    const cs = coins9x7();
+    poser(cs);
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    await flush();
+    const etape = (e: string) => (apiCourante as unknown as { etapeAtelier: (e: string) => void }).etapeAtelier(e);
+    etape('panneaux');
+    (document.getElementById('rp9-layout-toggle') as HTMLButtonElement).click(); // « Personnaliser la disposition »
+    etape('toit');
+    fakeMaps[0].queryHits['rp9-pts'] = [{ properties: { idx: 2 } }];
+    const d = 1 / 111320; // 1 m au nord
+    const ev = (dy: number) => ({ lngLat: { lng: cs[2][0], lat: cs[2][1] + dy }, point: { x: 300, y: 300 }, originalEvent: {} });
+    for (const [nom, dy] of [['mousedown', 0], ['mousemove', d], ['mouseup', d]] as const) fakeMaps[0].fire(nom, ev(dy));
+    const z = (apiCourante!.serializeLayout() as { zones: Array<{ vertices: [number, number][] }> }).zones[0];
+    expect(z.vertices[2][1], 'le coin suit le pointeur').toBeCloseTo(cs[2][1] + d, 9);
+  }, 300000);
 });
