@@ -21,6 +21,13 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | Tâche | Test | Commit | Mutant vu rouge |
 |---|---|---|---|
 | ACAL1903 | `apps/web/src/scripts/roofPro11/cibleAuto.test.ts::ACAL1903 — 12 × 8 m, cible 5, module … W` (défaut et 710 W) : compte posé = compte annoncé, sens posé = sens annoncé, phrase « en portrait » | 6520ef7ab5 | `cibleProduction.ts::maxDuSolveur`, sens portrait/paysage inversé : `expected 'portrait' to be 'landscape'` (2 tests rouges) |
+| ACAL1618 | `apps/web/src/scripts/roofPro11/cible.test.ts::ACAL1618` : la cible se borne à 10 et la phrase dit « avec 10 panneaux en paysage ». Reste ÉCRAN : la bascule de la pose après saisie (calepinage 1986, saisir 12 000 puis Tab). | faa107527d | `cibleProduction.ts:68`, sens retiré de la phrase : rouge |
+| ACAL1706 | `apps/web/tests/userJourneyPro11.test.ts::ACAL1706` : clic « 2 pans » avant le contour, contour fermé : un seul appel, 2 pans d'azimuts 0 et 180, seule la tuile « 2 pans » cochée. Non écrit : l'écriture des 2 pans au document (montage trop lourd). | 2bb8d86434 | `formesToit.ts:226` `(choisie ?? deduite)` → `deduite` : rouge |
+| ACAL1707 | `apps/web/src/scripts/roofPro11/cibleAuto.test.ts::ACAL1707` : après la découpe en 2 pans, l'optimiseur vivant dessine 4 et le document écrit 4. Reste ÉCRAN : carte « Couvrir la facture » et ligne « ≈ N % » (calepinage 1899). | 8c64566f48 | `tailleAuto.ts:75` commentée : `expected 9 to be 4` |
+| ACAL698 | `frontend/src/features/calepinage/production/BandeauProvenanceProduction.acal.test.jsx::ACAL698` : la ligne experte nomme le réglage avec le libellé du registre servi. | 8b2b4efb59 | `LigneValeursPubliees.helpers.js` `const technique = null` : rouge |
+| ACAL700 | même fichier `::ACAL700` : résultat complet ⇒ aucun bloc « incomplet » ; incomplet ⇒ bloc présent. | 8b2b4efb59 | `ResultatIncomplet.jsx` `if (false && !estIncomplet(total)) return null` : rouge |
+| ACAL709 | même fichier `::ACAL709` : sans batterie, la tuile ne dit pas « batterie comprise ». | 8b2b4efb59 | `TuileCouverture.jsx` `const batterie = connu` : rouge |
+| ACAL710 | même fichier `::ACAL710` : résultat incomplet ⇒ « non publié » ; la ligne de l'année 25 porte la colonne P50. | 8b2b4efb59 | `const basse = false ? …` et `kwh(null)` : rouges |
 
 ## Défauts (à part)
 
