@@ -695,3 +695,61 @@ describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kW
     expect(intOf('rp9-reco-prod'), 'à t + 15 s la pastille ne bouge plus').toBe(lectureSession);
   }, 300000);
 });
+
+describe('suite pro-11 — ACAL1407 : la même perte d’ombrage dans la note et la bande « Année 1 », après « Effacer les ombres »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1407 — ombre de 30 m, « Effacer les ombres », poteau : la bande lit le kWh du document, la note la perte du seul poteau', async () => {
+    const E = await import('../src/scripts/roofPro11/environment');
+    const enCours = bootSuite();
+    const heure = document.createElement('input'); heure.id = 'rp9-shade-hour'; heure.value = '10.5';
+    const note = document.createElement('p'); note.id = 'rp9-shade-note';
+    document.body.append(heure, note, el('button', 'rp9-shade-clear'));
+    const api = await enCours;
+    setBill('3000');
+    traceRoof(fakeMaps[0]);
+    await flush();
+    for (const [id, v] of [['rp9-image-date', '2026-06-21'], ['rp9-image-date-source', 'page du fournisseur']] as const) {
+      const c = document.getElementById(id) as HTMLInputElement;
+      c.value = v;
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+      c.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    const dLat = 1 / 111320;
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    fakeMaps[0].fire('click', { lngLat: { lng: -7.62, lat: 33.59 - 12 * dLat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    fakeMaps[0].fire('click', { lngLat: { lng: -7.62, lat: 33.59 + 18 * dLat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    await flush();
+    expect(txt('rp9-status')).toContain('Obstacle ajouté');
+    expect(note.textContent, 'avant « Effacer » : l’ombre de 30 m pèse lourd').not.toContain('perte : moins de 1 %');
+    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61988, 33.59]), 8), 0.3);
+    api().appliquerSection('environment', copie([poteau]));
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const doc = copie(api().serializeLayout() as Doc & { shading12x24: number[][] | null });
+    // La bande « Année 1 » lit le kWh du document (même nombre, arrondi), pas celui de l'ombre effacée.
+    const an1 = Number((txt('rp9-reco-band').match(/Année 1 ~([\d\s\u00a0\u202f]+) kWh\/an/)?.[1] ?? '').replace(/[^\d]/g, ''));
+    expect(an1, 'bande « Année 1 » = kWh du document').toBe(Math.round(doc.result.annualKwh));
+    // La note dit la perte du seul poteau : 1 − facteur annuel de la matrice enregistrée, pesé par le rendement servi.
+    const fx = perKwcFixture();
+    const profil = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: fx.annual, monthlyKwh: fx.monthly, dailyKwhByMonth: fx.dailyKwhByMonth, typicalDayByMonth: fx.typicalDayByMonth };
+    const { annualShadeFactor } = await import('../src/lib/shadingEngine');
+    const { textePerteOmbrage } = await import('../src/scripts/roofPro11/verdictOmbrage');
+    const facteur = annualShadeFactor(profil as never, doc.shading12x24!, 33.59);
+    expect(1 - facteur, 'le poteau seul : quelques pour cent au plus').toBeLessThan(0.05);
+    const attendu = textePerteOmbrage(facteur);
+    expect(attendu, 'le poteau pèse au moins un peu').not.toBeNull();
+    expect(note.textContent).toContain(attendu!);
+  }, 300000);
+});
