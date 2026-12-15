@@ -8,7 +8,7 @@ comme production (``perime: True``).
 """
 from .selectors import (
     MOTIF_CONCEPTION_DIVERGENTE, _calepinage_lisible_pour_devis,
-    resultat_servi, variante_portant_le_devis)
+    lignes_lues_une_fois, resultat_servi, variante_portant_le_devis)
 from .services.periode_meteo import periode_partielle
 
 MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
@@ -117,7 +117,19 @@ def productible_pose_du_calepinage(calepinage, *, variante=None,
 
 def productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     """Le productible posé de la conception d'un devis, ``None`` ou périmé —
-    mêmes verdicts de fraîcheur qu'``ombrage_servi`` (patron)."""
+    mêmes verdicts de fraîcheur qu'``ombrage_servi`` (patron).
+
+    Lot 25 — lecture PURE sous :func:`selectors.lignes_lues_une_fois` : la
+    ligne du calepinage est lue (et son ``resultat`` décodé) UNE fois, même
+    quand l'empreinte de la conception (``ventes.selectors_conception``) la
+    redemande deux fois. Un appelant qui sert plusieurs devis ouvre le même
+    bloc autour de sa boucle pour lire chaque calepinage une seule fois."""
+    with lignes_lues_une_fois():
+        return _productible_pose_servi(
+            devis_id, company, tolerance_kwc_ratio=tolerance_kwc_ratio)
+
+
+def _productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     calepinage = _calepinage_lisible_pour_devis(devis_id, company)
     if calepinage is None or conception_rapide(calepinage):
         return None
