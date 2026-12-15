@@ -1169,6 +1169,10 @@ describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccorde
     )
     expect(await screen.findByText('Étape 3 sur 5', {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Le raccordement' })).toBeInTheDocument()
+    // Les blocs de l'écran Électrique sont montés DANS le panneau d'étape de la coque (pas seulement dans le Rail à onglets).
+    const ecran = await within(screen.getByTestId('cal-panneau-etape')).findByTestId('cal-etape-electrique-ecran', {}, { timeout: DELAI_PANNEAU })
+    await within(ecran).findByTestId('cal-elec-onduleur', {}, { timeout: DELAI_PANNEAU })
+    within(ecran).getByTestId('cal-elec-schema-voir')
     const pied = await screen.findByTestId('cal-action-etape-suivante', {}, { timeout: DELAI_PANNEAU })
     expect(pied).toHaveTextContent('Voir les résultats')
     fireEvent.click(pied)
