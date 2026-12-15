@@ -1,0 +1,257 @@
+"""Socle des commandes « à blanc » ACAL2059 / ACAL2061 / ACAL2065 (lot 25).
+
+Chaque commande liste, SANS RIEN ÉCRIRE, les devis non signés électroniquement
+dont un rendu client changerait sous une règle future, pour que le fondateur
+voie la liste avant toute application (patron de ``regles_calcul_ecarts_dryrun``).
+
+Garanties :
+- tout se passe dans :func:`lecture_seule` : une transaction ``READ ONLY`` sur
+  PostgreSQL (toute écriture SQL lève une erreur), annulée d'office en fin ;
+- chaque rendu tourne dans son propre point de sauvegarde annulé
+  (:func:`rendre_sans_ecrire`) : une erreur, dont une écriture refusée, compte
+  le devis en « rendu impossible » sans arrêter la commande ;
+- un devis qui porte une ``DevisSignature`` (signature électronique) n'est
+  JAMAIS candidat : il est compté à part et jamais rendu ;
+- la sortie ne porte ni nom de client ni texte client : identifiant interne,
+  référence, société (identifiant), statut, niveau de règles, NOMS des figures
+  qui changent ; ``--detail`` ajoute avant → après pour les seuls nombres
+  (un texte est réduit à sa longueur).
+
+Lecture la plus large de « change » : toute clé de la charge utile de rendu
+(``build_quote_data``, un niveau de sous-dictionnaire déplié) qui diffère, hors
+clés internes (préfixe ``_``, ``avertissements_internes``). Un rendu TÉMOIN
+(même état, rendu une seconde fois) écarte les clés instables d'un rendu à
+l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
+un changement.
+
+Effet de bord hors base non exclu : le cache des séries publiques (PVGIS) que
+le moteur de rendu peut lire et remplir.
+"""
+import contextlib
+import copy
+import logging
+from collections import Counter
+from numbers import Number
+
+from django.db import connection, transaction
+
+logger = logging.getLogger(__name__)
+
+#: Clés de la charge utile qui ne sont pas des figures client.
+CLES_INTERNES = frozenset({'avertissements_internes'})
+
+#: Options de rendu du document complet (comme ``regles_calcul_ecarts_dryrun``).
+OPTIONS_DOCUMENT = {'pdf_mode': 'full'}
+
+
+@contextlib.contextmanager
+def lecture_seule():
+    """Transaction en lecture seule, annulée d'office. Rend la ligne de contrôle
+    imprimée en tête de sortie (``transaction_read_only = on`` sur PostgreSQL)."""
+    with transaction.atomic():
+        etat = "base sans mode READ ONLY : transaction annulée d'office"
+        if connection.vendor == 'postgresql':
+            with connection.cursor() as curseur:
+                curseur.execute('SET TRANSACTION READ ONLY')
+                curseur.execute('SHOW transaction_read_only')
+                etat = f"transaction_read_only = {curseur.fetchone()[0]} ; transaction annulée d'office"
+        try:
+            yield etat
+        finally:
+            transaction.set_rollback(True)  # garantie : aucune écriture
+
+
+def rendre_sans_ecrire(fonction):
+    """``fonction()`` dans un point de sauvegarde annulé d'office : une erreur
+    (dont une écriture refusée par ``READ ONLY``) remonte à l'appelant sans
+    casser la transaction englobante."""
+    with transaction.atomic():
+        try:
+            return fonction()
+        finally:
+            transaction.set_rollback(True)
+
+
+def ajouter_options(parser):
+    parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
+    parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
+    parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
+    parser.add_argument('--detail', action='store_true', help='avant -> après des figures numériques')
+
+
+def devis_du_perimetre(opts):
+    """Devis du périmètre demandé, annotés ``signe_electroniquement``, par identifiant."""
+    from django.db.models import Exists, OuterRef
+
+    from apps.ventes.models import Devis, DevisSignature
+
+    qs = Devis.objects.select_related('client', 'company').annotate(
+        signe_electroniquement=Exists(DevisSignature.objects.filter(devis=OuterRef('pk'))))
+    if opts.get('company'):
+        qs = qs.filter(company_id=opts['company'])
+    ids = [int(x) for x in str(opts.get('ids') or '').replace(' ', '').split(',') if x]
+    if ids:
+        qs = qs.filter(pk__in=ids)
+    return qs.order_by('pk')
+
+
+def construire(devis, options=None):
+    """La charge utile du document, par le chemin de production."""
+    from apps.ventes.quote_engine.builder import build_quote_data
+    return build_quote_data(devis, dict(options or OPTIONS_DOCUMENT))
+
+
+def _aplatir(data):
+    out = {}
+    for cle, valeur in (data or {}).items():
+        if str(cle).startswith('_') or cle in CLES_INTERNES:
+            continue
+        if isinstance(valeur, dict):
+            for sous, v in valeur.items():
+                out[f'{cle}.{sous}'] = v
+        else:
+            out[cle] = valeur
+    return out
+
+
+def figures_qui_changent(avant, temoin, apres):
+    """``({figure: (avant, après)}, {figures instables})`` — une figure instable
+    (différente entre ``avant`` et ``temoin``, rendus du même état) n'est jamais
+    comptée comme un changement."""
+    a, t, b = _aplatir(avant), _aplatir(temoin), _aplatir(apres)
+    instables = {k for k in set(a) | set(t) if a.get(k) != t.get(k)}
+    change = {k: (a.get(k), b.get(k)) for k in sorted(set(a) | set(b))
+              if k not in instables and a.get(k) != b.get(k)}
+    return change, instables
+
+
+@contextlib.contextmanager
+def etat_en_memoire(devis, **valeurs):
+    """Pose ``valeurs`` sur l'instance, en mémoire seulement, et restaure tout
+    (``regles_calcul``, ``statut``, ``etude_params``) en sortie."""
+    stocke = {c: copy.deepcopy(getattr(devis, c)) for c in ('regles_calcul', 'statut', 'etude_params')}
+    stocke.update({c: copy.deepcopy(getattr(devis, c)) for c in valeurs if c not in stocke})
+    try:
+        for cle, valeur in valeurs.items():
+            setattr(devis, cle, valeur)
+        yield devis
+    finally:
+        for cle, valeur in stocke.items():
+            setattr(devis, cle, valeur)
+
+
+def valeur_sure(valeur):
+    """Une valeur imprimable sans donnée client : nombres tels quels, texte réduit à sa longueur."""
+    if valeur is None or isinstance(valeur, (bool, Number)):
+        return repr(valeur)
+    if isinstance(valeur, (list, tuple)) and all(isinstance(x, Number) and not isinstance(x, bool) for x in valeur):
+        return repr(list(valeur))
+    if isinstance(valeur, str):
+        return f'<texte {len(valeur)} car.>'
+    taille = f' {len(valeur)}' if hasattr(valeur, '__len__') else ''
+    return f'<{type(valeur).__name__}{taille}>'
+
+
+def _repartition(lignes):
+    """``« accepte 3, envoye 2 » ; « niveau 1 : 4, niveau 12 : 1 »``."""
+    statuts = Counter(s for s, _ in lignes)
+    niveaux = Counter(n for _, n in lignes)
+    par_statut = ', '.join(f'{s} {statuts[s]}' for s in sorted(statuts)) or '-'
+    par_niveau = ', '.join(f'niveau {n} : {niveaux[n]}' for n in sorted(niveaux, key=lambda x: (x is None, x))) or '-'
+    return par_statut, par_niveau
+
+
+def _cle(devis):
+    return (devis.statut, devis.regles_calcul)
+
+
+def _entete(devis):
+    return (f'devis {devis.pk} (réf. {devis.reference}, société {devis.company_id}, '
+            f'{devis.statut}, niveau {devis.regles_calcul})')
+
+
+class Bilan:
+    """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
+
+    def __init__(self, titre):
+        self.titre = titre
+        self.perimetre = 0
+        self.hors_tache = 0
+        self.signes = []
+        self.candidats = []
+        self.non_rendus = []
+        self.identiques = []
+        self.changent = []  # (devis, {figure: (avant, après)})
+        self.impossibles = []  # (devis, type d'erreur)
+        self.instables = Counter()
+
+    def trier(self, devis, concerne):
+        """Range un devis du périmètre : hors tâche, signé (intouché) ou candidat."""
+        self.perimetre += 1
+        if not concerne:
+            self.hors_tache += 1
+        elif devis.signe_electroniquement:
+            self.signes.append(devis)
+        else:
+            self.candidats.append(devis)
+
+    def comparer(self, comparateur, limit=None):
+        """Rend chaque candidat (au plus ``limit``) par ``comparateur(devis)`` →
+        ``({figure: (avant, après)}, instables)`` ; une erreur compte à part."""
+        a_rendre = self.candidats if limit is None else self.candidats[:max(limit, 0)]
+        self.non_rendus = self.candidats[len(a_rendre):]
+        for devis in a_rendre:
+            try:
+                change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d))
+            except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
+                logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
+                self.impossibles.append((devis, type(exc).__name__))
+                continue
+            self.instables.update(instables)
+            if change:
+                self.changent.append((devis, change))
+            else:
+                self.identiques.append(devis)
+
+    def imprimer(self, ecrire, etat, detail=False, liste=None):
+        """``liste`` : devis à lister (par défaut ceux dont une figure change) ;
+        chacun porte les figures qui changent (ou « aucune figure client »)."""
+        ecrire(self.titre)
+        ecrire(f'lecture seule : {etat}')
+        ecrire(f'périmètre : {self.perimetre} devis ; hors de la tâche : {self.hors_tache}')
+        for libelle, groupe in (('signés électroniquement, jamais candidats (intouchés)', self.signes),
+                                ('candidats non signés', self.candidats)):
+            par_statut, par_niveau = _repartition([_cle(d) for d in groupe])
+            ecrire(f'{libelle} : {len(groupe)}')
+            ecrire(f'  par statut : {par_statut}')
+            ecrire(f'  par niveau de règles : {par_niveau}')
+        rendus = len(self.candidats) - len(self.non_rendus)
+        ecrire(f'rendus comparés : {rendus} ; identiques : {len(self.identiques)} ; '
+               f'changent : {len(self.changent)} ; rendu impossible : {len(self.impossibles)}'
+               + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
+        par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
+        ecrire(f'  changent par statut : {par_statut}')
+        ecrire(f'  changent par niveau de règles : {par_niveau}')
+        figures = Counter(f for _, change in self.changent for f in change)
+        ecrire('  figures qui bougent (nombre de devis) : '
+               + (', '.join(f'{f} {n}' for f, n in figures.most_common()) or '-'))
+        changes = {d.pk: change for d, change in self.changent}
+        listes = list(self.changent) if liste is None else [(d, changes.get(d.pk, {})) for d in liste]
+        impossibles = {d.pk for d, _ in self.impossibles}
+        non_rendus = {d.pk for d in self.non_rendus}
+        ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
+        for devis, change in listes:
+            noms = ', '.join(change) or ('rendu impossible' if devis.pk in impossibles
+                                         else 'non rendu (--limit)' if devis.pk in non_rendus
+                                         else 'aucune figure client')
+            ecrire(f'  {_entete(devis)} : {noms}')
+            if detail:
+                for figure, (avant, apres) in change.items():
+                    ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}')
+        ecrire(f'rendu impossible : {len(self.impossibles)}')
+        for devis, erreur in self.impossibles:
+            ecrire(f'  {_entete(devis)} : {erreur}')
+        if self.instables:
+            ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
+                   + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))
+        ecrire('LISTE VIDE' if not listes else f'LISTE NON VIDE : {len(listes)}')
