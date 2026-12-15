@@ -110,6 +110,7 @@ const SAISIE_PAR_COLONNE = {
   pompe_actuelle_phases: 'plaque.phases',
 }
 const PHASES_ECRAN = { 1: 'mono', 3: 'tri' }
+const KW_PAR_CV = 0.7355
 
 // Rejeu live AGQ41 (24/10) — le débit du forage du lead (`debit_forage_m3h`)
 // alimente « Débit d'exploitation du forage » (`source.debit_exploitation_m3h`) ;
@@ -195,6 +196,20 @@ export function entreesPompageDuLead(lead) {
       libelle: LIBELLES_ENTREES_LEAD[col] || col,
       valeur: libelleValeur(col, e.valeur),
       provenance: provenance(e),
+    })
+  }
+  // ACAL1260 — CV seul (aucune plaque kW) : le champ « Plaque : puissance (kW) »
+  // reçoit le kW tiré des CV du lead (CV × 0,7355, même table que le serveur), et
+  // la provenance le DIT : ce n'est pas une valeur relevée sur la plaque.
+  const cvLead = Number(ecran.pompeCv)
+  if (!saisie['plaque.kw'] && saisie.mode_pompe !== 'neuve' && cvLead > 0) {
+    const kw = Math.round(cvLead * KW_PAR_CV * 100) / 100
+    saisie['plaque.kw'] = String(kw)
+    provenances.push({
+      colonne: 'pompe_actuelle_kw',
+      libelle: 'Plaque : puissance (kW), tirée des CV du lead',
+      valeur: String(kw),
+      provenance: { origine: 'lead', detail: 'derive', date: null },
     })
   }
   if (provenances.length === 0) return null

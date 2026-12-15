@@ -61,3 +61,11 @@ describe('budgets et toasts des appels de révision, d’aperçu WhatsApp et d�
     expect(api.post).toHaveBeenLastCalledWith('/ventes/factures/5/emettre/', undefined, { suppressErrorToast: true })
   })
 })
+
+describe('ACAL1229 — le délai de la révision est celui du texte', () => {
+  it('reviserDevis attend jusqu’à 120 s (au moins 120 000 ms, la révision recompose les lignes)', async () => {
+    await ventesApi.reviserDevis(12, { motif: 'x' })
+    const config = api.post.mock.lastCall[2]
+    expect(config.timeout).toBeGreaterThanOrEqual(120000)
+  })
+})
