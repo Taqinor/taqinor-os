@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique } from './helpers'
+import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -288,6 +288,35 @@ async function recouverts(page, css, { defiler = false } = {}) {
     if (!lecture.ok) fautes.push(`${css} #${i + 1} : centre à y ${lecture.y} sur ${lecture.vh}, recouvert par ${lecture.dessus}`)
   }
   return { fautes, mesures }
+}
+
+// ACAL1824 — le toit cadré : chaque sommet du contour posé par l'API (le même `exemple.outline` du contrat, [lat, lng]) est
+// projeté sur l'écran par la carte (sonde `sondeCarte`) ; l'élément au-dessus du sommet doit être la carte elle-même (ou un de
+// ses descendants), jamais une barre, un panneau, un voile ou un toast. Un sommet hors de la fenêtre est refusé aussi.
+async function sommetsDuToitRecouverts(page) {
+  const contour = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple.outline
+  await expect.poll(() => page.evaluate(() => { const m = window.__carte440?.(); return Boolean(m) && !m.isMoving() }),
+    { timeout: 60_000, intervals: [250] }).toBe(true)
+  const lectures = await page.evaluate((points) => {
+    const m = window.__carte440()
+    const zone = m.getContainer()
+    const cadre = zone.getBoundingClientRect()
+    return points.map(([lat, lng], i) => {
+      const p = m.project([lng, lat])
+      const x = cadre.left + p.x
+      const y = cadre.top + p.y
+      const dessus = document.elementFromPoint(x, y)
+      return {
+        i: i + 1, x: Math.round(x), y: Math.round(y),
+        ok: Boolean(dessus) && zone.contains(dessus),
+        dessus: dessus ? `${dessus.tagName.toLowerCase()}${dessus.dataset?.testid ? `[${dessus.dataset.testid}]` : (dessus.className && typeof dessus.className === 'string' ? `.${dessus.className.split(' ')[0]}` : '')}` : 'hors fenêtre',
+      }
+    })
+  }, contour)
+  return {
+    mesures: lectures.length,
+    fautes: lectures.filter((l) => !l.ok).map((l) => `sommet ${l.i} du toit cadré en (${l.x}, ${l.y}) recouvert par ${l.dessus}`),
+  }
 }
 
 test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ page }) => {
@@ -644,6 +673,7 @@ test('ACAL1817: relevé à 1180 × 820 — deux colonnes, barre du bas pleine la
 test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande, à 1440 × 900, 1180 × 820 et 390 × 664', async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
+  await page.context().addInitScript(sondeCarte) // la carte de l'atelier, pour projeter les sommets du toit
   await amorcerSession(page)
   const vide = await calepinageParApi(page.request, 'ACAL1824 Vide')
   const trace = await calepinageParApi(page.request, 'ACAL1824 Toit', { layout: true })
@@ -663,9 +693,11 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
     await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
     const commandes = '[data-testid="cal-enregistrer-calepinage"] button, [data-testid="cal-generer-devis-haut"], [data-testid="cal-action-etape-suivante"]'
     noter('atelier Toit (toit posé)', taille, await recouverts(page, `[data-testid="cal-resume-atelier"], ${commandes}`, { defiler: true }))
+    noter('atelier Toit (toit cadré)', taille, await sommetsDuToitRecouverts(page))
     await page.getByTestId('cal-etape-panneaux').click()
     await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
     noter('atelier Panneaux', taille, await recouverts(page, commandes, { defiler: true }))
+    noter('atelier Panneaux (toit cadré)', taille, await sommetsDuToitRecouverts(page))
 
     // Horizon (Expert) : le message d'enregistrement ne recouvre pas la commande.
     await page.goto(`/calepinage/${trace}?onglet=horizon&mode=expert`)
