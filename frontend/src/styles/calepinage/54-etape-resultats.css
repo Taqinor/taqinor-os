@@ -140,7 +140,9 @@
 
 /* ── Pied : la phrase sur sa carte, puis l'action suivante (330 × 104, l'UNIQUE aplat doré de l'écran) ───── */
 .cal-res-pied { display: flex; align-items: stretch; justify-content: flex-end; gap: 16px; }
-.cal-res-pied-ligne { flex: 1; display: flex; align-items: center; min-height: 104px; padding: 0 22px; border-radius: var(--cal-rayon-carte);
+/* R86 D4 — la phrase « Année basse … » (texte nu) et le motif de durée (<span>) étaient deux éléments d'UNE rangée flex sans écart :
+   deux colonnes de texte collées. Ils s'EMPILENT, centrés dans la hauteur de la carte, un écart de 4 px entre eux. */
+.cal-res-pied-ligne { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 104px; padding: 0 22px; border-radius: var(--cal-rayon-carte);
   background: var(--cal-surface); box-shadow: var(--cal-ombre-posee); font-size: 14px; color: var(--cal-texte-2); }
 .cal-res-pied-ligne:empty { display: none; }
 .cal-res-pied > .cal-res-cta { flex: none; width: 330px; min-height: 104px; border-radius: var(--cal-rayon-carte); font-size: 16px;
