@@ -14,6 +14,8 @@ import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import MessageVisiteDialog from '../relances/MessageVisiteDialog'
+import VisiteFaiteBouton from '../../visites/VisiteFaiteBouton'
+import DevisFinalPropose from '../../visites/DevisFinalPropose'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
 
 // AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
@@ -54,7 +56,7 @@ const MESSAGES_VISITE = [
   ['en_route', 'En route'], ['compte_rendu', 'Compte rendu'],
 ]
 
-function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage }) {
+function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
   const statut = ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
   const fin = heureFin(visite.fin_prevue)
@@ -85,6 +87,8 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage }) {
           {devis.length > 0 && `Devis ${devis.map((d) => d.reference).join(', ')}`}
         </p>
       )}
+      {/* CADV134 / R2-11 — « Visite faite » DANS la carte de sa visite. */}
+      {children}
       <Button type="button" className="min-h-12 w-full" onClick={onOuvrir}>
         Ouvrir la visite
       </Button>
@@ -109,6 +113,8 @@ export default function VisiteTab({ leadId }) {
   const [creating, setCreating] = useState(false)
   const [riche, setRiche] = useState(null)
   const [messageType, setMessageType] = useState(null)
+  // T2-02 (b) — visite notée faite ICI : son encadré vit dans le bouton.
+  const [constatIci, setConstatIci] = useState(null)
 
   const load = useCallback(() => {
     if (!leadId) return
@@ -136,6 +142,14 @@ export default function VisiteTab({ leadId }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage (D-ENF22)
   useEffect(() => { load() }, [load])
 
+  const apresConstat = (agregat) => {
+    setConstatIci(agregat.id)
+    setRiche(agregat)
+    setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
+      ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,
+    } : v)))
+  }
+
   const creerVisite = async () => {
     setCreating(true)
     try {
@@ -151,6 +165,14 @@ export default function VisiteTab({ leadId }) {
 
   if (loading) return <Spinner />
 
+  // T2-02 (b) — visite déjà faite (par un autre, un autre jour) dont le devis
+  // attend encore sa coche : l'encadré est offert à qui PEUT cocher, ici, sans
+  // passer par « Ouvrir la visite » (`devis_final_propose` servi par l'agrégat).
+  const proposeDejaFaite = riche && constatIci !== riche.id
+    && ['terminee', 'validee'].includes(riche.statut)
+    && riche.devis_final_propose?.peut_cocher === true && !riche.devis_final_propose.deja_final
+    ? riche.devis_final_propose : null
+
   return (
     <div className="space-y-3" data-testid="visite-tab">
       <div className="flex items-center justify-between">
@@ -164,7 +186,13 @@ export default function VisiteTab({ leadId }) {
           visite={riche} ligne={visites[0]}
           onOuvrir={() => navigate(`/visites/${riche.id}`)}
           onMessage={setMessageType}
-        />
+        >
+          {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé ;
+              R2-09 : la carte et la ligne prennent le statut renvoyé (sans
+              recharger : un rechargement démonterait l'encadré « Devis final »). */}
+          <VisiteFaiteBouton key={riche.id} visite={riche} onFait={apresConstat} />
+          {proposeDejaFaite && <DevisFinalPropose key={proposeDejaFaite.devis_id} propose={proposeDejaFaite} />}
+        </CarteVisiteRiche>
       )}
       {riche && (
         <MessageVisiteDialog

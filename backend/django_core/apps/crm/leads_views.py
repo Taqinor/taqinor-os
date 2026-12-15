@@ -375,7 +375,7 @@ class LeadIntakeActionsMixin:
         """Fusionne d'autres leads DANS celui-ci (survivant). Sans perte :
         devis, chantiers, activités, pièces jointes et historique sont déplacés ;
         les leads absorbés sont archivés (jamais supprimés)."""
-        from .leads_fusion import merge_leads
+        from .leads_fusion import FusionRefusee, merge_leads
         survivor = self.get_object()
         ids = corps_objet(request).get('others') or []  # ENF11 : `true` -> 400
         if not isinstance(ids, list) or not ids:
@@ -393,7 +393,11 @@ class LeadIntakeActionsMixin:
             # un 404 qui dirait le survivant introuvable).
             return Response({'detail': 'Leads à fusionner introuvables.'},
                             status=status.HTTP_409_CONFLICT)
-        merge_leads(survivor, others, request.user)
+        try:
+            merge_leads(survivor, others, request.user)
+        except FusionRefusee as exc:
+            return Response({'detail': str(exc)},
+                            status=status.HTTP_409_CONFLICT)
         survivor.refresh_from_db()
         data = dict(
             LeadSerializer(survivor, context={'request': request}).data)

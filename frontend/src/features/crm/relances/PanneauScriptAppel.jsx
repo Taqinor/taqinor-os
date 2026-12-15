@@ -634,6 +634,13 @@ export default function PanneauScriptAppel({
     : []
   const contenu = (
     <div className="mt-2 flex flex-col gap-2 text-xs text-muted-foreground">
+      {/* CADV141 — la visite : demandée par le client (créneaux) ou à proposer. */}
+      {panneau?.visite_client?.ligne && (
+        <p className="rounded-md border border-border bg-muted/40 p-2 text-sm font-medium text-foreground"
+          role="status" data-testid="ligne-visite-client">
+          {panneau.visite_client.ligne}
+        </p>
+      )}
       {/* CAD152/CAD172 (Q5) — profil SUPPOSÉ (drapeau servi, le même que la
           proposition) : le bandeau, et la question de présence EN TÊTE. */}
       {g?.livre && g.profilSuppose && (

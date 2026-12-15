@@ -14,11 +14,17 @@
 //      on confirme que les 4 chiffres CANONIQUES + le nom + le CTA sont bien
 //      dans le bloc mobile-first, et que la note vendeur est conditionnée à
 //      `seller` (donc absente sans donnée backend).
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { sellerNote, type ProposalResponse } from '../src/lib/proposition';
 import { lirePageProposition } from './astroBlocsHelper';
+
+vi.mock('cloudflare:workers', () => ({ env: {} }));
+
+import Page from '../src/pages/proposition/[...token].astro';
+import VisiteTechnique from '../src/components/proposition/VisiteTechnique.astro';
 
 const root = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const read = (rel: string) => readFileSync(root(rel), 'utf-8');
@@ -194,5 +200,149 @@ describe('WJ114 — note personnelle du vendeur (dégrade à rien si absente)', 
     expect(sellerSection).toContain('seller.photoUrl ?');
     expect(sellerSection).toContain('seller.note ?');
     expect(sellerSection).toContain('seller.name ?');
+  });
+});
+
+// CADV136 — « visite d'abord, signature après » : le bloc « Visite technique gratuite »
+// remplace `#sign-form` quand le serveur ferme la signature ; clé absente = page d'avant.
+const contrat = JSON.parse(read('../src/contract_samples/proposal_data.json'));
+const VISITE = contrat.ajout_cadv127_visite_client;
+const JETON = 'Zx8kq2Lm9Pq4Rt6Vw1Yb3Nc5Df7Gh0Jk';
+const sansScripts = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+
+async function rendrePage(payload: unknown): Promise<string> {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(payload), {
+    status: 200, headers: { 'content-type': 'application/json' },
+  })));
+  const container = await AstroContainer.create({ astroConfig: { site: 'https://taqinor.ma' } } as never);
+  return sansScripts(await container.renderToString(Page, {
+    params: { token: JETON },
+    request: new Request(`https://taqinor.ma/proposition/${JETON}`),
+  }));
+}
+
+async function rendreBloc(visite: unknown, apercuInterne = false): Promise<string> {
+  const container = await AstroContainer.create();
+  return container.renderToString(VisiteTechnique, {
+    props: { visite, waLink: 'https://wa.me/212600000000', apercuInterne, aujourdhui: '2026-12-12' },
+  });
+}
+
+describe('CADV136 — la page : signature ouverte sans `visite_client`, visite à sa place sinon', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('`visite_client` ABSENT (ERP pas encore déployé) → `#sign-form` rendu, aucun bloc visite', async () => {
+    const { visite_client: _absente, ...sansVisite } = contrat.exemple; // l'exemple du contrat la porte
+    const html = await rendrePage(sansVisite);
+    expect(html).toContain('id="sign-form"');
+    expect(html).not.toContain('data-visite-technique');
+  });
+
+  it('`signature_ouverte = true` → rendu identique à aujourd’hui', async () => {
+    const html = await rendrePage({ ...contrat.exemple, visite_client: VISITE.exemple_signature_ouverte });
+    expect(html).toContain('id="sign-form"');
+    expect(html).not.toContain('data-visite-technique');
+  });
+
+  it('`signature_ouverte = false` → `#signer` porte le bloc visite, `#sign-form` absent', async () => {
+    const html = await rendrePage({ ...contrat.exemple, visite_client: VISITE.exemple_a_demander });
+    const signer = html.slice(html.indexOf('id="signer"'));
+    expect(signer).toContain('data-visite-technique="a_demander"');
+    expect(signer).toContain('Demander ma visite gratuite');
+    expect(html).not.toContain('id="sign-form"');
+  });
+});
+
+describe('CADV136 — le bloc « Visite technique gratuite » (quatre états, FR/EN/AR)', () => {
+  it('a_demander : 10 jours ouvrés × matin/après-midi, bouton, WhatsApp, demande cachée prête', async () => {
+    const html = await rendreBloc(VISITE.exemple_a_demander);
+    expect((html.match(/name="creneau"/g) ?? []).length).toBe(20);
+    expect(html).toContain('value="2026-12-14|matin"');
+    expect(html).not.toContain('2026-12-19');
+    expect(html).toContain('data-ar="الاثنين 14 دجنبر"');
+    expect(html).toContain('id="visite-envoyer"');
+    expect(html).toMatch(/id="visite-demandee"[^>]*hidden/);
+    expect(html).toContain('href="https://wa.me/212600000000"');
+    expect(html).toContain('min-h-11');
+    // R1-06 — cinq jours d'emblée, les cinq autres repliés derrière « Voir plus de dates » ;
+    // le mot facultatif replié derrière « Ajouter un mot ».
+    // T2-01 — UNE seule grille : les jours repliés sont des cellules `hidden` (data-suite) de la même.
+    expect((html.match(/id="visite-jours"/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('visite-jours-suite');
+    expect(html).toMatch(/<label[^>]*data-suite[^>]*hidden[^>]*>\s*<input[^>]*value="2026-12-21\|matin"/);
+    expect(html).not.toMatch(/<label[^>]*data-suite[^>]*>\s*<input[^>]*value="2026-12-18\|apres_midi"/);
+    expect(html).toMatch(/id="visite-plus"[^>]*aria-expanded="false"/);
+    // T2-02 — la ligne de la limite est réservée (jamais `hidden`).
+    expect(html).toMatch(/id="visite-limite"[^>]*min-h-5/);
+    expect(html).not.toMatch(/id="visite-limite"[^>]*\shidden/);
+    expect(html).toContain('id="visite-plus"');
+    expect(html).toMatch(/<details[\s\S]*Ajouter un mot[\s\S]*id="visite-texte"[\s\S]*<\/details>/);
+    // R1-03 — la limite s'annonce près des pastilles (avant la grille), en role="status".
+    expect(html.indexOf('id="visite-limite"')).toBeLessThan(html.indexOf('name="creneau"'));
+    expect(html).toMatch(/id="visite-limite"[^>]*role="status"/);
+    // R1-01 — la pastille ne prend plus `.btn-pill` (son :hover plein masquait l'état coché).
+    expect(html).not.toMatch(/<label class="btn-pill[^"]*"[^>]*>\s*<input type="checkbox" name="creneau"/);
+    // R1-07 — WhatsApp en contour avec son icône, plus de vert plein.
+    expect(html).not.toContain('background: #25d366');
+    for (const attr of ['data-fr="Demander ma visite gratuite"', 'data-en="Request my free visit"', 'data-ar="طلب زيارتي المجانية"']) {
+      expect(html).toContain(attr);
+    }
+  });
+
+  it('demandee : « Demande reçue » visible, aucun créneau', async () => {
+    const html = await rendreBloc(VISITE.exemple_demandee);
+    expect(html).toContain('Demande reçue — votre conseiller vous appelle pour fixer la date.');
+    expect(html).not.toMatch(/id="visite-demandee"[^>]*hidden/);
+    expect(html).not.toContain('name="creneau"');
+  });
+
+  it('planifiee : date et heure dans les trois langues', async () => {
+    const html = await rendreBloc(VISITE.exemple_planifiee);
+    expect(html).toContain('Visite prévue le mer. 16 déc. à 10 h 00.');
+    expect(html).toContain('data-en="Visit scheduled on Wed 16 Dec at 10:00."');
+    expect(html).toContain('data-ar="الزيارة مقررة يوم الأربعاء 16 دجنبر على الساعة 10:00."');
+  });
+
+  it('faite : devis final en préparation, WhatsApp gardé', async () => {
+    const html = await rendreBloc(VISITE.exemple_faite);
+    expect(html).toContain('Visite faite — votre devis final est en préparation.');
+    expect(html).toContain('Discuter sur WhatsApp');
+  });
+
+  it('T2-06 — visite faite, devis final pas prêt : une ligne d’état, aucun bouton primaire', async () => {
+    const sansDrapeau = { ...contrat.exemple, quote: { ...contrat.exemple.quote, visite_avant_signature: false } };
+    const html = await rendrePage({ ...sansDrapeau, visite_client: VISITE.exemple_faite });
+    expect(html).toMatch(/<p id="prop-fold-cta-statut"[^>]*data-fr="Votre devis final arrive"[^>]*data-en="Your final quote is on its way"/);
+    expect(html).not.toMatch(/<a[^>]*id="prop-fold-cta"/);
+    vi.unstubAllGlobals();
+  });
+
+  it('CADV137 — signature fermée : hero, CTA du pli, chapitre, barre collante et étapes mènent à la visite', async () => {
+    const sansDrapeau = { ...contrat.exemple, quote: { ...contrat.exemple.quote, visite_avant_signature: false } };
+    const premiereEtape = (html: string) => {
+      const et = html.indexOf('data-fr="Et après ?"');
+      return et < 0 ? undefined : /<li[\s\S]*?>1\.<\/p>[\s\S]*?data-fr="([^"]+)"/.exec(html.slice(et))?.[1];
+    };
+    const ouverte = await rendrePage(sansDrapeau);
+    expect(ouverte).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Signer en ligne"/);
+    expect(ouverte).toContain('vous pouvez la signer en ligne en bas de page.');
+    expect(ouverte).not.toContain('Ma visite');
+    expect(premiereEtape(ouverte)).toBe('Signature');
+    vi.unstubAllGlobals();
+    const fermee = await rendrePage({ ...sansDrapeau, visite_client: VISITE.exemple_a_demander });
+    expect(fermee).toMatch(/id="prop-fold-cta"[^>]*href="#signer"[^>]*data-fr="Demander ma visite gratuite"/);
+    expect(fermee).not.toContain('Réserver ma visite');
+    expect(fermee).toContain('data-fr="Une question avant votre visite ? Parlons-en');
+    expect(fermee).toContain('la signature se fera sur le devis final, après la visite technique gratuite.');
+    expect(fermee).not.toContain('vous pouvez la signer en ligne');
+    expect((fermee.match(/data-fr="Ma visite"/g) ?? []).length).toBeGreaterThanOrEqual(2); // chapitre + barre collante
+    expect(fermee).toMatch(/id="sticky-cta"[\s\S]*data-fr="Ma visite"/);
+    expect(premiereEtape(fermee)).toBe('Visite technique');
+    vi.unstubAllGlobals();
+  });
+
+  it('aperçu interne : créneaux et bouton désactivés', async () => {
+    const html = await rendreBloc(VISITE.exemple_a_demander, true);
+    expect(html).toMatch(/id="visite-envoyer"[^>]*disabled/);
   });
 });

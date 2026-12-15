@@ -38,7 +38,8 @@ GESTES = ('fait', 'reporter', 'sauter')
 #: (ancrés à Casablanca côté serveur), un ``due_at`` proposé y serait perdu.
 PARAMETRES_PROPOSITION = (
     'geste', 'outcome', 'reponse', 'motif_refus', 'perdu_junk', 'motif_perte',
-    'raison_attente', 'rappel_le', 'rappel_heure', 'note', 'langue', 'mode')
+    'raison_attente', 'rappel_le', 'rappel_heure', 'note', 'langue', 'mode',
+    'frein_principal')
 
 #: Refus de la carte-écho pour un compte qui ne passe pas la garde des vrais
 #: gestes (``fait`` / ``reporter`` / ``sauter``).
@@ -469,6 +470,7 @@ def _valider_issue(etape, p, corps):
 def _valider_fait(etape, p):
     """Le geste « Fait » : ``(corps, mot, effet)``."""
     from .cadence_messages import refus_langue_relance
+    from .cadence_reponses import refus_frein_principal
 
     corps = {}
     if p.get('langue'):
@@ -480,6 +482,14 @@ def _valider_fait(etape, p):
         mot, effet = _valider_reponse(etape, p, corps)
     else:
         mot, effet = _valider_issue(etape, p, corps)
+        # CADV126 — LA règle de CADV118 (jamais une copie) : sur l'appel de
+        # décision, « joint » exige le frein principal, porté par le corps.
+        frein, refus = refus_frein_principal(
+            etape, corps.get('outcome', ''), p.get('frein_principal'))
+        if refus:
+            raise PropositionRefusee(refus)
+        if frein:
+            corps['frein_principal'] = frein
     if p.get('note'):
         corps['note'] = p['note']
     return corps, mot, effet

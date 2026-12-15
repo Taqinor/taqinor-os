@@ -68,8 +68,8 @@ function ClusterCard({ cluster, onMerged }) {
       await crmApi.mergeLeads(survivor, others)
       setDone(true)
       onMerged?.()
-    } catch {
-      setError('La fusion a échoué — réessayez.')
+    } catch (err) {
+      setError(err?.response?.data?.detail ?? 'La fusion a échoué — réessayez.')
     } finally {
       setBusy(false)
     }

@@ -137,12 +137,6 @@ async function photosDeCategorie(p, bloc) {
   }
 }
 
-/** Choix d'une liste Radix (déclencheur `combobox` associé à son libellé). */
-async function choisir(zone, p, libelle, option) {
-  await zone.getByLabel(libelle).click()
-  await p.getByRole('option', { name: option, exact: true }).click()
-}
-
 /** Mesures requises des trois catégories, saisies et enregistrées par l'écran. */
 async function mesuresParEcran(p) {
   const enregistrer = async (zone, categorie) => {
@@ -154,9 +148,9 @@ async function mesuresParEcran(p) {
   await toit.getByLabel(/^Longueur de la zone utile/).fill('12.5')
   await toit.getByLabel(/^Largeur de la zone utile/).fill('8')
   await toit.getByLabel(/^Pente/).fill('15')
-  await choisir(toit, p, 'Orientation', 'Sud')
-  await choisir(toit, p, 'Type de couverture', 'Tuile')
-  // T11 (K8) — choix courts en boutons segmentés (plus de liste déroulante).
+  // T11/T16 (K8) — choix en boutons (plus de liste déroulante), jusqu'à 8 options.
+  await toit.getByRole('group', { name: /^Orientation/ }).getByRole('button', { name: 'Sud', exact: true }).click()
+  await toit.getByRole('group', { name: 'Type de couverture' }).getByRole('button', { name: 'Tuile', exact: true }).click()
   await toit.getByRole('group', { name: 'État de la couverture' }).getByRole('button', { name: 'Bon', exact: true }).click()
   await enregistrer(toit, 'toiture')
 

@@ -63,6 +63,7 @@ from .public.signature_views import (  # SPL253
 )
 from .public.lecture_views import proposal_engagement, proposal_vu  # XSAL16, SPL246, ADEV98
 from .public.paiement_views import proposal_virement_declare  # QX33be, SPL252
+from .public.visite_views import proposal_demande_visite  # CADV131
 from .dashboard_view import dashboard_quote_to_cash
 from .insights_view import cash_flow_forecast, analyse_facturation_view  # ZFAC10
 from .journal_view import journal_ventes, export_comptable, export_status
@@ -205,6 +206,9 @@ urlpatterns = [
     # headless: declin poste par le client depuis la page publique (apps/web)
     path('proposal/<str:token>/decliner/', proposal_decliner,
          name='proposal-decliner-ventes'),
+    # CADV131 — demande de visite technique (créneaux souhaités, aucune visite créée).
+    # headless: demande de visite postee par le client depuis la page publique (apps/web)
+    path('proposal/<str:token>/visite/', proposal_demande_visite, name='proposal-visite-ventes'),
     # QX34 — suivi post-signature public en lecture seule (timeline jalons).
     # headless: suivi post-signature public, ouvert par lien tokenise
     path('suivi/<str:token>/', suivi_public, name='suivi-public'),

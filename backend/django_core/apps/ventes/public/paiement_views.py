@@ -102,6 +102,9 @@ def proposal_virement_declare(request, token):
         return _noindex(Response(
             {'detail': 'otp_required'}, status=status.HTTP_403_FORBIDDEN))
     devis = link.devis
+    from .signature_views import refus_visite_avant_signature  # CADV132
+    if (refus := refus_visite_avant_signature(devis)) is not None:
+        return refus
     # APUB34 — un acompte n'est dû qu'une fois le devis accepté (avant la clé d'idempotence).
     if devis.statut != 'accepte':
         return _noindex(Response({'detail': "Le virement d'acompte se déclare après "
