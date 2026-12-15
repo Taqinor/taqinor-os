@@ -87,7 +87,21 @@ Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamai
 - Règle que l'étude recommandait : refuser les livrables qui dessinent. **Remplacée par la décision du fondateur du 15/12/2026**, transmise par l'orchestrateur : la planche imprime le vrai nombre et dit que les positions ne sont pas enregistrées (« rouvrir l'atelier et enregistrer »).
 - Non vérifié par l'étude : la liste nominative des « 15 exemples » (tracée nulle part), le repavage automatique par l'éditeur, les volumes de production.
 
-**Correction : en cours** sur `cloud/serveur-pans` (depuis `origin/main`). Un premier commit est poussé (`ac1b991ee`) ; la critique de l'orchestrateur demande trois reprises (import croisé au-dessus du plafond, consigne interne à ne pas montrer au client, cas mixte et DXF), en cours. Aucune sortie de test n'est encore citée ici : elle le sera avec la reprise.
+**Correction : FAITE** sur `cloud/serveur-pans` (depuis `origin/main`), tête `602d8ad1e8`, poussée. Aucune migration. Fusion d'essai avec `cloud/correctif-pans-poses` : sans conflit.
+Décision appliquée (fondateur, 15/12/2026, transmise par l'orchestrateur) : pour un pan qui a le nombre de panneaux mais pas leurs positions, la planche imprime le vrai nombre, lu par la lecture unique du devis, et dit que les positions ne sont pas enregistrées. Aucune position n'est inventée ; la lecture du compte et les fichiers de `apps/ventes` ne sont pas touchés, donc aucun chiffre de devis ne change.
+
+- `ac1b991ee1` — livraison initiale : compte réel et mention sur la planche.
+- `2e8b62df63` — reprise 1 (bloquant de la critique) : `planche.py` n'importe plus `apps.ventes` ; il lit les pans par `modules_pans.pans_de_toit_du_devis`, module qui importait déjà ce service. Plafond non touché. `test_imports_croises_ventes` : avant `Ran 5 tests in 5.586s — FAILED (failures=1)` (45 fichiers pour 44), après `Ran 5 tests in 3.858s — OK`. `lint-imports` : `Contracts: 22 kept, 0 broken.`
+- `56944cfb21` — reprise 2 : deux textes. La consigne interne n'est imprimée que sur demande explicite des routes de l'atelier (`views/sorties.py:269/295/314/317`).
+  - Pièce que le client peut voir (page planche du PDF du devis, présentation compacte, dossier réglementaire, pack technique, plan de pose de chantier, as-built) : « Pan « … » : 12 modules. La position des panneaux de ce pan n'est pas encore enregistrée. » ; cas partiel : « … n'est pas encore entièrement enregistrée : 2 seulement sont dessinés. »
+  - Pièce interne (planche et plans de l'atelier, DXF, fixation) : « Pan « … » : 12 modules. Les positions des panneaux de ce pan ne sont pas enregistrées : aucun n'est dessiné. Rouvrir l'atelier et enregistrer. »
+  - Tests : avant `Ran 7 tests — FAILED (failures=11, errors=1)`, après `Ran 7 tests in 9.455s — OK` ; mutants (consigne imprimée par défaut ; vue sans la demande interne) → rouges.
+- `602d8ad1e8` — reprise 3, cas mixte (un pan posé, un pan qui n'a que son nombre) : la pièce de fixation garde ses quantités et dit dans sa colonne « Manquant » qu'elles ne couvrent que les panneaux positionnés et combien de panneaux de quel pan ne sont pas comptés ; le DXF porte la mention interne sur un calque à part, créé seulement dans ce cas (un dessin complet garde ses calques à l'identique). Tests : avant `Ran 2 tests — FAILED (failures=1, errors=7)`, après `Ran 2 tests in 0.484s — OK` ; mutants → rouges.
+- Appelant de production : les routes de sortie de l'atelier, `apps/calepinage/views/sorties.py` (lignes ci-dessus), et `quote_engine/artefacts_rendu.py:323/336` pour la page planche du PDF du devis.
+- Tests existants adaptés : aucun test antérieur à la branche (seulement les propres tests du premier commit de la lane, la consigne n'étant plus le texte par défaut). Aucun golden, aucun exemple, aucun `contract_samples` modifié.
+- Rejeu final de la lane : 7 modules dont la garde des imports → `Ran 203 tests in 24.271s — OK` ; voisins DXF et fixation → 26 échecs de stockage d'objets, les mêmes sur la référence (environnement).
+
+Restes dits par la lane (non faits) : le plan de câblage, les feuilles A4 par pan, le KML et le lestage ne portent pas encore la mention. Non vérifié : base migrée ; rendu WeasyPrint réel (le rendu PDF est simulé dans ces tests) ; aspect visuel du bandeau et du texte du DXF.
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
@@ -201,7 +215,7 @@ Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des m
 | `cloud/serveur-liste` (`c9a79eb62a`) | `python manage.py test apps.calepinage.tests.test_acal_liste_forme apps.calepinage.tests.test_calx390_budgets_requetes apps.calepinage.tests.test_acal_empreinte_simulation --keepdb --noinput` | `Ran 65 tests in 28.458s` — `FAILED (failures=1)` : `FAIL: test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents (…TriParTitreAfficheTest…)`, test non touché par la branche, rouge à l'identique sur la référence avec cette base (ordre de tri de la base rapide) |
 | `cloud/serveur-niveau15` (`26fda96141`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 86 tests in 3.456s` — `OK` |
 | `cloud/correctif-pvgis-hors-ligne` (`4d1cf990b9`) | même commande | `Ran 72 tests in 1.502s` — `OK` |
-| `cloud/serveur-pans` | à venir (reprise en cours) | — |
+| `cloud/serveur-pans` (`602d8ad1e8`) | `python manage.py test apps.calepinage.tests.test_acal_parite_compte_modules apps.calepinage.tests.test_cal171_planche apps.calepinage.tests.test_imports_croises_ventes apps.calepinage.tests.test_acal_generer_devis_portes --keepdb --noinput` | `Ran 101 tests in 27.755s` — `OK` |
 | `cloud/serveur-liste-devis` | à venir (reprise en cours) | — |
 | `cloud/correctif-pans-poses` (`fd898f9de1`) | `python manage.py test apps.calepinage.tests.test_acal_parite_compte_modules apps.ventes.tests.test_qjr165_lecteur_layout apps.calepinage.tests.test_imports_croises_ventes --keepdb --noinput` | `Ran 27 tests in 4.102s` — `OK` |
 
