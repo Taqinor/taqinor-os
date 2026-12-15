@@ -648,7 +648,7 @@ export default function EtapeResultats({
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
       <PiedEtape>
-        <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
+        <PiedResultats production={complet ? data?.production : null} action={action} />
       </PiedEtape>
       {!(complet && !expert) && detail}
     </div>

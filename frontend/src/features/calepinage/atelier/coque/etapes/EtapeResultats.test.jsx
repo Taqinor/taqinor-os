@@ -219,12 +219,14 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(document.querySelector('[data-zone="production-nulle"]')).toBeNull()
   })
 
-  it('pied : année basse et dernière année servies ; bouton = action de l’étape, sinon URL de l’étape Documents', async () => {
+  it('tuile de tête : année basse et dernière année servies (D-ACAL-233) ; pied : bouton = action de l’étape, sinon URL de l’étape Documents', async () => {
     servir(COMPLET())
     const onClick = vi.fn()
     const { unmount } = rendre({ action: { libelle: 'Préparer les documents', onClick } })
     const pied = await screen.findByTestId('cal-resultats-pied')
-    expect(pied).toHaveTextContent('Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWh')
+    const tete = within(await screen.findByTestId('cal-resultats-tuiles')).getByTestId('cal-resultats-heros-pastilles')
+    expect(tete).toHaveTextContent('Année basse 11 900 kWhDans 2 ans 12 929 kWh')
+    expect(pied).not.toHaveTextContent('Année basse')
     fireEvent.click(within(pied).getByRole('button', { name: /Préparer les documents/ }))
     expect(onClick).toHaveBeenCalledTimes(1)
     unmount()
@@ -304,7 +306,7 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     // 1. Héros + 3 tuiles : libellé, chiffre, phrase — dans l'ordre.
     const tuiles = [...screen.getByTestId('cal-resultats-tuiles').children].map((t) => [...t.children].map(texte))
     expect(tuiles).toEqual([
-      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne (P50)'],
+      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne (P50)', 'Année basse 11 900 kWhDans 2 ans 12 929 kWh'],
       ['De la consommation', '71 %', 'Pourquoi ce chiffre ?'],
       ['Pertes au total', '18,6 %', 'Dans la plage habituelle'],
       ['Écart avec PVGIS', '− 2,0 %', 'Même site, mêmes panneaux, à pertes système égales · dans ±5 %'],
@@ -325,9 +327,9 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     expect(texte(pertes.querySelector('.cal-res-entete'))).toMatch(/^Du soleil au réseauVoir les \d+ étapes$/)
     expect(texte(pertes.querySelector('.cal-res-info'))).toBe(
       '3 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, écarts entre panneaux, réflexion du sol). Voir les sources')
-    // 4. Pied : phrase + bouton doré, après les deux cartes.
+    // 4. Pied : bouton doré (la phrase de durée est dans la tuile de tête), après les deux cartes.
     expect(texte(screen.getByTestId('cal-resultats-pied'))).toBe(
-      'Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWhPréparer les documents')
+      'Préparer les documents')
     // Ordre global : tuiles, milieu (mois puis pertes), pied.
     const ordre = [...racine.children].map((n) => n.getAttribute('data-testid') || n.className)
     // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — le bloc unique vient entre le milieu et le pied.
