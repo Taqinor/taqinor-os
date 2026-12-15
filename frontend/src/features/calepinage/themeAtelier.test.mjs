@@ -470,6 +470,20 @@ test('ACAL2088 : Expert 640-1023 px, le panneau passe sous le centre (champ d’
   assert.ok(bulle.some((d) => d.position === 'static'), 'la bulle n’est plus posée en absolu sur les rangées du constructeur')
 })
 
+test('ACAL2030 : Expert, les listes déroulantes du constructeur prennent le cadre du champ du Guidé (filet fort, surface, 44 px, rayon de champ)', () => {
+  const guide = declarations(regles(feuille('calepinage/51-etape-toit.css')).find((r) => /(^|\s)\.cal-toit-saisie$/.test(r.sel)).corps)
+  const liste = regles(feuille('roofbuilder.css'))
+    .filter((r) => /data-expert='1'/.test(r.sel) && /\bselect\b/.test(r.sel) && !/:focus/.test(r.sel))
+    .map((r) => declarations(r.corps))
+  assert.ok(liste.length > 0, 'une règle Expert vise les select du constructeur')
+  const d = Object.assign({}, ...liste)
+  assert.match(d.border, /var\(--cal-filet-fort\)/)
+  assert.equal(d['background-color'] ?? d.background, 'var(--cal-surface)')
+  assert.equal(d['min-height'], '44px')
+  assert.equal(d['border-radius'], 'var(--cal-rayon-champ)') // 8 px : la valeur du texte de la tâche, jetons v2 (le Guidé garde ses 10 px)
+  assert.match(guide.border, /var\(--cal-filet-fort\)/, 'référence : le champ du Guidé')
+})
+
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
