@@ -2236,4 +2236,28 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
       expect(getComputedStyle(racine.querySelector('#b')).order).not.toBe('-1')
     } finally { nettoyer() }
   })
+
+  it('ACAL2077 — Guidé : la colonne du milieu part de 300 px et ne dépasse pas 448 px, ses cartes défilent seules', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-res" id="res">
+      <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
+      </div></div></div>`)
+    try {
+      const milieu = getComputedStyle(racine.querySelector('#milieu'))
+      expect(milieu.minHeight).toBe('300px')
+      expect(milieu.maxHeight).toBe('448px')
+      expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
+      expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')
+      expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('150px')
+      expect(getComputedStyle(racine.querySelector('#res')).flexGrow).toBe('1')
+    } finally { nettoyer() }
+  })
+
+  it('ACAL2077 — Expert garde sa mise en page : le milieu garde ses 448 px', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1"><div class="cal-res"><section class="cal-res-milieu" id="milieu">
+      <div class="cal-res-graphe" id="graphe"></div></section></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#milieu')).minHeight).toBe('448px')
+      expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('260px')
+    } finally { nettoyer() }
+  })
 })
