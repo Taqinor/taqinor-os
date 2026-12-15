@@ -362,7 +362,7 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     // toit de 9 m comme pour un toit de 5 m. L'hôte (`cadrageZoneLibre.js`) passe encore `zoomMax: 22` à `cadrerToit` : la
     // fermeture ne doit pas en hériter (le test le rejoue, `apresFermeture` appelle `cadrerToit({ zoomMax: 22 })`).
     it('≥ 40 % de la carte à Tanger, Casablanca, Marrakech, Agadir et Dakhla, toit de 9 m comme toit de 5 m, entier dans la zone libre', () => {
-      const villes: Array<[string, number, number]> = [['Tanger', -5.81, 35.77], ['Casablanca', -7.62, 33.59], ['Marrakech', -8.0, 31.63], ['Agadir', -9.6, 30.42], ['Dakhla', -15.93, 23.68]];
+      const villes: Array<[string, number, number]> = [['Tanger', -5.81, 35.77], ['Casablanca', -7.62, 33.59], ['Marrakech', -8.0, 31.63], ['Agadir', -9.6, 30.42], ['Dakhla', -15.93, 23.68], ['30° N', -8.0, 30.0], ['34° N', -6.8, 34.0]];
       for (const [ville, lng, lat] of villes) {
         for (const [w, h] of [[9, 7], [5, 4]]) {
           const t = apresFermeture(rect(lng, lat, w, h), reelles);
