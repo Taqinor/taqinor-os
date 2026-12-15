@@ -2465,7 +2465,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL1422 — atelier ERP : la caméra de l'hôte POSE le toit (jumpTo, re-posé à idle) dans la zone libre ; un easeTo que
     // le geste de fermeture (double-clic) coupe laissait le toit à ~8 % de la carte. Repli : l'ancien chemin (site public, tracé en cours).
     if (opts.chiffrage !== undefined && camera?.cadrerALaFermeture()) return;
-    const target = cibleFermetureToit({ anneau: vertices, centre: centroid, carte: map, erp: opts.chiffrage !== undefined }); // ACAL1422 — l'atelier ERP garde Plan et cadre à son plafond
+    const target = cibleFermetureToit({ anneau: vertices, centre: centroid, carte: map, erp: opts.chiffrage !== undefined, margesPx: camera?.margesZoneLibre() }); // ACAL1422 — l'atelier ERP garde Plan et cadre dans la zone libre mesurée par l'hôte
     if (opts.reducedMotion) map.jumpTo(target);
     else map.easeTo({ ...target, duration: 1100, essential: true });
   }
