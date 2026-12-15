@@ -16,7 +16,7 @@ import calepinageApi from '../../api/calepinageApi'
 import useDocumentCalepinage, { ecrireSection } from './useDocumentCalepinage'
 import {
   documentSurfacePose, saisieDepuisSurface, reponseDepuisSurface,
-  entreeMoteurChangee, surfacesDuGenre, remplacerSurface, retirerSurface, repereLibre,
+  entreeMoteurChangee, surfacesDuGenre, pasMesure, champAvecPasConnu, remplacerSurface, retirerSurface, repereLibre,
 } from './surfacePose'
 import { motifChampVide, motifRefus } from './ModeTerrain.helpers'
 
@@ -168,8 +168,15 @@ export default function useSurfacePose({
 
   const plan = (reponse?.plans ?? [])[0] ?? null
 
+  // Le placeur rendu aux écrans : un plan RELU n'a plus ses rangées, le pas mesuré à l'enregistrement
+  // (`_pasRecharge`) est celui que l'écran affiche — le champ placé ne dit donc plus « pas non mesurable ».
+  const pasConnu = plan ? (pasMesure(plan.rangees) ?? reponse?._pasRecharge ?? null) : null
+  const placeurVu = placeur && typeof placeur[nomPlaceur] === 'function'
+    ? { [nomPlaceur]: (...args) => champAvecPasConnu(placeur[nomPlaceur](...args), pasConnu) }
+    : placeur
+
   return {
-    calepinageId, saisie, doc, reponse, enCours, message, placeur, placeurAbsent,
+    calepinageId, saisie, doc, reponse, enCours, message, placeur: placeurVu, placeurAbsent,
     surfaces, repereCourant, dejaEnregistree, plan,
     majChamp, choisirSurface, nouvelleSurface, poser, enregistrer, supprimer,
   }
