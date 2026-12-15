@@ -604,8 +604,10 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
           <TableauParPan parPan={production?.par_pan} total={production?.total} />
         </div>
       </div>
-      {/* ACAL1630 — les replis cachés du moteur (`suppose[]`), sous la production, un lien par champ ; vide ⇒ rien. */}
-      <Suppose suppose={data?.suppose} calepinageId={id} />
+      {/* ACAL1630 — les replis cachés du moteur (`suppose[]`), sous la production, un lien par champ ; vide ⇒ rien.
+          Critique O (A2) — EXPERT seulement : en guidé, la feuille « Avancé » s'ouvre PAR-DESSUS l'écran Résultats, qui
+          montre déjà le bloc unique « Ce que ce résultat suppose » (décision du 15/12 : un seul bloc à l'écran). */}
+      {expert && <Suppose suppose={data?.suppose} calepinageId={id} />}
       <CartePostesPertes cascade={data?.cascade} />
       {expert && <CarteFluxEnergie calepinageId={id} data={data} />}
       <ChargesAjoutees consommation={data?.consommation} />

@@ -135,21 +135,40 @@ describe('PanneauProduction (CAL236)', () => {
   })
 
   it('ACAL1630 — Expert › Production montre « Ce qui est supposé » sous la production, un lien par champ ; aucune supposition ⇒ aucune section', async () => {
+    localStorage.removeItem(CLE_EXPERT)
     const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
     d.suppose = [
       { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
     ]
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
-    const { unmount } = rendre()
+    const rendreExpert = () => render(<MemoryRouter initialEntries={['/calepinage/1?mode=expert']}><Routes>
+      <Route path="/calepinage/:id" element={<PanneauProduction calepinageId={1} />} />
+    </Routes></MemoryRouter>)
+    const { unmount } = rendreExpert()
     const section = await screen.findByTestId('acal980-suppose')
     expect(section).toHaveTextContent('Ce qui est supposé')
     expect(within(section).getByRole('link', { name: /Allées de l’atelier/ })).toHaveAttribute('href', '/calepinage/reglages/allees')
     expect(screen.getByTestId('cal236-panneau').contains(section)).toBe(true)
     unmount()
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...d, suppose: [] } })
+    rendreExpert()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  // Critique O (A2) — en guidé, l'onglet Production s'ouvre dans la feuille « Avancé », posée PAR-DESSUS l'écran Résultats
+  // qui montre déjà le bloc unique « Ce que ce résultat suppose » : la feuille n'en ajoute pas un second.
+  it('ACAL1630 — guidé (feuille « Avancé ») : aucun second bloc « Ce qui est supposé », même avec des suppositions servies', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
   })
 
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
