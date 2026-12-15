@@ -30,6 +30,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
   calepinages: new Proxy({}, { get: (_c, prop) => (prop === 'parcours' ? (...a) => mocks.parcours(...a)
     : prop === 'modulesDisponibles' ? (...a) => mocks.modulesDisponibles(...a)
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
+        : prop === 'get' ? (...a) => mocks.get(...a)
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
 }))
@@ -40,7 +41,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    `AtelierPanneaux.test.jsx`). Sans lui, le panneau lève et le rail affiche
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
-  hasPermission: vi.fn(() => false), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
+  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
   pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
@@ -1169,4 +1170,27 @@ describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, piè
     await screen.findByTestId('cal-plein-etape-tete', {}, { timeout: DELAI_PANNEAU })
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-cadre', 'plein')
   })
+})
+
+/* ACAL1931 — l'en-tête de l'étape Documents, par la VRAIE coque : l'heure vient de `versions.derniere_le` relu à chaque
+   enregistrement (`enregistreLe` change), jamais de l'heure lue au premier rendu. */
+describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement, relayé par la coque', () => {
+  it('ACAL1931 — un nouvel enregistrement relit la dernière version : l’en-tête passe de 11:18 à 12:40', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00' } } })
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" enregistreLe={enregistreLe} retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('2026-11-23T11:19:30'))
+    const liste = await screen.findByTestId('cal-docs-liste', {}, { timeout: DELAI_PANNEAU })
+    await waitFor(() => expect(liste).toHaveTextContent(/version enregistrée à 11:18\./))
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00' } } })
+    rerender(arbre('2026-11-23T12:41:30'))
+    await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
+    expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
 })
