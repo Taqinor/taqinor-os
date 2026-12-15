@@ -19,15 +19,16 @@ Garanties :
 
 Lecture la plus large de « change » : toute clé de la charge utile de rendu
 (``build_quote_data``, un niveau de sous-dictionnaire déplié) qui diffère, hors
-clés internes (préfixe ``_``, ``avertissements_internes``). Les drapeaux
-``regles_*`` de la charge utile sont LUS par le rendu (facture « après »,
-arrondi affiché, pastille de validité…) : un drapeau qui bouge fait « changer »
-le devis, sauf si la commande en MESURE tout l'effet par une valeur rendue
-comparée (``Bilan(drapeaux_mesures=…)``) ; un devis où seuls de tels drapeaux
-bougent, valeurs rendues égales, est compté à part (« aucune valeur rendue ne
-change »). Un comparateur peut rendre plusieurs sorties (document complet, une
-page, page publique) : chaque figure porte alors les sorties où elle change, et
-chaque sortie est comptée. Un rendu TÉMOIN
+clés internes (préfixe ``_``, ``avertissements_internes``). Un comparateur qui
+compare ce que le client LIT (``Bilan(rendu_lu=True)`` : texte rendu, valeurs
+servies) ne compte jamais un drapeau interne ``regles_*`` en soi (N1) : s'il
+modifie une valeur rendue, le devis change par cette valeur ; s'il bouge seul,
+le devis est rangé à part, « même rendu » (compté, identifiants imprimés).
+Sans ``rendu_lu``, un drapeau qui bouge fait « changer » le devis (la charge
+utile seule ne dit pas ce qu'il change au rendu). Un comparateur peut rendre
+plusieurs sorties (document complet, une page, page publique) : chaque figure
+porte alors les sorties où elle change, et chaque sortie est comptée. Un rendu
+TÉMOIN
 (même état, rendu une seconde fois) écarte les clés instables d'un rendu à
 l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
@@ -260,15 +261,20 @@ def _entete(devis):
             f'{devis.statut}, niveau {devis.regles_calcul})')
 
 
+#: N1 : devis dont seuls des drapeaux internes bougent (rien de lu ne change).
+LIBELLE_MEME_RENDU = ('même rendu (seuls des drapeaux internes regles_* bougent, aucun texte ni chiffre lu '
+                      'par le client ne change)')
+
+
 class Bilan:
     """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
 
     def __init__(self, titre, libelle_hors_tache='hors de la tâche', libelle_hors_statut=None,
-                 drapeaux_mesures=frozenset(), sorties=None):
+                 rendu_lu=False, sorties=None):
         self.titre = titre
-        #: Drapeaux ``regles_*`` dont TOUT l'effet rendu est mesuré par le comparateur
-        #: (une valeur rendue comparée) : eux seuls ne font pas « changer » un devis.
-        self.drapeaux_mesures = frozenset(drapeaux_mesures)
+        #: Le comparateur compare ce que le client lit (N1) : un drapeau ``regles_*``
+        #: ne compte jamais en soi ; seul, il range le devis « même rendu ».
+        self.rendu_lu = bool(rendu_lu)
         #: Libellés des sorties rendues par le comparateur (``None`` : une seule).
         self.sorties = tuple(sorties) if sorties else None
         self.sorties_change = {}  # pk -> {figure: {sorties où elle change}}
@@ -286,8 +292,7 @@ class Bilan:
         self.impossibles = []  # (devis, type d'erreur)
         self.sans_pvgis = []  # devis dont le rendu aurait eu besoin du réseau PVGIS
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
-        self.drapeaux_seuls = []  # (devis, {drapeaux à effet mesuré}) : aucune valeur rendue ne change
-        self.drapeaux_lus = Counter()  # drapeaux à effet non mesuré qui font « changer » (nombre de devis)
+        self.meme_rendu = []  # (devis, {drapeaux regles_* qui bougent}) : rien de lu ne change (N1)
         self.instables = Counter()
 
     def trier(self, devis, concerne, statut_vise=True):
@@ -330,18 +335,15 @@ class Bilan:
                 continue
             change, instables = resultat[0], resultat[1]
             self.instables.update(instables)
-            # B1 : un drapeau regles_* est lu par le rendu ; seul celui dont l'effet est
-            # mesuré (valeur rendue comparée) est écarté, les autres font « changer ».
-            mesures = {k for k in change if est_drapeau_regles(k)
-                       and k.split('.', 1)[0] in self.drapeaux_mesures}
-            change = {k: v for k, v in change.items() if k not in mesures}
+            # N1 : ce que le client lit est comparé ; un drapeau regles_* n'est jamais une figure.
+            drapeaux = {k for k in change if est_drapeau_regles(k)} if self.rendu_lu else set()
+            change = {k: v for k, v in change.items() if k not in drapeaux}
             if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
                 self.incomplets.append((devis, len(ecritures)))
-            elif not change and mesures:  # rendu et comparé : aucune valeur rendue ne bouge
-                self.drapeaux_seuls.append((devis, mesures))
+            elif not change and drapeaux:  # seuls des drapeaux bougent : rien de lu ne change
+                self.meme_rendu.append((devis, sorted(drapeaux)))
             elif change:
                 self.changent.append((devis, change))
-                self.drapeaux_lus.update(k for k in change if est_drapeau_regles(k))
                 if len(resultat) > 2:
                     self.sorties_change[devis.pk] = {k: resultat[2].get(k, set()) for k in change}
             else:
@@ -379,14 +381,10 @@ class Bilan:
                 return sum(1 for d, _ in self.changent
                            if any(s in v for v in self.sorties_change.get(d.pk, {}).values()))
             ecrire('changent par sortie : ' + ', '.join(f'{s} {_par_sortie(s)}' for s in self.sorties))
-        lus = sum(1 for _, change in self.changent if any(est_drapeau_regles(k) for k in change))
-        ecrire(f'drapeaux internes regles_* lus au rendu, effet non mesuré (devis comptés « changent ») : {lus}'
-               + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(self.drapeaux_lus.items())) + ')'
-                  if self.drapeaux_lus else ''))
-        drapeaux = Counter(f for _, noms in self.drapeaux_seuls for f in noms)
-        ecrire(f'seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne change : '
-               f'{len(self.drapeaux_seuls)}'
-               + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
+        if self.rendu_lu:
+            drapeaux = Counter(f for _, noms in self.meme_rendu for f in noms)
+            ecrire(f'{LIBELLE_MEME_RENDU} : {len(self.meme_rendu)}'
+                   + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
         ecrire(f'  changent par statut : {par_statut}')
         ecrire(f'  changent par niveau de règles : {par_niveau}')
@@ -401,7 +399,7 @@ class Bilan:
         incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
         sans_pvgis = {d.pk for d in self.sans_pvgis}
-        drapeaux_seuls = {d.pk for d, _ in self.drapeaux_seuls}
+        meme_rendu = {d.pk: noms for d, noms in self.meme_rendu}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
             sorties = self.sorties_change.get(devis.pk, {})
@@ -410,9 +408,8 @@ class Bilan:
                 else 'rendu impossible' if devis.pk in impossibles
                 else 'rendu incomplet' if devis.pk in incomplets
                 else 'non rendu (--limit)' if devis.pk in non_rendus
-                else 'aucune valeur rendue ne change (seul un drapeau interne regles_* à '
-                     'effet mesuré bouge)'
-                if devis.pk in drapeaux_seuls
+                else 'même rendu (drapeaux internes seuls : ' + ', '.join(meme_rendu[devis.pk]) + ')'
+                if devis.pk in meme_rendu
                 else 'aucune figure client')
             ecrire(f'  {entete(devis)} : {noms}')
             for figure, (avant, apres) in (change.items() if montants else ()):  # avant, après, écart en %
@@ -428,6 +425,10 @@ class Bilan:
                f'{len(self.incomplets)}')
         for devis, nombre in self.incomplets:
             ecrire(f'  {entete(devis)} : {nombre} écriture(s) tentée(s)')
+        if self.rendu_lu:
+            ecrire(f'{LIBELLE_MEME_RENDU}, identifiants : {len(self.meme_rendu)}')
+            for devis, noms in self.meme_rendu:
+                ecrire(f'  {entete(devis)} : {", ".join(noms)}')
         if self.instables:
             ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))

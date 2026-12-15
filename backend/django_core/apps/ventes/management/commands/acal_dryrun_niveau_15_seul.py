@@ -12,16 +12,20 @@ candidat (compté à part).
 dont ``regles_calcul`` < 15 et le statut est visé. Chaque candidat est rendu,
 pour CHACUNE des trois sorties servies au client (document complet, format une
 page, page publique : options de ``public_views._opts_quote_data_public`` du
-dernier lien du devis), trois fois en mémoire par ``build_quote_data`` :
-niveau actuel, témoin du même état, puis ``regles_calcul = 15`` posé sur
-l'instance (jamais enregistré). On compare les VALEURS RENDUES : la charge
-utile, plus ce que le rendu en tire par les fonctions mêmes du moteur
-(``rendu_synthese`` = ``synthese_economies``, page 1 et page publique ;
-``rendu_validite_date_seule`` = ``validite.date_seule``, la pastille). Un
-drapeau ``regles_*`` qui bouge fait « changer » le devis, sauf
-``regles_validite_historique`` dont tout l'effet est la pastille, mesurée (B1).
-La LISTE porte chaque candidat (« niveau N » actuel → 15) et les figures qui
-changeraient, avec la sortie quand elles ne changent pas dans les trois.
+dernier lien du devis), trois fois en mémoire : niveau actuel, témoin du même
+état, puis ``regles_calcul = 15`` posé sur l'instance (jamais enregistré).
+N1 : seul ce que le client LIT compte. Document complet et une page : le
+texte du HTML que la production remet à WeasyPrint (même dispatch des
+renderers, charge utile et rendu dans un même contexte). Page publique : la
+charge utile assainie et ce que ``proposal_data`` en tire (synthèses,
+pastille de validité). Un drapeau interne ``regles_*`` ne compte jamais en
+soi : s'il modifie une valeur rendue (facture « après », arrondi affiché,
+mention de validité), le devis change par CETTE valeur ; s'il bouge seul, le
+devis est rangé à part, « même rendu », compté et nommé. La LISTE porte
+chaque candidat (« niveau N » actuel → 15) et les figures qui changeraient,
+avec la sortie quand elles ne changent pas dans les trois. Un devis « même
+rendu » reste dans la LISTE relue : ``--appliquer --ids`` le monte comme les
+autres.
 LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
@@ -69,19 +73,23 @@ touché), et son entrée est marquée ``retour_le``.
         [--sauvegarde CHEMIN.json] [--confirmer-production]
 """
 import contextlib
+import contextvars
+import hashlib
 import json
 import logging
 import os
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone as dt_timezone
+from html.parser import HTMLParser
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
 from apps.ventes.management.acal_dryrun_commun import (
-    Bilan, ajouter_options, construire, devis_du_perimetre, etat_en_memoire, figures_qui_changent,
-    lecture_seule,
+    Bilan, ajouter_options, construire, devis_du_perimetre, est_drapeau_regles, etat_en_memoire,
+    figures_qui_changent, lecture_seule,
 )
 
 #: Décision du fondateur du 15/12/2026 : les seuls statuts qui montent.
@@ -104,9 +112,8 @@ def niveau_cible():
 
 #: Sorties servies au client, dans l'ordre d'impression (B1).
 SORTIES = ('document complet', 'une page', 'page publique')
-#: Drapeaux dont TOUT l'effet rendu est une valeur rendue comparée ici :
-#: ``regles_validite_historique`` n'est lu que par ``validite.date_seule``.
-DRAPEAUX_MESURES = frozenset({'regles_validite_historique'})
+#: Figure « ce que le client lit dans le document » (document complet, une page).
+TEXTE_DOCUMENT = 'texte du document'
 
 
 def options_des_sorties(devis):
@@ -120,25 +127,132 @@ def options_des_sorties(devis):
             (SORTIES[2], _opts_quote_data_public(lien))]
 
 
-def valeurs_rendues(devis, data, options):
-    """La charge utile, plus les valeurs que le rendu en tire par les fonctions
-    du moteur : pastille de validité (``validite.date_seule``) et, pour le
-    rendu résidentiel, la synthèse de la page 1 et de la page publique
-    (``synthese_economies``, drapeaux du rendu posés comme le renderer, dans un
-    contexte isolé)."""
-    import contextvars
+class _TexteLu(HTMLParser):
+    """Ce que le client lit dans un HTML de document : chaque nœud de texte
+    (espaces réduits), hors ``style`` et ``script``, plus une empreinte de
+    chaque image (graphique rendu en image)."""
 
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.fragments, self._masque = Counter(), 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('style', 'script'):
+            self._masque += 1
+        elif tag == 'img':
+            source = dict(attrs).get('src') or ''
+            self.fragments[f'[image {hashlib.sha256(source.encode()).hexdigest()[:16]}]'] += 1
+
+    def handle_endtag(self, tag):
+        if tag in ('style', 'script') and self._masque:
+            self._masque -= 1
+
+    def handle_data(self, data):
+        texte = ' '.join(data.split())
+        if texte and not self._masque:
+            self.fragments[texte] += 1
+
+
+def texte_lu(html):
+    """``Counter`` des fragments lus par le client dans ``html``."""
+    lecteur = _TexteLu()
+    lecteur.feed(str(html or ''))
+    lecteur.close()
+    return lecteur.fragments
+
+
+def _premier_passage(marche, module, data_rendu):
+    """Le HTML du premier passage de ``module.render_pdf_bytes`` : mêmes
+    drapeaux de rendu posés, même ``_augment``, même ``build_html`` (le second
+    passage ne fait que répartir le vide des pages)."""
+    from apps.ventes.quote_engine.montants import poser_regles_origine
+    origine, arrondi = data_rendu.get('regles_calcul_origine'), data_rendu.get('regles_arrondi_historique')
+    if marche in ('commercial', 'industriel'):
+        if marche == 'commercial':
+            from apps.ventes.quote_engine.commercial import render
+        else:
+            from apps.ventes.quote_engine.industriel import render
+        poser_regles_origine(origine, avant_2710=data_rendu.get('regles_avant_2710'), arrondi_historique=arrondi)
+        return render.build_html(module._augment(data_rendu))  # palier de densité 0 (``pdf_adaptatif``)
+    poser_regles_origine(origine, arrondi_historique=arrondi)
+    if marche == 'agricole':
+        from apps.ventes.quote_engine.agricole import pages
+        return pages.build_html(module._augment(data_rendu))
+    from apps.ventes.quote_engine.residential import render
+    return render.build_html(module._augment(data_rendu))
+
+
+def html_du_document(devis, data, options):
+    """Le HTML que ``generate_premium_devis_pdf`` remet à WeasyPrint pour ces
+    options : même dispatch (mode retenu par le builder, registre des
+    renderers dans l'ordre, refus ``Unsupported`` ⇒ entrée suivante, C&I sans
+    rendu ⇒ refus, sinon moteur legacy sur la donnée non échappée). Une autre
+    erreur d'un renderer (repli legacy en production) remonte : le devis est
+    compté « rendu impossible », jamais comparé sur un autre document."""
+    from apps.ventes.quote_engine.builder import echapper_textes_client, registre_renderers
+    from apps.ventes.quote_engine.generate_devis_premium import _RENDER_LOCK, render_html_for
+    dispatch = dict(options or {})
+    dispatch['pdf_mode'] = data.get('pdf_mode') or dispatch.get('pdf_mode') or 'full'
+    data_rendu = echapper_textes_client(data)
+    servi = None
+    for marche, module, sert in registre_renderers():
+        if not sert(devis, dispatch):
+            continue
+        servi = marche
+        try:
+            return _premier_passage(marche, module, data_rendu)
+        except module.Unsupported:
+            continue
+    if servi in ('commercial', 'industriel'):
+        raise ValueError('rendu premium C&I refusé, aucun repli legacy')
+    with _RENDER_LOCK:
+        return render_html_for(data)
+
+
+def valeurs_publiques(devis, data):
+    """Ce que la page publique reçoit : la charge utile assainie
+    (``_strip_confidential_deep``), plus les valeurs que ``proposal_data`` en
+    tire par les fonctions du moteur : synthèse résidentielle (facture
+    « après », ``synthese_economies``), agricole et C&I, pastille de validité
+    (``validite.date_seule``)."""
+    from apps.ventes.public_views import _strip_confidential_deep
     from apps.ventes.quote_engine import validite
-    from apps.ventes.quote_engine.montants import poser_regles_du_rendu
+    from apps.ventes.quote_engine.ci.synthese import synthese_ci
     from apps.ventes.quote_engine.residential.renderer import is_residential, synthese_economies
-    rendu = dict(data or {})
+    rendu = dict(_strip_confidential_deep(data or {}))
     rendu['rendu_validite_date_seule'] = validite.date_seule(rendu)
-    if is_residential(devis, options):
-        def synthese():
-            poser_regles_du_rendu(rendu)
-            return synthese_economies(rendu)
-        rendu['rendu_synthese'] = contextvars.copy_context().run(synthese)
+    if is_residential(devis, {'pdf_mode': 'full'}):
+        rendu['rendu_synthese'] = synthese_economies(rendu)
+    if str(rendu.get('mode_installation') or '').strip().lower() == 'agricole':
+        from apps.ventes.quote_engine.agricole.synthese import synthese_agricole
+        rendu['rendu_synthese_agricole'] = synthese_agricole(rendu)
+    rendu['rendu_synthese_ci'] = synthese_ci(rendu)
     return rendu
+
+
+def rendre_sortie(devis, libelle, options):
+    """``(valeurs comparées, fragments lus ou None)`` d'une sortie. La charge
+    utile et son rendu tournent dans UN contexte neuf : les drapeaux de rendu
+    que le builder pose (variables de contexte) sont ceux que le rendu lit, et
+    ne fuient ni vers l'autre rendu ni vers l'autre devis. Document complet et
+    une page : seuls les drapeaux ``regles_*`` de la charge utile sont gardés
+    en valeurs (pour nommer un « même rendu ») ; ce qui est lu est le texte
+    du document."""
+    def tout():
+        data = construire(devis, options)
+        if libelle == SORTIES[2]:
+            return valeurs_publiques(devis, data), None
+        drapeaux = {k: v for k, v in (data or {}).items() if est_drapeau_regles(k)}
+        return drapeaux, texte_lu(html_du_document(devis, data, options))
+    return contextvars.copy_context().run(tout)
+
+
+def ecart_texte(avant, temoin, apres):
+    """``(fragments qui changent, fragments instables)`` — un fragment qui
+    diffère déjà entre deux rendus du même état n'est jamais compté."""
+    instables = set((avant - temoin) + (temoin - avant))
+    ecart = (avant - apres) + (apres - avant)
+    return sum(n for fragment, n in ecart.items() if fragment not in instables), instables
 
 
 def comparer(devis):
@@ -146,13 +260,17 @@ def comparer(devis):
     cible = niveau_cible()
     change, instables, sorties = {}, set(), {}
     for libelle, options in options_des_sorties(devis):
-        def rendre(opts=options):
-            return valeurs_rendues(devis, construire(devis, opts), opts)
-        avant, temoin = rendre(), rendre()
+        avant, temoin = rendre_sortie(devis, libelle, options), rendre_sortie(devis, libelle, options)
         with etat_en_memoire(devis, regles_calcul=cible):
-            apres = rendre()
-        bouge, instable = figures_qui_changent(avant, temoin, apres)
+            apres = rendre_sortie(devis, libelle, options)
+        bouge, instable = figures_qui_changent(avant[0], temoin[0], apres[0])
         instables |= instable
+        if avant[1] is not None:
+            fragments, instable = ecart_texte(avant[1], temoin[1], apres[1])
+            if instable:
+                instables.add(f'{TEXTE_DOCUMENT} ({libelle})')
+            if fragments:
+                bouge[TEXTE_DOCUMENT] = (sum(avant[1].values()), sum(apres[1].values()))
         for figure, valeurs in bouge.items():
             change.setdefault(figure, valeurs)
             sorties.setdefault(figure, set()).add(libelle)
@@ -494,7 +612,7 @@ class Command(BaseCommand):
         bilan = Bilan(f'ACAL2065 — montée au niveau {cible} seul, sans recalcul d\'étude',
                       libelle_hors_tache=f'déjà au niveau {cible} ou plus',
                       libelle_hors_statut='statut non visé, jamais candidats',
-                      drapeaux_mesures=DRAPEAUX_MESURES, sorties=SORTIES)
+                      rendu_lu=True, sorties=SORTIES)
         self.stdout.write(f'À BLANC (rien n\'est écrit) ; statuts visés : {", ".join(statuts)} ; '
                           f'chaque devis de la LISTE passerait de son niveau au niveau {cible}')
         self.stdout.write(f'sorties comparées (valeurs rendues au client) : {", ".join(SORTIES)}')
@@ -510,6 +628,9 @@ class Command(BaseCommand):
         if bilan.changent:
             pied.append('pour ne monter que les devis qui changent : --appliquer --ids '
                         + ','.join(str(d.pk) for d, _ in bilan.changent))
+        if bilan.meme_rendu:
+            pied.append('devis au même rendu (dans la LISTE relue, montés avec elle) : '
+                        + ','.join(str(d.pk) for d, _ in bilan.meme_rendu))
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats,
                        montants=False, pied=pied)  # D-ACAL-243 : liste sans montant
 
