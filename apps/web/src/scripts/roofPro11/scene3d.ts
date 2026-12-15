@@ -41,7 +41,7 @@ import { ringBBox, type LngLat } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
 import { panelQuadsLngLat, PLAN_DEG2M, PLAN_DEG2RAD, type PlanQuad } from './modulesGeo'; // ACAL528 — déplacés tels quels
 export { panelQuadsLngLat, type PlanQuad }; // ré-export : `roof-tool-pro11.ts`, `perf.test.ts`
-import { roofImageRequest, roofVertexUV, mapboxStaticRoofImageUrl } from '../../lib/roofConfig';
+import { roofImageRequest, roofVertexUV, mapboxStaticRoofImageUrl, FOND_SANS_IMAGERIE_SOMBRE } from '../../lib/roofConfig';
 // CALX100 — `FLOORS`/`FLOOR_HEIGHT_M` ne sont plus lus ici : la hauteur des murs vient du
 // document (`batiment.ts`), qui garde ces deux constantes comme sa hauteur de DESSIN.
 import {
@@ -1044,6 +1044,57 @@ export function ecrireTeintesPanneaux(
   col.needsUpdate = true;
 }
 
+/** ACAL1828 — voile de nuit de la maquette `ToitSombre.dc.html` (l. 77 : `#0a0f2a` à 34 % sur toute la scène, toit
+ *  compris) ; `#0a0f2a` est le jeton `--cal-papier` sombre (49-jetons-v2.css), déjà servi à la carte par
+ *  `FOND_SANS_IMAGERIE_SOMBRE`. */
+export const OPACITE_VOILE_NUIT = 0.34;
+
+/** ACAL1828 — teinte sRGB (0xRRGGBB) d'une dalle d'atelier selon le thème : en clair la teinte de base, inchangée ; en
+ *  sombre la même sous le voile de nuit (mélange sRGB, comme la maquette). Aucune conversion ici : l'appelant pose la
+ *  valeur par `Color.setHex`, que Three convertit sRGB → linéaire une seule fois (même règle qu'ACAL1515). */
+export function teinteDalleSelonTheme(base: number, sombre: boolean): number {
+  if (!sombre) return base;
+  const voile = Number.parseInt(FOND_SANS_IMAGERIE_SOMBRE.slice(1), 16);
+  // En centièmes entiers : (1 - 0.34) flottant donne 125.4999… au lieu de 125.5 (arrondi faux d'une unité).
+  const pct = Math.round(OPACITE_VOILE_NUIT * 100);
+  const canal = (d: number) => Math.round((((base >> d) & 255) * (100 - pct) + ((voile >> d) & 255) * pct) / 100);
+  return (canal(16) << 16) | (canal(8) << 8) | canal(0);
+}
+
+/** ACAL1828 — les dalles d'atelier montées (matériau → teinte de base) : posées selon le thème à la construction,
+ *  repeintes à la bascule de thème sans reconstruire la scène. Une dalle couverte par la photo du toit en sort. */
+export function creerTeintesDalle() {
+  const dalles = new Map<THREE.MeshStandardMaterial, number>();
+  return {
+    poser(mat: THREE.MeshStandardMaterial, base: number, sombre: boolean) {
+      dalles.set(mat, base);
+      mat.color.setHex(teinteDalleSelonTheme(base, sombre));
+    },
+    oublier(mat: THREE.MeshStandardMaterial) { dalles.delete(mat); },
+    repeindre(sombre: boolean) { for (const [mat, base] of dalles) mat.color.setHex(teinteDalleSelonTheme(base, sombre)); },
+    vider() { dalles.clear(); },
+  };
+}
+export type TeintesDalle = ReturnType<typeof creerTeintesDalle>;
+
+/** ACAL1828 — thème sombre de l'atelier = `dark` sur `<html>` (comme `mapDraw.ts::themeSombre`). */
+export function racineSombre(racine: Element | null | undefined): boolean {
+  return racine?.classList?.contains('dark') === true;
+}
+
+/** ACAL1828 — la bascule de thème (`class` de `<html>`) repeint les dalles puis la carte ; rend de quoi débrancher.
+ *  Sans racine ni MutationObserver (hors navigateur) : rien n'est branché. */
+export function suivreThemeDalles(racine: Element | null | undefined, teintes: TeintesDalle, apres: () => void): () => void {
+  const Observateur = racine?.ownerDocument?.defaultView?.MutationObserver;
+  if (!racine || !Observateur) return () => {};
+  const obs = new Observateur(() => {
+    teintes.repeindre(racineSombre(racine));
+    apres();
+  });
+  obs.observe(racine, { attributes: true, attributeFilter: ['class'] });
+  return () => obs.disconnect();
+}
+
 /**
  * ACAL286 — `rgb(r, g, b)` (0–255, la forme SERVIE par le serveur) → couleur 0–1 du buffer
  * `instanceColor`. Une valeur absente ou illisible rend `null` : le module reste gris.
@@ -1323,6 +1374,10 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   let roofTex: THREE.Texture | null = null;
   let roofTexKey = '';
   let deckMaterial: THREE.MeshStandardMaterial | null = null;
+  // ACAL1828 — dalles d'atelier (sans photo) à la teinte du thème, repeintes à la bascule.
+  const teintesDalle = creerTeintesDalle();
+  const racineTheme = (): Element | null => (typeof document !== 'undefined' ? document.documentElement ?? null : null);
+  let debrancherTheme: () => void = () => {};
   const relancePhoto = creerRelancePhoto(); // lot 8 — une photo refusée est redemandée quelques fois, jamais à chaque rendu
   // W107 — lift de faîtière commune par zone (id → mètres), recalculé à chaque renderScene
   // dans la frame ENU de la zone active. Vide / 0 → rendu inchangé (pans isolés, toit plat).
@@ -1543,6 +1598,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       sun.shadow.normalBias = 0.03;
       scene.add(sun);
       scene.add(sun.target);
+      debrancherTheme();
+      debrancherTheme = suivreThemeDalles(racineTheme(), teintesDalle, () => map.triggerRepaint()); // ACAL1828
       buildRenderer(gl);
       // W89 — branche les gestionnaires de perte/restauration de contexte sur le canvas
       // MapLibre (un seul et même canvas WebGL partagé). preventDefault à la perte, rebuild
@@ -1565,6 +1622,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // textures partagées (panneau + photo de toit) et le WebGLRenderer lui-même. Sans
     // cela le renderer + ses textures fuient à chaque départ de la page.
     onRemove(_m: maplibregl.Map, _gl: WebGLRenderingContext | WebGL2RenderingContext) {
+      debrancherTheme(); // ACAL1828
+      debrancherTheme = () => {};
       disposeScene();
       disposeSharedCache(); // W71 — cache matériaux/géométries partagés (jamais dans disposeScene)
       panelTex.dispose();
@@ -1606,6 +1665,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
   function disposeScene() {
     if (!sceneRoot) return;
+    teintesDalle.vider(); // ACAL1828 — les dalles purgées ne sont plus repeintes
     // CALX219 câblage — la couche électrique n'appartient PAS à la scène : on la DÉTACHE
     // avant la purge pour que ses géométries/matériaux survivent au re-rendu (elle est
     // rattachée en fin de `renderScene`). Sans ce détachement, chaque reconstruction de
@@ -1664,7 +1724,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     setDeckUVs(deck.geometry, origin, req.extent);
     const key = req.extent.map((n) => n.toFixed(6)).join(',');
     if (roofTexKey === key) { // lot 8 — UNE demande par emprise : en vol, chargée ou refusée, jamais redemandée à chaque rendu
-      if (roofTex) Object.assign(mat, { map: roofTex, needsUpdate: true }).color.set(0xffffff);
+      if (roofTex) { teintesDalle.oublier(mat); Object.assign(mat, { map: roofTex, needsUpdate: true }).color.set(0xffffff); } // ACAL1828 — la photo garde sa couleur
       return;
     }
     roofTex?.dispose(); roofTex = null; roofTexKey = key; // l'ancienne emprise n'est plus montée (deck reconstruit) : libérée
@@ -1685,6 +1745,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       roofTex = tex;
       // Réapplique sur le deck COURANT (un bascule a pu le recréer entre-temps).
       if (deckMaterial) {
+        teintesDalle.oublier(deckMaterial); // ACAL1828 — la photo garde sa couleur
         deckMaterial.map = tex;
         deckMaterial.color.set(0xffffff);
         deckMaterial.needsUpdate = true;
@@ -1831,6 +1892,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       deckMat.transparent = true;
       deckMat.opacity = 0.7;
     }
+    // ACAL1828 — atelier (aucune teinte de présentation) : la dalle suit le thème (voile de nuit en sombre).
+    if (!teintes) teintesDalle.poser(deckMat, dim ? 0x8b9099 : 0xb9bfca, racineSombre(racineTheme()));
     // CALX102 — la forme du PAN, PERCÉE de l'emprise de chaque lucarne (chien-assis à
     // hauteur SAISIE). Forme NEUVE : l'anneau `shape` ci-dessus continue d'extruder le
     // bâtiment intact. Sans lucarne à hauteur saisie, elle est identique à `shape`.
@@ -2223,6 +2286,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     sceneRoot!.add(building);
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.7 });
+    if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828
     const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape), deckMat);
     deck.position.z = wallH + 0.02;
     deck.receiveShadow = true;
