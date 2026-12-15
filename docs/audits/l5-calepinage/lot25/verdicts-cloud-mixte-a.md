@@ -21,6 +21,10 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 
 Fait, sur la branche **`cloud/lot26-tests`** (partie de `origin/lot25/pli-2` ; poussée après l'accord de Reda, même contenu que `claude/laughing-bell-2c79d3`). Rapport : `docs/audits/l5-calepinage/lot26/tests.md` sur cette branche. En bref : `origin/cloud/tests-refuses` (serveur + mixte-a + refusés, 123 commits) fusionné sans conflit et rejoué vert sur pli-2 ; cinq tests neufs (ACAL2072, 1300, 1311, 1313, 1957) ; ACAL1501 déjà présent ; aucun défaut nouveau.
 
+## Lot 26, paquet 2 (ACAL1002, 1003, 1608, 2051, 2067, 2073, 2075, 2076, 2077, 2079, 2080, 2081)
+
+Fait, sur la branche **`claude/laughing-bell-2c79d3`** (tête cd8f099015 : `cloud/lot26-tests` + la nouvelle `origin/lot25/pli-2` d93a29e34b + 10 commits de test). La branche `cloud/lot26-tests-2` demandée n'est PAS poussée : cette session n'a pas l'accord de Reda pour cette branche ; le contenu est identique sur `claude/laughing-bell-2c79d3`. Rapport : `docs/audits/l5-calepinage/lot26/tests-2.md` sur cette branche. En bref : 8 tâches tenues et prouvées, 4 partielles avec trois défauts notés (ACAL1003 orientation des livrables sans `azimuthDeg`, ACAL2075 message qui ne nomme pas la simulation, ACAL2077 règle CSS qui ne s'applique jamais) ; aucun code produit touché.
+
 ## Tests écrits (branche `cloud/tests-mixte-a`, partie de `origin/dev-lot25`)
 
 41 commits de test pour 34 tâches, dans des modules existants, tous verts en local (vitest ; Django sur une base créée depuis les modèles, sans migrations), chaque mutant vu rouge puis annulé. eslint propre sur les fichiers `frontend` ; `apps/web` n'a pas de configuration eslint exploitable (non passé) ; flake8 F/E9 propre sur les fichiers Python. La CI n'a pas tourné sur cette branche (aucune PR).
