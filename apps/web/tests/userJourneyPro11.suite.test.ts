@@ -569,3 +569,42 @@ describe('suite pro-11 — ACAL1503 : un toit plat 3 × 1,5 m, retraits de la so
     expect({ ...relu, devisId: doc.devisId, source: doc.source }, 'l’ouverture ne réécrit pas le document').toEqual(doc);
   }, 300000);
 });
+
+describe('suite pro-11 — ACAL1618 : taper une cible au-delà du toit bascule la pose dans le sens annoncé', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1618 — toit plat 12 × 8 m, cible énorme tapée : la phrase dit le sens, la pose prend ce sens et ce nombre', async () => {
+    const api = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '8', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const champ = document.getElementById('rp9-cible-kwh') as HTMLInputElement;
+    champ.value = '900000000';
+    champ.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await flush();
+    const m = txt('rp9-need-note').match(/^Le toit donne au plus [\d\s  ]+ kWh\/an avec ([\d\s  ]+) panneaux en (portrait|paysage)/);
+    expect(m, txt('rp9-need-note')).not.toBeNull();
+    const n = Number(m![1].replace(/[^\d]/g, ''));
+    const zone = (api().serializeLayout() as unknown as { zones: Array<Record<string, unknown>> }).zones[0];
+    expect(zone.neededPanels, 'le besoin du pan = le maximum annoncé').toBe(n);
+    expect(intOf('rp9-reco-panels'), 'la pose compte autant de panneaux que la phrase').toBe(n);
+    expect(txt('rp9-reco-title'), 'la pose est dans le sens annoncé').toMatch(new RegExp(`· ${m![2]}$`));
+    expect(n, 'le maximum est celui des deux sens').toBeGreaterThanOrEqual(10);
+  }, 300000);
+});
