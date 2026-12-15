@@ -1,0 +1,24 @@
+{
+  "id": 68,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avant": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Enregistré à 16:31 Mode expert Guidé Expert Montrer au clien"
+  },
+  "apres2pans": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Modifications non enregistrées Enregistrer le calepinage M",
+    "devisActif": true
+  },
+  "rouvert": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Enregistré à 16:31 Mode expert Guidé Expert Montrer au clien",
+    "pose": "nnaît dès que cette carte est choisie. Pose actuelle : 4 panneaux · 2,88 kWc Sens de pose Portrait Paysage Au mieux Au mieux · portrait retenu Personnaliser la disposition Reti",
+    "pct": [],
+    "recommande": null
+  }
+}

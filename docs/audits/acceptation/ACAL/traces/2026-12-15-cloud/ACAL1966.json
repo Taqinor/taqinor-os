@@ -1,0 +1,46 @@
+{
+  "id": 44,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pas": {
+    "retraitsDepart": {
+      "#rp9-setback-lateral": "0.5",
+      "#rp9-setback-extremity": "0.5",
+      "#rp9-setback-parapet": "0.5",
+      "#rp9-setback-joint": "0"
+    },
+    "depart": [
+      "seuls 1 tiennent en Plein sud (toit ou obstacles)"
+    ],
+    "retraitsApres": {
+      "#rp9-setback-lateral": "0.8",
+      "#rp9-setback-extremity": "0.8",
+      "#rp9-setback-parapet": "0.8",
+      "#rp9-setback-joint": "0"
+    },
+    "apres": [
+      "Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large",
+      "seuls 0 tiennent en Plein sud — Aucun module : le retrai",
+      "ne laisse que 0,00 m sur 1,50 m de large",
+      "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+    ],
+    "noteBesoin0": "0 posés / 2 cible — seuls 0 tiennent en Plein sud — Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.",
+    "needInput": "3",
+    "noteBesoin1": "0 posés / 3 cible — seuls 0 tiennent en Plein sud — Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.",
+    "apres2": [
+      "Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large",
+      "seuls 0 tiennent en Plein sud — Aucun module : le retrai",
+      "ne laisse que 0,00 m sur 1,50 m de large",
+      "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+    ],
+    "guidePanneaux": [
+      "Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large",
+      "seuls 0 tiennent en Plein sud — Aucun module : le retrai",
+      "ne laisse que 0,00 m sur 1,50 m de large",
+      "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+    ]
+  }
+}

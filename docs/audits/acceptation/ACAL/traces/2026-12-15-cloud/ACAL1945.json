@@ -1,0 +1,37 @@
+{
+  "id": 39,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pas": {
+    "panneaux1": {
+      "etape": "panneaux",
+      "mode": "carte",
+      "titre": "Panneau\nCALX109 Module mxovghpp6\n720 Wc · 2,38 × 1,3 m\n\nCALX",
+      "compteurBarre": "149 panneaux · 107,28 kWc"
+    },
+    "toit": {
+      "etape": "toit",
+      "mode": "carte",
+      "titre": "Forme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN",
+      "compteurBarre": "149 panneaux · 107,28 kWc"
+    },
+    "panneaux2": {
+      "etape": "panneaux",
+      "mode": "carte",
+      "titre": "Panneau\nCALX109 Module mxovghpp6\n720 Wc · 2,38 × 1,3 m\n\nCALX",
+      "compteurBarre": "149 panneaux · 107,28 kWc"
+    },
+    "toitRecharge": {
+      "etape": "toit",
+      "mode": "carte",
+      "titre": "Forme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN",
+      "compteurBarre": "149 panneaux · 107,28 kWc"
+    }
+  }
+}

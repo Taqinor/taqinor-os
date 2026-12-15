@@ -1,0 +1,55 @@
+{
+  "id": 65,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avant": {
+    "header": "nages T1-1735 mxox1wco2 — Marrakech 148 panneaux · 106,56 kWc Enregistré à 16:28 Mode expert Guidé Expert Montrer au cli",
+    "confirmer": 0
+  },
+  "apres2pans": {
+    "header": "nages T1-1735 mxox1wco2 — Marrakech 148 panneaux · 106,56 kWc Modifications non enregistrées Enregistrer le calepinage",
+    "pente": "es. Longueur du pan m Largeur du pan m Pente et orientation N 22° · face sud À confirmer Valeur de départ, pas une mesure : confirmez-la ou mesurez-la. Confirmer Je ne la connais pas Modifier la pente Obstacles + Ajouter Plat 2 pans 4 pa",
+    "confirmer": 1
+  },
+  "nbConfirmerVisibles": 1,
+  "apresConfirmer": {
+    "pente": "t. Plan 3D Soleil 20 juin · 12 h Mode pente : pose affleurante, inclinaison et azimut imposés par le toit. Jeu de réglages Réglages société — toiture béton appliqué aux nouveaux pans Étape 1 sur 5 Le toit Forme Dimensions Longueur m La",
+    "confirmer": 0
+  },
+  "etape_Électrique": {
+    "pret": "ux pans Étape 3 sur 5 Le raccordement Prêt à envoyer ? 4 points à régler Dossier électrique À compléter ? Régler Matériel électrique désigné Non désigné ? Régler Chutes de tension des câbles 1 point ? Régler Terre et protections 1 point ? Régler Contrôles · 1 bon sur 10 Une seule orientation par entrée Aucun point relevé ? Tension des chaînes par grand froid Non évaluée : chaînes non calculées ? Tension des chaînes par forte chaleur Non évaluée : chaînes non calculées ? Courant des panneaux face à l’entrée de l’onduleur Non évalué :",
+    "jamais": null
+  },
+  "etape_Résultats": {
+    "pret": null,
+    "jamais": null
+  },
+  "etape_Documents": {
+    "pret": "re Avancé Étape 5 sur 5 Les documents Prêt à envoyer ? 8 contrôles sur 13 sont bons. 5 points à régler Électrique Dossier électrique À compléter ? Régler dans Électrique Matériel électrique désigné Non désigné ? Régler dans Électrique Chutes de tension des câbles 1 point ? Régler dans Électrique Terre et protections 1 point ? Régler dans Électrique Tension des chaînes par grand froid Non évaluée : chaînes non calculées ? Tension des chaînes par forte chaleur Non évaluée : chaînes non calculées ? Courant des panneaux face à l’entrée ",
+    "jamais": null
+  },
+  "etape_Panneaux": {
+    "pret": null,
+    "jamais": null
+  },
+  "devis": {
+    "pret": "re Avancé Étape 5 sur 5 Les documents Prêt à envoyer ? 8 contrôles sur 13 sont bons. 5 points à régler Électrique Dossier électrique À compléter ? Régler dans Électrique Matériel électrique désigné Non désigné ? Régler dans Électrique Chutes de tension des câbles 1 point ? Régler dans Électrique Terre et protections 1 point ? Régler dans Électrique Tension des chaînes par grand froid Non évaluée : chaînes non calculées ? Tension des chaînes par forte chaleur Non évaluée : chaînes non calculées ? Courant des panneaux face à l’entrée ",
+    "jamais": null
+  },
+  "apresSauvegarde": {
+    "header": "nages T1-1735 mxox1wco2 — Marrakech 148 panneaux · 106,56 kWc Enregistré à 16:29 Mode expert Guidé E",
+    "pret": "re Avancé Étape 5 sur 5 Les documents Prêt à envoyer ? 8 contrôles sur 13 sont bons. 5 points à régler Électrique Dossier électrique À compléter ? Régler dans",
+    "jamais": null,
+    "toit": " contrôles — 1 bon · 4 pour information Toit — 4 bons · 2 pour information Visite technique validée Non exigé par votre société ? Approbation à jour Non exigé par votre société ? Pentes et faces confirmées Confirmées ? Obstacles dans leur pan Aucun obstacle ? Devis à jour de la conception Vérifié à la création du devis ? Pans garnis de panneaux le pan Zone 2 est laissé sans panneau : il n’est ni chiffré ni simulé ? Panneaux — 2 bons · 1"
+  },
+  "toitRecharge": {
+    "confirmer": 0,
+    "pente": "es. Longueur du pan m Largeur du pan m Pente et orientation N 22° · face sud Modifier la pente Obstacles + Ajouter Plat 2 pans 4 pans En L En T Tracé libre Poser les panneaux La pièce jointe désignée comme plan de fond n’est pas rattachée "
+  }
+}

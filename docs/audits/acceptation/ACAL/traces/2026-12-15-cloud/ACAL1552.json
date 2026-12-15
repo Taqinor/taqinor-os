@@ -1,0 +1,54 @@
+{
+  "pas": {
+    "A_apresRemplir": {
+      "entete": "40 panneaux · 28,80 kWc | Aucun panneau sélectionné | 40 panneaux (le maximum qui tient). C’est plus que votre besoin (5) : le surplus produit n’est pas rémunéré. Retirez-en avec « − » pour coller au besoin. || Modifications non enregistrées",
+      "posesExpert": [
+        "5",
+        "5 posés / 5 cible — il reste de la place sur le toit, laissée libre."
+      ],
+      "avisSauve": "Modifications non enregistrées\n\nEnregistrer le calepinage"
+    },
+    "A_apresEnreg": {
+      "entete": "40 panneaux · 28,80 kWc | Aucun panneau sélectionné | 40 panneaux (le maximum qui tient). C’est plus que votre besoin (5) : le surplus produit n’est pas rémunéré. Retirez-en avec « − » pour coller au besoin. || Enregistré à 16:22"
+    },
+    "A_rechargé": {
+      "entete": "40 panneaux · 28,80 kWc | 40 panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (5). (production estimée — table par latitude) Pose très au-dessus de la consommation : 44 231 kWh/an produits pour 6 120 kWh/an consommés. | 40 panneaux · 28,80 kWc · production : voir le Total || Enregistré à 16:22",
+      "posesExpert": [
+        "5",
+        "40 posés / 5 cible — pose tenue telle quelle (35 de plus que la cible, rien n’est retiré ni ajouté)."
+      ],
+      "avisSauve": "Enregistré à 16:22"
+    },
+    "A_boutonEnreg": 0,
+    "B": {
+      "20": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "23": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "30": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "35": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "36": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "50": "Aucun panneau posé | Aucun panneau sélectionné | 0 panneaux ",
+      "retraitDepart": "50",
+      "ecartDepart": "2"
+    }
+  },
+  "A": {
+    "id": 56,
+    "lead": 60
+  },
+  "errA": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "A_layoutApiCount": null,
+  "B": {
+    "id": 57,
+    "lead": 61
+  }
+}
