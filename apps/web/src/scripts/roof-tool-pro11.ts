@@ -215,7 +215,7 @@ import { type TableOmbrage } from './roofPro11/tableOmbrage'; // ACAL459
 import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
 import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
-import { monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422
+import { CLE_COTES_TOIT, avecCotesToit, monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422 · ACAL1706
 import { optionsGestesCarte, geleDefilementPendantGeste } from './roofPro11/gestesCarte'; // ACAL952
 import { coinsDuPlanCale, type RessourceFond } from './roofPro11/underlay'; // CALX108 câblage
 import {
@@ -1190,6 +1190,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       const ys = pts.map((p) => p[1]);
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => v.toFixed(6)).join('|');
     },
+    relues: () => ctx.documentRelu?.[CLE_COTES_TOIT], // ACAL1706 — les cotes saisies reviennent à la réouverture
   });
   // ACAL410 — « Forme du toit » : un clic remplace le pan actif par les pans de la forme.
   let idsDecoupe = new Set<string>(); // ACAL1735 — les pans de la dernière découpe : une confirmation de pente vaut pour eux
@@ -4251,7 +4252,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL26 — le wrapper délègue au sérialiseur CÂBLÉ (`hydratation.ts`) : la composition
     // de la meta (origine devis, accès solaire, retraits, horizon, modules) est la même
     // qu'avant, et ses DEUX branches portent désormais la couche électrique.
-    serializeLayout: (billKwh?: number | null, meta?: import('./roofPro11/prefill').SerializeMeta) =>
+    serializeLayout: (billKwh?: number | null, meta?: import('./roofPro11/prefill').SerializeMeta) => avecCotesToit(
       serialiserDocumentAtelier(
         ctx,
         // ACAL31 — sans facture saisie, le billKwh RELU (ou null) ; ACAL311 — les kWh SERVIS d'abord.
@@ -4274,7 +4275,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
           coucheElectrique,
         },
         meta,
-      ),
+      ), toitParCotes.pourDocument()), // ACAL1706 — les cotes saisies à « Créer le toit » voyagent avec le document
     // ACAL71 — un contour géoréférencé (plan importé calé…) devient un NOUVEAU pan : même
     // validateur et même refus de croisement que le tracé ; le pan actif est figé d'abord,
     // puis le nouveau est chargé et fermé par la voie du tracé (`loadArea` → `recalc`).

@@ -1195,6 +1195,36 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(lecture((await rouvrir(relu, 12))()).doc).toBe(relu.result.annualKwh);
   }, 120000);
 
+  // ACAL1706 (F7) — toit « 2 pans » créé par « Créer le toit » 12,4 × 8,6, enregistré, rouvert : les cotes SAISIES du
+  // toit entier reviennent telles quelles (`#rp9-toit-cotes`.toitEntier(), lu par l'étape Toit) ; un toit tracé à la
+  // main n'en affirme aucune. Mutant : `cotesToit` non émis par l'enregistrement ⇒ `null` à la réouverture.
+  it('ACAL1706 — cotes du toit entier saisies à « Créer le toit » : relues telles quelles à la réouverture', async () => {
+    Object.assign(FakeMap.prototype, { getCenter() { return { lng: -7.62, lat: 33.59 }; } }); // « Créer le toit » pose au centre
+    const cotes = () => (document.getElementById('rp9-toit-cotes') as HTMLFormElement & { toitEntier?: () => unknown }).toitEntier?.();
+    const neuf = await boot();
+    const champs = Array.from(document.querySelectorAll<HTMLInputElement>('#rp9-toit-cotes input'));
+    for (const [i, v] of ['12,4', '8,6', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-toit-cotes button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-formes-toit button')).find((b) => b.textContent === '2 pans')!.click();
+    await flush();
+    expect(txt('rp9-status')).toContain('Toit découpé en 2 pans');
+    expect(cotes()).toEqual({ longueur: '12,4', largeur: '8,6' });
+    const enregistre = copie(neuf().serializeLayout() as Doc);
+    expect(enregistre.zones).toHaveLength(2);
+    await rouvrir(enregistre, 21);
+    expect(cotes()).toEqual({ longueur: '12,4', largeur: '8,6' });
+    const traceMain = await boot(); // toit tracé à la main : aucune cote affirmée, ni écrite, ni relue
+    traceRoof(fakeMaps[0]);
+    const sansCotes = copie(traceMain().serializeLayout() as Doc);
+    expect('cotesToit' in sansCotes).toBe(false);
+    await rouvrir(sansCotes, 22);
+    expect(cotes()).toBeNull();
+  }, 120000);
+
   // ACAL379 — la section « zones » rend TOUS les pans à leurs valeurs ENREGISTRÉES (« Saisie de la
   // pente », décision IGN) : seul ce qui diffère du document relu est écrit, la saisie en cours reste.
   it('section « zones » ne défait pas la saisie non enregistrée des pans', async () => {
