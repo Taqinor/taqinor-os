@@ -606,6 +606,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     * la grille horaire TOU de la société ;
     * ce que la simulation lit de la fiche du lead (facture, classe, barème, kWh
       déclarés), seulement quand la consommation vient de lui (critique M, B2) ;
+    * ACAL2083 — les taux et la version de la conception du lead (calepinage de lead) ;
     * :data:`VERSION_SIMULATION`.
 
     ``document`` est un PARAMÈTRE : la même fonction sert une variante
@@ -678,6 +679,12 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     facture_lead = _conso.facture_du_lead_lue(calepinage, document)
     if facture_lead:
         charge['facture_lead'] = facture_lead
+    # ACAL2083 — calepinage de lead : les taux et la version de la conception que la simulation
+    # lit (``CLE_TAUX_CONCEPTION``). Recalculée, elle périme la simulation (D-ACAL-97 : « quand une
+    # entrée change, le moteur est relancé ») ; sans lead, clé absente, empreinte inchangée.
+    conception_lead = taux_de_la_conception(calepinage)
+    if conception_lead:
+        charge['conception_lead'] = conception_lead
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 

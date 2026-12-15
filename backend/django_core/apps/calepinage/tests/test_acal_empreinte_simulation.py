@@ -304,6 +304,29 @@ class EmpreinteSimulationTest(SimpleTestCase):
             empreinte_simulation(pivot, document=copy.deepcopy(LAYOUT),
                                  **commun))
 
+    def test_acal2083_la_conception_du_lead_recalculee_perime_la_simulation(self):
+        """ACAL2083 — un calepinage de lead simule la consommation ET les taux de la conception
+        rangée (``CLE_TAUX_CONCEPTION``). Conception recalculée (version 3 à 53 %, puis version 5
+        à 55 %) : la simulation n'est plus « à jour » (sinon ``GET resultat/`` servait 53 % pendant
+        que le chiffrage du lead lisait 55 %). Sans conception (pas de lead), l'empreinte ne bouge
+        pas : les ``contract_samples`` (``hash_entree``) le gardent. Mutant : retirer la conception
+        de l'empreinte ⇒ rouge."""
+        v3 = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.53, 'version': 3,
+              'panneaux': 16, 'kwc': None, 'batterie': False}
+        v5 = dict(v3, taux_couverture=0.55, version=5)
+
+        def sous(conception, geste):
+            with mock.patch.object(service, 'taux_de_la_conception', return_value=conception):
+                return geste()
+
+        pivot = sous(v3, _pivot_simule)
+        avant = pivot.resultat['simulation']['hash_entree']
+        self.assertFalse(sous(v3, lambda: _servi(pivot))['simulation_perimee'])
+        servi = sous(v5, lambda: _servi(pivot))
+        self.assertTrue(servi['simulation_perimee'])
+        self.assertNotEqual(servi['hash_entree'], avant)
+        self.assertFalse(sous(v5, lambda: _simuler(pivot))['deja_calcule'])
+
 
 class SimulerApresModificationApiTest(TestCase):
     """``POST simuler/`` sans ``forcer`` : 200 inchangé, 202 après un geste."""
