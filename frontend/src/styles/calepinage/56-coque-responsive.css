@@ -463,6 +463,19 @@
    Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
    rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
    ses boutons passent à la ligne au lieu d'être coupés, et elle se pose AU-DESSUS de la légende (56 px + 12 px d'écart). */
+/* Lot 25 (D5, R86 1944_c_apres_pose, 1440 × 900) — la même borne au BUREAU : avec un onduleur posé la barre compte cinq
+   boutons, plus large que la zone libre (916 px à 1 440 : 108 → 1 024) ; centrée à 50 % sans borne, elle passait sous le
+   rail (« automatiquement » coupé) et sa bulle de message débordait. Bornée à la zone (le calque déborde de 16 px, d'où
+   `left/right: 16px`), centrée comme avant : tant que les boutons tiennent, rien ne bouge ; sinon ils passent à la ligne.
+   La position verticale (28 px du bas) ne change pas. */
+@media (min-width: 1280px) {
+  .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; }
+  .cal-coque .cel-barre-message { max-width: min(420px, 100%); }
+  .cal-coque .cel-barre-outils {
+    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+  }
+}
+
 @media (min-width: 640px) and (max-width: 1279px) {
   .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; bottom: calc(28px + 56px + 12px); }
   .cal-coque .cel-barre-message { max-width: 100%; }
