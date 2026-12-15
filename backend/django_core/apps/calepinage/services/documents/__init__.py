@@ -452,7 +452,13 @@ def inventaire_des_documents(calepinage):
     base = _base_documents(calepinage)
     a_conception = bool(getattr(calepinage, 'roof_layout', None))
     resultat_brut = getattr(calepinage, 'resultat', None)
-    a_resultat = isinstance(resultat_brut, dict) and bool(resultat_brut)
+    # ACAL942 - « un résultat » = une simulation DÉPOSÉE (son empreinte,
+    # ACAL111 : la même règle que ``resultat_du_rapport``), jamais le seul
+    # bloc écrit par « Enregistrer » (``entree_electrique``…) : sans calcul,
+    # chaque carte dit « il manque le calcul », pas un autre motif ni prête.
+    from ..comparaison import _hash_de_simulation
+
+    a_resultat = bool(_hash_de_simulation(resultat_brut))
     # D-ACAL-178 (04/12/2026) — un POMPAGE n'a pas de simulation de production :
     # la conception suffit à son rapport (plan de pose, panneaux, câblage).
     from ..rapport import est_pompage

@@ -969,6 +969,53 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
+        """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
+        la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas
+        seulement la page des avertissements du moteur) ; aucun panneau hors
+        chaîne ⇒ rien. Mutant : ne pas lire ``hors_chaine`` ⇒ rouge."""
+        from html import escape
+
+        from apps.calepinage.services.agregation_electrique import (
+            phrase_non_raccordes)
+        res = copy.deepcopy(resultat())
+        res['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': 1200}
+        page = self.synthese(res)
+        attendu = escape(phrase_non_raccordes(4))
+        self.assertEqual(page.count(attendu), 1, page)
+        self.assertRegex(page, r'<th>Modules posés</th><td>[^<]*<span class="detail">'
+                         + re.escape(attendu))
+        self.assertLessEqual(page.count('<tr>'), 12)
+        res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
+        self.assertNotIn('raccordé', self.synthese(res))
+
+    def test_acal1912_kwc_compte_a_cote_du_kwc_pose(self):
+        """ACAL1912 (reprise) — panneaux hors chaîne et kWc COMPTÉ
+        (``production.total.kwc``) différent du kWc posé : « Puissance crête »
+        porte la phrase de l'écran (``PanneauxNonRaccordes``) ; kWc égaux, ou
+        aucun panneau hors chaîne ⇒ le kWc posé seul. Mutant : ne pas lire
+        ``production.total.kwc`` ⇒ rouge."""
+        from apps.calepinage.services.rapport import synthese
+        res = copy.deepcopy(resultat())
+        res['pose']['kwc'], res['pose']['total_modules'] = 8.52, 12
+        res['production']['total']['kwc'] = 6.39
+        res['production']['hors_chaine'] = {'modules': 3, 'p50_kwh': 900}
+        page = self.synthese(res)
+        attendu = ('Production comptée sur 9 des 12 panneaux posés '
+                   '(6,39 kWc sur 8,52 kWc).')
+        self.assertRegex(page, r'<th>Puissance crête</th><td>8,52 kWc<span class="detail">'
+                         + re.escape(attendu) + '</span></td>')
+        self.assertEqual(page.count('Production comptée'), 1, page)
+        anglais = synthese.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('(6.39 kWc of 8.52 kWc)', anglais)
+        self.assertNotIn('Production comptée', anglais)
+        self.assertLessEqual(page.count('<tr>'), 12)
+        res['production']['total']['kwc'] = 8.52
+        self.assertNotIn('Production comptée', self.synthese(res))
+        res['production']['total']['kwc'] = 6.39
+        res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
+        self.assertNotIn('Production comptée', self.synthese(res))
+
     def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
         from apps.calepinage.services.rapport import synthese
         res = resultat()

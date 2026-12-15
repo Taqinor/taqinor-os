@@ -1994,6 +1994,66 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertIsNotNone(rangee.get('duree_s'))
         self.assertEqual(charge['resultat']['duree_s'], rangee['duree_s'])
 
+    def test_niveau_15_batterie_et_onduleur_designe_la_simulation_reussit_deux_fois(self):
+        """ACAL1666 (R86) — calepinage AVEC batterie dont l'onduleur est DÉSIGNÉ à l'étape Électrique
+        (copie d'un calepinage : l'onduleur repris), le moteur en retient un AUTRE (hybride, option
+        « avec ») : « Simuler » (``tasks.relancer_moteur_calepinage``, vrai moteur jusqu'à
+        ``simuler_pose``) réussit, et un second clic réussit aussi. Rouge avant le correctif : le
+        matériel du moteur écrasait la désignation, la simulation rangée portait l'empreinte d'un
+        autre onduleur que celui que relit ``GET resultat/`` ⇒ « pas à jour » à chaque essai."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.electrique import CLE_ENTREE
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import _reglages_du_cas
+
+        base_de_la_pose = moteur._base_de_la_pose
+        module_id, onduleur_du_moteur, onduleur_designe = 987001, 987002, 987003
+        fiches = {onduleur_du_moteur: ({**ONDULEUR, 'ac_kw': 8.0}, 'Onduleur hybride du moteur'),
+                  onduleur_designe: (ONDULEUR, 'Onduleur désigné')}
+
+        def ligne(produit_id, nom, variante=''):
+            return SimpleNamespace(type_ligne='produit', optionnelle=False, produit_id=produit_id,
+                                   produit=SimpleNamespace(nom=nom), designation=nom, variante=variante)
+
+        def marche_compose(resultat, lead, company, entrees, **_options):
+            resultat.lignes = [ligne(module_id, 'Panneau monocristallin 550 Wc'),
+                               ligne(onduleur_du_moteur, 'Onduleur hybride 8 kW', 'avec')]
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        def resoudre_materiel(company, entree, **_kw):
+            # La fiche de l'onduleur que l'entrée désigne (le stock n'a pas de base ici).
+            fiche, nom = fiches.get(entree.get('onduleur_produit'), (ONDULEUR, 'Onduleur d essai'))
+            return {**MATERIEL, 'onduleur': fiche, 'designations': {**MATERIEL['designations'], 'onduleur': nom}}
+
+        patches = (mock.patch.object(moteur, '_residentiel', marche_compose),
+                   mock.patch('apps.ventes.domain.classe_ligne.role_stocke', return_value=None),
+                   mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre_materiel))
+        self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        resultat = dict(self.calepinage.resultat)
+        resultat[CLE_ENTREE] = {**resultat[CLE_ENTREE], 'onduleur_produit': onduleur_designe}
+        self.calepinage.resultat = resultat
+        self.calepinage.save(update_fields=['resultat'])
+
+        job, charge = self._cliquer_simuler(*patches)
+        self.assertEqual(job.statut, job.STATUT_DONE, (job.message_erreur, charge['elements'][0]))
+        self.calepinage.refresh_from_db()
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre_materiel), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas):
+            hash_servi = construire_contexte(self.calepinage)[1]['hash_entree']
+        rangee = dict(self.calepinage.resultat[CLE_SIMULATION])
+        self.assertEqual(rangee['hash_entree'], hash_servi)  # la simulation rangée EST celle servie
+        self.assertFalse(charge['resultat']['deja_calcule'])
+        # Second lancement : terminé lui aussi, rien à refaire (jamais une boucle « Réessayer »).
+        job, charge = self._cliquer_simuler(*patches)
+        self.assertEqual(job.statut, job.STATUT_DONE, (job.message_erreur, charge['elements'][0]))
+        self.assertTrue(charge['resultat']['deja_calcule'])
+        self.assertEqual(charge['resultat']['hash_entree'], rangee['hash_entree'])
+
     def test_niveau_15_un_devis_de_pompage_dit_que_la_pose_n_est_pas_simulee(self):
         """R2 — le moteur agricole ne lit pas la pose (``pose_reelle`` rend ``None``) : relancer
         ne la simulera jamais. Le job le dit en clair, champ ``marche`` (hors des champs que

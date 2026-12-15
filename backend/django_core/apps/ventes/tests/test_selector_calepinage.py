@@ -73,6 +73,32 @@ class SelectorCalepinageTest(TestCase):
             titre='Chez la voisine', layout_hash='a' * 64)
         self.assertIsNone(calepinage_du_devis(self.devis))
 
+    def test_acal2056_production_annoncee_dit_si_le_devis_est_signe(self):
+        """ACAL2056 — clé additive ``signe`` : une ``DevisSignature`` sur le
+        devis ⇒ vrai, aucune ⇒ faux (l'accès inverse absent n'est pas une
+        erreur). Mutant : clé absente ou toujours fausse ⇒ rouge."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        from apps.ventes.selectors_calepinage import (
+            production_annoncee_du_devis)
+
+        lire = 'apps.ventes.horaire.productible_pose.diagnostic_base_de_production'
+        with mock.patch(lire, return_value=(None, 'base de la ville')):
+            bloc = production_annoncee_du_devis(self.devis.pk, self.company)
+            self.assertIs(bloc['signe'], False)
+            self.assertEqual(set(bloc), {'regles_a_jour', 'servie', 'motif', 'signe'})
+            DevisSignature.objects.create(
+                company=self.company, devis=self.devis,
+                signataire_nom='Signataire', consentement_explicite=True,
+                signed_at=timezone.now())
+            self.assertIs(
+                production_annoncee_du_devis(self.devis.pk, self.company)['signe'],
+                True)
+            self.assertIsNone(production_annoncee_du_devis(self.devis.pk, self.autre))
+
     def test_ventes_n_importe_aucun_modele_calepinage(self):
         motif = re.compile(r'from\s+apps\.calepinage\.models|'
                            r'import\s+apps\.calepinage\.models')
