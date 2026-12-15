@@ -52,7 +52,19 @@ export function corpsSansBatterie(stockee) {
    lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
 export function ligneCalculSansModele(resultat) {
   // Même lecture et même tournure que l'en-tête : `atelier/coque/projet.js::texteOnduleurs` (une seule définition).
-  const texte = texteOnduleurs(resultat?.electrique?.onduleurs)
-  return texte ? `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.` : null
+  const onduleurs = resultat?.electrique?.onduleurs
+  const texte = texteOnduleurs(onduleurs)
+  if (!texte) return null
+  // Le calcul a employé un modèle (`reference`, servie avec chaque onduleur compté) que l'écran ne retrouve plus (modèle retiré,
+  // produit perdu, résultat calculé avant la désignation actuelle) : la phrase NOMME ce modèle au lieu de dire qu'aucun n'est désigné.
+  const references = [...new Set((Array.isArray(onduleurs) ? onduleurs : [])
+    .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
+    .map((o) => (typeof o.reference === 'string' ? o.reference.trim() : ''))
+    .filter(Boolean))]
+  if (references.length === 0) return `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.`
+  const noms = references.map((r) => `« ${r} »`).join(', ')
+  return references.length === 1
+    ? `Le calcul compte ${texte} (${noms}) ; ce modèle n’est plus désigné ici : choisissez-le ou recalculez.`
+    : `Le calcul compte ${texte} (${noms}) ; ces modèles ne sont plus désignés ici : choisissez-les ou recalculez.`
 }
 
