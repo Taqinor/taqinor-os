@@ -987,3 +987,64 @@ class MatchInverterSansMicroOnduleurTest(SimpleTestCase):
                               hybrid=False)
         self.assertIs(res['inverter'], huawei)
         self.assertEqual(res['candidates_considered'], 1)
+
+
+class MesureVerdictsDemarrageTest(SimpleTestCase):
+    """Lot 25 (mesure 7b) — la commande ``mesurer_verdicts_demarrage`` compte les couples dont le verdict
+    changerait selon la borne basse de tension, sans rien écrire."""
+
+    FICHE = dict(
+        ond_ac_kw=Decimal('2.50'), ond_phases=1, ond_n_mppt=4,
+        ond_mppt_v_min=Decimal('30.0'), ond_mppt_v_max=Decimal('60.0'),
+        ond_v_max_abs=Decimal('60.0'), ond_i_max_mppt_a=Decimal('20.0'),
+        ond_isc_max_mppt_a=Decimal('25.0'), ond_bat_aucune=True,
+        ond_bat_v_min=None, ond_bat_v_max=None)
+
+    def _jeu(self):
+        muette = _onduleur(32, 'Onduleur muet', ond_v_demarrage_v=None, **self.FICHE)
+        declare = _onduleur(33, 'Onduleur declare', ond_v_demarrage_v=Decimal('90.0'), **self.FICHE)
+        return [_panneau_710()], [muette, declare]
+
+    def test_comptes_sur_un_petit_jeu(self):
+        from apps.ventes.management.commands.mesurer_verdicts_demarrage import mesurer
+        panneaux, onduleurs = self._jeu()
+        bilan = mesurer(panneaux, onduleurs)
+        self.assertEqual(bilan['couples'], 2)
+        self.assertEqual(bilan['sans_demarrage'], 1)
+        # Verdict actuel : la fiche muette retombe sur le bas MPPT (pas incompatible), la déclarée à 90 V l'est.
+        self.assertEqual(sum(bilan['statuts'].values()), 2)
+        self.assertEqual(bilan['statuts'].get(cp.STATUT_INCOMPATIBLE), 1)
+        bas = bilan['variantes']['bas_mppt']['changements']
+        self.assertEqual([(c['onduleur'], c['actuel']) for c in bas],
+                         [('Onduleur declare', cp.STATUT_INCOMPATIBLE)])
+        ancien = bilan['variantes']['ancien_90_v']['changements']
+        self.assertEqual([(c['onduleur'], c['variante']) for c in ancien],
+                         [('Onduleur muet', cp.STATUT_INCOMPATIBLE)])
+
+    def test_aucune_ecriture_et_la_lecture_de_fenetre_est_restituee(self):
+        from apps.ventes.management.commands.mesurer_verdicts_demarrage import mesurer
+        panneaux, onduleurs = self._jeu()
+        lecture = cp.fenetre_onduleur_pour_produit
+        for produit in panneaux + onduleurs:
+            produit.save = mock.Mock(side_effect=AssertionError('écriture interdite'))
+        avant = [vars(o.fiche_technique).copy() for o in onduleurs]
+        mesurer(panneaux, onduleurs)
+        self.assertIs(cp.fenetre_onduleur_pour_produit, lecture)
+        self.assertEqual([vars(o.fiche_technique) for o in onduleurs], avant)
+
+    def test_la_lecture_est_restituee_meme_si_un_verdict_leve(self):
+        from apps.ventes.management.commands.mesurer_verdicts_demarrage import mesurer
+        panneaux, onduleurs = self._jeu()
+        lecture = cp.fenetre_onduleur_pour_produit
+        with mock.patch.object(cp, 'verdict_panneau_onduleur',
+                               side_effect=[{'statut': 'ok'}] * 2 + [RuntimeError('boum')]):
+            with self.assertRaises(RuntimeError):
+                mesurer(panneaux, onduleurs)
+        self.assertIs(cp.fenetre_onduleur_pour_produit, lecture)
+
+    def test_la_sortie_ne_contient_aucun_prix(self):
+        from apps.ventes.management.commands.mesurer_verdicts_demarrage import mesurer
+        panneaux, onduleurs = self._jeu()
+        texte = json.dumps(mesurer(panneaux, onduleurs), default=str)
+        for produit in panneaux + onduleurs:
+            self.assertNotIn(str(produit.prix_vente), texte)
