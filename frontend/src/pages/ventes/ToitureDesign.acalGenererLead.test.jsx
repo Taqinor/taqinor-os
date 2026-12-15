@@ -111,4 +111,21 @@ describe('ToitureDesign — mode lead : palette d’accès solaire (F6)', () => 
     expect(statut).toHaveTextContent('Calepinage (copie) chargé. Ajustez la conception, puis « Enregistrer le calepinage ».')
     expect(document.body.textContent).not.toMatch(/Calepinage Calepinage/)
   })
+  // ACAL993 — le design-context est lu UNE fois à l'ouverture : ni au fil du temps, ni à chaque geste.
+  it('ACAL993 — design-context lu une seule fois : ni au fil de 3,2 s, ni à des gestes (pointerdown) sans enregistrement', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+    const id = exempleContrat('calepinage', 'calepinage_design_context').calepinage.id
+    rendreCalepinage(id)
+    await screen.findByTestId('cal-coque')
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalledTimes(1))
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.pointerDown(document.body)
+      fireEvent.pointerUp(document.body)
+      fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    }
+    // Horloge réelle : un intervalle posé au boot (relecture toutes les 1,5 s) échappe à des horloges simulées installées après lui.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3200)) })
+    expect(calepinageApi.calepinages.designContext).toHaveBeenCalledTimes(1)
+  })
 })
