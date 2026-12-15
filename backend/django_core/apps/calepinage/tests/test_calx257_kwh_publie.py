@@ -249,6 +249,17 @@ class SupposeTest(SimpleTestCase):
         self.assertTrue(sans_module[0]['libelle'].startswith('Complétez la fiche du module pour vérifier'))
         self.assertNotIn('repli', sans_onduleur[0]['libelle'])
 
+    def test_acal1648_contact_sans_onduleur_ni_longueur_aucun_chiffre(self):
+        """ACAL1648 (D-ACAL-225) — contact sans onduleur choisi : « Choisissez l'onduleur… » sans chiffre."""
+        from apps.calepinage.services.suppositions import liste_des_suppositions
+
+        suppose = liste_des_suppositions(
+            {'origine': self.DOSSIER, 'longueur': None}, {'degagements': {'allee_technique_m': 0.8}},
+            self.DOSSIER, ('onduleur : fiche absente',))
+        self.assertIsNone(suppose[0]['valeur'])
+        self.assertEqual(suppose[0]['libelle'], "Choisissez l'onduleur pour vérifier la longueur des chaînes")
+        self.assertNotRegex(suppose[0]['libelle'], r'\d|par défaut')
+
     def test_acal1648_le_detail_du_repli_ne_porte_plus_la_phrase_interne(self):
         # Lot 22 — `repli_longueur_dossier.detail` (avertissements de l'étape Électrique) : mots de métier.
         from apps.calepinage.services.suppositions import repli_longueur_dossier
