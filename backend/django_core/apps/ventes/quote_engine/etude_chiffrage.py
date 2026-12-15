@@ -286,11 +286,13 @@ def _reglages_tarifaires_du_devis(devis):
     return tranches or None, fige.get("redevance_compteur_mad_mois")
 
 
-def _productible_canonique(devis, client_city, co_productible, mode_ci):
+def _productible_canonique(devis, client_city, co_productible, mode_ci, *, avec_pose=True):
     """QX38 — ``(productible, co_productible, base de la pose réelle)`` de ``chiffrer_etude``.
 
     Productible PVGIS de la ville, ``co_productible`` (société) en override ;
     repli sûr sur toute erreur : l'ancien productible du tarif.
+    ``avec_pose`` faux (lot 24) : la base de la pose réelle n'est pas lue
+    (``base_pose`` vaut ``None``, comme pour tout devis sans pose servie).
     """
     try:
         from .productible import productible_for_city
@@ -308,7 +310,7 @@ def _productible_canonique(devis, client_city, co_productible, mode_ci):
     # ACAL973 (D-ACAL-36) — niveau 15 : la base de la pose réelle, lue UNE
     # fois (pertes et ombrage inclus ⇒ aucun derate) ; ``None`` ⇒ inchangé.
     from apps.ventes.horaire.productible_pose import base_de_production
-    base_pose = None if mode_ci else base_de_production(devis)
+    base_pose = None if (mode_ci or not avec_pose) else base_de_production(devis)
     if base_pose:
         productible = co_productible = base_pose["kwh_kwc_annuel"]
     return productible, co_productible, base_pose
@@ -472,8 +474,15 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     _co_productible = _tariff.get("productible_kwh_kwc") or None
     # (``_productible_canonique`` : productible de la ville, repli, et
     # ACAL973 — la base de la pose réelle au niveau 15.)
+    # Lot 24 — chemin des TOTAUX de liste (``display_totals``) à UNE option :
+    # aucun total (HT, TVA, TTC, remise, ``display_total``, ``nb_options``)
+    # ne lit la production — ils sont arrêtés par ``builder`` AVANT cet appel —
+    # donc la base de la pose (calepinage relu et simulé) n'est pas lue. À DEUX
+    # options, ``comparaison_options.roi`` (serializers) lit la production de
+    # ce même passage : la base y reste lue.
     _productible, _co_productible, _base_pose = _productible_canonique(
-        devis, _client_city, _co_productible, _mode_ci)
+        devis, _client_city, _co_productible, _mode_ci,
+        avec_pose=not (_totaux_seuls and not deux_options))
     _onee_tarif = _tariff.get("onee_tarif_kwh") or None
 
     def _etude_horaire_pour(kwc):
