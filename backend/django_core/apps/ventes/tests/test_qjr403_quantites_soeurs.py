@@ -208,6 +208,36 @@ class ACAL927PoseAffleuranteKitDeFixation(_Base):
         self.assertEqual((lignes['Structures acier'], lignes['Socles']), (48, 96))
         self.assertNotIn('Kit de fixation toit en pente', lignes)
 
+    def _resynchroniser(self, affleurants):
+        """Devis niveau 15 « panneau × 48 + kit × 48 » au catalogue complet, puis la complétion du kit."""
+        from apps.ventes.domain.composition import _completer_kit_residentiel
+        from apps.ventes.models import Devis
+        produits = {p.nom: p for p in self._catalogue(kit=True)}
+        devis = self._devis(cible=48)
+        Devis.objects.filter(pk=devis.pk).update(regles_calcul=15)
+        devis.refresh_from_db()
+        devis.lignes.all().delete()
+        for ordre, (nom, quantite) in enumerate((('Panneau Canadien Solar 710W', 48),
+                                                 ('Kit de fixation toit en pente', 48)), start=1):
+            produit = produits[nom]
+            devis.lignes.create(produit=produit, designation=nom, quantite=Decimal(quantite),
+                                prix_unitaire=produit.prix_vente, remise=Decimal('0'), ordre=ordre)
+        avertissements = []
+        _completer_kit_residentiel(devis, kwc=34.08, watt=710, nb_panneaux=48, avec_batterie=False,
+                                   avertissements=avertissements, modules_affleurants=affleurants)
+        return {ligne.designation for ligne in devis.lignes.all()}, avertissements
+
+    def test_acal927_resynchronisation_ne_dit_pas_structure_absente_a_zero(self):
+        """ACAL927 : la resynchronisation ne redit pas « Structure absente » quand la quantité attendue est 0."""
+        designations, avertissements = self._resynchroniser(48)
+        self.assertFalse([d for d in designations if d.startswith(('Structure', 'Socle'))], designations)
+        self.assertFalse([a for a in avertissements if 'Structure' in a or 'Socle' in a], avertissements)
+
+    def test_acal927_temoin_sans_affleurant_la_structure_est_completee(self):
+        """ACAL927 : témoin, sans module affleurant la même complétion ajoute la structure."""
+        designations, _ = self._resynchroniser(0)
+        self.assertTrue([d for d in designations if d.startswith('Structure')], designations)
+
     def test_le_pipeline_ne_lit_les_affleurants_qu_au_niveau_15(self):
         from apps.ventes.models import Devis
         for niveau, attendu in ((15, ('2', '4')), (14, ('50', '100'))):
