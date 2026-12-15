@@ -320,7 +320,7 @@ class RafaleJobJoueTest(TestCase):
     _jobs = calx5.SimulationAutomatiqueTest._jobs
 
     def test_acal2033_le_job_en_file_joue_simule_la_derniere_pose_de_la_rafale(self):
-        """ACAL2033 — dix poses différentes enregistrées, un job : joué, son résultat relu porte la dernière empreinte et ses modules."""
+        """ACAL2033 — dix poses différentes, un job : joué, son résultat relu porte la dernière empreinte."""
         import copy
 
         from apps.calepinage import tasks
