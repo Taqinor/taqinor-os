@@ -7,7 +7,7 @@ Aucune PR, aucune coche, rien dans `docs/plans/`. Aucun golden, `contract_sample
 
 | Point | État | Commit | Test nommé (module existant) | Rouge vu | Mutant |
 |---|---|---|---|---|---|
-| ACAL1608 (provenance de la consommation) | corrigé | f38ed371 | `test_acal_consommation_proposee.py` (serveur) ; `production/ChargesAjoutees.test.jsx` (écran) | oui, puis vert | rouge (serveur et écran) |
+| ACAL1608 (provenance de la consommation) | corrigé | f38ed371, 15c24c28 | `test_acal_consommation_proposee.py` (serveur) ; `production/ChargesAjoutees.test.jsx` (écran) | oui, puis vert | rouge (serveur et écran) |
 | R101-PART (« Part de la consommation non calculée ») | corrigé, une limite à décider | a5c6a3ab | `test_conso_couv_auto.py` | oui (refus « agrégée au jour ») | rouge |
 | R100-ONDULEUR (écart d'onduleur dans l'aperçu) | corrigé | 5caab61b | `test_acal_resync_annonce.py::ResyncAnnonceTest::test_r100_onduleur_apercu_dit_l_onduleur_de_la_conception_que_le_devis_ne_porte_pas` | `Lists differ: [] != ['onduleur_produit']` | rouge |
 | R100-TAILLE (question de taille pendant « conception en cours ») | **arrêté, à décider** | hors branche : `cloud/lot27-taille-a-decider` | `test_acal_generer_devis_portes.py` | `201 != 409` | rouge |
@@ -24,7 +24,18 @@ Aucune PR, aucune coche, rien dans `docs/plans/`. Aucun golden, `contract_sample
 - **Effets de bord, à savoir** : ces calepinages reçoivent maintenant la supposition `consommation_facture_lead`
   (`suppositions.py`, valeur = le total réellement lu) et le PDF dit « profil de la facture » (`rapport/consommation.py`).
   Aucun des deux fichiers n'a eu besoin d'être modifié : ils lisent la clé.
-- **Imprécision avouée** : une conception faite sur un relevé de compteur se dira aussi « facture du lead ».
+- **Suite à la relecture (15c24c28)** : le premier juge a refusé ce point, parce que la phrase disait « facture du lead »
+  même quand la conception avait pris les kWh déclarés sur la fiche du lead. Désormais
+  `consommation.py::_provenance_de_la_conception` lit ce que la conception a rangé (ses entrées utilisées) et la simulation dit :
+  kWh déclarés → « consommation déclarée sur la fiche du lead » ; facture → « facture du lead » ; relevé → « relevé importé »
+  (`import_intervalle`, valeur déjà admise) ; source illisible → « consommation de la conception du lead », jamais « facture ».
+  Test : `test_acal_consommation_proposee.py::FactureDuLeadDansLaSimulationTest::test_acal1608_conception_dit_sa_vraie_source_kwh_declares_releve_ou_non_dite`
+  (rouge vu sur 42aca97c, mutant rouge) et `ChargesAjoutees.test.jsx` « ACAL1608 (suite à la relecture) ».
+  Le test du premier commit range maintenant une entrée de facture réaliste sur sa conception ; ses assertions n'ont pas changé.
+- **Restes** : un lead C&I tombe toujours sur « source illisible » (sa conception ne range pas sa source sous ces clés) ;
+  le cas du relevé n'a pas été vu en vrai ; `EtapePanneaux.jsx` (l. 292, hors de nos fichiers) écrit en dur
+  « cible (Factures du lead) », donc l'étape Panneaux dit encore « Factures du lead » pour un lead à kWh déclarés ;
+  le libellé PDF de la source illisible est une constante locale de `rapport/consommation.py`, à ranger avec les autres libellés.
 - **Aucune demande de contrat.**
 
 ### R101-PART
@@ -69,8 +80,8 @@ Aucune PR, aucune coche, rien dans `docs/plans/`. Aucun golden, `contract_sample
 
 - `flake8 --isolated --max-line-length=120` sur le Python touché : propre. `eslint` sur les fichiers d'écran touchés : propre.
 - Django, les 3 modules de test touchés plus `test_cal223_contrats`, `test_calx196_golden`, `test_calx189_courbe_charge`
-  et `test_design_context` : 303 tests, OK.
-- vitest, `production/`, `EtapePanneaux.test.jsx`, `EtapeResultats.test.jsx` : 9 fichiers, 297 tests verts.
+  et `test_design_context` et `test_calx297_rapport_etude` : 415 tests, OK.
+- vitest, `production/`, `EtapePanneaux.test.jsx`, `EtapeResultats.test.jsx` : 9 fichiers, 298 tests verts.
 
 ## Limites
 
