@@ -327,6 +327,33 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertIn('statut non visé, jamais candidats : 3\n  par statut : accepte 1, brouillon 1, refuse 1', out)
         self.assertIn('candidats non signés : 2\n  par statut : envoye 1, expire 1', out)
 
+    def test_statut_change_entre_le_tri_et_le_verrou(self):
+        """T : le devis E est accepté ENTRE la relecture de la liste et le verrou
+        de son écriture : il est sauté et nommé, rien n'est écrit pour lui (ni
+        niveau, ni journal, ni montée dans la sauvegarde) ; X monte normalement.
+        Mutant : retirer le filtre de statut sous verrou (``statut__in``) ⇒ rouge."""
+        import json
+        from apps.ventes.management.commands import acal_dryrun_niveau_15_seul as commande
+        vrai = commande.monter_un_devis
+        e, x = self.dev['E'].pk, self.dev['X'].pk
+
+        def monter(devis, *args):
+            if devis.pk == e:  # accepté entre-temps par le client
+                Devis.objects.filter(pk=e).update(statut='accepte')
+            return vrai(devis, *args)
+        with mock.patch.object(commande, 'monter_un_devis', side_effect=monter):
+            out = self._appliquer()
+        self.assertIn(f'  devis {e} (envoye) : changé entre-temps, non touché\n', out)
+        self.assertIn('devis montés au niveau 15 : 1\n', out)
+        apres = self._devis()
+        self.assertEqual((apres[e]['statut'], apres[e]['regles_calcul']), ('accepte', 12))
+        self.assertEqual(apres[x]['regles_calcul'], 15)
+        self.assertEqual([a['devis_id'] for a in self._activites()], [x])
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            entrees = json.load(fichier)['devis']
+        self.assertIsNone(entrees.get(str(e), {}).get('monte_le'))  # jamais marqué monté
+        self.assertTrue(entrees[str(x)]['monte_le'])
+
     def test_seuls_envoye_et_expire_montent(self):
         avant = self._devis()
         out = self._appliquer()
