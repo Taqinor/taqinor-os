@@ -21,6 +21,7 @@ from testkit.time import frozen
 from apps.crm import horaires, cadence_visite
 from apps.crm.cadence_config import (
     CLE_APPEL_APRES_REPONSE, CLE_DEVIS, CLE_PLANIFIER, cle_de)
+from apps.crm.cadence_filet import infos_devis_manquantes
 from apps.crm.devis_auto import releve_eau_manquant
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
@@ -106,15 +107,20 @@ class SuiteApresAppel(_Base):
         # (D-AGR-4) : ici les deux sont connus.
         lead = self._lead(type_installation='agricole',
                           niveau_statique_m='32', pompe_debit_m3h='12',
-                          pompe_hmt_m='60', debit_forage_m3h='20')
+                          pompe_hmt_m='60', debit_forage_m3h='20',
+                          raccordement='triphase')
         self.assertFalse(releve_eau_manquant(lead))
+        # 15/12/2026 — la fiche permet de chiffrer (sinon : appel d'information).
+        self.assertEqual(infos_devis_manquantes(lead), [])
         self._joint_au_premier_appel(lead)
         cles = self._cles_ouvertes(lead)
         self.assertIn(CLE_DEVIS, cles)
         self.assertNotIn(CLE_PLANIFIER, cles)
 
     def test_c_residentiel_inchange(self):
-        lead = self._lead(type_installation='residentiel')
+        # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+        lead = self._lead(type_installation='residentiel',
+                          conso_mensuelle_kwh='450', ville='Casablanca')
         self.assertFalse(releve_eau_manquant(lead))
         self._joint_au_premier_appel(lead)
         cles = self._cles_ouvertes(lead)

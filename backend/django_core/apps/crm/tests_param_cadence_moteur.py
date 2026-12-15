@@ -87,6 +87,8 @@ class _Base(TestCase):
     @staticmethod
     def _lead(company, owner, nom='Alaoui'):
         return Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=company, nom=nom, prenom='Fatima',
             stage=stages.CONTACTED, owner=owner, telephone='+212661000741')
 

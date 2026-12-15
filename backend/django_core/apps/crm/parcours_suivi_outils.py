@@ -172,10 +172,19 @@ CONTEXTE_SECONDE_RELANCE_PIECES = 'seconde_relance_pieces'
 #: industriel et n'a encore envoyé aucune pièce — la suite annoncée « devis » devient
 #: « Relancer le client pour ses pièces » (``cadence_filet.pieces_ci_dues``).
 CONTEXTE_PRO_SANS_PIECE = 'pro_sans_piece'
+#: 15/12/2026 — ``infos_manquantes`` : la fiche ne permet pas de chiffrer (ni
+#: consommation ni ville) — la suite annoncée « devis » devient « Appeler le client
+#: — compléter les informations du devis » (``cadence_filet.infos_devis_dues``).
+CONTEXTE_INFOS_MANQUANTES = 'infos_manquantes'
+#: Ce que ``creer_lead`` pose pour que la fiche permette de chiffrer (le cas de
+#: base de la table), et ce que ``infos_manquantes`` retire.
+FICHE_CHIFFRABLE = {'conso_mensuelle_kwh': 450, 'ville': 'Casablanca'}
+FICHE_INCOMPLETE = {'conso_mensuelle_kwh': None, 'ville': ''}
 CONTEXTES_VARIANTE = frozenset({*CONTEXTES_DERNIERE_TOUCHE, 'perdu_junk',
                                 CONTEXTE_AGRICOLE_SANS_RELEVE_EAU,
                                 CONTEXTE_SECONDE_RELANCE_PIECES,
-                                CONTEXTE_PRO_SANS_PIECE})
+                                CONTEXTE_PRO_SANS_PIECE,
+                                CONTEXTE_INFOS_MANQUANTES})
 JOURS = frozenset({'aujourdhui', 'demain', 'date_choisie'})
 ETATS_FIN = frozenset({'froid', 'perdu', 'ne_plus_contacter'})
 #: La clé serveur de la réponse « Fait — passer à la suite » (aucune issue).
@@ -228,7 +237,8 @@ CHEMINS = {
     'debrief': ('confirmation', 'joint', {}),
 }
 CHEMINS_SPECIAUX = frozenset({'contact_message', 'suivi_message', 'reveil_appel',
-                              'reveil_message', 'generique', 'pieces_recues'})
+                              'reveil_message', 'generique', 'pieces_recues',
+                              'infos_devis'})
 
 # ── Le temps et les données de la société ──────────────────────────────────────────────────
 
@@ -590,6 +600,8 @@ class ParcoursBase(TestCase):
         n = next(_compteur)
         resp = self.appel('post', '/api/django/crm/leads/', {
             'nom': f'Parcours {self.slug} {n}', 'telephone': f'+21266{n:07d}'})
+        # 15/12/2026 — le cas de base de la table : une fiche qui permet de chiffrer.
+        Lead.objects.filter(pk=resp.data['id']).update(**FICHE_CHIFFRABLE)
         lead = Lead.objects.get(pk=resp.data['id'])
         self._journal(f'lead #{lead.pk} créé le {self.aujourdhui():%d/%m/%Y}')
         self.verifier_invariants(lead)
@@ -790,6 +802,14 @@ class ParcoursBase(TestCase):
             lead.refresh_from_db()
             self.jouer(lead, appel, 'joint')
             return lead, self.unique(lead, 'pieces_recues')
+        if type_id == 'infos_devis':
+            # 15/12/2026 — client joint par appel, fiche incomplète : l'appel
+            # d'information passe avant le devis.
+            lead, appel = self.amener('contact_appel')
+            Lead.objects.filter(pk=lead.pk).update(**FICHE_INCOMPLETE)
+            lead.refresh_from_db()
+            self.jouer(lead, appel, 'joint')
+            return lead, self.unique(lead, 'infos_devis')
         if type_id == 'generique':
             lead, _suivi = self.amener('suivi_message')
             self.reattribuer(lead)
@@ -1145,6 +1165,10 @@ class ParcoursBase(TestCase):
             # CADV29 — le même dossier, client industriel sans pièce reçue (lead neuf :
             # aucune pièce, aucun passage de « Relancer le client pour ses pièces »).
             Lead.objects.filter(pk=lead.pk).update(type_installation='industriel')
+            lead.refresh_from_db()
+        if cas.contexte == CONTEXTE_INFOS_MANQUANTES:
+            # Le même dossier, sans consommation ni ville : la seule différence.
+            Lead.objects.filter(pk=lead.pk).update(**FICHE_INCOMPLETE)
             lead.refresh_from_db()
         if cas.contexte == CONTEXTE_SECONDE_RELANCE_PIECES:
             # La première relance est faite sans pièce : la touche amenée est la seconde.
