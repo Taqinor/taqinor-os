@@ -1487,6 +1487,33 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(bloc.dataset.ombreDe).toBeUndefined();
     expect(bloc.dataset.ombrePerte).toBeUndefined();
   });
+
+  // ACAL1620 (C3, persistance) — ouvrir un document n'écrit rien : le rafraîchissement de l'accès ne recalcule ni ne modifie.
+  it('ACAL1620 — rien n’est réécrit à l’ouverture : shadeFactors et le document sont identiques avant et après le rafraîchissement', () => {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const avant = ctxPan(grand);
+    avant.shadeFactors = matriceOmbrageDesSources(avant, 6, rangee(4)).factors;
+    const doc = serializeLayout(avant);
+    delete (doc as { shadeObstructions?: unknown }).shadeObstructions;
+    const ctx = ctxPan(grand);
+    ctx.obstacles.length = 0;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    appliquerHydratationAuCtx(ctx, hydrateFromDevis({ id: 9, geometrie: { roof_layout: doc }, cibleVendue: false }));
+    ctx.obstacles.push(grand);
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(4).map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 }, pack: { azimuthDeg: 180, origin: [0, 0] }, tiltDeg: 20, family: 'flat', flush: false }, layoutOptimalCount: 5 });
+
+    const facteurs = ctx.shadeFactors;
+    const copieFacteurs = JSON.parse(JSON.stringify(facteurs ?? null));
+    const docAvant = JSON.parse(JSON.stringify(serializeLayout(ctx)));
+    ui.refreshHeatmap();
+    expect(document.getElementById('rp9-solar-access')!.textContent).not.toContain('non renseigné'); // le rafraîchissement a bien tourné
+    expect(ctx.shadeFactors).toBe(facteurs);
+    expect(JSON.parse(JSON.stringify(ctx.shadeFactors ?? null))).toEqual(copieFacteurs);
+    expect(JSON.parse(JSON.stringify(serializeLayout(ctx)))).toEqual(docAvant);
+  });
 });
 
 // R72 D1 — le refus d'une ombre nomme le champ réellement manquant, un à la fois.
