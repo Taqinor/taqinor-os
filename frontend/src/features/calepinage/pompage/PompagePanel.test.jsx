@@ -696,12 +696,21 @@ describe('ACAL877 — le « ? » des grandeurs du pompage', () => {
   })
 
   it('pompe sans courbe : la phrase dit pourquoi les volumes sont omis', async () => {
-    await servirRegistre()
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { remplirPhrase } = await import('../commun/useExplications')
+    const registre = await servirRegistre()
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
     rendre()
     calculer()
     const absent = await screen.findByTestId('cal-pompage-volumes-absents')
-    expect(absent.querySelector('[data-grandeur="pompage.volumes_omis"]')).not.toBeNull()
+    const bouton = absent.querySelector('[data-grandeur="pompage.volumes_omis"]')
+    expect(bouton).not.toBeNull()
+    // ACAL877 : la bulle s'ouvre et la phrase du registre dit pourquoi le volume est omis.
+    await userEvent.click(bouton)
+    const phrase = remplirPhrase(registre.find((e) => e.cle === 'pompage.volumes_omis'), RESULTAT_VIDE)
+    expect(phrase).toContain('sans courbe')
+    expect(phrase).toContain('aucun volume')
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
     expect(document.querySelector('[data-grandeur="pompage.m3_mensuels"]')).toBeNull()
   })
 })
