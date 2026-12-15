@@ -1,0 +1,73 @@
+{
+  "id": 117,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pas": {
+    "ouverture": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": ""
+    },
+    "resultats": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": "?onglet=production"
+    },
+    "documents": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": "?onglet=documents"
+    },
+    "batterie": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": "?onglet=batterie"
+    },
+    "retourGuide": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": "?onglet=batterie"
+    },
+    "apresSaisie": {
+      "etat": "Enregistré à 17:04",
+      "bouton": [],
+      "barre": "Enregistré à 17:04",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Enregistré à 17:04 | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": false,
+      "url": "?onglet=plan"
+    },
+    "apresGeste": {
+      "etat": "Modifications non enregistrées",
+      "bouton": [
+        "Enregistrer le calepinage"
+      ],
+      "barre": "Modifications non enregistrées\n\nEnregistrer le calepinage",
+      "entete": "Calepinages | T4-1661 mxoyc1c22 — Marrakech | 13 panneaux · 9,36 kWc | Modifications non enregistrées | Enregistrer le calepinage | Mode expert | Guidé | Expert | Montrer au client | Générer le devis",
+      "modifie": true,
+      "url": "?onglet=plan"
+    }
+  },
+  "writesApresOuverture": [],
+  "batterieOnglet": 1,
+  "writesFin": [],
+  "largeurChamp": 1,
+  "writesTout": []
+}

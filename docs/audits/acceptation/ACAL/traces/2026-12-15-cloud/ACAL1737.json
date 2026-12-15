@@ -1,0 +1,73 @@
+{
+  "id": 120,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "heureLegale": [
+    "12 h solaire (12 h 34 heure légale) · L’atelier compte en heure solaire vraie · calculé pour le 20 juin 2028."
+  ],
+  "avant": {
+    "reglage": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.",
+    "reglageHtml": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans <a href=\"/calepinage/reglages#site\" target=\"_blank\" rel=\"noopener\" class=\"underline\">Réglages simulation › Site &amp; imagerie</a>.",
+    "lien": {
+      "href": "/calepinage/reglages#site",
+      "target": "_blank",
+      "texte": "Réglages simulation › Site & imagerie",
+      "hidden": false
+    },
+    "motif": null,
+    "bandeau": null,
+    "visible": true
+  },
+  "avantApres": {
+    "reglage": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.",
+    "reglageHtml": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans <a href=\"/calepinage/reglages#site\" target=\"_blank\" rel=\"noopener\" class=\"underline\">Réglages simulation › Site &amp; imagerie</a>.",
+    "lien": {
+      "href": "/calepinage/reglages#site",
+      "target": "_blank",
+      "texte": "Réglages simulation › Site & imagerie",
+      "hidden": false
+    },
+    "motif": null,
+    "bandeau": null,
+    "visible": true
+  },
+  "tracerCount": 1,
+  "apresTrace": {
+    "reglage": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.",
+    "reglageHtml": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans <a href=\"/calepinage/reglages#site\" target=\"_blank\" rel=\"noopener\" class=\"underline\">Réglages simulation › Site &amp; imagerie</a>.",
+    "lien": {
+      "href": "/calepinage/reglages#site",
+      "target": "_blank",
+      "texte": "Réglages simulation › Site & imagerie",
+      "hidden": false
+    },
+    "motif": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.",
+    "bandeau": null,
+    "visible": true,
+    "motifLien": {
+      "motifA": 0,
+      "toast": [
+        {
+          "id": "rp9-forme-motif",
+          "liens": 0
+        }
+      ]
+    }
+  },
+  "lienCount": 1,
+  "apresClic": {
+    "url": "http://localhost:4173/calepinage/reglages#site",
+    "nouvelOnglet": true,
+    "hash": "#site",
+    "sectionSite": {
+      "present": true,
+      "titre": "Site & imagerie\n\nFuseau effectif : Africa/Casablanca (source : profil société) — fuseau repris du profil société (Paramè",
+      "top": 184,
+      "hauteurFenetre": 720,
+      "h1": "Réglages de simulation et d’électrique"
+    }
+  }
+}
