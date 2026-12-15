@@ -96,7 +96,8 @@ class AcalDryrunPdfLot10Tests(TestCase):
         self.assertIn(f'devis {self.g.pk} (réf. DEV-ACAL2059-G, société {self.co.pk}, envoye, niveau 15) : '
                       'document une-page (adresse, téléphone), '
                       "document agricole complet (liste du point d'eau)\n", out)
-        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2059-B, société {self.co.pk}, envoye, niveau 15) : ValueError', out)
+        self.assertIn(
+            f'devis {self.b.pk} (réf. DEV-ACAL2059-B, société {self.co.pk}, envoye, niveau 15) : ValueError', out)
         self.assertIn("figures qui bougent (nombre de devis) : document une-page (adresse, téléphone) 2, "
                       "document agricole complet (liste du point d'eau) 1", out)
         self.assertNotIn(f'devis {self.c.pk} ', out)

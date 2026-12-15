@@ -116,8 +116,10 @@ def ajouter_options(parser):
     parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
     parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
     parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
-    parser.add_argument('--reseau', action='store_true', help="autorise l'appel réseau à PVGIS (interdit par défaut : seul le cache est lu)")
-    parser.add_argument('--detail', action='store_true', help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
+    parser.add_argument('--reseau', action='store_true',
+                        help="autorise l'appel réseau à PVGIS (interdit par défaut : seul le cache est lu)")
+    parser.add_argument('--detail', action='store_true',
+                        help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
 
 
 def devis_du_perimetre(opts):
@@ -310,7 +312,8 @@ class Bilan:
                                          else 'aucune figure client')
             ecrire(f'  {_entete(devis)} : {noms}')
             for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
-                ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')
+                ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}'
+                       f'{ecart_pourcentage(avant, apres)}')
         ecrire(f'impossible sans PVGIS (donnée absente du cache ; --reseau pour l\'autoriser) : {len(self.sans_pvgis)}')
         for devis in self.sans_pvgis:
             ecrire(f'  {_entete(devis)}')
