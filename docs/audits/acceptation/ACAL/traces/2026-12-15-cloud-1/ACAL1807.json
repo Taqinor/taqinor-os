@@ -1,0 +1,118 @@
+{
+  "c": {
+    "id": 27,
+    "lead": 35
+  },
+  "etapes": {
+    "toit": {
+      "vh": 664,
+      "carteTop": 138.1875,
+      "carteH": 461.8125,
+      "tiroirTop": 504,
+      "tiroirH": 96,
+      "visible": 365.8125,
+      "deplie": "0",
+      "centre": "maplibregl-canvas",
+      "centreDansCarte": true,
+      "tiroirTexte": "Étape 1 sur 5\n\nLe toit\nPoser les panneaux",
+      "bande": {
+        "h": 0,
+        "w": 0,
+        "texte": "Surface du toit107 m²Pans1Besoin d'après la facture≈ 2,84 kWc"
+      },
+      "select": {
+        "h": 0
+      },
+      "poignee": true
+    },
+    "panneaux": {
+      "vh": 664,
+      "carteTop": 138.1875,
+      "carteH": 461.8125,
+      "tiroirTop": 504,
+      "tiroirH": 96,
+      "visible": 365.8125,
+      "deplie": "0",
+      "centre": "maplibregl-canvas",
+      "centreDansCarte": true,
+      "tiroirTexte": "Étape 2 sur 5\n\nLes panneaux\nRaccorder les panneaux",
+      "bande": {
+        "h": 118.25,
+        "w": 366,
+        "texte": "Panneaux · ce pan\n4\nPuissance · ce pan\n2,84 kWc\nTotal du site\n148 panneaux · 106,52 kWc\n\nProduction et économie calculées pour la conception du lead : 105,08 kWc — votre pose en compte 2,84 kWc."
+      },
+      "select": {
+        "h": 0
+      },
+      "poignee": true
+    }
+  },
+  "pleine": {
+    "vh": 664,
+    "carteTop": 138.1875,
+    "carteH": 461.8125,
+    "tiroirTop": 154.1875,
+    "tiroirH": 445.8125,
+    "visible": 16,
+    "deplie": "1",
+    "centre": "maplibregl-canvas",
+    "centreDansCarte": true,
+    "tiroirTexte": "Étape 2 sur 5\n\nLes panneaux\nPanneau\nPanneau Canadian Solar 710W\n710 Wc · 2,38 × 1,3 m\n\nPanneau Canadian Solar 710W — module de départ, à confirmer\n\nCombien de panneaux ?\nCouvrir la facture\nRecommandé\n4 panneaux\n2,84 kWc\nFactures du lead\nLe plus de panneaux\n30 panneaux\n21,30 kWc\nSens de pose\nPortrait\nPaysage\nAu mieux\n\nAu mieux · portrait retenu\n\nPersonnaliser la disposition\nRetirer un panneau\nRacco",
+    "bande": {
+      "h": 118.25,
+      "w": 366,
+      "texte": "Panneaux · ce pan\n4\nPuissance · ce pan\n2,84 kWc\nTotal du site\n148 panneaux · 106,52 kWc\n\nProduction et économie calculées pour la conception du lead : 105,08 kWc — votre pose en compte 2,84 kWc."
+    },
+    "select": {
+      "h": 0
+    },
+    "poignee": true
+  },
+  "reduit": {
+    "vh": 664,
+    "carteTop": 138.1875,
+    "carteH": 461.8125,
+    "tiroirTop": 504,
+    "tiroirH": 96,
+    "visible": 365.8125,
+    "deplie": "0",
+    "centre": "maplibregl-canvas",
+    "centreDansCarte": true,
+    "tiroirTexte": "Étape 2 sur 5\n\nLes panneaux\nRaccorder les panneaux",
+    "bande": {
+      "h": 118.25,
+      "w": 366,
+      "texte": "Panneaux · ce pan\n4\nPuissance · ce pan\n2,84 kWc\nTotal du site\n148 panneaux · 106,52 kWc\n\nProduction et économie calculées pour la conception du lead : 105,08 kWc — votre pose en compte 2,84 kWc."
+    },
+    "select": {
+      "h": 0
+    },
+    "poignee": true
+  },
+  "h844": {
+    "vh": 844,
+    "carteTop": 138.1875,
+    "carteH": 641.8125,
+    "tiroirTop": 684,
+    "tiroirH": 96,
+    "visible": 545.8125,
+    "deplie": "0",
+    "centre": "maplibregl-canvas",
+    "centreDansCarte": true,
+    "tiroirTexte": "Étape 2 sur 5\n\nLes panneaux\nRaccorder les panneaux",
+    "bande": {
+      "h": 118.25,
+      "w": 366,
+      "texte": "Panneaux · ce pan\n4\nPuissance · ce pan\n2,84 kWc\nTotal du site\n148 panneaux · 106,52 kWc\n\nProduction et économie calculées pour la conception du lead : 105,08 kWc — votre pose en compte 2,84 kWc."
+    },
+    "select": {
+      "h": 0
+    },
+    "poignee": true
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

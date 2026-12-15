@@ -1,0 +1,29 @@
+{
+  "c": {
+    "id": 36,
+    "lead": 63
+  },
+  "nom": "tablette",
+  "pointeur": {
+    "coarse": true,
+    "fine": false
+  },
+  "controles": 37,
+  "visible": true,
+  "autre": 0,
+  "boite": {
+    "x": 903.5,
+    "y": 24,
+    "width": 99.75,
+    "height": 44
+  },
+  "href": "/calepinage/36/releve",
+  "texte": "Relevé",
+  "dansBandeau": true,
+  "url": "http://localhost:4174/calepinage/36/releve",
+  "ouvre": true,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+}
