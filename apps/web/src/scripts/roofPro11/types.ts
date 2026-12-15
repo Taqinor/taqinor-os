@@ -880,6 +880,8 @@ export interface RenderConfigOpts {
   why: string;
   sourceLabel?: string;
   rowId: string | null;
+  /** ACAL549 — le retrait de rive UNIFORME (m) que l'appelant a passé au pavage de `pack` ; sert à nommer la cause d'un pan vidé. Absent : aucun retrait cité. */
+  setbackM?: number;
 }
 
 // ————————————————————————————————————————————————————————————————————————

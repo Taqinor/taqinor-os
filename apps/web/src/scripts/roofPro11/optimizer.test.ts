@@ -1098,6 +1098,37 @@ describe('ACAL1504 — la note sans besoin dit la cause quand 0 module tient (ch
   it('jumeau : un toit qui tient des modules garde la consigne « Indiquez votre facture… »', () => {
     expect(noteSansBesoin(10, 7, 0.5, false)).toContain('Indiquez votre facture');
   });
+
+  // ACAL549 (lot 24, tâche 4) — l'autre chemin : `renderConfig`, appelé par `matrix.ts::renderMatrixRow` (clic sur une ligne de la
+  // matrice). Il passait `retraitM = null` à `motifPanActif` : un pan vidé par le retrait uniforme disait « les obstacles et zones
+  // couvrent… » (faux : il n'y a aucun obstacle), jamais le retrait qui a vidé le pan.
+  const noteRenderConfig = (setbackM: number | undefined) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const ring = rectRing(3, 1.5);
+      const { ctx, deps } = montagePlat(ring, { chiffrage: null, rendementPvgis: null }, 0);
+      Object.assign(ctx, { devisMode: false });
+      const pack = packConfig(ring, ctx.centroidLat, { family: 'south', tiltDeg: 13, setbackM: setbackM ?? 0 });
+      createOptimizer(ctx, deps).renderConfig({
+        pack, grid: pack.landscape, family: 'south', tiltDeg: 13, azimuthDeg: 180, isReco: false, title: 't', why: 'w', rowId: null,
+        ...(setbackM === undefined ? {} : { setbackM }),
+      });
+      return { note: document.getElementById('rp9-need-note')?.textContent ?? '', vide: pack.landscape.count === 0 };
+    } finally { g.document = avant; }
+  };
+
+  it('renderConfig (ligne de la matrice) : un pan vidé par le retrait uniforme de 0,80 m NOMME le retrait, pas « les obstacles et zones »', () => {
+    const { note, vide } = noteRenderConfig(0.8);
+    expect(vide).toBe(true);
+    expect(note).toMatch(/^Aucun module : le retrait de rive \(0,80 m de chaque côté\) ne laisse/);
+    expect(note).not.toContain('obstacles');
+  });
+
+  it('renderConfig sans retrait transmis : aucun retrait n’est inventé dans la cause', () => {
+    expect(noteRenderConfig(undefined).note).not.toMatch(/retrait de rive \(/);
+  });
 });
 
 // ACAL1514 (raccords) — la note écrit la capacité du toit (`data-tiennent`, lue par constructeur.js::lireBesoin) et le
