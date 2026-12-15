@@ -1275,6 +1275,24 @@ def _forme_du_devis(courbe24, annuel, avertissements, lead, classe):
 AVIS_CONSO_DE_LA_CONCEPTION = (
     'Consommation lue sur la conception du lead (version {version}) : les mêmes kWh '
     'que le devis, jamais recalculés ici.')
+#: Reste d'ACAL2020 — la même phrase quand la conception a pris ses kWh du RELEVÉ collé au
+#: calepinage (sa supposition ``consommation_du_releve``) : dit seulement alors.
+AVIS_CONSO_DU_RELEVE = (
+    'Consommation lue sur la conception du lead (version {version}), selon votre relevé : '
+    'les mêmes kWh que le devis, jamais recalculés ici.')
+#: Le code de la supposition que la conception pose quand ses kWh viennent du relevé collé
+#: (``apps/ventes/conception/consommation_imposee.py::CODE``, contrat ``conception_lead.json``).
+CODE_SUPPOSITION_RELEVE = 'consommation_du_releve'
+
+
+def _selon_le_releve(conception):
+    """Vrai seulement quand la conception DIT avoir pris sa consommation du relevé collé :
+    sa supposition ``consommation_du_releve`` ET l'entrée ``conso_mensuelle_kwh`` de source
+    ``calepinage`` (``consommation_imposee.dire``). Jamais déduit d'autre chose."""
+    suppositions = conception.get('suppositions') if isinstance(conception.get('suppositions'), list) else ()
+    entree = (conception.get('entrees_utilisees') or {}).get('conso_mensuelle_kwh')
+    return (any(isinstance(s, dict) and s.get('code') == CODE_SUPPOSITION_RELEVE for s in suppositions)
+            and isinstance(entree, dict) and entree.get('source') == 'calepinage')
 
 
 def _nombres(valeurs, longueur):
@@ -1301,7 +1319,7 @@ def _jour_moyen_des_jours_types(jours_types):
 
 def _consommation_de_la_conception(calepinage):
     """ACAL2020 (D-ACAL-97) — ``(kwh des douze mois, parts horaires | None, marché,
-    version)`` lus sur la conception COURANTE du calepinage (``devis_retenu``, porte de
+    version, selon le relevé)`` lus sur la conception COURANTE du calepinage (``devis_retenu``, porte de
     ventes) : résidentiel ``blocs.etude_horaire.mois[].consommation_kwh`` ; sinon
     ``blocs.etude_ci.bilan.par_mois[].consommation_kwh`` et la journée moyenne de
     ``blocs.etude_ci.profil_charge.jours_types``. ``None`` sans conception complète qui
@@ -1333,18 +1351,19 @@ def _consommation_de_la_conception(calepinage):
                     for m in mois or []], 12)
     if kwh is None or not sum(kwh):
         return None
-    return kwh, parts, marche, conception.get('version')
+    return kwh, parts, marche, conception.get('version'), _selon_le_releve(conception)
 
 
 def _depuis_la_conception(lu, lead):
     """ACAL2020 — le rendu du chemin lead depuis la conception (``lu`` de
     :func:`_consommation_de_la_conception`) : ses kWh, ses saisons, sa forme horaire
     (résidentiel : la silhouette d'occupation du moteur, ``_forme_du_devis``)."""
-    kwh, parts, marche, version = lu
+    kwh, parts, marche, version = lu[:4]
+    releve = len(lu) > 4 and lu[4] is True  # reste d'ACAL2020 : jamais affirmé sans la conception
     annuel = round(sum(kwh), 1)
     jour_moyen = annuel / sum(JOURS_DU_MOIS)
     saisons = _saisons_des_mois(kwh) or {}
-    avertissements = [AVIS_CONSO_DE_LA_CONCEPTION.format(version=version)]
+    avertissements = [(AVIS_CONSO_DU_RELEVE if releve else AVIS_CONSO_DE_LA_CONCEPTION).format(version=version)]
     if saisons:
         avertissements.append(AVIS_SAISONS_DES_FACTURES.format(**saisons))
     if parts is not None:

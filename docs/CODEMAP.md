@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 4288fc9559abcf48ba47228cd9bab0b76a86dc289afecb7fa31a0756375af8c1
+Structure fingerprint: a03818f9f5bff35461502932d0abe00515fe93bb47e0d5248050a57cc240ad4c
 Plan fingerprint: c879c82382546b15dde3c4995d42dc8102cbfba3c35b8286175cd6839a3dd098
 
 
@@ -495,7 +495,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 `/commissions`); authenticated shell: `/apps` (HomeMenu — the front door),
 `/app-non-activee`, `/dashboard`, `/dashboards-tv`, `/onboarding/demarrage`,
 `/aide/lexique`, `/annonces`, `/ged`, `/ia/agent`, `/ia/actions`, `/ia/ocr`,
-`/ventes/devis/:id/3d`, `/ventes/devis/:id/design`, `/devis-design/:id`.
+`/ventes/devis/:id` (fiche d'un devis : `features/ventes/FicheDevisParId.jsx`, garde de la liste des devis), `/ventes/devis/:id/3d`, `/ventes/devis/:id/design`, `/devis-design/:id`.
 
 **Per module (`features/<x>/module.config.jsx`)**
 

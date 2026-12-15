@@ -17,7 +17,7 @@ export default function OutilPosePompage({ contexte, phrase }) {
       <p className="m-0">{phrase}</p>
       <p className="cal-res-sourdine m-0">Le pompage se chiffre depuis le devis agricole.</p>
       {devis != null && !ouvrir ? <p className="cal-res-sourdine m-0">{PHRASE_DEVIS_AGRICOLE_NON_NOMME}</p> : (
-        <Link to={ouvrir ? `/ventes/devis?devis=${devis.id}` : creation} className="cal-res-lien"
+        <Link to={ouvrir ? `/ventes/devis/${devis.id}` : creation} className="cal-res-lien"
           style={{ alignSelf: 'flex-start' }}>
           {ouvrir ? `Ouvrir le devis agricole${devis.reference ? ` ${devis.reference}` : ''}` : 'Créer le devis agricole'}
         </Link>

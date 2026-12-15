@@ -275,6 +275,53 @@ def _lignes_pompage(contexte, pose, pertes):
     ]
 
 
+def _modules_poses(resultat, pose, langue='fr'):
+    """ACAL1912 — les modules posés, et sous eux la phrase SERVIE des panneaux
+    raccordés à aucun onduleur (``non_raccordes_servis`` : la même phrase que
+    l'écran et les avertissements, jamais une seconde) quand il y en a."""
+    from ..agregation_electrique import non_raccordes_servis
+
+    texte = _valeur(pose.get('total_modules'), langue=langue,
+                    code='syn_modules')
+    servis = non_raccordes_servis(resultat.get('production'))
+    if not servis:
+        return texte
+    phrase = escape(servis['phrase'])
+    return '%s<span class="detail">%s</span>' % (texte, phrase)
+
+
+def _est_nombre(valeur):
+    return isinstance(valeur, (int, float, Decimal)) and not isinstance(valeur, bool)
+
+
+def _kwc_pose(resultat, pose, langue='fr'):
+    """La puissance crête POSÉE et, quand des panneaux sont raccordés à aucun
+    onduleur ET que le kWc COMPTÉ (``production.total.kwc``) en diffère, la
+    phrase de l'écran (``EtapeResultats.jsx::PanneauxNonRaccordes``) : la
+    production comptée sur N des M panneaux posés (kWc compté sur kWc posé).
+    ACAL1912 (reprise) — jamais un productible calculé sur 9 panneaux à côté
+    d'une puissance de 13 sans le dire. Rien n'est calculé : ``posés − hors
+    chaîne``, comme l'écran."""
+    from ..agregation_electrique import non_raccordes_servis
+
+    texte = _valeur(pose.get('kwc'), unite=' kWc', langue=langue)
+    production = resultat.get('production') or {}
+    servis = non_raccordes_servis(production)
+    kwc_pose = pose.get('kwc')
+    kwc_compte = (production.get('total') or {}).get('kwc')
+    poses = pose.get('total_modules')
+    if (not servis or not _est_nombre(kwc_pose) or not _est_nombre(kwc_compte)
+            or kwc_compte == kwc_pose or not isinstance(poses, int)
+            or isinstance(poses, bool) or poses < servis['modules']):
+        return texte
+    phrase = libelle('syn_production_comptee', langue) % (
+        nombre_tel_que_servi(poses - servis['modules'], langue),
+        nombre_tel_que_servi(poses, langue),
+        nombre_tel_que_servi(kwc_compte, langue),
+        nombre_tel_que_servi(kwc_pose, langue))
+    return '%s<span class="detail">%s</span>' % (texte, escape(phrase))
+
+
 def html_de_section(contexte):
     """Le corps de la section ``synthese`` : au plus 12 lignes, une page."""
     langue = contexte.get('langue') or 'fr'
@@ -288,11 +335,8 @@ def html_de_section(contexte):
     autoconso = resultat.get('autoconsommation')
     pertes = (resultat.get('cascade') or {}).get('total_pct')
     lignes = [
-        _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
-                                  langue=langue), langue),
-        _ligne('syn_modules', _valeur(pose.get('total_modules'),
-                                      langue=langue, code='syn_modules'),
-               langue),
+        _ligne('syn_kwc', _kwc_pose(resultat, pose, langue), langue),
+        _ligne('syn_modules', _modules_poses(resultat, pose, langue), langue),
         _ligne('syn_onduleurs', _onduleurs(resultat, langue), langue),
         _ligne('syn_p50', _p50(total, langue=langue), langue),
         _ligne('syn_p90', _quantile(total, 'p90_kwh', ' kWh', langue),

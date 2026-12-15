@@ -41,6 +41,21 @@ const ELECTRIQUES = [
   ligne(modeleARegler, 'chutes_tension'), ligne(modeleBloquant, 'terre_protections'),
   ligne(modeleOk, 'orientation_mppt'),
 ]
+// ACAL2013 (reprise, critique serveur-calepinage 2) — la ligne de chaîne SANS chaîne telle que le serveur la sert quand
+// le matériel manque (`pret_a_envoyer._sans_chaine`) : « info », cause, renvoi à « Matériel électrique désigné ».
+const SANS_CHAINE = {
+  ...ligne(modeleInfo, 'tension_froid'), etat: 'info',
+  libelle: 'Tension des chaînes par grand froid', valeur_texte: 'Non évaluée : chaînes non calculées',
+  cause: 'onduleur non désigné', geste: 'Se règle à la ligne « Matériel électrique désigné »',
+  cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+}
+// … et la ligne qui porte le seul point de ce problème, avec son « Régler ».
+const NON_DESIGNE = {
+  ...ligne(modeleARegler, 'materiel_designe'), etat: 'a_regler',
+  libelle: 'Matériel électrique désigné', valeur_texte: 'Non désigné',
+  cause: 'onduleur non désigné', geste: 'Choisir le module et l’onduleur',
+  cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+}
 const servi = (controles) => ({
   data: {
     ...pret, controles, pret: false,
@@ -576,6 +591,19 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(codesAffiches(groupe.querySelector('ul'))).toContain('compatibilite_equipements')
     expect(groupe.textContent).toContain('Non vérifiable')
   })
+
+  it('ACAL2013 : chaînes non calculées faute de matériel — hors du repli, sans « Régler » à elle (un seul point)', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ...quinze().filter((c) => !['tension_froid', 'materiel_designe'].includes(c.code)), SANS_CHAINE, NON_DESIGNE]))
+    monter({ calepinageId: 303, groupes: true })
+    const groupe = await screen.findByTestId('cal-pret-groupe-electrique')
+    const reste = within(groupe).getByText(/^Autres contrôles/).closest('details')
+    expect(codesAffiches(reste)).not.toContain('tension_froid')
+    const deplies = groupe.querySelector('ul')
+    expect(codesAffiches(deplies)).toContain('tension_froid')
+    expect(within(deplies).queryByTestId('cal-pret-regler-tension_froid')).toBeNull()
+    expect(within(deplies).getByTestId('cal-pret-regler-materiel_designe')).toBeTruthy()
+  })
 })
 
 describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703)', () => {
@@ -614,6 +642,16 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(ligneMateriel).toHaveTextContent('Fiche incomplète : tension au point de puissance maximale (Vmp) du module')
     expect(ligneMateriel).toHaveTextContent('module : tension au point de puissance maximale (Vmp)')
     expect(ligneMateriel).not.toHaveTextContent(/non désigné/i)
+  })
+
+  it('ACAL2013 : chaînes non calculées faute de matériel — la cause, et le seul « Régler » vers Matériel électrique', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([NON_DESIGNE, SANS_CHAINE]))
+    monterRoutes(204)
+    const ligneFroid = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(ligneFroid).toHaveTextContent('onduleur non désigné')
+    expect(within(ligneFroid).queryByTestId('cal-pret-regler-tension_froid')).toBeNull()
+    await userEvent.click(screen.getByTestId('cal-pret-regler-materiel_designe'))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/204?onglet=materiel-electrique')
   })
 
   it('les pertes : la page des réglages, jamais `?onglet=reglages` (qui retombait sur « Plan importé »)', async () => {

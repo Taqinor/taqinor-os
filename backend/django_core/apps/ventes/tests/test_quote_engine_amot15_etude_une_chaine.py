@@ -95,6 +95,98 @@ class EtudeUneChaineTests(TestCase):
                                -float(data['total_avec']) + _ECO, delta=1)
         self.assertLess(data['roi_s'], data['roi_a'])
 
+    # ── Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que l'économie
+    #    du calcul heure par heure ; un seul chiffre, une seule source ») ──────
+    def _poser_layout(self, devis, resultat):
+        from apps.ventes.models import Devis
+        Devis.objects.filter(pk=devis.pk).update(
+            roof_layout={'version': 2, 'result': resultat})
+        devis.refresh_from_db()
+        return devis
+
+    def _assert_economie_du_moteur(self, data, temoin):
+        self.assertEqual(data['nb_options'], 2)
+        for cle in ('eco_s_ann', 'eco_a_ann', 'roi_s', 'roi_a'):
+            self.assertEqual(data[cle], temoin[cle], cle)
+        self.assertNotEqual(data['savings_model'], 'etude')
+        for cle in ('eco_s_ann', 'eco_a_ann'):
+            if temoin[cle] != _ECO:
+                self.assertNotEqual(data[cle], _ECO, cle)
+
+    def test_economie_du_layout_n_ecrase_pas_le_bloc_horaire(self):
+        """Un plan de toit qui porte ``savings`` n'influence l'économie
+        d'AUCUNE option d'un devis « Les deux ».
+
+        (1) Économie RANGÉE par une synchro d'avant (marque
+        ``production_source = 'calepinage'``) — mutant : retirer l'écart de
+        ``etude_chiffrage.chiffrer_etude`` ⇒ ``_ECO`` imposée, rouge.
+        (2) ``roof_layout.result.savings`` LU au rendu (sans ``annualKwh``,
+        donc sans marque) — mutant : remettre ``savings`` dans la boucle du
+        builder ⇒ rien n'est imposé aux options (pas de production), mais
+        ``data['etude']['economies_annuelles']`` vaut ``_ECO`` (page étude),
+        rouge sur l'``assertNotIn`` du cas (2)."""
+        base = {'scenario': 'Les deux (Sans + Avec)',
+                'production_annuelle': 12000,
+                'production_source': 'calepinage'}
+        # Témoins : le MÊME layout, sans ``savings`` — seule l'économie du plan
+        # diffère entre témoin et cas.
+        plan = {'panels': 14, 'kwc': 9.94, 'annualKwh': 12000}
+        temoin = self._poser_layout(self._devis(_DEUX, dict(base)), plan)
+        rangee = self._devis(_DEUX, dict(base, economies_annuelles=_ECO))
+        self._poser_layout(rangee, dict(plan, savings=_ECO))
+        self._assert_economie_du_moteur(self._data(rangee), self._data(temoin))
+
+        plan = {'panels': 14, 'kwc': 9.94}
+        sans_eco = {'scenario': 'Les deux (Sans + Avec)'}
+        temoin = self._poser_layout(self._devis(_DEUX, dict(sans_eco)), plan)
+        lu = self._poser_layout(self._devis(_DEUX, dict(sans_eco)),
+                                dict(plan, savings=_ECO))
+        data_lu, data_temoin = self._data(lu), self._data(temoin)
+        self._assert_economie_du_moteur(data_lu, data_temoin)
+        # Critique J2 — ce que la PAGE ÉTUDE imprime (carte
+        # ``lg_eco_annuelles``, ``legacy_etude``) : sans production, rien
+        # n'est imposé aux options, mais le mutant (``savings`` remis dans la
+        # boucle du builder) poserait ``_ECO`` dans ``data['etude']`` — un
+        # second chiffre. Seul ce bloc garde le retrait du builder.
+        self.assertNotIn('economies_annuelles', data_temoin['etude'])
+        self.assertNotIn('economies_annuelles', data_lu['etude'])
+
+    def test_economie_saisie_reste_imposee_malgre_le_layout(self):
+        """Une économie SAISIE (sans la marque du calepinage) reste imposée
+        aux deux options, même quand le layout porte sa propre ``savings``."""
+        devis = self._devis(_DEUX, {
+            'scenario': 'Les deux (Sans + Avec)',
+            'production_annuelle': 12000, 'economies_annuelles': _ECO})
+        self._poser_layout(devis, {'panels': 14, 'kwc': 9.94,
+                                   'annualKwh': 11000, 'savings': 9999})
+        data = self._data(devis)
+        self.assertEqual(data['nb_options'], 2)
+        self.assertEqual(data['eco_s_ann'], _ECO)
+        self.assertEqual(data['eco_a_ann'], _ECO)
+        self.assertEqual(data['savings_model'], 'etude')
+
+    def test_economie_saisie_sans_production_reste_imposee(self):
+        """Lot 24 (critique J1) — une économie SAISIE, sur un devis SANS
+        production stockée dont le plan porte ``annualKwh`` : le builder
+        complète la production depuis le plan et pose LUI-MÊME la marque
+        ``production_source = 'calepinage'`` sur sa COPIE (``builder.py``).
+        Cette marque-là ne dit rien de l'économie : elle reste imposée.
+        Mutant : relire la marque sur ``devis_etude_override`` (la copie
+        enrichie) dans ``etude_chiffrage.chiffrer_etude`` ⇒ économie retirée,
+        ``eco_s_ann`` ≠ ``_ECO``, rouge."""
+        devis = self._devis(_DEUX, {
+            'scenario': 'Les deux (Sans + Avec)', 'economies_annuelles': _ECO})
+        self.assertNotIn('production_annuelle', devis.etude_params)
+        self.assertNotIn('production_source', devis.etude_params)
+        self._poser_layout(devis, {'panels': 14, 'kwc': 9.94,
+                                   'annualKwh': 12000})
+        data = self._data(devis)
+        self.assertEqual(data['nb_options'], 2)
+        self.assertEqual(data['eco_s_ann'], _ECO)
+        self.assertEqual(data['eco_a_ann'], _ECO)
+        self.assertEqual(data['savings_model'], 'etude')
+        self.assertEqual(data['etude']['economies_annuelles'], _ECO)
+
     def test_hypothese_kwh_kwc_du_moteur(self):
         data = self._data(self._devis(_DEUX[:2], {
             'scenario': 'Sans batterie', 'production_annuelle': 10890,

@@ -1562,6 +1562,49 @@ def emettre_layout_finalise(devis, user):
             'PV79 : abonné en échec sur layout_finalise (devis %s)', devis.pk)
 
 
+def _relever_regles_du_brouillon(devis):
+    """ACAL2054 / ACAL1709 — un BROUILLON resté aux règles d'avant la pose
+    réelle passe au niveau courant AVANT le rafraîchissement des études (elles
+    lisent ce niveau) : « Un seul chiffre de production » passe au vert. Un devis
+    sorti du brouillon (envoyé, accepté, signé) garde son niveau : le client a
+    reçu ce rendu. Jamais à la baisse ; tracé au chatter.
+
+    Reprise (critique simulation-resynchro) — seul un brouillon JAMAIS envoyé
+    (``date_envoi`` vide, la règle de ``electrical_service.
+    _brouillon_jamais_envoye``) : un devis envoyé puis repassé en brouillon a
+    été reçu par le client à son niveau, il le garde."""
+    from apps.ventes.domain.regles_calcul import (
+        REGLES_COURANTES, REGLES_POSE_REELLE_2111, regles_au_moins)
+    from django.db import transaction
+
+    from apps.ventes.models import Devis, DevisActivity
+
+    def _a_relever(d):
+        return (d.statut == Devis.Statut.BROUILLON
+                and getattr(d, 'date_envoi', None) is None
+                and not regles_au_moins(d, REGLES_POSE_REELLE_2111))
+
+    if getattr(devis, 'pk', None) is None or not _a_relever(devis):
+        return
+    # Statut, envoi et niveau RELUS sous verrou : un envoi concurrent entre la
+    # lecture et l'écriture ne relève pas un devis que le client a reçu.
+    with transaction.atomic():
+        verrou = (Devis.objects.select_for_update()
+                  .filter(pk=devis.pk, company_id=devis.company_id).first())
+        if verrou is None or not _a_relever(verrou):
+            return
+        ancien = verrou.regles_calcul
+        verrou.regles_calcul = REGLES_COURANTES
+        verrou.save(update_fields=['regles_calcul'])
+        DevisActivity.objects.create(
+            company=verrou.company, devis=verrou, kind=DevisActivity.Kind.MODIFICATION,
+            field='regles_calcul', field_label='Règles de calcul',
+            old_value=str(ancien), new_value=str(REGLES_COURANTES),
+            body='Règles courantes appliquées à la resynchronisation du brouillon.')
+    # Les études qui suivent lisent CETTE instance : elle porte le niveau écrit.
+    devis.regles_calcul = REGLES_COURANTES
+
+
 def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
                               roof_image=None, designations=None):
     """ACAL34 (C-ACAL-109) — L'ENVELOPPE UNIQUE d'une resynchronisation de
@@ -1605,6 +1648,7 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
                 getattr(devis, 'pk', None), exc_info=True)
     if emettre:
         emettre_layout_finalise(devis, user)
+    _relever_regles_du_brouillon(devis)
     # QJR20 — ``sync_devis_from_layout`` a recalé l'instance passée sur la
     # ligne verrouillée et écrite : les études se calculent sur la
     # composition d'APRÈS la resynchro.
