@@ -675,6 +675,9 @@ export interface ShadeRemovalProposal {
   threshold: number;
   /** Nombre de modules restants après le retrait proposé. */
   remaining: number;
+  /** ACAL2051 — part de la production que portent les modules retirés (0–1) = Σ accès solaire des modules visés ÷
+   *  Σ accès solaire de TOUS les modules. `null` quand la somme n'est pas lisible (accès absent ou nul) : aucune phrase. */
+  lostProductionShare: number | null;
 }
 
 /**
@@ -697,6 +700,9 @@ export function proposeShadedRemoval(
   if (!indices.length || indices.length === perModule.length) return null;
   const kept = perModule.filter((_, i) => !indices.includes(i));
   const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const somme = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+  const total = somme(perModule);
+  const retire = somme(indices.map((i) => perModule[i]));
   return {
     indices,
     count: indices.length,
@@ -705,6 +711,7 @@ export function proposeShadedRemoval(
     averageAfter: mean(kept),
     threshold,
     remaining: kept.length,
+    lostProductionShare: Number.isFinite(total) && total > 0 && Number.isFinite(retire) ? retire / total : null, // ACAL2051
   };
 }
 

@@ -282,6 +282,9 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
+/** Une part servie (nombre) dite comme la bande du constructeur (« 54 % ») ; `null` sans part. */
+const pctTexte = (pct) => (pct != null ? `${Math.round(pct)} %` : null)
+
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
@@ -364,6 +367,8 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const parTenue = besoin?.tiennent ? {
     panneaux: besoin.tiennent,
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
+    // ACAL1917 — sa part de la consommation dès l'ouverture : la SERVIE, seulement si la conception a CE kWc (jamais une autre pose).
+    couverture: figures.watt && servi.partDeLaConception ? pctTexte(couvertureServie(servi.chiffrage, (besoin.tiennent * figures.watt) / 1000)) : null,
   } : null
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
@@ -555,7 +560,7 @@ function AvisOmbresNonComptees({ manque }) {
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
-  const { n, origine, de, perte } = ombre
+  const { n, origine, de, perte, perteRetrait, saison, heure } = ombre
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte SERVIE (`shadeAnnualFactor`) est dite, avec son obstacle.
   if (!n) {
     return (
@@ -576,6 +581,9 @@ function AlerteOmbre({ ombre, g }) {
       <p className="cal-pan-alerte-texte">
         {`${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
           origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+        {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
+        {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
+          saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
         <BoutonMarine onClick={g.retirerOmbre}>

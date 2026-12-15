@@ -814,6 +814,22 @@ describe('étape Panneaux — panneau de droite', () => {
     else expect(facture).not.toHaveTextContent('%')
   })
 
+  // ACAL1917 — « Le plus de panneaux » dit aussi sa part de la consommation dès l'ouverture : la part SERVIE, à son kWc ; une autre taille : rien.
+  it.each([
+    ['la conception servie a la taille de la carte', 2.84, '4 panneaux · 2,84 kWc · ≈ 54 % de la consommation'],
+    ['la conception servie a une autre taille', 3.55, null],
+  ])('ACAL1917 — « Le plus de panneaux » à l’ouverture : %s', async (_cas, kwcServi, attendu) => {
+    servir({ cible: { panneaux: 12, kwc: 8.52, module_wc: 710 } })
+    monterConstructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '—', tiennent: '4',
+      note: '12 posés — il reste de la place sur le toit, laissée libre.' })
+    rendre({ contexte: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' },
+      chiffrage: chiffrageServi(kwcServi, 54.0) } })
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('4 panneaux · 2,84 kWc'))
+    if (attendu) expect(max).toHaveTextContent(attendu)
+    else expect(max).not.toHaveTextContent('%')
+  })
+
   it('sans taille tirée des factures : « Couvrir la facture » grisée avec le motif servi et le lien vers le lead', async () => {
     servir({ cible: null, motif: 'Aucune facture sur le lead.' })
     monterConstructeur({
@@ -1006,6 +1022,29 @@ describe('étape Panneaux — panneau de droite', () => {
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent('L’ombre de la cheminée retire ≈ 7 % de la production')
     expect(within(alerte).queryByRole('button')).toBeNull()
+  })
+
+  // ACAL2051 — la perte du RETRAIT publiée par le script ; saison + heure seulement si les deux existent ; jamais « coûte peu ».
+  it.each([
+    ['les trois champs', { ombreRetrait: '12', ombreSaison: 'hiver', ombreHeure: '9' }, 'Les retirer fait perdre environ 12 % de la production, surtout en hiver vers 9 h.'],
+    ['la perte seule', { ombreRetrait: '12' }, 'Les retirer fait perdre environ 12 % de la production.'],
+    ['la saison sans l’heure', { ombreRetrait: '12', ombreSaison: 'hiver' }, 'Les retirer fait perdre environ 12 % de la production.'],
+  ])('ACAL2051 alerte d’ombrage : %s', (_cas, data, phrase) => {
+    monterConstructeur({ ombre: 2 })
+    Object.assign(document.getElementById('rp9-solar-access').dataset, data)
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent(phrase)
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/coûte peu/i)
+  })
+
+  it('ACAL2051 alerte d’ombrage : aucun champ ⇒ le texte actuel reste, sans phrase de perte ni « coûte peu »', () => {
+    monterConstructeur({ ombre: 2 })
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/fait perdre|coûte peu/i)
   })
 
   // ACAL1728 (reprise d'ACAL869) — l'étape guidée n'offrait ni l'alignement des rangées ni Annuler / Rétablir dans son panneau.
