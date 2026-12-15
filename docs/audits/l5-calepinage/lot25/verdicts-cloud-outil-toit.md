@@ -105,6 +105,16 @@ Chaque test nommé est vert sans mutant, et chaque mutant d'une ligne le rend ro
 
 Les deux maquettes `ToitSombre.dc.html` (`maquettes/` et `maquettes-v2/`) affichent un nom de famille et un montant de facture mensuelle. Ce sont peut-être des données d'exemple : à vérifier, le dépôt étant public. Non modifiées ici.
 
+### Fusion du lot 25 réuni (15/12, seconde demande de l'orchestrateur)
+
+`origin/dev-lot25` (bdcd40f2b9, 119 commits) est fusionné dans `cloud/corrections-outil-toit` : aucun conflit, rien à arbitrer. `cloud/tests-outil-toit` y est déjà. Le code d'ACAL2051 étant arrivé par cette fusion, sa correction (6a44297be3) est reprise sur la même branche : commit 5a46c27100. La branche `cloud/corrections-outil-toit-2051` ne sert plus.
+
+Revérifié contre le lot réuni : aucune des corrections ci-dessus n'y était déjà faite (seuls les deux commits d'origine d'ACAL2051 la citent) ; ACAL2030 et ACAL2067 y restent corrigées (`tsc` : 0 ligne sur `mapDraw.ts`).
+
+Passage après fusion (tête 5a46c27100) : outil de toit 76 fichiers, 2 260 tests verts ; ERP (calepinage, `ToitureDesign`, `ui`) 191 fichiers, 3 706 tests verts ; eslint propre ; `tsc` : aucune erreur dans les fichiers de produit touchés, 7 dans `roof-tool-pro11.ts` (8 avant la fusion). Aucun golden, `contract_samples` ni liste d'exceptions ne diffère de `dev-lot25`. Fichiers de produit qui diffèrent : `estimatorBrainV6.ts`, `roof-tool-pro11.ts`, `courbeDirectPerdu.ts`, `mapDraw.ts`, `matrix.ts`, `obstaclesUi.ts`, `prodWindow.ts`, `shadingUi.ts`, `siteRotation.ts`, `zones.ts`, `ToitureDesign.jsx`, `ui/suivreGestes.js`.
+
+À noter : `ToitureDesign.calepinage.test.jsx` fait 2 044 lignes après fusion (2 042 sur `dev-lot25` seul, plus le test d'ACAL869) : il dépasse le plafond de 2 000 du fait du lot réuni.
+
 ## Propositions de texte (sans code) — ACAL1720, ACAL891, ACAL2074
 
 ### Propositions — lot 25, zone outil-toit (ACAL1720, ACAL891, ACAL2074)
