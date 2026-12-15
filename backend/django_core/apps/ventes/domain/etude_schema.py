@@ -249,12 +249,14 @@ SCHEMA = {
                           'QJR63 lui donne UN propriétaire : le registre, '
                           'sinon la dérivation depuis les LIGNES.'),
     'production_annuelle': _cle((int, float), CALEPINAGE, DERIVEE),
-    # ACAL101 (C-ACAL-113) — LA PROVENANCE de ``production_annuelle`` /
-    # ``economies_annuelles`` : ``'calepinage'`` quand
-    # :func:`cles_etude_du_layout` les a recopiées du layout (base 720 W du
-    # calepinage, à RECALER sur les lignes —
+    # ACAL101 (C-ACAL-113) — LA PROVENANCE de ``production_annuelle`` :
+    # ``'calepinage'`` quand :func:`cles_etude_du_layout` l'a recopiée du
+    # layout (base 720 W du calepinage, à RECALER sur les lignes —
     # ``domain.scenario.figure_production_du_devis``), ``'saisie'`` pour une
-    # étude saisie (jamais recalée). Absente : jamais recalée.
+    # étude saisie (jamais recalée). Absente : jamais recalée. Lot 24 : la
+    # marque ne qualifie plus ``economies_annuelles`` (plus recopiée du
+    # layout) ; sur un ancien devis elle sert seulement à ÉCARTER l'économie
+    # du plan déjà rangée (``etude_chiffrage``, ``selectors_publicite``).
     'production_source': _cle((str,), CALEPINAGE, DERIVEE,
                               'ACAL101 — « calepinage » | « saisie » ; lue '
                               'par `scenario.figure_production_du_devis`.'),
@@ -538,10 +540,9 @@ def cles_etude_du_layout(mode_installation, resultat, layout=None):
         return dict.fromkeys(('production_annuelle', 'production_source', 'economies_annuelles'))
     resultat = resultat or {}
     cles = {}
-    # Lot 23 (economie-arrondi) — production ET économie passent par LA
-    # fonction du moteur (``round()`` au pair, celle du bloc horaire) :
-    # l'économie était TRONQUÉE (``int()`` : 17 340,6 → 17 340), le PDF
-    # imprimait 1 MAD de moins que l'écran.
+    # Lot 23 (economie-arrondi) — la production passe par LA fonction du
+    # moteur (``round()`` au pair, celle du bloc horaire) ; l'économie, elle,
+    # n'est plus rangée du tout (lot 24, voir plus bas).
     from apps.ventes.quote_engine.montants import entier_annuel
     if resultat.get('annualKwh') is not None:
         # ACAL101 — ARRONDIE (jamais tronquée : 8843,66 → 8844) et MARQUÉE :
