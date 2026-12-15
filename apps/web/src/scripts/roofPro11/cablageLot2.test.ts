@@ -16,6 +16,7 @@ import { panDeTest, ctxDeBase, ptM, LNG0, LAT0, carteEditeurFactice, depsEditeur
 import { type AreaRecord, type LayoutPlan } from './types';
 import { type LngLat } from '../../lib/roof';
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1916
+import { documentVierge, tailleAutoPermise } from './tailleAuto'; // ACAL1330, lot 24
 
 const CARRE: LngLat[] = [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)];
 
@@ -487,5 +488,56 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     expect(debutFonction).toBeGreaterThan(0);
     expect(appel).toBeGreaterThan(debutFonction);
     expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ACAL1330 (lot 24, cause de fond) — « enregistré sans panneau » n'est pas « jamais conçu ».
+// La donnée qui les distingue existe déjà dans le document : `zones[].geometry` (avec son tableau `panels`) n'est écrite que
+// pour un pan posé ou enregistré (ACAL1916 : un pan jamais pavé n'émet aucune géométrie) — aucun champ ajouté.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('ACAL1330 — un document enregistré, même vide, n’est jamais re-pavé seul au chargement', () => {
+  const geoVide = { azimuthDeg: 180, tiltDeg: 0, family: 'south', flush: false, kwc: 0, count: 0, origin: [LNG0, LAT0], panels: [] };
+  const zoneSans = { id: 'z1', vertices: [], neededPanels: 5, neededAuto: false };
+  const chiffrage = { actif: true };
+  const ctxErp = (roofLayout: unknown) => ({
+    opts: { chiffrage, hydrate: { devis: { geometrie: { roof_layout: roofLayout } } } },
+    layoutState: null, freeMode: false, freeState: null,
+  });
+
+  it('documentVierge : jamais conçu (aucune géométrie) = vierge ; enregistré vide ou posé = pas vierge', () => {
+    expect(documentVierge(undefined)).toBe(true);
+    expect(documentVierge({ zones: [zoneSans] })).toBe(true); // pan jamais pavé : aucune clé geometry
+    expect(documentVierge({ zones: [{ ...zoneSans, geometry: geoVide }] })).toBe(false); // enregistré à 0 panneau
+    expect(documentVierge({ zones: [{ ...zoneSans, geometry: { ...geoVide, panels: [{ cx: 0, cy: 0 }], count: 1 } }] })).toBe(false);
+  });
+
+  it('tailleAutoPermise : un document enregistré à 0 panneau n’est pas re-posé à la taille de la cible', () => {
+    expect(tailleAutoPermise(ctxErp({ zones: [zoneSans] }) as never)).toBe(true); // jamais conçu : la taille se pose
+    expect(tailleAutoPermise(ctxErp({ zones: [{ ...zoneSans, geometry: geoVide }] }) as never)).toBe(false);
+  });
+
+  it('chemin de chargement réel : un document sérialisé après avoir tout retiré se relit « enregistré », pas vierge', () => {
+    const z1 = panDeTest('z1', { vertices: [...CARRE], roofType: 'flat', neededPanels: 5, neededAuto: false });
+    const { ctx } = (() => {
+      const conteneur = document.createElement('div');
+      document.body.appendChild(conteneur);
+      const centres = Array.from({ length: 5 }, (_, i) => ({ cx: -2 * i, cy: 0 }));
+      const c = {
+        ...(makeCtx([z1], 'z1') as unknown as Record<string, unknown>),
+        layoutMode: true,
+        layoutPlan: {
+          pack: { origin: [LNG0, LAT0], ringENU: [[-60, -60], [60, -60], [60, 60], [-60, 60]], azimuthDeg: 0 },
+          grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, kwc: 5 * 0.72, panels: centres },
+          tiltDeg: 0, family: 'south', flush: false,
+        } as unknown as LayoutPlan,
+        layoutState: createLayoutState(centres, 0), // tout retiré à la main : 0 case occupée
+        layoutOptimalCount: 5, layoutSel: null, freeMode: false, freeState: null,
+      } as unknown as Ctx;
+      return { ctx: c, editor: createLayoutEditor(c, depsEditeur(carteEditeurFactice(conteneur))) };
+    })();
+    const doc = JSON.parse(JSON.stringify(serializeLayout(ctx)));
+    expect(doc.zones[0].geometry?.panels).toEqual([]); // la donnée existante qui porte « enregistré, vide »
+    expect(documentVierge(doc)).toBe(false);
   });
 });
