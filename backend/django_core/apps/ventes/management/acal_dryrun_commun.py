@@ -19,9 +19,15 @@ Garanties :
 
 Lecture la plus large de « change » : toute clé de la charge utile de rendu
 (``build_quote_data``, un niveau de sous-dictionnaire déplié) qui diffère, hors
-clés internes (préfixe ``_``, ``avertissements_internes``). Les drapeaux internes
-de niveau de règles (``regles_*``) ne font jamais « changer » un devis : un devis
-où seuls eux bougent est compté à part (« aucun chiffre servi ne change »). Un rendu TÉMOIN
+clés internes (préfixe ``_``, ``avertissements_internes``). Les drapeaux
+``regles_*`` de la charge utile sont LUS par le rendu (facture « après »,
+arrondi affiché, pastille de validité…) : un drapeau qui bouge fait « changer »
+le devis, sauf si la commande en MESURE tout l'effet par une valeur rendue
+comparée (``Bilan(drapeaux_mesures=…)``) ; un devis où seuls de tels drapeaux
+bougent, valeurs rendues égales, est compté à part (« aucune valeur rendue ne
+change »). Un comparateur peut rendre plusieurs sorties (document complet, une
+page, page publique) : chaque figure porte alors les sorties où elle change, et
+chaque sortie est comptée. Un rendu TÉMOIN
 (même état, rendu une seconde fois) écarte les clés instables d'un rendu à
 l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
@@ -182,6 +188,14 @@ def est_drapeau_regles(figure):
     return str(figure).split('.', 1)[0].startswith(PREFIXE_DRAPEAUX_REGLES)
 
 
+def _nom_figure(figure, sorties, toutes):
+    """``« roi_a »`` si la figure change dans toutes les sorties comparées,
+    sinon ``« roi_a [seulement : une page] »``."""
+    if not toutes or not sorties or set(sorties) >= set(toutes):
+        return figure
+    return f'{figure} [seulement : {", ".join(s for s in toutes if s in sorties)}]'
+
+
 def figures_qui_changent(avant, temoin, apres):
     """``({figure: (avant, après)}, {figures instables})`` — une figure instable
     (différente entre ``avant`` et ``temoin``, rendus du même état) n'est jamais
@@ -246,8 +260,15 @@ def _entete(devis):
 class Bilan:
     """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
 
-    def __init__(self, titre, libelle_hors_tache='hors de la tâche', libelle_hors_statut=None):
+    def __init__(self, titre, libelle_hors_tache='hors de la tâche', libelle_hors_statut=None,
+                 drapeaux_mesures=frozenset(), sorties=None):
         self.titre = titre
+        #: Drapeaux ``regles_*`` dont TOUT l'effet rendu est mesuré par le comparateur
+        #: (une valeur rendue comparée) : eux seuls ne font pas « changer » un devis.
+        self.drapeaux_mesures = frozenset(drapeaux_mesures)
+        #: Libellés des sorties rendues par le comparateur (``None`` : une seule).
+        self.sorties = tuple(sorties) if sorties else None
+        self.sorties_change = {}  # pk -> {figure: {sorties où elle change}}
         self.libelle_hors_tache = libelle_hors_tache
         #: ``None`` : aucun filtre de statut (groupe jamais imprimé).
         self.libelle_hors_statut = libelle_hors_statut
@@ -262,7 +283,8 @@ class Bilan:
         self.impossibles = []  # (devis, type d'erreur)
         self.sans_pvgis = []  # devis dont le rendu aurait eu besoin du réseau PVGIS
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
-        self.drapeaux_seuls = []  # (devis, {drapeaux regles_* qui bougent}) : aucun chiffre servi ne change
+        self.drapeaux_seuls = []  # (devis, {drapeaux à effet mesuré}) : aucune valeur rendue ne change
+        self.drapeaux_lus = Counter()  # drapeaux à effet non mesuré qui font « changer » (nombre de devis)
         self.instables = Counter()
 
     def trier(self, devis, concerne, statut_vise=True):
@@ -280,7 +302,8 @@ class Bilan:
 
     def comparer(self, comparateur, limit=None, reseau=False):
         """Rend chaque candidat (au plus ``limit``) par ``comparateur(devis)`` →
-        ``({figure: (avant, après)}, instables)`` ; une erreur compte à part.
+        ``({figure: (avant, après)}, instables[, {figure: {sorties}}])`` ; une
+        erreur compte à part.
         Sauf ``reseau``, le rendu tourne sans réseau PVGIS : un devis qui en
         aurait eu besoin est compté « impossible sans PVGIS », jamais comparé."""
         from apps.parametres.pvgis_profils import sans_reseau
@@ -292,7 +315,7 @@ class Bilan:
             with contextlib.ExitStack() as pile:
                 refus = [] if reseau else pile.enter_context(sans_reseau())
                 try:
-                    change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
+                    resultat = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
                 except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
                     logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
                     erreur = exc
@@ -302,15 +325,22 @@ class Bilan:
             if erreur is not None:
                 self.impossibles.append((devis, type(erreur).__name__))
                 continue
+            change, instables = resultat[0], resultat[1]
             self.instables.update(instables)
-            drapeaux = {k for k in change if est_drapeau_regles(k)}
-            change = {k: v for k, v in change.items() if k not in drapeaux}
+            # B1 : un drapeau regles_* est lu par le rendu ; seul celui dont l'effet est
+            # mesuré (valeur rendue comparée) est écarté, les autres font « changer ».
+            mesures = {k for k in change if est_drapeau_regles(k)
+                       and k.split('.', 1)[0] in self.drapeaux_mesures}
+            change = {k: v for k, v in change.items() if k not in mesures}
             if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
                 self.incomplets.append((devis, len(ecritures)))
-            elif not change and drapeaux:  # rendu et comparé : aucun chiffre servi ne bouge
-                self.drapeaux_seuls.append((devis, drapeaux))
+            elif not change and mesures:  # rendu et comparé : aucune valeur rendue ne bouge
+                self.drapeaux_seuls.append((devis, mesures))
             elif change:
                 self.changent.append((devis, change))
+                self.drapeaux_lus.update(k for k in change if est_drapeau_regles(k))
+                if len(resultat) > 2:
+                    self.sorties_change[devis.pk] = {k: resultat[2].get(k, set()) for k in change}
             else:
                 self.identiques.append(devis)
 
@@ -340,8 +370,16 @@ class Bilan:
                f'impossible sans PVGIS : {len(self.sans_pvgis)} ; '
                f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
+        if self.sorties:
+            ecrire('changent par sortie : ' + ', '.join(
+                f'{s} {sum(1 for d, _ in self.changent if any(s in v for v in self.sorties_change.get(d.pk, {}).values()))}'
+                for s in self.sorties))
+        lus = sum(1 for _, change in self.changent if any(est_drapeau_regles(k) for k in change))
+        ecrire(f'drapeaux internes regles_* lus au rendu, effet non mesuré (devis comptés « changent ») : {lus}'
+               + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(self.drapeaux_lus.items())) + ')'
+                  if self.drapeaux_lus else ''))
         drapeaux = Counter(f for _, noms in self.drapeaux_seuls for f in noms)
-        ecrire(f'seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : '
+        ecrire(f'seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne change : '
                f'{len(self.drapeaux_seuls)}'
                + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
@@ -361,11 +399,14 @@ class Bilan:
         drapeaux_seuls = {d.pk for d, _ in self.drapeaux_seuls}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
-            noms = ', '.join(change) or ('impossible sans PVGIS' if devis.pk in sans_pvgis
+            sorties = self.sorties_change.get(devis.pk, {})
+            noms = ', '.join(_nom_figure(f, sorties.get(f), self.sorties) for f in change) or (
+                                        'impossible sans PVGIS' if devis.pk in sans_pvgis
                                          else 'rendu impossible' if devis.pk in impossibles
                                          else 'rendu incomplet' if devis.pk in incomplets
                                          else 'non rendu (--limit)' if devis.pk in non_rendus
-                                         else 'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)'
+                                         else 'aucune valeur rendue ne change (seul un drapeau interne regles_* à '
+                                              'effet mesuré bouge)'
                                          if devis.pk in drapeaux_seuls
                                          else 'aucune figure client')
             ecrire(f'  {entete(devis)} : {noms}')

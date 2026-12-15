@@ -103,7 +103,10 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn(f'devis {self.d.pk} (expire, niveau 10) : aucune figure client\n', out)
         self.assertIn(f'devis {self.b.pk} (envoye, niveau 3) : rendu impossible\n', out)
         self.assertNotIn(f'devis {self.c.pk} ', out)
-        self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 0\n', out)
+        self.assertIn('drapeaux internes regles_* lus au rendu, effet non mesuré (devis comptés « changent ») : 0\n'
+                      'seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne '
+                      'change : 0\n', out)
+        self.assertIn('changent par sortie : document complet 1, une page 1, page publique 1\n', out)
         self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, non rendus) : 1 ; '
                       'la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 3', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
@@ -127,20 +130,80 @@ class AcalDryrunNiveau15SeulTests(TestCase):
             self.assertTrue(urlopen.called)
             self.assertIn('impossible sans PVGIS : 0', out)
 
-    def test_drapeaux_regles_seuls_comptes_a_part(self):
-        """Les drapeaux internes ``regles_*`` ne font jamais « changer » un devis :
-        un devis où seuls eux bougent est compté à part, en clair, ni changé ni non
-        évalué (mutant : drapeaux comptés comme figures ⇒ rouge)."""
+    def test_drapeau_regles_lu_au_rendu_compte_change(self):
+        """B1 (correction d'un test faux, demandée par l'orchestrateur) : ce test
+        affirmait « aucun chiffre servi ne change » pour un devis où seuls des
+        drapeaux ``regles_*`` bougent. Faux : le rendu les lit (facture « après »
+        de la page 1 et de la page publique par ``regles_pose_reelle``, arrondi
+        affiché par ``regles_0411_historique``…). Un drapeau dont l'effet rendu
+        n'est pas mesuré compte donc le devis « change » (mutant : drapeaux
+        écartés ⇒ rouge)."""
         out, _ = self._jouer(builder=builder_drapeaux_seuls)
-        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 1 ; rendu impossible : 0', out)
-        self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 2', out)
-        self.assertIn('figures qui bougent (nombre de devis) : roi_a 1\n', out)
-        self.assertIn(f'devis {self.a.pk} (envoye, niveau 12) : roi_a\n', out)
-        self.assertIn(f'devis {self.b.pk} (envoye, niveau 3) : '
-                      'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)\n', out)
+        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 3 ; rendu impossible : 0', out)
+        self.assertIn('drapeaux internes regles_* lus au rendu, effet non mesuré (devis comptés « changent ») : 3 '
+                      '(regles_0411_historique 3, regles_pose_reelle 3)\n', out)
+        self.assertIn('seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne '
+                      'change : 0\n', out)
+        self.assertIn(f'devis {self.a.pk} (envoye, niveau 12) : regles_0411_historique, regles_pose_reelle, roi_a\n',
+                      out)
+        self.assertIn(f'devis {self.b.pk} (envoye, niveau 3) : regles_0411_historique, regles_pose_reelle\n', out)
+        self.assertNotIn('aucun chiffre servi ne change', out)
+        self.assertNotIn('aucune valeur rendue ne change (', out)
         self.assertNotIn('non évalué', out)
-        self.assertNotIn('NON CONCLUANTE', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+
+    def test_aucune_valeur_rendue_ne_change_seulement_si_le_rendu_est_egal(self):
+        """B1 : « aucune valeur rendue ne change » n'est dit que si le drapeau a
+        un effet MESURÉ (``regles_validite_historique`` : seule lecture,
+        ``validite.date_seule``, la pastille de validité) et que cette valeur
+        rendue est égale avant et après ; sinon le devis « change », avec la
+        valeur rendue nommée (mutant : valeur rendue non comparée ⇒ rouge)."""
+        def builder_validite(convenu):
+            def builder(devis, opts):
+                from apps.ventes.domain.regles_calcul import regles_au_moins
+                return {'prod_kwh': 1000, 'validite_prix_convenu': convenu,
+                        'regles_validite_historique': not regles_au_moins(devis, 15)}
+            return builder
+        out, _ = self._jouer(builder=builder_validite(True))  # date seule de toute façon : rendu égal
+        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 0 ; rendu impossible : 0', out)
+        self.assertIn('seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne '
+                      'change : 3 (regles_validite_historique 3)\n', out)
+        self.assertIn(f'devis {self.d.pk} (expire, niveau 10) : aucune valeur rendue ne change '
+                      '(seul un drapeau interne regles_* à effet mesuré bouge)\n', out)
+        out, _ = self._jouer(builder=builder_validite(False))  # la pastille de validité change : « change »
+        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 3 ; rendu impossible : 0', out)
+        self.assertIn(f'devis {self.d.pk} (expire, niveau 10) : rendu_validite_date_seule\n', out)
+        self.assertIn('seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne '
+                      'change : 0\n', out)
+        self.assertNotIn('aucune valeur rendue ne change (', out)
+
+    def test_trois_sorties_rendues_comparees_et_comptees(self):
+        """B1 : document complet, format une page et page publique (options de
+        ``_opts_quote_data_public`` du lien : jeton compris) sont rendus et
+        comparés ; une figure qui ne change que dans une sortie est nommée avec
+        elle, et chaque sortie est comptée (mutant : une sortie retirée ⇒ rouge)."""
+        from apps.ventes.models import ShareLink
+        lien = ShareLink.objects.create(company=self.co, devis=self.a)
+        vus = []
+
+        def builder_sorties(devis, opts):
+            from apps.ventes.domain.regles_calcul import regles_au_moins
+            vus.append(dict(opts))
+            if devis.pk != self.a.pk:
+                return {'prod_kwh': 1000}
+            au_15 = regles_au_moins(devis, 15)
+            return {'prod_kwh': 1000,
+                    'roi_a': 6.5 if au_15 and opts.get('pdf_mode') == 'onepage' else 7.0,
+                    'eco_a_ann': 2 if au_15 and opts.get('share_token') else 1}
+        out, _ = self._jouer(builder=builder_sorties)
+        self.assertIn({'pdf_mode': 'full'}, vus)
+        self.assertIn({'pdf_mode': 'onepage'}, vus)
+        self.assertIn({'pdf_mode': 'full', 'share_token': lien.token}, vus)
+        self.assertIn('sorties comparées (valeurs rendues au client) : document complet, une page, page publique', out)
+        self.assertIn('rendus comparés : 3 ; identiques : 2 ; changent : 1 ;', out)
+        self.assertIn('changent par sortie : document complet 0, une page 1, page publique 1\n', out)
+        self.assertIn(f'devis {self.a.pk} (envoye, niveau 12) : eco_a_ann [seulement : page publique], '
+                      'roi_a [seulement : une page]\n', out)
 
     def test_liste_sans_montant_ni_reference(self):
         """D-ACAL-243 : la liste du niveau 15 ne porte que l'identifiant interne, le
@@ -574,6 +637,25 @@ class AcalNiveau15RenduReelTests(TestCase):
         for cle in origine:
             with self.subTest(champ=cle):
                 self.assertEqual(ramene[cle], origine[cle])
+
+    def test_a_blanc_vrai_rendu_compte_le_devis_qui_change(self):
+        """B1, vrai moteur : à blanc, ce devis envoyé au niveau 12 rend ses trois
+        sorties ; il est compté « change » (``regles_pose_reelle`` lu au rendu),
+        jamais « aucune valeur rendue ne change ». Rien n'est écrit."""
+        from freezegun import freeze_time
+        self._rendre()  # lien public créé, comme la page client
+        avant = list(Devis.objects.filter(pk=self.devis.pk).values())
+        buf = StringIO()
+        with freeze_time('2026-12-15T10:00:00+01:00'):
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(self.devis.company_id), stdout=buf)
+        out = buf.getvalue()
+        self.assertEqual(list(Devis.objects.filter(pk=self.devis.pk).values()), avant)
+        self.assertIn('rendus comparés : 1 ; identiques : 0 ; changent : 1 ; rendu impossible : 0 ; '
+                      'impossible sans PVGIS : 0 ; rendu incomplet (écriture avalée) : 0', out)
+        ligne = next(x for x in out.splitlines() if x.startswith(f'  devis {self.devis.pk} '))
+        self.assertIn('regles_pose_reelle', ligne)
+        self.assertNotIn('aucune valeur rendue ne change (', out)
+        self.assertIn('aucune valeur rendue ne change : 0\n', out)
 
 
 class AcalNiveau15EmpreinteTests(TestCase):

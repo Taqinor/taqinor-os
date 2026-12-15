@@ -9,12 +9,20 @@ brouillon jamais envoyé monte déjà au niveau courant à sa resynchronisation,
 candidat (compté à part).
 
 À BLANC (défaut, aucune option d'écriture) : candidats = devis du périmètre
-dont ``regles_calcul`` < 15 et le statut est visé. Chaque candidat est rendu
-trois fois en mémoire par ``build_quote_data`` (chemin de production du
-document) : niveau actuel, témoin du même état, puis ``regles_calcul = 15``
-posé sur l'instance (jamais enregistré) ; la LISTE porte chaque candidat
-(« niveau N » actuel → 15) et les figures client qui changeraient, avant →
-après. LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
+dont ``regles_calcul`` < 15 et le statut est visé. Chaque candidat est rendu,
+pour CHACUNE des trois sorties servies au client (document complet, format une
+page, page publique : options de ``public_views._opts_quote_data_public`` du
+dernier lien du devis), trois fois en mémoire par ``build_quote_data`` :
+niveau actuel, témoin du même état, puis ``regles_calcul = 15`` posé sur
+l'instance (jamais enregistré). On compare les VALEURS RENDUES : la charge
+utile, plus ce que le rendu en tire par les fonctions mêmes du moteur
+(``rendu_synthese`` = ``synthese_economies``, page 1 et page publique ;
+``rendu_validite_date_seule`` = ``validite.date_seule``, la pastille). Un
+drapeau ``regles_*`` qui bouge fait « changer » le devis, sauf
+``regles_validite_historique`` dont tout l'effet est la pastille, mesurée (B1).
+La LISTE porte chaque candidat (« niveau N » actuel → 15) et les figures qui
+changeraient, avec la sortie quand elles ne changent pas dans les trois.
+LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
 production ``--confirmer-production`` aussi, D-ACAL-42) : pour chaque
@@ -76,11 +84,61 @@ def niveau_cible():
     return REGLES_POSE_REELLE_2111  # le niveau 15
 
 
+#: Sorties servies au client, dans l'ordre d'impression (B1).
+SORTIES = ('document complet', 'une page', 'page publique')
+#: Drapeaux dont TOUT l'effet rendu est une valeur rendue comparée ici :
+#: ``regles_validite_historique`` n'est lu que par ``validite.date_seule``.
+DRAPEAUX_MESURES = frozenset({'regles_validite_historique'})
+
+
+def options_des_sorties(devis):
+    """``[(libellé, options du rendu)]`` des trois sorties. Page publique : les
+    options de la page client (``_opts_quote_data_public``) du dernier lien du
+    devis (sans lien : celles d'un lien sans jeton)."""
+    from apps.ventes.models import ShareLink
+    from apps.ventes.public_views import _opts_quote_data_public
+    lien = ShareLink.objects.filter(devis_id=devis.pk).order_by('-pk').first()
+    return [(SORTIES[0], {'pdf_mode': 'full'}), (SORTIES[1], {'pdf_mode': 'onepage'}),
+            (SORTIES[2], _opts_quote_data_public(lien))]
+
+
+def valeurs_rendues(devis, data, options):
+    """La charge utile, plus les valeurs que le rendu en tire par les fonctions
+    du moteur : pastille de validité (``validite.date_seule``) et, pour le
+    rendu résidentiel, la synthèse de la page 1 et de la page publique
+    (``synthese_economies``, drapeaux du rendu posés comme le renderer, dans un
+    contexte isolé)."""
+    import contextvars
+
+    from apps.ventes.quote_engine import validite
+    from apps.ventes.quote_engine.montants import poser_regles_du_rendu
+    from apps.ventes.quote_engine.residential.renderer import is_residential, synthese_economies
+    rendu = dict(data or {})
+    rendu['rendu_validite_date_seule'] = validite.date_seule(rendu)
+    if is_residential(devis, options):
+        def synthese():
+            poser_regles_du_rendu(rendu)
+            return synthese_economies(rendu)
+        rendu['rendu_synthese'] = contextvars.copy_context().run(synthese)
+    return rendu
+
+
 def comparer(devis):
-    avant, temoin = construire(devis), construire(devis)
-    with etat_en_memoire(devis, regles_calcul=niveau_cible()):
-        apres = construire(devis)
-    return figures_qui_changent(avant, temoin, apres)
+    """``(change, instables, {figure: {sorties}})`` sur les trois sorties."""
+    cible = niveau_cible()
+    change, instables, sorties = {}, set(), {}
+    for libelle, options in options_des_sorties(devis):
+        def rendre(opts=options):
+            return valeurs_rendues(devis, construire(devis, opts), opts)
+        avant, temoin = rendre(), rendre()
+        with etat_en_memoire(devis, regles_calcul=cible):
+            apres = rendre()
+        bouge, instable = figures_qui_changent(avant, temoin, apres)
+        instables |= instable
+        for figure, valeurs in bouge.items():
+            change.setdefault(figure, valeurs)
+            sorties.setdefault(figure, set()).add(libelle)
+    return dict(sorted(change.items())), instables, sorties
 
 
 def lire_statuts(valeur):
@@ -290,9 +348,11 @@ class Command(BaseCommand):
         cible = niveau_cible()
         bilan = Bilan(f'ACAL2065 — montée au niveau {cible} seul, sans recalcul d\'étude',
                       libelle_hors_tache=f'déjà au niveau {cible} ou plus',
-                      libelle_hors_statut='statut non visé, jamais candidats')
+                      libelle_hors_statut='statut non visé, jamais candidats',
+                      drapeaux_mesures=DRAPEAUX_MESURES, sorties=SORTIES)
         self.stdout.write(f'À BLANC (rien n\'est écrit) ; statuts visés : {", ".join(statuts)} ; '
                           f'chaque devis de la LISTE passerait de son niveau au niveau {cible}')
+        self.stdout.write(f'sorties comparées (valeurs rendues au client) : {", ".join(SORTIES)}')
         with lecture_seule() as etat:
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
