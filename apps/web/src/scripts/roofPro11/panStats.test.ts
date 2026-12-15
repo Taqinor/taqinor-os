@@ -202,19 +202,19 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
   const m500 = { ...m710, id: 'produit-8', produitId: 8, libelle: 'Module 500 W', pmaxWc: 500 };
   const catalogue = { calepinage: 1, modules: [m710, m500].map((module) => ({ module, selectionnable: true, champs_manquants: [], motif: null })), champs_requis: [], motif_liste_vide: null };
 
-  function totalDe(moduleIds: [string, string]) {
+  function totalDe(moduleIds: [string, string | undefined], cible = 'panneaux-total') {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="panneaux-total"></dd><dd id="kwc-total"></dd></div></body>').window.document;
     try {
       const res = (panels: number) => ({ panels, kwc: panels * 0.72, annualKwh: 0, savingsLow: 0, savingsHigh: 0 }) as unknown as AreaRecord['result'];
       // area-1 est le pan actif, sans pose : les deux autres se lisent sur leur pose enregistrée.
-      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: moduleIds[0], result: res(8) }), panDeTest('area-3', { moduleId: moduleIds[1], result: res(6) })];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: moduleIds[0], result: res(8) }), panDeTest('area-3', { ...(moduleIds[1] ? { moduleId: moduleIds[1] } : {}), result: res(6) })];
       const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
         dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'),
           areasTotalPanelsEl: document.getElementById('panneaux-total'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
       createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
-      return document.getElementById('panneaux-total')?.textContent;
+      return document.getElementById(cible)?.textContent;
     } finally { g.document = avant; }
   }
 
@@ -224,6 +224,10 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
 
   it('ACAL851 — deux pans à la même puissance : « 14 × 710 W » (la puissance unique reste dite)', () => {
     expect(totalDe(['produit-7', 'produit-7'])).toBe('14 × 710 W');
+  });
+
+  it('ACAL851 — un pan avec module (8 × 0,71) et un pan sans module (6 × 0,72 du solveur) : Total kWc = 5,68 + 4,32 = 10', () => {
+    expect(totalDe(['produit-7', undefined], 'kwc-total')).toBe('10 kWc');
   });
 
   it('ACAL851 — module sans puissance : ni 720 W supposé, kWc « — »', async () => {
