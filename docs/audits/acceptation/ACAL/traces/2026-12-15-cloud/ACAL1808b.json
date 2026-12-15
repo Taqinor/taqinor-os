@@ -1,0 +1,59 @@
+{
+  "id": 98,
+  "pas": {
+    "un": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Coin 1 placé — continuez à tracer le contour."
+      ],
+      "status": "Coin 1 placé — continuez à tracer le contour.",
+      "carte": {
+        "x": 0,
+        "y": 254,
+        "w": 390,
+        "h": 526
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 104.5625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "annule": {
+      "consignes": [
+        "1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin",
+        "Plein écran",
+        "Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul."
+      ],
+      "status": "Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    }
+  }
+}
