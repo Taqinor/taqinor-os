@@ -79,7 +79,7 @@ PHRASE_SANS_DEGRADATION_DANS_N_ANS = 'Production dans {annees} ans : la fiche du
 _SIGNE_SANS_DEGRADATION = 'fiche du module ne porte pas sa dégradation'
 
 
-def phrase_sans_degradation(horizon):
+def _phrase_sans_degradation(horizon):
     """La phrase « sans dégradation » pour l'horizon servi (entier > 0), sinon « sur la durée »."""
     if isinstance(horizon, bool) or not isinstance(horizon, (int, float)) \
             or not float(horizon).is_integer() or horizon <= 0:
@@ -95,7 +95,7 @@ def phrase_du_motif_duree(motif, horizon=None):
     texte = str(motif or '')
     if _SIGNE_SANS_DEGRADATION not in texte.lower():
         return texte
-    phrase = phrase_sans_degradation(horizon)
+    phrase = _phrase_sans_degradation(horizon)
     rang = texte.find('Non renseigné(s)')
     return phrase if rang < 0 else '%s %s' % (phrase, texte[rang:].strip())
 
