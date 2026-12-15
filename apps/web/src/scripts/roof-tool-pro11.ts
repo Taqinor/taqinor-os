@@ -105,7 +105,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
@@ -3413,6 +3413,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
       setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
+      obstacles: freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? [])?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
     };
     const res = departagerRemplissage(entree, priorite);
     if (!res.departage || !res.panels.length) {

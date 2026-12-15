@@ -81,7 +81,7 @@ import {
 import { majNoteChassis, optionChassis } from './chassisPavage'; // ACAL585
 import { phraseDensiteMax } from './phrasesRecommandation'; // ACAL1919
 import { axesDepartage, distanceAuBord } from './departageGeometrie'; // CAL83
-import { FREE_EDGE_EPS_M } from '../../lib/freeLayout'; // R93 — tolérance « pile sur la rive »
+import { FREE_EDGE_EPS_M, hardViolationsFor, type FreeGeom, type FreeObstacle } from '../../lib/freeLayout'; // R93 — tolérance « pile sur la rive »
 import {
   anneauPosableParArete, // CALX95 câblage
   solveLive,
@@ -1850,6 +1850,9 @@ export interface EntreeDepartage {
   setbackM?: number;
   /** Centres des sources d'ombre relevées (m, même repère). Sert à `ensoleillement`. */
   sourcesOmbreENU?: [number, number][];
+  /** R93 — obstacles (empreinte ENU + dégagement) : un décalage ne pose jamais un module dessus ni dans son dégagement.
+   *  Se construit par `freeGeomFrom(plan, obstacles).obstacles` : la MÊME règle que l'alignement des rangées et la pose libre. */
+  obstacles?: readonly FreeObstacle[];
 }
 
 export interface ResultatDepartage {
@@ -1877,16 +1880,25 @@ const MOU_MAX_M = 20;
  * la rive : exactement le test du pavage (`roofPro2.layoutProRows2`), pas un
  * critère plus doux inventé pour faire passer un décalage.
  */
-function pavageValide(e: EntreeDepartage, du: number, dv: number): boolean {
+function pavageValide(e: EntreeDepartage, du: number, dv: number, avecObstacles = true): boolean {
   const { u, v } = axesDepartage(e.azimuthDeg);
   const setback = Number.isFinite(e.setbackM as number) ? (e.setbackM as number) : PERIMETER_SETBACK_M;
   const demiU = e.rowWidthM / 2;
   const demiV = (e.rowWidthM > 0 ? e.footprintPerPanelM2 / e.rowWidthM : 0) / 2;
   const dx = du * u[0] + dv * v[0];
   const dy = du * u[1] + dv * v[1];
+  // R93 — obstacles : la règle dure de la pose libre (`hardViolationsFor`, empreinte + dégagement), repère ENU pris tel quel.
+  const geom: FreeGeom | null = avecObstacles && e.obstacles?.length
+    ? { u: [1, 0], s: [0, 1], widthM: e.rowWidthM, depthM: demiV * 2, ringENU: e.ringENU, obstacles: [...e.obstacles] }
+    : null;
   for (const p of e.panels) {
     const cx = p.cx + dx;
     const cy = p.cy + dy;
+    const empreinte: [number, number][] = [];
+    for (const [su, sv] of [[-demiU, -demiV], [demiU, -demiV], [demiU, demiV], [-demiU, demiV]]) {
+      empreinte.push([cx + su * u[0] + sv * v[0], cy + su * u[1] + sv * v[1]]);
+    }
+    if (geom && hardViolationsFor(geom, geom.ringENU, empreinte, [], []).includes('obstacle')) return false;
     for (const su of [-demiU, demiU]) {
       for (const sv of [-demiV, demiV]) {
         const coin: [number, number] = [cx + su * u[0] + sv * v[0], cy + su * u[1] + sv * v[1]];
@@ -1901,10 +1913,10 @@ function pavageValide(e: EntreeDepartage, du: number, dv: number): boolean {
 }
 
 /** Le plus grand décalage VALIDE dans une direction donnée (m), 0 si le mou est nul. */
-function mouDisponible(e: EntreeDepartage, sensU: number, sensV: number): number {
+function mouDisponible(e: EntreeDepartage, sensU: number, sensV: number, avecObstacles = true): number {
   let retenu = 0;
   for (let d = PAS_DEPARTAGE_M; d <= MOU_MAX_M + 1e-9; d += PAS_DEPARTAGE_M) {
-    if (!pavageValide(e, sensU * d, sensV * d)) break;
+    if (!pavageValide(e, sensU * d, sensV * d, avecObstacles)) break;
     retenu = d;
   }
   return retenu;
@@ -2002,7 +2014,13 @@ export function departagerRemplissage(
   };
   const [su, sv] = sensPriorite[priorite];
   const mou = mouDisponible(entree, su, sv);
-  if (mou <= 0) return immobile('Le pavage est déjà collé de ce côté : aucun mou à reprendre.');
+  if (mou <= 0) {
+    // R93 — rien ne bouge : est-ce la rive, ou un obstacle (avec son dégagement) posé dans le mou ? Jamais un silence trompeur.
+    if (entree.obstacles?.length && mouDisponible(entree, su, sv, false) > 0) {
+      return immobile('Un obstacle (avec son dégagement) borne le décalage de ce côté : le pavage ne peut pas être poussé plus loin.');
+    }
+    return immobile('Le pavage est déjà collé de ce côté : aucun mou à reprendre.');
+  }
   return {
     panels: translater(entree, su * mou, sv * mou),
     count: entree.panels.length,
