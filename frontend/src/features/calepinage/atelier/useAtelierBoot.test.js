@@ -81,6 +81,30 @@ describe('ACAL1421 — `imagery` passé à initRoofToolPro8', () => {
     }
   })
 
+  // Le boot d'un CALEPINAGE (poursuivreBootCalepinage) passe aussi le pays réglé par la société à la carte.
+  it('boot d’un calepinage : le pays réglé par la société part en `imagery`', async () => {
+    initRoofToolPro8.mockClear()
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    try {
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      const pays = exempleContrat('calepinage', 'parametres_calepinage').imagerie.pays
+      expect(initRoofToolPro8.mock.calls[0][0].imagery).toEqual({ pays })
+    } finally {
+      window.__taqinorRoofBooted = false
+    }
+  })
+
   it('société muette (réglages illisibles ou sans pays) : AUCUN contexte, le fond satellite historique ne change pas', () => {
     expect(imageryDesReglages(null)).toBeUndefined()
     expect(imageryDesReglages({ pays: null })).toBeUndefined()
