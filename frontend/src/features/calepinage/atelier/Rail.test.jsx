@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -156,6 +156,9 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
 
       expect(await within(panneau).findByTestId('acal437-contenu')).toBeInTheDocument()
+      /* Laisser passer les effets du contenu et la navigation qu'ils pourraient demander : une réécriture d'URL au montage
+         ne se voit qu'au rendu SUIVANT l'arrivée du contenu. */
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
       expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
       expect(recherche).toBe('?onglet=production')
       expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
