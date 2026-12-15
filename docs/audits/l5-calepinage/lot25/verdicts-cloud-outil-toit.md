@@ -2,15 +2,15 @@
 
 Session cloud « preuves par test », 15/12/2026. Code jugé sur `origin/main` 19b2535bc ; les tâches 1752, 1753, 2051, 2068, 2069, 2072, 2074, 2080, 2081 sur `origin/dev-lot25` 2909ce1b8b. Tests écrits : branche `cloud/tests-outil-toit`.
 
-## Totaux (78 tâches jugées sur 88)
+## Totaux (88 tâches jugées sur 88)
 
 | Verdict | Nombre |
 |---|---|
-| DÉFAUT | 9 |
-| TEXTE | 6 |
-| TEST À ÉCRIRE | 43 |
+| DÉFAUT | 10 |
+| TEXTE | 10 |
+| TEST À ÉCRIRE | 47 |
 | ÉCRAN | 8 |
-| TEST NOMMÉ | 12 |
+| TEST NOMMÉ | 13 |
 
 Un verdict composé porte le verdict le plus défavorable de ses clauses ; le détail clause par clause est plus bas.
 
@@ -38,11 +38,18 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | ACAL447 | `frontend/src/features/calepinage/atelier/PanneauBatterie.test.jsx::ACAL447` : valeurs servies telles quelles, heure vide = « non calculé » jamais 0, première année, mois au choix. | 41a47f99d7 | `SemaineBatterie.jsx` `: null` → `: 0` et trois autres : rouges |
 | ACAL434 | `apps/web/tests/userJourneyPro11.test.ts::ACAL434` : heure et saison pilotent l'instant du soleil, date créée, curseur relu à la réouverture. Reste ÉCRAN : l'ombre 3D à 12 h et à 16 h. | 1343391ced | `roof-tool-pro11.ts:3797` `ctx.sunHour = 12` (`expected 12 to be 16`) et quatre autres : rouges |
 | ACAL678 | `backend/django_core/apps/calepinage/tests/test_elec_bloquants_onduleur.py::LimiteDeBoucleTest::test_acal678_limite_saisie_sans_surface_ne_juge_pas`. **Non exécuté ici (Django absent) : à voir vert en CI ; mutant non essayé.** | dce2adb622 | raisonné : `boucles_chaines.py:97-98` |
+| ACAL754 | `backend/django_core/apps/calepinage/tests/test_calx6_serie_horaire.py::RefusQuiNommeLeChampTest::test_acal754_ombrage_modules_absent_le_refus_nomme_acces_modules` : statut 409 et `acces_modules` nommé. **Non exécuté ici (base requise) : à voir vert en CI.** | 34b89cb156 | raisonné : retirer `'acces_modules'` de `views/export_csv.py:73` ⇒ 400 |
+| ACAL756 | `backend/django_core/apps/calepinage/tests/test_calx297_rapport_etude.py::SyntheseTest::test_acal756_chaque_ligne_lit_sa_grandeur_servie` : six lignes de la synthèse, chacune avec sa grandeur. **Exécuté par l'auteur avec un lanceur à modules factices, non rejoué par l'orchestrateur : à voir vert en CI.** | c0c2d193a2 | `synthese.py:355` autoconsommation → couverture, `:346` PR → P90, `:110-111` nombre et taille intervertis, `:336` pertes : rouges (dits exécutés par l'auteur) |
+| ACAL764 | `frontend/.../PanneauSeries.test.jsx::ACAL764` : décalage nul ⇒ « non calculé » avec son motif ; forme « n heures au-dessus … la plus forte ». Reste ÉCRAN : taille du texte. | 2c3733761f | deux mutants exécutés : rouges |
+| ACAL781 | `frontend/src/features/calepinage/production/ChargesAjoutees.test.jsx::ACAL781` (fichier NEUF : le seul module de test du composant dépasse 2 000 lignes) : drapeaux faux ⇒ aucune mention ; vrais ⇒ les deux mentions. À trancher : la ligne est rendue AU-DESSUS de la journée type, la tâche dit en dessous (aucun test écrit sur la place). | 9e91b566b9 | `planifie === true` → `true`, `plafonnee === true` → `true` : rouges |
+| ACAL813 | `frontend/.../PanneauOptimiser.test.jsx::ACAL813` : 13 options, « Toute l'année » puis les 12 mois. | 93ad790a38 | longueur 12 → 11 : rouge |
+| ACAL820 | `frontend/.../PompagePanel.test.jsx::ACAL820` : « Tension trop haute à froid », « Conforme », bouton « Groupe » envoie `appoint: 'groupe'`. | 7d133822b1 | deux mutants exécutés : rouges |
 
 ## Défauts (à part)
 
 | Tâche | Gravité / verdict | Défaut |
 |---|---|---|
+| ACAL891 | DÉFAUT (import) + ÉCRAN | Remplir : refus nommé, zéro pose, sous la limite et limite absente testés par un vrai clic (M1 et M2 rouges). La clause « ou un import » n'est pas faite (un seul appelant, l.1913) : décision à prendre. Limite mesurée non commitée (ACAL890) : inerte en production. |
 | ACAL1523 | DÉFAUT | La note de 8 posés dit « moins d’un châssis de 2 × 10 (20 modules) » au lieu de « 1 châssis de 2 × 10, 8 places prises sur 20 » (D-ACAL-265) ; le test la fige. Le jeu de 0,03 m entre rangs n'est testé nulle part (mutant survit), code juste à la sonde. |
 | ACAL1902 | DÉFAUT | Pose vivante et tableau suivent les retraits saisis (test vert, mutant rouge) mais un clic sur une ligne repave à 0,50 m (`matrix.ts::renderMatrixRow` l. 252) : à 2 m la ligne dit 0–1 panneau, la pose en dessine 5–7 (sonde exécutée). |
 | ACAL2067 | DÉFAUT | Non livré : `tsc --noEmit -p tsconfig.json` signale toujours `mapDraw.ts(598,86) TS2345` (`opacityPropFor` rend `string`) ; mineur, hors de la porte CI (`tsconfig.check.json` = `src/lib` seul). |
@@ -61,11 +68,18 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | ACAL447 | TEST À ÉCRIRE | Requête, absence de batterie et série au jour prouvées ; l'assertion « jamais 0 » est vide (regex \b) : le mutant « 0 pour une heure vide » reste vert, ni les valeurs servies ni la première année ne sont assertées ; clause retirée par D-ACAL-254 à préciser. |
 | ACAL450 | TEST À ÉCRIRE | Trois codes sur cinq joués (les deux manquants : ARBITRER_<repère>, ORIENTATION_ALTERNATIVE). Déjà prouvé : remplissage_prouve.test.jsx::ACAL450 — chaque suggestion servie lue (titre, gain servi, confiance, question), renvoi « Reprendre » pour l'allée, aucune carte sans conseil ; mutant « ne lire que ALLEE_GRATUITE » exécuté, rouge. |
 | ACAL470 | TEST À ÉCRIRE | Calcul pur prouvé (optimizer.test.ts::ACAL470, mutant ceil→floor rouge) ; la saisie dans « Production visée » qui règle « Panneaux nécessaires » et `neededAuto: false` n'est jouée par aucun test. |
+| ACAL496 | TEXTE (+ TEST À ÉCRIRE) | Le refus sans date et sans heure, le champ heure et la garde des hauteurs relues sont prouvés (mutants rouges). Le message diffère de la clause (revue R72 D1 : un champ nommé à la fois). La hauteur et la ligne « soleil à X° » ne sont testées qu'en fonction pure : un mutant à 45° fixe reste vert. |
+| ACAL506 | TEXTE sur « aucune requête réseau » (+ TEST À ÉCRIRE) | Lecture, ligne unique, absence de recherche et refus hors bornes sont prouvés (mutants rouges). Choisir la ligne « Coordonnées collées » n'est jamais testé : centrer sur le point inversé reste vert. « Aucune requête réseau » est faux depuis ACAL507 (deux géocodages inverses). |
 | ACAL508 | TEST NOMMÉ | roofConfig.test.ts::ACAL508 (texte exact mapbox, 0,3 m + URL, refus sans source, aucun chiffre sans résolution) + mapDraw.test.ts::ACAL1421 (ligne créée) ; trois mutants exécutés, rouges. |
 | ACAL515 | DÉFAUT (gênant) | siteRotation.ts:61 refuse le pivot dès `result.panels > 0`, or `result` est la pose automatique du solveur (zones.ts:862 → :507) : contre D-ACAL-250 (seule une pose à la main bloque) ; le test l.337-345 fige ce refus. Pivot, photo unique et Annuler : prouvés, mutant exécuté. Gênant. |
+| ACAL533 | TEST À ÉCRIRE (+ ÉCRAN pour tailles et place) | Liste de 30 avec pan, tri « non mesurés d'abord », clic qui sélectionne (même sur un autre pan) et masquage sans obstacle sont prouvés. Le « — » sans hauteur, les libellés de provenance et le câblage des deux listes de filtre ne sont pas testés (mutant vert). Tailles 12/44 px à l'écran. |
 | ACAL546 | TEST À ÉCRIRE | Bloc ERP monté avec l'attribut et 5 en-têtes, 5 cellules sans MAD sur toit plat : prouvés (deux mutants rouges) ; le toit en pente sans montant n'est pas testé (mutant `celluleEconomies(null,…)` dans optimizer.ts:1558 reste vert). |
+| ACAL547 | TEXTE (le reste porté par des tests nommés) | Carte « Couvre le besoin » en tête, non doublée, phrase « estimation », clic qui pose N, quatre cartes et phrase du maximum : tous testés, mutant rouge. Le texte est à réaligner : N = ⌈besoin ÷ kWh par panneau⌉ (lot 17), et en ERP la phrase du maximum lit la couverture servie (D-ACAL-97). |
 | ACAL549 | TEST À ÉCRIRE | Cause, ordre (mutant de la tâche rouge), « inconnue » et écriture/relecture de `motifsPansVides` : prouvés. Le toit plat qui note son motif au document n'est pas testé (optimizer.ts:625 → null reste vert, 249 tests) ; la phrase d'écran n'est testée que par une regex de préfixe. |
+| ACAL551 | TEST À ÉCRIRE (+ ÉCRAN pour le rendu) | Silhouette par membre, nature dur/relâchable, cause écrite et silhouette ambre sur un vrai glissé sont prouvées. L'effacement au relâchement (fini quand) et les couleurs rouge/ambre ne sont pas testés : supprimer l'effacement ou inverser les couleurs reste vert. |
 | ACAL578 | TEST NOMMÉ (mutants raisonnés : Django absent) | test_calx359_bom_fixation.py::TablesPoteauxPiedsTest : 48 pieux, 13 poteaux, 7 pieds, entraxe et portée manquants nommés, six bases inchangées ; mutant « sans + 1 » raisonné (Django absent ici, formule rejouée = 7). |
+| ACAL579 | TEXTE + TEST À ÉCRIRE + ÉCRAN | D-ACAL-253 garde 2,7 m mais le corps dit encore 2,4 m (et « Personnaliser la disposition », dépassé par ACAL1522). Règle, readOnly pur et aller-retour testés (M1 et M3 rouges). Scène (M2) et écouteur du champ (M4) restent verts : tests à écrire. 3D à l'écran. |
+| ACAL584 | TEST À ÉCRIRE + ÉCRAN | Centre 0,065/0,065, Droite, Justifié, Gauche, compte, Ctrl+Z et masquage Expert testés (arrondi au module : rouge). La revalidation de la position cible (l.136) et le mot « obstacle » de la note restent verts sous mutant : test à écrire. Rendu à l'écran. |
 | ACAL678 | TEST À ÉCRIRE | LimiteDeBoucleTest prouve l'alerte exacte, `depasse` vrai, verdict « alerte » non bloquant, et l'absence d'alerte sans source ou à vide ; libellé et m² tenus par le contrat. Manque le cas « surface nulle ⇒ `depasse` nul » avec une limite saisie. Mutants raisonnés (Django absent). |
 | ACAL696 | TEST À ÉCRIRE | Barres, non compté, partiel, dépliage et expert prouvés ; les valeurs « 100 % », « − x,x % » et `arrivee_pct` ne sont pas affirmées (mutant survit) ; aucun exemple du contrat n'a de poste compté, le test pose les postes à la main. |
 | ACAL698 | TEST À ÉCRIRE | Compte filtré, absence, expert, ouverture de « Réglages utilisés » prouvés (mutant « toutes les clés » rouge) ; le nom pris dans le registre servi n'est jamais testé (mutant « ignorer le registre » survit). |
@@ -75,6 +89,7 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | ACAL710 | TEST À ÉCRIRE | N lu dans la projection (mutant « 25 en dur » rouge), garantie à 10/25 ans, tableau replié, motif d'omission et expert prouvés ; « non publié » si incomplet et la colonne P50 du tableau ne sont pas testés (mutant survit). |
 | ACAL717 | DÉFAUT (gênant) | Gênant : sur la scène de la clause la phrase dit « entre 7 h et 17 h solaire » (exécuté) au lieu de « entre 7 h et 9 h » : `phraseDirectPerdu` relie matin et soir ; le test reprend la même règle ; « aucune ombre saisie » et le recalcul ne sont pas testés. |
 | ACAL726 | TEST À ÉCRIRE | Allumer-capturer-restaurer prouvé sur la fonction pure (mutant de la tâche rouge), refus sans ombre et dépôt « ombrage » prouvés ; la colle de la vraie carte peut la laisser allumée sans qu'un test rougisse ; couleurs de l'image : écran. |
+| ACAL729 | TEST À ÉCRIRE + ÉCRAN | Tête « Accès solaire 82 % (année entière) · chaîne 2 · » et chaîne servie ou absente testées. Restent verts sous mutant : 100 % inventé sans source (mutant nommé par la tâche), accès du mauvais module, module hors plan. Phrase « reste seule » dépassée par ACAL1641. Bulle à l'écran. |
 | ACAL731 | TEST NOMMÉ (mutant raisonné : Django absent) | `sousChaines` 3/null (jamais 1), bandes alignées, refus en bloc (longueur, hors [0 ; 1]), module sans bandes null et exemple du schéma testés ; mutants raisonnés (Django absent), tests non tagués donc lancés en CI. |
 | ACAL737 | TEST À ÉCRIRE | phrase (mutant de la tâche rouge), table en mots, légende, omise, sans distribution, guidé et périmée prouvés ; barres, ligne de la borne et montage dans VerdictElectrique non testés (mutants survivent). |
 | ACAL754 | TEST À ÉCRIRE | Contenu du CSV, refus nommé côté service et 4e carte prouvés (mutant exécuté) ; le statut 409 du refus à la vue n'a aucun test (fiche : test_calx6_serie_horaire.py::RefusQuiNommeLeChampTest). |
@@ -98,6 +113,8 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | ACAL865 | TEXTE (+ ÉCRAN) | Un seul compte, « Régler » vers onglet et champ, « Prêt à envoyer » prouvés (mutant du compte exécuté, rouge). Réussis dépliés et compte limité à l'étape : maquette v2 (D-ACAL-233), texte à corriger. 44 px à l'écran. |
 | ACAL866 | TEXTE (+ TEST À ÉCRIRE) | Carte avec référence servie, sans navigation, détails repliés prouvés (mutant « /design » exécuté, 7 rouges). Le lien va à /ventes/devis/<id> (D-ACAL-247/249), texte à corriger. « Revenir à la conception » non testé (mutant vert). |
 | ACAL869 | TEST À ÉCRIRE (mineur) | 5 boutons hors volet, volet replié, ouvert en expert, Lasso dans le volet (D-ACAL-192) prouvés (mutants exécutés, rouges). La place des chiffres posés et du plan n'est pas affirmée (mineur). |
+| ACAL891 | DÉFAUT (import) + ÉCRAN | Remplir : refus nommé, zéro pose, sous la limite et limite absente testés par un vrai clic (M1 et M2 rouges). La clause « ou un import » n'est pas faite (un seul appelant, l.1913) : décision à prendre. Limite mesurée non commitée (ACAL890) : inerte en production. |
+| ACAL981 | TEST NOMMÉ | « Bâtiment 1 » (ligne et total), rang « Bâtiment 2 », identifiant gardé, motif « non tracé » réservé aux contours de moins de 3 sommets, « aire nulle » : tous testés, trois mutants rouges. Preuve à l'écran à rejouer. |
 | ACAL1405 | TEST À ÉCRIRE | Relecture prouvée fonction par fonction (date, source, hauteur, provenance, note, pas d'écriture) ; l'appel dans `appliquerHydratation` (l.1944) n'est joué par aucun test : le retirer laisse tout vert ; test de boot à ajouter dans `tests/userJourneyPro11.test.ts`. |
 | ACAL1406 | TEST À ÉCRIRE | Liste relue (3 lignes, valeurs, « Supposer coupé ») et relance de l'ombrage prouvées sur `relireEnvironment` ; l'accès solaire égal à avant n'est pas chiffré et l'appel dans `appliquerHydratation` (l.1930) peut disparaître sans rouge, boot réel compris. |
 | ACAL1407 | TEST À ÉCRIRE | Mesure sur les panneaux posés (D-ACAL-83) et note = verdict prouvées, mutant « centroïde » rouge ; le scénario poteau après « Effacer les ombres », la ligne « Année 1 » et l'estimation d'Avancé ne sont pas testés (sonde : poteau ≈ 0 %, pas de −72 %). |
@@ -172,6 +189,33 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Reste (fiche auteur) : C5 et C6 — l'écouteur l.3125 n'est joué par aucun test (`rp9-cible-kwh` n'apparaît que dans les listes `ID_INPUTS` du banc et dans `ToitureDesign.test.jsx` l.136/153 pour l'attribut `hidden`). Module : `apps/web/tests/userJourneyPro11.test.ts` (banc qui démarre le vrai script, le champ est déjà dans le DOM) : tracer un toit plat, lire `api().serializeLayout()`, taper un objectif X dans `#rp9-cible-kwh` + `input`, puis attendre `zones[0].neededPanels === ⌈X ÷ kWh par panneau de la carte⌉`, `neededAuto === false`, et `#rp9-need-note` = `phraseCible(...)` ; un X énorme ⇒ phrase « Le toit donne au plus ». Mutant : roof-tool-pro11.ts:3129 `setNeeded(r.panneaux)` → `setNeeded(r.panneaux + 1)`.
 - OPTIONNEL : `phraseCible` rend « 1 panneaux donnent … » pour N = 1 (vu dans la sortie du mutant).
 
+### ACAL496 — TEXTE (+ TEST À ÉCRIRE)
+- Clauses : C1 sans date ou sans heure, tracer une ombre ne crée rien et la barre d'état dit « Renseignez la date et l'heure solaire… » ; C2 avec date + heure, la hauteur proposée = `obstructionHeightFromShadow(ombre, sunDirection(lat, jour, heure).elevationDeg)` et la ligne dit « soleil à X° le JJ/MM à H h solaire » ; C3 heure illisible ou hors 0-24 refusée sous le champ ; C4 soleil 45,0° + ombre 10 m ⇒ 10,0 m ; C5 élévation nulle ⇒ `recomputeShading` ne touche aucune `heightM` relue ; C6 `IMAGERY_SUN_DEFAULT` et `[data-shade-season]` retirés.
+- Code : `apps/web/src/lib/shadingEngine.ts:41` (`dayOfYearFromIsoDate`), `:59` (`declarationSoleilPriseDeVue`) ; `apps/web/src/scripts/roofPro11/shadingUi.ts:955-969` (`imagerySun`, `imagerySunElevation`), `:1084-1092` (`recomputeHeights`, garde `elev == null`), `:1483-1519` (`handleMapClick`), `:1549-1560` (champ heure).
+- Preuve :
+  - C1 (rien n'est créé) : `apps/web/tests/userJourneyPro11.test.ts::sans date de prise de vue : tracer une ombre est refusé en le disant ; les hauteurs relues restent` — `expect(apres).toEqual(avant)`. C1 (message) : `apps/web/src/scripts/roofPro11/shadingUi.test.ts::R72 D1 — …` (3 cas) — `expect(cliquer()).toContain('Renseignez la date de la photo')`, `toContain('heure solaire')`. Le message n'est PAS celui de la clause (voir Reste).
+  - C2 : seulement la fonction pure — `apps/web/tests/shadingWJ19.test.ts::ACAL496 — date + heure : élévation = sunDirection, hauteur = ombre × tan(élévation)` (`toBeCloseTo(sunDirection(CASA_LAT, 80, 10.5).elevationDeg, 9)`, `toMatch(/^soleil à \d+,\d° le 21\/03 à 10,5 h solaire$/)`). Rien ne vérifie que `handleMapClick` utilise CE soleil ni affiche CETTE ligne.
+  - C3 : `shadingUi.test.ts::ACAL1436 — … « abc » reste refusé` — `toBe('Heure solaire illisible : un nombre entre 0 et 24.')` (illisible seulement ; « 25 » refusé n'est vérifié que sur la fonction pure, `shadingWJ19.test.ts` `hors.ok === false`).
+  - C4 : `shadingWJ19.test.ts` même cas — `expect(obstructionHeightFromShadow(10, 45)).toBeCloseTo(10, 6)`.
+  - C5 : `userJourneyPro11.test.ts::« + Ajouter une zone » garde les ombres et la matrice du document` — `expect(relu.shadeObstructions).toEqual(apres.shadeObstructions)` (réouverture sans heure saisie, ombre tracée `shade-1` relue). N.B. le cas « sans date » ne le prouve pas : ses ombres `sh-1`/`sh-2` (mur, arbre) vont dans `shadeObstructionsNonLues`, jamais recalculées.
+  - C6 : `grep IMAGERY_SUN_DEFAULT|data-shade-season` dans `src` et `tests` : 0.
+- Mutants (EXÉCUTÉS, puis `git checkout`, `git status` propre) :
+  - `shadingUi.ts:959` `const capture = dateImageCapturee();` → `… ?? { date: '2025-03-21', source: 'x' };` — rouge sur « sans date de prise de vue… » (journey) et « R72 D1 … rien de tapé ».
+  - `shadingUi.ts:1085` `const elev = imagerySunElevation();` → `… ?? 45;` — rouge sur « « + Ajouter une zone » garde les ombres… ».
+  - `shadingUi.ts:1501` `obstructionHeightFromShadow(v.lengthM, soleil.elevationDeg)` → `obstructionHeightFromShadow(v.lengthM, 45)` — 162/162 VERTS : C2 non tenu au niveau de l'atelier.
+- Reste :
+  - TEXTE (C1) : l'atelier n'affiche jamais « Renseignez la date et l'heure solaire de prise de vue de l'image avant de mesurer une ombre. » : depuis la revue lot 22 R72 D1 (commit 4c856cb662, aucune décision au registre) il nomme UN champ à la fois. Phrase corrigée : « Then rien n'est créé et la barre d'état nomme le champ qui manque : « Renseignez la date de la photo (champ « Date de la photo ») avant de mesurer une ombre. », la source de la date, ou « Renseignez l'heure solaire de prise de vue de l'image (champ « Heure solaire de l'image ») avant de mesurer une ombre. » ».
+  - TEST À ÉCRIRE (C2) : module `apps/web/src/scripts/roofPro11/shadingUi.test.ts` (1 697 l.), à côté du bloc « Lot 22 — Effacer les ombres » (même montage `createShadingUi` + `rp9-status`). Entrée : `poserImageCapture({ date: '2025-03-21', source: 'page du fournisseur' })`, heure `10.5` saisie, `rp9-shade-add` cliqué, `ui.handleMapClick` sur un pied puis un bout à 10 m au nord. Attendu : `ctx.shadeObstructions[0].heightM` ≈ `obstructionHeightFromShadow(longueur, sunDirection(centroidLat, 80, 10.5).elevationDeg)` (1e-6) et le statut contient `declarationSoleilPriseDeVue(centroidLat, '2025-03-21', 10.5).ligne`. Mutant à voir rouge : `shadingUi.ts:1501` → élévation 45 fixe.
+
+### ACAL506 — TEXTE sur « aucune requête réseau » (+ TEST À ÉCRIRE)
+- Clauses : C1 `33.5731, -7.5898`, `33.5731 -7.5898`, liens `@…`, `q=…`, `ll=…` ⇒ UNE ligne « Coordonnées collées : 33.5731, -7.5898 » ; C2 aucune requête réseau ; C3 choisir la ligne (clic ou Entrée) centre la carte par `flyToCenter` à CE point, ordre latitude puis longitude ; C4 hors bornes ⇒ aucune ligne + « Latitude hors de -90 à 90 : vérifiez les coordonnées collées. » ; C5 un seul nombre ou du texte ⇒ géocodeur.
+- Code : `apps/web/src/scripts/roofPro11/coordonneesCollees.ts:20` (`lireCoordonneesCollees`) ; `apps/web/src/scripts/roofPro11/mapDraw.ts:1672-1684` (`proposerCoordonnees`), `:1692-1696` (appel dans `geocode`), `:1590` (`flyToCenter`), `:1612` (`selectSuggestion`).
+- Preuve : `apps/web/src/scripts/roofPro11/mapDraw.test.ts::ACAL506 — lecture des coordonnées collées` (4 cas purs, l.436-460 : couple, espace, 3 liens, hors bornes, adresse, un nombre ⇒ `null`) ; `mapDraw.test.ts::ACAL506 / ACAL507 — geocode … ::un couple collé ouvre UNE ligne…` — C1 l.566 `expect(lignes()).toEqual(['Coordonnées collées : 33.5731, -7.5898'])`, C2 (partiel) l.568 aucune URL `limit=5` ; `::hors bornes : aucune ligne…` — C4 l.659-661 (`lignes()` vide, `setStatus` avec la phrase, `fetch` jamais appelé). C5 : seulement la fonction pure (`toBeNull`).
+- Mutants (EXÉCUTÉS, puis `git checkout`) : `coordonneesCollees.ts:24` `Number(m[1])` → `Number(m[2])` : 6 rouges dont « un couple, avec virgule ou espace, est lu latitude puis longitude » et « un couple collé ouvre UNE ligne… ». `mapDraw.ts:1692` lecture neutralisée (`null`) : rouges « un couple collé ouvre UNE ligne… », « hors bornes… ». `mapDraw.ts:1673` `center: [c.longitude, c.latitude]` → `[c.latitude, c.longitude]` : 135/135 VERTS (mapDraw, userJourneyPro11, tunnelCarte).
+- Reste :
+  - TEST À ÉCRIRE (C3, cœur du « fini quand ») : aucun test ne choisit la ligne « Coordonnées collées » elle-même. Seule la 2e ligne (ACAL507) est cliquée. Ajouter dans `mapDraw.test.ts` (1 000 l. env., bloc « ACAL506 / ACAL507 — geocode ») : `fetch` qui rend un lieu pour tout, `await draw.geocode('33.5731, -7.5898')`, `mousedown` sur la ligne 0 ⇒ `flyTo` appelé une fois avec `center` = `[-7.5898, 33.5731]` ; même chose par Entrée (`keydown` ArrowDown puis Enter sur `#rp9-address`). Mutant à voir rouge : `mapDraw.ts:1673` centre inversé.
+  - TEXTE (C2) : depuis ACAL507 (texte de la tâche : « après ACAL507 le geste « coller des coordonnées » émet des requêtes réseau »), le collage lance deux géocodages inverses (`lieuDansLePays`). Phrase corrigée : « aucune recherche d'adresse n'est envoyée au géocodeur (seuls les deux géocodages inverses d'ACAL507 partent) ».
+
 ### ACAL508 — TEST NOMMÉ
 - Clauses : C1 fournisseur actif `mapbox` ⇒ ligne `rp9-image-source` sous la carte « Image : Mapbox Satellite (Maxar Vivid) — date et résolution non annoncées par le fournisseur » ; C2 avec `resolutionM` + `resolutionSource` ⇒ « résolution annoncée : 0,3 m par pixel (source : <URL>) » ; C3 `resolutionM` sans source refusée par le test du registre ; C4 aucune résolution estimée ; C5 chaque fournisseur du registre rend sa ligne (fini quand).
 - Code : apps/web/src/lib/roofConfig.ts:455-469 (`resolutionSourceRefus`, `imageryDisclosure`) ; apps/web/src/scripts/roofPro11/mapDraw.ts:505-518 (`ensureImageSourceNote`).
@@ -188,6 +232,16 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Autres trous (pour après la correction) : C6 « sous le champ » non asserté (le test lit `pousser`, pas `#rp9-site-erreur`) ; l'Annuler est rejoué à la main dans le test (`restaurerEnvZonesMesures` + `splice`), pas par `applyWorkshopSnapshot` ; le clic sur `#rp9-site-pivoter` (zones.ts:954-955) n'est pas joué ; C7 = écran.
 - Phrase corrigée proposée (TEXTE, D-ACAL-250) : « avec une pose faite à la main sur un pan (disposition personnalisée ou placement libre), le bouton refuse avec le motif d'ACAL514 sous le champ (`role="alert"`) et rien ne bouge ; une pose automatique ne bloque pas : le site pivote et la pose automatique est recalculée. »
 
+### ACAL533 — TEST À ÉCRIRE (+ ÉCRAN pour tailles et place)
+- Clauses : C1 30 obstacles listés, chaque ligne : type, L × l, hauteur ou « — », provenance en mots (« Relevé sur place », « Deviné », « Plan »), pan ; C2 deux listes « Type » et « Provenance » réduisent la liste ; C3 non mesurés d'abord ; C4 clic sur une ligne ⇒ `selectObstacle` (autre pan : pan activé d'abord) ; C5 aucune édition, aucun export ; C6 texte ≥ 12 px, lignes ≥ 44 px, étape Toit, expert ; C7 bloc absent tant qu'aucun obstacle.
+- Code : `apps/web/src/scripts/roofPro11/objetsSite.ts:43` (`lignesObjetsSite`), `:77` (`ouvrirObjet`), `:87` (`monterObjetsSite`, filtres l.130-136) ; montage `apps/web/src/scripts/roof-tool-pro11.ts:1415-1417`.
+- Preuve : `apps/web/src/scripts/roofPro11/obstaclesUi.test.ts::ACAL533 — lignesObjetsSite` — C1 (compte + pan) l.809-811 `toHaveLength(30)`, `pan === 'Zone 1'` ×15 ; C3 l.816-818 ; C2 (fonction pure seulement) l.822-823 ; C4 (autre pan) l.829-831 `toEqual(['pan:a2', 'obs:p3', 'obs:o4'])`. `obstaclesUi.test.ts::ACAL1409 — …poser un obstacle puis hydrater…` — C4 (clic réel sur un bouton du tableau) `expect(selectionnes).toEqual(['obs-2'])`, cotes et hauteur chiffrées `toContain('0,8 × 0,8 m · hauteur 1,2 m')`, C7 `hidden === true` au départ. `::ACAL1901 …` — C7 (masqué et vidé).
+- Mutants (EXÉCUTÉS, puis `git checkout`) : `objetsSite.ts:68` `return [...gardees.filter(nonMesure), …]` → `return gardees;` — rouge sur « les provenances non mesurées passent d'abord (pas un tri par id) ». Mutant groupé (3 lignes) `'—'` → `''`, `'Relevé sur place'` → `'Relevé'`, écouteur du filtre Type neutralisé : 107/107 VERTS (obstaclesUi.test, userJourneyPro11).
+- Reste :
+  - TEST À ÉCRIRE (C1 « — » et libellés de provenance ; C2 câblage des deux listes) : dans `obstaclesUi.test.ts` (913 l.), bloc ACAL533. Monter `<div id="rp9-env-panel"></div>`, `monterObjetsSite(ctx 30 obstacles)` ; attendu : une ligne sans `heightM` contient « hauteur — », une `RELEVE` contient « Relevé sur place », une `PLAN` « Plan » ; choisir `DEVINE` dans `#rp9-objets-prov` puis `change` (bubbles) ⇒ 6 boutons `[data-objet]` ; `climatiseur` dans `#rp9-objets-type` ⇒ 15 boutons. Mutants à voir rouges : `'—'` → `''` ; filtre Type neutralisé.
+  - ÉCRAN (C6) : atelier ERP, mode Expert, étape Toit, écran 1366 × 768 : poser 30 obstacles, ouvrir « Objets du site », mesurer à l'inspecteur la police des lignes (≥ 12 px) et la hauteur de chaque bouton de ligne (≥ 44 px ; seul le `summary` a `min-h-11`, les boutons `rp9-btn` ne sont pas vérifiés).
+  - C5 vu à la lecture (aucun champ ni export dans `monterObjetsSite`).
+
 ### ACAL546 — TEST À ÉCRIRE
 - Clauses : C1 bloc replié « Comparer les poses » monté en mode calepinage (fini quand) ; C2 `rp9-compare-wrap` porte `data-sans-montant="1"` ; C3 cinq colonnes, aucune MAD (garde de test, fini quand) ; C4 `matrix.ts` n'écrit pas la sixième cellule sous l'attribut, l'aperçu public garde six colonnes ; C5 toit en pente : les lignes de `paintPitchedComparison` dans le même bloc, sans montant non plus ; C6 ligne « ✓ Recommandé · <objectif> » en tête, puces d'objectif au-dessus ; C7 triable, filtrable, clic sur une ligne applique la pose.
 - Code : frontend/src/features/calepinage/atelier/TableauComparatif.jsx:6-43 (monté par InspecteurBuilder.jsx:107 `{estCalepinage && <TableauComparatif />}`) ; apps/web/src/scripts/roofPro11/dom.ts:22-23 (`celluleEconomies`) ; matrix.ts:237 ; optimizer.ts:1558 (`paintPitchedComparison`).
@@ -195,6 +249,15 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Mutants EXÉCUTÉS : dom.ts:23 `wrap?.dataset.sansMontant ? ''` → `false ? ''` ⇒ rouge sur « rp9-compare-wrap avec data-sans-montant : cinq cellules… » ; TableauComparatif.jsx:10 retirer `data-sans-montant="1"` ⇒ rouge sur « le bloc comparatif est monté… ». Restaurés.
 - Trou prouvé (C5) : optimizer.ts:1558 `celluleEconomies(wrap, …)` → `celluleEconomies(null, …)` (la pente écrit la colonne MAD même dans l'ERP) — EXÉCUTÉ sur `optimizer.test.ts` + `matrix.test.ts` : 153 passed, aucun rouge.
 - Reste (fiche auteur) : C5 dans `apps/web/src/scripts/roofPro11/matrix.test.ts` (321 l. ; il crée déjà `createOptimizer` ; `optimizer.test.ts` fait 2 401 l., ne pas le grossir) : DOM `<div id="rp9-compare-wrap" data-sans-montant="1"><table><tbody id="rp9-compare"></tbody></table></div>`, ctx toit en pente fermé, `optimizer.liveResolvePitched()` ⇒ chaque `#rp9-compare tr` a 5 `td` et aucun « MAD » ; mutant ci-dessus ⇒ rouge. C7 (tri `data-rp9-sort`, filtre `rp9-matrix-filter`, clic de ligne qui appelle `renderConfig`) : aucun test de comportement trouvé (les ids ne sont que posés dans le banc `tests/userJourneyPro11.test.ts` l.227-238) ; à ajouter dans le même module si l'orchestrateur garde ces gestes existants dans la clause.
+
+### ACAL547 — TEXTE (le reste porté par des tests nommés)
+- Clauses : C1 une ligne à ≥ 100 % ⇒ carte `couvre-besoin` EN PREMIER, « la ligne de `pctOfTarget` ≥ 100 au plus petit `placedCount` (à égalité, la plus grande `annualKwh`) », titre « Couvre le besoin », phrase « N panneaux suffisent (estimation : X % du besoin) à T°, <pose>. » ; C2 jamais doublée ; C3 aucune ligne à 100 % ⇒ pas de carte + « Aucune pose ne couvre le besoin (estimation) : le toit donne au plus X % (N panneaux). » ; C4 clic ⇒ `applyVariant` ; C5 toit plat ⇒ quatre cartes ; C6 aucun MAD.
+- Code : `apps/web/src/scripts/roofPro11/optimizer.ts:171` (`pickVariantCards`, candidat l.189-195, nombre l.220), `:1242` (`renderVariantCards`, phrase l.1272-1273), `:1283` (`applyVariant`, l.1292) ; `apps/web/src/scripts/roofPro11/cibleProduction.ts:74` (`panneauxQuiCouvrent`), `:85` (`phraseCouvertureMax`).
+- Preuve : `apps/web/tests/variantCardsPV64.test.ts::ACAL547 — la carte « Couvre le besoin »` — C1 l.132-135 (`premiere.id === 'couvre-besoin'`, `count === 18`, phrase exacte « 18 panneaux suffisent (estimation : 101 % du besoin) à 20°, portrait. ») ; égalité + C2 l.152-154 ; C3 l.159-160 (phrase exacte « … au plus 92 % (26 panneaux). ») ; `::PV64 … un toit TOURNÉ donne quatre cartes` C5 l.35-37 ; `::ACAL547 — cliquer « Couvre le besoin » pose SON nombre` C4 l.194-199 (clic DOM ⇒ `neededPanels = n`, scène à n) ; `src/scripts/roofPro11/optimizer.test.ts::R3-04 : une facture énorme…` C3 rendu dans le DOM (l.2160-2161). C6 vu à la lecture (`chiffresVariante.ts::texteChiffresVariante`, aucun MAD).
+- Mutant : `optimizer.ts:193` score `-(panneauxQuiCouvrent(r))` → `+(panneauxQuiCouvrent(r))` (prendre le plus grand nombre) — EXÉCUTÉ, rouge sur « elle est la première : le plus petit nombre… » et « à égalité de panneaux, la plus productive gagne… ».
+- Reste (TEXTE, deux écarts voulus, aucun n'est un défaut) :
+  1. Règle de choix : le code ne prend pas « le `placedCount` de la ligne » mais `panneauxQuiCouvrent` = ⌈placedCount × 100 ÷ pctOfTarget⌉, borné par ce qui tient (reprise lot 17 : les lignes sont plafonnées au besoin, 24 posés à 735 % ⇒ 4). Testé l.139-143. Aucune décision au registre. Phrase corrigée : « la carte porte le plus petit nombre N = ⌈placedCount × 100 ÷ pctOfTarget⌉ (au rendement de la ligne, N ≤ ce qui tient) sur toutes les lignes ; à N égal, le meilleur rendement par panneau ».
+  2. Phrase du maximum en atelier ERP : D-ACAL-97 (un seul moteur, valeurs servies) et la règle « un seul chiffre par valeur » (lot 14) ⇒ en ERP la phrase dit la couverture SERVIE sans « (estimation) », ou aucun pourcentage. Testé `variantCardsPV64.test.ts::lot 14 — en ERP…` l.179-184. Phrase corrigée : « … (estimation) … » sur le site public ; en atelier ERP « Aucune pose ne couvre le besoin : le toit donne au plus X % (N panneaux). » avec X la couverture servie de cette pose, sinon « Aucune pose ne couvre le besoin, même au maximum du toit (N panneaux). ».
 
 ### ACAL549 — TEST À ÉCRIRE
 - Clauses : C1 pan 3 × 1,5 m, retrait 0,80 m ⇒ la note de « Panneaux nécessaires » affiche « Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large » (fini quand) ; C2 ordre retrait_rive > obstacles > seuil_acces_solaire > module_trop_grand > inconnue (mutant de la tâche : inverser 1 et 2) ; C3 `inconnue` avec sa phrase, aucune cause inventée ; C4 besoin 0 n'est pas un pan vide ; Persistance : `motifsPansVides` écrite à la sérialisation pour chaque pan vide, retirée dès qu'un module est posé, relue à l'ouverture (fini quand).
@@ -205,6 +268,15 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Reste (fiche auteur) : nouveau fichier voisin `apps/web/src/scripts/roofPro11/motifPanVideEcran.test.ts` (optimizer.test.ts fait 2 401 l., motifPanVide.test.ts est dit gelé) avec `montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, 6)` de `montageOptimiseur.testutil.ts`, `setbacksOf` à 0,80 m partout, `liveResolveFlat()` ⇒ `#rp9-need-note` = « 6 nécessaires — 0 tiennent en plein sud — Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large. On pose 0. » ; puis `ecrireMotifsDansDocument({ zones: [{ id: 'z1', geometry: { count: 0 } }] })` ⇒ `motifsPansVides.z1` = `{ code: 'retrait_rive', mesures: { retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0, … } }`. Mutant : optimizer.ts:625 `→ null` ⇒ rouge.
 - À arbitrer (pas de décision trouvée dans docs/audits/decisions.yml) : C4 « besoin 0 : ses phrases existantes restent » est changé par ACAL1504 (tâche postérieure) : sans besoin, la note dit aussi la cause dès que 0 module tient ; côté document la clause tient (rien n'est noté à besoin 0, optimizer.ts:625).
 
+### ACAL551 — TEST À ÉCRIRE (+ ÉCRAN pour le rendu)
+- Clauses : C1 position refusée ⇒ silhouette de chaque membre à la position visée ; C2 rouge #ff6b6b si `FreeCheck.hard`, ambre si seuls `setback`/`gap` ; C3 la note garde la cause en toutes lettres ; C4 position valide ⇒ aucune silhouette ; C5 relâchement ou annulation ⇒ silhouette effacée, rien d'autre ne bouge (refus « rien n'a bougé » gardé).
+- Code : `apps/web/src/scripts/roofPro11/silhouetteGlisse.ts` (`natureSilhouette`, `silhouetteGeoJSON`, `silhouetteDuLot`, `peindreSilhouette` ; couleurs `OBSTACLE_RED` = '#ff6b6b', `GOLD`, `constants.ts:5-6`) ; `apps/web/src/scripts/roofPro11/layoutEditor.ts:2395` (peinture dans `previewFreeDrag`), `:2405` (effacement si valide), `:2617` (effacement dans `endLayoutDrag`).
+- Preuve : `apps/web/src/scripts/roofPro11/layoutEditor.test.ts::ACAL551 — silhouette du glissé` — C2 (nature) l.766-771 (`obstacle` ⇒ 'dur', `setback` ⇒ 'relachable', valide ⇒ null) ; C1 l.793-799 (`silhouetteDuLot` : une silhouette par membre, à la position visée, `null` si valide) ; C3 l.823 (`texteDeMesure` nomme l'obstacle). `layoutEditor.test.ts::ACAL1529 — …::marge réglable seule franchie : silhouette ambre…` (vrai geste souris sur `createLayoutEditor`) — C1/C2 ambre l.1044 `peint.some(… nature === 'relachable')`, C3 l.1043, C5 « rien n'a bougé » l.1045-1048.
+- Mutants (EXÉCUTÉS, puis `git checkout` ; tests `layoutEditor.test.ts`, `freeDragSelectPV31`, `layoutSelectionGesturesPV34`) : `layoutEditor.ts:2395` peinture neutralisée (`void (silhouetteDuLot(…))`) — rouge sur « marge réglable seule franchie… ». `layoutEditor.ts:2617` `peindreSilhouette(map, null);` → `void 0;` (plus d'effacement au relâchement) — 111/111 VERTS. `silhouetteGlisse.ts` `'dur', ROUGE, AMBRE` → `'dur', AMBRE, ROUGE` (couleurs inversées) — 111/111 VERTS.
+- Reste :
+  - TEST À ÉCRIRE (C5 effacement, cœur du « fini quand » ; C4 ; C2 couleur) : dans `layoutEditor.test.ts` (1 294 l.), bloc ACAL1529, réutiliser `glisser`. (a) Après `mouseup`, `r.peint.at(-1)` vaut `[]` (silhouette effacée) — mutant `:2617` rouge attendu. (b) Glissé qui finit valide (`[[-3,0],[-4,0]]`) : aucune entrée `peint` non vide. (c) Couleur : faire capturer `addLayer` (au lieu de `getSource` qui rend déjà la source) et attendre `paint['fill-color']` = `['match', ['get','nature'], 'dur', '#ff6b6b', '#f3cc66']` ; mutant couleurs inversées rouge attendu. (d) Un glissé sur un obstacle (ctx avec obstacle) ⇒ `nature === 'dur'`.
+  - ÉCRAN : atelier ERP, mode Expert, Panneaux > Personnaliser la disposition, placement libre, 1440 × 900 : glisser un panneau sur la cheminée (rouge translucide + cause dans la bulle), près de la rive (ambre), relâcher (plus rien, panneau revenu).
+
 ### ACAL578 — TEST NOMMÉ (mutants raisonnés : Django absent)
 - Clauses : C1 champ au sol de 12 tables, règle « 4 pieux par table » ⇒ 48 (fini quand) ; C2 entraxe ou section d'ombrière non saisi ⇒ `quantite: None`, motif qui NOMME le champ ; C3 portée non saisie ⇒ `None` nommé (fini quand) ; C4 12 modules, pas 1,15 m, portée 2,4 m ⇒ 7 pieds (fini quand ; mutant de la tâche : sans le + 1) ; C5 contour 10 × 6 m, entraxe 2,5 m ⇒ 13 poteaux ; C6 sans surface ni portée : les six bases d'avant inchangées ; C7 aucune constante hors 0/1/2 dans fixation.py ; Persistance : n/a.
 - Code : backend/django_core/apps/calepinage/services/catalogue_fixation.py:43-46 (`BASES` + `tables`, `poteaux`, `pieds`, admis par `erreur_de_regle` l.107) ; services/fixation.py:189-192 (`_grandeur_tables`), :195-227 (`_positions_appuis`), :230-254 (`_grandeur_poteaux`), :266-292 (`_grandeur_pieds`), :338-346 (`_grandeurs_ajoutees`), :355-425 (`_grandeurs_du_document`), :729-733 (`bom_de_fixation` lit la même fonction).
@@ -212,6 +284,56 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Mutants RAISONNÉS (le module de test importe `apps.calepinage.models`, et fixation.py importe `rest_framework` : rien ne s'importe ici) : fixation.py:287 `math.ceil(len(segment) / k) + 1` → sans `+ 1` ⇒ 6 au lieu de 7, rouge sur `test_douze_modules…sept_pieds` (j'ai rejoué la formule : `ceil(12 / max(1, floor(2.4 / 1.15))) + 1` = 7) ; fixation.py:191 `len(surface['tables'])` → `+ 1` ⇒ 13 × 4 = 52, rouge sur `test_douze_tables…`. Surface C7 rejouée en Python pur (même parcours `ast` que le test) : aucune constante hors 0/1/2.
 - Reste : rien pour les clauses. La porte HTTP `GET bom-fixation/` n'est pas jouée avec des tables (le test passe par `_grandeurs_du_document` + `_lignes_de_fixation`, les deux appels de `bom_de_fixation` l.729-733). Ces tests tournent en CI (`manage.py test`, ci.yml l.1379).
 - OPTIONNEL : le jumeau TS `poseSurfaces.ts::positionsAppuis` n'est pas testé sur le cas commun 10 × 6 m / 2,5 m ⇒ 13 (poseSurfaces.test.ts l.267-298 teste d'autres cas).
+
+### ACAL579 — TEXTE + TEST À ÉCRIRE + ÉCRAN
+- Clauses :
+  - C1 règle k = max(1, ⌊portée ÷ pas⌋), pieds = ⌈m ÷ k⌉ + 1 par tronçon (12 × 1,15 m, 2,4 m ⇒ 7) : TEST NOMMÉ.
+  - C2 sans portée ⇒ 13, mêmes abscisses ; portée < pas ⇒ 13 : TEST NOMMÉ.
+  - C3 visionneur client (`readOnly`) ⇒ 13 : TEST NOMMÉ pour la fonction pure `porteeAppliquee` ; le BRANCHEMENT dans `createScene3d` n'a qu'un test par motif de source : TEST À ÉCRIRE.
+  - C4 la scène de l'atelier pose 7 triangles quand la portée est saisie : TEST À ÉCRIRE (aucun test ne construit la scène et ne compte les triangles).
+  - C5 saisie : valeur ≤ 0 ou source vide refusée en nommant le champ : TEST NOMMÉ pour `validerPortee` ; l'écouteur `change` du champ (écrit le pan, montre le motif, appelle `recalc`) n'a aucun test : TEST À ÉCRIRE.
+  - C6 persistance (émission, relecture, `CLES_PAN_ATELIER`, aucune clé quand vide) : TEST NOMMÉ.
+  - C7 jumeau nomenclature ACAL578 « 12 × 1,15 m, 2,4 m ⇒ 7 » : test présent côté Python, NON EXÉCUTÉ ici (Django absent).
+  - C8 « Preuve en direct » à 2,4 m : TEXTE (D-ACAL-253).
+  - C9 triangles visibles en 3D : ÉCRAN.
+- Code : `apps/web/src/scripts/roofPro11/piedsChassis.ts::jointuresPortantes`, `::poserTrianglesDeRangee`, `::porteeAppliquee`, `::validerPortee`, `::monterChampPortee` (écouteur `change`) ; `scene3d.ts:2200-2201` (`const portee = isOtherZone ? null : porteeAppliquee(readOnly, ctx.activeArea?.()?.porteeEntrePieds)`) ; `prefill.ts:968` (émission), `:1479` (relecture), `:1275` (`CLES_PAN_ATELIER`) ; `roof-tool-pro11.ts:1384` (montage).
+- Preuve : `npx vitest run -c vitest.verif.config.ts piedsChassis.test.ts scene3d.test.ts prefill.roundtrip.test.ts coupuresPavage.test.ts` ⇒ 168/168 verts. Tests : `piedsChassis.test.ts` (4 cas), `scene3d.test.ts` « ACAL579 — readOnly ⇒ 13 triangles malgré la portée » (l.1356), `prefill.roundtrip.test.ts` « saisir, enregistrer, rouvrir ⇒ valeur relue ; vider le champ ⇒ plus aucune clé » (l.515), `coupuresPavage.test.ts` (remplissage l.140-161). Python : `test_calx359_bom_fixation.py::test_douze_modules_pas_1_15_portee_2_4_sept_pieds` (l.418), lu, non lancé.
+- Mutants (EXÉCUTÉS, puis `git checkout`) :
+  - M1 `piedsChassis.ts` `Math.floor(porteeM / pasM + 1e-9)` → `Math.ceil(porteeM / pasM - 1e-9)` : 3 ROUGES (piedsChassis ×2, scene3d readOnly).
+  - M3 `prefill.ts:1275` clé `'porteeEntrePieds'` retirée de `CLES_PAN_ATELIER` : 1 ROUGE (roundtrip « vider le champ »).
+  - M4 `piedsChassis.ts::monterChampPortee` `if (r.portee) pan.porteeEntrePieds = r.portee; else delete …` → `void 0;` : 168/168 VERTS.
+  - M2 `scene3d.ts:2200` `… porteeAppliquee(readOnly, ctx.activeArea?.()?.porteeEntrePieds) && null` (la scène ignore toute portée) : 168/168 VERTS. Le test par motif (`toMatch(/porteeAppliquee\(readOnly, …\)/)`) passe encore : il ne prouve pas le branchement.
+- TEXTE : D-ACAL-253 (2026-12-15, réponse `garder_2_7_corriger_texte`) : « La valeur 2,7 m est gardée ; le texte de la tâche est corrigé ». Le commit 3813f16f51 n'a ajouté que l'en-tête : le corps dit toujours « 2,4 m » dans le « fini quand » et dans la « Preuve en direct ». Le 2,7 m est celui de la preuve jouée en R69 (pas de la pile 1,323 m ; `docs/audits/l5-calepinage/lot22/verdicts-R84.md:18`). Phrase proposée pour la preuve : « Preuve en direct : PA2.5 — vue 3D d'un toit plat de 12 modules contigus : 13 triangles ; saisir 2,7 m et une source : 7 (k = ⌊2,7 ÷ pas⌋ = 2 au pas de 1,15 m comme au pas de 1,323 m de la pile) ; rouvrir le dossier : 7 ; vider le champ : 13 ; la visionneuse client montre toujours 13. » Les tests à 2,4 m restent valides (même k = 2).
+  - Texte aussi dépassé, sans décision : « sous « Personnaliser la disposition » » ; ACAL1522 (cochée) a sorti le champ du `#rp9-layout-panel` caché, dans le groupe « Structure et pose » (`coupuresPavage.test.ts` l.89-103). Phrase proposée : « le champ « Portée entre pieds (m) » et sa source se saisissent dans le groupe « Structure et pose » de l'étape Panneaux (niveau expert, ACAL1522) ».
+- Reste (notes pour l'auteur) :
+  - Scène : dans `scene3d.test.ts` (1 612 l.), près du bloc « ACAL579 — readOnly » (l.1356). Construire une vraie scène avec `createScene3d` comme le harnais `monter` du bloc T4-X7-015 (l.1404). Il faut un pan PLAT non affleurant de 12 modules contigus au pas de 1,15 m et `areas[0].porteeEntrePieds = { valeurM: 2.4, source: 'notice' }`. Compter les instances d'une pièce par triangle (par exemple les socles, 2 par triangle). Attendu : 14 socles (7 triangles). Avec `{ readOnly: true }` : 26 (13). Le mutant M2 doit devenir rouge. Retirer ensuite le `toMatch` sur la source.
+  - Champ : dans `coupuresPavage.test.ts` (173 l.). Appeler `monterChampPortee({ activeArea: () => pan }, { recalc })` avec `pan = {}`. Taper « 2,4 » et « notice », puis envoyer `change` sur `#rp9-portee`. Attendu : `pan.porteeEntrePieds` vaut `{ valeurM: 2.4, source: 'notice' }` et `recalc` est appelé une fois. Puis « 0 » : `#rp9-portee-erreur` est visible et contient « Portée entre pieds (m) », et le pan ne change pas. Puis les deux champs vides : la clé disparaît. Le mutant M4 doit devenir rouge.
+  - ÉCRAN : les 7 triangles dans la vue 3D de l'atelier et les 13 dans la visionneuse client (PA2.5, encore due à ACAL1031).
+
+### ACAL584 — TEST À ÉCRIRE + ÉCRAN
+- Clauses :
+  - C1 « Centre » : 9 × 1,13 m dans 10,30 m ⇒ 0,065 m de chaque côté à 1 cm : TEST NOMMÉ.
+  - C2 « Droite » colle au bout : TEST NOMMÉ.
+  - C3 « Justifié » jeux égaux : TEST NOMMÉ.
+  - C4 « Gauche » est le pavage d'aujourd'hui (défaut) : TEST NOMMÉ (pur l.41 ; liste neuve à « gauche » l.113 ; retour au pavage d'origine D7 l.122).
+  - C5 le compte ne change jamais : TEST NOMMÉ (longueur 9 ; notes « compte inchangé »).
+  - C6 chaque position CIBLE revalidée par le contrôle dur ; violation ⇒ rangée en place et note « rangée n : ne peut pas bouger — obstacle » : TEST À ÉCRIRE. Le test l.45 ne passe que par la branche « déjà en violation » (`pose(0)`) et ne vérifie que le début du motif, pas « obstacle ».
+  - C7 Ctrl+Z restaure : TEST NOMMÉ (ACAL1521 l.92, D7 l.122).
+  - C8 choix non enregistré, positions posées en placement libre : `poser` = `hydrateLayout(p, undefined, 'free')` (`roof-tool-pro11.ts:3473-3476`). L'aller-retour des positions alignées n'a pas été vérifié ici (NON COUVERT).
+  - C9 sélecteur au niveau expert, sous la priorité de pose : TEST NOMMÉ pour le masquage hors Expert (l.237). La place à l'écran est ÉCRAN.
+- Code : `apps/web/src/scripts/roofPro11/alignementRangees.ts::alignerRangees` (l.69-147 ; cible l.117-121 ; revalidation de la cible l.127-139), `::monterAlignementRangees` (l.216) ; montage `roof-tool-pro11.ts:3473`. La revalidation passe par `freeLayout.ts::hardViolationsFor` (le noyau dur), pas par `checkPanelAt` nommé dans le texte : même contrainte, écart de nom sans effet.
+- Preuve : `npx vitest run -c vitest.verif.config.ts src/scripts/roofPro11/alignementRangees.test.ts` ⇒ 16/16 verts.
+- Mutants (EXÉCUTÉS, puis `git checkout`) :
+  - Mc l.117 décalage « Centre » arrondi au module (`Math.round(…/g.widthM)*g.widthM`) : 3 ROUGES (dont « Centre : … 0,065 m » et « pas arrondi au module »).
+  - Ma l.38 `obstacle: 'obstacle'` → `obstacle: 'contour'` : 16/16 VERTS (le mot « obstacle » de la note n'est pas vérifié).
+  - Mb l.136 `if (motif) {` → `if (false && motif) {` (la cible n'est plus revalidée : des modules peuvent être posés sur l'obstacle) : 16/16 VERTS.
+- Reste (note pour l'auteur) : dans `alignementRangees.test.ts` (254 l.), bloc « ACAL584 — alignerRangees ». Appeler `alignerRangees(geom(obs), p, 'justifie')`.
+  - `p` = `[{cx:0.565,cy:0},{cx:1.695,cy:0},{cx:3.945,cy:0}]` : un seul tronçon, avec un vide d'environ 1,12 m entre le 2ᵉ et le 3ᵉ module.
+  - `obs` = `[{ ring: [[2.4,-0.5],[3.2,-0.5],[3.2,0.5],[2.4,0.5]], clearanceM: 0 }]` : l'obstacle est dans ce vide, donc `pose(0)` passe.
+  - Avec « Justifié », la cible du 2ᵉ module tombe sur l'obstacle.
+  - Attendu : `immobiles` vaut `[{ rangee: 1, motif: 'rangée 1 : ne peut pas bouger — obstacle' }]` et `panels` est égal à `p`.
+  - Les mutants Mb et Ma doivent devenir rouges. Valeurs calculées à la main : l'auteur doit confirmer que la cible du 2ᵉ module chevauche bien [2,4 ; 3,2].
+  - ÉCRAN : PA2.5 (« Centre » sur un vrai pan, jeu égal aux deux bouts, Ctrl+Z).
 
 ### ACAL678 — TEST À ÉCRIRE
 - Clauses : C1 limite 3 m² avec source, chaîne de 4,5 m² ⇒ `limite_m2: 3`, `limite_source: « societe »`, `depasse: true` et l'alerte au texte exact (fini quand) ; C2 `verdict` « alerte », jamais « bloquant », `publiable` inchangé ; C3 limite vide ou sans source ⇒ `limite_m2: null`, `depasse: null`, aucune alerte, `indetermine` nomme « limite non saisie : réglage `boucle_dc_max_m2` » (fini quand) ; C4 `surface_m2: null` ⇒ `depasse: null` ; C5 libellé « Surface maximale d'une boucle de chaîne », unité m² ; Persistance : clé `boucle_dc_max_m2` de la section `electrique_societe`, vide par défaut.
@@ -277,6 +399,27 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Preuve : `shadingUi.test.ts::ACAL726 — executerAvecCarte` — C1 (fonction pure) l.758-764 et « restaurée aussi quand `fn` échoue » ; C3 « déjà allumée » ; C4 « sans source d'ombrage » ; teinte posée pendant la capture via `createShadingUi` : « source saisie mais aucun module posé… » (`typeof teintes[0] === 'function'`). `frontend/.../PanneauDocuments.test.jsx::clic → renderCarteAccesHd(2) puis dépôt genre « ombrage »` (C5) ; `::ACAL726 — sans ombre saisie…` (C4 front ; la phrase a été réécrite depuis par R52/ACAL1621, le test suit la phrase actuelle).
 - Mutant : (a) celui de la tâche, `shadingUi.ts:605` `appliquer(false, etat.mois);` → commenté — EXÉCUTÉ, rouge sur « éteinte : allumée… » et « restaurée aussi quand `fn` échoue ». (b) colle `shadingUi.ts:1370` `setHeatmap(on)` → `setHeatmap(true)` (la vraie carte reste allumée après la capture) — EXÉCUTÉ sur TOUT `apps/web/src` : `73 files, 2054 passed` (SURVIT).
 - Reste : C1 sur la vraie interface (« la carte reste éteinte après ») non prouvé. Fiche auteur : dans `shadingUi.test.ts` (1 697 l.), cas « source saisie mais aucun module posé… » : après la capture réussie, affirmer `teintes.at(-1)` vaut `null` (carte remise éteinte : `applyHeatmap(null)`) et qu'un second `avecCarteDAcces` repasse par `allumée`. Mutant rouge attendu : (b). C2 (couleurs DANS l'image, rendu WebGL hors écran) : ÉCRAN — atelier ERP, pan avec modules et un obstacle de 2 m, carte éteinte, onglet Documents, « Joindre la carte de chaleur », ouvrir le rapport d'ombrage (1 440 × 900) : l'image est teintée ; revenir à l'étape Toit : la carte est éteinte.
+
+### ACAL729 — TEST À ÉCRIRE + ÉCRAN
+- Clauses :
+  - C1 table servie et source d'ombrage ⇒ « Accès solaire 82 % (année entière) · chaîne 2 · ombrage : … » : TEST NOMMÉ pour la tête (`teteInfoBulleModule`, égalité stricte) et pour la présence dans l'info-bulle réelle (« Accès solaire » l.1241, « chaîne n » ACAL1947/ACAL1641). Que le pourcentage soit celui DU module survolé : TEST À ÉCRIRE (mutant Mb).
+  - C2 sans table servie ⇒ pas de chaîne : TEST NOMMÉ (`cablageHooks2.test.ts` « aucune affectation servie … rien d'inventé »).
+  - C3 sans source d'ombrage ⇒ aucun chiffre d'accès : le code est juste (`shadingUi.ts:1323` `teteInfoBulleModule(null, chaine)`), mais le mutant que la tâche nomme elle-même (« accès par défaut de 100 % sans source ») reste VERT : TEST À ÉCRIRE.
+  - C4 un module hors plan ne dit rien (`return null`) : TEST À ÉCRIRE (mutant Mc vert).
+  - C5 `labelByModule` rempli par `libellesAffectation.ts` : TEST NOMMÉ (« buildAffectationColoring le garde »).
+  - C6 lisibilité de la bulle au survol réel : ÉCRAN (PA2.3).
+- Code : `apps/web/src/scripts/roofPro11/shadingUi.ts::teteInfoBulleModule` (l.628), `createShadingUi…moduleShadeTooltip` (l.1314-1334), `accesAnnuelDuModule` (l.1338-1346) ; `libellesAffectation.ts::libelleModuleAffecte` ; `scene3d.ts::buildAffectationColoring` (`labelByModule` l.1144-1168) ; survol `roof-tool-pro11.ts:1637-1652`.
+- Preuve : `npx vitest run -c vitest.verif.config.ts shadingUi.test.ts cablageHooks2.test.ts scene3d.test.ts` ⇒ 259/259 verts.
+- Mutants (EXÉCUTÉS, puis `git checkout`) :
+  - Md l.1333 `teteInfoBulleModule(accesAnnuelDuModule(cellIndex), chaine)` → `teteInfoBulleModule(null, chaine)` : 2 ROUGES.
+  - Ma l.1323 `teteInfoBulleModule(null, chaine)` → `teteInfoBulleModule(1, chaine)` (« Accès solaire 100 % » inventé sans source) : 259/259 VERTS.
+  - Mb l.1345 `perModule[cellIndex]` → `perModule[0]` (chaque module montre l'accès du premier) : 259/259 VERTS.
+  - Mc l.1328 `if (!r) return null;` → `if (!r) return 'x';` : 259/259 VERTS.
+- Texte dépassé (sans décision ; `grep ACAL1641 decisions.yml` : rien) : « sans source d'ombrage la phrase d'aujourd'hui … reste seule ». ACAL1641 fait dire aussi la chaîne sans source (test l.877). Phrase proposée : « sans source d'ombrage, la phrase d'aujourd'hui reste, précédée de la chaîne si la table est servie, sans chiffre d'accès ».
+- Reste (notes pour l'auteur) :
+  - Ma : dans `shadingUi.test.ts` (1 697 l.), au cas existant « aucune obstruction saisie, module z1#1 en chaîne 2 » (l.877), ajouter `expect(t).not.toContain('Accès solaire')`. Ma doit devenir rouge.
+  - Mc : dans le même bloc ACAL1947 (cas l.860, avec obstacle), ajouter `expect(ui.moduleShadeTooltip(99)).toBeNull()`. Mc doit devenir rouge.
+  - Mb : dans `cablageHooks2.test.ts`, bloc ACAL1641 (`atelier(...)`, obstacle 3×3×8 m, modules à cx 0 et 2), calculer `solarAccessAnnuel([{x:0,y:0},{x:2,y:0}]).perModule` (deux valeurs différentes, à confirmer). Vérifier que `moduleShadeTooltip(1)` contient « Accès solaire <arrondi de perModule[1]×100> % ». Mb doit devenir rouge.
 
 ### ACAL731 — TEST NOMMÉ (mutant raisonné : Django absent)
 - Clauses : C1 `modules-disponibles` publie `modules[].module.sousChaines` = 3 pour une fiche à 3, `null` sans le champ, jamais 1 ; C2 `acces_par_bande(layout)` rend `{repère du pan: [[1,0 ; 1,0 ; 0,75], [1,0 ; 1,0 ; 1,0]]}` ; C3 longueur ≠ `values` ou valeur hors [0 ; 1] ⇒ le pan vaut `None`, refus en bloc ; C4 module sans bandes ⇒ `null` ; C5 schéma : `$defs/solarAccess.bandes` et `$defs/moduleDocument.sousChaines` optionnels ; C6 `CHAMPS_REQUIS` inchangée.
@@ -529,6 +672,55 @@ Note apps/web : les tests qui chargent `roof-tool-pro11.ts` échouent ici avec l
 | ACAL865 | TEXTE + ÉCRAN | Un seul compte et « Régler » prouvés. Réussis dépliés, compte par étape : maquette v2 (D-ACAL-233). 44 px à l'écran. |
 | ACAL866 | TEXTE + TEST À ÉCRIRE | Carte, référence, pas de navigation, détails repliés prouvés. Lien /ventes/devis/<id> (D-ACAL-247/249). « Revenir » non testé. |
 | ACAL869 | TEST À ÉCRIRE | 5 boutons, volet replié, expert ouvert, Lasso prouvés. Place des chiffres et du plan non affirmée (mineur). |
+
+### ACAL891 — DÉFAUT (import) + ÉCRAN
+- Clauses :
+  - C1 limite lue du JSON mesuré (ACAL890), jamais tapée à la main : le code lit `import.meta.glob('/e2e/calepinage-perf.limite.json')`. Dans le build ERP (racine Vite `frontend/`, `frontend/vite.config.js` l.10-15 : le builder est importé par alias), ce chemin désigne `frontend/e2e/calepinage-perf.limite.json`, le fichier qu'écrit `frontend/e2e/calepinage-perf.spec.js:18`. Mais ce fichier n'est PAS commité (`git ls-files | grep limite.json` : rien). Aujourd'hui la limite vaut donc `null` partout et aucun refus n'a lieu. C'est conforme à la clause « limite absente ⇒ aucun refus ». La lecture réelle ne se prouve qu'une fois la mesure commitée : ÉCRAN (PA2.5 avec une limite basse injectée).
+  - C2 total visé = posés + emplacements libres, comparé AVANT `fillAll` : TEST NOMMÉ.
+  - C3 message exact et zéro pose : TEST NOMMÉ (`toBe(...)`, `posés` = 1).
+  - C4 sous la limite ⇒ inchangé ; limite absente ⇒ aucun refus : TEST NOMMÉ.
+  - C5 « When un remplissage OU UN IMPORT dépasserait N modules … rien n'est posé » : NON FAIT. `refusLimiteModules` n'a qu'un appelant, l'écouteur « Remplir » (`layoutEditor.ts:1913`). Aucune garde sur la relecture d'un dossier ni sur un autre import : DÉFAUT.
+- Code : `apps/web/src/scripts/roofPro11/limiteModules.ts::limiteModules`, `::refusLimiteModules`, `::afficherRefusRemplir` ; `layoutEditor.ts:1911-1921` (écouteur de `#rp9-layout-fill`).
+- Preuve : `npx vitest run -c vitest.verif.config.ts src/scripts/roofPro11/layoutEditor.test.ts` ⇒ 72/72 verts. Bloc « ACAL891 — Remplir et la limite de modules » l.1084-1112 (vrai clic sur `#rp9-layout-fill`, limite injectée par `vi.mock`). `grep -rn "refusLimiteModules\|limiteModules()" src` hors tests : un seul appel, l.1913.
+- Mutants (EXÉCUTÉS, puis `git checkout`) :
+  - M1 l.1913 `limiteModules()` → `null` : 1 ROUGE.
+  - M2 l.1913 total sans `emptyIndices(...)` : 1 ROUGE.
+- Reste :
+  - C5 : soit une garde sur l'import, soit retirer « ou un import » du texte. La tâche se contredit elle-même : le « fini quand », l'« Emplacement » et le test ne parlent que du remplissage. Refuser de reposer un dossier enregistré cacherait des modules déjà vendus. À trancher par une décision avant de coder. Si c'est le texte qui change, phrase proposée : « When un remplissage dépasserait N modules (total visé = …) ».
+  - Mesure ACAL890 à commiter : sans elle, la fonction ne refuse jamais rien en production.
+
+### ACAL981 — TEST NOMMÉ
+- Clauses :
+  - C1 un groupe sans identifiant se nomme « Bâtiment 1 », jamais « Bâtiment sans id », total compris : TEST NOMMÉ.
+  - C2 par rang « Bâtiment 2… » ; un identifiant saisi reste tel quel (tableau Site et `buildingLabel` multi-bâtiments) : TEST NOMMÉ.
+  - C3 « contour du pan non tracé » seulement pour un contour de moins de 3 sommets ; un pan fermé d'aire positive ne le porte pas : TEST NOMMÉ, unitaire et rendu réel du panneau (ACAL1420, toit tout juste fermé, sommets vivants).
+  - C4 pan fermé d'aire nulle ⇒ « aire nulle : vérifiez le contour » : TEST NOMMÉ.
+  - La preuve en direct PA2.5 n'est pas une clause testable : elle reste due à ACAL1031.
+- Code : `apps/web/src/scripts/roofPro11/panStats.ts::libelleBatiment` (l.279), `::computeSiteStats` (motif l.317, `sommets` l.118), `::htmlTableSite` (`rangDe` l.387, ligne l.395, total l.398) ; `zones.ts::buildingLabel` (l.484, exportée ; appels l.684 et l.717).
+- Preuve : `npx vitest run -c vitest.verif.config.ts panStats.test.ts zones.test.ts poseSurfaces.test.ts` ⇒ 222/222 verts. Tests : `panStats.test.ts` bloc « ACAL981 — libellé du bâtiment et motif du contour » (l.74-144, dont « deux groupes dont un sans identifiant » l.140 et le rendu `createZones` ACAL1420 l.89) ; `zones.test.ts` l.1809.
+- Mutants (EXÉCUTÉS, puis `git checkout`) :
+  - M1 `panStats.ts:280` → `'Bâtiment sans id'` (le mutant de la tâche) : 3 ROUGES.
+  - M2 l.317 `(p.sommets ?? 0) < 3 ?` → `true ?` : 1 ROUGE (« aire nulle »).
+  - M4 l.387 `rangDe` → toujours 1 : 1 ROUGE (« deux groupes … rang par ordre »).
+- Reste : la preuve en direct PA2.5 seulement.
+
+
+## Récapitulatif (verdict principal = le moins favorable)
+
+| Tâche | Verdict | Résumé |
+|---|---|---|
+| ACAL496 | TEXTE | Le message de la clause est remplacé par des messages par champ (revue R72 D1, SANS décision au registre). La hauteur et la ligne « soleil à X° » ne sont testées qu'en fonction pure : test à écrire. |
+| ACAL506 | TEXTE | « Aucune requête réseau » est contredit par ACAL507 (une tâche, SANS décision au registre). Le choix de la ligne « Coordonnées collées » n'est pas testé : test à écrire. |
+| ACAL533 | TEST À ÉCRIRE | Le « — », les libellés de provenance et le câblage des filtres restent verts sous mutant. Tailles 12 et 44 px à l'écran. |
+| ACAL547 | TEXTE | Tout est testé. Le texte de N et de la phrase du maximum est à réaligner (lot 17, D-ACAL-97). |
+| ACAL551 | TEST À ÉCRIRE | L'effacement au relâchement et les couleurs rouge/ambre restent verts sous mutant. |
+| ACAL579 | TEXTE | D-ACAL-253 (2,7 m) n'est pas porté dans le corps de la tâche. Le branchement dans la scène et l'écouteur du champ restent verts sous mutant. |
+| ACAL584 | TEST À ÉCRIRE | La revalidation de la position cible et le mot « obstacle » de la note restent verts sous mutant. |
+| ACAL729 | TEST À ÉCRIRE | Restent verts : le 100 % inventé sans source (le mutant que nomme la tâche), l'accès du mauvais module et le module hors plan. |
+| ACAL891 | DÉFAUT | La clause « ou un import » n'est pas faite. Le refus de « Remplir » est testé. La mesure ACAL890 n'est pas commitée. |
+| ACAL981 | TEST NOMMÉ | Libellés « Bâtiment n », motifs « non tracé » et « aire nulle » : testés, mutants rouges. |
+
+Note : pour ACAL496 et ACAL506, le TEXTE repose sur une revue ou une tâche postérieure, PAS sur une décision du registre. Sans décision, la clause n'est pas tenue : il faut la faire trancher, sinon la lire comme DÉFAUT.
 
 ### ACAL1405 — TEST À ÉCRIRE
 - Clauses : C1 champs « Date de la photo » et « Source » relus à la réouverture ; C2 champ hauteur + « Provenance » relus ; C3 note « Hauteur saisie : 6,0 m (mesurée au télémètre) » ; C4 la mesure d'ombre n'exige plus de retaper la date (mémoire `dateImageCapturee` gardée) ; C5 aucune écriture au chargement ; C6 (When « on le rouvre ») le chemin de réouverture `appliquerHydratation` appelle la relecture.
