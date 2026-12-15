@@ -375,32 +375,33 @@ function TableauMensuelComplet({ mensuel, production }) {
   const motifOmission = production?.gain_inclinaison?.motif_omission
   return (
     <>
+      <div className="min-w-0 overflow-x-auto">
       <table className="w-full text-sm" data-testid="acal707-mensuel">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-normal">Mois</th>
+            <th className="px-3 py-1 font-normal">Mois</th>
             {colonnes.map(([cle, titre]) => (
-              <th key={cle} className="py-1 text-right font-normal">{titre}</th>
+              <th key={cle} className="whitespace-nowrap px-3 py-1 text-right font-normal">{titre}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {mensuel.map((point) => (
             <tr key={point.mois} className="border-t border-border/60">
-              <td className="py-1">{MOIS[(point.mois || 1) - 1] || point.mois}
+              <td className="px-3 py-1">{MOIS[(point.mois || 1) - 1] || point.mois}
                 <Pourquoi cle="production.mensuel" valeurs={{ production }} /></td>
               {colonnes.map(([cle, , valeurs, rendu]) => {
                 if (valeurs === null) {
                   if (point !== mensuel[0]) return null
                   return (
                     <td key={cle} rowSpan={mensuel.length} data-testid={`acal1633-absent-${cle}`}
-                      className="py-1 text-right text-xs text-muted-foreground">
+                      className="px-3 py-1 text-right text-xs text-muted-foreground">
                       — {(cle === 'horizontale' && motifOmission) || 'non servi par la simulation'}
                     </td>
                   )
                 }
                 return (
-                  <td key={cle} className="py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
+                  <td key={cle} className="whitespace-nowrap px-3 py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
                     {valeurs[point.mois] === null || valeurs[point.mois] === undefined
                       ? <span title={(cle === 'pr' && motifsPr?.[point.mois]) || undefined}>non calculée</span>
                       : rendu(valeurs[point.mois])}
@@ -411,6 +412,7 @@ function TableauMensuelComplet({ mensuel, production }) {
           ))}
         </tbody>
       </table>
+      </div>
       {motifOmission && colonnes[0][2] !== null && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="acal707-motif-horizontale">
           {`Irradiation horizontale non publiée : ${motifOmission}`}
@@ -592,12 +594,12 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div>
+      <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
+        <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Par pan</p>
           <TableauParPan parPan={production?.par_pan} total={production?.total} />
         </div>

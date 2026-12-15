@@ -116,8 +116,13 @@ describe('PanneauProduction (CAL236)', () => {
     const defilement = tableau.parentElement
     expect(defilement.className).toMatch(/\boverflow-x-auto\b/)
     expect(defilement.className).toMatch(/\bmin-w-0\b/)
-    // La grille des deux tableaux borne ses colonnes (`minmax(0, …)`) : un tableau large ne pousse plus sa colonne.
-    expect(defilement.closest('.grid').className).toMatch(/grid-cols-\[minmax\(0,[^\]]+\]/)
+    // Les deux tableaux sont l'un sous l'autre en pleine largeur (une seule colonne, jamais 2fr/3fr côte à côte) :
+    // un tableau large ne se comprime plus et ses en-têtes ne se chevauchent plus.
+    const grille = defilement.closest('.grid')
+    expect(grille.className).toMatch(/\bgrid-cols-1\b/)
+    expect(grille.className).not.toMatch(/grid-cols-\[/)
+    expect(grille.className).not.toMatch(/\bsm:grid-cols/)
+    expect(grille.children).toHaveLength(2)
     // Les sept grandeurs gardent leur en-tête.
     const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
     expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
