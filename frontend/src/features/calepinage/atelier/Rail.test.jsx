@@ -1124,3 +1124,20 @@ describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccorde
     await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats'))
   }, 60_000)
 })
+
+/* ACAL1801 — Documents (comme Résultats) est un cadre PLEIN : la coque ne porte pas `data-cadre='carte'`, donc le bandeau et
+   le rail restent opaques sur le papier (la règle de feuille est gardée par themeAtelier.test.mjs). Par la VRAIE coque. */
+describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, pièces opaques)', () => {
+  it.each(['production', 'documents'])('ACAL1801 — ?onglet=%s : la coque est en cadre plein, jamais en cadre carte', async (onglet) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal-plein-etape-tete', {}, { timeout: DELAI_PANNEAU })
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-cadre', 'plein')
+  })
+})

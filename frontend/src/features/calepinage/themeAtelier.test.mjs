@@ -613,3 +613,18 @@ test('ACAL1804 : --cal-flottante-dense = blanc 90 % en clair, bleu nuit 82 % en 
   assert.equal(lit('50-coque-atelier.css', '.cal-coque .cal-carte-flottante'), 'var(--cal-flottante-dense)')
   assert.equal(lit('50-coque-atelier.css', '.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group'), 'var(--cal-flottante-dense)')
 })
+
+/* ACAL1801 — « sur Résultats et Documents le fond est --cal-papier et les pièces sont opaques » : le bandeau et le rail
+   ne deviennent translucides (`--cal-flottante`) QUE sous `data-cadre='carte'` ; les cadres pleins (Résultats, Documents)
+   gardent le fond opaque de base. (Que Documents soit en cadre plein : Rail.test.jsx, ACAL1801.) Mutant : dégater la règle. */
+test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est réservé au cadre « carte » ; la coque pose le papier', () => {
+  const hors = []
+  for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
+    for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
+      if (declarations(corps).background !== 'var(--cal-flottante)') continue
+      if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
+    }
+  }
+  assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
+  assert.equal(valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.rp9-host.cal-coque').background, 'var(--cal-papier)')
+})
