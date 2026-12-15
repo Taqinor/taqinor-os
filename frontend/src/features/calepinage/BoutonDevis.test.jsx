@@ -14,7 +14,7 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
    objet tapé à la main. */
 
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { genererDevis: vi.fn(), syncDevis: vi.fn(), apercuDevis: vi.fn(), apercuResync: vi.fn() } },
+  default: { calepinages: { genererDevis: vi.fn(), syncDevis: vi.fn(), apercuDevis: vi.fn(), apercuResync: vi.fn(), layout: vi.fn() } },
 }))
 vi.mock('../../api/ventesApi', () => ({
   default: { reviserDevis: vi.fn() },
@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
 } from './BoutonDevis'
-import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
+import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire } from './delaiReseau'
 import {
   cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
 } from './atelier/contexteAtelier'
@@ -1571,5 +1571,30 @@ describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un d
     await rendreAvecRole({ role: 'responsable', role_nom: 'Commercial', permissions: ['calepinage_gerer'] })
     expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+  })
+})
+
+const EMPREINTE_ANCIENNE = 'a'.repeat(64)
+const EMPREINTE_NOUVELLE = 'c'.repeat(64)
+const DOCUMENT_MIEN = { version: 'mien' }
+const sansAttente = () => Promise.resolve()
+
+describe('ACAL1905 — écriture sans réponse : la relecture rend la nouvelle empreinte, sans ré-écrire', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('ACAL1905 — délai dépassé, le serveur porte mon document : la réponse rendue porte la NOUVELLE empreinte, une seule écriture', async () => {
+    const ecrire = vi.fn().mockRejectedValue({ code: 'ECONNABORTED' })
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_NOUVELLE, roof_layout: DOCUMENT_MIEN } })
+    const rep = await ecrireOuRelire(ecrire, 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN, sansAttente)
+    expect(rep).toEqual({ data: { empreinte_document: EMPREINTE_NOUVELLE }, headers: {} })
+    expect(ecrire).toHaveBeenCalledTimes(1)
+  })
+
+  it('ACAL1905 — délai dépassé, le document relu est celui d’un autre : l’erreur d’origine est relancée, aucune empreinte adoptée', async () => {
+    const erreur = { code: 'ECONNABORTED' }
+    const ecrire = vi.fn().mockRejectedValue(erreur)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_NOUVELLE, roof_layout: { version: 'autre' } } })
+    await expect(ecrireOuRelire(ecrire, 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN, sansAttente)).rejects.toBe(erreur)
+    expect(ecrire).toHaveBeenCalledTimes(1)
   })
 })
