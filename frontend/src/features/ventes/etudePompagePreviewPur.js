@@ -145,6 +145,46 @@ export function manquantsPompage(etat) {
   return manque
 }
 
+const MSG_HMT_IMPOSSIBLE = 'HMT impossible : une hauteur positive est attendue'
+const MSG_DEBIT_IMPOSSIBLE = 'Débit impossible : un débit positif est attendu'
+const LIB_HAUTEUR = 'la hauteur (HMT ou niveau d\'eau)'
+const LIB_BESOIN = 'le besoin en eau'
+
+/** Une valeur TAPÉE nulle ou négative (le champ vide n'en est pas une). Rien n'est refusé ni réécrit. */
+export const saisieNonPositive = (v) => {
+  const n = nombreOuNull(v)
+  return n !== null && n <= 0
+}
+export const messageHmtImpossible = (v) => (saisieNonPositive(v) ? MSG_HMT_IMPOSSIBLE : null)
+export const messageDebitImpossible = (v) => (saisieNonPositive(v) ? MSG_DEBIT_IMPOSSIBLE : null)
+
+/**
+ * ACAL1264 — les saisies impossibles (HMT, débit souhaité nuls ou négatifs) :
+ * `[{ cle, message, remplace }]`, `remplace` = le libellé de `manquantsPompage`
+ * que ce message précise (« impossible » au lieu de « à renseigner »).
+ */
+export function impossiblesPompage(etat) {
+  const e = etat || {}
+  const out = []
+  const mh = messageHmtImpossible((e.hmt || {}).saisie_m)
+  if (mh) out.push({ cle: 'hmt', message: mh, remplace: LIB_HAUTEUR })
+  const b = e.besoin || {}
+  const md = (!b.mode || b.mode === 'debit_souhaite') ? messageDebitImpossible(b.debit_souhaite_m3h) : null
+  if (md) out.push({ cle: 'debit', message: md, remplace: LIB_BESOIN })
+  return out
+}
+
+/** La fin de la ligne « Auto-remplir indisponible » : « à renseigner » pour l'absent, « impossible » pour le nul/négatif. */
+export function texteBlocagePompage(manquants, impossibles) {
+  const imp = impossibles || []
+  const remplaces = new Set(imp.map((i) => i.remplace))
+  const absents = (manquants || []).filter((m) => !remplaces.has(m))
+  const parts = []
+  if (absents.length) parts.push(`à renseigner : ${absents.join(', ')}`)
+  for (const i of imp) parts.push(i.message)
+  return `${parts.join(' ; ')}.`
+}
+
 /**
  * Le corps du contrat `etude_pompage_preview.json`, ou `null` tant qu'il
  * manque l'essentiel (aucun appel). `etat` suit la forme du corps (les

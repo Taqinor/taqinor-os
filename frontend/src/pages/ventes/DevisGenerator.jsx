@@ -26,7 +26,7 @@ import {
 } from '../../features/ventes/autoQuote'
 // AGR127/AGR128 — aperçu SERVEUR du pompage (aucun calcul local).
 import {
-  useEtudePompagePreview, construireCorpsPompage, manquantsPompage,
+  useEtudePompagePreview, construireCorpsPompage, manquantsPompage, impossiblesPompage,
   useEconomiePompagePreview, lignesEconomieDepuisEcran,
 } from '../../features/ventes/etudePompagePreview'
 import {
@@ -1464,6 +1464,8 @@ export default function DevisGenerator({
     farmIrrigation, farmHmtStatic, farmHmtDrawdown, leadId, editId, villeCalculLead, selectedLead])
   const pompageManquants = modeInstallation === 'agricole'
     ? manquantsPompage(etatPompage) : []
+  const pompageImpossibles = modeInstallation === 'agricole'
+    ? impossiblesPompage(etatPompage) : []
   const corpsPompage = modeInstallation === 'agricole'
     ? construireCorpsPompage(etatPompage) : null
   const apercuPompage = useEtudePompagePreview(corpsPompage)
@@ -2003,7 +2005,7 @@ export default function DevisGenerator({
           sizingInfo={sizingInfo} modeInstallation={modeInstallation} showSans={showSans}
           deuxValeursDim={deuxValeursDim} showAvec={showAvec} nbSaisiPourLesDeux={causeNbPanneauxPourComposition(sizing)}
           sizingServeurMessage={sizingServeurMessage} dayUsage={dayUsage}
-          errors={errors} pompageManquants={pompageManquants} autoFillLoading={autoFillLoading}
+          errors={errors} pompageManquants={pompageManquants} pompageImpossibles={pompageImpossibles} autoFillLoading={autoFillLoading}
           marcheCi={marcheCi} fHiver={fHiver}
           recalculerDimensionnement={recalculerDimensionnement}
           avecQuantitesFigees={avecQuantitesFigees} handleAutoFill={handleAutoFill}
