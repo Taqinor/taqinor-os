@@ -248,3 +248,65 @@ class PoseServieKwcTest(BaseApiCalepinage):
         self.assertEqual(pose['nb_panneaux'], 12)
         self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
 
+
+class MemeResultatParLesDeuxCheminsTest(TestCase):
+    """ACAL2019 — l'enregistrement (file du moteur) et le bouton rendent le même résultat."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _enregistrer = calx5.SimulationAutomatiqueTest._enregistrer
+    _jobs = calx5.SimulationAutomatiqueTest._jobs
+    _niveau = calx5.SimulationParLeMoteurTest._niveau
+    _cliquer_simuler = calx5.SimulationParLeMoteurTest._cliquer_simuler
+    _hash_servi = calx5.SimulationParLeMoteurTest._hash_servi
+
+    def _enregistrer_puis_executer_la_file(self):
+        """Enregistre la pose au niveau 15 puis JOUE la relance que l'enregistrement a mise en file."""
+        import contextlib
+        from types import SimpleNamespace
+
+        from django.core.cache import cache
+
+        from apps.ventes import tasks as taches_ventes
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import patch_materiel
+
+        base_de_la_pose = moteur._base_de_la_pose
+
+        def calcul_du_marche(resultat, lead, company, entrees, **_options):
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with contextlib.ExitStack() as pile:
+            for gestionnaire in (self._niveau(15), patch_materiel(),
+                                 mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue),
+                                 mock.patch.object(moteur, 'refus_localisation', return_value=None),
+                                 mock.patch.object(moteur, '_residentiel', calcul_du_marche),
+                                 mock.patch.object(moteur, '_ci', calcul_du_marche)):
+                pile.enter_context(gestionnaire)
+            relance = pile.enter_context(mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'))
+            self._enregistrer(calx5.LAYOUT)
+            relance.assert_called_once()
+            taches_ventes.task_relancer_conception(**relance.call_args.kwargs['kwargs'])
+
+    def test_acal2019_enregistrement_et_bouton_rendent_la_meme_simulation_pour_la_meme_pose(self):
+        """ACAL2019 — même pose : la relance de l'enregistrement et le bouton écrivent même hash, même production."""
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self._enregistrer_puis_executer_la_file()
+        self.calepinage.refresh_from_db()
+        par_l_enregistrement = ((self.calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree')
+        self.assertTrue(par_l_enregistrement)  # la relance en file a bien simulé la pose
+        production = self.calepinage.resultat['production']['total']['p50_kwh']
+        self.assertEqual(par_l_enregistrement, self._hash_servi())
+
+        self.calepinage.resultat = {}
+        self.calepinage.save(update_fields=['resultat'])
+        job, _charge = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
+        self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
