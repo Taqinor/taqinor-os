@@ -617,7 +617,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // empreinte. Un pan sans choix rend `null` ⇒ colonnes identiques à aujourd'hui.
     // ACAL1420 — le pan ACTIF se mesure sur ses sommets VIVANTS (`ctx.vertices`), son enregistrement n'étant
     // synchronisé qu'au changement de pan (même patron que la sérialisation) : jamais « non tracé » à côté de son aire.
-    const pansVivants = areas.map((a) => (a.id === activeAreaId ? { ...a, vertices: ctx.vertices } : a));
+    // D2 (ACAL554) — idem pour son type de toit, sa pente et sa face : les curseurs les changent sans réécrire l'enregistrement,
+    // la ligne du tableau ne doit pas dire 22° / 180° quand les curseurs disent 17° / 216°.
+    const pansVivants = areas.map((a) => (a.id === activeAreaId ? { ...a, vertices: ctx.vertices, roofType: ctx.roofType, pitchDeg: ctx.pitchDeg, facingAzimuthDeg: ctx.facingAzimuthDeg } : a));
     const stats = computePanStats(pansVivants, (a) => poseAfficheeDuPan(a, activeAreaId, liveActive), moduleDuPan); // T4-X2-010
     const multiBuilding = hasMultipleBuildings(stats);
 
@@ -1015,6 +1017,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         note.textContent = `${mains.length ? `Déjà réglés à la main, ils seront écrasés : ${mains.map(nom).join(', ')}. ` : ''}${fmt(cibles.length)} pans seront re-pavés.`;
         return;
       }
+      snapshotActiveAreaGeometry(); // D2 — l'enregistrement du pan actif dit ses curseurs AVANT la photo : ↶ ne lui rend pas une pente périmée
       ctx.pushWorkshopHistory?.(); // CAL100 — annuler rend l'état d'avant pour tous les pans
       const aller = deps.selectArea;
       if (ctx.activeAreaId !== sourceId) aller(sourceId);

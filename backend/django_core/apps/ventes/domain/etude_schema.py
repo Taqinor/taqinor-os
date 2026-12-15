@@ -520,8 +520,9 @@ MARCHES_CI = ('commercial', 'industriel')
 def cles_etude_du_layout(mode_installation, resultat, layout=None):
     """CIQ117 — ce que la synchro d'un calepinage écrit dans l'étude.
 
-    Résidentiel et agricole : ``production_annuelle`` et
-    ``economies_annuelles`` du layout (comportement inchangé). Commercial ou
+    Résidentiel et agricole : ``production_annuelle`` du layout et sa
+    provenance (lot 24 : plus ``economies_annuelles``, voir plus bas ; le
+    retrait ACAL912 ci-dessous l'efface toujours avec sa marque). Commercial ou
     industriel : RIEN — la production vient de CIQ109 (calepinage retenu lu
     par le moteur C&I) et l'économie du moteur C&I ; l'économie de l'outil de
     toiture n'est jamais imprimée sur un devis MT (C2-VA-01, C2-VB-01).
@@ -537,13 +538,22 @@ def cles_etude_du_layout(mode_installation, resultat, layout=None):
         return dict.fromkeys(('production_annuelle', 'production_source', 'economies_annuelles'))
     resultat = resultat or {}
     cles = {}
+    # Lot 23 (economie-arrondi) — production ET économie passent par LA
+    # fonction du moteur (``round()`` au pair, celle du bloc horaire) :
+    # l'économie était TRONQUÉE (``int()`` : 17 340,6 → 17 340), le PDF
+    # imprimait 1 MAD de moins que l'écran.
+    from apps.ventes.quote_engine.montants import entier_annuel
     if resultat.get('annualKwh') is not None:
         # ACAL101 — ARRONDIE (jamais tronquée : 8843,66 → 8844) et MARQUÉE :
         # la provenance remplace l'égalité numérique devinée au rendu.
-        cles['production_annuelle'] = int(round(float(resultat['annualKwh'])))
+        cles['production_annuelle'] = entier_annuel(resultat['annualKwh'])
         cles['production_source'] = PRODUCTION_CALEPINAGE
-    if resultat.get('savings') is not None:
-        cles['economies_annuelles'] = int(resultat['savings'])
+    # Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que l'économie
+    # du calcul heure par heure ; un seul chiffre, une seule source ») —
+    # ``resultat['savings']`` n'est plus recopiée dans l'étude : le moteur ne
+    # l'imprime plus, la ranger serait ranger une valeur morte. (Une économie
+    # déjà rangée par une synchro d'avant porte la marque ``production_source``
+    # et le moteur l'écarte, ``etude_chiffrage.chiffrer_etude``.)
     return cles
 
 

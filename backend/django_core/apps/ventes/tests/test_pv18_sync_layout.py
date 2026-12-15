@@ -480,10 +480,12 @@ class TestSyncLayout(TestCase):
         self.assertEqual(resp.status_code, 200)
         devis.refresh_from_db()
         etude = devis.etude_params
-        # Les quatre clés du calepinage sont (ré)écrites…
+        # Les clés du calepinage sont (ré)écrites…
         self.assertAlmostEqual(float(etude['puissance_kwc']), 8.8, places=3)
         self.assertEqual(etude['production_annuelle'], 14000)
-        self.assertEqual(etude['economies_annuelles'], 12000)
+        # Lot 24 (fondateur 15/12/2026) — …sauf l'économie du layout : le PDF
+        # n'imprime plus que celle du calcul horaire, elle n'est plus rangée.
+        self.assertNotIn('economies_annuelles', etude)
         # PVSCE — plus le scénario, aligné sur l'état RÉEL des lignes.
         self.assertEqual(etude['scenario'], 'Sans batterie')
         # …et les champs d'étude du générateur sont INTACTS.
