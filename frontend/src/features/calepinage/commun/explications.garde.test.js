@@ -21,6 +21,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import Pourquoi from './Pourquoi'
 import InspecteurBuilder from '../atelier/InspecteurBuilder'
+import ResultatHeros from '../production/ResultatHeros'
 import { chiffresSansGrandeur, remplirPhrase } from './useExplications'
 
 const REGISTRE = JSON.parse(readFileSync(
@@ -67,6 +68,33 @@ describe('ACAL872 — garde de rendu (c)', () => {
   it('une dérogation vide (sans raison) ne compte pas', () => {
     document.body.innerHTML = tuile('<span data-sans-grandeur=""></span>')
     expect(chiffresSansGrandeur(document.body)).toEqual(['1 234 kWh'])
+  })
+})
+
+describe('ACAL1741 — la bulle d’un quantile non publié', () => {
+  /* ACAL1741 — le « ? » d'un quantile NON PUBLIÉ (détails statistiques de la production) dit la raison SERVIE
+     (`total.<cle>_motif`) ; sans raison servie, la phrase du registre comme avant (« valeur non publiée », sans unité).
+     Le registre est lu UNE fois par page (`useExplications`) : ce bloc sert le registre ENTIER (les quantiles ne sont
+     pas dans l'échantillon de contrat) et passe donc avant « la bulle ». */
+  it.each(['p75_kwh', 'p90_kwh', 'p95_kwh'])('ACAL1741 — %s non publié : la bulle dit « Cette valeur n’est pas publiée : <raison servie> »', async (cle) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: REGISTRE } })
+    const motif = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide').data.production.total.p90_kwh_motif
+    expect(motif).toBeTruthy()
+    const total = { ...reponseContrat('calepinage', 'calepinage_resultat').data.production.total, [cle]: null, [`${cle}_motif`]: motif }
+    const ouvrir = async () => {
+      document.querySelector('[data-testid="acal443-details"]').open = true // les quantiles sont repliés
+      await userEvent.click(document.querySelector(`[data-grandeur="production.${cle}"]`))
+      return (await screen.findByRole('link', { name: /Voir le lexique complet/ })).parentElement
+    }
+    const { unmount } = render(createElement(MemoryRouter, null, createElement(ResultatHeros, { total, simule: true })))
+    expect((await ouvrir()).textContent).toContain(`Cette valeur n’est pas publiée : ${motif}`)
+    unmount()
+    // Sans raison servie : la phrase du registre, « valeur non publiée » sans unité collée, comme avant.
+    render(createElement(MemoryRouter, null, createElement(ResultatHeros, { total: { ...total, [`${cle}_motif`]: '' }, simule: true })))
+    const bulle = (await ouvrir()).textContent
+    expect(bulle).toContain('valeur non publiée')
+    expect(bulle).not.toContain('Cette valeur n’est pas publiée')
+    expect(bulle).not.toMatch(/non publiée\s*kWh/)
   })
 })
 

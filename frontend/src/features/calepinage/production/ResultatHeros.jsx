@@ -27,6 +27,9 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   }
   const incomplet = estIncomplet(total)
   const publie = (v, m) => (incomplet ? nonPublie(m) : kwh(v))
+  // ACAL1741 — le « ? » d'un quantile non publié dit la raison SERVIE ; sans raison, la phrase du registre.
+  const raison = (v, m) => ((incomplet || v == null) && typeof m === 'string' && m.trim()
+    ? `Cette valeur n’est pas publiée : ${m}` : null)
   // ACAL873 — le « ? » de chaque tuile : phrase du registre, valeurs servies.
   // Clés LITTÉRALES : la garde du registre (explications.garde.test.js) les lit.
   const servi = { production: { total } }
@@ -60,11 +63,14 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
           Détails statistiques
         </summary>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Stat label={<>P75 (annuel)<Pourquoi cle="production.p75_kwh" valeurs={servi} /></>}
+          <Stat label={<>P75 (annuel)<Pourquoi cle="production.p75_kwh" valeurs={servi}
+            motif={raison(total?.p75_kwh, total?.p75_kwh_motif)} /></>}
             value={publie(total?.p75_kwh, total?.p75_kwh_motif)} />
-          <Stat label={<>P90 (annuel)<Pourquoi cle="production.p90_kwh" valeurs={servi} /></>}
+          <Stat label={<>P90 (annuel)<Pourquoi cle="production.p90_kwh" valeurs={servi}
+            motif={raison(total?.p90_kwh, total?.p90_kwh_motif)} /></>}
             value={publie(total?.p90_kwh, total?.p90_kwh_motif)} />
-          <Stat label={<>P95 (annuel)<Pourquoi cle="production.p95_kwh" valeurs={servi} /></>}
+          <Stat label={<>P95 (annuel)<Pourquoi cle="production.p95_kwh" valeurs={servi}
+            motif={raison(total?.p95_kwh, total?.p95_kwh_motif)} /></>}
             value={publie(total?.p95_kwh, total?.p95_kwh_motif)} />
           <Stat
             label={<>Variabilité annuelle (σ)<Pourquoi cle="production.variabilite" /></>}
