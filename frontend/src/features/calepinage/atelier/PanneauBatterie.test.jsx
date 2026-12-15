@@ -1439,6 +1439,8 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
       return el
     })
     expect(liste.querySelector('option[value=""]')).not.toHaveTextContent('devis')
+    // R100 F2 — sans devis, la phrase « reprennent la ligne batterie du devis lié » n'est pas écrite.
+    expect(screen.getByTestId('acal167-declaration')).not.toHaveTextContent('ligne batterie du devis lié')
   })
 
   // ACAL1668 — avec un devis lié (`candidats.batterie_du_devis` servi par `enrichir_candidats`), la ligne du devis
@@ -1457,6 +1459,8 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     })
     expect(liste).toHaveValue('')
     expect(liste.selectedOptions[0]).toHaveTextContent('Ligne batterie du devis lié')
+    expect(screen.getByTestId('acal167-declaration'))
+      .toHaveTextContent('Le produit et le nombre de packs reprennent la ligne batterie du devis lié.')
     expect(Array.from(liste.querySelectorAll('option')).slice(1).map((o) => o.value)).toEqual(['905', '906'])
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     await screen.findByTestId('acal167-message')
