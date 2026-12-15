@@ -1160,6 +1160,40 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         self.assertEqual(panneaux(devis), 176)
 
 
+    def test_acal968_dedup_sur_le_hash_de_la_copie_cochee(self):
+        """ACAL968 (clause 6) — deux POST avec la même sélection rendent le
+        MÊME devis (``deduplique``), dont ``layout_hash`` est celui de la COPIE
+        cochée (pas celui du calepinage entier)."""
+        from apps.calepinage.services.devis import empreinte_des_surfaces
+
+        doc = {
+            'scenario': 'reseau',
+            'zones': [{'id': 'z1', 'label': 'Zone 1', 'roofType': 'flat',
+                       'vertices': [[0, 0], [30, 0], [30, 20], [0, 20]],
+                       'geometry': {'count': 42, 'kwc': 23.1, 'azimuthDeg': 180.0, 'tiltDeg': 10.0},
+                       'result': {'count': 42, 'kwc': 23.1}}],
+            'poseSurfaces': [{'id': 's1', 'kind': 'sol', 'label': 'Champ au sol 1', 'moduleWc': 550,
+                              'contourM': [[0, 0], [40, 0], [40, 25], [0, 25]], 'areaM2': 1000,
+                              'rowAzimuthDeg': 90, 'tiltDeg': 25,
+                              'engine': {'modules': 176, 'tables': [], 'rowPitchM': 4.2}}]}
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='QA-ACAL968-DEDUP')
+        enregistrer_layout(calepinage, doc, user=self.user)
+        calepinage.refresh_from_db()
+        url = url_generer(calepinage.pk)
+        premier = self.api.post(url, {'surfaces_chiffrees': ['s1']}, format='json')
+        self.assertEqual(premier.status_code, 201, premier.data)
+        second = self.api.post(url, {'surfaces_chiffrees': ['s1']}, format='json')
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertTrue(second.data['deduplique'])
+        self.assertEqual(second.data['devis'], premier.data['devis'])
+        devis = Devis.objects.get(pk=premier.data['devis'])
+        attendu = empreinte_des_surfaces(calepinage.roof_layout, ['s1'])
+        self.assertTrue(attendu)
+        self.assertEqual(devis.layout_hash, attendu)
+        self.assertNotEqual(devis.layout_hash, calepinage.layout_hash)
+
+
 class GenererDevisConcurrentTest(TransactionTestCase):
     """ACON46 — deux « Générer le devis » CONCURRENTS sur le même calepinage :
     le verrou de ligne les sérialise, UN devis sur le lead, la seconde rend la
