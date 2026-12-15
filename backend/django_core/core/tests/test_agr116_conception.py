@@ -229,6 +229,58 @@ class Alertes(unittest.TestCase):
                        profils_horaires=PROFILS, debit_exploitation_m3h=50)
         self.assertIn("releve_point_eau_requis", _codes(r))
 
+    def test_acal1265_aucun_message_servi_ne_porte_un_code_de_decision(
+            self):
+        # Balayage : tous les messages d'alerte produits par la conception, la
+        # pompe existante et le kit sont écrits pour un client/une équipe, sans
+        # code produit (INST-PMP) ni identifiant de décision « (D-AGR-4) ».
+        from core.pompage.conception import pompe_existante
+        from core.pompage.kit import composer_kit
+        from core.tests.test_agr118_pompe_existante import VARIATEURS
+        from core.tests.test_agr119_kit_options import BASE
+
+        besoin = besoin_retenu(volume_declare_m3_jour=100)
+        conceptions = [
+            conception(besoin=besoin, profils_horaires=PROFILS,
+                       debit_exploitation_m3h=50),
+            conception(besoin=besoin, profils_horaires=PROFILS),
+            conception(besoin=besoin, profils_horaires=PROFILS,
+                       debit_exploitation_m3h=50, niveau_eau_m=30,
+                       volume_autorise_m3_an=10000),
+            conception(besoin=besoin_retenu(debit_actuel_m3h=80,
+                                            heures_actuelles=6),
+                       profils_horaires=PROFILS, debit_exploitation_m3h=100,
+                       niveau_eau_m=60, hmt_m=80, debit_actuel_m3h=80,
+                       pompe_actuelle_kw=6 * 0.7355),
+            conception(besoin=besoin, profils_horaires=PROFILS,
+                       debit_exploitation_m3h=50, niveau_eau_m=30,
+                       production_m3_jour_mois=[90] * 12),
+            conception(besoin=besoin, profils_horaires=PROFILS,
+                       debit_exploitation_m3h=50, niveau_eau_m=30,
+                       production_m3_jour_mois=[130] * 12),
+        ]
+        existantes = [
+            pompe_existante(plaque={"cv": 3, "phases": 1},
+                            variateurs=VARIATEURS),
+            pompe_existante(plaque={"kw": 4, "tension_v": 220, "phases": 1},
+                            variateurs=VARIATEURS),
+            pompe_existante(plaque={"kw": 2.2, "tension_v": 220, "phases": 1},
+                            variateurs=VARIATEURS),
+        ]
+        kits = [composer_kit(**BASE),
+                composer_kit(**dict(BASE, installation_pompage=None))]
+        alertes = []
+        for resultat in conceptions + existantes + kits:
+            alertes.extend(resultat["alertes"])
+        codes = {a["code"] for a in alertes}
+        for attendu in ("releve_point_eau_requis", "kw_plaque_a_relever",
+                        "bareme_installation_toiture"):
+            self.assertIn(attendu, codes)
+        for a in alertes:
+            self.assertNotRegex(
+                a["message"], r"INST-PMP|D-AGR-\d|\(D-[A-Z]+-\d+\)",
+                "message d'alerte « %s » : jargon interne" % a["code"])
+
     def test_couverture_90_insuffisante_et_130_surdimensionnement(self):
         besoin = besoin_retenu(volume_declare_m3_jour=100)
         for prod, statut in ((90, "couverture_insuffisante"),
