@@ -1208,7 +1208,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     await screen.findByRole('link', { name: PROD().reference })
     const zone = document.querySelector('[data-zone="production-devis"]')
     expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
-    expect(screen.getByRole('link', { name: PROD().reference })).toHaveAttribute('href', `/ventes/devis?devis=${PROD().devis}`)
+    expect(screen.getByRole('link', { name: PROD().reference })).toHaveAttribute('href', `/ventes/devis/${PROD().devis}`)
     expect(zone).toHaveTextContent('Simulez la pose pour la comparer à ce chiffre.')
     expect(screen.getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
   })
@@ -1385,7 +1385,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       return el
     })
     expect(ligne).toHaveTextContent('Le devis lié DEV-202611-0161 ne porte pas votre pose : « Resynchroniser le devis »')
-    expect(within(ligne).getByRole('link', { name: 'DEV-202611-0161' })).toHaveAttribute('href', '/ventes/devis?devis=2892')
+    expect(within(ligne).getByRole('link', { name: 'DEV-202611-0161' })).toHaveAttribute('href', '/ventes/devis/2892')
     unmount()
     servir({ ...JAMAIS(), conception: { ...sans(), devis_lie: { ...lie, a_jour: true } } })
     rendre()
@@ -1655,7 +1655,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
     // Avec le devis agricole servi : le lien ouvre CE devis, jamais un formulaire vierge.
     expect(await screen.findByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' }))
-      .toHaveAttribute('href', '/ventes/devis?devis=42')
+      .toHaveAttribute('href', '/ventes/devis/42')
     expect(document.body.textContent).not.toMatch(/kWh par an|autoconsommation/i)
   })
 

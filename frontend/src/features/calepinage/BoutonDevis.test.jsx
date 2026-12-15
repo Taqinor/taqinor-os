@@ -380,7 +380,7 @@ describe('BoutonDevis (CAL38)', () => {
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-reviser-refus')
     expect(refus).toHaveTextContent('Ce devis a déjà une version plus récente.')
-    expect(within(refus).getByRole('link', { name: 'Ouvrir DEV-V3' })).toHaveAttribute('href', '/ventes/devis?devis=90')
+    expect(within(refus).getByRole('link', { name: 'Ouvrir DEV-V3' })).toHaveAttribute('href', '/ventes/devis/90')
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
@@ -1032,7 +1032,7 @@ describe('BoutonDevis — recette R2 (pose au-delà de la cible, devis existant,
     expect(question).toHaveTextContent(EXISTANT.detail)
     expect(screen.queryByTestId('cal-devis-conflit')).toBeNull()
     expect(within(question).getByRole('link', { name: 'Ouvrir le devis existant' }))
-      .toHaveAttribute('href', `/ventes/devis?devis=${EXISTANT.devis}`)
+      .toHaveAttribute('href', `/ventes/devis/${EXISTANT.devis}`)
     await userEvent.click(within(question).getByRole('button',
       { name: `Rattacher ce calepinage au devis ${EXISTANT.reference}` }))
     await waitFor(() => expect(calepinageApi.calepinages.genererDevis)
@@ -1083,7 +1083,7 @@ describe('ACAL1705 — le devis lié se rouvre d’un clic, lu sur le calepinage
   it('après rechargement, « Devis lié : DEV-… » est un lien vers le vrai devis (jamais du texte seul)', () => {
     rendre()
     const lien = screen.getByRole('link', { name: DETAIL.devis.reference })
-    expect(lien).toHaveAttribute('href', `/ventes/devis?devis=${DETAIL.devis.id}`)
+    expect(lien).toHaveAttribute('href', `/ventes/devis/${DETAIL.devis.id}`)
     expect(lien).toHaveAttribute('data-testid', 'cal-devis-lie-lien')
   })
 
