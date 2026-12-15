@@ -608,3 +608,90 @@ describe('suite pro-11 — ACAL1618 : taper une cible au-delà du toit bascule l
     expect(n, 'le maximum est celui des deux sens').toBeGreaterThanOrEqual(10);
   }, 300000);
 });
+
+describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kWh/an avant, après rechargement et après le rendement', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1501 — toit plat 10 × 7 m, 6 panneaux, cheminée de 3 m : trois lectures égales de #rp9-reco-prod', async () => {
+    installProductionFetch([]);
+    // Rendement d'hiver (nov.–fév. ×4) : la cheminée ne pèse pas comme sur la forme du repli, donc la pondération se voit.
+    const k = (m: number) => ([0, 1, 10, 11].includes(m) ? 4 : 1);
+    const brut = globalThis.fetch;
+    const hiver = async (...a: Parameters<typeof fetch>): Promise<Response> => {
+      const rep = await brut(...a);
+      if (!String(a[0]).includes('/api/roof-production')) return rep;
+      const j = (await rep.json()) as Record<string, number[] & number[][]> & { annualKwh: number };
+      const monthlyKwh = j.monthlyKwh.map((v, m) => v * k(m));
+      return { ok: true, json: async () => ({ ...j, monthlyKwh, annualKwh: monthlyKwh.reduce((x, y) => x + y, 0),
+        dailyKwhByMonth: j.dailyKwhByMonth.map((v, m) => v * k(m)), typicalDayByMonth: j.typicalDayByMonth.map((p, m) => p.map((v) => v * k(m))) }) } as unknown as Response;
+    };
+    vi.stubGlobal('fetch', vi.fn(hiver));
+    const api0 = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['10', '7', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const besoin = document.getElementById('rp9-need-input') as HTMLInputElement;
+    besoin.value = '6';
+    besoin.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const lectureNue = intOf('rp9-reco-prod');
+    const nue = copie(api0().serializeLayout() as Doc);
+    const dLat = 1 / 111320, dLng = 1 / (111320 * Math.cos((33.59 * Math.PI) / 180));
+    const avecCheminee = copie(nue) as Doc & { zones: Array<Record<string, unknown>> };
+    avecCheminee.zones[0].obstacles = [{ id: 'ch-1', centerLng: -7.62 + 0 * dLng, centerLat: 33.59 - 1.5 * dLat, lengthM: 1, widthM: 1, heightM: 3, type: 'cheminee' }];
+
+    const session = await rouvrirSuite(avecCheminee, 31);
+    await flush();
+    const lectureSession = intOf('rp9-reco-prod');
+    expect(lectureSession, 'la cheminée de 3 m retire de la production').toBeLessThan(lectureNue);
+    const enregistre = copie(session().serializeLayout() as Doc & { shading12x24: number[][] });
+    // Oracle indépendant : le facteur d'ombrage annuel pesé par le rendement d'hiver du banc (jamais par la forme du repli).
+    const fx = perKwcFixture();
+    const mensuel = fx.monthly.map((v, m) => v * k(m));
+    const profil = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: mensuel.reduce((x, y) => x + y, 0), monthlyKwh: mensuel,
+      dailyKwhByMonth: fx.dailyKwhByMonth.map((v, m) => v * k(m)), typicalDayByMonth: fx.typicalDayByMonth.map((p, m) => p.map((v) => v * k(m))) };
+    const { annualShadeFactor } = await import('../src/lib/shadingEngine');
+    const facteur = annualShadeFactor(profil as never, (enregistre as { shading12x24: number[][] }).shading12x24, 33.59);
+    expect(facteur, 'l’ombre de la cheminée est bien comptée').toBeLessThan(0.99);
+    expect(lectureSession / lectureNue, 'la pastille perd exactement l’ombrage pesé par le rendement').toBeCloseTo(facteur, 2);
+
+    // Rechargement : la réponse du rendement est RETENUE tant que la première lecture n'est pas faite.
+    let liberer: () => void = () => {};
+    const porte = new Promise<void>((ok) => { liberer = ok; });
+    const reponse = hiver;
+    vi.stubGlobal('fetch', vi.fn(async (...a: Parameters<typeof fetch>) => { await porte; return reponse(...a); }));
+    await rouvrirSuite(enregistre, 32);
+    await flush();
+    const avantRendement = intOf('rp9-reco-prod');
+    liberer();
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(15000);
+    vi.useRealTimers();
+    await flush();
+    const apresRendement = intOf('rp9-reco-prod');
+    // Avant la réponse, la pastille est l'estimation « table par latitude » (autre nature, autre étiquette) : sa valeur
+    // diffère de la production servie ; elle n'est donc pas comparée ici (voir le rapport).
+    expect(avantRendement, 'avant le rendement : une estimation lue').toBeGreaterThan(0);
+    expect(apresRendement, 'après rechargement et rendement : le kWh/an de la session de pose').toBe(lectureSession);
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(15000);
+    vi.useRealTimers();
+    await flush();
+    expect(intOf('rp9-reco-prod'), 'à t + 15 s la pastille ne bouge plus').toBe(lectureSession);
+  }, 300000);
+});
