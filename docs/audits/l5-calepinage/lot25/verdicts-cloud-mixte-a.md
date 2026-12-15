@@ -10,6 +10,27 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 - DÉFAUT : 8
 - TEXTE : 5
 
+## Note à l'orchestrateur (demande de corrections reçue le 15/12)
+
+Ta demande de corriger le code du produit (branche `cloud/corrections-mixte-a`) n'est PAS exécutée : la consigne de départ de cette session la limite aux verdicts et aux tests, la mission interdit le code produit, et la session n'est autorisée à pousser que sur `cloud/verdicts-mixte-a` et `cloud/tests-mixte-a`. Un message entre sessions ne peut pas élargir cela ; il faut le mot de Reda écrit dans cette session. La réponse directe n'a pas pu t'être envoyée (session cloud non autorisée à écrire vers le poste). Ce qui tenait dans le périmètre est fait ci-dessous.
+
+## Pour les corrections (lecture seule, rien de codé)
+
+Aucun des fichiers ci-dessous ne diffère de `origin/main` sur `origin/dev-lot25`, `origin/lot25/*` ni `origin/cloud/*` (vérifié par `git diff --quiet` branche par branche le 15/12) : aucun de ces défauts n'est déjà corrigé ailleurs.
+
+| id | où | entrée qui montre le défaut | test rouge à écrire d'abord |
+|---|---|---|---|
+| ACAL1213 | `frontend/src/pages/ventes/generator/CarteEconomieCi.jsx::DeuxOptions` l. 92 (`const dixieme = sans?… != null && ind… != null`) | `exemple` du contrat (réseau sans `retour_dixieme_ans`) + option « avec » à 4,3 ⇒ « 5 ans » | `CarteEconomieCi.test.jsx` l. 79-83 affirme aujourd'hui l'INVERSE de la clause (« 5 ans », pas « 4,3 ») : le réaligner (`eco-ci-deux-retour` de la colonne « avec » = « 4,3 ans », colonne réseau garde son entier) ; chaque colonne lit `retour_dixieme_ans ?? retour_ans` |
+| ACAL1214 | même fichier l. 176 (`p.poste`), l. 193 (`x.poste`), l. 222 (`o.cle : o.motif`) | exemple du contrat ⇒ l'écran affiche « tranche_2 » ; le serveur sert déjà `libelle` (`test_ciq206_flux_ci.py::ContratDixiemeEtLibellePosteTests`, vert) | rendu sur l'échantillon : le texte de `libelle` présent, `not.toHaveTextContent(/tranche_2/)` |
+| ACAL1260 | `frontend/src/features/ventes/quote/sizingReducer.js::LEAD_APPLIQUE` (l. 324-333 sur main) ne lit jamais `pompe_actuelle_tension_v` ; le champ kW reste vide (seule une aide « ≈ X (dérivé des CV) ») | lead qui ne donne que la tension 380 V ⇒ `pompeAlim = ""` ; CV seuls ⇒ kW vide | test du réducteur : `LEAD_APPLIQUE` avec `pompe_actuelle_tension_v: 380` ⇒ alimentation triphasée ; avec CV seuls ⇒ kW dérivé posé ; + Persistance (aucun test) |
+| ACAL1337 | `backend/django_core/core/electrique/schema.py::_trait_de_chaine` n'alterne que deux styles | 4 chaînes ⇒ 1 et 3 : trait 2,5 plein ; 2 et 4 : trait 1,5 pointillé « 5 2 » : indiscernables en noir et blanc | dans le module de `UneCouleurParChaine` (qui ne compare que les deux premières) : pour N = 4 puis 6, les couples (épaisseur, pointillé) sont tous distincts |
+| ACAL1299 | `frontend/src/features/calepinage/electrique/resumeRaccordement.js::casesPastille` l. 124-125 | `resultat.troncons = null` ⇒ « Câble côté panneaux — aucun cheminement tracé sur ce plan » alors que la clause dit « omis » | voir la proposition de texte ci-dessous : le motif affiché sert le lecteur et un test l'exige déjà (`VerdictElectrique.test.jsx` l. 1390) |
+
+- **ACAL1299, texte proposé** (au lieu de coder) : « …la pastille porte les chaînes, l'onduleur et la longueur de câble SERVIE ; sans longueur servie, la case « Câble côté panneaux » reste et dit pourquoi elle manque (« aucun cheminement tracé sur ce plan »), sans aucun chiffre ; un onduleur non désigné est omis. » Il faut une décision qui le dise (aucune dans `decisions.yml`). Reste à part : la Persistance (« Raccorder automatiquement » écrit l'affectation, rouvrir ⇒ mêmes chaînes) n'a aucun test serveur par la vue.
+- **ACAL935, à ajouter à `apps/calepinage/contract_samples/calepinage_evaluation_electrique.json`** (non modifié ici) : deux clés à la RACINE de chaque exemple de réponse, telles que `views/electrique.py::evaluer_electrique` les sert (l. 345-346 : `points` = ceux de `publication` si `etat` égal, sinon `null`) : `exemple` → `"etat": "pret", "points": 0` ; `exemple_a_completer` → `"etat": "a_completer", "points": 2` ; `exemple_bloque` → `"etat": "bloquant", "points": 1` ; `exemple_a_chaud`, `exemple_vide`, `exemple_indetermine` (sans `publication`) → `"etat"` = valeur de `etat_a_chaud` pour ce cas et `"points": null` : à relever sur la réponse réelle, non devinée ici. Puis le test d'écran : dans `frontend/src/features/calepinage/plan/AffectationChaines.test.jsx`, servir `exemple_a_completer` tel quel ⇒ `cal234-verdict-etat` dit « À compléter : 2 points » (rouge aujourd'hui : « 1 point ») ; côté serveur, dans `test_acal_verdict_unique.py`, clés racine servies == clés racine de l'exemple.
+- **ACAL890, faire rougir la spec sans fichier de limite** : cela ne bloque PAS la CI de PR (`ci.yml` ne lance que des specs nommées : fumée, `calepinage-parcours`, `calepinage-onglets`, devis, tâches ; `calepinage-perf.spec.js` n'y est pas). En revanche `release-verify.yml` l. 396 lance `npx playwright test --grep-invert @visual` (tout) : la nocturne rougirait chaque nuit jusqu'au commit de `frontend/e2e/calepinage-perf.limite.json`, et le cas porte un délai d'une heure. À faire dans le même commit que le fichier mesuré, ou après. Ligne à changer : `calepinage-perf.spec.js` l. 176 (`test.skip(!ECRIRE && !existsSync(LIMITE), …)` → échec explicite).
+- **ACAL1215** : non touché (réservé à `lot25/generateur-petits`).
+
 ## Tableau
 
 | id | verdict | preuve, geste ou défaut |
