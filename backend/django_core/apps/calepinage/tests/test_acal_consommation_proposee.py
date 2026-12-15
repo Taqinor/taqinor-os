@@ -490,6 +490,26 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'layout')
 
+    def test_les_kwh_declares_passent_avant_la_facture(self):
+        """Critique M, B3 — CAD166 : les kWh mensuels DÉCLARÉS sur la fiche
+        (``conso_mensuelle_kwh``) passent AVANT la facture, comme dans le devis (même règle :
+        ``profil_depuis_factures``, priorité « 1 bis ») ; la supposition nomme ce champ."""
+        from apps.calepinage.services.consommation import CHAMP_KWH_DECLARE
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        carte = self._proposer({'source': 'lead'})
+        self.assertEqual(carte.status_code, 200, carte.content[:300])
+        self.assertEqual(carte.data['kwh_annuel'], 6000.0)  # rouge : la facture 650/900 convertie
+        self.assertEqual(carte.data['saisons'], {})  # douze mois égaux : aucune saison mesurée
+        declaration = self._declaration()
+        self.assertEqual(declaration['facture_lead']['courbe24'], carte.data['courbe24'])
+        self.assertAlmostEqual(sum(declaration['facture_lead']['courbe24']) * 365, 6000.0, delta=1.0)
+        suppose = supposition_conso_du_lead(
+            {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
+        self.assertEqual(suppose[0]['champ'], CHAMP_KWH_DECLARE)
+
     def test_lead_sans_facture_comportement_d_avant(self):
         self.lead.facture_hiver = None
         self.lead.facture_ete = None

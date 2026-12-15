@@ -129,7 +129,7 @@ def supposition_conso_du_lead(consommation, calepinage):
         'libelle': ("consommation tirée de la facture du lead (rien n'est saisi dans l'atelier : "
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
-        'champ': champ_facture_du_lead(lead) if lead is not None else 'fiche du lead',
+        'champ': champ_facture_du_lead(lead, calepinage.company) if lead is not None else 'fiche du lead',
         'cible': None}]
 
 

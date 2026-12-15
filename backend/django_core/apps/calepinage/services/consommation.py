@@ -1115,6 +1115,34 @@ def _saisons_des_mois(kwh_par_mois):
             'hiver': round(sum(hiver) / len(hiver) / jour_moyen, 3)}
 
 
+def _courbe_uniforme(kwh_par_mois):
+    """``(kwh_annuel, courbe24)`` : douze kWh mensuels étalés sur un jour moyen uniforme."""
+    annuel = round(sum(kwh_par_mois), 1)
+    jour_moyen = annuel / sum(JOURS_DU_MOIS)
+    return annuel, [round(jour_moyen / 24.0, 4)] * 24
+
+
+#: Critique M, B3 — le champ de la fiche quand ses kWh mensuels DÉCLARÉS l'emportent (CAD166).
+CHAMP_KWH_DECLARE = 'fiche du lead : consommation mensuelle déclarée (kWh)'
+AVIS_KWH_DECLARE = (
+    'Consommation lue sur la fiche du lead : {kwh:g} kWh par mois déclarés, répétés sur les douze '
+    'mois (ils passent avant les factures, comme dans le devis) ; aucune saison n’est mesurée.')
+
+
+def _kwh_declares_du_lead(lead, company):
+    """Critique M, B3 (CAD166) — les douze kWh mensuels quand le kWh DÉCLARÉ de la fiche
+    l'emporte, sinon ``None`` : la règle du devis, lue par le sélecteur de ventes (jamais
+    recopiée ici)."""
+    if lead is None or company is None:
+        return None
+    from apps.ventes.selectors_calepinage import conso_kwh_du_lead
+
+    kwh, source, _detail = conso_kwh_du_lead(lead, company)
+    if source != 'kwh_mensuel_saisi' or not kwh:
+        return None
+    return [float(valeur) for valeur in kwh]
+
+
 def _depuis_profil_mensuel(profil, company, classe):
     """``(courbe24, kwh_annuel, saisons, avertissements)`` depuis douze
     factures, converties par le barème de la SOCIÉTÉ (:func:`_publier_kwh`)."""
@@ -1123,9 +1151,7 @@ def _depuis_profil_mensuel(profil, company, classe):
     avertissements = list(profil.get('avertissements') or [])
     if any(valeur is None for valeur in kwh):
         return None, None, {}, avertissements
-    annuel = round(sum(kwh), 1)
-    jour_moyen = annuel / sum(JOURS_DU_MOIS)
-    courbe24 = [round(jour_moyen / 24.0, 4)] * 24
+    annuel, courbe24 = _courbe_uniforme(kwh)
     saisons = _saisons_des_mois(kwh) or {}
     avertissements.append(AVIS_FORME_UNIFORME)
     if saisons:
@@ -1418,11 +1444,17 @@ def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None):
     lu = _consommation_de_la_conception(calepinage)
     if lu is not None:
         return _depuis_la_conception(lu, lead)
-    profil = _profil_depuis_lead(company, lead_id,
-                                 lire_lead=lambda *_: lead)
     classe = _classe_saisie(corps, lead)
-    courbe24, annuel, saisons, avertissements = _depuis_profil_mensuel(
-        profil, company, classe)
+    declares = _kwh_declares_du_lead(lead, company)
+    if declares is not None:  # critique M, B3 — CAD166 : le kWh déclaré passe avant la facture
+        annuel, courbe24 = _courbe_uniforme(declares)
+        saisons = {}
+        avertissements = [AVIS_KWH_DECLARE.format(kwh=declares[0]), AVIS_FORME_UNIFORME]
+    else:
+        profil = _profil_depuis_lead(company, lead_id,
+                                     lire_lead=lambda *_: lead)
+        courbe24, annuel, saisons, avertissements = _depuis_profil_mensuel(
+            profil, company, classe)
     courbe24, avertissements = _forme_du_devis(
         courbe24, annuel, avertissements, lead, classe)
     return courbe24, annuel, saisons, avertissements, 'facture'
@@ -1452,8 +1484,11 @@ def proposition_facture_du_lead(calepinage):
     return {'courbe24': list(courbe24), 'saisons': dict(saisons or {}), 'classe': classe}
 
 
-def champ_facture_du_lead(lead):
-    """ACAL1608 — le champ de la fiche du lead d'où vient la consommation supposée."""
+def champ_facture_du_lead(lead, company=None):
+    """ACAL1608 — le champ de la fiche du lead d'où vient la consommation supposée (critique M,
+    B3 : le kWh mensuel déclaré quand il l'emporte sur la facture, règle CAD166)."""
+    if _kwh_declares_du_lead(lead, company) is not None:
+        return CHAMP_KWH_DECLARE
     if getattr(lead, 'ete_differente', False) and getattr(lead, 'facture_ete', None):
         return "fiche du lead : facture d'hiver et facture d'été"
     return "fiche du lead : facture d'hiver"
