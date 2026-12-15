@@ -1,4 +1,4 @@
-import { ETAPES, aReglerDeLEtape } from '../atelier/parcoursGuide'
+import { ETAPES, aReglerDuRail } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
 import {
   LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
@@ -38,11 +38,8 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
     <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}
       aria-busy={chargement || undefined}>
       {ETAPES.map((etape) => {
-        const nPret = pret?.[etape.cle]
         const actif = etape.cle === etapeActive
-        const neutre = chargement && refus.length === 0 && typeof nPret !== 'number'
-        const aRegler = neutre ? 0 : etape.cle === 'resultats' && refus.length > 0 ? refus.length
-          : typeof nPret === 'number' ? nPret : aReglerDeLEtape(manque, etape.cle)
+        const { aRegler, neutre } = aReglerDuRail({ cle: etape.cle, pret, refus, manque, chargement })
         // Lot 11 — UN seul état, calculé ici : le compte « N à régler » affiché décide aussi de l'état (jamais « fait » + « N à régler »).
         // Lot 22 (R81) — liste pas encore lue : une étape « fait » n'est pas dite (elle le serait, puis autre chose).
         const etat = neutre && etats[etape.cle] === 'fait' ? undefined

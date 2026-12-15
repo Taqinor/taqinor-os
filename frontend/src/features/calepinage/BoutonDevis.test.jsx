@@ -29,11 +29,15 @@ import calepinageApi from '../../api/calepinageApi'
 import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
-  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION,
+  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
-import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
+import {
+  cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
+} from './atelier/contexteAtelier'
 import { texteBloquant } from './refusDevis'
+import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
+import { publierRefus } from './production/refusPublie'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
@@ -896,6 +900,83 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(carte).not.toHaveTextContent(/indéterminé|conforme/i)
   })
 
+  it('D4 : pendant la création du devis, l’état « en cours » est publié pour le bouton du haut, puis retiré', async () => {
+    let finir
+    calepinageApi.calepinages.genererDevis.mockImplementationOnce(() => new Promise((r) => { finir = r }))
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    const cle = cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours')
+    expect(lireIssueDevis(cle)).not.toBe(true)
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(lireIssueDevis(cle)).toBe(true))
+    expect(screen.getByTestId('cal-generer-devis')).toHaveTextContent('Génération…')
+    finir({ data: { devis: 714, reference: 'DEV-2612-0714', electrique: { etat: 'pret', points: 0, manquantes: [] } } })
+    await waitFor(() => expect(lireIssueDevis(cle)).toBe(false))
+  })
+
+  it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    const data = { devis: 713, reference: 'DEV-2612-0713',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 4, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    // La lecture que le rail lit : quatre points à l'étape Électrique, un à l'étape Résultats.
+    const point = (code, etape) => ({ code, etat: 'a_regler', cible: { etape } })
+    publierLecturePret(DETAIL_VIDE.id, null, [
+      point('E1', 'electrique'), point('E2', 'electrique'), point('E3', 'electrique'), point('E4', 'electrique'),
+      point('R1', 'resultats'),
+    ])
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 5 points')
+    perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+  })
+
+  describe('ACAL935 (D3) : la carte emploie le CALCUL du rail (aReglerDuRail), pas seulement son magasin', () => {
+    const point = (code, etape, etat = 'a_regler') => ({ code, etat, cible: etape ? { etape } : undefined })
+    const carteApresCreation = async (props = {}) => {
+      const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+      calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 715, reference: 'DEV-2612-0715',
+        electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, ...props })
+      await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+      return screen.findByTestId('cal-devis-cree')
+    }
+    afterEach(() => {
+      perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+      publierRefus(DETAIL_VIDE.id, [], 'test-d3')
+    })
+
+    it('un refus de simulation publié sur Résultats compte pour ce qu’il est (comme au rail)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique'), point('R1', 'resultats')])
+      publierRefus(DETAIL_VIDE.id, [{ code: 'a' }, { code: 'b' }], 'test-d3')
+      const carte = await carteApresCreation()
+      // Électrique 1 + refus Résultats 2 (et non le 1 de la lecture).
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    })
+
+    it('une étape absente d’une lecture partielle retombe sur le parcours servi (comme au rail)', async () => {
+      // Lecture complète (donc plus « en chargement ») où seule l'étape Électrique a un contrôle : Résultats est absente.
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique')])
+      const parcours = { etats: {}, manque: [{ etape: 'resultats', gravite: 'a_regler', nombre: 2 }] }
+      const carte = await carteApresCreation({ parcours })
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    })
+
+    it('la clé « autres » n’est pas comptée (le rail ne l’affiche pas)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique'), point('X1', null), point('X2', null)])
+      const carte = await carteApresCreation()
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 1 point')
+    })
+
+    it('un total de 0 ne laisse plus « À compléter : N » (le rail ne dit rien non plus)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique', 'ok'), point('R1', 'resultats', 'ok')])
+      const carte = await carteApresCreation()
+      expect(within(carte).queryByTestId('cal-devis-etat')).toBeNull()
+      expect(carte).not.toHaveTextContent(/À compléter/)
+    })
+  })
+
   it('ACAL935 / R42 : un dossier prêt n’affiche aucun état « À compléter »', async () => {
     const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
       'exemple_evaluation')
@@ -1399,5 +1480,88 @@ describe('ACAL935 — le refus d’une surface sans module : aucun nom de code �
     const bloc = await refuserAvec('un_champ_interne.0.truc')
     expect(bloc).toHaveTextContent('Point à corriger')
     expect(bloc.textContent).not.toMatch(/un_champ_interne/)
+  })
+})
+
+describe('ACAL2056 (D-ACAL-223) — un devis signé n’offre plus « Resynchroniser le devis »', () => {
+  const servir = (valeur_texte, etat = 'info') => publierLecturePret(DETAIL.id, null, [
+    { code: 'un_seul_chiffre', etat, valeur_texte, cible: { etape: 'panneaux' } }])
+  afterEach(() => perimerLecturePret(DETAIL.id, Number.MAX_SAFE_INTEGER))
+
+  it('signé aux anciennes règles : aucun bouton, la phrase TELLE QUE SERVIE ; non signé : le bouton, sans phrase', async () => {
+    servir(MESSAGE_DEVIS_SIGNE)
+    const signe = { ...DETAIL, devis: { ...DETAIL.devis, signe: true } }
+    const { unmount } = rendre({ detail: signe })
+    expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
+    expect(MESSAGE_DEVIS_SIGNE).toBe('Ce devis est signé : il garde la production standard de la ville, il ne sera pas modifié.')
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+    unmount()
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: false } } })
+    expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+  })
+
+  it('signé À JOUR (le serveur dit que le devis imprimera la pose) : ni bouton ni phrase', async () => {
+    servir('Le devis imprimera la production de cette pose', 'ok')
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: true } } })
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/production standard de la ville/)
+  })
+
+  it('signé sans lecture « Prêt à envoyer ? » en mémoire : aucune phrase, aucun bouton', async () => {
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: true } } })
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+  })
+})
+
+describe('D-ACAL-228 — le refus de resynchronisation ne montre jamais un code brut', () => {
+  async function resynchroniserRefuse(erreur) {
+    calepinageApi.calepinages.syncDevis.mockRejectedValue(erreur)
+    rendre()
+    await resynchroniserEtConfirmer()
+  }
+  it('409 dont le seul « message » est un code : la phrase en clair, pas le code', async () => {
+    await resynchroniserRefuse({ response: { status: 409, data: { detail: 'revision_possible' } } })
+    const bloc = await screen.findByTestId('cal-devis-conflit')
+    expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
+    expect(bloc.textContent).not.toMatch(/revision_possible/)
+  })
+  it('refus dont le corps n’est qu’un code : titre français, phrase en clair', async () => {
+    await resynchroniserRefuse({ response: { status: 403, data: { code: 'devis_signe' } } })
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
+    expect(bloc.textContent).not.toMatch(/devis_signe/)
+  })
+  it('une phrase du serveur passe mot pour mot', async () => {
+    const PHRASE = 'Ce devis est clos : créez une révision pour le modifier.'
+    await resynchroniserRefuse({ response: { status: 409, data: { detail: PHRASE } } })
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(PHRASE)
+  })
+})
+
+describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un devis signé', () => {
+  async function rendreAvecRole(auth) {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = auth) => s } })
+    const signe = { ...DETAIL, devis: { ...DETAIL.devis, signe: true } }
+    return render(
+      <Provider store={store}>
+        <MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={signe} /></MemoryRouter>
+      </Provider>,
+    )
+  }
+  it('Directeur : le bouton reste, la phrase « il ne sera pas modifié » est absente', async () => {
+    await rendreAvecRole({ role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'calepinage_gerer'] })
+    expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+  })
+  it('autre rôle (droit de générer, pas Directeur) : la phrase, sans bouton', async () => {
+    publierLecturePret(DETAIL.id, null, [{ code: 'un_seul_chiffre', etat: 'info', valeur_texte: MESSAGE_DEVIS_SIGNE }])
+    await rendreAvecRole({ role: 'responsable', role_nom: 'Commercial', permissions: ['calepinage_gerer'] })
+    expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
   })
 })

@@ -766,6 +766,13 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
     return sortie
 
 
+def devis_est_signe(devis):
+    """ACAL2056 — UNE définition de « signé » : le devis porte une
+    ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
+    lue comme « non signé »). Lecture pure."""
+    return getattr(devis, 'signature', None) is not None
+
+
 def production_annoncee_du_devis(devis_id, company):
     """ACAL1171 — ce que le PDF du devis imprimera comme production : celle de
     la pose réelle SERVIE par le calepinage, ou le standard de la ville.
@@ -793,7 +800,7 @@ def production_annoncee_du_devis(devis_id, company):
     base, motif = lire(devis)
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
             'servie': base is not None, 'motif': motif,
-            'signe': getattr(devis, 'signature', None) is not None}
+            'signe': devis_est_signe(devis)}
 
 
 def pose_reelle_au_niveau(niveau):
