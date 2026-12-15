@@ -240,6 +240,18 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(verdict['valeur_texte'], 'À compléter')
         self.assertEqual(len(controles), 9)  # R5C-N3 : + courant_entree
 
+    def test_acal858_deux_orientations_sur_une_entree_a_regler(self):
+        """C4 — un motif POLYSTRING (ou pans partageant une entrée) ⇒ « Une seule
+        orientation par entrée » à régler, jamais ok ; le libellé est la cause."""
+        for code in ('POLYSTRING', 'CH_PANS_PARTAGENT_UNE_ENTREE'):
+            with self.subTest(code=code):
+                libelle = 'deux orientations sur l’entrée 1'
+                controles = self._controles(
+                    motifs=[{'code': code, 'statut': 'alerte', 'libelle': libelle,
+                             'source': ''}], materiel={'absents': ()})
+                self.assertEqual(controles['orientation_mppt']['etat'], 'a_regler')
+                self.assertEqual(controles['orientation_mppt']['cause'], libelle)
+
     def test_materiel_choisi_fiche_incomplete_dit_la_vraie_cause(self):
         """ACAL1704 — panneau ET onduleur choisis, fiche du module sans Vmp :
         « Fiche incomplète : <champ> du module » et le geste « Compléter la fiche

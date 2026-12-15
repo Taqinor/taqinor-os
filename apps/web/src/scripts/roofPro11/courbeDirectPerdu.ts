@@ -27,9 +27,16 @@ export function directPerduParHeure(
 export function phraseDirectPerdu(serie: readonly (number | null)[], moisLabel: string): string {
   const max = Math.max(0, ...serie.map((v) => v ?? 0));
   if (max <= 0) return `${moisLabel} (jour milieu de mois) : le soleil direct n’est masqué sur aucun module.`;
-  const heures = serie.flatMap((v, h) => (v === max ? [h] : []));
+  // ACAL717 — une plage d'heures CONTIGUËS par épisode au maximum : le matin et le soir ne sont jamais reliés.
+  const plages: [number, number][] = [];
+  serie.forEach((v, h) => {
+    if (v !== max) return;
+    const der = plages[plages.length - 1];
+    if (der && der[1] === h) der[1] = h + 1;
+    else plages.push([h, h + 1]);
+  });
   const pct = Math.round(max * 100);
-  return `${moisLabel} (jour milieu de mois) : le direct est perdu pour jusqu’à ${pct} % des modules entre ${heures[0]} h et ${heures[heures.length - 1] + 1} h solaire.`;
+  return `${moisLabel} (jour milieu de mois) : le direct est perdu pour jusqu’à ${pct} % des modules ${plages.map(([a, b]) => `entre ${a} h et ${b} h`).join(' puis ')} solaire.`;
 }
 
 /** Courbe SVG (jetons : `currentColor`, aucune couleur écrite en dur) ; les trous de nuit coupent le tracé. */

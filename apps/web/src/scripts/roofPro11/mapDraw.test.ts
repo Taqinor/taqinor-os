@@ -596,6 +596,28 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('ACAL506 — choisir la ligne « Coordonnées collées » (clic, puis Entrée) centre la carte sur CE point : latitude puis longitude', async () => {
+    for (const geste of ['clic', 'entrée'] as const) {
+      const { draw, flyTo } = monter();
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+      try {
+        await draw.geocode('33.5731, -7.5898');
+        await new Promise((r) => setTimeout(r, 0));
+        expect(lignes()[0]).toBe('Coordonnées collées : 33.5731, -7.5898');
+        expect(flyTo).not.toHaveBeenCalled();
+        if (geste === 'clic') {
+          document.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new Event('mousedown', { cancelable: true }));
+        } else {
+          const champ = document.getElementById('rp9-address') as HTMLInputElement;
+          champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+          champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+        }
+        expect(flyTo).toHaveBeenCalledTimes(1);
+        expect(flyTo.mock.calls[0][0].center).toEqual([-7.5898, 33.5731]);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  });
+
   // R72 D5 — le statut « Cliquez les coins de votre toit » ne se dit que si AUCUN toit n'est dessiné.
   it('adresse choisie : « Cliquez les coins » sans toit ; avec un toit déjà fermé, le statut ne le redemande pas', async () => {
     const monterAvec = (toit: boolean) => {
@@ -835,6 +857,56 @@ describe('ACAL1828 — observateur de thème', () => {
       expect(observateurs[0].disconnect).not.toHaveBeenCalled();
       surCarte.remove();
       expect(observateurs[0].disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
+  // ACAL1828 (correcteur) — la maquette v2 « Toit (sombre) » montre la VUE AÉRIENNE « assombrie pour la nuit » ;
+  // seule la couche de fond importée l'était : l'imagerie satellite du style restait en pleine lumière.
+  it('thème sombre : l’imagerie aérienne du style est assombrie au chargement et suit la bascule ; le calque optionnel transparent ne bouge pas', () => {
+    const observateurs: { cb: () => void }[] = [];
+    vi.stubGlobal('MutationObserver', class {
+      cb: () => void; disconnect = vi.fn();
+      constructor(cb: () => void) { this.cb = cb; observateurs.push(this); }
+      observe() { /* doublure */ }
+    });
+    try {
+      const surCarte: Record<string, () => void> = {};
+      const setPaintProperty = vi.fn();
+      const couches = [
+        { id: 'mapbox-satellite', type: 'raster' },
+        { id: 'rp9-opt-cadastre-fr', type: 'raster' },
+        { id: 'etiquettes', type: 'symbol' },
+      ];
+      const map = {
+        ...methodesCarteInertes(),
+        getLayer: (id: string) => couches.find((c) => c.id === id),
+        getStyle: () => ({ layers: couches }),
+        setPaintProperty,
+        on: (ev: string, f: () => void) => { surCarte[ev] = f; },
+        once: vi.fn(),
+        getZoom: () => 19,
+        getCenter: () => ({ lng: -7.62, lat: 33.58 }),
+        getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+      };
+      const ctx = {
+        opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: true },
+        vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58],
+      } as unknown as Ctx;
+      document.documentElement.classList.add('dark');
+      createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+      surCarte.load?.();
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-saturation', -0.15);
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-brightness-max', 0.94);
+      document.documentElement.classList.remove('dark');
+      observateurs[0].cb();
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-saturation', 0);
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-brightness-max', 1);
+      const touchees = setPaintProperty.mock.calls.map((c) => c[0]);
+      expect(touchees).not.toContain('rp9-opt-cadastre-fr');
+      expect(touchees).not.toContain('etiquettes');
     } finally {
       vi.unstubAllGlobals();
       document.documentElement.classList.remove('dark');

@@ -210,6 +210,35 @@ class CibleDeCouvertureTest(unittest.TestCase):
         self.assertEqual(resultat['etat'], 'done')
         self.assertEqual(etapes, [95])
 
+    def test_acal835_le_resultat_a_la_forme_du_contrat_et_dit_l_hypothese(self):
+        """C2 : le résultat sert EXACTEMENT les clés du contrat, l'hypothèse
+        dite mot pour mot, le maximum = les N0 posés, rien d'omis."""
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services import balayage
+        from apps.calepinage.services.cible_couverture import MENTION_HYPOTHESE
+
+        contrat = json.loads(
+            (RACINE_MODULE / 'contract_samples' / 'calepinage_balayage.json'
+             ).read_text(encoding='utf-8'))['exemple_resultat_objectif']
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()})
+        corps = {'objectif': {'critere': 'couverture', 'cible_pct': 70}}
+        with mock.patch.object(selectors, 'resultat_servi',
+                               return_value={'simule': True,
+                                             'simulation_perimee': False}), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10}):
+            resultat = balayage.balayer_objectif(calepinage, corps)
+        self.assertEqual(set(resultat), set(contrat))
+        self.assertEqual(set(resultat['maximum']), set(contrat['maximum']))
+        self.assertEqual(resultat['hypothese'], MENTION_HYPOTHESE)
+        self.assertEqual(resultat['hypothese'], contrat['hypothese'])
+        self.assertEqual(resultat['socle_manquant'], [])
+        self.assertEqual(resultat['maximum']['nombre_modules'], 10)
+
     def test_acal1628_serie_au_jour_dit_le_reglage_et_le_geste(self):
         from apps.calepinage.services.balayage import BalayageInvalide
         from apps.calepinage.services.cible_couverture import lire_socle

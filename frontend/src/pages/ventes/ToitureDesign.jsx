@@ -104,6 +104,16 @@ import '../../styles/roofbuilder.css'
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
 // T4-U4-027 — l'écriture du document : l'écran dit lui-même chaque refus (bannière 409, message sous la barre) — pas de toast.
 const HASH_SCENE_VIDE = 'scene-vide' // Lot 11 — la référence « modifié ? » d'un toit neuf (aucun layout au premier geste)
+/* ACAL1661 — tourner ou incliner la carte / la 3D n'est pas une modification. Seuls les gestes qui NE PEUVENT QUE régler la vue :
+   clic droit glissé (MapLibre tourne / incline ; l'atelier n'en fait rien d'autre), boussole et boutons de la carte. Ctrl + glissé
+   et Maj + flèches tournent aussi la carte, mais l'atelier s'en sert pour éditer ; au toucher, le premier doigt ne dit pas encore
+   s'il en viendra un second : ces gestes restent des gestes. */
+function gesteDeVueCarte(e) {
+  const cible = e?.target
+  if (!cible?.closest?.('.rp9-map-wrap')) return false
+  if (cible.closest('#rp9-compass, .maplibregl-ctrl')) return true
+  return e.type === 'pointerdown' && e.button === 2
+}
 const SANS_TOAST = { suppressErrorToast: true }
 // T4-U4-027 — la phrase de l'écran quand le serveur n'en sert aucune (une seule phrase, en entier).
 const MESSAGE_DOCUMENT_MODIFIE = 'La conception a été modifiée ailleurs (onglet, autre navigateur) : rien n’est écrasé — rechargez avant d’enregistrer.'
@@ -394,7 +404,7 @@ function AtelierToiture({
     if (!builderReady || !sceneHydratee) return undefined
     // Lot 11 — toit NEUF : pas de layout au premier geste (`null`) ; la référence est alors « scène vide », sinon le premier toit dessiné
     // était adopté comme référence (jamais « modifié », conception perdue au rechargement sans avertissement).
-    const suivi = suivreGestes(document, () => { hashSceneReferenceRef.current = hacherScene() ?? HASH_SCENE_VIDE })
+    const suivi = suivreGestes(document, () => { hashSceneReferenceRef.current = hacherScene() ?? HASH_SCENE_VIDE }, { ignorer: gesteDeVueCarte })
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])

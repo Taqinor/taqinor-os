@@ -476,6 +476,20 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
       .toHaveAttribute('href', `/ventes/devis/${PUBLICATION.devis}`)
   })
 
+  it('ACAL866 — « Revenir à la conception » ferme la carte, garde l’atelier et ne navigue pas', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { ...PUBLICATION, avertissements: [], marques_manquantes: [] },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    expect(await screen.findByTestId('cal-devis-cree')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('cal-devis-revenir'))
+
+    expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
   it('ACAL866 — référence absente : « Devis créé » sans référence inventée', async () => {
     const { reference: _r, ...sansReference } = PUBLICATION
     calepinageApi.calepinages.genererDevis.mockResolvedValue({

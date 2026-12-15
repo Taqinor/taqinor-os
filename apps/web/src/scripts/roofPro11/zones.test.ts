@@ -872,9 +872,9 @@ describe('ACAL514 — pivoterSite', () => {
     expect(d.zones[0].facingAzimuthDeg).toBe(180); // l’entrée n’est jamais modifiée
   });
 
-  it('un pan avec panneaux posés refuse TOUT le site en le nommant', () => {
+  it('un pan avec une pose À LA MAIN refuse TOUT le site en le nommant (D-ACAL-250)', () => {
     const d = site();
-    (d.zones[1] as Record<string, unknown>).geometry = { count: 4 };
+    (d.zones[1] as Record<string, unknown>).geometry = { count: 4, poseManuelle: true };
     const r = pivoterSite(d, 90);
     expect(r).toEqual({ ok: false, motif: 'Pan 2 : des panneaux sont posés — retirez la pose avant de pivoter le site.' });
   });

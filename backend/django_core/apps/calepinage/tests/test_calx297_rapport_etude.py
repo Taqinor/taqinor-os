@@ -1005,6 +1005,23 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_acal756_chaque_ligne_lit_sa_grandeur_servie(self):
+        """ACAL756 — chaque ligne de la synthèse lit SA grandeur (valeurs de
+        l'exemple du contrat) : une ligne qui lirait la grandeur voisine
+        (autoconsommation <- couverture, PR <- P90, onduleur taille <->
+        nombre) rougit."""
+        page = self.synthese(resultat())
+        for ligne in (
+            '<tr><th>Onduleurs</th><td>ONDULEUR-ESSAI-1 \u00d7 1 (10,0 kW)</td></tr>',
+            '<tr><th>Modules posés</th><td>12</td></tr>',
+            '<tr><th>Ratio de performance (PR)</th><td>0,799</td></tr>',
+            '<tr><th>Pertes totales</th><td>20,1 %</td></tr>',
+            '<tr><th>Autoconsommation</th><td>62,0 %</td></tr>',
+            '<tr><th>Couverture des besoins</th><td>71,0 %</td></tr>',
+        ):
+            with self.subTest(ligne=ligne):
+                self.assertIn(ligne, page)
+
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
         la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas

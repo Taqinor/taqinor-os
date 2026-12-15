@@ -354,7 +354,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     document.getElementById(ID_INFO_BULLE_OMBRAGE)?.remove();
   });
 
-  function atelier(rows: { module: string; chaine: number | null; mppt: number | null }[] | null) {
+  function atelier(rows: { module: string; chaine: number | null; mppt: number | null }[] | null, panneaux = [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }]) {
     document.body.innerHTML = '';
     const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
     const ctx = {
@@ -362,7 +362,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 3, widthM: 3, heightM: 8 }],
       batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
       centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
-      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], kwc: 1 } }, activePanelCellIndex: [0, 1],
+      layoutPlan: { grid: { panels: panneaux, kwc: 1 } }, activePanelCellIndex: panneaux.map((_, k) => k),
       ...(rows ? { affectationColoration: buildAffectationColoring(rows, 'chaine') } : {}),
     } as unknown as Ctx;
     const map = new Proxy({}, { get: () => () => undefined }) as never;
@@ -382,5 +382,18 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
   it('aucune affectation servie : l’info-bulle ne dit NI chaîne NI « non raccordé » (rien d’inventé)', () => {
     const ui = atelier(null);
     expect(ui.moduleShadeTooltip(0)).not.toMatch(/chaîne|raccordé/);
+  });
+
+  it('ACAL729 — chaque module dit SON accès annuel (pas celui du premier), et un module hors plan ne dit rien', () => {
+    // Le 2ᵉ module est à l'ombre de l'obstacle (≈ 34 %), le 1ᵉʳ en plein soleil (100 %).
+    const panneaux = [{ cx: 0, cy: 0 }, { cx: -9, cy: 10 }];
+    const ui = atelier(null, panneaux);
+    const acces = ui.solarAccessAnnuel(panneaux.map((p) => ({ x: p.cx, y: p.cy })))?.perModule ?? [];
+    expect(acces).toHaveLength(2);
+    expect(Math.round(acces[0] * 100)).not.toBe(Math.round(acces[1] * 100)); // sinon le test ne distingue rien
+    for (const k of [0, 1]) {
+      expect(ui.moduleShadeTooltip(k)).toContain(`Accès solaire ${Math.round(acces[k] * 100)} % (année entière)`);
+    }
+    expect(ui.moduleShadeTooltip(99)).toBeNull();
   });
 });
