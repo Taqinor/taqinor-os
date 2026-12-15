@@ -1,0 +1,25 @@
+{
+  "2052-80": {
+    "original": {
+      "id": 190,
+      "lead": 199
+    },
+    "cible": 200,
+    "cibleNom": "T5-CIBLE-2052-80-30566",
+    "selectTrouve": 1,
+    "memeLead": "CE QUE LA COPIE NE REPREND PAS\n\nl’historique des versions (une version d’origine est déposée) ;\nles variantes SUIVENT la copie (case cochée ci-dessous), mais aucune n’est retenue et aucune n’emporte sa simulation ;\nla simulation et les saisies de site (à relancer sur la copie) ;\nle rendu 3D et l’approbation ;\nle lien vers le devis ;\nle fil d’activité ;\nles pièces produites (exports, documents).\n\nLa copie reprend la conception et les postes de pertes ; elle démarre avec sa propre version d’origine.\n\nLa copie reste dans votre société. Ce lead a déjà ce calepinage ouvert : choisissez le lead ou le client de la copie (pour une autre option du même toit, créez une variante).\n\nLead de la copie\nRechercher un lead…\n\nChoisissez le lead ou le client de la copie.\n\nClient de la copie\nRechercher un client…\nReprendre les variantes\nConfirmer la duplication\nAnnuler",
+    "champLead": "T5-CIBLE-2052-80-30566",
+    "apresConfirmer": "fermée",
+    "urlCopie": "http://localhost:4175/calepinage/191",
+    "copie": 191,
+    "textes": [
+      "3 panneaux · 2,13 kWc · 1 onduleur 80 kW",
+      "Par forte chaleur, la tension des panneaux (105,4 V) tombe sous la plage de travail de cet onduleur (150,0 V)",
+      "Puissance des panneaux face à l’onduleur",
+      "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,43, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus)",
+      "module Panneau Canadian Solar 710W · onduleur Onduleur réseau Huawei 5kW Monophasé",
+      "L’onduleur repris de l’original « Onduleur hybride Deye 80kW Triphasé » n’est pas celui que le devis portera (« Onduleur réseau Huawei 5kW Monophasé ») : la règle de composition du devis ne pose aucune batterie avec lui (en stock, tarifée, compatible). La conception affiche l’onduleur repris de l’original, le devis por",
+      "tera un autre onduleur."
+    ]
+  }
+}
