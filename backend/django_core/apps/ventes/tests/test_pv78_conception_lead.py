@@ -201,6 +201,21 @@ class ConceptionPourLeadTest(TestCase):
             'id': devis.pk, 'reference': devis.reference,
             'statut': devis.statut})
 
+    def test_devis_accepte_porte_sa_puissance(self):
+        """ACAL2021 (lot 25) — le devis ACCEPTÉ porte SON kWc (règle unique
+        ``puissance_kwc_du_devis``) : la pastille ne dit « vendus » que s'il
+        est celui de la conception. Les autres statuts n'en portent pas."""
+        devis = self._devis()
+        self._conception(21.6)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ACCEPTE)
+        with mock.patch('apps.ventes.domain.scenario.puissance_kwc_du_devis',
+                        return_value=15.75):
+            resultat = conception_pour_lead(self.lead, self.company)
+        self.assertEqual(resultat['kwc'], 21.6)
+        self.assertEqual(resultat['devis']['kwc'], 15.75)
+        Devis.objects.filter(pk=devis.pk).update(statut='brouillon')
+        self.assertNotIn('kwc', conception_pour_lead(self.lead, self.company)['devis'])
+
     def test_calepinage_d_une_autre_societe_jamais_servi(self):
         from apps.calepinage.models import Calepinage
         Calepinage.objects.create(
