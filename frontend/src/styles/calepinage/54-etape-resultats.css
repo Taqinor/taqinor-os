@@ -123,7 +123,7 @@
    du milieu part de 300 px et grandit jusqu'à 448 px avec la place libre (elle ne dépasse plus la zone visible) ; ses deux cartes ne la
    dépassent jamais (le graphe garde son axe, la liste des postes défile dans sa carte) ; les rangées de postes se resserrent.
    Le reste (ce que le résultat suppose, le détail des pertes) vient dessous, au défilement. Expert garde sa mise en page. */
-.cal-coque[data-expert='0'] .cal-coque-plein > .cal-res { flex: 1 0 auto; }
+.cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
 @container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 1 1 300px; min-height: 300px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }

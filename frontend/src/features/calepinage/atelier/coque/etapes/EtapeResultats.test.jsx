@@ -2339,9 +2339,9 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
   })
 
   it('ACAL2077 — Guidé : la colonne du milieu part de 300 px et ne dépasse pas 448 px, ses cartes défilent seules', () => {
-    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-res" id="res">
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
-      </div></div></div>`)
+      </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
       expect(milieu.minHeight).toBe('300px')
