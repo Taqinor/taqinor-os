@@ -458,6 +458,50 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertTrue(apres.index('</svg>') < apres.index('class="feuille-pan"'))
         self.assertEqual(apres.count('<svg'), avant.count('<svg') + 1)
 
+    def test_acal590_rendre_plan_pose_pdf_place_la_page_a4_apres_les_a3(self):
+        """ACAL590 - ``rendre_plan_pose_pdf`` livre au rendu le HTML avec la page A4 de pan apres les feuilles A3."""
+        from apps.calepinage.services.planche import rendre_plan_pose_pdf
+
+        with patch_materiel(), mock.patch(
+                'core.pdf.render_pdf', return_value=b'%PDF') as rendu:
+            rendre_plan_pose_pdf(calepinage_de_pose(), moment=MOMENT)
+        page = rendu.call_args.kwargs['html']
+        self.assertIn('class="feuille-pan"', page)
+        self.assertIn('@page pan{size:A4 landscape', page)
+        self.assertLess(page.index('</svg>'),
+                        page.index('class="feuille-pan"'))
+
+    def test_acal590_barre_d_echelle_et_nord_sur_la_feuille(self):
+        """ACAL590 - la feuille A4 porte le nord et une barre d'echelle metrique."""
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        self.assertRegex(svg, r'<text [^>]*font-size="4"[^>]*>N</text>')
+        self.assertRegex(svg, r'<text [^>]*>0</text><text [^>]*>\d+,\d{2} m'
+                              r'</text></g>')
+
+    def test_acal590_module_sans_emprise_figure_par_son_centre(self):
+        """ACAL590 - un module sans emprise sourcee est figure par son centre (cercle), jamais un rectangle."""
+        layout = layout_six_modules()
+        del layout['panelWatt']
+        svg = self.feuilles(layout, self.deux_chaines())[0]
+        self.assertEqual(len(re.findall(r'<circle [^>]*r="1.4"', svg)), 6)
+        self.assertEqual(modules_dessines(svg), [])
+
+    def test_acal590_modules_dessines_dans_leur_sens_pose(self):
+        """ACAL590 - portrait puis paysage inversent le rapport largeur/hauteur du module dessine."""
+        def rapport(pose):
+            layout = layout_six_modules()
+            layout['zones'][0]['geometry']['panelOrientation'] = pose
+            svg = self.feuilles(layout, self.deux_chaines())[0]
+            points = re.search(r'points="([^"]+)"', modules_dessines(svg)[0])
+            sommets = [tuple(map(float, p.split(',')))
+                       for p in points.group(1).split()]
+            xs, ys = [p[0] for p in sommets], [p[1] for p in sommets]
+            return (max(xs) - min(xs)) / (max(ys) - min(ys))
+
+        portrait, paysage = rapport('portrait'), rapport('landscape')
+        self.assertLess(portrait, 1.0)
+        self.assertGreater(paysage, 1.0)
+
 
 class BandeauDansLaPageTest(SimpleTestCase):
     """T4-V1-006 — page 1 du plan de pose : le bandeau de droite était coupé
