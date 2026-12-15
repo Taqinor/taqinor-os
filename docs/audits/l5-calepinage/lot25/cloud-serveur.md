@@ -175,6 +175,30 @@ Choix pris par défaut, à confirmer par l'orchestrateur :
 
 Non vérifié : base migrée ; aucune exécution sur des données réelles.
 
+### Reprise après la relecture du poste (B1, B2, F1, F3, F6) — tête `3e83a6a3c1`, relue par un vérificateur neuf : A REPRENDRE AUCUN
+Détail : `cloud-serveur-niveau15-reprise.md` ; relecture : `cloud-serveur-verif-niveau15-reprise.md`. Aucune migration, aucun golden ni `contract_samples` modifié. Ce bloc REMPLACE, là où ils diffèrent, les passages plus haut de cette section (sauvegarde, liste à blanc, options).
+- `96f5f66c0a` (B1) — la liste à blanc compare les valeurs RENDUES au client sur trois sorties (document complet, une page, page publique) et les compte ; un devis où seule une règle d'affichage bouge est compté « change ». Le test au libellé faux est corrigé. Vérificateur : devis envoyé aux niveaux 3, 5, 10, 12 et 14, chaque fois compté dans les trois sorties ; les trois rendus sont ceux de la production (espion).
+- `dedfdc0111` (B2) — l'ancien niveau est écrit dans l'historique du devis, dans la même transaction que la montée ; le retour arrière le relit en base, sans le fichier, et n'écrit que sur option explicite. Le fichier JSON est une copie en plus. Vérificateur : échec forcé de l'un annule l'autre ; monté, ramené, passé à un autre niveau puis remonté : le retour ramène au bon niveau ; une ligne manuelle au même texte et une ligne d'une autre société sont ignorées ; après montée puis retour, toutes les colonnes de tous les devis sont égales à l'état d'avant.
+- `63a7883f4b` (F1) — `--appliquer` exige `--ids` ; si un devis de la liste a changé (statut, niveau, signature, autre société, inexistant), TOUT est refusé, chaque devis est nommé avec sa raison, rien n'est écrit. Une relance après un échec partiel fonctionne.
+- `20ad860719` (F3) — plus de code interne dans l'historique lu par le commercial. `7e67464722` (F6) — la référence revient dans la liste imprimée, sans montant, société ni nom ; le test correspondant est renommé en conséquence (demande du poste). `3e83a6a3c1` — test du devis accepté entre le tri et le verrou (mutant rouge).
+- Effets de l'écriture (vérificateur) : seule la colonne du niveau change, plus la ligne d'historique ; aucun rendu, aucune connexion réseau (104 tests rejoués sous une garde réseau globale).
+
+**Suite exacte des commandes de production** (chaque ligne essayée par le vérificateur sur une base de test, options comprises ; JAMAIS lancée sur des données réelles par cette session) :
+1. À blanc : `python manage.py acal_dryrun_niveau_15_seul --company <N>` (options acceptées : `--detail`, `--limit K`, `--statuts envoye,expire`, `--ids <ids>` ; `--reseau` AUTORISE l'appel à PVGIS en ligne, à ne pas mettre sans le vouloir). La sortie imprime les identifiants prêts à copier.
+2. Relecture de la liste par le fondateur.
+3. Écriture : `python manage.py acal_dryrun_niveau_15_seul --company <N> --appliquer --ids <ids> --sauvegarde <fichier.json> --confirmer-production`.
+4. Vérification : relancer l'étape 1 avec `--ids <ids>` (attendu : tous « déjà au niveau 15 ou plus », liste vide) ; relancer l'étape 3 n'écrit rien.
+5. Retour arrière à blanc : `python manage.py acal_dryrun_niveau_15_seul --company <N> --retour-arriere --ids <ids> --sauvegarde <fichier.json>` (rien d'écrit).
+6. Retour arrière réel : la même avec `--appliquer --confirmer-production`.
+`--dry-run --appliquer` ensemble est refusé. Le fichier de sauvegarde doit être écrit dans un dossier qui survit au redéploiement ; s'il est perdu, les étapes 5 et 6 fonctionnent sans `--sauvegarde`.
+
+Limites relevées par le vérificateur, non corrigées (facultatives) :
+- si un retour a été fait SANS le fichier puis une remontée AVEC, le fichier ne note pas le nouvel ancien niveau ; le retour avec ce fichier refuse alors sans rien écrire, le retour sans fichier fonctionne ;
+- aucun test de la branche ne couvre une signature qui arrive entre le tri et le verrou (le code la traite, prouvé par un test jetable du vérificateur, non commité) ;
+- le PDF déjà envoyé n'est pas comparé avec ses options rangées (variante, annexe) ; la page publique comparée est celle du dernier lien créé ;
+- R2 reste vrai : l'empreinte de tous les devis change une fois au déploiement (une page ouverte à cet instant doit être rechargée une fois).
+- Non vérifié : base migrée, données réelles, concurrence réelle à deux connexions, origine d'une tentative isolée vers PVGIS vue une fois par la lane pendant un test rouge (non reproduite).
+
 ## 5. Branches serveur jamais testées avec une base
 Chaque branche est testée sur une fusion LOCALE avec `origin/dev-lot24` (non poussée), parce qu'elles ont une centaine de commits de retard.
 
@@ -267,8 +291,9 @@ Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec l
   - Voisins (lane) : `Ran 125 tests — FAILED (failures=3)`, les 3 dans `test_calx390_budgets_requetes`, identiques sur `dev-lot25` intact (`Ran 18 tests — FAILED (failures=3)`) ; ce module est vert sur `cloud/serveur-liste-devis` (ligne du tableau §6).
 
 ## 5 ter. Relectures de l'orchestrateur du poste (`origin/cloud/relectures`)
-- `cloud/serveur-liste` (`9a39e8a493`), `cloud/serveur-liste-devis` (`2f1b5f3e0f`), `cloud/serveur-pans` (`602d8ad1e8`) : relues PRÊTES, aucun point bloquant.
-- `cloud/serveur-niveau15` (`b1bfba0fba`) : reprises bloquantes demandées, EN COURS — comparaison à blanc sur les valeurs rendues (document complet, une page, page publique), trace de retour en base dans la transaction de la montée, retour arrière à blanc par défaut, `--ids` obligatoire à l'écriture, plus de code interne dans le journal du devis, référence dans la liste imprimée, test du statut qui change entre le tri et le verrou. Le point sur ACAL2063 est levé par l'orchestrateur (déjà construite sur `main`).
+- `cloud/serveur-liste` (`9a39e8a493`), `cloud/serveur-liste-devis` (`2f1b5f3e0f`), `cloud/serveur-pans` (`602d8ad1e8`), `cloud/une-page-economie`, `cloud/toit-plat` : relues PRÊTES, aucun point bloquant.
+- `cloud/ci-ete` : reprise bloquante FAITE (tête `36a627e0c0`, §5 bis). `cloud/ci-compteur` : reprise bloquante EN COURS (une seule définition du compteur intelligent, partagée avec le devis).
+- `cloud/serveur-niveau15` : reprises bloquantes FAITES (tête `3e83a6a3c1`, voir la fin du §4 bis) — comparaison à blanc sur les valeurs rendues (document complet, une page, page publique), trace de retour en base dans la transaction de la montée, retour arrière à blanc par défaut, `--ids` obligatoire à l'écriture, plus de code interne dans le journal du devis, référence dans la liste imprimée, test du statut qui change entre le tri et le verrou. Le point sur ACAL2063 est levé par l'orchestrateur (déjà construite sur `main`).
 
 ## 6. Sorties de test rejouées par l'orchestrateur de cette session
 Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des migrations), une base clonée par branche, depuis `backend/django_core`. Lignes collées telles quelles.
@@ -276,7 +301,7 @@ Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des m
 | Branche (tête) | Commande | Sortie |
 |---|---|---|
 | `cloud/serveur-liste` (`9a39e8a493`) | `python manage.py test apps.calepinage.tests.test_acal_liste_forme apps.calepinage.tests.test_calx390_budgets_requetes apps.calepinage.tests.test_acal_empreinte_simulation --keepdb --noinput` | `Ran 66 tests in 30.221s` — `FAILED (failures=1)` : `FAIL: test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents (…TriParTitreAfficheTest…)`, test non touché par la branche, rouge à l'identique sur la référence avec cette base (ordre de tri de la base rapide) |
-| `cloud/serveur-niveau15` (`b1bfba0fba`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 93 tests in 7.588s` — `OK` |
+| `cloud/serveur-niveau15` (`3e83a6a3c1`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 104 tests in 9.418s` — `OK` |
 | `cloud/correctif-pvgis-hors-ligne` (`4d1cf990b9`) | même commande | `Ran 72 tests in 1.502s` — `OK` |
 | `cloud/serveur-pans` (`602d8ad1e8`) | `python manage.py test apps.calepinage.tests.test_acal_parite_compte_modules apps.calepinage.tests.test_cal171_planche apps.calepinage.tests.test_imports_croises_ventes apps.calepinage.tests.test_acal_generer_devis_portes --keepdb --noinput` | `Ran 101 tests in 27.755s` — `OK` |
 | `cloud/serveur-liste-devis` (`2f1b5f3e0f`) | `python manage.py test apps.ventes.tests.test_yopsb13_devis_query_budget apps.calepinage.tests.test_calx390_budgets_requetes apps.ventes.tests.test_composition_source_unique apps.ventes.tests.test_quote_engine_amot15_etude_une_chaine apps.calepinage.tests.test_imports_croises_ventes --keepdb --noinput` | `Ran 98 tests in 65.722s` — `OK` |
