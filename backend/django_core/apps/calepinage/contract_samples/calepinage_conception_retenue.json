@@ -13,7 +13,8 @@
     "onduleurs": [{"produit": 3, "designation": "Onduleur réseau 20 kW", "quantite": 1}],
     "chaines": null,
     "production_annuelle_kwh": 41250.0,
-    "production_origine": "etude_ci"
+    "production_origine": "etude_ci",
+    "couverture_pct": 72.8
   },
   "exemple_option_avec": {
     "devis": 1,
@@ -26,7 +27,9 @@
     "onduleurs": [{"produit": 4, "designation": "Onduleur hybride 20 kW", "quantite": 1}],
     "chaines": {"nombre": 4, "longueurs": [12, 12, 12, 12], "longueur": 12},
     "production_annuelle_kwh": null,
-    "production_origine": null
+    "production_origine": null,
+    "couverture_pct": null
   },
-  "exemple_vide": null
+  "exemple_vide": null,
+  "acal1613_note": "ACAL1613 — `couverture_pct` (clé ADDITIVE) : la part de la consommation couverte que le devis IMPRIME, en %, LUE dans son étude rangée, jamais recalculée. C&I : `etude_ci.bilan.taux_couverture` (option « avec » : `etude_ci.option_avec.bilan`) au dixième, seulement quand l'étude décrit la puissance de l'option et porte aussi le taux d'autoconsommation. Résidentiel : `couverture_sans` / `couverture_avec` du bloc horaire de la puissance de l'option (`etude_horaire`, ou `etude_horaire_sans`), en entier borné à 1–100, avec ≥ sans, seulement quand ce bloc est lisible et décrit cette puissance. `null` sinon : agricole, deux options à comptes de panneaux différents en résidentiel, clé absente, puissance de l'option inconnue."
 }

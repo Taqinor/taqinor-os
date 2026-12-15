@@ -16,22 +16,31 @@
       }
     },
     "refus": "",
-    "calcul_en_cours": false
+    "calcul_en_cours": false,
+    "couverture_devis": {
+      "valeur": 68,
+      "unite": "%",
+      "mention": "méthode du devis",
+      "reference": "DEV-000000-0001"
+    }
   },
   "exemple_vide": {
     "cible_factures": null,
     "refus": "",
-    "calcul_en_cours": false
+    "calcul_en_cours": false,
+    "couverture_devis": null
   },
   "exemple_refus": {
     "cible_factures": null,
     "refus": "Lead commercial/industriel : la taille se décide par l'étude C&I de l'écran devis.",
-    "calcul_en_cours": false
+    "calcul_en_cours": false,
+    "couverture_devis": null
   },
   "exemple_en_cours": {
     "cible_factures": null,
     "refus": "Calcul de la conception du lead en cours.",
-    "calcul_en_cours": true
+    "calcul_en_cours": true,
+    "couverture_devis": null
   },
   "e5_b1_note": "Relecture E5 B1 (25/11) — `calcul_en_cours` (bool, toujours présent) : le lead n'a encore aucune conception rangée et son premier calcul vient d'être mis en file (`exemple_en_cours`) ; l'étape relit et ne dit jamais zéro panneau. `false` partout ailleurs. Depuis ACAL2012 la taille est celle de la CONCEPTION courante du lead (C&I compris) : `exemple_refus` ne sert plus qu'aux refus du moteur.",
   "e9_version_note": "Lane E9 (25/11) — `cible_factures.version` (entier) et `cible_factures.raison` (la phrase de l’utilisateur, `declencheur.raison` de la conception, contrat `apps/ventes/contract_samples/conception_lead.json`) : la version de la conception qui fait CES chiffres et pourquoi elle a été calculée (`services/devis_retenu.py::cible_de_la_conception`, aucune lecture de plus). L’étape Panneaux la compare à `cible.version` du design-context (la conception que l’atelier a ouverte) : différentes ⇒ la carte « Couvrir la facture » dit « Conception recalculée : <raison> ».",
@@ -50,7 +59,8 @@
       }
     },
     "refus": "",
-    "calcul_en_cours": false
+    "calcul_en_cours": false,
+    "couverture_devis": null
   },
   "acal1917_note": "ACAL1917 (pourquoi) — la carte « Couvrir la facture » doit dire QUELLE PART de la consommation la taille des factures couvre, et la carte « Le plus de panneaux » la part que couvre sa propre taille : deux chiffres d'UNE définition. `cible_factures.couverture_pct` = `{valeur, unite: '%', etat, motif}`, calculé à `cible_factures.kwc` (la taille des FACTURES, gardée quand la pose est rejouée sur un autre calepinage, `services/devis_retenu.py::taille_des_factures`) par LA fonction `services/cible_couverture.py::_couverture_pct` (règle COUV-AUTO : part AUTOCONSOMMÉE de la consommation, bilan horaire de la simulation STOCKÉE, production ramenée à la taille au prorata des kWc posés — `MENTION_HYPOTHESE`), jamais production ÷ consommation. `etat` (vocabulaire du chiffrage) : `servi` (`valeur` en %, au centième, `motif` `\"\"`) ou `omis` (`valeur` `null`, `motif` = la phrase qui dit pourquoi la part ne se calcule pas : pas de simulation à jour, simulation périmée, série agrégée au jour, aucun module posé, batterie, pas de consommation horaire, pas de production lisible, puissance de la pose inconnue — `exemple_cible_couverture_omise`). Calcul pur et court (une passe sur la série horaire déjà rangée, aucune requête réseau, aucune file) : servi dans la réponse, jamais `en_cours`. Absente quand `cible_factures` est `null`. Valeurs de l'exemple : des PLACEHOLDERS de forme.",
   "acal1917_couverture": {
@@ -79,5 +89,6 @@
     "kwc": [
       "Indiquez la puissance en kWc : un nombre supérieur à zéro (par exemple 8,12)."
     ]
-  }
+  },
+  "acal1613_note": "ACAL1613 — `couverture_devis` (clé ADDITIVE, au premier niveau, à côté de `cible_factures`) : la part de la consommation couverte que le devis LIÉ au calepinage annonce, LUE dans le devis figé par le sélecteur ventes `conception_retenue_du_devis` (clé `couverture_pct`, contrat `calepinage_conception_retenue.json`), jamais recalculée. Forme : `{valeur, unite: '%', mention: 'méthode du devis', reference}` — `valeur` en %, telle que le devis l'imprime (entier en résidentiel, au dixième en C&I) ; `reference` = la référence du devis lu. `null` quand le calepinage n'a pas de devis lié, quand le devis appartient à une autre société, ou quand le devis n'imprime aucune couverture lisible sans recalcul. La `mention` dit à l'écran que ce chiffre suit la méthode du devis : il peut différer de `cible_factures.couverture_pct` (simulation du calepinage). Valeurs = PLACEHOLDERS."
 }
