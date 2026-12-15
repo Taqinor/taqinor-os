@@ -59,6 +59,7 @@ from __future__ import annotations
 import functools
 import importlib
 import json
+import re
 from decimal import Decimal
 from html import escape
 
@@ -400,6 +401,33 @@ def nombre_tel_que_servi(valeur, langue='fr'):
     return escape(str(valeur))
 
 
+def nombre_entier_si_rond(valeur, langue='fr'):
+    """Un nombre de JOURS (ou toute grandeur qui se compte) : un flottant
+    rond s'imprime en entier (« 2 », jamais « 2,0 »), les autres comme
+    ``nombre_tel_que_servi`` — mise en forme pure, aucune valeur ne change."""
+    if isinstance(valeur, float) and valeur.is_integer():
+        return nombre_tel_que_servi(int(valeur), langue)
+    return nombre_tel_que_servi(valeur, langue)
+
+
+_NOMBRE_A_POINT = re.compile(r'(?<![\d.])(\d+)\.(\d+)(?!\d)(?!\.\d)')
+
+
+def texte_aux_nombres_lisibles(texte, langue='fr'):
+    """Réécrit les nombres à point d'un texte DÉJÀ composé (une mention servie
+    par le calcul, ``str`` Python d'un flottant) : virgule en français, milliers
+    groupés, ni « .0 » ni « ,0 » pour un nombre rond. Aucun chiffre significatif
+    ne change ; un texte sans nombre à point sort identique."""
+    def remplacer(trouve):
+        entier, decimales = trouve.group(1), trouve.group(2)
+        entier = _grouper_milliers(entier, langue, _CHIFFRES_FLOTTANT_MIN)
+        if not decimales.strip('0'):
+            return entier
+        return entier + ('.' if langue == 'en' else ',') + decimales
+
+    return _NOMBRE_A_POINT.sub(remplacer, str(texte))
+
+
 def valeur_imprimable(valeur, langue='fr'):
     """Une valeur scalaire servie, prête pour une cellule (texte échappé)."""
     if valeur is None:
@@ -447,9 +475,15 @@ def _bloc_generique(chemin, valeur, langue):
         return ('<p class="grandeur">%s</p>%s'
                 % (escape(chemin), _table_de_lignes(valeur, langue)))
     if isinstance(valeur, list):
-        valeur = ', '.join(str(e) for e in valeur) if valeur else None
+        # Chaque élément passe par le formateur de langue (virgule, milliers) :
+        # jamais le ``str`` Python d'un flottant. Déjà échappé élément par
+        # élément, donc imprimé sans second échappement.
+        texte = (', '.join(valeur_imprimable(e, langue) for e in valeur)
+                 if valeur else valeur_imprimable(None, langue))
+    else:
+        texte = valeur_imprimable(valeur, langue)
     return ('<table class="generique"><tr><th>%s</th><td>%s</td></tr></table>'
-            % (escape(chemin), valeur_imprimable(valeur, langue)))
+            % (escape(chemin), texte))
 
 
 def _section_generique(contexte):

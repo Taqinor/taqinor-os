@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi, note_de_periode
+from . import (nombre_entier_si_rond, nombre_tel_que_servi, note_de_periode,
+               texte_aux_nombres_lisibles)
 from ..documents.libelles_document import libelle
 from .production import _mois_libelle
 
@@ -79,7 +80,7 @@ def _banque(banque, langue='fr'):
         (libelle('hr_capacite_nominale', langue),
          _n(banque.get('capacite_nominale_kwh'), langue)),
         (libelle('hr_jours_autonomie', langue),
-         _n(banque.get('jours_autonomie'), langue)),
+         nombre_entier_si_rond(banque.get('jours_autonomie'), langue)),
         (libelle('auto_dod', langue), dod),
     ])
 
@@ -96,9 +97,13 @@ def html_de_section(contexte):
     if isinstance(banque, dict):
         blocs.append(_banque(banque, langue))
     for mention in bloc.get('mentions') or ():
-        blocs.append('<p class="note">%s</p>' % escape(str(mention)))
+        # D6 — la mention est un texte composé par le calcul (« 98.0 % »,
+        # « 3652.0 jour(s) ») : ses nombres passent par le formateur de langue.
+        blocs.append('<p class="note">%s</p>' % escape(
+            texte_aux_nombres_lisibles(mention, langue)))
     if bloc.get('quantiles_publiables') is False and bloc.get(
             'motif_quantiles'):
         blocs.append('<p class="note">%s</p>'
-                     % escape(str(bloc['motif_quantiles'])))
+                     % escape(texte_aux_nombres_lisibles(
+                         bloc['motif_quantiles'], langue)))
     return ''.join(blocs)
