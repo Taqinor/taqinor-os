@@ -16,6 +16,7 @@ import { carteEditeurFactice, ctxTraceVide, depsEditeur, methodesCarteInertes } 
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { type FreePanel } from '../../lib/freeLayout';
+import { gestesObstacle } from './obstaclesUi';
 
 const NOTE_TRACE = 'Contour déjà fermé';
 
@@ -311,5 +312,64 @@ describe('Suppr dans les outils obstacle, zone et mesure : la phrase « pas disp
     frappe('Delete');
     expect(annonce()).not.toContain('pas disponible');
     expect(editor.freePanels()).toHaveLength(1);
+  });
+});
+
+// Critique lot 25 (k) C1 — en outil obstacle (ou zone), l'écran React supprime l'obstacle sélectionné
+// (`RaccourcisAtelier.jsx` → `raccourcis.supprimer` → `obstaclesUi.deleteSelected`) : le plan clavier ne dit plus
+// « n'est pas disponible » à côté. Les gestes sont enregistrés COMME en production (`roof-tool-pro11.ts`,
+// `gestesObstacle(obstaclesUi, ecranSupprime)` sur un hôte qui monte l'écran).
+describe('critique k C1 — Suppr en outil obstacle : une suppression, aucune phrase contraire', () => {
+  for (const [mode, libelle] of [['obstacle', 'Obstacles'], ['zone', 'Zones']] as const) {
+    const outil = () => {
+      const a = atelierPose([{ cx: 0, cy: 0 }]);
+      (a.ctx as unknown as Record<string, unknown>).layoutMode = false; // l'écran ferme la pose avant d'ouvrir l'outil
+      const quitterOutil = vi.fn(() => ({ ok: true as const, texte: 'Outil quitté.' }));
+      const ecranSupprime = () => Boolean(a.ctx.selectedObsId) || a.editor.selection().length > 0;
+      a.draw.enregistrerGestesClavier(mode, gestesObstacle({ quitterOutil }, ecranSupprime));
+      a.draw.setModeClavier(mode);
+      return a;
+    };
+
+    it(`outil ${mode}, obstacle sélectionné : l’écran le supprime UNE fois, le plan ne dit pas « pas disponible »`, () => {
+      const { ctx, ecranSuppr, suppressionObstacle } = outil();
+      (ctx as unknown as Record<string, unknown>).selectedObsId = 'o1';
+      frappe('Delete');
+      expect(ecranSuppr).toHaveBeenCalledTimes(1);
+      expect(suppressionObstacle).toHaveBeenCalledTimes(1);
+      expect(annonce()).not.toContain('pas disponible');
+      expect(annonce()).not.toContain(`mode ${libelle}`);
+    });
+
+    it(`outil ${mode}, rien de sélectionné : rien n’est supprimé et l’atelier dit quoi faire, sans « pas disponible »`, () => {
+      const { ecranSuppr, suppressionObstacle } = outil();
+      const e = frappe('Delete');
+      expect(suppressionObstacle).not.toHaveBeenCalled();
+      expect(ecranSuppr).toHaveBeenCalledTimes(1); // l'écran reçoit la frappe et n'a rien à retirer
+      expect(annonce()).toContain('aucun obstacle sélectionné');
+      expect(annonce()).not.toContain('pas disponible');
+      expect(e.defaultPrevented).toBe(true);
+    });
+
+    it(`outil ${mode}, champ de saisie actif : Suppr reste au champ, rien n’est supprimé ni annoncé`, () => {
+      const { ctx, suppressionObstacle } = outil();
+      (ctx as unknown as Record<string, unknown>).selectedObsId = 'o1';
+      const champ = document.createElement('input');
+      document.body.appendChild(champ);
+      const e = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true });
+      champ.dispatchEvent(e);
+      expect(suppressionObstacle).not.toHaveBeenCalled();
+      expect(annonce()).toBe('');
+      expect(e.defaultPrevented).toBe(false);
+    });
+  }
+
+  it('sans écran qui supprime (page publique) : le plan garde « n’est pas disponible en mode Obstacles »', () => {
+    const { draw, ctx } = atelierPose([{ cx: 0, cy: 0 }]);
+    (ctx as unknown as Record<string, unknown>).layoutMode = false;
+    draw.enregistrerGestesClavier('obstacle', gestesObstacle({ quitterOutil: () => ({ ok: true as const, texte: '' }) }));
+    draw.setModeClavier('obstacle');
+    frappe('Delete');
+    expect(annonce()).toContain('n’est pas disponible en mode Obstacles');
   });
 });
