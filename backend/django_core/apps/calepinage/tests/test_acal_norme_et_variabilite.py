@@ -127,6 +127,19 @@ class AvertissementNormeUniqueTest(SimpleTestCase):
         for jargon in ('core.', 'onduleurs —', '_'):
             self.assertNotIn(jargon, detail)
 
+    def test_acal1540_la_reponse_servie_dit_la_norme_absente_une_seule_fois(self):
+        """ACAL1540 — `resultat_calepinage` d'une société sans norme sert l'avertissement une fois, sans clé."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        from .test_elec_optimiseurs import _Calepinage, _materiel
+
+        servi = resultat_calepinage(_Calepinage(), materiel=_materiel())['avertissements']
+        textes = [m for m in servi if isinstance(m, str)]
+        self.assertEqual(
+            sum("Aucune norme électrique n'est choisie" in m for m in textes), 1, textes)
+        for jargon in ('electrical.', 'core.'):
+            self.assertFalse([m for m in textes if jargon in m], textes)
+
     def test_controle_rapide_sans_parenthese_technique(self):
         from apps.calepinage.services.controle_chaine import (
             _controler_chaine as controle_chaine,
