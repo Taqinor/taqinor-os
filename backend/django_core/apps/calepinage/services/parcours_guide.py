@@ -2,7 +2,7 @@
 
 Contrat ``contract_samples/calepinage_parcours_guide.json`` (ACAL386) : cinq
 étapes (toit, panneaux, electrique, resultats, documents) et « ce qui manque »
-regroupé par (``code``, ``cible``) avec ``nombre`` = lignes fusionnées.
+regroupé par (``code``, ``cible``, message) avec ``nombre`` = lignes fusionnées.
 
 LECTURE PURE : ni statut, ni version, ni écriture. Les ``avertissements`` de
 ``selectors.resultat_servi`` restent bruts pour leurs autres lecteurs ; ce
