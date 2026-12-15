@@ -378,6 +378,26 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertEqual(fleches(a_l_envers)[0].split(),
                          list(reversed(fleches(dans_l_ordre)[0].split())))
 
+    def test_la_fleche_du_plan_de_pose_est_foncee_et_la_legende_lisible(self):
+        """ACAL1719 - sur le plan de pose aussi : la fleche est en encre
+        foncee sur un lisere clair (jamais la teinte de la chaine) et la
+        legende du sens est a 9 pt au moins (3,18 mm)."""
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        fleches_svg = re.findall(
+            r'<g class="fleche-chaine".*?</g>', svg, flags=re.S)
+        self.assertEqual(len(fleches_svg), 2)
+        teintes = {re.search(r'fill="([^"]+)"', m).group(1)
+                   for m in modules_dessines(svg)}
+        for fleche in fleches_svg:
+            self.assertEqual(re.findall(r'<polyline[^>]*stroke="([^"]+)"',
+                                        fleche), ['#ffffff', '#111111'])
+            for teinte in teintes:
+                self.assertNotIn(teinte, fleche)
+        corps = re.search(r'<text[^>]*font-size="([\d.]+)"[^>]*>[^<]*'
+                          r'sens de num', svg)
+        self.assertIsNotNone(corps)
+        self.assertGreaterEqual(float(corps.group(1)), 3.18)
+
     def test_le_bout_seul_sur_son_pan_garde_son_signe(self):
         """ACAL1719 (revue) - le dernier module d'une chaine, seul sur son
         pan : pas de fleche, mais son « − » (et la legende du sens)."""

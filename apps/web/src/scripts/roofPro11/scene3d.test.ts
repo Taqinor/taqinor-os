@@ -1642,10 +1642,10 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
   const obstacle = { id: 'o1', centerLng: o[0] + d / 2, centerLat: o[1] + d / 2, widthM: 1, lengthM: 1, heightM: 1.2 };
-  function rendre(obstacles: unknown[] = [], avecZoneNue = false) {
+  function rendre(obstacles: unknown[] = [], avecZoneNue = false, penteVueDeg = 0) {
     const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
-    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const map = { getPitch: () => penteVueDeg, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
     const zone = { id: 'A', roofType: 'flat', vertices: sommets };
     // ACAL2069 — une 2e zone, NON active et sans plan de rendu (0 panneau) : `buildBareZoneRing` dessine son volume nu.
     const nue = { id: 'B', roofType: 'flat', vertices: sommets.map(([x, y]): [number, number] => [x + 3 * d, y]) };
@@ -1664,7 +1664,8 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
     const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
     const hauteur = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.z - m.geometry.boundingBox!.min.z; };
-    return { ctx, batiment, dalle, hauteur, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
+    const soleil = groupe.parent!.parent!.children.find((c): c is THREE.DirectionalLight => (c as THREE.DirectionalLight).isDirectionalLight === true);
+    return { ctx, batiment, dalle, hauteur, soleil, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
   }
 
   it('le bâtiment ne projette pas lui-même ; un volume invisible, plus court que le mur, porte l’ombre des murs', () => {
@@ -1690,6 +1691,22 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
       const casseur = b.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
       expect(casseur?.castShadow).toBe(true);
       expect((casseur?.material as THREE.MeshBasicMaterial | undefined)?.colorWrite).toBe(false);
+    }
+  });
+
+  // ACAL2069 — « la 3D garde ses ombres » : la fausse bande ne s'efface pas en coupant le soleil ni l'ombre reçue par la
+  // dalle. Vue 3D (carte inclinée à 60°) : le soleil projette, le volume des murs projette (sommet sous la dalle), la dalle
+  // reçoit, l'obstacle projette ; et la vue Plan garde les mêmes réglages (seule la projection est aplatie).
+  it('ACAL2069 — vue 3D comme vue Plan : le soleil projette, les murs portent leur ombre, la dalle reçoit celle d’un obstacle', () => {
+    for (const penteVueDeg of [60, 0]) {
+      const { ctx, batiment, dalle, hauteur, soleil } = rendre([obstacle], false, penteVueDeg);
+      expect(soleil?.castShadow).toBe(true);
+      const casseur = batiment.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
+      expect(casseur?.castShadow).toBe(true);
+      expect(hauteur(casseur!)).toBeGreaterThan(hauteur(batiment) / 2); // l'ombre des murs n'est pas réduite à un moignon
+      expect(batiment.castShadow).toBe(false);
+      expect(dalle.receiveShadow).toBe(true);
+      expect((ctx.obstacleMeshes.get('o1') as THREE.Mesh).castShadow).toBe(true);
     }
   });
 

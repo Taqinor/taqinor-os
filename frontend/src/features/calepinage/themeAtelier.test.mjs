@@ -555,3 +555,22 @@ test('ACAL1982 : au téléphone, la pastille d’état laisse la pile de zoom et
   const legende = court.find((r) => r.sel === ".cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende")
   assert.equal(declarations(legende.corps).width, 'calc(100% - 80px)', 'titre sur une ligne, la boussole (à droite) reste libre')
 })
+
+// ACAL1907 — rien de la carte ne dépasse ni ne se cache (1440 × 900). Règles figées ; la mesure (pile à y, barre sombre) se prend au navigateur.
+test('ACAL1907 : la pile de zoom suit le bandeau (--cal-libre-haut inclut --cal-alertes-h) et le panneau plein masque la carte', () => {
+  const bureau = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px)')
+  const hote = bureau.find((r) => r.sel === '.rp9-host.cal-coque:not([data-presentation=\'1\'])')
+  assert.ok(/var\(--cal-alertes-h/.test(declarations(hote.corps)['--cal-libre-haut']), 'libre-haut ajoute la bande d’alertes')
+  const pile = bureau.find((r) => r.sel === ".cal-coque[data-avance='0'] .maplibregl-ctrl-top-right")
+  assert.equal(declarations(pile.corps).top, 'var(--cal-libre-haut)', 'pile de zoom sous le bandeau')
+  const plein = bureau.find((r) => r.sel === ".cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-centre" && /visibility/.test(r.corps))
+  assert.equal(declarations(plein.corps).visibility, 'hidden', 'carte cachée sous le panneau plein')
+})
+
+test('ACAL1907 : « Localiser » mesure 44 px et ne s’étire pas à la hauteur de la carte d’adresse', () => {
+  const base = valeursFeuille(feuille('calepinage/50-coque-atelier.css'), ".cal-coque #rp9-search > button[type='submit']")
+  assert.equal(base.height, '44px')
+  assert.equal(base.flex, 'none')
+  const r = regles(feuille('calepinage/56-coque-responsive.css')).find((x) => /#rp9-search > button\[type='submit'\]$/.test(x.sel))
+  assert.equal(declarations(r.corps)['align-self'], 'center')
+})
