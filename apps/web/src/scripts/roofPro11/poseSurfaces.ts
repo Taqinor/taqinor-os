@@ -81,6 +81,10 @@ export interface PlanMoteurPose {
   groundCoverageRatio?: number | null;
   versionMoteur?: string | null;
   hashEntree?: string | null;
+  /** Lot 25 — « rangees » : les `tables` sont dans le repère des rangées (`contourM` tourné par `versRepereRangees`
+   *  d'azimut `rowAzimuthDeg`), écrit seulement quand la demande a réellement été tournée. ABSENT : les tables sont
+   *  dans le repère de `contourM` tel quel (tout document d'avant, plein sud, rectangle, ombrière, façade). */
+  repereTables?: 'rangees';
 }
 
 /** Une SURFACE DE POSE du document — miroir EXACT de `$defs/poseSurface`. Toute
@@ -176,6 +180,11 @@ export type VerdictSurface =
 /** Un nombre réellement SAISI ? (fini — le seul « saisi » qu'on accepte). */
 function estSaisi(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** Lot 25 — un azimut de rangées qui fait tourner la demande : saisi et ≠ 180 mod 360 (plein sud = identité). */
+function azimutTourne(az: unknown): az is number {
+  return estSaisi(az) && ((az % 360) + 360) % 360 !== 180;
 }
 
 // ═══════════════ CALX123 — DU CONTOUR TRACÉ AU CONTOUR EN MÈTRES ═══════════════
@@ -974,12 +983,14 @@ interface RetourCarte {
  * J1 (lot 25) — un champ au sol TRACÉ part au moteur tourné dans le repère des rangées (le contour passé par
  * `versRepereRangees` : `ModeTerrain.helpers.js::contourVersRangees`, appelé par `demandeMoteur` et
  * `useAtelierBoot.js::demanderPlanSurfaceDepuis`) ; ses tables enregistrées sont dans ce repère. Elles en reviennent
- * par la MÊME rotation, d'azimut opposé — aucune seconde formule. `null` = identité, la règle de l'envoi : plein sud
- * (180°) ou azimut non saisi, le dessin d'avant au bit près. L'ombrière et la façade partent telles quelles.
+ * par la MÊME rotation, d'azimut opposé — aucune seconde formule. Lot 25 — le MARQUEUR seul fait foi
+ * (`engine.repereTables === 'rangees'`, écrit seulement quand la demande a été tournée) : sans lui (tout document
+ * d'avant, ombrière, façade), `null` ; plein sud (180°) ou azimut non saisi, `null` aussi. `null` = identité, le
+ * dessin d'avant au bit près.
  */
 function retourCarte(surface: SurfacePose): RetourCarte | null {
   const az = surface.rowAzimuthDeg;
-  if (surface.kind !== 'sol' || !estSaisi(az) || ((az % 360) + 360) % 360 === 180) return null;
+  if (surface.engine?.repereTables !== 'rangees' || !azimutTourne(az)) return null;
   const point = (x: number, y: number) => versRepereRangees(x, y, -az);
   const [c, s] = point(1, 0);
   return { point, angleRad: Math.atan2(s, c) };

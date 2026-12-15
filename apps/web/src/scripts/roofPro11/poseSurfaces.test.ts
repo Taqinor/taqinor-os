@@ -410,10 +410,11 @@ describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables da
   const contourCarte = v.surface.contourM!;
 
   for (const az of [180, 90, 270, 135]) {
-    it(`azimut ${az}° : chaque coin de chaque table retombe dans le contour tracé, rangées perpendiculaires à la visée`, () => {
+    it(`azimut ${az}° AVEC le marqueur repereTables : chaque coin de chaque table retombe dans le contour tracé, rangées perpendiculaires à la visée`, () => {
       // Le contour tel que la demande l'envoie (plein sud : tel quel ; sinon `versRepereRangees`, la rotation de l'envoi).
       const contourMoteur = az === 180 ? contourCarte : contourCarte.map(([x, y]) => versRepereRangees(x, y, az));
-      const surface: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine: { modules: 8, tables: tablesDans(contourMoteur) } };
+      const engine = { modules: 8, tables: tablesDans(contourMoteur), ...(az === 180 ? {} : { repereTables: 'rangees' as const }) };
+      const surface: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine };
       const tables = construireMaillagesPose([surface], origine, false).filter((m) => m.name.includes('-table-'));
       expect(tables).toHaveLength(4);
       const visee = [Math.sin(az * DEG), Math.cos(az * DEG)];
@@ -439,6 +440,49 @@ describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables da
       });
     });
   }
+
+  /** Position, quaternion et rotation de chaque table rendue — la comparaison « au bit près ». */
+  const empreinteTables = (s: SurfacePose) =>
+    construireMaillagesPose([s], origine, false)
+      .filter((m) => m.name.includes('-table-'))
+      .map((m) => ({ p: m.position.toArray(), q: m.quaternion.toArray(), r: m.rotation.toArray() }));
+
+  for (const az of [90, 270, 135]) {
+    it(`azimut ${az}° SANS marqueur (document d’avant le lot 25) : aucune rotation, tables identiques à celles du plein sud`, () => {
+      const tables = tablesDans(contourCarte);
+      const sansMarqueur: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine: { modules: 8, tables } };
+      const pleinSud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: { modules: 8, tables } };
+      const rendu = empreinteTables(sansMarqueur);
+      expect(rendu).toHaveLength(4);
+      expect(rendu).toEqual(empreinteTables(pleinSud));
+      // Le chemin d'avant : position `t.cx + offX, t.cy + offY`, `rotation.x` seul.
+      const placement = construireChampSolPose(sansMarqueur, origine, false).placement!;
+      rendu.forEach((m, i) => {
+        const t = placement.tables[i];
+        expect(m.p).toEqual([t.cx, t.cy, t.z]); // offX = offY = 0 : la scène a l'origine du contour
+        expect(m.r).toEqual([t.inclinaisonRad, 0, 0, 'XYZ']);
+      });
+    });
+  }
+
+  for (const az of [180, -180, 540, null]) {
+    it(`plein sud (${az ?? 'non saisi'}) : avec ou sans marqueur, tables identiques au bit près`, () => {
+      const base: SurfacePose = { ...v.surface, engine: PLAN_MOTEUR };
+      if (az === null) delete base.rowAzimuthDeg;
+      else base.rowAzimuthDeg = az;
+      const marque: SurfacePose = { ...base, engine: { ...PLAN_MOTEUR, repereTables: 'rangees' } };
+      expect(empreinteTables(marque)).toEqual(empreinteTables(base));
+      const sud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: PLAN_MOTEUR };
+      expect(empreinteTables(base)).toEqual(empreinteTables(sud));
+    });
+  }
+
+  it('le marqueur ne vaut que pour la valeur « rangees » : toute autre valeur est lue comme absente', () => {
+    const tables = tablesDans(contourCarte);
+    const autre = { ...v.surface, rowAzimuthDeg: 90, engine: { modules: 8, tables, repereTables: 'carte' } } as unknown as SurfacePose;
+    const sud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: { modules: 8, tables } };
+    expect(empreinteTables(autre)).toEqual(empreinteTables(sud));
+  });
 });
 
 describe('J1 (lot 25) — l’ombrière tracée : contour envoyé tel quel, tables dans le repère du contour', () => {
