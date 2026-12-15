@@ -184,6 +184,8 @@ class JointTelephoneApiTests(TestCase):
 
     def _lead(self, stage):
         return Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom=f'Prospect E16 {self.n}',
             stage=stage, owner=self.acteur,
             telephone=f'+21266216{self.n:04d}')
