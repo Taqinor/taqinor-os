@@ -19,18 +19,20 @@ const LECTEURS = {
   // H3 — la taille tirée des factures, lue À PART du design-context (son dimensionnement coûtait ~1,9 s à chaque
   // ouverture de l'atelier) : `GET cible-factures/` → `{ cible_factures }`.
   cible: (id) => calepinageApi.calepinages.cibleFactures(id),
+  // ACAL1917 — la part de la consommation à une taille donnée (`param` = les kWc) : `GET couverture/?kwc=`.
+  couverture: (id, kwc) => calepinageApi.calepinages.couverture(id, kwc),
 }
 
 const memoire = new Map()
 
 /** La lecture servie `nature` du calepinage `id` (promesse des données), partagée tant qu'elle est en vol ou fraîche. */
-export function lireServi(nature, id) {
-  const cle = `${nature}|${id}`
+export function lireServi(nature, id, param = null) {
+  const cle = `${nature}|${id}${param == null ? '' : `|${param}`}`
   const vue = memoire.get(cle)
   if (vue && (vue.enVol || Date.now() - vue.le < DUREE_MS)) return vue.promesse
   const entree = { enVol: true, le: 0, promesse: null }
   entree.promesse = Promise.resolve()
-    .then(() => LECTEURS[nature](id))
+    .then(() => LECTEURS[nature](id, param))
     .then((res) => {
       entree.enVol = false
       entree.le = Date.now()
@@ -44,36 +46,43 @@ export function lireServi(nature, id) {
 }
 
 /** Oublie toutes les lectures gardées (tests ; « réessayer » oublie la sienne). */
-export function oublierLecturesServies(nature = null, id = null) {
+export function oublierLecturesServies(nature = null, id = null, param = null) {
   if (nature == null) memoire.clear()
-  else memoire.delete(`${nature}|${id}`)
+  else memoire.delete(`${nature}|${id}${param == null ? '' : `|${param}`}`)
 }
 
 /**
  * La lecture `nature` en trois états : `{ etat: 'chargement' | 'echec' | 'ok', donnees, reessayer }`.
  * `servi` (la même donnée déjà chargée par l'atelier, `ecranProps.contexte`) prime : aucune lecture n'est alors faite.
  */
-export function useLectureServie(nature, id, { servi = null, actif = true } = {}) {
+export function useLectureServie(nature, id, { servi = null, actif = true, param = null } = {}) {
   const [essai, setEssai] = useState(0)
   const [lecture, setLecture] = useState({ cle: null, etat: 'chargement', donnees: null })
-  const cle = `${nature}|${id ?? ''}|${essai}`
+  const cle = `${nature}|${id ?? ''}|${param ?? ''}|${essai}`
   const lire = actif && servi == null && id != null && id !== ''
   useEffect(() => {
     if (!lire) return undefined
     let vivant = true
-    lireServi(nature, id).then(
+    lireServi(nature, id, param).then(
       (donnees) => { if (vivant) setLecture({ cle, etat: 'ok', donnees }) },
       () => { if (vivant) setLecture({ cle, etat: 'echec', donnees: null }) },
     )
     return () => { vivant = false }
-  }, [lire, nature, id, cle])
+  }, [lire, nature, id, param, cle])
   const reessayer = useCallback(() => {
-    oublierLecturesServies(nature, id)
+    oublierLecturesServies(nature, id, param)
     setEssai((n) => n + 1)
-  }, [nature, id])
+  }, [nature, id, param])
   if (servi != null) return { etat: 'ok', donnees: servi, reessayer }
   if (lecture.cle !== cle) return { etat: 'chargement', donnees: null, reessayer }
   return { etat: lecture.etat, donnees: lecture.donnees, reessayer }
+}
+
+/** ACAL1917 — LA part de la consommation couverte à `kwc` (`couverture/?kwc=`, la fonction serveur de
+    `cible_factures.couverture_pct`) : la lecture en trois états ; aucune lecture sans kWc positif. */
+export function useCouvertureALaTaille(calepinageId, kwc) {
+  const param = kwc > 0 ? Math.round(kwc * 1000) / 1000 : null
+  return useLectureServie('couverture', calepinageId, { param, actif: param != null })
 }
 
 /**

@@ -79,6 +79,9 @@ export const simulation = {
     // H3 — la taille tirée des factures du lead (contrat `calepinage_cible_factures.json`), lue à part du
     // design-context : le dimensionnement qu'elle appelle n'est plus sur le chemin de démarrage de l'atelier.
     cibleFactures: (id) => api.get(`${pivot(id)}cible-factures/`),
+    // ACAL1917 — la part de la consommation couverte à une taille DONNÉE (carte « Le plus de panneaux ») : `{ kwc,
+    // couverture_pct: { valeur, unite, etat }, motif }` (contrat `calepinage_cible_factures.json`, `acal1917_couverture`).
+    couverture: (id, kwc) => api.get(`${pivot(id)}couverture/`, { params: { kwc } }),
     // Lane E9 (T4-X5-010) — AVANT « Générer le devis » : le matériel que chaque option du devis portera (lecture seule).
     apercuDevis: (id, config) => api.get(`${pivot(id)}apercu-devis/`, config), // E9b : `config.params.surfaces`
     // ACAL1320 (D-ACAL-73) — AVANT « Resynchroniser le devis » : ce que la resynchronisation changera au devis lié,
