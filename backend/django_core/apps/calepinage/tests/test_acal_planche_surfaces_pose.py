@@ -422,10 +422,6 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
                     self._coins_attendus_dedans(tables, contour, 0.002)
 
     def test_dxf_tables_dans_le_contour(self):
-        try:
-            importlib.import_module('ezdxf')
-        except ImportError:  # pragma: no cover - dépend de l'environnement
-            self.skipTest('ezdxf indisponible')
         from apps.calepinage.services.export_dxf import octets_dxf
 
         for az in AZIMUTS_TRACE:
@@ -443,13 +439,11 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
                 self.assertEqual(lignes[0][3], len(champ_trace(az)['poseSurfaces'][0]['engine']['tables']))
 
     def test_sans_marqueur_ancien_dessin_au_bit_pres(self):
-        """Tout document existant (aucun marqueur) : les sorties d'AVANT le lot 25 — au bit près une fois retirée
-        la seule ligne « à recalculer » du plan (ancien champ tracé non plein sud) ; plein sud, rien à retirer."""
-        from apps.calepinage.services import planche
-
+        """Tout document existant (aucun marqueur) : les sorties d'AVANT le lot 25, au bit près, telles que le
+        client les reçoit ; la ligne « à recalculer » n'est que sur la pièce de l'atelier (``interne``)."""
         self.assertEqual(_empreinte_sorties(champ_trace(180, marqueur=False)), EMPREINTES_AVANT_LOT25[180])
         for az in AZIMUTS_TRACE:
-            with self.subTest(azimut=az), mock.patch.object(planche, 'est_a_recalculer', return_value=False):
+            with self.subTest(azimut=az):
                 self.assertEqual(_empreinte_sorties(champ_trace(az, marqueur=False)), EMPREINTES_AVANT_LOT25[az])
 
     def test_plan_dit_a_recalculer_sur_un_ancien_champ(self):
@@ -469,18 +463,18 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
             for contenu in ('implantation', CONTENU_POSE):
                 with self.subTest(azimut=az, contenu=contenu):
                     ancien = champ_trace(az, marqueur=False)
-                    svg = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu)
+                    svg = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu, interne=True)
                     self.assertIn(PHRASE_A_RECALCULER, texte(svg))
-                    from apps.calepinage.services import planche
-                    with mock.patch.object(planche, 'est_a_recalculer', return_value=False):
-                        muet = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu)
+                    # Le PDF du client (``interne`` faux) ne porte jamais cette consigne au concepteur.
+                    muet = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu)
+                    self.assertNotIn('recalculez-le', texte(muet))
                     self.assertEqual(sans_textes(svg), sans_textes(muet))
                     # Aucun texte d'avant n'est déplacé ni retiré : la phrase s'AJOUTE.
                     self.assertLessEqual(set(muet.split('\n')), set(svg.split('\n')))
         silencieux = [champ_trace(180, marqueur=False), champ_trace(90), champ_trace(180),
                       champ_trace(90, marqueur=False, azimut_saisi=False), CHAMP_SEUL]
         for document in silencieux:
-            svg = svg_de_planche(geometrie_de_planche(copy.deepcopy(document)))
+            svg = svg_de_planche(geometrie_de_planche(copy.deepcopy(document)), interne=True)
             self.assertNotIn('recalculez-le', texte(svg))
 
     def test_phrase_a_recalculer_une_seule_source(self):

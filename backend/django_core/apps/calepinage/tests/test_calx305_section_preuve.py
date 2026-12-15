@@ -83,6 +83,16 @@ class EgaliteAvecLeResultatTest(unittest.TestCase):
                     str(_valeur_verdict(preuve[cle])), self.html,
                     'valeur de « %s » absente du rendu' % cle)
 
+    def test_avertissement_sans_degradation_dit_la_phrase_de_l_ecran(self):
+        # Reprise d'ACAL1634 (relecture du lot 25, S8) : un résultat rangé avant garde l'ancien
+        # motif ; le rapport le dit avec la phrase du tableau pluriannuel et de l'écran.
+        self.resultat['avertissements'] = [
+            'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS.']
+        self.resultat['production'] = {'duree_de_vie': {'horizon_annees': 25}}
+        html = html_de_section(contexte(self.resultat))
+        self.assertIn('Production dans 25 ans : la fiche du module ne porte pas sa dégradation.', html)
+        self.assertNotIn('OMIS', html)
+
     def test_chaque_marge_mesuree_est_egale_a_celle_du_resultat(self):
         marges = self.resultat['marges']
         for cle in CLES_MARGES:

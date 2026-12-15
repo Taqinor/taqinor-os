@@ -1049,12 +1049,14 @@ class SyntheseTest(unittest.TestCase):
         l'exemple du contrat) : une ligne qui lirait la grandeur voisine
         (autoconsommation <- couverture, PR <- P90, onduleur taille <->
         nombre) rougit."""
-        page = self.synthese(resultat())
+        res = resultat()
+        page = self.synthese(res)
+        total = ('%.1f' % res['cascade']['total_pct']).replace('.', ',')
         for ligne in (
             '<tr><th>Onduleurs</th><td>ONDULEUR-ESSAI-1 \u00d7 1 (10,0 kW)</td></tr>',
             '<tr><th>Modules posés</th><td>12</td></tr>',
             '<tr><th>Ratio de performance (PR)</th><td>0,799</td></tr>',
-            '<tr><th>Pertes totales</th><td>20,1 %</td></tr>',
+            f'<tr><th>Pertes totales</th><td>{total} %</td></tr>',
             '<tr><th>Autoconsommation</th><td>62,0 %</td></tr>',
             '<tr><th>Couverture des besoins</th><td>71,0 %</td></tr>',
         ):
