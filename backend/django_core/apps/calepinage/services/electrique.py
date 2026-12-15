@@ -2027,6 +2027,55 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     }
 
 
+#: ACAL2085 — les clés de :func:`resultat_calepinage` que sert
+#: :func:`production_servie_seule` : celles que lit le contrat du productible
+#: posé (``selectors_devis.contrat_depuis_servi`` et ``periode_partielle``).
+CLES_PRODUCTION_SERVIE = ('calepinage', 'variante', 'simule', 'calcule_le',
+                          'production', 'cascade', 'meteo',
+                          'simulation_perimee', 'motif')
+
+
+def production_servie_seule(calepinage, *, layout=None,
+                            porteur_simulation=None):
+    """ACAL2085 — :func:`resultat_calepinage` réduit à
+    :data:`CLES_PRODUCTION_SERVIE`, MÊMES valeurs : même conception (mêmes
+    refus, ``TemperaturesInvalides`` compris), mêmes réglages société, même
+    empreinte de simulation, même verdict de fraîcheur
+    (:func:`_simulation_servie`), même ``simule``. Le reste de la publication
+    (verdicts, câbles, bordereau, terre, bloc ``conception``…) n'est pas
+    calculé : aucune de ces clés n'entre dans un productible. Lecture PURE,
+    servie à la liste des devis seule (``selectors_devis.productible_seul``)."""
+    from .chaines import bloc_pose
+    from .simulation import empreinte_simulation
+
+    conception, materiel, donnees, document = conception_du_calepinage(
+        calepinage, layout=layout)
+    reglages = parametres_societe(calepinage)
+    empreinte = empreinte_simulation(
+        calepinage, document=document, donnees=donnees, materiel=materiel,
+        reglages=reglages)
+    pose = bloc_pose(conception)
+    porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
+    blocs, perimee, motif, calcule_le = _simulation_servie(
+        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+    return {'calepinage': getattr(calepinage, 'pk', None), 'variante': None,
+            'simule': _production_simulee(blocs['production']),
+            'calcule_le': calcule_le, 'production': blocs['production'],
+            'cascade': blocs['cascade'], 'meteo': blocs['meteo'],
+            'simulation_perimee': perimee, 'motif': motif}
+
+
+def _production_simulee(production_servie):
+    """CALX70 — « simulé » : la production servie publie une énergie (P50
+    annuel, ou énergie d'une période partielle, R62) qui est un NOMBRE."""
+    total_servi = (production_servie.get('total')
+                   if isinstance(production_servie, dict) else None)
+    if not isinstance(total_servi, dict):
+        return False
+    return (_est_un_nombre(total_servi.get('p50_kwh'))
+            or _est_un_nombre(total_servi.get('periode_kwh')))
+
+
 def _defauts_simulation(pose):
     """Le squelette servi tant qu'aucune simulation n'a tourné : la POSE est
     un fait (modules et kWc restent chiffrés), la production ne l'est pas

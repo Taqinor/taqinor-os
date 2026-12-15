@@ -650,10 +650,18 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             # mémoïsé pour la carte A/B (``get_comparaison_options``), et une
             # page de LISTE (``self.parent``) sert ses lignes depuis le
             # préchargement du viewset (APRF3/APRF4).
+            # ACAL2085 — en LISTE, le productible posé d'une ligne conçue se
+            # lit sur la production servie seule (mêmes valeurs que le
+            # résultat complet, sans sa publication électrique) ; le DÉTAIL
+            # garde le résultat complet.
+            import contextlib
+            from .horaire.productible_pose import productible_de_liste
             donnees = {}
-            obj._display_totals_cache = display_totals(
-                obj, lignes_prechargees=self.parent is not None,
-                donnees=donnees)
+            with (productible_de_liste() if self.parent is not None
+                  else contextlib.nullcontext()):
+                obj._display_totals_cache = display_totals(
+                    obj, lignes_prechargees=self.parent is not None,
+                    donnees=donnees)
             obj._display_data_cache = donnees or None
         return obj._display_totals_cache
 

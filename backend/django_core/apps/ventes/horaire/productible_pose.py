@@ -140,6 +140,15 @@ def servi_lu_une_fois():
         _SERVI_MEMO.reset(jeton)
 
 
+def productible_de_liste():
+    """ACAL2085 — le bloc de la LISTE des devis (``DevisSerializer._display`` quand
+    ``self.parent``) : le productible posé s'y lit sur la production servie seule
+    (``apps.calepinage.selectors_devis.productible_seul``), mêmes valeurs que le résultat
+    complet. Le détail, le PDF et l'atelier ne l'ouvrent jamais. Rien n'est mémorisé."""
+    from apps.calepinage.selectors_devis import productible_seul
+    return productible_seul()
+
+
 def _servi_du_brouillon(devis):
     from apps.calepinage.selectors_devis import productible_pose_servi
 

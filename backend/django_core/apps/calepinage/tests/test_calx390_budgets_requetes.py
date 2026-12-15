@@ -697,3 +697,159 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         # La lecture écartée, puis _porteur et les désignations (le relevé, selon les règles) relisent.
         self.assertGreaterEqual(appels_avant, 3)
         self.assertGreaterEqual(lignes_avant, lignes + 1)
+
+    # ── ACAL2085 — la liste des devis lit la production servie, sans la publication entière ──
+    #: (désignation, quantité, P.U. HT, famille) : un devis résidentiel à DEUX options.
+    LIGNES_DEUX_OPTIONS = (('Panneau mono 710W', '12', '1100', 'panneau'),
+                           ('Onduleur reseau 8kW', '1', '11700', 'onduleur'),
+                           ('Onduleur hybride 8kW', '1', '15000', 'onduleur'),
+                           ('Batterie 10 kWh', '1', '24000', 'batterie'))
+
+    def _devis_deux_options(self):
+        from apps.stock.models import Categorie, Produit
+
+        self._rang += 1
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=self.lead,
+            reference='ACAL2085-%04d' % self._rang, taux_tva=Decimal('20'),
+            mode_installation='residentiel', etude_params={'scenario': 'Les deux (Sans + Avec)'})
+        for j, (designation, quantite, prix, famille) in enumerate(self.LIGNES_DEUX_OPTIONS):
+            categorie, _ = Categorie.objects.get_or_create(
+                company=self.company, nom='Famille %s' % famille,
+                defaults={'type_equipement': famille})
+            produit = Produit.objects.create(
+                company=self.company, nom=designation, sku='A2085-%d-%d' % (self._rang, j),
+                prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=100,
+                categorie=categorie)
+            LigneDevis.objects.create(
+                devis=devis, produit=produit, designation=designation,
+                quantite=Decimal(quantite), prix_unitaire=Decimal(prix),
+                remise=Decimal('0'), taux_tva=Decimal('20'))
+        return devis
+
+    def _simulation_rejouee(self):
+        """Les seams de ``semer_file_simulee`` (matériel, TMY rejoué) et UN calepinage simulé
+        par les vrais écrivains, dont le ``resultat`` est recopié sur chaque ligne conçue."""
+        from apps.calepinage.services.electrique import enregistrer_fournisseur_temperatures
+
+        from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+        from .test_acal_empreinte_simulation import _tmy_rejoue
+
+        self.addCleanup(enregistrer_fournisseur_temperatures, enregistrer_fournisseur_temperatures(_tmy_rejoue))
+        seams = patch_materiel()
+        seams.start()
+        self.addCleanup(seams.stop)
+        return calepinage_simule_reel()
+
+    #: ACAL2085 — requêtes par ligne conçue de la page de liste (13,2 au chemin complet).
+    BORNE_PAR_LIGNE_CONCUE = 8
+
+    #: Les lignes conçues d'une page : surtout fraîches (pose servie), une périmée, une jamais simulée.
+    CAS_PAGE_CONCUE = ('frais', 'frais', 'perime', 'frais', 'jamais')
+
+    def _semer_page_concue(self, nombre, simule):
+        """``nombre`` devis à deux options, chacun lié à SON calepinage conçu."""
+        import copy
+
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services.electrique import CLE_SIMULATION
+        from apps.crm.models import Lead
+
+        from .acal_livrables_helpers import LAYOUT_SIMULABLE
+
+        for _ in range(nombre):
+            devis = self._devis_deux_options()
+            cas = self.CAS_PAGE_CONCUE[self._rang % len(self.CAS_PAGE_CONCUE)]
+            resultat = ({'entree_electrique': simule.resultat['entree_electrique']} if cas == 'jamais'
+                        else copy.deepcopy(simule.resultat))
+            if cas == 'perime':
+                resultat[CLE_SIMULATION]['hash_entree'] = 'e' * 64
+            lead = Lead.objects.create(company=self.company, nom='Conçue %d' % self._rang)
+            calepinage = Calepinage.objects.create(
+                company=self.company, lead_id=lead.pk, devis=devis, titre='Conçue %d' % self._rang,
+                roof_layout=copy.deepcopy(LAYOUT_SIMULABLE), resultat=resultat)
+            if cas == 'frais':  # la simulation décrit ENCORE ce document
+                resultat[CLE_SIMULATION]['hash_entree'] = resultat_servi(calepinage)['hash_entree']
+                Calepinage.objects.filter(pk=calepinage.pk).update(resultat=resultat)
+
+    def _page_des_devis(self):
+        with CaptureQueriesContext(connection) as capture:
+            reponse = self.api.get('/api/django/ventes/devis/', {'page_size': 100})
+        self.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
+        donnees = reponse.data
+        lignes = donnees.get('results', donnees) if isinstance(donnees, dict) else donnees
+        return [dict(ligne) for ligne in lignes], capture
+
+    def test_n_la_production_seule_rend_le_contrat_du_resultat_entier(self):
+        """ACAL2085 — ``production_servie_seule`` (chemin de la LISTE des devis, sous
+        ``selectors_devis.productible_seul``) rend, clé par clé, ce que ``resultat_servi``
+        publie pour ``CLES_PRODUCTION_SERVIE`` ; le contrat du productible posé est le même
+        avec et sans le chemin léger : frais, périmé, jamais simulé, grand toit, sans
+        résultat, et une variante qui porte un second devis."""
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.selectors_devis import productible_seul
+        from apps.calepinage.services.electrique import CLES_PRODUCTION_SERVIE, production_servie_seule
+
+        calepinages = semer_file_simulee(self, self._devis)
+        variante = creer_variante(calepinages[0], nom='Option B ACAL2085',
+                                  roof_layout=calepinages[0].roof_layout, devis=self._devis())
+        servis = []
+        for calepinage in calepinages:
+            with self.subTest(calepinage=calepinage.titre):
+                complet = resultat_servi(calepinage)
+                self.assertEqual(production_servie_seule(calepinage),
+                                 {cle: complet.get(cle) for cle in CLES_PRODUCTION_SERVIE})
+        for devis_id in [c.devis_id for c in calepinages] + [variante.devis_id]:
+            with self.subTest(devis=devis_id):
+                attendu = self._productible(devis_id)
+                with productible_seul():
+                    self.assertEqual(self._productible(devis_id), attendu)
+                servis.append(attendu)
+        # Des contrats SERVIS (un P50 posé) et des contrats périmés ou absents comparés.
+        self.assertTrue(any(s and s.get('p50_kwh') for s in servis))
+        self.assertTrue(any(not s or s.get('perime') for s in servis))
+
+    def test_o_la_liste_des_devis_ne_publie_pas_le_resultat_entier(self):
+        """ACAL2085 — la page de LISTE des devis (``DevisSerializer._display`` sous
+        ``productible_seul``) : lignes conçues à DEUX options, mêmes champs et mêmes valeurs
+        que le chemin complet ; ``resultat_calepinage`` jamais appelé ; moins de requêtes
+        que le chemin complet ; de 5 à 25 lignes, le compte grandit d'au plus
+        ``BORNE_PAR_LIGNE_CONCUE`` par ligne conçue (lectures de la société et de la ligne,
+        pas de la publication), contre 13,2 au chemin complet.
+
+        Test-du-test (mutant « le productible recalculé par ligne sur le résultat entier ») :
+        rendre ``resultat_servi`` à ``selectors_devis._servi_pour_le_contrat`` ⇒ rouge."""
+        import contextlib
+
+        from apps.calepinage import selectors_devis
+        from apps.calepinage.services import electrique
+
+        simule = self._simulation_rejouee()
+        self._semer_page_concue(5, simule)
+        self._page_des_devis()  # à blanc : caches de processus
+        with mock.patch.object(electrique, 'resultat_calepinage',
+                               wraps=electrique.resultat_calepinage) as publication:
+            lignes_5, capture_5 = self._page_des_devis()
+        self.assertEqual(len(lignes_5), 5)
+        self.assertEqual(publication.call_count, 0, 'la liste publie le résultat entier')
+        with mock.patch.object(selectors_devis, 'productible_seul', contextlib.nullcontext):
+            complet_5, capture_complet_5 = self._page_des_devis()
+        self.assertEqual(lignes_5, complet_5)  # tous les champs de toutes les lignes
+        self.assertTrue(any((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes_5))
+        self.assertLess(len(capture_5.captured_queries), len(capture_complet_5.captured_queries))
+
+        self._semer_page_concue(20, simule)
+        lignes_25, capture_25 = self._page_des_devis()
+        self.assertEqual(len(lignes_25), 25)
+        with mock.patch.object(selectors_devis, 'productible_seul', contextlib.nullcontext):
+            complet_25, capture_complet_25 = self._page_des_devis()
+        self.assertEqual(lignes_25, complet_25)
+        par_ligne = (len(capture_25.captured_queries) - len(capture_5.captured_queries)) / 20
+        par_ligne_complet = (len(capture_complet_25.captured_queries)
+                             - len(capture_complet_5.captured_queries)) / 20
+        self.assertLess(par_ligne, par_ligne_complet)
+        # Mesuré (base de test) : 56 puis 216 requêtes en léger, 82 puis 346 au chemin complet.
+        # Le reste par ligne conçue est fixe (société, réglages calepinage ×2, profil, barème,
+        # pièce jointe, calepinage, devis) : il ne dépend que du nombre de lignes conçues.
+        self.assertLessEqual(par_ligne, self.BORNE_PAR_LIGNE_CONCUE, (
+            len(capture_5.captured_queries), len(capture_25.captured_queries)))
