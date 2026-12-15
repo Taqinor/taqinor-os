@@ -847,6 +847,15 @@ def production_imprimee_detaillee(devis):
         return None, {}
 
 
+def option_acceptee_du_devis(devis):
+    """Lot 25 — l'option que le client a ACCEPTÉE (``Devis.option_acceptee``, ce qui sera FACTURÉ) :
+    ``'sans'`` | ``'avec'``, ``''`` quand le devis ne la porte pas (ou sans devis). Lue, jamais déduite :
+    l'option « retenue » d'une conception (``conception_retenue_du_devis``) est la RECOMMANDÉE, qui peut
+    différer de celle que le client a acceptée."""
+    brut = str(getattr(devis, 'option_acceptee', '') or '')
+    return {'sans_batterie': 'sans', 'avec_batterie': 'avec'}.get(brut, '')
+
+
 def production_imprimee_du_devis(devis, option=None):
     """R2-14 (D-ACAL-6) — LA production annuelle (kWh, ``Decimal``) que le PDF
     ``/proposal`` imprime pour ce devis (instance) : le MÊME rendu que

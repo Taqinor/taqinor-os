@@ -192,13 +192,14 @@ class MiseEnPagePage2Test(unittest.TestCase):
             return {cle: v for cle, v in contrat['exemple'].items() if cle not in ('option', 'module')}
         return copy.deepcopy(contrat['exemple' if option == 'sans' else 'exemple_option_avec'])
 
-    def _bloc_devis_lie(self, quote, option_retenue):
+    def _bloc_devis_lie(self, quote, option_retenue, option_acceptee=''):
         """Le bloc ``production_devis`` que ``_construire_presentation`` range, sur le chemin de
         production (``_production_du_devis_lie`` → sélecteur ventes), rendu du devis doublé."""
         from apps.calepinage.services.documents.presentation_compacte import _production_du_devis_lie
         conception = self._conception_du_contrat(option_retenue)
         with mock.patch('apps.calepinage.services.devis._devis_lie_actif',
-                        return_value=SimpleNamespace(pk=7, reference='DEV-LOT25')), \
+                        return_value=SimpleNamespace(pk=7, reference='DEV-LOT25',
+                                                     option_acceptee=option_acceptee)), \
                 mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie',
                            return_value=conception), \
                 mock.patch('apps.ventes.quote_engine.builder.build_quote_data', return_value=quote):
@@ -214,6 +215,26 @@ class MiseEnPagePage2Test(unittest.TestCase):
                 self.assertEqual(bloc['kwh'], Decimal(attendu))
                 html = _html_de_presentation(dict(presentation(), production_devis=bloc))
                 self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))' % (attendu, modules), html)
+
+    def test_devis_accepte_l_option_acceptee_decide_pas_la_recommandee(self):
+        """Devis ACCEPTÉ sur « sans batterie » alors que « avec » est recommandée : le client voit le kWh de
+        ce qu'il a acheté (option_acceptee, lue par le sélecteur ventes), et pas la taille de l'autre option."""
+        bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, 'avec', option_acceptee='sans_batterie')
+        self.assertEqual(bloc['kwh'], Decimal('5000'))
+        self.assertIsNone(bloc['modules'])  # les 48 modules sont ceux de l'option recommandée
+        html = _html_de_presentation(dict(presentation(), production_devis=bloc))
+        self.assertIn('celle du devis DEV-LOT25 (5000 kWh/an)', html)
+        self.assertNotIn('48 module', html)
+
+    def test_devis_accepte_sur_l_option_recommandee_garde_sa_taille(self):
+        bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, 'avec', option_acceptee='avec_batterie')
+        self.assertEqual(bloc['kwh'], Decimal('6000'))
+        self.assertEqual(bloc['modules'], 48)
+
+    def test_option_acceptee_illisible_retombe_sur_la_recommandee(self):
+        bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, 'sans', option_acceptee='n_importe_quoi')
+        self.assertEqual(bloc['kwh'], Decimal('5000'))
+        self.assertEqual(bloc['modules'], 35)
 
     def test_options_divergentes_sans_option_retenue_les_deux_etiquetees(self):
         bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, None)

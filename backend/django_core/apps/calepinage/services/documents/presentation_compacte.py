@@ -216,7 +216,7 @@ def _production_du_devis_lie(calepinage):
     if not getattr(calepinage, 'devis_id', None):
         return None
     from apps.ventes.selectors_calepinage import (
-        production_imprimee_detaillee, production_imprimee_du_devis)
+        option_acceptee_du_devis, production_imprimee_detaillee, production_imprimee_du_devis)
 
     from ..devis import _devis_lie_actif
 
@@ -233,6 +233,15 @@ def _production_du_devis_lie(calepinage):
     # La clé du contrat ``calepinage_conception_retenue.json`` est ``option`` (``option_retenue`` est celle de
     # la conception du LEAD, une autre forme).
     option = conception.get('option')
+    modules = module.get('quantite') or None
+    # Devis ACCEPTÉ : l'option acceptée (ce qui sera facturé) décide, pas la recommandée. Les modules de la
+    # conception retenue sont ceux de l'option RECOMMANDÉE : s'ils ne sont pas ceux de l'option imprimée, la
+    # taille est omise (jamais la taille d'une option à côté de la production d'une autre).
+    acceptee = option_acceptee_du_devis(devis)
+    if acceptee:
+        if acceptee != option:
+            modules = None
+        option = acceptee
     kwh_par_option = None
     if option in ('sans', 'avec'):
         kwh = production_imprimee_du_devis(devis, option=option)
@@ -240,7 +249,7 @@ def _production_du_devis_lie(calepinage):
         kwh, par_option = production_imprimee_detaillee(devis)
         kwh_par_option = par_option or None
     return {'reference': devis.reference, 'kwh': kwh, 'kwh_par_option': kwh_par_option,
-            'modules': module.get('quantite') or None}
+            'modules': modules}
 
 
 def _taille(modules, kwc):
