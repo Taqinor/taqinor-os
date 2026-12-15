@@ -1,0 +1,12 @@
+{
+  "theme": "sombre",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "mesure": null,
+  "champs": {
+    "extrait": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nBacs lestés inclinés — pas entre rangées 3,71 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 20°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas pour repousser ce moment.\n\nOBSTACLES\nAjouter un obstacle (cheminée…)\nTout effacer\n🌳 Poser un arbre\nTracer une haie ou un mur\n🏢 Poser un bâtiment voisin\nPoser un poteau\nZone interdite\nZone réservée\nZone préférée\nGabarit réglementaire\nPoser une zone depuis ce gabarit\nAucun gabarit réglementaire saisi dans les réglages de la société.\nObstacle polygonal\nObstacle circulaire\nRayon (m)\nGabarit de votre société\nAucun gabarit enregistré\nPoser ce gabarit\nAucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.\nTracer une allée de circulation\nLargeur de l’allée (m)\nAllée non tracée :"
+  }
+}

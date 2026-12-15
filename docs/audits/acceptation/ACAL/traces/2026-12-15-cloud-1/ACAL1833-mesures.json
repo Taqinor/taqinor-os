@@ -1,0 +1,505 @@
+{
+  "reel": {
+    "texte": "Calepinages\nT6-demo mxp2cdyz2 — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 10 kW\nSimulation à jour · 19:15\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nfait\nDocuments\nen cours\nAvancé\n\nÉtape 4 sur 5\n\nLes résultats\n\nProduction de la conception : 4 465 kWh par an, calculée pour la conception du lead : 2,84 kWc (4 panneaux de 710 W) — votre pose en compte 4,26 kWc (6 panneaux).\n\nLa production de votre pose sera celle de sa simulation.\n\nOnduleur désigné à la main « Onduleur réseau Huawei 10kW Triphasé » : il sert l'option sans batterie ; l'option avec batterie garde l'onduleur choisi par le moteur.\n\nProduction la première année · au plus\n\nPlafond\n\n4 674\nkWh\n\nC'est un plafond : 20 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.\n\nÉtapes du calcul\n2 étapes sur 22\nPoussière sur les panneaux\nLumière faible\nChaleur des panneaux\nQualité des panneaux\nCe qui est déjà sûr\nPanneaux\n6\nPuissance\n4,26\nkWc\nOmbres proches\nà renseigner\n—\nIndice de performance\nÀ renseigner\nS'affiche dès que le résultat est complet.\nRemplir 4 des 5 réglages vides\nPour un résultat complet\n7 à renseigner\n1\nPoussière sur les panneaux\nAucune valeur pour votre société\nRenseigner\n2\nLumière faible\nAbsent de la fiche du panneau\nRenseigner\n3\nChaleur des panneaux\nAucune valeur pour votre société\nRenseigner\n4\nQualité des panneaux\nAbsent de la fiche du panneau\nRenseigner\n5\nVieillissement de la première année\nAucune valeur pour votre société\nRenseigner\n6\nÉcarts entre panneaux\nAucune valeur pour votre société\nRenseigner\n7\nPannes et arrêts\nAucune valeur pour votre société\nRenseigner\net 13 autres\npertes pas encore comptées, dans le détail du calcul\nVoir les étapes\nDémarrage rapide\nRemplir 4 des 5 réglages vides avec des valeurs publiées, chacune avec sa source. Vous pourrez les remplacer par vos mesures.\nVoir les valeurs\nAnnées basses\nÀ renseigner\n9 fois sur 10 au-dessus. S'affiche dès que le résultat est complet.\nRemplir 4 des 5 réglages vides\n\nCe qui est supposé\n\nAllée technique\nallée technique de 0,60 m (valeur du moteur : rien n'est réglé)\nÀ renseigner : panneau Allées de l'atelier (largeur de l'allée technique)\nDétail des pertes et réglages\nPréparer les documents\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.",
+    "cartes": {
+      "sur": {
+        "x": 108,
+        "y": 595,
+        "l": 540,
+        "h": 297,
+        "rayon": "22px",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "0px rgb(12, 19, 53)"
+      },
+      "plafond": {
+        "x": 108,
+        "y": 235,
+        "l": 540,
+        "h": 344,
+        "rayon": "22px",
+        "ombre": "oklch(0.204 0.0672 270.57 / 0.28) 0px 18px 40px 0px, rgba(255, 255, 255, 0.7) 0px 0px 0px 1px inset",
+        "fond": "oklch(0.204 0.0672 270.57)",
+        "couleur": "oklch(0.922 0.0272 267.52)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "0px oklch(0.922 0.0272 267.52)"
+      },
+      "demarrage": {
+        "x": 690,
+        "y": 899,
+        "l": 708,
+        "h": 96,
+        "rayon": "16px",
+        "ombre": "aucune",
+        "fond": "rgb(251, 246, 230)",
+        "couleur": "rgb(91, 74, 18)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgb(239, 223, 174)"
+      },
+      "anneesBasses": {
+        "x": 664,
+        "y": 1035,
+        "l": 760,
+        "h": 216,
+        "rayon": "22px",
+        "ombre": "aucune",
+        "fond": "oklch(0.999994 0.0000497986 none / 0.55)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      },
+      "ip": {
+        "x": 108,
+        "y": 907,
+        "l": 540,
+        "h": 344,
+        "rayon": "22px",
+        "ombre": "aucune",
+        "fond": "oklch(0.999994 0.0000497986 none / 0.55)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      }
+    },
+    "tuiles": {
+      "Panneaux": {
+        "lib": {
+          "x": 27,
+          "y": 208,
+          "l": 55,
+          "h": 16,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "12px",
+          "graisse": "500",
+          "famille": "Archivo",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": null
+      },
+      "Puissance": {
+        "lib": {
+          "x": 401,
+          "y": 668,
+          "l": 205,
+          "h": 20,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "13px",
+          "graisse": "500",
+          "famille": "\"Noto Sans Arabic\"",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": {
+          "x": 383,
+          "y": 652,
+          "l": 241,
+          "h": 104,
+          "rayon": "16px",
+          "ombre": "aucune",
+          "fond": "rgb(245, 244, 240)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "14px",
+          "graisse": "400",
+          "famille": "\"Noto Sans Arabic\"",
+          "bord": "0px rgb(12, 19, 53)"
+        }
+      },
+      "Raccordement": null,
+      "Ombres proches": {
+        "lib": {
+          "x": 150,
+          "y": 782,
+          "l": 205,
+          "h": 20,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "13px",
+          "graisse": "500",
+          "famille": "\"Noto Sans Arabic\"",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": {
+          "x": 132,
+          "y": 766,
+          "l": 241,
+          "h": 104,
+          "rayon": "16px",
+          "ombre": "aucune",
+          "fond": "rgb(245, 244, 240)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "14px",
+          "graisse": "400",
+          "famille": "\"Noto Sans Arabic\"",
+          "bord": "0px rgb(12, 19, 53)"
+        }
+      }
+    },
+    "grosChiffres": [
+      {
+        "t": "4 674",
+        "c": "4‹NBSP›674",
+        "px": "58px",
+        "l": 148
+      }
+    ],
+    "renseigner": [
+      {
+        "t": "Renseigner",
+        "x": 1275,
+        "y": 320,
+        "l": 108,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      },
+      {
+        "t": "Renseigner",
+        "x": 1275,
+        "y": 393,
+        "l": 108,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      },
+      {
+        "t": "Renseigner",
+        "x": 1275,
+        "y": 465,
+        "l": 108,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      },
+      {
+        "t": "Renseigner",
+        "x": 1275,
+        "y": 537,
+        "l": 108,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Noto Sans Arabic\"",
+        "bord": "1px rgba(12, 19, 53, 0.14)"
+      }
+    ],
+    "voirLesValeurs": {
+      "x": 1202,
+      "y": 921,
+      "l": 177,
+      "h": 52,
+      "rayon": "14px",
+      "ombre": "rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset",
+      "fond": "rgb(226, 181, 74)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "15px",
+      "graisse": "700",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "0px rgb(12, 19, 53)"
+    },
+    "reglagesVides": "5 réglages vides",
+    "remiseEnEtat": true
+  },
+  "maquette": {
+    "texte": "Villa Bennani — Casablanca\n12 panneaux · 6,96 kWc · 1 onduleur 6 kW\nEnregistré à 14:40\nGénérer le devis\nToit\nPanneaux\nÉlectrique\nRésultats\nDocuments\nProduction la première année · au plus\nPlafond\n12 950\nkWh\n\nC'est un plafond : 3 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.\n\nÉtapes du calcul\n19 étapes sur 22\nPoussière\nVieillissement\nÉcarts entre panneaux\nCe qui est déjà sûr\nPanneaux\n12\nPuissance\n6,96 kWc\nRaccordement\nConforme\nOmbres proches\n− 3,0 %\n—\nIndice de performance\nÀ renseigner\nS'affiche dès que le résultat est complet.\nRemplir les 3 réglages vides\nPour un résultat complet\n3 réglages vides\n1\nPoussière sur les panneaux\nAucune valeur pour votre société\nRenseigner\n2\nVieillissement de la première année\nAbsent de la fiche du panneau\nRenseigner\n3\nÉcarts entre panneaux\nAucune valeur pour votre société\nRenseigner\nDémarrage rapide\nRemplir les 3 réglages vides avec des valeurs publiées, chacune avec sa source. Vous pourrez les remplacer par vos mesures.\nVoir les valeurs\nAnnées basses\nÀ renseigner\n9 fois sur 10 au-dessus. S'affiche dès que le résultat est complet.\nRemplir les 3 réglages vides",
+    "cartes": {
+      "sur": {
+        "x": 108,
+        "y": 444,
+        "l": 540,
+        "h": 289,
+        "rayon": "22px",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "0px rgb(12, 19, 53)"
+      },
+      "plafond": {
+        "x": 108,
+        "y": 88,
+        "l": 540,
+        "h": 340,
+        "rayon": "22px",
+        "ombre": "rgba(12, 19, 53, 0.28) 0px 18px 40px 0px",
+        "fond": "rgb(12, 19, 53)",
+        "couleur": "rgb(255, 255, 255)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "0px rgb(255, 255, 255)"
+      },
+      "demarrage": {
+        "x": 690,
+        "y": 442,
+        "l": 708,
+        "h": 97,
+        "rayon": "16px",
+        "ombre": "aucune",
+        "fond": "rgb(251, 246, 230)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgb(239, 223, 174)"
+      },
+      "anneesBasses": {
+        "x": 664,
+        "y": 579,
+        "l": 760,
+        "h": 305,
+        "rayon": "22px",
+        "ombre": "aucune",
+        "fond": "rgba(255, 255, 255, 0.55)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgba(12, 19, 53, 0.18)"
+      },
+      "ip": {
+        "x": 108,
+        "y": 749,
+        "l": 540,
+        "h": 135,
+        "rayon": "22px",
+        "ombre": "aucune",
+        "fond": "rgba(255, 255, 255, 0.55)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "400",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgba(12, 19, 53, 0.18)"
+      }
+    },
+    "tuiles": {
+      "Panneaux": {
+        "lib": {
+          "x": 24,
+          "y": 168,
+          "l": 60,
+          "h": 64,
+          "rayon": "14px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "12px",
+          "graisse": "500",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(12, 19, 53)"
+        },
+        "carte": null
+      },
+      "Puissance": {
+        "lib": {
+          "x": 401,
+          "y": 517,
+          "l": 205,
+          "h": 16,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "13px",
+          "graisse": "500",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": {
+          "x": 383,
+          "y": 501,
+          "l": 241,
+          "h": 100,
+          "rayon": "16px",
+          "ombre": "aucune",
+          "fond": "rgb(245, 244, 240)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "14px",
+          "graisse": "400",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(12, 19, 53)"
+        }
+      },
+      "Raccordement": {
+        "lib": {
+          "x": 150,
+          "y": 632,
+          "l": 205,
+          "h": 16,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "13px",
+          "graisse": "500",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": {
+          "x": 132,
+          "y": 611,
+          "l": 241,
+          "h": 100,
+          "rayon": "16px",
+          "ombre": "aucune",
+          "fond": "rgb(245, 244, 240)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "14px",
+          "graisse": "400",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(12, 19, 53)"
+        }
+      },
+      "Ombres proches": {
+        "lib": {
+          "x": 401,
+          "y": 627,
+          "l": 205,
+          "h": 16,
+          "rayon": "0px",
+          "ombre": "aucune",
+          "fond": "rgba(0, 0, 0, 0)",
+          "couleur": "rgb(74, 80, 114)",
+          "taille": "13px",
+          "graisse": "500",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(74, 80, 114)"
+        },
+        "carte": {
+          "x": 383,
+          "y": 611,
+          "l": 241,
+          "h": 100,
+          "rayon": "16px",
+          "ombre": "aucune",
+          "fond": "rgb(245, 244, 240)",
+          "couleur": "rgb(12, 19, 53)",
+          "taille": "14px",
+          "graisse": "400",
+          "famille": "\"Hanken Grotesk\"",
+          "bord": "0px rgb(12, 19, 53)"
+        }
+      }
+    },
+    "grosChiffres": [
+      {
+        "t": "12 950",
+        "c": "12‹NBSP›950",
+        "px": "58px",
+        "l": 169
+      }
+    ],
+    "renseigner": [
+      {
+        "t": "Renseigner",
+        "x": 1269,
+        "y": 181,
+        "l": 114,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgba(12, 19, 53, 0.18)"
+      },
+      {
+        "t": "Renseigner",
+        "x": 1269,
+        "y": 270,
+        "l": 114,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgba(12, 19, 53, 0.18)"
+      },
+      {
+        "t": "Renseigner",
+        "x": 1269,
+        "y": 359,
+        "l": 114,
+        "h": 44,
+        "rayon": "11px",
+        "ombre": "aucune",
+        "fond": "rgb(255, 255, 255)",
+        "couleur": "rgb(12, 19, 53)",
+        "taille": "14px",
+        "graisse": "600",
+        "famille": "\"Hanken Grotesk\"",
+        "bord": "1px rgba(12, 19, 53, 0.18)"
+      }
+    ],
+    "voirLesValeurs": {
+      "x": 1197,
+      "y": 465,
+      "l": 182,
+      "h": 52,
+      "rayon": "14px",
+      "ombre": "rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset",
+      "fond": "rgb(226, 181, 74)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "15px",
+      "graisse": "700",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "0px rgb(12, 19, 53)"
+    },
+    "reglagesVides": "3 réglages vides"
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "theme": "|light",
+  "avant": {
+    "layoutContent": false,
+    "tableLignes": 0
+  },
+  "mesure": {
+    "mainExiste": true,
+    "mainSH": 812,
+    "mainCH": 812,
+    "mainScrollTop": 0,
+    "seSH": 900,
+    "seCH": 900,
+    "seScrollTop": 0,
+    "bodyScrollTop": 0,
+    "defilants": [
+      "SECTION.relative overflow-auto min-h-[180px] min 1184/581 st=0"
+    ],
+    "racine": {
+      "pos": "fixed",
+      "y": 0,
+      "h": 900,
+      "vh": 900
+    }
+  }
+}

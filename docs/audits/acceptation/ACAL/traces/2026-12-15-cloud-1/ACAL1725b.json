@@ -1,0 +1,25 @@
+{
+  "ancetres": [
+    "DIV.cdoc-groupes sh720 ch720 oy=visible st=0",
+    "SECTION.cdoc-pret sh1009 ch1009 oy=visible st=0",
+    "DIV.cdoc-colonne sh1009 ch1009 oy=visible st=0",
+    "DIV.cdoc-ecran sh1009 ch1009 oy=visible st=0",
+    "DIV.cal-coque-ecran-hote sh0 ch0 oy=visible st=0",
+    "DIV.cal-coque-plein sh1009 ch796 oy=auto st=0",
+    "MAIN.cal-coque-centre sh796 ch796 oy=visible st=0",
+    "DIV.cal-coque-corps sh796 ch796 oy=visible st=0",
+    "DIV.rp9-host cal-coque sh900 ch900 oy=hidden st=0",
+    "DIV. sh900 ch900 oy=visible st=0",
+    "BODY. sh900 ch900 oy=visible st=0",
+    "HTML. sh900 ch900 oy=visible st=0"
+  ],
+  "scrollable": [
+    "DIV.cal-coque-plein diff213"
+  ],
+  "dernier": {
+    "y": 855,
+    "b": 896,
+    "vh": 900
+  },
+  "apercu": "Documents\nen cours"
+}
