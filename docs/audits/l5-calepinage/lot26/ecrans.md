@@ -78,3 +78,43 @@ Contrôles sur la tête : vitest `src/features/calepinage` 123 fichiers, 3 156 t
 
 ## Relecture neuve (opus)
 Rapport complet relu avant de rendre la main : 3 points bloquants, tous repris (ACAL1644 : deux refus réels sortaient encore avec une clé technique → d00a3a88a9 ; ACAL1655 : test qui ne gardait que 2 corrections sur 5, et phrase de `qualite_module.py` sans test → b916f4ff06). Les deux reprises n'ont pas été relues une seconde fois. Verdicts du relecteur : ACAL1828 et ACAL1831 « déjà tenues » confirmées ; ACAL1917 juste mais non finie ; ACAL1193 à confirmer sur la pile.
+
+## Six défauts des vérificateurs neufs (ajout, même branche, tête 779cc36f95)
+
+Source : `docs/audits/l5-calepinage/lot26/verdicts-ecrans.md` (`origin/cloud/lot26-verdicts-ecrans`). Contrôles sur la tête : vitest `src/features/calepinage` 123 fichiers, 3 160 tests verts ; `themeAtelier.test.mjs` 33/33, `e2eHooks.test.mjs` 3/3 ; eslint 0. Rien joué à l'écran. Ces corrections n'ont pas été relues par un relecteur neuf.
+
+| tâche | issue | commit | test (`chemin::nom`) | rouge avant |
+|---|---|---|---|---|
+| ACAL1348 | CODE CORRIGÉ | 5493eeb140 | `frontend/src/features/calepinage/themeAtelier.test.mjs::ACAL1348 : téléphone, l'état d'enregistrement occupe sa rangée…` | « actual undefined, expected '100%' » |
+| ACAL1439 | CODE CORRIGÉ, avec une réserve à trancher | 779cc36f95 | `frontend/src/features/calepinage/BoutonDevis.test.jsx::ACAL1439 — génération sans réponse…`, `::ACAL1439 (jumeau) — resynchronisation…`, `::ACAL1439 — 409 module_substitue…` | « expected +0 to be 1 » ; « expected 1 to be 2 » ; le 3e (clause déjà tenue) par mutant `suppressErrorToast` retiré |
+| ACAL1514 (avec ACAL1917) | NON FERMABLE à l'écran : demande au serveur | e9e81cbc09 (lot 26, plus haut) | voir ACAL1917 | sans objet |
+| ACAL1613 | NON FERMABLE à l'écran : demande au serveur | aucun | aucun | sans objet |
+| ACAL1617 | CODE CORRIGÉ | 9b7535866f | `frontend/src/features/calepinage/production/HistogrammeEcretage.test.jsx::ACAL1617 — le tracé prend la largeur de son conteneur (384 px)…` | « expected 640 to be less than or equal to 384 » |
+| ACAL1668 | NON FERMABLE à l'écran : demande au serveur | aucun | aucun | sans objet |
+
+### ACAL1348
+- Tri : aucune décision ni tâche plus récente ne contredit le texte. Les maquettes v2 du téléphone (`Telephone.dc.html`, `TelephoneClient.dc.html`) ne dessinent ni « Enregistrer » ni « Générer le devis » ; seules la tablette et le bureau les posent sur une rangée. La phrase amendée que j'avais proposée dans `verdicts-cloud-ecrans-a.md` est donc RETIRÉE.
+- Correctif : `frontend/src/styles/calepinage/56-coque-responsive.css`, bloc `@media (max-width: 639px)` (le téléphone seul) : `.cal-barre-enregistrement { flex-basis: 100% }`, « Générer » passe à la rangée suivante.
+- Reste, au poste : le bandeau gagne environ 48 px de haut ; clauses C2 et C3 (première hauteur d'écran, moment « après Avancé ») à mesurer à 390 × 844 (`getBoundingClientRect` de `cal-enregistrer-calepinage` et `cal-generer-devis-haut`). `58-telephone.css` porte aussi une règle `order` sur cette barre, non touchée. La spec `calepinage-mesures-ecran.spec.js::mesurerVisibilite` accepte encore « même rangée ⇒ à gauche » : elle devrait exiger un haut strictement plus petit au téléphone (non modifiée ici).
+
+### ACAL1439
+- Tri : ACAL1946 (cochée) ne parle ni du toast ni de l'erreur réseau ; aucune décision n'acte une erreur réseau sans toast. La phrase amendée que j'avais proposée est RETIRÉE.
+- Correctif : `frontend/src/features/calepinage/delaiReseau.js::direSansReponse` rend le toast réseau (délai dépassé, coupure) que l'intercepteur aurait affiché ; `genererSansDoublon` et le jumeau `BoutonDevis.jsx::syncDevis` l'appellent une fois. Les refus servis (409) restent sans toast, dits une fois dans l'encadré.
+- **RÉSERVE à trancher par l'orchestrateur :** le toast réseau commun (`voice.networkError`) dit « Vos saisies… repartiront dès le retour du réseau », ce qui est FAUX pour une génération (rien n'est renvoyé), et il s'ajoute à l'encadré « génération non confirmée » : l'erreur est donc dite deux fois, dont une avec une promesse inexacte. Le texte de la tâche (« garde son toast ») est tenu à la lettre ; une phrase de toast propre à la génération, ou un amendement du texte (« dite dans l'encadré, sans toast »), reste à décider. Texte du toast hors des fichiers de la lane.
+
+### ACAL1514 (avec ACAL1917)
+- Le défaut (« Couvrir la facture » perd « ≈ 63 % » au rechargement quand la pose enregistrée est « Le plus ») ne peut pas se fermer sans valeur servie : le serveur chiffre la pose, pas la cible (`views/chiffrage_contexte.py::avec_chiffrage` → `_conception_servie`), et la tâche interdit de mémoriser en écran. L'écran dit aujourd'hui pour quelle taille la part est calculée (e9e81cbc09).
+- Demande au serveur : celle d'ACAL1917 plus haut (`cible_factures.couverture_pct` sur `GET calepinages/<pk>/cible-factures/`, et `GET calepinages/<pk>/couverture/?kwc=<x>`).
+
+### ACAL1613
+- Vérifié dans le code : `apps/calepinage/services/ecart_devis.py::_ecart_devis_et_motif` sert `{devis, reference, production_devis_kwh, p50_calepinage_kwh, ecart_pct, mention}` ; AUCUNE clé ne porte la couverture annoncée par le devis, et l'échantillon `calepinage_resultat.json` n'en a pas. Rien n'est inventé à l'écran.
+- **Demande exacte au serveur** (le contrat d'abord, seul) : dans `ecart_devis` de `GET calepinages/<pk>/resultat/`, ajouter `couverture_devis_pct` (nombre en %, celui que le PDF du devis imprime, `null` si le devis n'en imprime pas) et `couverture_devis_mention` (« méthode du devis »), lus par un sélecteur d'`apps/ventes` (à côté de `production_attendue_pour_devis`, sous les mêmes gardes : devis de la société, conception à jour, figure imprimée). Comme `ecart_devis` n'existe qu'avec une simulation fraîche, servir aussi ces deux clés sur `GET calepinages/<pk>/cible-factures/` (ou le contexte de chiffrage) pour que la carte recommandée les ait à l'ouverture. L'écran ajoutera alors « le devis annonce N % (méthode du devis) » quand l'écart avec la part de la carte dépasse 1 point.
+
+### ACAL1617
+- Correctif : `production/HistogrammeEcretage.jsx`, le `<BarChart width={640}>` passe dans un `ResponsiveContainer` à 100 % (le moyen des autres graphes), `interval={0}` sur l'axe pour garder les étiquettes.
+- Reste : même largeur fixe 640 dans `production/GraphiqueMensuel.jsx` (non touché) ; clauses C2 (tableau « Par pan ») et C3 (tuiles VAN / TRI / LCOE) hors des fichiers de la lane, non regardées ; lisibilité des 4 étiquettes à 384 px à voir au poste (onglet « Verdict électrique », Expert).
+
+### ACAL1668
+- Vérifié dans le code : `services/electrique.py::_candidats_materiel` sert par batterie `id`, `libelle`, `marque`, `favori`, `fiche_complete`, `champs_manquants` (+ `compatibilite`, `en_stock` au contrat) ; la capacité utile n'y est pas, et `_champs_requis('batterie')` rend `()`. L'écran ne peut donc pas reproduire le filtre du comparateur (`services/etapes/batterie.py::_capacites_du_stock`) sans l'inventer. Aucun code changé ; aucun test figeant le défaut.
+- **Demande exacte au serveur** (le contrat d'abord) : dans `candidats.batteries[]` de `GET calepinages/<pk>/entree-electrique/`, ajouter `capacite_utile_kwh` (nombre, même source que `_capacites_du_stock`, `null` si la fiche ne la porte pas) ; ou, plus simple, faire servir par ce point d'accès la MÊME liste filtrée que le comparateur, avec `nb_ecartees_sans_capacite` pour la phrase sous la liste.
+- Le test de la branche sœur (`cloud/lot26-batterie-documents`, 74df99a505, « la ligne batterie du devis reste le choix par défaut ») n'est pas recopié ici : au pli, les deux branches écrivent dans `PanneauBatterie.test.jsx` (blocs différents).
