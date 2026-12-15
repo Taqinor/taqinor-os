@@ -286,6 +286,34 @@ describe('ACAL1209 — le distributeur du lead est repris tant que le commercial
     await ouvrirDepuisLead('srm_beni_mellal')
     expect(libelle()).toMatch(/ONEE/)
   })
+  // ACAL1209 — Persistance : un distributeur repris du lead (jamais « choisi ») est celui ENREGISTRÉ.
+  it('ACAL1209 — lead « lydec » : le devis enregistré porte distributeur « lydec »', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const { exempleContrat: exemple } = await import('../../test/fixtures/contractSamples')
+    ventesApi.composerDevis = vi.fn(() => Promise.resolve({ data: exemple('ventes', 'devis_composition', 'exemple') }))
+    ventesApi.patchEtudeParams = vi.fn(() => Promise.resolve({ data: {} }))
+    ventesApi.postEtudeHorairePreview = vi.fn(() => Promise.resolve({ data: {} }))
+    ventesApi.createDevisAtomic.mockResolvedValue({ data: { id: 900, reference: 'DEV-202610-0900', statut: 'brouillon' } })
+    await ouvrirDepuisLead('lydec')
+    await waitFor(() => expect(libelle()).toMatch(/Lydec/))
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/Nombre de panneaux/), { target: { value: '8' } })
+    })
+    // Tant que l'étude « avec batterie » charge, le geste répond « en cours » : on reclique jusqu'à la composition.
+    await waitFor(async () => {
+      await act(async () => { fireEvent.click(screen.getByTestId('btn-auto-remplir')) })
+      expect(ventesApi.composerDevis).toHaveBeenCalled()
+    }, { timeout: 5000 })
+    await act(async () => {
+      fireEvent.click((await screen.findAllByRole('button', { name: /Créer le devis/ })).at(-1))
+    })
+    await waitFor(() => expect(ventesApi.createDevisAtomic).toHaveBeenCalled(), { timeout: 5000 })
+    await waitFor(() => expect(ventesApi.patchEtudeParams).toHaveBeenCalled(), { timeout: 5000 })
+    // Les entrées réelles de l'écran partent par l'écriture d'étude qui suit la création (`entreesDeEtat`).
+    const [idDevis, etude] = ventesApi.patchEtudeParams.mock.calls.at(-1)
+    expect(idDevis).toBe(900)
+    expect(etude.distributeur).toBe('lydec')
+  })
   // Revue 4 — le lead RÉ-appliqué (sélecteur) n'écrase jamais un distributeur choisi à la main ; avant ce choix, il le pose.
   it('choix manuel ⇒ un lead ré-appliqué ne change pas le distributeur', async () => {
     const { useLeadClientEcran } = await import('./generator/hooks/useLeadClientEcran')
