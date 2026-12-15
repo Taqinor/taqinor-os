@@ -1045,6 +1045,77 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(sortie.result.annualKwh).toBeGreaterThan(0);
   }, 120000);
 
+  // ACAL1405 / ACAL1406 — le chemin de RÉOUVERTURE (`appliquerHydratation`) relit les champs montés AVANT le
+  // document : date de la photo, bâtiment, liste d'environnement. Boot réel, document du contrat modifié.
+  async function exempleContrat(): Promise<Record<string, unknown>> {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
+    return (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+  }
+  const valeur = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value;
+
+  it('ACAL1405 — rouvert : date de la photo, source, hauteur, provenance et note du bâtiment sont relues, sans écriture', async () => {
+    const exemple = await exempleContrat();
+    const doc = {
+      ...exemple,
+      imageCapture: { date: '2026-06-21', source: 'page du fournisseur' },
+      buildings: [{ id: 'bat-1', hauteurM: 6, source: 'mesurée au télémètre' }],
+    };
+    const enCours = rouvrir(doc, 15);
+    const haut = document.createElement('input'); haut.id = 'rp9-shade-height';
+    const note = document.createElement('p'); note.id = 'rp9-shade-height-note';
+    document.body.append(haut, note);
+    const api = await enCours;
+    expect(valeur('rp9-image-date')).toBe('2026-06-21');
+    expect(valeur('rp9-image-date-source')).toBe('page du fournisseur');
+    expect(valeur('rp9-shade-height')).toBe('6,0');
+    expect(valeur('rp11-bat-source')).toBe('mesurée au télémètre');
+    expect(note.textContent).toBe('Hauteur saisie : 6,0 m (mesurée au télémètre).');
+    const relu = api().serializeLayout() as Doc;
+    expect(relu.imageCapture).toEqual({ date: '2026-06-21', source: 'page du fournisseur' }); // aucune écriture au chargement
+    expect(relu.buildings).toMatchObject([{ id: 'bat-1', hauteurM: 6, source: 'mesurée au télémètre' }]);
+  }, 120000);
+
+  it('ACAL1406 — rouvert : la liste montre les trois objets, « Supposer coupé » enregistré, accès solaire du pan égal à avant, document intact', async () => {
+    const E = await import('../src/scripts/roofPro11/environment');
+    // Toit tracé de 16 m autour de (-7,62 ; 33,59) : poteau et arbre à l'est, haie au sud-est, tout près du pan.
+    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61988, 33.59]), 8), 0.3);
+    const arbre = E.withSupposeCoupe(E.withFutureHeight(E.withCrownDiameter(E.withEnvHeight(E.newEnvironmentObject('env-2', 'arbre', [-7.61984, 33.59006]), 8), 4), 12, 10).objet, true);
+    const haie = E.withEpaisseurLigne(E.withEnvHeight(E.newLigneEnvironment('env-3', [[-7.61992, 33.58994], [-7.6198, 33.58994]]), 3), 0.5);
+    const environment = [poteau, arbre, haie];
+    // Référence : les MÊMES objets posés en séance, l'accès solaire du pan (matrice d'ombrage) est enregistré.
+    const heureDe = () => { const h = document.createElement('input'); h.id = 'rp9-shade-hour'; h.value = '10.5'; document.body.appendChild(h); return h; };
+    const refEnCours = boot();
+    const heureRef = heureDe();
+    const ref = await refEnCours;
+    setBill('3000');
+    traceRoof(fakeMaps[0]);
+    ref().appliquerSection('environment', copie(environment));
+    heureRef.dispatchEvent(new Event('input'));
+    const avant = copie(ref().serializeLayout() as Doc) as Doc & { shading12x24?: number[][] | null };
+    expect(avant.shading12x24?.flat().some((f) => f < 1)).toBe(true); // la référence est réellement ombrée
+    // Le document enregistré, SANS sa matrice : seule la relecture de l'environnement peut la reproduire.
+    const { shading12x24: _m, result: _r, ...base } = avant;
+    const enCours = rouvrir({ ...base, environment: copie(environment) }, 17);
+    heureDe();
+    const liste = document.createElement('ul'); liste.id = 'rp9-env-list';
+    document.body.appendChild(liste);
+    const api = await enCours;
+    await flush();
+    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(3);
+    const champ = (sel: string) => document.querySelector<HTMLInputElement>(sel);
+    expect(champ('[data-env-height="env-1"]')?.value).toBe('8,0');
+    expect(champ('[data-env-pole="env-1"]')?.value).toBe('0,3');
+    expect(champ('[data-env-hfut="env-2"]')?.value).toBe('12,0');
+    expect(champ('[data-env-coupe="env-2"]')?.checked).toBe(true);
+    expect(champ('[data-env-epaisseur="env-3"]')?.value).toBe('0,5');
+    const relu = api().serializeLayout() as Doc & { shading12x24?: number[][] | null; environment?: Array<Record<string, unknown>> };
+    expect(relu.shading12x24).toEqual(avant.shading12x24); // accès solaire du pan = celui d'avant l'enregistrement
+    expect(relu.environment?.map((o) => o.id)).toEqual(['env-1', 'env-2', 'env-3']);
+    expect(relu.environment?.[1]).toMatchObject({ supposeCoupe: true, dansAns: 10, hauteurFutureM: 12 }); // aucune écriture au chargement
+  }, 120000);
+
   // ACAL366 — une section « zones » (onglet Pente, panneau Relevé) est posée sur le pan VIVANT :
   // « Enregistrer » garde 35° (jamais l'ancienne pente sous un jeton neuf), puis rouvrir la relit.
   it('section « zones » (pente 35°, azimut relevé) appliquée au pan vivant puis gardée par serializeLayout', async () => {
