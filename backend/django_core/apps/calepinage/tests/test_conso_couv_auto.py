@@ -223,7 +223,7 @@ class CibleDeCouvertureTest(unittest.TestCase):
         calculée par la simulation, ou consommation non horaire (agricole / pompage sans courbe) :
         ``omis`` avec le motif de la simulation, même si le bloc relit des taux de la conception
         (T4-X7-002 ne sert jamais une carte)."""
-        from apps.calepinage.services.cible_couverture import couverture_du_socle
+        from apps.calepinage.services.cible_couverture import _couverture_du_socle
 
         frais = {'simule': True, 'simulation_perimee': False}
         mesures = {'modules': 10, 'kwc': 5.0}
@@ -238,7 +238,7 @@ class CibleDeCouvertureTest(unittest.TestCase):
         for servi, serie, motif in cas:
             for kwc in (2.0, 5.0, 8.0):
                 with self.subTest(autoconsommation=servi.get('autoconsommation'), kwc=kwc):
-                    self.assertEqual(couverture_du_socle(servi, serie, mesures, kwc),
+                    self.assertEqual(_couverture_du_socle(servi, serie, mesures, kwc),
                                      {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
 
     def test_acal1917_la_couverture_lit_la_simulation_stockee(self):

@@ -1442,6 +1442,10 @@ def document_avec_conso_de_la_conception(calepinage, document):
 _CHAMPS_CHIFFRES_DU_LEAD = ('conso_mensuelle_kwh', 'facture_hiver', 'facture_ete')
 
 
+def _sans_chiffre(lead):
+    return all(getattr(lead, champ, None) in (None, '') for champ in _CHAMPS_CHIFFRES_DU_LEAD)
+
+
 def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None, *, sans_chiffre_rien=False):
     lead = (lire_lead or _lire_lead)(company, lead_id) if lead_id else None
     if lead is None:
@@ -1449,7 +1453,7 @@ def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None, *, sa
     lu = _consommation_de_la_conception(calepinage)
     if lu is not None:
         return _depuis_la_conception(lu, lead)
-    if sans_chiffre_rien and all(getattr(lead, champ, None) in (None, '') for champ in _CHAMPS_CHIFFRES_DU_LEAD):
+    if sans_chiffre_rien and _sans_chiffre(lead):
         # Budget de ``resultat/`` (CALX390) — ni kWh déclaré ni facture : la courbe serait nulle
         # quel que soit le barème, qui n'est donc pas lu (la grille horaire l'a déjà lu une fois).
         return None, None, {}, [], 'facture'
@@ -1487,6 +1491,10 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
     try:
         lead = _lire_lead(company, lead_id)
         if lead is None:
+            return None
+        if not getattr(lead, 'type_installation', None) and _sans_chiffre(lead):
+            # ACAL2085 — ni marché ni chiffre sur la fiche : rien à proposer, et la conception n'est
+            # pas lue (une lecture par ligne de la liste des devis, et un premier calcul mis en file).
             return None
         # R100 — le marché NON renseigné suit la règle de l'étape Panneaux et du devis
         # (vide ⇒ résidentiel) ; un C&I reste sans classe déduite (omission d'avant).
