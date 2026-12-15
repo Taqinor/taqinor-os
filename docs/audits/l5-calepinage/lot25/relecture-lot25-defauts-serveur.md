@@ -53,5 +53,6 @@ reprise ACAL1634, R95 B1 (PDF), reprises-o B2 et B3, refactor C20 (8d5d0dc6ec). 
 ## Non vérifié
 - Tests à base (5 classes ci-dessus), rendu PDF réel, navigateur, DXF ; parties bandeau/cartouche d'ACAL1713 (hors de ce commit).
 
+Suite 8d5d0dc6ec..dd54d6f0ef (repliée) : B1 du PDF corrigé (14fb704950, mutant rouge) ; section preuve corrigée (ca221c93d7, mutant rouge).
 A REPRENDRE:
-- B1 PDF « profil de la facture » quand ce sont les kWh déclarés de la fiche (rapport/consommation.py::_origine, libelles_document.py:376).
+- dd54d6f0ef affaiblit `test_ecriture_avalee_comptee_rendu_incomplet` : le correctif cdc891d216 (rendu incomplet dans la LISTE) n'est plus gardé (détail : relecture-dev-lot25.md).

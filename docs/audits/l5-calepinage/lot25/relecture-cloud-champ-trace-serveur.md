@@ -52,6 +52,5 @@ Tâches visées : reprise des bloquants du champ au sol tracé (relecture-lot25-
 - Le refus 409 réel sur un devis envoyé (chemin lu, non exécuté sans base). Le comportement de `_verdict_verrou` selon chaque statut de devis.
 - Le rendu PDF final de la planche (seul le SVG de `_corps_feuille_surface` est mesuré). L'e2e navigateur. Le tableur n'est vérifié que par les tests de la branche et le mutant M1.
 
-A REPRENDRE:
-- B1 : retirer le morceau `repereTables` de `contract_samples/roof_layout_v2.schema.json` (D-ACAL-242), ou le faire acter par une décision.
-- B2 : brancher ou supprimer `repere_tables.py::est_a_recalculer` et `vers_repere_rangees`, pour que `check_services_appeles.py` repasse au vert.
+Suite 76a2546ce8..cd204b6682 (repliée) : B1 assumé par l'orchestrateur (D-ACAL-242) ; B2 fermé (`check_services_appeles.py` rc 0) ; réponse en retard écartée (mutant rouge).
+PRÊTE
