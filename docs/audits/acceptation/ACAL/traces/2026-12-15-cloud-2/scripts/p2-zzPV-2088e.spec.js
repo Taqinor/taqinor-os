@@ -1,0 +1,27 @@
+import { test } from '@playwright/test'
+import { carteRefusee, amorcer, ouvrir, cap, ecrire } from './_e2lib'
+test('2088e', async ({ page }) => {
+  test.setTimeout(400_000)
+  await carteRefusee(page.context()); await amorcer(page); await page.setViewportSize({ width: 1440, height: 900 })
+  const R = {}
+  await ouvrir(page, 45, '?mode=expert'); await page.waitForTimeout(2500)
+  await page.getByTestId('cal-rail-etapes').getByText('Toit', { exact: true }).click(); await page.waitForTimeout(2500)
+  const tab = async () => (await page.locator('tr').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()).filter(t => /^Zone [123]|^Pan [ABC]/.test(t))
+  const lignes = async () => (await page.locator('body').innerText()).split('\n').map(l => l.trim()).filter(l => /refus|existant|déjà réglé|réglés à la main|annul|Réglages appliqués|appliqué/i.test(l)).slice(0, 15)
+  R.tab0 = await tab()
+  const app = page.getByRole('button', { name: 'Appliquer ces réglages à…' })
+  await app.nth(0).scrollIntoViewIfNeeded(); await app.nth(0).click(); await page.waitForTimeout(1000)
+  await page.getByRole('checkbox', { name: 'Zone 2' }).check(); await page.getByRole('checkbox', { name: 'Zone 3' }).check()
+  await cap(page, 'ACAL2088r_554_cochees')
+  await page.getByRole('button', { name: 'Appliquer', exact: true }).click(); await page.waitForTimeout(3000)
+  R.msg1 = await lignes(); R.tab1 = await tab()
+  await cap(page, 'ACAL2088r_554_apres')
+  const conf = page.getByRole('button', { name: /Appliquer|Confirmer|Continuer|Écraser/ }); R.confirm = await conf.allInnerTexts()
+  R.toasts = (await page.locator('[role=status], [role=alert], .toast').allInnerTexts()).map(t => t.replace(/\s+/g, ' '))
+  ecrire('ACAL2088r_e', R)
+  R.undo = await page.getByRole('button').evaluateAll(els => els.filter(e => /↶|nnul|défaire|Undo/i.test(e.innerText + (e.getAttribute('aria-label')||'') + (e.title||''))).map(e => ({t:e.innerText, a:e.getAttribute('aria-label'), ti:e.title, v: e.offsetParent!==null, d:e.disabled})))
+  const u = page.locator('button:has-text("↶")').first(); await u.scrollIntoViewIfNeeded().catch(()=>{}); await u.click({timeout:8000}).catch(e => R.undoErr = String(e).slice(0,120)); await page.waitForTimeout(2500)
+  R.tab2 = await tab(); R.msg2 = await lignes()
+  await cap(page, 'ACAL2088r_554_annule')
+  ecrire('ACAL2088r_e', R)
+})
