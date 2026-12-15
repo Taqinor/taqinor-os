@@ -550,6 +550,23 @@ class EcartDessinTest(SimpleTestCase):
             self.assertIsNone(ligne['ecart'])
             self.assertEqual(ligne['motif'], 'pans à rapprocher à la main')
 
+    def test_plusieurs_pans_rend_les_lignes_de_l_echantillon_de_contrat(self):
+        """ACAL1411 — la sortie réelle pour deux pans a les clés, l'écart nul
+        et le motif de ``exemple_ecart_dessin_plusieurs_pans`` (ce que lit
+        l'écran)."""
+        echantillon = CONTRAT['exemple_ecart_dessin_plusieurs_pans']
+        document = _toit()
+        document['zones'].append(dict(document['zones'][0], id='z2'))
+        lignes = self.calcul(document, pente_deg=15.0, longueur_m=12.5,
+                             largeur_m=8.0, orientation='sud')
+        self.assertEqual(len(lignes), len(echantillon))
+        for servie, attendue in zip(lignes, echantillon):
+            self.assertEqual(set(servie), set(attendue))
+            self.assertIsNone(servie['ecart'])
+            self.assertEqual(servie['ecart'], attendue['ecart'])
+            self.assertEqual(servie['motif'], attendue['motif'])
+        self.assertEqual(lignes, echantillon)
+
     def test_sans_visite_validee_ou_sans_pan(self):
         self.assertEqual(service._ecarts_visite_dessin(
             SimpleNamespace(roof_layout=_toit()),
