@@ -22,7 +22,7 @@ LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 Chaque document est nommé avec CE qui change (adresse, téléphone, liste du
 point d'eau), jamais la donnée ; avant -> après : taille du HTML (caractères).
 
-    python manage.py acal_dryrun_pdf_lot10 [--company ID] [--ids 1,2] [--limit N] [--detail]
+    python manage.py acal_dryrun_pdf_lot10 [--company ID] [--ids 1,2] [--limit N] [--reseau] [--detail]
 """
 import copy
 from collections import Counter
@@ -138,5 +138,5 @@ class Command(BaseCommand):
         with lecture_seule() as etat:
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=est_marque(devis))
-            bilan.comparer(comparer, opts.get('limit'))
+            bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'))
