@@ -10,6 +10,7 @@ import { demandeMoteur, motifRefus } from '../ModeTerrain.helpers' // ACAL918
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
+import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
 import { brouillonPertinent, consommerReprise, purgerBrouillonsOrphelins } from '../brouillon.js'
@@ -80,7 +81,9 @@ export async function pousserAffectationAtelier(builder, calepinageId) {
 
 // F6 (maquettes 22/11) — l'atelier ERP relève le plafond de cadrage (19 sur le site public) :
 // MapLibre sur-échantillonne la dernière tuile servie, et le fond neutre n'en dépend pas.
-export const ZOOM_MAX_CADRAGE_ATELIER = 22
+// ACAL1422 — UNE seule source : le plafond de la CARTE de l'atelier (`maxZoom`, 24). Un plafond de cadrage plus bas
+// (22 avant) cadrait le toit autrement au passage d'étape qu'à la fermeture du tracé.
+export const ZOOM_MAX_CADRAGE_ATELIER = ZOOM_MAX_CARTE_ATELIER
 
 // ACAL1421 — le contexte d'imagerie de l'atelier, tiré des réglages DÉJÀ lus (`imagerie.pays`, jamais une seconde
 // lecture) : la ligne « Image : fournisseur — résolution » s'affiche et l'adresse est cherchée dans le pays réglé.
