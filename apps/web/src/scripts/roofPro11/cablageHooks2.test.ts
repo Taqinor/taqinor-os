@@ -397,3 +397,41 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(ui.moduleShadeTooltip(99)).toBeNull();
   });
 });
+
+// ACAL726 — « la carte déjà allumée reste allumée » sur la vraie interface : le bouton de la carte de chaleur est cliqué,
+// puis la capture est prise ; après elle, la carte est toujours allumée (et teinte toujours la même chose).
+describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà allumée reste allumée', () => {
+  function atelierAvecBouton() {
+    document.body.innerHTML = '<button id="rp9-heatmap-toggle" aria-pressed="false">Carte</button>';
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 3, widthM: 3, heightM: 8 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], kwc: 1 } }, activePanelCellIndex: [0, 1],
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: unknown[] = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    return { ui, teintes, bouton: document.getElementById('rp9-heatmap-toggle') as HTMLButtonElement };
+  }
+
+  it('carte allumée par le bouton : après la capture elle reste allumée (dernière teinte = une fonction, bouton pressé)', async () => {
+    const { ui, teintes, bouton } = atelierAvecBouton();
+    bouton.click();
+    expect(typeof teintes.at(-1)).toBe('function');
+    expect(bouton.getAttribute('aria-pressed')).toBe('true');
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(typeof teintes.at(-1)).toBe('function');
+    expect(bouton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('carte éteinte : la capture l’allume puis la remet éteinte (dernière teinte null, bouton non pressé)', async () => {
+    const { ui, teintes, bouton } = atelierAvecBouton();
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(teintes.some((t) => typeof t === 'function')).toBe(true);
+    expect(teintes.at(-1)).toBeNull();
+    expect(bouton.getAttribute('aria-pressed')).toBe('false');
+  });
+});
