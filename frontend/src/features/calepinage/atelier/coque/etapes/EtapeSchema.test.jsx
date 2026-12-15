@@ -18,6 +18,8 @@ vi.mock('../../../../../api/calepinageApi', () => ({
     explications: vi.fn(), pertes: vi.fn(),
   }, parametres: { get: vi.fn() } },
 }))
+vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+vi.mock('../../../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 const downloadBlob = vi.fn()
 vi.mock('../../../../../utils/downloadBlob', () => ({
   downloadBlob: (...args) => downloadBlob(...args),
@@ -358,5 +360,23 @@ describe('Étape Résultats — simulation longue (ACAL2086)', () => {
     expect(await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.queryByText('Simulation en cours…')).toBeNull()
     expect(lecture.mock.calls.length).toBeGreaterThanOrEqual(16)
+  })
+})
+
+/* ACAL1956 — au chemin livré `conception`, le devis envoyé est nommé par un lien dont l'adresse est celle du devis
+   (module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes). */
+describe('Étape Résultats — lien vers le devis envoyé (ACAL1956)', () => {
+  it('devis envoyé différent : le lien nomme le devis et mène à sa page', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+    const bloc = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))
+    const ligne = exempleContrat('ventes', 'conception_lead', 'exemple').ecart_devis[0]
+    bloc.devis_envoye.ecart_devis = [ligne, { ...ligne, valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...servi, conception: bloc } })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    const lien = await screen.findByRole('link', { name: bloc.devis_envoye.reference })
+    expect(lien).toHaveAttribute('href', `/ventes/devis/${bloc.devis_envoye.devis}`)
   })
 })
