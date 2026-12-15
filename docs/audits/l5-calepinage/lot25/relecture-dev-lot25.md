@@ -56,5 +56,19 @@ suites vitest complètes de `frontend` et `apps/web` sur pli-2 (en cours).
   `frontend/src/api/calepinageApi.golden.json` est modifié (87e3503c35 : une valeur changée, pas un ajout) — à arbitrer au
   titre de D-ACAL-242.
 
+## Revérification ÉCRANS et OUTIL DU TOIT sur lot25/pli-2 b33f16884f (mutants exécutés ; `node --test` rejoué sur 38715537ce : 4 598 tests, 0 rouge)
+- CORRIGÉ : E1 (le mutant de la garde du double clic rougit, fichier entier et test seul), E2 (ligne Câbles lit
+  `calibres_masques`), E5 (« Posés ÷ à poser »), E6 (0 rouge), E8 (légende d'ombrage), E10 (kW de plaque plus écrit depuis
+  les CV), E11 (0 coin hors contour en 3D et 2D, tracé et rectangle, anciens et nouveaux plans), eslint et contrôle de types.
+- E7 : vert trois fois seul et sous charge ; l'ancien rouge n'a pas été reproduit.
+- E9 : corrigé par lecture seule (spec de bout en bout non jouée).
+- PARTIEL : E3 (`mapDraw.ts::chooseFromList` dit encore « cliquez les coins de votre toit » au doigt) ; E12 (l'atelier dit
+  « Dans la durée : non estimée », écran et PDF « Production sur la durée » — un correctif 70a878b60e est arrivé depuis).
+- TOUJOURS LÀ, non jouable ici : E4 téléphone — ACAL1813 : le cas de bout en bout attend jusqu'à 10 s (le défaut d'origine à
+  3 s passerait) et est sauté sous WebKit ; ACAL1982 : fichiers visés inchangés, cas à 390 × 844 au lieu de 390 × 664.
+- Golden `calepinageApi.golden.json` : régénéré par 87e3503c35, commit fait directement sur pli-2 par l'orchestrateur, ce que
+  D-ACAL-242 réserve justement à l'orchestrateur ; la valeur changée (`silencieuxExpiration`) correspond au code relu.
+- Depuis b33f16884f, pli-2 (f2863682be) a reçu les correctifs de S3, S4, S5, S6, S7 et de ci-compteur : vérification en cours.
+
 A REPRENDRE:
 - (provisoire) chaque ligne S1-S8 et E1-E12 non encore constatée corrigée sur la tête de lot25/pli-2.
