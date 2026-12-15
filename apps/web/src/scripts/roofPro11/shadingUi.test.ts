@@ -2025,6 +2025,7 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
     });
 
     it('ACAL1407 — ombre de 30 m tracée puis « Effacer les ombres », poteau 8 m Ø 0,3 à 6 m : la perte est celle du seul poteau, la même partout', () => {
+      let accesSousOmbre = Number.NaN;
       const monter = (avecOmbre: boolean) => {
         document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
           + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
@@ -2044,6 +2045,7 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
           ctx.shadeObstructions.push({ id: 's1', base: versLngLat(0, -30), tip: versLngLat(0, 10), heightM: 30, halfWidthM: 6 });
           ui.recomputeShading();
           expect(1 - ctx.shadeAnnualFactor).toBeGreaterThan(0.02); // l'ombre de 30 m pèse (≈ 2,8 %) avant d'être effacée
+          accesSousOmbre = ui.solarAccess()!.average;
           ui.reset();
         }
         ctx.environment!.push(poteau);
@@ -2051,13 +2053,19 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
         const verdict = document.querySelector('#rp9-solar-access div.mt-1.text-white')?.textContent ?? '';
         const note = document.getElementById('rp9-shade-note')?.textContent ?? '';
         const publie = document.getElementById('rp9-solar-access')?.getAttribute('data-ombre-perte') ?? null;
-        return { verdict, note, publie, facteur: ctx.shadeAnnualFactor };
+        return { verdict, note, publie, facteur: ctx.shadeAnnualFactor, acces: ui.solarAccess()!.average };
       };
       try {
         const apresEffacer = monter(true);
         const poteauSeul = monter(false);
         expect(1 - apresEffacer.facteur).toBeLessThan(0.05); // quelques %, plus −72 %
         expect(apresEffacer.facteur).toBeCloseTo(poteauSeul.facteur, 9); // celle du seul poteau
+        // ACAL1407 — cohérente avec l'accès solaire du pan : après « Effacer », la perte du seul poteau (< 5 %) laisse
+        // l'accès moyen ≥ 0,95, égal à celui du poteau seul, et plus haut que sous l'ombre de 30 m ; il suit la perte dite.
+        expect(apresEffacer.acces).toBeGreaterThanOrEqual(0.95);
+        expect(apresEffacer.acces).toBeCloseTo(poteauSeul.acces, 9);
+        expect(accesSousOmbre).toBeLessThan(apresEffacer.acces);
+        expect(Math.abs((1 - apresEffacer.acces) - (1 - apresEffacer.facteur))).toBeLessThan(0.02);
         expect(chiffre(apresEffacer.note)).toBe(chiffre(apresEffacer.verdict));
         expect(apresEffacer.note).toBe(poteauSeul.note);
         expect(apresEffacer.publie).toBe(poteauSeul.publie);
