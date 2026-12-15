@@ -24,7 +24,8 @@ MARQUE = {'regles_pdf_historique_lot10': True, 'facture_mensuelle': 900}
 def faux_builder(devis, opts):
     if devis.reference.endswith('-B'):
         raise ValueError('illisible')
-    return {'etude': dict(devis.etude_params or {}), 'pdf_mode': opts.get('pdf_mode')}
+    return {'etude': dict(devis.etude_params or {}), 'pdf_mode': opts.get('pdf_mode'),
+            'client_addr': 'rue X', 'client_phone': '0600000000', 'client_city': 'Ville'}
 
 
 def _historique(data):
@@ -91,13 +92,17 @@ class AcalDryrunPdfLot10Tests(TestCase):
         self.assertIn('candidats non signés : 3\n  par statut : envoye 3', out)
         self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 2 ; rendu impossible : 1', out)
         self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2059-A, société {self.co.pk}, envoye, niveau 15) : '
-                      'document une-page\n', out)
+                      'document une-page (adresse, téléphone)\n', out)
         self.assertIn(f'devis {self.g.pk} (réf. DEV-ACAL2059-G, société {self.co.pk}, envoye, niveau 15) : '
-                      'document une-page, document agricole complet\n', out)
+                      'document une-page (adresse, téléphone), '
+                      "document agricole complet (liste du point d'eau)\n", out)
         self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2059-B, société {self.co.pk}, envoye, niveau 15) : ValueError', out)
-        self.assertIn('figures qui bougent (nombre de devis) : document une-page 2, document agricole complet 1', out)
+        self.assertIn("figures qui bougent (nombre de devis) : document une-page (adresse, téléphone) 2, "
+                      "document agricole complet (liste du point d'eau) 1", out)
         self.assertNotIn(f'devis {self.c.pk} ', out)
-        self.assertNotIn('adresse', out)  # jamais le contenu du document
+        self.assertNotIn('rue X', out)  # jamais la donnée personnelle
+        self.assertNotIn('0600000000', out)
+        self.assertNotIn('reçus', out)  # ni le contenu du document
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 2'))
 
     def test_ids(self):

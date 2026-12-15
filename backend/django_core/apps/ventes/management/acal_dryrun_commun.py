@@ -25,7 +25,15 @@ l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
 
 Effet de bord hors base non exclu : le cache des séries publiques (PVGIS) que
-le moteur de rendu peut lire et remplir.
+le moteur de rendu peut lire et remplir, ET un APPEL RÉSEAU à PVGIS quand une
+série (par exemple à 20°) n'est pas en cache : ``READ ONLY`` ne bloque pas le
+réseau et le code n'offre aucun interrupteur « hors-ligne » (seul le drapeau de
+panne ``PANNE_CLE`` de ``pvgis_profils``, qui s'ÉCRIT dans le cache partagé de
+production : non utilisé). Données publiques, sans effet sur un devis.
+
+Écriture avalée : une garde d'exécution SQL note tout INSERT / UPDATE / DELETE
+tenté pendant un rendu, même refusé puis avalé par le moteur ; le devis est
+alors compté « rendu incomplet », ni identique ni changé.
 """
 import contextlib
 import copy
@@ -61,22 +69,53 @@ def lecture_seule():
             transaction.set_rollback(True)  # garantie : aucune écriture
 
 
-def rendre_sans_ecrire(fonction):
+_VERBES_ECRITURE = ('INSERT', 'UPDATE', 'DELETE')
+
+
+def _guetter_ecritures(ecritures):
+    """Garde d'exécution SQL : note chaque ordre INSERT / UPDATE / DELETE TENTÉ,
+    même si la transaction en lecture seule le refuse et que le moteur avale
+    l'erreur (cas réel : ``TariffSettings.get`` = ``get_or_create`` d'une société
+    sans réglage). Ne garde que le verbe : jamais la requête ni ses paramètres."""
+    def garde(execute, sql, params, many, context):
+        verbe = str(sql).lstrip()[:6].upper()
+        if verbe in _VERBES_ECRITURE:
+            ecritures.append(verbe)
+        return execute(sql, params, many, context)
+    return garde
+
+
+def rendre_sans_ecrire(fonction, ecritures=None):
     """``fonction()`` dans un point de sauvegarde annulé d'office : une erreur
     (dont une écriture refusée par ``READ ONLY``) remonte à l'appelant sans
-    casser la transaction englobante."""
-    with transaction.atomic():
+    casser la transaction englobante. ``ecritures`` (liste) reçoit le verbe de
+    chaque écriture tentée, avalée ou non."""
+    garde = _guetter_ecritures(ecritures if ecritures is not None else [])
+    with transaction.atomic(), connection.execute_wrapper(garde):
         try:
             return fonction()
         finally:
             transaction.set_rollback(True)
 
 
+def ecart_pourcentage(avant, apres):
+    """``« (écart +33,3 %) »`` pour deux nombres ; avant nul : le dit, sans division ;
+    sinon chaîne vide (texte, liste)."""
+    def nombre(v):
+        return isinstance(v, Number) and not isinstance(v, bool)
+    if not (nombre(avant) and nombre(apres)):
+        return ''
+    if avant == 0:
+        return ' (avant nul : écart en % non calculable)'
+    pct = (float(apres) - float(avant)) / abs(float(avant)) * 100
+    return f' (écart {pct:+.1f} %)'.replace('.', ',')
+
+
 def ajouter_options(parser):
     parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
     parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
     parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
-    parser.add_argument('--detail', action='store_true', help='avant -> après des figures numériques')
+    parser.add_argument('--detail', action='store_true', help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
 
 
 def devis_du_perimetre(opts):
@@ -184,6 +223,7 @@ class Bilan:
         self.identiques = []
         self.changent = []  # (devis, {figure: (avant, après)})
         self.impossibles = []  # (devis, type d'erreur)
+        self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
         self.instables = Counter()
 
     def trier(self, devis, concerne):
@@ -202,14 +242,17 @@ class Bilan:
         a_rendre = self.candidats if limit is None else self.candidats[:max(limit, 0)]
         self.non_rendus = self.candidats[len(a_rendre):]
         for devis in a_rendre:
+            ecritures = []
             try:
-                change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d))
+                change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
             except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
                 logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
                 self.impossibles.append((devis, type(exc).__name__))
                 continue
             self.instables.update(instables)
-            if change:
+            if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
+                self.incomplets.append((devis, len(ecritures)))
+            elif change:
                 self.changent.append((devis, change))
             else:
                 self.identiques.append(devis)
@@ -228,7 +271,8 @@ class Bilan:
             ecrire(f'  par niveau de règles : {par_niveau}')
         rendus = len(self.candidats) - len(self.non_rendus)
         ecrire(f'rendus comparés : {rendus} ; identiques : {len(self.identiques)} ; '
-               f'changent : {len(self.changent)} ; rendu impossible : {len(self.impossibles)}'
+               f'changent : {len(self.changent)} ; rendu impossible : {len(self.impossibles)} ; '
+               f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
         ecrire(f'  changent par statut : {par_statut}')
@@ -239,19 +283,24 @@ class Bilan:
         changes = {d.pk: change for d, change in self.changent}
         listes = list(self.changent) if liste is None else [(d, changes.get(d.pk, {})) for d in liste]
         impossibles = {d.pk for d, _ in self.impossibles}
+        incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
             noms = ', '.join(change) or ('rendu impossible' if devis.pk in impossibles
+                                         else 'rendu incomplet' if devis.pk in incomplets
                                          else 'non rendu (--limit)' if devis.pk in non_rendus
                                          else 'aucune figure client')
             ecrire(f'  {_entete(devis)} : {noms}')
-            if detail:
-                for figure, (avant, apres) in change.items():
-                    ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}')
+            for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
+                ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')
         ecrire(f'rendu impossible : {len(self.impossibles)}')
         for devis, erreur in self.impossibles:
             ecrire(f'  {_entete(devis)} : {erreur}')
+        ecrire(f'rendu incomplet (le moteur a tenté une écriture, refusée puis avalée ; ni identique ni changé) : '
+               f'{len(self.incomplets)}')
+        for devis, nombre in self.incomplets:
+            ecrire(f'  {_entete(devis)} : {nombre} écriture(s) tentée(s)')
         if self.instables:
             ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))

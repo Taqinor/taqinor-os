@@ -37,6 +37,22 @@ def builder_qui_ecrit(devis, opts):
     return faux_builder(devis, opts)
 
 
+def builder_qui_avale(devis, opts):
+    """Tente une écriture, avale l'erreur éventuelle (comme ``TariffSettings.get``) puis rend."""
+    from django.db import transaction
+    try:
+        with transaction.atomic():
+            Devis.objects.filter(pk=devis.pk).update(statut='brouillon')
+    except Exception:  # noqa: BLE001 — imite le moteur
+        pass
+    return faux_builder(devis, opts)
+
+
+def builder_avant_nul(devis, opts):
+    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+    return {'prod_kwh': 0 if angle_suppose_du_devis(devis) == 30 else 10}
+
+
 class AcalDryrunInclinaison20Tests(TestCase):
     def setUp(self):
         self.co = make_company('acal2061')
@@ -93,3 +109,17 @@ class AcalDryrunInclinaison20Tests(TestCase):
         out, faux = self._jouer('--limit', '1')
         self.assertIn('non rendus (--limit) : 1', out)
         self.assertEqual({appel.args[0].pk for appel in faux.call_args_list}, {self.a.pk})
+
+    def test_avant_apres_et_ecart_par_defaut(self):
+        out, _ = self._jouer()  # sans --detail
+        self.assertIn('      prod_kwh : 1500 -> 1000 (écart -33,3 %)', out)
+
+    def test_avant_nul_pas_de_division(self):
+        out, _ = self._jouer(builder=builder_avant_nul)
+        self.assertIn('      prod_kwh : 0 -> 10 (avant nul : écart en % non calculable)', out)
+
+    def test_ecriture_avalee_comptee_rendu_incomplet(self):
+        out, _ = self._jouer(builder=builder_qui_avale)
+        self.assertIn('rendu incomplet (écriture avalée) : 1', out)
+        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
+        self.assertIn('changent : 0', out)

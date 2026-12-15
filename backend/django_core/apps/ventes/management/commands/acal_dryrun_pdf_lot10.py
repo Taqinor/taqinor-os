@@ -19,7 +19,8 @@ stockage d'objets par le seul chemin PDF (sans rapport avec la marque).
 Un devis signé électroniquement n'est jamais candidat (compté à part).
 
 LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
-``--detail`` : taille du HTML avant -> après (caractères), jamais son contenu.
+Chaque document est nommé avec CE qui change (adresse, téléphone, liste du
+point d'eau), jamais la donnée ; avant -> après : taille du HTML (caractères).
 
     python manage.py acal_dryrun_pdf_lot10 [--company ID] [--ids 1,2] [--limit N] [--detail]
 """
@@ -72,8 +73,27 @@ def documents(devis):
 
 
 def _rendre(nom, devis, options):
+    """``(html, charge utile)``."""
     data = construire(devis, options)
-    return html_une_page(data) if nom == UNE_PAGE else html_agricole(data)
+    return (html_une_page(data) if nom == UNE_PAGE else html_agricole(data)), data
+
+
+def ce_qui_change(nom, data):
+    """Ce que la marque change dans le document, par NOM : adresse, téléphone
+    (une-page) ou liste du point d'eau (agricole). Jamais la donnée elle-même."""
+    if nom != UNE_PAGE:
+        return ['liste du point d\'eau']
+    from apps.ventes.quote_engine.ci import onepage
+    # téléphone mis en forme pour tout devis non C&I (``chiffres is None``) seulement
+    chiffres = {} if str(data.get('mode_installation') or '').strip().lower() in ('commercial', 'industriel') else None
+    adr, tel = str(data.get('client_addr') or ''), str(data.get('client_phone') or '')
+    ville = str(data.get('client_ville_libelle') or data.get('client_city') or '').strip()
+    quoi = []
+    if onepage.adresse(adr, ville, True) != onepage.adresse(adr, ville, False):
+        quoi.append('adresse')
+    if onepage.telephone(tel, chiffres, True) != onepage.telephone(tel, chiffres, False):
+        quoi.append('téléphone')
+    return quoi
 
 
 def _fragments(html):
@@ -94,14 +114,15 @@ def comparer(devis):
     change, instables = {}, set()
     sans_marque = {k: v for k, v in copy.deepcopy(devis.etude_params).items() if k != _drapeau()}
     for nom, options in documents(devis):
-        avant, temoin = _rendre(nom, devis, options), _rendre(nom, devis, options)
+        (avant, data), (temoin, _) = _rendre(nom, devis, options), _rendre(nom, devis, options)
         with etat_en_memoire(devis, etude_params=sans_marque):
-            apres = _rendre(nom, devis, options)
+            apres, _ = _rendre(nom, devis, options)
         fragments, instable = ecart_html(avant, temoin, apres)
         if instable:
             instables.add(nom)
         if fragments:
-            change[nom] = (len(avant), len(apres))
+            quoi = ', '.join(ce_qui_change(nom, data)) or 'cause non identifiée'
+            change[f'{nom} ({quoi})'] = (len(avant), len(apres))
     return change, instables
 
 
