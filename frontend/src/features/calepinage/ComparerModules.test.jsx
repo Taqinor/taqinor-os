@@ -59,6 +59,12 @@ beforeEach(() => {
 })
 
 describe('ComparerModules (ACAL600)', () => {
+  it('ACAL2075 — la lecture modules-disponibles (entrée Expert) suit la règle de resultat/ : silencieuse à l\'expiration, délai long', async () => {
+    rendre()
+    await waitFor(() => expect(mocks.modulesDisponibles)
+      .toHaveBeenCalledWith(5, expect.objectContaining({ silencieuxExpiration: true, timeout: 60000 })))
+  })
+
   it('2 modules cochés ⇒ un appel variantesParModule, puis navigation', async () => {
     rendre()
     fireEvent.click(await screen.findByTestId('cal-comparer-modules'))

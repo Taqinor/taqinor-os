@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
+import { LECTURE_LENTE } from '../../api/calepinage/simulation'
 import { Button } from '../../ui'
 import { messageRefus } from './commun/refusServeur'
 import { ligneModule } from './atelier/coque/etapes/panneaux/formats'
@@ -34,7 +35,9 @@ export default function ComparerModules({ calepinageId }) {
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
-    Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId))
+    // ACAL2075 : seule lecture propre à l'entrée Expert ; route vue au-delà de 20 s
+    // (T4-B4-002) ⇒ même règle que resultat/ : pas de toast d'expiration, délai long.
+    Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId, LECTURE_LENTE))
       .then((res) => { if (!annule) setServi(res?.data ?? null) })
       .catch(() => { if (!annule) setServi(null) })
     return () => { annule = true }

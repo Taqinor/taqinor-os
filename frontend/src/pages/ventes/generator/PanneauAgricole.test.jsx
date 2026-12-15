@@ -11,6 +11,8 @@ import { MemoryRouter } from 'react-router-dom'
 
 import authReducer from '../../../features/auth/store/authSlice'
 import ventesReducer from '../../../features/ventes/store/ventesSlice'
+import React from 'react'
+import { useGabaritMarche } from './hooks/useGabaritMarche'
 import PanneauAgricole from './PanneauAgricole'
 import { formatNumber } from '../../../lib/format'
 import CarteCreation from './CarteCreation'
@@ -679,5 +681,35 @@ describe('AlertesDevisAuto — pointeur vers le champ du lead (17/11/2026)', () 
     render(<AlertesDevisAuto alertes={alertes} onAllerAuChamp={aller} />)
     fireEvent.click(screen.getByRole('button', { name: /Équipements hors horaires/ }))
     expect(aller).toHaveBeenCalledWith('equipements_hors_horaires')
+  })
+})
+
+// ACAL1263 — la table de départ du générateur agricole passe par le hook de l'ÉCRAN
+// (`useGabaritMarche`, appelé par DevisGenerator) : pompage sans onduleur ni batterie.
+describe('ACAL1263 — la table de départ suit le marché (useGabaritMarche)', () => {
+  const produits = [
+    { id: 1, nom: 'Smart Meter Huawei DTSU666-H', prix_vente: '1200', tva: '20.00' },
+    { id: 2, nom: 'Installation et mise en service', prix_vente: '2500', tva: '20.00' },
+  ]
+  const lignesPosees = async (mode) => {
+    const { result } = renderHook(() => {
+      const [lines, setLines] = React.useState([])
+      useGabaritMarche({
+        produits, tvaStandard: 20, modeInstallation: mode, lines, setLines, editId: null,
+        linesInitializedRef: React.useRef(false), confirm: vi.fn(),
+      })
+      return lines
+    })
+    await waitFor(() => expect(result.current.length).toBeGreaterThan(0))
+    return result.current.map((l) => l.designation)
+  }
+  it('agricole, stock chargé ⇒ la pompe, jamais onduleur / batterie / smart meter', async () => {
+    const designations = await lignesPosees('agricole')
+    expect(designations.some((d) => /pompe/i.test(d))).toBe(true)
+    expect(designations.filter((d) => /onduleur|batterie|smart meter/i.test(d))).toEqual([])
+  })
+  it('résidentiel, même stock ⇒ la ligne onduleur est là', async () => {
+    const designations = await lignesPosees('residentiel')
+    expect(designations.some((d) => /onduleur/i.test(d))).toBe(true)
   })
 })

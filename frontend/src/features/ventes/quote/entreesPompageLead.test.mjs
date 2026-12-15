@@ -125,3 +125,18 @@ test('besoin::test_une_saisie_du_vendeur_n_est_jamais_ecrasee', () => {
   const suivant = appliquerSaisiePompageLead(res.saisie, libre, {}, poserSaisie)(vendeur)
   assert.equal(suivant.besoin.mode, 'volume_declare')
 })
+
+test('ACAL1260 — CV seuls : le kW de plaque est tiré des CV et la provenance le dit', () => {
+  const res = entreesPompageDuLead(lead([entree('pompe_actuelle_cv', 7.5)]))
+  assert.equal(res.saisie['plaque.kw'], '5.52')
+  const ligne = res.provenances.find((p) => p.colonne === 'pompe_actuelle_kw')
+  assert.match(ligne.libelle, /tirée des CV/)
+  assert.equal(ligne.provenance.detail, 'derive')
+  // Un kW relevé sur la plaque n'est jamais remplacé par la conversion.
+  const releve = entreesPompageDuLead(lead([entree('pompe_actuelle_cv', 7.5), entree('pompe_actuelle_kw', 5.5)]))
+  assert.equal(releve.saisie['plaque.kw'], '5.5')
+  assert.equal(releve.provenances.filter((p) => p.colonne === 'pompe_actuelle_kw').length, 1)
+  // Pompe neuve : aucune plaque à tirer.
+  const neuve = entreesPompageDuLead(lead([entree('pompe_actuelle_cv', 7.5), entree('mode_pompe', 'neuve')]))
+  assert.equal('plaque.kw' in neuve.saisie, false)
+})

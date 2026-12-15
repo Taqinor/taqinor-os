@@ -26,8 +26,8 @@ version (``services/layout.py``) n'est pas un écrivain de clé : il reste à pa
 from __future__ import annotations
 
 __all__ = ['CLES_SAISIES', 'CLES_SORTIES', 'appliquer_en_memoire',
-           'ecrire_resultat_variante', 'modifier_resultat',
-           'poser_resultat_variante']
+           'ecrire_cle_sans_date', 'ecrire_resultat_variante',
+           'modifier_resultat', 'poser_resultat_variante']
 
 #: Les clés de ``resultat`` qui portent une SAISIE (ou un geste) de
 #: l'utilisateur — par opposition aux sorties du moteur, recalculables.
@@ -139,3 +139,45 @@ def ecrire_resultat_variante(variante, blocs):
         fraiche.resultat = resultat
         fraiche.save(update_fields=['resultat', 'updated_at'])
     variante.resultat = resultat
+
+
+def ecrire_cle_sans_date(porteur, cle, calculer):
+    """ACAL2070 (reprise 2) — réécrit UNE clé de ``porteur.resultat`` SANS
+    avancer ``updated_at`` (calepinage OU variante).
+
+    Pour une tenue de compte qui n'est pas un geste : renommer la pose simulée
+    sur « déjà calculé » ne doit bouger ni la date de modification servie
+    (``modifie_le``), ni le tri, ni le filtre de la liste. Même verrou que
+    :func:`modifier_resultat` (``resultat`` RELU sous ``select_for_update``),
+    puis ``update(resultat=…)`` ciblé : ni ``updated_at``, ni ``save()`` (les
+    gardes de ``save`` et les ``post_save`` ne portent pas sur ``resultat`` :
+    le webhook de variante n'écoute que ``retenue``), comme
+    ``lecture_liste.ranger_verdict`` et ``services.brouillon``.
+
+    ``calculer(valeur_fraiche)`` rend la nouvelle valeur, ou ``None`` pour ne
+    rien écrire. Rend ``True`` quand la clé est écrite. Hors base (sans ``pk``
+    ou double non-modèle) : la copie en mémoire seule."""
+    def _poser(resultat):
+        valeur = calculer(resultat.get(cle))
+        if valeur is None:
+            return False
+        resultat[cle] = valeur
+        return True
+
+    pk = getattr(porteur, 'pk', None)
+    if not pk or not _est_un_modele(porteur):
+        return appliquer_en_memoire(porteur, _poser)
+
+    from django.db import transaction
+
+    modele = type(porteur)
+    with transaction.atomic():
+        frais = (modele._base_manager.select_for_update().only('pk', 'resultat')
+                 .get(pk=pk))
+        resultat = (dict(frais.resultat)
+                    if isinstance(frais.resultat, dict) else {})
+        if not _poser(resultat):
+            return False
+        modele._base_manager.filter(pk=pk).update(resultat=resultat)
+    porteur.resultat = resultat
+    return True

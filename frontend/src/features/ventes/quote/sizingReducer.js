@@ -204,6 +204,15 @@ const poserPanneaux = (etat, n) => ({
  * `recalcul` est une fenêtre d'UNE transition : toute action autre que
  * `RECALCUL_DEMANDE` la referme.
  */
+// ACAL1260 — alimentation déduite d'une tension de plaque (V) ; '' si ambiguë.
+function tensionPlaque(v) {
+  const n = Number(v)
+  if (!(n > 0)) return ''
+  if (n >= 360 && n <= 440) return 'tri'
+  if (n >= 200 && n <= 250) return 'mono'
+  return ''
+}
+
 export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
   const base = etat.recalcul ? { ...etat, recalcul: null } : etat
   switch (action.type) {
@@ -327,6 +336,11 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
         // plaque de la pompe actuelle (`pompe_actuelle_phases`) choisissent.
         else if (lead.pompe_actuelle_phases === 'mono') s = { ...s, pompeAlim: 'mono' }
         else if (lead.pompe_actuelle_phases === 'tri') s = { ...s, pompeAlim: 'tri' }
+        // ACAL1260 — tension seule relevée sur la plaque : 380/400 V ⇒ triphasé,
+        // 220/230 V ⇒ monophasé ; une autre valeur n'écrit rien.
+        else if (tensionPlaque(lead.pompe_actuelle_tension_v)) {
+          s = { ...s, pompeAlim: tensionPlaque(lead.pompe_actuelle_tension_v) }
+        }
         // ACAL1260 — à défaut, « Électricité au forage » de la fiche (`electricite_sur_place`, la colonne
         // que porte un lead agricole) ; « aucune » / « ne sait pas » n'écrivent rien.
         else if (lead.electricite_sur_place === 'monophase') s = { ...s, pompeAlim: 'mono' }

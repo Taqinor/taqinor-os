@@ -1930,7 +1930,10 @@ def heures_tarif_societe(company):
         return None
     from apps.parametres.selectors import tou_pour
 
-    grille = tou_pour(company)
+    from ..selectors import lu_pour_la_page
+
+    # ACAL2085 — une fois par PAGE de liste des devis (copie servie) ; ailleurs, lu à chaque appel.
+    grille = lu_pour_la_page(('tou_pour', str(getattr(company, 'pk', company))), lambda: tou_pour(company))
     if not isinstance(grille, dict):
         return None
     heures = grille.get('heures')

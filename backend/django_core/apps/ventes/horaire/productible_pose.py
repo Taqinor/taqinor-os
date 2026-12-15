@@ -140,6 +140,42 @@ def servi_lu_une_fois():
         _SERVI_MEMO.reset(jeton)
 
 
+#: ACAL2085 — vrai dans :func:`productible_de_liste` : le kWc d'une ligne s'y lit sur
+#: les lignes de devis PRÉCHARGÉES par la vue (jamais relues).
+_EN_LISTE = contextvars.ContextVar('productible_pose_en_liste', default=False)
+
+
+@contextlib.contextmanager
+def productible_de_liste(page=(), company=None):
+    """ACAL2085 — le bloc de la LISTE des devis (``DevisSerializer._display`` quand
+    ``self.parent``) : le productible posé s'y lit sur la production servie seule
+    (``apps.calepinage.selectors_devis.productible_seul``), mêmes valeurs que le résultat
+    complet. Les devis ``page`` (déjà chargés par la vue) y sont déclarés à la page de
+    liste (``apps.calepinage.selectors.devis_de_la_page`` : leurs calepinages lus en
+    une requête, le devis non relu) ; le kWc se lit sur les lignes préchargées. Le
+    détail, le PDF et l'atelier ne l'ouvrent jamais. Rien ne survit au bloc."""
+    from apps.calepinage.selectors import devis_de_la_page
+    from apps.calepinage.selectors_devis import productible_seul
+
+    devis_de_la_page(page, company)
+    jeton = _EN_LISTE.set(True)
+    try:
+        with productible_seul():
+            yield
+    finally:
+        _EN_LISTE.reset(jeton)
+
+
+def lignes_de_la_page():
+    """Lot 25 / ACAL2085 — le bloc de la LISTE des devis (``DevisViewSet.list``) : la ligne de
+    chaque calepinage y est lue une fois pour la page, les lectures de société une fois
+    (``apps.calepinage.selectors.page_de_liste``, vidée par tout enregistrement, rien ne
+    survit à la requête). Porte unique de la vue vers le
+    calepinage : la vue n'importe pas ``apps.calepinage`` (cliquet ACAL1009)."""
+    from apps.calepinage.selectors import page_de_liste
+    return page_de_liste()
+
+
 def _servi_du_brouillon(devis):
     from apps.calepinage.selectors_devis import productible_pose_servi
 
@@ -155,6 +191,8 @@ def _servi_du_brouillon(devis):
 
 def _kwc_du_devis(devis):
     from apps.ventes.domain.scenario import puissance_kwc_du_devis
+    if _EN_LISTE.get():
+        return puissance_kwc_du_devis(devis, lignes_prechargees=True)
     return puissance_kwc_du_devis(devis)
 
 

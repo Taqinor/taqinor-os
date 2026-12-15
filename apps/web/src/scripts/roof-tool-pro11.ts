@@ -1561,12 +1561,26 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   //
   // Mesure : `gestesMesure`. Obstacle et zone : `gestesObstacle` (Échap quitte l'outil, rien n'est posé — Lot 15) ;
   // les autres gestes y restent absents et `mapDraw` annonce qu'ils n'y sont pas disponibles.
-  // Critique lot 25 (k) C1 — Suppr : sur un hôte qui monte l'écran des raccourcis (`onApiReady` → `raccourcis`), c'est
-  // l'écran qui retire l'obstacle sélectionné (ou la sélection de pose) ; le plan décline alors, sans phrase contraire.
-  const ecranSupprimeAuClavier = typeof opts.onApiReady === 'function'
-    ? () => Boolean(ctx.selectedObsId) || layoutEditor.selection().length > 0
+  // Critique lot 25 (k) C1 + critique L (L4) — Suppr sur un hôte ERP (`onApiReady`) : la carte ne CÈDE le geste qu'à
+  // un écran qui le prend vraiment et l'a DIT (`api.ecranDesRaccourcis(true)`, posé par `RaccourcisAtelier.jsx` à son
+  // montage) ; sans lui (mode lead de `ToitureDesign`, coque sans contexte), elle retire elle-même la sélection, une fois.
+  let ecransDesRaccourcis = 0;
+  function supprimerSelection() {
+    if (ctx.selectedObsId) {
+      obstaclesUi.deleteSelected();
+      return;
+    }
+    const choisis = layoutEditor.selection();
+    if (choisis.length) layoutEditor.removeCells(choisis);
+  }
+  const supprClavier = typeof opts.onApiReady === 'function'
+    ? {
+      ecranMonte: () => ecransDesRaccourcis > 0,
+      aRetirer: () => Boolean(ctx.selectedObsId) || layoutEditor.selection().length > 0,
+      retirer: supprimerSelection,
+    }
     : undefined;
-  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi, ecranSupprimeAuClavier)); // Lot 15
+  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi, supprClavier)); // Lot 15
   mapDraw.enregistrerGestesClavier('mesure', gestesMesure(mesureUi, mapDraw.curseurClavier)); // CALX128 câblage
 
   /** Le mode clavier DÉDUIT de l'état de l'atelier — jamais un mode mémorisé à part, qui
@@ -4218,14 +4232,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       renderMeasurements();
     },
     aimantation: basculerAimantation,
-    supprimer: () => {
-      if (ctx.selectedObsId) {
-        obstaclesUi.deleteSelected();
-        return;
-      }
-      const choisis = layoutEditor.selection();
-      if (choisis.length) layoutEditor.removeCells(choisis);
-    },
+    supprimer: supprimerSelection, // critique L (L4) — le même retrait que Suppr sur la carte sans écran
     dupliquer: () => { $<HTMLButtonElement>('rp9-obs-duplicate')?.click(); }, // ACAL492 — le bouton dit « Sélectionnez d’abord… »
     copier: () => { layoutEditor.copierSelection(); }, // ACAL553
     coller: () => { layoutEditor.collerSelection(); },
@@ -4361,6 +4368,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquerPlan: (resultat: unknown) => appliquerPlan(resultat),
     // CALX3 — les huit raccourcis clavier de l'atelier, une fonction par action.
     raccourcis: raccourcisAtelier,
+    // Critique L (L4) — l'écran des raccourcis DIT qu'il est monté (il prend alors Suppr) ou démonté (la carte le reprend).
+    ecranDesRaccourcis: (monte: boolean) => { ecransDesRaccourcis = Math.max(0, ecransDesRaccourcis + (monte ? 1 : -1)); },
     // CALX3 — les calques réellement installés sur la carte, dans l'ordre de rendu.
     calquesDisponibles: () => calquesDisponibles(map),
     electrique: coucheElectrique, // CALX220 — pose/déplacement/retrait d'organes électriques
