@@ -74,6 +74,11 @@
   font-size: 58px; color: var(--color-azur-100); }
 .cal-res-heros .cal-gros, .cal-resinc-plafond .cal-gros { gap: 10px; }
 .cal-res-heros .cal-gros-u, .cal-resinc-plafond .cal-gros-u { font-size: 20px; color: var(--color-lune); }
+/* ACAL1302 (maquette v2) — les deux pastilles « Année basse … » et « Dans N ans … » au pied de la carte héros (28 px, 12 px). */
+.cal-res-heros-pastilles { margin-top: auto; padding-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cal-res-pastille { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px;
+  background: color-mix(in oklch, var(--color-azur-100) 12%, transparent); font-size: 12px; font-weight: 500; color: var(--color-azur-100); }
+.cal-res-pastille-point { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
 /* Les douze mini-barres mensuelles, en bas à droite de la carte héros : le mois le plus fort est plein. */
 .cal-res-minibarres { position: absolute; right: 26px; bottom: 62px; display: flex; align-items: flex-end; gap: 4px; height: 74px; }
 .cal-res-minibarres > span { display: block; width: 7px; border-radius: 3px;
@@ -118,7 +123,7 @@
    du milieu part de 300 px et grandit jusqu'à 448 px avec la place libre (elle ne dépasse plus la zone visible) ; ses deux cartes ne la
    dépassent jamais (le graphe garde son axe, la liste des postes défile dans sa carte) ; les rangées de postes se resserrent.
    Le reste (ce que le résultat suppose, le détail des pertes) vient dessous, au défilement. Expert garde sa mise en page. */
-.cal-coque[data-expert='0'] .cal-coque-plein > .cal-res { flex: 1 0 auto; }
+.cal-coque[data-expert='0'] .cal-coque-plein > .cal-coque-ecran-hote > .cal-res { flex: 1 0 auto; }
 @container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 1 1 300px; min-height: 300px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
   .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }

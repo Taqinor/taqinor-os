@@ -16,7 +16,7 @@ vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     schemaUnifilaire: vi.fn(), get: vi.fn(), resultat: vi.fn(), documents: vi.fn(),
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
-    explications: vi.fn(), pertes: vi.fn(),
+    explications: vi.fn(), pertes: vi.fn(), parcours: vi.fn(), designContext: vi.fn(),
   }, parametres: { get: vi.fn() } },
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -32,6 +32,7 @@ import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
 import EtapeResultats from './EtapeResultats'
+import CoqueAtelier from '../CoqueAtelier'
 import { premierOngletEtape } from '../../parcoursGuide'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
@@ -573,5 +574,43 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     const ligne = await ouvrir(d, 24)
     await screen.findByTestId('acal700-incomplet')
     expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
+
+/* ACAL2077 (R87 D9) — la règle qui borne la hauteur de l'étape Résultats en Guidé (`flex: 1 0 auto`) visait
+   `.cal-coque-plein > .cal-res` ; le vrai parent de `.cal-res` est `.cal-coque-ecran-hote` (`display: contents`) : elle ne
+   s'appliquait jamais. Module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes. La coque est rendue pour de vrai (Guidé,
+   étape Résultats), la feuille réelle est chargée sous jsdom, et le sélecteur LU dans la feuille doit correspondre à l'élément rendu.
+   Que l'axe des mois tienne dans 1440 × 900 reste à voir à l'écran. */
+describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019élément rendu (ACAL2077)', () => {
+  it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...contrat('calepinage_resultat'), simulation_perimee: false } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 4000 })
+    const coque = screen.getByTestId('cal-coque')
+    expect(coque).toHaveAttribute('data-expert', '0')
+    const res = coque.querySelector('.cal-res')
+    expect(res).not.toBeNull()
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const regles = Array.from(style.sheet.cssRules).filter((r) => r.selectorText && r.style?.flexGrow === '1'
+        && r.selectorText.split(',').some((sel) => /\.cal-res$/.test(sel.trim())))
+      expect(regles.length).toBe(1)
+      expect(res.matches(regles[0].selectorText)).toBe(true)
+    } finally { style.remove() }
   })
 })

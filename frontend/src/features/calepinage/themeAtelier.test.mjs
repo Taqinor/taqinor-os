@@ -163,14 +163,32 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   const titres = {
     '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre', '.cal-coque .cal-rail-etape'],
     '58-telephone.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
+    '55-etape-documents.css': ['.cdoc-titre'], // « Documents du projet », « Prêt à envoyer ? » (maquette v2 Documents.dc.html : Archivo)
   }
   for (const [f, selecteurs] of Object.entries(titres)) {
     const regs = feuille(f)
     for (const s of selecteurs) {
       const familles = regs.filter((r) => r.sel === s).map((r) => declarations(r.corps)['font-family']).filter(Boolean)
-      assert.deepEqual(familles, ['var(--cal-police-titre)'], `${f} › ${s}`)
+      assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-titre)'], `${f} › ${s}`)
     }
   }
+})
+
+/* ACAL1941 (garde de classe) — une feuille du calepinage qui lit `var(--cal-police-X)` doit lire un jeton DÉFINI quelque
+   part (`--cal-police-titres`, au pluriel, ne l'était nulle part : le repli `--font-display` mettait Noto en tête). */
+test('ACAL1941 : aucune feuille du calepinage ne lit un jeton --cal-police-* qui n’est défini nulle part', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const sources = readdirSync(dossier).filter((f) => f.endsWith('.css')).sort()
+    .map((f) => [f, readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')])
+  const definis = new Set()
+  for (const [, src] of sources) for (const m of src.matchAll(/(--cal-police-[a-z0-9-]+)\s*:/g)) definis.add(m[1])
+  assert.ok(definis.has('--cal-police-titre'), [...definis].join(', '))
+  const inconnus = []
+  for (const [f, src] of sources) {
+    for (const m of src.matchAll(/var\(\s*(--cal-police-[a-z0-9-]+)/g)) if (!definis.has(m[1])) inconnus.push(`${f} › ${m[1]}`)
+  }
+  assert.deepEqual(inconnus, [], `jetons de police lus mais définis nulle part : ${inconnus.join(' | ')}`)
 })
 
 /* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais

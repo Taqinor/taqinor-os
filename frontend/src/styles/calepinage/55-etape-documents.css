@@ -33,7 +33,7 @@
 }
 
 .cdoc-titre {
-  margin: 0; font-family: var(--cal-police-titres, var(--font-display)); font-weight: 600; font-size: 24px; line-height: 1.25;
+  margin: 0; font-family: var(--cal-police-titre); font-weight: 600; font-size: 24px; line-height: 1.25;
   letter-spacing: -0.015em; color: var(--cal-texte-1);
 }
 .cdoc-sous { font-size: 13px; color: var(--cal-texte-2); }

@@ -1580,13 +1580,6 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       'Année basse (variabilité météo, modèle de simulation et biais à long terme, 9 années sur 10 au-dessus) : 11 900 kWh')
   })
 
-  it('ACAL1657 — le pied de l’étape Résultats dit la même chose', () => {
-    const complet = exempleContrat('calepinage', 'calepinage_resultat')
-    render(<MemoryRouter><PiedResultats production={complet.production} incertitude={complet.incertitude} /></MemoryRouter>)
-    expect(screen.getByTestId('cal-resultats-pied'))
-      .toHaveTextContent('Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh')
-  })
-
   it('N lu dans la dernière année (2, 20, 25), garantie seulement à 10 ou 25 ans', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree()
@@ -1711,14 +1704,14 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     }
   })
 
-  it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
+  it('pied des résultats — le motif ne garde aucun « · » de tête', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     const production = JSON.parse(JSON.stringify(complet.production))
     production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
     const pied = screen.getByTestId('cal-resultats-pied')
     const ligne = pied.querySelector('.cal-res-pied-ligne')
-    expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
+    expect(ligne).toHaveTextContent(PHRASE_SANS_DEGRADATION) // le motif servi est au pied ; la phrase a rejoint la tuile de tête
     const motif = within(pied).getByTestId('cal-resultats-pied-motif')
     expect(motif.textContent.trim().startsWith(PHRASE_SANS_DEGRADATION)).toBe(true)
     expect(motif.textContent).not.toMatch(/^\s*·/)
@@ -2124,10 +2117,11 @@ describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () =
     expect(mesures(null)).toEqual({ phrase: '', largeur: '340px', hauteur: '52px' })
   })
 
-  it('résultat complet, phrase de durée servie : la maquette Resultats garde son 330 × 104', () => {
-    const complet = exempleContrat('calepinage', 'calepinage_resultat').production
-    const m = mesures(complet)
-    expect(m.phrase).toMatch(/^Année basse|^Dans \d+ ans/)
+  it('résultat complet, motif de durée servi : la maquette Resultats garde son 330 × 104 (la phrase est dans la tuile de tête)', () => {
+    const production = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat').production))
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
+    const m = mesures(production)
+    expect(m.phrase).toMatch(/dégradation/)
     expect([m.largeur, m.hauteur]).toEqual(['330px', '104px'])
   })
 })
