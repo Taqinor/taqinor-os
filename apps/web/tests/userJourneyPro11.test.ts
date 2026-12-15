@@ -1561,6 +1561,29 @@ describe('parcours utilisateur pro-11 — tuiles « Forme du toit » de la coque
     expect(appliques).toEqual([2]);
   });
 
+  it('ACAL1706 — « 2 pans » cliqué avant tout contour : retenu, cochée à la création, appliqué en deux pans face sud et face nord', async () => {
+    const { monterFormesToit } = await import('../src/scripts/roofPro11/formesToit');
+    document.body.innerHTML = '<div class="rp9-host cal-coque"><div><button id="rp9-add-area"></button></div></div>';
+    let ferme = false;
+    const large: [number, number][] = [[-7.62, 33.59], [-7.6198, 33.59], [-7.6198, 33.5901], [-7.62, 33.5901]]; // plus large que haut : faîtage est-ouest
+    const recus: { facingAzimuthDeg?: number }[][] = [];
+    const f = monterFormesToit({
+      ancre: document.getElementById('rp9-add-area'), contour: () => (ferme ? large : []), pente: () => 30, existants: () => [{ id: 'area-1' }],
+      obstacles: () => 0, appliquer: (pans) => void recus.push(pans as { facingAzimuthDeg?: number }[]), setStatus: () => {},
+    });
+    const tuiles = () => Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-formes-toit button'));
+    const cochees = () => tuiles().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+    f.rafraichir();
+    tuiles().find((b) => b.dataset.forme === 'gable')!.click(); // avant tout contour
+    expect(recus).toHaveLength(0);
+    ferme = true; // « Créer le toit » : le contour se ferme, l'écran se rafraîchit
+    f.rafraichir();
+    expect(recus).toHaveLength(1);
+    expect(recus[0]).toHaveLength(2);
+    expect(recus[0].map((p) => p.facingAzimuthDeg).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([0, 180]);
+    expect(cochees()).toEqual(['2 pans']);
+  });
+
   it('toit rouvert : la tuile suit la géométrie des pans quand elle est sans ambiguïté, sinon aucune', async () => {
     const { formeDuToit, decouperContour } = await import('../src/scripts/roofPro11/formesToit');
     const decoupe = (forme: 'gable' | 'hip') => {
