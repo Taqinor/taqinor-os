@@ -145,6 +145,17 @@ function surfacesNonChiffrees(detail) {
 export const MESSAGE_DEVIS_SIGNE = 'Ce devis est signé : il garde la production standard de la ville, '
   + 'il ne sera pas modifié.'
 
+/* D-ACAL-228 — un refus du serveur se lit en clair : jamais un numéro d'erreur ni un nom technique. Un « message »
+   qui n'est qu'un code (`revision_possible`, `409`, `devis.statut`) est remplacé par la phrase ci-dessous ; une phrase
+   du serveur passe telle quelle. */
+export const MESSAGE_REFUS_SANS_PHRASE = 'Le serveur a refusé ce geste sans en donner la raison. Le devis est '
+  + 'inchangé : rouvrez le devis depuis la liste des devis, puis réessayez.'
+function phraseLisible(message) {
+  const texte = typeof message === 'string' ? message.trim() : ''
+  const codeTechnique = /^[A-Za-z0-9]+([_.:-][A-Za-z0-9]+)+$/.test(texte) || /^\d+$/.test(texte)
+  return !texte || codeTechnique ? MESSAGE_REFUS_SANS_PHRASE : texte
+}
+
 /* Recette R2-23 — l'enregistrement a RÉUSSI mais la resynchronisation du devis lié est
    refusée : `enregistrerAvant` rend `{ enregistre: true, devisModifie: false, motif }`
    (au lieu de `false`), `motif` = le texte du SERVEUR mot pour mot ; l'écran dit alors la
@@ -439,12 +450,13 @@ function BoutonDevisCalepinage({
       // sous le champ qu'ils nomment : seul un `detail` nu est un conflit.
       if (statut === 409 && data?.detail && !Array.isArray(data?.errors)) {
         setConflit({
-          detail: refusServeur(erreur).message,
+          detail: phraseLisible(refusServeur(erreur).message),
           revision_possible: !!data?.revision_possible,
         })
         return null
       }
-      setRefus(refusServeur(erreur))
+      const refusLu = refusServeur(erreur)
+      setRefus({ ...refusLu, message: phraseLisible(refusLu.message) })
       return null
     } finally {
       setEnCours(false)

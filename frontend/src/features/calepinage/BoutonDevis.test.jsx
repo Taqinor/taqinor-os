@@ -29,7 +29,7 @@ import calepinageApi from '../../api/calepinageApi'
 import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
-  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE,
+  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
@@ -1413,5 +1413,30 @@ describe('ACAL2056 (D-ACAL-223) — un devis signé n’offre plus « Resynchron
     rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: false } } })
     expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
     expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+  })
+})
+
+describe('D-ACAL-228 — le refus de resynchronisation ne montre jamais un code brut', () => {
+  async function resynchroniserRefuse(erreur) {
+    calepinageApi.calepinages.syncDevis.mockRejectedValue(erreur)
+    rendre()
+    await resynchroniserEtConfirmer()
+  }
+  it('409 dont le seul « message » est un code : la phrase en clair, pas le code', async () => {
+    await resynchroniserRefuse({ response: { status: 409, data: { detail: 'revision_possible' } } })
+    const bloc = await screen.findByTestId('cal-devis-conflit')
+    expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
+    expect(bloc.textContent).not.toMatch(/revision_possible/)
+  })
+  it('refus dont le corps n’est qu’un code : titre français, phrase en clair', async () => {
+    await resynchroniserRefuse({ response: { status: 403, data: { code: 'devis_signe' } } })
+    const bloc = await screen.findByTestId('cal-devis-refus')
+    expect(bloc).toHaveTextContent(MESSAGE_REFUS_SANS_PHRASE)
+    expect(bloc.textContent).not.toMatch(/devis_signe/)
+  })
+  it('une phrase du serveur passe mot pour mot', async () => {
+    const PHRASE = 'Ce devis est clos : créez une révision pour le modifier.'
+    await resynchroniserRefuse({ response: { status: 409, data: { detail: PHRASE } } })
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(PHRASE)
   })
 })
