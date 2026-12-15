@@ -113,6 +113,35 @@ class EndpointsPlancheTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200)
         self.assertIn(CONSIGNE_ECHAPPEE, rendu.call_args.kwargs['html'])
 
+    def test_acal1003_planche_servie_imprime_le_vrai_nombre_sans_positions(
+            self):
+        """D-ACAL-267 — par la route servie, un toit sans positions (formes
+        A à E) imprime le NOMBRE du devis (``pans_du_document``) et dit que
+        les positions ne sont pas enregistrées (mutant : la planche imprime
+        un autre compte ⇒ échec)."""
+        from html import escape
+
+        from apps.calepinage.services.planche import _lignes_du_bandeau
+        from apps.ventes.services import pans_du_document
+
+        from .test_cal171_planche import CAS_SANS_POSITIONS
+
+        for forme, document, compte, consigne, _mention in CAS_SANS_POSITIONS:
+            with self.subTest(forme=forme):
+                self.assertEqual(pans_du_document(document)[0]['modules'],
+                                 compte)
+                sans_positions = Calepinage.objects.create(
+                    company=self.company, lead_id=self.lead.pk,
+                    titre='Forme %s' % forme, roof_layout=document,
+                    layout_hash='c' * 64, version_moteur='calepinage-1.0.0')
+                reponse = self.api.get(url_planche(sans_positions.pk, 'svg'))
+                self.assertEqual(reponse.status_code, 200)
+                corps = reponse.content.decode('utf-8')
+                self.assertIn('%d modules' % compte, consigne)
+                self.assertIn('ne sont pas', consigne)
+                for morceau in _lignes_du_bandeau(consigne):
+                    self.assertIn('>%s</text>' % escape(morceau), corps)
+
     # ── Le PNG reste une affaire de navigateur ─────────────────────────────
     def test_aucune_route_png_n_est_ouverte_par_le_serveur(self):
         # Aucun rasteriseur SVG n'est installé : ouvrir `planche.png` ici
