@@ -31,7 +31,9 @@ class FakeMap {
   jumpToCalls: unknown[] = [];
   doubleClickZoom = { disable() {}, enable() {} };
   dragPan = { disable() {}, enable() {} };
-  constructor() {
+  constructor(opts: Record<string, unknown> = {}) {
+    this.options = opts;
+    if (carteAtelier) Object.assign(this, methodesAtelier(this));
     fakeMaps.push(this);
   }
   on(ev: string, h: (e: unknown) => void) {
@@ -67,6 +69,35 @@ class FakeMap {
   unproject() { return { lng: 0, lat: 0 }; }
   remove() {}
   setStyle() {}
+  options: Record<string, unknown>; // ACAL2068 — les options passées au constructeur (maxZoom…)
+}
+
+// ACAL2081 — l'atelier ERP lit pitch/zoom/couches au `load` et à la fermeture : ces méthodes ne sont ajoutées qu'à ce banc
+// (les parcours historiques de ce fichier gardent la FakeMap minimale).
+let carteAtelier = false;
+function methodesAtelier(self: FakeMap) {
+  return {
+  getPitch() { return 0; },
+  getZoom() { return 18; },
+  getLayoutProperty() { return undefined; },
+  setLayoutProperty() { return self; },
+  setPaintProperty() { return self; },
+  setFilter() { return self; },
+  setBearing() { return self; },
+  setPitch() { return self; },
+  getCenter() { return { lng: -7.62, lat: 33.59 }; },
+  getBounds() { return { getWest: () => -7.7, getEast: () => -7.5, getSouth: () => 33.5, getNorth: () => 33.7 }; },
+  getStyle() { return { layers: [], sources: {} }; },
+  setMaxZoom() { return self; },
+  once() { return self; },
+  isMoving() { return false; },
+  off() { return self; },
+  resize() { return self; },
+  isStyleLoaded() { return true; },
+  getMaxZoom() { return 24; },
+  fitBounds() { return self; },
+  cameraForBounds() { return { center: { lng: -7.62, lat: 33.59 }, zoom: 19 }; },
+  };
 }
 
 vi.mock('maplibre-gl', () => {
@@ -1681,4 +1712,52 @@ describe('parcours utilisateur pro-11 — tuiles « Forme du toit » de la coque
     expect(tuiles().some((b) => b.hasAttribute('aria-pressed') || b.hasAttribute('aria-disabled'))).toBe(false);
     expect(document.getElementById('rp9-formes-toit')?.dataset.testid).toBeUndefined();
   });
+});
+
+// ACAL2068 / ACAL2081 — l'atelier ERP (`opts.chiffrage` défini) : la carte est créée avec un zoom max relevé, et les
+// puces « Forme du toit » (`[data-rooftype]`, sans sélecteur de page) changent la forme d'un pan fermé.
+describe('parcours atelier ERP pro-11 — zoom max de la carte et puce « Toit plat »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    carteAtelier = true;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL2068 — atelier ERP : la carte reçoit maxZoom 24 (> 22, le défaut de MapLibre)', async () => {
+    const { ZOOM_MAX_CARTE_ATELIER } = await import('../src/scripts/roofPro11/vueFermetureToit');
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, chiffrage: null } as never);
+    expect(fakeMaps[0].options.maxZoom).toBe(ZOOM_MAX_CARTE_ATELIER);
+    expect(fakeMaps[0].options.maxZoom as number).toBeGreaterThan(22);
+  });
+
+  it('ACAL2068 — page publique (sans chiffrage) : la carte garde le zoom max par défaut, aucun maxZoom passé', async () => {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true } as never);
+    expect('maxZoom' in fakeMaps[0].options).toBe(false);
+  });
+
+  it('ACAL2081 — atelier ERP : sur un pan fermé en pente, un clic sur « Plat » rend le pan plat et allume la puce', async () => {
+    const init = await loadTool();
+    let api: import('../src/scripts/roofPro11/types').RoofToolApi | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, chiffrage: null, onApiReady: (a: unknown) => { api = a; } } as never);
+    fakeMaps[0].fire('load', {});
+    setBill('1500');
+    const puce = (t: string) => document.querySelector<HTMLButtonElement>(`[data-rooftype="${t}"]`)!;
+    const types = () => (api!.serializeLayout() as { zones: Array<{ roofType: string }> }).zones.map((z) => z.roofType);
+    puce('pitched').click();
+    traceRoof(fakeMaps[0], 16);
+    expect(types()).toEqual(['pitched']);
+    expect(puce('pitched').getAttribute('aria-pressed')).toBe('true');
+    puce('flat').click();
+    expect(types()).toEqual(['flat']);
+    expect([puce('flat').getAttribute('aria-pressed'), puce('pitched').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+  }, 60000);
 });
