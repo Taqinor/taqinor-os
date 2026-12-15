@@ -761,3 +761,56 @@ describe('suite pro-11 — ACAL1407 : la même perte d’ombrage dans la note et
     expect(an1 / an1SansOmbre, 'rapport des deux bandes = facteur annuel dit par la note').toBeCloseTo(facteur, 3);
   }, 300000);
 });
+
+describe('suite pro-11 — ACAL546 : les écouteurs du tableau « Comparer les poses » (tri par en-tête, filtre par orientation)', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL546 — un clic sur l’en-tête inverse l’ordre des lignes peintes ; le select ne garde que le groupe choisi', async () => {
+    const enCours = bootSuite();
+    await enCours;
+    setBill('3000');
+    traceRoof(fakeMaps[0]);
+    await flush();
+    const lignes = () => Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare tr'));
+    // Le gagnant est épinglé en tête : l'ordre trié se lit sur les lignes suivantes.
+    const kwhDuReste = () => lignes().slice(1).map((tr) => Number((tr.querySelectorAll('td')[3].textContent ?? '').replace(/[^\d]/g, '')));
+    const idsDuReste = () => lignes().slice(1).map((tr) => tr.dataset.id);
+    const tous = lignes().length;
+    expect(tous, 'le tableau est peint avec plusieurs poses').toBeGreaterThan(3);
+    const entete = document.querySelector<HTMLElement>('[data-rp9-sort="annualKwh"]')!;
+    // Tri : on joue le VRAI clic ; l'ordre peint se retourne au second clic.
+    entete.click();
+    const premier = kwhDuReste();
+    const idsPremier = idsDuReste();
+    entete.click();
+    const second = kwhDuReste();
+    expect(new Set(premier).size, 'les kWh des poses diffèrent (sinon le tri ne se voit pas)').toBeGreaterThan(2);
+    const croissant = (v: number[]) => v.every((x, i) => i === 0 || x >= v[i - 1]);
+    const decroissant = (v: number[]) => v.every((x, i) => i === 0 || x <= v[i - 1]);
+    expect(croissant(premier) !== croissant(second) && decroissant(premier) !== decroissant(second), 'les deux clics donnent deux sens opposés').toBe(true);
+    expect(second, 'second clic = ordre inverse du premier').toEqual([...premier].reverse());
+    expect(idsDuReste(), 'les lignes ont réellement changé de place').not.toEqual(idsPremier);
+    // Filtre : on CHANGE le vrai select.
+    const select = document.getElementById('rp9-matrix-filter') as HTMLSelectElement;
+    const groupes = Array.from(select.options).map((o) => o.value).filter((v) => v !== 'all');
+    expect(groupes.length, 'au moins deux groupes d’orientation').toBeGreaterThan(1);
+    select.value = groupes[0];
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const filtrees = lignes();
+    expect(filtrees.length, 'le groupe choisi ne garde qu’une partie des lignes').toBeLessThan(tous);
+    expect(filtrees.length).toBeGreaterThan(0);
+    expect(select.value).toBe(groupes[0]);
+    select.value = 'all';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(lignes().length, '« Toutes » rend toutes les lignes').toBe(tous);
+  }, 300000);
+});
