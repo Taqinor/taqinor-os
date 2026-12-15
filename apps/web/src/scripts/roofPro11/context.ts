@@ -367,6 +367,10 @@ export interface Ctx {
   /** ACAL31 — un geste sur la consommation a-t-il eu lieu dans la session ? Tant que non,
    *  la courbe relue du document n'est jamais recomposée. */
   consGesteSession?: boolean;
+  /** R100 F3 — le socle `consDailyTarget` vient-il du SEUL repli d'affichage (facture du lead
+   *  servie à l'atelier, ACAL1913) ? Vrai : ce n'est pas une saisie, `serializeConsumption` ne
+   *  l'écrit pas. Posé par `consumption.ts::rebuildConsCurve`. */
+  consCibleRepli?: boolean;
   /** ACAL26 — la matrice d'ombrage 12×24 ENREGISTRÉE dans le document rouvert. Elle prime
    *  sur le recalcul tant qu'aucune source d'ombrage (ombres tracées, obstacles à hauteur,
    *  environnement) n'a changé dans la session : `signature` est l'empreinte de ces sources

@@ -234,7 +234,9 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
       <h3 className="text-sm font-semibold">Déclarer la batterie</h3>
       <p className="text-xs text-muted-foreground">
         Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit.
-        Le produit et le nombre de packs reprennent la ligne batterie du devis lié.
+        {/* R100 F2 — seulement quand un devis porte une ligne batterie (`candidats.batterie_du_devis`). */}
+        {servi?.candidats?.batterie_du_devis
+          ? ' Le produit et le nombre de packs reprennent la ligne batterie du devis lié.' : null}
       </p>
       {erreurs.declaration
         ? <p role="alert" className="text-sm text-destructive" data-testid="acal167-bandeau">{erreurs.declaration}</p>
