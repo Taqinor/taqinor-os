@@ -168,15 +168,109 @@ class OnepageSansAncrageTests(TestCase):
         self.assertIn('economie_annuelle', html)
         self.assertEqual(html, self._html(sans_niveau))
 
-    def test_niveau_14_rendu_comme_aujourd_hui(self):
+    def test_niveau_14_brouillon_sans_consommation_aucune_economie(self):
+        # ACAL1220 (D-AGNR-6, fondateur 15/12/2026) — réaligné : au niveau 14
+        # aussi, un résidentiel sans consommation connue n'imprime plus la
+        # vignette (drapeau de rendu du builder, jamais ``regles_pose_reelle``).
         data = self._data(14)
         self.assertNotIn('regles_pose_reelle', data)
-        self.assertIn('economie_annuelle', self._html(data))
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        self.assertNotIn('economie_annuelle', self._html(data))
 
     def test_niveau_15_pdf_complet_identique(self):
         data = self._data(15, mode='full')
         sans_niveau = {k: v for k, v in data.items() if k != 'regles_pose_reelle'}
         self.assertEqual(self._html(data, 'full'), self._html(sans_niveau, 'full'))
+
+    # ── ACAL1220 (D-AGNR-6 ; D-ACAL-181 : sans coupure datée ; D-ACAL-194 :
+    # un devis accepté ou signé garde son rendu). Mutants : retirer le drapeau
+    # de ``drapeaux_rendu`` ⇒ cas « brouillon » et « envoyé » rouges ; ne plus
+    # le lire dans ``_economies_sans_ancrage`` ⇒ mêmes cas rouges ; retirer
+    # l'exclusion accepté / signé ⇒ « accepté ou signé » rouge ; retirer le
+    # marché ou le niveau ⇒ « hors cas » rouge ; retirer ``ancrage_reel_absent``
+    # du drapeau ⇒ « avec consommation » rouge.
+    def _statut(self, **champs):
+        Devis.objects.filter(pk=self.devis.pk).update(**champs)
+        self.devis.refresh_from_db()
+
+    def test_acal1220_avec_consommation_rendu_inchange(self):
+        self._statut(etude_params={'conso_annuelle': 6000})
+        data = self._data(14, conso_annuelle_kwh=6000)
+        self.assertNotIn('une_page_sans_economie', data)
+        html = self._html(data)
+        self.assertIn('economie_annuelle', html)
+        # Garde au rendu : même une charge qui porterait le drapeau imprime
+        # l'économie dès qu'une consommation est connue.
+        self.assertEqual(self._html({**data, 'une_page_sans_economie': True}), html)
+
+    def test_acal1220_envoye_non_signe_economie_retiree(self):
+        from datetime import datetime
+        from django.utils import timezone
+        self._statut(statut='envoye', date_envoi=timezone.make_aware(datetime(2026, 10, 1, 9, 0)))
+        data = self._data(14)
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        self.assertNotIn('economie_annuelle', self._html(data))
+
+    def test_acal1220_accepte_ou_signe_garde_son_rendu(self):
+        from django.utils import timezone
+        from apps.ventes.models import DevisSignature
+        self._statut(statut='accepte')
+        data = self._data(14)
+        self.assertNotIn('une_page_sans_economie', data)
+        self.assertIn('economie_annuelle', self._html(data))
+        # Signé puis dés-accepté : la signature (D-ACAL-194) garde le rendu.
+        self._statut(statut='envoye')
+        DevisSignature.objects.create(company=self.company, devis=self.devis, signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=timezone.now())
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+        data = self._data(14)
+        self.assertNotIn('une_page_sans_economie', data)
+        self.assertIn('economie_annuelle', self._html(data))
+
+    def test_acal1220_drapeau_hors_cas(self):
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.rib_devis_final import drapeaux_rendu
+        sans_conso = {'pdf_mode': 'onepage', 'savings_estimated': True, 'factures_reelles': False,
+                      'conso_annuelle_kwh': None, 'etude': {'kwc': 5}}
+
+        def drapeau(devis, **sur):
+            return drapeaux_rendu(devis, {**sans_conso, **sur}).get('une_page_sans_economie')
+        brouillon = NS(statut='brouillon', date_envoi=None, regles_calcul=14, mode_installation=None)
+        self.assertIs(drapeau(brouillon), True)
+        self.assertIs(drapeau(NS(**{**vars(brouillon), 'mode_installation': 'residentiel'})), True)
+        for marche in ('commercial', 'industriel', 'agricole'):
+            with self.subTest(marche=marche):
+                self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'mode_installation': marche}),
+                                          mode_installation=marche))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'regles_calcul': 15})))
+        self.assertIsNone(drapeau(None))
+        self.assertIsNone(drapeau(brouillon, pdf_mode='full'))
+        self.assertIsNone(drapeau(brouillon, factures_reelles=True))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'statut': 'accepte'})))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'signature': object()})))
+
+    @unittest.skipUnless(_WEASY, "WeasyPrint absent : mesure impossible")
+    def test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin(self):
+        import tempfile
+        from pathlib import Path
+        import fitz
+        data = self._data(14)
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        avant = {k: v for k, v in data.items() if k != 'une_page_sans_economie'}
+        cellule = '<div style="flex:1;text-align:center;">'
+        html, html_avant = self._html(data), self._html(avant)
+        self.assertIn('economie_annuelle', html_avant)
+        self.assertNotIn('conomie annuelle', html)
+        # Le bloc retiré est une cellule entière de la rangée du résumé : ni
+        # cellule vide, ni libellé sans valeur.
+        self.assertEqual(html.count(cellule), html_avant.count(cellule) - 1)
+        with tempfile.TemporaryDirectory() as dossier, G._RENDER_LOCK:
+            chemin = G.generate_premium_pdf({**data, 'pdf_mode': 'onepage'}, Path(dossier) / 'une-page.pdf')
+            with fitz.open(chemin) as pdf:
+                self.assertEqual(len(pdf), 1)
+                texte = _plat(''.join(page.get_text() for page in pdf)).lower()
+        self.assertNotIn('conomie annuelle', texte)
+        self.assertIn('puissance', texte)
 
 
 class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
