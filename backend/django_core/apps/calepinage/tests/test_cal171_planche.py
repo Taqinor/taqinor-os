@@ -664,22 +664,39 @@ def _pan_sans_positions(forme):
 
 
 def _absente(libelle, modules):
+    """La consigne INTERNE (pièces de l'atelier)."""
     return ("Pan « %s » : %s. Les positions des panneaux de ce pan ne sont "
             "pas enregistrées : aucun n'est dessiné. Rouvrir l'atelier et "
             "enregistrer." % (libelle, modules))
 
 
-#: (forme, document, compte de la lecture du devis, mention attendue)
+def _courte(libelle, modules):
+    """La mention CLIENT (pièces remises) : aucune instruction interne."""
+    return ("Pan « %s » : %s. La position des panneaux de ce pan n'est pas "
+            "encore enregistrée." % (libelle, modules))
+
+
+#: (forme, document, compte de la lecture du devis, consigne interne,
+#: mention client)
 CAS_SANS_POSITIONS = (
-    ('A', _exemple_pan_sud(), 12, _absente('PAN-SUD', '12 modules')),
-    ('B', _pan_sans_positions('B'), 10, _absente('Pan Sud', '10 modules')),
-    ('C', _pan_sans_positions('C'), 12, _absente('Pan Sud', '12 modules')),
-    ('D', _pan_sans_positions('D'), 4, _absente('Pan Sud', '4 modules')),
+    ('A', _exemple_pan_sud(), 12, _absente('PAN-SUD', '12 modules'),
+     _courte('PAN-SUD', '12 modules')),
+    ('B', _pan_sans_positions('B'), 10, _absente('Pan Sud', '10 modules'),
+     _courte('Pan Sud', '10 modules')),
+    ('C', _pan_sans_positions('C'), 12, _absente('Pan Sud', '12 modules'),
+     _courte('Pan Sud', '12 modules')),
+    ('D', _pan_sans_positions('D'), 4, _absente('Pan Sud', '4 modules'),
+     _courte('Pan Sud', '4 modules')),
     ('E', _pan_sans_positions('E'), 3,
      "Pan « Pan Sud » : 3 modules. Les positions des panneaux de ce pan ne "
      "sont pas toutes enregistrées : 2 seulement sont dessinés. Rouvrir "
-     "l'atelier et enregistrer."),
+     "l'atelier et enregistrer.",
+     "Pan « Pan Sud » : 3 modules. La position des panneaux de ce pan n'est "
+     "pas encore entièrement enregistrée : 2 seulement sont dessinés."),
 )
+
+#: Le fragment de la consigne interne, tel qu'un SVG l'échappe.
+CONSIGNE_ECHAPPEE = 'Rouvrir l&#x27;atelier'
 
 
 class _PivotDe:
@@ -707,10 +724,12 @@ class CompteSansPositionsTest(SimpleTestCase):
             self.assertIn('>%s</text>' % escape(morceau), svg)
 
     def test_la_planche_imprime_le_compte_et_la_marche_a_suivre(self):
-        from apps.calepinage.services.planche import CONTENU_POSE
+        from apps.calepinage.services.planche import (
+            CONTENU_IMPLANTATION, CONTENU_POSE,
+        )
         from apps.ventes.services import pans_du_document
 
-        for forme, document, compte, mention in CAS_SANS_POSITIONS:
+        for forme, document, compte, consigne, mention in CAS_SANS_POSITIONS:
             with self.subTest(forme=forme):
                 # Le compte attendu EST celui de la lecture du devis.
                 self.assertEqual(pans_du_document(document)[0]['modules'],
@@ -718,18 +737,27 @@ class CompteSansPositionsTest(SimpleTestCase):
                 pan = geometrie_de_planche(document)['pans'][0]
                 self.assertEqual(pan['modules_au_devis'], compte)
                 self.assertEqual(pan['mention_positions'], mention)
+                self.assertEqual(pan['consigne_positions'], consigne)
                 for technique in ('geometry', 'panels', 'origin', 'count'):
                     self.assertNotIn(technique, mention)
+                    self.assertNotIn(technique, consigne)
                 geometrie = geometrie_de_planche(document)
-                self._imprimee(mention, svg_de_planche(geometrie))
-                self._imprimee(mention, svg_de_planche(
-                    geometrie, contenu=CONTENU_POSE))
+                # Par défaut (pièce remise) : la mention, sans la consigne.
+                for contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
+                    svg = svg_de_planche(geometrie, contenu=contenu)
+                    self._imprimee(mention, svg)
+                    self.assertNotIn('Rouvrir', svg)
+                    # Pièce de l'atelier : la consigne complète.
+                    self._imprimee(consigne, svg_de_planche(
+                        geometrie, contenu=contenu, interne=True))
 
     def test_un_pan_pose_ou_vide_ne_gagne_aucune_mention(self):
         import copy
 
         pose = geometrie_de_planche(LAYOUT)
         self.assertNotIn('mention_positions', pose['pans'][0])
+        self.assertNotIn('consigne_positions', pose['pans'][0])
+        self.assertNotIn('Rouvrir', svg_de_planche(pose, interne=True))
         self.assertNotIn('Rouvrir', svg_de_planche(pose))
         vide = copy.deepcopy(LAYOUT)
         vide['zones'][0]['geometry'] = {'count': 0, 'origin': [-7.6, 33.5]}
@@ -743,29 +771,81 @@ class CompteSansPositionsTest(SimpleTestCase):
             'z1': {'message': 'Aucun module ne tient.'}}
         self.assertIsNone(geometrie_de_planche(exemple)['pans'][0]['motif_vide'])
 
-    def test_les_jumeaux_par_la_planche_portent_la_mention(self):
-        """Présentation compacte (``planche_svg_ou_vide``) et dossier
-        réglementaire (``rendre_planche_pdf``, pièce « planche ») : même
-        compte que le devis et même mention, sans code propre."""
+    def _sans_consigne(self, mention, rendu):
+        """Pièce REMISE : la mention courte, jamais la consigne interne."""
+        self._imprimee(mention, rendu)
+        self.assertNotIn('Rouvrir', rendu)
+        self.assertNotIn(CONSIGNE_ECHAPPEE, rendu)
+
+    def test_les_pieces_remises_portent_la_mention_sans_la_consigne(self):
+        """ACAL1003 — chaque appelant de PRODUCTION d'une pièce remise :
+        présentation compacte (``_construire_presentation``), as-built
+        (``planche_svg_ou_vide(roof_layout=…)``), dossier réglementaire
+        (``reglementaire._rendus_du_module``, pièce « planche ») et pack
+        technique (``pack_technique._rendus`` : « planche », « plan_pose »).
+        Même compte que le devis, mention courte, jamais « Rouvrir… »
+        (mutant : le bandeau imprime la consigne par défaut ⇒ échec)."""
         from unittest import mock
 
-        from apps.calepinage.services.documents.presentation_compacte import (
-            _totaux_de_pose,
-        )
-        from apps.calepinage.services.planche import (
-            planche_svg_ou_vide, rendre_planche_pdf,
-        )
+        from apps.calepinage.services import pack_technique, reglementaire
+        from apps.calepinage.services.documents import presentation_compacte
+        from apps.calepinage.services.planche import planche_svg_ou_vide
 
-        for forme, document, compte, mention in CAS_SANS_POSITIONS:
+        for forme, document, compte, _consigne, mention in CAS_SANS_POSITIONS:
             with self.subTest(forme=forme):
                 pivot = _PivotDe(document)
-                self.assertEqual(_totaux_de_pose(document)['total_modules'],
-                                 compte)
-                self._imprimee(mention, planche_svg_ou_vide(pivot))
+                self.assertEqual(presentation_compacte._totaux_de_pose(
+                    document)['total_modules'], compte)
+                with mock.patch.object(presentation_compacte,
+                                       '_production_du_devis_lie',
+                                       return_value=None):
+                    presentation = presentation_compacte._construire_presentation(
+                        pivot, resultat=None, styles={}, provenance={},
+                        etat={})
+                self._sans_consigne(mention, presentation['svg_planche'])
+                self._sans_consigne(mention, planche_svg_ou_vide(
+                    pivot, roof_layout=document))
                 with mock.patch('core.pdf.render_pdf',
-                                return_value=b'%PDF') as rendu:
-                    rendre_planche_pdf(pivot, pied='pied')
-                self._imprimee(mention, rendu.call_args.kwargs['html'])
+                                return_value=b'%PDF') as rendu, \
+                        mock.patch('apps.calepinage.selectors.resultat_servi',
+                                   return_value={}), \
+                        mock.patch('apps.calepinage.services.planche_pan.'
+                                   'feuilles_de_pans', return_value=('', '')):
+                    reglementaire._rendus_du_module(pivot, None)['planche']()
+                    self._sans_consigne(
+                        mention, rendu.call_args.kwargs['html'])
+                    pieces = pack_technique._rendus(pivot, None)
+                    pieces['planche']()
+                    self._sans_consigne(
+                        mention, rendu.call_args.kwargs['html'])
+                    pieces['plan_pose']()
+                    self._sans_consigne(
+                        mention, rendu.call_args.kwargs['html'])
+
+    def test_la_piece_de_l_atelier_porte_la_consigne(self):
+        """``interne=True`` (passé par ``views/sorties.py`` seulement) : la
+        planche A3 et le plan de pose de l'atelier portent la consigne."""
+        from unittest import mock
+
+        from apps.calepinage.services.planche import (
+            rendre_plan_pose_pdf, rendre_planche_pdf, rendre_planche_svg,
+        )
+
+        for forme, document, _compte, consigne, _mention in CAS_SANS_POSITIONS:
+            with self.subTest(forme=forme):
+                pivot = _PivotDe(document)
+                self._imprimee(consigne, rendre_planche_svg(
+                    pivot, pied='pied', interne=True))
+                with mock.patch('core.pdf.render_pdf',
+                                return_value=b'%PDF') as rendu, \
+                        mock.patch('apps.calepinage.selectors.resultat_servi',
+                                   return_value={}), \
+                        mock.patch('apps.calepinage.services.planche_pan.'
+                                   'feuilles_de_pans', return_value=('', '')):
+                    rendre_planche_pdf(pivot, pied='pied', interne=True)
+                    self._imprimee(consigne, rendu.call_args.kwargs['html'])
+                    rendre_plan_pose_pdf(pivot, pied='pied', interne=True)
+                    self._imprimee(consigne, rendu.call_args.kwargs['html'])
 
     def test_plan_de_cablage_et_fixation_ne_contredisent_pas_le_compte(self):
         from apps.calepinage.services import fixation

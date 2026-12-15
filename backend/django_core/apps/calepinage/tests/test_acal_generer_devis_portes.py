@@ -226,8 +226,10 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
 class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
     """ACAL1003 (décision du fondateur, 15/12/2026) — la page planche du PDF
     du devis (``_planche_calepinage``) d'un pan qui compte 12 modules sans
-    positions enregistrées imprime 12 et la marche à suivre, jamais un toit
-    muet à côté du chiffre du devis."""
+    positions enregistrées imprime 12 et dit que la position n'est pas encore
+    enregistrée — jamais un toit muet à côté du chiffre du devis, jamais la
+    consigne INTERNE « Rouvrir l'atelier… » sur une pièce remise au client
+    (mutant : le bandeau imprime la consigne par défaut ⇒ échec)."""
 
     def test_page_planche_du_pdf_porte_le_compte_et_la_mention(self):
         from html import escape
@@ -252,12 +254,13 @@ class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
                 mock.patch('apps.ventes.domain.regles_calcul.toit_plat_ouvert',
                            return_value=True):
             svg, _empreinte = _planche_calepinage(devis)
-        mention = ("Pan « PAN-SUD » : 12 modules. Les positions des panneaux "
-                   "de ce pan ne sont pas enregistrées : aucun n'est dessiné. "
-                   "Rouvrir l'atelier et enregistrer.")
+        mention = ("Pan « PAN-SUD » : 12 modules. La position des panneaux "
+                   "de ce pan n'est pas encore enregistrée.")
         self.assertTrue(svg)
         for morceau in _lignes_du_bandeau(mention):
             self.assertIn('>%s</text>' % escape(morceau), svg)
+        self.assertNotIn('Rouvrir', svg)
+        self.assertNotIn('Rouvrir l&#x27;atelier', svg)
 
 
 class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
