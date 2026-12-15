@@ -1,0 +1,375 @@
+{
+  "theme": "clair",
+  "acro": {
+    "label": "Retrait d’acrotère (m)",
+    "labRect": [
+      1078,
+      451,
+      308,
+      69
+    ],
+    "inp": [
+      1078,
+      476,
+      308,
+      44
+    ],
+    "val": "0.5",
+    "html": "<label for=\"rp9-setback-parapet\">Retrait d’acrotère (m) <input id=\"rp9-setback-parapet\" type=\"number\" step=\"any\" inputmode=\"decimal\" class=\"rp9-input\"></label>"
+  },
+  "liste": {
+    "texte": "PERSONNALISER LA DISPOSITION\n\nDéplacer les panneaux\n\nActivez, puis dans le plan tactile ci-dessous touchez un panneau (bleu) puis un emplacement libre (vert) pour l'y déplacer — ou utilisez + / −. Vous pouvez aussi glisser un panneau directement sur la 3D. Les panneaux se calent toujours sur des emplacements valides (jamais hors toit, hors retrait ou sur un obstacle) ; le nombre, la puissance, la production et les économies se recalculent.\n\nSTRUCTURE ET POSE\n\nAvancé — coupures du pavage\nCoupure tous les N modules\nLargeur de la coupure (m)\nPourquoi (allée de maintenance…)\n\nAvancé — pieds du châssis\nPortée entre pieds (m)\nSource\nAvancé — châssis N × M\nRangs par châssis\nModules par rang\nJeu ent",
+    "chev": [],
+    "boutons": [
+      [
+        "Déplacer les panneaux",
+        179,
+        38
+      ],
+      [
+        "",
+        0,
+        0
+      ],
+      [
+        "",
+        0,
+        0
+      ],
+      [
+        "",
+        0,
+        0
+      ],
+      [
+        "⤢ Remplir automatiquement",
+        0,
+        0
+      ],
+      [
+        "▭ Sélection multiple",
+        0,
+        0
+      ],
+      [
+        "✕ Effacer la sélection",
+        0,
+        0
+      ],
+      [
+        "↶ Annuler (Ctrl+Z)",
+        0,
+        0
+      ],
+      [
+        "↷ Rétablir (Ctrl+Y)",
+        0,
+        0
+      ],
+      [
+        "▦ Emplacements validés",
+        0,
+        0
+      ],
+      [
+        "✥ Placement libre",
+        0,
+        0
+      ],
+      [
+        "＋ Ajouter un panneau",
+        0,
+        0
+      ],
+      [
+        "⧉ Dupliquer",
+        0,
+        0
+      ],
+      [
+        "⇄ Symétrie",
+        0,
+        0
+      ],
+      [
+        "−",
+        0,
+        0
+      ],
+      [
+        "+",
+        0,
+        0
+      ],
+      [
+        "↺ Réinitialiser la disposition optimale",
+        0,
+        0
+      ],
+      [
+        "⇔ Déplacer la rangée",
+        0,
+        0
+      ],
+      [
+        "◔ Lasso",
+        0,
+        0
+      ],
+      [
+        "−",
+        0,
+        0
+      ],
+      [
+        "+",
+        0,
+        0
+      ],
+      [
+        "−",
+        44,
+        44
+      ],
+      [
+        "+",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "",
+        44,
+        44
+      ],
+      [
+        "Trier par ensoleillement",
+        155,
+        44
+      ],
+      [
+        "Appliquer ces réglages à…",
+        163,
+        44
+      ],
+      [
+        "Verrouiller",
+        80,
+        44
+      ],
+      [
+        "×",
+        44,
+        44
+      ],
+      [
+        "Appliquer ces réglages à…",
+        163,
+        44
+      ],
+      [
+        "Verrouillé",
+        75,
+        44
+      ],
+      [
+        "Voir",
+        44,
+        44
+      ],
+      [
+        "×",
+        44,
+        44
+      ],
+      [
+        "Appliquer les cotes",
+        152,
+        44
+      ],
+      [
+        "Pivoter le pan",
+        117,
+        44
+      ],
+      [
+        "Pivoter le site",
+        116,
+        44
+      ],
+      [
+        "Dupliquer ce pan",
+        138,
+        44
+      ],
+      [
+        "Enregistrer le contour tracé",
+        290,
+        26
+      ],
+      [
+        "Annuler : rétablir le pan de tracé",
+        0,
+        0
+      ],
+      [
+        "Corriger le type d’une arête",
+        206,
+        44
+      ],
+      [
+        "Prendre l’azimut du pan sur une arête",
+        267,
+        44
+      ],
+      [
+        "",
+        53,
+        44
+      ],
+      [
+        "",
+        43,
+        44
+      ],
+      [
+        "",
+        40,
+        44
+      ],
+      [
+        "Affiner ma consommation",
+        197,
+        38
+      ],
+      [
+        "Reprendre du lead",
+        0,
+        0
+      ],
+      [
+        "Recaler sur ma facture",
+        0,
+        0
+      ],
+      [
+        "Réinitialiser la courbe",
+        0,
+        0
+      ],
+      [
+        "Profil saisonnier : désactivé",
+        0,
+        0
+      ],
+      [
+        "+ Ajouter",
+        0,
+        0
+      ],
+      [
+        "Ajouter une charge à venir",
+        197,
+        44
+      ]
+    ],
+    "cls": "cal-coque-groupe"
+  },
+  "totaux": [
+    [
+      "Panneaux",
+      27,
+      242,
+      55,
+      16
+    ],
+    [
+      "PANNEAUX",
+      1078,
+      -5856,
+      63,
+      16
+    ],
+    [
+      "Déplacer les panneaux",
+      1078,
+      -1556,
+      179,
+      38
+    ],
+    [
+      "Pose tenue : 0 panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (12). (production estimée · table committée — PVGIS indisponible)",
+      1087,
+      47,
+      290,
+      80
+    ],
+    [
+      "Face aux panneaux",
+      1062,
+      3935,
+      152,
+      39
+    ],
+    [
+      "0 panneaux",
+      1062,
+      4014,
+      73,
+      18
+    ],
+    [
+      "CIBLE — PANNEAUX",
+      1087,
+      4258,
+      133,
+      16
+    ],
+    [
+      "CIBLE — PUISSANCE",
+      1244,
+      4241,
+      133,
+      16
+    ]
+  ]
+}

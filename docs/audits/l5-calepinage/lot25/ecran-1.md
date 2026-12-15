@@ -4,15 +4,16 @@ Session cloud du 15/12/2026. Code joué : `origin/dev-lot25` 2909ce1b8b, sur une
 Liste : les tâches classées `ÉCRAN` dans `verdicts-cloud-ecrans-a.md` et `verdicts-cloud-outil-toit.md`, moins celles déjà prises par `tri-demo.md` (ACAL1193, 1508, 1643, 1644). Les tâches de la zone outil-toit dont le verdict des tests est composé (« + ÉCRAN ») ne sont jouées que pour leur clause d'écran : leur reste (test à écrire, texte, défaut) demeure.
 Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le texte entier ; détail clause par clause dans `docs/audits/acceptation/ACAL/traces/2026-12-15-cloud-1/verdicts/verdicts-P<n>.md`, traces et captures dans le même dossier.
 
-## Totaux (16 jugées sur 59)
+## Totaux (24 jugées sur 59)
 
 | verdict | nombre |
 |---|---|
-| AVEC TEST NOMMÉ | 3 |
-| NON COCHABLE | 8 |
+| SANS RÉSERVE | 2 |
+| AVEC TEST NOMMÉ | 4 |
+| NON COCHABLE | 12 |
 | DÉFAUT | 2 |
-| POSTE | 3 |
-| EN ATTENTE | 43 |
+| POSTE | 4 |
+| EN ATTENTE | 35 |
 
 ## Défauts (à part)
 
@@ -27,6 +28,10 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 - Écran de connexion : quand le serveur rend une erreur 500 (base saturée ici), l'écran affiche « Identifiants incorrects » avec des identifiants justes ; attendu : un message d'erreur serveur. Vu une fois, non rejoué.
 - Onglet Batterie, 1440 de large : « Enregistrer » et « Lancer la simulation » mesurent environ 32 px de haut (hors lettre d'ACAL792).
 - État « carte indisponible » seulement (réseau fermé ici) : la pastille « Fond non affiché… » recouvre au téléphone la bande de chiffres, les boutons de zoom et le haut du contour (`ACAL1807-1`, `ACAL1807-2`, `ACAL1809-tel-1`) ; au bureau son texte touche le bord droit de la capsule.
+- Vue client à 390 px : un disque blanc parasite au bord droit (`ACAL1906-2-client.png`).
+- Calepinage simulé de la pile 2 : le rail dit Résultats « en cours » quand la barre de progression marque l'étape 4 « fait » ; le libellé « Documents » du rail déborde de sa pastille.
+- `calepinage-maquettes.spec.js` annonce « État atteint » pour une planche prise carte indisponible : la spec ne regarde pas le bandeau de carte refusée.
+- Schéma unifilaire dans le panneau latéral (Expert > Électrique) : bande très fine, libellés illisibles (vu par le joueur, non jugé).
 
 ## Verdicts
 
@@ -45,7 +50,7 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL1336 | ecrans-a | ÉCRAN | P2 | AVEC TEST NOMMÉ | Contours dessinés et « Aucun aperçu » montrés en clair et en sombre. Le cas « image servie » repose sur `CalepinageList.test.jsx::ACAL1336…` (l.597). |
 | ACAL1801 | ecrans-a | ÉCRAN | P2 | NON COCHABLE | Mesures de la coque tenues (bandeau 56, rail 76, panneau 384, pièces opaques). Manquent : l'état B2, des captures claires Toit et Électrique propres (polluées par la panne de pile), la planche Main (à rejouer). |
 | ACAL1804 | ecrans-a | ÉCRAN | P2 | NON COCHABLE | Pièces conformes à Toit et Panneaux. Manquent : boutons 44 × 44 mesurés, barre d'outils d'Électrique, Électrique en clair propre, planche Main. |
-| ACAL1806 | ecrans-a | ÉCRAN | P2 | NON COCHABLE | 14 planches écrites à la taille native ; Main et ToitSombre prises sur un écran non chargé (reprise en cours) ; le test utilisateur de la partie 2 reste dû. |
+| ACAL1806 | ecrans-a | ÉCRAN | P2 | NON COCHABLE | 14 planches écrites à la taille native. Planche Main rejouée : 12 des 15 libellés manquants viennent de l'état de démonstration (carte refusée, scène non enregistrée) ; 3 sont de vrais écarts face à `Main.dc.html` (« Retour aux calepinages », « Outils de dessin », « Tracer un pan » : absents de `frontend/src`). La planche n'est toujours pas prise sur un écran chargé et le test utilisateur de la partie 2 reste dû. |
 | ACAL1807 | ecrans-a | ÉCRAN | P2 | POSTE | Exige WebKit iPhone 13. Chromium tactile : carte visible 366 px, tiroir 96 px, poignée qui bascule ; non montrés : l'état 2004, la bande sur une ligne, le menu de 44 px. |
 | ACAL1809 | ecrans-a | ÉCRAN | P2 | POSTE | Exige WebKit iPhone 13. Chromium : bon bouton selon le pointeur, 44 px de haut, ouvre /releve ou /client ; compte de contrôles non comparé à la base. |
 | ACAL1826 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
@@ -56,14 +61,14 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL1836 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
 | ACAL1837 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
 | ACAL1838 | ecrans-a | ÉCRAN | P3 | EN ATTENTE |  |
-| ACAL1840 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1617 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1725 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1906 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1908 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1958 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1986 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
-| ACAL1427 | ecrans-a | ÉCRAN | P4 | EN ATTENTE |  |
+| ACAL1840 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Joués : complet (une seule tuile, sans « au plus », à 1440 et 390) et sans simulation (pas de tuile). L'état incomplet avec « Estimation de la pose » n'est pas atteint (reprise en cours). |
+| ACAL1617 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Pleine largeur en Expert tenue (1316 px, pas de débordement, Toit à 384 px). Manquent : tuiles VAN/TRI/LCOE (aucun devis lié), graphe d'écrêtage, comparaison à `Resultats.dc.html`. |
+| ACAL1725 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | Quatre groupes visibles, ceux sans point repliés avec leur compte ; défilement interne 0 de `cal-pret-groupes` à `.cdoc-ecran` (19 contrôles, cas plus dur que le texte). Captures `ACAL1725-*`. |
+| ACAL1906 | ecrans-a | ÉCRAN | P4 | POSTE | Exige WebKit (Safari iPhone). Tenu sous Chromium : zone de 44 px, piste de 6 px, atelier et vue client. Geste au poste dans `verdicts/verdicts-P4.md`. |
+| ACAL1908 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | `scrollTop = 99999` se relit 0 sur `main` et sur la page ; seul le tableau défile. Le texte cite `.layout-content`, qui n'existe plus. |
+| ACAL1958 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | État complet : bouton présent, mène à Documents, 330 × 104 comme la maquette v2 (le « 340 × 52 » du texte contredit la v2, qui fait foi). États incomplet et avant simulation non atteints (reprise en cours). |
+| ACAL1986 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Étapes 1 à 3 montrées en clair et en sombre : un seul trait or, faites en neutre, distinctes des « à venir ». `EtapeToit.test.jsx::ACAL2003 — aux cinq étapes, un seul trait est doré : celui de l'étape courante` couvre les cinq. |
+| ACAL1427 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | État « fiche d'onduleur incomplète » non atteint : c'est le vrai schéma qui s'affiche. État de données à fabriquer sur la démo (pas un cas POSTE). |
 | ACAL1442 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
 | ACAL1443 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
 | ACAL1445 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |

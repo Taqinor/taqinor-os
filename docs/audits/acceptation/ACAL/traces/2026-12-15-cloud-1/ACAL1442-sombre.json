@@ -1,0 +1,98 @@
+{
+  "ID": 53,
+  "theme": "sombre",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "mes": {
+    "boutons": [
+      {
+        "t": "Ajouter un obstacle (cheminée…)",
+        "x": 1078,
+        "y": -9978,
+        "w": 235,
+        "h": 39,
+        "droite": 1313
+      },
+      {
+        "t": "Tout effacer",
+        "x": 1078,
+        "y": -9929,
+        "w": 106,
+        "h": 39,
+        "droite": 1184
+      },
+      {
+        "t": "🌳 Poser un arbre",
+        "x": 1078,
+        "y": -9872,
+        "w": 150,
+        "h": 60,
+        "droite": 1228
+      },
+      {
+        "t": "Tracer une haie ou un mur",
+        "x": 1236,
+        "y": -9872,
+        "w": 150,
+        "h": 60,
+        "droite": 1386
+      },
+      {
+        "t": "🏢 Poser un bâtiment voisin",
+        "x": 1078,
+        "y": -9804,
+        "w": 150,
+        "h": 60,
+        "droite": 1228
+      },
+      {
+        "t": "Poser un poteau",
+        "x": 1236,
+        "y": -9804,
+        "w": 150,
+        "h": 60,
+        "droite": 1386
+      },
+      {
+        "t": "Verrouiller",
+        "x": 1284,
+        "y": -4847,
+        "w": 80,
+        "h": 44,
+        "droite": 1364
+      },
+      {
+        "t": "Verrouillé",
+        "x": 1289,
+        "y": -4645,
+        "w": 75,
+        "h": 44,
+        "droite": 1364
+      },
+      {
+        "t": "Voir",
+        "x": 1268,
+        "y": -4593,
+        "w": 44,
+        "h": 44,
+        "droite": 1312
+      }
+    ],
+    "envTexte": "🌳 Poser un arbre\nTracer une haie ou un mur\n🏢 Poser un bâtiment voisin\nPoser un poteau",
+    "lstTexte": null,
+    "chevEnv": [],
+    "chevLst": [],
+    "envRect": {
+      "x": 1078,
+      "y": -9871.625,
+      "width": 308,
+      "right": 1386
+    },
+    "lstRect": null,
+    "vw": 1440,
+    "panTexte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\n\nSurface : ~53 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.\nPANNEAUX\nAuto\nPortrait\nPaysage ✓\nMARGE DE RIVE\nGarder\nPleine rive ✓\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nPose affleurante sur pente — rangées jointives : pas de 1,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.\n\nPENTE\n~15°\n~22°\n~30°\n~45°\nPENTE FINE\n22°\nPente en % \nPortée (m) \nHauteur faîtage (m) \n\nFACE DU PAN\nSud\nSud-Est\nSud-Ouest\nEst\nOuest\n\nPente : 22° par défaut — à confirmer\n\nFace : déduite des pans voisins — à confirmer\n\nSENS DE LA PENTE\nSud · 180°\n\nInclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 15.\n\nOBSTACLES\nAjouter un obstacle (cheminée…)\nTout effacer\n🌳 Poser un arbre\nTracer une haie ou un mur\n🏢 Poser un bâtiment voisin\nPoser un poteau\nZone interdite\nZone réservée\nZone préférée\nGabarit réglementaire\nPoser une zone depuis c",
+    "acro": "<div class=\"cal-coque-groupe\" data-groupe=\"toit\"><div class=\"flex flex-wrap items-center gap-3 border-t border-border p-4\"><button type=\"button\" class=\"rp9-chip\" title=\"Annuler la dernière action\" aria-label=\"Annuler la dernière action\">↶</button><button type=\"button\" class=\"rp9-chip\" title=\"Rétabli"
+  }
+}
