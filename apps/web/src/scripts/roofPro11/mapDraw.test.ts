@@ -588,6 +588,28 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('ACAL506 — choisir la ligne « Coordonnées collées » (clic, puis Entrée) centre la carte sur CE point : latitude puis longitude', async () => {
+    for (const geste of ['clic', 'entrée'] as const) {
+      const { draw, flyTo } = monter();
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+      try {
+        await draw.geocode('33.5731, -7.5898');
+        await new Promise((r) => setTimeout(r, 0));
+        expect(lignes()[0]).toBe('Coordonnées collées : 33.5731, -7.5898');
+        expect(flyTo).not.toHaveBeenCalled();
+        if (geste === 'clic') {
+          document.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new Event('mousedown', { cancelable: true }));
+        } else {
+          const champ = document.getElementById('rp9-address') as HTMLInputElement;
+          champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+          champ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+        }
+        expect(flyTo).toHaveBeenCalledTimes(1);
+        expect(flyTo.mock.calls[0][0].center).toEqual([-7.5898, 33.5731]);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  });
+
   // R72 D5 — le statut « Cliquez les coins de votre toit » ne se dit que si AUCUN toit n'est dessiné.
   it('adresse choisie : « Cliquez les coins » sans toit ; avec un toit déjà fermé, le statut ne le redemande pas', async () => {
     const monterAvec = (toit: boolean) => {
