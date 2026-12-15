@@ -602,3 +602,14 @@ test('ACAL1986 : « fait » = neutre soutenu, « à venir » plus clair, jamais 
   assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='fait']"), 'var(--cal-progression-faite)')
   assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='actif']"), 'var(--cal-action)')
 })
+
+/* ACAL1804 — « sombre rgba(12,19,53,.82) » : le fond des pièces posées sur la carte (`--cal-flottante-dense`) vaut
+   blanc 90 % en clair, bleu nuit 82 % en sombre ; et les quatre familles de pièces (carte flottante, pile de zoom,
+   barre d'outils Toit, pilule/pastille Panneaux et Électrique) le lisent. Mutant : le jeton sombre = blanc 90 %. */
+test('ACAL1804 : --cal-flottante-dense = blanc 90 % en clair, bleu nuit 82 % en sombre ; les pièces de la carte le lisent', () => {
+  assert.equal(normaliser(blocDe(RACINES)['--cal-flottante-dense']), normaliser('rgba(255,255,255,0.9)'))
+  assert.equal(normaliser(blocDe(RACINES.map((r) => `.dark ${r}`))['--cal-flottante-dense']), normaliser('rgba(12,19,53,0.82)'))
+  const lit = (f, sel) => valeursFeuille(feuille(`calepinage/${f}`), sel).background
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .cal-carte-flottante'), 'var(--cal-flottante-dense)')
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group'), 'var(--cal-flottante-dense)')
+})
