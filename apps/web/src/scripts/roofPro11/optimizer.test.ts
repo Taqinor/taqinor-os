@@ -562,12 +562,14 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
         neededAuto: false, neededPanels: 0, layoutPlan: null, useRecommended: true, ...extra,
       } as unknown as Ctx;
       let dessinee = -1;
-      const deps = { renderScene: (_p: unknown, grid: { count: number }) => { dessinee = grid.count; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
+      let rangs: number[] = [];
+      const deps = { renderScene: (_p: unknown, grid: { count: number; panels?: { cy: number }[] }) => { dessinee = grid.count; rangs = (grid.panels ?? []).map((q) => q.cy); }, paintComparison: vi.fn(), highlightRow: vi.fn(),
         syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], setStatus: vi.fn() };
       createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
       const solveur = (ctx.liveResult as unknown as { winner: { fitCount: number } }).winner.fitCount;
       const t = (id: string) => document.getElementById(id)?.textContent ?? '';
-      return { solveur, dessinee, note: t('rp9-chassis-note'), noteNombre: t('rp9-need-note') };
+      const tiltDeg = (ctx.liveResult as unknown as { winner: { tiltDeg: number } }).winner.tiltDeg;
+      return { solveur, dessinee, note: t('rp9-chassis-note'), noteNombre: t('rp9-need-note'), rangs, tiltDeg };
     } finally { g.document = avant; }
   };
   // Lot 22 (restes-c) — la note du châssis disait la CAPACITÉ du pan (`grid.chassis.nombre`) : les deux appels
@@ -635,6 +637,14 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
     expect(r.solveur % 20).toBe(0);
     expect(r.dessinee).toBe(r.solveur);
     expect(r.note).toBe(`${r.dessinee / 20} châssis de 2 × 10 posés`);
+  });
+  it('ACAL1523 — la pose dessinée par l’outil porte des paires de rangs écartées de 0,03 m (jeu saisi), pas des rangs jointifs', () => {
+    const r = poser(CHASSIS);
+    const cy = [...new Set(r.rangs.map((v) => Math.round(v * 1e6) / 1e6))].sort((x, y) => x - y);
+    expect(cy.length, 'au moins une paire de rangs').toBeGreaterThan(1);
+    const profondeur = 1.7 * Math.cos((r.tiltDeg * Math.PI) / 180);
+    const ecarts = cy.slice(1).map((v, i) => v - cy[i]);
+    expect(Math.min(...ecarts) - profondeur).toBeCloseTo(0.03, 3);
   });
   it('sans châssis, module 400 W (1,70 × 1,00 m) : la pose dessinée est pavée aux cotes du module du pan, comme le solveur', () => {
     const r = poser(undefined);
