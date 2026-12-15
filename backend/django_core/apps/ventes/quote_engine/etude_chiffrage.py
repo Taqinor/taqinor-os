@@ -351,6 +351,25 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         # d'écran) n'apparaît NULLE PART dans le document ; l'argent C&I vient
         # du seul bloc ``economie_ci``.
         etude.pop("economies_annuelles", None)
+    # Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que l'économie du
+    # calcul heure par heure ; un seul chiffre, une seule source ») — une
+    # économie RECOPIÉE DU PLAN DE TOIT n'est plus imposée aux options. Sa
+    # provenance est LUE : ``production_source == 'calepinage'`` est la marque
+    # posée par ``etude_schema.cles_etude_du_layout`` (ACAL101) sur les figures
+    # qu'il recopiait du layout — production ET économie, d'un même geste
+    # (``scenario.figure_production_du_devis`` la lit pour les deux). Une
+    # économie sans cette marque (étude saisie) garde son chemin. Retirée d'une
+    # COPIE (``_etude_rendue``) : le bloc stocké n'est jamais muté (règle #4).
+    # Critique J1 — la marque est lue là où elle est d'ORIGINE, le bloc RANGÉ
+    # ``devis.etude_params`` : jamais sur ``devis_etude_override``, copie sur
+    # laquelle le builder pose LUI-MÊME la marque quand il complète la
+    # production depuis ``result.annualKwh`` (``builder.build_quote_data``) —
+    # cette marque-là ne dit rien de l'économie, qui reste alors une saisie.
+    from apps.ventes.domain.etude_schema import (
+        PRODUCTION_CALEPINAGE as _ECO_DU_PLAN)
+    if (getattr(devis, "etude_params", None) or {}).get(
+            "production_source") == _ECO_DU_PLAN:
+        etude.pop("economies_annuelles", None)
     # ── QJR625 — UNE ÉTUDE I/C CALCULÉE POUR UN AUTRE KWC N'EST PAS IMPRIMÉE ─
     # Les chiffres saisis d'une étude I/C décrivent le kWc de sa base
     # (``etude['kwc']`` ; CIQ129 : les dérivées écran v1 et ``etude_kwc_base``

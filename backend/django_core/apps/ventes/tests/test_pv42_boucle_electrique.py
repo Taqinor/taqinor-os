@@ -359,6 +359,11 @@ class UnLayoutSansGeometrieNeBougePas(_Base):
         # marque de provenance ``production_source`` : mise de côté ICI et
         # vérifiée, jamais ignorée.
         self.assertEqual(etude.pop('production_source', None), 'calepinage')
+        # Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que
+        # l'économie du calcul heure par heure ») — le ``savings`` (7000) du
+        # layout n'est PLUS recopié dans l'étude : la clé est affirmée
+        # ABSENTE ici, et l'égalité exacte ci-dessous reste exacte.
+        self.assertNotIn('economies_annuelles', etude)
         self.assertEqual(etude, {
             # PVSCE — le scénario est désormais STOCKÉ dès la création : sans
             # lui, le moteur PDF (QF6) déduit l'option depuis les lignes, et se
@@ -367,7 +372,6 @@ class UnLayoutSansGeometrieNeBougePas(_Base):
             # peuvent réellement servir.
             'scenario': 'Sans batterie',
             'production_annuelle': 8000,
-            'economies_annuelles': 7000,
             'puissance_kwc': 4.95,
             # QJR48 (29/08/2026) — ``payback_annees`` a DISPARU d'``etude_params``
             # avec le récepteur QX24 qui le dérivait à chaque écriture de ligne :

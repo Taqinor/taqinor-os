@@ -234,7 +234,9 @@ class GoldenLayoutReseau(_Base3D):
         etude = devis.etude_params or {}
         # Ce que le CALEPINAGE apporte, transporté tel quel jusqu'à la création.
         self.assertEqual(etude['production_annuelle'], 10800)
-        self.assertEqual(etude['economies_annuelles'], 9200)
+        # Lot 24 (fondateur 15/12/2026) — l'économie du layout n'est plus
+        # rangée : le PDF n'imprime que celle du calcul horaire.
+        self.assertNotIn('economies_annuelles', etude)
         # Ce que les LIGNES arrêtent (QJR63) — 12 × 550 W, jamais les 720 W du
         # modèle 3D.
         self.assertEqual(etude['puissance_kwc'], 6.6)
@@ -304,7 +306,8 @@ class GoldenLayoutAvecBatterie(_Base3D):
         devis = self._construire()
         etude = devis.etude_params or {}
         self.assertEqual(etude['production_annuelle'], 9000)
-        self.assertEqual(etude['economies_annuelles'], 8000)
+        # Lot 24 (fondateur 15/12/2026) — plus d'économie du layout rangée.
+        self.assertNotIn('economies_annuelles', etude)
         self.assertEqual(etude['puissance_kwc'], 5.5)
         # Les lignes servent RÉELLEMENT « avec » (hybride + batterie).
         self.assertEqual(etude['scenario'], 'Avec batterie')
