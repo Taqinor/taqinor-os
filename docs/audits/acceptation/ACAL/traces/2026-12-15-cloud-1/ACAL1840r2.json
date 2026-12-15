@@ -1,8 +1,10 @@
 {
-  "texte": "E1-1443r2 mxp4ww4l2\nMarrakech · pan sud\nGlissez un doigt pour tourner autour\n20 juin · 12 h\nHiver\nÉté\n6\npanneaux\nProduction : calculée à la mise à jour de la conception.\nRetour à l’atelier\nEnvoyer le lien\n\nAucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.\n\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.",
+  "texte": "E1-1840p mxp56m962\nCasablanca · pan sud\nGlissez un doigt pour tourner autour\n20 juin · 12 h\nHiver\nÉté\n3 951\nSimulation à jour\nkWh la première année\n6\npanneaux\n48 %\nde votre consommation\nProduction la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis.\nRetour à l’atelier\nEnvoyer le lien\n\nAucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.\n\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.",
   "tuiles": [
-    "client-tuiles|358x84|6 panneaux",
-    "client-tuile-panneaux|152x52|6 panneaux"
+    "client-tuiles|358x181|3 951 Simulation à jour kWh la première année 6 panneaux 48 % de votre consommation",
+    "client-tuile-kwh|318x72|3 951 Simulation à jour kWh la première année",
+    "client-tuile-panneaux|152x52|6 panneaux",
+    "client-tuile-couverture|152x52|48 % de votre consommation"
   ],
   "defH": 390
 }

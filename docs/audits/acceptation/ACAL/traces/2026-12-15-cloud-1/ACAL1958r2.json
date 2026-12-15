@@ -1,0 +1,17 @@
+{
+  "texte": "Calepinages\nT6-demo mxp2cdyz2 — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 10 kW\nSimulation à jour · 20:19\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n5 à régler\nRésultats\nen cours\n1 à régler\nDocuments\nen cours\nAvancé\n\nÉtape 4 sur 5\n\nLes résultats\n\nProduction de la conception : 4 465 kWh par an, calculée pour la conception du lead : 2,84 kWc (4 panneaux de 710 W) — votre pose en compte 4,26 kWc (6 panneaux).\n\nLa production simulée de votre pose est ci-dessous.\n\nOnduleur désigné à la main « Onduleur réseau Huawei 10kW Triphasé » : il sert l'option sans batterie ; l'option avec batterie garde l'onduleur choisi par le moteur.\n\nProduction la première année\n3 963\nkWh\n930 kWh par kWc · année moyenne (P50)\nDe la consommation\n48\n%\nPourquoi ce chiffre ?\nPertes au total\n16,8\n%\nMois par mois\nJuillet\n412 kWh\nproduits\n298 kWh\nconsommés\n0\n200\n400\n600\nJ\nF\nM\nA\nM\nJ\nJ\nA\nS\nO\nN\nD\nValeurs mensuelles\nMois\tProduction\tConsommation\nJan\t280 kWh\t223 kWh\nFév\t299 kWh\t209 kWh\nMar\t323 kWh\t223 kWh\nAvr\t339 kWh\t216 kWh\nMai\t400 kWh\t223 kWh\nJuin\t376 kWh\t288 kWh\nJuil\t412 kWh\t298 kWh\nAoût\t388 kWh\t298 kWh\nSep\t356 kWh\t288 kWh\nOct\t312 kWh\t223 kWh\nNov\t252 kWh\t216 kWh\nDéc\t228 kWh\t223 kWh\nDu soleil au réseau\nVoir les 26 étapes\nSoleil reçu par les panneaux\n100 %\nOmbres proches\nnon compté\n—\nPoussière\n+ 1 étape non comptée\n− 3,0 %\nChaleur\n− 6,2 %\nCâbles et onduleur\n+ 1 étape non comptée\n− 3,8 %\nAutres pertes\n+ 7 étapes non comptées\n− 3,7 %\nÉlectricité produite\n83,2 %\n13 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, façon de calculer les reflets, réflexion du sol, perte des premières heures de soleil, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, câbles entre les panneaux et l’onduleur, arrêts de l’installation, panneaux double face : écart de la face arrière). Voir les sources\nCe que ce résultat suppose\nPoussière et salissure : 3,0 %\nVieillissement initial : 1,0 %\nÉcarts entre panneaux : 2,0 %\n\nCe qui est supposé\n\nAllée technique\nallée technique de 0,60 m (valeur du moteur : rien n'est réglé)\nÀ renseigner : panneau Allées de l'atelier (largeur de l'allée technique)\nDétail des pertes et réglages\nLa fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. Non renseigné(s) : « dégradation annuelle du module (%/an) », « dégradation du module la première année (%) ». Voir la fiche du module\nPréparer les documents",
+  "btn": [
+    [
+      "Voir la fiche du module",
+      143,
+      18,
+      null
+    ],
+    [
+      "Préparer les documents",
+      330,
+      104,
+      false
+    ]
+  ]
+}
