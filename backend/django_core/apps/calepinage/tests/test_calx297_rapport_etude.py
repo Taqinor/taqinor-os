@@ -789,6 +789,42 @@ class HorsReseauTest(unittest.TestCase):
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
 
+    def test_acal_formats_mentions_et_jours_en_francais(self):
+        """D6 — les mentions composées par le calcul (``str`` d'un flottant :
+        « 98.0 % », « 61237.2 kWh sur 3652.0 jour(s) ») et le nombre de jours
+        d'autonomie s'impriment au format français : virgule, milliers
+        groupés, ni « .0 » ni « ,0 » pour un nombre rond. Aucun nombre à point
+        ne reste dans la section en français."""
+        from apps.calepinage.services.rapport import hors_reseau
+        res = resultat()
+        bloc = copy.deepcopy(self.BLOC)
+        bloc['mentions'] = [
+            'Banque majorée du rendement aller-retour publié (98.0 %).',
+            'La consommation journalière est DÉRIVÉE de la courbe de charge '
+            'assemblée (61237.2 kWh sur 3652.0 jour(s)), jamais saisie.',
+            'Un taux de 0.026 reste décimal et la version 1.2.3 reste intacte.']
+        bloc['banque']['jours_autonomie'] = 2.0
+        res['hors_reseau'] = bloc
+        fr = hors_reseau.html_de_section({'resultat': res})
+        self.assertIn('rendement aller-retour publié (98 %)', fr)
+        self.assertIn('61\u202f237,2 kWh sur 3\u202f652 jour(s)', fr)
+        self.assertIn('0,026', fr)
+        self.assertIn('1.2.3', fr)
+        self.assertIn('<td class="valeur">2</td>', fr)
+        sans_version = fr.replace('1.2.3', '')
+        self.assertIsNone(re.search(r'\d\.\d', sans_version), sans_version)
+        en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('(98 %)', en)
+        self.assertIn('61,237.2 kWh sur 3,652 jour(s)', en)
+
+    def test_acal_liste_generique_formatee_par_la_langue(self):
+        """Une liste de nombres de la section générique passe par le
+        formateur de langue, jamais par le ``str`` d'un flottant."""
+        from apps.calepinage.services import rapport as paquet
+        html = paquet._bloc_generique('serie', [1.5, 2.25, 'a<b'], 'fr')
+        self.assertIn('1,5, 2,25, a&lt;b', html)
+        self.assertNotIn('1.5', html)
+
     def test_hors_reseau_et_pompage_suivent_la_langue(self):
         from apps.calepinage.services.rapport import hors_reseau, pompage
         res = resultat()
