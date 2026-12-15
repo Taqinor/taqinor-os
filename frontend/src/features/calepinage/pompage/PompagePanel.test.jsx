@@ -499,6 +499,23 @@ describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
     })
   })
 
+  it('ACAL821 — un kW tapé puis vidé n’est jamais envoyé (ni chaîne vide, ni clé)', () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    const ajouter = screen.getByRole('button', { name: 'Ajouter une pompe' })
+    fireEvent.click(ajouter)
+    fireEvent.click(ajouter)
+    fireEvent.change(screen.getByLabelText('Nom de la pompe 1'), { target: { value: 'Secteur A' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 1'), { target: { value: '1.1' } })
+    fireEvent.change(screen.getByLabelText('Nom de la pompe 2'), { target: { value: 'B' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 2'), { target: { value: '1.1' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 2'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ensemble' }))
+    calculer()
+    expect(pompage.mock.calls[0][1].pompes_variateur)
+      .toEqual([{ nom: 'Secteur A', kw: '1.1' }, { nom: 'B' }])
+  })
+
   it('conforme : « 4,4 kW demandés sur 5,5 kW : conforme »', async () => {
     pompage.mockResolvedValue({ data: RESULTAT })
     rendre()
