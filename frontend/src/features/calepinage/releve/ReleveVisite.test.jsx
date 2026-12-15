@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M } from './releveTelephone'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* Écran neuf « Relevé de visite » au téléphone (maquette Telephone) : structure, ordre et
@@ -778,6 +778,28 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     })
     // Un seul pan rectangle : inchangé (ses cotes sont celles du toit).
     expect(cotesDuToit([{ id: 'z1', label: 'Pan sud', vertices: rectangle() }])).toMatchObject({ Longueur: 12.4, Largeur: 8.6 })
+  })
+
+  /* Décision du fondateur du 15/12/2026 : un jour de 10 cm OU MOINS entre deux pans est jointif pour la cote d'ensemble. */
+  it('un jour de 5 cm ou de 10 cm entre deux pans n’est pas compté dans la cote d’ensemble ; 11 cm, il l’est comme avant', () => {
+    const avecJour = (jour) => [
+      { id: 'n', label: 'Pan nord', vertices: pan(0, 4.3 + jour, 12.4, 8.6 + jour) },
+      { id: 's', label: 'Pan sud', vertices: pan(0, 0, 12.4, 4.3) },
+    ]
+    expect(JOUR_JOINTIF_MAX_M).toBe(0.1)
+    expect(cotesDuToit(avecJour(0.05))).toMatchObject({ Longueur: 12.4, Largeur: 8.6 })
+    expect(cotesDuToit(avecJour(0.1))).toMatchObject({ Longueur: 12.4, Largeur: 8.6 })
+    expect(cotesDuToit(avecJour(0.11))).toMatchObject({ Longueur: 12.4, Largeur: 8.7 })
+    // Les cotes de chaque pan ne bougent pas.
+    expect(cotesDuToit(avecJour(0.1)).pans).toEqual([
+      { nom: 'Pan nord', Longueur: 12.4, Largeur: 4.3 }, { nom: 'Pan sud', Longueur: 12.4, Largeur: 4.3 },
+    ])
+    // Le jour peut aussi séparer les pans dans le sens de la longueur.
+    const enLongueur = (jour) => [
+      { id: 'o', vertices: pan(0, 0, 6.2, 8.6) }, { id: 'e', vertices: pan(6.2 + jour, 0, 12.4 + jour, 8.6) },
+    ]
+    expect(cotesDuToit(enLongueur(0.1))).toMatchObject({ Longueur: 12.4, Largeur: 8.6 })
+    expect(cotesDuToit(enLongueur(0.11))).toMatchObject({ Longueur: 12.5, Largeur: 8.6 })
   })
 
   it('l’écran : un toit à deux pans reprend 12,4 × 8,6 et nomme les cotes de chaque pan', async () => {

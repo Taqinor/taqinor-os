@@ -78,6 +78,31 @@ export function mesureDuCapteur(inclinaison, visee) {
 }
 
 const dixieme = (v) => Math.round(v * 10) / 10
+
+/**
+ * Décision du fondateur du 15/12/2026 : deux pans séparés par un jour de 10 cm OU MOINS sont traités comme jointifs pour la
+ * cote d'ensemble (le jour n'est pas compté) ; au-delà, le jour est compté comme avant. Les pans eux-mêmes ne bougent pas.
+ */
+export const JOUR_JOINTIF_MAX_M = 0.1
+/** 1 mm : l'arrondi des coordonnées (lng/lat → mètres) ne fait pas basculer un jour de 10 cm pile. */
+const MARGE_MESURE_M = 0.001
+
+/** L'étendue d'une suite d'intervalles [début, fin] : du premier début à la dernière fin, moins chaque jour de JOUR_JOINTIF_MAX_M ou moins. */
+function etendueSansJoursJointifs(intervalles) {
+  const tries = [...intervalles].sort((p, q) => p[0] - q[0])
+  let fin = tries[0][1]
+  let etendue = 0
+  let debutBloc = tries[0][0]
+  tries.slice(1).forEach(([d, f]) => {
+    const jour = d - fin
+    if (jour > 0 && jour <= JOUR_JOINTIF_MAX_M + MARGE_MESURE_M) {
+      etendue += fin - debutBloc
+      debutBloc = d
+    }
+    fin = Math.max(fin, f)
+  })
+  return etendue + (fin - debutBloc)
+}
 const longueurDe = (v) => Math.hypot(v.x, v.y)
 
 /** Les 4 sommets servis d'un pan (contour fermé accepté), ou null. */
@@ -125,8 +150,8 @@ function rectangleDEnsemble(rects) {
       if (commun(boites[i], boites[j]) > 0.02 * Math.min(boites[i].aire, boites[j].aire)) return null
     }
   }
-  const largeurS = Math.max(...boites.map((b) => b.s1)) - Math.min(...boites.map((b) => b.s0))
-  const largeurT = Math.max(...boites.map((b) => b.t1)) - Math.min(...boites.map((b) => b.t0))
+  const largeurS = etendueSansJoursJointifs(boites.map((b) => [b.s0, b.s1]))
+  const largeurT = etendueSansJoursJointifs(boites.map((b) => [b.t0, b.t1]))
   const aireEnsemble = largeurS * largeurT
   const somme = boites.reduce((tot, b) => tot + b.aire, 0)
   if (!(aireEnsemble > 0) || Math.abs(aireEnsemble - somme) > 0.02 * aireEnsemble) return null
