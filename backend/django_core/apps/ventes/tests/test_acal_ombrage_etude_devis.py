@@ -438,6 +438,52 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
                                         servi=servi, kwc=2.84)
         self.assertEqual((base['kwh_kwc_annuel'], motif), (353.6, ''))
 
+    def test_acal999_les_lecteurs_publics_passent_la_base_au_moteur(self):
+        """ACAL999 — « les lecteurs publics passent la base » : chacun la transmet au moteur horaire."""
+        from apps.ventes.public import payload_batterie as pb
+        from apps.ventes.public import payload_horaire as ph
+        base = {'kwh_kwc_annuel': 1388.4, 'kwh_kwc_mensuel': [100.0] * 12,
+                'pertes_incluses': True, 'source': 'calepinage_enregistre'}
+        devis = self._devis()
+        profil = (71.0, [500.0] * 12, 'Ville', 33.0, -7.0, None, None)
+        cible = 'apps.ventes.horaire.'
+        with contextlib.ExitStack() as pile:
+            def patch(chemin, **kw):
+                return pile.enter_context(mock.patch(chemin, **kw))
+            patch(cible + 'productible_pose.base_de_production', return_value=base)
+            patch(cible + 'ombrage.perte_ombrage_du_devis', return_value=0.0)
+            patch(cible + 'ombrage.facteur_production_saison', return_value=1.0)
+            patch(cible + 'batterie_lignes.banque_batterie_du_devis', return_value={
+                'capacite_utile_pack_kwh': 5.0, 'nb_packs': 1})
+            for module in (ph, pb):
+                patch(module.__name__ + '._profil_horaire_pour_devis', return_value=profil,
+                      create=True)
+                patch(module.__name__ + '.angle_de_l_etude', return_value=None, create=True)
+                patch(module.__name__ + '._jour_reference_publique', return_value=None,
+                      create=True)
+            patch(ph.__name__ + '._localisation_pour_moteur_horaire',
+                  return_value=('Ville', 33.0, -7.0))
+            patch(ph.__name__ + '._dimensionnement_option_depuis_items',
+                  return_value={'nb_panneaux': 10, 'puissance_kwc': 7.0})
+            patch(pb.__name__ + '._paliers_curseur_batterie', return_value=8)
+            jours = patch(cible + 'public.jours_types_publics', return_value={'jours': 1})
+            annuelle = patch(cible + 'public.production_annuelle_pour_kwc', return_value=1.0)
+            saison = patch(cible + 'public.production_journaliere_par_saison',
+                           return_value={'x': 1})
+            couverture = patch(cible + 'public.couverture_batterie_publique',
+                               return_value={'c': 1})
+            ph._jours_types_publique(devis)
+            ph._dimensionnement_options_publique(devis, {'sans_items': [], 'avec_ok': False})
+            ph._production_par_option_publique(
+                devis, {}, {'divergent': True, 'sans': {'puissance_kwc': 7.0},
+                            'avec': {'puissance_kwc': 8.0}})
+            pb._couverture_batterie_publique(devis, {'avec_ok': True}, True, None)
+        for nom, faux in (('jours_types', jours), ('production_annuelle', annuelle),
+                          ('production_par_saison', saison), ('couverture_batterie', couverture)):
+            self.assertTrue(faux.called, '%s : le lecteur n\'a pas atteint le moteur' % nom)
+            for appel in faux.call_args_list:
+                self.assertEqual(appel.kwargs['base_production'], base, nom)
+
     def test_incomplet_ville(self):
         servi = dict(_SERVI_POSE, perime=True, pertes_et_ombrage_inclus=False,
                      motif='résultat incomplet : 3 pertes non renseignées')
