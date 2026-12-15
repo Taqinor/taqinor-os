@@ -251,3 +251,28 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     expect(facture).not.toHaveTextContent('à recalculer')
   })
 })
+
+/* ACAL1829 — les bornes de la légende d'ensoleillement : l'accès solaire par module DÉJÀ calculé et enregistré
+   (`zones[].geometry.solarAccess.values`, 0–1, aligné sur `geometry.panels`), lu sur le document du constructeur ;
+   la plus faible des panneaux posés à gauche, 100 % à droite. Sans valeurs (ou non alignées sur la pose) : les mots seuls. */
+describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () => {
+  afterEach(nettoyerPose)
+  const document_ = (zones) => ({ serializeLayout: () => ({ zones }) })
+  const bornes = () => document.querySelector('.cal-pan-legende-bornes')
+
+  it('ACAL1829 — accès par module servi : « 60 % ombragé » / « plein soleil 100 % »', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([
+      { geometry: { panels: [{}, {}, {}], solarAccess: { values: [0.85, 0.6, 1] } } },
+      { geometry: { panels: [{}], solarAccess: { values: [0.2, 0.3] } } }, // non alignée sur la pose : ignorée
+    ]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('60 % ombragé'))
+    expect(bornes()).toHaveTextContent('plein soleil 100 %')
+    expect(bornes()).not.toHaveTextContent('20 %')
+  })
+
+  it('ACAL1829 — sans accès par module : les mots seuls, aucun chiffre', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([{ geometry: { panels: [{}, {}] } }]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('OmbragéPlein soleil'))
+    expect(bornes().textContent).not.toMatch(/\d/)
+  })
+})

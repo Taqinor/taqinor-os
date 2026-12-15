@@ -657,8 +657,23 @@ const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) =
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-function LegendeSoleil({ carte, g }) {
+/** ACAL1829 — l'accès solaire le plus faible des panneaux POSÉS (0–1), lu sur l'accès par module déjà calculé et enregistré
+    (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`) ; une liste non alignée sur la pose est ignorée. */
+function accesMinimalPose(builderApi) {
+  let layout = null
+  try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
+  const valeurs = (Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
+    const acces = geometry?.solarAccess?.values
+    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
+  }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
+  return valeurs.length ? Math.min(...valeurs) : null
+}
+
+function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
+  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots.
+  const min = active ? accesMinimalPose(builderApi) : null
+  const chiffree = min != null && min < 1
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -667,7 +682,12 @@ function LegendeSoleil({ carte, g }) {
         Ensoleillement de chaque panneau
       </button>
       {active && <div className="cal-pan-degrade" style={{ background: degrade() }} />}
-      {active && <div className="cal-pan-legende-bornes"><span>Ombragé</span><span>Plein soleil</span></div>}
+      {active && (
+        <div className="cal-pan-legende-bornes">
+          <span>{chiffree ? `${Math.round(min * 100)} % ombragé` : 'Ombragé'}</span>
+          <span>{chiffree ? 'plein soleil 100 %' : 'Plein soleil'}</span>
+        </div>
+      )}
     </CarteFlottante>
   )
 }
@@ -768,7 +788,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
-          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
+          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </div>
       </SurCarte>
