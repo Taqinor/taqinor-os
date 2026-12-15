@@ -292,6 +292,8 @@ class _Resolution:
 
     def __init__(self):
         self.valeurs = {}
+        #: ACAL1230 — la facture d'été de la fiche est-elle lue (:func:`ete_de_la_fiche_lu`) ?
+        self.ete_lu = True
 
     def poser(self, feuille, valeur, provenance):
         if _vide(valeur):
@@ -385,6 +387,11 @@ def _couche_lead(res, lead):
     # Garde « kWh déclaré contre factures » (décision du 30/09) : la facture
     # d'hiver est lue même quand le kWh déclaré prime.
     res.poser('_facture_hiver_lead', _num(getattr(lead, 'facture_hiver', None)), prov)
+    # ACAL1230 (D-CIQ-28) — l'été de la fiche, lu par la règle résidentielle
+    # (``horaire.conso.serie_mad_mensuelle``) : feuilles PRIVÉES.
+    res.poser('_facture_ete_lead', _num(getattr(lead, 'facture_ete', None)), prov)
+    if getattr(lead, 'ete_differente', False):
+        res.poser('_ete_differente_lead', True, prov)
 
 
 def _couche_devis(res, devis):
@@ -419,6 +426,7 @@ def resoudre_entrees(entrees, *, devis=None, lead=None, provenance_corps=None):
     """``provenance_corps`` : celle du corps quand ce n'est PAS une saisie
     (le serveur relit le devis) — défaut « saisie »."""
     res = _Resolution()
+    res.ete_lu = ete_de_la_fiche_lu(devis)
     _couche_lead(res, lead)
     _couche_devis(res, devis)
     _couche_corps(res, entrees, provenance_corps)
@@ -483,6 +491,51 @@ def _kwh_declare(res):
     return min(candidats)[2:] if candidats else (None, None)
 
 
+#: ACAL1230 (D-CIQ-28) — la trace, dans la source de l'hypothèse
+#: ``consommation``, d'un été de la fiche appliqué aux mois d'été.
+SOURCE_ETE_LUE = "facture d'été de la fiche sur les mois d'été (règle résidentielle)"
+
+
+def _trace_ete(rangee):
+    """Vrai quand l'étude RANGÉE a été calculée sous la règle D-CIQ-28 : été
+    appliqué (``SOURCE_ETE_LUE``) ou supposé égal à l'hiver (alerte dite)."""
+    from apps.ventes.domain.suppositions_ci import CODE_ETE_SUPPOSE
+    return any(isinstance(h, dict) and h.get('cle') == 'consommation'
+               and SOURCE_ETE_LUE in str(h.get('source') or '')
+               for h in rangee.get('hypotheses') or []) or any(
+        isinstance(a, dict) and a.get('code') == CODE_ETE_SUPPOSE
+        for a in rangee.get('alertes') or [])
+
+
+def ete_de_la_fiche_lu(devis):
+    """ACAL1230 — nouveaux devis seulement. L'étude RANGÉE décide (même règle
+    que ``inclinaison_etudes``) : rangée sous D-CIQ-28 ⇒ lue, rangée avant ⇒
+    jamais (ses chiffres restent). Sans étude rangée : lue sans devis (aperçu,
+    création) ou sur un brouillon jamais envoyé ; un devis envoyé, accepté,
+    refusé ou expiré garde la règle d'avant."""
+    if devis is None:
+        return True
+    params = getattr(devis, 'etude_params', None)
+    rangee = params.get(CLE_ETUDE_CI) if isinstance(params, dict) else None
+    if isinstance(rangee, dict) and rangee:
+        return _trace_ete(rangee)
+    return (getattr(devis, 'date_envoi', None) is None
+            and getattr(devis, 'statut', None) in (None, '', 'brouillon'))
+
+
+def _serie_hiver_ete(res, hiver):
+    """Les 12 montants MAD de la feuille ``facture_hiver_mad`` : la règle
+    résidentielle (``serie_mad_mensuelle`` : même table des mois d'été) quand
+    l'été de la fiche est lu, sinon l'hiver répété (règle d'avant)."""
+    if res.ete_lu:
+        from apps.ventes.horaire.conso import serie_mad_mensuelle
+        serie = serie_mad_mensuelle(hiver, res.valeur('_facture_ete_lead'),
+                                    bool(res.valeur('_ete_differente_lead')))
+        if serie is not None:
+            return serie
+    return [hiver] * 12
+
+
 def _consommation(res, tarif, alertes, hypotheses):
     """``(kwh_mensuels [12] | kwh annuel | None, feuille_retenue)``."""
     feuille, kwh = _kwh_declare(res)
@@ -531,15 +584,17 @@ def _consommation(res, tarif, alertes, hypotheses):
                     continue
     hiver = _num(res.valeur('facture_hiver_mad'))
     if len(montants) == 12 or hiver:
-        convertis = []
-        for m in range(1, 13):
-            mad = montants.get(m, hiver) if len(montants) == 12 else hiver
-            convertis.append(_kwh_depuis_mad(mad, tarif, td))
+        serie = ([montants.get(m, hiver) for m in range(1, 13)] if len(montants) == 12
+                 else _serie_hiver_ete(res, hiver))
+        convertis = [_kwh_depuis_mad(mad, tarif, td) for mad in serie]
         if all(v is not None for v in convertis):
+            source = 'factures MAD converties au tarif C&I (%s)' % (
+                tarif.get('mention') or tarif.get('origine'))
+            if len(montants) != 12 and len(set(serie)) > 1:
+                source += ' ; ' + SOURCE_ETE_LUE
             hypotheses.append({
                 'cle': 'consommation', 'valeur': None, 'statut': 'estimation',
-                'source': 'factures MAD converties au tarif C&I (%s)' % (
-                    tarif.get('mention') or tarif.get('origine'))})
+                'source': source})
             return convertis, 'factures_mad' if montants else 'facture_hiver_mad'
         alertes.append(_alerte(
             'conversion_mad_impossible', 'consommation.factures_mad',
@@ -612,7 +667,7 @@ def _gardes_factures(res, tarif, alertes, lead, feuille_retenue):
     """:func:`etudier_ci` — la garde kWh/facture, puis ACAL1227 (facture d'été non lue)."""
     from apps.ventes.domain.suppositions_ci import alerte_facture_ete_non_lue
     _garde_kwh_factures(res, tarif, alertes)
-    alertes.extend(alerte_facture_ete_non_lue(lead, feuille_retenue))  # ACAL1227
+    alertes.extend(alerte_facture_ete_non_lue(lead, feuille_retenue, res.ete_lu))  # ACAL1227 / ACAL1230
 
 
 def _garde_kwh_factures(res, tarif, alertes):
