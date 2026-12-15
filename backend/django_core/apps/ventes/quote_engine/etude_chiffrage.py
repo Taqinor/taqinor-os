@@ -23,6 +23,7 @@ from apps.ventes.domain.reglages_figes_lecture import reglages_figes
 from core.money import quantize_mad
 
 from .montants import arrondi_affichage  # D-ENF-ARRONDI-PDF — moitié vers le haut (niveau 6)
+from .montants import entier_annuel  # Lot 23 — l'entier annuel du bloc horaire (``round()`` au pair)
 
 from .lignes_classement import _battery_kwh_from_items, _cout_onduleur
 
@@ -605,7 +606,11 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         == _PROD_CALEPINAGE)
     if etude.get("production_annuelle"):
         if not _prod_du_calepinage:
-            roi["prod_kwh"] = int(etude["production_annuelle"])
+            # Lot 23 — arrondie (``round()`` au pair, le bloc horaire) sur les
+            # règles corrigées ; ``int()`` d'hier aux règles d'origine (le
+            # client relit ce qu'il a reçu).
+            roi["prod_kwh"] = (entier_annuel(etude["production_annuelle"]) if _corrige
+                               else int(etude["production_annuelle"]))
         # Une production SAISIE par un humain est UN chiffre, pas deux : elle
         # vaut pour les deux options (comme les économies d'étude juste en
         # dessous). Sans ce réalignement, le une-page aurait pu servir une
@@ -643,7 +648,9 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
             roi["eco_s_monthly"] = [round(eco * f) for f in _sf]
             roi["eco_a_monthly"] = list(roi["eco_s_monthly"])
         elif etude.get("economies_annuelles") and not _mode_ci:
-            eco = int(etude["economies_annuelles"])
+            # Lot 23 — ARRONDIE comme le bloc horaire (``entier_annuel``),
+            # jamais tronquée : 17 340,6 → 17 341 (``int()`` : 17 340).
+            eco = entier_annuel(etude["economies_annuelles"])
             # AMOT15 — l'économie saisie entre dans LA chaîne de calcul
             # (``calculate_savings_roi(economie_imposee=…)``) : payback de
             # chaque option = croisement de SA courbe (son prix, dégradation,

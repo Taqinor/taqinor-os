@@ -150,6 +150,41 @@ class LayoutParMarcheTest(SimpleTestCase):
                                   return_value='Sans batterie'):
             return pipeline.ecrire_etude_params(devis, intention, ())
 
+    def test_lot23_economie_synchronisee_arrondie_jamais_tronquee(self):
+        """Lot 23 (economie-arrondi) — l'économie du layout est ARRONDIE par
+        la fonction du bloc horaire (``round()`` au pair), plus tronquée.
+        Mutant : ``int(resultat['savings'])`` ⇒ 17 340,6 donne 17 340, rouge."""
+        from apps.ventes.quote_engine.montants import entier_annuel
+        for brut, imprime in ((17340.6, 17341), (17340.4, 17340)):
+            cles = es.cles_etude_du_layout(
+                'residentiel', {'annualKwh': 8843.66, 'savings': brut})
+            self.assertEqual(cles['economies_annuelles'], imprime)
+            self.assertIs(type(cles['economies_annuelles']), int)
+            self.assertEqual(cles['production_annuelle'], 8844)
+            # Le MÊME mode que le bloc horaire du moteur (``pricing``).
+            self.assertEqual(entier_annuel(brut), round(brut))
+        # Au pair, comme ``round()`` du bloc horaire : jamais deux modes.
+        self.assertEqual(entier_annuel(12968.5), 12968)
+        self.assertEqual(entier_annuel(12969.5), 12970)
+
+    def test_lot23_pipeline_ecrit_l_economie_arrondie(self):
+        """La synchronisation (``pipeline.ecrire_etude_params``) écrit l'entier
+        arrondi que le PDF imprimera."""
+        from apps.ventes.domain import pipeline
+        devis = SimpleNamespace(pk=None, etude_params={},
+                                mode_installation='residentiel')
+        intention = SimpleNamespace(
+            mode_installation='residentiel',
+            layout={'result': {'annualKwh': 8843.66, 'savings': 17340.6, 'kwc': 5.76}},
+            composition_les_deux=False)
+        with mock.patch.object(pipeline, 'estampiller_provenance',
+                               return_value=None), \
+                mock.patch.object(pipeline, '_scenario_de',
+                                  return_value='Sans batterie'):
+            bloc = pipeline.ecrire_etude_params(devis, intention, ())
+        self.assertEqual(bloc['economies_annuelles'], 17341)
+        self.assertEqual(bloc['production_annuelle'], 8844)
+
     def test_pipeline_industriel_n_ecrit_pas_economies(self):
         bloc = self._ecrire('industriel')
         self.assertNotIn('economies_annuelles', bloc)
