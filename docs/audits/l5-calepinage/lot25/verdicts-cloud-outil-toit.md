@@ -2,13 +2,13 @@
 
 Session cloud « preuves par test », 15/12/2026. Code jugé sur `origin/main` 19b2535bc ; les tâches 1752, 1753, 2051, 2068, 2069, 2072, 2074, 2080, 2081 sur `origin/dev-lot25` 2909ce1b8b. Tests écrits : branche `cloud/tests-outil-toit`.
 
-## Totaux (67 tâches jugées sur 88)
+## Totaux (78 tâches jugées sur 88)
 
 | Verdict | Nombre |
 |---|---|
 | DÉFAUT | 9 |
-| TEXTE | 2 |
-| TEST À ÉCRIRE | 36 |
+| TEXTE | 6 |
+| TEST À ÉCRIRE | 43 |
 | ÉCRAN | 8 |
 | TEST NOMMÉ | 12 |
 
@@ -59,7 +59,7 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 |---|---|---|
 | ACAL434 | TEST À ÉCRIRE | Montage prouvé par le golden rendu (mutant min 6→7 rouge) ; le câblage heure/saison → ctx, la date créée et la relecture du curseur n'ont qu'un test par lecture de source ; ombre 3D = écran. |
 | ACAL447 | TEST À ÉCRIRE | Requête, absence de batterie et série au jour prouvées ; l'assertion « jamais 0 » est vide (regex \b) : le mutant « 0 pour une heure vide » reste vert, ni les valeurs servies ni la première année ne sont assertées ; clause retirée par D-ACAL-254 à préciser. |
-| ACAL450 | TEST NOMMÉ | remplissage_prouve.test.jsx::ACAL450 — chaque suggestion servie lue (titre, gain servi, confiance, question), renvoi « Reprendre » pour l'allée, aucune carte sans conseil ; mutant « ne lire que ALLEE_GRATUITE » exécuté, rouge. |
+| ACAL450 | TEST À ÉCRIRE | Trois codes sur cinq joués (les deux manquants : ARBITRER_<repère>, ORIENTATION_ALTERNATIVE). Déjà prouvé : remplissage_prouve.test.jsx::ACAL450 — chaque suggestion servie lue (titre, gain servi, confiance, question), renvoi « Reprendre » pour l'allée, aucune carte sans conseil ; mutant « ne lire que ALLEE_GRATUITE » exécuté, rouge. |
 | ACAL470 | TEST À ÉCRIRE | Calcul pur prouvé (optimizer.test.ts::ACAL470, mutant ceil→floor rouge) ; la saisie dans « Production visée » qui règle « Panneaux nécessaires » et `neededAuto: false` n'est jouée par aucun test. |
 | ACAL508 | TEST NOMMÉ | roofConfig.test.ts::ACAL508 (texte exact mapbox, 0,3 m + URL, refus sans source, aucun chiffre sans résolution) + mapDraw.test.ts::ACAL1421 (ligne créée) ; trois mutants exécutés, rouges. |
 | ACAL515 | DÉFAUT (gênant) | siteRotation.ts:61 refuse le pivot dès `result.panels > 0`, or `result` est la pose automatique du solveur (zones.ts:862 → :507) : contre D-ACAL-250 (seule une pose à la main bloque) ; le test l.337-345 fige ce refus. Pivot, photo unique et Annuler : prouvés, mutant exécuté. Gênant. |
@@ -87,6 +87,17 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 | ACAL815 | ÉCRAN | Clés servies, direct > réservoir, direct nul + motif (test en base, raisonné), cartes 6,0 / 2,4 m³/h et motif par carte prouvés (mutant d'ordre exécuté). Reste à voir : côte à côte sur ordinateur, l'une sous l'autre sur téléphone, champ de 44 px. |
 | ACAL817 | TEST NOMMÉ | Champ libre « Tension redressée du bus DC (V) » envoyé sans arrondi (mutant exécuté rouge), servi par produits_pompage, vide ⇒ null, contrat à jour ; test serveur en base raisonné (non lancé ici, sauté par la CI du commit). |
 | ACAL820 | TEST À ÉCRIRE | « Sous le bus », « fiche à compléter », absence sans appoint et « Réseau » envoyé prouvés (mutant « conforme par défaut » exécuté rouge) ; « Tension trop haute à froid » affiché « Conforme » et « Groupe » mal envoyé passent sans qu'un test rougisse. Fiche : PompagePanel.test.jsx. |
+| ACAL821 | TEST À ÉCRIRE (+ ÉCRAN) | Contrôle serveur et ligne d'écran prouvés (mutant « toujours sommer » exécuté, rouge). « Un kW vide n'est jamais envoyé » non tenu : mutant qui envoie les valeurs vides reste vert. Hauteur 44 px à l'écran. Libellé « À vérifier » = motif servi, pas la phrase de la clause. |
+| ACAL831 | TEST NOMMÉ | `test_agr125_parite_devis.py` : POST complet rangé et remplacé, sans clé prix ; incomplet, verrou refusé (motif mot pour mot) et lecteur seul n'écrivent rien. Mutant « écrire sur refus » raisonné rouge (Django absent ici). |
+| ACAL835 | TEXTE (+ TEST À ÉCRIRE) | Recherche du plus petit N et maximum prouvés par fonction pure. Les refus « simulation » sont en 409, pas 400 (D-ACAL-228 : seul le message compte, texte à corriger). Aucun test de la route 202 ni de la forme du résultat (hypothèse, socle_manquant). |
+| ACAL847 | TEST À ÉCRIRE | Droit, requête, 12 écarts, mois vide, mention, refus kwh[2] prouvés (mutants exécutés, rouges). L'affichage des volumes d'eau mesurés n'est jamais testé : mutant qui les vide reste vert. |
+| ACAL851 | TEST À ÉCRIRE | « N × 710 W », kWc au module et Total au module prouvés (mutant « 720 W » exécuté, rouge). Deux puissances ⇒ « 14 panneaux » et module sans puissance ⇒ « — » : mutants exécutés restés verts. |
+| ACAL853 | TEST À ÉCRIRE | La reprise du kWh de la carte est prouvée (unitaire zones.test et ACAL982, mutants exécutés rouges). Le test nommé par la tâche reste vert sous les deux mutants ; le cas « deux pans » n'est pas testé. |
+| ACAL858 | TEXTE (+ TEST À ÉCRIRE) | Verdict lu, « Non désigné », tension à froid, chutes et terre prouvés. Le ratio « info sans verdict » est dépassé par D-ACAL-91/97 (verdict de la conception) : texte à corriger. Aucun test d'une entrée à deux orientations (POLYSTRING ⇒ à régler). |
+| ACAL864 | TEST À ÉCRIRE | États à régler / info / ok et pompage sans panneaux prouvés (D-ACAL-184, D-ACAL-227). Le motif lu dans le document n'est pas affirmé : un mutant qui le retire reste vert. |
+| ACAL865 | TEXTE (+ ÉCRAN) | Un seul compte, « Régler » vers onglet et champ, « Prêt à envoyer » prouvés (mutant du compte exécuté, rouge). Réussis dépliés et compte limité à l'étape : maquette v2 (D-ACAL-233), texte à corriger. 44 px à l'écran. |
+| ACAL866 | TEXTE (+ TEST À ÉCRIRE) | Carte avec référence servie, sans navigation, détails repliés prouvés (mutant « /design » exécuté, 7 rouges). Le lien va à /ventes/devis/<id> (D-ACAL-247/249), texte à corriger. « Revenir à la conception » non testé (mutant vert). |
+| ACAL869 | TEST À ÉCRIRE (mineur) | 5 boutons hors volet, volet replié, ouvert en expert, Lasso dans le volet (D-ACAL-192) prouvés (mutants exécutés, rouges). La place des chiffres posés et du plan n'est pas affirmée (mineur). |
 | ACAL1405 | TEST À ÉCRIRE | Relecture prouvée fonction par fonction (date, source, hauteur, provenance, note, pas d'écriture) ; l'appel dans `appliquerHydratation` (l.1944) n'est joué par aucun test : le retirer laisse tout vert ; test de boot à ajouter dans `tests/userJourneyPro11.test.ts`. |
 | ACAL1406 | TEST À ÉCRIRE | Liste relue (3 lignes, valeurs, « Supposer coupé ») et relance de l'ombrage prouvées sur `relireEnvironment` ; l'accès solaire égal à avant n'est pas chiffré et l'appel dans `appliquerHydratation` (l.1930) peut disparaître sans rouge, boot réel compris. |
 | ACAL1407 | TEST À ÉCRIRE | Mesure sur les panneaux posés (D-ACAL-83) et note = verdict prouvées, mutant « centroïde » rouge ; le scénario poteau après « Effacer les ombres », la ligne « Année 1 » et l'estimation d'Avancé ne sont pas testés (sonde : poteau ≈ 0 %, pas de −72 %). |
@@ -146,12 +157,12 @@ Chaque test a été relancé vert par l'orchestrateur après reprise du commit ;
 - Reste (fiche auteur) : dans le même cas de `PanneauBatterie.test.jsx` (1 164 l.) : (a) remplacer l.546 par une assertion de cellule : la ligne « 8/3 11 h » dit « non calculé » et la ligne « 8/3 10 h » dit la valeur `a` servie (rouge sur `: 0` et sur `50`) ; (b) ajouter une ligne `2021;3;8;10;…` au CSV et garder le titre « mars 2020 » (rouge sur `Math.max`) ; (c) `fireEvent.change(getByTestId('acal447-mois'), {target:{value:'4'}})` ⇒ titre « avril » (C6).
 - OPTIONNEL : la table affiche « 63.5 % » (point décimal) au lieu de « 63,5 % ».
 
-### ACAL450 — TEST NOMMÉ
+### ACAL450 — TEST À ÉCRIRE
 - Clauses : C1 carte « Conseils du moteur » sous le régime, une ligne par suggestion servie (tous codes) ; C2 titre, « +N module(s) (+X kWc) » depuis `gain_modules`/`gain_kwc`, confiance, `question_a_poser` servis ; C3 `ALLEE_GRATUITE` renvoie au bouton « Reprendre » ; C4 aucun conseil ⇒ aucune carte ; C5 aucun gain recalculé.
 - Code : frontend/src/features/calepinage/CarteConseils.jsx:18-43 ; monté par RemplissageProuve.jsx:134 (dans le bloc du régime).
 - Preuve : `frontend/src/features/calepinage/__tests__/remplissage_prouve.test.jsx::ACAL450 — les conseils du moteur se lisent en phrases` — C1 : l.254-255 `toHaveLength(3)` + titre de carte ; C2/C5 : l.256-260 (« Rive latérale relâchée à 0,3 m », « +3 modules (+2,16 kWc) », « MOYENNE », question) et l.261 « +1 module (+0,72 kWc) » ; C3 : l.263-264 ; C4 : cas « aucune suggestion, aucune carte » l.271. Les suggestions partent du contrat `moteur_calculer.json::exemple` (ALLEE_GRATUITE) + deux ajoutées, comme le Given.
 - Mutants EXÉCUTÉS (rouge sur « chaque suggestion servie se lit : titre, gain, confiance, question ») : CarteConseils.jsx:19 `filter((s) => s?.code)` → `filter((s) => s?.code === 'ALLEE_GRATUITE')` (mutant de la tâche) ; :15 `modules(s.gain_modules)` → `modules(s.gain_modules + 1)` ; :33 `'ALLEE_GRATUITE'` → `'ALLEE_X'`. Base : 2 passed. Restauré, `git status` propre.
-- Reste : rien. Le test joue 3 codes sur 5 ; le composant ne filtre aucun code (l.19), donc les 5 passent par le même chemin.
+- Reste (contre-vérification de l'orchestrateur) : le « fini quand » dit « les cinq codes servis se lisent » ; le test n'en joue que 3 (`ALLEE_GRATUITE`, `RIVE_RELACHEE`, `KITS_MIXTES`). Le composant ne filtre aucun code, mais `ARBITRER_<repère>` et `ORIENTATION_ALTERNATIVE` n'ont aucune assertion : test à compléter avec ces deux codes.
 
 ### ACAL470 — TEST À ÉCRIRE
 - Clauses : C1 N = plus petit entier tel que N × kWh/panneau ≥ X ; C2 borné par `clampNeeded` et ce qui tient ; C3 au-delà ⇒ « le toit donne au plus Y kWh/an avec M panneaux », N = M ; C4 aucune marge ; C5 taper dans « Production visée » règle « Panneaux nécessaires » (fini quand) ; C6 Persistance : `zones[i].neededPanels` avec `neededAuto: false`.
@@ -394,6 +405,130 @@ Remarques facultatives (hors verdict) :
 - ACAL756 : le repli du verdict d'écart PVGIS imprime « dans la tolerance » sans accent.
 - ACAL813 : le signe « − » de l'écart du mois n'est pas testé, mais le serveur (`services/balayage.py::_optimum_du_mois`) ne peut pas rendre un écart négatif sur un même pan.
 - ACAL781 : `PanneauProduction.test.jsx` dépasse 2 000 lignes (2 060).
+
+### ACAL821 — TEST À ÉCRIRE (+ ÉCRAN)
+- Clauses : C1 POST `pompage/` avec `pompes_variateur` + `mode_pompes` ⇒ bloc = `controle_pompes_par_variateur` sur la plaque du variateur SERVI ; C2 4 × 1,1 kW sur 5,5 kW conformes dans les deux modes (4,4 kW ensemble), 6 ensemble « dépassent » ; C3 groupe « Plusieurs pompes sur ce variateur » (nom + kW, « Ajouter une pompe » / « Retirer », choix du mode) ; C4 boutons ≥ 44 px ; C5 ligne `cal-pompage-pompes` : conforme / trop petit / à vérifier ; C6 absente sans liste ; C7 un kW vide n'est jamais envoyé ; C8 `mode_pompes` chaîne stricte.
+- Code : `backend/django_core/apps/calepinage/views/pompage.py:263` (`_pompes_sur_variateur`), `:335-338` (`_champs_corps`) ; `backend/django_core/core/pompage/conception.py:462` (`controle_pompes_par_variateur`) ; `frontend/src/features/calepinage/pompage/PompagePanel.jsx:409` (`PompesParVariateur`), `:441` (`LignePompes`), `:567-568` (filtre des pompes dans `calculer`).
+- Preuve :
+  - C1, C6, C8 : `apps/calepinage/tests/test_agr125_parite_devis.py::test_acal821_plusieurs_pompes_sur_le_variateur_retenu` — `assertEqual(quatre['pompes_variateur']['kw_variateur'], 7.5)` (plaque du variateur servi, 7,5 kW dans ce catalogue), `assertEqual(bloc(7, 'a_tour_de_role')…, ('conforme', 1.1))`, `assertIsNone(…['pompes_variateur'])` sans liste, `status_code 400` pour `mode_pompes: 0`.
+  - C2 (chiffres exacts sur 5,5 kW) : `core/tests/test_agr116_conception.py::PompesParVariateur::test_quatre_pompes_conformes_dans_les_deux_modes` (`kw_demande` 4.4 et 1.1, `verdict` conforme) et `::test_six_pompes_ensemble_depassent` (`depasse`, 6.6).
+  - C3 : `frontend/…/PompagePanel.test.jsx::ACAL821 … saisie : ajouter, retirer, choisir le mode…` (boutons par rôle, corps posté `toEqual`).
+  - C5 : mêmes describe, cas « conforme » (`toHaveTextContent('4,4 kW demandés sur 5,5 kW : conforme')`), « dépasse » (`… : le variateur est trop petit`), « non vérifiable » (`À vérifier : mode de marche non saisi`) ; C6 front : `queryByTestId('cal-pompage-pompes')).toBeNull()`.
+- Mutants :
+  - `core/pompage/conception.py:483` `demande = sum(plaques) if mode == "ensemble" else max(plaques)` → `demande = sum(plaques)` — EXÉCUTÉ (`python3 -m unittest core.tests.test_agr116_conception.PompesParVariateur`), rouge sur `test_quatre_pompes_conformes_dans_les_deux_modes` ; même mutant raisonné rouge sur `test_acal821_…` (7 pompes à tour de rôle ⇒ 7,7 > 7,5).
+  - `PompagePanel.jsx:568` `Object.entries(p).filter(([, v]) => v !== '' && v != null)` → `Object.entries(p)` — EXÉCUTÉ : 44/44 VERTS. C7 n'est pas tenu par un test (le cas de saisie n'a jamais de kW vidé).
+  - `git checkout` puis `git status --short` : seul `apps/web/node_modules` (lien, non suivi).
+- Reste :
+  - TEST À ÉCRIRE (C7) : `frontend/src/features/calepinage/pompage/PompagePanel.test.jsx` (707 l.), describe « ACAL821 ». Entrée : deux pompes ; pompe 1 nom « Secteur A », kW « 1.1 » ; pompe 2 nom « B », kW tapé « 1.1 » puis vidé (`''`) ; mode « Ensemble » ; `calculer()`. Attendu : `pompage.mock.calls[0][1].pompes_variateur` `toEqual([{ nom: 'Secteur A', kw: '1.1' }, { nom: 'B' }])`. Mutant à voir rouge : `PompagePanel.jsx:568` ci-dessus.
+  - ÉCRAN (C4) : onglet Pompage (expert), 375 px et 1280 px : ajouter deux pompes, mesurer « Ajouter une pompe », « Retirer », « Ensemble », « À tour de rôle » ≥ 44 px de haut (classe `min-h-[44px]`, non mesurable en jsdom).
+  - Écart de libellé, sans décision trouvée : la clause dit « À vérifier : kW de plaque ou mode non saisi » ; l'écran affiche le motif servi (« À vérifier : mode de marche non saisi (ensemble ou à tour de rôle) », « … kW de plaque non saisi : B »), la phrase de la clause n'est qu'un repli quand aucun motif n'est servi (le serveur en sert toujours un). À faire trancher ; phrase proposée : « « À vérifier : <motif servi> » (mode, kW de plaque ou variateur manquant) ».
+
+### ACAL831 — TEST NOMMÉ
+- Clauses : C1 POST complet ⇒ bloc (sans `calepinage` ni `erreurs`) rangé dans `resultat['pompage_dernier']` avec `enregistre_le`, réponse `enregistre: true` ; C2 verrou refusé ⇒ rien écrit, `enregistre: false`, `motif_non_enregistre` mot pour mot, calcul servi ; C3 `erreurs` non vide ⇒ rien écrit, motif nommant les champs ; C4 aucune clé « prix » ; C5 un nouveau POST remplace ; C6 lecteur seul ⇒ calcul servi, « droit calepinage_gerer manquant », rien écrit ; C7 `VerrouilleRefuse` attrapée.
+- Code : `backend/django_core/apps/calepinage/views/pompage.py:609-611` (appel), `:618-657` (`_enregistrer_dernier`).
+- Preuve : `apps/calepinage/tests/test_agr125_parite_devis.py::PariteVolumesDevisCalepinageTest` —
+  - C1 : `test_acal831_post_complet_enregistre_le_dernier_rendu` l.261 `assertTrue(donnees['enregistre'])`, l.264 `set(stocke) == set(exemple_enregistre)` (contient `enregistre_le`), l.267-268 `assertNotIn('calepinage'/'erreurs', stocke)` ; C4 l.269 `assertNotIn('"prix', json.dumps(stocke))` ; C5 l.271-273 (`heures_pompage` 5.0 relu).
+  - C3 : `test_acal831_post_incomplet_n_ecrit_rien` l.277-279.
+  - C2, C7 : `test_acal831_verrou_refuse_rien_ecrit_motif_mot_pour_mot` l.290-293 (refus simulé par `mock.patch` de `services.verrou.verifier_ecriture_autorisee`, importé à l'appel par la vue : le patch s'applique) ; `test_acal831_verrou_directeur_motif_lisible_pas_epele`.
+  - C6 : `test_acal831_lecteur_seul_calcule_sans_enregistrer` l.318-321.
+- Mutant : `views/pompage.py:640` `return False, ' '.join(...)` → `pass` (écrire aussi sur un verrou refusé) — raisonné (Django absent) : rouge sur `test_acal831_verrou_refuse_…` (`assertFalse(enregistre)` puis `assertIsNone(self._stocke())`).
+- Reste : rien. Remarque : le verrou réel (devis figé) n'est pas rejoué, seul le refus est simulé ; c'est la clause telle qu'écrite (« si `verifier_ecriture_autorisee` refuse »).
+
+### ACAL835 — TEXTE (+ TEST À ÉCRIRE)
+- Clauses : C1 `POST balayage/ {objectif}` ⇒ 202 + `job_id` ; C2 le résultat du job sert {objectif, nombre_modules, couverture_pct, atteint, maximum, hypothese, complete, socle_manquant, etat} ; C3 production de N = série × N ÷ N0, hypothèse dite ; C4 plus petit N (dichotomie 1..N0) ; C5 N0 insuffisant ⇒ `atteint: false`, maximum = N0 posés, jamais plus ; C6 refus « 400 nommés » : cible hors ]0;100], critère autre, simulation absente/périmée, série au jour, consommation absente ; C7 rien d'écrit.
+- Code : `backend/django_core/apps/calepinage/services/cible_couverture.py` (`plus_petit_nombre_pour_couverture`, `lire_socle`) ; `services/balayage.py:369` (`valider_objectif`), `:391` (`balayer_objectif`) ; `views/balayage.py:115-132` ; `tasks.py:653`.
+- Preuve : `apps/calepinage/tests/test_conso_couv_auto.py::CibleDeCouvertureTest` — C4 `test_plus_petit_n_a_70_pour_cent` (`nombre_modules` 4, `couverture_pct` 80.0), `test_une_cible_exactement_atteinte_ne_monte_pas_d_un_cran` ; C5 `test_cible_inatteignable_dit_le_maximum_sans_depasser_le_pose` (`maximum == {'nombre_modules': 3, 'couverture_pct': 60.0}`) ; C3 en partie `test_la_couverture_servie_est_celle_du_bilan_horaire` ; C6 motifs/champs `test_le_socle_stocke_est_lu_ou_refuse_en_nommant_le_champ`, `test_la_forme_de_l_objectif_est_refusee_en_400` ; C2 en partie `test_acal835_balayer_objectif_lit_la_simulation_stockee` (nombre_modules, couverture_pct, atteint, objectif, complete, etat).
+- Mutant : `services/cible_couverture.py::plus_petit_nombre_pour_couverture` retour `'nombre_modules': bas` → `'nombre_modules': bas - 1` — raisonné (Django/DRF absents : l'import lève `No module named 'rest_framework'`) : rouge sur `test_plus_petit_n_a_70_pour_cent` (3 au lieu de 4).
+- Reste :
+  - TEXTE (C6) : le code répond 409 (pas 400) pour simulation absente/périmée, série au jour, consommation absente (`views/balayage.py:121-123`, `forme=False`) ; D-ACAL-228 (06/12/2026) : « le numéro interne (400 / 409) n'est plus une question de fondateur », seul compte le message clair. Phrase corrigée : « refus nommés, en mots clairs et sur le champ fautif : forme de l'objectif (`objectif.cible_pct` hors ]0 ; 100], `objectif.critere` autre que `couverture`) refusée avant la file ; simulation absente ou périmée, série agrégée au jour, consommation absente refusées avec leur motif (le numéro HTTP n'est pas une exigence, D-ACAL-228) ».
+  - TEST À ÉCRIRE (C1, C2) : aucun test ne poste `balayage/` avec un `objectif` (grep `objectif` dans `tests/` : seuls `test_conso_couv_auto.py` et `test_calx88`) et aucun ne compare le résultat à `contract_samples/calepinage_balayage.json::exemple_resultat_objectif` (`hypothese`, `socle_manquant`, `maximum` non affirmés sur `balayer_objectif`). Fiche : dans `test_conso_couv_auto.py` (385 l.), cas voisin de `test_acal835_balayer_objectif_lit_la_simulation_stockee` : même montage, `assertEqual(set(resultat), set(contrat['exemple_resultat_objectif']))` et `assertEqual(resultat['hypothese'], MENTION_HYPOTHESE)` ; mutant : retirer `hypothese=` de `balayer_objectif` ⇒ rouge. Route : dans `test_calx155_appels_pvgis.py` (626 l., bloc ACAL468) ou un module de vue voisin : `POST /api/django/calepinage/calepinages/<pk>/balayage/ {objectif: {critere: 'couverture', cible_pct: 70}}` sur un calepinage à série stockée ⇒ 202 et `job_id` ; `cible_pct: 0` ⇒ 400 `objectif.cible_pct`. Mutant : `objectif = 'objectif' in corps` → `False` ⇒ rouge.
+
+### ACAL847 — TEST À ÉCRIRE
+- Clauses : C1 avec `calepinage_approuver`, 12 saisies ⇒ POST `{kwh}` à `ecart-mesures/` ; C2 par mois simulé, mesuré, écart % ; mois vide = vide, jamais 0 ; C3 mention « Comparaison indicative, aucun engagement de garantie » ; C4 eau mesurée + « simulé : non enregistré » ; C5 sans le droit : la phrase seule, aucune requête ; C6 refus `kwh[2]` sous le champ de mars ; C7 ligne d'aide « saisies non enregistrées » ; C8 onglet Résultats expert, clé dans `ETAPES` pas dans `ESSENTIELS`.
+- Code : `frontend/src/features/calepinage/atelier/EcartMesures.jsx` (`EcartMesures`) ; `onglets.js:101` ; `parcoursGuide.js:28` (étape `resultats`), `ESSENTIELS` l.35 sans la clé.
+- Preuve : `frontend/src/features/calepinage/atelier/EcartMesures.test.jsx` — EXÉCUTÉ `npx vitest run …/EcartMesures.test.jsx` : 5/5 verts. C1 `corps toEqual({ kwh: contrat().corps.kwh })` ; C2 lignes du contrat, `acal847-ecart-1` « 3,7 », mois 12 « — » ; C3 `acal847-mention` = `exemple.mention` (texte du contrat = la phrase de la clause) ; C4 « simulé : non enregistré » ; C5 « sans le droit… » `not.toHaveBeenCalled()` ; C6 `acal847-erreur-3`. C8 : `Rail.test.jsx` l.384 (43 onglets) et l.218-219 (ESSENTIELS = 7 : réduit ensuite par ACAL1190/1192/1193, la clé n'y est pas).
+- Mutants (EXÉCUTÉS, puis `git checkout`, `git status --short` propre) :
+  - `if (!peutApprouver)` → `if (false)` : rouge sur « sans le droit : la mention seule, aucune requête ».
+  - `{ kwh: saisies.map(valeurSaisie) }` → `{ kwh: saisies }` : rouge sur « avec le droit : 12 saisies… ».
+  - `eauMesuree = (eau?.m3_mesures || [])…` → `([])` : 5/5 VERTS (les volumes d'eau mesurés ne sont jamais affichés en test : le contrat n'a que des `null`).
+- Reste : TEST À ÉCRIRE (C4) : dans `EcartMesures.test.jsx` (109 l.), réponse `{ ...contrat().exemple, eau: { ...contrat().exemple.eau, m3_mesures: [null, 12.5, null, …] } }` ⇒ `acal847-eau` contient « Mesurée : Février 12,5 m³ » ; mutant `eauMesuree = []` ⇒ rouge. La ligne d'aide (C7) n'est pas affirmée non plus (ajout d'un `getByText(/ne sont pas enregistrées/)`). « ESSENTIELS reste à 13 » est dépassé (7 aujourd'hui, autres tâches) : sans effet sur cette tâche.
+
+Note apps/web : les tests qui chargent `roof-tool-pro11.ts` échouent ici avec la config du dépôt (« Denied ID …/maplibre-gl.css?url », `node_modules` en lien symbolique) ; ils ont été lancés avec une config temporaire non suivie (`apps/web/vitest.verif.config.ts`, `server.fs.strict: false`), supprimée ensuite. Base : 8/8 verts (`-t "ACAL851|ACAL853|Lot 22"`).
+
+### ACAL851 — TEST À ÉCRIRE
+- Clauses : C1 module 710 W, 8 posés ⇒ « 8 × 710 W » et « 5,68 kWc » ; C2 Total kWc = somme par pan de `kwcDuPan(panneaux, moduleDuPan(pan))`, kWc du solveur pour un pan sans module ; C3 deux pans de puissances différentes ⇒ « 14 panneaux » sans puissance unitaire ; C4 `pmaxWc` null ⇒ « 8 panneaux » et kWc « — » (jamais 720 supposé) ; C5 aucun module ⇒ « × 720 W » ; C6 harnais extrait, fichier de test < 2 372 l.
+- Code : `apps/web/src/scripts/roofPro11/optimizer.ts:1138-1154` (`paintCard`), `chiffresVariante.ts:80-97` (`chiffresDeLaPose`), `zones.ts:593-608` (Total), `moduleSelect.ts:368` (`kwcDuPan`).
+- Preuve : C1, C5 `apps/web/tests/estimatorRuntimePro10Pro11.test.ts::ACAL851 …` (« module de 710 W ⇒ « N × 710 W » et kWc = N × 0,71 », « aucun module ⇒ « × 720 W » ») ; C2 `src/scripts/roofPro11/zones.test.ts::Lot 22 — kWc de la ligne d’un pan = calcul du total du site` (`kwc-total` « 7,1 kWc », pas 7,2) ; C6 `tests/estimatorRuntimePro11.harnais.ts` présent, test à 2 185 l.
+- Mutants (EXÉCUTÉS, `git checkout`, arbre propre) :
+  - `optimizer.ts:1154` `${fmt(watt)} W` → `720 W` : rouge sur « module de 710 W… ».
+  - `zones.ts` `const watt = watts.size > 1 ? null : watts.size ? …` → `const watt = watts.size ? …` (une puissance même si deux modules) : 8/8 VERTS.
+  - `chiffresVariante.ts:94` `watt: (choisi ?? DEFAUT).pmaxWc` → `watt: choisi?.pmaxWc ?? DEFAUT.pmaxWc` (720 supposé si null) : `src/scripts/roofPro11/` + runtime, 1 953/1 953 VERTS.
+- Reste : TEST À ÉCRIRE C3 et C4. Fiche C3 : `zones.test.ts` (bloc « Lot 22 »), deux pans avec `result` (8 et 6 panneaux), modules 710 W et 500 W, DOM avec `areasTotalPanelsEl` ⇒ texte `14 panneaux` ; mutant ci-dessus ⇒ rouge. Fiche C4 : test de `chiffresDeLaPose({count: 8, kwc: 5.76, annualKwh: 1}, {…module, pmaxWc: null}, () => null)` ⇒ `watt` null et `kwc` null (et carte : « 8 panneaux », « — ») ; mutant ci-dessus ⇒ rouge.
+
+### ACAL853 — TEST À ÉCRIRE
+- Clauses : C1 un pan : `#rp9-reco-prod` == `#rp9-areas-total-prod`, `liveActiveResult` prend `etatCarte().kwhParPanneau × posés` ; C2 carte pas peinte ⇒ calcul d'avant ; C3 deux pans ⇒ Total = somme des zones, la zone active avec le kWh de sa carte ; C4 une ligne dans `createZones` (`etatCarte`).
+- Code : `apps/web/src/scripts/roofPro11/zones.ts:507-525` (`liveActiveResult`, l.523-524), `zones.ts:478` (`ZonesDeps.etatCarte`), `apps/web/src/scripts/roof-tool-pro11.ts:1175`.
+- Preuve : C1, C2 `src/scripts/roofPro11/zones.test.ts::ACAL853 — liveActiveResult reprend le kWh de la carte peinte` (7 000 et non 9 000 ; 9 000 sans carte) ; C4 `tests/userJourneyPro11.test.ts::une grandeur, une valeur — … (ACAL982)` (carte, Total et document : même production).
+- Mutants (EXÉCUTÉS) :
+  - `zones.ts:524` `carte ? carte.kwhParPanneau * n : w.annualKwh * f * echelle` → `w.annualKwh * f * echelle` : rouge sur « carte peinte à 700 kWh/panneau… » ; le test nommé par la tâche `estimatorRuntimePro10Pro11.test.ts::runtime ACAL853 … #rp9-reco-prod == #rp9-areas-total-prod` RESTE VERT.
+  - `roof-tool-pro11.ts:1175` crochet `etatCarte` retiré : le test nommé RESTE VERT ; rouge sur 2 cas ACAL982 de `userJourneyPro11.test.ts` (ces cas sont verts sans mutant : 5/5).
+- Reste : TEST À ÉCRIRE (C3, et un test nommé qui ne discrimine pas). Le test de la tâche passe avec et sans le correctif (sa carte et le solveur donnent déjà le même kWh). Fiche : dans `estimatorRuntimePro10Pro11.test.ts`, bloc ACAL853, reprendre la fixture de production d'ACAL982 (`installProductionFetch` avec table de rendement) pour que la base de la carte diffère du solveur, puis tracer un second pan ⇒ `intOf('rp9-areas-total-prod')` = kWh de la carte du pan actif + `result.annualKwh` de l'autre zone ; mutant `zones.ts:524` ⇒ rouge.
+
+### ACAL858 — TEXTE (+ TEST À ÉCRIRE)
+- Clauses : C1 verdict électrique lu (`pret` ⇒ ok « Prêt », `a_completer` ⇒ « À compléter », `bloquant` ⇒ « Bloquant : N »), jamais recalculé ; C2 matériel non désigné ⇒ à régler, jamais ok ; C3 tension à froid : valeur et température servies ; C4 orientation par entrée (POLYSTRING / pans partageant une entrée) ⇒ à régler ; C5 chutes et terre lues ; C6 ratio : sans fourchette société ⇒ information « valeur publiée » sans verdict.
+- Code : `backend/django_core/apps/calepinage/services/pret_a_envoyer.py:359` (`_verdict_electrique`), `:712` (`controles_electriques`), `:733` (« Non désigné »), `:754-755` (`poly`), `:767` (`_ratio_de_la_conception`, `:640`).
+- Preuve : `apps/calepinage/tests/test_pret_a_envoyer.py::ControlesElectriquesTest` — C1 `test_bloquant_avec_n` (l.288), `test_etat_lu_jamais_recalcule` (l.280) ; C2 `test_sans_materiel_a_regler_jamais_ok` (l.223) ; C3 `test_tension_froid_valeur_et_temperature_servies` (l.496) ; C5 `test_chutes_et_terre_lues` (l.644). C4 : seul l'état `ok` d'`orientation_mppt` est affirmé ; grep `POLYSTRING` dans `test_pret_a_envoyer.py` : 0 ligne.
+- Mutant : `pret_a_envoyer.py:754` `poly = [m for m in motifs if …]` → `poly = []` — raisonné (Django absent) : aucun test rouge (aucun cas avec motif POLYSTRING). Mutant « recalculer le verdict depuis les motifs » raisonné rouge sur `test_etat_lu_jamais_recalcule`.
+- Reste :
+  - TEXTE (C6) : D-ACAL-91 (23/11/2026, règle du devis : fourchette de la société, sinon 1,35) puis D-ACAL-97 (un seul moteur, ACAL2016) : le ratio est jugé par les verdicts de la conception, il n'est plus une simple information sans verdict. Phrase corrigée : « ratio : verdict de la conception (fourchette de la société, sinon la règle du devis), jamais un second calcul ; en appel d'offres, la valeur publiée seule ».
+  - TEST À ÉCRIRE (C4) : `test_pret_a_envoyer.py` (1 955 l., proche du mur : créer le cas dans un module voisin, par ex. `tests/test_pret_a_envoyer_mppt.py`, avec le montage de `ControlesElectriquesTest`). Entrée : motifs `[{'code': 'POLYSTRING', 'statut': 'alerte', 'libelle': 'deux orientations sur l’entrée 1'}]`. Attendu : `controles['orientation_mppt']['etat'] == 'a_regler'` et le libellé dans `cause`. Mutant à voir rouge : `poly = []`.
+
+### ACAL864 — TEST À ÉCRIRE
+- Clauses : C1 aucun pan garni ⇒ à régler, « le pan X n'a aucun panneau : <motif> » (motif lu dans les mesures du document), geste « Remplir le pan » ; C2 un pan vide à côté d'un pan garni ⇒ ligne grise d'information (D-ACAL-227) ; C3 tous garnis ⇒ ok ; C4 sans pan : information, sauf pompage sans panneaux ⇒ à régler (D-ACAL-184).
+- Code : `backend/django_core/apps/calepinage/services/pret_a_envoyer.py:986` (`controle_pans_vides`), `:1012-1018`.
+- Preuve : `apps/calepinage/tests/test_pret_a_envoyer.py::PansVidesTest` (l.916) — C1 `test_aucun_pan_garni_reste_a_regler` l.940-943 (`etat` a_regler, « pan B », « pan C », `geste`) ; C2 cas l.930 (info) ; C3, C4 `test_tous_garnis_ok_et_sans_pan_info` et cas pompage l.964.
+- Mutant : `pret_a_envoyer.py:1015` `'le pan %s n’a aucun panneau : %s' % (pan['pan'], pan['motif'])` → `'le pan %s n’a aucun panneau' % pan['pan']` — raisonné (Django absent) : reste vert (le motif « non pavé » n'est jamais affirmé).
+- Reste : TEST À ÉCRIRE (C1, motif) : dans `PansVidesTest::test_aucun_pan_garni_reste_a_regler`, ajouter `assertEqual(controle['valeur_texte'], 'le pan B n’a aucun panneau : non pavé ; le pan C n’a aucun panneau : non pavé')` ; mutant ci-dessus ⇒ rouge.
+
+### ACAL865 — TEXTE (+ ÉCRAN)
+- Clauses : C1 panneau en tête de l'étape Électrique guidée, compte « n points à régler » ou « Prêt à envoyer » qui REMPLACE `syntheseElectrique` (un seul compte) ; C2 n = `nombre_bloquants + nombre_a_regler` ; C3 rouges puis oranges, libellé, `valeur_texte`, « ? », « Régler » ⇒ `?onglet=&champ=` ; C4 `ok` repliés sous « Voir les n contrôles réussis » ; C5 `info` sans pastille ; C6 lignes ≥ 44 px ; C7 chargement/erreur par `EtatEcranAtelier` ; C8 e2e `acal7.spec.js` réaligné.
+- Code : `frontend/src/features/calepinage/electrique/EtapeElectrique.jsx:377` (`<PretAEnvoyer … filtre="electrique" court testIdCompte="cal-electrique-synthese">`) ; `commun/GroupesPretAEnvoyer.jsx:355-372` (`ListeCourte`, compte) ; `commun/PretAEnvoyer.jsx:159` (`EtatEcranAtelier`), `:216-217` (repli de la liste longue).
+- Preuve : `frontend/src/features/calepinage/atelier/Rail.test.jsx` — EXÉCUTÉ, 5/5 verts (`-t "ACAL865|guidé : UNE page|R3-10"`). C1, C3 « ACAL865 — un orange électrique ⇒ UN seul « 1 point à régler »… » (`queryAllByText(/points? à régler/)` longueur 1 ; `onglet` = pertes, `champ` = pente) ; « tout ok ⇒ « Prêt à envoyer » » ; C5 ligne `info` avec `valeur_texte`. C8 : `frontend/e2e/acceptation/acal7.spec.js:828-836` lit `pret-a-envoyer/` (spec d'acceptation en direct, pas en CI : ne compte pas).
+- Mutant : `GroupesPretAEnvoyer.jsx:356` `c.etat === 'a_regler' || c.etat === 'bloquant'` → `c.etat === 'bloquant'` — EXÉCUTÉ : rouge sur « guidé : UNE page… » et « ACAL865 — un orange électrique… ». (Le même mutant sur `PretAEnvoyer.jsx:170` reste vert : ce compte n'est pas celui de la liste courte.)
+- Reste :
+  - TEXTE (C2, C4) : D-ACAL-233 (06/12/2026, « la maquette v2 fait foi PARTOUT ») : dans l'étape, les contrôles réussis sont dans une section dépliée « Contrôles · N bons » (`cal-pret-bons`, ACAL1830, testé), et le compte ne prend que les contrôles de l'étape Électrique (`?etape=electrique`). Phrase corrigée : « le compte de l'étape = points bloquants et à régler des contrôles électriques servis par `pret-a-envoyer/?etape=electrique` ; les contrôles réussis sont listés dans « Contrôles · N bons » (dépliée, un tap la replie) ; le repli « Voir les n contrôles réussis » reste celui de la liste complète ».
+  - ÉCRAN (C6) : étape Électrique, 375 px : chaque ligne et chaque « Régler » ≥ 44 px (classe `min-h-11`, non mesurable en jsdom).
+
+### ACAL866 — TEXTE (+ TEST À ÉCRIRE)
+- Clauses : C1 carte « Devis <référence> créé » (référence servie) avec ou sans messages ; C2 « Voir le devis » vers `/ventes/devis?devis=<id>` ; C3 « Revenir à la conception » garde l'atelier ; C4 plus de navigation immédiate vers `/design` ; C5 lignes techniques repliées « Détails pour le technicien » ; C6 « J'ai lu » / « Recharger » inchangés ; C7 référence absente ⇒ « Devis créé ».
+- Code : `frontend/src/features/calepinage/BoutonDevis.jsx:513-530` (`generer`, `suite: 'ouvrir'`), `:873-881` (montage) ; `CarteDevisCree.jsx` (`Link to={`/ventes/devis/${devisId}`}`, `<details>` « Détails pour le technicien ») ; route `frontend/src/router/index.jsx:56` (`FicheDevisParId`).
+- Preuve : `frontend/src/features/calepinage/BoutonDevis.test.jsx` — EXÉCUTÉ, 89/89 verts. C1, C4, C5 l.437-445 ; C4, C7 l.460-482 (« génération propre… », « référence absente… ») ; C2 (route de la fiche) l.204, 439, 471.
+- Mutants (EXÉCUTÉS) : `CarteDevisCree.jsx` lien → `/ventes/devis/${devisId}/design` : 7 tests rouges (dont « ACAL866 — génération propre… ») ; `BoutonDevis.jsx:878` `onRevenir={() => setRetour(null)}` → `onRevenir={() => {}}` : 89/89 VERTS.
+- Reste :
+  - TEXTE (C2) : D-ACAL-247 (06/12/2026, « la fiche du devis qui vient d'être créé ») et D-ACAL-249 (15/12/2026, « un vrai écran de détail à `/ventes/devis/:id` ») : le lien va à `/ventes/devis/<id>`, pas `?devis=<id>`. Phrase corrigée : « « Voir le devis » ouvre la fiche du devis créé, `/ventes/devis/<id>` (D-ACAL-247, D-ACAL-249) ».
+  - TEST À ÉCRIRE (C3) : `BoutonDevis.test.jsx` (1 403 l.), après « génération propre » : clic sur `cal-devis-revenir` ⇒ `queryByTestId('cal-devis-cree')` null et `navigateMock` non appelé ; mutant ci-dessus ⇒ rouge.
+
+### ACAL869 — TEST À ÉCRIRE (mineur)
+- Clauses : C1 guidé : hors du volet, 5 boutons (Remplir, Sélectionner, Effacer la sélection, Annuler, Rétablir) avec les chiffres posés (`#rp9-layout-count`, `#rp9-layout-kwc`…) ; C2 le reste (mode libre, −/+, réinitialiser, rangée, azimut, plan des emplacements) dans `<details>` « Réglages avancés » replié ; C3 expert ⇒ volet ouvert ; C4 aucun id `rp9-*` retiré ; C5 Lasso dans le volet (D-ACAL-192).
+- Code : `frontend/src/features/calepinage/atelier/BuilderPose.jsx:27` (prop `expert`), `:85-110` (5 boutons), `:118-226` (`<details id="rp9-layout-avance" open={!!expert}>`), `:189` (Lasso dans le volet).
+- Preuve : `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx::ACAL869 …` — EXÉCUTÉ, 2/2 verts. C1 (boutons) l.1252-1253 `toEqual([5 ids])` ; C2 l.1254-1256 (`open` false, « Réglages avancés ») ; C4 l.1258 (10 boutons dans le volet) ; C3 « mode expert : le volet est ouvert d’office ».
+- Mutants (EXÉCUTÉS) : `<details>` remplacé par `<div>` ⇒ 2 rouges ; `open={!!expert}` → `open` ⇒ rouge sur « guidé : 5 boutons… ». Arbre propre ensuite.
+- Reste : TEST À ÉCRIRE (C1 chiffres, C2 plan) : ni la place des chiffres posés hors du volet ni celle du plan (`#rp9-layout-grid`) dans le volet n'est affirmée. Fiche : même cas, `expect(document.getElementById('rp9-layout-count').closest('#rp9-layout-avance')).toBeNull()` et `expect(document.getElementById('rp9-layout-grid').closest('#rp9-layout-avance')).not.toBeNull()` ; mutant : déplacer le `<dl>` des chiffres dans le `<details>` ⇒ rouge.
+
+## Tableau
+| Tâche | Verdict | Résumé |
+|---|---|---|
+| ACAL821 | TEST À ÉCRIRE + ÉCRAN | Contrôle serveur et ligne d'écran prouvés. « Un kW vide n'est jamais envoyé » non tenu (mutant vert). 44 px à l'écran. Libellé « À vérifier » = motif servi. |
+| ACAL831 | TEST NOMMÉ | POST complet rangé et remplacé, sans prix ; incomplet, verrou refusé, lecteur seul n'écrivent rien. Mutant raisonné (Django absent). |
+| ACAL835 | TEXTE + TEST À ÉCRIRE | Plus petit N et maximum prouvés. Refus « simulation » en 409 (D-ACAL-228). Aucun test de la route 202 ni de la forme du résultat. |
+| ACAL847 | TEST À ÉCRIRE | Droit, requête, 12 écarts, mention, refus kwh[2] prouvés. Volumes d'eau mesurés jamais affichés en test (mutant vert). |
+| ACAL851 | TEST À ÉCRIRE | « N × 710 W » et kWc au module prouvés. Deux puissances ⇒ « 14 panneaux » et module sans puissance ⇒ « — » non testés (mutants verts). |
+| ACAL853 | TEST À ÉCRIRE | kWh de la carte repris (zones.test, ACAL982). Test nommé non discriminant ; cas deux pans non testé. |
+| ACAL858 | TEXTE + TEST À ÉCRIRE | Verdict lu, matériel, tension, chutes, terre prouvés. Ratio : D-ACAL-91/97. POLYSTRING ⇒ à régler non testé. |
+| ACAL864 | TEST À ÉCRIRE | États prouvés (D-ACAL-184, D-ACAL-227). Motif du document non affirmé. |
+| ACAL865 | TEXTE + ÉCRAN | Un seul compte et « Régler » prouvés. Réussis dépliés, compte par étape : maquette v2 (D-ACAL-233). 44 px à l'écran. |
+| ACAL866 | TEXTE + TEST À ÉCRIRE | Carte, référence, pas de navigation, détails repliés prouvés. Lien /ventes/devis/<id> (D-ACAL-247/249). « Revenir » non testé. |
+| ACAL869 | TEST À ÉCRIRE | 5 boutons, volet replié, expert ouvert, Lasso prouvés. Place des chiffres et du plan non affirmée (mineur). |
 
 ### ACAL1405 — TEST À ÉCRIRE
 - Clauses : C1 champs « Date de la photo » et « Source » relus à la réouverture ; C2 champ hauteur + « Provenance » relus ; C3 note « Hauteur saisie : 6,0 m (mesurée au télémètre) » ; C4 la mesure d'ombre n'exige plus de retaper la date (mémoire `dateImageCapturee` gardée) ; C5 aucune écriture au chargement ; C6 (When « on le rouvre ») le chemin de réouverture `appliquerHydratation` appelle la relecture.
