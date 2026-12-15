@@ -1,29 +1,25 @@
-# Lot 25 — `cloud/budget-detail` (session cloud, 15/12/2026)
+# Lot 25 — `cloud/budget-detail` (session cloud)
 
-État : EN COURS (mis à jour à chaque étape). Branche partie de `origin/dev-lot25` bdcd40f2b9. Rien écrit dans `dev-lot25`.
+Branche partie de `origin/dev-lot25` (bdcd40f2b9). Tête : voir `git log` (les trois commits de code ci-dessous sont déjà dans `origin/dev-lot25` 3117c1741b, pliés par l'orchestrateur).
 
-## 1. Plafond du détail d'un calepinage — CORRIGÉ (commit de la branche : « perf(calepinage) : le détail lit le lead… »)
-- Mesuré sur bdcd40f2b9 : 26 requêtes pour un plafond de 25. Le même lead lu 3 fois (`views/calepinages.py::_lead_objet`,
-  `selectors.py::contexte_geographique`, `consommation.py::_lire_lead` appelé par `facture_du_lead_lue`) ; `parametres_de_societe` 2 fois.
-- Correction : `selectors.detail_lu_une_fois(detail_calepinage, …)` ouvre une mémoire le temps du détail (`retrieve`) ; `lead_lu` et
-  `parametres_de_societe` y passent. Hors du détail, chaque lecture reste faite à chaque appel. Aucune logique de
-  `facture_du_lead_lue` ni d'`empreinte_simulation` touchée, aucune empreinte changée, `docs/query-budgets.yml` inchangé.
-- Mesuré après : 22 requêtes. `test_calx390_budgets_requetes` + `test_api_detail` : 29 tests, OK.
-- NON couvert : `views/bibliotheque.py:302` appelle aussi `detail_calepinage` (réponse d'une création) sans la mémoire.
-- Second commit : `ventes/selectors.py::get_devis_by_pk(avec_signature)` ramené à 0 ligne nette (ce fichier de 2 000 lignes et plus
-  ne grossit plus à cause de ma correction précédente 52a0ba6958).
+## Plafond du détail d'un calepinage : 26 → 22 requêtes (plafond 25 inchangé)
+- 64ed3d060e — une seule lecture du lead et une seule des paramètres par requête de détail : mémo de portée requête dans `apps/calepinage/selectors.py` (`detail_lu_une_fois`, `lead_lu`), ouvert seulement par `retrieve`. Aucune logique de `facture_du_lead_lue` ni d'`empreinte_simulation` touchée, aucune empreinte changée, `docs/query-budgets.yml` intact.
+- Preuve : `test_calx390_budgets_requetes` + `test_api_detail`, 29 tests verts ; détail mesuré à 22.
+- Non couvert : `views/bibliotheque.py` appelle aussi `detail_calepinage`, sans le mémo (aucun budget ne le mesure).
 
-## 2. Modules de test Django touchés par le lot (28 modules, 806 tests, en série sur ma base)
-4 rouges, tous DÉJÀ rouges sur bdcd40f2b9 sans mes commits (rejoués sur un arbre à part) :
-1. `test_acal_consommation_proposee.FactureDuLeadDansLaSimulationTest` : 2 tests, le bloc attendu vaut None. Diagnostic en cours (`cloud/budget-detail-a`).
-2. `test_acal_refus_simulation…test_acal1629_balayage_meteo_indecise_dit_la_fenetre` : le refus porte « meteo.gi_w_m2 : » en préfixe. En cours (`-b`).
-3. `test_acal_dryrun_inclinaison_20…test_ecriture_avalee_comptee_rendu_incomplet` : la ligne « rendu incomplet » manque. En cours (`-c`).
+## Modules touchés par la réunion (28 modules calepinage et ventes, 806 tests)
+Trois échecs et une erreur, tous déjà rouges sur bdcd40f2b9 sans mes commits :
+- cbfe0cff99 — `test_acal_consommation_proposee` (2 tests) : les tests passaient la déclaration en 2ᵉ argument positionnel (`contexte`) ; appel corrigé en `consommation=`, aucune assertion changée.
+- 69728f47ac — `test_acal1629_balayage_meteo_indecise_dit_la_fenetre` : `tasks.py::_publier_echec` écrivait « champ : motif » dans le message ; il écrit le motif seul (D-ACAL-228), le champ reste servi dans `elements[0].champ`. Lecteurs du message côté écran (`BackgroundJobsBell.jsx`, `suiviSimulation.js`) : aucun découpage du préfixe trouvé, par simple recherche, pas à l'écran.
+- NON plié — `test_acal_dryrun_inclinaison_20…test_ecriture_avalee_comptee_rendu_incomplet` : le test attend une ligne que la commande n'a jamais imprimée sous cette forme (rouge depuis sa création, 4d87e97581). Proposition sur `origin/cloud/budget-detail-c` (a381619a79) : elle change l'assertion, donc à décider par l'orchestrateur.
+- Après pli des deux correctifs : les trois modules concernés, 91 tests verts.
 
-## 3. En cours
-Tous les tests de `apps.calepinage`, `apps.ventes`, `core`, `apps.parametres` (24 886 tests, hors `pdf` et `slow`), en série. Pas de résultat encore.
+## Passage complet (`apps.calepinage`, `apps.ventes`, `core`, `apps.parametres`, 24 886 tests, en série sur trois bases)
+Lancé sur 922b581eaf (avant les deux correctifs ci-dessus). Pas terminé à l'heure de ce rapport (plus de 33 minutes, trois processus) : aucun verdict, donc rien de prouvé par lui. Le résultat sera ajouté ici dès qu'il tombe.
 
-## 4. Limites de la machine
-Pas de MinIO ni de PVGIS (réseau fermé) : les tests qui en dépendent ne sont pas jugés ici. Le lanceur `--parallel` de Django
-s'arrête au premier échec non sérialisable : tout est joué en série sur des copies de la base.
+## Rouges vus sur mon ancienne tête de dev-lot25, non corrigés (à revérifier sur 3117c1741b)
+- `node --test` : `calepinageApi.golden.test.mjs` (`moteur.resultat` passe maintenant `config:{silencieuxExpiration:true}`) et `e2eHooks.test.mjs` (`cal-devis-signe` de `BoutonDevis.jsx` absent du contrat). Golden et contrat non modifiés.
+- Gardes : `check_forme_code` (fichiers ≥ 2 000 lignes qui grossissent, `simuler_calepinage` à 110 lignes), `check_test_placement` (8 nouveaux fichiers de test), `check_tests_source_regex` (`barreActionsBureau.test.mjs`).
 
-Message à la session du poste impossible depuis ici (il faudrait un accord de Reda) : ce fichier est le canal.
+## Limites de cette machine
+Pas de MinIO, pas de PVGIS (hôtes refusés), pas de Docker ni de PowerShell : les tests qui en dépendent ne prouvent rien ici. Rien n'a été joué à l'écran, aucune spec Playwright, aucun palier `pdf`/`slow`.
