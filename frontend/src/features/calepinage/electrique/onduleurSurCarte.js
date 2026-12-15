@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { texteOnduleurs } from '../atelier/coque/projet'
 
 /* ============================================================================
    ACAL1317 (D-ACAL-70) — POSER, DÉPLACER, RETIRER L'ONDULEUR DEPUIS L'ÉTAPE ÉLECTRIQUE.
@@ -230,4 +231,14 @@ export function useOnduleurSurCarte({
     retablir,
     peutAnnuler: !!couche && !lectureSeule && (couche.profondeurHistorique()?.undo ?? 0) > 0,
   }
+}
+
+/* Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi : l'onduleur que le CALCUL compte,
+   `electrique.onduleurs`) pendant que la carte dit « Onduleur à désigner » (le MODÈLE désigné : `entree-electrique/`, ou la
+   configuration retenue). Ce sont deux choses : tant qu'aucun modèle n'est désigné, la carte nomme ce que le calcul compte au
+   lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
+export function ligneCalculSansModele(resultat) {
+  // Même lecture et même tournure que l'en-tête : `atelier/coque/projet.js::texteOnduleurs` (une seule définition).
+  const texte = texteOnduleurs(resultat?.electrique?.onduleurs)
+  return texte ? `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.` : null
 }

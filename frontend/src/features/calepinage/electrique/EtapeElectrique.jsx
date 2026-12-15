@@ -5,7 +5,6 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
-import { texteOnduleurs } from '../atelier/coque/projet'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import OutilPosePompage from '../commun/OutilPosePompage'
@@ -21,7 +20,7 @@ import DevisRetenu from './DevisRetenu'
 import { refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import { CASE_CABLE, casesPastille, chainesServies, libelleChaine, provenanceLiaisonDc } from './resumeRaccordement'
-import { useOnduleurSurCarte } from './onduleurSurCarte'
+import { ligneCalculSansModele, useOnduleurSurCarte } from './onduleurSurCarte'
 
 /* ============================================================================
    ACAL1299 / ACAL1300 — L'ÉTAPE « ÉLECTRIQUE » DE LA COQUE (maquette `Electrique.dc.html`).
@@ -100,16 +99,6 @@ function ligneOnduleur(retenue, resultat) {
       ? `ne convient pas${nPanneaux ? ` pour ${nPanneaux}` : ''} : ${motif} — comparez avec un autre onduleur`
       : nPanneaux ? `proposé pour ${nPanneaux}` : null,
   ].filter(Boolean).join(' · ')
-}
-
-/* Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi : l'onduleur que le CALCUL compte,
-   `electrique.onduleurs`) pendant que la carte dit « Onduleur à désigner » (le MODÈLE désigné : `entree-electrique/`, ou la
-   configuration retenue). Ce sont deux choses : tant qu'aucun modèle n'est désigné, la carte nomme ce que le calcul compte au
-   lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
-export function ligneCalculSansModele(resultat) {
-  // Même lecture et même tournure que l'en-tête : `atelier/coque/projet.js::texteOnduleurs` (une seule définition).
-  const texte = texteOnduleurs(resultat?.electrique?.onduleurs)
-  return texte ? `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.` : null
 }
 
 export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
