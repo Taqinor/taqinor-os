@@ -7750,6 +7750,17 @@ decisions:
     date: "2026-12-15"
     source: "fondateur, 15/12/2026, question interactive, option recommandée"
     taches: []
+  - id: D-ACAL-271
+    question: "ACAL1293 : le plafond de contrôles de l'étape Toit guidée se compte-t-il sur la maquette v2 (35) et non la v1 (33) ?"
+    options:
+      - cle: v2_fait_foi_35
+        texte: "Application de D-ACAL-233 : plafond compté sur maquettes-v2/Main.dc.html (35 au 15/12/2026), sans bandeau d'alerte, sauf « Montrer au client » (ACAL1809) ; D-ACAL-180 inchangée. À confirmer par le fondateur"
+      - cle: garder_33
+        texte: "Garder 33 (maquette v1)"
+    reponse: v2_fait_foi_35
+    date: "2026-12-15"
+    source: "orchestrateur, 15/12/2026, application de D-ACAL-233, à confirmer (verdicts-R94.md point 4)"
+    taches: [ACAL1293]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
