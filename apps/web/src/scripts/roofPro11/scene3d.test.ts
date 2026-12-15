@@ -1666,3 +1666,76 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     expect([boite.castShadow, boite.receiveShadow]).toEqual([true, true]);
   });
 });
+
+// Lot 25 (vue 3D) — la JUPE d'un pan en pente (chemin renderScene, flush = true) ferme-t-elle le volume entre le haut du mur
+// (z = wallH) et le bord du pan incliné ? On lit la géométrie construite : pour chaque arête de l'anneau, les deux sommets bas de
+// la jupe sont au haut du mur, les deux sommets hauts coïncident avec le sommet de la dalle au même (x, y). Aucun pixel : le rendu
+// réel se juge à l'écran.
+describe('Lot 25 — jupe du toit en pente : aucun trou entre le mur et le bord du pan (chemin renderScene)', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  function rendrePente(azimuthDeg: number, tiltDeg: number, ringENU: [number, number][]) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'pitched', pitchDeg: tiltDeg, facingAzimuthDeg: azimuthDeg, vertices: sommets };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU, azimuthDeg, tiltDeg, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, tiltDeg, 'south', 0, true);
+    const meshes = groupe.parent!.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true);
+    return meshes;
+  }
+  const sommetsMonde = (m: THREE.Mesh): [number, number, number][] => {
+    const p = m.geometry.attributes.position as THREE.BufferAttribute;
+    return Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i) + m.position.z] as [number, number, number]);
+  };
+
+  const anneaux: Record<string, [number, number][]> = {
+    'rectangle sens trigo': [[0, 0], [8, 0], [8, 8], [0, 8]],
+    'rectangle sens horaire': [[0, 0], [0, 8], [8, 8], [8, 0]],
+    'en L': [[0, 0], [10, 0], [10, 4], [5, 4], [5, 9], [0, 9]],
+  };
+  for (const [nom, ring] of Object.entries(anneaux)) {
+    for (const az of [180, 90, 45, 270]) {
+      it(`${nom}, façade ${az} deg : la jupe va du haut du mur au bord de la dalle, sur chaque arête`, () => {
+        const meshes = rendrePente(az, 25, ring);
+        const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
+        const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
+        const jupe = meshes.find((m) => m.geometry.type === 'BufferGeometry' && (m.material as THREE.Material).side === THREE.DoubleSide)!;
+        expect(jupe).toBeDefined();
+        batiment.geometry.computeBoundingBox();
+        const hautMur = batiment.geometry.boundingBox!.max.z + batiment.position.z;
+        const sJ = sommetsMonde(jupe);
+        expect(sJ.length).toBe(6 * ring.length); // deux triangles par arête, aucune arête omise
+        const sD = sommetsMonde(dalle);
+        const zDalle = (x: number, y: number) => {
+          const v = sD.filter(([px, py]) => Math.abs(px - x) < 1e-6 && Math.abs(py - y) < 1e-6);
+          expect(v.length).toBeGreaterThan(0); // le sommet du contour existe bien dans la dalle
+          return Math.max(...v.map((p) => p[2]));
+        };
+        for (const [x, y, z] of sJ) {
+          const surDalle = Math.abs(z - zDalle(x, y)) < 1e-6;
+          const auMur = Math.abs(z - hautMur) < 1e-6;
+          expect(surDalle || auMur).toBe(true); // chaque sommet de jupe est soit au haut du mur, soit au bord de la dalle
+        }
+        // chaque sommet du contour a, dans la jupe, un sommet au haut du mur ET un sommet au bord de la dalle
+        for (const [x, y] of ring) {
+          const ici = sJ.filter(([px, py]) => Math.abs(px - x) < 1e-6 && Math.abs(py - y) < 1e-6);
+          expect(ici.some(([, , z]) => Math.abs(z - hautMur) < 1e-6)).toBe(true);
+          expect(ici.some(([, , z]) => Math.abs(z - zDalle(x, y)) < 1e-6)).toBe(true);
+        }
+      });
+    }
+  }
+});
