@@ -123,6 +123,20 @@ describe('DiffVersions — empreintes courtes (ACAL967)', () => {
   })
 })
 
+describe('DiffVersions — infobulle de chaque empreinte (ACAL967)', () => {
+  it('ACAL967 — les deux cellules Avant et Après portent chacune leur empreinte entière en infobulle', async () => {
+    mocks.versions.mockResolvedValue({ data: [V3, V2, V1] })
+    mocks.versionsDiff.mockResolvedValue({ data: DIFF_EXEMPLE })
+    rendre()
+    const ligne = await screen.findByTestId('cal-diff-versions-ligne-layout_hash')
+    const titres = Array.from(ligne.querySelectorAll('td[title]')).map((td) => td.getAttribute('title'))
+    expect(titres).toHaveLength(2)
+    expect(titres[0]).toMatch(/^(ab){32}$/)
+    expect(titres[1]).toMatch(/^(cd){32}$/)
+    expect(ligne.textContent).not.toContain('cdcdcdcdcdcd')
+  })
+})
+
 describe('DiffVersions — la restauration reste dans PanneauVersions (CALX346)', () => {
   it('un lien renvoie vers l’onglet Versions, AUCUN bouton d’écriture ici', async () => {
     mocks.versions.mockResolvedValue({ data: [V2, V1] })
