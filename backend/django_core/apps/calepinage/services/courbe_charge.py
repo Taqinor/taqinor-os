@@ -68,12 +68,13 @@ from .autoconsommation import MOTIF_SANS_COURBE as MOTIF_AUTOCONSOMMATION
 from .charges import (ChargeInvalide, ajouter_charges, courbe_pac,
                       courbe_vehicule)
 from .consommation import profil_depuis_layout
+from .documents.libelles_document import LIBELLES
 from .profils_types import courbe_journaliere
 
 __all__ = ['CourbeChargeInvalide', 'MOTIF_AUTOCONSOMMATION',
            'MOTIF_BATTERIE', 'MOTIF_CONSOMMATION', 'MOIS_SAISON_CHAUDE',
            'ORIGINES', 'PERIODICITES', 'TYPES_DE_CHARGE',
-           'construire_courbe_charge']
+           'construire_courbe_charge', 'kwh_declares_servis']
 
 #: Les provenances possibles de la courbe de BASE, dans l'ordre de priorité
 #: (décision fondateur Q14 du 21/09 : la saisie la plus proche du client
@@ -517,11 +518,22 @@ MOTIF_FACTURE_LEAD_NON_RESIDENTIELLE = (
 #: Relecture « reprises-o », B3 — quand ce sont les kWh DÉCLARÉS sur la fiche du lead qui servent
 #: (``kwh_declares`` posé par le constructeur du contexte, règle CAD166), la phrase le dit :
 #: jamais « facture du lead ».
-CONSO_DECLAREE_SUR_LA_FICHE = 'consommation déclarée sur la fiche du lead'
+#: Relecture lot 25 B1 — une seule source, le libellé du document (le PDF dit la même phrase).
+CONSO_DECLAREE_SUR_LA_FICHE = LIBELLES['cons_origine_kwh_declares']['fr']
 MOTIF_KWH_DECLARES_NON_RESIDENTIELS = (
     'La ' + CONSO_DECLAREE_SUR_LA_FICHE + ' est connue, mais le lead n\'est pas résidentiel '
     '(classe « {classe} ») : une consommation mensuelle seule ne donne pas le profil horaire '
     "d'une activité. Saisissez la consommation dans l'atelier.")
+
+
+def kwh_declares_servis(consommation):
+    """Relecture lot 25 B1 — vrai quand la courbe servie vient des kWh DÉCLARÉS de la fiche du
+    lead : origine ``facture_lead`` et un avertissement qui le dit (la règle de l'écran,
+    ``ChargesAjoutees.jsx::libelleOrigine``). Lu par le PDF (``rapport/consommation.py``)."""
+    bloc = consommation if isinstance(consommation, dict) else {}
+    avis = bloc.get('avertissements')
+    return bloc.get('courbe_origine') == 'facture_lead' and isinstance(avis, list) and any(
+        isinstance(a, str) and CONSO_DECLAREE_SUR_LA_FICHE in a for a in avis)
 
 
 def _base_facture_lead(points, declaration, avertissements):
