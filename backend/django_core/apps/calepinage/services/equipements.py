@@ -227,15 +227,21 @@ def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designa
                if company is not None and isinstance(identifiant, int) and not isinstance(identifiant, bool)
                else None)
     if produit is not None and not getattr(produit, 'is_archived', False):
+        # Reprise (critique serveur-calepinage 2) — le champ RÉEL qui pose le type lu par
+        # ``_produit_actif`` (``FicheTechnique.type_fiche``) : « Type de fiche » de Paramètres >
+        # Données, section « Fiches techniques » (libellés « Module (panneau) », « Onduleur »).
+        # La fiche produit du Stock n'a pas de tel champ : elle le déduit du « Rôle de devis ».
         attendu = _TYPE_DIT.get(type_fiche, type_fiche)
+        autre = ', ou désignez-en un autre dans l’onglet Matériel électrique'
         if getattr(produit, 'fiche_technique', None) is None:
-            return ("%s n'a pas de fiche technique — ouvrez ce produit dans le catalogue (Stock) et "
-                    "créez sa fiche technique de type « %s »%s" % (sujet, attendu, en_attendant))
+            return ("%s n'a pas de fiche technique — dans Paramètres > Données, section « Fiches "
+                    "techniques », ajoutez-lui une « Nouvelle fiche » avec le type de fiche « %s »%s%s"
+                    % (sujet, attendu, autre, en_attendant))
         lu = type_fiche_produit(produit)
-        return ("%s a une fiche technique dont le type %s — ouvrez ce produit dans le catalogue (Stock) "
-                "et choisissez le type de fiche « %s »%s" % (
+        return ("%s a une fiche technique dont le type %s — dans Paramètres > Données, section "
+                "« Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »%s%s" % (
                     sujet, "n'est pas renseigné" if not lu else "n'est pas « %s »" % attendu,
-                    attendu, en_attendant))
+                    attendu, autre, en_attendant))
     return ("%s est introuvable ou archivé dans le catalogue — désignez-le dans l'onglet "
             "Matériel électrique%s" % (sujet, en_attendant))
 
