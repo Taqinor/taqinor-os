@@ -207,7 +207,7 @@ class PoteauxDOmbriereTest(SimpleTestCase):
                                  and min(y1, y2) - 0.2 < r[3] and r[1] < max(y1, y2) + 0.2, (r, (x1, y1, x2, y2)))
 
     def test_acal1718_reperes_hors_du_trait_du_contour_et_disjoints(self):
-        """ACAL1718 - aucun repere Pn ne est traverse par le trait du CONTOUR, et les 13 reperes sont deux a deux disjoints."""
+        """ACAL1718 - aucun repère Pn traversé par le trait du contour ; les 13 repères deux à deux disjoints."""
         import re
 
         svg = self.svg(ombriere(pasM=2.5, sectionM=0.2))
