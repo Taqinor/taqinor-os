@@ -817,6 +817,38 @@ class FeuilleCoteeTest(SimpleTestCase):
             self.assertGreaterEqual(x, 0.0, cote)
             self.assertGreaterEqual(y, 0.0, cote)
 
+    def feuille(self, zone_points=None, sans_coins=False):
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pan = pan_de_10_sur_6('portrait')
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None,
+                        module='z1#%d' % (i + 1))
+                   for i, m in enumerate(
+                       modules_aux_marges(pan, CENTRES_AUX_MARGES))]
+        if sans_coins:
+            modules[0]['coins'] = None
+        zones = [] if zone_points is None else [
+            {'repere': 'ZONE-1', 'libelle': 'Cheminee', 'nature': '',
+             'points': zone_points}]
+        return _feuille_de_pan(pan, modules, [], [pan], '', zones)
+
+    def test_acal591_la_feuille_dit_la_distance_de_la_zone_au_module(self):
+        """ACAL591 - la feuille imprime « a 2,50 m du module le plus proche » pour la zone interdite."""
+        svg = self.feuille([(4.0, 1.0), (6.0, 1.0), (6.0, 2.0), (4.0, 2.0)])
+        self.assertIn('à 2,50 m du module le plus proche', texte_de_svg(svg))
+
+    def test_acal591_la_feuille_dit_qu_une_zone_recouvre_un_module(self):
+        """ACAL591 - la feuille imprime « recouvre un module » pour une zone sur un module."""
+        svg = self.feuille([(0.5, 1.0), (2.0, 1.0), (2.0, 2.0), (0.5, 2.0)])
+        self.assertIn('recouvre un module', texte_de_svg(svg))
+
+    def test_acal591_sans_emprise_la_feuille_le_dit_et_n_a_aucune_cote(self):
+        """ACAL591 - un module sans coins : aucune distance imprimee, et la feuille nomme le motif."""
+        svg = self.feuille(sans_coins=True)
+        self.assertIn('orientation du module non enregistrée : distances '
+                      'non calculées', texte_de_svg(svg))
+        self.assertNotIn('data-cote=', svg)
+
 
 def boites_de_textes(svg):
     """ACAL1935 — la boîte (x0, y0, x1, y1, texte) de chaque ``<text>`` du SVG : largeur ≈ 0,6 × le corps
