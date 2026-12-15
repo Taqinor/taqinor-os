@@ -249,12 +249,6 @@ export function useAReglerPret(calepinageId) {
   return useSyncExternalStore(abonner, () => (cle ? lectures.get(cle) ?? null : null), () => null)
 }
 
-/** ACAL935 (D3) — le TOTAL du rail (somme des étapes lues). */
-export function totalAReglerPret(lecture) {
-  if (!lecture) return null
-  return Object.values(lecture).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0)
-}
-
 /** D-ACAL-223 — la phrase que la lecture « Prêt à envoyer ? » SERT pour la ligne « Un seul chiffre de production »
     (`null` tant qu'aucune lecture ne l'a servie). Jamais recopiée côté écran : seul le serveur sait si le devis signé est resté
     aux anciennes règles. */

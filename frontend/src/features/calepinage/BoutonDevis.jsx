@@ -7,7 +7,11 @@ import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
-import { totalAReglerPret, useAReglerPret, useEtatLecturePret, usePhraseUnSeulChiffre } from './commun/lecturePretAEnvoyer'
+import {
+  useAReglerPret, useEtatLecturePret, useLecturePretInitiale, usePhraseUnSeulChiffre,
+} from './commun/lecturePretAEnvoyer'
+import { totalARegler } from './atelier/parcoursGuide'
+import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
 import { genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
@@ -285,7 +289,7 @@ function useIssueRetenue(calepinageId, nom, utilisateurId) {
 }
 
 function BoutonDevisCalepinage({
-  calepinageId, detail = null, lectureSeule = false, onRecharger, onRelire,
+  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire,
   enregistrerAvant = null, aDesRetouches = null, revisionPossible = false,
   // ACAL311 (rejeu P5.5) — faux tant que la scène de l'atelier n'est pas hydratée :
   // `enregistrerAvant` refuserait (rien n'est écrit avant l'hydratation).
@@ -344,10 +348,16 @@ function BoutonDevisCalepinage({
   // les seuls points de l'étape Électrique. Sans lecture publiée (ou à relire), le titre posé à la création reste.
   const lectureRail = useAReglerPret(calepinageId)
   const lectureRailPerimee = useEtatLecturePret(calepinageId)
-  const totalRail = lectureRailPerimee ? null : totalAReglerPret(lectureRail)
+  // Le calcul du rail lui-même (`totalARegler`) : refus de simulation sur Résultats, repli sur le parcours pour une étape absente
+  // d'une lecture partielle, clé `autres` hors total. Total 0 : plus de « À compléter » (le rail ne dit rien non plus).
+  const refusRail = useRefusPublie(calepinageId)
+  const chargementRail = useLecturePretInitiale(calepinageId)
+  const totalRail = (lectureRail || refusRail.length > 0) && !lectureRailPerimee
+    ? totalARegler({ pret: lectureRail, refus: refusRail, manque: parcours?.manque, chargement: chargementRail }) : null
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
-  const titreCarte = retour?.etatTitre && totalRail > 0
-    ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : retour?.etatTitre ?? null
+  const titreCarte = !retour?.etatTitre ? null
+    : totalRail == null ? retour.etatTitre
+      : totalRail > 0 ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)

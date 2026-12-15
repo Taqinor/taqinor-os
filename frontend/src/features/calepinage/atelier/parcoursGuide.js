@@ -214,6 +214,24 @@ export function aReglerDeLEtape(manque, cle) {
     .reduce((n, m) => n + (Number.isFinite(Number(m?.nombre)) && Number(m.nombre) > 0 ? Number(m.nombre) : 1), 0)
 }
 
+/** UN seul calcul du « N à régler » d'une étape du rail, partagé par le rail (`RailGuide`) et le titre de la carte du devis créé
+    (`BoutonDevis`) : le même nombre, jamais deux calculs. `pret` = lecture « Prêt à envoyer ? » ({étape: n}), `refus` = refus de
+    simulation publiés sur Résultats, `manque` = ce que sert le parcours (repli d'une étape absente d'une lecture partielle),
+    `chargement` = liste pas encore lue (aucun nombre dit : 0, étape « neutre »). */
+export function aReglerDuRail({ cle, pret, refus = [], manque, chargement = false }) {
+  const nPret = pret?.[cle]
+  const neutre = chargement && refus.length === 0 && typeof nPret !== 'number'
+  if (neutre) return { aRegler: 0, neutre }
+  const aRegler = cle === 'resultats' && refus.length > 0 ? refus.length
+    : typeof nPret === 'number' ? nPret : aReglerDeLEtape(manque, cle)
+  return { aRegler, neutre }
+}
+
+/** Le TOTAL du rail : la somme de `aReglerDuRail` sur les étapes du parcours (la clé `autres`, hors parcours, n'y est pas). */
+export function totalARegler({ pret, refus = [], manque, chargement = false }) {
+  return ETAPES.reduce((n, e) => n + aReglerDuRail({ cle: e.cle, pret, refus, manque, chargement }).aRegler, 0)
+}
+
 /** Les états par étape et « ce qui manque » ; vides tant que le serveur n'a pas répondu.
     T4-U1-023 (rejeu R5B, 26/11) — `relecture` (l'heure du dernier enregistrement) : le parcours est RELU après chaque
     enregistrement. Lu une seule fois à l'ouverture, il gardait « aucune ombre signalée » après qu'une cheminée et un

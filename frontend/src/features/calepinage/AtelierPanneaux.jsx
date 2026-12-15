@@ -183,6 +183,7 @@ export default function AtelierPanneaux({
     <BoutonDevis
       calepinageId={calepinageId}
       detail={detail}
+      parcours={parcours}
       lectureSeule={enLectureSeule}
       onRecharger={onRecharger}
       onRelire={relire}

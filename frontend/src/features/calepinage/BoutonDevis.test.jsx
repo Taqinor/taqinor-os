@@ -37,6 +37,7 @@ import {
 } from './atelier/contexteAtelier'
 import { texteBloquant } from './refusDevis'
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
+import { publierRefus } from './production/refusPublie'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
@@ -931,6 +932,51 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
   })
 
+  describe('ACAL935 (D3) : la carte emploie le CALCUL du rail (aReglerDuRail), pas seulement son magasin', () => {
+    const point = (code, etape, etat = 'a_regler') => ({ code, etat, cible: etape ? { etape } : undefined })
+    const carteApresCreation = async (props = {}) => {
+      const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_evaluation')
+      calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 715, reference: 'DEV-2612-0715',
+        electrique: { ...evaluation.electrique, etat: 'a_completer', points: 3, manquantes: [], derogation: null } } })
+      rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE, ...props })
+      await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+      return screen.findByTestId('cal-devis-cree')
+    }
+    afterEach(() => {
+      perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
+      publierRefus(DETAIL_VIDE.id, [], 'test-d3')
+    })
+
+    it('un refus de simulation publié sur Résultats compte pour ce qu’il est (comme au rail)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique'), point('R1', 'resultats')])
+      publierRefus(DETAIL_VIDE.id, [{ code: 'a' }, { code: 'b' }], 'test-d3')
+      const carte = await carteApresCreation()
+      // Électrique 1 + refus Résultats 2 (et non le 1 de la lecture).
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    })
+
+    it('une étape absente d’une lecture partielle retombe sur le parcours servi (comme au rail)', async () => {
+      // Lecture complète (donc plus « en chargement ») où seule l'étape Électrique a un contrôle : Résultats est absente.
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique')])
+      const parcours = { etats: {}, manque: [{ etape: 'resultats', gravite: 'a_regler', nombre: 2 }] }
+      const carte = await carteApresCreation({ parcours })
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 3 points')
+    })
+
+    it('la clé « autres » n’est pas comptée (le rail ne l’affiche pas)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique'), point('X1', null), point('X2', null)])
+      const carte = await carteApresCreation()
+      expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 1 point')
+    })
+
+    it('un total de 0 ne laisse plus « À compléter : N » (le rail ne dit rien non plus)', async () => {
+      publierLecturePret(DETAIL_VIDE.id, null, [point('E1', 'electrique', 'ok'), point('R1', 'resultats', 'ok')])
+      const carte = await carteApresCreation()
+      expect(within(carte).queryByTestId('cal-devis-etat')).toBeNull()
+      expect(carte).not.toHaveTextContent(/À compléter/)
+    })
+  })
+
   it('ACAL935 / R42 : un dossier prêt n’affiche aucun état « À compléter »', async () => {
     const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
       'exemple_evaluation')
@@ -1513,6 +1559,7 @@ describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un d
     expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
   })
   it('autre rôle (droit de générer, pas Directeur) : la phrase, sans bouton', async () => {
+    publierLecturePret(DETAIL.id, null, [{ code: 'un_seul_chiffre', etat: 'info', valeur_texte: MESSAGE_DEVIS_SIGNE }])
     await rendreAvecRole({ role: 'responsable', role_nom: 'Commercial', permissions: ['calepinage_gerer'] })
     expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
