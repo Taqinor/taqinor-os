@@ -952,6 +952,8 @@ class PansVidesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertIn('pan B', controle['valeur_texte'])
         self.assertIn('pan C', controle['valeur_texte'])
+        self.assertEqual(controle['valeur_texte'], 'le pan B n’a aucun panneau : non pavé ; '
+                         'le pan C n’a aucun panneau : non pavé')  # motif lu du document
         self.assertEqual(controle['geste'], 'Remplir le pan')
 
     def test_tous_garnis_ok_et_sans_pan_info(self):
