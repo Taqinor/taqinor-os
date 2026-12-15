@@ -270,6 +270,14 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
         self.assertIn('<td>Décembre</td>', section)
         self.assertNotIn('<td class="valeur">12</td>', section)
 
+    def test_acal1744_origine_facture_lead_rendue_profil_de_la_facture(self):
+        """ACAL1744 — l'origine d'une courbe tirée de la facture du lead s'écrit « profil de la facture »."""
+        res = resultat()
+        res['consommation']['courbe_origine'] = 'facture_lead'
+        section = re.search(r'data-section="consommation".*?</section>', self.page(res), re.S).group(0)
+        self.assertIn('profil de la facture', section)
+        self.assertNotIn('facture_lead', section)
+
     def test_acal378_autoconsommation_et_validation_nomment_les_mois(self):
         """Les mois ne sont plus des numéros 1..12, en français et en anglais."""
         from apps.calepinage.services.rapport import autoconsommation, validation
@@ -798,6 +806,27 @@ class HorsReseauTest(unittest.TestCase):
         self.assertIn('Décembre (mois le plus défavorable)', page)
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
+
+    def test_acal1744_tableau_mensuel_nomme_les_douze_mois(self):
+        """ACAL1744 — le tableau mensuel Hors réseau ne porte plus 1…12 : douze mois en lettres."""
+        mois = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
+                'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+        res = resultat()
+        bloc = copy.deepcopy(self.BLOC)
+        bloc['par_mois'] = [{'mois': m, 'defaillance_kwh': float(m), 'heures_defaillantes': m}
+                            for m in range(1, 13)]
+        res['hors_reseau'] = bloc
+        section = re.search(r'data-section="hors_reseau".*?</section>', self.page(res), re.S).group(0)
+        tableau = re.search(r'<table class="hors-reseau generique"><tr><th>Mois.*?</table>', section, re.S).group(0)
+        entetes = re.findall(r'<tr[^>]*><th>(.*?)</th>', tableau)[1:]
+        self.assertEqual(len(entetes), 12)
+        attendus = mois[:11] + ['Décembre' + (re.search(r'Décembre(.*)$', entetes[11]).group(1))]
+        self.assertEqual(entetes, attendus)
+        self.assertIn('mois le plus défavorable', entetes[11])
+        for nom in mois:
+            self.assertIn(nom, ''.join(entetes))
+        for entete in entetes:
+            self.assertFalse(re.match(r'\d', entete), entete)
 
     def test_acal_formats_mentions_et_jours_en_francais(self):
         """D6 — les mentions composées par le calcul (``str`` d'un flottant :
