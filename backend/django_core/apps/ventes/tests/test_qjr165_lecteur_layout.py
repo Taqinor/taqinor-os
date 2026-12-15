@@ -319,18 +319,29 @@ class LesCinqOriginesLisentLeMemeLecteur(SimpleTestCase):
         ``core/calepinage/pans_poses.py`` (``lire_pans``) : ``pans_du_document``
         n'en est plus qu'un appelant mince et ne touche plus ces clés ici.
         """
-        source = inspect.getsource(geometrie)
-        arbre = ast.parse(source)
-        porteuses = set()
-        for noeud in ast.walk(arbre):
-            if not isinstance(noeud, ast.FunctionDef):
-                continue
-            corps = ast.get_source_segment(source, noeud) or ''
-            if any(motif in corps for motif in
-                   ("get('panelWatt')", "get('panels')", "get('count')")):
-                porteuses.add(noeud.name)
+        from core.calepinage import pans_poses as noyau_pans
+
+        def porteuses_de(module):
+            source = inspect.getsource(module)
+            porteuses = set()
+            for noeud in ast.walk(ast.parse(source)):
+                if not isinstance(noeud, ast.FunctionDef):
+                    continue
+                corps = ast.get_source_segment(source, noeud) or ''
+                if any(motif in corps for motif in
+                       ("get('panelWatt')", "get('panels')", "get('count')")):
+                    porteuses.add(noeud.name)
+            return porteuses
+
         self.assertEqual(
-            porteuses,
+            porteuses_de(geometrie),
             {'lire_layout', 'extract_roof_config', 'layout_hash'},
             "une NOUVELLE lecture de layout est apparue dans "
             "domain/geometrie.py — QJR165 n'en autorise qu'une.")
+        # La garde SUIT le code déplacé : ``lire_pans`` (corps de
+        # ``pans_du_document``) et ``_faces_est_ouest`` vivent désormais ici.
+        self.assertEqual(
+            porteuses_de(noyau_pans),
+            {'lire_pans', '_faces_est_ouest'},
+            "une NOUVELLE lecture de layout est apparue dans "
+            "core/calepinage/pans_poses.py — QJR165 n'en autorise qu'une.")
