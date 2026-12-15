@@ -4,7 +4,7 @@ import useExpertParUrl from './useExpertParUrl'
 import { lienManque } from './lienManque'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import { kwh, nonCalculee, nonPublie } from './ResultatHeros.helpers'
-import { libelleAnneeBasse, cibleDuMotifDuree } from './LigneSurLaDuree.helpers'
+import { libelleAnneeBasse, cibleDuMotifDuree, phraseDuMotifDuree } from './LigneSurLaDuree.helpers'
 
 /* ACAL710 — LA PRODUCTION SUR LA DURÉE : année basse (P90), dernière année de
    la projection et garantie du fabricant, puis le tableau « Sur N ans » replié.
@@ -54,7 +54,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
       </p>
       {omis ? (
         <p data-testid="acal710-motif" className="text-muted-foreground">
-          {duree?.motif_omission || 'Aucune projection sur la durée n\'a été servie.'}
+          {phraseDuMotifDuree(duree?.motif_omission) || 'Aucune projection sur la durée n\'a été servie.'}
           {cibleMotif && id && (
             <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="text-primary-text underline">{cibleMotif.libelle}</Link></>
           )}
