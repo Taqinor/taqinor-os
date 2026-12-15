@@ -694,14 +694,25 @@ class CibleFacturesTest(unittest.TestCase):
         from apps.calepinage.services import devis_retenu
 
         attendu = CONTRAT_CIBLE['exemple']['couverture_devis']
-        lu = {'devis': 7, 'reference': attendu['reference'], 'couverture_pct': attendu['valeur']}
+        lu = {'devis': 7, 'reference': attendu['reference'], 'couverture_pct': attendu['valeur'], 'recu': True}
         with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=lu):
-            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock()), attendu)
+            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)), attendu)
         # Sans devis lié (ou devis d'une autre société : le sélecteur borné rend None), ou devis muet : null.
-        for conception in (None, dict(lu, couverture_pct=None), {'devis': 7, 'reference': 'DEV-1'}):
+        for conception in (None, dict(lu, couverture_pct=None), {'devis': 7, 'reference': 'DEV-1', 'recu': True}):
             with self.subTest(conception=conception), \
                     mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=conception):
-                self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock()))
+                self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)))
+
+    def test_acal1613_couverture_devis_borne_au_devis_recu(self):
+        """Relecture p2 (B4) — même périmètre que ``ecart_devis`` : un devis lié encore brouillon
+        n'annonce rien au client, sa couverture n'est pas servie (et aucun devis reçu du lead)."""
+        from apps.calepinage.services import devis_retenu
+
+        brouillon = {'devis': 7, 'reference': 'DEV-1', 'couverture_pct': 42, 'recu': False}
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=brouillon):
+            self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)))
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=dict(brouillon, recu=True)):
+            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None))['valeur'], 42)
 
     def test_acal1613_couverture_devis_servie_a_cote_de_la_cible(self):
         from apps.calepinage.views.toiture_lead import corps_cible_factures
