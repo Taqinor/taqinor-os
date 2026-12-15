@@ -13,10 +13,20 @@ export const INTERVALLE_SIMULATION_MS = 5000
 /** La phrase dite par chaque écran tant que le serveur dit la simulation en file ou en cours (étape Panneaux, onglet Production). */
 export const PHRASE_SIMULATION_EN_COURS = 'Simulation en cours : la production simulée de la pose enregistrée s’affichera ici à sa fin.'
 
+/** Plafond de l'espacement des relectures après des échecs répétés (5 s, puis 10, 20, 40, 60 s). */
+export const INTERVALLE_SIMULATION_MAX_MS = 60000
+
+/** Une réponse du serveur qui ne changera pas en réessayant : session expirée (401), droit retiré (403), calepinage
+    supprimé (404). Une coupure réseau (pas de réponse) ou une erreur serveur (5xx) peut passer : on réessaie. */
+export const erreurDefinitive = (e) => [401, 403, 404].includes(e?.response?.status)
+
 /** Lot 24 / O-7 — tant que le serveur dit la simulation en file ou en cours, `relire` est appelé toutes les
-    `INTERVALLE_SIMULATION_MS`, SANS plafond (une simulation dure environ 2 minutes ; elle s'arrête quand le serveur ne
-    dit plus « en cours », ou au démontage). Un échec réseau n'arrête rien : le tour suivant réessaie, ce qui est
-    affiché reste. Le tour suivant est planifié quand la relecture est finie (jamais deux en vol). */
+    `INTERVALLE_SIMULATION_MS`, SANS plafond de durée (une simulation dure environ 2 minutes ; elle s'arrête quand le
+    serveur ne dit plus « en cours », ou au démontage). Un échec réseau ou un 5xx n'arrête rien : le tour suivant réessaie,
+    de plus en plus espacé (5 s, 10, 20, 40, puis 60 s) ; ce qui est affiché reste. Une erreur DÉFINITIVE (401, 403, 404)
+    arrête la relecture : réinterroger toutes les 5 s une session expirée ou un calepinage supprimé n'a aucun sens (une
+    nouvelle source, ou un nouveau montage, repart). Le tour suivant est planifié quand la relecture est finie (jamais deux
+    en vol). */
 export function useRelectureTantQueSimulation(enCours, relire, source) {
   const relireRef = useRef(relire)
   useEffect(() => { relireRef.current = relire })
@@ -24,12 +34,20 @@ export function useRelectureTantQueSimulation(enCours, relire, source) {
     if (!enCours) return undefined
     let vivant = true
     let minuteur = null
+    let echecs = 0
     const tour = () => {
+      const attente = Math.min(INTERVALLE_SIMULATION_MS * 2 ** echecs, INTERVALLE_SIMULATION_MAX_MS)
       minuteur = window.setTimeout(async () => {
         minuteur = null
-        try { await relireRef.current() } catch { /* réessaie au tour suivant */ }
+        try {
+          await relireRef.current()
+          echecs = 0
+        } catch (e) {
+          if (erreurDefinitive(e)) return // 401 / 403 / 404 : réessayer ne servirait à rien
+          echecs += 1
+        }
         if (vivant) tour()
-      }, INTERVALLE_SIMULATION_MS)
+      }, attente)
     }
     tour()
     return () => { vivant = false; if (minuteur != null) window.clearTimeout(minuteur) }

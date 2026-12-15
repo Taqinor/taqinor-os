@@ -1285,7 +1285,7 @@ describe('étape Panneaux — sur la carte', () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
     await tours(1)
     expect(puce).toHaveTextContent('Simulation en cours') // l'échec ne vide rien
-    await tours(4)
+    await tours(8) // deux échecs espacent la relecture (5 s, puis 10 s, puis 20 s) : le succès arrive à 35 s
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
     expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
   }))

@@ -756,7 +756,7 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
       for (let i = 0; i < 15; i += 1) {
         await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
       }
-      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(avant + 15)
+      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(avant + 14) // l'échec réseau espace UN tour (10 s au lieu de 5)
       expect(screen.getByTestId('calx48-simulation-en-cours')).toBeInTheDocument()
       calepinageApi.calepinages.resultat.mockResolvedValue(finie())
       await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })

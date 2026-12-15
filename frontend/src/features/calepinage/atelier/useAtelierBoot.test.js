@@ -307,6 +307,67 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
       expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
     })
 
+    /* Lot 24 / O-7 (reprise 2) — une erreur DÉFINITIVE (session expirée, droit retiré, calepinage supprimé) arrête la
+       relecture ; une coupure ou une erreur serveur la garde, de plus en plus espacée (5 s, 10, 20, 40, plafond 60 s). */
+    describe('relecture : erreurs définitives et espacement', () => {
+      const erreurHttp = (status) => Object.assign(new Error(`HTTP ${status}`), { response: { status } })
+      const avancer = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
+      const appels = () => calepinageApi.calepinages.resultat.mock.calls.length
+
+      it.each([401, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
+        const { useSimulationEtDuree, INTERVALLE_SIMULATION_MS } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours).mockRejectedValue(erreurHttp(status))
+          const { result } = renderHook(() => useSimulationEtDuree(3030 + status, 'enregistre-d'))
+          await avancer(0)
+          expect(appels()).toBe(1)
+          await avancer(INTERVALLE_SIMULATION_MS) // la relecture reçoit l'erreur définitive
+          expect(appels()).toBe(2)
+          await avancer(5 * 60 * 1000)
+          expect(appels()).toBe(2)
+          expect(result.current.p50).toBeNull()
+        } finally { vi.useRealTimers() }
+      })
+
+      it('une coupure réseau ou un 5xx : on réessaie, 5 s puis 10, 20, 40, plafond 60 s', async () => {
+        const { useSimulationEtDuree } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours)
+            .mockRejectedValueOnce(new Error('réseau coupé')).mockRejectedValue(erreurHttp(503))
+          renderHook(() => useSimulationEtDuree(3040, 'enregistre-e'))
+          await avancer(0)
+          expect(appels()).toBe(1)
+          // [instant écoulé depuis le départ (s), nombre d'appels attendu] : relectures à 5, 15, 35, 75, 135, 195 s
+          let ecoule = 0
+          for (const [t, n] of [[4, 1], [5, 2], [14, 2], [15, 3], [34, 3], [35, 4], [74, 4], [75, 5], [134, 5], [135, 6], [194, 6], [195, 7]]) {
+            await avancer((t - ecoule) * 1000)
+            ecoule = t
+            expect(appels(), `à ${t} s`).toBe(n)
+          }
+        } finally { vi.useRealTimers() }
+      })
+
+      it('un succès rend à la relecture sa cadence de 5 s', async () => {
+        const { useSimulationEtDuree } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours)
+            .mockRejectedValueOnce(erreurHttp(500)).mockResolvedValue(enCours)
+          renderHook(() => useSimulationEtDuree(3041, 'enregistre-f'))
+          await avancer(0)
+          await avancer(5000) // échec
+          await avancer(10000) // reprise après 10 s : succès à 15 s
+          expect(appels()).toBe(3)
+          await avancer(4000)
+          expect(appels()).toBe(3)
+          await avancer(1000) // 5 s après le succès
+          expect(appels()).toBe(4)
+        } finally { vi.useRealTimers() }
+      })
+    })
+
     /* UNE relecture partagée : le Total du constructeur (`useSimulationEtDuree`, ToitureDesign.jsx) et le résumé « Avancé »
        (`useSimulationFraiche`, ResumeAtelier.jsx) reprennent le résultat relu par n'importe quel écran (étape Panneaux,
        onglet Production) — plus de bande à 27 197 kWh pendant que le Total garde l'estimation. */
