@@ -116,9 +116,10 @@ class OnepageDernierBlocTests(TestCase):
 class OnepageSansAncrageTests(TestCase):
     """ACAL1033 (D-ACAL-45, D-ACAL-40) — au niveau 15, sans facture ni
     consommation, le une-page n'imprime plus la vignette « Économie annuelle »
-    ni son ancre ; avec une consommation, il est inchangé ; au niveau 14 (tout
-    devis existant) il est rendu comme aujourd'hui, sans clé
-    ``regles_pose_reelle`` ; le PDF complet ne bouge pas. Mutants : retirer
+    ni son ancre ; avec une consommation, il est inchangé ; au niveau 14 il n'a
+    pas de clé ``regles_pose_reelle`` et suit la règle ACAL1220 ci-dessous
+    (économie omise sans consommation, sauf devis accepté ou signé avant la
+    mise en service de cette règle) ; le PDF complet ne bouge pas. Mutants : retirer
     ``ECONOMIES_SANS_ANCRAGE`` de ``page_onepage`` ⇒ rouge ; ignorer le niveau ⇒
     le cas « niveau 14 » rougit ; brancher le drapeau dans
     ``_sans_economies_publiees`` ⇒ le cas « PDF complet » rougit."""
@@ -248,6 +249,80 @@ class OnepageSansAncrageTests(TestCase):
         self.assertIsNone(drapeau(brouillon, factures_reelles=True))
         self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'statut': 'accepte'})))
         self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'signature': object()})))
+
+    # ── ACAL1220, reprise B1 — l'exclusion « accepté ou signé » est BORNÉE à
+    # l'instant où le code de cette règle a commencé à servir (clé
+    # ``en-service:`` de ``selectors_deploiement``, patron du lot 22, D-ACAL-194).
+    # Avant la borne : le client a vu l'économie, il la garde. Après : il ne l'a
+    # jamais vue, elle ne revient jamais. Mutant : retirer la borne (toute
+    # acceptation ou signature garde l'économie) ⇒ « après la mise en service » rouge.
+    CLE_EN_SERVICE = 'en-service:ventes.une_page_sans_economie'
+
+    def _en_service(self, instant):
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        IdempotencyKey.objects.create(cle=self.CLE_EN_SERVICE)
+        self.assertEqual(IdempotencyKey.objects.filter(cle=self.CLE_EN_SERVICE).update(created_at=instant), 1)
+
+    def _signer(self, quand):
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(company=self.company, devis=self.devis, signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=quand)
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+
+    def _sans_economie(self, attendu):
+        data = self._data(14)
+        if attendu:
+            self.assertIs(data.get('une_page_sans_economie'), True)
+            self.assertNotIn('economie_annuelle', self._html(data))
+        else:
+            self.assertNotIn('une_page_sans_economie', data)
+            self.assertIn('economie_annuelle', self._html(data))
+        return data
+
+    def test_acal1220_b1_accepte_ou_signe_apres_la_mise_en_service_reste_sans_economie(self):
+        from datetime import date, datetime, timedelta, timezone as tz
+        instant = datetime(2026, 12, 10, 10, 0, tzinfo=tz.utc)
+        self._en_service(instant)
+        self._statut(statut='envoye', date_envoi=instant + timedelta(hours=1))
+        self._sans_economie(True)
+        for jour in (date(2026, 12, 11), date(2026, 12, 10)):  # lendemain ; jour même (prudence : omis)
+            with self.subTest(accepte_le=jour):
+                self._statut(statut='accepte', date_acceptation=jour)
+                self._sans_economie(True)
+        self._signer(instant + timedelta(days=1))
+        self._sans_economie(True)
+
+    def test_acal1220_b1_accepte_ou_signe_avant_la_mise_en_service_garde_son_rendu(self):
+        from datetime import date, datetime, timedelta, timezone as tz
+        instant = datetime(2026, 12, 10, 10, 0, tzinfo=tz.utc)
+        self._statut(statut='accepte', date_acceptation=date(2026, 12, 9))
+        reference = self._html(self._data(14))  # pas encore en service : rendu d'avant la règle
+        self.assertIn('economie_annuelle', reference)
+        self._en_service(instant)
+        self._sans_economie(False)
+        self.assertEqual(self._html(self._data(14)), reference)
+        # Signé avant la borne : gardé, même si l'acceptation tombe le jour de la borne.
+        self._statut(date_acceptation=date(2026, 12, 10))
+        self._signer(instant - timedelta(minutes=5))
+        self._sans_economie(False)
+
+    def test_acal1220_b1_mise_en_service_posee_par_le_mecanisme_du_depot(self):
+        from django.db.backends.signals import connection_created
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        self.addCleanup(connection_created.disconnect, dispatch_uid=sd.UID_MISE_EN_SERVICE)
+        self.assertTrue(self.CLE_EN_SERVICE.startswith('en-service:'))  # effacée par le retour arrière
+        self.assertIsNone(sd.instant_une_page_sans_economie())
+        sd.marquer_mise_en_service()
+        sd.marquer_mise_en_service()
+        self.assertEqual(IdempotencyKey.objects.filter(cle=self.CLE_EN_SERVICE).count(), 1)
+        self.assertEqual(IdempotencyKey.objects.filter(cle=sd.CLE_RETRAIT_COUPURES).count(), 1)
+        self.assertIsNotNone(sd.instant_une_page_sans_economie())
 
     @unittest.skipUnless(_WEASY, "WeasyPrint absent : mesure impossible")
     def test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin(self):

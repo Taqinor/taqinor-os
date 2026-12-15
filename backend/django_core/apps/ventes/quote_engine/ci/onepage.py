@@ -1,9 +1,12 @@
 """Le UNE-PAGE d'un devis commercial ou industriel (moteur legacy
 ``generate_devis_premium``) : les morceaux propres au C&I, en fonctions
-PURES (données et libellés en entrée, valeur ou fragment HTML en sortie).
+PURES (données et libellés en entrée, valeur ou fragment HTML en sortie), et
+les drapeaux de rendu du une-page lus par ``rib_devis_final.drapeaux_rendu``.
 
-Rendu SEUL — aucun calcul d'argent, aucun accès base, aucun statut touché
-(règle #4). ``chiffres`` est ``chiffres_cles(synthese_ci)`` (``None`` hors
+Rendu SEUL — aucun calcul d'argent, aucun statut touché (règle #4). Seule
+exception à « aucun accès base » : :func:`drapeau_une_page_sans_economie` lit
+la signature du devis et l'instant de mise en service de sa règle (lectures
+seules, une requête au plus chacune). ``chiffres`` est ``chiffres_cles(synthese_ci)`` (``None`` hors
 C&I : chaque fonction rend alors la valeur résidentielle d'hier, octet pour
 octet).
 """
@@ -43,17 +46,20 @@ def drapeau_une_page_sans_economie(devis, data):
     """ACAL1220 (D-AGNR-6, D-ACAL-45) — ``{CLE_SANS_ECONOMIE: True}`` pour un une-page résidentiel
     d'avant le niveau 15 sans consommation connue (``residential.renderer.ancrage_reel_absent``, la
     condition du premium) : ``generate_devis_premium._economies_sans_ancrage`` omet alors la vignette.
-    Sans coupure datée (D-ACAL-181) ; un devis accepté ou signé garde son rendu (D-ACAL-194). ``{}``
-    ailleurs : charge utile et empreinte inchangées. Le niveau 15 a déjà sa règle (ACAL1033)."""
-    from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
-    from apps.ventes.selectors import is_devis_accepte
-    from apps.ventes.selectors_calepinage import devis_est_signe
+    Sans coupure datée (D-ACAL-181) ; un devis accepté ou signé AVANT la mise en service de cette
+    règle garde son rendu (D-ACAL-194, reprise B1 : ``regles_calcul.accepte_ou_signe_avant_retrait``,
+    instant enregistré par ``selectors_deploiement``) ; accepté ou signé après, l'économie ne revient
+    jamais. ``{}`` ailleurs : charge utile et empreinte inchangées. Le niveau 15 a déjà sa règle
+    (ACAL1033). La signature n'est lue qu'en dernier, pour le seul cas visé."""
+    from apps.ventes.domain.regles_calcul import (
+        REGLES_POSE_REELLE_2111, accepte_ou_signe_avant_retrait, instant_une_page_sans_economie, regles_au_moins,
+    )
     from ..residential.renderer import ancrage_reel_absent
     d = data if isinstance(data, dict) else {}
     marche = str(d.get("mode_installation") or getattr(devis, "mode_installation", None) or "").strip().lower()
     if (devis is None or d.get("pdf_mode") != "onepage" or marche not in ("", "residentiel")
             or regles_au_moins(devis, REGLES_POSE_REELLE_2111) or not ancrage_reel_absent(d)
-            or is_devis_accepte(devis) or devis_est_signe(devis)):
+            or accepte_ou_signe_avant_retrait(devis, instant_une_page_sans_economie)):
         return {}
     return {CLE_SANS_ECONOMIE: True}
 

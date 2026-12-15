@@ -233,7 +233,8 @@ def devis_pour_les_totaux(qs, *, leger=False):
     from .serializers import CHAMPS_RETIRES_LISTE_DEVIS
     # Sûr (bandit B611) : SQL fait des seuls identifiants cités de _sql_empreinte_devis, sans paramètre.
     empreinte = RawSQL(_sql_empreinte_devis(), ())  # nosec B611
-    qs = (qs.select_related('client', 'lead', 'company').order_by('pk')
+    # ACAL1220 — ``signature`` : lue par le drapeau du une-page, sans requête par devis.
+    qs = (qs.select_related('client', 'lead', 'company', 'signature').order_by('pk')
           .prefetch_related(None).prefetch_related(*PREFETCH_TOTAUX)
           .annotate(empreinte_sql_adev162=empreinte))
     return qs.defer(*CHAMPS_RETIRES_LISTE_DEVIS) if leger else qs
