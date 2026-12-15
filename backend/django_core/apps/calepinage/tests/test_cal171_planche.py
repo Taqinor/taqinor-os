@@ -622,6 +622,47 @@ class CroisementDesDocumentsTest(SimpleTestCase):
                            [_boite(m['coins']) for m in plan['modules']],
                            attendues)
 
+    def test_zone_plus_champ_au_sol_les_documents_ne_dessinent_que_le_pose(self):
+        """ACAL984 (5) — un champ au sol sans positions est COMPTÉ (176) par
+        ``pans_du_document`` mais n'est dessiné par aucun document : les trois
+        montrent les 6 modules de la zone, jamais un module inventé."""
+        import copy
+        import io
+
+        import ezdxf
+
+        from apps.calepinage.services.documents.plan_cablage import (
+            _plan_de_cablage,
+        )
+        from apps.calepinage.services.export_dxf import (
+            CALQUE_MODULES, octets_dxf,
+        )
+        from apps.ventes.services import pans_du_document
+
+        layout = _layout_croise('portrait')
+        layout['poseSurfaces'] = [{
+            'id': 'champ-1', 'kind': 'sol', 'label': 'Champ au sol 1',
+            'moduleWc': 550, 'tiltDeg': 20, 'rowAzimuthDeg': 90,
+            'engine': {'modules': 176}}]
+        compte = {p['cle']: p['modules'] for p in pans_du_document(layout)}
+        self.assertEqual(compte, {'z1': 6, 'champ-1': 176})
+
+        geometrie = geometrie_de_planche(copy.deepcopy(layout))
+        attendues = self._attendues(geometrie, 'portrait')
+        boites, _echelle, _rang = self._planche(geometrie)
+        self._verifier('planche zone+champ', boites, attendues)
+        dxf = ezdxf.read(io.StringIO(octets_dxf(geometrie).decode('utf-8')))
+        self._verifier('DXF zone+champ',
+                       [_boite([(p[0], p[1]) for p in e.get_points()])
+                        for e in dxf.modelspace()
+                        if e.dxf.layer == CALQUE_MODULES], attendues)
+        affectation = [{'module': 'z1#%d' % r, 'pan': 'Pan Sud', 'chaine': 1,
+                        'onduleur': 1, 'mppt': 1, 'source': 'automatique'}
+                       for r in range(1, 7)]
+        plan = _plan_de_cablage(layout, affectation)
+        self._verifier('câblage zone+champ',
+                       [_boite(m['coins']) for m in plan['modules']], attendues)
+
 
 # ── ACAL1003 — le compte de la lecture du devis, même sans positions ────────
 #
