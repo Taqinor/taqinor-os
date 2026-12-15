@@ -36,8 +36,10 @@ import { lignesDePortee } from './raccourcisAtelier';
 // Le plan déclaratif
 // ————————————————————————————————————————————————————————————————————————
 
-/** Les modes de l'atelier qui ont une entrée clavier. `'tous'` = quel que soit le mode. */
-export type ModeClavier = 'trace' | 'mesure' | 'obstacle' | 'zone';
+/** Les modes de l'atelier qui ont une entrée clavier. `'pose'` (Lot 25) = l'édition de la pose des
+ *  panneaux, contour fermé : le clavier y appartient à l'éditeur de pose (`layoutEditor.ts`), le plan
+ *  du tracé n'y réclame QUE l'aide — une touche, un seul propriétaire. */
+export type ModeClavier = 'trace' | 'mesure' | 'obstacle' | 'zone' | 'pose';
 
 /** Un geste NOMMÉ du plan. Les gestes sont routés vers `GestesAtelier` par leur nom. */
 export type ActionClavier =
@@ -85,6 +87,9 @@ export const PLAN_CLAVIER: readonly Raccourci[] = lignesDePortee('trace').map((l
   touches: l.touches,
   ...(l.modificateurs ? { modificateurs: l.modificateurs } : {}),
   action: l.action as ActionClavier,
+  // Lot 25 (D5) — Suppr n'appartient au tracé QUE dans le mode tracé : dans les outils obstacle/zone/mesure,
+  // c'est l'écran qui supprime l'objet sélectionné ; le plan n'y dit plus « pas disponible » à côté.
+  ...(l.action === 'supprimer' ? { modes: ['trace'] as const } : {}),
   libelle: l.libelle,
   ecriture: l.ecriture,
 }));
@@ -95,6 +100,7 @@ export const LIBELLE_MODE: Readonly<Record<ModeClavier, string>> = {
   mesure: 'Mesure',
   obstacle: 'Obstacles',
   zone: 'Zones',
+  pose: 'Édition de la pose',
 };
 
 /** Une ligne d'aide, prête à afficher. */
@@ -105,12 +111,18 @@ export interface LigneAide {
   modes: string;
 }
 
+/** Ce raccourci agit-il dans ce mode ? En `'pose'` (Lot 25) le plan du tracé ne réclame que l'aide. */
+function agitEn(r: Raccourci, mode: ModeClavier): boolean {
+  if (mode === 'pose') return r.action === 'aide';
+  return !r.modes || r.modes.includes(mode);
+}
+
 /**
  * CALX128 — l'aide affichable, DÉRIVÉE du plan (jamais une seconde liste tenue à la main).
  * Filtrée sur un mode, elle ne montre que ce qui agit RÉELLEMENT dans ce mode.
  */
 export function aideClavier(mode?: ModeClavier): LigneAide[] {
-  return PLAN_CLAVIER.filter((r) => !mode || !r.modes || r.modes.includes(mode)).map((r) => ({
+  return PLAN_CLAVIER.filter((r) => !mode || agitEn(r, mode)).map((r) => ({
     touches: r.ecriture,
     libelle: r.libelle,
     modes: r.modes ? r.modes.map((m) => LIBELLE_MODE[m]).join(', ') : 'Tous les modes',
@@ -204,7 +216,7 @@ export function resoudreRaccourci(e: EvenementClavier, mode: ModeClavier): Racco
   const alt = Boolean(e.altKey);
   for (const r of PLAN_CLAVIER) {
     if (!r.touches.includes(e.key)) continue;
-    if (r.modes && !r.modes.includes(mode)) continue;
+    if (!agitEn(r, mode)) continue;
     const m = r.modificateurs ?? {};
     if (Boolean(m.shift) !== shift) continue;
     if (Boolean(m.ctrl) !== ctrl) continue;
@@ -340,7 +352,9 @@ export function creerAnnonceur(hote?: HTMLElement | null): Annonceur {
  * Un geste ABSENT de la table est un geste que ce mode n'expose pas — le clavier le dit,
  * il ne fait pas semblant.
  */
-export type GestesAtelier = Partial<Record<ActionClavier, () => VerdictGeste>>;
+export type GestesAtelier = Partial<Record<ActionClavier, () => VerdictGeste | null>>;
+// Lot 25 — un geste peut rendre `null` : « cette frappe n'est pas pour moi ici » (ex. Suppr quand le contour est
+// fermé : elle supprime l'objet sélectionné, côté écran). Rien n'est alors neutralisé ni annoncé.
 
 export interface ClavierDeps {
   /** Le mode courant de l'atelier, relu à CHAQUE frappe (il change au fil des gestes). */
@@ -381,12 +395,15 @@ export function createClavier(deps: ClavierDeps): Clavier {
     const mode = deps.mode();
     const raccourci = resoudreRaccourci(e, mode);
     if (!raccourci) return null; // pas du plan : le navigateur garde la main
-    e.preventDefault?.();
     const geste = deps.gestes()[raccourci.action];
     if (!geste) {
+      e.preventDefault?.();
       return annonceur.annoncer({ ok: false, motif: motifGesteIndisponible(raccourci, mode) });
     }
-    return annonceur.annoncer(geste());
+    const verdict = geste();
+    if (!verdict) return null; // le geste décline : la frappe reste intacte pour qui la traite
+    e.preventDefault?.();
+    return annonceur.annoncer(verdict);
   }
   return { frappe, aide: () => aideClavier(deps.mode()), annonceur };
 }

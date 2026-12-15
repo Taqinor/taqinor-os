@@ -1524,7 +1524,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       'curseur-ouest': () => deplacementClavier('curseur-ouest', false),
       poser,
       'annuler-dernier': annuler,
-      supprimer: annuler, // le seul élément « sélectionné » du tracé est le dernier coin
+      // Le seul élément « sélectionné » du tracé est le dernier coin, tant que le tracé est EN COURS. Contour fermé,
+      // Suppr n'est plus au tracé (D5) : elle supprime l'objet sélectionné (panneaux, obstacle) — côté éditeur / écran.
+      supprimer: () => (ctx.closed ? null : annuler()),
       terminer: () => {
         if (ctx.closed) return { ok: false, motif: 'Contour déjà fermé.' };
         if (ctx.vertices.length < 3) {
@@ -1558,18 +1560,24 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   let modeClavierCourant: ModeClavier = 'trace';
   const gestesParMode = new Map<ModeClavier, GestesAtelier>();
 
+  /** Lot 25 (D5) — le mode que le clavier lit RÉELLEMENT : contour fermé et pose ouverte (`ctx.layoutMode`), le
+   *  clavier appartient à l'éditeur de pose ; le tracé n'y réclame que l'aide. `modeClavier()` garde le mode déclaré. */
+  function modeClavierEffectif(): ModeClavier {
+    return modeClavierCourant === 'trace' && ctx.layoutMode ? 'pose' : modeClavierCourant;
+  }
+
   function aideRaccourcis(): LigneAide[] {
     // CALX108 — les gestes souris à modificateur (Alt + glissé/molette sur le fond) sont
     // invisibles sans l'aide : ils y entrent par leur propre table (`clavier.ts`).
-    return aideClavier(modeClavierCourant).concat(aideGestesSouris(modeClavierCourant));
+    return aideClavier(modeClavierEffectif()).concat(aideGestesSouris(modeClavierCourant));
   }
 
   const clavier = createClavier({
-    mode: () => modeClavierCourant,
+    mode: modeClavierEffectif,
     // Le mode `trace` est SERVI PAR CE MODULE ; les autres modes viennent de
     // `enregistrerGestesClavier` (mesure, obstacles, zones), sinon ils annoncent
     // proprement que le geste n'y est pas disponible.
-    gestes: () => (modeClavierCourant === 'trace' ? gestesTrace() : gestesParMode.get(modeClavierCourant) ?? {}),
+    gestes: () => (modeClavierCourant === 'trace' ? gestesTrace() : gestesParMode.get(modeClavierCourant) ?? {}), // en 'pose', seule l'aide est résolue : `gestesTrace().aide`
   });
 
   // Le plan clavier vit sur le document : il s'efface de lui-même dès que le focus est

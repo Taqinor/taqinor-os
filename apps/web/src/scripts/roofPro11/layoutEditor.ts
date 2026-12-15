@@ -2058,6 +2058,27 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     renderLayoutPanel();
     return true;
   }
+  /** Un dialogue Radix ouvert garde le clavier (même garde que le gestionnaire de l'écran). */
+  function dialogueOuvert(): boolean {
+    return !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+  }
+
+  /** Lot 25 (D5) — Suppr : retire la sélection ET le dit, une seule fois, avec la vraie raison si rien ne part. */
+  function supprimerSelectionAuClavier(): void {
+    const cibles = [...new Set(selection)];
+    let texte: string;
+    if (!cibles.length) {
+      texte = 'Aucun panneau sélectionné — sélectionnez d’abord les panneaux à supprimer.';
+    } else {
+      const n = removeCells(cibles);
+      texte = n
+        ? `Supprimé — ${fmt(n)} ${n > 1 ? 'panneaux' : 'panneau'}.`
+        : 'Rien n’a été supprimé — un pan garde au moins un panneau.';
+    }
+    if (layoutNoteEl) layoutNoteEl.textContent = texte;
+    renderLayoutPanel();
+  }
+
   document.addEventListener('keydown', (e) => {
     if (!ctx.layoutMode || !ctx.layoutState) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -2079,6 +2100,14 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       return;
     }
     if (mod) return;
+    // Lot 25 (D5) — Suppr en pose : l'éditeur de pose en est le SEUL propriétaire (un chemin par touche et par mode).
+    // Le tracé (mapDraw) ne la réclame plus dès que le contour est fermé ; l'écran ne la rejoue pas (stopPropagation).
+    if (key === 'delete' && !saisie && !ctx.selectedObsId && !isObstacleMode() && !dialogueOuvert()) {
+      supprimerSelectionAuClavier();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     // PV29 — Échap : abandonne la sélection (le geste « je me suis trompé » universel).
     if (key === 'escape') {
       // PV30 — Échap désarme d'abord la pose d'un nouveau panneau.

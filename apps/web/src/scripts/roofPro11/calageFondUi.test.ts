@@ -173,7 +173,7 @@ describe('CALX128 — la convention de dessin est NOMMÉE dans l’aide', () => 
 
   it('le bandeau d’aide de l’atelier sert les deux tables', () => {
     expect(SOURCE_MAPDRAW).toContain(
-      'return aideClavier(modeClavierCourant).concat(aideGestesSouris(modeClavierCourant));');
+      'return aideClavier(modeClavierEffectif()).concat(aideGestesSouris(modeClavierCourant));');
   });
 });
 
