@@ -215,4 +215,28 @@ describe('ACAL876 — le « ? » de la coupe des rangées', () => {
     expect(texte).toMatch(/consommation/)
     expect(texte).not.toMatch(/\d/)
   })
+  it('ACAL876 C8 — le panneau de pose rend un « ? » toit.pose_* à côté de chacun de ses quatre compteurs', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const { default: BuilderPose } = await import('./BuilderPose')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    explications.mockResolvedValue({ data: { entrees: registre } })
+    const { container } = render(<MemoryRouter><BuilderPose /></MemoryRouter>)
+    const attendues = {
+      'rp9-layout-count': 'toit.pose_panneaux',
+      'rp9-layout-kwc': 'toit.pose_puissance',
+      'rp9-layout-free': 'toit.pose_emplacements_libres',
+      'rp9-layout-cover': 'toit.pose_couverture',
+    }
+    for (const [id, cle] of Object.entries(attendues)) {
+      const ligne = container.querySelector(`[id="${id}"]`).parentElement
+      await vi.waitFor(() => expect(ligne.querySelector(`[data-grandeur="${cle}"]`), id).not.toBeNull())
+    }
+    await userEvent.click(container.querySelector('[data-grandeur="toit.pose_couverture"]'))
+    const phrase = registre.find((e) => e.cle === 'toit.pose_couverture').phrase
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
 })
