@@ -1,0 +1,86 @@
+{
+  "id": 80,
+  "pas": {
+    "ouverture": {
+      "panneaux": [
+        "60 panneaux · 43,20 kWc"
+      ],
+      "kwc": [
+        "43,20 kWc"
+      ],
+      "recalc": null,
+      "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "enreg": []
+    },
+    "Panneaux": {
+      "panneaux": [
+        "60 panneaux · 43,20 kWc",
+        "60 panneaux · 43,20 kWc"
+      ],
+      "kwc": [
+        "43,20 kWc",
+        "43,20 kWc",
+        "43,20 kWc"
+      ],
+      "recalc": null,
+      "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "enreg": []
+    },
+    "Résultats": {
+      "panneaux": [
+        "60 panneaux · 43,20 kWc"
+      ],
+      "kwc": [
+        "43,20 kWc"
+      ],
+      "recalc": null,
+      "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "enreg": []
+    },
+    "rouvert": {
+      "panneaux": [
+        "60 panneaux · 43,20 kWc"
+      ],
+      "kwc": [
+        "43,20 kWc"
+      ],
+      "recalc": null,
+      "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "enreg": []
+    }
+  },
+  "avant": {
+    "emp": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277",
+    "n": 60,
+    "res": {
+      "kwc": 43.2,
+      "panels": 60,
+      "annualKwh": 60000
+    }
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "apresChargement": {
+    "emp": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277",
+    "n": 60,
+    "res": {
+      "kwc": 43.2,
+      "panels": 60,
+      "annualKwh": 60000
+    }
+  },
+  "rails": "Toit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nà faire\n5 à régler\nDocuments\nà faire\nAvancé",
+  "apresRouvert": {
+    "emp": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277",
+    "n": 60,
+    "res": {
+      "kwc": 43.2,
+      "panels": 60,
+      "annualKwh": 60000
+    }
+  }
+}

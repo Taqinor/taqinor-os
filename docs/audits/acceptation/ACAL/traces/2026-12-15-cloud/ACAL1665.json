@@ -1,0 +1,77 @@
+{
+  "id": 85,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "vues": {
+    "guideToit": {
+      "lignes": [],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    },
+    "guidePanneaux": {
+      "lignes": [
+        "Le plus de panneaux"
+      ],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    },
+    "expertPanneaux": {
+      "lignes": [
+        "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 198.",
+        "Vous avez choisi le plus de panneaux possible : 198 posés.",
+        "CIBLE — PANNEAUX",
+        "CIBLE — PUISSANCE",
+        "SOURCE DE LA CIBLE",
+        "PANNEAUX POSÉS"
+      ],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    },
+    "expertToit": {
+      "lignes": [
+        "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 198.",
+        "Vous avez choisi le plus de panneaux possible : 198 posés.",
+        "CIBLE — PANNEAUX",
+        "CIBLE — PUISSANCE",
+        "SOURCE DE LA CIBLE",
+        "PANNEAUX POSÉS"
+      ],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    },
+    "expertÉlectrique": {
+      "lignes": [
+        "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 198.",
+        "Vous avez choisi le plus de panneaux possible : 198 posés.",
+        "CIBLE — PANNEAUX",
+        "CIBLE — PUISSANCE",
+        "SOURCE DE LA CIBLE",
+        "PANNEAUX POSÉS",
+        "Les organes posés dans l’atelier 3D (onduleur, coffrets, compteurs, TGBT, batterie, parafoudre) — cet écran ne pose rien, il arme la scène pour que le clic pose l’organe choisi."
+      ],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    },
+    "expertRésultats": {
+      "lignes": [
+        "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 198.",
+        "Vous avez choisi le plus de panneaux possible : 198 posés.",
+        "CIBLE — PANNEAUX",
+        "CIBLE — PUISSANCE",
+        "SOURCE DE LA CIBLE",
+        "PANNEAUX POSÉS"
+      ],
+      "champ": [],
+      "carte": "Calcul de la conception du lead en cours.\nOuvrir la fiche du lead",
+      "cibleTid": "—"
+    }
+  }
+}
