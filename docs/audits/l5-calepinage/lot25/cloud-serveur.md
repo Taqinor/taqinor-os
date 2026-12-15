@@ -87,7 +87,7 @@ Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamai
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
-**Verdict : FAIT**, tête `d8d67c7c6e`, poussée (montée : `7cc2047c34` ; correctif de 5.2 fusionné : `90b030c438` ; garde-fou : `d8d67c7c6e`). Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
+**Verdict : FAIT**, tête `26fda96141`, poussée (montée : `7cc2047c34` ; correctif de 5.2 fusionné : `90b030c438` ; garde-fou : `d8d67c7c6e` ; reprise après critique : `a890ec6c23`, `a955c097ef`, `26fda96141`). Décision inscrite : D-ACAL-263. Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
 
 Ce qui existait déjà : la commande à blanc `acal_dryrun_niveau_15_seul` (elle prenait tout devis sous 15, sans filtre de statut, et n'écrivait jamais) ; le garde-fou `--confirmer-production` ; la ligne d'historique du devis à chaque changement de niveau. Les brouillons jamais envoyés montent déjà au niveau 15 à leur resynchronisation : la commande ne les monte pas.
 
@@ -115,12 +115,18 @@ Tests (base RAPIDE), module existant `test_acal_dryrun_niveau_15_seul` :
 - avant le correctif de 5.2 : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il venait de la branche de départ ; corrigé en 5.2, vert depuis.
 - flake8 et py_compile propres.
 
+Reprise demandée par la critique de l'orchestrateur (base RAPIDE, `Ran 86 tests — OK` sur les trois modules à blanc + `tests_pvgis_profils`, flake8 et py_compile propres) :
+- a) `a890ec6c23` — chaque devis est isolé, à la montée comme au retour arrière : en cas d'échec, sa transaction est annulée, la sauvegarde ne le marque pas « monté », son identifiant interne est nommé au bilan, le lot continue, et la commande sort avec un code non nul ; une relance reprend le devis resté. Rouge d'abord ; mutant (isolement retiré) → erreur sur les deux voies.
+- b) `a955c097ef` — l'à blanc du niveau 15 n'imprime plus que l'identifiant interne, le statut, l'ancien niveau et le NOM des grandeurs qui changent : aucune valeur, aucun écart, ni référence ni société. Les deux autres commandes à blanc ne sont pas touchées. **Assertions existantes adaptées** dans `test_acal_dryrun_niveau_15_seul.py` (elles affirmaient l'ancien format et des valeurs imprimées, contraires à D-ACAL-243) : six lignes passent du format avec référence et société au format « (statut, niveau n) », et deux lignes qui affirmaient des valeurs imprimées affirment désormais leur ABSENCE. Rouge d'abord ; mutant → 4 échecs.
+- c) `26fda96141` — test par le VRAI rendu, sans simulacre : `build_quote_data` (`quote_engine/builder.py:493`) avec les options de la page client (`public_views.py:158`, appelée en `:1215`). Devis résidentiel envoyé au niveau 12, étude sur 12 factures, temps figé, zéro appel réseau exigé. Rendu → `--appliquer` (rendu réussi, niveau lu 15) → `--retour-arriere` → mêmes clés et mêmes valeurs qu'à l'origine, aucune clé exclue. Ce test est passé vert du premier coup (pas de rouge d'abord) ; mutant « retour arrière sans écriture » → rouge. Il ne dit RIEN de la justesse des chiffres au niveau 15 : il prouve que montée puis retour rendent l'identique sur ce devis.
+- Non vérifié : le PDF binaire, les devis C&I et agricoles, la base migrée, la copie anonymisée.
+
 Choix pris par défaut, à confirmer par l'orchestrateur :
 1. La commande garde son nom `acal_dryrun_…` alors qu'elle sait désormais écrire.
 2. À blanc sans `--company`, toutes les sociétés sont lues ; l'écriture exige `--company`.
 3. Le retour arrière est refusé si le statut a changé depuis la montée ou si le devis a été signé.
 4. La lane a tenu D-ACAL-243 et D-ACAL-210 pour levées par la décision du 15/12.
-5. Le mode écriture ne ré-affiche pas les écarts de chiffres : lancer l'à blanc juste avant.
+5. Le mode écriture ne ré-affiche pas les grandeurs qui changent : lancer l'à blanc juste avant.
 6. Trace : l'historique du devis seulement (comme les autres écritures de niveau), pas de ligne au journal d'audit général.
 7. Ligne de co-auteur du commit : celle du modèle qui l'a écrit (Opus 5.5).
 
@@ -145,7 +151,7 @@ Détail : `cloud-serveur-verif-listes-a-blanc.md` (même dossier). Base RAPIDE, 
   1. « LISTE VIDE » est imprimé alors que tous les candidats sont non évalués (rendu incomplet, impossible sans PVGIS). Or D-ACAL-243 dit d'appliquer si la liste est vide : on appliquerait sur des devis jamais évalués.
   2. Au niveau 15, cinq candidats sur cinq « changent » parce que seuls des drapeaux internes `regles_*` bougent : la liste est gonflée de faux changements.
   3. `--dry-run` est refusé par une erreur en anglais (les commandes jumelles l'acceptent) ; `--ids a,b` donne une trace brute ; une `--company` inexistante répond « LISTE VIDE ».
-- **Décision laissée à l'orchestrateur** : la liste imprime chaque figure numérique « avant -> après », montants compris. ACAL2061 demande l'avant / après ; ACAL2071 dit « sans montant ». Non tranché, rien changé.
+- La liste imprimait chaque figure numérique « avant -> après », montants compris. Tranché par l'orchestrateur pour le niveau 15 (D-ACAL-243 : sans montant) et construit en 4 bis ; les commandes « inclinaison 20 » et « pdf lot 10 » gardent leur sortie (ACAL2061 demande l'avant / après), non changées.
 - **Correctif poussé** : `cloud/correctif-pvgis-hors-ligne` (partie de `lot25/pvgis-hors-ligne`, fusionnée avec `origin/main`), tête `4d1cf990b9`. Un commit par point, test rouge d'abord dans les modules existants, seul `acal_dryrun_commun.py` change côté code :
   - `cdc891d216` — les devis au rendu incomplet sont listés ; l'assertion du test rouge n'a PAS été touchée, elle est verte ;
   - `f2cecfc646` — plus jamais « LISTE VIDE » avec des devis non évalués : « LISTE NON CONCLUANTE : aucun devis listé, mais N devis non évalué(s) » (mutant → rouge) ;
