@@ -46,6 +46,9 @@ from apps.ventes.domain.suppositions_ci import (
     alertes_pour_la_commerciale)
 from apps.ventes.horaire.base import MOIS_ETE_FACTURE
 from apps.ventes.horaire.conso import serie_mad_mensuelle
+from apps.ventes.management.commands.acal_dryrun_ete_ci import (
+    ALERTE_SEULE, MOIS_ETE, _lecture_seule,
+)
 from apps.ventes.models import Devis, LigneDevis
 from apps.ventes.moteur_ci.charge import heures_ouverture_par_mois
 from apps.ventes.moteur_ci.production import (
@@ -1195,6 +1198,69 @@ class EteDeLaFicheDciq28(_Base):
         self.assertNotEqual(bloc_v2['bilan'], rangee_v1['bilan'])
         self.assertNotIn('facture_ete_non_lue', [a['code'] for a in bloc_v2['alertes']])
         self.assertEqual(Devis.objects.get(pk=v1.pk).etude_params['etude_ci'], rangee_v1)
+
+    # (5) la commande à blanc : quels devis changeraient, rangés par statut
+    def _dryrun(self, *args):
+        from io import StringIO
+        from django.core.management import call_command
+        buf = StringIO()
+        with CaptureQueriesContext(connection) as requetes:
+            call_command('acal_dryrun_ete_ci', *args, stdout=buf)
+        return buf.getvalue(), [q['sql'] for q in requetes.captured_queries]
+
+    def test_dryrun_liste_par_statut_sans_montant_ni_nom_et_n_ecrit_rien(self):
+        ete = dict(facture_ete=Decimal('7000'), ete_differente=True)
+        # Brouillon rangé sur l'hiver, PUIS l'été saisi : changerait.
+        lead = self._lead_ci()
+        brouillon = self._devis(lead, ref='DEV-ACAL1230-10')
+        etude_ci.rafraichir_etude_ci_devis(brouillon)
+        Lead.objects.filter(pk=lead.pk).update(**ete)
+        # Envoyé rangé sous la règle d'avant : listé pour information.
+        envoye = self._devis(self._lead_ci(**ete), statut='envoye', ref='DEV-ACAL1230-11')
+        coche = self._devis(self._lead_ci(ete_differente=True), statut='accepte',
+                            ref='DEV-ACAL1230-12')
+        # Brouillon rangé sous D-CIQ-28, lead sans été, devis sans étude : non listés.
+        deja = self._devis(self._lead_ci(**ete), ref='DEV-ACAL1230-13')
+        sans_ete = self._devis(self._lead_ci(), statut='envoye', ref='DEV-ACAL1230-14')
+        for devis in (envoye, coche, deja, sans_ete):
+            etude_ci.rafraichir_etude_ci_devis(devis)
+        nu = self._devis(self._lead_ci(**ete), ref='DEV-ACAL1230-15')
+        avant = list(Devis.objects.order_by('pk').values())
+        sortie, requetes = self._dryrun('--company', str(self.co.pk))
+        self.assertEqual(list(Devis.objects.order_by('pk').values()), avant)
+        self.assertTrue(requetes)
+        self.assertTrue(all(q.lstrip().upper().startswith('SELECT') for q in requetes), requetes)
+        lignes = sortie.splitlines()
+        self.assertIn('brouillon — 1 devis — changerait au prochain recalcul de l\'étude', lignes)
+        self.assertIn('devis %d | société %d | %s' % (brouillon.pk, self.co.pk, MOIS_ETE), lignes)
+        self.assertIn('envoye — 1 devis — ne bouge pas (règle d\'avant gardée), listé pour '
+                      'information', lignes)
+        self.assertIn('devis %d | société %d | %s' % (envoye.pk, self.co.pk, MOIS_ETE), lignes)
+        self.assertIn('devis %d | société %d | %s' % (coche.pk, self.co.pk, ALERTE_SEULE), lignes)
+        for absent in (deja, sans_ete, nu):
+            self.assertNotIn('devis %d |' % absent.pk, sortie)
+        self.assertIn('Sans étude rangée (non évaluables sans calcul) : brouillon 1.', lignes)
+        self.assertIn('1 brouillon(s) changerai(en)t ; 2 devis émis ne bouge(nt) pas.', lignes)
+        for interdit in ('7000', '5000', 'Hôtel', 'DEV-ACAL1230'):
+            self.assertNotIn(interdit, sortie)
+        # --company : une autre société ne voit rien de celle-ci.
+        autre = Company.objects.create(slug='acal1230-autre', nom='Autre')
+        sortie_autre, _r = self._dryrun('--company', str(autre.pk))
+        self.assertNotIn('devis %d |' % brouillon.pk, sortie_autre)
+        self.assertIn('0 brouillon(s) changerai(en)t ; 0 devis émis ne bouge(nt) pas.', sortie_autre)
+
+    def test_dryrun_refuse_toute_requete_autre_qu_un_select(self):
+        from django.core.management.base import CommandError
+        appels = []
+        with self.assertRaisesMessage(CommandError, 'écriture refusée'):
+            _lecture_seule(lambda *a: appels.append(a), 'UPDATE ventes_devis SET statut = %s',
+                           ['brouillon'], False, {})
+        _lecture_seule(lambda *a: appels.append(a), ' select 1', [], False, {})
+        self.assertEqual(len(appels), 1)
+        with mock.patch('apps.ventes.management.commands.acal_dryrun_ete_ci.releve',
+                        side_effect=lambda _c: (Devis.objects.filter(pk=0).update(statut='x'), {})):
+            with self.assertRaisesMessage(CommandError, 'écriture refusée'):
+                self._dryrun()
 
     def test_devis_envoye_sans_etude_rangee_reste_sur_l_hiver(self):
         hiver = self._devis(self._lead_ci(), statut='envoye', ref='DEV-ACAL1230-02')
