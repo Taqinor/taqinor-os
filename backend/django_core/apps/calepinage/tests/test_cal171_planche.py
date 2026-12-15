@@ -866,3 +866,91 @@ class CompteSansPositionsTest(SimpleTestCase):
         self.assertNotIn("Aucun module n'est posé", motif)
         self.assertIn('« PAN-SUD » : 12 modules', motif)
         self.assertIn("Rouvrir l'atelier et enregistrer", motif)
+
+
+def _mixte():
+    """``LAYOUT`` (pan Sud, 2 modules POSÉS) + un pan Nord qui compte 12
+    modules sans aucune position (forme C)."""
+    import copy
+
+    document = copy.deepcopy(LAYOUT)
+    document['zones'].append({
+        'id': 'z2', 'label': 'Pan Nord',
+        'vertices': [[-7.6, 33.5001], [-7.5999, 33.5001],
+                     [-7.5999, 33.5002], [-7.6, 33.5002]],
+        'geometry': {'count': 12, 'azimuthDeg': 0.0, 'tiltDeg': 15.0,
+                     'family': 'surimposition', 'flush': True},
+    })
+    return document
+
+
+CONSIGNE_NORD = ("Pan « Pan Nord » : 12 modules. Les positions des panneaux "
+                 "de ce pan ne sont pas enregistrées : aucun n'est dessiné. "
+                 "Rouvrir l'atelier et enregistrer.")
+QUANTITES_PARTIELLES = (
+    "Les quantités ne couvrent que les panneaux positionnés : 12 panneaux du "
+    "pan « Pan Nord » ne sont pas comptés (positions non enregistrées). "
+    "Rouvrir l'atelier et enregistrer.")
+
+
+class CasMixteSansPositionsTest(SimpleTestCase):
+    """ACAL1003 — un pan posé + un pan qui ne compte que son nombre : la
+    fixation et le DXF ne taisent pas les panneaux non positionnés."""
+
+    def test_la_fixation_dit_que_ses_quantites_sont_partielles(self):
+        """Mutant : aucune notice en cas mixte ⇒ des quantités trop basses
+        sans le dire, échec."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services import fixation
+
+        grandeurs = fixation._grandeurs_du_document(_mixte())
+        self.assertEqual(grandeurs['valeurs']['modules'], 2)
+        for base in ('modules', 'rangees', 'pans', 'jonctions', 'extremites',
+                     'longueur_rangees_m'):
+            with self.subTest(base=base):
+                self.assertIsNotNone(grandeurs['valeurs'][base])
+                self.assertEqual(grandeurs['manquants'].get(base),
+                                 QUANTITES_PARTIELLES)
+        crochet = SimpleNamespace(libelle='Crochet', role='crochet',
+                                  unite='u', produit_id=None,
+                                  regle={'base': 'modules', 'facteur': 2})
+        ligne = fixation._lignes_de_fixation([crochet], grandeurs)[0]
+        # La quantité des panneaux positionnés reste, et la ligne le DIT.
+        self.assertEqual(ligne['quantite'], 4)
+        self.assertEqual(ligne['manquant'], QUANTITES_PARTIELLES)
+        # Un document entièrement posé ne gagne aucune notice.
+        self.assertNotIn('ne couvrent que', str(
+            fixation._grandeurs_du_document(LAYOUT)['manquants']))
+
+    def test_le_dxf_porte_la_consigne_du_pan_sans_positions(self):
+        """Production : ``exporter_dxf`` (views/sorties.py). Mutant : aucune
+        consigne au DXF ⇒ un pan muet à 0 module, échec."""
+        import io
+        from unittest import mock
+
+        import ezdxf
+
+        from apps.calepinage.services.export_dxf import (
+            CALQUE_MODULES, CALQUE_POSITIONS, exporter_dxf,
+        )
+
+        def _relu(document):
+            with mock.patch('apps.calepinage.services.provenance_document.'
+                            'lignes_de_provenance', return_value=['essai']):
+                octets = exporter_dxf(_PivotDe(document))
+            return ezdxf.read(io.StringIO(octets.decode('utf-8')))
+
+        dxf = _relu(_mixte())
+        espace = dxf.modelspace()
+        self.assertEqual(
+            [e.plain_text() for e in espace.query('MTEXT')
+             if e.dxf.layer == CALQUE_POSITIONS], [CONSIGNE_NORD])
+        # Les deux modules POSÉS restent dessinés, aucun n'est inventé.
+        self.assertEqual(len([e for e in espace
+                              if e.dxf.layer == CALQUE_MODULES]), 2)
+        # Un pan posé seul : ni calque, ni texte de consigne.
+        pose = _relu(LAYOUT)
+        self.assertFalse(pose.layers.has_entry(CALQUE_POSITIONS))
+        self.assertNotIn('Rouvrir', ' '.join(
+            e.plain_text() for e in pose.modelspace().query('MTEXT')))

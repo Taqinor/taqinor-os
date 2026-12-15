@@ -398,12 +398,13 @@ def _grandeurs_du_document(roof_layout, pieds_demandes=False):
         roof_layout, geometrie, _pans_a_commander(geometrie), pieds_demandes)
     # ACAL1003 — un pan qui compte des modules sans leurs positions : le motif
     # dit le compte et la marche à suivre, jamais « aucun module ».
+    incomplets = [pan for pan in geometrie.get('pans') or ()
+                  if pan.get('consigne_positions') and not pan.get('existant')]
     sans_positions = [
         '« %s » : %d module%s' % (
             pan.get('libelle') or pan.get('repere'), pan['modules_au_devis'],
             's' if pan['modules_au_devis'] > 1 else '')
-        for pan in geometrie.get('pans') or ()
-        if pan.get('mention_positions') and not pan.get('existant')]
+        for pan in incomplets]
     if not modules and sans_positions:
         motif = ("Les positions des panneaux ne sont pas enregistrées (pan "
                  + ', pan '.join(sans_positions) + ") : aucune quantité de "
@@ -431,9 +432,35 @@ def _grandeurs_du_document(roof_layout, pieds_demandes=False):
     valeurs.update({base: None if sans_orientation else nombre
                     for base, nombre in orientation.items()})
     manquants.update(_motifs_orientation(sans_orientation, mixtes))
+    if incomplets:
+        # ACAL1003 — cas MIXTE : des modules posés ailleurs, mais un pan qui
+        # en compte davantage que ses positions. Chaque quantité du toit
+        # garde sa valeur (celle des panneaux positionnés) et DIT qu'elle est
+        # incomplète, jamais une quantité trop basse en silence.
+        motif = _motif_quantites_partielles(incomplets)
+        for base in valeurs:
+            if valeurs[base] is not None:
+                manquants.setdefault(base, motif)
     valeurs.update(ajout)
     manquants.update(motifs_ajout)
     return {'valeurs': valeurs, 'manquants': manquants}
+
+
+def _motif_quantites_partielles(incomplets):
+    """ACAL1003 — les quantités ne couvrent que les panneaux positionnés :
+    combien de panneaux de quel pan n'y sont pas, et la marche à suivre
+    (pièce INTERNE de l'atelier)."""
+    absents = [(pan['modules_au_devis'] - len(pan.get('modules') or ()),
+                pan.get('libelle') or pan.get('repere'))
+               for pan in incomplets]
+    total = sum(nombre for nombre, _libelle in absents)
+    detail = ', '.join('%d panneau%s du pan « %s »' % (
+        nombre, 'x' if nombre > 1 else '', libelle)
+        for nombre, libelle in absents)
+    return ("Les quantités ne couvrent que les panneaux positionnés : %s %s "
+            "(positions non enregistrées). Rouvrir l'atelier et enregistrer."
+            % (detail, 'ne sont pas comptés' if total > 1
+               else "n'est pas compté"))
 
 
 # ── Les lignes de la nomenclature ────────────────────────────────────────────
