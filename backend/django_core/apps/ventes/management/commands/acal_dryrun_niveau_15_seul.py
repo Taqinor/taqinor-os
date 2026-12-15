@@ -15,7 +15,7 @@ Un devis signé électroniquement n'est jamais candidat (compté à part).
 
 LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 
-    python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--detail]
+    python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau] [--detail]
 """
 from django.core.management.base import BaseCommand
 
@@ -51,5 +51,5 @@ class Command(BaseCommand):
         with lecture_seule() as etat:
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=devis.regles_calcul < cible)
-            bilan.comparer(comparer, opts.get('limit'))
+            bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
         bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats)

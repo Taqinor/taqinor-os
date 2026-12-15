@@ -35,6 +35,12 @@ def builder_qui_ecrit(devis, opts):
     return faux_builder(devis, opts)
 
 
+def builder_qui_veut_pvgis(devis, opts):
+    from apps.parametres import pvgis_profils
+    pvgis_profils._appel_pvgis('http://pvgis.invalide/test')  # refusé sans réseau : le moteur retomberait sur la table
+    return faux_builder(devis, opts)
+
+
 class AcalDryrunNiveau15SeulTests(TestCase):
     def setUp(self):
         self.co = make_company('acal2065')
@@ -100,3 +106,14 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertEqual({appel.args[0].pk for appel in faux.call_args_list}, {self.a.pk})
         self.assertIn(f'devis {self.d.pk} (réf. DEV-ACAL2065-D, société {self.co.pk}, expire, niveau 10) : '
                       'non rendu (--limit)', out)
+
+    def test_defaut_sans_reseau_compte_a_part_et_option_reseau_l_autorise(self):
+        with mock.patch('apps.parametres.pvgis_profils.urllib.request.urlopen', side_effect=OSError('x')) as urlopen:
+            out, _ = self._jouer(builder=builder_qui_veut_pvgis)
+            urlopen.assert_not_called()
+            self.assertIn('impossible sans PVGIS : 3', out)
+            self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 0 ; rendu impossible : 0 ; '
+                          'impossible sans PVGIS : 3', out)
+            out, _ = self._jouer('--reseau', builder=builder_qui_veut_pvgis)
+            self.assertTrue(urlopen.called)
+            self.assertIn('impossible sans PVGIS : 0', out)

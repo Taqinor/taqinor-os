@@ -1284,6 +1284,30 @@ def _cache_ecrire(cle, valeur, ttl=None):
         logger.debug('cache pvgis_profils indisponible pour %s', cle)
 
 
+# Interdiction d'appel réseau, limitée au bloc en cours (jamais le cache partagé
+# ni un réglage). Vaut ``None`` hors bloc ; dans un bloc, la liste des appels
+# refusés (un élément par appel), pour que l'appelant sache qu'une donnée a
+# manqué même si la chaîne de résolution a retombé sur une autre source.
+_RESEAU_INTERDIT = contextvars.ContextVar('pvgis_reseau_interdit', default=None)
+
+
+@contextlib.contextmanager
+def sans_reseau():
+    """Interdit l'appel réseau PVGIS le temps du bloc (contexte courant seul).
+
+    Sous le bloc, une donnée en cache est rendue normalement ; une donnée absente
+    fait rendre ``None`` à :func:`_appel_pvgis` (le « PVGIS injoignable » que les
+    appelants traitent déjà), SANS poser le drapeau de panne :data:`PANNE_CLE`.
+    Rend la liste des appels refusés. Le bloc se referme même sur exception.
+    """
+    refus = []
+    jeton = _RESEAU_INTERDIT.set(refus)
+    try:
+        yield refus
+    finally:
+        _RESEAU_INTERDIT.reset(jeton)
+
+
 def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
     """GET JSON PVGIS avec timeout court ; ``None`` sur toute anomalie.
 
@@ -1298,6 +1322,10 @@ def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
     appels suivants renoncent IMMÉDIATEMENT et la chaîne retombe sur la table
     de référence. Le drapeau expire tout seul.
     """
+    refus = _RESEAU_INTERDIT.get()
+    if refus is not None:  # bloc sans_reseau() : aucun appel, aucun drapeau de panne
+        refus.append(1)
+        return None
     if _cache_lire(PANNE_CLE):
         return None
     try:

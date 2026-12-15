@@ -24,12 +24,13 @@ clés internes (préfixe ``_``, ``avertissements_internes``). Un rendu TÉMOIN
 l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
 
-Effet de bord hors base non exclu : le cache des séries publiques (PVGIS) que
-le moteur de rendu peut lire et remplir, ET un APPEL RÉSEAU à PVGIS quand une
-série (par exemple à 20°) n'est pas en cache : ``READ ONLY`` ne bloque pas le
-réseau et le code n'offre aucun interrupteur « hors-ligne » (seul le drapeau de
-panne ``PANNE_CLE`` de ``pvgis_profils``, qui s'ÉCRIT dans le cache partagé de
-production : non utilisé). Données publiques, sans effet sur un devis.
+Réseau PVGIS : par défaut chaque rendu tourne sous ``pvgis_profils.sans_reseau()``
+(limité au bloc ; ni cache partagé, ni drapeau de panne). Une donnée en cache est
+lue ; une donnée absente est refusée, et le devis dont le rendu en a eu besoin est
+compté à part « impossible sans PVGIS » (même si le moteur est retombé sur une
+autre source : son chiffre comparé serait faux). ``--reseau`` autorise l'appel
+réseau (données publiques, sans effet sur un devis) et le cache des séries
+publiques peut alors se remplir.
 
 Écriture avalée : une garde d'exécution SQL note tout INSERT / UPDATE / DELETE
 tenté pendant un rendu, même refusé puis avalé par le moteur ; le devis est
@@ -115,6 +116,7 @@ def ajouter_options(parser):
     parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
     parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
     parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
+    parser.add_argument('--reseau', action='store_true', help="autorise l'appel réseau à PVGIS (interdit par défaut : seul le cache est lu)")
     parser.add_argument('--detail', action='store_true', help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
 
 
@@ -223,6 +225,7 @@ class Bilan:
         self.identiques = []
         self.changent = []  # (devis, {figure: (avant, après)})
         self.impossibles = []  # (devis, type d'erreur)
+        self.sans_pvgis = []  # devis dont le rendu aurait eu besoin du réseau PVGIS
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
         self.instables = Counter()
 
@@ -236,18 +239,29 @@ class Bilan:
         else:
             self.candidats.append(devis)
 
-    def comparer(self, comparateur, limit=None):
+    def comparer(self, comparateur, limit=None, reseau=False):
         """Rend chaque candidat (au plus ``limit``) par ``comparateur(devis)`` →
-        ``({figure: (avant, après)}, instables)`` ; une erreur compte à part."""
+        ``({figure: (avant, après)}, instables)`` ; une erreur compte à part.
+        Sauf ``reseau``, le rendu tourne sans réseau PVGIS : un devis qui en
+        aurait eu besoin est compté « impossible sans PVGIS », jamais comparé."""
+        from apps.parametres.pvgis_profils import sans_reseau
         a_rendre = self.candidats if limit is None else self.candidats[:max(limit, 0)]
         self.non_rendus = self.candidats[len(a_rendre):]
         for devis in a_rendre:
             ecritures = []
-            try:
-                change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
-            except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
-                logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
-                self.impossibles.append((devis, type(exc).__name__))
+            erreur = None
+            with contextlib.ExitStack() as pile:
+                refus = [] if reseau else pile.enter_context(sans_reseau())
+                try:
+                    change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
+                except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
+                    logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
+                    erreur = exc
+            if refus:  # le moteur a demandé le réseau : son chiffre (ou sa chute sur une autre source) est faux
+                self.sans_pvgis.append(devis)
+                continue
+            if erreur is not None:
+                self.impossibles.append((devis, type(erreur).__name__))
                 continue
             self.instables.update(instables)
             if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
@@ -272,6 +286,7 @@ class Bilan:
         rendus = len(self.candidats) - len(self.non_rendus)
         ecrire(f'rendus comparés : {rendus} ; identiques : {len(self.identiques)} ; '
                f'changent : {len(self.changent)} ; rendu impossible : {len(self.impossibles)} ; '
+               f'impossible sans PVGIS : {len(self.sans_pvgis)} ; '
                f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
@@ -285,15 +300,20 @@ class Bilan:
         impossibles = {d.pk for d, _ in self.impossibles}
         incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
+        sans_pvgis = {d.pk for d in self.sans_pvgis}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
-            noms = ', '.join(change) or ('rendu impossible' if devis.pk in impossibles
+            noms = ', '.join(change) or ('impossible sans PVGIS' if devis.pk in sans_pvgis
+                                         else 'rendu impossible' if devis.pk in impossibles
                                          else 'rendu incomplet' if devis.pk in incomplets
                                          else 'non rendu (--limit)' if devis.pk in non_rendus
                                          else 'aucune figure client')
             ecrire(f'  {_entete(devis)} : {noms}')
             for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
                 ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')
+        ecrire(f'impossible sans PVGIS (donnée absente du cache ; --reseau pour l\'autoriser) : {len(self.sans_pvgis)}')
+        for devis in self.sans_pvgis:
+            ecrire(f'  {_entete(devis)}')
         ecrire(f'rendu impossible : {len(self.impossibles)}')
         for devis, erreur in self.impossibles:
             ecrire(f'  {_entete(devis)} : {erreur}')

@@ -611,3 +611,35 @@ class PlanSupposeTests(SimpleTestCase):
         self.assertEqual(servi, [100.0] * 12)
         self.assertEqual(historique, [1.0] * 12)
         self.assertIsNotNone(tenant_cache.get(None, 'pvgis:emens:33.500:-7.600:20:0'))
+
+
+class SansReseauTests(SimpleTestCase):
+    """``sans_reseau()`` : aucun appel réseau, aucun drapeau de panne, bloc borné."""
+
+    def setUp(self):
+        django_cache.clear()
+
+    def test_le_reseau_n_est_jamais_atteint_et_le_drapeau_de_panne_reste_intact(self):
+        with mock.patch.object(pp.urllib.request, 'urlopen') as urlopen:
+            with pp.sans_reseau() as refus:
+                self.assertIsNone(pp.profil_horaire_live(33.5, -7.6, 1))
+                self.assertIsNone(pp.productible_mensuel_live(33.5, -7.6))
+        urlopen.assert_not_called()
+        self.assertEqual(len(refus), 2)
+        self.assertIsNone(pp._cache_lire(pp.PANNE_CLE))
+
+    def test_une_donnee_en_cache_est_rendue_normalement(self):
+        pp._cache_ecrire('pvgis:emens:33.500:-7.600:20:0', [5.0] * 12)
+        with pp.sans_reseau() as refus:
+            self.assertEqual(pp.productible_mensuel_live(33.5, -7.6, angle_deg=20), [5.0] * 12)
+        self.assertEqual(refus, [])
+
+    def test_bloc_ferme_apres_une_exception_puis_comportement_d_origine(self):
+        with self.assertRaises(RuntimeError):
+            with pp.sans_reseau():
+                raise RuntimeError('boum')
+        self.assertIsNone(pp._RESEAU_INTERDIT.get())
+        with mock.patch.object(pp.urllib.request, 'urlopen', side_effect=OSError('panne')) as urlopen:
+            self.assertIsNone(pp._appel_pvgis('http://x'))
+        urlopen.assert_called_once()  # hors du bloc : l'appel est tenté
+        self.assertTrue(pp._cache_lire(pp.PANNE_CLE))  # et la panne posée comme avant
