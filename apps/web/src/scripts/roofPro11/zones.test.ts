@@ -1745,6 +1745,11 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     const sans = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
       motif_omission: 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l’année 1 est publiée.' } } };
     expect(bande(true, sans)).toContain('la fiche du module ne porte pas sa dégradation');
+    // ACAL1634 — LA phrase de l'écran et du PDF : « sur la durée » sans horizon servi, « dans N ans » avec lui.
+    expect(bande(true, sans)).toContain('Production sur la durée : la fiche du module ne porte pas sa dégradation.');
+    const sansAvecHorizon = { ...sans, simulation: { ...sans.simulation, duree: { ...sans.simulation.duree, horizon_annees: 30 } } };
+    expect(bande(true, sansAvecHorizon)).toContain('Production dans 30 ans : la fiche du module ne porte pas sa dégradation.');
+    expect(bande(true, sansAvecHorizon)).not.toContain('Dans la durée : non estimée — la fiche');
     const avec = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { motif_omission: '',
       projection: [{ annee: 1, p50_kwh: 5131 }, { annee: 25, p50_kwh: 4300 }] } } };
     const t = bande(true, avec);

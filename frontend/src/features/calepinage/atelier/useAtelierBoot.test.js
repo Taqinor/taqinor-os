@@ -550,6 +550,11 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 27197 }, projection: [{ annee: 1, p50_kwh: 27197, x: 1 }, { annee: 25, p50_kwh: 22000 }], duree_de_vie: { motif_omission: '' } } }
     expect(dureeFraiche(frais)).toEqual({ projection: [{ annee: 1, p50_kwh: 27197 }, { annee: 25, p50_kwh: 22000 }], motif_omission: '' })
     expect(dureeFraiche({ ...frais, simulation_perimee: true })).toBeNull()
+    // ACAL1634 — l'horizon servi est relayé (entier positif) ; absent ou nul, la clé l'est aussi.
+    const avecHorizon = { ...frais, production: { ...frais.production, duree_de_vie: { motif_omission: '', horizon_annees: 30 } } }
+    expect(dureeFraiche(avecHorizon).horizon_annees).toBe(30)
+    const horizonNul = { ...frais, production: { ...frais.production, duree_de_vie: { motif_omission: '', horizon_annees: null } } }
+    expect(dureeFraiche(horizonNul)).not.toHaveProperty('horizon_annees')
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
 
