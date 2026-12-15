@@ -1420,6 +1420,23 @@ class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
         self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
         self.assertEqual(stocke, avant)
 
+    def test_ecran_socle_manquant_en_libelles_stocke_intact(self):
+        """ACAL1928 — la liste ``socle_manquant`` SERVIE à l'écran (onglet
+        Pertes, Production incomplète) nomme les postes en mots, autant que
+        de codes (N de la mention = sa longueur) ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'production': {'total': {
+            'complete': False,
+            'socle_manquant': ['salissure', 'mismatch_fabricant', 'lid']}}}
+        avant = copy.deepcopy(stocke)
+        servis = avec_motifs_lisibles(stocke)['production']['total']['socle_manquant']
+        self.assertEqual(servis, ['Salissure', 'Dispersion de fabrication (mismatch)',
+                                  'LID (première exposition)'])
+        for poste in servis:
+            self.assertNotIn('_', poste)
+        self.assertEqual(stocke, avant)
+
 
 class ProvenanceDesPostesTest(unittest.TestCase):
     """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun
