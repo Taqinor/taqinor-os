@@ -1626,6 +1626,9 @@ describe('ACAL496 — hauteur déduite et ligne « soleil à X° » jouées par 
     expect(Math.abs(elev - 45)).toBeGreaterThan(3);
     expect(ctx.shadeObstructions).toHaveLength(1);
     expect(ctx.shadeObstructions[0].heightM).toBeCloseTo(10 * Math.tan((elev * Math.PI) / 180), 1);
+    // La hauteur stockée est relue par `recomputeHeights` : c'est le message publié qui porte la valeur calculée au clic.
+    const attendue = (10 * Math.tan((elev * Math.PI) / 180)).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    expect(statuts[statuts.length - 1]).toContain(`hauteur estimée ~${attendue} m`);
     const ligne = declarationSoleilPriseDeVue(LAT, '2025-03-21', 10.5);
     expect(ligne.ok).toBe(true);
     expect(statuts[statuts.length - 1]).toContain(ligne.ok ? ligne.ligne : '');
