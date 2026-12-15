@@ -25,7 +25,7 @@ from apps.parametres.models_relance import (
     CADENCES_DEFAUT, CLE_APPEL_APRES_REPONSE, CLE_CONFIRMATION, CLE_DEBRIEF,
     CLE_DECIDER_SUITE, CLE_DERNIER_APPEL, CLE_DEVIS, CLE_DEVIS_MODIFIE,
     CLE_MESSAGE_CRENEAU, CLE_PLANIFIER, CLE_RAPPEL_CONVENU, CLES_PALIERS,
-    Cadence, CadenceRelanceEtape, barreau_par_defaut,
+    Cadence, CadenceRelanceEtape, CanalRelance, barreau_par_defaut,
 )
 
 __all__ = [
@@ -33,9 +33,9 @@ __all__ = [
     'CLE_APPEL_APRES_REPONSE', 'CLE_CONFIRMATION', 'CLE_DEBRIEF',
     'CLE_DECIDER_SUITE', 'CLE_DERNIER_APPEL', 'CLE_DEVIS',
     'CLE_DEVIS_MODIFIE', 'CLE_MESSAGE_CRENEAU', 'CLE_PLANIFIER',
-    'CLE_RAPPEL_CONVENU', 'LIBELLE_DEVIS_ANCIEN', 'cle_de', 'cles_actives',
-    'config_cle', 'est_etape', 'libelles_par_defaut',
-    'q_etape',
+    'CLE_RAPPEL_CONVENU', 'DELAI_APPEL_DECISION_JOURS', 'LIBELLE_DEVIS_ANCIEN',
+    'cle_de', 'cles_actives', 'config_cle', 'est_appel_de_decision',
+    'est_etape', 'libelles_par_defaut', 'ordres_appel_decision', 'q_etape',
 ]
 
 #: Les clés de chaque gabarit du moteur, dans l'ordre du gabarit.
@@ -55,6 +55,13 @@ CADENCE_DE_LA_CLE = {
 #: de la clé ``devis``, jamais posé.
 LIBELLE_DEVIS_ANCIEN = 'Prochaine étape — envoyer le devis ou fixer un rappel'
 _LIBELLES_ANCIENS = {CLE_DEVIS: (LIBELLE_DEVIS_ANCIEN,)}
+
+#: CADV130 — début de la note d'historique d'une demande de visite du CLIENT
+#: (écrite par ``cadence_signaux.noter_demande_visite_client``, relue par
+#: ``cadence_selectors.etat_visite_client``) ; une seule source du texte.
+DEBUT_NOTE_DEMANDE_VISITE = 'Demande de visite depuis'
+#: … elle compte comme « demandée » pendant la fenêtre des créneaux proposés.
+JOURS_NOTE_DEMANDE_VISITE = 15
 
 
 def libelles_par_defaut(*cles):
@@ -95,6 +102,41 @@ def est_etape(etape, *cles):
     jamais par un libellé qu'une société aurait renommé."""
     cle = cle_de(etape)
     return bool(cle) and cle in cles
+
+
+#: CADV118 — l'« Appel de décision » du suivi après devis est le barreau
+#: ``apres_devis`` d'APPEL à 14 jours. Il n'a AUCUNE clé moteur et son libellé
+#: se renomme (migration ``0134_gabarit_apres_devis_v4``) : il se reconnaît par
+#: son BARREAU de gabarit (même ``ordre`` que la touche), jamais par son libellé.
+DELAI_APPEL_DECISION_JOURS = 14
+
+
+def ordres_appel_decision(company_id):
+    """LECTURE PURE — les ``ordre`` des barreaux « appel de décision » du
+    gabarit ``apres_devis`` de la société (canal appel, 14 jours) ; une cadence
+    encore vide est lue comme son gabarit par défaut. UNE requête."""
+    lignes = list(CadenceRelanceEtape.objects.filter(
+        company_id=company_id, cadence=Cadence.APRES_DEVIS,
+    ).values_list('ordre', 'canal', 'delai_jours'))
+    if not lignes:
+        lignes = [(e['ordre'], e['canal'], e['delai_jours'])
+                  for e in CADENCES_DEFAUT[Cadence.APRES_DEVIS]]
+    return frozenset(
+        ordre for ordre, canal, delai in lignes
+        if canal == CanalRelance.APPEL and delai == DELAI_APPEL_DECISION_JOURS)
+
+
+def est_appel_de_decision(etape, ordres=None):
+    """CADV118 — ``etape`` est-elle l'appel de décision du suivi après devis ?
+    Touche d'appel de la cadence ``apres_devis`` dont le barreau (même
+    ``ordre``) est un appel à 14 jours. ``ordres`` : ``ordres_appel_decision``
+    déjà lu (liste servie), sinon lu ici."""
+    if (etape is None or etape.cadence != Cadence.APRES_DEVIS
+            or etape.canal != CanalRelance.APPEL):
+        return False
+    if ordres is None:
+        ordres = ordres_appel_decision(etape.company_id)
+    return etape.ordre in ordres
 
 
 def q_etape(*cles):

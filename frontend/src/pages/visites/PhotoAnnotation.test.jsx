@@ -108,6 +108,23 @@ describe('PhotoAnnotationEditeur', () => {
     expect(screen.getByRole('button', { name: /Jaune/ })).toBeInTheDocument()
   })
 
+  it('« Supprimer » vit en haut, avant la photo, loin de « Fermer » (T17)', async () => {
+    const onSupprimer = vi.fn()
+    render(
+      <PhotoAnnotationEditeur
+        visiteId={3} photo={PHOTO} titre="Toiture" onFermer={vi.fn()} onSupprimer={onSupprimer}
+      />,
+    )
+    const supprimer = screen.getByRole('button', { name: 'Supprimer la photo toit.jpg' })
+    const zone = screen.getByTestId('zone-annotation')
+    const fermer = screen.getByRole('button', { name: 'Fermer' })
+    expect(supprimer.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(zone.compareDocumentPosition(fermer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(supprimer).not.toHaveFocus()
+    await userEvent.click(supprimer)
+    expect(onSupprimer).toHaveBeenCalledTimes(1)
+  })
+
   it('lecture seule : la photo et sa couche, aucun outil ni enregistrement', () => {
     render(<PhotoAnnotationEditeur visiteId={3} photo={PHOTO} titre="Toiture" lectureSeule onFermer={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /Flèche/ })).toBeNull()

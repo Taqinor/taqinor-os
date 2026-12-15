@@ -263,6 +263,24 @@
    "nom": "lead_devis_envoye",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "appel_decision",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "lead_frein_principal",
+   "read_only": true,
+   "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "lead_visite_prevue_ou_faite",
+   "read_only": true,
+   "required": false
   }
  ]
 }

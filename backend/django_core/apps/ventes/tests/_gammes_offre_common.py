@@ -67,6 +67,14 @@ def make_devis(company, user, client_obj, ref, statut='brouillon'):
         statut=statut, created_by=user)
 
 
+def cocher_devis_final(*devis):
+    """CADV132 — « Devis final » coché : la signature au jeton est ouverte."""
+    for d in devis:
+        d.refresh_from_db()
+        Devis.objects.filter(pk=d.pk).update(
+            etude_params={**(d.etude_params or {}), 'devis_final': True})
+
+
 def add_ligne(devis, produit, qty='6', pu='2000'):
     return LigneDevis.objects.create(
         devis=devis, produit=produit, designation=produit.nom,

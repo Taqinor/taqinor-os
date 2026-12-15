@@ -52,7 +52,9 @@ def _panneau(lead, exemple):
             mock.patch.object(panneau, 'fenetre_du_jour_servie',
                               return_value=exemple['fenetre_du_jour']), \
             mock.patch.object(panneau, 'profil_suppose_servi',
-                              return_value=exemple['profil_suppose']):
+                              return_value=exemple['profil_suppose']), \
+            mock.patch.object(panneau, 'visite_client_servie',
+                              return_value=exemple['visite_client']):
         return panneau.panneau_appel(lead)
 
 

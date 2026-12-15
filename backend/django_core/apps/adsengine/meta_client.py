@@ -454,12 +454,44 @@ class MetaClient:
             'GET', acct, params={'fields': ','.join(fields or ('currency',))})
         return payload if isinstance(payload, dict) else {}
 
-    # PUB97 — champs de trésorerie du nœud de compte (prépayé Meta Maroc).
-    # ``balance``/``amount_spent`` sont en unités MINEURES (centimes) de la
-    # devise du compte ; ``funding_source_details`` porte le mode de financement.
+    # PUB97 / ERR-PUB97-MONTANT-DU-PRIS-POUR-SOLDE — champs de trésorerie du
+    # nœud de compte. Référence Marketing API (nœud « Ad Account », table
+    # « Fields », lue le 09/12/2026) — jamais devinés :
+    #   * ``balance`` = « Bill amount due for this Ad Account. » : le MONTANT DÛ
+    #     (il MONTE avec la dépense). Ce n'est PAS de l'argent restant ;
+    #   * ``is_prepay_account`` = « If this ad account is a prepay. Other option
+    #     would be a postpay account. » ;
+    #   * ``spend_cap`` = « The maximum amount that can be spent by this Ad
+    #     Account. When the amount is reached, all delivery stops. A value of 0
+    #     means no spending-cap. » ;
+    #   * ``amount_spent`` = « Current amount spent by the account with respect
+    #     to spend_cap. Or total amount in the absence of spend_cap. » ;
+    #   * ``funding_source_details`` : ``TYPE`` (type du moyen de paiement) et
+    #     ``DISPLAY_STRING`` (« How the payment method is shown ») — ses seuls
+    #     montants documentés sont ceux des coupons.
+    # AUCUN champ documenté ne donne les fonds prépayés restants. Le seul
+    # « argent restant avant l'arrêt de la diffusion » documenté est
+    # ``spend_cap − amount_spent``, quand le compte a un plafond de dépense.
+    # Montants en unités MINEURES (centimes) de la devise du compte.
     ACCOUNT_BALANCE_FIELDS = (
         'balance', 'spend_cap', 'amount_spent', 'currency',
+        'funding_source_details', 'is_prepay_account')
+    # Repli : mêmes champs SANS ``is_prepay_account`` (Meta le réserve aux
+    # jetons ayant la tâche ADVERTISE/MANAGE sur le compte) — le mode de
+    # paiement reste alors inconnu, jamais deviné.
+    ACCOUNT_BALANCE_FIELDS_SANS_MODE = (
+        'balance', 'spend_cap', 'amount_spent', 'currency',
         'funding_source_details')
+    # ``funding_source_details.type`` — noms de l'énumération documentée.
+    FUNDING_TYPE_NAMES = {
+        0: 'UNSET', 1: 'CREDIT_CARD', 2: 'FACEBOOK_WALLET',
+        3: 'FACEBOOK_PAID_CREDIT', 4: 'FACEBOOK_EXTENDED_CREDIT', 5: 'ORDER',
+        6: 'INVOICE', 7: 'FACEBOOK_TOKEN', 8: 'EXTERNAL_FUNDING', 9: 'FEE',
+        10: 'FX', 11: 'DISCOUNT', 12: 'PAYPAL_TOKEN',
+        13: 'PAYPAL_BILLING_AGREEMENT', 14: 'FS_NULL', 15: 'EXTERNAL_DEPOSIT',
+        16: 'TAX', 17: 'DIRECT_DEBIT', 18: 'DUMMY', 19: 'ALTPAY',
+        20: 'STORED_BALANCE',
+    }
 
     @staticmethod
     def _minor_to_major(value):
@@ -474,29 +506,86 @@ class MetaClient:
         except (InvalidOperation, ValueError, TypeError):
             return None
 
+    @staticmethod
+    def _to_bool_or_none(value):
+        """Booléen Graph (bool, ou 'true'/'false') → bool ; absent/illisible →
+        ``None`` (jamais deviné)."""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            low = value.strip().lower()
+            if low in ('true', '1'):
+                return True
+            if low in ('false', '0'):
+                return False
+        return None
+
     def get_account_balance(self):
-        """PUB97 — Solde / financement du compte publicitaire (LECTURE).
+        """PUB97 — Trésorerie du compte publicitaire (LECTURE).
 
         Renvoie un dict normalisé (montants en unités MAJEURES de la devise du
         compte) ::
 
-            {'balance': Decimal|None, 'spend_cap': Decimal|None,
-             'amount_spent': Decimal|None, 'currency': str,
-             'funding_source_details': dict, 'has_balance_field': bool}
+            {'currency': str,
+             'is_prepay_account': bool|None,   # None = non communiqué
+             'amount_due': Decimal|None,       # champ Graph ``balance``
+             'spend_cap': Decimal|None, 'amount_spent': Decimal|None,
+             'funding_type': int|None, 'funding_type_name': str,
+             'funding_display': str,
+             'funds_left': Decimal|None, 'funds_left_source': str}
 
-        Dégradation documentée : si l'API n'expose pas ``balance`` (certains
-        comptes/modes de financement), ``balance`` est ``None`` et
-        ``has_balance_field`` False — l'appelant marque la surveillance trésorerie
-        dégradée sans lever d'alarme."""
-        payload = self.get_account(fields=self.ACCOUNT_BALANCE_FIELDS)
+        ``amount_due`` est le MONTANT DÛ (« Bill amount due ») : il monte avec
+        la dépense, ce n'est jamais un solde restant (ERR-PUB97-MONTANT-DU-
+        PRIS-POUR-SOLDE) — d'où son nom, et l'absence de clé ``balance``.
+
+        ``funds_left`` est le SEUL chiffre sur lequel un runway peut être
+        calculé. Il n'est rempli que pour un compte PRÉPAYÉ confirmé
+        (``is_prepay_account`` vrai) ayant un plafond de dépense
+        (``spend_cap`` > 0) et un ``amount_spent`` lisible : ``spend_cap −
+        amount_spent`` (borné à 0), source ``anomaly.FUNDS_SOURCE_SPEND_CAP``.
+        Partout ailleurs (post-payé, mode inconnu, prépayé sans plafond) il
+        vaut ``None`` et ``funds_left_source`` ``''`` : l'appelant marque la
+        surveillance dégradée, sans alarme.
+
+        Si Meta refuse la lecture avec ``is_prepay_account`` (champ réservé à
+        certaines tâches du jeton), on relit SANS ce champ : mode de paiement
+        inconnu. Une panne d'auth/débit n'est jamais masquée par ce repli."""
+        from decimal import Decimal
+
+        from .anomaly import FUNDS_SOURCE_SPEND_CAP
+
+        try:
+            payload = self.get_account(fields=self.ACCOUNT_BALANCE_FIELDS)
+        except MetaAPIError:
+            payload = self.get_account(
+                fields=self.ACCOUNT_BALANCE_FIELDS_SANS_MODE)
+        is_prepay = self._to_bool_or_none(payload.get('is_prepay_account'))
+        spend_cap = self._minor_to_major(payload.get('spend_cap'))
+        amount_spent = self._minor_to_major(payload.get('amount_spent'))
+
         fsd = payload.get('funding_source_details')
+        fsd = fsd if isinstance(fsd, dict) else {}
+        try:
+            funding_type = int(fsd.get('type'))
+        except (TypeError, ValueError):
+            funding_type = None
+
+        funds_left, source = None, ''
+        if (is_prepay is True and spend_cap is not None and spend_cap > 0
+                and amount_spent is not None):
+            funds_left = max(spend_cap - amount_spent, Decimal('0.00'))
+            source = FUNDS_SOURCE_SPEND_CAP
         return {
-            'balance': self._minor_to_major(payload.get('balance')),
-            'spend_cap': self._minor_to_major(payload.get('spend_cap')),
-            'amount_spent': self._minor_to_major(payload.get('amount_spent')),
             'currency': payload.get('currency') or '',
-            'funding_source_details': fsd if isinstance(fsd, dict) else {},
-            'has_balance_field': 'balance' in payload,
+            'is_prepay_account': is_prepay,
+            'amount_due': self._minor_to_major(payload.get('balance')),
+            'spend_cap': spend_cap,
+            'amount_spent': amount_spent,
+            'funding_type': funding_type,
+            'funding_type_name': self.FUNDING_TYPE_NAMES.get(funding_type, ''),
+            'funding_display': str(fsd.get('display_string') or '')[:120],
+            'funds_left': funds_left,
+            'funds_left_source': source,
         }
 
     # PUB101 — santé du compte : codes Meta ``account_status`` / ``disable_reason``

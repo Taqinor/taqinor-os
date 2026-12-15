@@ -321,6 +321,26 @@ def lit_les_devis(user):
     return bool(LectureVentes().has_permission(SimpleNamespace(method='GET', user=user), vue))
 
 
+def ecrit_l_etude_du_devis(user, devis_id):
+    """R2-02 — vrai si ``user`` peut PATCHer ``etude-params`` (case « Devis final ») du devis
+    ``devis_id``, évalué telle quelle : la garde DÉCLARÉE de l'action
+    (``views/devis_etudes.py::etude_params`` → ``IsResponsableOrAdmin``, méthode d'écriture, vue
+    ``DevisViewSet``) ET la portée de ``DevisViewSet.get_queryset`` (``_devis_visibles`` : société,
+    auteur visible ou responsable du lead) — sinon la route répond 403 ou 404. Sans requête."""
+    from types import SimpleNamespace
+
+    from authentication.permissions import IsResponsableOrAdmin
+
+    from .selectors_libelles import _devis_visibles
+
+    if user is None or not getattr(user, 'is_authenticated', False) or not devis_id:
+        return False
+    vue = type('DevisViewSet', (), {'__module__': 'apps.ventes.views.devis'})()
+    if not IsResponsableOrAdmin().has_permission(SimpleNamespace(method='PATCH', user=user), vue):
+        return False
+    return _devis_visibles(user).filter(pk=devis_id).exists()
+
+
 def brief_ventes(user, aujourdhui=None):
     """Sélecteur PUBLIC du point du matin (lu par ``apps/crm``, BRF1) : le bloc
     ``impayes`` de ``crm/contract_samples/assistant_digest_matin.json``

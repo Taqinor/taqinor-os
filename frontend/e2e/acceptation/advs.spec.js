@@ -8,7 +8,7 @@ import { groupe } from './_oracles.js'
 import { RACINE } from './_enregistrement.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
 import {
-  lireJson, listeDe, telephoneMobileUnique, connexionApi, assurerSessionPage, textePdf, nombrePagesPdf, connecterPortail,
+  cocherDevisFinal, lireJson, listeDe, telephoneMobileUnique, connexionApi, assurerSessionPage, textePdf, nombrePagesPdf, connecterPortail,
 } from '../helpers.js'
 
 const etape = groupe('ADVS', ['ADVS26', 'ADVS5', 'ADVS6', 'ADVS4', 'ADVS8', 'ADVS12', 'ADVS13', 'ADVS15', 'ADVS16', 'ADVS19', 'ADVS25',
@@ -220,6 +220,7 @@ etape('PA3-03.format_memorise', ['ADVS15'], async ({ page, suivi }) => {
   const r = page.request
   const { d } = await devisStandard(r, 'ADVS15')
   const lien = await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   await lireJson(await r.post(`${API}/ventes/devis/${d.id}/generer-pdf/`, { ...T, data: { pdf_mode: 'onepage' } }), 'generer-pdf')
   await expect.poll(async () => (await lireJson(await r.get(`${API}/ventes/devis/${d.id}/etat-pdf/`, T), 'état')).pdf_render_meta?.options?.pdf_mode ?? null,
     { timeout: 180_000, intervals: [2_000, 5_000] }).toBe('onepage').catch(() => undefined)
@@ -355,6 +356,7 @@ etape('PA3-05.identite_figee', ['ADVS8'], async ({ page, suivi }) => {
   const r = page.request
   const { d, lead } = await devisStandard(r, 'ADVS8', { mode: 'commercial' })
   const lien = await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   const pub = await donnees(r, lien.token)
   const s = await signer(r, lien.token, { nom: 'Karim Exemple', empreinte_contenu: pub.empreinte_contenu, entreprise: { raison_sociale: `Boulangerie Exemple SARL ${lead.id}`, signataire_qualite: 'Gérant', signataire_nom: 'Karim Exemple', signataire_email: `${lead.id}@example.invalid`, pouvoir_engager: true, ice: '001234567000089' } })
   expect(s.status(), `signature C&I : ${(await s.text()).slice(0, 200)}`).toBe(200)
@@ -442,6 +444,7 @@ etape('PA3-07.portail_empreinte_ice', ['ADVS20', 'ADVS21'], async ({ page, suivi
   const base = testInfo.project.use.baseURL
   const { d } = await devisStandard(r, 'ADVS20')
   await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   const relu = await lire(r, d.id)
   const portail = await portailDe(r, pwRequest, base, relu.client)
   const liste = listeDe(await lireJson(await portail.get(`${API}/portail/mes-devis/`, T), 'mes devis'))
@@ -481,6 +484,7 @@ etape('PA3-12.etude_empreinte', ['ADVS25'], async ({ page, suivi }) => {
   const r = page.request
   const { d } = await devisStandard(r, 'ADVS25')
   const lien = await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   const e1 = (await donnees(r, lien.token)).empreinte_contenu
   await lireJson(await r.patch(`${API}/ventes/devis/${d.id}/etude-params/`, { ...T, data: { factures_mensuelles_reelles: [900, 880, 860, 840, 1200, 1400, 1500, 1500, 1300, 1000, 900, 880] } }), 'étude corrigée')
   const e2 = (await donnees(r, lien.token)).empreinte_contenu
@@ -498,6 +502,7 @@ etape('PA3-12.portail_revision', ['ADVS37'], async ({ page, suivi, testInfo }) =
   const r = page.request
   const { d } = await devisStandard(r, 'ADVS37')
   const lien = await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   const pub = await donnees(r, lien.token)
   expect((await signer(r, lien.token, { nom: 'Client', empreinte_contenu: pub.empreinte_contenu })).status(), 'signé').toBe(200)
   const v1 = await lire(r, d.id)
@@ -520,6 +525,7 @@ etape('PA3-13.reprise_desacceptation', ['ADVS4', 'ADVS32', 'ADVS33'], async ({ p
   const r = page.request
   const { d, lead } = await devisStandard(r, 'ADVS4')
   const lien = await envoyer(r, d.id)
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   const pub = await donnees(r, lien.token)
   expect((await signer(r, lien.token, { nom: 'Ahmed A', empreinte_contenu: pub.empreinte_contenu })).status(), 'signature A').toBe(200)
   await py(`from apps.ventes.models import ShareLink, Devis

@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   phaseVisite, PHASE_GUIDANCE, SIGNAUX_ACHAT, REGLE_OBJECTION, visitePassee,
-  REGLE_VRAI_CLIENT, guidanceVisite,
+  REGLE_VRAI_CLIENT, guidanceVisite, guidanceDemandeClient, LIBELLE_DEMANDE_VISITE_CLIENT,
+  libelleFaiteParPlanification,
 } from './visiteGuidance.js'
 
 // VISCAD — table ordre -> jour du gabarit apres_devis par défaut
@@ -124,6 +125,23 @@ test('CIQ516 — les textes du fondateur sont inchangés (octet pour octet)', ()
     + 'Confirmez sa présence au créneau choisi.')
 })
 
+test('R2-04 — étape « planifier » née d\'une demande du client : ses créneaux, plus de « choix alternatif »', () => {
+  const etape = {
+    cle: 'planifier', cadence: 'apres_devis', ordre: 9, libelle: LIBELLE_DEMANDE_VISITE_CLIENT,
+    note: 'Le client a demandé une visite : jeudi 17 matin, vendredi 18 après-midi.',
+  }
+  const g = guidanceDemandeClient(etape)
+  assert.equal(g.texte, 'Appelez pour fixer la date parmi ses créneaux : jeudi 17 matin, vendredi 18 après-midi')
+  assert.equal(g.script, null)
+  assert.doesNotMatch(JSON.stringify(g), /choix alternatif/)
+  // Sans créneau dans la note : une phrase, jamais une liste vide.
+  assert.doesNotMatch(guidanceDemandeClient({ ...etape, note: '' }).texte, /:\s*$/)
+  // Les autres origines de l'étape gardent leur coaching par phase.
+  assert.equal(guidanceDemandeClient({ ...etape, libelle: 'Planifier la visite technique convenue' }), null)
+  assert.equal(guidanceDemandeClient({ ...etape, cle: 'debrief' }), null)
+  assert.equal(guidanceDemandeClient(null), null)
+})
+
 test('CSV7 — pro : jamais « pas pour le changer », le discours dit « préliminaire » (bandeau du PDF)', () => {
   for (const segment of ['commercial', 'industriel']) {
     const script = guidanceVisite(segment).phases[2].script
@@ -156,4 +174,14 @@ test('CIQ516 — guidanceVisite(commercial|industriel) : ni charpente, ni maison
     ].filter(Boolean).join(' ')
     assert.ok(!/\d/.test(textes))
   }
+})
+
+test('T2-05 — « Planifier la visite » close par la planification se lit « Faite », pas « Annulée (moteur) »', () => {
+  const etape = { cle: 'planifier', statut: 'annulee', note: 'visite planifiée', visite_prevue_le: '2026-12-17' }
+  assert.equal(libelleFaiteParPlanification(etape), 'Faite — visite planifiée le 17/12/2026')
+  assert.equal(libelleFaiteParPlanification({ ...etape, visite_prevue_le: null }), 'Faite — visite planifiée')
+  // Toute autre annulation moteur garde son libellé.
+  assert.equal(libelleFaiteParPlanification({ ...etape, note: 'dossier parqué au Froid' }), null)
+  assert.equal(libelleFaiteParPlanification({ ...etape, cle: 'appel' }), null)
+  assert.equal(libelleFaiteParPlanification({ ...etape, statut: 'a_faire' }), null)
 })

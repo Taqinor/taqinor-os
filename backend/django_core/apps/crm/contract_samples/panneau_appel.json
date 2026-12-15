@@ -128,7 +128,11 @@
       "pause": null,
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": "Proposer la visite technique gratuite"
+    }
   },
   "exemple_sans_cadence_active": {
     "lead_id": 977,
@@ -191,7 +195,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_tout_repondu": {
     "lead_id": 58,
@@ -258,7 +266,11 @@
       "pause": null,
       "ramadan": false
     },
-    "profil_suppose": false
+    "profil_suppose": false,
+    "visite_client": {
+      "etat": "demandee",
+      "ligne": "Le client a demandé une visite : mercredi 16 matin, vendredi 18 après-midi"
+    }
   },
   "exemple_ramadan": {
     "lead_id": 412,
@@ -343,7 +355,11 @@
       "pause": null,
       "ramadan": true
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_agricole": {
     "lead_id": 977,
@@ -737,7 +753,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_commercial": {
     "lead_id": 2207,
@@ -1174,7 +1194,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_industriel": {
     "lead_id": 2311,
@@ -1596,7 +1620,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_industriel_fixe": {
     "lead_id": 5201,
@@ -2026,7 +2054,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_commercial_associe": {
     "lead_id": 5202,
@@ -2459,7 +2491,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "exemple_commercial_force_motrice": {
     "lead_id": 413,
@@ -2889,7 +2925,11 @@
       },
       "ramadan": false
     },
-    "profil_suppose": true
+    "profil_suppose": true,
+    "visite_client": {
+      "etat": "a_demander",
+      "ligne": null
+    }
   },
   "notes": {
     "questions": "`question` est le `help_text` du champ `crm.Lead`, servi tel quel. L'écran ne le réécrit pas : améliorer une formulation, c'est modifier le `help_text`. `section` vaut `null` pour une question ORALE — celles que le questionnaire envoyé au client ne porte pas (décideur, concurrents, frein, déclencheur ; pour le segment agricole la pompe — puissance, HMT, débit — puis les heures de pompage, l'alimentation actuelle et le carburant ; pour l'industriel et le commercial la puissance souscrite du compteur, CAD175).",
@@ -2913,6 +2953,7 @@
     "csv5": "CSV5 (27/10/2026) — `ville` est servie, pour TOUT segment, seulement quand la fiche n'a NI ville NI coordonnées GPS (`gps_lat` et `gps_lng`) : le devis automatique refuse sans l'une des deux. Jamais en tête : l'écran la pose en complément de l'étape type de bien (résidentiel), surface (pro) ou eau (agricole). Texte : « Dans quelle ville se trouve votre maison ? » en résidentiel, « … le site ? » ailleurs ; une ville connue revient dans `prefill`.",
     "csv16": "CSV16 (27/10/2026) — l'été se dit à voix haute (résidentiel) : « L'été, votre facture d'électricité change-t-elle beaucoup par rapport à l'hiver ? » (`ete_differente`, Oui/Non) puis « Combien payez-vous en été, à peu près ? » (`facture_ete`) ; textes du panneau, aucun help_text modifié. `ete_differente` vaut False dès la création : la question est close par un « Oui », ou par une facture d'été renseignée — « Non » écrit `ete_differente: false` ET `facture_ete` = la facture d'hiver (le client a dit « pareil »).",
     "csv17": "CSV17 (27/10/2026) — agricole : l'étape de l'eau pose aussi `pompe_hmt_m` (la HMT, exigée par le devis automatique ; consigne d'écran quand le client ne la connaît pas) et l'étape irrigation / électricité `raccordement` (« Votre pompe est-elle en 220 V (monophasé) ou en 380 V (triphasé) ? », deux choix seulement : « je ne sais pas » et « aucun » ne répondent pas ; l'alimentation de la pompe, pas la phase du compteur de la maison).",
-    "csv18": "CSV18 (27/10/2026) — agricole : les heures de la pompe ACTUELLE (`pompage_heures_jour`) et son débit (`pompe_actuelle_debit_m3h`, « Combien de m³ par heure sort votre pompe actuelle, à peu près ? », posé juste avant les heures) ne sont servis que s'il y a une pompe (`pompe_alim_actuelle` autre que `aucune`) ; `jours_irrigation_semaine` est servi dans l'étape énergie au butane seulement (la dépense butane se calcule par jour d'irrigation)."
+    "csv18": "CSV18 (27/10/2026) — agricole : les heures de la pompe ACTUELLE (`pompage_heures_jour`) et son débit (`pompe_actuelle_debit_m3h`, « Combien de m³ par heure sort votre pompe actuelle, à peu près ? », posé juste avant les heures) ne sont servis que s'il y a une pompe (`pompe_alim_actuelle` autre que `aucune`) ; `jours_irrigation_semaine` est servi dans l'étape énergie au butane seulement (la dépense butane se calcule par jour d'irrigation).",
+    "visite_client": "CADV141 — `visite_client` = `{etat, ligne}` (ou `null` si illisible). `etat` vient de `apps.crm.cadence_selectors.etat_visite_client` : `a_demander`, `demandee`, `planifiee` ou `faite`. `ligne` est le texte à afficher EN TÊTE du panneau : « Le client a demandé une visite : créneaux… » quand `etat` vaut `demandee`, « Proposer la visite technique gratuite » quand `etat` vaut `a_demander` et que le devis envoyé n'est pas encore final ; `null` sinon (rien à afficher)."
   }
 }

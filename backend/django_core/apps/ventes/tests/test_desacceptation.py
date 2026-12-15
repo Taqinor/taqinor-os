@@ -176,6 +176,9 @@ class TestAnnulerAcceptation(TestCase):
         self.assertEqual(devis.date_validite, attendue)
         self.assertTrue(DevisActivity.objects.filter(
             devis=devis, body__contains=f'validité reportée au {attendue:%d/%m/%Y}').exists())
+        Devis.objects.filter(pk=devis.pk).update(
+            etude_params={**(devis.etude_params or {}), 'devis_final': True})  # CADV132
+        devis.refresh_from_db()
         resp = APIClient().post(f'/api/django/public/proposal/{lien.token}/accept/', {
             'nom': 'M. Variante', 'consent_esign': True, 'option': Devis.OptionAcceptee.SANS_BATTERIE,
             'empreinte_contenu': empreinte_contenu(devis),

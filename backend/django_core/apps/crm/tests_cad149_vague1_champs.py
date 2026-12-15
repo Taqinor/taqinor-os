@@ -178,10 +178,17 @@ class LesSixEndroitsSuivent(SimpleTestCase):
         for nom in ('decideur', 'devis_concurrents'):
             self.assertNotIn(nom, toutes, nom)
         # QJR596 — annoncées au panneau d'appel, mais PAS posées par écrit.
-        for nom in ('type_bien', 'objectif_projet', 'equip_ve_statut'):
+        for nom in ('type_bien', 'objectif_projet'):
             self.assertIn(nom, questionnaire.CHAMPS_ORAUX_SEULEMENT, nom)
             self.assertNotIn(nom, [c for s in questionnaire.SECTIONS
                                    for c in questionnaire.colonnes_ecrites(s)])
+        # 08/12/2026 (refonte L5) — `equip_ve_statut` se pose désormais AUSSI
+        # par écrit (contrat questionnaire_lead.json) ; le panneau d'appel le
+        # garde à l'oral.
+        self.assertNotIn('equip_ve_statut',
+                         questionnaire.CHAMPS_ORAUX_SEULEMENT)
+        self.assertIn('equip_ve_statut',
+                      questionnaire.colonnes_ecrites('equipements'))
 
     def test_6bis_toute_colonne_de_section_est_un_vrai_champ_du_lead(self):
         concrets = {f.name for f in Lead._meta.get_fields()

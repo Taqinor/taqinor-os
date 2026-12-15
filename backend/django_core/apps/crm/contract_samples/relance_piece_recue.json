@@ -53,7 +53,10 @@
       "cle": "devis"
     },
     "lead_segment": "",
-    "lead_devis_envoye": false
+    "lead_devis_envoye": false,
+    "appel_decision": false,
+    "lead_frein_principal": "",
+    "lead_visite_prevue_ou_faite": false
   },
   "notes": {
     "corps": "multipart (avec fichier) ou JSON : `type_piece` (`facture` | `adresse` | `localisation`, OBLIGATOIRE), `fichier` (facultatif), `note` (facultative).",
