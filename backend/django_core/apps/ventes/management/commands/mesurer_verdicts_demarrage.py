@@ -24,7 +24,7 @@ from django.db import transaction
 VARIANTES = ('bas_mppt', 'ancien_90_v')
 LIBELLES = {
     'bas_mppt': 'borne basse = bas MPPT, démarrage de la fiche ignoré',
-    'ancien_90_v': 'borne basse = 90 V quand la fiche est muette sur le démarrage (règle d\'avant R59)',
+    'ancien_90_v': 'borne basse = 90 V quand la fiche est muette sur le démarrage (règle d\'avant R59, retour en arrière)',
 }
 
 
@@ -72,7 +72,7 @@ def mesurer(panneaux, onduleurs):
 
 class Command(BaseCommand):
     help = ("Mesure À BLANC (lecture seule) : combien de couples panneau × onduleur du catalogue changeraient de "
-            "verdict selon la borne basse de tension de l'onduleur (bas MPPT, démarrage, 90 V).")
+            "verdict selon la borne basse de tension de l'onduleur : deux variantes face au verdict actuel (bas MPPT ; 90 V d'avant R59).")
 
     def add_arguments(self, parser):
         parser.add_argument('--company', required=True, help='société : slug ou identifiant')
