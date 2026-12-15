@@ -18,6 +18,7 @@ import {
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
+import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
@@ -318,6 +319,7 @@ function BoutonDevisCalepinage({
   }, [refusElectriqueAffiche])
   const [motifErreur, setMotifErreur] = useIssueRetenue(calepinageId, 'motifErreur', utilisateurId)
   const [refus, setRefus] = useIssueRetenue(calepinageId, 'refus', utilisateurId)
+  const estDirecteur = useEstDirecteurSansStore()
   const [conflit, setConflit] = useIssueRetenue(calepinageId, 'conflit', utilisateurId)
   // ACAL923 — la question du 409 `confirmation_taille` (ACAL922) : `{detail, refus}` du serveur.
   const [confirmation, setConfirmation] = useIssueRetenue(calepinageId, 'confirmation', utilisateurId)
@@ -382,6 +384,8 @@ function BoutonDevisCalepinage({
   if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
 
   const devisLie = detail.devis ?? null
+  // Directeur : le bouton reste (le refus `passe_outre` du serveur ouvre « Passer outre ») ; la phrase « il ne sera pas modifié » lui serait fausse.
+  const devisFigeSigne = devisLie?.signe === true && !estDirecteur
   // ACAL915 (D-ACAL-5) — dès deux surfaces posées, ce que le devis additionne, DIT avant le prix ;
   // ACAL968 (D-ACAL-37) — toit ET champ au sol : une case par surface, toutes cochées à l'ouverture.
   const surfaces = Array.isArray(detail.surfaces_chiffrables) ? detail.surfaces_chiffrables : []
@@ -744,7 +748,7 @@ function BoutonDevisCalepinage({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
-      {devisLie?.signe === true ? (
+      {devisFigeSigne ? (
         <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{MESSAGE_DEVIS_SIGNE}</p>
       ) : devisLie ? (
         <button

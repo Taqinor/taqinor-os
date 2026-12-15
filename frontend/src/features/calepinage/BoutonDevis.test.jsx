@@ -1440,3 +1440,27 @@ describe('D-ACAL-228 — le refus de resynchronisation ne montre jamais un code 
     expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(PHRASE)
   })
 })
+
+describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un devis signé', () => {
+  async function rendreAvecRole(auth) {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = auth) => s } })
+    const signe = { ...DETAIL, devis: { ...DETAIL.devis, signe: true } }
+    return render(
+      <Provider store={store}>
+        <MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={signe} /></MemoryRouter>
+      </Provider>,
+    )
+  }
+  it('Directeur : le bouton reste, la phrase « il ne sera pas modifié » est absente', async () => {
+    await rendreAvecRole({ role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'calepinage_gerer'] })
+    expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
+  })
+  it('autre rôle (droit de générer, pas Directeur) : la phrase, sans bouton', async () => {
+    await rendreAvecRole({ role: 'responsable', role_nom: 'Commercial', permissions: ['calepinage_gerer'] })
+    expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+  })
+})
