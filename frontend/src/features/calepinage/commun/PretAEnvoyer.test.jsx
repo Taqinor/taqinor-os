@@ -787,3 +787,48 @@ describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
     cleanup()
   })
 })
+
+// Critique O (K1) — un contrôle servi « Non calculé » / « Non évalué » (état `info`) n'a pas été joué : aucune carte ne dit
+// « Prêt à envoyer » en vert. La formule est UNE (`etatPret`) : carte courte, carte par étape et carte simple disent la même.
+describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non joué (critique O, K1)', () => {
+  const NON_CALCULE = {
+    ...ligne(modeleInfo, 'ratio_dc_ac'), etat: 'info', valeur_texte: 'Non calculé : conception non calculée',
+  }
+  const NON_JOUES = [ligne(modeleOk, 'orientation_mppt'), NON_CALCULE, SANS_CHAINE]
+
+  it('carte courte : la pastille dit « 2 contrôles non calculés », jamais le ton `ok`', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 701, filtre: 'electrique', court: true })
+    const badge = await screen.findByTestId('compte')
+    expect(badge).toHaveTextContent('2 contrôles non calculés')
+    expect(badge.dataset.ton).toBe('non_calcule')
+    expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte').dataset.ton).toBe('non_calcule')
+    expect(screen.queryByText('Prêt à envoyer')).toBeNull()
+  })
+
+  it('carte par étape : la pastille et l’en-tête comptent les non joués (« 1 contrôle sur 3 est bon »)', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 702, groupes: true })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('1 contrôle sur 3 est bon.')
+    const badge = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cdoc-badge')
+    expect(badge).toHaveTextContent('2 contrôles non calculés')
+    expect(badge.dataset.ton).toBe('non_calcule')
+  })
+
+  it('carte simple : « 2 contrôles non calculés » sous le titre', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 703 })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('2 contrôles non calculés')
+    expect(screen.getByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
+  })
+
+  it('un `info` qui n’est pas « non joué » (Non vérifiable, micro-onduleurs) laisse « Prêt à envoyer »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ligne(modeleOk, 'orientation_mppt'), { ...NON_CALCULE, valeur_texte: 'Non vérifiable' },
+    ]))
+    monter({ calepinageId: 704, filtre: 'electrique', court: true })
+    const badge = await screen.findByTestId('compte')
+    expect(badge).toHaveTextContent('Prêt à envoyer')
+    expect(badge.dataset.ton).toBe('ok')
+  })
+})
