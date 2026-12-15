@@ -76,3 +76,11 @@ export function rect({ W, H, lat = 31.63, lng = -8.0, roofType = 'pitched', pitc
     return ex
   }
 }
+// T4bis : fusionne la clé reprise_t4bis dans le JSON existant (écrit par le script, même exécution que la trace)
+export function ecrireReprise(nom, o) {
+  let base = {}; try { base = JSON.parse(readFileSync(`${OUT}/${nom}.json`, 'utf8')) } catch {}
+  base.reprise_t4bis = o; writeFileSync(`${OUT}/${nom}.json`, JSON.stringify(base, null, 2))
+}
+export async function creerCalVide(request, prefixe, leadExtra = {}) {
+  return creerCal(request, prefixe, null, { ville: 'Casablanca', gps_lat: '33.5731', gps_lng: '-7.5898', ...leadExtra })
+}

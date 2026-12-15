@@ -158,5 +158,114 @@
   "boutonRecharge": [
     "Resynchroniser le devis",
     "Resynchroniser le devis"
-  ]
+  ],
+  "reprise_t4bis": {
+    "id": 169,
+    "lead": 173,
+    "etat_depart": "lead + calepinage vide par API ; toit 14x8 « Créer le toit », « Le plus de panneaux » puis retrait au clic (cal-panneaux-retirer-un) jusqu'à 30 ; onduleur choisi dans la liste « Onduleur » à l'écran",
+    "req": [],
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "nMax": 30,
+    "nPose": 30,
+    "entete": "30 panneaux · 21,60 kWc",
+    "options": [
+      "Onduleur hybride Deye 10kW Monophasé (Deye) · En stock",
+      "Onduleur hybride Deye 10kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 15kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 20kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 5kW Monophasé (Deye) · En stock",
+      "Onduleur hybride Deye 80kW Triphasé (Deye) · En stock",
+      "Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"
+    ],
+    "ondChoisi": "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+    "avant": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Modifications non enregistrées",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead"
+      ],
+      "videDansPage": false
+    },
+    "boutonTestid": "cal-generer-devis-haut",
+    "boutonLibelle": "Générer le devis",
+    "apres": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Modifications non enregistrées",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead"
+      ],
+      "videDansPage": false
+    },
+    "apresPanneaux": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Modifications non enregistrées",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "Au mieux · portrait retenu"
+      ],
+      "videDansPage": false
+    },
+    "ctxCible": {
+      "panneaux": 7,
+      "kwc": 4.97,
+      "panel_watt": 710,
+      "scenario": null,
+      "batterie": false,
+      "avertissements": [],
+      "source": "factures",
+      "refus": null,
+      "option": "sans",
+      "version": 2,
+      "raison": "Recalculé le 15/12 à 18 h 02 : matériel désigné à l'atelier : Panneau Canadian Solar 710W / Onduleur réseau Huawei 20kW Triphasé",
+      "calcul_en_cours": false,
+      "devis_agricole": null
+    },
+    "ctxAvert": [],
+    "ctxClesRacine": [
+      "revision_possible",
+      "calepinage",
+      "geometrie",
+      "cible",
+      "carte",
+      "modifiable",
+      "raison_lecture_seule",
+      "avertissements",
+      "natures_zones",
+      "variante",
+      "consommation_lead",
+      "toiture_lead",
+      "prefill_lead",
+      "chiffrage"
+    ],
+    "devisId": null,
+    "calKeys": [
+      "devis"
+    ],
+    "apresRecharge": {
+      "cible": null,
+      "haut": "Générer le devis",
+      "sousTitre": "Lead · facture 1 500 MAD / mois",
+      "statuts": [
+        "Un brouillon non enregistré du 18:02 a été trouvé sur cet appareil — reprendre où vous en étiez, ou l’effacer et garder la dernière conception enregistrée."
+      ],
+      "videDansPage": false
+    }
+  }
 }
