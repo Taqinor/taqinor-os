@@ -24,6 +24,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
 import { DuSoleilAuReseau } from './CartePostesPertes'
+import ResultatIncomplet from './ResultatIncomplet'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
@@ -576,5 +577,28 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     }
     fireEvent.click(screen.getByRole('button', { name: 'Masquer les étapes' }))
     expect(screen.queryByTestId('acal444-lignes')).toBeNull()
+  })
+
+  const rendreIncomplet = (aRenseigner) => render(
+    <MemoryRouter>
+      <ResultatIncomplet calepinageId={1} data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
+    </MemoryRouter>,
+  )
+
+  it('ACAL1305 — « N étapes sur M » seulement si `etapes_comptees` ET `etapes_a_compter` sont servis', () => {
+    const a = BORNE.cascade.a_renseigner
+    expect(a.lignes.length).toBeGreaterThan(0)
+    // Les deux comptes servis : la barre dit les deux nombres du serveur.
+    rendreIncomplet({ ...a, etapes_comptees: 4, etapes_a_compter: 21 })
+    expect(screen.getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+    cleanup()
+    // Un compte non servi, ou les deux : aucune barre, aucun « undefined » ni « NaN » à l'écran.
+    for (const [comptees, aCompter] of [[4, null], [null, 21], [undefined, undefined]]) {
+      rendreIncomplet({ ...a, etapes_comptees: comptees, etapes_a_compter: aCompter })
+      expect(screen.getByTestId('acal700-incomplet')).toBeInTheDocument()
+      expect(screen.queryByTestId('acal700-progression')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/undefined|NaN|null/)
+      cleanup()
+    }
   })
 })
