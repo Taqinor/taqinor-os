@@ -70,6 +70,36 @@ from apps.calepinage.services.etapes import fiche_du_module
 from apps.calepinage.services import etapes as _etapes
 from ..valeurs import nombre as _nombre
 
+#: Reprise d'ACAL1634 (relecture R95, B1) — LA phrase « sans dégradation », une seule pour l'écran
+#: (``LigneSurLaDuree.helpers.js::phraseSansDegradation``, même texte) et le PDF du rapport : la
+#: clause dit « production dans 25 ans : … », la durée nommée est l'horizon SERVI ; sans horizon
+#: servi, « sur la durée » — jamais 25 ans supposés.
+PHRASE_SANS_DEGRADATION = 'Production sur la durée : la fiche du module ne porte pas sa dégradation.'
+PHRASE_SANS_DEGRADATION_DANS_N_ANS = 'Production dans {annees} ans : la fiche du module ne porte pas sa dégradation.'
+_SIGNE_SANS_DEGRADATION = 'fiche du module ne porte pas sa dégradation'
+
+
+def phrase_sans_degradation(horizon):
+    """La phrase « sans dégradation » pour l'horizon servi (entier > 0), sinon « sur la durée »."""
+    if isinstance(horizon, bool) or not isinstance(horizon, (int, float)) \
+            or not float(horizon).is_integer() or horizon <= 0:
+        return PHRASE_SANS_DEGRADATION
+    return PHRASE_SANS_DEGRADATION_DANS_N_ANS.format(annees=int(horizon))
+
+
+def phrase_du_motif_duree(motif, horizon=None):
+    """Le motif d'omission de la durée tel qu'on le DIT : un motif « sans dégradation » (celui
+    d'aujourd'hui, « les années suivantes ne sont pas projetées », comme celui d'un résultat rangé
+    avant, « le tableau pluriannuel est OMIS ») devient LA phrase, suivie des champs à renseigner
+    servis ; tout autre motif reste tel quel."""
+    texte = str(motif or '')
+    if _SIGNE_SANS_DEGRADATION not in texte.lower():
+        return texte
+    phrase = phrase_sans_degradation(horizon)
+    rang = texte.find('Non renseigné(s)')
+    return phrase if rang < 0 else '%s %s' % (phrase, texte[rang:].strip())
+
+
 #: Les clés de réglage société lues ici (registre CALX145).
 CLE_HORIZON = 'annees_exploitation'
 CLE_MODELE = 'modele_degradation'

@@ -165,6 +165,31 @@ class OmissionTest(unittest.TestCase):
         self.assertEqual((sans['horizon_annees'], sans['source_horizon'], sans['produit_horizon']),
                          (None, None, ''))
 
+    def test_le_pdf_dit_la_phrase_de_l_ecran_sans_degradation(self):
+        """Reprise d'ACAL1634 (relecture R95, B1) — le PDF du rapport dit LA phrase de l'écran,
+        pour le motif d'aujourd'hui comme pour celui d'un résultat rangé avant (« OMIS ») ; la
+        durée nommée est l'horizon servi, « sur la durée » sans horizon."""
+        from apps.calepinage.services.rapport.production import html_de_section
+
+        def pdf(duree):
+            return html_de_section({'langue': 'fr', 'resultat': {'production': {'duree_de_vie': duree}}})
+
+        servi = self._bloc(fiche={}, horizon=25, modele='lineaire')
+        range_avant = ('La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est '
+                       'OMIS et seule l\'année 1 est publiée.')
+        for motif in (servi['motif_omission'], range_avant):
+            for horizon, phrase in ((25, 'Production dans 25 ans : la fiche du module ne porte pas '
+                                         'sa dégradation.'),
+                                    (None, vieillissement.PHRASE_SANS_DEGRADATION)):
+                html = pdf({'motif_omission': motif, 'horizon_annees': horizon})
+                self.assertIn(phrase, html)
+                self.assertNotIn('OMIS', html)
+                self.assertNotIn('ne sont pas projetées', html)
+        self.assertIn('Non renseigné', pdf({'motif_omission': servi['motif_omission'],
+                                            'horizon_annees': 25}))
+        autre = self._bloc(fiche=FICHE, horizon=25)['motif_omission']
+        self.assertEqual(vieillissement.phrase_du_motif_duree(autre, 25), autre)
+
     def test_la_degradation_de_premiere_annee_manquante_est_nommee(self):
         fiche = {'degradation_annuelle_pct': 0.55}
         bloc = self._bloc(fiche=fiche, horizon=25, modele='lineaire')
