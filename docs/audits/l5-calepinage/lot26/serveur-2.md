@@ -125,4 +125,19 @@ print('TOTAL', c['total_pct'], file=sys.stderr)
 
 Relecteur neuf (opus), 15/12/2026 : **PRÊTE**, aucun constat bloquant. Il a rejoué 746 tests d'écran, 217 tests de l'outil de toit et les 8 tests serveur pointés (tous verts), eslint et flake8 propres, et 8 mutants de son choix : 7 rouges, 1 survivant (ACAL913, premier appel, noté plus haut). Il confirme le défaut ACAL876 C9 et la conclusion d'ACAL1299. Non vérifié par lui : les mutants des tâches qu'il n'a pas mutées lui-même, Playwright, le rendu PDF réel, la taille peinte des cibles de 44 px. Remarque gardée : le test du lien « Saisir le lestage » (ACAL938) est rangé dans `PanneauMasseLestage.test.jsx`, le verdict citait `commun/Provenance.test.jsx`.
 
+## Demande reçue en fin de paquet, NON faite : clé `sans_bande` dans `cascade.plages` (ACAL2074)
+
+L'orchestrateur a demandé une clé additive `sans_bande: [{etape, motif}]` dans `cascade.plages`, avec l'ajout de cette clé aux deux `contract_samples` concernés et à la forme attendue de `test_calx141_contrat_cascade`, puis l'affichage du motif à l'écran des pertes.
+
+Je ne l'ai pas faite : la consigne d'origine de cette session interdit de modifier un `contract_samples`, et l'outil de contrôle de la session a refusé l'action pour cette raison. La clé ne peut pas être servie sans ces deux fichiers : la forme de `cascade.plages` est figée par le test de contrat. Rien n'a été commencé, aucun fichier n'est touché.
+
+Ce qu'il faut pour la faire (par une session qui en a le droit, ou après un accord écrit de Reda pour celle-ci) :
+- `services/plages_usuelles.py::evaluer` : rendre aussi `sans_bande`, lu de `data/plages_usuelles.json` (`etape` et `motif` seulement), sans rien recopier dans le code ; le fichier de données ne change pas ;
+- les deux échantillons qui portent `cascade.plages.motif_absence` (`calepinage_pertes_cascade.json`, `calepinage_simulation.json`) et la forme attendue de `test_calx141_contrat_cascade` ;
+- `frontend/src/features/calepinage/production/CascadePertesLignes.jsx` : le motif à la ligne de l'étape.
+
+Rappel : aucune page publiée n'a pu être relue pour l'étape `optimiseur` (sites de référence hors réseau) ; le motif du fichier le dit déjà.
+
+Point (2) de la même demande, pris en note : la relance `ventes.relancer_conception` mise en file par la lecture `GET resultat/` reste telle quelle (porte de lecture voulue et dédupliquée côté ventes). C'est écrit au rapport du paquet 1.
+
 PAQUET FINI
