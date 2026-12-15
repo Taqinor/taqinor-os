@@ -44,5 +44,17 @@ Serveur
 Tests Django à base (aucun n'a tourné dans cette session) ; parcours en navigateur, WebKit, PDF et DXF réellement rendus ;
 suites vitest complètes de `frontend` et `apps/web` sur pli-2 (en cours).
 
+## Revérification SERVEUR sur lot25/pli-2 b33f16884f (sondes exécutées, 1 146 tests sans base verts)
+- CORRIGÉ : S1 (0 coin de table hors contour, planche et DXF, quatre azimuts, plan neuf et ancien, tracé et rectangle ; mutant
+  rouge), S2 (sonde seule), pompage côté serveur (CV seuls : l'alerte « kW de plaque à relever » est gardée).
+- PARTIEL : S3 (écran corrigé, le PDF imprime encore « profil de la facture ») ; S8 (tableau corrigé, `rapport/preuve.py`
+  imprime encore le motif stocké).
+- TOUJOURS LÀ : S4 (sections de câble différentes selon la vue ; correctif 33b912f108 sur lot25/defauts-serveur, non replié) ;
+  S5 (18 tests contre 22) ; S6 (sonde : la liste des devis calcule une péremption et met un calcul en file) ;
+  S7 (contrôle des services sans appelant en échec ; correctif 385c4818fb non replié).
+- NOUVEAU : flake8 de la CI rouge sur la tête (3 lignes trop longues, vert sur main) ; le golden
+  `frontend/src/api/calepinageApi.golden.json` est modifié (87e3503c35 : une valeur changée, pas un ajout) — à arbitrer au
+  titre de D-ACAL-242.
+
 A REPRENDRE:
 - (provisoire) chaque ligne S1-S8 et E1-E12 non encore constatée corrigée sur la tête de lot25/pli-2.
