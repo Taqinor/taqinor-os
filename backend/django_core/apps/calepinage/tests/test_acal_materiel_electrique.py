@@ -125,6 +125,16 @@ class MaterielDeLaConception(BaseMateriel):
         self.assertTrue(conception.chaines)
         self.assertEqual(materiel['absents'], ())
 
+    def test_acal2013_le_nombre_d_onduleurs_vient_de_la_conception(self):
+        """ACAL2013 — sans saisie, le NOMBRE d'onduleurs servi est celui de la conception (ici 2, pas 1)."""
+        from apps.calepinage.services.equipements import materiel_de_la_conception, options_de_la_conception
+
+        self._conception(nombre=2)
+        calepinage = self._calepinage()
+        self.assertEqual(materiel_de_la_conception(calepinage)['nombre_onduleurs'], 2)
+        options = options_de_la_conception({}, calepinage, {})
+        self.assertEqual(options.get('nombre_onduleurs'), 2)
+
     def test_sans_conception_le_devis_lie_n_est_pas_lu(self):
         calepinage = self._calepinage(devis=self._devis(self.module_devis, self.onduleur))
         _c, materiel, _d, _doc = conception_du_calepinage(calepinage)
