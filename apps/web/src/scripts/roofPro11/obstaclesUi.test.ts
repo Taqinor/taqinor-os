@@ -772,6 +772,24 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
     expect(selectionnes).toEqual(['obs-2']);
   });
 
+  it('ACAL1291 — le texte réel des lignes « Objets du site » est celui que `lireObstacles` de l’écran découpe en nom · cotes · hauteur', () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    const objetsSite = monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
+    ui.apresRedessin(objetsSite.redessiner);
+    ui.addObstacle({ id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.8, widthM: 0.8, heightM: 1.2, type: 'cheminee' });
+    // Même motif que frontend/src/features/calepinage/atelier/coque/etapes/EtapeToit.helpers.js::lireObstacles
+    // (texte normalisé, découpe sur ' · ', « hauteur » retiré) — l'import inter-paquets apps/web ↔ frontend n'existe pas.
+    const lire = (b: Element) => {
+      const [nom = '', cotes = '', hauteur = ''] = (b.textContent ?? '').replace(/\s+/g, ' ').trim().split(' · ');
+      return { nom, cotes, hauteur: hauteur.replace(/^hauteur\s*/, '') };
+    };
+    const lignes = Array.from(document.querySelectorAll('#rp9-objets-site [data-objet]')).map(lire);
+    expect(lignes).toEqual([{ nom: 'Cheminée', cotes: '0,8 × 0,8 m', hauteur: '1,2 m' }]);
+  });
+
   it('ACAL1901 : le dernier obstacle retiré, la liste est masquée ET vidée (aucune ligne périmée à compter)', () => {
     document.body.innerHTML = '<div id="rp9-env-panel"></div><div><button id="rp9-obstacle"></button></div>';
     const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
