@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { gesteCurseurPente, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
+import { gesteCurseurPente, gesteTypeDeToit, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -954,6 +954,39 @@ describe('ACAL520 — motifPanVerrouille', () => {
     doc.activeElement = null; poserValeurCurseur(el, 12); expect(el.value).toBe('12');
     el.value = '20'; expect(memo.lire()).toBe(20);
     el.value = '33'; memo.remettre(); expect(el.value).toBe('20'); // geste accepté puis refusé : la dernière acceptée
+  });
+});
+
+// D1 (ACAL574) — le choix « Toit plat / Toit en pente » est le huitième geste : même garde que pente, azimut, pivot, cotes, module.
+describe('D1 (ACAL574) — le type de toit d’un pan existant est refusé comme les autres gestes', () => {
+  // `setRoofType` (roof-tool-pro11.ts, abonné au sélecteur de puces) EST `gesteTypeDeToit` : on exécute ce vrai chemin.
+  const monter = (pan: { verrouille?: boolean; existant?: boolean; label?: string } | undefined) => {
+    const dites: string[] = []; const appliques: string[] = []; const remis = vi.fn();
+    return { dites, appliques, remis, choisir: (t: string) => gesteTypeDeToit(t, () => ({ pan, index: 1 }), (m) => dites.push(m), remis, (v) => appliques.push(v)) };
+  };
+  it('pan existant : rien d’appliqué, la phrase du pan existant est dite, les puces sont remises', () => {
+    const g = monter({ existant: true, label: 'Pan 2' });
+    expect(g.choisir('flat')).toBe(false);
+    expect(g.appliques).toEqual([]);
+    expect(g.dites).toEqual([motifPanExistant({ existant: true }, 1)]);
+    expect(g.remis).toHaveBeenCalledTimes(1);
+  });
+  it('pan verrouillé : sa phrase d’abord ; pan libre ou absent : le type est appliqué, rien n’est dit', () => {
+    const v = monter({ verrouille: true, existant: true, label: 'Pan 2' });
+    v.choisir('flat'); expect(v.dites).toEqual([motifPanVerrouille({ verrouille: true, label: 'Pan 2' }, 1)]); expect(v.appliques).toEqual([]);
+    for (const pan of [{ label: 'Pan 2' }, undefined]) {
+      const g = monter(pan);
+      expect(g.choisir('pitched')).toBe(true);
+      expect(g.appliques).toEqual(['pitched']); expect(g.dites).toEqual([]); expect(g.remis).not.toHaveBeenCalled();
+    }
+  });
+  it('garde de câblage : setRoofType passe par gesteTypeDeToit avant toute écriture', () => {
+    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const debut = source.indexOf('function setRoofType(');
+    const corps = source.slice(debut, source.indexOf('function appliquerTypeDeToit(', debut));
+    expect(corps).toContain('gesteTypeDeToit(');
+    expect(corps).toContain('appliquerTypeDeToit)'); // l'écriture n'est atteinte que par la garde
+    expect(corps).not.toContain('roofType = t');
   });
 });
 
