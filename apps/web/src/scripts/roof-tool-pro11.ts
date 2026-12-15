@@ -2131,11 +2131,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         const zoneGeo = layout?.zones?.find((z) => z.id === activeAreaId) ?? layout?.zones?.[0];
         const posed = zoneGeo?.geometry;
         ctx.poseLibreFigee = poseLibreEnregistree(posed, activeAreaId); // ACAL1528 — le 1er pavage tient le sens et l'inclinaison de la pose libre enregistrée
-        close(Boolean(posed?.panels?.length)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan rejoué : sans retraits ajoutés
+        close(Array.isArray(posed?.panels)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan enregistré (même vide) rejoué : sans retraits ajoutés
         // PV30 — un dossier enregistré en PLACEMENT LIBRE (`geometry.mode === 'free'`)
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
-        if (posed?.panels?.length) layoutEditor.hydrateLayout(posed.panels, posed.origin, posed.mode === 'free' ? 'free' : 'lattice', true); // ACAL1527 — document chargé : historique neuf
+        layoutEditor.rejouerPoseEnregistree(posed, true); // ACAL1330 — la pose enregistrée est rejouée telle quelle, VIDE comprise (jamais re-pavée) ; ACAL1527 — document chargé : historique neuf
         return true;
       }
     }
@@ -2657,8 +2657,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       recalc();
       // ACAL28 — un pan qui porte sa pose enregistrée est REPOSÉ à ses positions (comme le
       // boot pour la zone active), jamais re-pavé sur l'optimum.
-      const geo = a.geometrieEnregistree;
-      if (geo?.panels?.length) layoutEditor.hydrateLayout(geo.panels, geo.origin, geo.mode === 'free' ? 'free' : 'lattice');
+      // ACAL1330 — un pan enregistré SANS panneau (`panels: []`) se rouvre vide, comme au chargement du document : jamais re-pavé.
+      layoutEditor.rejouerPoseEnregistree(a.geometrieEnregistree);
     } else {
       renderAreasPanel();
       setStatus('Zone vide sélectionnée — tracez son contour.');

@@ -25,7 +25,7 @@ import { createLayoutState } from '../../lib/layoutVariability';
 import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
-import { natureSilhouette, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure } from './silhouetteGlisse'; // ACAL551
+import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneVisibleDe } from './silhouetteGlisse'; // ACAL551
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
@@ -418,6 +418,43 @@ describe('R74-O3 — la note « reposés à l’identique » suit la pose couran
   });
 });
 
+// ACAL1330 — un calepinage rangé à 0 panneau se rouvre VIDE (D-ACAL-75, « rejouer ») : jamais avec
+// l'occupation par défaut du gagnant (5 ici) sous un « Enregistré » qui dirait autre chose.
+describe('ACAL1330 — une pose enregistrée vide se rejoue vide', () => {
+  function monterVide() {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutState: null, layoutOptimalCount: 5 });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+    return { editor, ctx, note };
+  }
+
+  it('panels: [] → 0 case occupée, gardée au rendu suivant, et la note le dit', () => {
+    const { editor, ctx, note } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [], origin: [-7.6, 33.5], mode: 'lattice' }, true)).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+    expect(note()).toContain('aucun panneau posé');
+    editor.renderLayoutPanel();
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+  });
+
+  it('aucune géométrie enregistrée → rien de rejoué (le gagnant reste)', () => {
+    const { editor } = monterVide();
+    expect(editor.rejouerPoseEnregistree(undefined)).toBe(false);
+    expect(editor.rejouerPoseEnregistree({ mode: 'lattice' })).toBe(false);
+  });
+
+  it('pose non vide → même chemin que hydrateLayout', () => {
+    const { editor, ctx } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(2);
+  });
+});
+
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
 describe('ACAL411 — barre de sélection : aligner, répartir, pivoter', () => {
   function monterBarre(panels: FreePanel[]) {
@@ -784,6 +821,49 @@ describe('ACAL551 — silhouette du glissé', () => {
 
   it('texteDeMesure garde la cause en toutes lettres', () => {
     expect(texteDeMesure(verdict(['obstacle'], true))).toBe('Rive : 20 cm · Voisin : — — il tomberait sur un obstacle (ou son dégagement)');
+  });
+
+  // ACAL551 (relevé 06/12 : fenêtre de 900 px, cause écrite à y ≈ 1592) — pendant le glissé, la cause du refus s'écrit DANS la vue,
+  // près du curseur, jamais dans la note du panneau d'édition, plus bas que l'écran.
+  it('ACAL551 — placerBulleCause garde la bulle dans la zone visible (bas, droite, bulle plus grande que la zone)', () => {
+    const zone = { x0: 0, y0: 0, x1: 1440, y1: 900 };
+    const bulle = { w: 320, h: 44 };
+    const bas = placerBulleCause({ x: 700, y: 890 }, bulle, zone);
+    expect(bas.top + bulle.h).toBeLessThanOrEqual(zone.y1);
+    expect(bas.top).toBeGreaterThanOrEqual(zone.y0);
+    expect(bas.top + bulle.h).toBeLessThanOrEqual(890); // retournée AU-DESSUS du curseur, qu'elle ne couvre pas
+    const droite = placerBulleCause({ x: 1430, y: 100 }, bulle, zone);
+    expect(droite.left + bulle.w).toBeLessThanOrEqual(zone.x1);
+    expect(droite.left).toBeGreaterThanOrEqual(zone.x0);
+    const libre = placerBulleCause({ x: 200, y: 200 }, bulle, zone);
+    expect(libre.left).toBeGreaterThan(200); // place disponible : à droite et sous le curseur
+    expect(libre.top).toBeGreaterThan(200);
+    const trop = placerBulleCause({ x: 5, y: 5 }, { w: 2000, h: 2000 }, zone);
+    expect(trop).toEqual({ left: 8, top: 8 }); // jamais au-delà du bord haut-gauche
+  });
+
+  it('ACAL551 — zoneVisibleDe retranche ce qui dépasse la fenêtre (carte de 1 600 px dans une fenêtre de 900)', () => {
+    expect(zoneVisibleDe({ left: 0, top: 0, width: 1200, height: 1600 }, { w: 1440, h: 900 })).toEqual({ x0: 0, y0: 0, x1: 1200, y1: 900 });
+    expect(zoneVisibleDe({ left: 100, top: -300, width: 1200, height: 1600 }, { w: 1000, h: 900 })).toEqual({ x0: 0, y0: 300, x1: 900, y1: 1200 });
+  });
+
+  it('ACAL551 — afficherCauseGlisse écrit la cause dans la vue, dans la fenêtre, et l’efface au relâchement', () => {
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    hote.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1200, height: 1600, right: 1200, bottom: 1600, x: 0, y: 0, toJSON: () => ({}) });
+    const carte = { getContainer: () => hote };
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+    afficherCauseGlisse(carte, 'Ici : il tomberait sur un obstacle (ou son dégagement).', { x: 600, y: 890 });
+    const bulle = hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    expect(bulle.textContent).toContain('il tomberait sur un obstacle');
+    expect(parseFloat(bulle.style.top)).toBeLessThan(890);
+    expect(parseFloat(bulle.style.top) + (bulle.offsetHeight || 44)).toBeLessThanOrEqual(900);
+    expect(bulle.getAttribute('aria-live')).toBe('polite');
+    afficherCauseGlisse(carte, null);
+    expect(hote.querySelector<HTMLElement>('#rp9-glisse-cause')!.hidden).toBe(true);
+    expect(() => afficherCauseGlisse({}, 'x', { x: 1, y: 1 })).not.toThrow();
+    expect(() => afficherCauseGlisse(null, null)).not.toThrow();
   });
 });
 

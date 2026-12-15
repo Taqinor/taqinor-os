@@ -4,9 +4,10 @@
 // brouillon — la scène n'est jamais marquée modifiée (la caméra n'est pas sérialisée).
 // Le site public ne l'appelle pas ; sans `zoomMax`, le plafond reste celui d'aujourd'hui (19).
 import { WGS84_RADIUS } from '../../lib/geo';
-import { cadrageAnneaux, type LngLat, type OptionsCadrage as OptionsCadrageToit } from '../../lib/roof';
+import { type LngLat, type OptionsCadrage as OptionsCadrageToit } from '../../lib/roof';
 import { appliquerVue, cibleVue, type NomVue } from './vuesCamera';
 import { ZOOM_MAX_FERMETURE_ATELIER } from './vueFermetureToit';
+import { borneMarge, cadrageZoneLibre } from './zoneLibre';
 import { poserEtapeAtelier, poserPresentation, type CartePresentable, type EtapeAtelier } from './presentationCarte';
 
 /** H1 (tour 3) — `basPx` : hauteur du bas de la carte COUVERTE (tiroir de la tablette) ; le toit est cadré au centre
@@ -20,15 +21,6 @@ export interface OptionsCadrage extends OptionsCadrageToit {
    *  gauche, inspecteur à droite, outils en bas) : le toit est cadré et centré dans la zone LIBRE ; `bas` remplace alors
    *  `basPx`. Absent (site public) : comportement d'avant. */
   margesPx?: { haut: number; gauche: number; droite: number; bas: number };
-}
-
-/** Le centre de la carte qui place `centre` au milieu de la zone visible, décalée de (`dxPx`, `dyPx`) pixels (vers l'est,
- *  vers le bas) du centre de la carte. Vue du dessus, cap nul (mètres par pixel de MapLibre, tuiles 512 px). */
-function centreDecale(centre: LngLat, zoom: number, dxPx: number, dyPx: number): LngLat {
-  const lat = centre[1];
-  const metresParPixel = (2 * Math.PI * WGS84_RADIUS * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
-  const degres = (px: number, cos = 1) => (px * metresParPixel) / ((Math.PI / 180) * WGS84_RADIUS * cos);
-  return [centre[0] - degres(dxPx, Math.cos((lat * Math.PI) / 180)), lat + degres(dyPx)];
 }
 
 export { appliquerVue };
@@ -114,15 +106,12 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
     if (touche || sources.trace()) return false;
     map.resize();
     const { clientWidth, clientHeight } = map.getContainer();
-    const borne = (px: number | undefined, total: number) => Math.max(0, Math.min(px ?? 0, total * 0.6));
     const m = options.margesPx;
-    const [haut, gauche, droite] = m ? [borne(m.haut, clientHeight), borne(m.gauche, clientWidth), borne(m.droite, clientWidth)] : [0, 0, 0];
-    const bas = borne(m ? m.bas : options.basPx, clientHeight);
-    const cible = cadrageAnneaux(sources.anneaux(), Math.max(1, clientWidth - gauche - droite), Math.max(1, clientHeight - haut - bas), options);
-    if (!cible) return false;
+    const [haut, gauche, droite] = m ? [borneMarge(m.haut, clientHeight), borneMarge(m.gauche, clientWidth), borneMarge(m.droite, clientWidth)] : [0, 0, 0];
+    const bas = borneMarge(m ? m.bas : options.basPx, clientHeight);
+    const pose = cadrageZoneLibre(sources.anneaux(), clientWidth, clientHeight, { haut, gauche, droite, bas }, options);
+    if (!pose) return false;
     const ciel = Math.max(0, Math.min(options.cielPx ?? 0, clientHeight * 0.6));
-    const [dx, dy] = [(gauche - droite) / 2, (haut - bas) / 2];
-    const pose = dx !== 0 || dy !== 0 ? { ...cible, center: centreDecale(cible.center, cible.zoom, dx, dy) } : cible;
     const volume = sources.volume?.() ?? [];
     if (volume.length >= 3 && (map.getPitch?.() ?? 0) > 1 && map.project) { // ACAL1839 — vue inclinée : le volume entier, avec de l'air
       map.jumpTo({ ...pose, padding: { top: 0, bottom: 0, left: 0, right: 0 } });

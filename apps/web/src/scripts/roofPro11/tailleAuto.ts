@@ -19,11 +19,14 @@ type CtxTaille = Parameters<typeof poseTenue>[0] & Pick<Ctx, 'neededPanels'> & {
   opts?: { chiffrage?: unknown; hydrate?: { devis?: Record<string, unknown> | null } | null };
 };
 
-/** Le document relu au boot ne porte aucune pose enregistrée (aucun pan avec des panneaux). */
+/** Le document relu au boot est « JAMAIS CONÇU » : aucun pan n'y porte de pose enregistrée. ACAL1330 (lot 24) — un document
+ *  ENREGISTRÉ à 0 panneau n'est PAS vierge : `serializeLayout` écrit `zones[].geometry` (avec son tableau `panels`, vide ici)
+ *  pour tout pan posé ou enregistré, et n'en écrit AUCUNE pour un pan jamais pavé (ACAL1916). C'est cette géométrie, déjà dans
+ *  le document, qui porte « enregistré » — aucun champ ajouté. Un document enregistré vide ne se re-pave jamais seul. */
 export function documentVierge(doc: unknown): boolean {
   const zones = (doc as { zones?: unknown } | null | undefined)?.zones;
   if (!Array.isArray(zones)) return true;
-  return !zones.some((z) => ((z as { geometry?: { panels?: unknown[] } } | null)?.geometry?.panels?.length ?? 0) > 0);
+  return !zones.some((z) => Array.isArray((z as { geometry?: { panels?: unknown } } | null)?.geometry?.panels));
 }
 
 /** Lot 18 (pose écrasée) — la SEULE définition de « la taille peut se poser d'elle-même » : atelier ERP, document relu

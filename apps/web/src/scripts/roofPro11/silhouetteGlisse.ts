@@ -50,6 +50,76 @@ export function texteDeMesure(chk: FreeCheck): string {
   return `Rive : ${edge} · Voisin : ${near}${verdict}`;
 }
 
+// ACAL551 (relevé 06/12) — la cause du refus d'un glissé s'écrivait seulement dans la note du panneau d'édition, sous le pli
+// (y ≈ 1592 pour une fenêtre de 900 px). Elle s'écrit aussi DANS la vue, près du curseur, bornée à la partie VISIBLE de la carte.
+export type ZoneVisible = { x0: number; y0: number; x1: number; y1: number };
+
+/** La partie de la carte (repère de la carte) qui tient réellement dans la fenêtre. */
+export function zoneVisibleDe(
+  rect: { left: number; top: number; width: number; height: number },
+  fenetre: { w: number; h: number },
+): ZoneVisible {
+  return {
+    x0: Math.max(0, -rect.left),
+    y0: Math.max(0, -rect.top),
+    x1: Math.min(rect.width, fenetre.w - rect.left),
+    y1: Math.min(rect.height, fenetre.h - rect.top),
+  };
+}
+
+/** Coin haut-gauche de la bulle : à droite et sous le curseur ; retournée de l'autre côté quand la place manque ; toujours
+ *  bornée à la zone (marge `marge`). Une bulle plus grande que la zone s'aligne sur son bord haut-gauche. */
+export function placerBulleCause(
+  curseur: { x: number; y: number },
+  bulle: { w: number; h: number },
+  zone: ZoneVisible,
+  decalage = 16,
+  marge = 8,
+): { left: number; top: number } {
+  let left = curseur.x + decalage;
+  let top = curseur.y + decalage;
+  if (left + bulle.w > zone.x1 - marge) left = curseur.x - decalage - bulle.w;
+  if (top + bulle.h > zone.y1 - marge) top = curseur.y - decalage - bulle.h;
+  return {
+    left: Math.max(zone.x0 + marge, Math.min(left, zone.x1 - marge - bulle.w)),
+    top: Math.max(zone.y0 + marge, Math.min(top, zone.y1 - marge - bulle.h)),
+  };
+}
+
+const ID_CAUSE = 'rp9-glisse-cause';
+
+/** Écrit (`texte`) ou cache (`null`) la cause du refus dans la vue, près de `curseur` (repère de la carte). Ne plante jamais
+ *  sur une carte sans conteneur. Aucune couleur en dur : les jetons de l'atelier (`rp9-*`) portent l'aspect. */
+export function afficherCauseGlisse(map: unknown, texte: string | null, curseur?: { x: number; y: number }): void {
+  const hote = (map as { getContainer?: () => HTMLElement | null } | null)?.getContainer?.();
+  if (!hote || typeof document === 'undefined') return;
+  let bulle = hote.querySelector<HTMLElement>(`#${ID_CAUSE}`);
+  if (!texte || !curseur) {
+    if (bulle) bulle.hidden = true;
+    return;
+  }
+  if (!bulle) {
+    bulle = document.createElement('div');
+    bulle.id = ID_CAUSE;
+    bulle.className = 'rp9-glisse-cause';
+    bulle.setAttribute('role', 'status');
+    bulle.setAttribute('aria-live', 'polite');
+    // Jetons de l'hôte ERP (`--rp-*`) puis de la page publique (`--color-*`) : aucune couleur écrite en dur.
+    bulle.style.cssText = 'position:absolute;z-index:7;pointer-events:none;max-width:22rem;padding:0.375rem 0.625rem;font-size:0.8125rem;line-height:1.25;border-radius:var(--cal-rayon-champ,0.5rem);border:1px solid var(--rp-brass-300,var(--color-brass-300));background:color-mix(in srgb,var(--rp-nuit-900,var(--color-nuit)) 92%,transparent);color:var(--rp-lune-soft,var(--color-lune))';
+    hote.appendChild(bulle);
+  }
+  bulle.hidden = false;
+  bulle.textContent = texte;
+  bulle.style.left = '0px';
+  bulle.style.top = '0px';
+  const rect = hote.getBoundingClientRect();
+  const zone = zoneVisibleDe(rect, { w: window.innerWidth, h: window.innerHeight });
+  const taille = { w: bulle.offsetWidth || Math.min(352, texte.length * 7 + 20), h: bulle.offsetHeight || 44 };
+  const { left, top } = placerBulleCause(curseur, taille, zone);
+  bulle.style.left = `${Math.round(left)}px`;
+  bulle.style.top = `${Math.round(top)}px`;
+}
+
 /** Contrainte dure ⇒ `dur` (rouge) ; seule une marge réglable franchie ⇒ `relachable` (ambre) ; valide ⇒ rien. */
 export function natureSilhouette(check: FreeCheck | null | undefined): NatureSilhouette | null {
   if (!check || check.ok) return null;

@@ -542,7 +542,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-lune-faint">Surfaces de pose</p>
     <p class="mb-2 text-[11px] text-lune-faint">Tracez le contour sur la carte comme un pan, puis enregistrez-le ici. Le plan de pose est rendu par le moteur : l’atelier ne le recalcule jamais.</p>
     <label class="mb-2 block">Genre
-      <select data-pose-genre class="mt-1 w-full rounded border border-white/20 bg-nuit-900/60 px-2 py-1">
+      <select data-pose-genre class="rp9-input" style="display:block;width:100%;margin-top:0.25rem;min-height:44px">
         <option value="sol">Champ au sol</option>
         <option value="ombriere">Ombrière</option>
         <option value="facade">Façade</option>

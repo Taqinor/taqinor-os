@@ -1632,4 +1632,36 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
     expect(parModule.textContent).toContain('Ombrage par module : non renseigné');
     expect(statut.textContent).not.toContain('Obstacle ajouté');
   });
+
+  // ACAL1407 (relevé 06/12 : 9,4 % d'un côté, « −6 % » de l'autre) — après « Effacer », CHAQUE lecture d'ombre relit les mêmes sources
+  // restantes : la note de la liste, le chiffre publié `data-ombre-perte` et le dérate annuel que l'estimation Avancé affiche.
+  it('ACAL1407 — après « Effacer », note, perte publiée, dérate annuel et accès disent la même ombre (cheminée gardée)', () => {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
+      + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+    const cheminee = { id: 'ch-1', centerLng: CENTRE[0], centerLat: CENTRE[1], lengthM: 1, widthM: 1, heightM: 3, type: 'cheminee' };
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [cheminee], buildingId: null };
+    const panneaux = [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 }));
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [cheminee], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: panneaux, kwc: 2.5 } }, layoutOptimalCount: 5, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    ctx.shadeObstructions.push({ id: 's1', base: versLngLat(0, -30), tip: versLngLat(0, 10), heightM: 30, halfWidthM: 6 });
+    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+
+    const note = document.getElementById('rp9-shade-note')!.textContent ?? '';
+    const bloc = document.getElementById('rp9-solar-access')!;
+    const perteAffichee = Math.round((1 - ctx.shadeAnnualFactor) * 100);
+    expect(ui.solarAccess()!.average).toBeLessThan(1); // la cheminée garde son ombre : les deux lectures sont « ombré », jamais « 0 » d'un côté
+    expect(perteAffichee).toBeGreaterThan(0);
+    expect(ctx.shadeAnnualFactor).toBeLessThanOrEqual(1);
+    expect(perteAffichee).toBeGreaterThanOrEqual(0);
+    expect(note).toContain(`−${perteAffichee} %`); // « − » = le libellé d'une PERTE positive, jamais une valeur négative
+    expect(Number(bloc.getAttribute('data-ombre-perte') ?? '0')).toBe(perteAffichee);
+  });
 });
