@@ -265,7 +265,8 @@ class Command(BaseCommand):
             for devis in devis_du_perimetre(opts).iterator():
                 bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
             bilan.comparer(comparer, opts.get('limit'), reseau=opts.get('reseau'))
-        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats)
+        bilan.imprimer(self.stdout.write, etat, detail=opts.get('detail'), liste=bilan.candidats,
+                       montants=False)  # D-ACAL-243 : liste sans montant
 
     def _ecrire(self, statuts, opts):
         from core import checks

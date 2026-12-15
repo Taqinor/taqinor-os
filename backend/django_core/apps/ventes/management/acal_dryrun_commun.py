@@ -233,6 +233,11 @@ def _cle(devis):
     return (devis.statut, devis.regles_calcul)
 
 
+def _entete_sans_montant(devis):
+    """Identifiant interne, statut et ancien niveau seulement (D-ACAL-243 : ni référence ni société)."""
+    return f'devis {devis.pk} ({devis.statut}, niveau {devis.regles_calcul})'
+
+
 def _entete(devis):
     return (f'devis {devis.pk} (réf. {devis.reference}, société {devis.company_id}, '
             f'{devis.statut}, niveau {devis.regles_calcul})')
@@ -309,10 +314,14 @@ class Bilan:
             else:
                 self.identiques.append(devis)
 
-    def imprimer(self, ecrire, etat, detail=False, liste=None):
+    def imprimer(self, ecrire, etat, detail=False, liste=None, montants=True):
         """``liste`` : devis à lister (par défaut ceux dont une figure change, puis
         ceux au rendu incomplet : leur chiffre n'est pas fiable, le fondateur doit
-        les voir) ; chacun porte les figures qui changent (ou son motif)."""
+        les voir) ; chacun porte les figures qui changent (ou son motif).
+        ``montants=False`` (D-ACAL-243) : par devis, identifiant interne, statut,
+        ancien niveau et NOMS des figures seulement — ni valeur avant / après, ni
+        écart, ni référence, ni société."""
+        entete = _entete if montants else _entete_sans_montant
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
         ecrire(f'périmètre : {self.perimetre} devis ; {self.libelle_hors_tache} : {self.hors_tache}')
@@ -359,19 +368,19 @@ class Bilan:
                                          else 'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)'
                                          if devis.pk in drapeaux_seuls
                                          else 'aucune figure client')
-            ecrire(f'  {_entete(devis)} : {noms}')
-            for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
+            ecrire(f'  {entete(devis)} : {noms}')
+            for figure, (avant, apres) in (change.items() if montants else ()):  # avant, après, écart en %
                 ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')
         ecrire(f'impossible sans PVGIS (donnée absente du cache ; --reseau pour l\'autoriser) : {len(self.sans_pvgis)}')
         for devis in self.sans_pvgis:
-            ecrire(f'  {_entete(devis)}')
+            ecrire(f'  {entete(devis)}')
         ecrire(f'rendu impossible : {len(self.impossibles)}')
         for devis, erreur in self.impossibles:
-            ecrire(f'  {_entete(devis)} : {erreur}')
+            ecrire(f'  {entete(devis)} : {erreur}')
         ecrire(f'rendu incomplet (le moteur a tenté une écriture, refusée puis avalée ; ni identique ni changé) : '
                f'{len(self.incomplets)}')
         for devis, nombre in self.incomplets:
-            ecrire(f'  {_entete(devis)} : {nombre} écriture(s) tentée(s)')
+            ecrire(f'  {entete(devis)} : {nombre} écriture(s) tentée(s)')
         if self.instables:
             ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))

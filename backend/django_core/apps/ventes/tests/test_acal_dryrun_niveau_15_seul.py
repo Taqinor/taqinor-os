@@ -96,14 +96,12 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn('candidats non signés : 3\n  par statut : envoye 2, expire 1\n'
                       '  par niveau de règles : niveau 3 : 1, niveau 10 : 1, niveau 12 : 1', out)
         self.assertIn('rendus comparés : 3 ; identiques : 1 ; changent : 1 ; rendu impossible : 1', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, société {self.co.pk}, envoye, niveau 12) : '
-                      'roi_a, savings_method\n', out)
-        self.assertIn('      roi_a : 7.0 -> 6.5', out)
-        self.assertIn('      savings_method : <texte 7 car.> -> <texte 7 car.>', out)
-        self.assertIn(f'devis {self.d.pk} (réf. DEV-ACAL2065-D, société {self.co.pk}, expire, niveau 10) : '
-                      'aucune figure client\n', out)
-        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, société {self.co.pk}, envoye, niveau 3) : '
-                      'rendu impossible\n', out)
+        self.assertIn(f'devis {self.a.pk} (envoye, niveau 12) : roi_a, savings_method\n', out)
+        # D-ACAL-243 : liste sans montant (ces lignes de valeurs étaient affirmées avant la reprise b).
+        self.assertNotIn('7.0 -> 6.5', out)
+        self.assertNotIn('<texte 7 car.>', out)
+        self.assertIn(f'devis {self.d.pk} (expire, niveau 10) : aucune figure client\n', out)
+        self.assertIn(f'devis {self.b.pk} (envoye, niveau 3) : rendu impossible\n', out)
         self.assertNotIn(f'devis {self.c.pk} ', out)
         self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 0\n', out)
         self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, non rendus) : 1 ; '
@@ -116,8 +114,7 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         out, faux = self._jouer('--limit', '1')
         self.assertIn('non rendus (--limit) : 2', out)
         self.assertEqual({appel.args[0].pk for appel in faux.call_args_list}, {self.a.pk})
-        self.assertIn(f'devis {self.d.pk} (réf. DEV-ACAL2065-D, société {self.co.pk}, expire, niveau 10) : '
-                      'non rendu (--limit)', out)
+        self.assertIn(f'devis {self.d.pk} (expire, niveau 10) : non rendu (--limit)', out)
 
     def test_defaut_sans_reseau_compte_a_part_et_option_reseau_l_autorise(self):
         with mock.patch('apps.parametres.pvgis_profils.urllib.request.urlopen', side_effect=OSError('x')) as urlopen:
@@ -138,12 +135,35 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 1 ; rendu impossible : 0', out)
         self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 2', out)
         self.assertIn('figures qui bougent (nombre de devis) : roi_a 1\n', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, société {self.co.pk}, envoye, niveau 12) : roi_a\n', out)
-        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, société {self.co.pk}, envoye, niveau 3) : '
+        self.assertIn(f'devis {self.a.pk} (envoye, niveau 12) : roi_a\n', out)
+        self.assertIn(f'devis {self.b.pk} (envoye, niveau 3) : '
                       'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)\n', out)
         self.assertNotIn('non évalué', out)
         self.assertNotIn('NON CONCLUANTE', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+
+    def test_liste_sans_montant_ni_reference(self):
+        """D-ACAL-243 : la liste du niveau 15 ne porte que l'identifiant interne, le
+        statut, l'ancien niveau et le NOM des grandeurs qui changent ; ni valeur,
+        ni écart, ni référence, ni société (mutant : montants imprimés ⇒ rouge)."""
+        import re
+
+        def builder_montants(devis, opts):
+            from apps.ventes.domain.regles_calcul import regles_au_moins
+            if regles_au_moins(devis, 15):
+                return {'cashflow_avec': [97531.75, 86420.125], 'eco_a_ann': 41234.75, 'prod_kwh': 1000}
+            return {'cashflow_avec': [98765.25, 87654.5], 'eco_a_ann': 43210.5, 'prod_kwh': 1000}
+        out, _ = self._jouer('--detail', builder=builder_montants)
+        self.assertIn(f'  devis {self.a.pk} (envoye, niveau 12) : cashflow_avec, eco_a_ann\n', out)
+        for valeur in ('97531', '86420', '98765', '87654', '41234', '43210', '-4,6', 'écart'):
+            self.assertNotIn(valeur, out)
+        self.assertNotIn('DEV-ACAL2065', out)
+        self.assertNotIn('réf.', out)
+        self.assertNotIn('société', out)
+        permis = ({str(d.pk) for d in (self.a, self.b, self.d, self.s, self.c)} | {'2065', '3', '10', '12', '14', '15'}
+                  | {str(n) for n in range(10)})
+        nombres = re.findall(r'\d+(?:[.,]\d+)?', out)
+        self.assertEqual([n for n in nombres if n not in permis], [])  # aucun nombre hors identifiant, niveau, comptes
 
 
 class AcalNiveau15AppliquerTests(TestCase):
