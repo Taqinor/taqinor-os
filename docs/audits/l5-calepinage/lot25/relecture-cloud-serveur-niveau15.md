@@ -36,3 +36,4 @@ A REPRENDRE:
 - B2 écrire l'arbitrage « commande + trace de chatter, sans migration » dans le plan (ACAL2065 étape 2) ou dans decisions.yml.
 - N1 faire confirmer par le fondateur l'ensemble à monter (tous les envoyés et expirés de la liste neuve, ou les 104 de D-ACAL-263, et d'après quelle liste) avant `--appliquer --ids`.
 - N2 rebaser sur origin/dev-lot25 (conflit `acal_dryrun_commun.py::Bilan.imprimer`), replier les 13 lignes E501, rejouer `test_acal_dryrun_niveau_15_seul` et `test_acal_dryrun_inclinaison_20`.
+- Geste `--appliquer --ids` sûr à lancer : NON — le code est jugé correct, mais (1) la liste à écrire dépasse les 104 devis de D-ACAL-263 et attend la confirmation du fondateur, (2) la branche n'est pas rebasée sur le lot réuni, (3) ses tests à base n'ont été vus verts par aucune relecture (à lire sur la CI de la branche rebasée). OUI dès ces trois points levés, avec la liste d'identifiants relue le jour même.
