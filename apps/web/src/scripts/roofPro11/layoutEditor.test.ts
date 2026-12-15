@@ -1089,6 +1089,12 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
     const r = glisser([[-3, 0], [-4, 0]], 1);
     expect(r.peint.every((f) => f.length === 0)).toBe(true);
   });
+  it('ACAL551 — revenir sur une position valide en plein glissé efface la silhouette AVANT le relâchement', () => {
+    const r = glisser([[-6, 0], [-3, 0]], 1, { obstacle: true });
+    expect(r.peint[0].some((p) => p.nature === 'dur')).toBe(true);
+    expect(r.peint).toHaveLength(3); // une peinture par mousemove, plus l'effacement du mouseup
+    expect(r.peint[1]).toEqual([]);
+  });
   it('ACAL551 — sur un obstacle : la couche peint « dur » en rouge #ff6b6b, le reste en ambre', () => {
     const r = glisser([[-6, 0]], 1, { obstacle: true, sourceTardive: true });
     expect(r.couches).toHaveLength(1);
