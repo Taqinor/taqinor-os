@@ -113,7 +113,6 @@ class OnepageDernierBlocTests(TestCase):
         self.assertFalse(G.ONEPAGE_TEXTES_TRONQUES)
 
 
-@tag('pdf')
 class OnepageSansAncrageTests(TestCase):
     """ACAL1033 (D-ACAL-45, D-ACAL-40) — au niveau 15, sans facture ni
     consommation, le une-page n'imprime plus la vignette « Économie annuelle »
@@ -151,6 +150,8 @@ class OnepageSansAncrageTests(TestCase):
         self.assertTrue(data.get('regles_pose_reelle'))
         html = self._html(data)
         self.assertNotIn('economie_annuelle', html)
+        for vignette in ('Puissance cr', 'Production annuelle', 'Prix par kWc', 'kWc'):
+            self.assertIn(vignette, html)
 
     def test_niveau_15_avec_consommation_inchange(self):
         avec = self._html(self._data(15, conso_annuelle_kwh=6000))
@@ -158,6 +159,14 @@ class OnepageSansAncrageTests(TestCase):
                            if k != 'regles_pose_reelle'})
         self.assertIn('economie_annuelle', avec)
         self.assertEqual(avec, hier)
+
+    def test_acal1033_douze_factures_reelles_html_inchange(self):
+        """ACAL1033 — niveau 15 avec 12 factures réelles : le une-page est identique à celui sans niveau."""
+        data = self._data(15, factures_reelles=[420.0] * 12)
+        sans_niveau = {k: v for k, v in data.items() if k != 'regles_pose_reelle'}
+        html = self._html(data)
+        self.assertIn('economie_annuelle', html)
+        self.assertEqual(html, self._html(sans_niveau))
 
     def test_niveau_14_rendu_comme_aujourd_hui(self):
         data = self._data(14)
