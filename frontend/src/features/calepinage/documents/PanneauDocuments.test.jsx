@@ -1011,6 +1011,20 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await waitFor(() => expect(calepinageApi.calepinages.sorties.mock.calls.length).toBeGreaterThan(avant))
   })
 
+  it('ACAL1931 — l’en-tête dit la version enregistrée la plus récente après un nouvel enregistrement', async () => {
+    servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00' })
+    expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
+    expect(screen.queryByText(/11:18/)).toBeNull()
+  })
+
   // ACAL942 — « Enregistrer le calepinage » : les cartes Schéma électrique et Rapport d'étude restaient sur l'inventaire
   // d'avant la sauvegarde. Chaque enregistrement relit `documents/` ; la liste ne se vide ni pendant la relecture ni si elle échoue.
   it('ACAL942 : un enregistrement relit `documents/` — la liste reste affichée pendant la relecture, puis la carte se met à jour', async () => {
