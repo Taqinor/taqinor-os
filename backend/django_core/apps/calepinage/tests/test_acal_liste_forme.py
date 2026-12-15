@@ -572,6 +572,34 @@ class PoseModifieeApresSimulationTest(BaseApiCalepinage):
         self.assertEqual(self._sans_cle_de_pose(calepinage.resultat),
                          self._sans_cle_de_pose(avant))
 
+    def test_renommer_la_pose_ne_bouge_ni_la_date_ni_le_tri_ni_le_filtre(self):
+        """Reprise 2 — la clé renommée sur « déjà calculé » est une tenue de
+        compte : ``modifie_le``, l'ordre par date et le filtre ``depuis`` servis
+        par la liste sont inchangés, et le chiffre revient quand même."""
+        calepinage, p50 = self._simule_en_base()
+        self._retoucher(calepinage, self._layout_ensoleille('2026-10-06T08:00:00Z'))
+        Calepinage.objects.create(company=self.company, client=self.client_a,
+                                  titre='Modifie apres', roof_layout=SOL_12)
+        depuis = calepinage.created_at.isoformat()
+
+        def _lu():
+            par_date = self.api.get(URL, {'page_size': 50, 'ordering': '-updated_at'})
+            filtre = self.api.get(URL, {'page_size': 50, 'depuis': depuis})
+            self.assertEqual(par_date.status_code, 200, par_date.data)
+            self.assertEqual(filtre.status_code, 200, filtre.data)
+            lignes = self._lignes(par_date)
+            return ([ligne['id'] for ligne in lignes],
+                    next(ligne['modifie_le'] for ligne in lignes
+                         if ligne['id'] == calepinage.pk),
+                    sorted(ligne['id'] for ligne in self._lignes(filtre)))
+
+        avant = _lu()
+        reponse = self._simuler_au_bouton(calepinage)
+
+        self.assertTrue(reponse.data['deja_calcule'])
+        self.assertEqual(self._production(calepinage), p50)
+        self.assertEqual(_lu(), avant)
+
     def test_simuler_recalcule_une_pose_retouchee_avec_effet(self):
         from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
 
@@ -645,7 +673,7 @@ class PoseModifieeApresSimulationTest(BaseApiCalepinage):
             simuler_calepinage(calepinage, variante=variante,
                                client=_ClientRejoue(), enregistrer=True)
         variante.refresh_from_db()
-        avant = variante.resultat
+        avant, date_avant = variante.resultat, variante.updated_at
         retouche = self._layout_ensoleille('2026-10-06T08:00:00Z')
         CalepinageVariante.objects.filter(pk=variante.pk).update(
             roof_layout=retouche, layout_hash=layout_hash(retouche))
@@ -659,6 +687,7 @@ class PoseModifieeApresSimulationTest(BaseApiCalepinage):
         variante.refresh_from_db()
         calepinage.refresh_from_db()
         self.assertEqual(variante.resultat[CLE_EMPREINTE_POSE], variante.layout_hash)
+        self.assertEqual(variante.updated_at, date_avant)  # reprise 2 : date intacte
         self.assertEqual(self._sans_cle_de_pose(variante.resultat),
                          self._sans_cle_de_pose(avant))
         self.assertEqual(calepinage.resultat, du_calepinage)
