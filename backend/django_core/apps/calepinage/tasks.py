@@ -240,6 +240,11 @@ MOTIF_ERREUR_INATTENDUE = (
 MOTIF_BALAYAGE_TEMPS_DEPASSE = (
     'Le balayage a dépassé le temps permis : réduisez la grille (moins '
     "d'inclinaisons ou d'orientations) puis relancez-le.")
+#: ACAL1629 (suite) — l'erreur inattendue du balayage parle du BALAYAGE (l'onglet
+#: Optimiser), jamais de « la simulation ».
+MOTIF_BALAYAGE_ERREUR_INATTENDUE = (
+    "Le balayage a échoué sur une erreur inattendue du serveur : relancez-"
+    "le ; si cela se reproduit, signalez-le à l'administrateur.")
 #: ACAL1629 — table fermée champ de refus météo → phrase de métier : jamais
 #: une clé de réglage ni un nom de colonne (« gh_w_m2 ») à l'écran.
 MOTIF_BALAYAGE_METEO = (
@@ -279,7 +284,8 @@ def _pendant_un_service_meteo(erreur):
 
 def _echec_inattendu(erreur, balayage=False):
     """``(champ, motif)`` FRANÇAIS d'une exception non prévue — T4-V1-012 ;
-    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille ;
+    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille, l'erreur
+    inattendue du balayage ;
     Lot 11 : tombé pendant une demande météo, le motif nomme le service."""
     from celery.exceptions import SoftTimeLimitExceeded
 
@@ -289,7 +295,7 @@ def _echec_inattendu(erreur, balayage=False):
         if _pendant_un_service_meteo(erreur):
             return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE_SERVICE_METEO
         return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE
-    return '', MOTIF_ERREUR_INATTENDUE
+    return '', MOTIF_BALAYAGE_ERREUR_INATTENDUE if balayage else MOTIF_ERREUR_INATTENDUE
 
 
 #: Revue lot 6 (ACAL1963) — la base n'a pas pu compter la livraison : le

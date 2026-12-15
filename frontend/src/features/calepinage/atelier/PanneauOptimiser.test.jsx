@@ -155,6 +155,23 @@ describe('PanneauOptimiser (ACAL469)', () => {
     const refus = await lancerEtLireLeRefus()
     expect(refus.textContent).not.toContain('SoftTimeLimitExceeded')
     expect(refus.textContent).toContain('relancez')
+    expect(refus.textContent).not.toMatch(/simulation/i)
+  })
+
+  /* ACAL1629 (suite) — la phrase de remplacement d'un nom d'exception brut parle du BALAYAGE
+     dans cet onglet (l'onglet de la simulation garde la sienne : PanneauProduction.test.jsx). */
+  it('ACAL1629 (suite) — un ancien job qui publie « KeyError: ’zones’ » dit que le balayage a échoué, jamais « la simulation »', async () => {
+    echecDuJob('', "KeyError: 'zones'")
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe('Le balayage a échoué : relancez-le.')
+  })
+
+  it('ACAL1629 (suite) — la phrase du serveur pour une erreur inattendue du balayage passe telle quelle', async () => {
+    const phrase = 'Le balayage a échoué sur une erreur inattendue du serveur : relancez-le ; si cela se reproduit, signalez-le à l\'administrateur.'
+    echecDuJob('', phrase)
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe(phrase)
+    expect(refus.textContent).not.toMatch(/simulation/i)
   })
 
   it('ACAL1629 — job refusé sur la météo pluriannuelle : la phrase seule, sans la clé publiée', async () => {

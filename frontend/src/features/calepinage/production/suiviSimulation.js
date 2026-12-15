@@ -30,19 +30,21 @@ const CHAMPS_RELANCABLES = ['', 'parametres.simulation.fenetre_annees']
    « KeyError: … ») : un ancien job, ou un serveur plus ancien, peut encore en publier une. */
 const RE_EXCEPTION_BRUTE = /^[A-Za-z_][\w.]*(Error|Exception|Exceeded|Interrupt|Timeout)\b|^[A-Za-z_][\w.]*\(.*\)$/
 
-function motifLisible(motif) {
-  return RE_EXCEPTION_BRUTE.test(String(motif).trim()) ? MOTIF_PAR_DEFAUT : motif
+function motifLisible(motif, parDefaut) {
+  return RE_EXCEPTION_BRUTE.test(String(motif).trim()) ? parDefaut : motif
 }
 
 /** Un refus structuré `{champ, motif, relancable}` d'un job `failed` : le premier élément
     nommé publié par le serveur (`elements[0]`), sinon le message d'erreur du
-    job, sinon la phrase générique — jamais un champ inventé. */
-export function refusDepuisJob(suivi) {
+    job, sinon la phrase générique — jamais un champ inventé. ACAL1629 (suite) :
+    `motifParDefaut` est la phrase générique de l'écran qui lit le job (l'onglet
+    Optimiser parle du balayage) ; par défaut, celle de la simulation. */
+export function refusDepuisJob(suivi, motifParDefaut = MOTIF_PAR_DEFAUT) {
   const premier = Array.isArray(suivi?.elements) ? suivi.elements[0] : null
   const champ = premier && typeof premier.champ === 'string' ? premier.champ : ''
   const motif = premier && typeof premier.motif === 'string' && premier.motif
-    ? premier.motif : (suivi?.message_erreur || MOTIF_PAR_DEFAUT)
-  return { champ, motif: motifLisible(motif), relancable: CHAMPS_RELANCABLES.includes(champ) }
+    ? premier.motif : (suivi?.message_erreur || motifParDefaut)
+  return { champ, motif: motifLisible(motif, motifParDefaut), relancable: CHAMPS_RELANCABLES.includes(champ) }
 }
 
 /** Le refus 400 de `POST simuler/` : `{champ: [motif]}` — le champ fautif est

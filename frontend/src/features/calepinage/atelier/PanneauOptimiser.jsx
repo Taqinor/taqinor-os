@@ -4,7 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
-import { refusDepuisErreur } from '../production/suiviSimulation'
+import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation'
 import useSuiviJob from '../production/useSuiviJob'
 
 /* ============================================================================
@@ -31,6 +31,10 @@ const AXES = [
    « meteo.gi_w_m2 ») n'est jamais montré : la phrase du serveur suffit. Un autre
    champ pointé (« axes.inclinaison_deg ») reste nommé. */
 const CLE_TECHNIQUE = /^(parametres|meteo)\.[a-z0-9_.[\]]+$/i
+
+/* ACAL1629 (suite) — la phrase générique d'un job de balayage en échec (aucun motif servi, ou
+   un nom d'exception brut d'un ancien job) parle du balayage, jamais de « la simulation ». */
+const MOTIF_BALAYAGE_PAR_DEFAUT = 'Le balayage a échoué : relancez-le.'
 
 const nombre = (v) => (v === '' || v === null ? NaN : Number(v))
 
@@ -81,7 +85,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     intervalleMs: 2000,
     surIssue: (issue, job) => {
       if (issue.etat === 'succes') setResultat(job?.resultat ?? null)
-      else setRefus(issue.refus)
+      else setRefus(refusDepuisJob(job, MOTIF_BALAYAGE_PAR_DEFAUT))
     },
     surInterruption: () => setRefus({ champ: '', motif: 'Le suivi du balayage a été interrompu.' }),
   })
