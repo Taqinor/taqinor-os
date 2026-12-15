@@ -1161,3 +1161,13 @@ retiré plus un hook ajouté.
 | `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
 | `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
 | `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |
+
+## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)
+
+Une tâche d'écran qui se dit construite « d'après la maquette » n'est cochée qu'avec sa PAIRE : la maquette
+(`docs/audits/l5-calepinage/maquettes/<Nom>.dc.html`, rendue en `file://` à sa taille native) et l'écran réel dans le
+même état et la même fenêtre, rangées sous `test-results/maquettes/<Nom>-maquette.png` et `<Nom>-reel.png`
+(`paires.json` : taille, écran, libellés trouvés ou manquants, écrit par `e2e/calepinage-maquettes.spec.js`).
+Le rapport d'une lane qui construit d'après une maquette DOIT citer ces paires et le verdict d'un relecteur neuf
+(FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT / NON COMPARÉ). Sans paire ni verdict, la tâche est « code livré, preuve en direct
+due à l'acceptation », jamais cochée. Source de la règle : `docs/claude-memory/maquettes-comparer-avant-de-dire-construit.md`.
