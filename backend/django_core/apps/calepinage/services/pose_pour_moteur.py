@@ -93,22 +93,29 @@ def pose_servie(company, calepinage_id):
 
 def simuler_pose(calepinage, *, materiel=None, client=None):
     """La production de la simulation de la pose, pour ``materiel`` (``{module,
-    onduleur}`` : identifiants produit du moteur ; un rôle absent garde la
-    résolution du calepinage). Rend ``{complete: False, manquants}`` sans
+    onduleur}`` : identifiants produit du moteur ; un rôle absent, ou désigné à
+    l'étape Électrique, garde la résolution du calepinage). Rend ``{complete: False, manquants}`` sans
     simuler quand la pose est incomplète, sinon ``{complete: True,
     production_annuelle, production_mensuelle, hash_entree}``."""
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
     from .simulation import CLE_SIMULATION, simuler_calepinage
 
-    imposes = {'%s_produit' % role: pk for role, pk in (materiel or {}).items() if pk}
+    entree = entree_stockee(calepinage) or {}
+    # ACAL1666 — un rôle DÉSIGNÉ à l'étape Électrique garde la main, comme à la relecture
+    # (``electrique.resoudre_materiel`` : la désignation explicite de l'entrée d'abord). Le
+    # matériel du moteur l'écrasait ici : la simulation rangée portait l'empreinte d'un AUTRE
+    # onduleur que celui que relit ``GET resultat/`` (``electrique.resultat_calepinage``),
+    # périmée dès son écriture — « Simuler » finissait sur « pas à jour » et « Réessayer » bouclait.
+    imposes = {'%s_produit' % role: pk for role, pk in (materiel or {}).items()
+               if pk and entree.get('%s_produit' % role) in (None, '')}
     # Bascule 15 — jumeau de :func:`pose_servie` : simulée PAR le moteur (``porte_calepinage.
     # simuler_la_pose``) pendant le calcul de la conception du lead ; la résolution du matériel (un
     # rôle non imposé se lit par la conception du lead), le contrôle et la simulation lisent la
     # conception rangée telle quelle (ni péremption, ni relance remise en file pendant la relance).
     with lecture_de_liste():
-        resolu = (resoudre_materiel(calepinage.company, {**(entree_stockee(calepinage) or {}), **imposes},
-                                    calepinage=calepinage) if imposes else None)
+        resolu = (resoudre_materiel(calepinage.company, {**entree, **imposes}, calepinage=calepinage)
+                  if imposes else None)
         _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
         if manquants:
             return {'complete': False, 'manquants': manquants}
