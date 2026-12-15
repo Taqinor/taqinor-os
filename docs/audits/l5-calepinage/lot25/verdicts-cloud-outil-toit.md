@@ -2,13 +2,13 @@
 
 Session cloud « preuves par test », 15/12/2026. Code jugé sur `origin/main` 19b2535bc ; les tâches 1752, 1753, 2051, 2068, 2069, 2072, 2074, 2080, 2081 sur `origin/dev-lot25` 2909ce1b8b. Tests écrits : branche `cloud/tests-outil-toit`.
 
-## Totaux (19 tâches jugées sur 88)
+## Totaux (28 tâches jugées sur 88)
 
 | Verdict | Nombre |
 |---|---|
-| DÉFAUT | 2 |
+| DÉFAUT | 6 |
 | TEXTE | 1 |
-| TEST À ÉCRIRE | 5 |
+| TEST À ÉCRIRE | 10 |
 | ÉCRAN | 6 |
 | TEST NOMMÉ | 5 |
 
@@ -20,6 +20,10 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 |---|---|---|
 | ACAL1902 | DÉFAUT | Pose vivante et tableau suivent les retraits saisis (test vert, mutant rouge) mais un clic sur une ligne repave à 0,50 m (`matrix.ts::renderMatrixRow` l. 252) : à 2 m la ligne dit 0–1 panneau, la pose en dessine 5–7 (sonde exécutée). |
 | ACAL2067 | DÉFAUT | Non livré : `tsc --noEmit -p tsconfig.json` signale toujours `mapDraw.ts(598,86) TS2345` (`opacityPropFor` rend `string`) ; mineur, hors de la porte CI (`tsconfig.check.json` = `src/lib` seul). |
+| ACAL1752 | DÉFAUT | recomputeMatrix passe bien retraits/débord (testé, mutants rouges), mais le clic sur une ligne (`matrix.ts::renderMatrixRow`) pave sans retraits saisis, dégagements ni débord (12 au tableau, 28 rendus) ; dégagement d'obstacle et « badgée = carte reco » sans test. |
+| ACAL2051 | DÉFAUT | Non fait : ni pourcentage de perte par module, ni saison/heure dans l'alerte d'ombre ; ShadeRemovalProposal et AlerteOmbre inchangés sur dev-lot25. |
+| ACAL2074 | DÉFAUT (+ TEXTE) | Non fait : `pages_lues` vide pour l'optimiseur, motif servi seulement en global, aucun écran ne l'affiche ; l'Emplacement cité (optimizer.ts) est faux. |
+| ACAL2080 | DÉFAUT (+ TEXTE) | Non fait : aucun commit, cause non établie ; le glisser vit dans obstaclesUi.ts::tryBeginVertexMove (garde layoutMode, poignées 3D), pas dans redrawTrace cité. |
 
 ## Tableau
 
@@ -33,6 +37,8 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 | ACAL1665 | TEST NOMMÉ | zones.test.ts::ACAL1665 (2 cas ERP : la note dit « le plus possible », jamais 400) et optimizer.test.ts::T4-X8-012 (le champ montre la cible de la facture, ou « — »). Deux mutants exécutés : rouges. |
 | ACAL1706 | TEST À ÉCRIRE | La forme retenue avant le contour puis appliquée une fois est prouvée (scene3d.test.ts T4-U2-005, mutant exécuté), et la largeur 8,6 aussi (snap.test.ts, EtapeToit.test.jsx). Il manque la tuile « 2 pans » cochée sur ce chemin, les faces sud/nord et l'écriture des 2 pans au document. |
 | ACAL1707 | TEST À ÉCRIRE | L'héritage du nombre (4) au pan chargé et son écriture au document sont prouvés (zones.test.ts ACAL1707, mutant exécuté). Mais la pose y est recalculée à la main, sans l'optimiseur. La carte « Couvrir la facture » et le « ≈ N % » d'avant la découpe n'ont pas de test. |
+| ACAL1752 | DÉFAUT | recomputeMatrix passe bien retraits/débord (testé, mutants rouges), mais le clic sur une ligne (`matrix.ts::renderMatrixRow`) pave sans retraits saisis, dégagements ni débord (12 au tableau, 28 rendus) ; dégagement d'obstacle et « badgée = carte reco » sans test. |
+| ACAL1753 | TEST À ÉCRIRE | L'ordre retraits → recalc est testé sur l'aide `poserRetraitsPuisRecalculer` (mutant rouge) ; le cas de la clause (table rive 0,80, plat 3 × 1,5 neuf ⇒ 0 panneau au premier calcul) n'est joué par aucun test bout à bout. |
 | ACAL1820 | ÉCRAN | castShadow et receiveShadow de l'obstacle en ERP sont prouvés (scene3d.test.ts ACAL1820, mutant `castShadow=false` exécuté : rouge). L'ombre visible et différente à 12 h et 16 h, et le mode sans animation, demandent deux captures 3D côte à côte. |
 | ACAL1902 | DÉFAUT | Pose vivante et tableau suivent les retraits saisis (test vert, mutant rouge) mais un clic sur une ligne repave à 0,50 m (`matrix.ts::renderMatrixRow` l. 252) : à 2 m la ligne dit 0–1 panneau, la pose en dessine 5–7 (sonde exécutée). |
 | ACAL1903 | TEST À ÉCRIRE | Nombre et production du maximum = ce que « + » pose (optimizer.test.ts::ACAL1903, mutant cibleProduction.ts:58 rouge) ; manque : le sens de la pose après « + » = sens annoncé, et le cas module 710 W. |
@@ -43,7 +49,14 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 | ACAL1984 | ÉCRAN | Cause écrite et verre sans vernis en ERP prouvés par modèle (scene3d.test.ts::ACAL1408 « couleur rendue… pas noire », mutant clearcoat l. 1016 rouge) ; la teinte réelle des 11 panneaux (Panneaux puis Électrique) reste à voir sur GPU, calepinage 2030, 1440 × 900. |
 | ACAL2032 | TEST NOMMÉ | optimizer.test.ts::ACAL2032 (toit rétréci, module plus large, obstacle : `fautes` vides + phrase « gardés / déplacés / retiré ») et ACAL1528 (relu = enregistré) ; mutant panExistant.ts:75 exécuté, rouge sur 3 tests. |
 | ACAL2042 | ÉCRAN | Ordre des calques au-dessus de la 3D, trait 2 px or et coins aux jetons clair/sombre prouvés (zones.test.ts « contour du toit en or plein… », mutant cotesAretes.ts:153 rouge) ; fidélité aux maquettes Main / ToitSombre à voir en direct, calepinage 1927, 1440 × 900. |
+| ACAL2051 | DÉFAUT | Non fait : ni pourcentage de perte par module, ni saison/heure dans l'alerte d'ombre ; ShadeRemovalProposal et AlerteOmbre inchangés sur dev-lot25. |
 | ACAL2067 | DÉFAUT | Non livré : `tsc --noEmit -p tsconfig.json` signale toujours `mapDraw.ts(598,86) TS2345` (`opacityPropFor` rend `string`) ; mineur, hors de la porte CI (`tsconfig.check.json` = `src/lib` seul). |
+| ACAL2068 | TEST À ÉCRIRE | Plafond 24 et 40 % au sud testés (mutant l.20 rouge) ; le passage de maxZoom à la carte (roof-tool-pro11.ts:1328) n'est vu que par un test qui lit le source. |
+| ACAL2069 | TEST À ÉCRIRE (+ ÉCRAN) | Pan actif testé (mutant l.1903 rouge) ; le jumeau zone nue (scene3d.ts:2311) sans test ; pixels à voir à l'écran (254/671, 2 thèmes, Plan + 3D). |
+| ACAL2072 | TEST À ÉCRIRE | Calcul et note vraie raison testés (mutant note rouge) ; le câblage écran n'est vu que par lecture du source, et la persistance n'a pas de test. |
+| ACAL2074 | DÉFAUT (+ TEXTE) | Non fait : `pages_lues` vide pour l'optimiseur, motif servi seulement en global, aucun écran ne l'affiche ; l'Emplacement cité (optimizer.ts) est faux. |
+| ACAL2080 | DÉFAUT (+ TEXTE) | Non fait : aucun commit, cause non établie ; le glisser vit dans obstaclesUi.ts::tryBeginVertexMove (garde layoutMode, poignées 3D), pas dans redrawTrace cité. |
+| ACAL2081 | TEST À ÉCRIRE (+ ÉCRAN) | Reflet de la puce corrigé et testé sur la page publique (mutant rouge, faux outil) ; le cas ERP du constat D8 (678) n'est ni expliqué ni testé ; à voir à l'écran. |
 
 ## Détail par tâche
 
@@ -105,6 +118,22 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 - Mutant : tailleAuto.ts:75 suppression de `pans[0].neededPanels = besoin.neededPanels;` — EXÉCUTÉ, rouge sur les 2 tests ACAL1707.
 - Limite du test : il rejoue `appliquer` à la main et calcule la pose par `Math.min(actif.neededPanels, cellules.length)` (copie de placedFor, l. 2100). Il fixe aussi `layoutOptimalCount` = cette pose. L'optimiseur vivant (le recalc() que le texte désigne comme cause) ne tourne pas. C1 et C4 sont prouvés pour l'héritage du nombre, pas pour la pose re-résolue.
 - Reste : fiche pour l'auteur. zones.test.ts (2 220 l.) et optimizer.test.ts (2 401 l.) dépassent 2 000 lignes : prendre `roofPro11/cibleAuto.test.ts` (192 l.) avec `montagePlat` (montageOptimiseur.testutil) et `createOptimizer`. Entrée : un pan en pente en ERP (`opts: { chiffrage: null }`), `neededPanels: 4, neededAuto: false`. Le découper par decouperContour('gable') et heriterDuPanDecoupe, poser le ctx sur pans[0], puis `liveResolveFlat()` (ou le résolveur en pente). Attendu : le compte dessiné (renderScene) vaut 4, pas le maximum. Attendu aussi : `etatCarte()` et la ligne de couverture (pct) égales à celles d'avant la découpe (C2, C3). Mutant : `heriterDuPanDecoupe` sans effet ⇒ le compte dessiné vaut le maximum. Le choix de carte « Couvrir la facture » à l'écran (C2) reste ÉCRAN si le rendu de carte ne s'appelle pas en jsdom : calepinage 1899, « 2 pans », Enregistrer, rouvrir l'étape Panneaux à 1440 × 900 ; attendu : 4 panneaux, même kWc, même « ≈ N % », carte « Couvrir la facture » choisie.
+
+### ACAL1752 — DÉFAUT
+- Clauses : C1 les lignes du tableau respectent le retrait par arête/saisi ; C2 le dégagement d'obstacle ; C3 le débord ; C4 la ligne badgée = la carte recommandée ; C5 persistance (calcul).
+- Code : apps/web/src/scripts/roofPro11/matrix.ts:308-315 (`recomputeMatrix` passe `overhangM`, `obstructionClearancesM`, `setbacksM`) ; câblage roof-tool-pro11.ts:1289-1293 (`obstructionRings, obstructionClearances, setbacksOf`) — même source que `optimizer.ts::keepSetbacks` (optimizer.ts:429) et `obstructionClearances` (optimizer.ts:427).
+- Preuve : `apps/web/src/scripts/roofPro11/matrix.test.ts::Demande croisée — recomputeMatrix passe retraits, dégagements et débord comme buildMatrix > retraits de 2 m, débord 0,3 m …` — C1 et C3 : `expect(ctx.matrixResult!.rows.map(...)).toEqual(attendu.rows.map(...))` + `expect(max(...)).toBeLessThan(max(parDefaut.rows))`. Vert (21/21).
+- Mutants EXÉCUTÉS : matrix.ts:312 `setbacksM: deps.setbacksOf?.(),` → `setbacksM: undefined,` ROUGE ; matrix.ts:310 `overhangM: ctx.overhangM,` → `overhangM: 0,` ROUGE ; matrix.ts:311 `obstructionClearancesM: deps.obstructionClearances?.(),` → `obstructionClearancesM: undefined,` reste VERT (21/21) : C2 sans test (le test passe `obstructionRings: () => []` et `obstructionClearances: () => []`).
+- C4 : aucun test de comportement. `tests/estimatorPreviewPro11.test.ts::W73` lit matrix.ts par `toContain` (lecture du source, ne compte pas).
+- DÉFAUT (gênant) : le jumeau `matrix.ts::renderMatrixRow` (l.247-270, clic sur une ligne du tableau) pave avec `packConfig(ring, …, { obstructions, setbackM })` seulement : ni `setbacksM`, ni `obstructionClearancesM`, ni `overhangM` (alors que `optimizer.ts::paveDuGagnant` l.845-857 les passe). Exécution (test jetable, supprimé) : toit 8 × 24 m, retraits 2 m, débord 0,3 m → la ligne « 0° · orienté sud-est (135°) · portrait » dit `fitCount=12 placedCount=12`, mais son clic rend `grid.count=28` (le même 28 que sans retrait). La pose montrée par le tableau ignore donc les retraits réglés : la clause « le tableau ne propose plus une pose qui ignore le retrait… » n'est pas tenue au clic.
+- Reste (fiches pour l'auteur, dans `matrix.test.ts`, 321 lignes) : (a) C2 : même montage que le cas « Demande croisée » avec `obstructionRings: () => [carré 1 × 1 m au centre]`, `obstructionClearances: () => [1.5]` ; attendu : lignes = `fineGridMatrixV6(…, [carré], { …, obstructionClearancesM: [1.5] })` et max `placedCount` < celui avec `[0]` ; mutant matrix.ts:311 → rouge. (b) C4 : `createOptimizer(...).liveResolveFlat()` puis `recomputeMatrix()` sur un plat 10 × 7 avec retrait 0,80 et obstacle ; attendu `matrixRowKey(ctx.matrixResult.winner)` = famille/inclinaison/azimut/pose/marge de `ctx.liveResult.winner`. (c) après correction du défaut : `renderMatrixRow(row)` rend `grid.count` ≥ … = `row.fitCount`.
+
+### ACAL1753 — TEST À ÉCRIRE
+- Clauses : C1 `close()` pose les retraits de la société avant `recalc()` ; C2 un pan neuf plat 3 × 1,5 m, table rive 0,80 m, se pave à 0 panneau dès le premier calcul, sans second calcul ; C3 persistance : retraits écrits comme avant.
+- Code : apps/web/src/scripts/roof-tool-pro11.ts:2476 (`close` → `poserRetraitsPuisRecalculer(ctx, recalc, planRejoue)`, dernier appel, aucun `recalc` avant dans `close`) ; apps/web/src/scripts/roofPro11/fermetureDuPan.ts:13-17 (retraits puis `recalc()`).
+- Preuve : C1 (au niveau de l'aide) `apps/web/src/scripts/roofPro11/edges.test.ts::à la fin du tracé, les retraits sont posés AVANT le premier recalc (jamais juste après)` — `expect(aretesVues).toContain('societe')`. Mutant EXÉCUTÉ fermetureDuPan.ts:14-15 (échange `recalc();` et `const info = … poserRetraitsSurPanActif(ctx);`) → ROUGE sur ce test. Le câblage dans `close()` n'est vu que par lecture.
+- C2 : en pièces seulement. `entreeMoteur.degagements.test.ts::4 rives à 0,80 m sur 3 × 1,5 m ⇒ 0 module` pose `edges[].retraitM=0.8` à la main (pas la table de la société) ; la déduction des arêtes d'un plat seul donne bien 4 × `rive` (exécuté avec jiti : `[{"index":0,"type":"rive"},…{"index":3,"type":"rive"}]`). Aucun test ne joue table → fermeture → premier pavage = 0, un seul calcul.
+- Reste (fiche) : dans `apps/web/src/scripts/roofPro11/entreeMoteur.degagements.test.ts` (126 lignes), bloc ACAL1504 : même montage que `poser(3, 1.5, null)` mais `edges` absent et `opts: { reglagesAtelier: { degagements: { retraits_par_arete: [{ type: 'rive', retrait_m: 0.8 }] } } }` ; appeler `poserRetraitsPuisRecalculer(ctx, () => { n += 1; opt.liveResolveFlat(); })` ; attendu `pose === 0` et `n === 1`, et `pan.edges` = 4 arêtes `retraitM: 0.8, retraitOrigine: 'societe'` (C3). Mutant : échanger les deux lignes de fermetureDuPan.ts:14-15 → pose > 0, rouge.
 
 ### ACAL1820 — ÉCRAN
 - Clauses : C1 un obstacle de 3 m (zone active) porte une ombre sur le toit ; C2 cette ombre change de direction et de longueur entre 12 h et 16 h (20 décembre) ; C3 `prefers-reduced-motion` : le changement se fait sans animation.
@@ -192,10 +221,71 @@ Totaux : TEST NOMMÉ 2 · TEST À ÉCRIRE 4 · ÉCRAN 2 · TEXTE 1 · DÉFAUT 0.
 - Mutant : cotesAretes.ts:153 `const voulus = [CONTOUR, COINS, CALQUE_COTES]` → `const voulus = [CALQUE_COTES]` — EXÉCUTÉ, rouge sur « contour du toit en or plein au-dessus de la 3D… ».
 - Reste : C5 à l'œil. Geste : Chrome, 1440 × 900, calepinage 1927 (plat 12,4 × 8,1 m), étape Toit, vue Plan, outil Sélection ; capture en thème clair puis sombre, à côté de `docs/audits/l5-calepinage/maquettes-v2/Main.dc.html` et `ToitSombre.dc.html` : trait or plein 2 px visible par-dessus la dalle, 4 poignées rondes (fond surface, filet or) ; noter les sommets du document avant / après (identiques).
 
+### ACAL2051 — DÉFAUT
+- Clauses : C1 l'alerte « n panneaux à l'ombre » porte un pourcentage de perte tiré de l'accès solaire par module ; C2 une saison et une heure lues dans la matrice d'ombrage ; C3 jamais « coûte peu ».
+- Code : NON FAIT sur la branche. `apps/web/src/lib/shadingEngine.ts::ShadeRemovalProposal` (l.663) n'a aucun champ de part de production ; la lecture par module n'a aucun champ d'heure ; aucune nouvelle clé `data-ombre` ; la phrase de `frontend/src/features/calepinage/atelier/coque/etapes/EtapePanneaux.jsx::AlerteOmbre` est inchangée. `git log origin/main..HEAD` : aucun commit ne touche shadingEngine/EtapePanneaux hors le pli 494c855c88 (sans lien).
+- Preuve : C3 seule tenue par défaut (« coûte peu » : 0 occurrence dans le code). C1 et C2 : rien.
+- Mutant : sans objet (rien à muter).
+- Reste : toute la tâche. Décision citée D-ACAL-214 (perte réelle chiffrée) confirme l'attente. Gravité : gênant (l'alerte ne chiffre pas la perte que le client voit).
+
 ### ACAL2067 — DÉFAUT
 - Clauses : C1 `tsc --noEmit` ne signale plus `mapDraw.ts(598,86)` ; C2 type seul, aucun changement de comportement.
 - Code : `apps/web/src/scripts/roofPro11/mapDraw.ts:217` (`opacityPropFor(type): string | null`, type de retour inchangé) ; appel `mapDraw.ts:597-598` (`map.setPaintProperty(layerId, prop, state.opacite)`).
 - Preuve : `cd apps/web && npx tsc --noEmit -p tsconfig.json` sur 19b2535bc ⇒ `src/scripts/roofPro11/mapDraw.ts(598,86): error TS2345: Argument of type 'string' is not assignable to parameter of type 'keyof AllPaintProperties'.` (sortie complète : `/tmp/claude-0/s/534931659987/scratchpad/p4-tsc.txt`, l. 179). La tâche est `[ ]` : aucun code livré (derniers commits sur mapDraw.ts : 4ac867b88d, aa23c9efca, sans rapport).
 - Mutant : sans objet (la preuve est `tsc`).
 - Reste : DÉFAUT mineur — l'erreur est toujours là ; elle ne casse pas la CI car `npm run check` lance `tsc -p tsconfig.check.json`, qui n'inclut que `src/lib/**` (pas `src/scripts`). Correction attendue : `opacityPropFor` rend une union littérale (`'fill-opacity' | 'line-opacity' | …`) ou `keyof AllPaintProperties | null`, puis rejouer la commande ci-dessus filtrée sur `mapDraw.ts` (zéro ligne).
+
+### ACAL2068 — TEST À ÉCRIRE
+- Clauses : C1 la carte de l'atelier a un zoom max > 22 ; C2 un toit 9 × 7 m fermé à 30-34° N remplit ≥ 40 % de la largeur ; C3 jumeau : la fermeture suit le même plafond.
+- Code : apps/web/src/scripts/roofPro11/vueFermetureToit.ts (`ZOOM_MAX_CARTE_ATELIER = 24`, l.20 `ZOOM_MAX_FERMETURE_ATELIER = ZOOM_MAX_CARTE_ATELIER`) ; apps/web/src/scripts/roof-tool-pro11.ts:1328 `maxZoom: ZOOM_MAX_CARTE_ATELIER` (atelier ERP seulement).
+- Preuve : `apps/web/src/scripts/roofPro11/cadrageToit.test.ts` (34 passed) : « ≥ 40 % … Tanger, Casablanca, Marrakech, Agadir et Dakhla » et « le zoom de la fermeture dépasse 22 … Marrakech » (C2, C3).
+- Mutants EXÉCUTÉS : vueFermetureToit.ts:20 → 22 : ROUGE sur les deux tests (Tanger 5 × 4 : 0,229). Suppression de `maxZoom` à roof-tool-pro11.ts:1328 : ROUGE seulement sur un test qui lit le source (commit 6328345d28) — ne compte pas. C1 (la carte est vraiment créée avec maxZoom 24) n'a donc pas de test de comportement.
+- Reste (fiche) : dans `apps/web/tests/estimatorRuntimePro11.harnais.ts`, faire noter au constructeur de FakeMap ses options (`FakeMap.derniereOptions = opts`) ; dans un test voisin du harnais (fichier < 2000 lignes), démarrer l'outil avec `opts.chiffrage` (atelier ERP) ; attendu `derniereOptions.maxZoom === 24` ; et sans `chiffrage` (page publique) : `maxZoom` absent. Mutant : retirer `maxZoom` l.1328 → rouge.
+
+### ACAL2069 — TEST À ÉCRIRE (+ ÉCRAN)
+- Clauses : C1 la dalle ne reçoit plus l'ombre du bâtiment en vue Plan (chemin pan actif) ; C2 même chose pour une zone nue non active (jumeau) ; C3 la 3D garde ses ombres ; C4 aucune bande sombre à l'écran, deux thèmes, calepinages 254 et 671.
+- Code : commit 6d3dda43f5, `apps/web/src/scripts/roofPro11/scene3d.ts::poserOmbreDesMurs` (l.1661) : bâtiment `castShadow=false`, enfant invisible « ombre-murs » 0,1 m plus bas qui projette. Appelé l.1903 (`buildZoneMeshes`) et l.2311 (`buildBareZoneRing`). `viewerOnly.ts` : aucun code d'ombre (jumeau lu, rien à faire).
+- Preuve : `apps/web/src/scripts/roofPro11/scene3d.test.ts::ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dalle (chemin renderScene)` (2 passed).
+- Mutants EXÉCUTÉS : l.1903 → `building.castShadow = true;` ROUGE (« le bâtiment ne projette pas lui-même… »). Le chemin l.2311 (zone nue) n'est joué par aucun test.
+- Reste : (a) fiche : dans scene3d.test.ts, bloc ACAL2042, une scène à deux zones dont la non active est sans panneaux ; attendu : son bâtiment `castShadow === false` et un enfant `name === 'ombre-murs'` qui projette ; mutant l.2311 (supprimer l'appel) → rouge. (b) ÉCRAN : 1440 × 900, calepinages 254 et 671, étape Toit, vue Plan, thème clair puis sombre : aucune bande sombre sous le trait or au bord haut ; puis vue 3D : les murs projettent toujours leur ombre au sol.
+
+### ACAL2072 — TEST À ÉCRIRE
+- Clauses : C1 en « Pleine rive » avec de la place, les rangées s'alignent ; C2 sinon la note dit la vraie raison (plus « déjà alignées ») ; C3 câblage : l'écran passe la bonne marge ; C4 persistance : relire ⇒ identique.
+- Code : commits 6845b68238, 062427952f, 60d8ab5114, 085f70a4e8 ; apps/web/src/scripts/roofPro11/alignementRangees.ts (`retraitAlignementM`, `violationsDures`, note l.355 « Rien n’a bougé (${libelle}) : ${refus}. »).
+- Preuve : `apps/web/src/scripts/roofPro11/alignementRangees.test.ts` (27 passed), dont « retrait latéral gardé de 1,2 m malgré la pleine rive… » (C1, C2).
+- Mutants EXÉCUTÉS : note l.355 → « Rangées déjà alignées… » : ROUGE. Câblage dans roof-tool-pro11.ts (`retraitM: () => setbacks.lateralM`) : ROUGE seulement sur le test « câblage : … » qui lit le source — ne compte pas.
+- Reste (fiche) : avec le harnais `tests/estimatorRuntimePro11.harnais.ts`, pose « Pleine rive » sur un plat à deux rangées décalées, demander l'alignement ; attendu : rangées alignées (mêmes x de départ) ; mutant câblage → rouge. Persistance : sérialiser puis recharger le plan ; attendu : mêmes positions.
+
+### ACAL2074 — DÉFAUT (+ TEXTE)
+- Clauses : C1 une page publiée de l'étape `optimiseur` relue étape par étape ; C2 le motif d'absence se lit à l'écran.
+- Code : NON FAIT. `backend/django_core/apps/calepinage/data/plages_usuelles.json` : entrée `sans_bande` → `optimiseur` a un motif mais `pages_lues: []` (aucune page relue). `backend/django_core/apps/calepinage/services/plages_usuelles.py::evaluer` ne sert qu'un `motif_absence` global, et seulement quand aucune étape n'a de bande. Aucun écran du front ne lit `plages.motif_absence`.
+- Preuve : lecture du JSON et du service ; grep front sans lecteur.
+- Mutant : sans objet.
+- TEXTE : l'Emplacement de la tâche (`roofPro11/optimizer.ts`) est l'optimiseur de pose, sans lien avec les plages usuelles ; phrase corrigée : « Emplacement : `apps/calepinage/data/plages_usuelles.json` (étape optimiseur), `services/plages_usuelles.py::evaluer` (motif par étape) et l'écran qui affiche les plages. »
+
+### ACAL2080 — DÉFAUT (+ TEXTE)
+- Clauses : C1 à l'étape Toit en pose libre, glisser un coin d'un pan fermé déplace ce coin ; C2 contour redessiné ; C3 persistance ; C4 la pose en rangées garde ses poignées.
+- Code : NON FAIT. Aucun commit de la branche ne cite ACAL2080/D7 R93 (`git log origin/main..HEAD` sur obstaclesUi.ts/edgesUi : seul 63890ddd92, Suppr d'obstacle, sans lien). Le glisser est dans `apps/web/src/scripts/roofPro11/obstaclesUi.ts::tryBeginVertexMove` (l.1739) : garde `if (!ctx.closed || ctx.obstacleMode || ctx.layoutMode) return false;` et `gesteSommet` (l.126-136) ; la saisie passe par `vertexAtPoint` (l.1723), qui prend d'abord les poignées 3D (`positionsPoigneesEcran`, ACAL1185). La cause n'est toujours pas établie.
+- Preuve : lecture du code ; aucun test nouveau.
+- Mutant : sans objet.
+- TEXTE : l'Emplacement `roof-tool-pro11.ts::redrawTrace` n'est pas où vit le glisser ; phrase corrigée : « Emplacement : `roofPro11/obstaclesUi.ts::tryBeginVertexMove` / `vertexAtPoint` (garde `layoutMode`, poignées 3D) ; test dans `obstaclesUi` plutôt qu'`edgesUi.test.ts`. »
+
+### ACAL2081 — TEST À ÉCRIRE (+ ÉCRAN)
+- Clauses : C1 un clic sur « Plat » change la forme d'un pan fermé ; C2 la puce « Plat » s'allume ; C3 le rendu suit ; C4 persistance.
+- Code : commit 96120e5809, `apps/web/src/scripts/roofPro11/refleterTypeDeToit.ts`, appelé dans `syncRoofTypeChips` et dans le setter `ctx.roofType`. Le commit dit ne corriger que la page publique (« Atelier ERP : pas de sélecteur, rien à faire »). Or D8 de R93 est relevé dans l'atelier ERP (calepinage 678), où le clic passe par `gesteTypeDeToit` (refus si verrouillé/existant) puis retour immédiat si le type ne change pas. `formesToit` « Plat » : `decouperContour(rect 12 × 8, 'flat')` donne 1 pan plat (exécuté avec jiti) ; refus s'il y a des obstacles.
+- Preuve : `apps/web/src/scripts/roofPro11/refleterTypeDeToit.test.ts` (5 passed). Mutant EXÉCUTÉ (corps → sans effet) : ROUGE sur « avec le reflet… ». Mais le test utilise un faux outil ; le câblage n'est vu que par un test qui lit le source.
+- Reste : (a) fiche : avec le harnais `tests/estimatorRuntimePro11.harnais.ts` (pas `estimatorRuntimePro10Pro11.test.ts`, 2185 lignes), en atelier ERP (`opts.chiffrage`), pan fermé en pente, clic « Plat » ; attendu : `ctx.roofType === 'flat'`, puce « Plat » `aria-pressed=true` ; mutant : ignorer `flat` dans setRoofType → rouge. (b) ÉCRAN : 1440 × 900, calepinage 678, étape Toit, pan fermé, clic « Plat » : la forme et la puce changent ; cause ERP à établir là.
+
+## Tableau
+| Tâche | Verdict | Résumé |
+|---|---|---|
+| ACAL1752 | DÉFAUT | Clic sur une ligne du tableau (renderMatrixRow) pave sans retraits/débord/dégagements (12 au tableau, 28 rendus). |
+| ACAL1753 | TEST À ÉCRIRE | Ordre retraits → recalc testé sur l'aide ; cas table rive 0,80 / plat 3 × 1,5 ⇒ 0 sans test bout à bout. |
+| ACAL2051 | DÉFAUT | Non fait. |
+| ACAL2068 | TEST À ÉCRIRE | maxZoom passé à la carte vu seulement par lecture du source. |
+| ACAL2069 | TEST À ÉCRIRE | Jumeau zone nue sans test ; pixels à l'écran. |
+| ACAL2072 | TEST À ÉCRIRE | Câblage et persistance sans test de comportement. |
+| ACAL2074 | DÉFAUT | Non fait ; Emplacement faux. |
+| ACAL2080 | DÉFAUT | Non fait ; Emplacement faux. |
+| ACAL2081 | TEST À ÉCRIRE | Cas ERP du constat non traité ni testé ; écran. |
 
