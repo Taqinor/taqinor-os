@@ -237,6 +237,30 @@ def _pan_existant_compte_seul(ident, n, cle='count'):
     return zone
 
 
+class Lot25RepereTablesPublie(SimpleTestCase):
+    """Lot 25 (D-ACAL-264) — ``engine.repereTables`` passe la liste blanche
+    s'il vaut EXACTEMENT ``"rangees"`` (sans lui, la 3D client tournerait les
+    tables d'un ancien champ à tort) ; toute autre valeur est tue. Sans base."""
+
+    def _engine(self, **moteur):
+        layout = copy.deepcopy(LAYOUT)
+        layout['poseSurfaces'][0]['engine'].update(moteur)
+        safe = _safe_roof_layout(SimpleNamespace(roof_layout=layout, statut='envoye', pk=None))
+        return safe['poseSurfaces'][0]['engine']
+
+    def test_marqueur_rangees_publie(self):
+        engine = self._engine(repereTables='rangees')
+        self.assertEqual(engine['repereTables'], 'rangees')
+        self.assertEqual(engine['tables'], [{'x0': 0.5, 'x1': 9.5, 'y0': 0.5, 'y1': 3.6}])
+        self.assertNotIn('prix_ht', engine)
+
+    def test_absent_ou_autre_valeur_tu(self):
+        self.assertNotIn('repereTables', self._engine())
+        for valeur in ('Rangees', 'carte', '<script>', True, 1, None, ['rangees']):
+            with self.subTest(valeur=valeur):
+                self.assertNotIn('repereTables', self._engine(repereTables=valeur))
+
+
 class Acal1240ExistantCompteSeulSansBase(SimpleTestCase):
     """Revue ACAL1240 — sans base (devis envoyé : aucune lecture du calepinage) :
     le compte des modules en place publié = celui du devis, quelle que soit la

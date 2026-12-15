@@ -1130,6 +1130,7 @@ retiré plus un hook ajouté.
 | `cal-conflit-lecture-seule` | 409 : le devis lié est figé (motif du serveur). |
 | `cal-horizon-enregistrer-rangee` | rangée du bouton « Enregistrer l'horizon » et de sa phrase d'état (horizon). |
 | `cal-terrain-contour-trace` | terrain — mention « Champ enregistré — contour tracé, N m² » (surface lue sur le contour persisté, ACAL1425). |
+| `cal-terrain-a-recalculer` | terrain — phrase « Ce champ a été calculé avant que son tracé soit orienté selon ses rangées… » (champ tracé sans `engine.repereTables`, lot 25). |
 | `cal-sundiagram-graduation` | diagramme solaire — une graduation d'élévation (0°, 30°, 60°, 90°). |
 | `cal-detection-obstacle-cible` | détection du toit : zone tactile 44 px de la case d'un obstacle proposé. |
 | `cal-panneaux-disposition` | étape Panneaux — bloc repliable « Disposition » (réglages de pose). |

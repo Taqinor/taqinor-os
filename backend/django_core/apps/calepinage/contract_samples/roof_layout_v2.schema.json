@@ -1925,6 +1925,13 @@
             "string",
             "null"
           ]
+        },
+        "repereTables": {
+          "description": "Lot 25 — repère des `tables`. `\"rangees\"` : les tables sont exprimées dans le repère des RANGÉES (le `contourM` tourné par `versRepereRangees(x, y, rowAzimuthDeg)`) ; un lecteur les ramène dans le repère du contour par `versRepereRangees(x, y, -rowAzimuthDeg)`, seulement si `rowAzimuthDeg` est saisi et non ≡ 180 (mod 360). Absent : ancien document, tables lues telles quelles (aucune migration de données) ; un champ au sol tracé, orienté hors plein sud, avec des tables et sans ce marqueur est « à recalculer ».",
+          "type": "string",
+          "enum": [
+            "rangees"
+          ]
         }
       }
     },

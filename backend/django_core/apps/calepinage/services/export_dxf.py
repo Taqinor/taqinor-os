@@ -231,10 +231,11 @@ def _surfaces_de_pose(document, espace, geometrie):
         if len(surface['contour']) >= 3:
             espace.add_lwpolyline([place(p) for p in surface['contour']],
                                   close=True, dxfattribs=attributs)
-        for x0, y0, x1, y1 in surface['tables']:
+        # Lot 25 — les coins DANS le repère du contour (planche, une source).
+        for coins in surface['coins_tables']:
             espace.add_lwpolyline(
-                [place((x0, y0)), place((x1, y0)), place((x1, y1)),
-                 place((x0, y1))], close=True, dxfattribs=attributs)
+                [place(coin) for coin in coins], close=True,
+                dxfattribs=attributs)
         modules = surface['modules']
         espace.add_text(
             '%s (%s) — %s module(s), repère local' % (

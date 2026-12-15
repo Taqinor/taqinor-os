@@ -111,8 +111,9 @@ export default function useSurfacePose({
     setMessage(null)
   }
 
-  /** Soumet une demande DÉJÀ construite par l'écran ; `null` ⇒ `messageIncomplet`. */
-  const poser = (demande, messageIncomplet, extra) => {
+  /** Soumet une demande DÉJÀ construite par l'écran ; `null` ⇒ `messageIncomplet`. Lot 25 — `repereTables` : le
+   *  marqueur que mérite la réponse (demande tournée), recopié sur elle sous `_repereTables` ; `null` : rien. */
+  const poser = (demande, messageIncomplet, extra, repereTables = null) => {
     if (!demande) {
       setMessage(messageIncomplet)
       return
@@ -122,7 +123,8 @@ export default function useSurfacePose({
     Promise.resolve(calepinageApi.moteur.pose({ demande, ...extra }))
       .then((res) => {
         setEnCours(false)
-        setReponse(res?.data ?? null)
+        const data = res?.data ?? null
+        setReponse(data && repereTables ? { ...data, _repereTables: repereTables } : data)
         setMessage(motifChampVide(res?.data, kind)) // T4-U4-019 — les mots du genre de surface
       })
       .catch((e) => {
