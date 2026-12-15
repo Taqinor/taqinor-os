@@ -26,7 +26,7 @@ import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
 import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
-import { retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
+import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
@@ -828,6 +828,7 @@ describe('ACAL551 — silhouette du glissé', () => {
     expect(hote.querySelector<HTMLElement>('#rp9-glisse-cause')!.hidden).toBe(true);
     expect(() => afficherCauseGlisse({}, 'x', { x: 1, y: 1 })).not.toThrow();
     expect(() => afficherCauseGlisse(null, null)).not.toThrow();
+    hote.remove(); // aucune bulle orpheline dans le document : un seul `#rp9-glisse-cause` à la fois (comme en page)
   });
 
   // ACAL551 (reprise) — la bulle était bornée à la FENÊTRE : sur une carte de 970 px dont le panneau de droite commence à
@@ -860,7 +861,6 @@ describe('ACAL551 — silhouette du glissé', () => {
     retenirMargesCarte(carte, { haut: 88, gauche: 60, droite: 416, bas: 0 });
     afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 307, y: 439 });
     const bulle = hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
-    console.log('DBG', hote.innerHTML.slice(0, 300), hote.children.length, document.querySelectorAll('#rp9-glisse-cause').length);
     const largeur = bulle.offsetWidth || Math.min(352, bulle.textContent!.length * 7 + 20);
     expect(parseFloat(bulle.style.left)).toBeGreaterThanOrEqual(60);
     expect(parseFloat(bulle.style.left) + largeur).toBeLessThanOrEqual(554);
@@ -874,6 +874,15 @@ describe('ACAL551 — silhouette du glissé', () => {
     surRetrait.forEach((f) => f());
     expect(hote.querySelector('#rp9-glisse-cause')).toBeNull();
     hote.remove();
+  });
+
+  it('ACAL551 (reprise) — un cadrage sans marges (plein écran) fait oublier les marges de la carte : la bulle revient à la zone visible', () => {
+    const carte = {};
+    retenirMargesCarte(carte, { haut: 88, gauche: 60, droite: 416, bas: 0 });
+    expect(margesCarte(carte)).toEqual({ haut: 88, gauche: 60, droite: 416, bas: 0 });
+    retenirMargesCarte(carte, undefined);
+    expect(margesCarte(carte)).toBeUndefined();
+    expect(margesCarte(null)).toBeUndefined();
   });
 });
 
