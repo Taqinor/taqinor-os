@@ -814,6 +814,22 @@ describe('étape Panneaux — panneau de droite', () => {
     else expect(facture).not.toHaveTextContent('%')
   })
 
+  // ACAL1917 — « Le plus de panneaux » dit aussi sa part de la consommation dès l'ouverture : la part SERVIE, à son kWc ; une autre taille : rien.
+  it.each([
+    ['la conception servie a la taille de la carte', 2.84, '4 panneaux · 2,84 kWc · ≈ 54 % de la consommation'],
+    ['la conception servie a une autre taille', 3.55, null],
+  ])('ACAL1917 — « Le plus de panneaux » à l’ouverture : %s', async (_cas, kwcServi, attendu) => {
+    servir({ cible: { panneaux: 12, kwc: 8.52, module_wc: 710 } })
+    monterConstructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '—', tiennent: '4',
+      note: '12 posés — il reste de la place sur le toit, laissée libre.' })
+    rendre({ contexte: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' },
+      chiffrage: chiffrageServi(kwcServi, 54.0) } })
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('4 panneaux · 2,84 kWc'))
+    if (attendu) expect(max).toHaveTextContent(attendu)
+    else expect(max).not.toHaveTextContent('%')
+  })
+
   it('sans taille tirée des factures : « Couvrir la facture » grisée avec le motif servi et le lien vers le lead', async () => {
     servir({ cible: null, motif: 'Aucune facture sur le lead.' })
     monterConstructeur({

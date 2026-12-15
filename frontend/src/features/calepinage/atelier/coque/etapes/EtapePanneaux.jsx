@@ -282,6 +282,9 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
+/** Une part servie (nombre) dite comme la bande du constructeur (« 54 % ») ; `null` sans part. */
+const pctTexte = (pct) => (pct != null ? `${Math.round(pct)} %` : null)
+
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
@@ -364,6 +367,8 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const parTenue = besoin?.tiennent ? {
     panneaux: besoin.tiennent,
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
+    // ACAL1917 — sa part de la consommation dès l'ouverture : la SERVIE, seulement si la conception a CE kWc (jamais une autre pose).
+    couverture: figures.watt && servi.partDeLaConception ? pctTexte(couvertureServie(servi.chiffrage, (besoin.tiennent * figures.watt) / 1000)) : null,
   } : null
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
