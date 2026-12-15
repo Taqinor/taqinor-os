@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 
 /* T4-X2-006 — LA production SIMULÉE de la pose, quand elle est fraîche, pour la vue Expert de l'atelier : la ligne de
@@ -8,7 +8,6 @@ import calepinageApi from '../../../api/calepinageApi'
    (`simulation_automatique.en_cours`), la lecture est refaite, SANS plafond (une simulation dure environ 2 minutes ;
    Lot 24 / O-7). Aucun calcul ici. */
 
-export const RELECTURES_SIMULATION = 12
 export const INTERVALLE_SIMULATION_MS = 5000
 
 /** La phrase dite par chaque écran tant que le serveur dit la simulation en file ou en cours (étape Panneaux, onglet Production). */
@@ -75,6 +74,23 @@ export function publierResultat(calepinageId, resultat) {
   ecouteursResultat.forEach((f) => f(calepinageId, resultat))
 }
 
+const lecturesEnVol = new Map()
+
+/** Lot 24 / O-7 — LA relecture de `resultat/` d'un calepinage, commune à tous les écrans (étape Panneaux, onglet Production,
+    Total du constructeur, résumé « Avancé ») : une lecture déjà en vol est reprise (jamais deux requêtes en même temps pour
+    le même calepinage) et le résultat relu est PUBLIÉ (`publierResultat`) : chaque écran affiche le même chiffre. Un échec
+    réseau est rendu à l'appelant (la boucle `useRelectureTantQueSimulation` réessaie au tour suivant). */
+export function relireResultatPartage(calepinageId) {
+  const cle = String(calepinageId)
+  if (lecturesEnVol.has(cle)) return lecturesEnVol.get(cle)
+  const lecture = Promise.resolve()
+    .then(() => calepinageApi.calepinages.resultat(calepinageId))
+    .then((rep) => { if (rep?.data) publierResultat(calepinageId, rep.data); return rep })
+    .finally(() => { lecturesEnVol.delete(cle) })
+  lecturesEnVol.set(cle, lecture)
+  return lecture
+}
+
 /** Écoute les résultats publiés pour `calepinageId` (`f(resultat)`) ; rend la fonction qui arrête l'écoute. */
 export function ecouterResultat(calepinageId, f) {
   if (!calepinageId) return () => {}
@@ -113,29 +129,32 @@ export function useSimulationFraiche(calepinageId, rechargerLe) {
   return useSimulationEtDuree(calepinageId, rechargerLe).p50
 }
 
-/** Le P50 frais ET ce que la simulation a servi sur la durée (`dureeFraiche`) : une seule lecture, un seul état. */
+/** Le P50 frais ET ce que la simulation a servi sur la durée (`dureeFraiche`) : une seule lecture, un seul état.
+    Même règle que l'étape Panneaux : relue tant que le serveur dit « en cours » (sans plafond), un échec réseau de
+    relecture garde ce qui est affiché et réessaie, arrêt au démontage (`useRelectureTantQueSimulation`). */
 export function useSimulationEtDuree(calepinageId, rechargerLe) {
   const [etat, setEtat] = useState({ p50: null, duree: null, cle: null })
   useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({ p50: p50Frais(resultat), duree: dureeFraiche(resultat), cle: calepinageId })),
     [calepinageId])
-  // Le compteur de relectures appartient à UNE source (calepinage + enregistrement) : une autre source repart de zéro.
+  // La lecture appartient à UNE source (calepinage + enregistrement) : une autre source repart d'une lecture neuve.
   const source = `${calepinageId ?? ''}|${rechargerLe ?? ''}`
-  const [relectures, setRelectures] = useState({ source, n: 0 })
-  const relecture = relectures.source === source ? relectures.n : 0
+  const [enCours, setEnCours] = useState({ source, vrai: false })
+  const lire = useCallback(async () => {
+    const rep = await relireResultatPartage(calepinageId) // publie : les autres écrans reprennent le même chiffre
+    const d = rep?.data
+    setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId })
+    setEnCours({ source, vrai: p50Frais(d) == null && d?.simulation_automatique?.en_cours === true })
+  }, [calepinageId, source])
   useEffect(() => {
     if (!calepinageId) return undefined
     let annule = false
-    let minuteur = null
-    Promise.resolve().then(() => calepinageApi.calepinages.resultat(calepinageId)).then((rep) => {
-      if (annule) return
-      const d = rep?.data
-      setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId })
-      if (p50Frais(d) == null && d?.simulation_automatique?.en_cours === true && relecture < RELECTURES_SIMULATION) {
-        minuteur = window.setTimeout(() => setRelectures({ source, n: relecture + 1 }), INTERVALLE_SIMULATION_MS)
-      }
-    }).catch(() => { if (!annule) setEtat({ p50: null, duree: null, cle: calepinageId }) })
-    return () => { annule = true; if (minuteur != null) window.clearTimeout(minuteur) }
-  }, [calepinageId, rechargerLe, relecture, source])
+    Promise.resolve().then(() => lire()).catch(() => {
+      if (!annule) setEtat({ p50: null, duree: null, cle: calepinageId })
+    })
+    return () => { annule = true }
+  }, [calepinageId, lire])
+  // La relecture ne rend jamais d'erreur au hook (elle réessaie) ; son résultat est ignoré après un changement de source.
+  useRelectureTantQueSimulation(enCours.source === source && enCours.vrai, lire, source)
   const modifiee = usePoseModifiee(calepinageId)
   return etat.cle === calepinageId && !modifiee ? etat : SANS_SIMULATION
 }

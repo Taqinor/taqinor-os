@@ -26,7 +26,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
-import { INTERVALLE_SIMULATION_MS, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { INTERVALLE_SIMULATION_MS, ecouterResultat, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
@@ -1269,6 +1269,23 @@ describe('étape Panneaux — sur la carte', () => {
     await tours(4)
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
     expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
+  }))
+
+  it('O-7 — la relecture de la bande est PUBLIÉE : le Total du constructeur et le résumé « Avancé » reprennent le même résultat', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    const recus = []
+    const arreter = ecouterResultat(7, (r) => recus.push(r)) // le même abonnement que `useSimulationEtDuree` (Total, Avancé)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    await tours(2)
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(recus.length).toBeGreaterThanOrEqual(1)
+    expect(recus[recus.length - 1]).toEqual(frais)
+    arreter()
   }))
 
   it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {

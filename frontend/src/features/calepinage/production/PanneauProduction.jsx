@@ -30,7 +30,7 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -525,7 +525,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const lu = relu?.id === id ? relu.data : donneesEcran
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
   const relireEnSilence = useCallback(async () => {
-    const r = await calepinageApi.calepinages.resultat(id) // un échec n'arrête rien : le tour suivant réessaie
+    const r = await relireResultatPartage(id) // un échec n'arrête rien : le tour suivant réessaie
     setRelu({ id, data: r?.data ?? null })
   }, [id])
   useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))

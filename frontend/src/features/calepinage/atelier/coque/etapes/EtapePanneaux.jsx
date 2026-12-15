@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { PHRASE_SIMULATION_EN_COURS, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -103,11 +103,18 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
   const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
     selectData)
-  const resultat = lectureResultat.data
+  const sourceResultat = `${calepinageId ?? ''}|${enregistreLe ?? ''}`
+  // Lot 24 / O-7 — la relecture commune (publiée aux autres écrans) remplace la lecture du chargement dès qu'elle a servi.
+  const [relu, setRelu] = useState(null)
+  const resultat = relu?.source === sourceResultat ? relu.data : lectureResultat.data
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
-  useRelectureTantQueSimulation(simulationEnCours, lectureResultat.refetch, `${calepinageId ?? ''}|${enregistreLe ?? ''}`)
+  const relireResultat = useCallback(async () => {
+    const rep = await relireResultatPartage(calepinageId)
+    setRelu({ source: sourceResultat, data: rep?.data ?? null })
+  }, [calepinageId, sourceResultat])
+  useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)
   return {
     leadId: facture.leadId,
     facture,
