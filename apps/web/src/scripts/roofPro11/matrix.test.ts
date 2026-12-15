@@ -233,6 +233,29 @@ describe('ACAL1752 — dégagement d’obstacle et ligne badgée', () => {
   });
 });
 
+// ACAL1902 / ACAL1752 — un clic sur une ligne repavait au retrait par défaut (0,50 m), sans les retraits saisis, les
+// dégagements d'obstacle ni le débord : la ligne disait 0 ou 1 panneau, la pose en dessinait 5 à 7.
+describe('ACAL1902 / ACAL1752 — un clic sur une ligne pose exactement ce que la ligne annonce', () => {
+  const cas = [
+    { nom: 'plat 10 × 7 m, retraits 2 m', toit: rectRing(10, 7, -7.6, LAT), retraits: uniformSetbacks(2), debord: 0, obstacles: [] as LngLat[][], degagements: [] as number[] },
+    { nom: 'toit 8 × 24 m, retraits 2 m, débord 0,3 m', toit: TOIT, retraits: uniformSetbacks(2), debord: 0.3, obstacles: [], degagements: [] },
+  ];
+  it.each(cas)('$nom : chaque ligne, cliquée, pose son propre compte', ({ toit, retraits, debord, obstacles, degagements }) => {
+    const ctx = { ...makeCtx(), vertices: toit, matrixResult: null, overhangM: debord } as unknown as Ctx;
+    const poses: number[] = [];
+    const m = createMatrix(ctx, {
+      renderConfig: (o) => { poses.push(o.grid.count); }, monthlyBill: () => FACTURE,
+      obstructionRings: () => obstacles, obstructionClearances: () => degagements, setbacksOf: () => retraits,
+    });
+    m.recomputeMatrix();
+    const { rows, neededPanels } = ctx.matrixResult!;
+    for (const r of rows) m.renderMatrixRow(r);
+    const annonce = rows.map((r) => [r.label, r.margin, r.fitCount, r.placedCount]);
+    const pose = rows.map((r, i) => [r.label, r.margin, poses[i], neededPanels > 0 ? Math.min(neededPanels, poses[i]) : poses[i]]);
+    expect(pose).toEqual(annonce);
+  });
+});
+
 describe('ACAL1514 — recomputeMatrix compte en kWc avec le module choisi', () => {
   it('un module de 600 W sur le pan actif : kWc = posés × 0,6 ; sans choix : 0,72', () => {
     const module = { id: 'produit-9', produitId: 9, libelle: 'Module test', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: null, pmaxWc: 600, source: 'test' };
