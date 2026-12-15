@@ -1354,6 +1354,75 @@ describe('ACAL554 / ACAL1527 — le report passe par « Voir » et reste annulab
   });
 });
 
+// D2 (ACAL554 / ACAL1527) — la ligne du pan ACTIF dans le tableau suit les curseurs (valeurs VIVES), et annuler un report rend
+// le pan actif d'avant avec son enregistrement d'accord avec ses curseurs.
+describe('D2 (ACAL554) — pente et face du pan actif : tableau et annulation d’accord avec les curseurs', () => {
+  it('le tableau par pan lit la pente et la face VIVES du pan actif (pas son enregistrement, resynchronisé au changement de pan)', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)], pitchDeg: 22, facingAzimuthDeg: 180 }), panDeTest('area-2', { vertices: [...rectRing(6, 5)], pitchDeg: 30, facingAzimuthDeg: 90 })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      Object.assign(ctx, { pitchDeg: 17, facingAzimuthDeg: 216 }); // les curseurs de Zone 1 ont bougé ; son enregistrement dit encore 22° / 180°
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const cellules = (id: string) => [...document.querySelectorAll(`[data-pan-stat="${id}"] td`)].map((td) => td.textContent?.trim());
+      expect(cellules('area-1')).toEqual(expect.arrayContaining(['216°', '17°']));
+      expect(cellules('area-1')).not.toContain('22°');
+      expect(cellules('area-2')).toEqual(expect.arrayContaining(['90°', '30°'])); // un pan non actif se lit sur son enregistrement
+    } finally { g.document = avant; }
+  });
+
+  it('Appliquer puis Confirmer depuis un AUTRE pan actif, puis ↶ : le pan actif d’avant revient, son enregistrement dit ses curseurs', async () => {
+    const m = await (async () => {
+      const { createLayoutEditor } = await import('./layoutEditor');
+      const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+      const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div><button id="rp9-layout-undo"></button><button id="rp9-layout-redo"></button><p id="rp9-layout-note"></p></body>').window;
+      const g = globalThis as unknown as { document?: Document; window?: unknown; Event?: unknown };
+      const avant = { d: g.document, w: g.window, e: g.Event };
+      Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+      const { ctx } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+      const areas = ctx.areas as AreaRecord[];
+      areas[0] = panDeTest('z1', { vertices: rectRing(10, 7) as LngLat[], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180 });
+      for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { vertices: rectRing(10, 7) as LngLat[], roofType: 'pitched', pitchDeg: 30, facingAzimuthDeg: 90 }));
+      Object.assign(ctx, { activeArea: () => areas.find((a) => a.id === ctx.activeAreaId), dom: { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') },
+        layoutMode: false, layoutSel: null, pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false });
+      const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+      return { fen, ctx, areas, editeur, remettre: () => Object.assign(g, { document: avant.d, window: avant.w, Event: avant.e }) };
+    })();
+    try {
+      const { ctx, areas } = m;
+      let zones: ReturnType<typeof createZones> | null = null;
+      // « Voir » (roof-tool-pro11.ts::selectArea) : fige le pan quitté, charge le pan choisi dans l'état d'édition.
+      const voir = (id: string) => {
+        zones?.snapshotActiveAreaGeometry();
+        const a = areas.find((x) => x.id === id)!;
+        Object.assign(ctx, { activeAreaId: id, vertices: a.vertices, obstacles: a.obstacles, roofType: a.roofType, pitchDeg: a.pitchDeg, facingAzimuthDeg: a.facingAzimuthDeg });
+      };
+      zones = createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: voir });
+      voir('z2');
+      Object.assign(ctx, { pitchDeg: 12, facingAzimuthDeg: 250 }); // curseurs de Zone 2 bougés ; son enregistrement dit encore 30° / 90°
+      const bouton = m.fen.document.createElement('button');
+      bouton.dataset.areaReport = 'z1';
+      m.fen.document.getElementById('l')!.appendChild(bouton);
+      bouton.dispatchEvent(new m.fen.MouseEvent('click', { bubbles: true }));
+      const boite = m.fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click(); ok.click(); // Appliquer, puis Confirmer
+      expect(ctx.activeAreaId).toBe('z1'); // la source est ré-activée à la fin
+      expect(areas.map((a) => a.pitchDeg)).toEqual([22, 22, 22]);
+      expect(m.editeur.undo()).toBe(true);
+      expect(ctx.activeAreaId).toBe('z2'); // le pan actif d'AVANT le report
+      expect([ctx.pitchDeg, ctx.facingAzimuthDeg]).toEqual([12, 250]); // ses curseurs
+      expect([areas[1].pitchDeg, areas[1].facingAzimuthDeg]).toEqual([12, 250]); // et son enregistrement d'accord avec eux
+      expect(areas.map((a) => a.roofType)).toEqual(['flat', 'pitched', 'pitched']); // le type de toit des cibles est rendu
+      expect(areas[2].pitchDeg).toBe(30); // une cible non active retrouve sa pente
+    } finally { m.remettre(); }
+  });
+});
+
 describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zone 2 / Zone 3 »", () => {
   it("un pan dupliqué sans libellé s'écrit « Zone 2 », jamais area-copie-1", () => {
     const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
