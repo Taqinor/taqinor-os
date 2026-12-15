@@ -14,6 +14,7 @@ import math
 from . import autoconsommation as _bilan
 from .balayage import BalayageInvalide
 from .etapes import FACTEURS_KW, ORDRE_COLONNES_ENERGIE
+from .etapes.autoconsommation import _ECART_KWC, TAUX_DE_LA_CONCEPTION, _taux_des_energies
 
 MENTION_HYPOTHESE = (
     "production proportionnelle au nombre de modules ; l'ombrage propre à "
@@ -53,6 +54,17 @@ ETAT_SERVI, ETAT_OMIS = 'servi', 'omis'
 MOTIF_KWC_POSE_INCONNU = ("La puissance de la pose est inconnue : choisissez le "
                           "module des pans pour calculer la part couverte.")
 MOTIF_KWC_VISE_INCONNU = "Cette taille n'a pas de puissance en kWc : la part couverte ne se calcule pas."
+MOTIF_SERIE_AU_JOUR = ("La série est agrégée au jour : le bilan horaire n'est "
+                       'pas lisible. Passez la fenêtre météo à une année '
+                       '(Réglages simulation) pour dimensionner par objectif.')
+MOTIF_BATTERIE = "La batterie déplace l'énergie : la couverture visée n'est pas cherchée avec elle."
+#: R101-PART — fenêtre météo de plusieurs années, taille autre que la pose : la phrase dit pourquoi
+#: et le geste, en mots simples.
+MOTIF_SERIE_AU_JOUR_AUTRE_TAILLE = (
+    "La simulation porte sur plusieurs années et ne garde que le total de chaque jour : la part "
+    "couverte ne se calcule pas à cette taille. Elle est donnée pour la taille posée (étape "
+    "Résultats). Pour la voir ici, passez la fenêtre météo à une année (Réglages simulation), puis "
+    "relancez la simulation.")
 
 
 def _couverture_du_socle(servi, serie, mesures, kwc):
@@ -65,6 +77,8 @@ def _couverture_du_socle(servi, serie, mesures, kwc):
     try:
         charge, production = lire_socle(servi, serie, (mesures or {}).get('modules'))
     except BalayageInvalide as refus:
+        if str(refus) == MOTIF_SERIE_AU_JOUR:
+            return _part_servie_a_la_pose(servi, serie, mesures, kwc)
         return _omis(str(refus))
     if not _positif(kwc):
         return _omis(MOTIF_KWC_VISE_INCONNU)
@@ -73,6 +87,35 @@ def _couverture_du_socle(servi, serie, mesures, kwc):
         return _omis(MOTIF_KWC_POSE_INCONNU)
     return {'valeur': _couverture_pct(charge, production, float(kwc), float(kwc_pose)),
             'unite': '%', 'etat': ETAT_SERVI, 'motif': ''}
+
+
+def _part_servie_a_la_pose(servi, serie, mesures, kwc):
+    """R101-PART — série agrégée au jour (fenêtre météo de plusieurs années) : le bilan horaire ne
+    se relit pas, mais la simulation l'a calculé sur l'heure AVANT d'agréger. À la taille POSÉE,
+    la part est LUE dans le bloc ``autoconsommation`` servi (celle de Résultats, aucun recalcul) ;
+    la part PROPRE de la pose, jamais un taux de la conception (Relecture p2 B5 : relue sur les
+    énergies du bloc quand il sert la conception). Toute autre taille : omise, la phrase dit quoi faire."""
+    if not _positif(kwc):
+        return _omis(MOTIF_KWC_VISE_INCONNU)
+    kwc_pose = (mesures or {}).get('kwc')
+    if not _positif(kwc_pose):
+        return _omis(MOTIF_KWC_POSE_INCONNU)
+    if abs(float(kwc) - float(kwc_pose)) >= _ECART_KWC:
+        return _omis(MOTIF_SERIE_AU_JOUR_AUTRE_TAILLE)
+    bloc = servi.get('autoconsommation') if isinstance(servi.get('autoconsommation'), dict) else {}
+    energie = bloc.get('energie') if isinstance(bloc.get('energie'), dict) else {}
+    if energie.get('apres_batterie') or any(p.get('batterie_soc_pct') is not None
+                                            for p in serie.get('points') or []):
+        return _omis(MOTIF_BATTERIE)
+    if bloc.get('motif_absence'):
+        return _omis(bloc['motif_absence'])
+    if bloc.get('taux_source') == TAUX_DE_LA_CONCEPTION:
+        taux = (_taux_des_energies(energie) or (None, None))[1]
+    else:
+        taux = bloc.get('taux_couverture')
+    if not isinstance(taux, (int, float)) or isinstance(taux, bool) or not math.isfinite(taux):
+        return _omis('Aucune consommation horaire.')
+    return {'valeur': round(100.0 * taux, 2), 'unite': '%', 'etat': ETAT_SERVI, 'motif': ''}
 
 
 def _positif(valeur):
@@ -109,14 +152,11 @@ def lire_socle(servi, serie, n0):
     if servi.get('simulation_perimee'):
         raise refus(servi.get('motif') or 'La simulation est périmée.')
     if serie.get('tronquee'):
-        raise refus("La série est agrégée au jour : le bilan horaire n'est "
-                    'pas lisible. Passez la fenêtre météo à une année '
-                    '(Réglages simulation) pour dimensionner par objectif.')
+        raise refus(MOTIF_SERIE_AU_JOUR)
     if not isinstance(n0, int) or n0 < 1:
         raise refus("Aucun module posé : rien à dimensionner.", 'pose')
     if any(p.get('batterie_soc_pct') is not None for p in points):
-        raise refus("La batterie déplace l'énergie : la couverture visée "
-                    "n'est pas cherchée avec elle.", 'electrique.batterie')
+        raise refus(MOTIF_BATTERIE, 'electrique.batterie')
     charge = [p.get('charge_kwh') for p in points]
     if any(valeur is None for valeur in charge):
         bloc = servi.get('autoconsommation') or {}  # le motif servi par l'étape (``motif_absence``)

@@ -256,6 +256,52 @@ class CibleDeCouvertureTest(unittest.TestCase):
             self.assertEqual(couverture_a_la_taille(calepinage, 3.0)['valeur'], 100.0)
             self.assertEqual(couverture_a_la_taille(calepinage, 1.0)['valeur'], 40.0)
 
+    def test_r101_part_serie_au_jour_la_part_de_la_pose_est_lue_sans_recalcul(self):
+        """R101-PART — fenêtre météo de plusieurs années : la série rangée ne garde que le total de
+        chaque jour, le bilan horaire ne se relit pas. À la taille POSÉE, la carte lit la part que la
+        simulation a calculée sur l'heure (celle de Résultats, une seule source) ; jamais un taux de
+        la conception (Relecture p2 B5) ; à une autre taille, une phrase claire qui dit quoi faire."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services.cible_couverture import (
+            MOTIF_SERIE_AU_JOUR_AUTRE_TAILLE, couverture_a_la_taille)
+
+        energie = {'autoconsomme_kwh': 400.0, 'production_kwh': 800.0, 'consommation_kwh': 1000.0,
+                   'apres_batterie': False}
+        pose = {'taux_couverture': 0.4123, 'taux_source': 'pose', 'energie': energie, 'motif_absence': ''}
+        conception = dict(pose, taux_couverture=0.7, taux_source='conception')
+
+        def part(autoconsommation, kwc, serie=None):
+            servi = {'simule': True, 'simulation_perimee': False, 'autoconsommation': autoconsommation}
+            calepinage = SimpleNamespace(resultat={'serie_horaire': serie or dict(self._serie(), tronquee=True)})
+            with mock.patch.object(selectors, 'resultat_servi', return_value=servi), \
+                    mock.patch.object(selectors, 'mesures_du_calepinage',
+                                      return_value={'modules': 10, 'kwc': 5.0}):
+                return couverture_a_la_taille(calepinage, kwc)
+
+        servie = {'unite': '%', 'etat': 'servi', 'motif': ''}
+        self.assertEqual(part(pose, 5.0), dict(servie, valeur=41.23))
+        self.assertEqual(part(pose, 5.004), dict(servie, valeur=41.23))
+        self.assertEqual(part(dict(pose, taux_source='autre_installation'), 5.0), dict(servie, valeur=41.23))
+        # Bloc qui sert la conception : la part PROPRE de la pose, relue sur ses énergies.
+        self.assertEqual(part(conception, 5.0), dict(servie, valeur=40.0))
+
+        omis = {'valeur': None, 'unite': '%', 'etat': 'omis'}
+        self.assertEqual(part(pose, 3.0), dict(omis, motif=MOTIF_SERIE_AU_JOUR_AUTRE_TAILLE))
+        for attendu in ('plusieurs années', 'taille posée', 'Résultats', 'une année',
+                        'Réglages simulation', 'relancez la simulation'):
+            self.assertIn(attendu, MOTIF_SERIE_AU_JOUR_AUTRE_TAILLE)
+        batterie = "La batterie déplace l'énergie : la couverture visée n'est pas cherchée avec elle."
+        avec_batterie = dict(self._serie(batterie_soc_pct=50.0), tronquee=True)
+        self.assertEqual(part(pose, 5.0, avec_batterie), dict(omis, motif=batterie))
+        self.assertEqual(part(dict(pose, energie=dict(energie, apres_batterie=True)), 5.0),
+                         dict(omis, motif=batterie))
+        self.assertEqual(part({'taux_couverture': None, 'motif_absence': 'Motif servi.'}, 5.0),
+                         dict(omis, motif='Motif servi.'))
+        self.assertEqual(part(None, 5.0), dict(omis, motif='Aucune consommation horaire.'))
+
     def test_acal835_balayer_objectif_lit_la_simulation_stockee(self):
         from types import SimpleNamespace
         from unittest import mock
