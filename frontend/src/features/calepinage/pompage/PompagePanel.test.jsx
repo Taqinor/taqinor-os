@@ -568,6 +568,26 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
     expect(ligne).toHaveClass('text-destructive')
   })
 
+  it('ACAL820 — « Tension trop haute à froid » et « Conforme » se lisent en mots ; « Groupe » envoie groupe', async () => {
+    pompage.mockResolvedValue({ data: avecAppoint({ verdict: 'voc_au_dessus_limite' }) })
+    rendre()
+    calculer()
+    const trop = await screen.findByTestId('cal-pompage-appoint')
+    expect(trop).toHaveTextContent('Tension trop haute à froid')
+    expect(trop).not.toHaveTextContent('Conforme')
+    cleanup()
+    pompage.mockResolvedValue({ data: avecAppoint({ verdict: 'conforme' }) })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-appoint')).toHaveTextContent('Conforme')
+    cleanup()
+    pompage.mockClear()
+    rendre()
+    fireEvent.click(screen.getByRole('button', { name: 'Groupe' }))
+    calculer()
+    expect(pompage.mock.calls.at(-1)[1]).toEqual({ appoint: 'groupe' })
+  })
+
   it('sans tension redressée publiée : la ligne nomme la fiche à compléter ; sans appoint : absente', async () => {
     pompage.mockResolvedValue({ data: avecAppoint({ verdict: 'non_verifiable', vmp_chaud_v: null,
       motif: 'tension redressée du bus DC non publiée (var_bus_dc_redresse_v)' }) })
