@@ -35,8 +35,34 @@ Tâches à verdict `TEST NOMMÉ` seul, sans réserve d'écran ni de test manquan
 
 ## Textes à corriger (clause contredite par une décision ou une tâche postérieure)
 
-Phrase proposée dans la section de chaque tâche : ACAL1552 (D-ACAL-251), ACAL1612 (D-ACAL-86, ACAL2022), ACAL1721 (D-ACAL-234), ACAL1923 (D-ACAL-145), ACAL1951 (D-ACAL-255, remplacée par ACAL2012 et ACAL2025), ACAL1952 (ACAL2013), ACAL1956 (D-ACAL-224, D-ACAL-90 renversé), ACAL1957 (ACAL2012), ACAL2023 (aucun montant sur la vue client : décision à numéroter), ACAL1504 (phrase attendue périmée depuis ACAL1966), ACAL1622 (le bouton s'appelle « Réessayer », pas « Relancer »).
-## Tests écrits — branche `cloud/tests-mixte-b` (partie de `origin/dev-lot25`, 19 commits)
+| Tâche | Ce qui contredit | Phrase proposée |
+|---|---|---|
+| ACAL1504 | ACAL1966 (formulation du motif de pan vide ; aucune décision ne cite la tâche) | « fini quand » : « 0 panneau posé et la note dit : « Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. » » |
+| ACAL1552 | D-ACAL-251 | « fini quand une pose faite par « Remplir automatiquement » (N panneaux ; 42 sur le cas cité d'un toit plat 20 × 12 m à retrait ≥ 0,36 m) se rouvre à N panneaux aux mêmes emplacements et qu'un « Enregistrer » sans geste n'écrit rien » |
+| ACAL1612 | D-ACAL-86, ACAL2022 | « fini quand le bloc « Dans la durée » ne dit plus « dégradation ~0,5 %/an » pour une fiche sans dégradation (il dit que la fiche ne porte pas sa dégradation), et que le Total « TOUTES LES ZONES » montre la production servie et, quand une simulation à jour existe, « simulation : <P50> kWh/an (écart ± n %) », sans jamais montrer l'estimation de l'atelier » |
+| ACAL1622 | l'écran (même geste, autre mot) | « l'écran affiche ce motif et le bouton « Réessayer » qui relance la simulation » |
+| ACAL1721 | D-ACAL-234 | « Then chaque module est un bloc `MODULE_POSE` avec attributs `PAN`, `N` (numéro), `CHAINE` ; le bloc `MODULE` reste celui du plan de câblage » |
+| ACAL1741 | (si le défaut S4 n'est pas retenu) | « Then la bulle lit « valeur non publiée », sans unité collée ; la raison servie se lit sur la tuile » |
+| ACAL1923 | D-ACAL-145 (`lecture_seulement`), D-ACAL-149 | « fini quand les lecteurs du serveur lisent un pan `roofType: flat` à pente 0 quelle que soit la pente mémorisée (fonction unique `pente_du_pan`) ; rien n'est réécrit au document » ; retirer le test « toit plat ⇒ pitchDeg 0 écrit » de la clause |
+| ACAL1951 | D-ACAL-255 | « ACAL1951 — remplacée par ACAL2012 et ACAL2025 (D-ACAL-255, 15/12/2026) : la cible de l'atelier est la conception courante du lead ; aucune preuve propre à ACAL1951 n'est due. » |
+| ACAL1952 | ACAL2013, D-ACAL-97 | « fini quand un devis à 1 onduleur X sert, en information (`devis_retenu`), X, 1, provenance devis, qu'une saisie Y est servie avec « écart avec le devis », et qu'un calepinage sans devis n'a aucun bloc ; le calcul lit la conception (ACAL2013) » |
+| ACAL1956 | D-ACAL-90 renversé, ACAL1987, D-ACAL-224 | remplacer « geste « Simuler la pose » » par « la simulation part seule à l'enregistrement d'une pose complète ; en attendant, « Lancer la simulation » reste offert » ; retirer « Hors périmètre : lancer PVGIS à l'enregistrement » |
+| ACAL1957 | ACAL2012, D-ACAL-97 | « fini quand, après « Générer le devis », l'atelier relit le design-context et n'affiche plus « Aucune ligne de panneau dans ce devis » ; la cible reste celle de la conception (ACAL2012) » |
+| ACAL2023 | garde « rien d'argent » de la vue client (décision du fondateur à numéroter) | « Then la vue affiche la production et la part de consommation de la conception courante (aucun montant) » |
+## Corrections — branche `cloud/corrections-mixte-b` (partie de `origin/dev-lot25`, tests de `cloud/tests-mixte-b` fusionnés)
+
+Autorisées par l'orchestrateur du lot le 15/12/2026. Un commit par tâche, test rouge d'abord. Avant chaque point : `origin/dev-lot25`, les 39 branches `origin/lot25/*` et `origin/cloud/*` relus, aucune de ces corrections n'y existait. Aucun golden, `contract_samples` ni liste d'exceptions modifié. Tests avec base non joués (pas de pgvector dans la session).
+
+| Tâche | Commit | Test (`chemin::nom`), rouge avant | Mutant rouge | Reste |
+|---|---|---|---|---|
+| ACAL1534 | 6424ea61b5 | `backend/django_core/apps/calepinage/tests/test_calx17_masse_lestage.py::PlanLestagePurTest::test_acal1534_la_mention_de_source_se_lit_en_une_phrase`. Rouge avant : la phrase « Valeurs saisies par la société d'après <source>, non calculées. » introuvable dans l'ancien texte aux quatre libellés collés. | `plan_lestage.py::_bandeau` : `len(par_source) == 1` → `== 0` ⇒ FAILED | Nouveau texte : « Valeurs saisies par <société> d'après <source>, non calculées. » ; une source commune dite une fois, des sources distinctes nomment chacune leurs paramètres. Une source ne se coupe plus au repli de 52 caractères. Le PDF rendu n'a pas été regardé (test sur le texte composé). |
+| ACAL1928 (serveur) | 189b4797d3 | `backend/django_core/apps/calepinage/tests/test_calx297_rapport_etude.py::PertesNonRenseigneesEnMotsTest::test_ecran_socle_manquant_en_libelles_stocke_intact`. Rouge avant : la liste servie portait les codes au lieu des libellés. | `champs_lisibles.py` : `_CLES_POSTES_SERVIS = frozenset()` ⇒ FAILED | Traduction à la frontière d'écran (`avec_motifs_lisibles`, réponse GET `resultat`) : même clé `socle_manquant`, même longueur ; le résultat rangé garde les codes (relus par `selectors_devis.py`, `balayage.py`, `a_renseigner`). Restes : (1) l'exemple `calepinage_resultat.json` montre encore des codes pour cette clé (forme inchangée, non touché) ; (2) POST `simuler` et `balayage` servent encore les codes, et `atelier/PanneauOptimiser.jsx` l.182-183 les affiche tels quels ; (3) deux vocabulaires possibles dans le même onglet (libellé du serveur, et `nomsPertes.js` côté écran) ; (4) non vu à l'écran. |
+
+### Corrections à faire côté écran, NON appliquées (`BandeauProvenanceProduction.jsx` est modifié sur `lot25/reprises-o`)
+
+- **ACAL1928 (écran)** : après le commit serveur, le chemin GET `resultat` reçoit déjà des libellés. Garde pour les codes qui arriveraient encore : `frontend/src/features/calepinage/production/BandeauProvenanceProduction.jsx`, la ligne `{manquants.map((poste) => <li key={poste}>{poste}</li>)}` → `{manquants.map((poste) => <li key={poste}>{nomDePerte(poste).nom}</li>)}` avec `import { nomDePerte } from './nomsPertes'` (un libellé déjà servi passe tel quel : à vérifier dans `nomDePerte`). Test : dans `PanneauProduction.test.jsx` (plus de 2 000 lignes : le mettre dans `BandeauProvenanceProduction.test.jsx`), chaque `li` de `acal52-socle-manquant` ne contient ni `_` ni `.`. Mutant : remettre `{poste}`.
+- **ACAL2037 (écran)** : même fichier, le titre de la liste « Parmi elles, celles qui bloquent P75, P90 et P95 : » → « Elles bloquent P75, P90 et P95 : » (la liste est maintenant le compte entier). Test : `BandeauProvenanceProduction.test.jsx`, cas « ACAL1968 — la mention annonce N pertes… » : servir `mention: 'borne haute — 1 perte non renseignée'` avec `socle_manquant: ['qualite_module']`, attendre le nouveau titre sur `acal52-socle-titre` et l'absence de « Parmi elles ». Cela change une assertion existante, que la tâche exige. Mutant : remettre « Parmi elles ».
+## Tests écrits — branche `cloud/tests-mixte-b` (partie de `origin/dev-lot25`, 22 commits)
 
 Tous verts dans la session (vitest, `node --test`, ou unittest sans base), eslint propre sur les fichiers de `frontend`, chacun vu rouge sous son mutant puis le code du produit restauré. Aucun code du produit, golden, `contract_samples` ou liste d'exceptions modifié. Rejoués par l'orchestrateur de la session après report sur la branche : tous les fichiers touchés. Mutants rejoués une seconde fois par lui : ACAL1509, ACAL1754, ACAL1619.
 
@@ -60,6 +86,9 @@ Tous verts dans la session (vitest, `node --test`, ou unittest sans base), eslin
 | ACAL2088 (teinte) | `apps/web/src/scripts/roofPro11/scene3d.test.ts` « … carte d'accès : la teinte est linéarisée dans l'atelier, brute sur la page en lecture seule » | `scene3d.ts` : `!readOnly` → `true` ⇒ « expected 1 to be close to 2.33… » |
 | ACAL2088 (tiroir) | `frontend/src/features/calepinage/atelier/coque/usePlanALEntreeDEtape.test.jsx` « CoqueAtelier — la poignée du tiroir rejoue le cadrage (ACAL2088) » | `CoqueAtelier.jsx` : `deplie` retiré de l'appel du crochet ⇒ « expected 1 to be greater than 1 » |
 | ACAL1661 | `frontend/src/pages/ventes/ToitureDesign.acalConceptionUnique.test.jsx` « ACAL1661 — la visite des étapes du rail n'arme rien » | `RailGuide.jsx` : `<nav>` → `<div>` ⇒ « expected <p class="cal-etat-modifie" …> to be null ». Le rail n'a pas d'étape « Batterie » : le test visite Panneaux, Résultats, Documents. |
+| ACAL1956 | `frontend/src/features/calepinage/atelier/coque/etapes/EtapeSchema.test.jsx` « Étape Résultats — lien vers le devis envoyé (ACAL1956) » | `EtapeResultats.jsx` : `to={`/ventes/devis/${envoye.devis}`}` → `to="/"` ⇒ rouge |
+| ACAL1411 (contrat) | `backend/django_core/apps/calepinage/tests/test_calx364_reprise_visite.py::EcartDessinTest::test_plusieurs_pans_rend_les_lignes_de_l_echantillon_de_contrat` (la sortie du service égale l'échantillon de contrat, lu seulement) | `services/reprise_visite.py` : `motif=MOTIF_PANS_A_RAPPROCHER` → `motif=None` ⇒ « None != 'pans à rapprocher à la main' » |
+| ACAL1515 (valeur par module) | `apps/web/src/scripts/roofPro11/shadingUi.test.ts` « ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la légende pour sa valeur » | `shadingUi.ts` : `access[cellIndex]` → `access[0]` ⇒ rouge |
 
 Une fois ces tests intégrés, trois tâches de plus n'ont plus ni test manquant ni réserve d'écran : ACAL1421, ACAL1509, ACAL1548 (leur preuve en direct éventuelle reste due à part). ACAL1501 porte le verdict « TEST À ÉCRIRE » dans sa section : il est devenu un DÉFAUT confirmé (tableau des défauts).
 
@@ -69,6 +98,7 @@ Une fois ces tests intégrés, trois tâches de plus n'ont plus ni test manquant
 
 ### Non écrit
 
+- ACAL1532, persistance : rien dans le code n'écrit `data-ombre-de` / `data-ombre-perte` au document ; un test d'absence serait vert par construction, aucun mutant ne le ferait rougir.
 - ACAL1501 : le test écrit est rouge sans mutant, c'est un défaut (voir plus haut), il n'est pas commité.
 
 ### Constat hors liste
