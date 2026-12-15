@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* ACAL97 (C-ACAL-102) — « Générer le devis » de l'atelier LEAD ne re-poste
@@ -97,5 +97,18 @@ describe('ToitureDesign — mode lead : palette d’accès solaire (F6)', () => 
     } finally {
       try { window.localStorage.removeItem(clef) } catch { /* ignoré */ }
     }
+  })
+
+  // ACAL967 — le statut de chargement passe par `phraseCalepinageCharge` : jamais « Calepinage Calepinage … ».
+  it('ACAL967 — titre « Calepinage (copie) » : le statut de l’atelier dit « Calepinage (copie) chargé », sans mot doublé', async () => {
+    const ctx = structuredClone(exempleContrat('calepinage', 'calepinage_design_context'))
+    ctx.calepinage.titre = 'Calepinage (copie)'
+    ctx.modifiable = true
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: ctx })
+    rendreCalepinage(ctx.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    const statut = await screen.findByText(/^Calepinage \(copie\) chargé\./)
+    expect(statut).toHaveTextContent('Calepinage (copie) chargé. Ajustez la conception, puis « Enregistrer le calepinage ».')
+    expect(document.body.textContent).not.toMatch(/Calepinage Calepinage/)
   })
 })
