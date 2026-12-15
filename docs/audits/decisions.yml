@@ -5145,9 +5145,9 @@ decisions:
         texte: "Oui, pour tous les calepinages (beaucoup de chiffrages existants changent)"
       - cle: garder
         texte: "Garder la traduction actuelle"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; constat voisin du correcteur CFIN2 ; recommandation : nouveaux_seulement"
+    reponse: tous
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; constat voisin du correcteur CFIN2 ; recommandation : nouveaux_seulement ; fondateur, 15/12/2026, question interactive, réponse : tous (pas la recommandation), précisée par une seconde réponse : sauf les calepinages liés à un devis accepté ou signé, qui gardent leur calcul ; liste des écarts produite avant"
     taches: [ACAL1250]
 
   - id: D-ACAL-63
@@ -5193,9 +5193,9 @@ decisions:
         texte: "Oui pour le format une page (nouveaux rendus seulement) et l'aperçu (économie d'exemple remplacée par « renseignez la facture hiver/été du lead »)"
       - cle: attendre
         texte: "Attendre ACAL1001 ; d'ici là la contradiction une page ↔ premium reste en production"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; question Q3 de JUGEMENT-R1 (R1-14, R1-15) ; recommandation du juge : maintenant"
+    reponse: maintenant
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; question Q3 de JUGEMENT-R1 (R1-14, R1-15) ; recommandation du juge : maintenant ; fondateur, 15/12/2026, question interactive, réponse : appliquer D-ACAL-40/45 maintenant (aperçu et une page)"
     taches: [ACAL1216, ACAL1220]
 
   - id: D-AMOT-8
@@ -5265,9 +5265,9 @@ decisions:
         texte: "« Reste à payer » (prix − payé) en principal ; les acomptes prévus en brouillon affichés à part"
       - cle: reste_a_facturer
         texte: "Garder le calcul et renommer « Reste à facturer (prévus déduits) »"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; question Q5 de JUGEMENT-R1 (R1-24) ; recommandation du juge : reste_a_payer"
+    reponse: reste_a_payer
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; question Q5 de JUGEMENT-R1 (R1-24) ; recommandation du juge : reste_a_payer ; fondateur, 15/12/2026, question interactive, réponse : reste à payer (prix − payé) en principal"
     taches: [ACAL1241]
 
   - id: D-CIQ-28
@@ -5277,9 +5277,9 @@ decisions:
         texte: "Prendre la facture d'été sur les mois d'été de la même table que le résidentiel, nouveaux devis seulement ; dire « été supposé égal à l'hiver » quand la case est cochée sans montant"
       - cle: hiver_dit
         texte: "Garder l'hiver seul et le dire à la commerciale (le dire est déjà la tâche ACAL1227)"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; question Q2 de JUGEMENT-R4 (R4-03) ; recommandation du juge : prendre_ete"
+    reponse: prendre_ete
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; question Q2 de JUGEMENT-R4 (R4-03) ; recommandation du juge : prendre_ete ; fondateur, 15/12/2026, question interactive, réponse : prendre l'été pour les nouveaux devis ; « été supposé égal à l'hiver » dit quand le montant manque"
     taches: [ACAL1230]
 
   - id: D-CIQ-29
@@ -5289,9 +5289,9 @@ decisions:
         texte: "Ne plus le composer dans un panier sans onduleur Huawei : la ligne disparaît du devis, le total reste le même"
       - cle: corriger_cout
         texte: "Le garder dans les lignes et ne corriger que le coût de l'aperçu"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; question Q3 de JUGEMENT-R4 (R4-04 b) ; recommandation du juge : ne_plus_composer"
+    reponse: ne_plus_composer
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; question Q3 de JUGEMENT-R4 (R4-04 b) ; recommandation du juge : ne_plus_composer ; fondateur, 15/12/2026, question interactive, réponse : le composeur ne compose plus le Smart Meter"
     taches: [ACAL1231]
 
   - id: D-ALEC-6
@@ -5301,9 +5301,9 @@ decisions:
         texte: "La laisser visible : c'est une politique, pas un montant"
       - cle: masquer
         texte: "La masquer avec le prix d'achat et la marge"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; constat R7-05 du relecteur « droits » (signalé « probablement sans conséquence ») ; recommandation : laisser"
+    reponse: laisser
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; constat R7-05 du relecteur « droits » (signalé « probablement sans conséquence ») ; recommandation : laisser ; fondateur, 15/12/2026, question interactive, réponse : laisser la politique d'achat visible (aucun code)"
     taches: [ACAL1255]
 
   - id: D-APUB-6
@@ -5313,9 +5313,9 @@ decisions:
         texte: "Le garder tel quel (aperçu commercial voulu par L-INTPREV)"
       - cle: connexion
         texte: "Exiger une connexion d'un membre de la société pour le jeton interne ; le jeton client reste public"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "recette en direct du 22/11/2026 ; constat R7-06 du relecteur « droits » ; recommandation : garder (décision L-INTPREV du fondateur)"
+    reponse: garder
+    date: "2026-12-15"
+    source: "recette en direct du 22/11/2026 ; constat R7-06 du relecteur « droits » ; recommandation : garder (décision L-INTPREV du fondateur) ; fondateur, 15/12/2026, question interactive, réponse : garder l'aperçu interne public par jeton (aucun code)"
     taches: [ACAL1242]
 
   - id: D-ACAL-66
@@ -5435,9 +5435,9 @@ decisions:
         texte: "Oui, gardée sur le devis (et la fiche du lead n'est pas touchée)"
       - cle: ecrire_lead
         texte: "Oui, écrite sur la fiche du lead à l'enregistrement du devis"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "comparaison écrans / maquettes du 22/11/2026 (0 écran fidèle sur 13) ; plan de construction de la fidélité aux maquettes ; recommandation : dire (rejeu V3-01 : 1 250,75 tapé, 1 000 relu, sans un mot)"
+    reponse: dire
+    date: "2026-12-15"
+    source: "comparaison écrans / maquettes du 22/11/2026 (0 écran fidèle sur 13) ; plan de construction de la fidélité aux maquettes ; recommandation : dire (rejeu V3-01 : 1 250,75 tapé, 1 000 relu, sans un mot) ; fondateur, 15/12/2026, question interactive, réponse : dire que la facture d'hiver tapée n'est pas conservée (elle vit sur la fiche du lead)"
     taches: [ACAL1324]
 
   - id: D-ACAL-74
@@ -5509,9 +5509,9 @@ decisions:
         texte: "Oui, tels quels"
       - cle: a_corriger
         texte: "Non : le fondateur donne ses corrections, appliquées mot pour mot"
-    reponse: ouverte
-    date: "2026-11-22"
-    source: "fidélité aux maquettes du 22/11/2026 ; mots écrits d'après la fonction de chaque contrôle, jamais relus ; recommandation : relecture par le fondateur avant le deploy"
+    reponse: valides
+    date: "2026-12-15"
+    source: "fidélité aux maquettes du 22/11/2026 ; mots écrits d'après la fonction de chaque contrôle, jamais relus ; recommandation : relecture par le fondateur avant le deploy ; fondateur, 15/12/2026, question interactive, réponse : mots valides tels qu'écrits (aucune correction)"
     taches: [ACAL1350]
 
   - id: D-ACAL-80
@@ -7761,6 +7761,28 @@ decisions:
     date: "2026-12-15"
     source: "orchestrateur, 15/12/2026, application de D-ACAL-233, à confirmer (verdicts-R94.md point 4)"
     taches: [ACAL1293]
+  - id: D-ACAL-272
+    question: "Un client dont la page est ouverte pendant le passage au niveau 15 doit-il relire le devis avant d'accepter ?"
+    options:
+      - cle: relire_avant_accepter
+        texte: "Oui : un client dont la page est ouverte pendant le passage au niveau 15 relit le devis avant d'accepter"
+      - cle: laisser_accepter
+        texte: "Non : il accepte sur la page déjà ouverte"
+    reponse: relire_avant_accepter
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, réponse : relire le devis avant d'accepter (suite de D-ACAL-263)"
+    taches: []
+  - id: D-ACAL-273
+    question: "Un document client dont les positions de panneaux ne sont pas enregistrées affiche-t-il le vrai nombre en le disant ?"
+    options:
+      - cle: vrai_nombre_dit
+        texte: "Oui : le document affiche le vrai nombre et dit que les positions ne sont pas enregistrées, sans consigne interne"
+      - cle: masquer
+        texte: "Non : le nombre est omis"
+    reponse: vrai_nombre_dit
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, réponse : vrai nombre, dit, sans consigne interne (règle : un chiffre client est réel ou omis)"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
