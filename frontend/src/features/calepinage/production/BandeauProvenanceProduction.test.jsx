@@ -714,7 +714,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
   it('T4-X9-004 (rejeu) — un résultat relu après l’enregistrement et publié remplace la lecture de l’ouverture', async () => {
     simule() // ouverture : pose 71 kWc = la conception
     rendreAvec(ville, false)
-    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Moteur du devis sur cette pose (71,00 kWc')
+    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Le futur devis annoncerait')
     const { publierResultat } = await import('../atelier/simulationFraiche')
     const apres = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
     apres.pose.kwc = 5.68
@@ -747,8 +747,10 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const espaces = (t) => t.replace(/\s/g, ' ')
     const ligne = await screen.findByTestId('acal995-devis-annonce')
     expect(espaces(ligne.textContent)).toBe(espaces(
-      `Moteur du devis sur cette pose (71,00 kWc enregistrés) — aucun devis lié à ce calepinage : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
-      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`))
+      `Le futur devis annoncerait : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
+      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %). `
+      + 'Pose enregistrée : 71,00 kWc ; aucun devis lié à ce calepinage.'))
+    expect(ligne).not.toHaveTextContent('Moteur du devis')
     expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('Le devis annonce')
   })
 
@@ -777,7 +779,9 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     simule(bloc(null))
     rendreAvec(ville, true)
     const t = await texte()
-    expect(t).toContain(`Moteur du devis sur cette pose (71,00 kWc enregistrés) — aucun devis lié à ce calepinage : ${chiffreVille()}`.replace(/\s/g, ' '))
+    expect(t).toContain(`Le futur devis annoncerait : ${chiffreVille()}`)
+    expect(t).toContain('Pose enregistrée : 71,00 kWc ; aucun devis lié à ce calepinage.'.replace(/\s/g, ' '))
+    expect(t).not.toContain('Moteur du devis')
     expect(t).not.toContain('Le devis annonce')
   })
 

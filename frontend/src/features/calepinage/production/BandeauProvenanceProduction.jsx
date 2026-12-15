@@ -223,13 +223,17 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // autre taille (barre de l'atelier, pas encore enregistrée) ne lise jamais ce chiffre comme le sien.
   const taille = typeof kwcPose === 'number' ? texteKwc(kwcPose) : null
   const surLaPose = taille ? `sur cette pose (${taille} enregistrés)` : 'sur cette pose'
-  const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}`
-    : `Moteur du devis ${surLaPose} — aucun devis lié à ce calepinage`)
+  // ACAL1930 — sans devis lié, la ligne est au CONDITIONNEL (« Le futur devis annoncerait ») ; ce que disait l'ancien libellé
+  // (taille de la pose enregistrée, « aucun devis lié à CE calepinage ») est dit en fin de ligne.
+  const sansDevis = !annonce && !suite
+  const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}` : 'Le futur devis annoncerait')
+  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.` : null
   return (
     <span className="block" data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
       {ecart !== null && ` (${ecartEstNul(ecart) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecart)}`}${borneHaute ? ` — ${borneHaute}` : ''})`}
       {suite && ` ${suite}`}
+      {finSansDevis && `.${finSansDevis}`}
     </span>
   )
 }
