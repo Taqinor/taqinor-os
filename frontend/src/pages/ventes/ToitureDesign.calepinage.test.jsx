@@ -35,6 +35,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { reprendreSimulationAuto } from '../../features/calepinage/production/simulationAuto'
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '@rooflib/shadingEngine'
+import { ZOOM_MAX_CADRAGE_ATELIER } from '../../features/calepinage/atelier/useAtelierBoot' // ACAL1422 — plafond de cadrage, une seule source (24)
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -1510,7 +1511,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     rendreCalepinage(CTX.calepinage.id)
     await screen.findByTestId('cal-coque')
     await waitFor(() => expect(cadrerToit).toHaveBeenCalled())
-    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: 22, basPx: 0 })
+    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 0 })
     for (const etape of ['panneaux', 'electrique']) {
       cadrerToit.mockClear(); appliquerVue.mockClear()
       await userEvent.click(screen.getByTestId(`cal-etape-${etape}`))
@@ -1812,7 +1813,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
       await userEvent.click(screen.getByTestId('cal-etape-toit'))
       await screen.findByTestId('cal-barre-outils-carte', {}, { timeout: 5000 })
       await waitFor(() => expect(cadrerToit).toHaveBeenCalledWith({
-        zoomMax: 22, basPx: 56 + 28, margesPx: { haut: 72, gauche: 92, droite: 400, bas: 84 },
+        zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 56 + 28, margesPx: { haut: 72, gauche: 92, droite: 400, bas: 84 },
       }), { timeout: 6000 })
     } finally { Element.prototype.getBoundingClientRect = avant }
   }, 15000)
