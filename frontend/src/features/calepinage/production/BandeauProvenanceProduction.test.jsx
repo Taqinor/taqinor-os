@@ -305,6 +305,22 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     expect(screen.queryByTestId('enf15-incertitude-refus')).toBeNull()
   })
 
+  it('σ : colonnes espacées (px-3 sur chaque cellule) et Référence bornée, texte entier au survol (R87 D5)', () => {
+    const { incertitude } = exempleContrat('calepinage', 'calepinage_incertitude')
+    const longue = 'Reference anglaise tres longue : Photovoltaic Performance Modeling Collaborative, performance uncertainty, section 4.2'
+    const composantes = incertitude.composantes.map((c, i) => (i === 0 ? { ...c, reference: longue } : c))
+    render(<IncertitudeSigma incertitude={{ ...incertitude, composantes }} />)
+    const table = within(screen.getByTestId('enf15-incertitude')).getByRole('table')
+    // jamais « σSource » / « 1,6 %PVGIS » : chaque en-tête et chaque cellule porte 12 px de marge de chaque côté.
+    table.querySelectorAll('th, td').forEach((cellule) => expect(cellule.className).toMatch(/\bpx-3\b/))
+    // défilement horizontal propre plutôt qu'un débordement de la carte
+    expect(table.parentElement.className).toMatch(/overflow-x-auto/)
+    const reference = within(screen.getAllByTestId('enf15-composante')[0]).getByTestId('enf15-reference')
+    expect(reference.className).toMatch(/\btruncate\b/)
+    expect(reference).toHaveAttribute('title', longue)
+    expect(reference).toHaveTextContent(longue)
+  })
+
   it('σ refusé : le motif du serveur mot pour mot, aucun σ inventé', () => {
     const { incertitude } = exempleContrat('calepinage', 'calepinage_incertitude', 'exemple_sigma_refuse')
     render(<IncertitudeSigma incertitude={incertitude} />)
