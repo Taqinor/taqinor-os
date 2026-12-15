@@ -132,7 +132,7 @@ MOTIF_REGLE_INCONNUE = (
 
 MOTIF_REGLE_AUCUNE = (
     'La société a choisi de n\'appliquer aucune perte de qualité module '
-    '({source}) : l\'étape figure dans la cascade pour être VUE et reste '
+    '({source}) : l\'étape figure dans la cascade pour être visible et reste '
     "sans effet. C'est une décision déclarée, pas une donnée manquante.")
 
 MOTIF_BORNE_HAUTE_ABSENTE = (
