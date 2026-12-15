@@ -938,12 +938,19 @@ def _liaison(depart, arrivee):
     return "".join(morceaux)
 
 
+# ACAL1337 — (épaisseur, tirets) de la chaîne de rang 0, 1, 2… : tous distincts, pour que
+# jusqu'à six chaînes restent séparables imprimées en noir et blanc (au-delà, le cycle repart).
+_STYLES_DE_CHAINE = (("2.5", ""), ("1.5", "5 2"), ("2", "1 2"),
+                     ("3", "8 3 2 3"), ("1", ""), ("2.5", "10 3"))
+
+
 def _trait_de_chaine(rang, couleur, x1, x2, y):
     """ACAL1337 — le trait de la chaîne de rang ``rang`` : SA couleur (celle de la carte),
-    épaisseur et tirets alternés pour rester lisible imprimé en noir et blanc."""
-    style = ' stroke-dasharray="5 2"' if rang % 2 else ""
+    épaisseur et tirets pris dans ``_STYLES_DE_CHAINE`` pour rester lisible en noir et blanc."""
+    epaisseur, tirets = _STYLES_DE_CHAINE[rang % len(_STYLES_DE_CHAINE)]
+    style = ' stroke-dasharray="%s"' % tirets if tirets else ""
     return ('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s"%s/>'
-            % (_n(x1), _n(y), _n(x2), _n(y), _esc(couleur), "1.5" if rang % 2 else "2.5", style))
+            % (_n(x1), _n(y), _n(x2), _n(y), _esc(couleur), epaisseur, style))
 
 
 def _liaison_des_chaines(depart, arrivee, couleurs):
