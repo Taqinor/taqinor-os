@@ -148,6 +148,17 @@ TAUX_DE_LA_CONCEPTION, TAUX_DE_LA_POSE, TAUX_AUTRE_INSTALLATION = 'conception', 
 #: Écart d'ÉGALITÉ de deux puissances (kWc) : l'arrondi d'affichage, comme l'atelier (tailleConception.ts).
 _ECART_KWC = 0.005
 
+#: Reprise R95 n° 2 — clé du bloc : la version de la conception du lead dont la simulation a LU la
+#: consommation (``consumption.source`` posé par ``consommation.document_avec_conso_de_la_conception``).
+#: Absente pour tout autre calepinage : leurs blocs restent ceux d'avant, au caractère près.
+CLE_CONSO_SIMULEE = 'consommation_de_la_conception'
+
+#: Reprise R95 n° 2 — la conception a changé de version depuis la simulation : ses taux ne se lisent
+#: pas à côté d'énergies tirées d'une autre consommation ; le bloc reste celui de la version simulée.
+NOTE_CONSO_D_UNE_AUTRE_VERSION = (
+    ' Énergies et taux simulés sur la consommation de la conception du lead version {simulee} ; '
+    "la conception est aujourd'hui en version {courante} : relancer la simulation pour les accorder.")
+
 
 def _kwc_de_la_pose(contexte):
     """La puissance des panneaux POSÉS (``plans_poses``, raccordés ou non), ou ``None``."""
@@ -416,13 +427,27 @@ def bloc_autoconsommation(serie, contexte=None, *, charge=None):
 
     from apps.calepinage.services.chaine_pertes import annees_de_la_fenetre
 
-    return _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
-                    annees=annees_de_la_fenetre(contexte), plages=plages,
-                    conception=contexte.get(CLE_TAUX_CONCEPTION),
-                    kwc_pose=_kwc_de_la_pose(contexte),
-                    soutirage=(None if soutirage_kw is None else (
-                        soutirage_kw, justification_soutirage,
-                        float(pas) / 60.0)))
+    suite, bloc = _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
+                           annees=annees_de_la_fenetre(contexte), plages=plages,
+                           conception=contexte.get(CLE_TAUX_CONCEPTION),
+                           kwc_pose=_kwc_de_la_pose(contexte),
+                           soutirage=(None if soutirage_kw is None else (
+                               soutirage_kw, justification_soutirage,
+                               float(pas) / 60.0)))
+    simulee = _conso_de_la_conception_simulee(contexte)
+    if simulee is not None:
+        bloc[CLE_CONSO_SIMULEE] = simulee
+    return suite, bloc
+
+
+def _conso_de_la_conception_simulee(contexte):
+    """Reprise R95 n° 2 — ``{'version': …}`` quand la consommation simulée est celle d'une
+    conception de lead (``source.origine == 'conception'``), sinon ``None``."""
+    declaration = (contexte or {}).get('consommation')
+    source = declaration.get('source') if isinstance(declaration, dict) else None
+    if isinstance(source, dict) and source.get('origine') == 'conception':
+        return {'version': source.get('version')}
+    return None
 
 
 def _soutirage_publie(soutirage, imports, annees):
@@ -515,8 +540,19 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
     calcul (:func:`_taux_publies`), sur la conception courante (:func:`taux_de_la_conception`) :
     les énergies, le tableau mensuel et le plafond ne bougent pas. Un bloc rangé avant
     ``taux_source``, omis (``motif_absence``) ou dont les énergies manquent est servi tel quel.
-    Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
+    Reprise : un bloc simulé sur la consommation d'une AUTRE version de la conception
+    (:data:`CLE_CONSO_SIMULEE`) garde ses taux — ceux de ses énergies — et sa définition le dit
+    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`). Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
     if not isinstance(bloc, dict) or 'taux_source' not in bloc or bloc.get('motif_absence'):
+        return bloc
+    simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc.get(CLE_CONSO_SIMULEE), dict) else None
+    if simulee and conception and conception.get('version') != simulee.get('version'):
+        # Reprise R95 n° 2 — les énergies viennent de la consommation d'une AUTRE version : le bloc
+        # reste celui de la version simulée (taux et énergies d'une même consommation) et le dit.
+        note = NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=simulee.get('version'),
+                                                     courante=conception.get('version'))
+        if note not in (bloc.get('definition') or ''):
+            bloc['definition'] = (bloc.get('definition') or '') + note
         return bloc
     energie = bloc.get('energie') if isinstance(bloc.get('energie'), dict) else {}
     if bloc['taux_source'] == TAUX_DE_LA_CONCEPTION:
