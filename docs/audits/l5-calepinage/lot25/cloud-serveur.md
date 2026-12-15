@@ -1,7 +1,7 @@
 # Session cloud « serveur » — calepinage, lot 25 (15/12/2026)
 
 Rôle : corrections serveur et preuves par de vrais tests Django. Cette session n'ouvre aucune PR, ne fusionne rien, ne déploie rien, ne coche aucune tâche.
-Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant la session : `origin/main` (19b2535bc) a le même arbre que `origin/dev-lot24` (diff vide, vérifié).
+Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant la session (`origin/main` = 19b2535bc). ATTENTION : la référence locale de cette session (`d194537e62`, la tête de `dev-lot24` au départ) a 14 commits de retard sur `main` (14 fichiers, aucune migration ; côté serveur : `resynchronisation.py`, `etude_chiffrage.py`, `pret_a_envoyer.py`, `simulation_auto.py` et deux tests). Les comparaisons « référence contre branche » de ce rapport sont faites sur cette base commune ; les branches de correction sont ensuite fusionnées avec `origin/main` et rejouées, c'est dit dans chaque section.
 
 ## 0. Essai de dix minutes — environnement de test
 
@@ -32,6 +32,8 @@ Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant
 3. Si le `layout_hash` change sans que l'empreinte d'entrée de la simulation change, la simulation répond « déjà calculé » et ne rafraîchit pas la clé : la liste n'affiche alors rien jusqu'à une simulation forcée (chiffre omis, jamais périmé). Option non construite : rafraîchir la clé sur le chemin « déjà calculé ».
 4. Le texte de la tâche dit « contrat d'abord » ; aucun `contract_samples` n'a été touché (interdit par le brief) et aucune clé servie ne change.
 5. Le commit de la lane porte la ligne de co-auteur du modèle qui l'a réellement écrit (Opus 5.5), pas celle demandée par le brief.
+
+Mise à jour : `origin/main` fusionnée dans la branche (`cd2b68ccde`, sans conflit, poussée) ; rejeu de `test_acal_liste_forme`, `test_calx390_budgets_requetes`, `test_acal_empreinte_simulation` → `Ran 60 tests — FAILED (failures=1)`, le même unique échec de tri (`TriParTitreAfficheTest`), déjà rouge sur la référence avec la base rapide.
 
 Non vérifié : base migrée ; preuve en direct sur la pile ; écran non lancé.
 
@@ -142,5 +144,20 @@ Détail : `cloud-serveur-verif-listes-a-blanc.md` (même dossier). Base RAPIDE, 
 - Ce correctif est fusionné dans `cloud/serveur-niveau15` (`90b030c438`, un conflit court dans le fichier de test, résolu en gardant les deux ajouts) : **intégrer `cloud/serveur-niveau15` suffit, il contient `pvgis-hors-ligne` et son correctif.**
 - Figures monétaires encore imprimées avant → après (point non tranché ci-dessus), jugées sur leur nom : `cashflow_avec`, `cashflow_sans`, `eco_s_monthly`, `eco_a_monthly`, `eco_a_ann`, et toute clé `totaux_all.*` qui bouge. `acal_dryrun_pdf_lot10` n'imprime que des noms de documents.
 
-### 5.3 Autres branches
-En cours : `lot25/pans-poses`, `lot25/economie-plan-restes`, `lot25/rapport-formats`.
+### 5.3 `lot25/economie-plan-restes` — A REPRENDRE : AUCUN
+Détail : `cloud-serveur-verif-economie-rapport.md`. Base RAPIDE, fusion locale sans conflit.
+- `etude_schema.py` ne change que des commentaires : arbre syntaxique identique avant et après (vérifié par programme). Aucune clé, valeur par défaut ni arrondi lu par un devis ne bouge.
+- `selectors_publicite.py::faits_temoignage_devis` ne sert plus l'économie d'un devis marqué calepinage et ne lit plus l'ancienne clé : même condition que le PDF, conforme à D-ACAL-256 ; filtre par société inchangé.
+- 34 modules (tous ceux qui importent ces fichiers + `test_quote_engine_amot15_etude_une_chaine`) : `Ran 872 tests — OK`.
+- Les tests ajoutés sont de vrais tests : ancienne ligne remise → 2 tests sur 3 rouges.
+
+### 5.4 `lot25/rapport-formats` — A REPRENDRE : AUCUN
+- La suppression de 34 lignes de `conception/moteur.py` et de 44 lignes de `test_classification_parite.py` (commit `da8a44ee4`) n'est PAS un test affaibli : c'est un retour arrière déjà présent dans `dev-lot24` (`48262eb9c`, même empreinte de patch). Le code retiré n'était pas mort ; il avait été écarté par `critique-simulation-resynchro-2.md` parce qu'il changeait sans décision la production de brouillons. Le test retiré ne testait que ce comportement (remis, il échoue). Les gardes de parité de classification antérieures restent toutes et passent.
+- Écriture des nombres du rapport (`74918b2f4`) : deux tests ajoutés verts, trois mutants les font rougir. Rapport rendu pour de vrai (WeasyPrint) en HTML paginé et en PDF, français et anglais : 4 rendus sans erreur, mêmes nombres partout ; seule l'écriture change (séparateur de milliers, décimales inutiles retirées), aucune valeur.
+- 51 modules : `Ran 1468 tests`, 6 échecs — des dépôts d'image qui exigent le stockage d'objets (MinIO absent ici) ; les 6 mêmes échouent sur la référence avec la même base : environnement, pas la branche.
+- `lint-imports` : 22 contrats tenus. flake8, py_compile propres. Aucune migration.
+- Non vérifié : base migrée ; la capture de la page 15 demandée par la tâche des formats ; aucun test ne donne un nombre à point à `motif_quantiles`.
+- Remarques hors branche (déjà là avant) : pour un devis C&I, le brief « témoignage » sert encore une économie rangée que le PDF retire ; ACAL1666 reste ouverte quand aucun onduleur n'est désigné.
+
+### 5.5 `lot25/pans-poses`
+En cours.
