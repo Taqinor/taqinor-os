@@ -427,3 +427,25 @@ class ResultatsDeLaConceptionTest(_DevisDeuxOptions):
                               / 'calepinage_resultat.json').read_text(encoding='utf-8'))
         self.assertEqual(sorted(reponse.data['conception']), sorted(contrat['acal2015_conception']))
         self.assertIn('conception', contrat['exemple'])
+
+
+class ApresGenererDevisTest(_DevisDeuxOptions):
+    """ACAL1957 — après « Générer le devis », l'atelier relit le design-context : le devis lié porte des
+    lignes de panneau, donc plus d'avertissement « Aucune ligne de panneau dans ce devis »."""
+
+    def test_acal1957_apres_generer_devis_aucun_avertissement_sans_panneau(self):
+        from unittest import mock
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead_lie.pk, titre='QA-ACAL1957',
+            roof_layout=LAYOUT, layout_hash='d' * 64)
+        devis = self._devis([('PAN', 12, ''), ('ONDR', 1, '')], statut='brouillon')
+        with mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout', return_value=devis):
+            creation = self.api.post(f'{url_detail(calepinage.pk)}generer-devis/', {}, format='json')
+        self.assertEqual(creation.status_code, 201, creation.data)
+        reponse = self.api.get(url_contexte(calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        data = reponse.data
+        self.assertFalse(any('Aucune ligne de panneau' in a for a in data['avertissements']), data['avertissements'])
+        self.assertEqual(data['calepinage']['devis_lie']['reference'], devis.reference)
