@@ -1562,6 +1562,27 @@ def emettre_layout_finalise(devis, user):
             'PV79 : abonné en échec sur layout_finalise (devis %s)', devis.pk)
 
 
+#: Critique M (B1) — l'aperçu, puis la réponse du geste, DISENT le relèvement d'un brouillon dont
+#: aucune ligne ne change (ACAL1709) : l'écran confirme puis recharge, au lieu de « rien à changer ».
+MESSAGE_REGLES_A_RELEVER = ("Aucune ligne ne change, mais ce brouillon passera aux règles de calcul "
+                            "courantes et ses études seront refaites.")
+MESSAGE_REGLES_RELEVEES = ("Aucune ligne n'a changé : le brouillon est passé aux règles de calcul "
+                           "courantes et ses études ont été refaites.")
+
+
+def brouillon_a_relever(devis):
+    """Vrai quand :func:`_relever_regles_du_brouillon` RELÈVERAIT ce devis : un brouillon jamais
+    envoyé resté sous les règles de la pose réelle. Lecture seule — l'aperçu de la resynchronisation
+    (``apercu_resynchro``) la lit pour le dire avant le geste."""
+    from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
+    from apps.ventes.models import Devis
+
+    return not (getattr(devis, 'pk', None) is None
+                or devis.statut != Devis.Statut.BROUILLON
+                or getattr(devis, 'date_envoi', None) is not None
+                or regles_au_moins(devis, REGLES_POSE_REELLE_2111))
+
+
 def _relever_regles_du_brouillon(devis):
     """ACAL2054 / ACAL1709 — un BROUILLON resté aux règles d'avant la pose
     réelle passe au niveau courant AVANT le rafraîchissement des études (elles
@@ -1575,13 +1596,9 @@ def _relever_regles_du_brouillon(devis):
     été reçu par le client à son niveau, il le garde.
 
     Rend ``True`` quand le niveau a été relevé (sinon ``False``)."""
-    from apps.ventes.domain.regles_calcul import (
-        REGLES_COURANTES, REGLES_POSE_REELLE_2111, regles_au_moins)
-    from apps.ventes.models import Devis, DevisActivity
-    if (getattr(devis, 'pk', None) is None
-            or devis.statut != Devis.Statut.BROUILLON
-            or getattr(devis, 'date_envoi', None) is not None
-            or regles_au_moins(devis, REGLES_POSE_REELLE_2111)):
+    from apps.ventes.domain.regles_calcul import REGLES_COURANTES
+    from apps.ventes.models import DevisActivity
+    if not brouillon_a_relever(devis):
         return False
     ancien = devis.regles_calcul
     devis.regles_calcul = REGLES_COURANTES
@@ -1616,7 +1633,9 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     ``sync-layout``) ne touche pas l'affiche. Best-effort : un magasin
     injoignable n'annule pas la resynchro déjà validée.
 
-    Rend le dict de :func:`sync_devis_from_layout`, INCHANGÉ ; ``SyncLayoutError``
+    Rend le dict de :func:`sync_devis_from_layout`, INCHANGÉ — sauf un brouillon relevé
+    sans ligne changée (ACAL1709) : ``inchange`` faux et ``MESSAGE_REGLES_RELEVEES`` dans
+    ``avertissements`` ; ``SyncLayoutError``
     remonte telle quelle. Aucun statut écrit (règle #4). ``designations`` : celles du
     calepinage (D-ACAL-148 / 159), transmises à :func:`sync_devis_from_layout`.
     """
@@ -1629,6 +1648,10 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
         if _relever_regles_du_brouillon(devis):
             from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
             rafraichir_etudes_du_devis(devis)
+            # Critique M (B1) — le niveau et les études ont été RÉÉCRITS : la réponse ne dit plus
+            # « inchangé » (l'écran rechargerait sinon jamais) et nomme ce qui a été fait.
+            return {**resultat, 'inchange': False, 'avertissements': list(
+                resultat.get('avertissements') or ()) + [MESSAGE_REGLES_RELEVEES]}
         return resultat
     # AGNR64 — TTC neuf : échéancier re-basé, ou gardé et signalé au chatter.
     from apps.ventes.domain.catalogue_events import (

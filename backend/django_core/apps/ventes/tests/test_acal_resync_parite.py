@@ -278,11 +278,29 @@ class ResyncParite(TestCase):
             vu.append(Devis.objects.get(pk=devis.pk).regles_calcul)
             return origine(devis, *a, **k)
 
+        from apps.ventes.domain.resynchronisation import (
+            MESSAGE_REGLES_A_RELEVER, MESSAGE_REGLES_RELEVEES)
+
+        # Critique M (B1) — le CHEMIN de l'atelier : l'aperçu d'abord (BoutonDevis s'arrête sur
+        # ``inchange``). Il dit que le brouillon sera relevé : pas « rien à changer », aucune ligne
+        # ne bouge, et rien n'est écrit par l'aperçu.
+        calepinage = Calepinage.objects.get(devis=brouillon)
+        apercu = self.api.get(f'/api/django/calepinage/calepinages/{calepinage.pk}/apercu-resync/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertFalse(apercu.data['inchange'])
+        self.assertEqual((apercu.data['ajouts'], apercu.data['retraits'], apercu.data['changements']), ([], [], []))
+        self.assertIn(MESSAGE_REGLES_A_RELEVER, apercu.data['avertissements'])
+        self.assertEqual(Devis.objects.get(pk=brouillon.pk).regles_calcul, ancien)
+        # Puis le geste confirmé : la réponse n'annonce plus « inchangé » (l'écran recharge) et le dit.
         with mock.patch.object(etudes, 'rafraichir_etudes_du_devis', _espion):
             r = self._sync_module(brouillon, 16)
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertTrue(r.data['inchange'])
+        self.assertFalse(r.data['inchange'])
+        self.assertIn(MESSAGE_REGLES_RELEVEES, r.data['avertissements'])
         self.assertEqual(vu, [REGLES_COURANTES])
+        # Au niveau courant, l'aperçu suivant redit « rien à changer ».
+        self.assertTrue(self.api.get(
+            f'/api/django/calepinage/calepinages/{calepinage.pk}/apercu-resync/').data['inchange'])
         brouillon.refresh_from_db()
         self.assertEqual(brouillon.regles_calcul, REGLES_COURANTES)
         self.assertTrue(production_annoncee_du_devis(
