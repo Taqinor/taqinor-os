@@ -1,40 +1,49 @@
 # Relecture adverse — cloud/ci-ete
-Tête relue : f79ea712c0 · base : origin/dev-lot25 2909ce1b8b (une seule base de fusion) · 2026-12-15
-Tâches visées : ACAL1230 (D-CIQ-28 = prendre_ete) ; touche ACAL1227 (alerte « été non lu »).
-Fichiers : `ventes/domain/etude_ci.py`, `ventes/domain/suppositions_ci.py`, `ventes/tests/test_ciq118_etude_ci_preview.py`. Aucun golden ni contract_samples touché (diff --stat : 3 fichiers).
+Tête relue : 32f92f5474 (relue avant : f79ea712c0) · base : origin/dev-lot25, une seule base de fusion 2909ce1b8b · 2026-12-15
+Suite relue : 4f189d929e (« le statut du devis décide si la facture d'été est lue »), 32f92f5474 (« commande à blanc… ») ; aucun autre commit.
+Tâches visées : ACAL1230 (D-CIQ-28 = prendre_ete) ; touche ACAL1227. Diff branche : 4 fichiers (`etude_ci.py`, `suppositions_ci.py`,
+test `test_ciq118_etude_ci_preview.py`, nouvelle commande `management/commands/acal_dryrun_ete_ci.py`). Aucun golden, contract_samples ni liste d'exceptions.
 
 ## Exécuté
-- `manage.py test …test_ciq118_etude_ci_preview.FactureEteNonLueAcal1227 …EstimationPuissanceMaxTests` (sans base) : 6 tests OK.
-- Script pur (`scripts/ci_ete_check.py`, django.setup sans base) : `ete_de_la_fiche_lu(None)` → True ; brouillon sans étude rangée → True ;
-  brouillon AVEC étude rangée calculée sans été → **False** ; envoyé sans étude → False ; série été lue = hiver ×4, été ×6 (mai→oct), hiver ×2 ; série non lue = hiver ×12.
-- Mutant : `_serie_hiver_ete` forcée à « hiver ×12 » → les 6 tests sans base restent VERTS (les tests qui gardent la règle, classe `EteDeLaFicheDciq28`, sont tous avec base : non exécutés).
-- flake8 (max 120) sur les 3 fichiers : propre.
+- Script pur `scratchpad/scripts/ci_ete_check2.py` (django.setup sans base, arbre jetable à 32f92f5474) :
+  brouillon sans étude / étude rangée SANS trace / AVEC trace → True, True, True ; brouillon avec date d'envoi → True ;
+  envoye, accepte, refuse, expire (et « signe », statut inexistant) : sans étude False, rangée sans trace False, rangée avec trace True.
+  `_consommation` : été lu et été = hiver → trace posée ; été lu, 7000/5000 → hiver ×4, été ×6, hiver ×2 + trace ; été non lu → hiver ×12, pas de trace.
+  `nature()` de la commande : mois d'été / trace seule / alerte seule, comme attendu.
+- `manage.py test` FactureEteNonLueAcal1227 + EstimationPuissanceMaxTests + ModuleRetenuPanneauParDefautTests (sans base) : Ran 9, OK.
+- Mutant `etude_ci.py::ete_de_la_fiche_lu` (« brouillon » retiré du tuple) : script → brouillon rangé False (la règle casse) ;
+  les 9 tests sans base restent VERTS (les gardes sont dans `EteDeLaFicheDciq28`, TestCase avec base, non exécutable ici). Arbre remis propre.
+- flake8 (max 120) sur les 3 fichiers Python touchés : exit 0.
 
 ## Bloquant
-- B1 `etude_ci.py::ete_de_la_fiche_lu` / `::_trace_ete` — un devis BROUILLON dont l'étude est déjà rangée ne prend JAMAIS la facture d'été,
-  même s'il est créé après la règle. La « trace » ne distingue pas « rangée sous l'ancienne règle » de « rangée sous la nouvelle règle
-  alors que le lead n'avait pas encore d'été » : dans les deux cas pas de trace ⇒ `ete_lu = False` pour toujours.
-  Contraire au texte d'ACAL1230 (« Given … un devis BROUILLON C&I When l'étude est calculée Then les mois d'été prennent la facture d'été ;
-  un envoyé garde ses chiffres ») et à D-CIQ-28 (nouveaux devis). Preuve : script ci-dessus (brouillon + étude rangée sans été → False) ;
-  le test de la branche `test_brouillon_range_avant_l_ete_garde_ses_chiffres` crée le devis APRÈS la règle, saisit l'été, recalcule
-  avec `force=True` et affirme que rien ne bouge (alerte ACAL1227 « non prise en compte ») : il fige le défaut.
-  Effets : le rejeu R4-03 sur le brouillon existant de l'hôtel 117 (étude rangée le 22/11) restera à l'hiver ; une révision V+1
-  d'un envoyé (`revision_visite_ci`, copie de `etude_params`) reste à l'hiver. Ce que le texte demande : brouillon ⇒ règle neuve,
-  envoyé/accepté ⇒ règle d'avant (drapeau de rendu posé par migration, patron C4A, ou statut lu), pas l'étude rangée.
-- B2 (conformité) — ACAL1230 demande « dry-run des écarts, aucune réparation » : aucune commande à blanc livrée (diff : 3 fichiers, aucune commande).
+aucun.
+- B1 (relecture f79ea712c0) — CORRIGÉ. `etude_ci.py::ete_de_la_fiche_lu` : statut None/''/brouillon ⇒ lue, même étude rangée ;
+  sinon seule la trace D-CIQ-28 de l'étude rangée ouvre l'été (envoyé rangé avant la règle ⇒ hiver ×12, chiffres inchangés). Preuve : script ci-dessus.
+  Statut monotone : aucun chemin ne remet un devis en brouillon (grep `statut=…BROUILLON` dans apps/ventes : seulement créations,
+  révision, clone, et un dry-run en mémoire annulé). Test réécrit dans le bon sens : `test_brouillon_range_avant_l_ete_prend_l_ete_au_recalcul`
+  (mois d'été = `MOIS_ETE_FACTURE` changent, à la hausse, trace présente, plus d'alerte) ; ajoutés : `…puis_envoye_ne_bouge_plus`
+  (7000 et été = hiver : étude identique après envoi), `test_envoye_revise_la_v_plus_1_brouillon_prend_l_ete` (V1 inchangée). Non exécutés (base).
+- B2 (relecture f79ea712c0) — CORRIGÉ. `acal_dryrun_ete_ci.py::Command.handle` : tout sous `connection.execute_wrapper(_lecture_seule)`
+  (toute requête non SELECT ⇒ CommandError) ; aucun `save`/`update` ⇒ aucun signal ; sortie = identifiant interne, société, statut, nature,
+  aucun montant ni référence ni nom ; sortie console seulement, aucun fichier du dépôt écrit ; `--company` filtre (défaut : toutes, commande d'admin).
+  Même code pour la trace (`etude_ci._trace_ete`) ; le statut est réécrit (« brouillon ») mais équivaut à `ete_de_la_fiche_lu` pour les 5 statuts du modèle.
+- Révision V+1 d'un envoyé : `revision_visite_ci.py` appelle `etudier_ci(devis=cible)` sur la V+1 brouillon puis rafraîchit en forcé ⇒ été lu ;
+  la V1 envoyée garde sa règle. Conforme à D-CIQ-28 (« nouveaux devis seulement » : une V+1 est un nouveau devis) et au Given d'ACAL1230 (BROUILLON).
 
 ## Facultatif
-- Trace absente aussi quand l'été déclaré égale l'hiver (`len(set(serie)) > 1` faux) : au recalcul suivant, l'alerte ACAL1227
-  « Facture d'été non prise en compte » s'affiche alors que l'été a été lu (chiffres identiques). Disparaît si B1 est corrigé par le statut.
-- L'hiver peut venir de la saisie de l'écran (`facture_hiver_mad` du corps) et l'été de la fiche du lead : mélange possible de deux sources.
-- Source d'hypothèse « … (règle résidentielle) » : formulation interne montrée à la commerciale.
-- Test ACAL1227 retiré (`test_acal1227_ete_different_…`) : remplacé légitimement (l'aperçu lit désormais l'été) ; l'ancien comportement reste testé sur envoyé/rangée.
+- Fidélité de la liste (cas limite) : `_consommation` lit l'été aussi quand quelques `factures_mad` (moins de 12) côtoient la facture d'hiver,
+  mais rend la feuille `factures_mad` (script : « partiel+hiver → factures_mad, série été ») ; la commande filtre `== 'facture_hiver_mad'` :
+  un tel brouillon changerait sans être listé. Même angle mort dans l'alerte ACAL1227 (`alerte_facture_ete_non_lue`). Fréquence en base non mesurée.
+- « changerait au prochain recalcul » : seulement au recalcul FORCÉ (PATCH complet, révision, réappliquer) ; l'empreinte (`_empreinte`)
+  ne contient pas l'été de la fiche, un recalcul simple rend l'étude rangée telle quelle.
+- ACAL1230 nomme « drapeau de rendu par migration, patron C4A » ; le statut le remplace (garantie équivalente vu la monotonie). À noter au plan.
+- Envoyé rangé AVEC trace, été de la fiche modifié après envoi, puis « Réappliquer le lead » (forcé, QJR5 « corrigé sur place ») :
+  l'hiver reste la copie du devis, l'été vient de la fiche actuelle (jamais copié dans `etude_params`) ⇒ asymétrie. Geste explicite, hypothétique.
+- Corrigé depuis f79ea712c0 : trace absente quand été = hiver (script : trace posée). Toujours vrais : hiver possible depuis l'écran et été depuis
+  la fiche (deux sources) ; source « … (règle résidentielle) » est un libellé interne montré à la commerciale.
 
 ## Non vérifié
-- Tous les tests de `EteDeLaFicheDciq28` (TestCase, Postgres requis) : non exécutés ; le mutant « répéter l'hiver » n'a donc pas été vu rouge.
-- PDF C&I réel (WeasyPrint) et écran : seulement lus par le code (`etude_ci_view.py`, `conception/etudes_lignes.py` passent `devis` ⇒ même règle que le PDF).
-- Goldens C&I `tests/golden/conception/ci_*.json` : lus, aucun lead avec été (`ete_differente: false`) ⇒ inchangés attendus, non rejoués.
+- Toute la classe `EteDeLaFicheDciq28` (Postgres) dont les 2 tests de la commande à blanc ; donc aucun mutant vu rouge sur un test du dépôt.
+- Exécution réelle de `manage.py acal_dryrun_ete_ci` sur une base ; rejeu R4-03 (lead 117) ; PDF C&I et écran.
 
-A REPRENDRE:
-- B1 décider « été lu » par le statut/drapeau de rendu du devis (brouillon ⇒ oui), pas par la trace de l'étude rangée ; réaligner `test_brouillon_range_avant_l_ete_garde_ses_chiffres`.
-- B2 livrer la commande à blanc des devis C&I dont l'étude changerait (lecture seule).
+PRÊTE
