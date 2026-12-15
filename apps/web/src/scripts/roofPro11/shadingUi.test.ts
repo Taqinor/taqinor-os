@@ -913,6 +913,7 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const t = ui.moduleShadeTooltip(0);
     expect(t).toContain('chaîne 2');
     expect(t).toContain('non renseigné');
+    expect(t).not.toContain('Accès solaire'); // ACAL729 — sans source d'ombrage, aucun chiffre d'accès inventé
   });
 
   // R3 (visuel lot 7) — le module porte n = 2236 au document : la ligne servie est `z1#2236`, pas `z1#1`.
