@@ -2,7 +2,7 @@
 
 Tests seulement : aucun code du produit, golden, `contract_samples` ni liste d'exceptions touché. Aucune PR, aucune fusion.
 
-**Branche : `claude/laughing-bell-2c79d3`, partie de `origin/lot25/pli-2` (f2863682be)** — et non `cloud/lot26-tests` : cette session cloud n'est autorisée à pousser que sur sa branche de travail et sur `cloud/verdicts-mixte-a` / `cloud/tests-mixte-a` ; un message entre sessions ne peut pas lui ouvrir une branche de plus. Le contenu est celui demandé ; renomme ou fusionne à ta convenance.
+**Branche : `cloud/lot26-tests`, partie de `origin/lot25/pli-2` (f2863682be)** (même contenu que `claude/laughing-bell-2c79d3`, où le travail a d'abord été poussé).
 
 ## La liste
 
