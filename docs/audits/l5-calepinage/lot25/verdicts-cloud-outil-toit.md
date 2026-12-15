@@ -81,6 +81,29 @@ Branche `cloud/corrections-outil-toit` (partie de `origin/dev-lot25`, tests de `
 | Tâche | Résultat | Commit | Test (rouge avant, vert après) | Reste |
 |---|---|---|---|---|
 | ACAL2051 | CORRIGÉ, branche `cloud/corrections-outil-toit-2051` | 6a44297be3 | `apps/web/src/scripts/roofPro11/shadingUi.test.ts` : le même toit décalé de 30° vers l'est dit une heure 2 h plus tôt (`expected +0 to be 2` avant) ; test direct de `heureLegaleDuMoment`. Mutant : remettre `String(moment.hour)` : rouge. | L'heure dite est l'heure d'horloge du Maroc, calculée (longitude du site, équation du temps, fuseau lu dans `dayProfiles.ts::decalageMarocH`, la fonction du dépôt : UTC+0 depuis le 20/09/2026 selon elle). Sans longitude, ni saison ni heure ne sont dites. Arrondi à l'heure (± 30 min). Moteur d'ombrage inchangé. À voir à l'écran : étape Panneaux, 1440 × 900, dossier avec seuil réglé. |
+| ACAL1902 | CORRIGÉ | 782ab893f2 | `apps/web/src/scripts/roofPro11/matrix.test.ts` bloc « ACAL1902 / ACAL1752 » : le clic sur une ligne pose le nombre que la ligne annonce, avec les retraits saisis. Une seule fonction pour la ligne et pour le clic (`estimatorBrainV6.ts::paveLigneMatrice`, `matrix.ts::toitDuBalayage`). | Le retrait de périmètre fixe reste dans `anneauPose()`. Le balayage ne passe ni l'écart entre panneaux ni les cotes du module choisi, contrairement à la pose retenue : à décider. |
+| ACAL1752 | CORRIGÉ | 765522e508 | même bloc : le clic garde le dégagement d'obstacle et le débord. | Geste à voir à l'écran. |
+| ACAL2080 | CORRIGÉ | f57fc6faa7 | `apps/web/tests/userJourneyPro11.test.ts::ACAL2080` : à l'étape Toit, un coin se glisse même si la disposition est restée ouverte. Garde dans `obstaclesUi.ts::tryBeginVertexMove`. | Disposition restée ouverte à l'étape Toit : `layoutEditor.ts` écoute encore les clics. La correction propre est de fermer la disposition au changement d'étape. |
+| ACAL515 | CORRIGÉ | 4c4c6c455a | `cablageLot2.test.ts::ACAL515 — pivoterSiteActif` : une pose automatique ne bloque pas, une pose à la main refuse (`expected false to be true` avant). Deux anciens tests qui figeaient le mauvais refus sont corrigés dans le même commit (`cablageLot2.test.ts`, `zones.test.ts`, sans ligne ajoutée). | La pose automatique des autres pans est effacée par le pivot et refaite à l'ouverture du pan. Un document ancien sans marque `poseManuelle`, retouché à la main sur un pan non actif, est pris pour automatique : il pivote et perd sa retouche. Clic sur le bouton non joué en test. |
+| ACAL1661 | CORRIGÉ (clause d'origine déjà tenue sur `dev-lot25`) | ebab5f2725 | `frontend/src/pages/ventes/ToitureDesign.test.jsx::ACAL1661 — tourner ou incliner la carte…` (`expected true to be false` avant). Mutant : option `ignorer` retirée : rouge. | Sont ignorés : clic droit glissé sur la carte, boussole, boutons de la carte. Restent des gestes : Ctrl + glissé, Maj + flèches, rotation à deux doigts, déplacement au clic gauche (l'atelier s'en sert pour éditer). Fichiers touchés hors de la liste de la tâche : `ui/suivreGestes.js`, `ToitureDesign.jsx`. |
+| ACAL1501 | CORRIGÉ | e5543f46f2 | `shadingUi.test.ts::ACAL1501 — le rendement PVGIS arrive après l’ombrage…` (`expected 0.8589… to be close to 0.8668…` avant). Mutant : facteur pesé au repli : rouge. | Chemin de l'atelier ERP branché mais sans test ; il relance un rendu une fois. La carte d'accès garde ses teintes sans repesage (défaut voisin, non traité). Deux lignes dans `roof-tool-pro11.ts`, hors de la liste de la tâche. |
+| ACAL717 | CORRIGÉ | b86d36ae9b | `courbeDirectPerdu.test.ts` : une plage par épisode (« entre 7 h et 9 h puis entre 15 h et 17 h solaire »), jamais le matin relié au soir. L'ancien attendu reprenait la règle fautive : réécrit en dur. | « Aucune ombre saisie » et le recalcul au changement de date restent sans test. |
+| ACAL1732 | CORRIGÉ | 73527cc034 | `cablageModules.test.ts::ACAL1732 — deux pans…` : le panneau choisi est écrit sur chaque pan non existant, au document et à la relecture ; la phrase ne dit ni « zone », ni « repavé », ni « cotes ». Mutant « pan actif seul » : rouge. | Correctif dans `zones.ts::choisirModuleDuPanActif` (hors de la liste de la tâche). Les phrases « Zone N : … » de `syncModulePicker` et de `panExistant.ts` sont inchangées. Les autres pans rejouent leur pose enregistrée à la taille du nouveau panneau. |
+| ACAL1828 | PARTIEL | a4ed95bd44 | `mapDraw.test.ts::ACAL1828` : en thème sombre, les couches d'image de la carte sont assombries, au chargement et à la bascule. | Le reste de la tâche se juge à l'écran, à côté de la maquette. |
+| ACAL2030 | DÉJÀ CORRIGÉ sur `origin/dev-lot25` | 41eed5177d, 231cbbd3da | — | Rien. |
+| ACAL2067 | DÉJÀ CORRIGÉ sur `origin/dev-lot25` | 040e6d8276 | `tsc` : plus aucune ligne sur `mapDraw.ts`. | Le verdict DÉFAUT du tableau vaut pour `main` seulement. |
+
+Passage final sur `cloud/corrections-outil-toit` (tête 73527cc034) : outil de toit 75 fichiers, 2 227 tests verts ; ERP 68 fichiers, 629 tests verts ; `brouillon.test.mjs` 53 verts ; eslint propre ; `tsc` : 8 erreurs dans `roof-tool-pro11.ts`, les mêmes 8 qu'avant les corrections.
+
+Non codés, comme demandé : ACAL1720, ACAL891 et ACAL2074 (propositions ci-dessous). ACAL1523 : laissé à `lot25/compteurs-chassis`.
+
+### Mutants des tests Python (exécutés le 15/12, base PostgreSQL locale)
+
+Chaque test nommé est vert sans mutant, et chaque mutant d'une ligne le rend rouge : ACAL731 (3 mutants), 578 (`6 != 7`), 678 (2 mutants, dont un rouge par exception et non par assertion), 831, 817 côté serveur (`KeyError`), 858, 864, 835. Non couvert : les parties écran de 731, 817 et 835.
+
+### À remonter
+
+Les deux maquettes `ToitSombre.dc.html` (`maquettes/` et `maquettes-v2/`) affichent un nom de famille et un montant de facture mensuelle. Ce sont peut-être des données d'exemple : à vérifier, le dépôt étant public. Non modifiées ici.
 
 ## Propositions de texte (sans code) — ACAL1720, ACAL891, ACAL2074
 
