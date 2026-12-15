@@ -12,6 +12,7 @@ test('res', async ({ page }) => {
   await page.getByTestId('cal-rail-etapes').getByText('Résultats', { exact: true }).click(); await page.waitForTimeout(4000)
   writeFileSync(`${OUT}/${tag}_resultat.json`, JSON.stringify(corps, null, 1))
   const s = JSON.stringify(corps)
-  const o = { taille: s.length, thermique: (s.match(/.{0,200}thermique.{0,300}/g) || []).slice(0, 4), avert: corps?.avertissements || corps?.production?.avertissements }
+  const txt = await page.evaluate(() => document.body.innerText); const hits = txt.match(/[^\n]*vraisemblable[^\n]*/g) || []; const per = txt.match(/[^\n]*simulation périmée[^\n]*/g) || []; await cap(page, `${tag}_ecran`); if (hits.length) { await page.getByText(/vraisemblable/).first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await cap(page, `${tag}_phrase`) }
+  const o = { hitsEcran: hits, perEcran: per, manque: (txt.match(/Ce qui manque encore[\s\S]*?Base pvgis/)||[''])[0], taille: s.length, thermique: (s.match(/.{0,200}thermique.{0,300}/g) || []).slice(0, 4), avert: corps?.avertissements || corps?.production?.avertissements }
   ecrire(tag, o)
 })
