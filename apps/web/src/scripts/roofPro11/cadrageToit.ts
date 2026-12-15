@@ -170,8 +170,8 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
     },
     /** ACAL1422 — la caméra à la FERMETURE du contour (double-clic, double-tap, « Terminer le tracé » : un seul chemin). Le
      *  toit est posé (jumpTo, re-posé à `idle`) au centre de la zone LIBRE avec les marges que l'hôte a demandées en dernier
-     *  (rail, panneau de droite…), au plafond de l'atelier sinon : une animation que le geste suivant coupe laissait le toit à ~8 %. */
-    cadrerALaFermeture: () => cadrerToit(map, sources, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, ...dernier, part: PART_FERMETURE_ATELIER }),
+     *  (rail, panneau de droite…), au plafond de la carte de l'atelier (le `zoomMax` du dernier cadrage d'étape, 22, n'y est PAS repris : il plafonnait la fermeture sous 40 % au sud de 33° N) sinon : une animation que le geste suivant coupe laissait le toit à ~8 %. */
+    cadrerALaFermeture: () => cadrerToit(map, sources, { ...dernier, zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER }),
     /** ACAL1422 (reprise) — les pixels couverts que l'hôte a MESURÉS en dernier (`cadrageZoneLibre.js::margesCouvertes`) :
      *  le repli de la fermeture (`cibleFermetureToit`) et la bulle de cause du glissé se bornent à la même zone libre. */
     margesZoneLibre: () => dernier?.margesPx,

@@ -303,3 +303,19 @@ describe('ACAL492 — la ligne « Dupliquer » nomme ce qu’elle duplique', () 
     expect(ligne.libelle).not.toContain('la sélection')
   })
 })
+
+/* Critique L (L4) — l'écran DIT à la carte qu'il prend Suppr (`api.ecranDesRaccourcis`) tant qu'il est monté : la carte
+   ne lui cède le geste que sur ce signal, et le reprend à son démontage (mode lead de ToitureDesign : écran jamais monté). */
+describe('critique L (L4) — l’écran annonce son montage à la carte', () => {
+  it('monté → annoncer(true) une fois ; démonté → annoncer(false)', () => {
+    const annoncer = vi.fn()
+    const { unmount } = render(<RaccourcisAtelier actions={actionsEspionnees()} annoncer={annoncer} />)
+    expect(annoncer.mock.calls).toEqual([[true]])
+    unmount()
+    expect(annoncer.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('sans `annoncer` (hôte sans carte) : rien ne casse', () => {
+    expect(() => rendre(actionsEspionnees())).not.toThrow()
+  })
+})

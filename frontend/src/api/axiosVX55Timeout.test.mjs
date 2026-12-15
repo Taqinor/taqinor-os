@@ -32,7 +32,7 @@ test('VX55 : ECONNABORTED déclenche un toast FR distinct — jamais le message 
   // avant le toast générique : la fenêtre couvre tout le bloc du pont de toasts.
   const block = AXIOS_SRC.slice(start, start + 2400)
   assert.match(block, /error\.code === 'ECONNABORTED'/)
-  assert.match(block, /La connexion a expiré/)
+  assert.match(block, /toastError\(MESSAGE_DELAI_DEPASSE/)
   // La branche ECONNABORTED doit sortir AVANT le toast générique (return).
   const econnIdx = block.indexOf("error.code === 'ECONNABORTED'")
   const genericIdx = block.indexOf('toastError(errorMessageFrom(error))')
@@ -142,7 +142,7 @@ test("ACAL1351 : `silencieuxExpiration` coupe le seul toast d'expiration ; sans 
   const start = AXIOS_SRC.indexOf("if (error.code === 'ECONNABORTED')")
   const block = AXIOS_SRC.slice(start, start + 600)
   const optionIdx = block.indexOf('originalRequest.silencieuxExpiration')
-  const toastIdx = block.indexOf("toastError('La connexion a expiré")
+  const toastIdx = block.indexOf('toastError(MESSAGE_DELAI_DEPASSE')
   assert.ok(optionIdx !== -1 && toastIdx !== -1 && optionIdx < toastIdx)
   assert.match(block, /if \(originalRequest\.silencieuxExpiration\) return Promise\.reject\(error\)/)
   // L'option est lue à deux endroits de l'intercepteur : ici (lecture expirée) et, depuis ACAL2047, sur
@@ -153,7 +153,7 @@ test("ACAL1351 : `silencieuxExpiration` coupe le seul toast d'expiration ; sans 
 
 test("J3 : le toast d'expiration porte un id FIXE (un seul à la fois, jamais empilé)", () => {
   assert.match(AXIOS_SRC, /const ID_TOAST_EXPIRATION = 'connexion-expiree'/)
-  assert.match(AXIOS_SRC, /toastError\('La connexion a expiré\. Vérifiez votre connexion et réessayez\.', \{ id: ID_TOAST_EXPIRATION \}\)/)
+  assert.match(AXIOS_SRC, /toastError\(MESSAGE_DELAI_DEPASSE, \{ id: ID_TOAST_EXPIRATION \}\)/)
 })
 
 test('J3 : les lectures lourdes du relevé et du démarrage de l’atelier sont lentes et silencieuses', () => {
@@ -186,4 +186,9 @@ test('AVIS342 : « Connexion perdue » une fois par coupure, la coupure close pa
   const garde = AXIOS_SRC.indexOf('if (!error.response && !premiereErreurDeLaCoupure()) return Promise.reject(error)')
   const toast = AXIOS_SRC.indexOf('toastError(errorMessageFrom(error))')
   assert.ok(garde !== -1 && toast !== -1 && garde < toast)
+})
+
+test('Suivi du calcul : `moteur.resultat(jobId)` est silencieux à l\'expiration (relecture en fond, aucun message)', () => {
+  const CALEPINAGE = readFileSync(join(HERE, 'calepinageApi.js'), 'utf8')
+  assert.match(CALEPINAGE, /resultat: \(jobId\) => api\.get\(`\/calepinage\/moteur\/resultat\/\$\{jobId\}\/`, \{ silencieuxExpiration: true \}\)/)
 })

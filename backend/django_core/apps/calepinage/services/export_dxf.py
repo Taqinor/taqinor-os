@@ -83,6 +83,12 @@ CALQUES = (
 CALQUE_CHAINES = 'CHAINES'
 COULEUR_CALQUE_CHAINES = 6
 
+#: ACAL1003 — le calque de la consigne d'un pan compté sans (toutes) ses
+#: positions, déclaré SEULEMENT quand un tel pan existe (8 = gris foncé,
+#: 30 = orange) : les quatre calques d'un dessin complet ne changent pas.
+CALQUE_POSITIONS = 'POSITIONS_MANQUANTES'
+COULEUR_CALQUE_POSITIONS = 30
+
 #: Hauteur du texte des cotes, en mètres (l'unité du dessin).
 HAUTEUR_TEXTE_M = 0.25
 
@@ -179,6 +185,7 @@ def _document_dxf(geometrie, *, chaines=None, provenance=None, modules=None):
                     list(coins), close=True,
                     dxfattribs={'layer': CALQUE_MODULES})
 
+    _consignes_de_positions(document, espace, geometrie)
     _coter(espace, geometrie.get('etendue'), geometrie.get('etendue_toit'))
     _surfaces_de_pose(document, espace, geometrie)
     if chaines is not None:
@@ -224,10 +231,11 @@ def _surfaces_de_pose(document, espace, geometrie):
         if len(surface['contour']) >= 3:
             espace.add_lwpolyline([place(p) for p in surface['contour']],
                                   close=True, dxfattribs=attributs)
-        for x0, y0, x1, y1 in surface['tables']:
+        # Lot 25 — les coins DANS le repère du contour (planche, une source).
+        for coins in surface['coins_tables']:
             espace.add_lwpolyline(
-                [place((x0, y0)), place((x1, y0)), place((x1, y1)),
-                 place((x0, y1))], close=True, dxfattribs=attributs)
+                [place(coin) for coin in coins], close=True,
+                dxfattribs=attributs)
         modules = surface['modules']
         espace.add_text(
             '%s (%s) — %s module(s), repère local' % (
@@ -407,6 +415,32 @@ def _coter(espace, etendue, etendue_toit=None):
         texte_de_longueur(ty1 - ty0), height=HAUTEUR_TEXTE_M,
         dxfattribs=attributs).set_placement(
             (x0 - decalage * 1.6, (ty0 + ty1) / 2.0))
+
+
+def _consignes_de_positions(document, espace, geometrie):
+    """ACAL1003 — un pan qui compte N modules sans (toutes) leurs positions
+    dessine moins de N modules : le DXF porte, sur le pan, la MÊME consigne
+    que la planche de l'atelier (compte, ce qui manque, marche à suivre).
+    Aucune position n'est inventée ; un pan posé n'ajoute rien."""
+    pans = [pan for pan in geometrie.get('pans') or ()
+            if pan.get('consigne_positions')]
+    if not pans:
+        return
+    document.layers.add(name=CALQUE_POSITIONS, color=COULEUR_CALQUE_POSITIONS)
+    etendue = geometrie.get('etendue') or (0.0, 0.0, 0.0, 0.0)
+    for pan in pans:
+        points = [p for p in pan.get('points') or () if len(p) >= 2]
+        if points:
+            gauche = min(p[0] for p in points)
+            haut = max(p[1] for p in points)
+            largeur = max(p[0] for p in points) - gauche
+        else:
+            gauche, haut, largeur = etendue[0], etendue[3], 0.0
+        attributs = {'layer': CALQUE_POSITIONS, 'char_height': HAUTEUR_TEXTE_M}
+        if largeur > 0:
+            attributs['width'] = largeur
+        espace.add_mtext(pan['consigne_positions'],
+                         dxfattribs=attributs).set_location((gauche, haut))
 
 
 def octets_dxf(geometrie, *, chaines=None, provenance=None, modules=None):

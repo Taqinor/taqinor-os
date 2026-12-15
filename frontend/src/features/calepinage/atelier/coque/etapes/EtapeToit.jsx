@@ -34,7 +34,11 @@ const auDoigt = () => typeof window !== 'undefined' && typeof window.matchMedia 
 const astuceContour = () => `Glissez un coin pour le déplacer. ${auDoigt() ? 'Touchez deux fois' : 'Double-cliquez'} un bord pour ajouter un point.`
 const MOTIF_ECHELLE = 'Retracez d’abord le toit à la bonne échelle : le tracé actuel n’est pas utilisable.'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
-const ASTUCE_AJOUT = 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.'
+// ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
+// et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
+const astuceAjout = () => (auDoigt()
+  ? 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Ajouter un pan ».'
+  : 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.')
 const DUREE_BULLE_MS = 8000
 
 function Champ({ id, libelle, valeur, onChange, onBlur, desactive }) {
@@ -395,7 +399,7 @@ function BulleContour({ contourFerme, ferme, historique, ajout, horsEchelle = fa
     return () => window.clearTimeout(minuterie)
   }, [contourFerme])
   if (horsEchelle) return <Bulle titre="Tracé à vérifier" texte={ALERTE_ECHELLE} />
-  if (ajout) return <Bulle titre="Nouveau pan" texte={ASTUCE_AJOUT} />
+  if (ajout) return <Bulle titre="Nouveau pan" texte={astuceAjout()} />
   // Ouvert tel quel (aucun tracé de la séance) : la bulle tient jusqu'au premier coin déplacé.
   if (!contourFerme) return ferme && !touche && !historique ? <Bulle titre="Contour tracé" texte={astuceContour()} /> : null
   if (vue === contourFerme) return null

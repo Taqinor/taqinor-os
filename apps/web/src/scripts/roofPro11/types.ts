@@ -16,7 +16,7 @@ import {
 import { type SerializeMeta, type DevisPayload, type RawContourPoint, type SerializedZoneGeometry } from './prefill';
 import { type AreaResult } from '../../lib/roofAreas';
 import { geodesicAreaM2, geodesicPerimeterM, isSimplePolygon, type LngLat } from '../../lib/roof';
-import { type ProductionSource, type SpecificDateProfile } from '../../lib/productionEngine';
+import { type PerKwcProduction, type SpecificDateProfile } from '../../lib/productionEngine';
 import { type SerializedEdge } from './edges';
 import { type CoucheElectrique } from './electrique3d';
 import { type BatimentOsmServeur } from './batiment'; // CALX132 câblage
@@ -295,6 +295,9 @@ export interface RoofToolApi {
    *  `outilZone`, `outilMesure`, `aimantation`, `supprimer`, `dupliquer`, `pleinEcran`),
    *  TOUJOURS présentes et TOUJOURS des fonctions. */
   raccourcis: Record<import('./entreeMoteur').ActionRaccourci, () => void>;
+  /** Critique L (L4) — l'écran des raccourcis (`RaccourcisAtelier.jsx`) annonce son montage (`true`) et son
+   *  démontage (`false`) : tant qu'il est monté, Suppr en outil obstacle/zone lui appartient ; sinon la carte retire. */
+  ecranDesRaccourcis: (monte: boolean) => void;
   /** CALX3 — les identifiants de calque réellement installés sur la carte, dans
    *  l'ordre de rendu (`ORDRE_RENDU_CALQUES`). Liste vide hors carte (capture, aperçu). */
   calquesDisponibles: () => string[];
@@ -858,7 +861,7 @@ export interface ProdConfig {
 /** Réponse JSON de /api/roof-production (forme consommée par la fenêtre). */
 export interface ProductionApiResponse {
   ok: boolean;
-  source: ProductionSource;
+  source: PerKwcProduction['source'];
   placedKwc?: number;
   annualKwh: number;
   monthlyKwh: number[];

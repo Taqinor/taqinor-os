@@ -4,7 +4,7 @@
 // id/label/nature/vertices/setbackM/heightM), elles se relisent à l'identique, et — la
 // garantie centrale — INTERDITE et RESERVEE produisent une obstruction (le compte de
 // modules bouge), PREFEREE n'en produit AUCUNE (le compte ne bouge jamais).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
@@ -45,7 +45,7 @@ import {
 import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
-import { decouperContour, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
+import { decouperContour, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
 import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
@@ -872,9 +872,9 @@ describe('ACAL514 — pivoterSite', () => {
     expect(d.zones[0].facingAzimuthDeg).toBe(180); // l’entrée n’est jamais modifiée
   });
 
-  it('un pan avec panneaux posés refuse TOUT le site en le nommant', () => {
+  it('un pan avec une pose À LA MAIN refuse TOUT le site en le nommant (D-ACAL-250)', () => {
     const d = site();
-    (d.zones[1] as Record<string, unknown>).geometry = { count: 4 };
+    (d.zones[1] as Record<string, unknown>).geometry = { count: 4, poseManuelle: true };
     const r = pivoterSite(d, 90);
     expect(r).toEqual({ ok: false, motif: 'Pan 2 : des panneaux sont posés — retirez la pose avant de pivoter le site.' });
   });
@@ -1421,6 +1421,52 @@ describe('D2 (ACAL554) — pente et face du pan actif : tableau et annulation d�
       expect(areas[2].pitchDeg).toBe(30); // une cible non active retrouve sa pente
     } finally { m.remettre(); }
   });
+
+  it('P2 — ↶ d’un report lancé depuis un AUTRE pan : le pan actif d’avant retrouve aussi « face réglée à la main » et son besoin (facingManual, neededPanels, neededAuto)', async () => {
+    const m = await (async () => {
+      const { createLayoutEditor } = await import('./layoutEditor');
+      const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+      const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div><button id="rp9-layout-undo"></button><button id="rp9-layout-redo"></button><p id="rp9-layout-note"></p></body>').window;
+      const g = globalThis as unknown as { document?: Document; window?: unknown; Event?: unknown };
+      const avant = { d: g.document, w: g.window, e: g.Event };
+      Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+      const { ctx } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+      const areas = ctx.areas as AreaRecord[];
+      areas[0] = panDeTest('z1', { vertices: rectRing(10, 7) as LngLat[], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180 });
+      for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { vertices: rectRing(10, 7) as LngLat[], roofType: 'pitched', pitchDeg: 30, facingAzimuthDeg: 90 }));
+      Object.assign(ctx, { activeArea: () => areas.find((a) => a.id === ctx.activeAreaId), dom: { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') },
+        layoutMode: false, layoutSel: null, pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true });
+      const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+      return { fen, ctx, areas, editeur, remettre: () => Object.assign(g, { document: avant.d, window: avant.w, Event: avant.e }) };
+    })();
+    try {
+      const { ctx, areas } = m;
+      let zones: ReturnType<typeof createZones> | null = null;
+      // « Voir » (roof-tool-pro11.ts::selectArea) : fige le pan quitté, charge le pan choisi dans l'état d'édition.
+      const voir = (id: string) => {
+        zones?.snapshotActiveAreaGeometry();
+        const a = areas.find((x) => x.id === id)!;
+        Object.assign(ctx, { activeAreaId: id, vertices: a.vertices, obstacles: a.obstacles, roofType: a.roofType, pitchDeg: a.pitchDeg, facingAzimuthDeg: a.facingAzimuthDeg, facingManual: a.facingManual, neededPanels: a.neededPanels, neededAuto: a.neededAuto }); // loadArea charge aussi la face manuelle et le besoin
+      };
+      zones = createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: voir });
+      voir('z2');
+      Object.assign(ctx, { pitchDeg: 12, facingAzimuthDeg: 250, facingManual: true, neededPanels: 7, neededAuto: false }); // Zone 2 : face réglée à la main, besoin saisi à 7 ; son enregistrement n'en sait encore rien
+      const bouton = m.fen.document.createElement('button');
+      bouton.dataset.areaReport = 'z1';
+      m.fen.document.getElementById('l')!.appendChild(bouton);
+      bouton.dispatchEvent(new m.fen.MouseEvent('click', { bubbles: true }));
+      const boite = m.fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click(); ok.click(); // Appliquer, puis Confirmer
+      expect(ctx.activeAreaId).toBe('z1'); // la source est ré-activée à la fin
+      expect(areas.map((a) => a.pitchDeg)).toEqual([22, 22, 22]);
+      expect(m.editeur.undo()).toBe(true);
+      expect(ctx.activeAreaId).toBe('z2'); // le pan actif d'AVANT le report
+      expect([ctx.facingManual, ctx.neededPanels, ctx.neededAuto]).toEqual([true, 7, false]); // les valeurs VIVES du pan actif rendu, pas celles de la source (false, 0, true)
+      expect([areas[1].facingManual, areas[1].neededPanels, areas[1].neededAuto]).toEqual([true, 7, false]); // et son enregistrement
+    } finally { m.remettre(); }
+  });
 });
 
 describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zone 2 / Zone 3 »", () => {
@@ -1651,6 +1697,28 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
     expect(r?.kwc).toBeCloseTo(2.7, 9);
     expect(r?.annualKwh).toBeCloseTo(4500, 6);
     expect(lire([])).toBeNull();
+  });
+  // R95 n° 1 — atelier ERP rouvert, hors disposition : la pose TENUE (16) est le Total, jamais la proposition du solveur (27).
+  it('ERP, pose tenue de 16 hors disposition, solveur à 27 : 16 panneaux au kWc de 16 ; site public : le solveur', () => {
+    const lire = (opts: unknown) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 27, kwc: 19.17, annualKwh: 27000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: false, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(Array.from({ length: 16 }, (_, i) => i)) }, opts,
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const erp = lire({ chiffrage: null });
+    expect(erp?.panels).toBe(16);
+    expect(erp?.kwc).toBeCloseTo(11.36, 9);
+    expect(lire(undefined)?.panels).toBe(27); // la page publique ne change pas d'un chiffre
   });
 });
 
@@ -2122,6 +2190,51 @@ describe('ACAL1707 — « 2 pans » sur un toit à 4 panneaux pose et enregistre
     const { pose, doc } = decouperPuisEnregistrer({ neededPanels: 4, neededAuto: true });
     expect(pose).toBe(4);
     expect(doc.zones.reduce((s, z) => s + (z.geometry?.count ?? 0), 0)).toBe(4);
+  });
+});
+
+describe('ACAL1706 — la forme choisie avant « Créer le toit » est gardée, cochée, puis appliquée', () => {
+  // Par les VRAIES tuiles de la coque (DOM) : `monterFormesToit` est monté par roof-tool-pro11.ts, `rafraichir` est rappelé par
+  // `apresRendu` de `createZones` à chaque fermeture de contour (« Créer le toit » ferme par `close`).
+  const monter = () => {
+    const dom = new JSDOM('<!doctype html><body><div class="cal-coque"><button id="ancre"></button></div></body>');
+    vi.stubGlobal('window', dom.window);
+    vi.stubGlobal('document', dom.window.document);
+    let contour: LngLat[] = [];
+    const appliques: AreaRecord[][] = [];
+    const dites: string[] = [];
+    const f = monterFormesToit({
+      ancre: dom.window.document.getElementById('ancre'), contour: () => contour, pente: () => 22, existants: () => [], obstacles: () => 0,
+      appliquer: (pans) => void appliques.push(pans), setStatus: (m) => void dites.push(m),
+    });
+    const tuile = (forme: string) => dom.window.document.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+    return { f, tuile, appliques, dites, fermer: () => { contour = [...rectRing(12.4, 8.6)]; f.rafraichir(); } };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('« 2 pans » avant tout contour : retenue et cochée ; « Créer le toit » donne deux pans, la tuile reste cochée', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').hasAttribute('aria-disabled')).toBe(false);
+    expect(m.appliques).toHaveLength(0);
+    m.fermer();
+    expect(m.appliques).toHaveLength(1);
+    expect(m.appliques[0]).toHaveLength(2);
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
+    m.f.rafraichir(); // une seule application
+    expect(m.appliques).toHaveLength(1);
+  });
+
+  it('« Tracé libre » choisi après la forme annule la forme retenue : le contour tracé reste tel que tracé', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    m.tuile('libre').click();
+    m.fermer();
+    expect(m.appliques).toHaveLength(0);
+    expect(m.tuile('libre').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('false');
   });
 });
 

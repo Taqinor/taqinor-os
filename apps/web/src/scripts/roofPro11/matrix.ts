@@ -7,7 +7,6 @@
  * module ne fait que l'afficher et router les clics de ligne vers le rendu
  * unifié de configuration (injecté : `renderConfig`).
  */
-import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7'; // ACAL1504
 import { supplementsParArete } from '../../lib/roofSetbackEdge'; // ACAL1504
 import { factureCarteDe } from './factureCarte'; // ACAL1505
@@ -16,6 +15,7 @@ import {
   fineGridMatrixV6,
   libelleCible,
   matrixGroupKey,
+  paveLigneMatrice,
   resoudreCibleOptimisation,
   sortMatrix,
   type MatrixEvalV6,
@@ -85,6 +85,13 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
    *  société comprise), comme le solveur vivant ; le supplément ne dépend pas de la catégorie passée. */
   const anneauPose = (): LngLat[] =>
     anneauPosableParArete([...ctx.vertices], supplementsParArete(ctx.activeArea?.()?.edges, PERIMETER_SETBACK_M));
+
+  /** ACAL1902 / ACAL1752 — débord, dégagements d'obstacle et retraits saisis : UNE source pour le balayage et le clic. */
+  const toitDuBalayage = () => ({
+    overhangM: ctx.overhangM,
+    obstructionClearancesM: deps.obstructionClearances?.(),
+    setbacksM: deps.setbacksOf?.(),
+  });
 
   function matrixRowKey(r: MatrixEvalV6): string {
     return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg)}|${r.orientation}|${r.margin}`;
@@ -248,15 +255,8 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     if (!ctx.closed || ctx.vertices.length < 3) return;
     ctx.useRecommended = false;
     for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-azimuth]'))) b.setAttribute('aria-pressed', String(b.dataset.azimuth === r.azimuthAxis)); // lot 17 — la pastille suit la ligne ; « span » (ni sud ni alignée) : aucune
-    const ring: LngLat[] = anneauPose(); // ACAL1504
-    const setbackM = r.margin === 'keep' ? PERIMETER_SETBACK_M : 0;
-    const pack = packConfig(ring, ctx.centroidLat, {
-      family: r.family,
-      tiltDeg: r.tiltDeg,
-      azimuthDeg: r.azimuthDeg,
-      obstructions: obstructionRings(),
-      setbackM,
-    });
+    // ACAL1902 / ACAL1752 — le MÊME pavage que la ligne (`paveLigneMatrice`), avec les MÊMES entrées que le balayage.
+    const { pack, setbackM } = paveLigneMatrice(anneauPose(), ctx.centroidLat, r, obstructionRings(), toitDuBalayage());
     const grid = r.orientation === 'portrait' ? pack.portrait : pack.landscape;
     const matrixResult = ctx.matrixResult;
     renderConfig({
@@ -307,9 +307,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     // ACAL1505 — cible du balayage = facture saisie, sinon celle du lead (mode calepinage : aucun champ `rp9-bill`).
     ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
       yieldFn: matrixYieldFn,
-      overhangM: ctx.overhangM, // demande croisée — le même toit que buildMatrix et le solveur vivant
-      obstructionClearancesM: deps.obstructionClearances?.(),
-      setbacksM: deps.setbacksOf?.(),
+      ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
       optimisation: choixOptimisationCourant(),
       moduleWatt: wattDuModuleChoisi(), // ACAL1514 — un seul chiffre par valeur : le kWc du tableau suit le module de l'en-tête
       neededPanelsPose: ctx.neededPanels, // ACAL1918 — le nombre annoncé est celui que la pose affiche au clic

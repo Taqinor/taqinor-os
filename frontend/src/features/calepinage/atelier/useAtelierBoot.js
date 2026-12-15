@@ -6,10 +6,12 @@ import calepinageApi from '../../../api/calepinageApi'
 import { urlFichierCalepinage } from '../../../lib/calage/fichierCalepinage'
 import { refusServeur } from '../commun/refusServeur'
 import { formatNumber } from '../../../lib/format'
-import { demandeMoteur, motifRefus } from '../ModeTerrain.helpers' // ACAL918
+import { demandeMoteur, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers' // ACAL918
+import { estSurfaceTracee } from '../surfacePose'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
+import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 — le plafond de la carte, source unique du cadrage
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
 import { brouillonPertinent, consommerReprise, purgerBrouillonsOrphelins } from '../brouillon.js'
@@ -80,7 +82,9 @@ export async function pousserAffectationAtelier(builder, calepinageId) {
 
 // F6 (maquettes 22/11) — l'atelier ERP relève le plafond de cadrage (19 sur le site public) :
 // MapLibre sur-échantillonne la dernière tuile servie, et le fond neutre n'en dépend pas.
-export const ZOOM_MAX_CADRAGE_ATELIER = 22
+// ACAL1422 — UNE seule source : le plafond de la CARTE de l'atelier (`maxZoom`, 24). Un plafond de cadrage plus bas
+// (22 avant) cadrait le toit autrement au passage d'étape qu'à la fermeture du tracé.
+export const ZOOM_MAX_CADRAGE_ATELIER = ZOOM_MAX_CARTE_ATELIER
 
 // ACAL1421 — le contexte d'imagerie de l'atelier, tiré des réglages DÉJÀ lus (`imagerie.pays`, jamais une seconde
 // lecture) : la ligne « Image : fournisseur — résolution » s'affiche et l'adresse est cherchée dans le pays réglé.
@@ -115,19 +119,31 @@ export function hauteurCouverteParTiroir(racine) {
 export function demanderPlanSurfaceDepuis(ctx) {
   const latitude = Number(ctx?.geometrie?.pin?.lat)
   return async (surface) => {
-    // `demandeMoteur` pose kit, axe et paramètres ; le contour (rectangle de convenance) est remplacé par le tracé.
-    const base = demandeMoteur({
+    // `demandeMoteur` pose kit, axe et paramètres. J1 — un champ au sol TRACÉ (repère est/nord) lui est confié tel quel :
+    // il part TOURNÉ selon son azimut, comme dans le mode terrain (plein sud : au bit près). Les autres genres gardent le
+    // rectangle de convenance, remplacé par le tracé.
+    const contourValide = Array.isArray(surface.contourM) && surface.contourM.length >= 3
+    // Seul un champ TRACÉ (`vertices`, la règle du mode terrain) est en repère est/nord : un rectangle largeur × profondeur
+    // saisi au formulaire est déjà dans le repère des rangées et part tel quel, comme dans le mode terrain.
+    const sol = contourValide && estSurfaceTracee(surface)
+    const saisie = {
       repere: surface.id, largeurM: 1, profondeurM: 1, rowAzimuthDeg: surface.rowAzimuthDeg, tiltDeg: surface.tiltDeg,
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
-    })
-    if (!base || !Array.isArray(surface.contourM) || surface.contourM.length < 3) {
+    }
+    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null })
+    // Lot 25 — la demande est-elle partie TOURNÉE ? Alors la réponse rendue porte `_repereTables` : l'enregistreur de
+    // l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. Sinon, la réponse telle quelle.
+    const repere = sol ? repereDeLaDemande(saisie, surface.contourM) : null
+    if (!base || !contourValide) {
       throw new Error('contour ou module incomplet : rien n’est envoyé au moteur')
     }
-    const demande = { ...base, contour: surface.contourM, surfaces: [{ ...base.surfaces[0], contour: surface.contourM }] }
+    const demande = sol ? base
+      : { ...base, contour: surface.contourM, surfaces: [{ ...base.surfaces[0], contour: surface.contourM }] }
     try {
       const res = await calepinageApi.moteur.pose({ demande, ...(Number.isFinite(latitude) ? { sol: { latitude_deg: latitude } } : {}) })
-      return res.data
+      const data = res.data
+      return repere && data && typeof data === 'object' ? { ...data, _repereTables: repere } : data
     } catch (e) {
       throw new Error(motifRefus(e?.response?.data) || 'le moteur n’a pas répondu')
     }

@@ -153,9 +153,10 @@ class AcalDryrunNiveau15SeulTests(TestCase):
                       '(regles_0411_historique 3, regles_pose_reelle 3)\n', out)
         self.assertIn('seuls des drapeaux internes regles_* à effet mesuré bougent, aucune valeur rendue ne '
                       'change : 0\n', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, envoye, niveau 12) : regles_0411_historique, regles_pose_reelle, roi_a\n',
-                      out)
-        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, envoye, niveau 3) : regles_0411_historique, regles_pose_reelle\n', out)
+        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, envoye, niveau 12) : '
+                      'regles_0411_historique, regles_pose_reelle, roi_a\n', out)
+        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, envoye, niveau 3) : '
+                      'regles_0411_historique, regles_pose_reelle\n', out)
         self.assertNotIn('aucun chiffre servi ne change', out)
         self.assertNotIn('aucune valeur rendue ne change (', out)
         self.assertNotIn('non évalué', out)
@@ -211,8 +212,8 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn('sorties comparées (valeurs rendues au client) : document complet, une page, page publique', out)
         self.assertIn('rendus comparés : 3 ; identiques : 2 ; changent : 1 ;', out)
         self.assertIn('changent par sortie : document complet 0, une page 1, page publique 1\n', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, envoye, niveau 12) : eco_a_ann [seulement : page publique], '
-                      'roi_a [seulement : une page]\n', out)
+        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, envoye, niveau 12) : '
+                      'eco_a_ann [seulement : page publique], roi_a [seulement : une page]\n', out)
 
     def test_liste_sans_montant_avec_reference(self):
         """D-ACAL-243 : la liste du niveau 15 ne porte que l'identifiant interne, la
@@ -513,7 +514,8 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertIn(f'  devis {e} : niveau 15 -> 12\n', out)
         self.assertEqual(self._devis(), avant)  # champ par champ, toutes sociétés
         journal = self._activites()
-        out = self._jouer('--retour-arriere', '--appliquer', '--ids', self._liste_relue())  # déjà revenus : rien à écrire
+        # déjà revenus : rien à écrire
+        out = self._jouer('--retour-arriere', '--appliquer', '--ids', self._liste_relue())
         self.assertIn("devis revenus à leur niveau d'avant : 0", out)
         self.assertIn('déjà revenus à leur niveau d\'avant (rien à faire) : 2', out)
         self.assertEqual(self._activites(), journal)

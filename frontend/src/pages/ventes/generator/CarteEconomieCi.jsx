@@ -89,9 +89,12 @@ function DeuxOptions({ d, avec }) {
   const flux = avec.economie_flux || {}
   const ind = flux.indicateurs || {}
   const an1 = avec.economie_ci?.economie_annee1 || {}
-  const dixieme = sans?.indicateurs?.retour_dixieme_ans != null && ind.retour_dixieme_ans != null
-  const retour = (i) => (dixieme ? i?.retour_dixieme_ans : i?.retour_ans)
-  const ans = (v) => (v == null ? '—' : `${nb(v, dixieme ? 1 : undefined)} ans`)
+  // ACAL1213 — chaque colonne lit SON retour : au dixième si elle le sert, sinon
+  // en années pleines ; jamais un entier imposé à la colonne qui a le dixième.
+  const ans = (i) => {
+    if (i?.retour_dixieme_ans != null) return `${nb(i.retour_dixieme_ans, 1)} ans`
+    return i?.retour_ans == null ? '—' : `${nb(i.retour_ans)} ans`
+  }
   const tri = (i) => (i?.tri_pct == null ? '—' : `${nb(i.tri_pct, 1)} % sur ${i.tri_horizon_ans} ans`)
   const deuxBases = sans?.base === 'deux' || flux.base === 'deux'
   const bat = avec.batterie || {}
@@ -115,8 +118,8 @@ function DeuxOptions({ d, avec }) {
           )}
           <tr data-testid="eco-ci-deux-retour">
             <td>Retour sur investissement</td>
-            <td>{ans(retour(sans?.indicateurs))}</td>
-            <td><strong>{ans(retour(ind))}</strong></td>
+            <td>{ans(sans?.indicateurs)}</td>
+            <td><strong>{ans(ind)}</strong></td>
           </tr>
           <tr><td>TRI</td><td>{tri(sans?.indicateurs)}</td><td>{tri(ind)}</td></tr>
         </tbody>
@@ -173,7 +176,7 @@ export default function CarteEconomieCi({ apercu, eco, setEcoChamp, optionAvec =
               <tbody>
                 {(d.economie_annee1.par_poste || []).map((p) => (
                   <tr key={p.poste}>
-                    <td>{p.poste}</td><td>{nb(p.kwh_evites)}</td><td>{nb(p.tarif_kwh, 4)}</td>
+                    <td>{p.libelle || '—'}</td><td>{nb(p.kwh_evites)}</td><td>{nb(p.tarif_kwh, 4)}</td>
                     <td>{mad(p.mad)}</td>
                     {d.base === 'deux' && <td>{mad(p.mad_ttc)}</td>}
                   </tr>
@@ -190,7 +193,7 @@ export default function CarteEconomieCi({ apercu, eco, setEcoChamp, optionAvec =
             <div data-testid="eco-ci-factures">
               {[['Facture avant', d.facture_avant], ['Facture après', d.facture_apres]].map(([lib, f]) => f && (
                 <p key={lib}>
-                  {lib} : {(f.energie_par_poste || []).map((x) => `${x.poste} ${mad(x.mad_ht ?? x.mad_ttc)}`).join(' · ')}
+                  {lib} : {(f.energie_par_poste || []).map((x) => `${x.libelle || '—'} ${mad(x.mad_ht ?? x.mad_ttc)}`).join(' · ')}
                   {' · '}prime fixe {mad(f.prime_fixe_mad)}
                 </p>
               ))}
@@ -219,7 +222,7 @@ export default function CarteEconomieCi({ apercu, eco, setEcoChamp, optionAvec =
             {d.om.montant_mad_an != null ? ` — ${mad(d.om.montant_mad_an)} / an` : ''}</p>}
           {Array.isArray(d.omissions) && d.omissions.length > 0 && (
             <ul className="text-muted-foreground" data-testid="eco-ci-omissions">
-              {d.omissions.map((o) => <li key={o.cle}>{o.cle} : {o.motif}</li>)}
+              {d.omissions.map((o) => <li key={o.cle}>{o.libelle ? `${o.libelle} : ` : ''}{o.motif}</li>)}
             </ul>
           )}
         </div>

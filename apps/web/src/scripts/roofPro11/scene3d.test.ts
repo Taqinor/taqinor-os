@@ -1406,7 +1406,7 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
   // Aucun DOM ici : un « canvas » factice (toute méthode est un no-op) suffit aux textures de verre de la scène.
   const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
   afterEach(() => { vi.unstubAllGlobals(); });
-  function monter(atelier: boolean, avecColoration = true) {
+  function monter(atelier: boolean, avecColoration = true, readOnly = false) {
     vi.stubGlobal('document', { createElement: () => faux() });
     const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 4);
@@ -1417,7 +1417,7 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
       activePanelMesh: mesh, activePanelCellIndex: [0, 1, 2, 3], obstacles: [], batiments: [],
       affectationColoration: avecColoration ? buildAffectationColoring(lignes, 'chaine') : null,
     } as unknown as Ctx;
-    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512, readOnly });
     try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* le moteur de rendu n'existe pas hors navigateur : la racine, elle, est montée */ }
     const couche = creerCoucheElectrique(ctx as never);
     scene.setCoucheElectrique(couche.groupe);
@@ -1426,6 +1426,21 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
   const etiquettes = (couche: ReturnType<typeof monter>['couche']) => (couche.groupe.parent?.children ?? [])
     .filter((o) => o.children.some((e) => typeof e.userData.texte === 'string' && String(e.userData.texte).startsWith('Chaîne')));
   const teinte = (mesh: THREE.InstancedMesh) => Array.from((mesh.instanceColor as THREE.InstancedBufferAttribute).array.slice(0, 3));
+
+  // ACAL2088 / ACAL1515 — la teinte sRGB de la légende est linéarisée DANS L'ATELIER seulement : la page du client
+  // (`readOnly`) garde sa teinte d'avant, brute.
+  it('carte d’accès : la teinte est linéarisée dans l’atelier, brute sur la page en lecture seule', () => {
+    const gris = { r: 0.5, g: 0.5, b: 0.5 };
+    const ecrite = (readOnly: boolean) => {
+      const { scene, mesh } = monter(true, false, readOnly);
+      scene.setSolarAccessHeatmap(() => gris);
+      return teinte(mesh)[0];
+    };
+    const atelier = ecrite(false);
+    const client = ecrite(true);
+    expect(client / atelier).toBeCloseTo(0.5 / srgbVersLineaire(0.5), 3);
+    expect(client).toBeGreaterThan(atelier * 2);
+  });
 
   it('case cochée : « Chaîne 1 » et la teinte ; case décochée : ni l’un ni l’autre ; recochée : les deux reviennent', () => {
     const { scene, couche, mesh } = monter(true);
@@ -1556,7 +1571,7 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
   const o: [number, number] = [-7.6, 33.5];
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
-  function monter(classe: string, mapboxToken?: string) {
+  function monter(classe: string, mapboxToken?: string, anneau: [number, number][] = [[0, 0], [8, 0], [8, 8], [0, 8]]) {
     const dom = new JSDOM(`<!doctype html><html class="${classe}"><body></body></html>`);
     const racine = dom.window.document.documentElement;
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: racine, getElementById: () => null });
@@ -1571,7 +1586,7 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     const groupe = new THREE.Group();
     scene.setCoucheElectrique(groupe);
     const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
-    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    const pack = { origin: o, ringENU: anneau, azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
     const rendre = () => scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
     // La dalle du pan : le seul matériau de scène de rugosité 0,95 / opaque (celle d'un voisin est translucide).
     const dalle = () => groupe.parent!.children.map((m) => (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)
@@ -1593,6 +1608,11 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     expect(clair.dalle().color.getHex()).toBe(0xb9bfca);
   });
 
+  it('ACAL1503 — anneau posable vidé par les retraits : le pan actif se rend sans exception, avec une dalle vide (branche « mesh vide »)', () => {
+    const { rendre } = monter('', undefined, []);
+    expect(() => rendre()).not.toThrow();
+  });
+
   it('pan couvert par la photo du toit : jamais assombri en thème sombre (rendu d’origine, puis rendu suivant, puis bascule)', async () => {
     class FausseImage { crossOrigin = ''; onload: (() => void) | null = null; set src(_u: string) { setTimeout(() => this.onload?.(), 0); } }
     vi.stubGlobal('Image', FausseImage);
@@ -1608,5 +1628,183 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     expect(dalle().map).toBeTruthy();
     racine.classList.remove('dark'); await tick(); racine.classList.add('dark'); await tick();
     expect(dalle().color.getHex()).toBe(0xffffff);
+  });
+});
+
+// ACAL2042 — bande sombre le long du bord du toit (étape Toit, vue Plan, thème clair) : fausse ombre portée du maillage
+// « bâtiment » (sommet à wallH) sur la dalle (posée à +0,02 m). Ce test lit les RÉGLAGES de la scène que `renderScene`
+// construit (castShadow / receiveShadow / hauteur du volume qui porte l'ombre) : il ne compte AUCUN pixel, une scène
+// Three.js ne se rend pas hors navigateur. Le rendu réel est à voir à l'écran (cf. message du commit).
+describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dalle (chemin renderScene)', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  const obstacle = { id: 'o1', centerLng: o[0] + d / 2, centerLat: o[1] + d / 2, widthM: 1, lengthM: 1, heightM: 1.2 };
+  function rendre(obstacles: unknown[] = [], avecZoneNue = false) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    // ACAL2069 — une 2e zone, NON active et sans plan de rendu (0 panneau) : `buildBareZoneRing` dessine son volume nu.
+    const nue = { id: 'B', roofType: 'flat', vertices: sommets.map(([x, y]): [number, number] => [x + 3 * d, y]) };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: avecZoneNue ? [zone, nue] : [zone], activeArea: () => zone, vertices: sommets,
+      obstacles, batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
+    const meshes = groupe.parent!.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true);
+    const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
+    const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
+    const hauteur = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.z - m.geometry.boundingBox!.min.z; };
+    return { ctx, batiment, dalle, hauteur, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
+  }
+
+  it('le bâtiment ne projette pas lui-même ; un volume invisible, plus court que le mur, porte l’ombre des murs', () => {
+    const { batiment, dalle, hauteur } = rendre();
+    expect(batiment.castShadow).toBe(false); // plus d’auto-ombre à 0 cm sur son dessus
+    expect(batiment.receiveShadow).toBe(true); // il reçoit toujours l’ombre d’un voisin plus haut
+    const casseur = batiment.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh;
+    expect(casseur.castShadow).toBe(true); // l’ombre des murs au sol et sur les voisins reste portée
+    expect(casseur.receiveShadow).toBe(false);
+    expect((casseur.material as THREE.MeshBasicMaterial).colorWrite).toBe(false); // invisible à l’écran : seule la carte d’ombre le voit
+    expect(hauteur(batiment) - hauteur(casseur)).toBeCloseTo(0.1, 6);
+    // la dalle reçoit toujours l’ombre, mais le sommet du volume projetant est sous elle de plus que l’écart de 2 cm
+    expect(dalle.receiveShadow).toBe(true);
+    expect(dalle.castShadow).toBe(false);
+    expect(dalle.position.z - hauteur(casseur)).toBeGreaterThan(0.02 + 0.05);
+  });
+
+  it('ACAL2069 — une zone nue non active (0 panneau) a le même volume : le bâtiment ne projette pas, un enfant « ombre-murs » porte l’ombre', () => {
+    const { batiments } = rendre([], true);
+    expect(batiments).toHaveLength(2); // le pan actif et la zone nue
+    for (const b of batiments) {
+      expect(b.castShadow).toBe(false);
+      const casseur = b.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
+      expect(casseur?.castShadow).toBe(true);
+      expect((casseur?.material as THREE.MeshBasicMaterial | undefined)?.colorWrite).toBe(false);
+    }
+  });
+
+  it('un obstacle posé sur le toit projette toujours une ombre (et reçoit celle des autres)', () => {
+    const { ctx } = rendre([obstacle]);
+    const boite = ctx.obstacleMeshes.get('o1') as THREE.Mesh;
+    expect([boite.castShadow, boite.receiveShadow]).toEqual([true, true]);
+  });
+});
+
+// Lot 25 (vue 3D) — la JUPE d'un pan en pente (chemin renderScene, flush = true) ferme-t-elle le volume entre le haut du mur
+// (z = wallH) et le bord du pan incliné ? On lit la géométrie construite : pour chaque arête de l'anneau, les deux sommets bas de
+// la jupe sont au haut du mur, les deux sommets hauts coïncident avec le sommet de la dalle au même (x, y). Aucun pixel : le rendu
+// réel se juge à l'écran.
+describe('Lot 25 — jupe du toit en pente : aucun trou entre le mur et le bord du pan (chemin renderScene)', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  function rendrePente(azimuthDeg: number, tiltDeg: number, ringENU: [number, number][]) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'pitched', pitchDeg: tiltDeg, facingAzimuthDeg: azimuthDeg, vertices: sommets };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU, azimuthDeg, tiltDeg, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, tiltDeg, 'south', 0, true);
+    const meshes = groupe.parent!.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true);
+    return meshes;
+  }
+  const sommetsMonde = (m: THREE.Mesh): [number, number, number][] => {
+    const p = m.geometry.attributes.position as THREE.BufferAttribute;
+    return Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i) + m.position.z] as [number, number, number]);
+  };
+
+  const anneaux: Record<string, [number, number][]> = {
+    'rectangle sens trigo': [[0, 0], [8, 0], [8, 8], [0, 8]],
+    'rectangle sens horaire': [[0, 0], [0, 8], [8, 8], [8, 0]],
+    'en L': [[0, 0], [10, 0], [10, 4], [5, 4], [5, 9], [0, 9]],
+  };
+  for (const [nom, ring] of Object.entries(anneaux)) {
+    for (const az of [180, 90, 45, 270]) {
+      it(`${nom}, façade ${az} deg : la jupe va du haut du mur au bord de la dalle, sur chaque arête`, () => {
+        const meshes = rendrePente(az, 25, ring);
+        const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
+        const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
+        const jupe = meshes.find((m) => m.geometry.type === 'BufferGeometry' && (m.material as THREE.Material).side === THREE.DoubleSide)!;
+        expect(jupe).toBeDefined();
+        batiment.geometry.computeBoundingBox();
+        const hautMur = batiment.geometry.boundingBox!.max.z + batiment.position.z;
+        const sJ = sommetsMonde(jupe);
+        expect(sJ.length).toBe(6 * ring.length); // deux triangles par arête, aucune arête omise
+        const sD = sommetsMonde(dalle);
+        const zDalle = (x: number, y: number) => {
+          const v = sD.filter(([px, py]) => Math.abs(px - x) < 1e-6 && Math.abs(py - y) < 1e-6);
+          expect(v.length).toBeGreaterThan(0); // le sommet du contour existe bien dans la dalle
+          return Math.max(...v.map((p) => p[2]));
+        };
+        for (const [x, y, z] of sJ) {
+          const surDalle = Math.abs(z - zDalle(x, y)) < 1e-6;
+          const auMur = Math.abs(z - hautMur) < 1e-6;
+          expect(surDalle || auMur).toBe(true); // chaque sommet de jupe est soit au haut du mur, soit au bord de la dalle
+        }
+        // chaque sommet du contour a, dans la jupe, un sommet au haut du mur ET un sommet au bord de la dalle
+        for (const [x, y] of ring) {
+          const ici = sJ.filter(([px, py]) => Math.abs(px - x) < 1e-6 && Math.abs(py - y) < 1e-6);
+          expect(ici.some(([, , z]) => Math.abs(z - hautMur) < 1e-6)).toBe(true);
+          expect(ici.some(([, , z]) => Math.abs(z - zDalle(x, y)) < 1e-6)).toBe(true);
+        }
+      });
+    }
+  }
+});
+
+// ACAL579 — la SCÈNE réelle (renderScene) compte ses triangles de pied : 13 sans portée, 7 avec une portée
+// saisie (D-ACAL-253 : 2,7 m ; k = ⌊2,7 ÷ 1,15⌋ = 2), 13 dans le visionneur client malgré la portée.
+describe('ACAL579 — la scène tient compte de la portée entre pieds', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  /** Nombre de triangles = instances du rail (3ᵉ pièce posée après les panneaux et leur boîte de jonction). */
+  function triangles(portee: unknown, readOnly: boolean): number {
+    vi.stubGlobal('document', { createElement: () => faux(), getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets, ...(portee ? { porteeEntrePieds: portee } : {}) };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512, readOnly });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const panels = Array.from({ length: 12 }, (_, k) => ({ cx: 1 + k * 1.15, cy: 4 }));
+    const grille = { panelOrientation: 'landscape', count: 12, kwc: 6, rowPitchM: 3, panels, slopeLenM: 1.1, rowWidthM: 1.15, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [20, 0], [20, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 10, family: 'south', areaM2: 160, usableAreaM2: 160, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, 10, 'south', 12, false);
+    const meshes = groupe.parent!.children.filter((m) => (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh[];
+    expect(meshes[0].count).toBe(12); // les panneaux : 12 modules posés
+    return meshes[2].count;
+  }
+  it('ACAL579 — sans portée : 13 triangles ; portée 2,7 m + source : 7 ; visionneur client : 13 malgré la portée', () => {
+    expect(triangles(null, false)).toBe(13);
+    expect(triangles({ valeurM: 2.7, source: 'notice' }, false)).toBe(7);
+    expect(triangles({ valeurM: 2.7, source: 'notice' }, true)).toBe(13);
   });
 });

@@ -355,7 +355,9 @@ def _publier_echec(job, calepinage, champ, motif):
                      timeout=DUREE_CACHE_S)
     job.result_file_key = cle_job(job.pk, calepinage.pk)
     job.save(update_fields=['result_file_key', 'updated_at'])
-    job.marquer_echec('%s : %s' % (champ, motif) if champ else (motif or ''))
+    # D-ACAL-228 : le texte montré à l'écran dit la phrase, jamais « champ.technique : » ; le champ
+    # reste servi à part dans ``elements[0].champ``.
+    job.marquer_echec(motif or '')
 
 
 @shared_task(name='calepinage.simuler',
@@ -377,6 +379,7 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     from .models import Calepinage
     from .services import simulation as service_simulation
+    from .services.chaine_pertes import MeteoIndecise
     from .services.simulation import SimulationRefusee
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
@@ -412,7 +415,7 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
         rendu = service_simulation.simuler_calepinage(
             calepinage, forcer=bool(forcer), variante=variante,
             progression=job.marquer_progression)
-    except SimulationRefusee as refus:
+    except (SimulationRefusee, MeteoIndecise) as refus:  # ACAL1629 : même champ, même motif
         # ACAL126 — l'échec est STRUCTURÉ comme un succès : la charge du
         # cache porte ``elements[0] = {statut, champ, motif}`` que
         # ``GET moteur/resultat/<job>/`` sert, et l'écran pointe le champ.
@@ -543,6 +546,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
+    from .services.chaine_pertes import MeteoIndecise
     from .services.layout import porte_de_la_tache_qui_simule, relancer_le_moteur
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
@@ -573,7 +577,7 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # « erreur inattendue ».
         _publier_echec(job, calepinage, '', porte.message_en_cours)
         return {'statut': 'failed', 'champ': '', 'motif': porte.message_en_cours}
-    except SimulationRefusee as refus_nomme:  # jumeau : ``simuler_calepinage`` (même champ, même motif)
+    except (SimulationRefusee, MeteoIndecise) as refus_nomme:  # jumeau de simuler_calepinage
         champ = refus_nomme.champ or 'simulation'
         _publier_echec(job, calepinage, champ, refus_nomme.motif)
         return {'statut': 'failed', 'champ': champ, 'motif': refus_nomme.motif}
@@ -628,6 +632,7 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
     from .models import Calepinage
     from .services.balayage import BalayageInvalide, balayer, balayer_objectif
+    from .services.chaine_pertes import MeteoIndecise
     from .services.simulation import SimulationRefusee
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
@@ -656,7 +661,7 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
     except BalayageInvalide as refus:
         _publier_echec(job, calepinage, refus.champ or 'balayage', str(refus))
         return {'statut': 'failed', 'champ': refus.champ}
-    except SimulationRefusee as refus:
+    except (SimulationRefusee, MeteoIndecise) as refus:  # ACAL1629
         _publier_echec(job, calepinage, refus.champ or 'simulation',
                        motif_refus_balayage(refus))  # ACAL1629
         return {'statut': 'failed', 'champ': refus.champ}

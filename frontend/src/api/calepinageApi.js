@@ -403,7 +403,8 @@ const calepinageApi = {
     // `pose` (contrat `pose.json`) : le relevé voyage sous `demande`, la
     // réponse porte la pose ET son régime de preuve.
     pose: (corps) => api.post('/calepinage/moteur/pose/', corps),
-    resultat: (jobId) => api.get(`/calepinage/moteur/resultat/${jobId}/`),
+    // Suivi en fond : un délai dépassé ne montre aucun message (le suivi relit seul), comme `resultat/` plus haut.
+    resultat: (jobId) => api.get(`/calepinage/moteur/resultat/${jobId}/`, { silencieuxExpiration: true }),
   },
 
   /* ── Réglages société (CAL45) ────────────────────────────────────────────

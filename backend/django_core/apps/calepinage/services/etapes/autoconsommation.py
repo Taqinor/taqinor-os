@@ -148,6 +148,17 @@ TAUX_DE_LA_CONCEPTION, TAUX_DE_LA_POSE, TAUX_AUTRE_INSTALLATION = 'conception', 
 #: Écart d'ÉGALITÉ de deux puissances (kWc) : l'arrondi d'affichage, comme l'atelier (tailleConception.ts).
 _ECART_KWC = 0.005
 
+#: Reprise R95 n° 2 — clé du bloc : la version de la conception du lead dont la simulation a LU la
+#: consommation (``consumption.source`` posé par ``consommation.document_avec_conso_de_la_conception``).
+#: Absente pour tout autre calepinage : leurs blocs restent ceux d'avant, au caractère près.
+CLE_CONSO_SIMULEE = 'consommation_de_la_conception'
+
+#: Reprise R95 n° 2 — la conception a changé de version depuis la simulation : ses taux ne se lisent
+#: pas à côté d'énergies tirées d'une autre consommation ; le bloc reste celui de la version simulée.
+NOTE_CONSO_D_UNE_AUTRE_VERSION = (
+    ' Énergies et taux simulés sur la consommation de la conception du lead version {simulee} ; '
+    "la conception est aujourd'hui en version {courante} : relancer la simulation pour les accorder.")
+
 
 def _kwc_de_la_pose(contexte):
     """La puissance des panneaux POSÉS (``plans_poses``, raccordés ou non), ou ``None``."""
@@ -156,6 +167,12 @@ def _kwc_de_la_pose(contexte):
         return None
     total = sum(_nombre(plan.get('kwc')) or 0.0 for plan in plans if isinstance(plan, dict))
     return round(total, 3) if total > 0 else None
+
+
+def kwc_des_pans_poses(pans):
+    """R95 n° 2 — la puissance posée relue au SERVICE sur ``pose['pans']`` : la même somme que
+    :func:`_kwc_de_la_pose` (``plans_poses`` reprend le ``kwc`` de chaque pan du bloc ``pose``)."""
+    return _kwc_de_la_pose({'plans_poses': pans})
 
 
 def _ecart_conception_pose(conception, kwc_pose, apres_batterie):
@@ -410,13 +427,27 @@ def bloc_autoconsommation(serie, contexte=None, *, charge=None):
 
     from apps.calepinage.services.chaine_pertes import annees_de_la_fenetre
 
-    return _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
-                    annees=annees_de_la_fenetre(contexte), plages=plages,
-                    conception=contexte.get(CLE_TAUX_CONCEPTION),
-                    kwc_pose=_kwc_de_la_pose(contexte),
-                    soutirage=(None if soutirage_kw is None else (
-                        soutirage_kw, justification_soutirage,
-                        float(pas) / 60.0)))
+    suite, bloc = _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
+                           annees=annees_de_la_fenetre(contexte), plages=plages,
+                           conception=contexte.get(CLE_TAUX_CONCEPTION),
+                           kwc_pose=_kwc_de_la_pose(contexte),
+                           soutirage=(None if soutirage_kw is None else (
+                               soutirage_kw, justification_soutirage,
+                               float(pas) / 60.0)))
+    simulee = _conso_de_la_conception_simulee(contexte)
+    if simulee is not None:
+        bloc[CLE_CONSO_SIMULEE] = simulee
+    return suite, bloc
+
+
+def _conso_de_la_conception_simulee(contexte):
+    """Reprise R95 n° 2 — ``{'version': …}`` quand la consommation simulée est celle d'une
+    conception de lead (``source.origine == 'conception'``), sinon ``None``."""
+    declaration = (contexte or {}).get('consommation')
+    source = declaration.get('source') if isinstance(declaration, dict) else None
+    if isinstance(source, dict) and source.get('origine') == 'conception':
+        return {'version': source.get('version')}
+    return None
 
 
 def _soutirage_publie(soutirage, imports, annees):
@@ -468,6 +499,73 @@ def _motif_par_an(motif, heures_par_an, annees):
     return _HEURES_ECRETEES.sub(lambda _m: '%s heure(s) écrêtée(s) par an)' % nombre, motif)
 
 
+def _taux_publies(taux_pose, conception, kwc_pose, apres_batterie):
+    """ACAL2024 / T4-X7-002 — LA règle des deux taux publiés, de leur définition et de
+    ``taux_source`` : ceux de la conception quand elle décrit CETTE pose, sinon ceux de la pose
+    (``taux_pose`` : ``(autoconsommation, couverture)``). Partagée par :func:`_publier` (le
+    calcul) et :func:`relire_les_taux_a_la_conception` (la lecture servie)."""
+    ecart = _ecart_conception_pose(conception, kwc_pose, apres_batterie) if conception else ''
+    taux = {'taux_autoconsommation': taux_pose[0], 'taux_couverture': taux_pose[1]}
+    if ecart:
+        definition = DEFINITION_TAUX_AUTRE_POSE.format(
+            version=conception.get('version'), panneaux=conception.get('panneaux'), ecart=', ' + ecart)
+    elif conception:
+        definition = DEFINITION_TAUX_CONCEPTION.format(**conception)
+        taux = {'taux_autoconsommation': conception['taux_autoconsommation'],
+                'taux_couverture': conception['taux_couverture']}
+    else:
+        definition = DEFINITION_TAUX
+    taux_source = (TAUX_AUTRE_INSTALLATION if ecart else TAUX_DE_LA_CONCEPTION if conception
+                   else TAUX_DE_LA_POSE)
+    return dict(taux, definition=definition, taux_source=taux_source)
+
+
+def _taux_des_energies(energie):
+    """Les deux taux de la pose, relus sur les énergies PUBLIÉES du bloc (mêmes formules et
+    même arrondi que ``hourly_self_consumption``), ou ``None`` si l'une manque."""
+    autoconsomme, production, consommation = (
+        _nombre((energie or {}).get(cle)) for cle in ('autoconsomme_kwh', 'production_kwh', 'consommation_kwh'))
+    if None in (autoconsomme, production, consommation):
+        return None
+    return (round(autoconsomme / production, 4) if production > 0 else 0.0,
+            round(autoconsomme / consommation, 4) if consommation > 0 else 0.0)
+
+
+def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
+    """R95 n° 2 — le bloc RANGÉ, servi selon la conception du lead d'AUJOURD'HUI.
+
+    L'empreinte de simulation ne compte pas la conception du lead : recalculée après la
+    simulation, elle laissait servir « à jour » une définition qui nommait l'ANCIENNE version
+    (et ses taux) pendant que le chiffrage du lead lisait la nouvelle. Ici, même règle que le
+    calcul (:func:`_taux_publies`), sur la conception courante (:func:`taux_de_la_conception`) :
+    les énergies, le tableau mensuel et le plafond ne bougent pas. Un bloc rangé avant
+    ``taux_source``, omis (``motif_absence``) ou dont les énergies manquent est servi tel quel.
+    Reprise : un bloc simulé sur la consommation d'une AUTRE version de la conception
+    (:data:`CLE_CONSO_SIMULEE`) garde ses taux — ceux de ses énergies — et sa définition le dit
+    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`). Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
+    if not isinstance(bloc, dict) or 'taux_source' not in bloc or bloc.get('motif_absence'):
+        return bloc
+    simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc.get(CLE_CONSO_SIMULEE), dict) else None
+    if simulee and conception and conception.get('version') != simulee.get('version'):
+        # Reprise R95 n° 2 — les énergies viennent de la consommation d'une AUTRE version : le bloc
+        # reste celui de la version simulée (taux et énergies d'une même consommation) et le dit.
+        note = NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=simulee.get('version'),
+                                                     courante=conception.get('version'))
+        if note not in (bloc.get('definition') or ''):
+            bloc['definition'] = (bloc.get('definition') or '') + note
+        return bloc
+    energie = bloc.get('energie') if isinstance(bloc.get('energie'), dict) else {}
+    if bloc['taux_source'] == TAUX_DE_LA_CONCEPTION:
+        # Les taux rangés sont ceux de l'ancienne conception : ceux de la pose se relisent.
+        taux_pose = _taux_des_energies(energie)
+        if taux_pose is None:
+            return bloc
+    else:
+        taux_pose = (bloc.get('taux_autoconsommation'), bloc.get('taux_couverture'))
+    bloc.update(_taux_publies(taux_pose, conception, kwc_pose, energie.get('apres_batterie')))
+    return bloc
+
+
 def _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
              annees=1, plages=None, soutirage=None, conception=None, kwc_pose=None):
     """La série enrichie et le bloc, tirés du MÊME bilan horaire.
@@ -481,18 +579,11 @@ def _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
     batterie des deux côtés ou d'aucun) ; sinon les taux de la pose simulée, ceux
     des énergies publiées à côté, et la définition dit pourquoi (``taux_source``).
     """
-    ecart = _ecart_conception_pose(conception, kwc_pose, apres_batterie) if conception else ''
-    if ecart:
-        definition = DEFINITION_TAUX_AUTRE_POSE.format(
-            version=conception.get('version'), panneaux=conception.get('panneaux'), ecart=', ' + ecart)
-    elif conception:
-        definition = DEFINITION_TAUX_CONCEPTION.format(**conception)
-        bilan = dict(bilan, taux_autoconsommation=conception['taux_autoconsommation'],
-                     taux_couverture=conception['taux_couverture'])
-    else:
-        definition = DEFINITION_TAUX
-    taux_source = (TAUX_AUTRE_INSTALLATION if ecart else TAUX_DE_LA_CONCEPTION if conception
-                   else TAUX_DE_LA_POSE)
+    choix = _taux_publies((bilan['taux_autoconsommation'], bilan['taux_couverture']),
+                          conception, kwc_pose, apres_batterie)
+    bilan = dict(bilan, taux_autoconsommation=choix['taux_autoconsommation'],
+                 taux_couverture=choix['taux_couverture'])
+    definition, taux_source = choix['definition'], choix['taux_source']
     bloc_plafond = bilan['plafond']
     if bloc_plafond:
         exports = list(bloc_plafond['surplus_apres_ecretage'])

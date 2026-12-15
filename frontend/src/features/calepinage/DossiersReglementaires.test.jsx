@@ -505,7 +505,7 @@ describe('DossiersReglementaires — ACAL242', () => {
     calepinageApi.calepinages.dossiersReglementaires.mockResolvedValue(sansFichier)
     rendre()
     await screen.findByTestId('cal196-ecran')
-    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le')
+    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le 19/10/2025')
     expect(screen.getByTestId(`acal824-perime-${premier.id}`)).toBeInTheDocument()
   })
 

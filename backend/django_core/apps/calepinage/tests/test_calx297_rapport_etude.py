@@ -789,6 +789,42 @@ class HorsReseauTest(unittest.TestCase):
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
 
+    def test_acal_formats_mentions_et_jours_en_francais(self):
+        """D6 — les mentions composées par le calcul (``str`` d'un flottant :
+        « 98.0 % », « 61237.2 kWh sur 3652.0 jour(s) ») et le nombre de jours
+        d'autonomie s'impriment au format français : virgule, milliers
+        groupés, ni « .0 » ni « ,0 » pour un nombre rond. Aucun nombre à point
+        ne reste dans la section en français."""
+        from apps.calepinage.services.rapport import hors_reseau
+        res = resultat()
+        bloc = copy.deepcopy(self.BLOC)
+        bloc['mentions'] = [
+            'Banque majorée du rendement aller-retour publié (98.0 %).',
+            'La consommation journalière est DÉRIVÉE de la courbe de charge '
+            'assemblée (61237.2 kWh sur 3652.0 jour(s)), jamais saisie.',
+            'Un taux de 0.026 reste décimal et la version 1.2.3 reste intacte.']
+        bloc['banque']['jours_autonomie'] = 2.0
+        res['hors_reseau'] = bloc
+        fr = hors_reseau.html_de_section({'resultat': res})
+        self.assertIn('rendement aller-retour publié (98 %)', fr)
+        self.assertIn('61\u202f237,2 kWh sur 3\u202f652 jour(s)', fr)
+        self.assertIn('0,026', fr)
+        self.assertIn('1.2.3', fr)
+        self.assertIn('<td class="valeur">2</td>', fr)
+        sans_version = fr.replace('1.2.3', '')
+        self.assertIsNone(re.search(r'\d\.\d', sans_version), sans_version)
+        en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('(98 %)', en)
+        self.assertIn('61,237.2 kWh sur 3,652 jour(s)', en)
+
+    def test_acal_liste_generique_formatee_par_la_langue(self):
+        """Une liste de nombres de la section générique passe par le
+        formateur de langue, jamais par le ``str`` d'un flottant."""
+        from apps.calepinage.services import rapport as paquet
+        html = paquet._bloc_generique('serie', [1.5, 2.25, 'a<b'], 'fr')
+        self.assertIn('1,5, 2,25, a&lt;b', html)
+        self.assertNotIn('1.5', html)
+
     def test_hors_reseau_et_pompage_suivent_la_langue(self):
         from apps.calepinage.services.rapport import hors_reseau, pompage
         res = resultat()
@@ -968,6 +1004,23 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('71,0 %', page)  # taux_couverture 0.71 x 100
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
+
+    def test_acal756_chaque_ligne_lit_sa_grandeur_servie(self):
+        """ACAL756 — chaque ligne de la synthèse lit SA grandeur (valeurs de
+        l'exemple du contrat) : une ligne qui lirait la grandeur voisine
+        (autoconsommation <- couverture, PR <- P90, onduleur taille <->
+        nombre) rougit."""
+        page = self.synthese(resultat())
+        for ligne in (
+            '<tr><th>Onduleurs</th><td>ONDULEUR-ESSAI-1 \u00d7 1 (10,0 kW)</td></tr>',
+            '<tr><th>Modules posés</th><td>12</td></tr>',
+            '<tr><th>Ratio de performance (PR)</th><td>0,799</td></tr>',
+            '<tr><th>Pertes totales</th><td>20,1 %</td></tr>',
+            '<tr><th>Autoconsommation</th><td>62,0 %</td></tr>',
+            '<tr><th>Couverture des besoins</th><td>71,0 %</td></tr>',
+        ):
+            with self.subTest(ligne=ligne):
+                self.assertIn(ligne, page)
 
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
@@ -1382,6 +1435,23 @@ class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
         total = avec_motifs_lisibles(stocke)['production']['total']
         self._sans_code(total['p75_kwh_motif'])
         self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
+        self.assertEqual(stocke, avant)
+
+    def test_ecran_socle_manquant_en_libelles_stocke_intact(self):
+        """ACAL1928 — la liste ``socle_manquant`` SERVIE à l'écran (onglet
+        Pertes, Production incomplète) nomme les postes en mots, autant que
+        de codes (N de la mention = sa longueur) ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'production': {'total': {
+            'complete': False,
+            'socle_manquant': ['salissure', 'mismatch_fabricant', 'lid']}}}
+        avant = copy.deepcopy(stocke)
+        servis = avec_motifs_lisibles(stocke)['production']['total']['socle_manquant']
+        self.assertEqual(servis, ['Salissure', 'Dispersion de fabrication (mismatch)',
+                                  'LID (première exposition)'])
+        for poste in servis:
+            self.assertNotIn('_', poste)
         self.assertEqual(stocke, avant)
 
 

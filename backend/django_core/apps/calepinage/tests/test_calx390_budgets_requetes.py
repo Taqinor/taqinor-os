@@ -484,3 +484,221 @@ class BudgetsRequetesCalepinageEnBaseTest(
         evaluees = [ligne for ligne in lignes if ligne['evalue']]
         self.assertEqual(sorted(ligne['calepinage'] for ligne in evaluees), sorted(attendus))
         self.assertTrue(all('bloquant_electrique' in ligne['signaux'] for ligne in evaluees))
+
+
+# ── Lot 25 — une lecture SQL (et un décodage du ``resultat``) par calepinage et par lecture ──
+def _lignes_chargees(capture):
+    """Les chargements d'une LIGNE de calepinage (colonne ``resultat`` lue, donc décodée)
+    parmi les requêtes capturées — une variante ``select_related('calepinage')`` comprise."""
+    return sum(1 for requete in capture.captured_queries
+               if '"calepinage_calepinage"."resultat"' in requete['sql'].split(' FROM ')[0])
+
+
+def _valeurs(calepinage):
+    return {champ.attname: getattr(calepinage, champ.attname) for champ in Calepinage._meta.concrete_fields}
+
+
+def _sans_memoire():
+    """Le mutant « sans mémo » : chaque lecture repart de la base, comme avant le lot 25."""
+    return mock.patch('apps.calepinage.selectors._memoire', return_value=None)
+
+
+class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
+    """Lot 25 — ``selectors.lignes_lues_une_fois`` : dans une lecture, la ligne d'un calepinage
+    n'est chargée (et son ``resultat`` décodé) qu'UNE fois ; rien ne survit au bloc, la société
+    est dans chaque clé, un enregistrement vide la mémoire. Appelants de production :
+    ``apps/ventes/horaire/productible_pose.py:150`` et ``apps/ventes/domain/pompage_pose.py:72``
+    (``productible_pose_servi``), ``services/assistant.py:246`` (``resultat_servi``)."""
+
+    _devis = BudgetsRequetesCalepinageEnBaseTest._devis
+    _pivot = BudgetsRequetesCalepinageEnBaseTest._pivot
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from apps.ventes import tasks
+
+        self._rang = 0
+        cache.clear()
+        self.addCleanup(cache.clear)
+        relance = mock.patch.object(tasks.task_relancer_conception, 'apply_async')  # jamais le courtier
+        relance.start()
+        self.addCleanup(relance.stop)
+
+    def _productible(self, devis_id):
+        from apps.calepinage.selectors_devis import productible_pose_servi
+        from apps.ventes.coherence.registre import TOLERANCES
+
+        return productible_pose_servi(devis_id, self.company,
+                                      tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
+
+    def _lectures(self, devis_id, nombre):
+        """``nombre`` lectures du productible posé dans UNE lecture englobante (la page qui
+        sert plusieurs devis) : ``(chargements de ligne, rendus)``."""
+        from apps.calepinage.selectors import lignes_lues_une_fois
+
+        with CaptureQueriesContext(connection) as capture, lignes_lues_une_fois():
+            rendus = [self._productible(devis_id) for _ in range(nombre)]
+        return _lignes_chargees(capture), rendus
+
+    def test_a_une_seule_requete_pour_n_lectures_du_meme_calepinage(self):
+        from apps.calepinage.selectors import calepinage_detail, calepinage_du_devis, lignes_lues_une_fois
+
+        pivot = self._pivot()
+        with lignes_lues_une_fois():
+            with self.assertNumQueries(1):
+                self.assertEqual(calepinage_du_devis(pivot.devis_id, self.company).pk, pivot.pk)
+            with self.assertNumQueries(0):  # constant : ni la recherche ni la ligne relues
+                for _ in range(5):
+                    self.assertEqual(calepinage_du_devis(pivot.devis_id, self.company).pk, pivot.pk)
+                    self.assertEqual(calepinage_detail(pivot.pk, self.company).pk, pivot.pk)
+        # Le chemin de production : N lectures du productible posé, même nombre de lignes chargées.
+        une, _rendus = self._lectures(pivot.devis_id, 1)
+        trois, _rendus = self._lectures(pivot.devis_id, 3)
+        self.assertEqual(trois, une)
+        with _sans_memoire():  # mutant : la ligne relue à CHAQUE lecture
+            self.assertGreaterEqual(self._lectures(pivot.devis_id, 3)[0], 3 * une)
+
+    def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
+        from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi
+
+        calepinages = semer_file_simulee(self, self._devis)
+
+        def lire(calepinage):
+            return (_valeurs(calepinage_detail(calepinage.pk, self.company)),
+                    resultat_servi(calepinage), self._productible(calepinage.devis_id))
+
+        simules = set()
+        for calepinage in calepinages:
+            with _sans_memoire():
+                attendu = lire(calepinage)
+            with self.subTest(calepinage=calepinage.titre), lignes_lues_une_fois():
+                self.assertEqual([lire(calepinage), lire(calepinage)], [attendu, attendu])
+            simules.add(attendu[1]['simule'])
+        self.assertEqual(simules, {True, False})  # des résultats simulés ET non simulés comparés
+
+    def test_c_la_memoire_ne_fuit_ni_hors_du_bloc_ni_d_une_societe_a_l_autre(self):
+        from apps.calepinage import selectors
+
+        pivot = self._pivot()
+        voisin = Calepinage.objects.create(company=self.autre, lead_id=999, titre='Chez la voisine',
+                                           roof_layout=LAYOUT, layout_hash='e' * 64)
+        with selectors.lignes_lues_une_fois():
+            selectors.calepinage_detail(pivot.pk, self.company)
+            with self.assertNumQueries(1):  # la clé porte la société : jamais servie à la voisine
+                self.assertIsNone(selectors.calepinage_detail(pivot.pk, self.autre))
+            self.assertIsNone(selectors.calepinage_detail(voisin.pk, self.company))
+            self.assertEqual(selectors.calepinage_detail(voisin.pk, self.autre).pk, voisin.pk)
+            self.assertIsNone(selectors.calepinage_du_devis(pivot.devis_id, self.autre))
+            with selectors.lignes_lues_une_fois(), self.assertNumQueries(0):  # imbriqué : la même mémoire
+                selectors.calepinage_detail(pivot.pk, self.company)
+        self.assertIsNone(selectors._memoire())  # rien ne survit au bloc (requête HTTP, tâche)
+        with selectors.lignes_lues_une_fois(), self.assertNumQueries(1):
+            selectors.calepinage_detail(pivot.pk, self.company)
+
+    def test_d_un_enregistrement_pendant_la_lecture_vide_la_memoire(self):
+        """Le bloc n'est ouvert que par des lectures PURES (``resultat_servi``,
+        ``productible_pose_servi``) ; un ``save`` pendant le bloc (l'écrivain du ``resultat``,
+        ``services/resultat.py``, enregistre par ``save``) vide la mémoire."""
+        from apps.calepinage import selectors
+
+        pivot = self._pivot()
+        with selectors.lignes_lues_une_fois():
+            premiere = selectors.calepinage_detail(pivot.pk, self.company)
+            premiere.titre = 'Retouché en mémoire'  # chaque appelant a SA copie
+            self.assertEqual(selectors.calepinage_detail(pivot.pk, self.company).titre, 'Pivot')
+            premiere.save(update_fields=['titre'])
+            with self.assertNumQueries(1):
+                self.assertEqual(selectors.calepinage_detail(pivot.pk, self.company).titre,
+                                 'Retouché en mémoire')
+            creer_variante(pivot, nom='Variante lot 25', roof_layout=LAYOUT, resultat={})
+            with self.assertNumQueries(1):  # une variante enregistrée vide aussi la mémoire
+                selectors.calepinage_detail(pivot.pk, self.company)
+
+    def test_l_empreinte_de_la_conception_ne_relit_plus_la_ligne(self):
+        """Lot 25, point 2 — ``_empreinte_des_entrees`` (``ventes/selectors_conception.py``)
+        d'une conception portée par le calepinage (``version.calepinage_id``, sans lead) ne
+        reçoit pas la ligne déjà lue : ``_porteur``, ``designations_du_calepinage`` et
+        ``consommation_imposee`` la redemandent chacun à ``calepinage_de_societe`` (un
+        chargement et un décodage du ``resultat`` chacun). Sous ``resultat_servi`` : une
+        seule ligne chargée, la même réponse, la même vérification de péremption."""
+        from apps.calepinage.selectors import resultat_servi
+        from apps.ventes import selectors_conception
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=self._devis(), titre='Sans lead',
+            roof_layout=LAYOUT, layout_hash='b' * 64)
+        ranger_conception(calepinage=pivot, nb=19, watt=710)
+
+        def mesurer():
+            # Une lecture = une instance neuve, comme chaque requête de production : la
+            # conception lue est mémorisée SUR l'instance (``devis_retenu._lire_conception``,
+            # ``_MEMOIRE_CONCEPTION``), relue sur la même instance elle ne rappellerait plus
+            # ``conception_courante`` ni ``_perimee`` (``selectors_conception.py:91``).
+            lu = Calepinage.objects.get(pk=pivot.pk)
+            with mock.patch.object(selectors_conception, '_empreinte_des_entrees',
+                                   wraps=selectors_conception._empreinte_des_entrees) as empreinte, \
+                    CaptureQueriesContext(connection) as capture:
+                servi = resultat_servi(lu)
+            return empreinte.call_count, _lignes_chargees(capture), servi
+
+        with _sans_memoire():
+            appels_avant, avant, attendu = mesurer()
+        appels, apres, servi = mesurer()
+        self.assertEqual(servi, attendu)
+        self.assertGreaterEqual(appels, 1)  # la péremption a bien été vérifiée…
+        self.assertEqual(appels, appels_avant)  # …autant de fois : le contrôle n'est pas allégé
+        # Depuis la suite du lot 25, ``_empreinte_des_entrees`` lit elle-même la ligne une fois
+        # (le mutant « relue par chaque porte » : ``test_m`` ci-dessous) ; le mémo n'ajoute rien.
+        self.assertLessEqual(apres, avant)
+        self.assertLessEqual(apres, 1)
+
+    def test_m_l_empreinte_lit_la_ligne_une_fois_sans_le_bloc(self):
+        """Suite du lot 25, point 2 — hors de tout ``lignes_lues_une_fois`` (le chemin de la
+        liste des devis via ``_perimee``, ``ventes/selectors_conception.py``),
+        ``_empreinte_des_entrees`` d'une version portée par ``calepinage_id`` demande la ligne
+        UNE fois à ``calepinage_de_societe`` et la passe à ``_porteur``,
+        ``designations_du_calepinage`` et ``consommation_imposee``. Mutant « avant » (la
+        première lecture rend ``None`` : chaque porte relit comme avant) : au moins deux
+        relectures, la même empreinte."""
+        from apps.ventes import selectors_calepinage
+        from apps.ventes.selectors_conception import _empreinte_des_entrees
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=self._devis(), titre='Sans lead',
+            roof_layout=LAYOUT, layout_hash='b' * 64)
+        version = ranger_conception(calepinage=pivot, nb=19, watt=710)
+        self.assertIsNone(version.lead_id)
+        reel = selectors_calepinage.calepinage_de_societe
+
+        def empreinte(side_effect):
+            with mock.patch.object(selectors_calepinage, 'calepinage_de_societe',
+                                   side_effect=side_effect) as porte, \
+                    CaptureQueriesContext(connection) as capture:
+                try:
+                    rendu = ('empreinte', _empreinte_des_entrees(version))
+                except ValueError as erreur:  # ``_perimee`` la dit « illisible » : la même des deux côtés
+                    rendu = ('refus', str(erreur))
+            return porte.call_count, _lignes_chargees(capture), rendu
+
+        appels, lignes, rendu = empreinte(reel)
+        premiere = []
+
+        def avant(calepinage_id, company):
+            if not premiere:
+                premiere.append(calepinage_id)
+                return None
+            return reel(calepinage_id, company)
+
+        appels_avant, lignes_avant, rendu_avant = empreinte(avant)
+        self.assertEqual(rendu, rendu_avant)
+        self.assertEqual(appels, 1)
+        self.assertLessEqual(lignes, 1)
+        # La lecture écartée, puis _porteur et les désignations (le relevé, selon les règles) relisent.
+        self.assertGreaterEqual(appels_avant, 3)
+        self.assertGreaterEqual(lignes_avant, lignes + 1)

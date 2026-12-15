@@ -121,6 +121,20 @@ describe('Fixation (ACAL1518) — quantité à la française', () => {
     expect(cellule.textContent).toBe('13,24 m')
     expect(screen.getByTestId('calx360-panneau').className).toContain('min-w-0')
   })
+
+  it('la quantité est la première colonne de la ligne et de l’en-tête', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_fixation_bom', 'exemple')
+    reponse.data.lignes = reponse.data.lignes.map((l, i) => (
+      i === 0 ? { ...l, quantite: 13.24, unite: 'm' } : l))
+    calepinageApi.calepinages.bomFixation.mockResolvedValue(reponse)
+    servirSorties('exemple')
+    rendre()
+    await screen.findByTestId('calx360-panneau')
+    const ligne = screen.getByTestId(`calx360-ligne-${reponse.data.lignes[0].role}`)
+    expect(ligne.firstElementChild.textContent).toBe('13,24 m')
+    const entete = screen.getByTestId('calx360-tableau').querySelector('thead th')
+    expect(entete.textContent).toBe('Quantité')
+  })
 })
 
 describe('Fixation (CALX360) — catalogue vide', () => {

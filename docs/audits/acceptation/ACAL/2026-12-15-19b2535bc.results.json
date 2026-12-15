@@ -1,0 +1,46 @@
+{
+  "sha": "19b2535bc84d3e60f441a5ecc83cba3c4b046d2a",
+  "date": "2026-12-15",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL554",
+    "ACAL982",
+    "ACAL1010",
+    "ACAL1633",
+    "ACAL1670",
+    "ACAL1674",
+    "ACAL1961"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L24.1",
+      "taches": [
+        "ACAL554",
+        "ACAL982",
+        "ACAL1010",
+        "ACAL1633",
+        "ACAL1670",
+        "ACAL1674",
+        "ACAL1961"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-15/verdicts-tests-nommes.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

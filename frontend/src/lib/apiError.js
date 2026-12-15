@@ -30,7 +30,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
   // ACNC52 — une ÉCRITURE expirée a peut-être abouti côté serveur : ne pas inviter à rejouer.
   if (estEcritureExpiree(error)) return { message: MESSAGE_ECRITURE_EXPIREE }
   if (error?.code === 'ECONNABORTED') {
-    return { message: 'La connexion a expiré. Vérifiez votre connexion et réessayez.' }
+    return { message: MESSAGE_DELAI_DEPASSE }
   }
   if (error?.message === 'Network Error') {
     return { message: voice.networkError }
@@ -41,7 +41,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
   const technique = [error?.response?.data, error?.message].find((t) => typeof t === 'string' && MESSAGE_AXIOS.test(t))
   if (technique && (typeof error?.response?.data === 'string' || !error?.response)) {
     if (/^timeout of \d+ms exceeded$/.test(technique)) {
-      return { message: 'La connexion a expiré. Vérifiez votre connexion et réessayez.' }
+      return { message: MESSAGE_DELAI_DEPASSE }
     }
     if (technique === 'Network Error') return { message: voice.networkError }
     return { message: Number(technique.match(/\d+$/)?.[0]) >= 500
@@ -118,6 +118,9 @@ function messageDeChamp(cle, message) {
 /** ACNC52 — texte UNIQUE d'une écriture (POST/PUT/PATCH/DELETE) dont la réponse a expiré. */
 /** Les messages techniques anglais d'axios (jamais montrés à l'utilisateur). */
 const MESSAGE_AXIOS = /^(timeout of \d+ms exceeded|Network Error|Request failed with status code \d+)$/
+
+/** Délai dépassé en LECTURE : le serveur est lent, le réseau et la session sont bons. Texte unique. */
+export const MESSAGE_DELAI_DEPASSE = 'Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant.'
 
 export const MESSAGE_ECRITURE_EXPIREE =
   "La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer."

@@ -60,10 +60,13 @@ raison est dite. ``--sauvegarde`` y est facultatif : s'il est donné, le
 fichier doit dire le même ancien niveau que la base (sinon le devis n'est pas
 touché), et son entrée est marquée ``retour_le``.
 
-    python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau] [--statuts envoye,expire]
-    python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --sauvegarde CHEMIN.json [--confirmer-production]
+    python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau]
+        [--statuts envoye,expire]
+    python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --ids 1,2 --sauvegarde CHEMIN.json
+        [--confirmer-production]
     python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere [--ids 1,2] [--sauvegarde CHEMIN.json]
-    python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere --appliquer [--sauvegarde CHEMIN.json] [--confirmer-production]
+    python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere --appliquer --ids 1,2
+        [--sauvegarde CHEMIN.json] [--confirmer-production]
 """
 import contextlib
 import json
@@ -545,7 +548,8 @@ class Command(BaseCommand):
             try:
                 sauvegarde.noter(devis)  # l'ancienne valeur est rangée AVANT l'écriture
                 ancien = monter_un_devis(devis, statuts, cible)
-            except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le lot ; sa transaction est annulée
+            # un devis en échec n'arrête pas le lot ; sa transaction est annulée
+            except Exception as exc:  # noqa: BLE001
                 logger.warning('ACAL2065 : montée impossible pour le devis %s', devis.pk, exc_info=True)
                 echecs.append(devis.pk)
                 ecrire(f'  devis {devis.pk} ({devis.statut}) : ÉCHEC, rien n\'a été écrit pour ce devis '
@@ -593,7 +597,8 @@ class Command(BaseCommand):
                     entree = None  # entrée d'une montée déjà revenue : la base fait foi
                 try:
                     refus, ancien = ramener_un_devis(pk, societe, cible, entree, ecrire=ecrire_en_base)
-                except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le retour ; sa transaction est annulée
+                # un devis en échec n'arrête pas le retour ; sa transaction est annulée
+                except Exception as exc:  # noqa: BLE001
                     logger.warning('ACAL2065 : retour arrière impossible pour le devis %s', pk, exc_info=True)
                     echecs.append(pk)
                     ecrire(f'  devis {pk} : ÉCHEC, rien n\'a été écrit pour ce devis ({type(exc).__name__})')

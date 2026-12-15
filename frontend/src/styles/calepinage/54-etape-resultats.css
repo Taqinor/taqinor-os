@@ -114,6 +114,24 @@
 .cal-res-mois-noms > span:first-child { grid-column: 2; }
 .cal-res-mois-noms > span[data-choisi='oui'] { font-weight: 700; color: var(--cal-texte-1); }
 
+/* ACAL2077 (R87 D9) — Guidé, 1440 × 900 : l'écran mesurait ~1127 px pour 661 visibles et l'axe des mois était coupé. La colonne
+   du milieu part de 300 px et grandit jusqu'à 448 px avec la place libre (elle ne dépasse plus la zone visible) ; ses deux cartes ne la
+   dépassent jamais (le graphe garde son axe, la liste des postes défile dans sa carte) ; les rangées de postes se resserrent.
+   Le reste (ce que le résultat suppose, le détail des pertes) vient dessous, au défilement. Expert garde sa mise en page. */
+.cal-coque[data-expert='0'] .cal-coque-plein > .cal-res { flex: 1 0 auto; }
+@container (min-width: 861px) {  /* deux colonnes seulement : étroit, les cartes s'empilent et l'écran défile */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 1 1 300px; min-height: 300px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
+  .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
+}
+/* ACAL2076 (R87 D8) — Expert, étape Résultats : les onglets Production, Pertes, Économie (le bloc « Avancé » du panneau) viennent
+   AVANT les groupes Toit et Pose, qui suivent. Ordre visuel seulement : l'ordre du DOM (et du clavier) est celui de CoqueAtelier.jsx. */
+.cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-avance { order: -1; }
+
 /* « Du soleil au réseau » : une rangée par poste — nom, piste (restant bleu nuit + cette perte en saumon), pourcentage. */
 .cal-res-postes { display: flex; flex-direction: column; flex: 1; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .cal-res-poste { display: grid; grid-template-columns: 200px minmax(0, 1fr) 58px; align-items: center; gap: 12px;
@@ -140,7 +158,9 @@
 
 /* ── Pied : la phrase sur sa carte, puis l'action suivante (330 × 104, l'UNIQUE aplat doré de l'écran) ───── */
 .cal-res-pied { display: flex; align-items: stretch; justify-content: flex-end; gap: 16px; }
-.cal-res-pied-ligne { flex: 1; display: flex; align-items: center; min-height: 104px; padding: 0 22px; border-radius: var(--cal-rayon-carte);
+/* R86 D4 — la phrase « Année basse … » (texte nu) et le motif de durée (<span>) étaient deux éléments d'UNE rangée flex sans écart :
+   deux colonnes de texte collées. Ils s'EMPILENT, centrés dans la hauteur de la carte, un écart de 4 px entre eux. */
+.cal-res-pied-ligne { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 104px; padding: 0 22px; border-radius: var(--cal-rayon-carte);
   background: var(--cal-surface); box-shadow: var(--cal-ombre-posee); font-size: 14px; color: var(--cal-texte-2); }
 .cal-res-pied-ligne:empty { display: none; }
 .cal-res-pied > .cal-res-cta { flex: none; width: 330px; min-height: 104px; border-radius: var(--cal-rayon-carte); font-size: 16px;

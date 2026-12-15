@@ -120,6 +120,18 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertEqual({o['motif'] for o in bloc['omissions']}, {cc.MOTIF_EN_COURS})
         self.assertEqual(set(bloc), set(CONTRAT['exemple']))
 
+    def test_acal2023_le_motif_en_cours_est_reconnu_par_l_ecran(self):
+        """ACAL2023 — l'écran (``tuilesClient``) reconnaît « calcul en cours » par le TEXTE du motif
+        de la production (``/en cours/i``) : le motif servi sans conception rangée doit le porter."""
+        with ExitStack() as pile:
+            pile.enter_context(mock.patch('apps.ventes.selectors_conception.conception_courante', return_value=None))
+            pile.enter_context(mock.patch('apps.ventes.conception.receivers.mettre_en_file', return_value='lancee'))
+            pile.enter_context(mock.patch('apps.crm.selectors.get_company_lead',
+                                          return_value=N(type_installation=None)))
+            bloc = services.chiffrer_conception(calepinage=_calepinage(), company=SOCIETE)
+        motif = next(o['motif'] for o in bloc['omissions'] if o['grandeur'] == 'production_annuelle_kwh')
+        self.assertRegex(motif, r'(?i)en cours')
+
     def test_sans_facture_economie_omise(self):
         """D-ACAL-40 : une conception bâtie sans consommation connue sert la production, jamais
         une économie ni une autoconsommation de profil supposé."""

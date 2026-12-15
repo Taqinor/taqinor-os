@@ -7,6 +7,11 @@ import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
+import {
+  useAReglerPret, useEtatLecturePret, useLecturePretInitiale, usePhraseUnSeulChiffre,
+} from './commun/lecturePretAEnvoyer'
+import { totalARegler } from './atelier/parcoursGuide'
+import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
 import { genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
@@ -18,6 +23,7 @@ import {
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
+import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
@@ -137,6 +143,24 @@ export const MESSAGE_REVISION_ECHOUEE = 'La nouvelle version n’a pas été cr�
 function surfacesNonChiffrees(detail) {
   const surfaces = Array.isArray(detail?.surfaces_chiffrables) ? detail.surfaces_chiffrables : []
   return surfaces.filter((s) => s.chiffree === false).map((s) => s.cle)
+}
+
+/* ACAL2056 (D-ACAL-223) — un devis SIGNÉ électroniquement n'est pas resynchronisé : aucun geste n'est offert. La phrase
+   décidée (`pret_a_envoyer.py::SIGNE_GARDE_LA_VILLE`) n'est dite que si le serveur la SERT (lecture « Prêt à envoyer ? » :
+   devis signé resté aux anciennes règles) ; cette constante ne sert qu'à la reconnaître. Le fait « signé » vient du serveur
+   (`detail.devis.signe`), jamais deviné ici. */
+export const MESSAGE_DEVIS_SIGNE = 'Ce devis est signé : il garde la production standard de la ville, '
+  + 'il ne sera pas modifié.'
+
+/* D-ACAL-228 — un refus du serveur se lit en clair : jamais un numéro d'erreur ni un nom technique. Un « message »
+   qui n'est qu'un code (`revision_possible`, `409`, `devis.statut`) est remplacé par la phrase ci-dessous ; une phrase
+   du serveur passe telle quelle. */
+export const MESSAGE_REFUS_SANS_PHRASE = 'Le serveur a refusé ce geste sans en donner la raison. Le devis est '
+  + 'inchangé : rouvrez le devis depuis la liste des devis, puis réessayez.'
+function phraseLisible(message) {
+  const texte = typeof message === 'string' ? message.trim() : ''
+  const codeTechnique = /^[A-Za-z0-9]+([_.:-][A-Za-z0-9]+)+$/.test(texte) || /^\d+$/.test(texte)
+  return !texte || codeTechnique ? MESSAGE_REFUS_SANS_PHRASE : texte
 }
 
 /* Recette R2-23 — l'enregistrement a RÉUSSI mais la resynchronisation du devis lié est
@@ -265,7 +289,7 @@ function useIssueRetenue(calepinageId, nom, utilisateurId) {
 }
 
 function BoutonDevisCalepinage({
-  calepinageId, detail = null, lectureSeule = false, onRecharger, onRelire,
+  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire,
   enregistrerAvant = null, aDesRetouches = null, revisionPossible = false,
   // ACAL311 (rejeu P5.5) — faux tant que la scène de l'atelier n'est pas hydratée :
   // `enregistrerAvant` refuserait (rien n'est écrit avant l'hydratation).
@@ -301,6 +325,7 @@ function BoutonDevisCalepinage({
   }, [refusElectriqueAffiche])
   const [motifErreur, setMotifErreur] = useIssueRetenue(calepinageId, 'motifErreur', utilisateurId)
   const [refus, setRefus] = useIssueRetenue(calepinageId, 'refus', utilisateurId)
+  const estDirecteur = useEstDirecteurSansStore()
   const [conflit, setConflit] = useIssueRetenue(calepinageId, 'conflit', utilisateurId)
   // ACAL923 — la question du 409 `confirmation_taille` (ACAL922) : `{detail, refus}` du serveur.
   const [confirmation, setConfirmation] = useIssueRetenue(calepinageId, 'confirmation', utilisateurId)
@@ -319,6 +344,20 @@ function BoutonDevisCalepinage({
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
+  // ACAL935 (D3) — UN seul nombre : la carte dit le total que le rail des étapes lit (même lecture, toutes les étapes), pas
+  // les seuls points de l'étape Électrique. Sans lecture publiée (ou à relire), le titre posé à la création reste.
+  const lectureRail = useAReglerPret(calepinageId)
+  const lectureRailPerimee = useEtatLecturePret(calepinageId)
+  // Le calcul du rail lui-même (`totalARegler`) : refus de simulation sur Résultats, repli sur le parcours pour une étape absente
+  // d'une lecture partielle, clé `autres` hors total. Total 0 : plus de « À compléter » (le rail ne dit rien non plus).
+  const refusRail = useRefusPublie(calepinageId)
+  const chargementRail = useLecturePretInitiale(calepinageId)
+  const totalRail = (lectureRail || refusRail.length > 0) && !lectureRailPerimee
+    ? totalARegler({ pret: lectureRail, refus: refusRail, manque: parcours?.manque, chargement: chargementRail }) : null
+  const phraseServie = usePhraseUnSeulChiffre(calepinageId)
+  const titreCarte = !retour?.etatTitre ? null
+    : totalRail == null ? retour.etatTitre
+      : totalRail > 0 ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)
@@ -365,6 +404,8 @@ function BoutonDevisCalepinage({
   if (!detail || (lectureSeule && !(revisionPossible && detail?.devis?.id))) return null
 
   const devisLie = detail.devis ?? null
+  // Directeur : le bouton reste (le refus `passe_outre` du serveur ouvre « Passer outre ») ; la phrase « il ne sera pas modifié » lui serait fausse.
+  const devisFigeSigne = devisLie?.signe === true && !estDirecteur
   // ACAL915 (D-ACAL-5) — dès deux surfaces posées, ce que le devis additionne, DIT avant le prix ;
   // ACAL968 (D-ACAL-37) — toit ET champ au sol : une case par surface, toutes cochées à l'ouverture.
   const surfaces = Array.isArray(detail.surfaces_chiffrables) ? detail.surfaces_chiffrables : []
@@ -396,6 +437,10 @@ function BoutonDevisCalepinage({
     setDevisExistant(null)
     setRetour(null)
     setEnCours(true)
+    // D4 — le bouton du HAUT de l'atelier lit ce même état (store des issues du devis, déjà partagé avec la coque).
+    const cleCreation = cleIssueDevis(calepinageId, 'creation-en-cours')
+    const epoqueCreation = epoqueIssuesDevis(calepinageId)
+    poserIssueDevis(cleCreation, true, { calepinageId, epoque: epoqueCreation })
     try {
       return await appel()
     } catch (erreur) {
@@ -433,14 +478,16 @@ function BoutonDevisCalepinage({
       // sous le champ qu'ils nomment : seul un `detail` nu est un conflit.
       if (statut === 409 && data?.detail && !Array.isArray(data?.errors)) {
         setConflit({
-          detail: refusServeur(erreur).message,
+          detail: phraseLisible(refusServeur(erreur).message),
           revision_possible: !!data?.revision_possible,
         })
         return null
       }
-      setRefus(refusServeur(erreur))
+      const refusLu = refusServeur(erreur)
+      setRefus({ ...refusLu, message: phraseLisible(refusLu.message) })
       return null
     } finally {
+      poserIssueDevis(cleCreation, false, { calepinageId, epoque: epoqueCreation })
       setEnCours(false)
     }
   }
@@ -726,7 +773,12 @@ function BoutonDevisCalepinage({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
-      {devisLie ? (
+      {devisFigeSigne ? (
+        // D-ACAL-223 — la phrase du devis signé resté aux anciennes règles se lit telle que le serveur la SERT (ligne « Un seul
+        // chiffre de production » de « Prêt à envoyer ? ») ; un devis signé à jour, ou sans lecture en mémoire : aucune phrase.
+        phraseServie === MESSAGE_DEVIS_SIGNE
+          ? <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{phraseServie}</p> : null
+      ) : devisLie ? (
         <button
           type="button"
           onClick={() => apercevoir()}
@@ -877,14 +929,14 @@ function BoutonDevisCalepinage({
           amenerA={creations}
           onRevenir={() => setRetour(null)}
           alertes={retour.alertes ?? []}
-          etat={retour.etatTitre ?? null}
+          etat={titreCarte}
           aDetails={retour.messages.length > 0 || retour.manquantes?.length > 0}
         >
           <div data-testid="cal-devis-avertissements">
             {retour.manquantes?.length > 0 && (
               <div data-testid="cal-devis-indetermine">
                 <p className="text-sm text-foreground" role="status">
-                  {retour.etatTitre}
+                  {titreCarte}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm text-primary-text">
                   {retour.manquantes.map((m) => <li key={m}>{m}</li>)}
@@ -907,15 +959,15 @@ function BoutonDevisCalepinage({
           {retour.lignes && (
             <p className="text-sm text-foreground" role="status">{retour.lignes}</p>
           )}
-          {retour.etatTitre && !(retour.manquantes?.length > 0) && (
+          {titreCarte && !(retour.manquantes?.length > 0) && (
             <p className="text-sm font-semibold text-foreground" role="status" data-testid="cal-devis-etat">
-              {retour.etatTitre}
+              {titreCarte}
             </p>
           )}
           {retour.manquantes?.length > 0 && (
             <div data-testid="cal-devis-indetermine">
               <p className="text-sm text-foreground" role="status">
-                {retour.etatTitre}
+                {titreCarte}
               </p>
               <ul className="mt-1 space-y-1 text-sm text-primary-text">
                 {retour.manquantes.map((m) => <li key={m}>{m}</li>)}

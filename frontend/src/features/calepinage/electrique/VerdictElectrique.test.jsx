@@ -706,7 +706,8 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(nbOk).toBeGreaterThan(0)
     const bons = screen.getByTestId('cal-pret-bons')
     expect(bons.open).toBe(true)
-    expect(bons.querySelector('summary')).toHaveTextContent(`Contrôles · ${nbOk} ${nbOk > 1 ? 'bons' : 'bon'}`)
+    expect(bons.querySelector('summary')).toHaveTextContent('Détail des contrôles')
+    expect(bons.querySelector('summary').textContent).not.toMatch(/\d/)
     expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')).toHaveAttribute('data-ton', 'ok')
     expect(screen.queryByRole('button', { name: 'Régler' })).toBeNull()
     // Les contrôles bons restent à l'écran (dans la section), coche verte et « ? » compris.
@@ -728,7 +729,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(regler).toHaveAttribute('data-recommande', 'oui')
     expect(within(carte).queryByTestId('cal-pret-ligne-tension_froid')).toBeNull()
     expect(within(screen.getByTestId('cal-pret-bons')).getByTestId('cal-pret-ligne-tension_froid')).toBeTruthy()
-    expect(screen.getByTestId('cal-pret-bons').querySelector('summary')).toHaveTextContent('Contrôles · 1 bon')
+    expect(screen.getByTestId('cal-pret-bons').querySelector('summary')).toHaveTextContent('Détail des contrôles')
     // La règle de la feuille : cible tactile de 44 px (la feuille réelle est chargée dans le DOM de test).
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
@@ -1379,6 +1380,63 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     }
   })
 
+  it('R60 O2 (lot 25, D5) — au bureau (1 280 et 1 440 px) la barre passe sur DEUX rangées : la légende reste au-dessus de ses 104 px réels, et sa bande ne prend plus les clics de la carte', async () => {
+    servirEtape()
+    const carte = rendreEtape({ builderApi: { setAffectationChaines: vi.fn() } })
+    const legende = await within(carte).findByRole('group', { name: 'Couleurs des chaînes' })
+    const outils = carte.querySelector('.cel-barre-outils')
+    const bouton = carte.querySelector('.cel-barre-texte')
+    expect(outils).not.toBeNull()
+    expect(bouton).not.toBeNull()
+    const { readFileSync } = await import('node:fs')
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+    // Le corps du bloc `@media (min-width: …)` du bureau, lu dans la feuille responsive (jsdom n'évalue pas les requêtes de média :
+    // les règles du bloc sont posées sans leur enveloppe, ce qui revient à un écran assez large).
+    const responsive = lire('56-coque-responsive.css')
+    const corps = (debut) => {
+      let profondeur = 1
+      let fin = debut
+      while (profondeur > 0 && fin < responsive.length) {
+        if (responsive[fin] === '{') profondeur += 1
+        else if (responsive[fin] === '}') profondeur -= 1
+        fin += 1
+      }
+      return responsive.slice(debut, fin - 1)
+    }
+    // Le bloc du bureau est celui qui règle la barre : `@media (min-width: N px)` SANS borne haute, qui parle de `.cel-barre-outils`.
+    const blocs = [...responsive.matchAll(/@media \(min-width: (\d+)px\) \{/g)]
+      .map((m) => ({ largeur: Number(m[1]), texte: corps(m.index + m[0].length) }))
+      .filter((m) => m.texte.includes('.cel-barre-outils'))
+    expect(blocs).toHaveLength(1)
+    expect(blocs[0].largeur).toBeLessThanOrEqual(1280) // couvre 1 280 ET 1 440
+    const bureau = blocs[0].texte
+    const feuille = document.createElement('style')
+    feuille.textContent = `${lire('53-etape-electrique.css')}\n${bureau}`
+    document.head.appendChild(feuille)
+    document.body.classList.add('cal-coque')
+    try {
+      // `bottom: calc(28px + 104px + 8px)` : jsdom garde le calc tel quel, la somme des termes en px est faite ici.
+      const px = (v) => (String(v).startsWith('calc(')
+        ? String(v).slice(5, -1).split('+').reduce((somme, terme) => somme + parseFloat(terme), 0)
+        : parseFloat(v))
+      const barre = getComputedStyle(outils.closest('.cel-barre'))
+      const o = getComputedStyle(outils)
+      // Deux rangées de boutons + le padding haut et bas + l'écart entre rangées + la bordure (1 px de chaque côté).
+      expect(o.flexWrap).toBe('wrap')
+      const deuxRangees = 2 * px(getComputedStyle(bouton).height) + px(o.rowGap) + px(o.paddingTop) + px(o.paddingBottom) + 2
+      expect(deuxRangees).toBe(104)
+      expect(px(getComputedStyle(legende).bottom)).toBeGreaterThanOrEqual(px(barre.bottom) + deuxRangees)
+      // Le bas de la légende n'est pas non plus poussé hors de sa borne : elle reste bornée sous la pastille de synthèse.
+      expect(getComputedStyle(legende).maxHeight).toBe('calc(100% - 234px)') // 140 + 16 + 62 (pastille) + 16
+      // Clics : la bande transparente de la barre laisse passer vers la carte ; ses enfants les gardent.
+      expect(barre.pointerEvents).toBe('none')
+      expect(getComputedStyle(outils).pointerEvents).toBe('auto')
+    } finally {
+      document.body.classList.remove('cal-coque')
+      feuille.remove()
+    }
+  })
+
   it('carte : un câble non mesuré garde sa ligne et DIT pourquoi (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
     const r = resultat()
     r.troncons = null
@@ -1774,5 +1832,28 @@ describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
     expect(provenanceLiaisonDc(inconnue)).toBeNull()
     expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
     expect(provenanceLiaisonDc(null)).toBeNull()
+  })
+})
+
+/* ACAL737 — l'histogramme d'écrêtage est monté dans le verdict électrique (expert, simulé). */
+describe('ACAL737 — histogramme d’écrêtage monté dans VerdictElectrique', () => {
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+
+  it('ACAL737 — expert, résultat simulé avec l’exemple du contrat : la carte « acal737-carte » est atteignable', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const r = exempleContrat('calepinage', 'calepinage_resultat')
+    r.simule = true
+    r.simulation_perimee = false
+    r.cascade = {
+      etapes: [{
+        etape: 'ecretage', motif_omission: '',
+        entree: exempleContrat('calepinage', 'calepinage_pertes_cascade', 'exemple_entrees_onduleur').ecretage,
+      }],
+    }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: r })
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={7} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal737-carte')).toHaveTextContent('9,5 %')
   })
 })

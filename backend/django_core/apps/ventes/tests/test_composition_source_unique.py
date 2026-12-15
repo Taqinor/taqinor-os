@@ -640,6 +640,64 @@ class STKCAT7LeVivierTypeNeDivergePasSansId(_Base):
                          [('structure_acier', 'Pergola acier 4x3')])
 
 
+class LeVivierEstLuUneFoisParRequete(_Base):
+    """Lot 25, point 3 — ``resolution_catalogue.vivier`` est mémorisé pour la requête HTTP
+    (``core.request_cache``) : la liste des devis le demandait une fois par calepinage lu
+    (appelant de production : ``ventes/conception/porte_calepinage.py`` ``_designations``,
+    sous ``selectors_conception._empreinte_des_entrees``). Mêmes ``Entree`` qu'hors requête,
+    jamais d'une société à l'autre ni d'une requête à l'autre, un produit enregistré le
+    périme, chaque appelant a sa copie."""
+
+    slug = 'lot25-vivier-requete'
+
+    @staticmethod
+    def _lire(company):
+        from apps.ventes.domain.resolution_catalogue import vivier
+        return vivier(company)
+
+    def test_une_lecture_par_requete_et_par_societe(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from core import request_cache
+
+        voisine = make_company('lot25-vivier-voisine')
+        seed(voisine)
+        attendu, voisin = self._lire(self.company), self._lire(voisine)  # hors requête : sans mémo
+        self.assertTrue(attendu)
+        self.assertNotEqual({e.produit.pk for e in attendu}, {e.produit.pk for e in voisin})
+        with request_cache.request_scope():
+            with CaptureQueriesContext(connection) as premiere:
+                self.assertEqual(self._lire(self.company), attendu)
+            self.assertTrue(premiere.captured_queries)
+            with self.assertNumQueries(0):  # le même vivier, plus relu dans la requête
+                self.assertEqual(self._lire(self.company), attendu)
+            with CaptureQueriesContext(connection) as chez_la_voisine:
+                self.assertEqual(self._lire(voisine), voisin)  # la clé porte la société
+            self.assertTrue(chez_la_voisine.captured_queries)
+        with request_cache.request_scope(), CaptureQueriesContext(connection) as suivante:
+            self.assertEqual(self._lire(self.company), attendu)
+        self.assertTrue(suivante.captured_queries)  # rien ne survit à la requête
+
+    def test_chaque_appelant_a_sa_copie_et_un_produit_enregistre_perime_le_vivier(self):
+        from core import request_cache
+
+        attendu = self._lire(self.company)
+        with request_cache.request_scope():
+            lus = self._lire(self.company)
+            lus[0].wc, lus[0].genre = -1, 'retouche'
+            lus.pop()
+            self.assertEqual(self._lire(self.company), attendu)
+            archive = Produit.objects.get(pk=attendu[0].produit.pk)
+            archive.is_archived = True
+            archive.save()
+            self.assertEqual(self._lire(self.company), attendu[1:])
+            nouveau = Produit.objects.create(
+                company=self.company, nom='Panneau Jinko 600W', sku='PAN600-%s' % self.company.pk,
+                prix_vente=Decimal('1200'), prix_achat=Decimal('1'), quantite_stock=10)
+            self.assertEqual(self._lire(self.company)[-1].produit.pk, nouveau.pk)
+
+
 class LesPairesMpptSuiventLeChamp(_Base):
     """RSIZ5 (27/10/2026) — le câble DC suit le champ : ``mppt_paires`` valait
     1 partout, donc 60 m pour 3 panneaux comme pour 390. Catalogue SANS fiche

@@ -105,7 +105,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
@@ -142,7 +142,7 @@ import {
   panVierge,
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
-import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
+import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -152,7 +152,8 @@ import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // `zones[].geometry.moduleId` n'étaient JAMAIS écrits et le choix se perdait au rechargement.
 import { affectationDesPans, lireModulesDisponibles, moduleDeDepart } from './roofPro11/moduleSelect';
 import { remplacerParPanVierge } from './roofPro11/repriseModule'; // ACAL1416
-import { cibleFermetureToit } from './roofPro11/vueFermetureToit'; // ACAL1422
+import { cibleFermetureToit, ZOOM_MAX_CARTE_ATELIER } from './roofPro11/vueFermetureToit'; // ACAL1422
+import { refleterTypeDeToit } from './roofPro11/refleterTypeDeToit'; // P1
 import { reafficherEpingleApresEffacement } from './roofPro11/repriseEpingle'; // ACAL1423
 import { epingleAReposer } from './roofPro11/epingleSite'; // ACAL1926
 import { enregistrerOrbite } from './roofPro11/videoOrbite'; // ACAL896
@@ -813,6 +814,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     },
     set roofType(v) {
       roofType = v;
+      refleterTypeDeToit(opts.roofType, v); // P1 — l'annulation rend aussi un type de toit : le sélecteur de la page le suit
     },
     get pitchDeg() {
       return pitchDeg;
@@ -1277,6 +1279,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       renderLayoutPanel: () => renderLayoutPanel(),
       snapshotActiveAreaResult,
       renderAreasPanel,
+      // ACAL1501 — wrapper paresseux : `shadingUi` est construit plus bas ; appelé seulement à l'arrivée d'un rendement.
+      rendementArrive: () => shadingUi.suivreRendement(),
     },
   );
   const updateProductionWindow = prodWindow.updateProductionWindow;
@@ -1322,6 +1326,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     zoom: 5,
     pitch: 0,
     maxPitch: 75,
+    // ACAL1422 — l'atelier ERP relève le plafond de la carte (22 = simple défaut de MapLibre) ; le site public garde le défaut.
+    ...(opts.chiffrage !== undefined ? { maxZoom: ZOOM_MAX_CARTE_ATELIER } : {}),
     // CAL48 — l'attribution du fournisseur ACTIF est VISIBLE sur la carte (exigence du
     // registre : un fournisseur sans attribution affichée n'est pas utilisable). Sans
     // contexte d'imagerie, `customAttribution` est vide et le contrôle est identique.
@@ -1557,7 +1563,26 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   //
   // Mesure : `gestesMesure`. Obstacle et zone : `gestesObstacle` (Échap quitte l'outil, rien n'est posé — Lot 15) ;
   // les autres gestes y restent absents et `mapDraw` annonce qu'ils n'y sont pas disponibles.
-  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi)); // Lot 15
+  // Critique lot 25 (k) C1 + critique L (L4) — Suppr sur un hôte ERP (`onApiReady`) : la carte ne CÈDE le geste qu'à
+  // un écran qui le prend vraiment et l'a DIT (`api.ecranDesRaccourcis(true)`, posé par `RaccourcisAtelier.jsx` à son
+  // montage) ; sans lui (mode lead de `ToitureDesign`, coque sans contexte), elle retire elle-même la sélection, une fois.
+  let ecransDesRaccourcis = 0;
+  function supprimerSelection() {
+    if (ctx.selectedObsId) {
+      obstaclesUi.deleteSelected();
+      return;
+    }
+    const choisis = layoutEditor.selection();
+    if (choisis.length) layoutEditor.removeCells(choisis);
+  }
+  const supprClavier = typeof opts.onApiReady === 'function'
+    ? {
+      ecranMonte: () => ecransDesRaccourcis > 0,
+      aRetirer: () => Boolean(ctx.selectedObsId) || layoutEditor.selection().length > 0,
+      retirer: supprimerSelection,
+    }
+    : undefined;
+  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi, supprClavier)); // Lot 15
   mapDraw.enregistrerGestesClavier('mesure', gestesMesure(mesureUi, mapDraw.curseurClavier)); // CALX128 câblage
 
   /** Le mode clavier DÉDUIT de l'état de l'atelier — jamais un mode mémorisé à part, qui
@@ -2292,6 +2317,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     document.querySelectorAll<HTMLButtonElement>('[data-rooftype]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rooftype === roofType));
     });
+    refleterTypeDeToit(opts.roofType, roofType); // P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
     // PV62 — la pose MIXTE n'existe que sur toit plat (en pente, pose affleurante).
     const mixedChip = document.querySelector<HTMLButtonElement>('[data-orient="mixed"]');
     if (mixedChip) mixedChip.hidden = roofType === 'pitched';
@@ -3406,8 +3432,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       azimuthDeg: plan.pack.azimuthDeg,
       rowWidthM: plan.grid.rowWidthM,
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
-      setbackM: setbacks.lateralM,
+      setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
+      obstacles: freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? [])?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
     };
     const res = departagerRemplissage(entree, priorite);
     if (!res.departage || !res.panels.length) {
@@ -3471,7 +3498,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   ensurePrioriteRemplissage();
   monterAlignementRangees({ // ACAL584 — « Alignement des rangées » sous la priorité de pose
-    ctx, pose: pavagePose, retraitM: () => setbacks.lateralM, ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
+    ctx, pose: pavagePose, retraitM: () => retraitAlignementM(sel.margin, setbacks.lateralM), ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
     poser: (p) => layoutEditor.hydrateLayout(p, undefined, 'free'), photo: () => ctx.pushWorkshopHistory?.(),
   });
 
@@ -4207,14 +4234,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       renderMeasurements();
     },
     aimantation: basculerAimantation,
-    supprimer: () => {
-      if (ctx.selectedObsId) {
-        obstaclesUi.deleteSelected();
-        return;
-      }
-      const choisis = layoutEditor.selection();
-      if (choisis.length) layoutEditor.removeCells(choisis);
-    },
+    supprimer: supprimerSelection, // critique L (L4) — le même retrait que Suppr sur la carte sans écran
     dupliquer: () => { $<HTMLButtonElement>('rp9-obs-duplicate')?.click(); }, // ACAL492 — le bouton dit « Sélectionnez d’abord… »
     copier: () => { layoutEditor.copierSelection(); }, // ACAL553
     coller: () => { layoutEditor.collerSelection(); },
@@ -4350,6 +4370,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     appliquerPlan: (resultat: unknown) => appliquerPlan(resultat),
     // CALX3 — les huit raccourcis clavier de l'atelier, une fonction par action.
     raccourcis: raccourcisAtelier,
+    // Critique L (L4) — l'écran des raccourcis DIT qu'il est monté (il prend alors Suppr) ou démonté (la carte le reprend).
+    ecranDesRaccourcis: (monte: boolean) => { ecransDesRaccourcis = Math.max(0, ecransDesRaccourcis + (monte ? 1 : -1)); },
     // CALX3 — les calques réellement installés sur la carte, dans l'ordre de rendu.
     calquesDisponibles: () => calquesDisponibles(map),
     electrique: coucheElectrique, // CALX220 — pose/déplacement/retrait d'organes électriques

@@ -332,6 +332,19 @@ describe('CAL91 — l’écran pose l’ombrière et la montre dans les totaux',
       .toContain(String(REPONSE.plans[0].modules))
   })
 
+  it('plan relu : le pas enregistré est affiché et l’écran ne dit PAS « pas non mesurable » à côté', async () => {
+    layout.mockResolvedValue({
+      data: {
+        roof_layout: { zones: [], poseSurfaces: [documentOmbriere(SAISIE, REPONSE)] },
+      },
+    })
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-ombriere-pas').textContent)
+      .toContain(formatNumber(PAS_REPONSE, { maxDecimals: 1 })))
+    const manques = screen.queryByTestId('cal-ombriere-nonmesure')
+    expect(manques?.textContent ?? '').not.toMatch(/pas inter-rangées non mesurable/)
+  })
+
   it('refuse de calculer une emprise incomplète, et le DIT', async () => {
     monter()
     await waitFor(() => expect(layout).toHaveBeenCalled())

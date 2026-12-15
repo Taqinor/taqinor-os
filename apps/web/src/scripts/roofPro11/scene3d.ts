@@ -68,6 +68,8 @@ import { couleursAretes, type EdgeDeductionZone } from './edges';
 /** CALX94 — convention de dessin : le trait de contour est posé 6 cm au-dessus de la
  *  dalle pour ne pas z-fighter avec elle. Aucune portée d'ingénierie. */
 const EDGE_LINE_LIFT_M = 0.06;
+/** ACAL2042 — de combien le volume qui porte l'ombre des murs s'arrête sous leur sommet (m) : plus que l'écart mur/dalle (0,02 m) et que quelques texels de la carte d'ombre. */
+const RETRAIT_OMBRE_MURS_M = 0.1;
 
 import {
   HAUTEUR_DESSIN_M,
@@ -1648,6 +1650,27 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   /** Libère un objet (et sa géométrie/ses matériaux). L'étiquette d'obstacle porte
    *  une texture canvas UNIQUE par rendu → libérée ici ; les textures PARTAGÉES
    *  (texture de panneau, photo de toit en cache) ne sont jamais touchées. */
+  /** ACAL2042 — l'ombre portée du BÂTIMENT sans fausse ombre sur la dalle du pan. La dalle est posée à +0,02 m au-dessus
+   *  du sommet des murs (z = wallH) : un mur qui projette jusqu'à son dernier centimètre laisse, sur la carte d'ombre
+   *  (bias -0,0005, normalBias 0,03, texel de plusieurs cm), une bande sombre le long du bord du toit opposé au soleil, et
+   *  un trait sur le dessus du bâtiment (auto-ombre à 0 cm). Ce n'est pas une ombre réelle : rien ne se tient à 2 cm
+   *  au-dessus de la dalle. Le bâtiment ne projette donc plus lui-même ; un volume invisible (`colorWrite: false`, enfant du
+   *  bâtiment, mêmes murs) porte l'ombre, retiré de `RETRAIT_OMBRE_MURS_M` sous le sommet. Les murs ombrent toujours le sol
+   *  et les voisins ; seul le dernier décimètre du mur (qui ne dépasse pas la dalle) n'est plus pris pour un obstacle. Un
+   *  obstacle, un acrotère, une lucarne ou un bâtiment plus haut gardent leur `castShadow` : leurs ombres sur la dalle restent. */
+  function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number) {
+    building.castShadow = false;
+    const retrait = depth > 2 * RETRAIT_OMBRE_MURS_M ? RETRAIT_OMBRE_MURS_M : depth / 2;
+    const casseur = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }),
+      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+    );
+    casseur.name = 'ombre-murs';
+    casseur.castShadow = true;
+    casseur.receiveShadow = false;
+    building.add(casseur);
+  }
+
   function disposeObject(obj: THREE.Object3D) {
     const holder = obj as THREE.Mesh & { material?: THREE.Material | THREE.Material[] };
     const isSprite = (obj as THREE.Sprite).isSprite === true;
@@ -1876,8 +1899,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       new THREE.ExtrudeGeometry(shape, { depth: wallH + (flush ? 0 : ridgeLiftM), bevelEnabled: false }),
       buildingMat,
     );
-    building.castShadow = true;
     building.receiveShadow = true;
+    poserOmbreDesMurs(building, shape, wallH + (flush ? 0 : ridgeLiftM)); // ACAL2042
     sceneRoot!.add(building);
 
     // CAL61 — pan PLAT : `ridgeLiftM` est inclus ICI (dans baseZ), donc chaque usage plus
@@ -2284,8 +2307,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     const teintes = teintesBatiment(jeuScene(), enPente); // ACAL1839 — client : mêmes teintes que le pan actif
     const buildingMat = new THREE.MeshStandardMaterial({ color: teintes?.mur ?? 0x9aa3b4, roughness: 0.85, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.mur) });
     const building = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false }), buildingMat);
-    building.castShadow = true;
     building.receiveShadow = true;
+    poserOmbreDesMurs(building, shape, wallH); // ACAL2042
     sceneRoot!.add(building);
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.7 });

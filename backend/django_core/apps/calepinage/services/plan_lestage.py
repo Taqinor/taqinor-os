@@ -146,18 +146,25 @@ def _bandeau(calepinage, repartition, zones):
                    for m in p['modules'] if m['zone'] == z) for z in TEINTES}
     societe = getattr(getattr(calepinage, 'company', None), 'nom', '') or \
         'la société'
-    sources = '; '.join(
-        f"{libelle} : {zones[cle]['source']}"
-        for cle, (libelle, _s) in PARAMETRES_ZONES_DE_POSE.items())
+    # ACAL1534 — UNE phrase : chaque source dite une fois, avec (s'il y en a
+    # plusieurs) les paramètres qu'elle fonde, sans unité ; une source ne se
+    # coupe pas au repli (espaces insécables, rendus en espaces ensuite).
+    par_source = {}
+    for cle, (libelle, _s) in PARAMETRES_ZONES_DE_POSE.items():
+        par_source.setdefault(zones[cle]['source'].replace(' ', '\xa0'), []).append(
+            libelle.split(' (')[0].lower())
+    refs = [s if len(par_source) == 1 else f"{s} ({', '.join(noms)})"
+            for s, noms in par_source.items()]
+    sources = ' et '.join(filter(None, [', '.join(refs[:-1]), refs[-1]]))
     lignes = [f'Plan de lestage — {calepinage}'] + [
         f'{TEINTES[z][0]} : {totaux[z]} module(s), lest additionnel '
         f'{_kg(lest[z])}' for z in TEINTES] + [
         f"Lest additionnel total : {_kg(repartition['total_lest_kg'])}",
-        f'Valeurs saisies par {societe}, référence {sources} — non '
-        'calculées.']
+        f"Valeurs saisies par {societe} d'après {sources}, non calculées."]
     _verifier_absence_d_argent('\n'.join(lignes[1:]))
     # La mention (sources saisies) se replie dans la largeur du bandeau.
-    lignes = lignes[:-1] + textwrap.wrap(lignes[-1], 52)
+    lignes = lignes[:-1] + [ligne.replace('\xa0', ' ')
+                            for ligne in textwrap.wrap(lignes[-1], 52)]
     x = FORMAT_A3_MM[0] - MARGE_MM - 80
     sortie = []
     for rang, ligne in enumerate(lignes):

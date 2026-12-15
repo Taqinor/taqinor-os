@@ -548,4 +548,21 @@
   .header-cmdk-kbd,
   .header-user-name,
   .header-app-pill-name { display: none; }
+  /* Nuits du 09 au 14/12 (zoom.spec, 1280 px à 150 % = 853 px) : les trois grappes de droite, qui ne cèdent plus,
+     prenaient 752 px et le titre tombait à 0 px. Comme sous 768 px : la recherche se replie derrière sa loupe
+     (dépliée en surimpression dans l'en-tête) et le raccourci ⌘K, doublon de la loupe, disparaît. */
+  .header-right .gs-wrap { flex: 0 0 auto; max-width: none; }
+  .header-right .gs-input { display: none; }
+  .gs-mobile-toggle { display: flex; }
+  .gs-wrap-expanded {
+    position: absolute;
+    left: 8px; right: 8px; top: 50%;
+    transform: translateY(-50%);
+    z-index: var(--z-popover, 1400);
+    flex: 1 1 auto;
+    background: #fff;
+  }
+  .gs-wrap-expanded .gs-mobile-toggle { display: none; }
+  .gs-wrap-expanded .gs-input { display: block; }
+  .header-cmdk { display: none; }
 }

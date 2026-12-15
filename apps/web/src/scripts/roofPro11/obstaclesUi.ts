@@ -30,6 +30,7 @@ import {
 import { isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof'; // ACAL77 ; T4-U1-024
 import { OBSTACLE_TAP_PX, VERTEX_GRAB_PX, DEG2RAD, DEG2M } from './constants';
 import { coinLePlusProche, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
+import { montreALEtape } from './presentationCarte'; // ACAL2080
 import { insertionSurContour, supprimerSommet, metresParPixel } from './snap';
 import { $, esc } from './dom';
 import { type Ctx } from './context';
@@ -294,9 +295,36 @@ export interface ObstaclesUi {
   quitterOutil: () => { ok: true; texte: string } | { ok: false; motif: string };
 }
 
-/** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »). */
-export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>) {
-  return { sortir: ui.quitterOutil };
+/** Critique lot 25 (k) C1 — Suppr en outil obstacle ou zone sans rien à retirer : la vraie raison, jamais « pas disponible ». */
+export const MOTIF_SUPPR_SANS_SELECTION = 'Suppr : aucun obstacle sélectionné — cliquez d’abord sur l’obstacle à retirer.';
+
+/** Critique L (L4) — Suppr au clavier en outil obstacle ou zone, sur un hôte ERP (`onApiReady`). */
+export interface SupprClavierCarte {
+  /** Un écran qui PREND Suppr est monté : signal EXPLICITE de cet écran (`RaccourcisAtelier.jsx` →
+   *  `api.ecranDesRaccourcis(true)`), jamais déduit de la seule présence de `onApiReady`. */
+  ecranMonte: () => boolean;
+  /** Quelque chose à retirer : obstacle sélectionné ou sélection de pose. */
+  aRetirer: () => boolean;
+  /** Le retrait de la carte — le MÊME geste que `raccourcis.supprimer`. */
+  retirer: () => void;
+}
+
+/** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »).
+ *  Critique lot 25 (k) C1 + critique L (L4) — `suppr` (hôte ERP) : rien à retirer → la vraie raison ; un écran monté
+ *  qui prend Suppr → le plan DÉCLINE (`null`, aucune phrase : l'écran retire) ; aucun écran (mode lead de
+ *  `ToitureDesign`, coque sans contexte) → la carte retire elle-même, UNE fois. Sans `suppr` (page publique), aucun
+ *  geste Suppr : le plan dit, comme avant, qu'il n'est pas disponible dans ce mode. */
+export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>, suppr?: SupprClavierCarte) {
+  if (!suppr) return { sortir: ui.quitterOutil };
+  return {
+    sortir: ui.quitterOutil,
+    supprimer: () => {
+      if (!suppr.aRetirer()) return { ok: false as const, motif: MOTIF_SUPPR_SANS_SELECTION };
+      if (suppr.ecranMonte()) return null;
+      suppr.retirer();
+      return { ok: true as const, texte: 'Sélection supprimée (Ctrl+Z pour annuler).' };
+    },
+  };
 }
 
 /** ACAL77 — motif affiché quand un glissé de sommet ferait croiser le contour (même mot que
@@ -1725,14 +1753,17 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   /** Tente de saisir un SOMMET sous le pointeur pour le déplacer. Renvoie true si un glissé
    *  démarre (→ on neutralise le pan de la carte). N'opère que sur un tracé FERMÉ, hors mode
    *  obstacle / disposition (mêmes gardes que le glissé d'obstacle). */
+  /** ACAL2080 — la disposition (rangées ou pose libre) ne retient les gestes de sommet qu'à l'étape où elle se règle :
+   *  restée ouverte depuis l'étape Panneaux, elle laissait les coins inertes à l'étape Toit. Sans étape déclarée : inchangé. */
+  const dispositionBloqueSommets = () => Boolean(ctx.layoutMode) && montreALEtape(map, 'panneaux');
   function tryBeginVertexMove(lngLat: LngLat, point: maplibregl.Point): boolean {
-    if (!ctx.closed || ctx.obstacleMode || ctx.layoutMode) return false;
+    if (!ctx.closed || ctx.obstacleMode || dispositionBloqueSommets()) return false;
     if (glisseEnv) return false; // CALX105 — un marqueur d'environnement est déjà saisi
     if (modeTrace) return false; // CALX103/104/403 — un tracé à la volée est armé
     const idx = vertexAtPoint(point);
     // CALX91 — Alt maintenue : le geste est une SUPPRESSION (déjà traitée au mousedown),
     // jamais un glissé — sinon les deux partiraient ensemble.
-    if (gesteSommet({ sommet: idx, altEnfoncee: altEtat.enfoncee, ferme: ctx.closed, modeObstacle: ctx.obstacleMode, modeDisposition: ctx.layoutMode }) !== 'deplacer') {
+    if (gesteSommet({ sommet: idx, altEnfoncee: altEtat.enfoncee, ferme: ctx.closed, modeObstacle: ctx.obstacleMode, modeDisposition: dispositionBloqueSommets() }) !== 'deplacer') {
       return false;
     }
     if (idx == null) return false;
@@ -1836,7 +1867,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       altEnfoncee: altEtat.enfoncee,
       ferme: ctx.closed,
       modeObstacle: ctx.obstacleMode,
-      modeDisposition: ctx.layoutMode,
+      modeDisposition: dispositionBloqueSommets(), // ACAL2080 — même garde que le glissé
     });
     if (geste !== 'supprimer' || idx == null) return;
     e.preventDefault?.();

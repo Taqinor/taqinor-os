@@ -679,7 +679,8 @@ const MEASURE_KINDS: readonly MeasureKind[] = ['distance', 'area', 'angle'];
 export function serializeMeasurements(list: readonly Measurement[] | null | undefined): Measurement[] {
   if (!Array.isArray(list)) return [];
   const out: Measurement[] = [];
-  for (const m of list) {
+  // `Array.isArray` rétrécit un tableau en lecture seule vers `any[]` : on redonne le type déclaré à l'élément.
+  for (const m of list as readonly Measurement[]) {
     if (!m || typeof m.id !== 'string' || !m.id) continue;
     if (!MEASURE_KINDS.includes(m.kind)) continue;
     if (!Array.isArray(m.points) || !isMeasureValid(m)) continue;

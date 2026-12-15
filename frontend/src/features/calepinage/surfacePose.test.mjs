@@ -198,3 +198,34 @@ test('totalPose — toit 4,26 kWc + champ au sol 40 × 710 Wc = 32,66 kWc ; le c
   assert.equal(totalPose({ zones: [PAN(6, 4.26)], poseSurfaces: [sol] }).kwc.toFixed(2), '32.66')
   assert.equal(totalPose({ zones: [], poseSurfaces: [sol] }).kwc.toFixed(2), '28.40')
 })
+
+/* Lot 25 — le marqueur `engine.repereTables = "rangees"` : écrit SEULEMENT quand la demande a été tournée (la réponse
+   porte alors la clé d'écran `_repereTables`, posée par l'appelant du moteur), relu, recopié ; absent sinon, sans clé
+   vide — un document sans marqueur reste octet-identique à celui d'avant. */
+const TRACE_40_10 = {
+  kind: 'sol', id: 'TERRAIN', areaM2: 400,
+  vertices: [[-7.59, 33.57], [-7.58, 33.57], [-7.58, 33.56], [-7.59, 33.56]],
+  contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+}
+
+test('marqueur (lot 25) : réponse tournée ⇒ engine.repereTables = "rangees", gardé à la réouverture', () => {
+  const s = documentSurfacePose({ ...SOL, rowAzimuthDeg: '90' }, { ...REPONSE, _repereTables: 'rangees' }, 'sol', TRACE_40_10)
+  assert.equal(s.engine.repereTables, 'rangees')
+  const relu = reponseDepuisSurface(s)
+  assert.equal(relu._repereTables, 'rangees')
+  const rouverte = documentSurfacePose(saisieDepuisSurface(s), relu, 'sol', s)
+  assert.equal(JSON.stringify(rouverte), JSON.stringify(s))
+})
+
+test('marqueur (lot 25) : réponse non tournée ⇒ aucune clé, document identique à celui d’avant, relu sans marqueur', () => {
+  const s = documentSurfacePose({ ...SOL, rowAzimuthDeg: '90' }, REPONSE, 'sol', TRACE_40_10)
+  assert.equal('repereTables' in s.engine, false)
+  assert.deepEqual(Object.keys(s.engine), ['modules', 'rowPitchM', 'tables', 'groundCoverageRatio', 'versionMoteur', 'hashEntree'])
+  const relu = reponseDepuisSurface(s)
+  assert.equal('_repereTables' in relu, false)
+  const rouverte = documentSurfacePose(saisieDepuisSurface(s), relu, 'sol', s)
+  assert.equal(JSON.stringify(rouverte), JSON.stringify(s))
+  // Une valeur inconnue n'est pas le marqueur : rien n'est écrit.
+  const autre = documentSurfacePose(SOL, { ...REPONSE, _repereTables: 'carte' }, 'sol')
+  assert.equal('repereTables' in autre.engine, false)
+})

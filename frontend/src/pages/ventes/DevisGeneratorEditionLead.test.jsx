@@ -281,6 +281,19 @@ describe('AGR420 — le pompage se pré-remplit des seules entrées du lead', ()
     await waitFor(() => expect(document.getElementById('gen-distance').value).toBe('25'))
     expect(document.getElementById('gen-hmt').value).toBe('75')
   })
+
+  // ACAL1263 — la table de départ d'un lead de pompage : jamais d'onduleur ni de
+  // batterie, même quand le stock en tarife.
+  it('ACAL1263 — ouvert sur un lead de pompage, le générateur n’a aucune ligne onduleur, batterie ni Smart Meter', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: [dansListe(LEAD_POMPAGE)] })
+    crmApi.getLead.mockResolvedValue({ data: LEAD_POMPAGE })
+    renderLead(LEAD_POMPAGE.id)
+    await waitFor(() => expect(document.getElementById('gen-hmt')?.value).toBe('60'), { timeout: 5000 })
+    await waitFor(() => expect(screen.queryAllByDisplayValue(/Pompe/i).length).toBeGreaterThan(0))
+    expect(screen.queryAllByDisplayValue(/Onduleur|Batterie|Smart Meter/i).filter(e => e.tagName !== 'SELECT').map(e => e.value)).toEqual([])
+    // (le sélecteur de scénario, lui, propose « Avec batterie » : ce n’est pas une ligne)
+    expect(screen.queryAllByText(/Onduleur réseau|Smart Meter/i)).toHaveLength(0)
+  })
 })
 
 // ── T4-V2-002 — « Modifier » un devis AUTOMATIQUE agricole ──

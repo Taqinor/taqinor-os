@@ -17,7 +17,7 @@ import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaine
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
-import { refusParChamp } from './entreeElectrique'
+import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import { CASE_CABLE, casesPastille, chainesServies, libelleChaine, provenanceLiaisonDc } from './resumeRaccordement'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
@@ -101,7 +101,7 @@ function ligneOnduleur(retenue, resultat) {
   ].filter(Boolean).join(' · ')
 }
 
-function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
+export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -113,7 +113,7 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
   const retenue = configurations.find((c) => c.role === 'retenue') ?? null
   // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
-  const ligne = perime ? null : ligneOnduleur(retenue, resultat)
+  const ligne = perime ? null : (ligneOnduleur(retenue, resultat) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.

@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { ecouterResultat } from '../atelier/simulationFraiche'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
 import {
   estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
@@ -50,6 +50,24 @@ const MENTION_PVGIS = `Estimation rapide (PVGIS PVcalc, pertes forfaitaires ${PV
 const MENTION_ATELIER = "Estimation rapide de l'atelier"
 const pvgisARepondu = (source) => /PVGIS/.test(source || '') && !/indisponible|table/i.test(source || '')
 
+/** Une ligne du tableau d'incertitude : composante, σ, source, référence (« non publié » quand le serveur n'en sert pas). */
+function LigneIncertitude({ c }) {
+  return (
+    <tr className="border-t border-border/60" data-testid="enf15-composante">
+      <td className="min-w-[10rem] px-3 py-1">{nomDeComposante(c.nom)}</td>
+      <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+        {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
+      </td>
+      <td className="px-3 py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
+      <td className="px-3 py-1">
+        <span className="block max-w-[14rem] truncate" title={nonPublie(c.reference)} data-testid="enf15-reference">
+          {nonPublie(c.reference)}
+        </span>
+      </td>
+    </tr>
+  )
+}
+
 function useSourceCarte() {
   const lire = () => document.getElementById('rp9-reco-why')?.dataset?.sourceProd ?? ''
   const [source, setSource] = useState(lire)
@@ -68,7 +86,7 @@ function useSourceCarte() {
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
   const { data: lu, loading: enLecture } = useResource(
-    () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
+    () => relireResultatPartage(calepinageId), calepinageId, // ACAL2075 — lecture partagée
     {
       select: (r) => r.data,
       errorMessage: 'Provenance de la production indisponible.',
@@ -245,13 +263,14 @@ const TITRES_SUPPOSE = { longueur_chaine_dossier: 'Longueur des chaînes', allee
 /* ACAL980 — « Ce qui est supposé » : les replis cachés du moteur (`suppose[]` de
    `GET resultat/`, contrat `calepinage_resultat.json`), chacun avec sa valeur et
    le champ à renseigner. Rien n'est calculé ici ; liste vide ou absente ⇒ rien. */
-export function Suppose({ suppose, calepinageId = null }) {
+export function Suppose({ suppose, calepinageId = null, integre = false }) {
   const { id: idUrl } = useParams()
   const id = calepinageId ?? idUrl
   if (!Array.isArray(suppose) || suppose.length === 0) return null
   return (
     <div className="text-sm" data-testid="acal980-suppose">
-      <p className="text-xs font-medium text-muted-foreground">Ce qui est supposé</p>
+      {/* `integre` : posé DANS le bloc unique « Ce que ce résultat suppose » de l'étape Résultats guidée (son titre). */}
+      {!integre && <p className="text-xs font-medium text-muted-foreground">Ce qui est supposé</p>}
       <ul className="list-disc pl-5 text-xs">
         {suppose.map((repli) => (
           <li key={repli.code} data-testid={`acal980-${repli.code}`}>
@@ -264,9 +283,11 @@ export function Suppose({ suppose, calepinageId = null }) {
               </span>
             )}
             {repli.libelle}
-            {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte. */}
-            <span className="block text-muted-foreground">
-              {'À renseigner : '}
+            {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte.
+                Critique O (A3) — « À renseigner » seulement quand la valeur est vraiment absente (`valeur` nulle) ;
+                une valeur servie (repli du moteur, constat) est « À vérifier », le mot du pompage. */}
+            <span className="block text-muted-foreground" data-testid="acal980-etiquette">
+              {repli.valeur == null ? 'À renseigner : ' : 'À vérifier : '}
               {repli.cible && id
                 ? <Link to={lienManque(id, repli.cible)} className="text-primary-text underline">{repli.champ}</Link>
                 : repli.champ}
@@ -553,28 +574,23 @@ export function IncertitudeSigma({ incertitude }) {
         <p className="mt-1 text-xs text-warning" data-testid="enf15-incertitude-refus">{incertitude.motif_refus}</p>
       )}
       {composantes.length > 0 && (
-        <table className="mt-1 w-full text-xs">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-1 font-normal">Composante</th>
-              <th className="py-1 text-right font-normal">σ</th>
-              <th className="py-1 font-normal">Source</th>
-              <th className="py-1 font-normal">Référence</th>
-            </tr>
-          </thead>
-          <tbody>
-            {composantes.map((c) => (
-              <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
-                <td className="py-1">{nomDeComposante(c.nom)}</td>
-                <td className="py-1 whitespace-nowrap text-right tabular-nums">
-                  {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
-                </td>
-                <td className="py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
-                <td className="py-1">{nonPublie(c.reference)}</td>
+        // R87 D5 — 12 px de marge de chaque côté de chaque cellule (px-3), Composante sur 2 lignes au plus (largeur
+        // minimale), Référence bornée et tronquée (texte entier au survol), défilement horizontal si la carte est étroite.
+        <div className="mt-1 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="min-w-[10rem] px-3 py-1 font-normal">Composante</th>
+                <th className="px-3 py-1 text-right font-normal">σ</th>
+                <th className="px-3 py-1 font-normal">Source</th>
+                <th className="px-3 py-1 font-normal">Référence</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {composantes.map((c) => <LigneIncertitude key={c.nom} c={c} />)}
+            </tbody>
+          </table>
+        </div>
       )}
     </details>
   )

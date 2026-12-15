@@ -561,13 +561,18 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
               title="Agrandir le schéma"
               onClick={() => setAgrandi(true)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAgrandi(true) } }}
-              className="max-w-full cursor-zoom-in overflow-x-auto rounded-md focus-ring [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
+              className="max-w-full cursor-zoom-in overflow-x-auto rounded-md focus-ring [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full [&_text]:hidden"
+              /* D7 (R86) — dans la vignette les libellés du schéma tombent à 2-4 px, illisibles : on les masque
+                 (CSS seul, le SVG servi et les exports ne changent pas) ; la planche agrandie les montre. */
               /* Le SVG vient du serveur, jamais d'une saisie. Il passe malgré
                  tout par `renderTrustedSvg` (VX120, défense en profondeur) :
                  un balisage capable d'exécuter du code n'est PAS inséré — on
                  montre alors les motifs plutôt qu'un cadre piégé. */
               dangerouslySetInnerHTML={balisage}
             />
+            <p className="text-xs text-muted-foreground" data-testid="cal195-agrandir-indice">
+              Les libellés se lisent dans la vue agrandie : cliquez sur le schéma pour l’ouvrir.
+            </p>
             <Dialog open={agrandi} onOpenChange={setAgrandi}>
               <DialogContent className="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] p-2" aria-describedby={undefined}>
                 <DialogTitle className="sr-only">Schéma unifilaire agrandi</DialogTitle>

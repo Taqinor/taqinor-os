@@ -126,8 +126,10 @@ def ajouter_options(parser):
     parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
     parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
     parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
-    parser.add_argument('--reseau', action='store_true', help="autorise l'appel réseau à PVGIS (interdit par défaut : seul le cache est lu)")
-    parser.add_argument('--detail', action='store_true', help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
+    parser.add_argument('--reseau', action='store_true',
+                        help="autorise l'appel réseau à PVGIS (interdit par défaut : seul le cache est lu)")
+    parser.add_argument('--detail', action='store_true',
+                        help="conservé : avant -> après et écart en % sont désormais toujours imprimés")
 
 
 def devis_du_perimetre(opts):
@@ -373,9 +375,10 @@ class Bilan:
                f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
         if self.sorties:
-            ecrire('changent par sortie : ' + ', '.join(
-                f'{s} {sum(1 for d, _ in self.changent if any(s in v for v in self.sorties_change.get(d.pk, {}).values()))}'
-                for s in self.sorties))
+            def _par_sortie(s):
+                return sum(1 for d, _ in self.changent
+                           if any(s in v for v in self.sorties_change.get(d.pk, {}).values()))
+            ecrire('changent par sortie : ' + ', '.join(f'{s} {_par_sortie(s)}' for s in self.sorties))
         lus = sum(1 for _, change in self.changent if any(est_drapeau_regles(k) for k in change))
         ecrire(f'drapeaux internes regles_* lus au rendu, effet non mesuré (devis comptés « changent ») : {lus}'
                + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(self.drapeaux_lus.items())) + ')'
@@ -413,7 +416,8 @@ class Bilan:
                 else 'aucune figure client')
             ecrire(f'  {entete(devis)} : {noms}')
             for figure, (avant, apres) in (change.items() if montants else ()):  # avant, après, écart en %
-                ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')
+                ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}'
+                       f'{ecart_pourcentage(avant, apres)}')
         ecrire(f'impossible sans PVGIS (donnée absente du cache ; --reseau pour l\'autoriser) : {len(self.sans_pvgis)}')
         for devis in self.sans_pvgis:
             ecrire(f'  {entete(devis)}')

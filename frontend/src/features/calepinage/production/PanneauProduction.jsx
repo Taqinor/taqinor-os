@@ -14,7 +14,7 @@ import {
 } from './suiviSimulation'
 import { premierOngletEtape } from '../atelier/parcoursGuide' // ACAL1639 — l'onglet qui ouvre une étape
 import { lienManque } from './lienManque'
-import { EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo } from './BandeauProvenanceProduction'
+import { EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo, Suppose } from './BandeauProvenanceProduction'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import TapisHoraire from './TapisHoraire'
 import GraphiqueMensuel from './GraphiqueMensuel'
@@ -30,7 +30,7 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
@@ -141,7 +141,7 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
 
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque = [], intervalleMs = 2000, onTermine,
-  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false,
+  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null, serveurEnCours = false, relectureArretee = false,
 }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
@@ -262,7 +262,7 @@ export function BoutonCalculer({
           avance toute seule pour faire patienter (CAL79). */}
       {serveurEnCours && !suiviJob.enCours && (
         <p className="text-xs text-muted-foreground" role="status" data-testid="calx48-simulation-en-cours">
-          {PHRASE_SIMULATION_EN_COURS}
+          {relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS}
         </p>
       )}
       {enCours && job?.job_id && (
@@ -375,32 +375,33 @@ function TableauMensuelComplet({ mensuel, production }) {
   const motifOmission = production?.gain_inclinaison?.motif_omission
   return (
     <>
+      <div className="min-w-0 overflow-x-auto">
       <table className="w-full text-sm" data-testid="acal707-mensuel">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-normal">Mois</th>
+            <th className="px-3 py-1 font-normal">Mois</th>
             {colonnes.map(([cle, titre]) => (
-              <th key={cle} className="py-1 text-right font-normal">{titre}</th>
+              <th key={cle} className="whitespace-nowrap px-3 py-1 text-right font-normal">{titre}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {mensuel.map((point) => (
             <tr key={point.mois} className="border-t border-border/60">
-              <td className="py-1">{MOIS[(point.mois || 1) - 1] || point.mois}
+              <td className="px-3 py-1">{MOIS[(point.mois || 1) - 1] || point.mois}
                 <Pourquoi cle="production.mensuel" valeurs={{ production }} /></td>
               {colonnes.map(([cle, , valeurs, rendu]) => {
                 if (valeurs === null) {
                   if (point !== mensuel[0]) return null
                   return (
                     <td key={cle} rowSpan={mensuel.length} data-testid={`acal1633-absent-${cle}`}
-                      className="py-1 text-right text-xs text-muted-foreground">
+                      className="px-3 py-1 text-right text-xs text-muted-foreground">
                       — {(cle === 'horizontale' && motifOmission) || 'non servi par la simulation'}
                     </td>
                   )
                 }
                 return (
-                  <td key={cle} className="py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
+                  <td key={cle} className="whitespace-nowrap px-3 py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
                     {valeurs[point.mois] === null || valeurs[point.mois] === undefined
                       ? <span title={(cle === 'pr' && motifsPr?.[point.mois]) || undefined}>non calculée</span>
                       : rendu(valeurs[point.mois])}
@@ -411,6 +412,7 @@ function TableauMensuelComplet({ mensuel, production }) {
           ))}
         </tbody>
       </table>
+      </div>
       {motifOmission && colonnes[0][2] !== null && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="acal707-motif-horizontale">
           {`Irradiation horizontale non publiée : ${motifOmission}`}
@@ -512,7 +514,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const expert = useExpertParUrl()
 
   const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer »), pas « Production indisponible ».
     { select: (r) => r.data, errorMessage: (e) => (estDelaiDepasse(e) ? MESSAGE_CALCUL_LENT : 'Production indisponible.') },
   )
@@ -530,7 +532,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
     if (sourceCourante(id) !== version) return // un enregistrement est survenu pendant la lecture : sa réponse est dépassée
     setRelu({ id, data: r?.data ?? null })
   }, [id])
-  useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
+  const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
   const relireEcran = useCallback(() => { setRelu(null); return refetch() }, [refetch])
 
   if (loading || error) {
@@ -576,7 +578,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
         manque={parcours?.manque ?? []}
         intervalleMs={intervalleMs}
         onTermine={relireEcran}
-        serveurEnCours={serveurEnCours}
+        serveurEnCours={serveurEnCours} relectureArretee={relectureArretee}
       />
       <BlocBase base={production?.base} />
       <ResultatHeros total={production?.total} simule={data?.simule === true && !perime}
@@ -592,16 +594,20 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div>
+      <div className="grid gap-4 grid-cols-1" data-testid="acal1617-grille-production">
+        <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-xs font-medium text-muted-foreground">Par pan</p>
           <TableauParPan parPan={production?.par_pan} total={production?.total} />
         </div>
       </div>
+      {/* ACAL1630 — les replis cachés du moteur (`suppose[]`), sous la production, un lien par champ ; vide ⇒ rien.
+          Critique O (A2) — EXPERT seulement : en guidé, la feuille « Avancé » s'ouvre PAR-DESSUS l'écran Résultats, qui
+          montre déjà le bloc unique « Ce que ce résultat suppose » (décision du 15/12 : un seul bloc à l'écran). */}
+      {expert && <Suppose suppose={data?.suppose} calepinageId={id} />}
       <CartePostesPertes cascade={data?.cascade} />
       {expert && <CarteFluxEnergie calepinageId={id} data={data} />}
       <ChargesAjoutees consommation={data?.consommation} />

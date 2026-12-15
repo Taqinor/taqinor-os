@@ -37,6 +37,7 @@ from html import escape
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
 from .champs_lisibles import motif_lisible
+from ..etapes.vieillissement import phrase_du_motif_duree
 
 __all__ = ['CSS_SECTION', 'MENTION_QUANTILES_ANNUELS', 'MOTIF_PAR_DEFAUT',
            'html_de_section', 'mention_borne_haute',
@@ -229,6 +230,8 @@ def _table_pluriannuelle(projection, duree, langue='fr'):
     motif = duree.get('motif_omission')
     titre = '<h3>%s</h3>' % libelle('prod_annee_par_annee', langue)
     if motif:
+        # Reprise d'ACAL1634 — « sans dégradation » : la phrase de l'écran, pas le motif rangé.
+        motif = phrase_du_motif_duree(motif, duree.get('horizon_annees'))
         return '%s<p class="note">%s</p>' % (titre, escape(motif_lisible(motif)))
     lignes = [p for p in projection or () if isinstance(p, dict)]
     if not lignes:

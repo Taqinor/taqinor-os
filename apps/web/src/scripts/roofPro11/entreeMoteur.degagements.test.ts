@@ -2,6 +2,7 @@
 // RÉELLE de l'obstacle (`anneauObstacle`), son dégagement PROPRE (`degagementObstacle`), et
 // l'allée du calepinage (sinon celle de la société). PURE : aucun DOM, aucune carte.
 import { describe, expect, it } from 'vitest';
+import { type Ctx } from './context';
 import { composerEntreeMoteur, type SceneMoteur } from './entreeMoteur';
 import { anneauObstacle, type ObstacleEtendu } from './types';
 import { uniformSetbacks } from '../../lib/roofPro2';
@@ -81,7 +82,7 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
     const { rectRing } = await import('./harnaisAtelier');
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p></body>').window.document;
     try {
       const vertices = rectRing(widthM, depthM);
       const edges = retraitM == null ? undefined : [0, 1, 2, 3].map((index) => ({ index, type: 'rive', retraitM, retraitOrigine: 'societe' }));
@@ -105,7 +106,7 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
       const balayage = maxDe();
       const matrice = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => 0, obstructionRings: () => [] } as unknown as Parameters<typeof createMatrix>[1]);
       matrice.recomputeMatrix();
-      return { pose, balayage, recompute: maxDe() };
+      return { pose, balayage, recompute: maxDe(), note: document.getElementById('rp9-need-note')?.textContent ?? '' };
     } finally {
       g.document = avant;
     }
@@ -113,14 +114,63 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
 
   it('4 rives à 0,80 m sur 3 × 1,5 m ⇒ 0 module (vivant, balayage, recalcul de la matrice)', async () => {
     const r = await poser(3, 1.5, 0.8);
-    expect(r).toEqual({ pose: 0, balayage: 0, recompute: 0 });
+    expect({ pose: r.pose, balayage: r.balayage, recompute: r.recompute }).toEqual({ pose: 0, balayage: 0, recompute: 0 });
+  });
+
+  // La note sous le champ du besoin dit la cause mesurée avec la table de la société (retraits par arête), pas sans eux.
+  it('3 × 1,5 m aux 4 rives de la table société : la note dit les retraits saisis sur 4 arêtes', async () => {
+    const r = await poser(3, 1.5, 0.8);
+    expect(r.note).toMatch(/^Aucun module : les retraits saisis sur 4 arêtes/);
   });
 
   it('un plat 10 × 7 garde des panneaux, moins qu’au seul retrait uniforme', async () => {
     const sans = await poser(10, 7, null);
     const avec = await poser(10, 7, 0.8);
+    expect(avec.pose).toBeGreaterThan(0); // le nombre POSÉ (solveur vivant), pas seulement le balayage
+    expect(avec.pose).toBeLessThan(sans.pose);
     expect(avec.balayage).toBeGreaterThan(0);
     expect(avec.balayage).toBeLessThan(sans.balayage);
     expect(avec.recompute).toBeLessThan(sans.recompute);
+  });
+});
+
+// ACAL1753 — bout en bout : un pan plat NEUF 3 × 1,5 m, sans arête saisie, avec la table de la société « rive 0,80 m » :
+// la fermeture pose les retraits PUIS calcule une seule fois, et ce premier calcul donne déjà 0 panneau.
+describe('ACAL1753 — table de la société → fermeture → premier pavage', () => {
+  it('ACAL1753 — plat neuf 3 × 1,5 m, table rive 0,80 m : 0 panneau dès le premier calcul, un seul calcul, arêtes 4 × société', async () => {
+    const { JSDOM } = await import('jsdom');
+    const { createOptimizer } = await import('./optimizer');
+    const { rectRing } = await import('./harnaisAtelier');
+    const { poserRetraitsPuisRecalculer } = await import('./fermetureDuPan');
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body></body>').window.document;
+    try {
+      const vertices = rectRing(3, 1.5);
+      const pan = { id: 'z1', label: 'Pan A', vertices, obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, neededPanels: 0, neededAuto: true } as Record<string, unknown>;
+      const ctx = {
+        closed: true, vertices, roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, areas: [pan], activeAreaId: 'z1', activeArea: () => pan,
+        opts: { reglagesAtelier: { degagements: { retraits_par_arete: [{ type: 'rive', retrait_m: 0.8 }] } } }, dom: {},
+        centroid: vertices[0], centroidLat: 33.5, pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+        v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+        neededAuto: true, neededPanels: 0, layoutPlan: null, matrixSort: { key: 'annualKwh', dir: 'desc' },
+      } as unknown as Ctx;
+      const poses: number[] = [];
+      const deps = {
+        renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, placed: number) => { poses.push(placed); },
+        paintComparison: () => {}, highlightRow: () => {}, syncProductionWindow: () => {}, prefillLead: () => {}, syncChips: () => {},
+        renderMatrixOptimumCard: () => {}, monthlyBill: () => 0, obstructionRings: () => [], setStatus: () => {},
+      };
+      const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+      let calculs = 0;
+      poserRetraitsPuisRecalculer(ctx, () => { calculs += 1; opt.liveResolveFlat(); });
+      expect(calculs).toBe(1);
+      expect(poses).toEqual([0]);
+      const edges = pan.edges as { retraitM: number; retraitOrigine: string; type: string }[];
+      expect(edges).toHaveLength(4);
+      for (const e of edges) expect(e).toMatchObject({ type: 'rive', retraitM: 0.8, retraitOrigine: 'societe' });
+    } finally {
+      g.document = avant;
+    }
   });
 });

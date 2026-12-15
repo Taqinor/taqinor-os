@@ -16,7 +16,8 @@ import { arriveeAffichee, construireCascadeDetaillee } from './DiagrammePertes.h
 function Poste({ poste }) {
   const nonCompte = poste.statut === 'non_compte'
   const omises = Array.isArray(poste.etapes) ? poste.etapes : []
-  const motifs = omises.map((e) => e.motif_omission).filter(Boolean)
+  // ACAL1654 — plusieurs étapes d'un poste portent parfois la même phrase serveur : chaque motif une fois, ordre gardé.
+  const motifs = [...new Set(omises.map((e) => e.motif_omission).filter(Boolean))]
   const largeur = Math.max(0, Math.min(100, Number(poste.perte_pct) || 0))
   return (
     <li className="flex flex-col gap-1 py-1" data-testid={`acal696-poste-${poste.poste}`}

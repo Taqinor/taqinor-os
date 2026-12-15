@@ -94,9 +94,11 @@ class AcalDryrunInclinaison20Tests(TestCase):
         self.assertIn('périmètre : 4 devis ; hors de la tâche : 1', out)
         self.assertIn('candidats non signés : 2\n  par statut : envoye 2\n  par niveau de règles : niveau 14 : 2', out)
         self.assertIn('rendus comparés : 2 ; identiques : 0 ; changent : 1 ; rendu impossible : 1', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : prod_kwh\n', out)
+        self.assertIn(
+            f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : prod_kwh\n', out)
         self.assertIn('      prod_kwh : 1500 -> 1000', out)
-        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2061-B, société {self.co.pk}, envoye, niveau 14) : ValueError', out)
+        self.assertIn(
+            f'devis {self.b.pk} (réf. DEV-ACAL2061-B, société {self.co.pk}, envoye, niveau 14) : ValueError', out)
         self.assertNotIn(f'devis {self.c.pk} ', out)
         self.assertNotIn('avertissements_internes', out)
         self.assertNotIn('LNIV', out)  # aucun nom de client
@@ -121,7 +123,8 @@ class AcalDryrunInclinaison20Tests(TestCase):
     def test_ecriture_avalee_comptee_rendu_incomplet(self):
         out, _ = self._jouer(builder=builder_qui_avale)
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
+        self.assertIn(
+            f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
         self.assertIn('changent : 0', out)
 
     def test_liste_vide_jamais_dite_si_des_devis_ne_sont_pas_evalues(self):

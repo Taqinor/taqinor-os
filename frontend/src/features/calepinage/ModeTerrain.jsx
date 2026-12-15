@@ -8,9 +8,12 @@ import useSurfacePose from './useSurfacePose'
 import ActionsSurfacePose from './ActionsSurfacePose'
 import TracePlanPose from './TracePlanPose'
 import {
-  nombre, pasMesure, tauxOccupation, contourTerrain, KIND_SOL, SAISIE_MODULE_VIDE,
+  nombre, pasMesure, tauxOccupation, contourTerrain, contourTraceM, estSurfaceTracee, KIND_SOL, SAISIE_MODULE_VIDE,
 } from './surfacePose'
-import { alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp } from './ModeTerrain.helpers'
+import {
+  alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp, repereDeLaDemande, champARecalculer,
+  PHRASE_A_RECALCULER,
+} from './ModeTerrain.helpers'
 
 /* ============================================================================
    CAL89 — LE MODE TERRAIN : UNE CENTRALE AU SOL DANS L'ATELIER.
@@ -188,14 +191,30 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
 
   // ACAL609 — la latitude de l'épingle part avec la pose (`sol`, HORS de `demande`).
   const latitude = useLatitudeDuSite(calepinageId, pose.doc.document)
+  // ACAL1425 — un champ enregistré depuis le contour TRACÉ sur la carte (pas un rectangle
+  // largeur × profondeur) : sa surface est lue sur la surface persistée, jamais redemandée.
+  const surfaceCourante = (pose.surfaces || []).find((s) => s.id === pose.repereCourant) ?? null
+  // Le marqueur PERSISTÉ du tracé : `vertices` (contrat poseSurface : « présent quand le terrain a été tracé sur la
+  // carte ») — un rectangle largeur × profondeur n'en écrit jamais ; le nombre de coins ne dit rien.
+  const tracee = estSurfaceTracee(surfaceCourante)
+  // ACAL2073 (« Garder le contour », 15/12/2026) — le contour métrique tracé : le moteur pose DANS lui.
+  const contourTrace = contourTraceM(surfaceCourante)
   const [calcule, setCalcule] = useState(false)
   const calculer = (s = saisie) => {
     setCalcule(true)
+    if (tracee && contourTrace === null) {
+      // Un champ tracé n'est jamais calculé dans le rectangle largeur × profondeur à la place de son contour.
+      pose.poser(null, 'Le contour tracé de ce champ n’a pas de cotes en mètres lisibles : rien n’est envoyé au '
+        + 'moteur. Retracez le champ sur la carte puis enregistrez-le avant de calculer.')
+      return
+    }
     pose.poser(
-      demandeMoteur(s),
+      demandeMoteur(s, { contourM: contourTrace }),
       'Dimensions du terrain et du module incomplètes : rien n’est '
         + 'envoyé au moteur, et surtout aucune valeur par défaut inventée.',
       latitude === null ? undefined : { sol: { latitude_deg: latitude } },
+      // Lot 25 — la réponse d'une demande TOURNÉE porte le marqueur, recopié à l'enregistrement.
+      repereDeLaDemande(s, contourTrace),
     )
   }
   const anti = reponse?.anti_ombrage ?? null
@@ -203,28 +222,16 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const ligneEntraxe = ligneEntraxeCalcule(anti)
 
   const pas = plan ? (pasMesure(plan.rangees) ?? reponse?._pasRecharge ?? null) : null
-  // ACAL1425 — un champ enregistré depuis le contour TRACÉ sur la carte (pas un rectangle
-  // largeur × profondeur) : sa surface est lue sur la surface persistée, jamais redemandée.
-  const surfaceCourante = (pose.surfaces || []).find((s) => s.id === pose.repereCourant) ?? null
-  // Le marqueur PERSISTÉ du tracé : `vertices` (contrat poseSurface : « présent quand le terrain a été tracé sur la
-  // carte ») — un rectangle largeur × profondeur n'en écrit jamais ; le nombre de coins ne dit rien.
-  const contourTrace = surfaceCourante && Array.isArray(surfaceCourante.vertices)
-    && surfaceCourante.vertices.length >= 3
-    && Number.isFinite(Number(surfaceCourante.areaM2))
+  const surfaceTracee = tracee && Number.isFinite(Number(surfaceCourante.areaM2))
     ? Math.round(Number(surfaceCourante.areaM2)) : null
   // Le taux d'occupation = emprise des tables ÷ surface, et les deux parlent de la MÊME géométrie : celle qui a
-  // produit le plan. Le moteur ne pose QUE dans le rectangle largeur × profondeur (`demandeMoteur`), sauf un plan
-  // RECHARGÉ de la surface enregistrée (marqueur `_pasRecharge`, posé par `reponseDepuisSurface`) : celui-là a été
-  // posé dans le contour tracé, dont l'aire (non arrondie) est alors le dénominateur.
-  const aireTracee = contourTrace !== null ? Number(surfaceCourante.areaM2) : null
-  const planRecharge = reponse !== null && reponse !== undefined && Object.hasOwn(reponse, '_pasRecharge')
-  const planPoseSurLeTrace = aireTracee !== null && planRecharge
+  // produit le plan. ACAL2073 — un champ tracé est posé DANS son contour (calculé ici ou rechargé) : l'aire tracée
+  // (non arrondie) est le dénominateur ; un champ non tracé garde le rectangle largeur × profondeur.
+  const aireTracee = surfaceTracee !== null ? Number(surfaceCourante.areaM2) : null
   const aireRectangle = contourTerrain(saisie.largeurM, saisie.profondeurM)
     ? nombre(saisie.largeurM) * nombre(saisie.profondeurM)
     : null
-  const aire = planPoseSurLeTrace ? aireTracee : aireRectangle
-  // Champ tracé, mais plan calculé à l'écran : il porte sur le rectangle saisi, pas sur le contour tracé.
-  const calculSurRectangle = contourTrace !== null && plan !== null && !planRecharge
+  const aire = tracee ? aireTracee : aireRectangle
   const taux = plan ? tauxOccupation(plan.tables, aire) : null
   // ACAL610 — kWc du champ : celui du moteur ; sinon modules posés × puissance saisie ÷ 1 000 ; sinon inconnu.
   const puissanceWc = nombre(saisie.puissanceWc)
@@ -243,7 +250,9 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
       aireTerrainM2: aire,
     })
     : null
-  const vue = vueDuChamp(champ, plan, saisie)
+  const vue = vueDuChamp(champ, plan, saisie, contourTrace, reponse?._repereTables ?? null)
+  // Lot 25 — un ancien champ tracé, calculé sur son contour NON tourné : dessiné comme avant, et l'écran le dit.
+  const aRecalculer = champARecalculer({ tracee, saisie, reponse })
 
   return (
     <>
@@ -288,17 +297,15 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
           ))}
         </div>
 
-        {contourTrace !== null && (
+        {surfaceTracee !== null && (
           <p className="mt-3 text-sm text-foreground" data-testid="cal-terrain-contour-trace">
-            Champ enregistré — contour tracé, {formatNumber(contourTrace)} m². Largeur et profondeur ne
+            Champ enregistré — contour tracé, {formatNumber(surfaceTracee)} m². Largeur et profondeur ne
             s’appliquent pas à un contour tracé.
           </p>
         )}
-        {calculSurRectangle && (
-          <p className="mt-2 text-sm text-foreground" data-testid="cal-terrain-calcul-rectangle">
-            Ce calcul porte sur le rectangle saisi (largeur × profondeur), pas sur le contour tracé : le taux
-            d’occupation est celui de ce rectangle.
-          </p>
+
+        {aRecalculer && (
+          <p className="mt-3 text-sm text-foreground" data-testid="cal-terrain-a-recalculer">{PHRASE_A_RECALCULER}</p>
         )}
 
         <PenteRelief

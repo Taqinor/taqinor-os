@@ -123,6 +123,20 @@ describe('calepinage — module.config (CAL34)', () => {
     expect(route('/calepinage/reglages/fixation')?.plein).toBeFalsy()
   })
 
+  it('ACAL1282 — la route /calepinage/:id est montée dans la coque plein écran, pas dans le cadre de l’ERP', async () => {
+    const { buildModuleRoutes } = await import('../../router/moduleRoutes.jsx')
+    const WithLayout = () => null
+    const WithAtelier = () => null
+    const passe = () => null
+    const routes = buildModuleRoutes({
+      WithLayout, WithAtelier, authLoader: passe, roleLoader: () => passe,
+    })
+    const atelier = routes.find((r) => r.path === '/calepinage/:id')
+    expect(atelier.element.type).toBe(WithAtelier)
+    // Témoin : une route ordinaire du module garde le cadre de l'ERP.
+    expect(routes.find((r) => r.path === '/calepinage').element.type).toBe(WithLayout)
+  }, DELAI_REGISTRE)
+
   it('les trois routes du module vivent toutes sous le préfixe `/calepinage`', async () => {
     const { default: config } = await import('./module.config.jsx')
     for (const route of config.routes) {

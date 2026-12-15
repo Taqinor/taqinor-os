@@ -35,6 +35,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { reprendreSimulationAuto } from '../../features/calepinage/production/simulationAuto'
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '@rooflib/shadingEngine'
+import { ZOOM_MAX_CADRAGE_ATELIER } from '../../features/calepinage/atelier/useAtelierBoot' // ACAL1422 — plafond de cadrage, une seule source (24)
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -245,6 +246,60 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
   })
 
+  it('ACAL2078 — hors Documents, le clic de la barre ouvre Documents puis lance UNE génération et la montre en cours', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    let terminer
+    calepinageApi.calepinages.genererDevis.mockImplementation(() => new Promise((r) => { terminer = r })) // ~22 s en vrai
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    fireEvent.click(haut) // UN clic : ouvre Documents puis lance la génération (avant : ouvrait seulement la section)
+    // l'état « en cours » est montré par le bouton du haut jusqu'au devis
+    await waitFor(() => expect(haut).toHaveTextContent(/Génération…|Resynchronisation…/), { timeout: 15_000 }) // le libellé suit le design-context (devis lié ou non)
+    expect(haut).toBeDisabled()
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1))
+    fireEvent.click(haut) // un second clic pendant la génération ne la double pas
+    await new Promise((r) => { setTimeout(r, 300) })
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+    terminer({ data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
+    expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 15_000 })).toHaveTextContent('DEV-2611-0043')
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+  })
+
+  /* Critique L (ACAL2078) — DEUX clics de la barre hors Documents, le second avant que le vrai bouton y soit prêt : un seul
+     lancement attend le bouton. Tue le mutant « sans la garde minuterie » (`if (lancementDevis.current.minuterie) return`,
+     CoqueAtelier.jsx) : sans elle, deux attentes courent ; la première clique, la seconde (le bouton est alors « en cours »,
+     désactivé) continue d'attendre et reclique le bouton dès que le devis est créé — un second devis, ou une resynchronisation
+     que personne n'a demandée. La génération rend vite ici, pour que cette seconde attente ait le temps de revoir le bouton actif. */
+  it('ACAL2078 — deux clics de la barre pendant l’attente du bouton : UNE génération, rien après', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({ data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    // Le vrai bouton reste introuvable pour la barre pendant les deux clics : le cas visé, quelle que soit la vitesse du poste.
+    const chercher = document.querySelector.bind(document)
+    const lecture = vi.spyOn(document, 'querySelector')
+      .mockImplementation((sel) => (String(sel).includes('cal-generer-devis"') ? null : chercher(sel)))
+    fireEvent.click(haut)
+    fireEvent.click(haut) // ce second clic attend avec le premier, il n'en lance pas un autre
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+    lecture.mockRestore()
+    expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 15_000 })).toHaveTextContent('DEV-2611-0043')
+    await new Promise((r) => { setTimeout(r, 4000) }) // au-delà de toute l'attente du bouton (30 × 100 ms)
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  }, 90_000)
+
   it('ACAL398 — conception inchangée ⇒ aucun appel simuler', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
@@ -288,6 +343,8 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       .mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
     serializeLayout.mockReturnValue(LAYOUT)
     calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: nouvelle, roof_layout: LAYOUT } })
+    // Autonome : « Enregistré à HH:MM » se dit sur la relecture serveur de la fiche (`get`), posée ici et non héritée d'un cas précédent.
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')) // même valeur que les cas voisins (l.214)
 
     rendreCalepinage(CTX.calepinage.id)
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
@@ -1054,7 +1111,7 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     // la cible se lit dans la pilule « Besoin d'après la facture » de l'étape Toit) ; la carte gagne 52 px.
     await screen.findByTestId('cal-coque')
     expect(screen.queryByTestId('acal-cible-estimee')).toBeNull()
-    expect(screen.queryByText(/Cible estimée depuis/)).toBeNull()
+    expect(screen.queryByText(/Estimation d’après/)).toBeNull()
   })
 
   it('une cible source devis garde cibleVendue true', async () => {
@@ -1256,6 +1313,8 @@ describe('ACAL869 — le panneau « Personnaliser la disposition » en mode guid
     expect(volet.querySelector('summary')).toHaveTextContent('Réglages avancés')
     // aucun id rp9-* retiré : les autres boutons restent dans le DOM, repliés (9 + « Ajouter un panneau » du placement libre, caché).
     expect(volet.querySelectorAll('button')).toHaveLength(10)
+    expect(document.getElementById('rp9-layout-count').closest('#rp9-layout-avance')).toBeNull() // chiffres posés hors du volet
+    expect(document.getElementById('rp9-layout-grid').closest('#rp9-layout-avance')).not.toBeNull() // plan dans le volet
   })
 
   it('mode expert : le volet est ouvert d’office', async () => {
@@ -1510,7 +1569,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     rendreCalepinage(CTX.calepinage.id)
     await screen.findByTestId('cal-coque')
     await waitFor(() => expect(cadrerToit).toHaveBeenCalled())
-    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: 22, basPx: 0 })
+    expect(cadrerToit).toHaveBeenCalledWith({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 0 })
     for (const etape of ['panneaux', 'electrique']) {
       cadrerToit.mockClear(); appliquerVue.mockClear()
       await userEvent.click(screen.getByTestId(`cal-etape-${etape}`))
@@ -1812,7 +1871,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
       await userEvent.click(screen.getByTestId('cal-etape-toit'))
       await screen.findByTestId('cal-barre-outils-carte', {}, { timeout: 5000 })
       await waitFor(() => expect(cadrerToit).toHaveBeenCalledWith({
-        zoomMax: 22, basPx: 56 + 28, margesPx: { haut: 72, gauche: 92, droite: 400, bas: 84 },
+        zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: 56 + 28, margesPx: { haut: 72, gauche: 92, droite: 400, bas: 84 },
       }), { timeout: 6000 })
     } finally { Element.prototype.getBoundingClientRect = avant }
   }, 15000)

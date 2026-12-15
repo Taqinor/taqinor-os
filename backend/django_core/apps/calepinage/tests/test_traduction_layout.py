@@ -17,7 +17,8 @@ CE QUI EST PROUVÉ ICI
 * pans, obstacles et zones passent par la MÊME projection : une zone tracée
   sur un obstacle se retrouve au même endroit que lui.
 
-Aucune base de données : ``SimpleTestCase``.
+Aucune base de données : ``SimpleTestCase`` (sauf la commande à blanc
+ACAL1250, en fin de module, qui lit des calepinages en base).
 
 Run :
     python manage.py test apps.calepinage.tests.test_traduction_layout -v2
@@ -27,7 +28,7 @@ import json
 import math
 import os
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services.degagements import RETRAIT_ATELIER_M
 from apps.calepinage.services.traduction import (
@@ -417,3 +418,145 @@ class LesTypesDObstacleDeLAtelierSeTraduisent(SimpleTestCase):
             self.assertIn(valeur, enum)
         for valeur in enum:
             self.assertTrue(self._type_moteur(valeur))
+
+
+def _pan_toit(roof_type, pente, modules=10, incline=None):
+    """Un pan de toit POSÉ (``modules`` comptés) au curseur ``pente`` ;
+    ``incline`` = ``geometry.tiltDeg`` du châssis posé (absent si ``None``)."""
+    geometrie = {'count': modules, 'azimuthDeg': 180}
+    if incline is not None:
+        geometrie['tiltDeg'] = incline
+    return {'id': 'z1', 'label': 'Pan', 'roofType': roof_type,
+            'pitchDeg': pente, 'geometry': geometrie}
+
+
+class LaCommandeABlancToitPlatNEcritRien(TestCase):
+    """ACAL1250 (D-ACAL-62, fondateur 15/12/2026) — la commande à blanc liste
+    les calepinages dont l'inclinaison des modules, la production ou les
+    chaînes changeraient si un « Toit plat » à pente non nulle se calculait
+    comme un toit plat, rangés libre / devis envoyé / devis accepté ou signé
+    (EXCLU). Base requise (``TestCase``) : seule exception de ce module."""
+
+    def setUp(self):
+        from django.utils import timezone
+
+        from authentication.models import Company
+
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, DevisSignature
+
+        self.company = Company.objects.create(nom='Plat Co', slug='plat-co-acal1250')
+        autre = Company.objects.create(nom='Autre Co', slug='autre-co-acal1250')
+        client = Client.objects.create(company=self.company, nom='Client Secret')
+        client_autre = Client.objects.create(company=autre, nom='Client Autre')
+
+        numeros = iter(range(9001, 9100))
+
+        def calepinage(pan, statut=None, signe=False, company=None, cli=None):
+            company, cli = company or self.company, cli or client
+            devis = None
+            if statut is not None:
+                devis = Devis.objects.create(
+                    company=company, client=cli, statut=statut,
+                    reference='DEV-202612-%04d' % next(numeros))
+                if signe:
+                    DevisSignature.objects.create(company=company, devis=devis,
+                                                  signataire_nom='Signataire',
+                                                  signed_at=timezone.now())
+            return Calepinage.objects.create(
+                company=company, client=cli, titre='Plat', devis=devis,
+                roof_layout={'version': 2, 'panelWatt': 500, 'zones': [pan]})
+
+        self.libre = calepinage(_pan_toit('flat', 22.0))
+        self.brouillon = calepinage(_pan_toit('flat', 22.0), 'brouillon')
+        self.envoye = calepinage(_pan_toit('flat', 22.0), 'envoye')
+        self.accepte = calepinage(_pan_toit('flat', 22.0), 'accepte')
+        self.signe = calepinage(_pan_toit('flat', 22.0), 'envoye', signe=True)
+        self.pente_nulle = calepinage(_pan_toit('flat', 0.0))
+        self.incline = calepinage(_pan_toit('pitched', 22.0))
+        self.chassis_pose = calepinage(_pan_toit('flat', 22.0, incline=15.0))
+        self.non_pave = calepinage(_pan_toit('flat', 22.0, modules=0))
+        self.autre_societe = calepinage(_pan_toit('flat', 22.0), company=autre,
+                                        cli=client_autre)
+
+    def _lancer(self, *arguments):
+        from django.core.management import call_command
+
+        sortie = io.StringIO()
+        call_command('acal_dryrun_toit_plat', *arguments, stdout=sortie)
+        return sortie.getvalue()
+
+    @staticmethod
+    def _lignes(texte):
+        """``{id calepinage: (catégorie, grandeurs)}`` des lignes listées."""
+        lignes = {}
+        for ligne in texte.splitlines():
+            if ligne.startswith('calepinage '):
+                morceaux = [m.strip() for m in ligne.split('|')]
+                lignes[int(morceaux[0].split()[1])] = (morceaux[2], morceaux[3])
+        return lignes
+
+    def test_sans_dry_run_refuse_en_clair(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaisesMessage(CommandError, 'ajoutez --dry-run'):
+            self._lancer('--company', 'plat-co-acal1250')
+
+    def test_societe_inconnue_refusee_en_clair(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaisesMessage(CommandError, 'société inconnue'):
+            self._lancer('--dry-run', '--company', 'nulle-part')
+        with self.assertRaisesMessage(CommandError, 'société inconnue'):
+            self._lancer('--dry-run', '--company', '987654')
+
+    def test_trois_categories_et_seuls_les_plats_a_pente_non_nulle(self):
+        lignes = self._lignes(self._lancer('--dry-run', '--company', 'plat-co-acal1250'))
+        self.assertEqual(set(lignes), {self.libre.pk, self.brouillon.pk, self.envoye.pk,
+                                       self.accepte.pk, self.signe.pk})
+        self.assertEqual(lignes[self.libre.pk][0], 'libre')
+        self.assertEqual(lignes[self.brouillon.pk][0], 'libre')
+        self.assertEqual(lignes[self.envoye.pk][0], 'devis envoyé (deviendra à resynchroniser)')
+        self.assertEqual(lignes[self.accepte.pk][0], 'devis accepté ou signé (EXCLU, garde son calcul)')
+        self.assertEqual(lignes[self.signe.pk][0], 'devis accepté ou signé (EXCLU, garde son calcul)')
+        for categorie, grandeurs in lignes.values():
+            self.assertIn('inclinaison des modules', grandeurs)
+            self.assertIn('production', grandeurs)
+
+    def test_production_non_evaluee_jamais_liste_vide(self):
+        texte = self._lancer('--dry-run', '--company', 'plat-co-acal1250')
+        self.assertIn('non évaluée hors ligne', texte)
+        self.assertIn('5 calepinage(s) à production non évaluée hors ligne', texte)
+        self.assertNotIn('aucun calepinage ne changerait', texte)
+
+    def test_ni_reference_ni_client_ni_montant(self):
+        texte = self._lancer('--dry-run')
+        self.assertNotIn('DEV-', texte)
+        self.assertNotIn('Client', texte)
+        self.assertNotIn('MAD', texte)
+        self.assertIn(self.autre_societe.pk, self._lignes(texte))
+
+    def test_rien_n_est_ecrit_ni_appele_sur_le_reseau(self):
+        import socket
+        from unittest import mock
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.models import Devis
+
+        def photo():
+            return (list(Calepinage.objects.order_by('pk').values()),
+                    list(Devis.objects.order_by('pk').values()))
+
+        avant = photo()
+        with mock.patch.object(socket.socket, 'connect',
+                               side_effect=AssertionError('appel réseau')), \
+                CaptureQueriesContext(connection) as requetes:
+            self._lancer('--dry-run')
+        self.assertTrue(requetes.captured_queries)
+        self.assertEqual([r['sql'] for r in requetes.captured_queries
+                          if not r['sql'].lstrip().upper().startswith('SELECT')], [])
+        self.assertEqual(photo(), avant)

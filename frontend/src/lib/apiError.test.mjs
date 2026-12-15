@@ -78,7 +78,7 @@ test('getApiError: 500 HTML brut → message générique, jamais le HTML', () =>
 
 test('getApiError: timeout (ECONNABORTED)', () => {
   const err = { code: 'ECONNABORTED' }
-  assert.match(getApiError(err).message, /expiré/)
+  assert.match(getApiError(err).message, /plus de temps que prévu/)
 })
 
 test('getApiError: écriture expirée (ECONNABORTED, post) — ACNC52', () => {
@@ -89,14 +89,14 @@ test('getApiError: écriture expirée (ECONNABORTED, post) — ACNC52', () => {
     assert.match(getApiError({ code: 'ECONNABORTED', config: { method } }).message, /peut-être abouti/)
   }
   const lecture = { code: 'ECONNABORTED', config: { method: 'get' } }
-  assert.equal(getApiError(lecture).message, 'La connexion a expiré. Vérifiez votre connexion et réessayez.')
+  assert.equal(getApiError(lecture).message, 'Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant.')
 })
 
 // T4-U1-011 / T4-U2-018 / T4-U3-014 — les listes (leads, devis…) rangent `err.message` d'axios quand le serveur n'a
 // pas répondu, puis l'écran le relit comme `response.data` : le texte technique anglais ne doit JAMAIS passer.
 test('getApiError: message technique axios rangé comme donnée → phrase française', () => {
   const expire = getApiError({ response: { data: 'timeout of 20000ms exceeded' } }).message
-  assert.equal(expire, 'La connexion a expiré. Vérifiez votre connexion et réessayez.')
+  assert.equal(expire, 'Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant.')
   assert.match(getApiError({ response: { data: 'Network Error' } }).message, /[Cc]onnexion/)
   assert.doesNotMatch(getApiError({ response: { data: 'Request failed with status code 502' } }).message, /Request failed/)
   assert.doesNotMatch(getApiError({ message: 'timeout of 60000ms exceeded' }, 'Repli.').message, /timeout of/)

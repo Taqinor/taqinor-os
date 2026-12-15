@@ -37,6 +37,7 @@ import { formatNumber } from '../../../lib/format'
 import { MONTHS_FR } from '../../../features/ventes/solar'
 import {
   alertesAffichables, besoinDepuisDebitSouhaite, refusAutoRemplirPompage,
+  messageHmtImpossible, messageDebitImpossible,
 } from '../../../features/ventes/etudePompagePreviewPur'
 import CarteEconomiePompage from './CarteEconomiePompage'
 import { LIBELLES_VALEURS_LEAD } from '../../../features/ventes/quote/entreesPompageLead'
@@ -690,6 +691,11 @@ export default function PanneauAgricole({
             <ChampDecimal id="gen-hmt"
                    placeholder="ex: 120" value={pompeHmt}
                    onValeur={setPompeHmt} />
+            {messageHmtImpossible(pompeHmt) && (
+              <p className="text-xs text-destructive" role="alert" data-testid="hmt-impossible">
+                {messageHmtImpossible(pompeHmt)}
+              </p>
+            )}
             {hmtServeur?.valeur_m != null && (
               <p className="text-xs text-muted-foreground" data-testid="hmt-serveur">
                 Hauteur retenue pour le calcul : {fmtNum(hmtServeur.valeur_m)} m
@@ -702,6 +708,11 @@ export default function PanneauAgricole({
             <ChampDecimal id="gen-debit"
                    placeholder="ex: 30" value={pompeDebit}
                    onValeur={setPompeDebit} />
+            {messageDebitImpossible(pompeDebit) && (
+              <p className="text-xs text-destructive" role="alert" data-testid="debit-impossible">
+                {messageDebitImpossible(pompeDebit)}
+              </p>
+            )}
           </div>
           {/* AGNR26 — « Heures de pompage effectives / jour » retiré : plus rien
               ne le lisait (production heure par heure côté serveur). */}

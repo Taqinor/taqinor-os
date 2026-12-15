@@ -44,6 +44,7 @@ CHAMP_LEAD_PAR_CODE = {
     'estimation_puissance_sans_jours': 'jours_ouverture',
     'estimation_puissance_sans_heures': 'heure_debut',
     'facture_ete_non_lue': 'facture_ete',  # ACAL1227
+    'ete_suppose_egal_hiver': 'facture_ete',  # ACAL1230 (D-CIQ-28)
 }
 
 #: Consigne lisible quand le texte du moteur parlait son jargon.
@@ -205,12 +206,30 @@ MESSAGE_FACTURE_ETE_NON_LUE = ("Facture d'été non prise en compte : la consomm
                                "la facture d'hiver sur 12 mois")
 
 
-def alerte_facture_ete_non_lue(lead, feuille_retenue):
-    """ACAL1227 (règle du 17/11) — été déclaré différent, mais la consommation
-    C&I répète la facture d'hiver (``facture_hiver_mad``) : DIT, aucun chiffre ne bouge."""
+#: ACAL1230 (D-CIQ-28) — « Été différent » coché SANS montant : l'été est
+#: supposé égal à l'hiver (règle résidentielle), DIT en nommant le champ à remplir.
+CODE_ETE_SUPPOSE = 'ete_suppose_egal_hiver'
+MESSAGE_ETE_SUPPOSE = ("Facture d'été supposée égale à celle d'hiver (« Été différent » coché "
+                       "sans montant) : renseignez « Facture été » sur la fiche.")
+
+
+def alerte_facture_ete_non_lue(lead, feuille_retenue, ete_lu=False):
+    """La facture d'été du lead sur la feuille ``facture_hiver_mad``.
+
+    ``ete_lu`` faux (étude rangée avant ACAL1230, devis envoyé) — ACAL1227
+    (règle du 17/11) : été déclaré différent mais la consommation répète la
+    facture d'hiver : DIT, aucun chiffre ne bouge. ``ete_lu`` vrai (D-CIQ-28) —
+    l'été déclaré est appliqué (rien à dire) ; coché sans montant, l'été est
+    supposé égal à l'hiver : DIT (``CODE_ETE_SUPPOSE``)."""
+    if feuille_retenue != 'facture_hiver_mad' or not getattr(lead, 'ete_differente', False):
+        return []
     ete = getattr(lead, 'facture_ete', None)
-    if feuille_retenue != 'facture_hiver_mad' or not getattr(lead, 'ete_differente', False) \
-            or ete in (None, '') or float(ete) <= 0:
+    declare = ete not in (None, '') and float(ete) > 0
+    if ete_lu:
+        return [] if declare else [{
+            'code': CODE_ETE_SUPPOSE, 'champ': 'consommation.facture_mad',
+            'message': MESSAGE_ETE_SUPPOSE, 'niveau': 'alerte', 'interne': True}]
+    if not declare:
         return []
     return [{'code': 'facture_ete_non_lue', 'champ': 'consommation.facture_mad',
              'message': MESSAGE_FACTURE_ETE_NON_LUE, 'niveau': 'alerte', 'interne': True}]
