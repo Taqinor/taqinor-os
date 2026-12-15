@@ -343,6 +343,58 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertIn(f'  devis {self.dev["E"].pk} : signé électroniquement depuis la montée, intouché', out)
         self.assertEqual(self._devis()[self.dev['E'].pk]['regles_calcul'], 15)
 
+    def test_sauvegarde_existante_annoncee_en_clair_au_debut(self):
+        """R3 : un fichier de sauvegarde déjà présent n'est jamais repris en silence :
+        la première ligne après l'en-tête dit combien de devis il porte déjà montés,
+        la date de la première montée et la société (mutant : sans l'annonce ⇒ rouge)."""
+        import json
+        out = self._appliquer()
+        self.assertNotIn('existant repris', out)  # fichier neuf : rien à annoncer
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            contenu = json.load(fichier)
+        premiere = min(e['monte_le'] for e in contenu['devis'].values())
+        from datetime import datetime, timezone as tz
+        date = datetime.fromisoformat(premiere).astimezone(tz.utc).strftime('%d/%m/%Y à %H:%M UTC')
+        annonce = (f'fichier de sauvegarde existant repris : {self.sauvegarde} ; 2 devis déjà montés, '
+                   f'0 déjà revenus en arrière ; première montée le {date} ; société {self.co.pk}')
+        lignes = self._appliquer().splitlines()
+        self.assertTrue(lignes[0].startswith('ACAL2065 — ÉCRITURE'))
+        self.assertEqual(lignes[1], annonce)
+        Devis.objects.filter(pk=self.dev['X'].pk).update(regles_calcul=16)  # X ne reviendra pas
+        lignes = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde).splitlines()
+        self.assertTrue(lignes[0].startswith('ACAL2065 — RETOUR ARRIÈRE'))
+        self.assertEqual(lignes[1], annonce)
+        lignes = self._appliquer().splitlines()
+        self.assertEqual(lignes[1], annonce.replace('2 devis déjà montés, 0 déjà revenus',
+                                                    '1 devis déjà montés, 1 déjà revenus'))
+
+    def test_sauvegarde_d_une_autre_societe_ou_d_un_autre_format_refusee_en_clair(self):
+        """R3 : refus en clair, rien n'est écrit, le fichier n'est pas touché."""
+        import json
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        cas = (
+            ({'format': 'acal2065-niveau-15/1', 'niveau_cible': 15, 'societe': self.autre.pk, 'devis': {}},
+             f'ce fichier est celui de la société {self.autre.pk}, pas de la société {self.co.pk}.'),
+            ({'format': 'autre-commande/1', 'societe': self.co.pk, 'devis': {}},
+             "n'est pas une sauvegarde de cette commande."),
+            ([1, 2], "n'est pas une sauvegarde de cette commande."),
+            (None, "n'est pas une sauvegarde lisible de cette commande."),
+        )
+        for contenu, attendu in cas:
+            texte = 'pas du JSON {' if contenu is None else json.dumps(contenu)
+            with open(self.sauvegarde, 'w', encoding='utf-8') as fichier:
+                fichier.write(texte)
+            for mode in ('--appliquer', '--retour-arriere'):
+                with self.assertRaisesMessage(CommandError, attendu):
+                    self._jouer(mode, '--sauvegarde', self.sauvegarde)
+                with self.assertRaisesMessage(CommandError, "Rien n'a été écrit."):
+                    self._jouer(mode, '--sauvegarde', self.sauvegarde)
+            with open(self.sauvegarde, encoding='utf-8') as fichier:
+                self.assertEqual(fichier.read(), texte)
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+
     def test_second_passage_aucune_ecriture(self):
         import os
         self._appliquer()

@@ -19,7 +19,10 @@ après. LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
 production ``--confirmer-production`` aussi, D-ACAL-42) : pour chaque
 candidat, son ancien niveau et son statut sont d'abord rangés dans le fichier
-de sauvegarde JSON (jamais réécrits par une valeur déjà montée), puis, dans
+de sauvegarde JSON (jamais réécrits par une valeur déjà montée ; un fichier
+déjà présent est annoncé en clair au début — devis déjà montés, première
+montée, société — et refusé s'il est d'une autre société ou d'un autre
+format), puis, dans
 UNE transaction par devis, le niveau est relu sous verrou et posé à 15 par
 ``update()`` (seule la colonne ``regles_calcul`` change : ni ``lock_version``,
 ni ``updated_at``, ni statut), avec une ligne de chatter ``DevisActivity``
@@ -44,6 +47,7 @@ import json
 import logging
 import os
 import tempfile
+from datetime import datetime, timezone as dt_timezone
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -111,7 +115,8 @@ class Sauvegarde:
 
     def __init__(self, chemin, societe, creer):
         self.chemin = chemin
-        if os.path.exists(chemin):
+        self.reprise = os.path.exists(chemin)
+        if self.reprise:
             with open(chemin, encoding='utf-8') as fichier:
                 try:
                     self.contenu = json.load(fichier)
@@ -134,6 +139,26 @@ class Sauvegarde:
     @property
     def entrees(self):
         return self.contenu['devis']
+
+    def annonce(self):
+        """R3 : un fichier déjà présent n'est jamais repris en silence. Rend la
+        ligne qui le dit (devis déjà montés, déjà revenus, première montée,
+        société), ou ``None`` pour un fichier neuf."""
+        if not self.reprise:
+            return None
+        entrees = self.entrees.values()
+        montes = sum(1 for e in entrees if e.get('monte_le') and not e.get('retour_le'))
+        revenus = sum(1 for e in entrees if e.get('retour_le'))
+        dates = [e['monte_le'] for e in entrees if e.get('monte_le')]
+        premiere = 'aucune'
+        if dates:
+            moment = datetime.fromisoformat(min(dates))
+            if moment.tzinfo is not None:
+                moment = moment.astimezone(dt_timezone.utc)
+            premiere = moment.strftime('le %d/%m/%Y à %H:%M') + (' UTC' if moment.tzinfo is not None else '')
+        return (f'fichier de sauvegarde existant repris : {self.chemin} ; {montes} devis déjà montés, '
+                f'{revenus} déjà revenus en arrière ; première montée {premiere} ; '
+                f'société {self.contenu.get("societe")}')
 
     def noter(self, devis):
         """Range l'ancien niveau AVANT l'écriture. Une entrée existante (passage
@@ -300,6 +325,8 @@ class Command(BaseCommand):
         ecrire = self.stdout.write
         ecrire(f'ACAL2065 — ÉCRITURE : montée au niveau {cible} seul (société {societe}, statuts visés : '
                f'{", ".join(statuts)}) ; sauvegarde : {opts["sauvegarde"]}')
+        if sauvegarde.annonce():
+            ecrire(sauvegarde.annonce())
         montes, echecs = 0, []
         for devis in candidats:
             try:
@@ -325,6 +352,7 @@ class Command(BaseCommand):
     def _retour_arriere(self, sauvegarde, societe, cible):
         ecrire = self.stdout.write
         ecrire(f'ACAL2065 — RETOUR ARRIÈRE depuis {sauvegarde.chemin} (société {societe})')
+        ecrire(sauvegarde.annonce())
         revenus, echecs = 0, []
         for pk, entree in sorted(sauvegarde.entrees.items(), key=lambda e: int(e[0])):
             if entree.get('retour_le'):
