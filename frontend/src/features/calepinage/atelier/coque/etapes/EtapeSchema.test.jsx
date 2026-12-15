@@ -531,6 +531,15 @@ describe('Étape Résultats guidée — les deux suppositions dans le bloc uniqu
     await ouvrir(d, 22)
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()
   })
+
+  it('ni supposition ni perte chiffrée ⇒ aucun bloc ni titre « Ce que ce résultat suppose » ; le détail reste ouvert au clic', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = []
+    await ouvrir(d, 23)
+    expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+    expect(screen.queryByText('Ce que ce résultat suppose')).toBeNull()
+    expect(screen.getByText('Détail des pertes et réglages')).toBeInTheDocument()
+  })
 })
 
 /* ACAL1638 (D-ACAL-203 : dès qu'un devis est lié, la ligne dit ce que le document imprime) — module voisin :
