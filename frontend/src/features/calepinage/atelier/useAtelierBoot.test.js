@@ -355,6 +355,26 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
         } finally { vi.useRealTimers() }
       })
 
+      /* Lot 25 — quand la relecture s'est arrêtée, l'écran le dit en clair (`PHRASE_SIMULATION_NON_SUIVIE`) au lieu de rester
+         sur « Simulation en cours » ; jamais pour une coupure qui réessaie. */
+      it('la relecture arrêtée sur une erreur définitive le dit ; une coupure qui réessaie ne le dit pas', async () => {
+        const { useRelectureTantQueSimulation } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          let erreur = erreurHttp(404)
+          const relire = vi.fn(() => Promise.reject(erreur))
+          const { result, rerender } = renderHook(({ src }) => useRelectureTantQueSimulation(true, relire, src), { initialProps: { src: 'a' } })
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(true)
+          erreur = erreurHttp(503)
+          rerender({ src: 'b' }) // une autre pose : la relecture repart, rien n'est dit
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(false)
+        } finally { vi.useRealTimers() }
+      })
+
       it('une coupure réseau ou un 5xx : on réessaie, 5 s puis 10, 20, 40, plafond 60 s', async () => {
         const { useSimulationEtDuree } = await import('./simulationFraiche')
         vi.useFakeTimers()

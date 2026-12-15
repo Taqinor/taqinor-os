@@ -26,7 +26,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
-import { INTERVALLE_SIMULATION_MS, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
@@ -1305,6 +1305,18 @@ describe('étape Panneaux — sur la carte', () => {
     expect(recus.length).toBeGreaterThanOrEqual(1)
     expect(recus[recus.length - 1]).toEqual(frais)
     arreter()
+  }))
+
+  it('Lot 25 — la relecture arrêtée (calepinage supprimé, 404) : la bande le dit en clair, plus « Simulation en cours »', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+    await tours(2)
+    await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+    expect(puce).not.toHaveTextContent('Simulation en cours')
   }))
 
   it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {

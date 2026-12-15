@@ -16,6 +16,10 @@ export const PHRASE_SIMULATION_EN_COURS = 'Simulation en cours : la production s
 /** Plafond de l'espacement des relectures après des échecs répétés (5 s, puis 10, 20, 40, 60 s). */
 export const INTERVALLE_SIMULATION_MAX_MS = 60000
 
+/** La phrase dite à la place de « Simulation en cours » quand la relecture s'est arrêtée (erreur définitive) : ni numéro ni
+    nom technique (D-ACAL-228) ; le geste est celui que l'atelier dit déjà ailleurs (« Rechargez la page »). */
+export const PHRASE_SIMULATION_NON_SUIVIE = 'La simulation n’est plus suivie sur cet écran : rechargez la page pour afficher la production simulée.'
+
 /** Une réponse du serveur qui ne changera pas en réessayant : requête refusée (400), droit retiré (403), calepinage
     supprimé (404). Une coupure réseau (pas de réponse), une erreur serveur (5xx) ou une session expirée (401 : l'écran reste
     ouvert, la reconnexion se fait en place et la relecture reprend d'elle-même) : on réessaie, espacé. */
@@ -25,10 +29,12 @@ export const erreurDefinitive = (e) => [400, 403, 404].includes(e?.response?.sta
     `INTERVALLE_SIMULATION_MS`, SANS plafond de durée (une simulation dure environ 2 minutes ; elle s'arrête quand le
     serveur ne dit plus « en cours », ou au démontage). Un échec réseau ou un 5xx n'arrête rien : le tour suivant réessaie,
     de plus en plus espacé (5 s, 10, 20, 40, puis 60 s) ; ce qui est affiché reste. Une erreur DÉFINITIVE (400, 403, 404)
-    arrête la relecture : réinterroger un calepinage supprimé ou un droit retiré n'a aucun sens (une
-    nouvelle source, ou un nouveau montage, repart). Le tour suivant est planifié quand la relecture est finie (jamais deux
-    en vol). */
+    arrête la relecture : réinterroger un calepinage supprimé ou un droit retiré n'a aucun sens (une nouvelle source, ou
+    un nouveau montage, repart). Le tour suivant est planifié quand la relecture est finie (jamais deux en vol).
+    Rend VRAI quand la relecture s'est arrêtée ainsi : l'écran le dit (`PHRASE_SIMULATION_NON_SUIVIE`) au lieu de rester
+    sur « Simulation en cours ». */
 export function useRelectureTantQueSimulation(enCours, relire, source) {
+  const [arretee, setArretee] = useState(null) // la source pour laquelle la relecture s'est arrêtée
   const relireRef = useRef(relire)
   useEffect(() => { relireRef.current = relire })
   useEffect(() => {
@@ -44,7 +50,7 @@ export function useRelectureTantQueSimulation(enCours, relire, source) {
           await relireRef.current()
           echecs = 0
         } catch (e) {
-          if (erreurDefinitive(e)) return // 400 / 403 / 404 : réessayer ne servirait à rien
+          if (erreurDefinitive(e)) { if (vivant) setArretee(source); return } // 400 / 403 / 404 : réessayer ne servirait à rien
           echecs += 1
         }
         if (vivant) tour()
@@ -53,6 +59,7 @@ export function useRelectureTantQueSimulation(enCours, relire, source) {
     tour()
     return () => { vivant = false; if (minuteur != null) window.clearTimeout(minuteur) }
   }, [enCours, source])
+  return enCours && arretee === source
 }
 
 const nombre = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
