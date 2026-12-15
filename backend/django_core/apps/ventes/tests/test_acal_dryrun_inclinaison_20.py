@@ -123,6 +123,8 @@ class AcalDryrunInclinaison20Tests(TestCase):
     def test_ecriture_avalee_comptee_rendu_incomplet(self):
         out, _ = self._jouer(builder=builder_qui_avale)
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
-        self.assertIn(
-            f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
+        # le devis figure dans la section « rendu incomplet » (jamais dans la LISTE des changements)
+        self.assertRegex(
+            out, rf'rendu incomplet \(le moteur a tenté[^\n]*\n  devis {self.a.pk} \(réf\. DEV-ACAL2061-A, '
+                 rf'société {self.co.pk}, envoye, niveau 14\) : \d+ écriture\(s\) tentée\(s\)')
         self.assertIn('changent : 0', out)
