@@ -67,6 +67,10 @@ Deux écarts signalés par les lanes, écartés par le relecteur (ce ne sont pas
 - ACAL2072 : Pleine rive, obstacle entre deux blocs d'une rangée déjà centrée, Centre.
 - ACAL1407 : accès solaire du pan et estimation d'Avancé après « Effacer les ombres » puis un poteau (1440 × 900).
 
+## Fusion de `origin/dev-lot26`
+
+`origin/dev-lot26` (avancée de 159 commits pendant ce paquet) est fusionnée dans la branche, sans conflit. Elle contenait déjà tous les commits de ce paquet : après fusion, la branche ne diffère de `dev-lot26` que par ce rapport. Passage après fusion : outil de toit 66 fichiers, 2 242 tests verts ; ERP 24 fichiers, 520 tests verts.
+
 ## Liste finale
 
 - ACAL2072 (test de la réserve) — fait : f75e1fde7b.
