@@ -31,9 +31,10 @@ termine alors en erreur (code non nul) et la relancer le reprend. De même au
 retour arrière.
 
 ``--retour-arriere`` (mêmes gardes) : chaque devis noté dans la sauvegarde,
-toujours au niveau 15, toujours au statut noté et toujours non signé, revient
-à son niveau noté (chatter compris) ; sinon il n'est pas touché et la raison
-est dite. L'entrée est marquée ``retour_le`` : un second retour n'écrit rien.
+toujours au niveau 15, toujours envoyé ou expiré (la tâche quotidienne fait
+passer un envoyé à expiré : envoyé <-> expiré reste ramenable ; accepté, refusé
+ou brouillon jamais) et toujours non signé, revient à son niveau noté (chatter
+compris) ; sinon il n'est pas touché et la raison est dite. L'entrée est marquée ``retour_le`` : un second retour n'écrit rien.
 
     python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau] [--statuts envoye,expire]
     python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --sauvegarde CHEMIN.json [--confirmer-production]
@@ -59,6 +60,8 @@ STATUTS_VISES = ('envoye', 'expire')
 STATUTS_INTERDITS = {'accepte': '« Accepté »', 'refuse': '« Refusé »'}
 #: Format du fichier de sauvegarde (lu par ``--retour-arriere``).
 FORMAT_SAUVEGARDE = 'acal2065-niveau-15/1'
+#: Libellés des statuts qui ne reviennent jamais en arrière (refus en clair).
+LIBELLES_STATUT = {'accepte': 'accepté', 'refuse': 'refusé', 'brouillon': 'brouillon'}
 RIEN_ECRIT = " Rien n'a été écrit."
 
 logger = logging.getLogger(__name__)
@@ -204,8 +207,12 @@ def ramener_un_devis(pk, societe, entree, cible):
             return "déjà à son niveau d'avant (jamais monté), non touché"
         if ligne['regles_calcul'] != cible:
             return f'niveau changé depuis la montée ({ligne["regles_calcul"]}), non touché'
-        if ligne['statut'] != entree['statut']:
-            return f'statut changé depuis la montée ({entree["statut"]} -> {ligne["statut"]}), non touché'
+        # R1 : la tâche quotidienne (recouvrement) fait passer un envoyé à expiré ;
+        # envoyé <-> expiré reste ramenable, tout autre statut jamais.
+        if ligne['statut'] not in STATUTS_VISES:
+            libelle = LIBELLES_STATUT.get(ligne['statut'], ligne['statut'])
+            return (f'statut « {libelle} » depuis la montée ({entree["statut"]} -> {ligne["statut"]}) : '
+                    'seuls envoyé et expiré reviennent, non touché')
         if Devis.objects.filter(pk=pk, signature__isnull=False).exists():
             return 'signé électroniquement depuis la montée, intouché'
         Devis.objects.filter(pk=pk).update(regles_calcul=entree['regles_calcul'])

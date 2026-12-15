@@ -306,6 +306,43 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertIn('devis revenus à leur niveau d\'avant : 0', out)
         self.assertEqual(self._devis(), avant)
 
+    def test_retour_arriere_suit_envoye_expire_entre_montee_et_retour(self):
+        """R1 : la tâche quotidienne (recouvrement) fait passer un envoyé à expiré ;
+        envoyé <-> expiré entre la montée et le retour reste ramenable
+        (mutant : refuser tout statut changé ⇒ rouge)."""
+        self._appliquer()
+        Devis.objects.filter(pk=self.dev['E'].pk).update(statut='expire')
+        Devis.objects.filter(pk=self.dev['X'].pk).update(statut='envoye')
+        avant = self._devis()
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn('devis revenus à leur niveau d\'avant : 2', out)
+        self.assertIn(f'  devis {self.dev["E"].pk} : niveau 15 -> 12', out)
+        apres = self._devis()
+        for nom, statut in (('E', 'expire'), ('X', 'envoye')):
+            pk = self.dev[nom].pk
+            self.assertEqual((apres[pk]['regles_calcul'], apres[pk]['statut']), (12, statut))
+            self.assertEqual({k: v for k, v in apres[pk].items() if k != 'regles_calcul'},
+                             {k: v for k, v in avant[pk].items() if k != 'regles_calcul'})
+
+    def test_retour_arriere_refuse_en_clair_accepte_refuse_brouillon(self):
+        """R1 : monté puis accepté, refusé ou repassé en brouillon ⇒ jamais ramené,
+        refus en clair nommant le statut."""
+        self._appliquer()
+        for statut, libelle in (('accepte', 'accepté'), ('refuse', 'refusé'), ('brouillon', 'brouillon')):
+            Devis.objects.filter(pk=self.dev['E'].pk).update(statut=statut)
+            avant = self._devis()
+            out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+            self.assertIn(f'  devis {self.dev["E"].pk} : statut « {libelle} » depuis la montée (envoye -> '
+                          f'{statut}) : seuls envoyé et expiré reviennent, non touché', out)
+            self.assertEqual(self._devis()[self.dev['E'].pk], avant[self.dev['E'].pk])
+            self.assertEqual(self._devis()[self.dev['E'].pk]['regles_calcul'], 15)
+        Devis.objects.filter(pk=self.dev['E'].pk).update(statut='envoye')  # signé depuis : jamais ramené
+        DevisSignature.objects.create(company=self.co, devis=self.dev['E'], signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=timezone.now())
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn(f'  devis {self.dev["E"].pk} : signé électroniquement depuis la montée, intouché', out)
+        self.assertEqual(self._devis()[self.dev['E'].pk]['regles_calcul'], 15)
+
     def test_second_passage_aucune_ecriture(self):
         import os
         self._appliquer()
