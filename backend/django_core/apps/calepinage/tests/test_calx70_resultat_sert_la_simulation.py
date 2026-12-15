@@ -497,3 +497,37 @@ class ContratPartageTest(SimpleTestCase):
     def test_l_echantillon_ne_promet_pas_la_serie_horaire(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide'):
             self.assertNotIn('serie_horaire', CONTRAT[etat])
+
+
+class SupposeServiParResultatTest(SimpleTestCase):
+    """ACAL980 — ``suppose`` tel que ``resultat_calepinage`` le SERT (fiche
+    réelle, réglages société lus par le service), pas ``liste_des_suppositions``
+    appelée à la main."""
+
+    def _suppose(self, materiel, societe):
+        from unittest import mock
+
+        with mock.patch(
+                'apps.calepinage.services.electrique.parametres_societe',
+                return_value=societe):
+            return resultat_calepinage(
+                _Calepinage(LAYOUT), materiel=materiel)['suppose']
+
+    def test_acal980_fiche_incomplete_sans_allee_sert_les_deux_replis(self):
+        from core.calepinage.types import Parametres
+
+        suppose = self._suppose({**MATERIEL, 'onduleur': {}}, {})
+        self.assertEqual([s['code'] for s in suppose],
+                         ['longueur_chaine_dossier', 'allee_par_defaut'])
+        self.assertEqual(
+            suppose[1]['valeur'],
+            Parametres.__dataclass_fields__['allee_m'].default)
+        self.assertIn('0,60 m', suppose[1]['libelle'])
+        for repli in suppose:
+            self.assertEqual(sorted(repli),
+                             ['champ', 'cible', 'code', 'libelle', 'valeur'])
+
+    def test_acal980_fiche_complete_et_allee_reglee_sert_une_liste_vide(self):
+        suppose = self._suppose(
+            MATERIEL, {'degagements': {'allee_technique_m': 0.8}})
+        self.assertEqual(suppose, [])

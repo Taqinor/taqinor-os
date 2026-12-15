@@ -4,6 +4,7 @@
 // `deserializeLayout` ignore purement et simplement les ajouts.
 import { describe, expect, it } from 'vitest';
 import { serializeLayout, deserializeLayout } from '../src/scripts/roofPro11/prefill';
+import { duplicatedObstacle, gridPositions } from '../src/lib/obstacles';
 import { PANEL2_WATT } from '../src/lib/estimatorBrainV2';
 import { type Ctx } from '../src/scripts/roofPro11/context';
 import { type AreaRecord } from '../src/scripts/roofPro11/types';
@@ -183,5 +184,19 @@ describe('PV13 — deserializeLayout ignore les ajouts v2', () => {
     delete asV1.devisId;
     asV1.version = 1;
     expect(deserializeLayout(asV1)).toEqual(deserializeLayout(l));
+  });
+});
+
+describe('ACAL1032 — persistance d\'une trame 3 × 2', () => {
+  it('6 obstacles posés en trame, enregistrés puis relus : mêmes 6, mêmes positions', () => {
+    const base = zone('area-1').obstacles[0];
+    const pts = gridPositions([base.centerLng, base.centerLat], 3, 3, 2);
+    expect(pts).toHaveLength(6);
+    const obstacles = pts.map((p, i) => duplicatedObstacle(base, i === 0 ? base.id : `obs-t${i}`, p));
+    const z = zone('area-1', { obstacles });
+    const back = deserializeLayout(serializeLayout(makeCtx([z]), 9000));
+    expect(back[0].obstacles).toHaveLength(6);
+    expect(back[0].obstacles).toEqual(obstacles);
+    expect(back[0].obstacles.map((o) => [o.centerLng, o.centerLat])).toEqual(pts);
   });
 });

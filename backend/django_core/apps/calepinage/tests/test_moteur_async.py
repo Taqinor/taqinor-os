@@ -19,10 +19,11 @@ Run :
 """
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from core.models import BackgroundJob
 
+from . import test_calx5_simulation as calx5
 from .test_api_liste import BaseApiCalepinage
 from .test_api_moteur import DOCUMENT, URL, CoutFactice
 
@@ -223,3 +224,133 @@ class LivraisonSansBaseTest(SimpleTestCase):
         filtre = objets.filter.call_args.kwargs
         self.assertEqual(filtre['cle__startswith'], tasks.PREFIXE_COMPTEUR_LIVRAISONS)
         self.assertEqual(filtre['company_id'], 3)
+
+
+class PoseServieKwcTest(BaseApiCalepinage):
+    """ACAL2018 — la pose servie au moteur porte le kWc de la fiche du module posé."""
+
+    def test_acal2018_pose_servie_porte_le_kwc_de_la_fiche_du_module(self):
+        """ACAL2018 — ``pose_servie`` rend ``kwc`` = modules posés × Pmax de la fiche déclarée / 1000."""
+        import copy
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie
+
+        from .acal_livrables_helpers import patch_materiel
+
+        layout = copy.deepcopy(calx5.LAYOUT)
+        layout['modules'] = [{'id': 'm710', 'pmaxWc': 710}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm710'
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2018',
+                                               roof_layout=layout, layout_hash='e' * 64)
+        with patch_materiel():
+            pose = pose_servie(self.company, calepinage.pk)
+        self.assertEqual(pose['nb_panneaux'], 12)
+        self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
+
+
+class MemeResultatParLesDeuxCheminsTest(TestCase):
+    """ACAL2019 — l'enregistrement (file du moteur) et le bouton rendent le même résultat."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _enregistrer = calx5.SimulationAutomatiqueTest._enregistrer
+    _jobs = calx5.SimulationAutomatiqueTest._jobs
+    _niveau = calx5.SimulationParLeMoteurTest._niveau
+    _cliquer_simuler = calx5.SimulationParLeMoteurTest._cliquer_simuler
+    _hash_servi = calx5.SimulationParLeMoteurTest._hash_servi
+
+    def _enregistrer_puis_executer_la_file(self):
+        """Enregistre la pose au niveau 15 puis JOUE la relance que l'enregistrement a mise en file."""
+        import contextlib
+        from types import SimpleNamespace
+
+        from django.core.cache import cache
+
+        from apps.ventes import tasks as taches_ventes
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        from .acal_livrables_helpers import patch_materiel
+
+        base_de_la_pose = moteur._base_de_la_pose
+
+        def calcul_du_marche(resultat, lead, company, entrees, **_options):
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with contextlib.ExitStack() as pile:
+            for gestionnaire in (self._niveau(15), patch_materiel(),
+                                 mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue),
+                                 mock.patch.object(moteur, 'refus_localisation', return_value=None),
+                                 mock.patch.object(moteur, '_residentiel', calcul_du_marche),
+                                 mock.patch.object(moteur, '_ci', calcul_du_marche)):
+                pile.enter_context(gestionnaire)
+            relance = pile.enter_context(mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async'))
+            self._enregistrer(calx5.LAYOUT)
+            relance.assert_called_once()
+            taches_ventes.task_relancer_conception(**relance.call_args.kwargs['kwargs'])
+
+    def test_acal2019_enregistrement_et_bouton_rendent_la_meme_simulation_pour_la_meme_pose(self):
+        """ACAL2019 — même pose : la relance de l'enregistrement et le bouton écrivent même hash, même production."""
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self._enregistrer_puis_executer_la_file()
+        self.calepinage.refresh_from_db()
+        par_l_enregistrement = ((self.calepinage.resultat or {}).get(CLE_SIMULATION) or {}).get('hash_entree')
+        self.assertTrue(par_l_enregistrement)  # la relance en file a bien simulé la pose
+        production = self.calepinage.resultat['production']['total']['p50_kwh']
+        self.assertEqual(par_l_enregistrement, self._hash_servi())
+
+        self.calepinage.resultat = {}
+        self.calepinage.save(update_fields=['resultat'])
+        job, _charge = self._cliquer_simuler()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
+        self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
+
+
+class RafaleJobJoueTest(TestCase):
+    """ACAL2033 — le job resté en file, une fois JOUÉ, simule le DERNIER état enregistré."""
+
+    setUp = calx5.SimulationAutomatiqueTest.setUp
+    _enregistrer = calx5.SimulationAutomatiqueTest._enregistrer
+    _jobs = calx5.SimulationAutomatiqueTest._jobs
+
+    def test_acal2033_le_job_en_file_joue_simule_la_derniere_pose_de_la_rafale(self):
+        """ACAL2033 — dix poses différentes, un job : joué, son résultat relu porte la dernière empreinte."""
+        import copy
+
+        from apps.calepinage import tasks
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.simulation import CLE_SIMULATION, construire_contexte
+
+        from .acal_livrables_helpers import patch_materiel
+
+        premiere = None
+        for rang in range(10):
+            pose = copy.deepcopy(calx5.LAYOUT)
+            pose['zones'][0]['geometry']['count'] += rang
+            premiere = premiere or pose
+            self._enregistrer(pose)
+        self.assertEqual(self._jobs().count(), 1)
+        job = self._jobs().get()
+        derniere = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            attendu = construire_contexte(derniere)[1]['hash_entree']
+            premier = construire_contexte(Calepinage(company=self.societe, roof_layout=premiere))[1]['hash_entree']
+        self.assertNotEqual(attendu, premier)
+
+        with patch_materiel(), mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue):
+            tasks.simuler_calepinage(job_id=job.pk, company_id=self.societe.pk, calepinage_id=self.calepinage.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        simulation = Calepinage.objects.get(pk=self.calepinage.pk).resultat[CLE_SIMULATION]
+        self.assertEqual(simulation['hash_entree'], attendu)
+        modules = derniere.roof_layout['zones'][0]['geometry']['count']
+        self.assertEqual(modules, calx5.LAYOUT['zones'][0]['geometry']['count'] + 9)
+        production = Calepinage.objects.get(pk=self.calepinage.pk).resultat['production']
+        self.assertEqual(len(production['par_module']), modules)

@@ -173,6 +173,23 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
                          MOTIF_SANS_SIMULATION_DOCUMENT)
         self.assertEqual([m['champ'] for m in carte['manque']], ['resultat'])
 
+    def test_acal1702_simulation_fraiche_sans_production_totale_n_offre_pas_le_rapport(self):
+        """ACAL1702 — simulé et frais mais sans production.total : carte grisée « il manque le calcul »."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT,
+        )
+
+        servi = {'simule': True, 'simulation_perimee': False, 'motif': '',
+                 'production': {'total': None}}
+        with mock.patch(
+                'apps.calepinage.services.rapport.resultat_du_rapport',
+                return_value=(servi, {})):
+            carte = _par_code(calepinage_simule_reel())['rapport_etude']
+        self.assertFalse(carte['disponible'])
+        self.assertEqual(carte['motif_indisponible'],
+                         MOTIF_SANS_SIMULATION_DOCUMENT)
+        self.assertEqual([m['champ'] for m in carte['manque']], ['resultat'])
+
     def test_deux_lectures_donnent_les_memes_cartes(self):
         pivot = calepinage_simule_reel()
         self.assertEqual(_par_code(pivot), _par_code(pivot))

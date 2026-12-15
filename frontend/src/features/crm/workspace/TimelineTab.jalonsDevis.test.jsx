@@ -66,4 +66,16 @@ describe('CRX37 — jalons devis dans la timeline du lead', () => {
         .toBeGreaterThan(0)
     }
   })
+
+  it("ACAL1235 — « Devis signé » montre l'auteur de l'acceptation, les jalons sans acteur disent « automatique » (jamais « ? »)", () => {
+    render(<ChatterTimeline entries={JALONS} />)
+    const signe = JALONS.find((j) => j.kind === 'devis_signed')
+    expect(signe.user_nom).toBeTruthy()
+    const metaSigne = document.querySelector('.chatter-devis_signed .chatter-meta')
+    expect(metaSigne.textContent).toContain(`— par ${signe.user_nom}`)
+    expect(screen.getByTitle(signe.user_nom)).toBeTruthy()
+    const metaEnvoye = document.querySelector('.chatter-devis_sent .chatter-meta')
+    expect(metaEnvoye.textContent).toContain('— automatique')
+    expect(metaEnvoye.textContent).not.toContain('?')
+  })
 })

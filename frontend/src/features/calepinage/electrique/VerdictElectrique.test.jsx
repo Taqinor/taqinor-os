@@ -30,7 +30,7 @@
         l'onglet RESPONSABLE, nommé par le registre `atelier/onglets.js`. */
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -134,6 +134,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(1)
     const [idAppele, corps] = calepinageApi.calepinages
       .evaluerElectrique.mock.calls.at(-1)
@@ -149,6 +151,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     const apparences = [
       screen.getByTestId('calx249-statut-FICHE_INCOMPLETE').className,
       screen.getByTestId('calx249-statut-CH_VOC_FROID_AU_DESSUS_V_MAX').className,
@@ -164,6 +168,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     const vert = tonStatut('ok')
     for (const statut of ['non_verifiable', 'omis', 'sans_source', 'bloquant',
       'alerte', 'statut-que-personne-ne-connait']) {
@@ -180,6 +186,8 @@ describe('VerdictElectrique (CALX249)', () => {
       rendre()
 
       await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
       expect(screen.getByTestId('calx249-refuse-elevation_tension').textContent)
         .toContain('Empêche')
       // Il figure aussi dans le POURQUOI du verdict global…
@@ -200,6 +208,8 @@ describe('VerdictElectrique (CALX249)', () => {
       rendre()
 
       await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
       for (const entree of MOTIFS) {
         expect(screen.getByTestId(`calx249-libelle-${entree.code}`).textContent)
           .toBe(entree.libelle)
@@ -216,6 +226,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-publiable').textContent)
       .toBe('Non publiable')
     expect(screen.getByTestId('calx249-pourquoi-non')).toBeTruthy()
@@ -239,6 +251,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-publiable').textContent).toBe('Publiable')
     expect(screen.getByTestId('calx249-pourquoi-oui')).toBeTruthy()
     expect(screen.queryByTestId('calx249-pourquoi-non')).toBeNull()
@@ -251,6 +265,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     const badge = screen.getByTestId('calx249-publiable')
     expect(badge.textContent).toBe(donnees.publication.titre)
     expect(badge.className).toContain('text-warning')
@@ -270,6 +286,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-publiable').textContent).toBe('À compléter : 3 points')
     expect(screen.getByTestId('calx249-pourquoi-oui').textContent).toContain('3 points restent')
     // Le même nombre servi nourrit le résumé de l'Affectation (etatVerdict.js::etatAffiche).
@@ -288,6 +306,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-publiable').textContent).toBe('Bloquant : 3 points du dossier')
   })
 
@@ -298,6 +318,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     const badge = screen.getByTestId('calx249-publiable')
     expect(badge.textContent).toBe(donnees.publication.titre)
     expect(badge.className).toContain('text-success')
@@ -316,6 +338,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-sans-verdict').textContent)
       .toContain('Aucune évaluation enregistrée')
     expect(screen.getByTestId('calx249-manquantes').textContent)
@@ -350,6 +374,8 @@ describe('VerdictElectrique (CALX249)', () => {
       rendre()
 
       await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
       const lien = screen.getByTestId('calx249-aller-raccordement')
       const onglet = ongletParCle('raccordement')
       expect(lien.textContent).toBe(onglet.libelle)
@@ -386,6 +412,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(screen.getByTestId('calx249-code-NORME_NON_APPLICABLE').textContent).toBe(libelleCode('NORME_NON_APPLICABLE'))
     expect(libelleCode('NORME_NON_APPLICABLE')).toBe('Norme électrique non applicable')
     expect(screen.getByTestId('calx249-code-SIGNE_DU_FUTUR').textContent).toBe(LIBELLE_CODE_INCONNU)
@@ -415,6 +443,8 @@ describe('VerdictElectrique (CALX249)', () => {
     rendre()
 
     await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
     expect(statutAbstention('omis')).toBe(true)
     expect(statutAbstention('non_verifiable')).toBe(true)
     expect(statutAbstention('bloquant')).toBe(false)
@@ -492,6 +522,39 @@ describe('ACAL284 — dérogations posées et geste « Passer outre »', () => {
     expect(await screen.findByText('Dérogation réservée aux approbateurs')).toBeInTheDocument()
     expect(screen.queryByTestId('acal284-passer-outre-ratio_dc_ac')).toBeNull()
     useHasPermission.mockReturnValue(true)
+  })
+
+  it('ACAL874 — chaque alerte non bloquante porte un « ? » qui cite son motif servi ; sans alerte, aucun « ? » d’alerte', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const entrees = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    registre.force = entrees
+    onTestFinished(() => { registre.force = null })
+
+    // Sans alerte ajoutée : l'exemple servi n'a aucune alerte non bloquante, rien n'est ajouté.
+    const sans = resultatAvec()
+    sans.data.electrique.verdicts = sans.data.electrique.verdicts.filter((v) => v.code !== ALERTE.code)
+    calepinageApi.calepinages.resultat.mockResolvedValue(sans)
+    const { unmount } = monter()
+    await screen.findByTestId('calx249-panneau')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await act(async () => {})
+    expect(document.querySelector('[data-grandeur="electrique.alerte_non_bloquante"]')).toBeNull()
+    unmount()
+
+    // Avec une alerte servie : son « ? » dit le motif servi (`detail`), pas une phrase écrite en dur.
+    const detail = 'ratio de 1,45 pour un seuil de 1,30 fixé dans la fiche société'
+    const avec = resultatAvec()
+    avec.data.electrique.verdicts = avec.data.electrique.verdicts.map(
+      (v) => (v.code === ALERTE.code ? { ...v, detail } : v))
+    calepinageApi.calepinages.resultat.mockResolvedValue(avec)
+    monter()
+    const ligne = await screen.findByTestId('acal284-alerte-ratio_dc_ac')
+    const bouton = ligne.querySelector('[data-grandeur="electrique.alerte_non_bloquante"]')
+    expect(bouton).not.toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(new RegExp(detail))).toBeInTheDocument()
   })
 })
 

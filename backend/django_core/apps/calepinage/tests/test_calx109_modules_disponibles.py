@@ -33,6 +33,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
+from .test_api_liste import BaseApiCalepinage, url_detail
+
 from apps.calepinage.services.modules_stock import (
     CHAMPS_REQUIS, MOTIF_AUCUNE_FICHE, MOTIF_PAR_DEFAUT_NON_RETENU, PREFIXE_ID, SOURCE_FICHE,
     _entree_module as entree_module,
@@ -506,3 +508,47 @@ class RouteTest(SimpleTestCase):
 
         self.assertEqual(CalepinageViewSet.modules_disponibles.__name__,
                          'modules_disponibles')
+
+
+class EnStockLuDuStockReelTest(BaseApiCalepinage):
+    """ACAL1318 (D-ACAL-71) — la VUE sert ``en_stock`` d'après le stock RÉEL de
+    la société : aucun mock de ``produits_en_stock``."""
+
+    def _module(self, nom, quantite, societe=None):
+        from apps.stock.models import FicheTechnique, Produit
+
+        societe = societe or self.company
+        produit = Produit.objects.create(
+            company=societe, nom=nom, sku=f'ACAL1318-{societe.pk}-{nom}',
+            prix_achat=Decimal('999'), prix_vente=Decimal('1500'),
+            quantite_stock=quantite)
+        FicheTechnique.objects.create(
+            company=societe, produit=produit, type_fiche='module',
+            longueur_mm=2278, largeur_mm=1134, pmax_wc=Decimal('580.00'))
+        return produit
+
+    def test_acal1318_en_stock_vrai_pour_3_rien_pour_0_ni_quantite_ni_prix(self):
+        from apps.calepinage.models import Calepinage
+
+        en_stock = self._module('Module A en stock', 3)
+        rupture = self._module('Module B a zero', 0)
+        # Le même modèle en stock chez la société voisine ne compte pas.
+        self._module('Module B a zero', 7, societe=self.autre)
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Villa',
+            roof_layout={'version': 2, 'pin': {'lat': 33.57, 'lng': -7.59},
+                         'zones': [{'id': 'z1', 'label': 'Pan Sud',
+                                    'geometry': {'count': 8}}]})
+        reponse = self.api.get(
+            f'{url_detail(calepinage.pk)}modules-disponibles/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        par_produit = {e['module']['produitId']: e
+                       for e in reponse.data['modules']}
+        self.assertEqual(set(par_produit), {en_stock.pk, rupture.pk})
+        self.assertIs(par_produit[en_stock.pk]['en_stock'], True)
+        self.assertIsNone(par_produit[rupture.pk]['en_stock'])
+        for entree in par_produit.values():
+            self.assertNotIn('quantite_stock', entree)
+            texte = json.dumps(entree).lower()
+            for interdit in INTERDITS + ('quantite', 'stock_reel'):
+                self.assertNotIn(interdit, texte.replace('en_stock', ''))

@@ -376,6 +376,60 @@ class TestSaisieEtLecture(CIQ101Base):
             self.assertEqual(avant_f[c], apres_f[c], c)
 
 
+class TestACAL663PersistanceChampsElectriques(CIQ101Base):
+    """ACAL663 : les six champs d'ACAL659 s'écrivent et se relisent par
+    ``fiches-techniques/`` ; un vide reste ``null`` et n'est jamais 0."""
+
+    def _fiche(self, client, type_fiche, nom, **champs):
+        r = client.post(URL_PRODUITS, {'nom': nom, 'prix_vente': '1'},
+                        format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        r = client.post(URL_FICHES, {
+            'produit': r.data['id'], 'type_fiche': type_fiche, **champs},
+            format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        return f'{URL_FICHES}{r.data["id"]}/'
+
+    def test_acal663_module_144_relu_et_vide_reste_null(self):
+        client = api_for(self.user)
+        url = self._fiche(client, 'module', 'Module test 663',
+                          cellules_serie=144, temp_coeff_isc_pct_c=None)
+        fiche = client.get(url).data
+        self.assertEqual(fiche['cellules_serie'], 144)
+        self.assertIsNone(fiche['temp_coeff_isc_pct_c'])
+        r = client.patch(url, {'cellules_serie': None}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(client.get(url).data['cellules_serie'])
+
+    def test_acal663_optimiseur_liste_relue_puis_null(self):
+        client = api_for(self.user)
+        url = self._fiche(client, 'optimiseur', 'Optimiseur test 663')
+        r = client.patch(url, {'opt_onduleurs_compatibles': ['OND-1', 'OND-2']},
+                         format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(client.get(url).data['opt_onduleurs_compatibles'],
+                         ['OND-1', 'OND-2'])
+        r = client.patch(url, {'opt_onduleurs_compatibles': None},
+                         format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(client.get(url).data['opt_onduleurs_compatibles'])
+
+    def test_acal663_onduleur_mppt_non_renseigne_reste_null(self):
+        client = api_for(self.user)
+        url = self._fiche(client, 'onduleur', 'Onduleur test 663',
+                          ond_mppt_independants=True,
+                          ond_pnom_reduite_debut_c=45)
+        fiche = client.get(url).data
+        self.assertIs(fiche['ond_mppt_independants'], True)
+        self.assertEqual(Decimal(str(fiche['ond_pnom_reduite_debut_c'])),
+                         Decimal('45'))
+        r = client.patch(url, {'ond_mppt_independants': None}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        fiche = client.get(url).data
+        self.assertIsNone(fiche['ond_mppt_independants'])
+        self.assertIsNone(fiche['ond_pnom_pente_pct_c'])
+
+
 class TestCCAT1PrixConnuCi(CIQ101Base):
     """CCAT1 — UNE règle « prix connu C&I » pour la fiche produit
     (``etat_ci_produit``) et le catalogue de l'étude (``produits_ci``)."""

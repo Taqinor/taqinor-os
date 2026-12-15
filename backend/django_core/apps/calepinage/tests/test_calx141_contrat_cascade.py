@@ -286,6 +286,22 @@ class MotifServiLisibleTest(unittest.TestCase):
             self.assertIsNone(re.search(r'CALX\d+', str(etape)), etape)
         self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
 
+    def test_acal1654_aucun_code_dans_les_motifs_de_ou_va_l_energie(self):
+        """ACAL1654 — les motifs de « Où va l'énergie » (postes_lisibles) ne portent aucun code CALX, une fois."""
+        import copy
+
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        phrase = 'Aucune fiche thermique publiée (CALX170).'
+        stocke = {'cascade': {'etapes': [], 'postes_lisibles': {'postes': [
+            {'poste': 'thermique', 'etapes': [
+                {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5)}]}]}}}
+        avant = copy.deepcopy(stocke)
+        servi = avec_motifs_lisibles(stocke)
+        motif = servi['cascade']['postes_lisibles']['postes'][0]['etapes'][0]['motif_omission']
+        self.assertEqual(motif, 'Aucune fiche thermique publiée.')
+        self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
+
     def test_acal1654_la_mention_qui_repete_le_libelle_n_est_pas_recollee(self):
         from apps.calepinage.services.rapport.champs_lisibles import (
             avec_motifs_lisibles, champ_en_clair,
@@ -330,6 +346,30 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
             criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{4,}\b', motif)
                       if m not in self.ACRONYMES]
             self.assertEqual(criees, [], (etape, motif))
+
+    def test_acal1655_les_motifs_servis_hors_contexte_vide_sont_du_francais_de_metier(self):
+        """ACAL1655 — les motifs d'omission servis hors contexte vide (horizon, diodes) sont sans jargon."""
+        import re
+
+        from apps.calepinage.services.etapes import diodes, ombrage_diffus
+
+        motifs = {
+            'ombrage_diffus.MOTIF_HORIZON_INCLUS': ombrage_diffus.MOTIF_HORIZON_INCLUS,
+            'diodes.MOTIF_SANS_DONNEES': diodes.MOTIF_SANS_DONNEES,
+            'diodes.MOTIF_AUCUNE_CHAINE_AFFINEE': diodes.MOTIF_AUCUNE_CHAINE_AFFINEE,
+            'diodes.MOTIF_TOUTES_EQUIPEES': diodes.MOTIF_TOUTES_EQUIPEES,
+            'diodes.RAISON_NON_AFFINEE': diodes.RAISON_NON_AFFINEE,
+            'diodes.RAISON_OMBRES_EQUIPES': diodes.RAISON_OMBRES_EQUIPES,
+            'diodes.RAISON_CHAINE_EQUIPEE': diodes.RAISON_CHAINE_EQUIPEE,
+        }
+        for nom, motif in motifs.items():
+            for interdit in ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
+                             'silence est explicite', 'fiche de le ',
+                             'TOUJOURS_OMISES', 'DÉJÀ'):
+                self.assertNotIn(interdit, motif, nom)
+            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{4,}\b', motif)
+                      if m not in self.ACRONYMES]
+            self.assertEqual(criees, [], (nom, motif))
 
 
 class AdressesPublieesIntactesTest(unittest.TestCase):

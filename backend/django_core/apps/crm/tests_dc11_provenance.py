@@ -391,6 +391,25 @@ class LeCheminVivantDeLaProvenance(TestCase):
         self.assertIn('orientation', champs)
         self.assertNotIn('facture_ete', champs)
 
+    def test_acal1234_le_canal_liste_les_horaires_changes_et_relire_donne_la_meme_liste(self):
+        """ACAL1234 — `lead_valeurs_modifiees` liste régime, début, fin changés ; relire ⇒ même liste."""
+        from apps.ventes.domain import pipeline
+        from apps.ventes.models import Devis
+        from apps.ventes.serializers import DevisSerializer
+
+        self.lead.regime_equipes, self.lead.heure_debut, self.lead.heure_fin = '1x8', 8, 17
+        self.lead.save(update_fields=['regime_equipes', 'heure_debut', 'heure_fin'])
+        pipeline.estampiller_provenance(self.devis, self._intention())
+        self.lead.regime_equipes, self.lead.heure_debut, self.lead.heure_fin = '3x8', 0, 24
+        self.lead.save(update_fields=['regime_equipes', 'heure_debut', 'heure_fin'])
+        self.devis.refresh_from_db()
+
+        champs = DevisSerializer(self.devis).data['lead_valeurs_modifiees']
+        for champ in ('regime_equipes', 'heure_debut', 'heure_fin'):
+            self.assertIn(champ, champs)
+        relu = DevisSerializer(Devis.objects.get(pk=self.devis.pk)).data['lead_valeurs_modifiees']
+        self.assertEqual(relu, champs)
+
     def test_le_serializer_ne_crie_pas_quand_rien_n_a_bouge(self):
         from apps.ventes.domain import pipeline
         from apps.ventes.serializers import DevisSerializer
