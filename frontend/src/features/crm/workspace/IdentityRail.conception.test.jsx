@@ -93,6 +93,7 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     const chip = screen.getByTestId('lw-chip-conception')
     expect(chip).not.toHaveTextContent('vendus')
     expect(chip).toHaveTextContent('21,60 kWc conçus · devis accepté 15,75 kWc')
+    expect(chip).toHaveAttribute('title', 'Puissance conçue sur le calepinage ouvert de ce lead')
     autre.unmount()
     const illisible = render(
       <IdentityRail
