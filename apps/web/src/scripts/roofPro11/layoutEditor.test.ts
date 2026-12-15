@@ -1033,22 +1033,25 @@ describe('ACAL1528 — Ctrl+V : un seul collage, une seule note vraie', () => {
 
 describe('ACAL1529 — le glissé et son relâchement disent la même chose', () => {
   /** Glisse le panneau (0, 0) vers `cibles` (ENU, mètres ; 10 pixels = 1 m dans cette carte factice), puis relâche. */
-  function glisser(cibles: [number, number][], retraitM: number) {
+  function glisser(cibles: [number, number][], retraitM: number, opts: { obstacle?: boolean; sourceTardive?: boolean } = {}) {
     document.body.innerHTML = '';
     const container = document.createElement('div');
     document.body.appendChild(container);
     const peint: { nature?: string }[][] = [];
     const source = { setData: (d: { features: { properties: { nature: string } }[] }) => { peint.push(d.features.map((f) => f.properties)); } };
+    let sourceAjoutee = !opts.sourceTardive; // ACAL551 — la couche n'est créée que si la source n'existe pas encore
+    const couches: { paint: Record<string, unknown> }[] = [];
     const origine: [number, number] = [-7.6, 33.5];
     const cos = Math.cos(origine[1] * Math.PI / 180);
     const M = 111320;
     const map = {
       ...carteEditeurFactice(container),
       unproject: (p: { x: number; y: number }) => ({ lng: origine[0] + (p.x / 10) / (M * cos), lat: origine[1] + (p.y / 10) / M }), // 10 pixels = 1 m
-      getSource: () => source, addSource: vi.fn(), addLayer: vi.fn(),
+      getSource: () => (sourceAjoutee ? source : undefined), addSource: () => { sourceAjoutee = true; }, addLayer: (c: { paint: Record<string, unknown> }) => { couches.push(c); },
     } as unknown as ReturnType<typeof carteEditeurFactice>;
     const ctx = makeFreeCtx(makePlan(10), [{ cx: 0, cy: 0 }]) as unknown as Record<string, unknown>;
     Object.assign(ctx, { layoutState: { cells: [], occupied: new Set<number>() } });
+    if (opts.obstacle) ctx.obstacles = [{ id: 'o1', type: 'cheminee', centerLng: origine[0] - 6 / (M * cos), centerLat: origine[1], lengthM: 1, widthM: 1 }];
     const editor = createLayoutEditor(ctx as unknown as Ctx, makeDeps(map));
     editor.setFreeMargins({ setbackM: retraitM, gapM: 0 });
     const appels = (map.on as unknown as { mock: { calls: [string, (e: unknown) => void][] } }).mock.calls;
@@ -1058,7 +1061,7 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
     const notes: string[] = [];
     for (const [x, y] of cibles) { sur('mousemove', x, y); notes.push(note()); }
     sur('mouseup', cibles[cibles.length - 1][0], cibles[cibles.length - 1][1]);
-    return { notes, final: note(), peint, panneaux: editor.freePanels() };
+    return { notes, final: note(), peint, couches, panneaux: editor.freePanels() };
   }
   it("marge réglable seule franchie : silhouette ambre, note du retrait, et le relâchement refuse comme la note l'a dit", () => {
     const r = glisser([[-4, 0], [-8.6, 0]], 1);
@@ -1073,6 +1076,30 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
     const r = glisser([[-3, 0], [-4, 0]], 1);
     expect(r.final).toContain('Déplacé — 1 panneau');
     expect(r.panneaux[0].cx).toBeCloseTo(-4, 6);
+  });
+
+  // ACAL551 — `peint` reçoit chaque peinture dans l'ordre : chaque mousemove peint, le mouseup efface.
+  it('ACAL551 — au relâchement la silhouette est effacée (dernière peinture vide) et rien d’autre ne bouge', () => {
+    const r = glisser([[-4, 0], [-8.6, 0]], 1);
+    expect(r.peint.some((f) => f.length > 0)).toBe(true); // elle a bien été peinte pendant le glissé
+    expect(r.peint[r.peint.length - 1]).toEqual([]);
+    expect(r.panneaux).toEqual([{ cx: 0, cy: 0 }]);
+  });
+  it('ACAL551 — un glissé qui reste valide ne peint aucune silhouette', () => {
+    const r = glisser([[-3, 0], [-4, 0]], 1);
+    expect(r.peint.every((f) => f.length === 0)).toBe(true);
+  });
+  it('ACAL551 — sur un obstacle : la couche peint « dur » en rouge #ff6b6b, le reste en ambre', () => {
+    const r = glisser([[-6, 0]], 1, { obstacle: true, sourceTardive: true });
+    expect(r.couches).toHaveLength(1);
+    const couleur = r.couches[0].paint['fill-color'] as unknown[];
+    expect(couleur.slice(0, 3)).toEqual(['match', ['get', 'nature'], 'dur']);
+    expect(couleur[3]).toBe('#ff6b6b');
+    expect(couleur[4]).not.toBe('#ff6b6b');
+  });
+  it('ACAL551 — sur un obstacle, la silhouette peinte est de nature « dur »', () => {
+    const r = glisser([[-6, 0]], 1, { obstacle: true });
+    expect(r.peint.some((f) => f.some((p) => p.nature === 'dur'))).toBe(true);
   });
 });
 
