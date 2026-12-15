@@ -74,6 +74,14 @@ Chaque fichier de test touché a été relancé EN ENTIER par l'orchestrateur de
 | ACAL470 | `apps/web/tests/userJourneyPro11.test.ts::ACAL470` : la saisie dans « Production visée » règle « Panneaux nécessaires » (3 pour 2,5 fois la production d'un panneau), `neededAuto` passe à faux, phrase du maximum pour un objectif énorme. | 7cd2caf80c | `setNeeded(r.panneaux + 1)` : `expected 4 to be 3` |
 | ACAL1422 | même fichier `::ACAL1422` : à la fermeture du contour (double-clic et bouton), la vue reste en Plan, le toit occupe au moins 40 % de la largeur, et la caméra de l'hôte repose le toit. Non joués : « Créer le toit », coins saisissables, scène non modifiée. | 29f83ddc77 | `if (false) return;` (l. 2483) : rouge sur les deux cas |
 
+## Corrections (demandées par l'orchestrateur de la campagne le 15/12)
+
+Branche `cloud/corrections-outil-toit` (partie de `origin/dev-lot25`, tests de `cloud/tests-outil-toit` fusionnés), un commit par tâche, test rouge d'abord. ACAL2051 est à part, sur `cloud/corrections-outil-toit-2051`, partie de `origin/lot25/groupe-a3` où vit son code. Aucune PR, aucune fusion.
+
+| Tâche | Résultat | Commit | Test (rouge avant, vert après) | Reste |
+|---|---|---|---|---|
+| ACAL2051 | CORRIGÉ, branche `cloud/corrections-outil-toit-2051` | 6a44297be3 | `apps/web/src/scripts/roofPro11/shadingUi.test.ts` : le même toit décalé de 30° vers l'est dit une heure 2 h plus tôt (`expected +0 to be 2` avant) ; test direct de `heureLegaleDuMoment`. Mutant : remettre `String(moment.hour)` : rouge. | L'heure dite est l'heure d'horloge du Maroc, calculée (longitude du site, équation du temps, fuseau lu dans `dayProfiles.ts::decalageMarocH`, la fonction du dépôt : UTC+0 depuis le 20/09/2026 selon elle). Sans longitude, ni saison ni heure ne sont dites. Arrondi à l'heure (± 30 min). Moteur d'ombrage inchangé. À voir à l'écran : étape Panneaux, 1440 × 900, dossier avec seuil réglé. |
+
 ## Défauts (à part)
 
 | Tâche | Gravité / verdict | Défaut |
