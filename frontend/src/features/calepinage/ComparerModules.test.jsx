@@ -205,7 +205,7 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
 
 /* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
    réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
-function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax } = {}) {
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax, ombre = 0 } = {}) {
   // ACAL1917 — la pose du constructeur au montage : par défaut « Le plus de panneaux » enregistrée (20 × 710 W).
   const { besoin = '400', lePlus = true, panneaux = 20, kwc = '14,20 kWc', cover = '105 %' } = pose
   mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
@@ -226,7 +226,8 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}
     ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
     <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
     <span id="rp9-pan-module-mention"></span><span id="rp9-pan-module-erreur" hidden></span>
-    <button id="rp9-heatmap-toggle" aria-pressed="${carte}">carte</button>`
+    <button id="rp9-heatmap-toggle" aria-pressed="${carte}">carte</button>
+    <div id="rp9-solar-access">${ombre ? `<div>Proposition — retirer les <span class="fig">${ombre}</span> module(s) dont l’accès solaire est sous 80 % (seuil de votre société)</div><button id="rp9-solar-access-apply">Retirer ces modules</button>` : ''}</div>`
   document.body.appendChild(racine)
   const noeudCarte = document.createElement('div')
   noeudCarte.id = 'faux-noeud-carte'
@@ -339,5 +340,21 @@ describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () 
     monterPoseEnregistree({ carte: true, builderApi: document_([{ geometry: { panels: [{}, {}] } }]) })
     await waitFor(() => expect(bornes()).toHaveTextContent('OmbragéPlein soleil'))
     expect(bornes().textContent).not.toMatch(/\d/)
+  })
+})
+
+/* ACAL1298 — la place de l'alerte d'ombre dans l'écran : « Panneau », « Combien de panneaux ? », « Sens de pose », PUIS
+   l'alerte (si le constructeur en publie une) — jamais en tête de l'écran. */
+describe('ACAL1298 — l’alerte d’ombre vient après « Sens de pose »', () => {
+  afterEach(nettoyerPose)
+
+  it('ACAL1298 — avec 2 panneaux à l’ombre, l’alerte suit « Sens de pose », qui suit « Combien de panneaux ? » et la carte Panneau', async () => {
+    monterPoseEnregistree({ ombre: 2 })
+    const alerte = await screen.findByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent('2 panneaux à l’ombre')
+    const titres = ['Combien de panneaux ?', 'Sens de pose'].map((nom) => screen.getByRole('heading', { name: nom }))
+    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect([apres(screen.getByTestId('cal-panneaux-module'), titres[0]), apres(titres[0], titres[1])]).toEqual([true, true])
+    expect(apres(titres[1], alerte), 'l’alerte d’ombre précède « Sens de pose »').toBe(true)
   })
 })
