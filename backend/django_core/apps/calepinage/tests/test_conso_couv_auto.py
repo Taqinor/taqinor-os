@@ -380,6 +380,47 @@ class CalepinageDeLeadTest(unittest.TestCase):
             self.assertEqual(bloc['taux_source'], 'pose')
             self.assertEqual(bloc['definition'], etape.DEFINITION_TAUX)
 
+    def test_r95_le_bloc_servi_relit_la_conception_d_aujourd_hui(self):
+        """R95 n° 2 — la conception du lead est recalculée APRÈS la simulation (version 3 à
+        5,68 kWc, puis version 5 à la puissance de la pose) : l'empreinte de simulation ne la
+        compte pas, le résultat reste « à jour ». « Pourquoi ce chiffre ? » ne nomme plus la
+        version 3 : le bloc SERVI relit la conception courante, celle que lit le chiffrage du lead
+        (``chiffrer_conception`` → ``conception_ou_calcul``). Appelant de production :
+        ``electrique.resultat_calepinage``, juste après ``_simulation_servie``."""
+        import copy
+
+        from apps.calepinage.services.etapes import autoconsommation as etape
+
+        ancienne = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
+                    'panneaux': 8, 'kwc': 5.68, 'batterie': False}
+        courante = {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': 5,
+                    'panneaux': 16, 'kwc': 11.36, 'batterie': False}
+        range_ = self._bloc_de_lead(ancienne, kwc_pose=11.36)
+        self.assertEqual(range_['taux_source'], 'autre_installation')
+
+        servi = etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), courante, 11.36)
+        self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
+                         ('conception', 0.38, 0.66))
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
+        self.assertNotIn('version 3', servi['definition'])
+        self.assertEqual(servi['energie'], range_['energie'])  # les énergies restent celles de la pose
+
+        # Sens inverse : rangé « conception », la conception change de puissance — les taux redeviennent
+        # ceux des énergies publiées (jamais les anciens taux de la conception).
+        meme = dict(ancienne, kwc=11.36)
+        range_ = self._bloc_de_lead(meme, kwc_pose=11.36)
+        servi = etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), dict(courante, kwc=9.0), 11.36)
+        energie = servi['energie']
+        self.assertEqual(servi['taux_source'], 'autre_installation')
+        self.assertAlmostEqual(servi['taux_couverture'],
+                               energie['autoconsomme_kwh'] / energie['consommation_kwh'], places=3)
+        self.assertAlmostEqual(servi['taux_autoconsommation'],
+                               energie['autoconsomme_kwh'] / energie['production_kwh'], places=3)
+        self.assertIn('(version 5, 16 panneaux, 9,00 kWc) décrit une autre installation', servi['definition'])
+
+        # Conception inchangée : le bloc servi est le bloc rangé, au caractère près.
+        self.assertEqual(etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), meme, 11.36), range_)
+
 
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()
