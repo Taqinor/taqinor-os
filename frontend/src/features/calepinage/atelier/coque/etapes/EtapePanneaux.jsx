@@ -665,31 +665,38 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
 }
 
 /** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`),
-    aux arrêts de la rampe de la maquette. */
-const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => {
+    aux arrêts de la rampe de la maquette, rééchelonné de l'accès `bas` à l'accès `haut` (0–1) : la couleur sous chaque
+    bout est celle que porte sur la carte le panneau de cet accès. */
+const degrade = (bas = 0, haut = 1) => `linear-gradient(90deg, ${[bas, ...[0.3, 0.5, 0.72].filter((a) => a > bas && a < haut), haut].map((a, i, arrets) => {
   const c = couleurAccesActive(a)
-  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(a * 100)}%`
+  const position = haut > bas ? (a - bas) / (haut - bas) : i / (arrets.length - 1)
+  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(position * 100)}%`
 }).join(', ')})`
 
-/** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
-    dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-/** ACAL1829 — l'accès solaire le plus faible des panneaux POSÉS (0–1), lu sur l'accès par module déjà calculé et enregistré
-    (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`) ; une liste non alignée sur la pose est ignorée. */
-function accesMinimalPose(builderApi) {
+/** ACAL1829 — l'accès solaire le plus faible et le plus fort des panneaux POSÉS (0–1), lus sur l'accès par module déjà
+    calculé et enregistré (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`, sur l'année) ; une liste
+    non alignée sur la pose est ignorée. */
+function accesServisPose(builderApi) {
   let layout = null
   try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
   const valeurs = (Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
     const acces = geometry?.solarAccess?.values
     return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
   }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
-  return valeurs.length ? Math.min(...valeurs) : null
+  return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
 }
 
+/** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
+const borneAcces = (a) => (Math.round(a * 100) >= 100 ? 'plein soleil 100 %' : `accès solaire ${Math.round(a * 100)} %`)
+
+/** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
+    dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
-  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots.
-  const min = active ? accesMinimalPose(builderApi) : null
-  const chiffree = min != null && min < 1
+  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
+  // et la rampe entière.
+  const servis = active ? accesServisPose(builderApi) : null
+  const chiffree = servis != null && servis.min < 1
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -697,11 +704,11 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
         disabled={!carte} onClick={g.carteSoleil}>
         Ensoleillement de chaque panneau
       </button>
-      {active && <div className="cal-pan-degrade" style={{ background: degrade() }} />}
+      {active && <div className="cal-pan-degrade" style={{ background: chiffree ? degrade(servis.min, servis.max) : degrade() }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
-          <span>{chiffree ? `${Math.round(min * 100)} % ombragé` : 'Ombragé'}</span>
-          <span>{chiffree ? 'plein soleil 100 %' : 'Plein soleil'}</span>
+          <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>
+          <span>{chiffree ? borneAcces(servis.max) : 'Plein soleil'}</span>
         </div>
       )}
     </CarteFlottante>
