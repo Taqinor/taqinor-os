@@ -242,6 +242,23 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(await screen.findByTestId('cal-pertes-unifie')).toBeInTheDocument()
   })
 
+  it('guidé : UN SEUL bloc « Ce que ce résultat suppose » réunit pertes, replis servis et détail dépliable (décision du 15/12)', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [{ etape: 'salissure', libelle: 's', perte_kwh: null, perte_pct: 2.5 }]
+    servir(d)
+    rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose')
+    expect(bloc).toHaveClass('cal-res-carte')
+    expect(screen.getAllByText('Ce que ce résultat suppose')).toHaveLength(1)
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
+    expect(within(bloc).getByTestId('cal-res-suppose-pertes')).toHaveTextContent('Poussière et salissure : 2,5 %')
+    expect(within(bloc).getByTestId('acal980-suppose')).toBeInTheDocument()
+    expect(within(bloc).getByText('Détail des pertes et réglages')).toBeInTheDocument()
+    expect(bloc.querySelectorAll('.cal-res-carte')).toHaveLength(0)
+    fireEvent.click(within(bloc).getByText('Détail des pertes et réglages'))
+    expect(await within(bloc).findByTestId('cal-pertes-unifie')).toBeInTheDocument()
+  })
+
   it('PanneauPertesUnifie (point d’entrée du parcours guidé) rend cet écran', async () => {
     servir(COMPLET())
     render(<MemoryRouter><PanneauPertesUnifie calepinageId={1} /></MemoryRouter>)
@@ -312,8 +329,8 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
       'Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWhPréparer les documents')
     // Ordre global : tuiles, milieu (mois puis pertes), pied.
     const ordre = [...racine.children].map((n) => n.getAttribute('data-testid') || n.className)
-    // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — sa section vient entre le milieu et le pied.
-    expect(ordre.slice(0, 4)).toEqual(['cal-resultats-tuiles', 'cal-res-milieu', 'acal980-suppose', 'cal-resultats-pied'])
+    // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — le bloc unique vient entre le milieu et le pied.
+    expect(ordre.slice(0, 4)).toEqual(['cal-resultats-tuiles', 'cal-res-milieu', 'cal-res-suppose', 'cal-resultats-pied'])
   })
 })
 
@@ -1721,7 +1738,9 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     servir(d)
     rendre()
     const section = await screen.findByTestId('acal980-suppose')
-    expect(section).toHaveTextContent('Ce qui est supposé')
+    // Décision du 15/12 : en guidé, UN bloc « Ce que ce résultat suppose » (plus de titre « Ce qui est supposé » à part).
+    expect(screen.getByTestId('cal-res-suppose')).toHaveTextContent('Ce que ce résultat suppose')
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
     expect(within(section).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByTestId('acal980-longueur_chaine_dossier')).toHaveTextContent('Longueur de chaîne de dossier : 16 modules')
     expect(screen.getByTestId('acal980-allee_par_defaut')).toHaveTextContent('À renseigner : panneau Allées de l’atelier')
@@ -1795,7 +1814,7 @@ describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)',
     servir(d)
     rendre()
     const bloc = await screen.findByTestId('cal-res-suppose-pertes')
-    expect(bloc).toHaveTextContent('Ce que ce résultat suppose')
+    expect(bloc.closest('[data-testid="cal-res-suppose"]')).toHaveTextContent('Ce que ce résultat suppose')
     const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
     expect(puces).toEqual([
       'Poussière et salissure : 2,5 %', 'Vieillissement initial : 1,4 %', 'Écarts entre panneaux : 0,8 %',
