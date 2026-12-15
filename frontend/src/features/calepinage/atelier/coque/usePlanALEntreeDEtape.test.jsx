@@ -124,7 +124,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     vi.useRealTimers()
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple'), simulation_perimee: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
     calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })

@@ -590,7 +590,7 @@ describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019é
   it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
     calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
     calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...contrat('calepinage_resultat'), simulation_perimee: false } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat') })
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
     calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })

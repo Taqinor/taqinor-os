@@ -140,7 +140,7 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     expect([servi.pose.total_modules, servi.pose.kwc, servi.electrique.onduleurs.map((o) => [o.nombre, o.taille_kw])])
       .toEqual([12, 8.64, [[1, 10]]]) // la ligne attendue est celle du serveur
     const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
-    api.resultat.mockResolvedValue({ data: { ...servi, simulation_perimee: false } })
+    api.resultat.mockResolvedValue({ data: servi })
     api.get.mockResolvedValue({ data: detail })
     const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
     const { Provider } = await import('react-redux')

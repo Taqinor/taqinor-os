@@ -452,6 +452,7 @@ tests_sautes_environnement:
     - "backend/django_core/apps/ventes/tests/test_qjr666_premium_residentiel_options.py::PaginationReelle.setUp"
     - "backend/django_core/apps/ventes/tests/test_quote_engine_adev67_agricole_blocs_communs.py::BlocsCommunsPdfReelTests.setUp"
     - "backend/django_core/apps/ventes/tests/test_quote_engine_amot20_onepage_dernier_bloc.py::OnepageDernierBlocTests"
+    - "backend/django_core/apps/ventes/tests/test_quote_engine_amot20_onepage_dernier_bloc.py::OnepageSansAncrageTests.test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin"
     - "backend/django_core/apps/ventes/tests/test_quote_engine_amot36_pages_ci.py::PagesCiTests.setUp"
     - "backend/django_core/apps/ventes/tests/test_quote_engine_amot37_pages_agricole.py::PagesAgricoleTests.setUp"
     - "backend/django_core/apps/ventes/tests/test_quote_engine_residential.py::TestOnepageQrProposition.test_entete_porte_le_qr_pour_un_lien_tokenise"
