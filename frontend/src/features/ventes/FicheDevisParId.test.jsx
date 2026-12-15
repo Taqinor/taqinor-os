@@ -14,10 +14,11 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
     getDevisById: vi.fn(),
     getVariantes: vi.fn(() => Promise.resolve({ data: [] })),
     historiqueDevis: vi.fn(() => Promise.resolve({ data: [] })),
+    refuserDevis: vi.fn(),
   }))
 vi.mock('../../api/crmApi', async (importOriginal) =>
   (await import('../../test/etendreApi')).etendreApi(importOriginal, {
-    getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
+    getMotifsPerte: vi.fn(() => Promise.resolve({ data: [{ id: 5, nom: 'Trop cher' }] })),
   }))
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
@@ -46,11 +47,11 @@ const devisServi = (extra = {}) => ({
   ...extra,
 })
 
-function rendre({ chemin = '/ventes/devis/62', role = 'admin', role_nom = 'Directeur' } = {}) {
+function rendre({ chemin = '/ventes/devis/62', role = 'admin', role_nom = 'Directeur', permissions = [] } = {}) {
   const store = configureStore({
     reducer: {
       ventes: ventesReducer,
-      auth: (s = { role, role_nom, permissions: [] }) => s,
+      auth: (s = { role, role_nom, permissions }) => s,
     },
   })
   const rendu = render(
@@ -152,5 +153,29 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'DEV-FICHE-0062' })).toBeTruthy()
     await waitFor(() => expect(ventesApi.getDevisById).toHaveBeenCalledTimes(2))
+  })
+
+  // Revue du 15/12 : en mode fiche, « Ouvrir <réf> » (un refus qui nomme un autre devis) posait `?devis=` sur l'adresse
+  // de la fiche, qui ne garde que son devis : le clic ne montrait rien. Il ouvre maintenant la fiche de l'autre devis.
+  it('« Ouvrir <réf> » d\'un refus qui nomme un autre devis ouvre la fiche de cet autre devis', async () => {
+    const user = userEvent.setup()
+    ventesApi.getDevisById.mockImplementation((id) => Promise.resolve({ data: id === 90
+      ? devisServi({ id: 90, reference: 'DEV-FICHE-0090', statut: 'brouillon' })
+      : devisServi({ statut: 'envoye' }) }))
+    ventesApi.refuserDevis.mockRejectedValue({ response: { status: 409, data: {
+      detail: 'Ce devis a été remplacé par une nouvelle version.',
+      successeur: { id: 90, reference: 'DEV-FICHE-0090' },
+    } } })
+    rendre({ permissions: ['ventes_valider'] })
+    const section = await screen.findByLabelText('Actions sur le devis')
+    await user.click(await within(section).findByRole('button', { name: /Refuser/ }))
+    await waitFor(() => expect(screen.getByRole('combobox')).toBeTruthy())
+    await user.click(screen.getByRole('combobox'))
+    await user.click(await screen.findByText('Trop cher'))
+    await user.click(screen.getByRole('button', { name: /Confirmer le refus/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir DEV-FICHE-0090' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'DEV-FICHE-0090' })).toBeTruthy()
+    expect(ventesApi.getDevisById).toHaveBeenLastCalledWith(90)
+    expect(screen.queryByRole('heading', { level: 1, name: 'DEV-FICHE-0062' })).toBeNull()
   })
 })

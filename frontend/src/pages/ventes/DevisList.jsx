@@ -375,6 +375,8 @@ export default function DevisList({ ficheId = null } = {}) {
   }
   const ouvrirDevis = (id) => {
     setConflitLigne(null)
+    // En mode fiche, la page ne garde que SON devis : `?devis=` n'y montrerait rien. On ouvre la fiche de l'autre.
+    if (fiche) { navigate(`/ventes/devis/${id}`); return }
     setHighlightId(id)
     setSearchParams({ devis: String(id) }, { replace: true })
   }

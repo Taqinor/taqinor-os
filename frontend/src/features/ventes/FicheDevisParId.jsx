@@ -171,8 +171,14 @@ function FicheContenu({ d }) {
   )
 }
 
+/* `key={id}` : passer d'une fiche à une autre (bouton « Ouvrir <réf> » d'un refus qui nomme un autre devis) remonte
+   l'écran, qui ne montre donc jamais un instant le devis précédent. */
 export default function FicheDevisParId() {
   const { id } = useParams()
+  return <FicheDevis key={id} id={id} />
+}
+
+function FicheDevis({ id }) {
   const devisId = /^\d+$/.test(id ?? '') ? Number(id) : null
   const dispatch = useDispatch()
   const [etat, setEtat] = useState(devisId ? 'lecture' : 'introuvable')
