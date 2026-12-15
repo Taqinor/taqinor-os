@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, Trash2,
+  AlertTriangle, Camera, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -52,6 +52,7 @@ import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import PreVisitePanel from './PreVisitePanel'
+import DevisFinalPropose from '../../features/visites/DevisFinalPropose'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
@@ -157,6 +158,11 @@ function SlotTile({
     }
   }
 
+  // T14 — cases en pointillés : ce qu'il reste à prendre (jamais en lecture seule ni caméra ouverte).
+  const casesVides = lectureSeule || ouvert
+    ? 0
+    : Math.max(0, Math.max(slot.min_photos || 1, 1) - photosTerrain(slot))
+
   return (
     <Card className="p-3" data-testid={`visite-slot-${slot.code}`}>
       <div className="flex items-start justify-between gap-2">
@@ -183,18 +189,31 @@ function SlotTile({
         </p>
       )}
 
-      {slot.photos.length > 0 && (
+      {/* T14 (K8) — la grille montre aussi ce qui MANQUE : une case en pointillés par photo encore
+          demandée (au moins une sur un emplacement vide). La première est le bouton « Ajouter une
+          photo » ; « Supprimer » a quitté la liste, il vit dans la photo ouverte. */}
+      {(slot.photos.length > 0 || casesVides > 0) && (
         <div className="mt-2 grid grid-cols-2 gap-2" aria-label={`Photos — ${slot.libelle}`}>
-          {slot.photos.map((p) => (
+          {slot.photos.map((p, rangPhoto) => (
             <div key={p.id} className="flex flex-col items-center gap-1">
               {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
                   garde le cadrage de la photo pour que la couche tombe juste. */}
               <button
                 type="button"
                 aria-label={lectureSeule ? `Voir la photo ${p.filename}` : `Annoter la photo ${p.filename}`}
-                className="block min-h-16 w-full rounded-md"
+                className="relative block min-h-16 w-full rounded-md"
                 onClick={() => setAnnotee(p)}
               >
+                {/* T18 (K8) — plusieurs photos d'un même emplacement : un numéro pour en parler
+                    (« supprime la 3 ») ; l'ordre est celui de la prise. */}
+                {slot.photos.length > 1 && (
+                  <span
+                    aria-hidden="true" data-testid={`photo-numero-${p.id}`}
+                    className="absolute left-1 top-1 z-10 flex size-7 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background"
+                  >
+                    {rangPhoto + 1}
+                  </span>
+                )}
                 <PhotoAnnotee
                   photo={p} bloc
                   className="h-auto w-full rounded-md border border-border"
@@ -204,27 +223,31 @@ function SlotTile({
               {p.provenance === 'client' && (
                 <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
               )}
-              {/* AVIS325 — zone tactile ≥ 48 px, absente en lecture seule.
-                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ».
-                  T11 (K8) : action LIBELLÉE « Supprimer », jamais un « × » seul. */}
-              {!lectureSeule && (
-                <button
-                  type="button"
-                  aria-label={`Supprimer la photo ${p.filename}`}
-                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground"
-                  onClick={() => supprimer(p.id, p.filename, p)}
-                >
-                  <Trash2 size={16} aria-hidden="true" /> Supprimer
-                </button>
-              )}
             </div>
           ))}
+          {Array.from({ length: casesVides }, (_, i) => (i === 0 ? (
+            <button
+              key="vide-0" type="button" data-testid={`slot-case-vide-${slot.code}`}
+              className="flex aspect-[4/3] min-h-16 w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border bg-muted/40 text-xs font-medium text-muted-foreground"
+              onClick={() => setOuvert(true)}
+            >
+              <Camera size={22} aria-hidden="true" />
+              Ajouter une photo
+            </button>
+          ) : (
+            <div
+              key={`vide-${i}`} aria-hidden="true"
+              className="flex aspect-[4/3] w-full items-center justify-center rounded-md border-2 border-dashed border-border bg-muted/20 text-muted-foreground/60"
+            >
+              <Camera size={22} />
+            </div>
+          )))}
         </div>
       )}
 
       {slot.photos.length > 0 && !lectureSeule && (
         <p className="mt-1 text-xs text-muted-foreground">
-          Touchez une photo pour l’annoter (flèche, cercle, trait, texte).
+          Touchez une photo pour l’annoter ou la supprimer.
         </p>
       )}
 
@@ -236,6 +259,11 @@ function SlotTile({
           lectureSeule={lectureSeule}
           onFermer={() => setAnnotee(null)}
           onEnregistre={() => { setAnnotee(null); onChanged() }}
+          onSupprimer={lectureSeule ? undefined : () => {
+            const p = annotee
+            setAnnotee(null)
+            supprimer(p.id, p.filename, p)
+          }}
         />
       )}
 
@@ -296,7 +324,7 @@ function SlotTile({
             </Button>
           )}
         </div>
-      ) : !lectureSeule && (
+      ) : !lectureSeule && casesVides === 0 && (
         <Button
           type="button" variant="outline" className="mt-2 min-h-12 w-full"
           onClick={() => setOuvert(true)}
@@ -352,6 +380,16 @@ function photosTerrain(slot) {
 
 // AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
 // emplacements requis + mesures renseignées + mesures manquantes ; faits =
+// T15 — manquants SERVEUR rangés par section, dans l'ordre des sections de la visite ;
+// un manquant d'une section inconnue garde sa place sous « Autres ».
+function groupesManquants(manquants, categories) {
+  const groupes = categories
+    .map((c) => ({ cle: c.categorie, libelle: c.libelle, items: manquants.filter((m) => m.categorie === c.categorie) }))
+  const connus = new Set(categories.map((c) => c.categorie))
+  groupes.push({ cle: 'autres', libelle: 'Autres', items: manquants.filter((m) => !connus.has(m.categorie)) })
+  return groupes.filter((g) => g.items.length > 0)
+}
+
 // points − manquants SERVEUR de la catégorie. « ✓ » quand le serveur n'en liste aucun.
 function avancementSection(c, visite) {
   const manquants = (visite.completude?.manquants ?? []).filter((m) => m.categorie === c.categorie)
@@ -683,16 +721,17 @@ function VisiteWizard() {
               </span>
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <Badge tone="neutral">{libelleStatut}</Badge>
-            {typeof pourcent === 'number' && (
-              <span className="text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
-            )}
-          </div>
+          <Badge tone="neutral" className="shrink-0">{libelleStatut}</Badge>
         </div>
-        {/* T12 (K8 paire 2) — l'avancement des photos vit avec le pourcentage : un seul bloc d'avancement. */}
-        {!terminee && <ChecklistProgress done={done} total={total} noun="photo" show="count" />}
-        {(tel || itineraire || joignable) && (
+        {/* T15 (K8 paire 2) — pourcentage et avancement des photos sur UNE ligne : l'en-tête perd une ligne. */}
+        <div className="flex items-center gap-3">
+          {typeof pourcent === 'number' && (
+            <span className="shrink-0 text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
+          )}
+          {!terminee && <ChecklistProgress className="min-w-0 flex-1" done={done} total={total} noun="photo" show="count" />}
+        </div>
+        {/* T15 — sur « Vérifier », les raccourcis client s'effacent : la liste commence plus haut. */}
+        {!verifier && (tel || itineraire || joignable) && (
           <div className="flex flex-wrap gap-2">
             {tel && (
               <a href={`tel:${tel}`} className={lienRapide}>
@@ -762,6 +801,8 @@ function VisiteWizard() {
           {visite.raison_lecture_seule || PHRASE_CORRECTION}
         </p>
       )}
+      {/* CADV124 — « Devis final » proposé à la clôture, un clic, jamais tout seul. */}
+      <DevisFinalPropose key={visite.devis_final_propose?.devis_id} propose={visite.devis_final_propose} />
 
       {/* AVIS22 — page « Vérifier avant de terminer » (GOV.UK) : chaque section,
           ses manquants SERVEUR et un lien « Modifier ». Le corps de la visite
@@ -783,20 +824,30 @@ function VisiteWizard() {
                 <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
                 Il manque encore {manquants.length} élément{manquants.length > 1 ? 's' : ''}
               </p>
-              <ul className="mt-1 divide-y divide-border">
-                {manquants.map((m, i) => (
-                  <li key={`${m.type}-${m.categorie}-${m.code ?? i}`} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 text-sm">{m.libelle}</span>
-                    <Button
-                      type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
-                      aria-label={`Modifier — ${m.libelle}`}
-                      onClick={() => { setVerifier(false); aller(m) }}
-                    >
-                      Modifier
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              {/* T15 (K8 paire 6) — rangés PAR SECTION, dans l'ordre de la visite : chaque
+                  groupe dit son nom et son nombre, la liste ne se lit plus d'une traite. */}
+              {groupesManquants(manquants, categories).map((g) => (
+                <section key={g.cle} className="mt-3" data-testid={`verifier-groupe-${g.cle}`} aria-label={`${g.libelle} — ${g.items.length} manquant${g.items.length > 1 ? 's' : ''}`}>
+                  <h3 className="flex items-baseline justify-between gap-2 rounded-md bg-muted px-2 py-1 text-sm font-semibold">
+                    <span>{g.libelle}</span>
+                    <span className="tabular-nums">{g.items.length}</span>
+                  </h3>
+                  <ul className="divide-y divide-border">
+                    {g.items.map((m, i) => (
+                      <li key={`${m.type}-${m.code ?? i}`} className="flex items-center justify-between gap-3 pl-2">
+                        <span className="min-w-0 text-sm">{m.libelle}</span>
+                        <Button
+                          type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
+                          aria-label={`Modifier — ${m.libelle}`}
+                          onClick={() => { setVerifier(false); aller(m) }}
+                        >
+                          Modifier
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
           )}
           <dl className="divide-y divide-border rounded-lg border border-border">
@@ -913,12 +964,13 @@ function VisiteWizard() {
             </p>
           )}
           {/* AVIS325 — chaque section dit son avancement en texte. T12 (K8 paire 2) — les
-              sections passent à la ligne : aucune n'est coupée au bord de l'écran. */}
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
+              sections passent à la ligne : aucune n'est coupée au bord de l'écran.
+              T15 — trois colonnes : cinq sections tiennent sur deux rangées au lieu de trois. */}
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1">
             {categories.map((c) => (
               <TabsTrigger
                 key={c.categorie} value={c.categorie} aria-label={c.libelle}
-                className="min-h-12 justify-start whitespace-normal text-left"
+                className="min-h-12 justify-start whitespace-normal px-2 text-left text-xs leading-tight"
               >
                 {c.libelle} {avancementSection(c, visite)}
               </TabsTrigger>

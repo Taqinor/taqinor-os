@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 /* ACAL866 — la carte de succès de « Générer le devis » : dit que le devis est créé (référence
@@ -7,9 +8,19 @@ import { Link } from 'react-router-dom'
    onduleur »…) se lisent sur la carte, jamais repliés : un devis n'est pas créé en silence. */
 export default function CarteDevisCree({
   devisId, reference = null, onRevenir = null, children = null, aDetails = false, alertes = [], etat = null,
+  amenerA = 0,
 }) {
+  // ACAL1705 — à la CRÉATION (`amenerA` change : un compteur posé par le geste « Générer le devis », jamais par un remontage
+  // ni un rendu), la carte est amenée dans la vue et reçoit le focus (`role="status"` : annoncée aux lecteurs d'écran).
+  const carte = useRef(null)
+  useEffect(() => {
+    if (!amenerA || !carte.current) return
+    carte.current.scrollIntoView?.({ block: 'nearest' })
+    carte.current.focus?.({ preventScroll: true })
+  }, [amenerA])
   return (
-    <div className="border border-brass-400/40 p-3" role="status" data-testid="cal-devis-cree">
+    <div ref={carte} tabIndex={-1} className="border border-brass-400/40 p-3 outline-none" role="status"
+      data-testid="cal-devis-cree">
       <p className="text-sm font-semibold text-foreground">
         {reference ? `Devis ${reference} créé` : 'Devis créé'}
       </p>

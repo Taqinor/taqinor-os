@@ -86,6 +86,11 @@ const RELAIS: Record<string, { charger: () => Promise<Module>; corps: unknown }>
     charger: () => import('./proposition-decliner') as Promise<Module>,
     corps: { token: 'jeton-proposition-1234', motif: 'prix' },
   },
+  // CADV135 — « Demander ma visite gratuite » (créneaux souhaités).
+  'proposition-visite': {
+    charger: () => import('./proposition-visite') as Promise<Module>,
+    corps: { token: 'jeton-proposition-1234', creneaux: [{ jour: '2026-12-16', moment: 'matin' }] },
+  },
 };
 
 /** Lecture des imports : quels modules importent `forwardLead` / `_proxy`. */

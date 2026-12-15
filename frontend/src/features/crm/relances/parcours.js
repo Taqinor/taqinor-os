@@ -121,6 +121,21 @@ export function raisonsDuSegment(raisons, segment = '') {
   return (raisons || []).filter((r) => !r.segments || r.segments.includes(lu))
 }
 
+// CADV119 — les six freins de l'appel de décision, dans l'ordre publié ; le
+// contrat `relance_etape_v2.json` (`ajout_cadv117_frein_decision.freins`) les
+// rejoue mot pour mot (RelanceEtapeRow.test.jsx).
+// source-choix: crm.Lead.frein_principal
+export const FREINS_DECISION = {
+  aucun: 'Aucun frein', prix: 'Prix', compare: 'Compare d’autres devis',
+  timing: 'Timing', technique: 'Technique', confiance: 'Confiance',
+}
+// T5-03 (règle D-ACAL-228) — sous le sélecteur, des phrases en clair : l'aide
+// AVANT tout geste, et le refus 409 dit avec les LIBELLÉS, jamais le nom technique
+// ni les clés (le corps du 409 du serveur, lu par d'autres, reste inchangé).
+export const AIDE_FREIN_DECISION = 'Choisissez le frein principal du client avant de confirmer.'
+export const REFUS_FREIN_DECISION = `Le frein principal du client n’a pas été enregistré : choisissez-le parmi ${
+  Object.values(FREINS_DECISION).join(', ')}.`
+
 /** Les réponses que la ligne PROPOSE sur cette touche, dans l'ordre de la
  *  table. Sur le type générique, les précisions d'appel (Répondeur, Occupé,
  *  Numéro invalide, A bloqué) s'ajoutent quand la touche est un appel.
@@ -138,6 +153,11 @@ export function reponsesDeLEtape(type, etape) {
     // Insérées après la première réponse (« Fait — passer à la suite »),
     // comme les précisions d'appel l'étaient avant : jamais en tête.
     reponses.splice(1, 0, ...extras)
+  }
+  // CADV119 — l'appel de décision offre « Classer le dossier » : le modèle `perdu`
+  // de la table (motif de perte obligatoire), sans toucher au JSON.
+  if (etape?.appel_decision) {
+    reponses.push(reponseComplete({ modele: 'perdu', label: 'Classer le dossier' }, segment))
   }
   return reponses
     .filter((r) => !(r.masquee_si && CONTEXTES_MASQUANTS[r.masquee_si]?.(etape)))

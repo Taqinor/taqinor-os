@@ -38,6 +38,7 @@ import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
+import VisiteFaiteBouton from '../../features/visites/VisiteFaiteBouton'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { telHref } from '../../lib/contactLinks'
 import {
@@ -197,6 +198,8 @@ export default function MaJourneePage() {
   const [creneaux, setCreneaux] = useState([])
   const [depuisCopie, setDepuisCopie] = useState(false)
   const [contact, setContact] = useState({ id: null, panel: null })
+  // R2-09 — agrégats renvoyés par « Visite faite », par visite.
+  const [constats, setConstats] = useState({})
 
   const load = useCallback(() => {
     setLoading(true)
@@ -309,6 +312,10 @@ export default function MaJourneePage() {
   const suivantes = visites.filter((v) => v !== epinglee && !CLOS.includes(v.statut))
   const faites = visites.filter((v) => v !== epinglee && CLOS.includes(v.statut))
   const baseSemaine = journee?.date || aujourdhuiIso()
+  // T18 (K8) — « Ensuite » ne se dit que si tout ce qui suit vient APRÈS la visite épinglée :
+  // une visite prévue plus tôt (ou un jour passé) et pas encore faite n'est pas « ensuite ».
+  const rang = (v) => `${v.date_prevue ?? ''} ${v.heure_debut ?? ''}`
+  const resteAvant = Boolean(epinglee) && suivantes.some((v) => rang(v) < rang(epinglee))
   const idEpinglee = epinglee?.id ?? null
 
   // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
@@ -437,6 +444,13 @@ export default function MaJourneePage() {
               </Button>
             )}
           </div>
+          {/* CADV134 — « Visite faite » sans relevé (aujourd'hui ou avant), puis « Devis final » ;
+              R2-09 : la carte prend le statut renvoyé (plus de « Prévue » ni « En route ») ;
+              l'agrégat est gardé ici car la carte passe dans « Faites » (remontée). */}
+          <VisiteFaiteBouton
+            visite={v} resultat={constats[v.id]}
+            onFait={(agregat) => { setConstats((c) => ({ ...c, [v.id]: agregat })); appliquer(v.id, agregat) }}
+          />
           {/* T11 (K8) — Appeler / WhatsApp / Itinéraire : une rangée à parts égales. */}
           {(tel || wa || geo) && <div className="grid auto-cols-fr grid-flow-col gap-2">
             {tel && (
@@ -533,13 +547,15 @@ export default function MaJourneePage() {
                       : (epinglee.date_prevue && epinglee.date_prevue < baseSemaine)
                         ? 'Visite en retard' : 'Prochaine visite'}
                   </h2>
-                  {carteVisite(epinglee, { epinglee: true })}
+                  {/* T2-01 — la carte épinglée change de visite quand la précédente est faite :
+                      clé = id de la visite, sinon l'état de la précédente reste sous le nom suivant. */}
+                  <div key={epinglee.id}>{carteVisite(epinglee, { epinglee: true })}</div>
                 </section>
               )}
               {suivantes.length > 0 && (
                 <section aria-labelledby="journee-ensuite">
                   <h2 id="journee-ensuite" className="mb-2 text-sm font-semibold">
-                    {epinglee ? 'Ensuite' : 'Aujourd’hui'}
+                    {!epinglee ? 'Aujourd’hui' : resteAvant ? 'Reste à faire aujourd’hui' : 'Ensuite'}
                   </h2>
                   <ul className="space-y-3">
                     {suivantes.map((v) => <li key={v.id}>{carteVisite(v)}</li>)}

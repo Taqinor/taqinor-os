@@ -236,4 +236,20 @@ describe('ACAL424 — fichier de calage monde (.jgw/.pgw/.wld)', () => {
     expect(poignees[0].getLatLng().lat).toBeCloseTo(33.6005, 6)
     expect(poignees[1].getLatLng().lng).toBeCloseTo(-7.0005, 6)
   })
+
+  // ACAL1443 — le sélecteur du fichier de calage est celui de l'atelier (bouton français + nom choisi), jamais le « Choose File » natif.
+  it('ACAL1443 — le fichier de calage se choisit par un bouton français, l’entrée native est masquée', async () => {
+    photos.mockResolvedValue({ data: { photos: [NON_CALEE] } })
+    rendre()
+    await screen.findByTestId('cal-photo-calage-carte')
+    const entree = screen.getByTestId('cal-photo-calage-monde')
+    expect(entree).toHaveClass('sr-only')
+    const bouton = screen.getByText('Choisir un fichier')
+    expect(bouton).toHaveAttribute('for', entree.id)
+    expect(screen.getByText('Aucun fichier choisi')).toBeInTheDocument()
+    const fichier = new File([JGW], 'ortho.jgw', { type: 'text/plain' })
+    Object.defineProperty(fichier, 'text', { value: () => Promise.resolve(JGW) })
+    fireEvent.change(entree, { target: { files: [fichier] } })
+    expect(await screen.findByText('ortho.jgw')).toBeInTheDocument()
+  })
 })

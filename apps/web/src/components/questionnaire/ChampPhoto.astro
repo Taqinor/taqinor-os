@@ -1,0 +1,45 @@
+---
+/**
+ * Une section photo (CQSTW4 : plusieurs fichiers, photos ou PDF ; un POST par fichier).
+ * Trois présentations du MÊME contrôle : `bouton` (pro, agricole), `carte` (écran photos
+ * du particulier), `lien` (photo de la facture, en second sous le montant — décision de
+ * Reda du 08/12/2026).
+ */
+import Picto from './Picto.astro';
+import type { L3 } from '../../lib/questionnaireChamps';
+import { COQUE } from '../../lib/questionnaireTextes';
+interface Props {
+  id: string; texte: L3; titre?: L3; forme?: 'bouton' | 'carte' | 'lien';
+  /** La même section offerte sur un second écran (pro : la facture sous le montant ET sous les kVA) :
+   *  ids suffixés, la page relie les deux par `data-photo-*` (une file, une liste par écran). */
+  hote?: string;
+}
+const { id, texte, titre, forme = 'bouton', hote } = Astro.props;
+const sfx = hote ? `-${hote}` : '';
+---
+{forme === 'bouton' && (
+  <>
+    <p class="q-why" data-i18n data-en={texte.en} data-ar={texte.ar}>{texte.fr}</p>
+    <p class="q-petit" data-i18n data-en="Optional — continue without it if you don't have it at hand." data-ar="اختياري — تابعوا بدونها إن لم تكن في متناولكم.">
+      Facultatif — continuez sans si vous ne l'avez pas sous la main.
+    </p>
+  </>
+)}
+<label class:list={[forme === 'carte' ? 'q-carte' : forme === 'lien' ? 'q-lien' : 'q-bouton', 'q-photo']} data-photo={id}>
+  <span class:list={[forme === 'carte' ? 'q-pic' : '']}><Picto nom={forme === 'carte' ? ({ photo_tableau: 'tableau', photo_pompe: 'pompe', photo_forage: 'forage' } as Record<string, string>)[id] ?? 'compteur' : 'photo'} /></span>
+  {forme === 'carte' && titre ? (
+    <span class="q-t">
+      <span class="q-t1" data-i18n data-en={titre.en} data-ar={titre.ar}>{titre.fr}</span>
+      <span class="q-s" data-i18n data-en={texte.en} data-ar={texte.ar}>{texte.fr}</span>
+    </span>
+  ) : forme === 'lien' ? (
+    <span data-i18n data-en={COQUE.photoFacture.en} data-ar={COQUE.photoFacture.ar}>{COQUE.photoFacture.fr}</span>
+  ) : (
+    <span data-i18n data-en="Take / choose photos or a PDF" data-ar="التقاط / اختيار صور أو ملف PDF">Prendre / choisir des photos ou un PDF</span>
+  )}
+  {forme === 'carte' && <span class="q-tick"><Picto nom="coche" /></span>}
+  <input type="file" accept="image/*,application/pdf" multiple id={`q-${id}-input${sfx}`} data-photo-input={id} class="sr-only" />
+</label>
+<ul id={`q-${id}-list${sfx}`} data-photo-list={id} class="q-petit q-liste-fichiers"></ul>
+<img id={`q-${id}-preview${sfx}`} data-photo-preview={id} alt="" class="q-apercu hidden" />
+<p id={`q-${id}-err${sfx}`} data-photo-err={id} role="alert" class="q-erreur hidden"></p>
