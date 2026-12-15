@@ -108,6 +108,21 @@ Contient : la fusion de `cloud/corrections-ecrans-a` (donc de `cloud/tests-ecran
 
 Contrôles sur la tête : vitest `coque/etapes` + `ComparerModules.test.jsx` 396/396 ; `apps/web` `etatVide`, `mapDraw`, `layoutEditor` 154/154 ; eslint 0 sur les fichiers frontend changés (`apps/web` n'a pas d'eslint). Passage large avant les reprises (calepinage, ventes, paramètres, aide, api, espace CRM) : seuls rouges = 3 cas de `ToitureDesign.calepinage.test.jsx` (ACAL2078, ordre de la maquette, T4-B4-009), rouges à l'identique sur `origin/lot25/pli-1` seul. Non relancé en large après la fusion de `dev-lot25` et les quatre dernières reprises.
 
+## Reprise du pompage (branche `cloud/reprise-pompage`, partie de `origin/lot25/pli-2`, tête ca61c1e375)
+
+Relecture de `lot25/defauts-mixte-a`, point B1 (ACAL1260, `frontend/src/features/ventes/quote/entreesPompageLead.js::entreesPompageDuLead`). Un commit par point ; rien de coché.
+
+| point | commit | test (`entreesPompageLead.test.mjs::nom`) | rouge avant | reste |
+|---|---|---|---|---|
+| 1. le kW tiré des CV n'est plus écrit dans `plaque.kw` | d0bfd5193c | `ACAL1260 — CV seuls : rien n'est écrit dans le kW de plaque (le serveur dérive, l'alerte reste levée)` (réécrit, il épinglait 5.52) | « true !== false » (`plaque.kw` présent, 5.52) | `PanneauAgricole.jsx` affichait déjà le `kw_derive` servi (« ≈ 5,5 kW dérivé des CV, à relever sur la plaque ») : inchangé. La mention « du lead » n'est PAS ajoutée : la note s'affiche aussi quand le vendeur tape les CV lui-même. |
+| 2. conversion JS `KW_PAR_CV` supprimée | 6e10143790 | aucun (nettoyage sans changement de comportement) | sans objet | Autre conversion CV → kW à 0,7355, hors périmètre : `frontend/src/pages/visites/visiteHelpers.js` l.119 et 123. |
+| 3. tension seule ⇒ `plaque.phases` posée | e0d1cdedb4 | `ACAL1260 — tension seule : les phases de plaque suivent la règle de l'alimentation ; ambiguë ⇒ rien ; phases relevées prioritaires` | « undefined !== 'tri' » | Une source : `sizingReducer.js::tensionPlaque`, exportée. |
+| 4. test du corps envoyé | ca61c1e375 | `ACAL1260 — corps envoyé (7,5 CV, 380 V, pompe existante) : CV et phases partent, aucun kW de plaque` | « expected null, actual 5.52 » sur le code d'origine | |
+
+Contrôles : `node --test` (`entreesPompageLead`, `sizingReducer`, `etudePompagePreview`) 83 verts, 0 rouge ; vitest `PanneauAgricole.test.jsx` 45/45 ; eslint 0 sur les 3 fichiers changés. Aucun golden, `contract_samples`, plan ni code serveur touché. Rien regardé à l'écran, aucun appel au serveur réel.
+
+**DÉFAUT SERVEUR vu en passant, non corrigé (hors demande) :** l'écran (liste « Plaque : phases », valeurs `mono` / `tri`) et maintenant le lead envoient `plaque.phases` en texte ; `core/pompage/conception.py::_norme_plaque` (l.528) le lit par `_flottant`, qui ne rend rien pour `tri` : `pompe_existante` ignore donc les phases saisies (l'alimentation n'est déduite que de la tension). Le contrat sert `"phases": 3`. À trancher : le serveur accepte `mono` / `tri`, ou `construireCorpsPompage` envoie 1 / 3. Lu dans le code, non exécuté.
+
 ## Tests écrits (branche `cloud/tests-ecrans-a`, partie de `origin/dev-lot25`)
 
 32 commits, 31 tests pour 28 tâches. Chaque test : rouge vu par mutant d'une ligne, puis vert. Passage final sur la tête de la branche : les 24 fichiers vitest touchés, 819 tests verts ; eslint 0 erreur sur les 25 fichiers ; `calepinageApi.golden.test.mjs` 16 verts et 1 rouge déjà présent sur `dev-lot25` (voir sous le tableau). La CI de la branche n'a pas tourné (aucune PR, par consigne).
