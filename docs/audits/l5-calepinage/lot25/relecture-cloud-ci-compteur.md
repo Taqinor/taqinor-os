@@ -37,5 +37,5 @@ B1. `moteur_ci/composition.py::sans_smart_meter_huawei_orphelin`. C'est une SECO
 - Panier mixte : la nouvelle règle lit nom + marque du catalogue, QJR200 lit désignation + marque + nom de la ligne. Proche, pas identique.
 ## Non vérifié
 - Les tests avec base (`TestDCiq29ApercuEgalDevisCree`, tests QJR300/CIQ120), le rejeu R4-04 (lead 119, écran = PDF), l'écran `CarteEconomieCi` / `CarteResultatCi`.
-A REPRENDRE:
-- B1 `composition.py::sans_smart_meter_huawei_orphelin` : même prédicat que QJR200 (une définition), ou décision qui assume l'écart pour les Smart Meter non-Huawei. Retirer ou retourner `test_compteur_sans_marque_huawei_reste_compose`.
+Suite 43e777578c..33062f7dd4 : la tête est une fusion de `lot25/pli-2` ; son arbre est identique à d532025901 (`git diff --stat` vide), donc sans contenu propre hors du lot réuni. Règle du compteur : une seule définition, les deux cas de la fiche rejoués, mutant 2 rouges ; l'alerte n'affiche plus de code interne. Non prouvé : « aperçu = devis créé » (test à base, non joué).
+PRÊTE
