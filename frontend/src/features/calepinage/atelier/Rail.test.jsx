@@ -133,6 +133,35 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       entree.composant = original
     }
   })
+
+  it('ACAL437 — le contenu réel remplace le squelette sans changer l’URL ni l’onglet', async () => {
+    const entree = ONGLETS.find((o) => o.cle === 'production')
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      let recherche = ''
+      const Sonde = () => { recherche = useLocation().search; return null }
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?onglet=production`]}>
+          <Sonde />
+          <Routes>
+            <Route path="/calepinage/:id" element={<Rail />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
+
+      expect(await within(panneau).findByTestId('acal437-contenu')).toBeInTheDocument()
+      expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
+      expect(recherche).toBe('?onglet=production')
+      expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      entree.composant = original
+    }
+  })
 })
 
 describe('CALX1 — le registre `atelier/onglets.js`', () => {
