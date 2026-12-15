@@ -1166,10 +1166,11 @@ retiré plus un hook ajouté.
 
 ## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)
 
-Une tâche d'écran qui se dit construite « d'après la maquette » n'est cochée qu'avec sa PAIRE : la maquette
-(`docs/audits/l5-calepinage/maquettes/<Nom>.dc.html`, rendue en `file://` à sa taille native) et l'écran réel dans le
-même état et la même fenêtre, rangées sous `test-results/maquettes/<Nom>-maquette.png` et `<Nom>-reel.png`
-(`paires.json` : taille, écran, libellés trouvés ou manquants, écrit par `e2e/calepinage-maquettes.spec.js`).
+Une tâche d'écran qui se dit construite « d'après la maquette » n'est cochée qu'avec sa PAIRE : la maquette v2, qui fait
+foi (`docs/audits/l5-calepinage/maquettes-v2/`, rendue en `file://` à sa taille native), et l'écran réel dans le même état
+et la même fenêtre, rangés sous `test-results/maquettes/<Nom>-v2.png` et `<Nom>-reel.png`, réunis sur
+`<Nom>-planche.png` (`paires.json` : taille, écran, libellés trouvés ou manquants ; le tout écrit par
+`e2e/calepinage-maquettes.spec.js`, qui n'écrit `<Nom>-v1.png` et `<Nom>-trio.png` que pour mémoire).
 Le rapport d'une lane qui construit d'après une maquette DOIT citer ces paires et le verdict d'un relecteur neuf
 (FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT / NON COMPARÉ). Sans paire ni verdict, la tâche est « code livré, preuve en direct
 due à l'acceptation », jamais cochée. Source de la règle : `docs/claude-memory/maquettes-comparer-avant-de-dire-construit.md`.
