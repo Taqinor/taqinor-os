@@ -370,7 +370,7 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
    20 px de haut. Toute cible de la feuille fait au moins 44 px de haut sur un écran tactile. */
 describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () => {
   it('un lien de la feuille fait 44 px de haut sous (pointer: coarse)', () => {
-    const style = feuilleAuDoigt('src/styles/calepinage/50-coque-atelier.css')
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css')
     const hote = document.createElement('div')
     hote.innerHTML = '<div class="cal-coque"><div class="cal-coque-avance"><div class="flex"><a href="#x">Montrer au client</a></div></div></div>'
     document.body.appendChild(hote)
