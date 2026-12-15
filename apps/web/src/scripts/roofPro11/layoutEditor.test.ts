@@ -30,6 +30,7 @@ import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (repri
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
+import { serializeLayout } from './prefill'; // ACAL1528 — le document relu après un collage
 
 /** Un contour CARRÉ centré sur l'origine ENU, de demi-côté `halfWidthM`. */
 function squareRingENU(halfWidthM: number): [number, number][] {
@@ -978,6 +979,27 @@ describe('ACAL1528 — Ctrl+V : un seul collage, une seule note vraie', () => {
     expect(note).toContain('Collé — 2 panneaux');
     expect(note).not.toContain('refusé');
     expect(ecran).not.toHaveBeenCalled(); // la frappe traitée par l'atelier ne remonte pas à l'écran
+  });
+
+  it('ACAL1528 — le document relu après un Ctrl+V porte les 4 panneaux libres (2 copiés + 2 collés), en mode libre', () => {
+    viderCollage();
+    const { editor, ctx } = buildFreeEditor(40, [0, 6].map((u) => ({ cx: -u, cy: 0 })));
+    ctx.layoutState = { cells: [], occupied: new Set<number>() } as unknown as Ctx['layoutState'];
+    // Le pan actif du montage : une zone figée par identifiant, comme l'atelier la tient.
+    Object.assign(ctx, {
+      areas: [{ id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 0, neededPanels: 2, neededAuto: false }],
+      activeAreaId: 'z1', neededPanels: 2, neededAuto: false,
+    });
+    const lire = () => (serializeLayout(ctx, null).zones[0].geometry as unknown as { mode?: string; count: number; panels: Array<{ cx: number; cy: number }> });
+    expect(lire().panels).toHaveLength(2); // témoin : avant le collage, le document porte 2 panneaux
+    editor.setSelection([0, 1]);
+    expect(editor.copierSelection()).toBe(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true }));
+    const g = lire();
+    expect(g.mode).toBe('free');
+    expect(g.count).toBe(4);
+    expect(g.panels).toHaveLength(4);
+    expect(g.panels).toEqual(editor.freePanels().map((p) => expect.objectContaining({ cx: p.cx, cy: p.cy })));
   });
 
   it('un collage REFUSÉ est lui aussi traité : l’écran ne rappelle pas le geste (un seul appel, une seule note)', () => {
