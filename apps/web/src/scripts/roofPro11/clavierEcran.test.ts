@@ -291,3 +291,25 @@ describe('F2 — l’aide de la pose (« ? ») annonce ce qui marche vraiment', 
     expect(texte).not.toContain('Retour arrière');
   });
 });
+
+describe('Suppr dans les outils obstacle, zone et mesure : la phrase « pas disponible » est rendue', () => {
+  for (const [mode, libelle] of [['obstacle', 'Obstacles'], ['zone', 'Zones'], ['mesure', 'Mesure']] as const) {
+    it(`outil ${mode} : Suppr dit « n’est pas disponible en mode ${libelle} »`, () => {
+      const { draw, ctx } = atelierPose([{ cx: 0, cy: 0 }]);
+      (ctx as unknown as Record<string, unknown>).layoutMode = false; // l'écran ferme la pose avant d'ouvrir l'outil
+      draw.setModeClavier(mode);
+      const e = frappe('Delete');
+      expect(annonce()).toContain(`n’est pas disponible en mode ${libelle}`);
+      expect(annonce()).toContain('Suppr');
+      expect(e.defaultPrevented).toBe(true);
+    });
+  }
+
+  it('en pose ou contour fermé, Suppr reste muette côté tracé : l’éditeur de pose la traite', () => {
+    const { editor } = atelierPose([0, 6].map((u) => ({ cx: -u, cy: 0 })));
+    editor.setSelection([0]);
+    frappe('Delete');
+    expect(annonce()).not.toContain('pas disponible');
+    expect(editor.freePanels()).toHaveLength(1);
+  });
+});

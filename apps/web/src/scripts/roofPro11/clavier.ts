@@ -87,9 +87,6 @@ export const PLAN_CLAVIER: readonly Raccourci[] = lignesDePortee('trace').map((l
   touches: l.touches,
   ...(l.modificateurs ? { modificateurs: l.modificateurs } : {}),
   action: l.action as ActionClavier,
-  // Lot 25 (D5) — Suppr n'appartient au tracé QUE dans le mode tracé : dans les outils obstacle/zone/mesure,
-  // c'est l'écran qui supprime l'objet sélectionné ; le plan n'y dit plus « pas disponible » à côté.
-  ...(l.action === 'supprimer' ? { modes: ['trace'] as const } : {}),
   libelle: l.libelle,
   ecriture: l.ecriture,
 }));
