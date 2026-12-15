@@ -1,0 +1,79 @@
+{
+  "id": "192",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "entete": "13 panneaux · 9,23 kWc · 1 onduleur 5 kW",
+  "heatmapExiste": 1,
+  "acces": "Accès solaire (année entière) — moyenne du pan 98,5 % sur 13 module(s), du plus ombragé 95 % au plus dégagé 100 %.\nOmbrage du pan, perte : moins de 1 % de la production annuelle (estimation de l’atelier) — 0 module sous le seuil de votre société.\nPart de l’irradiation qui atteint réellement chaque module : position du soleil calculée heure par heure (astronomie standard), occultation par lancer de rayon sur les obstructions renseignées, pondération par le profil horaire réel du lieu.\nHeure masquée : le rayonnement DIRECT est perdu, la part DIFFUSE (25 %) est conservée.\nNe comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.\nPériode : année entière (12 jours-types mensuels × 24 h).",
+  "accesVisible": true,
+  "bulles": [
+    {
+      "x": 480,
+      "y": 600,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 480,
+      "y": 580,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 520,
+      "y": 620,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 530,
+      "y": 600,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 590,
+      "y": 590,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 610,
+      "y": 620,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 620,
+      "y": 575,
+      "b": [
+        "none",
+        ""
+      ]
+    },
+    {
+      "x": 490,
+      "y": 630,
+      "b": [
+        "none",
+        ""
+      ]
+    }
+  ],
+  "bulleDansDom": 1,
+  "ombrageParModule": "Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 mois × 24 h) : 6 module(s) sur 13 couvert(s) par une obstruction, de 1,1 à 11,7 heure(s), dès avril. Aucune production n’est calculée ici."
+}

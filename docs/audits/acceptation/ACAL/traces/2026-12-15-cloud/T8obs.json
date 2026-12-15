@@ -1,0 +1,43 @@
+{
+  "id": "192",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "apresBouton": "Glissez sur le toit pour dessiner un obstacle (cheminée, climatiseur, lanterneau…).",
+  "map": {
+    "x": 108,
+    "y": 316.65625,
+    "width": 916,
+    "height": 510.34375
+  },
+  "ids": [
+    "BUTTON#rp9-obstacle||Ajouter un obstacle (cheminée…)",
+    "BUTTON#rp9-obstacle-clear||Tout effacer",
+    "BUTTON#rp9-obs-polygone||Obstacle polygonal",
+    "BUTTON#rp9-obs-cercle||Obstacle circulaire",
+    "INPUT#rp9-obs-rayon||",
+    "SELECT#rp9-obs-gabarit||Aucun gabarit enregistré",
+    "BUTTON#rp9-obs-gabarit-poser||Poser ce gabarit",
+    "SPAN#rp9-obs-gabarit-vide||Aucun gabarit d’obstacle n’est enregistré dans les",
+    "DIV#rp9-obs-edit||OBSTACLE SÉLECTIONNÉ\n× Supprimer\nProvenance\nNon re",
+    "BUTTON#rp9-obs-delete||× Supprimer",
+    "SELECT#rp9-obs-provenance||Non renseignée\nRelevé sur place\nRelevé douteux\nDéc",
+    "SELECT#rp9-obs-type||Cheminée\nVentilation / VMC\nChien-assis / lucarne\nÉ",
+    "INPUT#rp9-obs-length||2,0",
+    "INPUT#rp9-obs-width||2,0",
+    "BUTTON#rp9-obs-minus||−",
+    "BUTTON#rp9-obs-plus||+",
+    "SPAN#rp9-obs-dims||2,0 × 2,0 m · Dégagement autour : 0,3 m",
+    "INPUT#rp9-obs-height||",
+    "BUTTON#rp9-obs-duplicate||Dupliquer",
+    "INPUT#rp9-obs-grid-spacing||",
+    "INPUT#rp9-obs-grid-cols||",
+    "INPUT#rp9-obs-grid-rows||",
+    "BUTTON#rp9-obs-grid-place||",
+    "LI#|pc-calque-obstacles|Obstacles",
+    "INPUT#|pc-visible-obstacles|on",
+    "INPUT#|pc-opacite-obstacles|1"
+  ],
+  "status": "Obstacle ajouté — le calepinage l’évite. Touchez-le pour l’ajuster, ou ajoutez-en un autre."
+}

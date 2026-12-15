@@ -1,0 +1,52 @@
+{
+  "id": "192",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "type": "autre",
+  "access": "Accès solaire (année entière) — moyenne du pan 95,2 % sur 18 module(s), du plus ombragé 85,7 % au plus dégagé 100 %.\nOmbrage du pan, perte : 4 % de la production annuelle (estimation de l’atelier).\nPart de l’irradiation qui atteint réellement chaque module : position du soleil calculée heure par heure (astronomie standard), occultation par lancer de rayon sur les obstructions renseignées, pondération par le profil horaire réel du lieu.\nHeure masquée : le rayonnement DIRECT est perdu, la part DIFFUSE (25 %) est conservée.\nNe comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.\nPériode : année entière (12 jours-types mensuels × 24 h).\nRetrait proposé : aucun seuil réglé par votre société (Réglages › simulation).",
+  "avantSeuil": [
+    "Garder",
+    "Meilleur ensoleillement (loin des ombres)",
+    "Laissez vide si vous ne la connaissez pas : l'obstacle ne fera alors aucune ombre.",
+    "Ombre d'un voisin ou d'un arbre",
+    "Mesurer une hauteur par son ombre",
+    "Effacer les ombres",
+    "Nombre d’étages (information d’écran) ",
+    "Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), perte : 4 % de la production annuelle (heures masquées ramenées à la part diffuse ~25 %).",
+    "Ne comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.",
+    "Activez, puis dans le plan tactile ci-dessous touchez un panneau (bleu) puis un emplacement libre (vert) pour l'y déplacer — ou utilisez + / −. Vous pouvez aussi glisser un panneau directement sur la 3D. Les panneaux se calent toujours sur des emplacements valides (jamais hors toit, hors retrait ou sur un obstacle) ; le nombre, la puissance, la production et les économies se recalculent.",
+    "Par défaut votre consommation suit une courbe type calée sur votre facture. Affinez-la pour voir l'autoconsommation, les économies (toujours plafonnées à la facture) et la batterie recommandée bouger en direct. Un appareil déjà compris ne fait que redessiner la répartition (total inchangé) ; un appareil en plus (clim ou voiture neuve) augmente le total, donc le nombre de panneaux et la batterie."
+  ],
+  "access2": "Accès solaire (année entière) — moyenne du pan 99,4 % sur 10 module(s), du plus ombragé 96,9 % au plus dégagé 100 %.\nOmbrage du pan, perte : 4 % de la production annuelle (estimation de l’atelier) — 0 module sous le seuil de votre société.\nPart de l’irradiation qui atteint réellement chaque module : position du soleil calculée heure par heure (astronomie standard), occultation par lancer de rayon sur les obstructions renseignées, pondération par le profil horaire réel du lieu.\nHeure masquée : le rayonnement DIRECT est perdu, la part DIFFUSE (25 %) est conservée.\nNe comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.\nPériode : année entière (12 jours-types mensuels × 24 h).",
+  "apresSeuil": [
+    "Garder",
+    "Meilleur ensoleillement (loin des ombres)",
+    "Laissez vide si vous ne la connaissez pas : l'obstacle ne fera alors aucune ombre.",
+    "Ombre d'un voisin ou d'un arbre",
+    "Mesurer une hauteur par son ombre",
+    "Effacer les ombres",
+    "Nombre d’étages (information d’écran) ",
+    "Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), perte : 4 % de la production annuelle (heures masquées ramenées à la part diffuse ~25 %).",
+    "Ne comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.",
+    "Activez, puis dans le plan tactile ci-dessous touchez un panneau (bleu) puis un emplacement libre (vert) pour l'y déplacer — ou utilisez + / −. Vous pouvez aussi glisser un panneau directement sur la 3D. Les panneaux se calent toujours sur des emplacements valides (jamais hors toit, hors retrait ou sur un obstacle) ; le nombre, la puissance, la production et les économies se recalculent.",
+    "Par défaut votre consommation suit une courbe type calée sur votre facture. Affinez-la pour voir l'autoconsommation, les économies (toujours plafonnées à la facture) et la batterie recommandée bouger en direct. Un appareil déjà compris ne fait que redessiner la répartition (total inchangé) ; un appareil en plus (clim ou voiture neuve) augmente le total, donc le nombre de panneaux et la batterie."
+  ],
+  "entete": "10 panneaux · 7,10 kWc · 1 onduleur 5 kW",
+  "ids": [
+    "DETAILS#rp9-shade-bloc||Ombre d'un voisin ou d'un arbre\nMesurer une hauteur par son ombre\nEffacer les om",
+    "BUTTON#rp9-shade-add||Mesurer une hauteur par son ombre",
+    "BUTTON#rp9-shade-clear||Effacer les ombres",
+    "INPUT#rp9-shade-hour||",
+    "P#rp9-shade-hour-value||",
+    "DIV#rp9-shade-batiment||Hauteur du bâtiment (m)\n\nHauteur de dessin : 6,0 m (hypothèse, 2 étages) — haute",
+    "INPUT#rp9-shade-height||",
+    "P#rp9-shade-height-note||Hauteur de dessin : 6,0 m (hypothèse, 2 étages) — hauteur du bâtiment non rensei",
+    "DIV#rp9-shade-list||",
+    "P#rp9-shade-note||Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environ",
+    "DIV#rp9-solar-access||Accès solaire (année entière) — moyenne du pan 99,4 % sur 10 module(s), du plus ",
+    "DIV#rp9-shade-hours||Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 moi"
+  ],
+  "statut": ""
+}
