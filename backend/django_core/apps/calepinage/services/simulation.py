@@ -80,6 +80,7 @@ from .validation import (
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .refus_simulation import SimulationRefusee
+from .comparaison import CLE_EMPREINTE_POSE, empreinte_pose_du_porteur
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -1725,6 +1726,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
     }
+    # ACAL2070 — la pose simulée est nommée dans le résultat rangé : la liste
+    # des calepinages ne sert plus le P50 d'une pose modifiée depuis.
+    blocs[CLE_EMPREINTE_POSE] = empreinte_pose_du_porteur(porteur)
     _franchir(progression, 'enregistrement')
     if enregistrer:
         _ecrire_les_blocs(calepinage, variante, blocs)

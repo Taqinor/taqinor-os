@@ -392,6 +392,22 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
         self.assertIsNone(kwc_pose(autre_toit))
         self.assertIsNone(production_annuelle(autre_toit))
 
+    def test_acal2070_la_pose_simulee_nommee_n_est_plus_celle_du_document(self):
+        """ACAL2070 — même nombre de modules, même kWc, mais la pose simulée nommée par le
+        résultat n'est plus le ``layout_hash`` du document : aucun P50. Résultat d'avant
+        ACAL2070 (aucune empreinte rangée) : les autres gardes restent seules juges."""
+        from apps.calepinage.services.lecture_liste import production_annuelle
+
+        def ligne(rangee, courante):
+            return SimpleNamespace(_liste_p50_texte='11480.4', _liste_modules_simules_texte='12',
+                                   _liste_mesures={'modules': 12}, layout_hash=courante,
+                                   _liste_empreinte_pose_simulee=rangee)
+
+        self.assertEqual(production_annuelle(ligne('a' * 64, 'a' * 64)), 11480)
+        self.assertIsNone(production_annuelle(ligne('a' * 64, 'b' * 64)))
+        self.assertIsNone(production_annuelle(ligne('a' * 64, '')))
+        self.assertEqual(production_annuelle(ligne(None, 'b' * 64)), 11480)
+
 
 class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):
     """D07-L6 — « compteurs_statut » et les deux chiffres de la carte (test à base : non lancé)."""
@@ -426,6 +442,42 @@ class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):
         ligne = next(ligne for ligne in self._lignes(self.api.get(URL)) if ligne['id'] == calepinage.pk)
 
         self.assertEqual(ligne['production_kwh_an'], 11480)
+
+
+class PoseModifieeApresSimulationTest(BaseApiCalepinage):
+    """ACAL2070 — la liste ne sert jamais le P50 d'une pose modifiée après la simulation."""
+
+    def _production(self, calepinage):
+        reponse = self.api.get(URL, {'page_size': 50})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return next(ligne for ligne in self._lignes(reponse)
+                    if ligne['id'] == calepinage.pk)['production_kwh_an']
+
+    def test_une_pose_modifiee_apres_simulation_ne_sert_plus_l_ancienne_production(self):
+        import copy
+
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+        from apps.ventes.domain.geometrie import layout_hash
+
+        from .test_calx5_simulation import LAYOUT, _Calepinage, _simuler
+
+        # La VRAIE simulation (chaîne réelle, rien d'écrit) nomme la pose qu'elle a simulée.
+        simule = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        simule.layout_hash = layout_hash(simule.roof_layout)
+        blocs = _simuler(calepinage=simule)['blocs']
+        self.assertEqual(blocs[CLE_EMPREINTE_POSE], simule.layout_hash)
+        p50 = int(round(blocs['production']['total']['p50_kwh']))
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, titre='Simule puis retouche',
+            roof_layout=simule.roof_layout, layout_hash=simule.layout_hash, resultat=blocs)
+        self.assertEqual(self._production(calepinage), p50)
+
+        # La pose change (même nombre de modules, autre inclinaison) : plus l'ancien P50.
+        retouche = copy.deepcopy(LAYOUT)
+        retouche['zones'][0]['geometry']['tiltDeg'] = 30.0
+        Calepinage.objects.filter(pk=calepinage.pk).update(
+            roof_layout=retouche, layout_hash=layout_hash(retouche))
+        self.assertIsNone(self._production(calepinage))
 
 
 #: Un champ au sol de 12 modules de 580 Wc (6,96 kWc) : la puissance du document.
