@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { ecouterResultat } from '../atelier/simulationFraiche'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
 import {
   estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
@@ -68,7 +68,7 @@ function useSourceCarte() {
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
   const { data: lu, loading: enLecture } = useResource(
-    () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
+    () => relireResultatPartage(calepinageId), calepinageId, // ACAL2075 — lecture partagée
     {
       select: (r) => r.data,
       errorMessage: 'Provenance de la production indisponible.',

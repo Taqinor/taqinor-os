@@ -514,7 +514,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const expert = useExpertParUrl()
 
   const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer »), pas « Production indisponible ».
     { select: (r) => r.data, errorMessage: (e) => (estDelaiDepasse(e) ? MESSAGE_CALCUL_LENT : 'Production indisponible.') },
   )

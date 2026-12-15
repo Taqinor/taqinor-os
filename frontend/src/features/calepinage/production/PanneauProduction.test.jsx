@@ -49,7 +49,13 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
-import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE } from '../atelier/simulationFraiche'
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource } from '../atelier/simulationFraiche'
+
+/* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
+   d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -65,7 +71,7 @@ const rendre = () => render(
   <MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>,
 )
 
-beforeEach(() => { vi.clearAllMocks(); permission.gerer = true })
+beforeEach(() => { vi.clearAllMocks(); permission.gerer = true; isolerLesLectures() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('PanneauProduction (CAL236)', () => {

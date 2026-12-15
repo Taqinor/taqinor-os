@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom'
 import {
   Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis, Tooltip,
 } from 'recharts'
-import calepinageApi from '../../../api/calepinageApi'
+import { relireResultatPartage } from '../atelier/simulationFraiche'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Card } from '../../../ui'
@@ -107,7 +107,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const expert = useExpertParUrl()
 
   const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // ACAL2075 — lecture partagée
     { select: (r) => r.data, errorMessage: 'Diagramme de pertes indisponible.' },
   )
 
