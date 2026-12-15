@@ -832,6 +832,46 @@ describe('ACAL533 — lignesObjetsSite', () => {
   });
 });
 
+// ACAL533 — rendu du tableau : « — » sans hauteur, provenance en mots, câblage des deux listes.
+describe('ACAL533 — monterObjetsSite : lignes rendues et listes « Type » / « Provenance »', () => {
+  const obs = (id: string, type: string, provenance: string, heightM?: number) =>
+    ({ id, centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 1.5, type, provenance, ...(heightM != null ? { heightM } : {}) });
+  function monter() {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div>';
+    const pan1 = [obs('a', 'cheminee', 'DEVINE'), obs('b', 'cheminee', 'RELEVE', 1.2), obs('c', 'cheminee', 'PLAN', 0.8)];
+    const pan2 = Array.from({ length: 4 }, (_, i) => obs(`p${i}`, 'climatiseur', 'RELEVE', 0.5));
+    const ctx = { activeAreaId: 'a1', obstacles: pan1, areas: [{ id: 'a1', label: 'x', obstacles: [] }, { id: 'a2', label: 'y', obstacles: pan2 }] } as never;
+    monterObjetsSite(ctx, { selectArea: () => undefined, selectObstacle: () => undefined });
+    const boutons = () => Array.from(document.querySelectorAll<HTMLElement>('#rp9-objets-site [data-objet]'));
+    const choisir = (id: string, v: string) => {
+      const sel = document.getElementById(id) as HTMLSelectElement;
+      sel.value = v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    return { boutons, choisir };
+  }
+  const ligne = (b: HTMLElement[], id: string) => b.find((x) => x.dataset.objet === id)?.textContent ?? '';
+
+  it('ACAL533 — sans hauteur : « hauteur — » ; provenance dite en mots (Deviné, Relevé sur place, Plan)', () => {
+    const { boutons } = monter();
+    expect(ligne(boutons(), 'a')).toContain('hauteur — ');
+    expect(ligne(boutons(), 'a')).toContain(' · Deviné · ');
+    expect(ligne(boutons(), 'b')).toContain('hauteur 1,2 m');
+    expect(ligne(boutons(), 'b')).toContain(' · Relevé sur place · ');
+    expect(ligne(boutons(), 'c')).toContain(' · Plan · ');
+  });
+
+  it('ACAL533 — les listes « Provenance » puis « Type » réduisent les lignes affichées', () => {
+    const { boutons, choisir } = monter();
+    expect(boutons()).toHaveLength(7);
+    choisir('rp9-objets-prov', 'DEVINE');
+    expect(boutons().map((b) => b.dataset.objet)).toEqual(['a']);
+    choisir('rp9-objets-prov', '');
+    choisir('rp9-objets-type', 'climatiseur');
+    expect(boutons()).toHaveLength(4);
+  });
+});
+
 /* T4-U1-024 — une cheminée posée À CÔTÉ du toit était acceptée « le calepinage l'évite », sans avertissement. */
 describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est sur aucun pan est signalé', () => {
   const pan = { id: 'area-1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001], [-7.6, 33.5001]] as [number, number][] };
