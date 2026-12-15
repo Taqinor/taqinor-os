@@ -367,6 +367,16 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     expect(bouton.classList.contains('cal-bouton-or-grand')).toBe(true)
   }, 30_000)
 
+  it('ACAL1726 — l’étape Documents guidée monte le bouton or avec sa flèche « → » ; l’Expert, bouton à filet, n’en porte pas', async () => {
+    rendreA('?onglet=documents')
+    const bouton = await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    expect(bouton.querySelector('svg')).not.toBeNull()
+    cleanup()
+    rendreA('?onglet=documents&mode=expert')
+    await waitFor(() => expect(dansActions()).not.toBeNull())
+    expect(screen.getByTestId('cal-generer-devis').querySelector('svg')).toBeNull()
+  }, 30_000)
+
   it('ACAL867 — dans la coque : le bouton est porté dans l’emplacement ouvert par l’écran de l’étape (portail), une seule fois', async () => {
     const emplacement = document.createElement('div')
     emplacement.setAttribute('data-testid', 'cal-etape-documents-devis')
@@ -469,4 +479,45 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
     await waitFor(() => expect(document.querySelector('.cal-coque').dataset.sansToit).toBe('1'), { timeout: 15_000 })
     expect(document.getElementById('rp9-address')).toBeVisible()
   }, 30_000)
+})
+
+/* ACAL1807 — au téléphone, le tiroir s'ouvre RÉDUIT et montre la poignée, « Étape n sur 5 · titre » et le bouton or : la
+   règle de la feuille 56 qui masque corps et contrôle du tiroir réduit ne désigne AUCUN de ces éléments rendus. */
+describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la position, le titre et le bouton or', () => {
+  let style
+  let avant
+  beforeEach(() => {
+    avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener() {}, removeEventListener() {} })
+    style = document.createElement('style')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    document.head.appendChild(style)
+  })
+  afterEach(() => { style.remove(); window.matchMedia = avant; cleanup(); window.localStorage.clear() })
+
+  it('ACAL1807 — data-deplie=0 : poignée, « Étape 2 sur 5 », titre, bouton de pied présents, hors de la règle qui masque', async () => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const panneau = await screen.findByTestId('cal-panneau-etape', {}, { timeout: 15_000 })
+    expect(panneau).toHaveAttribute('data-deplie', '0')
+    const poignee = within(panneau).getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+    const rang = within(panneau).getByText('Étape 2 sur 5')
+    const titre = within(panneau).getByTestId('cal-panneau-etape-titre')
+    const bouton = await within(panneau).findByTestId('cal-action-etape-suivante', {}, { timeout: 15_000 })
+    expect(titre).toHaveTextContent('Les panneaux')
+    expect(bouton).toHaveTextContent('Raccorder les panneaux')
+    expect(bouton.closest('.cal-panneau-etape-pied')).not.toBeNull()
+    const mq = [...style.sheet.cssRules].find((r) => r.type === 4 && r.conditionText === '(max-width: 639px)')
+    const cache = [...mq.cssRules].find((r) => r.selectorText?.includes("[data-deplie='0'] :is(") && r.selectorText.includes('cal-panneau-etape-corps'))
+    expect(cache.style.display).toBe('none')
+    // Le même sélecteur, posé sur le DOM rendu : il attrape le corps, jamais la poignée, la position, le titre ni le bouton
+    // (ni aucun de leurs ancêtres).
+    expect(panneau.querySelector('.cal-panneau-etape-corps').matches(cache.selectorText)).toBe(true)
+    for (const el of [poignee, rang, titre, bouton]) expect(el.closest(cache.selectorText), el.outerHTML.slice(0, 60)).toBeNull()
+  }, 60_000)
 })

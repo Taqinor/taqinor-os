@@ -226,6 +226,62 @@ class LivraisonSansBaseTest(SimpleTestCase):
         self.assertEqual(filtre['company_id'], 3)
 
 
+class CalculerEchecPublieSansBaseTest(SimpleTestCase):
+    """ACAL1629 (suite) — sans base : ce que ``calculer_calepinage`` PUBLIE pour un élément en
+    échec (``elements[i].motif``, lu par ``refusDepuisJob`` de l'écran, et ``message_erreur``) est
+    une phrase en clair (D-ACAL-228) : jamais le texte brut d'une exception ni le code d'un
+    garde-fou ; un refus déjà écrit pour l'utilisateur garde son texte."""
+
+    def _publier(self, exception):
+        from apps.calepinage import tasks
+        from core import models as modeles_core
+
+        job = mock.Mock(pk=11, company=mock.Mock(pk=3), company_id=3)
+        publie = {}
+        with mock.patch.object(modeles_core.BackgroundJob, 'objects') as jobs, \
+                mock.patch.object(tasks, '_livraison_de_trop', return_value=''), \
+                mock.patch('apps.calepinage.moteur_service.calepinage_json', side_effect=exception), \
+                mock.patch('core.cache.set',
+                           side_effect=lambda societe, cle, charge, **_: publie.update(charge)):
+            jobs.filter.return_value.first.return_value = job
+            issue = tasks.calculer_calepinage(job_id=11, entree=dict(DOCUMENT, repere='PAN-A'))
+        (message_erreur,), _ = job.marquer_echec.call_args
+        return issue, publie['elements'][0], message_erreur
+
+    def test_erreur_inattendue_dit_une_phrase_jamais_l_exception(self):
+        from apps.calepinage import tasks
+
+        issue, element, message = self._publier(KeyError('zones'))
+        self.assertEqual((issue['statut'], element['statut']), ('failed', 'failed'))
+        self.assertEqual(element['motif'], tasks.MOTIF_CALCUL_ERREUR_INATTENDUE)
+        self.assertTrue(element['motif'].startswith(
+            'Le calcul du calepinage a échoué sur une erreur inattendue du serveur : relancez-le'))
+        self.assertEqual(message, 'PAN-A : ' + element['motif'])
+        for texte in (element['motif'], message):
+            self.assertNotIn('KeyError', texte)
+            self.assertNotIn("'zones'", texte)
+
+    def test_garde_fou_dit_sa_phrase_sans_son_code(self):
+        from core.calepinage.exceptions import CalepinageIncoherent
+
+        phrase = 'Le pas entre rangées est plus court que la longueur du module.'
+        _, element, message = self._publier(CalepinageIncoherent('echelle', 'K-12', phrase))
+        # Le repère (panneau, obstacle) dit OÙ regarder : il reste ; seul le code du garde-fou part.
+        self.assertEqual(element['motif'], 'K-12 : ' + phrase)
+        self.assertEqual(message, 'PAN-A : K-12 : ' + phrase)
+        for texte in (element['motif'], message):
+            self.assertNotIn('[echelle]', texte)
+        _, sans_repere, _ = self._publier(CalepinageIncoherent('echelle', None, phrase))
+        self.assertEqual(sans_repere['motif'], phrase)
+
+    def test_refus_d_entree_garde_sa_phrase(self):
+        from apps.calepinage.moteur_service import erreurs_moteur_calepinage
+
+        entree_invalide, _ = erreurs_moteur_calepinage()
+        _, element, _ = self._publier(entree_invalide('Surface absente.'))
+        self.assertEqual(element['motif'], 'Surface absente.')
+
+
 class PoseServieKwcTest(BaseApiCalepinage):
     """ACAL2018 — la pose servie au moteur porte le kWc de la fiche du module posé."""
 

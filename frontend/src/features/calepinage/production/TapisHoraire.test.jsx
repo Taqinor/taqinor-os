@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { StrictMode } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 
@@ -28,18 +28,30 @@ import { polyfillResizeObserver } from '../../../test/selectNatif'
 const CONTRAT = documentContrat('calepinage', 'calepinage_serie_horaire')
 
 const exportCsv = vi.fn()
-const resultat = vi.fn()
 //: ACAL446 — la liste de colonnes demandée à la porte d'export (CALX313).
 const COLONNES_DEMANDEES = 'annee,mois,jour,heure,production_kw,irradiance_plan_w_m2,charge_kwh,p_dc_kw'
+//: ACAL1832 — `resultat`, `explications`, `pertes` et `parametres.get` servent le montage de l'écran Résultats entier.
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { exportCsv: (...a) => exportCsv(...a), resultat: (...a) => resultat(...a) } },
+  default: {
+    calepinages: {
+      exportCsv: (...a) => exportCsv(...a), resultat: vi.fn(), explications: vi.fn(), pertes: vi.fn(), simuler: vi.fn(),
+      enregistrerPertes: vi.fn(), designContext: vi.fn(), parcours: vi.fn(), get: vi.fn(),
+    },
+    moteur: { resultat: vi.fn() },
+    parametres: { get: vi.fn() },
+  },
 }))
-//: ACAL781 — la permission du bouton de calcul (le panneau est rendu en entier ci-dessous).
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 const { default: TapisHoraire } = await import('./TapisHoraire')
 const { MoisParMois } = await import('./GraphiqueMensuel')
 const { default: PanneauProduction } = await import('./PanneauProduction')
+const { default: calepinageApi } = await import('../../../api/calepinageApi')
+const { default: EtapeResultats } = await import('../atelier/coque/etapes/EtapeResultats')
+const { oublierLecturesServies } = await import('../atelier/coque/etapes/panneaux/lectures')
+const { declarerSource } = await import('../atelier/simulationFraiche')
+
 
 beforeAll(polyfillResizeObserver)
 
@@ -482,12 +494,57 @@ describe('ACAL1832 — « Mois par mois » : bascule Année / Journée type', ()
   })
 })
 
+/* ACAL1303 — « Mois par mois » trace les douze valeurs SERVIES, chacune à son mois (jamais décalée d'un rang).
+   ACAL1832 — sur l'écran réel la bascule « Année / Journée type » vient de l'identifiant de la ROUTE (`/calepinage/:id`) :
+   l'écran ne passe jamais `calepinageId` à `MoisParMois`. */
+describe('« Mois par mois » — lu sur les valeurs servies sur la route (ACAL1303, ACAL1832)', () => {
+  const donneesServies = () => reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
+
+  it('ACAL1303 — chaque barre de production a la hauteur de la valeur servie de SON mois', () => {
+    const data = donneesServies()
+    const servis = data.production.mensuel.map((m) => m.p50_kwh)
+    expect(servis).toHaveLength(12)
+    expect(new Set(servis).size).toBeGreaterThan(8)
+    render(<MemoryRouter><MoisParMois data={data} calepinageId={null} /></MemoryRouter>)
+    const paires = [...screen.getByTestId('cal-resultats-mois').querySelectorAll('.cal-res-mois-paire')]
+    expect(paires).toHaveLength(12)
+    const hauteurs = paires.map((p) => parseFloat(p.querySelector('.cal-res-barre').style.height))
+    // Même échelle pour les douze : hauteur / valeur servie est la même constante pour tous les mois.
+    const echelle = hauteurs[0] / servis[0]
+    expect(echelle).toBeGreaterThan(0)
+    hauteurs.forEach((hauteur, i) => { expect(hauteur / servis[i]).toBeCloseTo(echelle, 6) })
+  })
+
+  it('ACAL1832 — écran Résultats monté sous /calepinage/:id : la série horaire est lue pour l’id de la route, la bascule est offerte', async () => {
+    declarerSource(9, 'test-tapis-route')
+    oublierLecturesServies()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesServies() })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    exportCsv.mockResolvedValue({ data: [
+      'annee;mois;jour;heure;production_kw;irradiance_plan_w_m2;charge_kwh;p_dc_kw',
+      '2021;7;1;11;4,000;800,00;;', '2021;7;2;11;6,000;900,00;;',
+    ].join('\r\n') })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/9']}>
+        <Routes><Route path="/calepinage/:id" element={<EtapeResultats calepinageId={9} />} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('group', { name: 'Période' })
+    expect(exportCsv).toHaveBeenCalledWith('9', 'horaire', COLONNES_DEMANDEES, { suppressErrorToast: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Juillet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Journée type' }))
+    expect(screen.getByTestId('cal-res-journee-heure-11')).toHaveAttribute('data-kw', '5')
+  })
+})
+
 describe('ACAL781 — « Charges ajoutées » est placée SOUS la journée type', () => {
   it('dans PanneauProduction, la ligne calx-charges-ajoutees vient après le bloc de la journée type', async () => {
     const rep = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     const sim = reponseContrat('calepinage', 'calepinage_simulation', 'exemple').data
     rep.data.consommation = JSON.parse(JSON.stringify(sim.consommation))
-    resultat.mockResolvedValue(rep)
+    calepinageApi.calepinages.resultat.mockResolvedValue(rep)
     exportCsv.mockResolvedValue({ data: [
       'Provenance;Module Calepinage', '',
       'annee;mois;jour;heure;production_kw;irradiance_plan_w_m2;charge_kwh',

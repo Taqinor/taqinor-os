@@ -549,7 +549,13 @@ class BalayageEchecPublieSansBaseTest(SimpleTestCase):
         from apps.calepinage import tasks
 
         issue, element, message = self._publier(KeyError('zones'))
-        self.assertEqual(element['motif'], tasks.MOTIF_ERREUR_INATTENDUE)
+        # ACAL1629 (suite) — l'onglet Optimiser lit un BALAYAGE : l'ancienne attente
+        # (``MOTIF_ERREUR_INATTENDUE``, « La simulation a échoué… ») y figeait le mauvais mot.
+        self.assertEqual(element['motif'], tasks.MOTIF_BALAYAGE_ERREUR_INATTENDUE)
+        self.assertTrue(element['motif'].startswith(
+            'Le balayage a échoué sur une erreur inattendue du serveur : relancez-le'))
+        self.assertEqual(message, element['motif'])
         for texte in (element['motif'], message, issue['motif']):
             self.assertNotIn('KeyError', texte)
             self.assertNotIn("'zones'", texte)
+            self.assertNotIn('simulation', texte.lower())

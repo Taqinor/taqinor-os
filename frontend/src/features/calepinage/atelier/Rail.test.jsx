@@ -30,6 +30,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
   calepinages: new Proxy({}, { get: (_c, prop) => (prop === 'parcours' ? (...a) => mocks.parcours(...a)
     : prop === 'modulesDisponibles' ? (...a) => mocks.modulesDisponibles(...a)
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
+        : prop === 'get' ? (...a) => mocks.get(...a)
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
 }))
@@ -40,7 +41,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    `AtelierPanneaux.test.jsx`). Sans lui, le panneau lève et le rail affiche
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
-  hasPermission: vi.fn(() => false), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
+  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
   pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
@@ -129,6 +130,35 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       expect(etat.querySelectorAll('.skeleton-shimmer')).toHaveLength(8)
       expect(etat.querySelector('.rounded-xl'), 'pas de carte squelette').not.toBeNull()
       expect(recherche).toBe('?onglet=production')
+    } finally {
+      entree.composant = original
+    }
+  })
+
+  it('ACAL437 — le contenu réel remplace le squelette sans changer l’URL ni l’onglet', async () => {
+    const entree = ONGLETS.find((o) => o.cle === 'production')
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      let recherche = ''
+      const Sonde = () => { recherche = useLocation().search; return null }
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?onglet=production`]}>
+          <Sonde />
+          <Routes>
+            <Route path="/calepinage/:id" element={<Rail />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
+
+      expect(await within(panneau).findByTestId('acal437-contenu')).toBeInTheDocument()
+      expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
+      expect(recherche).toBe('?onglet=production')
+      expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
     } finally {
       entree.composant = original
     }
@@ -1102,6 +1132,25 @@ describe('ACAL1727 — la position de l’étape est annoncée aux lecteurs d’
   })
 })
 
+/* ACAL1803 — les cinq traits du panneau d'étape lisent l'état du PARCOURS servi, par la VRAIE coque (le câblage
+   `etats={parcours.etats}`), aux étapes à panneau. */
+describe('ACAL1803 — les traits de progression de la coque lisent le parcours servi', () => {
+  it('ACAL1803 — étape Panneaux, Toit « fait » au parcours : traits fait / actif / à venir ×3', async () => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'en_cours' }], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const traits = await screen.findByTestId('cal-progression-etapes', {}, { timeout: DELAI_PANNEAU })
+    await waitFor(() => expect([...traits.children].map((t) => t.getAttribute('data-etat')))
+      .toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir']))
+  }, 60_000)
+})
+
 /* ACAL1300 — l'étape guidée Électrique, par la VRAIE coque : « Étape 3 sur 5 », « Le raccordement » et le bouton de pied
    « Voir les résultats → » qui ouvre l'étape suivante. */
 describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccordement » et le pied « Voir les résultats → »', () => {
@@ -1122,5 +1171,45 @@ describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccorde
     fireEvent.click(pied)
     await waitFor(() => expect(screen.getByTestId('temoin-url').textContent).toMatch(/onglet=(production|pertes|postes-pertes|series)/))
     await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats'))
+  }, 60_000)
+})
+
+/* ACAL1801 — Documents (comme Résultats) est un cadre PLEIN : la coque ne porte pas `data-cadre='carte'`, donc le bandeau et
+   le rail restent opaques sur le papier (la règle de feuille est gardée par themeAtelier.test.mjs). Par la VRAIE coque. */
+describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, pièces opaques)', () => {
+  it.each(['production', 'documents'])('ACAL1801 — ?onglet=%s : la coque est en cadre plein, jamais en cadre carte', async (onglet) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal-plein-etape-tete', {}, { timeout: DELAI_PANNEAU })
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-cadre', 'plein')
+  })
+})
+
+/* ACAL1931 — l'en-tête de l'étape Documents, par la VRAIE coque : l'heure vient de `versions.derniere_le` relu à chaque
+   enregistrement (`enregistreLe` change), jamais de l'heure lue au premier rendu. */
+describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement, relayé par la coque', () => {
+  it('ACAL1931 — un nouvel enregistrement relit la dernière version : l’en-tête passe de 11:18 à 12:40', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T11:18:00' } } })
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=documents']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" enregistreLe={enregistreLe} retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('2026-11-23T11:19:30'))
+    const liste = await screen.findByTestId('cal-docs-liste', {}, { timeout: DELAI_PANNEAU })
+    await waitFor(() => expect(liste).toHaveTextContent(/version enregistrée à 11:18\./))
+    mocks.get.mockResolvedValue({ data: { versions: { derniere_le: '2026-11-23T12:40:00' } } })
+    rerender(arbre('2026-11-23T12:41:30'))
+    await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
+    expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
   }, 60_000)
 })

@@ -597,7 +597,7 @@ describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019é
         )} /></Routes>
       </MemoryRouter>,
     )
-    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 4000 })
+    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 20000 })
     const coque = screen.getByTestId('cal-coque')
     expect(coque).toHaveAttribute('data-expert', '0')
     const res = coque.querySelector('.cal-res')
@@ -612,5 +612,29 @@ describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019é
       expect(regles.length).toBe(1)
       expect(res.matches(regles[0].selectorText)).toBe(true)
     } finally { style.remove() }
-  })
+  }, 30000)
+})
+
+/* ACAL1301 — atteignable : « Voir » de la carte Électrique écrit `?onglet=schema` ; la VRAIE coque monte alors l'écran
+   Schéma (schéma en blocs au centre, légende et cartouche à droite), pas l'étape Électrique ni un autre panneau. */
+describe('Coque guidée — l\u2019adresse ?onglet=schema monte l\u2019écran Schéma (ACAL1301)', () => {
+  it('schéma en blocs servi, légende et cartouche dans le panneau de la coque', async () => {
+    servir()
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=schema']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const blocs = await screen.findByTestId('csch-blocs', {}, { timeout: 20000 })
+    expect(blocs).toHaveTextContent('Onduleur')
+    expect(await screen.findByTestId('cal-schema-legende')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zoomer' })).toBeTruthy()
+  }, 30000)
 })

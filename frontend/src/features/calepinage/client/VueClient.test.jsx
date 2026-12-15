@@ -841,6 +841,17 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
    le pied (chevron, partage). Aucun chiffre ni prix de plus : seules les données servies. */
 describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
+  it('ACAL1837 — le chunk de l’atelier tarde (repli du Suspense) : le même état d’attente, un ciel et une silhouette, aucun plan technique', async () => {
+    // Le chunk de l'atelier ne se résout jamais : c'est le repli du Suspense (VueClient2D, état « attente ») qui est à l'écran.
+    vi.doMock('../../../pages/ventes/ToitureDesign', () => new Promise(() => {}))
+    onTestFinished(() => { vi.doUnmock('../../../pages/ventes/ToitureDesign') })
+    rendre({ webgl: true })
+    const scene = await screen.findByTestId('client-scene')
+    expect(within(scene).getByTestId('client-attente')).toBeInTheDocument()
+    expect(screen.queryByTestId('client-plan')).toBeNull()
+    expect(screen.getByTestId('client-voir-3d')).toHaveTextContent('La vue 3D se prépare…')
+  })
+
   it('en attente de la 3D : un ciel et une silhouette, aucun plan technique ; le plan dessus revient à l’échec', async () => {
     const modePresentation = vi.fn(() => true) // jamais « prête » : la vue de trois quarts n'est pas posée
     reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit: vi.fn(() => true) })

@@ -111,6 +111,59 @@ describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par ét
   }, 60_000)
 })
 
+describe('ACAL1298 — l’étape Panneaux guidée rend l’écran des panneaux, dans l’ordre', () => {
+  it('ACAL1298 — le panneau d’étape porte la carte Panneau, « Combien de panneaux ? », « Sens de pose », dans cet ordre', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    await userEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    const panneau = await screen.findByTestId('cal-panneau-etape')
+    const carte = await within(panneau).findByTestId('cal-panneaux-module', {}, { timeout: 15_000 })
+    const combien = await within(panneau).findByRole('heading', { name: 'Combien de panneaux ?' })
+    const sens = within(panneau).getByRole('heading', { name: 'Sens de pose' })
+    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(apres(carte, combien)).toBe(true)
+    expect(apres(combien, sens)).toBe(true)
+  }, 60_000)
+})
+
+describe('ACAL1285 — le pied des étapes 4 et 5 dans la coque', () => {
+  it('ACAL1285 — Résultats : le bouton or « Préparer les documents » est au pied ; Documents : aucun bouton de pied, « Générer le devis » à la place', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    const resultats = ETAPES.find((e) => e.cle === 'resultats')
+    await userEvent.click(screen.getByTestId('cal-etape-resultats'))
+    const pied = await screen.findByTestId('cal-resultats-pied', {}, { timeout: 15_000 })
+    expect(within(pied).getByRole('button', { name: new RegExp(resultats.action) })).toBeTruthy()
+    expect(resultats.action).toBe('Préparer les documents')
+    await userEvent.click(screen.getByTestId('cal-etape-documents'))
+    await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    expect(screen.queryByTestId('cal-action-etape-suivante')).toBeNull()
+  }, 60_000)
+})
+
+describe('ACAL1727 — le bouton de pied de Résultats ouvre l’étape suivante', () => {
+  it('ACAL1727 — un clic sur « Préparer les documents » ouvre Documents : « Étape 5 sur 5 », « Les documents », et l’étape active du rail change', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    await userEvent.click(screen.getByTestId('cal-etape-resultats'))
+    await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent('Étape 4 sur 5'))
+    const pied = await screen.findByTestId('cal-resultats-pied', {}, { timeout: 15_000 })
+    await userEvent.click(within(pied).getByRole('button', { name: /Préparer les documents/ }))
+    await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent('Étape 5 sur 5'))
+    expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(ECRANS_ETAPE.documents.titre)
+    expect(screen.getByTestId('cal-etape-documents')).toHaveAttribute('aria-current', 'step')
+  }, 60_000)
+})
+
 describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre est un enregistrement', () => {
   const clef = 'calepinage.mode_expert.anonyme'
   const clesBrouillon = () => Object.keys(window.localStorage).filter((k) => /brouillon/i.test(k))
@@ -194,3 +247,35 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalled()
   }, 60_000)
 })
+
+describe('ToitureDesign — délai dépassé à l’enregistrement (ACAL1905)', () => {
+  it('ACAL1905 — l’écriture expirée mais faite : une seule écriture, « Enregistré », et le prochain « Enregistrer » porte la NOUVELLE empreinte', async () => {
+    const ecrire = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+    const nouvelle = 'c'.repeat(64)
+    // Le serveur, une fois l'écriture faite, sert la nouvelle empreinte dans le design-context relu (jeton de la suite).
+    const relu = reponseContrat('calepinage', 'calepinage_design_context')
+    relu.data = { ...relu.data, geometrie: { ...relu.data.geometrie, empreinte_document: nouvelle } }
+    calepinageApi.calepinages.designContext
+      .mockResolvedValueOnce(reponseContrat('calepinage', 'calepinage_design_context')).mockResolvedValue(relu)
+    ecrire.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
+    ecrire.mockResolvedValue({ data: { empreinte_document: 'd'.repeat(64) } })
+    serializeLayout.mockReturnValue(LAYOUT)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: nouvelle, roof_layout: LAYOUT } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await screen.findByText(/Enregistré à \d{2}:\d{2}/)
+    // L'écriture expirée n'est pas rejouée : le serveur l'a faite, rien n'est écrit deux fois.
+    expect(ecrire).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
+
+    // Une retouche de la conception rouvre « Enregistrer » (un geste, puis une scène modifiée).
+    fireEvent.pointerDown(document.body)
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 6000 }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][2]).toBe(nouvelle) // le jeton If-Match : l'empreinte relue, pas celle d'avant
+  }, 30_000)
+})
+
