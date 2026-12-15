@@ -147,3 +147,14 @@ class AcalDryrunInclinaison20Tests(TestCase):
         out, _ = self._jouer('--dry-run')
         self.assertEqual(out, self._jouer()[0])
         self.assertEqual(self._instantane(), avant)
+
+    def test_ids_non_numerique_et_societe_inconnue_refuses_en_clair(self):
+        """Un identifiant non numérique ou une société inconnue : refus clair en
+        français, jamais une trace d'erreur ni une « LISTE VIDE » trompeuse."""
+        from django.core.management.base import CommandError
+        from apps.ventes.models import Devis as Modele
+        with self.assertRaisesMessage(CommandError, "identifiants de devis (--ids) : « abc » n'est pas un nombre"):
+            self._jouer('--ids', f'{self.a.pk},abc')
+        inconnue = (Modele._meta.get_field('company').related_model.objects.order_by('-pk').first().pk) + 1000
+        with self.assertRaisesMessage(CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
+            call_command('acal_dryrun_inclinaison_20', '--company', str(inconnue), stdout=StringIO())

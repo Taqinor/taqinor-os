@@ -126,15 +126,27 @@ def ajouter_options(parser):
 
 def devis_du_perimetre(opts):
     """Devis du périmètre demandé, annotés ``signe_electroniquement``, par identifiant."""
+    from django.core.management.base import CommandError
     from django.db.models import Exists, OuterRef
 
     from apps.ventes.models import Devis, DevisSignature
 
     qs = Devis.objects.select_related('client', 'company').annotate(
         signe_electroniquement=Exists(DevisSignature.objects.filter(devis=OuterRef('pk'))))
-    if opts.get('company'):
+    if opts.get('company') is not None:
+        societes = Devis._meta.get_field('company').related_model.objects
+        if not societes.filter(pk=opts['company']).exists():
+            raise CommandError(f"société (--company) : aucune société ne porte l'identifiant {opts['company']} ; "
+                               'rien n\'est listé')
         qs = qs.filter(company_id=opts['company'])
-    ids = [int(x) for x in str(opts.get('ids') or '').replace(' ', '').split(',') if x]
+    ids = []
+    for x in str(opts.get('ids') or '').replace(' ', '').split(','):
+        if not x:
+            continue
+        if not (x.isascii() and x.isdigit()):
+            raise CommandError(f"identifiants de devis (--ids) : « {x} » n'est pas un nombre ; "
+                               'donnez des identifiants internes séparés par des virgules (ex. 12,34)')
+        ids.append(int(x))
     if ids:
         qs = qs.filter(pk__in=ids)
     return qs.order_by('pk')
