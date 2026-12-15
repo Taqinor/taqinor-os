@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import { catalogueCi, retablirCatalogueApresTout, leadCi, devisAuto, pdfTexte as pdfTexteCi } from './_ci.js'
-import { lireJson, listeDe, telephoneMobileUnique, assurerSessionPage, API_DJANGO as API } from '../helpers.js'
+import { cocherDevisFinal, lireJson, listeDe, telephoneMobileUnique, assurerSessionPage, API_DJANGO as API } from '../helpers.js'
 
 // `ACCEPTATION_COUVRE` (ids séparés par des virgules) : le sous-ensemble rejoué avec `-g` — un enregistrement PASS ne couvre
 // que des tâches dont TOUTES les étapes passent ; les étapes en échec sont rejouées à part (enregistrement FAIL = trace).
@@ -298,6 +298,7 @@ etape('P5.signature_sans_canal', ['ADEV109'], async ({ page, suivi }) => {
   const r = page.request
   const x = await devisDeuxOptions(r, 'ADEV109')
   try {
+    await cocherDevisFinal(r, x.d.id) // CADV132 — visite faite : le formulaire de signature est servi
     // Le client perd ses canaux (ni WhatsApp ni e-mail) ; OTP de signature actif sur la pile (ESIGN_OTP_ENABLED=1).
     const clientId = (await lire(r, x.d.id)).client
     await py(`from apps.crm.models import Client

@@ -1,0 +1,31 @@
+---
+/**
+ * L5 questionnaire (R0-4) — écran affiché à la place du questionnaire : lien mort (inconnu ou
+ * expiré : on dit qu'il ne vaut plus et d'en demander un nouveau, sans « Réessayer »), trop de
+ * tentatives, connexion lente, panne du serveur (« Réessayer » seulement ici).
+ */
+import { ecranErreurLien } from '../../lib/questionnaireTextes';
+import { WHATSAPP_LEADS } from '../../lib/nap';
+import { whatsappLink } from '../../lib/whatsapp';
+
+interface Props { statut: number; delai: boolean; detail: string | null; adresse: string }
+const { statut, delai, detail, adresse } = Astro.props;
+const e = ecranErreurLien(statut, delai, detail);
+const wa = whatsappLink(WHATSAPP_LEADS, e.whatsapp);
+---
+<div class="q-scroll">
+  <p class="q-logo">TAQINOR</p>
+  <p class="q-eyebrow mt-10">Questionnaire</p>
+  <h1 class="q-h1">{e.titre}</h1>
+  <p class="q-why">{e.detail}</p>
+  {e.autres && (
+    <>
+      <p class="q-petit" lang="en">{e.autres.en}</p>
+      <p class="q-petit" lang="ar" dir="rtl">{e.autres.ar}</p>
+    </>
+  )}
+  <div class:list={['flex flex-col gap-3', e.autres && 'mt-6']}>
+    {e.reessayer && <a href={adresse} class="q-bouton">Réessayer</a>}
+    <a href={wa} rel="noopener" class="q-cta">Contacter sur WhatsApp</a>
+  </div>
+</div>

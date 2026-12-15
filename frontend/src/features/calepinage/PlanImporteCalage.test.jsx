@@ -159,6 +159,31 @@ describe('PlanImporteCalage (ACAL1443) — des champs qui se voient, un sélecte
     expect(classe).toContain('min-h-11')
     expect(classe).not.toContain('bg-black')
   })
+
+  // Défaut du 06/12 — « Proposer ce contour » sans calque choisi ne faisait rien : l'écran dit ce qui manque, sous le champ du
+  // calque, annoncé, sans rien d'autre (aucun nouvel envoi, aucun bandeau).
+  it('« Proposer ce contour » sans calque dit le calque à choisir, sous son champ, sans envoyer', async () => {
+    const utilisateur = userEvent.setup()
+    calepinageApi.calepinages.importerPlan.mockResolvedValue(reponse('exemple_sans_calque'))
+    rendre()
+    await screen.findByTestId('cal-calage-sans-plan')
+    await deposer(utilisateur)
+    await screen.findByTestId('cal-calage-analyse')
+    expect(calepinageApi.calepinages.importerPlan).toHaveBeenCalledTimes(1)
+
+    await utilisateur.click(screen.getByTestId('cal-calage-proposer'))
+    const manque = await screen.findByTestId('cal-calage-calque-manquant')
+    expect(manque).toHaveTextContent('Choisissez d’abord le calque du plan qui porte le contour')
+    expect(manque).toHaveAttribute('role', 'alert')
+    expect(screen.getByTestId('cal-calage-champ-calque')).toContainElement(manque)
+    expect(screen.getByTestId('cal-calage-calque')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByTestId('cal-calage-bandeau-import')).toBeNull()
+    expect(calepinageApi.calepinages.importerPlan).toHaveBeenCalledTimes(1)
+
+    // Le calque choisi, le message s'efface.
+    await utilisateur.selectOptions(screen.getByTestId('cal-calage-calque'), contrat('exemple').calque)
+    expect(screen.queryByTestId('cal-calage-calque-manquant')).toBeNull()
+  })
 })
 
 describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {

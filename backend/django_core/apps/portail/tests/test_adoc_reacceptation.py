@@ -48,7 +48,7 @@ class ReacceptationPortailTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.co, reference=f'DEV-ADOC127-{n}',
             client=self.client_a, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132
         role, _ = Role.objects.get_or_create(
             company=self.co, nom=ROLE_PORTAIL_CLIENT,
             defaults={'permissions': list(PORTAIL_CLIENT_PERMISSIONS),

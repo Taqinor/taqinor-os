@@ -176,6 +176,38 @@ class ConsoleWiringTests(TestCase):
             s for s in resp.data['statuses'] if s['key'] == 'token')
         self.assertTrue(token_row['ok'])
 
+    def test_connection_health_tresorerie_never_serves_the_amount_due(self):
+        """ERR-PUB97-MONTANT-DU-PRIS-POUR-SOLDE — la tuile trésorerie sert
+        l'argent RESTANT (``funds_left``) ; l'ancienne clé ``balance`` du détail
+        (le montant DÛ pris pour un solde) et son runway ne sont plus lus."""
+        MetaConnection.objects.create(
+            company=self.company, credentials={'access_token': SECRET},
+            ad_account_id='act_1')
+        alert = EngineAlert.objects.create(
+            company=self.company, alert_type=EngineAlert.Type.ANOMALIE,
+            severity='warning', entity_key='prepaid_balance',
+            message='Alarme ouverte avant le correctif.',
+            detail={'balance': 17.62, 'days_runway': 2.8, 'currency': 'MAD'})
+
+        def row():
+            resp = auth(self.viewer).get(f'{BASE}/connection/health/')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            return next(s for s in resp.data['statuses']
+                        if s['key'] == 'prepaid_balance')
+
+        avant = row()
+        self.assertIsNone(avant['balance'])
+        self.assertIsNone(avant['days_runway'])
+        self.assertFalse(avant['ok'])
+
+        alert.detail = {'funds_left': 150.0, 'days_runway': 1.5,
+                        'funds_left_source': 'spend_cap_minus_amount_spent',
+                        'payment_mode': 'prepay', 'currency': 'MAD'}
+        alert.save(update_fields=['detail'])
+        apres = row()
+        self.assertEqual(apres['balance'], 150.0)
+        self.assertEqual(apres['days_runway'], 1.5)
+
     # ── ENG22 — Garde-fous singleton ─────────────────────────────────────────
     def test_guardrail_get_and_patch_mapping(self):
         api = auth(self.gf_admin)

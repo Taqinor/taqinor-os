@@ -1374,6 +1374,28 @@ class CrmAssistantPropositionTest(_CopiloteBase):
         self.assertIn("La touche suivante, s'il en reste une, est placée au",
                       joint['effet'])
 
+    def test_joint_sans_frein_sur_l_appel_de_decision_est_refuse_en_clair(self):
+        attendu = _echantillon('relance_etape_v2.json', 'ajout_cadv117_frein_decision')['exemple_409']['erreurs']
+        decision = self._touche(self._lead('Tazi'), canal='appel', cle='appel_suivi_j11', cadence='apres_devis',
+                                ordre=8, libelle='Appel de décision')  # CADV126 : barreau 8 livré (14 j)
+        for frein in ('', 'cher'):
+            resp = self._proposer(decision, geste='fait', outcome='joint', frein_principal=frein).data
+            self.assertEqual((resp['proposition'], resp['proposition_refus']), (None, attendu['frein_principal']))
+        self.assertIsNotNone(self._proposer(decision, geste='fait', outcome='non_joint').data['proposition'])
+        self.assertIsNotNone(self._proposer(geste='fait', outcome='joint').data['proposition'])
+
+    def test_joint_avec_frein_porte_le_frein_dans_le_corps(self):
+        decision = self._touche(self._lead('Tazi'), canal='appel', cle='appel_suivi_j11', cadence='apres_devis',
+                                ordre=8, libelle='Appel de décision')
+        fait = {'geste': 'fait', 'outcome': 'joint'}
+        prop = self._proposer(decision, frein_principal='prix', **fait).data['proposition']
+        self.assertEqual(prop['corps'], {'outcome': 'joint', 'frein_principal': 'prix'})
+        self.assertIsNone(self._proposer(decision, geste='fait', reponse='perdu').data['proposition'])
+        Lead.objects.filter(pk=decision.lead_id).update(frein_principal='timing')  # déjà posé : suffit
+        self.assertEqual(self._proposer(decision, **fait).data['proposition']['corps'], {'outcome': 'joint'})
+        url = f'/api/django/crm/relance-etapes/{decision.pk}/fait/'
+        self.assertEqual(auth(self.alice).post(url, prop['corps'], format='json').status_code, 200)
+
     def test_geste_inconnu_typographie(self):
         resp = self._proposer(geste='danser')
         self.assertTrue(resp.data['proposition_refus'].startswith(
@@ -1394,6 +1416,7 @@ class CrmAssistantPropositionTest(_CopiloteBase):
         self.assertEqual(props['raison_attente']['enum'],
                          list(RAISONS_ATTENTE_VALEURS))
         self.assertEqual(props['langue']['enum'], list(LANGUES_RELANCE))
+        self.assertEqual(props['frein_principal']['enum'], [v for v, _ in Lead.FreinPrincipal.choices])
         self.assertEqual(PROPOSER_REPONSE.inputs['required'],
                          ['touche_id', 'geste'])
 

@@ -188,8 +188,8 @@ DARIJA : واخا، فهمتكم، ما غاديش نعاود نعيط ليكم.
 ## Cadence « après devis » (Guide v2.1, chapitre 7) et dimanche
 
 ### j1_pdf — J1, WhatsApp
-FR : Bonjour {civilite} [Prénom], j'espère que vous allez bien. Je vous ai envoyé votre proposition solaire — est-ce que le PDF s'ouvre bien de votre côté ? Prenez le temps de la regarder tranquillement, et dites-moi ce qui vous a le plus parlé. Je suis là pour la moindre question. Répondez STOP et je n'insiste plus.
-DARIJA : السلام عليكم {civilite} [الاسم]، كنتمنى تكونو بخير. صيفطت ليكم العرض ديال الطاقة الشمسية ديالكم — واش كيحل عندكم مزيان الـ PDF؟ خدو الوقت باش تشوفوه بشوية، وقولوا ليا شنو اللي عجبكم بزاف. أنا هنا لأي سؤال. جاوبو STOP وما نلحوش عليكم.
+FR : Bonjour {civilite} [Prénom], j'espère que vous allez bien. Je vous ai envoyé votre proposition solaire — est-ce que le PDF s'ouvre bien de votre côté ? Prenez le temps de la regarder tranquillement, et dites-moi ce qui vous a le plus parlé. Je suis là pour la moindre question. Si vous le souhaitez, vous pouvez demander une visite technique gratuite, sans engagement, depuis votre devis : [lien de votre proposition]. Répondez STOP et je n'insiste plus.
+DARIJA : السلام عليكم {civilite} [الاسم]، كنتمنى تكونو بخير. صيفطت ليكم العرض ديال الطاقة الشمسية ديالكم — واش كيحل عندكم مزيان الـ PDF؟ خدو الوقت باش تشوفوه بشوية، وقولوا ليا شنو اللي عجبكم بزاف. أنا هنا لأي سؤال. وإلا بغيتو، تقدرو تطلبو زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، من العرض ديالكم: [lien de votre proposition]. جاوبو STOP وما نلحوش عليكم.
 E-MAIL OBJET : Votre proposition [référence] — [Marque]
 E-MAIL : Bonjour {civilite} [Prénom], j'espère que vous allez bien. Vous trouverez votre proposition solaire en pièce jointe. Sa référence : [référence]. Prenez le temps de la lire tranquillement, et dites-moi ce qui vous a le plus parlé. Je reste à votre disposition pour la moindre question. — [Conseiller], [Marque]
 
@@ -197,8 +197,8 @@ E-MAIL : Bonjour {civilite} [Prénom], j'espère que vous allez bien. Vous trouv
 Les trois « Appel de suivi » après devis (J2, J7, J11) n'avaient aucun script, alors que chaque appel de la cadence
 contact a le sien (CAD67). Scripts courts : le client connaît déjà le dossier, on ouvre sur SA proposition et on pose
 une question. ✎ Textes à valider par le fondateur ; darija pas encore relue par un locuteur natif (CADM1).
-FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je vous appelle au sujet de la proposition solaire que je vous ai envoyée : avez-vous pu la regarder ? Dites-moi ce qui vous paraît clair et ce qui mérite une explication.
-DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. كنعيط ليكم بخصوص العرض ديال الطاقة الشمسية اللي صيفطت ليكم: واش قدرتو تشوفوه؟ قولوا ليا شنو اللي واضح ليكم وشنو اللي خاصو شرح.
+FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je vous appelle au sujet de la proposition solaire que je vous ai envoyée : avez-vous pu la regarder ? Dites-moi ce qui vous paraît clair et ce qui mérite une explication. Si vous le souhaitez, je peux aussi organiser une visite technique gratuite, sans engagement.
+DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. كنعيط ليكم بخصوص العرض ديال الطاقة الشمسية اللي صيفطت ليكم: واش قدرتو تشوفوه؟ قولوا ليا شنو اللي واضح ليكم وشنو اللي خاصو شرح. وإلا بغيتو، نقدر ننظم ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو.
 
 ### j4_preuve — WhatsApp (la vue de SON toit avec les panneaux, ou la photo d'un chantier comparable) — ancien protocole, retiré du défaut (J4 : plus de barreau livré ; une société peut le poser)
 FR : Voici une installation comparable à la vôtre, posée en [mois] à [ville] : [lien preuve]. Puissance installée : [puissance preuve] kWc. Petite vidéo du chantier : [lien vidéo]. Répondez STOP et je n'insiste plus.
@@ -220,8 +220,8 @@ E-MAIL : Bonjour {civilite} [Prénom], les garanties de votre installation sont 
 
 ### appel_suivi_j7 — J7, script de l'« Appel de suivi » (CAD98, 23/09/2026)
 Avant les garanties fabricants (J10) : on cherche ce qui freine encore la décision. ✎ À valider (voir J2).
-FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je reviens vers vous au sujet de votre proposition solaire : qu'est-ce qui reste à éclaircir avant de décider ? Si un point vous freine, le budget, la pose ou le calendrier, on le regarde ensemble.
-DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. كنرجع ليكم بخصوص العرض ديال الطاقة الشمسية ديالكم: شنو باقي خاصو يتوضح قبل ما تقررو؟ إلا كانت شي نقطة مخلياكم مترددين، الميزانية، التركيب ولا الوقت، نشوفوها مع بعضياتنا.
+FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je reviens vers vous au sujet de votre proposition solaire : qu'est-ce qui reste à éclaircir avant de décider ? Si un point vous freine, le budget, la pose ou le calendrier, on le regarde ensemble. Je peux aussi organiser une visite technique gratuite, sans engagement, quand cela vous arrange.
+DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. كنرجع ليكم بخصوص العرض ديال الطاقة الشمسية ديالكم: شنو باقي خاصو يتوضح قبل ما تقررو؟ إلا كانت شي نقطة مخلياكم مترددين، الميزانية، التركيب ولا الوقت، نشوفوها مع بعضياتنا. ونقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، ف الوقت اللي يناسبكم.
 
 ### j9_validite — WhatsApp — ancien protocole, retiré (la validité se dit au J28, `appel_validite`)
 FR : Votre proposition est valable jusqu'au [date]. Après, je dois revalider les prix et la disponibilité du matériel : ce n'est pas pour vous presser, c'est pour ne pas vous annoncer un prix faux. Répondez STOP et je n'insiste plus.
@@ -232,8 +232,8 @@ E-MAIL : Bonjour {civilite} [Prénom], je vous joins de nouveau votre propositio
 ### appel_suivi_j11 — J14, script de l'« Appel de décision » (CAD98, 23/09/2026)
 Le point d'étape avant l'appel de validité (J28) et le dernier message (J60). Ni date d'échéance ni « dernier appel » :
 la validité est dite par `appel_validite` (J28), et le réveil J30 est encore un appel (CAD74). ✎ À valider (voir J2).
-FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je fais le point avec vous sur votre proposition solaire : où en est votre réflexion ? S'il vous faut plus de temps ou d'autres informations, dites-le-moi simplement.
-DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. بغيت نديرو النقطة معاكم على العرض ديال الطاقة الشمسية ديالكم: فين وصلتو ف التفكير؟ إلا خاصكم شي وقت زايد ولا شي معلومات أخرى، غير قولوها ليا بلا حرج.
+FR : Bonjour {civilite} [Prénom], [Conseiller] de [Marque]. Je fais le point avec vous sur votre proposition solaire : où en est votre réflexion ? Avant de décider, je peux organiser une visite technique gratuite, sans engagement, pour confirmer les points techniques chez vous. S'il vous faut plus de temps ou d'autres informations, dites-le-moi simplement.
+DARIJA : السلام عليكم {civilite} [الاسم]، [المستشار] من [Marque]. بغيت نديرو النقطة معاكم على العرض ديال الطاقة الشمسية ديالكم: فين وصلتو ف التفكير؟ قبل ما تقررو، نقدر نبرمج ليكم زيارة تقنية بلا فلوس، ما كتلزمكم بوالو، باش نأكدو النقط التقنية عندكم. إلا خاصكم شي وقت زايد ولا شي معلومات أخرى، غير قولوها ليا بلا حرج.
 
 ### j13_dernier — J60, WhatsApp
 CAD110 — porte de sortie (voir note, section `je_classe_j7`) : les deux DERNIÈRES touches après-devis.

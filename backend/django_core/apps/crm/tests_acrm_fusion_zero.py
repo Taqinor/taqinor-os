@@ -22,7 +22,7 @@ from authentication.models import Company
 
 from apps.crm import activity
 from apps.crm.models import Lead
-from apps.crm.leads_fusion import merge_leads
+from apps.crm.leads_fusion import FusionRefusee, merge_leads
 from apps.crm.leads_doublons import _MERGE_FILL_FIELDS
 
 User = get_user_model()
@@ -105,3 +105,24 @@ class FusionZeroTests(TestCase):
         absorbe.refresh_from_db()
         self.assertIn(f'{survivant.id} par Meryem Alaoui]', absorbe.note)
         self.assertNotIn('acrm13-resp', absorbe.note)
+
+    def test_fusion_dans_fiche_archivee_refusee(self):
+        # Incident Ali Moulay (07/12/2026) : A fusionné dans B, puis B dans A
+        # par une autre personne -> les deux fiches archivées. La seconde
+        # fusion est désormais refusée et B reste la fiche active.
+        a, b = self._lead(), self._lead()
+        merge_leads(b, [a], self.user)
+        a.refresh_from_db()
+        self.assertTrue(a.is_archived)
+        with self.assertRaises(FusionRefusee):
+            merge_leads(a, [b], self.user)
+        b.refresh_from_db()
+        self.assertFalse(b.is_archived)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.user)}'))
+        resp = api.post(f'/api/django/crm/leads/{a.pk}/merge/',
+                        {'others': [b.pk]}, format='json')
+        self.assertIn(resp.status_code, (404, 409), resp.content)
+        b.refresh_from_db()
+        self.assertFalse(b.is_archived)

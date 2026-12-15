@@ -469,6 +469,46 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(facture).not.toHaveTextContent('contour')
   })
 
+  // ACAL1504 — un lead SANS facture (aucune cible) : la carte « Le plus de panneaux » dit, elle aussi, la cause mesurée
+  // (le retrait de rive), au lieu de la seule phrase « avec les réglages actuels ».
+  it('ACAL1504 — sans cible de facture, « Le plus de panneaux » dit le retrait de rive qui vide le toit', async () => {
+    monterConstructeur({
+      besoin: '400', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '400 nécessaires — 0 tiennent en plein sud — Aucun module : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large. On pose 0.',
+    })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large'))
+    expect(max).not.toHaveTextContent('avec les réglages actuels')
+  })
+
+  // ACAL1504 (reprise) — le cas d'origine : un lead SANS facture, aucune carte choisie (besoin à 0, champ grisé), 0 module tient.
+  // L'outil de pose n'écrit alors aucune cause (« Indiquez votre facture… ») : la carte n'affirme pas un diagnostic générique,
+  // elle dit où la cause s'affichera.
+  it('ACAL1504 — sans facture, carte non choisie, 0 module tient : la carte dit que la cause s’affiche au choix, sans diagnostic inventé', async () => {
+    monterConstructeur({
+      besoin: '0', besoinDesactive: true, panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: 'Indiquez votre facture pour dimensionner le nombre de panneaux.',
+    })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit. La cause s’affiche dès que vous choisissez cette carte.'))
+    expect(max).not.toHaveTextContent('avec les réglages actuels')
+  })
+
+  it('ACAL1504 — avec une cible de facture, « Le plus de panneaux » dit la même cause', async () => {
+    monterConstructeur({
+      besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '6 nécessaires — 0 tiennent en plein sud — Aucun module : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large. On pose 0.',
+    })
+    servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit : le retrait de rive'))
+  })
+
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
     const { espion } = monterConstructeur({
       besoin: '6', panneaux: '1 × 710 W', kwc: '0,71 kWc', cover: '14 %',

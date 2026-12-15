@@ -114,6 +114,12 @@ vi.mock('../../api/visitesApi', () => ({
   },
 }))
 
+// CADV124 — la seule écriture du devis depuis la visite : la case « Devis final ».
+const { patchEtudeParams } = vi.hoisted(() => ({ patchEtudeParams: vi.fn() }))
+vi.mock('../../api/ventesApi', () => ({
+  default: { patchEtudeParams: (...a) => patchEtudeParams(...a) },
+}))
+
 // VISITE-QUALIF — `toast.message` (le rappel non bloquant de fin de visite)
 // est espionné ; `success`/`error` sont neutralisés aussi (aucun <Toaster/>
 // monté ici — pas besoin des vrais appels sonner pour ces cas).
@@ -145,7 +151,7 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
 
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
-import { documentContrat } from '../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
 function withProviders() {
@@ -185,11 +191,36 @@ describe('VisiteWizardPage — VT10', () => {
     expect(bloc).toHaveTextContent('Largeur du mur libre (cm)')
   })
 
+  it('plusieurs photos d’un même emplacement portent un numéro, une seule n’en porte pas (T18)', async () => {
+    const toiture = VISITE_INCOMPLETE.checklist[0]
+    const slot = toiture.slots[0]
+    getVisite.mockResolvedValue({
+      data: {
+        ...VISITE_INCOMPLETE,
+        checklist: [
+          {
+            ...toiture,
+            slots: [
+              { ...slot, photos: [slot.photos[0], { ...slot.photos[0], id: 41, filename: 'toit-2.jpg' }] },
+              ...toiture.slots.slice(1),
+            ],
+          },
+          ...VISITE_INCOMPLETE.checklist.slice(1),
+        ],
+      },
+    })
+    withProviders()
+    expect(await screen.findByTestId('photo-numero-31')).toHaveTextContent('1')
+    expect(screen.getByTestId('photo-numero-41')).toHaveTextContent('2')
+    expect(screen.queryByTestId('photo-numero-32')).toBeNull()
+  })
+
   it('croix de vignette : rien n’est supprimé sans confirmation nommée (AERR106)', async () => {
     const visitesApi = (await import('../../api/visitesApi')).default
     visitesApi.deleteVisitePhoto.mockResolvedValue({ data: {} })
     const user = userEvent.setup()
     withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
     await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent('toit-1.jpg')
@@ -197,7 +228,8 @@ describe('VisiteWizardPage — VT10', () => {
     await user.click(within(boite).getByRole('button', { name: 'Garder' }))
     expect(visitesApi.deleteVisitePhoto).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     await vi.waitFor(() => expect(visitesApi.deleteVisitePhoto).toHaveBeenCalledTimes(1))
     expect(visitesApi.deleteVisitePhoto).toHaveBeenCalledWith('7', 31)
@@ -218,7 +250,8 @@ describe('VisiteWizardPage — VT10', () => {
     await vi.waitFor(() => expect(getVisite.mock.calls.length).toBeGreaterThan(lectures))
     getVisite.mockRejectedValueOnce(new Error('réseau'))
     // une photo supprimée (confirmée) déclenche `recharger`
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     // AVIS342 — sans réseau, le texte dit la conséquence : la visite gardée sur l'appareil est affichée.
     expect(await screen.findByTestId('visite-pas-a-jour'))
@@ -238,7 +271,8 @@ describe('VisiteWizardPage — VT10', () => {
     withProviders()
     await screen.findByTestId('visite-mesures-toiture')
     getVisite.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }))
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByTestId('visite-pas-a-jour'))
       .toHaveTextContent('Visite pas à jour — la relecture a échoué.')
@@ -1119,6 +1153,13 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(screen.getByTestId('verifier-manquants')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
     expect(screen.getByTestId('verifier-tableau')).not.toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
     expect(within(screen.getByTestId('verifier-manquants')).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
+    // T15 (K8) — les manquants sont rangés par section : le groupe porte le nom de la section et son nombre.
+    const groupe = screen.getByTestId('verifier-groupe-tableau')
+    expect(within(groupe).getByRole('heading', { level: 3 })).toHaveTextContent(/^Tableau électrique\s*1$/)
+    expect(within(groupe).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
+    expect(screen.queryByTestId('verifier-groupe-cheminement')).toBeNull()
+    // T15 — sur « Vérifier », les raccourcis client de l'en-tête s'effacent.
+    expect(within(screen.getByTestId('visite-entete')).queryByText('Itinéraire')).toBeNull()
     expect(screen.getByTestId('verifier-cheminement')).toHaveTextContent('Complet')
     // Terminer présent mais désactivé tant que le serveur ne dit pas « complet ».
     expect(screen.getByRole('button', { name: /^terminer la visite$/i })).toBeDisabled()
@@ -1374,6 +1415,24 @@ describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, ci
     expect(getVisite).toHaveBeenCalledTimes(1)
   })
 
+  it('T14 — emplacement vide : une case en pointillés « Ajouter une photo » dans la grille (aussi à 1 photo sur 2) ; emplacement rempli : bouton sous la grille, aucune case vide', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    // 1 photo sur 2 demandées : la photo ET une case vide, pas de second bouton sous la grille.
+    const entame = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    expect(within(entame).getByTestId('slot-case-vide-toiture_vue_generale')).toBeInTheDocument()
+    expect(within(entame).getAllByRole('button', { name: 'Ajouter une photo' })).toHaveLength(1)
+    const plein = screen.getByTestId('visite-slot-toiture_obstacles')
+    expect(within(plein).queryByTestId('slot-case-vide-toiture_obstacles')).not.toBeInTheDocument()
+    expect(within(plein).getByRole('button', { name: 'Ajouter une photo' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Tableau/ }))
+    const vide = await screen.findByTestId('visite-slot-tableau_ouvert')
+    const caseVide = within(vide).getByTestId('slot-case-vide-tableau_ouvert')
+    expect(caseVide).toHaveAccessibleName('Ajouter une photo')
+    expect(caseVide.className).toContain('border-dashed')
+    expect(within(vide).getAllByRole('button', { name: 'Ajouter une photo' })).toHaveLength(1)
+  })
+
   it('« 2 photos demandées — 1/2 » dès que min_photos > 1, rien pour min_photos = 1', async () => {
     withProviders()
     expect(await screen.findByTestId('slot-demande-toiture_vue_generale')).toHaveTextContent('2 photos demandées — 1/2')
@@ -1541,21 +1600,19 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
   })
 
-  it('suppression de photo : action libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+  it('suppression de photo : hors de la liste, dans la photo ouverte, libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
     const user = userEvent.setup()
     const { unmount } = withProviders()
+    const annoter = await screen.findByRole('button', { name: 'Annoter la photo toit-1.jpg' })
+    expect(annoter.className).toContain('min-h-16')
+    // T14 (K8) — plus aucun « Supprimer » sous les vignettes : il vit dans la photo ouverte.
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('visite-slot-toiture_vue_generale')).toHaveTextContent('Touchez une photo pour l’annoter ou la supprimer.')
+    await user.click(annoter)
     const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
     expect(croix.className).toContain('min-h-12')
     expect(croix).toHaveTextContent('Supprimer')
     expect(croix.className).not.toContain('bg-destructive')
-    // E3 (T2) — la croix ne recouvre PLUS la vignette : sous elle, hors du bouton « Annoter », jamais en absolu.
-    expect(croix.className).not.toContain('absolute')
-    const annoter = screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' })
-    expect(annoter.contains(croix)).toBe(false)
-    expect(annoter.className).toContain('min-h-16')
-    expect(croix.parentElement).toBe(annoter.parentElement)
-    expect(croix.parentElement.className).toContain('flex-col')
-    expect(annoter.compareDocumentPosition(croix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(croix)
     const boite = await screen.findByRole('alertdialog')
     expect(within(boite).getByRole('img', { name: /Vue générale du toit/ })).toBeInTheDocument()
@@ -1712,5 +1769,80 @@ describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
     await screen.findByTestId('visite-verifier')
     expect(screen.getAllByText('Retour terrain : Enregistré sur l’appareil')).toHaveLength(1)
+  })
+})
+
+/* CADV124 — « Devis final » proposé à la clôture : la proposition vient du
+   contrat partagé (`exemple_devis_final_propose`), le clic écrit le même champ
+   que le panneau devis du lead, rien n'est posé sans clic. */
+describe('VisiteWizardPage — CADV124 (Devis final proposé)', () => {
+  const PROPOSE = exempleContrat('visites', 'visite_terrain', 'exemple_devis_final_propose')
+  const terminee = (propose) => ({
+    data: {
+      ...exempleContrat('visites', 'visite_terrain'), id: 7, statut: 'terminee', modifiable: false,
+      devis_final_propose: propose,
+    },
+  })
+
+  it('l’encadré propose le devis du contrat, et rien n’est posé sans clic', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    withProviders()
+    const bloc = await screen.findByTestId('devis-final-propose')
+    expect(bloc).toHaveTextContent(`Marquer le devis ${PROPOSE.reference} comme « Devis final » ?`)
+    expect(patchEtudeParams).not.toHaveBeenCalled()
+  })
+
+  it('le clic écrit devis_final sans autre champ', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockResolvedValue({ data: { etude_params: { devis_final: true } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    expect(patchEtudeParams).toHaveBeenCalledTimes(1)
+    expect(patchEtudeParams).toHaveBeenCalledWith(PROPOSE.devis_id, { devis_final: true })
+    expect(await screen.findByText(`Devis final enregistré pour le devis ${PROPOSE.reference}.`)).toBeInTheDocument()
+  })
+
+  it('rien si déjà final ou nul', async () => {
+    getVisite.mockResolvedValue(terminee({ ...PROPOSE, deja_final: true }))
+    const { unmount } = withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+    unmount()
+    getVisite.mockResolvedValue(terminee(null))
+    withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+  })
+
+  it('le 403 s’affiche en clair sous le bouton', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockRejectedValue({ response: { status: 403, data: { detail: 'Forbidden' } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    const alerte = await screen.findByTestId('devis-final-erreur')
+    expect(alerte).toHaveTextContent('Votre rôle ne permet pas de modifier les devis')
+    expect(alerte).not.toHaveTextContent('403')
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('R2-02 — le 404 hors portée ne s’affiche jamais en anglais', async () => {
+    getVisite.mockResolvedValue(terminee(PROPOSE))
+    patchEtudeParams.mockRejectedValue({ response: { status: 404, data: { detail: 'No Devis matches the given query.' } } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Marquer « Devis final »' }))
+    const alerte = await screen.findByTestId('devis-final-erreur')
+    expect(alerte).toHaveTextContent('Ce devis n’est pas dans vos dossiers')
+    expect(alerte).not.toHaveTextContent('No Devis')
+  })
+
+  it('R2-02 — `peut_cocher: false` servi : pas de bouton, la phrase qui dit qui coche', async () => {
+    getVisite.mockResolvedValue(terminee({ ...PROPOSE, peut_cocher: false }))
+    withProviders()
+    expect(await screen.findByTestId('devis-final-reste-a-cocher'))
+      .toHaveTextContent('Le devis final reste à cocher par le responsable du dossier.')
+    expect(screen.queryByRole('button', { name: 'Marquer « Devis final »' })).not.toBeInTheDocument()
   })
 })
