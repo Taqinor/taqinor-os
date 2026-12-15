@@ -20,7 +20,7 @@ Run :
 """
 from __future__ import annotations
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services import troncons as service
 from apps.calepinage.services.incertitude import (
@@ -227,6 +227,56 @@ class CompositionPublieeTest(SimpleTestCase):
         self.assertEqual(len(modele), 1)
         self.assertEqual(modele[0]['source'], 'societe')
         self.assertAlmostEqual(modele[0]['sigma_relatif'], 0.03, places=6)
+
+
+class IncertitudeRelueApresSimulationTest(TestCase):
+    """ACAL1672 Persistance — relire / rouvrir : `incertitude.composantes` stocké puis relu est identique."""
+
+    def test_acal1672_composantes_et_sources_relues_en_base_et_par_l_api(self):
+        """ACAL1672 — simulation réelle enregistrée, relue en base puis par `GET resultat/` : composantes citées."""
+        import copy
+
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Lead
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from authentication.models import Company
+
+        from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+
+        societe = Company.objects.create(nom='ACAL1672', slug='acal1672')
+        role = Role.objects.create(company=societe, nom='Directeur', permissions=list(DIRECTEUR_PERMISSIONS))
+        user = get_user_model().objects.create_user(username='acal1672', password='x', company=societe, role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        pivot = calepinage_simule_reel()
+        calcule = copy.deepcopy(pivot.resultat['incertitude'])
+        self.assertTrue(calcule['composantes'])
+        self.assertGreaterEqual(len(calcule['composantes']), 2)
+        for composante in calcule['composantes']:
+            self.assertTrue(composante['nom'])
+            self.assertTrue(composante['source'])
+            self.assertIsNotNone(composante['sigma_relatif'])
+        calepinage = Calepinage.objects.create(
+            company=societe, lead_id=Lead.objects.create(company=societe, nom='Toiture 1672').pk,
+            titre='Incertitude 1672', roof_layout=copy.deepcopy(pivot.roof_layout),
+            resultat=copy.deepcopy(pivot.resultat), layout_hash=pivot.layout_hash or '',
+            version_moteur=pivot.version_moteur or '')
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.resultat['incertitude'], calcule)
+        calepinage.save()  # un second aller-retour
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.resultat['incertitude'], calcule)
+        with patch_materiel():
+            servi = api.get(f'/api/django/calepinage/calepinages/{calepinage.pk}/resultat/')
+        self.assertEqual(servi.status_code, 200, servi.data)
+        servies = servi.data['incertitude']['composantes']
+        self.assertEqual([(c['nom'], c['source'], c['sigma_relatif']) for c in servies],
+                         [(c['nom'], c['source'], c['sigma_relatif']) for c in calcule['composantes']])
 
 
 class RegleDuFroidDesChainesTest(SimpleTestCase):
