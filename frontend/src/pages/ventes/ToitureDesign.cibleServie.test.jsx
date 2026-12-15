@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { screen, cleanup, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -16,7 +16,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }))
 
 import '../../test/toitureDesignHarnessCalepinage'
-import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot } from '../../test/toitureDesignHarness'
+import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
 import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
@@ -108,5 +108,50 @@ describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par ét
       await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(`Étape ${n} sur 5`))
       expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(ECRANS_ETAPE[cle].titre)
     }
+  }, 60_000)
+})
+
+describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre est un enregistrement', () => {
+  const clef = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { try { window.localStorage.removeItem(clef) } catch { /* ignoré */ } })
+
+  it('ACAL1816 — après « Enregistrer le profil » : « Enregistré à hh:mm », aucune modification en suspens, aucun brouillon', async () => {
+    window.localStorage.setItem(clef, '1')
+    const CTX = exempleContrat('calepinage', 'calepinage_design_context')
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    // Détail servi : aucune version enregistrée, aucun panneau (la scène chargée n'en pose pas) — l'heure « Enregistré à »
+    // ne peut donc venir que de l'enregistrement de la section.
+    const detail = exempleContrat('calepinage', 'calepinage_detail')
+    calepinageApi.calepinages.get.mockResolvedValue({
+      data: { ...detail, layout_nb_panneaux: 0, versions: { ...detail.versions, derniere_le: null } } })
+    const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
+    // Le document servi EST la scène chargée : la scène est propre au départ.
+    const servi = { ...LAYOUT, horizonProfile: { source: 'saisie', points } }
+    calepinageApi.calepinages.layout.mockResolvedValue({
+      data: { roof_layout: servi, empreinte_document: 'E0' } })
+    calepinageApi.calepinages.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    // Le constructeur applique la section : la scène sérialisée CHANGE (comme le vrai).
+    let appliquee = false
+    serializeLayout.mockImplementation(() => (appliquee ? { ...servi, zones: [{ id: 'z1' }, { id: 'z2' }] } : servi))
+    brancherBoot({ appliquerSection: () => { appliquee = true } })
+
+    rendreCalepinage(CTX.calepinage.id, '?onglet=horizon')
+    const bouton = await screen.findByRole('button', { name: 'Enregistrer le profil' }, { timeout: 15_000 })
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /Enregistrer le calepinage/ })).toBeEnabled())
+    expect(screen.queryByText(/Enregistré à \d{2}:\d{2}/)).toBeNull()
+    // Un geste de l'utilisateur fige la référence de scène (ACAL1661) ; la scène est alors propre.
+    fireEvent.pointerDown(document.body)
+    await userEvent.click(bouton)
+
+    expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeTruthy()
+    expect(appliquee).toBe(true)
+    expect(await screen.findByText(/Enregistré à \d{2}:\d{2}/)).toBeTruthy()
+    // Le sondage de la scène (1,5 s) ne la voit pas modifiée ; la minuterie de brouillon n'écrit rien.
+    await act(async () => { await new Promise((r) => setTimeout(r, 2000)) })
+    expect(screen.queryByText(/Modifications non enregistrées/)).toBeNull()
+    expect(screen.getByText(/Enregistré à \d{2}:\d{2}/)).toBeTruthy()
+    expect(Object.keys(window.localStorage).filter((k) => /brouillon/i.test(k))).toEqual([])
   }, 60_000)
 })
