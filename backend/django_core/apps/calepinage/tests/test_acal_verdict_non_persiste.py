@@ -131,6 +131,26 @@ class LongueurDeLaConceptionTest(BaseApiCalepinage):
         self.assertNotIn('contre 16', texte)
         self.assertNotIn('au devis (écart', texte)
 
+    def test_acal2014_relire_rend_les_memes_verdicts_et_n_ecrit_rien(self):
+        """ACAL2014 — relire la longueur de la conception rend les mêmes verdicts, rien n'est écrit."""
+        from apps.calepinage.services.electrique import resultat_calepinage
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = calepinage_simule_reel()
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='ACAL2014b',
+            roof_layout=copy.deepcopy(pivot.roof_layout), resultat=copy.deepcopy(pivot.resultat),
+            layout_hash=pivot.layout_hash or '')
+        ranger_conception(lead=self.lead, nb=14, longueur=14)
+        avant = Calepinage.objects.get(pk=calepinage.pk).resultat
+        with patch_materiel():
+            premier = resultat_calepinage(calepinage)
+            second = resultat_calepinage(calepinage)
+        self.assertEqual(premier['longueur_chaine']['longueur_dossier'], 14)
+        self.assertEqual(premier['longueur_chaine'], second['longueur_chaine'])
+        self.assertEqual(Calepinage.objects.get(pk=calepinage.pk).resultat, avant)
+
     def test_fiche_muette_d_un_lead_sans_seize(self):
         from apps.calepinage.services.electrique import ORIGINE_LONGUEUR_DOSSIER, _longueur_chaine_retenue
         from apps.calepinage.services.suppositions import liste_des_suppositions
