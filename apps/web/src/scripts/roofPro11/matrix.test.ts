@@ -177,6 +177,38 @@ describe('ACAL1505 — le balayage vise la facture du lead', () => {
     expect(sans.pcts.every((p) => p === 0)).toBe(true);
     expect(avec.pose).toBe(sans.pose);
   });
+
+  // La carte « Couvre le besoin » / la phrase « Aucune pose ne couvre le besoin » se nourrissent de la facture du lead,
+  // jamais du champ vide : sans elle, toutes les lignes sont à 0 % et ni l'une ni l'autre n'apparaît.
+  it('facture du lead faible ⇒ carte « Couvre le besoin » ; énorme ⇒ phrase « Aucune pose ne couvre le besoin »', async () => {
+    const { createOptimizer } = await import('./optimizer');
+    const balayer = async (factureLead: number) => {
+      document.body.innerHTML = '<div id="rp9-results"></div>';
+      const pan = { id: 'z1', label: 'Pan A', vertices: rect(10, 7), obstacles: [], roofType: 'flat', neededPanels: 0, neededAuto: true };
+      const ctx = {
+        ...makeCtx(), vertices: rect(10, 7), matrixResult: null, rec: null, areas: [pan], activeAreaId: 'z1', activeArea: () => pan,
+        opts: { rendementPvgis: null }, dom: {}, centroid: rect(10, 7)[0], pinned: new Set(), overhangM: 0, documentRelu: null,
+        sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' }, batiments: [], environment: [],
+        shadeObstructions: [], obstacles: [], neededAuto: true, neededPanels: 0, layoutPlan: null,
+      } as unknown as Ctx;
+      const deps = {
+        renderScene: () => {}, paintComparison: () => {}, highlightRow: () => {}, syncProductionWindow: () => {}, prefillLead: () => {}, syncChips: () => {},
+        renderMatrixOptimumCard: () => {}, monthlyBill: () => 0, factureCarte: () => factureLead, obstructionRings: () => [], setStatus: () => {},
+      };
+      await createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).computeMatrixPvgis();
+      const host = document.getElementById('rp9-variants');
+      return {
+        cartes: Array.from(host?.querySelectorAll<HTMLElement>('button.rp9-variant') ?? []).map((b) => b.textContent ?? ''),
+        phrase: host?.querySelector<HTMLElement>('p[data-couverture-max]')?.textContent ?? null,
+      };
+    };
+    const faible = await balayer(300);
+    expect(faible.cartes.some((t) => t.includes('Couvre le besoin'))).toBe(true);
+    expect(faible.phrase).toBeNull();
+    const enorme = await balayer(2_000_000);
+    expect(enorme.phrase).toMatch(/^Aucune pose ne couvre le besoin \(estimation\)/);
+    expect(enorme.cartes.some((t) => t.includes('Couvre le besoin'))).toBe(false);
+  });
 });
 
 // Demande croisée (lane balayage) — `recomputeMatrix` balayait sans les retraits saisis, les dégagements d'obstacle ni le
