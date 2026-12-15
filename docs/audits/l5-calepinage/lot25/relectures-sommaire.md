@@ -4,7 +4,7 @@ Base : `origin/dev-lot25`. Une ligne par branche, sur la dernière tête relue. 
 
 | Branche | Tête relue | Verdict | Gravité | En bref |
 |---|---|---|---|---|
-| cloud/serveur-niveau15 | b1bfba0fba | A REPRENDRE | bloquant | Sélection, verrou et retour arrière corrects ; la liste à blanc dit « aucun chiffre ne change » alors que des chiffres affichés bougent ; sauvegarde hors base ; ACAL2063 pas faite. Ne pas lancer. |
+| cloud/serveur-niveau15 | 3e83a6a3c1 | A REPRENDRE | bloquant (intégration et décision, plus de défaut de code) | Reprise relue : la liste à blanc compare maintenant les valeurs rendues, trace de retour en base, écriture liée à une liste d'identifiants. Restent : conflit de fusion avec dev-lot25 ; l'outil ne peut plus isoler « 104 » devis (tout devis sous le niveau 15 est compté « change », environ 161 sur la copie anonymisée) — nombre à confirmer par le fondateur ; arbitrage « commande au lieu de migration » à écrire. Tests à base non exécutés. |
 | lot25/reste-a-payer | 465bea5096 | A REPRENDRE | bloquant | Liste et fiche servent le même reste (un seul calcul). Un test jumeau (`DevisRowVersionRemplacee.test.jsx`) attend encore l'ancien libellé et est rouge sur la branche. |
 | cloud/serveur-liste-devis | 2f1b5f3e0f | PRÊTE | mineur | Moins de requêtes par page ; cloisonnement, goldens et contract_samples intacts. Tests à base non exécutés. |
 | lot25/reprises-o | 1075d1fdfc | A REPRENDRE | bloquant | Déjà repliée. K1, A2, A3 faits (mutants rouges). Restent : planche PDF et DXF du champ au sol sans rotation ; empreinte de simulation qui ignore la facture du lead quand la consommation est imposée ; libellé « facture du lead » faux quand les kWh déclarés servent. |
