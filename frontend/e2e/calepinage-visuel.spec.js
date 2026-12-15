@@ -73,7 +73,8 @@ const ECRANS = [
   { nom: 'liste', carte: false, chemin: () => '/calepinage',
     pret: (page) => expect(page.locator('.header-title')).toBeVisible() },
   { nom: 'atelier-rail-toit', carte: true, chemin: (id) => `/calepinage/${id}`,
-    pret: (page) => expect(page.getByTestId('cal-rail-onglets')).toBeVisible() },
+    // Coque du 22/11 : le rail des ÉTAPES (`cal-rail-etapes`) a remplacé le rail d'onglets (`cal-rail-onglets`, disparu).
+    pret: (page) => expect(page.getByTestId('cal-rail-etapes')).toBeVisible() },
   { nom: 'production', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=production`,
     pret: (page) => expect(page.getByTestId('cal-onglet-panneau')).toBeVisible() },
   { nom: 'documents', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=documents`,
@@ -106,15 +107,18 @@ for (const theme of THEMES) {
       const nomUniq = page.getByText(/ACAL384/) // noms issus de uniq() : masqués
       const nom = `calepinage-${ecran.nom}-${theme}.png`
       if (ecran.nom === 'liste') {
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [page.locator('tbody'), page.locator('[role=row]')] })
-      } else if (ecran.panneau) {
-        // Le contenu de l'onglet vit sous la carte, dans un conteneur qui défile : la capture
-        // « page entière » ne le verrait pas (run 44828700657 : 3 PNG identiques). On capture le panneau.
-        const panneau = page.getByTestId('cal-onglet-panneau')
-        await panneau.scrollIntoViewIfNeeded()
-        await expect(panneau).toHaveScreenshot(nom, { animations: 'disabled', maxDiffPixelRatio: 0.02, mask: [nomUniq] })
+        // La liste est une GRILLE DE CARTES (plus un tableau : `tbody` / `[role=row]` ne masquaient plus rien, et la
+        // référence gardait noms uniq(), heure « Modifié aujourd'hui à … », compteurs et pastille de notifications).
+        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [
+          page.locator('.cliste-carte'), page.getByTestId('liste-compteur'),
+          page.getByTestId('cal-liste-filtres-etat'), page.locator('header').getByText(/^\d+$/),
+        ] })
       } else {
-        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [page.locator('#rp9-map'), nomUniq] })
+        // Coque du 22/11 (ACAL1801) : l'atelier est PLEIN ÉCRAN et la carte en est le décor, sous les pièces.
+        // Masquer `#rp9-map` peignait donc toute l'image (référence entièrement rose, ACAL1426) et la capture du
+        // seul panneau (`cal-onglet-panneau`) n'aboutissait plus (« waiting for element to be stable »). La fenêtre
+        // entière est capturée : le fond de repli (tuiles refusées) est neutre et déterministe.
+        await expect(page).toHaveScreenshot(nom, { ...SHOT, mask: [nomUniq] })
       }
     })
   }
