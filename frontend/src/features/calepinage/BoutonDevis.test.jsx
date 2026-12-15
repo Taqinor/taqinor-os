@@ -127,6 +127,14 @@ describe('Documents — forme compacte des surfaces et flèche du bouton doré',
     expect(screen.getByTestId('cal-resynchroniser-devis').querySelector('svg')).toBeNull()
   })
 
+  it('ACAL1726 — « Générer le devis » porte la flèche « → » quand il est l’action de l’étape, et seulement alors', async () => {
+    const vue = rendre({ detail: DETAIL_VIDE, actionEtape: true })
+    expect((await screen.findByTestId('cal-generer-devis')).querySelector('svg')).not.toBeNull()
+    vue.unmount()
+    rendre({ detail: DETAIL_VIDE })
+    expect((await screen.findByTestId('cal-generer-devis')).querySelector('svg')).toBeNull()
+  })
+
   it('« Cochez au moins une surface » reste visible, même replié', async () => {
     rendre({ detail: DETAIL_SANS_SELECTION, actionEtape: true })
     for (const c of screen.getAllByRole('checkbox', { hidden: true })) await userEvent.click(c)
