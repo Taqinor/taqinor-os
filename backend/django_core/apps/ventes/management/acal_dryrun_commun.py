@@ -248,8 +248,9 @@ def _cle(devis):
 
 
 def _entete_sans_montant(devis):
-    """Identifiant interne, statut et ancien niveau seulement (D-ACAL-243 : ni référence ni société)."""
-    return f'devis {devis.pk} ({devis.statut}, niveau {devis.regles_calcul})'
+    """Identifiant interne, référence (relue à l'écran par le fondateur), statut et
+    ancien niveau seulement (D-ACAL-243 : ni montant, ni société, ni nom de client)."""
+    return f'devis {devis.pk} (réf. {devis.reference}, {devis.statut}, niveau {devis.regles_calcul})'
 
 
 def _entete(devis):
@@ -348,9 +349,9 @@ class Bilan:
         """``liste`` : devis à lister (par défaut ceux dont une figure change, puis
         ceux au rendu incomplet : leur chiffre n'est pas fiable, le fondateur doit
         les voir) ; chacun porte les figures qui changent (ou son motif).
-        ``montants=False`` (D-ACAL-243) : par devis, identifiant interne, statut,
-        ancien niveau et NOMS des figures seulement — ni valeur avant / après, ni
-        écart, ni référence, ni société.
+        ``montants=False`` (D-ACAL-243) : par devis, identifiant interne, référence,
+        statut, ancien niveau et NOMS des figures seulement — ni valeur avant /
+        après, ni écart, ni société, ni nom de client.
         ``pied`` : lignes écrites juste avant le verdict final sur la LISTE."""
         entete = _entete if montants else _entete_sans_montant
         ecrire(self.titre)
