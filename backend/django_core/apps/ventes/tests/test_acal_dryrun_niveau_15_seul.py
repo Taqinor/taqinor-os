@@ -50,6 +50,18 @@ def builder_drapeaux_seuls(devis, opts):
             'roi_a': 6.5 if devis.reference.endswith('-A') and au_15 else 7.0}
 
 
+def builder_drapeaux_qui_avale(devis, opts):
+    """Comme ``builder_drapeaux_seuls``, mais B et D tentent une écriture et avalent l'erreur (comme le moteur)."""
+    from django.db import transaction
+    if not devis.reference.endswith('-A'):
+        try:
+            with transaction.atomic():
+                Devis.objects.filter(pk=devis.pk).update(statut='brouillon')
+        except Exception:  # noqa: BLE001 — imite le moteur
+            pass
+    return builder_drapeaux_seuls(devis, opts)
+
+
 def faux_html(devis, data, options):
     """Doublure du HTML du document : écrit chaque valeur servie, jamais un drapeau ``regles_*``."""
     return ''.join(f'<p>{cle} : {valeur}</p>' for cle, valeur in sorted((data or {}).items())
@@ -180,6 +192,28 @@ class AcalDryrunNiveau15SeulTests(TestCase):
                       f'{self.b.pk},{self.d.pk}\n', out)
         self.assertNotIn('figures qui bougent (nombre de devis) : regles_', out)
         self.assertNotIn('non évalué', out)
+        self.assertNotIn('NON CONCLUANTE', out)
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+
+    def test_rendu_incomplet_reste_liste_jamais_meme_rendu(self):
+        """Un rendu qui a avalé une écriture n'est pas fiable : même si seuls
+        des drapeaux bougent, le devis reste dans la LISTE (« rendu incomplet »),
+        compté non évalué, jamais rangé dans « même rendu » ni oublié (mutants :
+        drapeaux testés avant l'écriture avalée ⇒ rouge ; rendu incomplet hors
+        du compte des non évalués ⇒ rouge)."""
+        out, _ = self._jouer(builder=builder_drapeaux_qui_avale)
+        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 1 ; rendu impossible : 0 ; '
+                      'impossible sans PVGIS : 0 ; rendu incomplet (écriture avalée) : 2', out)
+        self.assertIn(f'{MEME_RENDU} : 0\n', out)
+        self.assertNotIn('devis au même rendu', out)
+        for devis, lettre, statut, niveau in ((self.b, 'B', 'envoye', 3), (self.d, 'D', 'expire', 10)):
+            self.assertIn(f'  devis {devis.pk} (réf. DEV-ACAL2065-{lettre}, {statut}, niveau {niveau}) : '
+                          'rendu incomplet\n', out)
+            self.assertRegex(out, rf'rendu incomplet \(le moteur a tenté[^\n]*\n(  devis [^\n]*\n)*'
+                                  rf'  devis {devis.pk} \(réf\. DEV-ACAL2065-{lettre}, [^\n]*'
+                                  rf': \d+ écriture\(s\) tentée\(s\)\n')
+        self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, non rendus) : 2 ; '
+                      'la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 3', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
 
     def test_meme_rendu_monte_avec_la_liste_relue(self):
