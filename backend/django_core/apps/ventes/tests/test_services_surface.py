@@ -218,6 +218,9 @@ SURFACE_PUBLIQUE = (
     "get_facture_or_none",
     "get_parametres_gammes",
     "installation_share_link",
+    # ACAL1501 — le jeton de LA relance du moteur en cours (lu par calepinage,
+    # services/layout.py::jeton_de_la_relance_du_moteur).
+    "jeton_de_la_relance",
     # ACAL1320 — le jeton de l'aperçu de resynchronisation (lu par calepinage).
     "jeton_de_resynchronisation",
     # CAD57 — le nombre de jours de validité RÉGLÉ par la société (aucun
