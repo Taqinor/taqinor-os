@@ -1704,7 +1704,7 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     expect(r).toMatch(/flex-wrap:\s*wrap/)
     // centrée : 72 px de réserve de chaque côté (44 px de pile + 16 de marge + 12 d'écart) = 144 px de moins que la carte
     expect(r).toMatch(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)
-    expect(parseInt(r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)[1], 10)).toBeGreaterThanOrEqual(144)
+    expect(parseInt(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/.exec(r)[1], 10)).toBeGreaterThanOrEqual(144)
   })
 
   /* ACAL1904 (suite au rejeu, 1 440 × 900) — au bureau la bande est posée par 56-coque-responsive.css (à 16 px du rail) :
@@ -1725,7 +1725,7 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     const re = new RegExp(`(?:\\{|\\})\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)
     return (texte.match(re) || [])[1] || ''
   }
-  const reserve = (r) => r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\s*-\s*(\d+)px\)/)?.slice(1).map(Number) ?? []
+  const reserve = (r) => /max-width:\s*calc\(100%\s*-\s*(\d+)px\s*-\s*(\d+)px\)/.exec(r)?.slice(1).map(Number) ?? []
 
   it('ACAL1904 (rejeu) — au bureau, la bande grandit avec son message et s’arrête avant la pile de zoom', () => {
     const bureau = bloc('@media (min-width: 640px)')
@@ -1766,7 +1766,7 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
 
   it('ACAL1519 — deux colonnes du total des zones tiennent dans les 254 px d’une colonne de 272 px', () => {
     const r = corps('.cal-coque #rp9-areas-window dl')
-    const min = parseFloat(r.match(/minmax\(\s*([\d.]+)rem/)[1]) * 16
+    const min = parseFloat(/minmax\(\s*([\d.]+)rem/.exec(r)[1]) * 16
     expect(2 * min + 24).toBeLessThanOrEqual(254) // 24 px : l'écart de colonnes `gap-x-6` d'InspecteurBuilder
   })
 

@@ -519,11 +519,11 @@ test('ACAL2030 : Expert, les listes déroulantes du constructeur prennent le cad
     .map((r) => declarations(r.corps))
   assert.ok(liste.length > 0, 'une règle Expert vise les select du constructeur')
   const d = Object.assign({}, ...liste)
-  assert.match(d.border, /var\(--cal-filet-fort\)/)
+  assert.ok(d.border.includes('var(--cal-filet-fort)'), d.border)
   assert.equal(d['background-color'] ?? d.background, 'var(--cal-surface)')
   assert.equal(d['min-height'], '44px')
   assert.equal(d['border-radius'], 'var(--cal-rayon-champ)') // 8 px : la valeur du texte de la tâche, jetons v2 (le Guidé garde ses 10 px)
-  assert.match(guide.border, /var\(--cal-filet-fort\)/, 'référence : le champ du Guidé')
+  assert.ok(guide.border.includes('var(--cal-filet-fort)'), 'référence : le champ du Guidé')
 })
 
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
