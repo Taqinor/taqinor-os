@@ -678,6 +678,7 @@ describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kW
     await rouvrirSuite(enregistre, 32);
     await flush();
     const avantRendement = intOf('rp9-reco-prod');
+    const etiquetteAvant = (document.getElementById('rp9-reco-why') as HTMLElement).dataset.sourceProd;
     liberer();
     vi.useFakeTimers();
     vi.advanceTimersByTime(15000);
@@ -687,6 +688,12 @@ describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kW
     // Avant la réponse, la pastille est l'estimation « table par latitude » (autre nature, autre étiquette) : sa valeur
     // diffère de la production servie ; elle n'est donc pas comparée ici (voir le rapport).
     expect(avantRendement, 'avant le rendement : une estimation lue').toBeGreaterThan(0);
+    const etiquetteApres = (document.getElementById('rp9-reco-why') as HTMLElement).dataset.sourceProd;
+    // ACAL1501 — deux estimations de nature différente ne portent pas la même étiquette.
+    expect(avantRendement, 'avant la réponse : une AUTRE valeur (table par latitude)').not.toBe(lectureSession);
+    expect(etiquetteAvant, 'avant le rendement : l’étiquette dit la table par latitude').toContain('table par latitude');
+    expect(etiquetteApres, 'après le rendement : l’étiquette dit PVGIS').toContain('PVGIS');
+    expect(etiquetteAvant).not.toBe(etiquetteApres);
     expect(apresRendement, 'après rechargement et rendement : le kWh/an de la session de pose').toBe(lectureSession);
     vi.useFakeTimers();
     vi.advanceTimersByTime(15000);
