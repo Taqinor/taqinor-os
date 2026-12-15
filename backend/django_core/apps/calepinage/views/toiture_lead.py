@@ -231,7 +231,8 @@ def corps_couverture(calepinage, kwc, *, lire_couverture=None):
 # dans la réponse. Mêmes droits que ``cible-factures/`` ; société bornée par ``get_object()`` (404 sinon).
 @extend_schema(
     parameters=[OpenApiParameter(
-        'kwc', str, OpenApiParameter.QUERY, required=True,
+        'kwc', {'type': 'string', 'pattern': r'^[1-9][0-9]{0,5}([.,][0-9]{1,3})?$'}, OpenApiParameter.QUERY,
+        required=True,
         description="Puissance en kWc, supérieure à zéro (le point ou la virgule sont acceptés : 8.12 ou 8,12).")],
     responses=forme_du_contrat('CalepinageCouverture', 'calepinage_cible_factures.json', cle='exemple_couverture'))
 @action(detail=True, methods=['get'], url_path='couverture', permission_classes=[PeutVoirCalepinage])
