@@ -8,6 +8,7 @@ import {
   productionAtelierDepuisChiffrage, adresseSansDoublon, MESSAGE_ACCES_REFUSE,
   ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
   useAtelierBoot, imageryDesReglages, // ACAL1421
+  demanderPlanSurfaceDepuis, // J1
 } from './useAtelierBoot'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
@@ -587,5 +588,35 @@ describe('Revue ACAL1946 — quitter l’atelier oublie l’issue du devis', () 
     await screen.findByTestId('cal-generer-devis')
     expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
     cleanup()
+  })
+})
+
+/* J1 (critique lot 25) — le jumeau de l'atelier : un champ au sol TRACÉ (repère est/nord) part au moteur tourné selon
+   son azimut (x le long des rangées) ; plein sud, la demande est celle d'avant, au bit près. */
+describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut (J1)', () => {
+  const CHAMP = {
+    kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
+  }
+  const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
+  const demandePour = async (surface) => {
+    calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data: { total_modules: 1 } })) }
+    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    return calepinageApi.moteur.pose.mock.calls[0][0].demande
+  }
+
+  it.each([[90, 10, 40], [270, 10, 40], [135, 50 / Math.SQRT2, 50 / Math.SQRT2]])(
+    'azimut %i° : rangées de %f m le long de x, %f m pour les empiler', async (az, rangee, profondeur) => {
+      const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: az })
+      expect(etendue(demande.contour, 0)).toBeCloseTo(rangee, 9)
+      expect(etendue(demande.contour, 1)).toBeCloseTo(profondeur, 9)
+      expect(demande.surfaces[0].contour).toEqual(demande.contour)
+      expect(demande.surfaces[0].azimut_deg).toBe(az)
+    })
+
+  it('plein sud (180°) : le contour tracé part tel quel', async () => {
+    const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
+    expect(demande.contour).toEqual(CHAMP.contourM)
+    expect(demande.surfaces[0].contour).toEqual(CHAMP.contourM)
   })
 })
