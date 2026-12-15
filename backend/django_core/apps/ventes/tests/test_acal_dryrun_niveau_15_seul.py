@@ -331,3 +331,21 @@ class AcalNiveau15AppliquerTests(TestCase):
         self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
         self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
         self.assertEqual(mail.outbox, [])  # aucun envoi au client
+
+    def test_dry_run_avec_appliquer_ou_retour_arriere_refuse_et_rien_n_est_ecrit(self):
+        """Qui tape --dry-run se croit à blanc : combiné à --appliquer ou --retour-arriere,
+        la commande refuse en clair et n'écrit rien (mutant : sans le refus ⇒ écriture ⇒ rouge)."""
+        import os
+        from django.core.management.base import CommandError
+        avant, journal = self._devis(), self._activites()
+        with self.assertRaisesMessage(CommandError, '--dry-run et --appliquer'):
+            self._appliquer('--dry-run')
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))
+        self._appliquer()
+        monte, journal = self._devis(), self._activites()
+        with self.assertRaisesMessage(CommandError, '--dry-run et --retour-arriere'):
+            self._jouer('--dry-run', '--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertEqual(self._devis(), monte)
+        self.assertEqual(self._activites(), journal)

@@ -216,6 +216,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         ajouter_options(parser)
+        # --dry-run reste sans effet à blanc, mais ici il doit se voir quand il est tapé :
+        # sans lui la valeur est None, tapé elle vaut True (refusé avec une écriture).
+        parser.set_defaults(dry_run=None)
         parser.add_argument('--statuts', default=','.join(STATUTS_VISES),
                             help='statuts visés, parmi envoye et expire (accepte, refuse et brouillon refusés)')
         mode = parser.add_mutually_exclusive_group()
@@ -229,6 +232,10 @@ class Command(BaseCommand):
                             help='requis pour écrire sur un environnement de production (D-ACAL-42)')
 
     def handle(self, *args, **opts):
+        ecriture = '--appliquer' if opts.get('appliquer') else '--retour-arriere' if opts.get('retour_arriere') else None
+        if opts.get('dry_run') and ecriture:
+            raise CommandError(f'Options --dry-run et {ecriture} incompatibles : --dry-run demande de ne rien '
+                               f'écrire, {ecriture} écrit. Rien n\'a été écrit ; retirez l\'une des deux.')
         statuts = lire_statuts(opts.get('statuts'))
         if opts.get('appliquer') or opts.get('retour_arriere'):
             return self._ecrire(statuts, opts)
