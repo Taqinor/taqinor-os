@@ -438,6 +438,9 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertEqual((bloc['verdict'], bloc['appoint']), ('vmp_sous_bus', 'reseau'))
         self.assertLess(bloc['vmp_chaud_v'], 400)
         self.assertEqual(bloc['bus_redresse_v'], 400.0)
+        groupe = self._calepinage(dict(corps, appoint='groupe'))['appoint_variateur']
+        self.assertIsNotNone(groupe, 'appoint=groupe doit être accepté par le serveur')
+        self.assertEqual(groupe['appoint'], 'groupe')
         self.assertIsNone(self._calepinage(dict(corps, appoint=''))['appoint_variateur'])
         self.assertIsNone(self._calepinage(self._complet())['appoint_variateur'])
 
