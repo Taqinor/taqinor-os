@@ -12,7 +12,7 @@ import api from '../../api/axios'
 import { reponseAJour } from './etudeCiPreviewPur'
 
 export {
-  construireCorpsPompage, manquantsPompage, besoinExprime, hauteurConnue,
+  construireCorpsPompage, manquantsPompage, impossiblesPompage, besoinExprime, hauteurConnue,
   alertesAffichables, libelleProvenance, nombreOuNull,
 } from './etudePompagePreviewPur'
 // AGQ16 — lignes du devis en cours → corps de la carte économie (fonction pure).

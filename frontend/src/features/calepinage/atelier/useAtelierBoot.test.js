@@ -8,6 +8,7 @@ import {
   productionAtelierDepuisChiffrage, adresseSansDoublon, MESSAGE_ACCES_REFUSE,
   ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
   useAtelierBoot, imageryDesReglages, // ACAL1421
+  demanderPlanSurfaceDepuis, // J1
 } from './useAtelierBoot'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
@@ -346,10 +347,13 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     })
 
     it('relireResultatPartage : deux poses différentes ne partagent pas une lecture en vol', async () => {
-      const { relireResultatPartage } = await import('./simulationFraiche')
+      const { relireResultatPartage, declarerSource } = await import('./simulationFraiche')
       calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(fait)
-      await Promise.all([relireResultatPartage(3011, 'a'), relireResultatPartage(3011, 'b')])
-      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
+      declarerSource(3011, 'a')
+      const a = relireResultatPartage(3011)
+      declarerSource(3011, 'b') // un enregistrement : la lecture de « a » en vol est dépassée
+      await Promise.all([a, relireResultatPartage(3011)])
+      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2) // « a » (jetée), puis UNE seule lecture pour « b » (la relance de « a » et l'appel direct la partagent)
     })
 
     /* Lot 24 / O-7 (reprise 2) — une erreur DÉFINITIVE (session expirée, droit retiré, calepinage supprimé) arrête la
@@ -359,7 +363,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
       const avancer = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
       const appels = () => calepinageApi.calepinages.resultat.mock.calls.length
 
-      it.each([401, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
+      it.each([400, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
         const { useSimulationEtDuree, INTERVALLE_SIMULATION_MS } = await import('./simulationFraiche')
         vi.useFakeTimers()
         try {
@@ -372,6 +376,46 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
           await avancer(5 * 60 * 1000)
           expect(appels()).toBe(2)
           expect(result.current.p50).toBeNull()
+        } finally { vi.useRealTimers() }
+      })
+
+      /* Lot 25 — une session expirée (401) ne se rejoue pas à l'identique mais ne ferme rien : l'écran reste ouvert, on se
+         reconnecte EN PLACE (modale) et la relecture reprend d'elle-même, espacée (5 s, 10, 20, plafond 60 s). */
+      it('un 401 (session expirée) n’arrête pas la relecture : elle reprend après la reconnexion', async () => {
+        const { useSimulationEtDuree } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours)
+            .mockRejectedValueOnce(erreurHttp(401)).mockRejectedValueOnce(erreurHttp(401)).mockResolvedValue(fait)
+          const { result } = renderHook(() => useSimulationEtDuree(3042, 'enregistre-g'))
+          await avancer(0)
+          await avancer(5000) // 401
+          await avancer(10000) // 401 encore (la modale de reconnexion est ouverte)
+          expect(appels()).toBe(3)
+          expect(result.current.p50).toBeNull()
+          await avancer(20000) // reconnecté : la relecture est repartie d'elle-même
+          expect(appels()).toBe(4)
+          expect(result.current.p50).toBe(27197)
+        } finally { vi.useRealTimers() }
+      })
+
+      /* Lot 25 — quand la relecture s'est arrêtée, l'écran le dit en clair (`PHRASE_SIMULATION_NON_SUIVIE`) au lieu de rester
+         sur « Simulation en cours » ; jamais pour une coupure qui réessaie. */
+      it('la relecture arrêtée sur une erreur définitive le dit ; une coupure qui réessaie ne le dit pas', async () => {
+        const { useRelectureTantQueSimulation } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          let erreur = erreurHttp(404)
+          const relire = vi.fn(() => Promise.reject(erreur))
+          const { result, rerender } = renderHook(({ src }) => useRelectureTantQueSimulation(true, relire, src), { initialProps: { src: 'a' } })
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(true)
+          erreur = erreurHttp(503)
+          rerender({ src: 'b' }) // une autre pose : la relecture repart, rien n'est dit
+          expect(result.current).toBe(false)
+          await avancer(5000)
+          expect(result.current).toBe(false)
         } finally { vi.useRealTimers() }
       })
 
@@ -509,6 +553,43 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
 
+  /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
+     des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
+  it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
+    const { useSimulationEtDuree, chiffrageAvecSimulation, kwcFrais } = await import('./simulationFraiche')
+    const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971, kwc: 11.36 } } }
+    calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue({ data: frais })
+    const { result } = renderHook(() => useSimulationEtDuree(3051, 'enregistre-k'))
+    await waitFor(() => expect(result.current.p50).toBe(17971))
+    expect(result.current.kwc).toBe(11.36)
+    expect(chiffrageAvecSimulation(null, result.current.p50, null, result.current.kwc)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } })
+    expect(chiffrageAvecSimulation(null, 17971)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true } }) // puissance inconnue : rien d'inventé
+    expect(kwcFrais({ ...frais, simulation_perimee: true })).toBeNull() // jamais la puissance d'une simulation périmée
+    expect(kwcFrais({ simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971 } } })).toBeNull()
+  })
+
+  /* Critique lot 25 (k) A1 — `total.kwc` ne compte que les RACCORDÉS (ACAL1602) ; le Total et la bande comparent le kWc de
+     TOUS les posés (`zones.ts::kwcTotal`). La puissance relayée est donc celle de la pose (`pose.kwc`), comme `sources.js`. */
+  it('critique k A1 — 2 panneaux non raccordés sur 16 : le P50 reste ; une puissance vraiment différente le retire', async () => {
+    const { chiffrageAvecSimulation, kwcFrais, p50Frais } = await import('./simulationFraiche')
+    const { texteTotalProduction, p50ADate } = await import('@roofpro/affichageErp')
+    const fr = (n) => n.toLocaleString('fr-FR')
+    const servi = (r) => chiffrageAvecSimulation(null, p50Frais(r), null, kwcFrais(r))
+    // 16 × 710 W posés = 11,36 kWc ; 14 raccordés = 9,94 kWc (ce que compte `total.kwc`).
+    const partiel = { simule: true, simulation_perimee: false, pose: { total_modules: 16, kwc: 11.36 }, production: { total: { p50_kwh: 15700, kwc: 9.94 } } }
+    expect(kwcFrais(partiel)).toBe(11.36)
+    expect(p50ADate(servi(partiel), 11.36)).toBe(15700)
+    expect(texteTotalProduction(30000, 11.36, true, servi(partiel))).toBe(`${fr(15700)} kWh/an · simulation`)
+    // Tous raccordés : les deux puissances coïncident, le P50 reste.
+    const complet = { simule: true, simulation_perimee: false, pose: { total_modules: 16, kwc: 11.36 }, production: { total: { p50_kwh: 17971, kwc: 11.36 } } }
+    expect(p50ADate(servi(complet), 11.36)).toBe(17971)
+    // Puissance vraiment différente (le Total à 19,17 kWc) : le P50 d'une pose de 11,36 kWc n'est jamais montré.
+    expect(p50ADate(servi(partiel), 19.17)).toBeNull()
+    expect(texteTotalProduction(30000, 19.17, true, servi(partiel))).not.toContain(fr(15700))
+    // Bloc `pose` absent (ancien résultat) : repli sur `total.kwc`.
+    expect(kwcFrais({ ...partiel, pose: undefined })).toBe(9.94)
+  })
+
   /* ACAL1612 — le chemin RÉEL : `chiffrageAvecSimulation` (le seul producteur du bloc `simulation` lu par l'atelier) puis
      `texteTotalProduction`. L'écart « estimation de l'atelier / P50 servi » est calculé à UN seul endroit (`affichageErp.ts`)
      depuis deux valeurs servies ; aucune clé `ecart_pct` n'est injectée à la main (le défaut passait inaperçu ainsi). */
@@ -587,5 +668,35 @@ describe('Revue ACAL1946 — quitter l’atelier oublie l’issue du devis', () 
     await screen.findByTestId('cal-generer-devis')
     expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
     cleanup()
+  })
+})
+
+/* J1 (critique lot 25) — le jumeau de l'atelier : un champ au sol TRACÉ (repère est/nord) part au moteur tourné selon
+   son azimut (x le long des rangées) ; plein sud, la demande est celle d'avant, au bit près. */
+describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut (J1)', () => {
+  const CHAMP = {
+    kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
+  }
+  const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
+  const demandePour = async (surface) => {
+    calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data: { total_modules: 1 } })) }
+    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    return calepinageApi.moteur.pose.mock.calls[0][0].demande
+  }
+
+  it.each([[90, 10, 40], [270, 10, 40], [135, 50 / Math.SQRT2, 50 / Math.SQRT2]])(
+    'azimut %i° : rangées de %f m le long de x, %f m pour les empiler', async (az, rangee, profondeur) => {
+      const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: az })
+      expect(etendue(demande.contour, 0)).toBeCloseTo(rangee, 9)
+      expect(etendue(demande.contour, 1)).toBeCloseTo(profondeur, 9)
+      expect(demande.surfaces[0].contour).toEqual(demande.contour)
+      expect(demande.surfaces[0].azimut_deg).toBe(az)
+    })
+
+  it('plein sud (180°) : le contour tracé part tel quel', async () => {
+    const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
+    expect(demande.contour).toEqual(CHAMP.contourM)
+    expect(demande.surfaces[0].contour).toEqual(CHAMP.contourM)
   })
 })

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { documentContrat, enTexte } from '../../test/fixtures/contractSamples.js'
 import {
-  construireCorpsPompage, manquantsPompage, alertesAffichables,
+  construireCorpsPompage, manquantsPompage, impossiblesPompage, alertesAffichables,
   libelleProvenance, nombreOuNull, besoinExprime, besoinDepuisDebitSouhaite,
   refusAutoRemplirPompage, etatPompageEcran, POMPAGE_SAISIE_VIDE, poserSaisie,
   messagePompeSansPrix,
@@ -225,4 +225,21 @@ test('T4-U3-004 — pompe retenue sans prix : nommée, avec sa raison et qui sai
     /ne peut donc pas être chiffrée/)
   assert.equal(messagePompeSansPrix({ ...donnees, prix_a_renseigner: [] }), null)
   assert.equal(messagePompeSansPrix(null), null)
+})
+
+test('ACAL1264 HMT / débit nuls ou négatifs : « impossible », jamais « à renseigner » ; vide : rien', () => {
+  const etat = enTexte(CONTRAT.corps)
+  etat.source.niveau_dynamique_m = ''
+  etat.source.niveau_statique_m = ''
+  etat.hmt.saisie_m = '-5'
+  etat.besoin.mode = 'debit_souhaite'
+  etat.besoin.debit_souhaite_m3h = '0'
+  const imp = impossiblesPompage(etat)
+  assert.deepEqual(imp.map((i) => i.message), [
+    'HMT impossible : une hauteur positive est attendue',
+    'Débit impossible : un débit positif est attendu'])
+  assert.equal(construireCorpsPompage(etat), null)
+  etat.hmt.saisie_m = ''
+  etat.besoin.debit_souhaite_m3h = ''
+  assert.deepEqual(impossiblesPompage(etat), [])
 })

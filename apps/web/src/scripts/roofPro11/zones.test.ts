@@ -4,7 +4,7 @@
 // id/label/nature/vertices/setbackM/heightM), elles se relisent à l'identique, et — la
 // garantie centrale — INTERDITE et RESERVEE produisent une obstruction (le compte de
 // modules bouge), PREFEREE n'en produit AUCUNE (le compte ne bouge jamais).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
@@ -45,7 +45,7 @@ import {
 import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
-import { decouperContour, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
+import { decouperContour, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
 import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
@@ -2190,6 +2190,51 @@ describe('ACAL1707 — « 2 pans » sur un toit à 4 panneaux pose et enregistre
     const { pose, doc } = decouperPuisEnregistrer({ neededPanels: 4, neededAuto: true });
     expect(pose).toBe(4);
     expect(doc.zones.reduce((s, z) => s + (z.geometry?.count ?? 0), 0)).toBe(4);
+  });
+});
+
+describe('ACAL1706 — la forme choisie avant « Créer le toit » est gardée, cochée, puis appliquée', () => {
+  // Par les VRAIES tuiles de la coque (DOM) : `monterFormesToit` est monté par roof-tool-pro11.ts, `rafraichir` est rappelé par
+  // `apresRendu` de `createZones` à chaque fermeture de contour (« Créer le toit » ferme par `close`).
+  const monter = () => {
+    const dom = new JSDOM('<!doctype html><body><div class="cal-coque"><button id="ancre"></button></div></body>');
+    vi.stubGlobal('window', dom.window);
+    vi.stubGlobal('document', dom.window.document);
+    let contour: LngLat[] = [];
+    const appliques: AreaRecord[][] = [];
+    const dites: string[] = [];
+    const f = monterFormesToit({
+      ancre: dom.window.document.getElementById('ancre'), contour: () => contour, pente: () => 22, existants: () => [], obstacles: () => 0,
+      appliquer: (pans) => void appliques.push(pans), setStatus: (m) => void dites.push(m),
+    });
+    const tuile = (forme: string) => dom.window.document.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+    return { f, tuile, appliques, dites, fermer: () => { contour = [...rectRing(12.4, 8.6)]; f.rafraichir(); } };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('« 2 pans » avant tout contour : retenue et cochée ; « Créer le toit » donne deux pans, la tuile reste cochée', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').hasAttribute('aria-disabled')).toBe(false);
+    expect(m.appliques).toHaveLength(0);
+    m.fermer();
+    expect(m.appliques).toHaveLength(1);
+    expect(m.appliques[0]).toHaveLength(2);
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
+    m.f.rafraichir(); // une seule application
+    expect(m.appliques).toHaveLength(1);
+  });
+
+  it('« Tracé libre » choisi après la forme annule la forme retenue : le contour tracé reste tel que tracé', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    m.tuile('libre').click();
+    m.fermer();
+    expect(m.appliques).toHaveLength(0);
+    expect(m.tuile('libre').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('false');
   });
 });
 

@@ -246,6 +246,30 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
   })
 
+  it('ACAL2078 — hors Documents, le clic de la barre ouvre Documents puis lance UNE génération et la montre en cours', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: true, version: null } })
+    let terminer
+    calepinageApi.calepinages.genererDevis.mockImplementation(() => new Promise((r) => { terminer = r })) // ~22 s en vrai
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
+    const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    fireEvent.click(haut) // UN clic : ouvre Documents puis lance la génération (avant : ouvrait seulement la section)
+    // l'état « en cours » est montré par le bouton du haut jusqu'au devis
+    await waitFor(() => expect(haut).toHaveTextContent(/Génération…|Resynchronisation…/), { timeout: 15_000 }) // le libellé suit le design-context (devis lié ou non)
+    expect(haut).toBeDisabled()
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1))
+    fireEvent.click(haut) // un second clic pendant la génération ne la double pas
+    await new Promise((r) => { setTimeout(r, 300) })
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+    terminer({ data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
+    expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 15_000 })).toHaveTextContent('DEV-2611-0043')
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
+  })
+
   it('ACAL398 — conception inchangée ⇒ aucun appel simuler', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))

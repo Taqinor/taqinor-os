@@ -142,7 +142,16 @@ function lireOmbre() {
   const texte = texteDe('rp9-solar-access')
   const retirer = bouton ? /retirer les (\d+) module/.exec(texte) : null
   if (retirer) {
-    return { n: Number(retirer[1]), origine: texte.includes('seuil de ce dossier') ? 'dossier' : 'societe', de, perte: null }
+    // ACAL2051 — la perte de production DU RETRAIT, sa saison et son heure : PUBLIÉES par le script (`data-ombre-retrait`,
+    // `-saison`, `-heure`), jamais parsées ; absentes ⇒ aucune clé, l'alerte garde son texte actuel.
+    const retrait = Number(zone?.dataset?.ombreRetrait) >= 1 ? Number(zone.dataset.ombreRetrait) : null
+    const saison = retrait && zone.dataset.ombreSaison ? zone.dataset.ombreSaison : null
+    const heureBrute = zone?.dataset?.ombreHeure
+    const heure = retrait && saison && heureBrute != null && heureBrute !== '' && Number.isInteger(Number(heureBrute)) ? Number(heureBrute) : null
+    return {
+      n: Number(retirer[1]), origine: texte.includes('seuil de ce dossier') ? 'dossier' : 'societe', de, perte: null,
+      ...(retrait ? { perteRetrait: retrait, ...(saison ? { saison } : {}), ...(heure != null ? { heure } : {}) } : {}),
+    }
   }
   return perte ? { n: 0, origine: null, de, perte } : null
 }

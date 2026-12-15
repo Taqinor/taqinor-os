@@ -155,8 +155,10 @@ class SchemaDuDossier(BaseConceptionReelle):
         enregistrer_edition_sld(self.calepinage,
                                 {'libelles': {'champ': LIBELLE_EDITE}})
         self.calepinage.refresh_from_db()
-        texte = _textes_pdf(_piece_schema(self.calepinage))
-        self.assertIn(LIBELLE_EDITE, texte)
+        # Le schéma coupe un libellé long à la ligne (« PV toiture\nsud ACAL163 ») : on compare le texte aux
+        # espacements normalisés, le libellé entier et dans l'ordre (nuits release-verify du 09 au 14/12).
+        texte = ' '.join(_textes_pdf(_piece_schema(self.calepinage)).split())
+        self.assertIn(' '.join(LIBELLE_EDITE.split()), texte)
 
     def test_rapport_bloc_schema_natif(self):
         octets, motif = bloc_schema_unifilaire(self.calepinage)

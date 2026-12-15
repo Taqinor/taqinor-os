@@ -329,6 +329,14 @@ describe('CAL235 — proposeShadedRemoval : une proposition chiffrée, jamais un
     expect(prop.averageAfter).toBeGreaterThan(prop.averageBefore);
   });
 
+  it('ACAL2051 — la part de production perdue = Σ accès des modules retirés ÷ Σ accès de tous', () => {
+    const p = proposeShadedRemoval([0.98, 0.4, 0.9, 0.5], PANEL_KWC, 0.75)!;
+    expect(p.lostProductionShare).toBeCloseTo((0.4 + 0.5) / (0.98 + 0.4 + 0.9 + 0.5), 12);
+    expect(proposeShadedRemoval([0.98, 0.4, 0.9, 0.5], PANEL_KWC, 0.75)!.lostProductionShare).not.toBeCloseTo(0.5, 2); // pas le simple compte 2/4
+    expect(proposeShadedRemoval([0.9, 0, 0.9], PANEL_KWC, 0.5)!.lostProductionShare).toBe(0); // un module à accès nul ne porte rien
+    expect(proposeShadedRemoval([0, 0.3, 0], PANEL_KWC, 0.5)).toBeNull(); // tous sous le seuil : proposition inchangée
+  });
+
   it('la proposition ne MUTE rien : la liste d’entrée est intacte (refuser ne change rien)', () => {
     const perModule = [0.98, 0.4, 0.9, 0.5];
     const copie = [...perModule];
