@@ -83,6 +83,13 @@ Aucune PR, aucune coche, rien dans `docs/plans/`. Aucun golden, `contract_sample
   et `test_design_context` et `test_calx297_rapport_etude` : 415 tests, OK.
 - vitest, `production/`, `EtapePanneaux.test.jsx`, `EtapeResultats.test.jsx` : 9 fichiers, 298 tests verts.
 
+## Relecture
+
+- **Premier juge neuf (opus), sur 42aca97c : PAS PRÊTE**, un point bloquant sur ACAL1608 (voir plus haut) ; R101-PART et R100-ONDULEUR jugés bons.
+- **Second juge neuf (opus), sur 74d067dc : PRÊTE, aucun point bloquant.** Par une sonde sur de vraies entrées de conception, il a vu la même provenance dans l'avertissement, `courbe_origine`, l'écran, le PDF et la supposition pour une facture, des kWh déclarés, des kWh à zéro et un lead C&I, avec des chiffres identiques ; 459 tests serveur et 298 d'écran verts.
+- **Reste confirmé par le juge** : « la même provenance à Panneaux et aux Résultats » n'est tenue que pour un lead à facture ; pour un lead à kWh déclarés ou C&I, l'étape Panneaux dit encore « Factures du lead » (`EtapePanneaux.jsx` l. 292, défaut d'avant la branche, hors de nos fichiers).
+- Facultatif, laissé en l'état : la source est reconnue par un bout de phrase de l'avertissement (comme le code voisin le fait déjà) ; le test « ACAL1939 » de `EtapeResultats.test.jsx` est instable, indépendamment de la branche ; arrondi au demi-point différent entre la carte Panneaux et Résultats (cas rare) ; aucun test ne couvre l'écart d'onduleur quand un onduleur est saisi, repris ou en brouillon.
+
 ## Limites
 
 - Base locale sans migrations rejouées ; pas de CI (aucune PR) ; aucun rejeu à l'écran ; la simulation complète
