@@ -350,6 +350,22 @@ class PlagesPlafondInjectionTest(SimpleTestCase):
         self.assertEqual(champ_du_refus(refus.exception.champ),
                          'plages_plafond_injection[1]')
 
+    def test_acal828_plage_sans_justification_refusee_comme_le_kw(self):
+        """ACAL828 — plage sans justification refusée comme le plafond kW."""
+        from apps.calepinage.services.raccordement import (
+            REFUS_PLAFOND_SANS_JUSTIFICATION, RaccordementInvalide,
+            _saisie_publiee)
+        from apps.calepinage.views.raccordement import champ_du_refus
+
+        corps = {'plages_plafond_injection': [
+            {'debut_h': 16, 'fin_h': 18, 'plafond_kw': 2.0}]}
+        with self.assertRaises(RaccordementInvalide) as refus:
+            _saisie_publiee(corps)
+        self.assertEqual(champ_du_refus(refus.exception.champ),
+                         'plafond_injection_justification')
+        self.assertEqual(str(refus.exception),
+                         REFUS_PLAFOND_SANS_JUSTIFICATION)
+
 
 class ApresBatterieTest(SimpleTestCase):
     """La production vue au compteur est celle que CALX188 a laissée."""
