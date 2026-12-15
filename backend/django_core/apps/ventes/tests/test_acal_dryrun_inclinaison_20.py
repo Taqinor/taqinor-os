@@ -140,3 +140,10 @@ class AcalDryrunInclinaison20Tests(TestCase):
                       'non rendus) : 1 ; la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 1', out)
         out, _ = self._jouer('--ids', str(self.c.pk))  # aucun candidat : la liste vide est concluante
         self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
+
+    def test_option_dry_run_acceptee_sans_effet(self):
+        """``--dry-run`` est accepté, comme ``acal_dryrun_capacite`` : la commande est à blanc de toute façon."""
+        avant = self._instantane()
+        out, _ = self._jouer('--dry-run')
+        self.assertEqual(out, self._jouer()[0])
+        self.assertEqual(self._instantane(), avant)

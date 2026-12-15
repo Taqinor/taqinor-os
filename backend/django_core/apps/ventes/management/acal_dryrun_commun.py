@@ -115,6 +115,8 @@ def ecart_pourcentage(avant, apres):
 
 
 def ajouter_options(parser):
+    parser.add_argument('--dry-run', action='store_true', default=True,
+                        help="accepté, sans effet : la commande est à blanc de toute façon (rien n'est écrit)")
     parser.add_argument('--company', type=int, default=None, help='identifiant de la société')
     parser.add_argument('--ids', default='', help='identifiants internes de devis, séparés par des virgules')
     parser.add_argument('--limit', type=int, default=None, help='nombre maximal de candidats rendus')
