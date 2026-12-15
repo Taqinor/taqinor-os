@@ -487,3 +487,48 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 })
+
+/* ACAL1630 (D-ACAL-260 : en Guidé, UN seul bloc « Ce que ce résultat suppose », l'Expert garde le détail) — module voisin :
+   `EtapeResultats.test.jsx` dépasse 2 000 lignes. Le cas du calepinage 2029 : les DEUX replis servis par le contrat
+   (`exemple_vide.suppose` : longueur de chaîne de dossier 16 modules, allée 0,60 m) posés sur un résultat complet. */
+describe('Étape Résultats guidée — les deux suppositions dans le bloc unique (ACAL1630)', () => {
+  const ouvrir = async (d, id) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+    return screen.findByTestId('cal-resultats-tuiles')
+  }
+
+  it('deux replis servis ⇒ chacun UNE fois à l’écran, dans le bloc unique sous la production, avec le lien vers son champ', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = contrat('calepinage_resultat', 'exemple_vide').suppose
+    expect(d.suppose.map((s) => s.valeur)).toEqual([16, 0.6])
+    const tuiles = await ouvrir(d, 21)
+    const blocs = screen.getAllByTestId('cal-res-suppose')
+    expect(blocs).toHaveLength(1)
+    expect(within(blocs[0]).getAllByText('Ce que ce résultat suppose')).toHaveLength(1)
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
+    expect(tuiles.compareDocumentPosition(blocs[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const repli of d.suppose) {
+      // Jumeau « Ce qui manque encore » : une seule mention par supposition sur tout l'écran.
+      const lignes = screen.getAllByTestId(`acal980-${repli.code}`)
+      expect(lignes).toHaveLength(1)
+      expect(blocs[0].contains(lignes[0])).toBe(true)
+      expect(lignes[0]).toHaveTextContent(repli.libelle)
+      expect(within(lignes[0]).getByRole('link', { name: repli.champ })).toBeInTheDocument()
+    }
+    expect(within(screen.getByTestId('acal980-longueur_chaine_dossier')).getByRole('link'))
+      .toHaveAttribute('href', '/calepinage/21?onglet=fiches')
+    expect(within(screen.getByTestId('acal980-allee_par_defaut')).getByRole('link'))
+      .toHaveAttribute('href', '/calepinage/reglages/allees')
+  })
+
+  it('aucun repli servi ⇒ aucune ligne de supposition', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = []
+    await ouvrir(d, 22)
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+})
