@@ -403,3 +403,41 @@ for (const ecran of ECRANS) {
     expect(manquants, `Écran « ${ecran.nom} » : libellé(s) fixe(s) de la maquette v2 absent(s) de l'écran réel`).toEqual([])
   })
 }
+
+// Lot 25 (D5, R86 1944_c_apres_pose) — étape Électrique à 1440 × 900 : la barre d'actions du bas (`.cel-barre`) reste dans la zone
+// libre de la carte (à droite du rail, à gauche de l'inspecteur) et ses boutons passent à la ligne au lieu de sortir. Preuve MESURÉE
+// (`boundingBox`), qui remplace la lecture du texte de la feuille de style. Même banc et même garde-fou que les planches ci-dessus.
+test('D5: étape Électrique à 1440 × 900 : la barre d’actions reste dans la zone libre et ses boutons passent à la ligne', async ({ browser, baseURL, playwright }) => {
+  test.skip(!process.env.CAL_MAQUETTES_SORTIE, 'banc des maquettes à la demande : poser CAL_MAQUETTES_SORTIE (voir l’en-tête)')
+  test.setTimeout(600_000)
+  await rafraichirEtatPartage(playwright, baseURL)
+  const contexte = await browser.newContext({ baseURL, storageState: AUTH_FILE, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+  try {
+    await contexte.addInitScript(() => {
+      try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* ignoré */ }
+      try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* ignoré */ }
+    })
+    const page = await contexte.newPage()
+    const leBanc = await banc(contexte.request, 'complet')
+    await ouvrirReel(page, { type: 'atelier', etape: 'electrique' }, leBanc.calId)
+    const barre = page.getByTestId('cal-elec-actions-carte')
+    test.skip(!(await barre.isVisible()), 'barre d’actions de l’étape Électrique absente sur ce banc (état non atteint)')
+    const boite = await barre.boundingBox()
+    const rail = await page.getByTestId('cal-rail-etapes').boundingBox()
+    const scene = await page.locator('#rp9-studio-scene').boundingBox()
+    const inspecteur = await page.locator('#rp9-studio-inspecteur:not([data-tiroir="1"])').boundingBox().catch(() => null)
+    const gauche = Math.max(rail.x + rail.width, scene.x)
+    const droite = inspecteur ? Math.min(inspecteur.x, scene.x + scene.width) : scene.x + scene.width
+    expect(boite.x, 'la barre ne passe pas sous le rail').toBeGreaterThanOrEqual(gauche - 1)
+    expect(boite.x + boite.width, 'la barre ne dépasse pas la zone libre à droite').toBeLessThanOrEqual(droite + 1)
+    const boutons = await barre.locator('.cel-barre-outils button, .cel-barre-outils select').evaluateAll(
+      (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, droite: r.x + r.width } }),
+    )
+    for (const b of boutons) {
+      expect(b.x, 'un bouton ne sort pas de la barre à gauche').toBeGreaterThanOrEqual(boite.x - 1)
+      expect(b.droite, 'un bouton ne sort pas de la barre à droite').toBeLessThanOrEqual(boite.x + boite.width + 1)
+    }
+  } finally {
+    await contexte.close()
+  }
+})
