@@ -331,6 +331,17 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     expect(r.immobiles[0].motif).toContain('retrait latéral');
   });
 
+  it('Pleine rive, 9 × 1,13 m dans 10,30 m, rangée posée pile sur le contour (0,5 mm en dehors) : Centre donne 0,065 m de chaque côté à 1 cm, rien n’est refusé « contour »', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2 - 0.0005), 'centre', retraitAlignementM('remove', 0.5));
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+  });
+  it('à 2 mm en dehors du contour (au-delà de la tolérance de 1 mm), la pose actuelle reste refusée « contour »', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2 - 0.002), 'centre', 0);
+    expect(r.immobiles[0]?.motif).toContain('contour');
+  });
   it('câblage : l’entrée passe le retrait effectif de la marge (pleine rive ⇒ 0), pas le retrait gardé', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/scripts/roof-tool-pro11.ts'), 'utf-8');
     expect(src).toMatch(/retraitM: \(\) => retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
