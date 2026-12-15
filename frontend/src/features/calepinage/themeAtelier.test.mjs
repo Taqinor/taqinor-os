@@ -83,6 +83,9 @@ const JETONS_V2 = {
   '--cal-actif': ['#0c1335', '#e2b54a'],
   '--cal-actif-texte': ['#ffffff', '#0c1335'],
   '--cal-actif-picto': ['#e2b54a', '#0c1335'],
+  // ACAL1828 — « Générer le devis » : marine en clair, blanc #f3f5fb à texte bleu nuit en sombre (maquette v2 ToitSombre)
+  '--cal-marine': ['#0c1335', '#f3f5fb'],
+  '--cal-marine-texte': ['#ffffff', '#0c1335'],
   '--cal-action': ['#e2b54a', null],
   '--cal-action-texte': ['#0c1335', null],
   '--cal-or-texte': ['#8a6a12', '#e2b54a'],
