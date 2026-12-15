@@ -331,6 +331,39 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
                       if m not in self.ACRONYMES]
             self.assertEqual(criees, [], (etape, motif))
 
+    def test_les_textes_servis_des_trois_fichiers_sont_sans_phrase_relevee(self):
+        """ACAL1655 — les constantes servies de ``chaine_pertes``, de
+        ``ombrage_diffus`` et de ``diodes`` ne portent ni la liste fermée des
+        phrases relevées ni un mot en capitales d'insistance."""
+        import re
+
+        from apps.calepinage.services import chaine_pertes
+        from apps.calepinage.services.etapes import diodes, ombrage_diffus
+
+        textes = [chaine_pertes.TOUJOURS_OMISES.values(),
+                  chaine_pertes.POSTES_HORS_CHAINE.values()]
+        for module in (diodes, ombrage_diffus):
+            textes.append(v for k, v in vars(module).items()
+                          if k.startswith(('MOTIF_', 'RAISON_'))
+                          and isinstance(v, str))
+        servis = [t for groupe in textes for t in groupe]
+        servis += [t for t in vars(chaine_pertes).values()
+                   if isinstance(t, dict)
+                   for t in t.values() if isinstance(t, str)]
+        self.assertGreater(len(servis), 10)
+        for texte in servis:
+            for interdit in ('en v1', 'PV*SOL assume', 'littéral',
+                             "n'est pas dérate", 'silence est explicite',
+                             'fiche de le ', 'Étape non modélisée en v1',
+                             'PLURIANNUEL', 'GAIN'):
+                self.assertNotIn(interdit, texte)
+        for texte in [diodes.MOTIF_SANS_DONNEES,
+                      ombrage_diffus.MOTIF_SANS_FACTEUR,
+                      chaine_pertes.POSTES_HORS_CHAINE['vieillissement']]:
+            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte)
+                      if m not in self.ACRONYMES]
+            self.assertEqual(criees, [], texte)
+
 
 class AdressesPublieesIntactesTest(unittest.TestCase):
     """Revue lot 6 (ACAL1654/1656) — une adresse publiée citée comme source
