@@ -188,7 +188,7 @@ function phraseCouvertureConception(data, contexte) {
 const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { decimals: 2 })} kWc${
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
-function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null }) {
+function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false }) {
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   // T4-X5-001 — une pose d'une AUTRE taille que la conception : le chiffre de la conception dit sa taille, la pose est
@@ -208,6 +208,9 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
   const [enCours, reviser] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
   const lien = envoye ? <Link to={`/ventes/devis/${envoye.devis}`} className="cal-res-lien-devis">{envoye.reference || 'voir le devis'}</Link> : null
+  const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
+  // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
+  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
@@ -222,7 +225,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
               : 'La production de votre pose sera celle de sa simulation.'}
           </p>
         </>
-      ) : (
+      ) : sansChiffre ? null : (
         <p>{kwh != null ? `Production de la conception : ${dit(kwh)}` : 'Production de la conception : non calculée'}</p>
       )}
       {/* D-ACAL-109 / D-ACAL-110 — le matériel désigné à la main : quelle option il sert, l'arrondi au module désigné
@@ -256,7 +259,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart
           reste NOMMÉ (servi `conception.devis_lie.a_jour`, prédicat des empreintes), avec le geste qui le comble. */}
-      {lie && lie.a_jour === false && lie.devis !== envoye?.devis && (
+      {lieSansLaPose && (
         <p className="cal-res-sourdine" data-zone="devis-lie-pose">
           {'Le devis lié '}
           <Link to={`/ventes/devis/${lie.devis}`} className="cal-res-lien-devis">{lie.reference || 'voir le devis'}</Link>
@@ -542,12 +545,13 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
-  // ACAL2015 / D-ACAL-86 — sans devis lié ni envoyé, à taille égale, la simulation à jour est LE chiffre (le plus réaliste) :
-  // la production de la conception n'est pas redite à côté ; les autres cas (autre taille, devis) restent comme avant.
+  // ACAL2015 / D-ACAL-86 — sans devis envoyé (aucun devis, ou un brouillon lié), à taille égale, la simulation à jour est LE
+  // chiffre (le plus réaliste) : ni la production de la conception ni celle du devis brouillon ne sont redites à côté (les
+  // phrases sans chiffre de la conception restent) ; les autres cas (autre taille, devis envoyé) restent comme avant.
   const tailleConception = data?.conception
     ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
-  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
-    && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
+  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye
+    && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
@@ -564,11 +568,10 @@ export default function EtapeResultats({
           </p>
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
-          ? (uniqueChiffre ? null : (
-            <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-              p50={complet ? total?.p50_kwh : null} />))
+          ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
+            p50={complet ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
-      <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
+      {!uniqueChiffre && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}

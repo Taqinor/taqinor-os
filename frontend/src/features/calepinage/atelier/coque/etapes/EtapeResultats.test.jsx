@@ -1315,12 +1315,13 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
   const zone = () => document.querySelector('[data-zone="production-conception"]')
   const sans = () => ({ ...SERVI(), devis_envoye: null })
 
-  it('sans devis : la conception ET la pose simulée, chacune sous son nom exact (relecture E5 M1)', async () => {
+  it('sans devis envoyé, même taille : la pose simulée sous son nom exact, la conception sans chiffre (relecture E5 M1, D-ACAL-86)', async () => {
     servir({ ...COMPLET(), conception: sans() })
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — à la taille de la pose, la simulation à jour est LE chiffre : la production de la conception n'est pas redite.
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     // ACAL700 (décision du fondateur du 06/12/2026) : un seul nom pour la production de la pose, partout.
     expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
     expect(document.body).not.toHaveTextContent('Production simulée de la pose')
@@ -1471,7 +1472,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled())
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — même taille, simulation à jour : la conception n'est pas redite à côté (D-ACAL-86, un seul chiffre).
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     expect(zone()).not.toHaveTextContent('votre pose en compte')
     expect(zone()).not.toHaveTextContent('3,85')
   })
@@ -1506,7 +1508,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled())
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — même taille, simulation à jour : la conception n'est pas redite à côté (D-ACAL-86, un seul chiffre).
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     expect(zone()).not.toHaveTextContent('votre pose en compte')
   })
 
