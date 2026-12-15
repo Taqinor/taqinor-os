@@ -463,7 +463,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertIn('facture_lead', declaration)  # rouge sur la tête : jamais posée
         self.assertEqual(declaration['facture_lead']['courbe24'], carte.data['courbe24'])
         self.assertEqual(declaration['facture_lead']['saisons'], carte.data['saisons'])
-        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
         self.assertIsNotNone(bloc)
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         self.assertTrue(any('facture du lead' in texte for texte in bloc['avertissements']))
@@ -489,7 +489,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
                                      source={'origine': 'saisie'})
         self.calepinage.roof_layout = layout
         self.calepinage.save()
-        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'layout')
 
     def test_les_kwh_declares_passent_avant_la_facture(self):
