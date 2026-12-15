@@ -1,0 +1,177 @@
+{
+  "c": {
+    "id": 74,
+    "lead": 115
+  },
+  "theme": "sombre",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "dark": true,
+  "barre": [
+    [
+      "Guidé",
+      945,
+      28,
+      62,
+      32
+    ],
+    [
+      "Expert",
+      1008,
+      28,
+      67,
+      32
+    ],
+    [
+      "Générer le devis",
+      1273,
+      24,
+      140,
+      40
+    ],
+    [
+      "Zoomer",
+      963,
+      89,
+      44,
+      44
+    ],
+    [
+      "Dézoomer",
+      963,
+      133,
+      44,
+      44
+    ],
+    [
+      "Remettre le nord en haut",
+      964,
+      236,
+      44,
+      44
+    ],
+    [
+      "Plein écran",
+      964,
+      177,
+      44,
+      44
+    ],
+    [
+      "Sélectionner",
+      357,
+      822,
+      44,
+      44
+    ],
+    [
+      "Ajouter un pan",
+      405,
+      822,
+      44,
+      44
+    ],
+    [
+      "Ajouter un obstacle",
+      453,
+      822,
+      44,
+      44
+    ],
+    [
+      "Mesurer",
+      501,
+      822,
+      44,
+      44
+    ],
+    [
+      "Annuler",
+      562,
+      822,
+      44,
+      44
+    ],
+    [
+      "Rétablir",
+      610,
+      822,
+      44,
+      44
+    ],
+    [
+      "Plan",
+      674,
+      825,
+      53,
+      38
+    ],
+    [
+      "3D",
+      728,
+      825,
+      44,
+      38
+    ],
+    [
+      "+ Ajouter",
+      1328,
+      568,
+      74,
+      32
+    ],
+    [
+      "Plat",
+      1062,
+      218,
+      108,
+      56
+    ],
+    [
+      "2 pans",
+      1178,
+      218,
+      108,
+      56
+    ],
+    [
+      "4 pans",
+      1294,
+      218,
+      108,
+      56
+    ],
+    [
+      "En L",
+      1062,
+      282,
+      108,
+      56
+    ],
+    [
+      "En T",
+      1178,
+      282,
+      108,
+      56
+    ],
+    [
+      "Tracé libre",
+      1294,
+      282,
+      108,
+      56
+    ],
+    [
+      "Poser les panneaux",
+      1062,
+      814,
+      340,
+      52
+    ]
+  ],
+  "has3d": 1
+}

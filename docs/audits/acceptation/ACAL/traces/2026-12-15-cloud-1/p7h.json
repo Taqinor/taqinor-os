@@ -1,0 +1,141 @@
+{
+  "c": {
+    "id": 76,
+    "lead": 117
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avant": {
+    "f": [
+      {
+        "t": "Plat",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      },
+      {
+        "t": "2 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      },
+      {
+        "t": "4 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      }
+    ],
+    "pave": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "pans": "Pans\n1",
+    "pente": "22° · face sud",
+    "pill": [
+      "Enregistré à 20:10",
+      "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "Contour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.",
+      "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "Face : Sud par défaut — à confirmer",
+      "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 24.",
+      "Hauteur saisie : 7,5 m (releve).",
+      "12 h solaire (12 h 34 heure légale) · L’atelier compte en heure solaire vraie · calculé pour le 20 juin 2028.",
+      "Aucun panneau sélectionné",
+      "Disposition du dossier rechargée — aucun panneau posé, comme enregistré.",
+      "4 posés / 4 cible (Factures du lead) — il reste de la place sur le toit, laissée libre.",
+      "0,00 kWcPuissance0 × 710 WPanneaux96 210 kWh/an · simulationProduction—De la consommation",
+      "4 × 710 WPanneaux2,84 kWcPuissance96 210 kWh/an · simulationProduction estimée—Économies estimées",
+      "Le devis chiffre : Champ au sol (96) + Ombrière parking (48) = 144 modules",
+      "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+    ]
+  },
+  "apres": {
+    "f": [
+      {
+        "t": "Plat",
+        "pressed": "true",
+        "bord": "rgb(12, 19, 53)",
+        "bg": "rgb(245, 244, 240)"
+      },
+      {
+        "t": "2 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      },
+      {
+        "t": "4 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      }
+    ],
+    "pave": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nToit plat\nÀ confirmer\n\nToit plat pris par défaut, pas une mesure : confirmez-le ou vérifiez-le.\n\nConfirmer\nJe ne la connais pas\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "pans": "Pans\n1",
+    "pente": "Toit plat",
+    "pill": [
+      "Modifications non enregistrées",
+      "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "Contour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.",
+      "Toit découpé en 1 pan.",
+      "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 24.",
+      "Hauteur de dessin : 6,0 m (hypothèse, 2 étages) — hauteur du bâtiment non renseignée : saisissez-la pour un volume et un ombrage exacts.",
+      "12 h solaire (12 h 34 heure légale) · L’atelier compte en heure solaire vraie · calculé pour le 20 juin 2028.",
+      "Aucun panneau sélectionné",
+      "Disposition du dossier rechargée — aucun panneau posé, comme enregistré.",
+      "4 posés / 4 cible (Factures du lead) — il reste de la place sur le toit, laissée libre.",
+      "2,84 kWcPuissance4 × 710 WPanneaux—Production—De la consommation",
+      "Année 1 : —. Dans la durée : non estimée dans l’atelier.",
+      "4 × 710 WPanneaux2,84 kWcPuissance—Production estimée—Économies estimées",
+      "Le devis chiffre : Champ au sol (96) + Ombrière parking (48) = 144 modules",
+      "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+    ]
+  },
+  "apresF5": {
+    "f": [
+      {
+        "t": "Plat",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      },
+      {
+        "t": "2 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      },
+      {
+        "t": "4 pans",
+        "pressed": "false",
+        "bord": "rgba(12, 19, 53, 0.14)",
+        "bg": "rgb(255, 255, 255)"
+      }
+    ],
+    "pave": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "pans": "Pans\n1",
+    "pente": "22° · face sud",
+    "pill": [
+      "Enregistré à 20:10",
+      "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "Un brouillon non enregistré du 20:10 a été trouvé sur cet appareil — reprendre où vous en étiez, ou l’effacer et garder la dernière conception enregistrée.",
+      "Contour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.",
+      "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).",
+      "Face : Sud par défaut — à confirmer",
+      "Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 24.",
+      "Hauteur saisie : 7,5 m (releve).",
+      "12 h solaire (12 h 34 heure légale) · L’atelier compte en heure solaire vraie · calculé pour le 20 juin 2028.",
+      "Aucun panneau sélectionné",
+      "Disposition du dossier rechargée — aucun panneau posé, comme enregistré.",
+      "4 posés / 4 cible (Factures du lead) — il reste de la place sur le toit, laissée libre.",
+      "0,00 kWcPuissance0 × 710 WPanneaux96 210 kWh/an · simulationProduction—De la consommation",
+      "4 × 710 WPanneaux2,84 kWcPuissance96 210 kWh/an · simulationProduction estimée—Économies estimées",
+      "Le devis chiffre : Champ au sol (96) + Ombrière parking (48) = 144 modules",
+      "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+    ]
+  }
+}

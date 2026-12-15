@@ -1,0 +1,79 @@
+{
+  "c": {
+    "id": 75,
+    "lead": 116
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "formeAvant": [
+    [
+      "Plat",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "1 pan",
+      "true",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "2 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "4 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ]
+  ],
+  "txtAvant": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nModifier la pente\nObstacles · 1\n+ Ajouter\nCheminée\n0,8 × 0,8 m · 3,0 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+  "formeApres": [
+    [
+      "Plat",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "1 pan",
+      "true",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "2 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "4 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ]
+  ],
+  "txtApres": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nModifier la pente\nObstacles · 1\n+ Ajouter\nCheminée\n0,8 × 0,8 m · 3,0 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+  "formeRetour": [
+    [
+      "Plat",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "1 pan",
+      "true",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "2 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ],
+    [
+      "4 pans",
+      "false",
+      "rp9-chip rp9-tuile-forme"
+    ]
+  ]
+}

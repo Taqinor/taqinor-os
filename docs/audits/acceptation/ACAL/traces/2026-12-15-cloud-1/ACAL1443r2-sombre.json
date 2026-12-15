@@ -1,0 +1,58 @@
+{
+  "theme": "sombre",
+  "id": 65,
+  "planPresent": 1,
+  "texte": "CALER LE PLAN IMPORTÉ\n\nDÉPOSER UN PLAN (DXF OU PDF VECTORIEL)\n\nChoisir un fichier\nplan-demo.dxf\nAnalyser le plan\n\nFormat : dxf — unité déclarée par le fichier : m\n\nLe fichier déclare son unité, pas son échelle d'impression : la calibration reste le seul chemin qui pose l'échelle du plan.\n\nCALQUE D’ENVELOPPE\n— choisir un calque —\nTOIT — 1 tracé(s), 4 sommet(s)\nENTITÉ DU CALQUE (LE SERVEUR PROPOSE LA PLUS GRANDE AIRE FERMÉE)\nEntité 1 — 4 sommet(s), aire 106.64 (m²), emprise 12.40 × 8.60\nProposer ce contour\n\nPOSER UNE IMAGE DE PLAN (PNG OU JPEG) EN FOND DE L’ATELIER\n\nChoisir un fichier\nAucun fichier choisi\nPoser comme fond de l’atelier\nROTATION (°)\nL’ÉCHELLE — DEUX POINTS DE RÉFÉRENCE ET LA DISTANCE RÉELLE ENTRE EUX\nSOMMET DE RÉFÉRENCE A\nSOMMET DE RÉFÉRENCE B\nDISTANCE RÉELLE A→B (M)\n\nÉchelle : non calculée — aucune échelle n’est estimée à votre place\n\n4\nSOMMETS DU PLAN\n—\nSOURCE DE L’ÉCHELLE\n—\nDISTANCE A→B SUR LE PLAN\nPoser comme pan du toit\n\nLe contour calé devient un vrai pan de l’atelier (posé autour de l’épingle) : enregistrez ensuite le calepinage pour le conserver.\n\nContour proposé depuis le calque choisi : rien n'a été enregistré. Calez-le (deux points et leur distance réelle) avant de l'appliquer au toit.",
+  "champs": [
+    {
+      "t": "cal-calage-champ-calque",
+      "lib": "CALQUE D’ENVELOPPE\n— choisir un calque —\nTOIT — 1 tracé(s), 4 sommet(s)",
+      "h": 44,
+      "w": 240,
+      "lw": 240,
+      "bord": "1px oklch(0.33 0.03 270)",
+      "fond": "oklch(0.24 0.03 269)",
+      "coupe": false
+    },
+    {
+      "t": "cal-calage-champ-rotationDeg",
+      "lib": "ROTATION (°)",
+      "h": 44,
+      "w": 51,
+      "lw": 51,
+      "bord": "1px rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "coupe": false
+    },
+    {
+      "t": "cal-calage-champ-indexA",
+      "lib": "SOMMET DE RÉFÉRENCE A",
+      "h": 44,
+      "w": 72,
+      "lw": 72,
+      "bord": "1px rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "coupe": false
+    },
+    {
+      "t": "cal-calage-champ-indexB",
+      "lib": "SOMMET DE RÉFÉRENCE B",
+      "h": 44,
+      "w": 72,
+      "lw": 72,
+      "bord": "1px rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "coupe": false
+    },
+    {
+      "t": "cal-calage-champ-distanceReelleM",
+      "lib": "DISTANCE RÉELLE A→B (M)",
+      "h": 44,
+      "w": 72,
+      "lw": 72,
+      "bord": "1px rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "coupe": false
+    }
+  ]
+}

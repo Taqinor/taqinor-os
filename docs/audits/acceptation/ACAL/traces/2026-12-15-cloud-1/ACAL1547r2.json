@@ -1,0 +1,33 @@
+{
+  "id": 31,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "blocPresent": 1,
+  "avant": "Parcours du câble, par pan\n\nZone 1 — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nEnregistrer le parcours",
+  "motifOptions": [
+    "— non choisi —",
+    "Le long de la rangée",
+    "Aller-retour"
+  ],
+  "pointOptions": [
+    "— non choisi —",
+    "Module n° 1",
+    "Module n° 2",
+    "Module n° 3",
+    "Module n° 4",
+    "Module n° 5",
+    "Module n° 6"
+  ],
+  "apresEnreg": "Parcours du câble, par pan\n\nZone 1 — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nEnregistrer le parcours",
+  "apresF5": {
+    "motif": "Aller-retour",
+    "point": "Module n° 3",
+    "texte": "Parcours du câble, par pan\n\nZone 1 — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nEnregistrer le parcours"
+  }
+}
