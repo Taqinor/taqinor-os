@@ -141,7 +141,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     const devis = initRoofToolPro8.mock.calls[0][0].hydrate.devis
     expect(devis.cible.panneaux).toBe(7)
     expect([devis.cibleVendue, devis.origineCible]).toEqual([true, 'devis'])
-    expect(within(carte).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-7' })).toHaveAttribute('href', '/ventes/devis?devis=77')
+    expect(within(carte).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-7' })).toHaveAttribute('href', '/ventes/devis/77')
   })
 
   it('ACAL1268 — un autre marché : les mêmes blocs, sans `hidden`, aucun renvoi', async () => {

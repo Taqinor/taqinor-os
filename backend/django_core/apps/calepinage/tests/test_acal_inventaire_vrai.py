@@ -341,8 +341,11 @@ class PompageSansSimulationInventaireTest(SansBase, SimpleTestCase):
                          "ni schéma unifilaire ni plan de câblage à produire.")
 
     def test_hors_pompage_le_manque_du_chainage_reste_nomme(self):
+        # ACAL942 - la base (simulation deposee) acquise, le manque PROPRE a
+        # la carte est le chainage.
         pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
-                              resultat={'entree_electrique': {}})
+                              resultat=dict(_SIMULATION_DEPOSEE,
+                                            entree_electrique={}))
         with patch_materiel() as materiel, mock.patch(
                 'apps.calepinage.services.rapport.est_pompage',
                 return_value=False):
