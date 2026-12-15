@@ -286,6 +286,7 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
 
   it('paramètre de stratégie manquant refusé sous son champ', async () => {
     const message = '« seuil_effacement_kw » : saisissez un nombre positif ou nul.'
+    const enMots = 'Seuil d’effacement : saisissez un nombre positif ou nul.' // D-ACAL-228 : jamais la clé technique
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: { status: 400, data: { 'batterie.seuil_effacement_kw': message } },
     })
@@ -295,7 +296,7 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
     fireEvent.change(champ('strategie'), { target: { value: 'peak_shaving' } })
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
 
-    expect(await screen.findByTestId('acal167-erreur-seuil_effacement_kw')).toHaveTextContent(message)
+    expect(await screen.findByTestId('acal167-erreur-seuil_effacement_kw')).toHaveTextContent(enMots)
   })
 
   it('hors réseau poste jours_autonomie', async () => {
@@ -1078,8 +1079,82 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     fireEvent.click(screen.getByTestId('acal792-ajouter-decharge'))
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     const refus = await screen.findByTestId('acal792-decharge-1-erreur')
-    expect(refus).toHaveTextContent('La 2e fenêtre de décharge recouvre une fenêtre de décharge précédente.')
+    expect(refus.textContent).toBe('La 2e fenêtre de décharge recouvre une fenêtre de décharge précédente.')
+    expect(refus.textContent.split('fenêtre de décharge').length - 1, 'le libellé n’apparaît qu’une fois, puis la phrase du serveur').toBe(2)
     expect(document.body.textContent).not.toMatch(/fenetres\.|decharge\[1\]/)
+  })
+
+  it('ACAL1644 — l’état de charge visé d’une fenêtre (chemin dans la phrase) est dit en mots sous la fenêtre', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { 'batterie.fenetres.charge[0].soc_cible_pct': MESSAGES_SERVEUR.soc } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    const refus = await screen.findByTestId('acal792-charge-0-erreur')
+    expect(refus.textContent).toBe(`La 1re fenêtre de charge : ${MESSAGES_SERVEUR.soc.replace(' de « fenetres.charge[0] »', '')}`)
+    expect(refus.textContent.split('1re fenêtre de charge').length - 1, 'le libellé une seule fois').toBe(1)
+    expect(document.body.textContent).not.toMatch(/fenetres|charge\[0\]|soc_cible_pct/)
+  })
+
+  it('ACAL1644 — les refus des coupures (« duree_h », « heure_debut ») disent la question de l’écran, sans clé technique', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { 'batterie.coupures.duree_h': MESSAGES_SERVEUR.duree, 'batterie.coupures.heure_debut': MESSAGES_SERVEUR.heure } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    fireEvent.change(document.getElementById('acal799-nombre_par_an'), { target: { value: '2' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    expect((await screen.findByTestId('acal799-duree_h-erreur')).textContent)
+      .toBe('De combien d’heures ? Saisissez un entier supérieur ou égal à 1.')
+    expect(screen.getByTestId('acal799-heure_debut-erreur').textContent)
+      .toBe('Vers quelle heure commencent-elles ? Saisissez un entier de 0 à 23 (reçu : « 25 »).')
+    expect(screen.getByTestId('acal167-bandeau').textContent).toMatch(/De combien d’heures, Vers quelle heure commencent-elles\./)
+    expect(document.body.textContent).not.toMatch(/duree_h|heure_debut|None/)
+    // le nom dit par le refus est celui de la <label> affichée
+    for (const cle of ['nombre_par_an', 'duree_h', 'heure_debut']) {
+      const affiche = document.querySelector(`label[for="acal799-${cle}"]`).textContent.replace(/\s*\(.*$/, '')
+      expect(libelleDuChemin(`batterie.coupures.${cle}`), cle).toBe(affiche)
+    }
+  })
+
+  // INVENTAIRE des refus de la déclaration batterie (`services/batterie_declaration.py` + `services/batterie.py`), messages recopiés mot pour mot.
+  const MESSAGES_SERVEUR = {
+    soc: 'L’état de charge visé de « fenetres.charge[0] » se compte en pourcentage de la capacité utile, entre 0 et 100 (reçu : 150).',
+    duree: '« duree_h » : saisissez un entier supérieur ou égal à 1 (reçu : « None »).',
+    heure: '« heure_debut » : saisissez un entier de 0 à 23 (reçu : « 25 »).',
+  }
+  it.each([
+    ['soc_cible_pct d’une fenêtre de décharge', 'batterie.fenetres.decharge[2].soc_cible_pct',
+      'L’état de charge visé de « fenetres.decharge[2] » se compte en pourcentage de la capacité utile, entre 0 et 100 (reçu : \'abc\').',
+      'La 3e fenêtre de décharge : L’état de charge visé se compte en pourcentage de la capacité utile, entre 0 et 100 (reçu : \'abc\').'],
+    ['coupures.duree_h vide', 'batterie.coupures.duree_h', '« duree_h » : saisissez un entier supérieur ou égal à 1 (reçu : « None »).',
+      'De combien d’heures ? Saisissez un entier supérieur ou égal à 1.'],
+    ['coupures.nombre_par_an à 0', 'batterie.coupures.nombre_par_an', '« nombre_par_an » : saisissez un entier supérieur ou égal à 1 (reçu : « 0 »).',
+      'Combien de coupures par an ? Saisissez un entier supérieur ou égal à 1 (reçu : « 0 »).'],
+    ['coupures.heure_debut hors plage', 'batterie.coupures.heure_debut', MESSAGES_SERVEUR.heure,
+      'Vers quelle heure commencent-elles ? Saisissez un entier de 0 à 23 (reçu : « 25 »).'],
+    ['coupures : pas un objet', 'batterie.coupures', '« coupures » doit être un objet {nombre_par_an, duree_h, heure_debut} ou null.',
+      'Les coupures de réseau : Ce champ est refusé par le serveur : corrigez la saisie.'],
+    ['réserve nue ET appareils', 'batterie.reserve_backup_kwh',
+      'Une réserve de secours nue (« reserve_backup_kwh ») ET des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.',
+      'Réserve de secours : Une réserve de secours nue ET des appareils secourus sont déclarés : la réserve se saisit d’une seule façon, jamais les deux.'],
+    ['durée de coupure absente', 'batterie.duree_secours_h',
+      'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
+      'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.'],
+    ['appareil nommé avec un décimal (pas une clé technique)', 'batterie.appareils[0].puissance_pointe_kw',
+      '« Pompe 1.5 » : la puissance de pointe (1.5 kW) ne peut pas être inférieure à la puissance continue (2.5 kW).',
+      '« Pompe 1.5 » : la puissance de pointe (1.5 kW) ne peut pas être inférieure à la puissance continue (2.5 kW).'],
+    ['liste d’heures entre crochets (pas un chemin)', 'batterie.fenetres.charge[0]',
+      'Cette fenêtre recouvre une fenêtre de charge précédente (heures [3]) : une heure ne suit qu’une seule consigne.',
+      'Cette fenêtre recouvre une fenêtre de charge précédente (heures [3]) : une heure ne suit qu’une seule consigne.'],
+    ['motif lisible d’un champ inconnu avec un décimal', 'batterie.zone_inconnue',
+      'La valeur 1.5 est refusée : saisissez un nombre entier.', 'La valeur 1.5 est refusée : saisissez un nombre entier.'],
+  ])('ACAL1644 — refus réel du serveur, %s', (_, cle, message, attendu) => {
+    expect(refusEnMots({ [cle]: message }, {})[cle]).toBe(attendu)
   })
 
   it('ACAL1644 — un chemin inconnu de la table ne s’affiche jamais brut', () => {
