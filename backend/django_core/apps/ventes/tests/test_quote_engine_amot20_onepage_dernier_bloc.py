@@ -33,6 +33,22 @@ def _plat(texte):
     return ' '.join(texte.split())
 
 
+def _donnees_onepage(devis, niveau, mode='onepage', **sur):
+    """Les données du une-page au niveau de règles ``niveau``, sans ancrage (ni facture ni consommation) : l'aide de
+    ``OnepageSansAncrageTests`` et du test de mesure de ``OnepageDernierBlocTests``."""
+    Devis.objects.filter(pk=devis.pk).update(regles_calcul=niveau)
+    devis.refresh_from_db()
+    data = build_quote_data(devis, clean_pdf_options({'pdf_mode': mode}))
+    # Le chiffre « sans ancrage » : tarif de repli, aucune donnée réelle.
+    return {**data, 'savings_estimated': True, 'factures_reelles': None, 'conso_annuelle_kwh': None,
+            'onepage_branche': data.get('onepage_branche') or 'sans', 'eco_s_ann': 7420, **sur}
+
+
+def _html_onepage(data, mode='onepage'):
+    with G._RENDER_LOCK:
+        return G.render_html_for({**data, 'pdf_mode': mode})
+
+
 @unittest.skipUnless(_WEASY, "WeasyPrint absent : mesure impossible")
 @tag('pdf')
 class OnepageDernierBlocTests(TestCase):
@@ -112,6 +128,28 @@ class OnepageDernierBlocTests(TestCase):
         # Garde : l'ajustement ne laisse pas l'état tronqué derrière lui.
         self.assertFalse(G.ONEPAGE_TEXTES_TRONQUES)
 
+    def test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin(self):
+        import tempfile
+        from pathlib import Path
+        import fitz
+        data = _donnees_onepage(self.devis, 14)
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        avant = {k: v for k, v in data.items() if k != 'une_page_sans_economie'}
+        cellule = '<div style="flex:1;text-align:center;">'
+        html, html_avant = _html_onepage(data), _html_onepage(avant)
+        self.assertIn('economie_annuelle', html_avant)
+        self.assertNotIn('conomie annuelle', html)
+        # Le bloc retiré est une cellule entière de la rangée du résumé : ni
+        # cellule vide, ni libellé sans valeur.
+        self.assertEqual(html.count(cellule), html_avant.count(cellule) - 1)
+        with tempfile.TemporaryDirectory() as dossier, G._RENDER_LOCK:
+            chemin = G.generate_premium_pdf({**data, 'pdf_mode': 'onepage'}, Path(dossier) / 'une-page.pdf')
+            with fitz.open(chemin) as pdf:
+                self.assertEqual(len(pdf), 1)
+                texte = _plat(''.join(page.get_text() for page in pdf)).lower()
+        self.assertNotIn('conomie annuelle', texte)
+        self.assertIn('puissance', texte)
+
 
 class OnepageSansAncrageTests(TestCase):
     """ACAL1033 (D-ACAL-45, D-ACAL-40) — au niveau 15, sans facture ni
@@ -135,16 +173,10 @@ class OnepageSansAncrageTests(TestCase):
             ], reference='DEV-ACAL1033-1')
 
     def _data(self, niveau, mode='onepage', **sur):
-        Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=niveau)
-        self.devis.refresh_from_db()
-        data = build_quote_data(self.devis, clean_pdf_options({'pdf_mode': mode}))
-        # Le chiffre « sans ancrage » : tarif de repli, aucune donnée réelle.
-        return {**data, 'savings_estimated': True, 'factures_reelles': None, 'conso_annuelle_kwh': None,
-                'onepage_branche': data.get('onepage_branche') or 'sans', 'eco_s_ann': 7420, **sur}
+        return _donnees_onepage(self.devis, niveau, mode, **sur)
 
     def _html(self, data, mode='onepage'):
-        with G._RENDER_LOCK:
-            return G.render_html_for({**data, 'pdf_mode': mode})
+        return _html_onepage(data, mode)
 
     def test_niveau_15_sans_ancrage_aucune_economie_annuelle(self):
         data = self._data(15)
@@ -323,29 +355,6 @@ class OnepageSansAncrageTests(TestCase):
         self.assertEqual(IdempotencyKey.objects.filter(cle=self.CLE_EN_SERVICE).count(), 1)
         self.assertEqual(IdempotencyKey.objects.filter(cle=sd.CLE_RETRAIT_COUPURES).count(), 1)
         self.assertIsNotNone(sd.instant_une_page_sans_economie())
-
-    @unittest.skipUnless(_WEASY, "WeasyPrint absent : mesure impossible")
-    def test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin(self):
-        import tempfile
-        from pathlib import Path
-        import fitz
-        data = self._data(14)
-        self.assertIs(data.get('une_page_sans_economie'), True)
-        avant = {k: v for k, v in data.items() if k != 'une_page_sans_economie'}
-        cellule = '<div style="flex:1;text-align:center;">'
-        html, html_avant = self._html(data), self._html(avant)
-        self.assertIn('economie_annuelle', html_avant)
-        self.assertNotIn('conomie annuelle', html)
-        # Le bloc retiré est une cellule entière de la rangée du résumé : ni
-        # cellule vide, ni libellé sans valeur.
-        self.assertEqual(html.count(cellule), html_avant.count(cellule) - 1)
-        with tempfile.TemporaryDirectory() as dossier, G._RENDER_LOCK:
-            chemin = G.generate_premium_pdf({**data, 'pdf_mode': 'onepage'}, Path(dossier) / 'une-page.pdf')
-            with fitz.open(chemin) as pdf:
-                self.assertEqual(len(pdf), 1)
-                texte = _plat(''.join(page.get_text() for page in pdf)).lower()
-        self.assertNotIn('conomie annuelle', texte)
-        self.assertIn('puissance', texte)
 
 
 class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
