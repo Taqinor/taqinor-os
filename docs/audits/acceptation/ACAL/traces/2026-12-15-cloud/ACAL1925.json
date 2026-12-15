@@ -1,0 +1,302 @@
+{
+  "id": 82,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "champs": {
+    "Largeur (m)": {
+      "classe": "flex min-w-0 flex-col gap-1",
+      "display": "flex",
+      "flexDir": "column",
+      "texteBox": {
+        "x": 1132.125,
+        "y": 482.703125,
+        "w": 59.40625,
+        "h": 25
+      },
+      "champBox": {
+        "x": 1132.125,
+        "y": 507.703125,
+        "w": 80,
+        "h": 44,
+        "right": 1212.125
+      },
+      "labelBox": {
+        "x": 1132.125,
+        "y": 487.703125,
+        "w": 80,
+        "right": 1212.125
+      },
+      "panelRight": 1424,
+      "tag": "INPUT",
+      "auDessus": true,
+      "depasse": false
+    },
+    "Rotation (°)": {
+      "classe": "flex min-w-0 flex-col gap-1",
+      "display": "flex",
+      "flexDir": "column",
+      "texteBox": {
+        "x": 1246.609375,
+        "y": 554.703125,
+        "w": 58.171875,
+        "h": 25
+      },
+      "champBox": {
+        "x": 1246.609375,
+        "y": 579.703125,
+        "w": 80,
+        "h": 44,
+        "right": 1326.609375
+      },
+      "labelBox": {
+        "x": 1246.609375,
+        "y": 559.703125,
+        "w": 80,
+        "right": 1326.609375
+      },
+      "panelRight": 1424,
+      "tag": "INPUT",
+      "auDessus": true,
+      "depasse": false
+    },
+    "Rotation du site (°)": {
+      "classe": "flex min-w-0 flex-col gap-1",
+      "display": "flex",
+      "flexDir": "column",
+      "texteBox": {
+        "x": 1211.890625,
+        "y": 626.703125,
+        "w": 96.890625,
+        "h": 25
+      },
+      "champBox": {
+        "x": 1211.890625,
+        "y": 651.703125,
+        "w": 80,
+        "h": 44,
+        "right": 1291.890625
+      },
+      "labelBox": {
+        "x": 1211.890625,
+        "y": 631.703125,
+        "w": 96.890625,
+        "right": 1308.78125
+      },
+      "panelRight": 1424,
+      "tag": "INPUT",
+      "auDessus": true,
+      "depasse": false
+    },
+    "Décalage de la copie (m)": {
+      "classe": "flex min-w-0 flex-col gap-1",
+      "display": "flex",
+      "flexDir": "column",
+      "texteBox": {
+        "x": 1087,
+        "y": 802.703125,
+        "w": 129.875,
+        "h": 25
+      },
+      "champBox": {
+        "x": 1087,
+        "y": 827.703125,
+        "w": 80,
+        "h": 44,
+        "right": 1167
+      },
+      "labelBox": {
+        "x": 1087,
+        "y": 807.703125,
+        "w": 129.875,
+        "right": 1216.875
+      },
+      "panelRight": 1424,
+      "tag": "INPUT",
+      "auDessus": true,
+      "depasse": false
+    },
+    "Module du pan": {
+      "classe": "flex w-full min-w-0 flex-col gap-1",
+      "display": "flex",
+      "flexDir": "column",
+      "texteBox": {
+        "x": 1087,
+        "y": 809.703125,
+        "w": 80.203125,
+        "h": 25
+      },
+      "champBox": {
+        "x": 1087,
+        "y": 834.703125,
+        "w": 290,
+        "h": 49,
+        "right": 1377
+      },
+      "labelBox": {
+        "x": 1087,
+        "y": 814.703125,
+        "w": 290,
+        "right": 1377
+      },
+      "panelRight": 1424,
+      "tag": "SELECT",
+      "auDessus": true,
+      "depasse": false
+    }
+  },
+  "reprise": {
+    "theme": "sombre",
+    "id": 133,
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "champs": {
+      "Largeur (m)": {
+        "classe": "flex min-w-0 flex-col gap-1",
+        "display": "flex",
+        "flexDir": "column",
+        "texteBox": {
+          "x": 1132.125,
+          "y": 482.703125,
+          "w": 59.40625,
+          "h": 25
+        },
+        "champBox": {
+          "x": 1132.125,
+          "y": 507.703125,
+          "w": 80,
+          "h": 44,
+          "right": 1212.125
+        },
+        "labelBox": {
+          "x": 1132.125,
+          "y": 487.703125,
+          "w": 80,
+          "right": 1212.125
+        },
+        "panelRight": 1424,
+        "tag": "INPUT",
+        "auDessus": true,
+        "depasse": false
+      },
+      "Rotation (°)": {
+        "classe": "flex min-w-0 flex-col gap-1",
+        "display": "flex",
+        "flexDir": "column",
+        "texteBox": {
+          "x": 1246.609375,
+          "y": 554.703125,
+          "w": 58.171875,
+          "h": 25
+        },
+        "champBox": {
+          "x": 1246.609375,
+          "y": 579.703125,
+          "w": 80,
+          "h": 44,
+          "right": 1326.609375
+        },
+        "labelBox": {
+          "x": 1246.609375,
+          "y": 559.703125,
+          "w": 80,
+          "right": 1326.609375
+        },
+        "panelRight": 1424,
+        "tag": "INPUT",
+        "auDessus": true,
+        "depasse": false
+      },
+      "Rotation du site (°)": {
+        "classe": "flex min-w-0 flex-col gap-1",
+        "display": "flex",
+        "flexDir": "column",
+        "texteBox": {
+          "x": 1211.890625,
+          "y": 626.703125,
+          "w": 96.890625,
+          "h": 25
+        },
+        "champBox": {
+          "x": 1211.890625,
+          "y": 651.703125,
+          "w": 80,
+          "h": 44,
+          "right": 1291.890625
+        },
+        "labelBox": {
+          "x": 1211.890625,
+          "y": 631.703125,
+          "w": 96.890625,
+          "right": 1308.78125
+        },
+        "panelRight": 1424,
+        "tag": "INPUT",
+        "auDessus": true,
+        "depasse": false
+      },
+      "Décalage de la copie (m)": {
+        "classe": "flex min-w-0 flex-col gap-1",
+        "display": "flex",
+        "flexDir": "column",
+        "texteBox": {
+          "x": 1087,
+          "y": 802.703125,
+          "w": 129.875,
+          "h": 25
+        },
+        "champBox": {
+          "x": 1087,
+          "y": 827.703125,
+          "w": 80,
+          "h": 44,
+          "right": 1167
+        },
+        "labelBox": {
+          "x": 1087,
+          "y": 807.703125,
+          "w": 129.875,
+          "right": 1216.875
+        },
+        "panelRight": 1424,
+        "tag": "INPUT",
+        "auDessus": true,
+        "depasse": false
+      },
+      "Module du pan": {
+        "classe": "flex w-full min-w-0 flex-col gap-1",
+        "display": "flex",
+        "flexDir": "column",
+        "texteBox": {
+          "x": 1087,
+          "y": 809.703125,
+          "w": 80.203125,
+          "h": 25
+        },
+        "champBox": {
+          "x": 1087,
+          "y": 834.703125,
+          "w": 290,
+          "h": 49,
+          "right": 1377
+        },
+        "labelBox": {
+          "x": 1087,
+          "y": 814.703125,
+          "w": 290,
+          "right": 1377
+        },
+        "panelRight": 1424,
+        "tag": "SELECT",
+        "auDessus": true,
+        "depasse": false
+      }
+    },
+    "htmlDark": true
+  }
+}

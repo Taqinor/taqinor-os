@@ -219,17 +219,17 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(document.querySelector('[data-zone="production-nulle"]')).toBeNull()
   })
 
-  it('pied : année basse et dernière année servies ; bouton = action de l’étape, sinon URL de l’étape Documents', async () => {
+  it('tuile de tête : année basse et dernière année servies (D-ACAL-233) ; pied : bouton = action de l’étape, sinon URL de l’étape Documents', async () => {
     servir(COMPLET())
     const onClick = vi.fn()
     const { unmount } = rendre({ action: { libelle: 'Préparer les documents', onClick } })
     const pied = await screen.findByTestId('cal-resultats-pied')
-    expect(pied).toHaveTextContent('Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWh')
+    expect(within(await screen.findByTestId('cal-resultats-tuiles')).getByTestId('cal-resultats-heros-pastilles')).toHaveTextContent('Année basse 11 900 kWhDans 2 ans 12 929 kWh')
+    expect(pied).not.toHaveTextContent('Année basse')
     fireEvent.click(within(pied).getByRole('button', { name: /Préparer les documents/ }))
     expect(onClick).toHaveBeenCalledTimes(1)
     unmount()
-    servir(COMPLET())
-    rendre()
+    servir(COMPLET()); rendre()
     fireEvent.click(within(await screen.findByTestId('cal-resultats-pied')).getByRole('button', { name: /Préparer les documents/ }))
     expect(screen.getByTestId('lieu')).toHaveTextContent('onglet=documents')
   })
@@ -304,7 +304,7 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     // 1. Héros + 3 tuiles : libellé, chiffre, phrase — dans l'ordre.
     const tuiles = [...screen.getByTestId('cal-resultats-tuiles').children].map((t) => [...t.children].map(texte))
     expect(tuiles).toEqual([
-      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne (P50)'],
+      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne (P50)', 'Année basse 11 900 kWhDans 2 ans 12 929 kWh'],
       ['De la consommation', '71 %', 'Pourquoi ce chiffre ?'],
       ['Pertes au total', '18,6 %', 'Dans la plage habituelle'],
       ['Écart avec PVGIS', '− 2,0 %', 'Même site, mêmes panneaux, à pertes système égales · dans ±5 %'],
@@ -325,9 +325,9 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     expect(texte(pertes.querySelector('.cal-res-entete'))).toMatch(/^Du soleil au réseauVoir les \d+ étapes$/)
     expect(texte(pertes.querySelector('.cal-res-info'))).toBe(
       '3 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, écarts entre panneaux, réflexion du sol). Voir les sources')
-    // 4. Pied : phrase + bouton doré, après les deux cartes.
+    // 4. Pied : bouton doré (la phrase de durée est dans la tuile de tête), après les deux cartes.
     expect(texte(screen.getByTestId('cal-resultats-pied'))).toBe(
-      'Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWhPréparer les documents')
+      'Préparer les documents')
     // Ordre global : tuiles, milieu (mois puis pertes), pied.
     const ordre = [...racine.children].map((n) => n.getAttribute('data-testid') || n.className)
     // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — le bloc unique vient entre le milieu et le pied.
@@ -1724,7 +1724,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     const sansContexte = container.innerHTML
     unmount()
     servir(COMPLET())
-    const { container: autre } = rendre({ contexte: CONTEXTE('residentiel') })
+    const { container: autre } = rendre({ contexte: { ...CONTEXTE('residentiel'), chiffrage: null } }) // ACAL995 : un chiffrage servi ajoute sa ligne « devis annoncerait »
     await screen.findByTestId('cal-resultats-tuiles')
     expect(autre.innerHTML).toBe(sansContexte)
     expect(document.querySelector('[data-zone="pompage-outil-pose"]')).toBeNull()
@@ -2337,9 +2337,9 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
   })
 
   it('ACAL2077 — Guidé : la colonne du milieu part de 300 px et ne dépasse pas 448 px, ses cartes défilent seules', () => {
-    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-res" id="res">
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-coque-ecran-hote"><div class="cal-res" id="res">
       <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
-      </div></div></div>`)
+      </div></div></div></div>`)
     try {
       const milieu = getComputedStyle(racine.querySelector('#milieu'))
       expect(milieu.minHeight).toBe('300px')
@@ -2385,4 +2385,30 @@ describe('Étape Résultats — publication versionnée du résultat lu (critiqu
     expect(publies).not.toContain(11111)
     arret()
   })
+})
+
+/* ACAL1623 — la phrase du rendement hors de la plage de la société, servie par `parcours.manque`, se lit à l'étape
+   Résultats en Guidé comme en Expert, et disparaît quand la borne n'est plus franchie. */
+describe('ACAL1623 — rendement hors de la plage vraisemblable, à l’étape Résultats', () => {
+  const PHRASE = 'Rendement spécifique de 921.0 kWh/kWc par an hors de la plage vraisemblable [non saisie ; 800] : vérifiez la fenêtre météo, la puissance posée et la série reçue. La valeur est publiée telle quelle.'
+  const LIGNE = { code: 'rendement_invraisemblable', etape: 'resultats', gravite: 'info', nombre: 1,
+    cible: { onglet: 'reglages', champ: '' }, message: PHRASE }
+  const METEO = { code: 'divers', etape: 'resultats', gravite: 'info', nombre: 4,
+    cible: { onglet: 'production', champ: '' }, message: 'La météo est au pas de 60 min (PVGIS sert une ligne par heure).' }
+  afterEach(() => { ecrireModeExpert(null, false) })
+
+  for (const [nom, expert] of [['Guidé', false], ['Expert', true]]) {
+    it(`ACAL1623 ${nom} : la phrase est lisible, puis disparaît sans la ligne servie`, async () => {
+      ecrireModeExpert(null, expert)
+      servir(COMPLET())
+      const { unmount } = render(<MemoryRouter><EtapeResultats calepinageId={1} parcours={{ manque: [METEO, LIGNE] }} /></MemoryRouter>)
+      const bloc = await screen.findByTestId('acal1623-rendement')
+      expect(bloc).toHaveTextContent('hors de la plage vraisemblable [non saisie ; 800]')
+      unmount()
+      render(<MemoryRouter><EtapeResultats calepinageId={1} parcours={{ manque: [METEO] }} /></MemoryRouter>)
+      await screen.findByTestId('cal-resultats-tuiles')
+      expect(screen.queryByTestId('acal1623-rendement')).toBeNull()
+      expect(document.body.textContent).not.toContain('vraisemblable')
+    })
+  }
 })

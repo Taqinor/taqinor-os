@@ -1,0 +1,44 @@
+{
+  "cal": 188,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "url": "http://localhost:4175/calepinage/188?onglet=schema",
+  "boutons": {
+    "pdf": 1,
+    "dxf": 1
+  },
+  "pied": {
+    "pied": {
+      "x": 1062,
+      "y": 814,
+      "w": 340,
+      "h": 52,
+      "bas": 866
+    },
+    "W": 1440,
+    "H": 900,
+    "scrollW": 1440,
+    "scrollH": 900
+  },
+  "coupes": [],
+  "textesSchema": [
+    "3 panneaux · 2,13 kWc · 1 onduleur 5 kW",
+    "Onduleur",
+    "Onduleur hybride Deye",
+    "Coffret côté réseau",
+    "Terre : onduleur et structure"
+  ],
+  "pdf": {
+    "nomPropose": "calepinage-188-schema-unifilaire.pdf",
+    "chemin": "/tmp/claude-0/s/266761517275/scratchpad/sortie/traces/ACAL1508_schema-unifilaire.pdf"
+  },
+  "dxf": {
+    "nomPropose": "calepinage-188-schema-unifilaire.dxf",
+    "chemin": "/tmp/claude-0/s/266761517275/scratchpad/sortie/traces/ACAL1508_schema-unifilaire.dxf"
+  },
+  "alertes": [
+    "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  ]
+}

@@ -5,6 +5,7 @@ import { LECTURE_LENTE } from '../../api/calepinage/simulation'
 import { Button } from '../../ui'
 import { messageRefus } from './commun/refusServeur'
 import { ligneModule } from './atelier/coque/etapes/panneaux/formats'
+import { estDelaiDepasse } from './delaiReseau'
 
 /* ============================================================================
    ACAL600 — « COMPARER D'AUTRES MODULES » (étape Panneaux, niveau expert).
@@ -19,6 +20,9 @@ import { ligneModule } from './atelier/coque/etapes/panneaux/formats'
 
 const MIN = 2
 const MAX = 3
+/** ACAL2075 (D-ACAL-228) — `modules-disponibles/` expiré : la phrase du panneau, avec son bouton « Réessayer ». */
+export const PHRASE_MODULES_LENTS = 'La liste des modules à comparer met plus de temps que prévu à arriver. '
+  + 'Patientez un instant, puis cliquez sur « Réessayer ».'
 
 /** Le module que NOMME le refus serveur (« « libellé » : motif »), sinon aucun. */
 const moduleNomme = (texte, entrees, coches) => entrees.find(
@@ -31,6 +35,8 @@ export default function ComparerModules({ calepinageId }) {
   const [coches, setCoches] = useState([])
   const [refus, setRefus] = useState(null)
   const [envoi, setEnvoi] = useState(false)
+  const [lent, setLent] = useState(false) // ACAL2075 : la lecture a expiré, le panneau le dit
+  const [essai, setEssai] = useState(0) // ACAL2075 : « Réessayer » relance la lecture
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -38,11 +44,24 @@ export default function ComparerModules({ calepinageId }) {
     // ACAL2075 : seule lecture propre à l'entrée Expert ; route vue au-delà de 20 s
     // (T4-B4-002) ⇒ même règle que resultat/ : pas de toast d'expiration, délai long.
     Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId, LECTURE_LENTE)) // parametres-requete:
-      .then((res) => { if (!annule) setServi(res?.data ?? null) })
-      .catch(() => { if (!annule) setServi(null) })
+      .then((res) => { if (!annule) { setServi(res?.data ?? null); setLent(false) } })
+      .catch((err) => { if (!annule) { setServi(null); setLent(estDelaiDepasse(err)) } })
     return () => { annule = true }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
+  if (!servi && lent) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-muted-foreground" role="status" data-testid="cal-comparer-modules-lent">
+          {PHRASE_MODULES_LENTS}
+        </p>
+        <button type="button" onClick={() => { setLent(false); setEssai((n) => n + 1) }}
+          className="min-h-11 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground">
+          Réessayer
+        </button>
+      </div>
+    )
+  }
   if (!servi) return null
   const entrees = Array.isArray(servi.modules) ? servi.modules : []
   const completes = entrees.filter((e) => e.selectionnable)

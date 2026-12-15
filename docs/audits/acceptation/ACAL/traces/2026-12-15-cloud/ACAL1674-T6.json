@@ -1,0 +1,149 @@
+{
+  "reprise_t7_s1": {
+    "id": "161",
+    "stage": "1",
+    "e": {
+      "bandesAvant": [
+        {
+          "id": "area-1",
+          "bandes": null,
+          "sa": false,
+          "cles": []
+        }
+      ],
+      "tiltAvant": "20",
+      "tiltApres": "20",
+      "obstacleBtn": 1,
+      "obstacleSelectionne": true,
+      "moduleChoisi": "Panneau Jinko 710W",
+      "statutAvant": "Modifications non enregistrées",
+      "statutApres": "Enregistré à 18:48",
+      "bandesApres": [
+        {
+          "id": "area-1",
+          "bandes": null,
+          "sa": false,
+          "cles": []
+        }
+      ],
+      "bouton": 0,
+      "diodes": {
+        "libelle": "Diodes de chaîne",
+        "perte_pct": null,
+        "perte_kwh": null,
+        "motif": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place.",
+        "entree": null
+      },
+      "compte": {
+        "etapes": 26,
+        "omises": 15,
+        "etapes_a_compter": 22,
+        "etapes_comptees": 11,
+        "non_localisables": [
+          {
+            "champ": "",
+            "etape": "horizon",
+            "motif": "L'étape ne nomme aucun champ manquant.",
+            "libelle": "Masque lointain (ligne d'horizon)"
+          },
+          {
+            "champ": "ombrage.shading12x24",
+            "etape": "ombrage_proche",
+            "motif": "« matrice d'ombrage 12 mois × 24 heures » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Ombrage proche (matrice 12×24)"
+          },
+          {
+            "champ": "ombrage.solarAccess",
+            "etape": "acces_module",
+            "motif": "« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Accès solaire, module par module"
+          },
+          {
+            "champ": "ombrage.skyViewFactor",
+            "etape": "ombrage_diffus",
+            "motif": "« facteur de vue du ciel » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Ombrage du diffus (vue du ciel)"
+          },
+          {
+            "champ": "zones[].geometry.panelSlopeLenM (côté de table dans la pente)",
+            "etape": "inter_rangees",
+            "motif": "« côté de table dans la pente (côté de table dans la pente) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Auto-ombrage entre rangées"
+          },
+          {
+            "champ": "",
+            "etape": "bifacial",
+            "motif": "L'étape ne nomme aucun champ manquant.",
+            "libelle": "Gain bifacial en face arrière"
+          },
+          {
+            "champ": "",
+            "etape": "iam",
+            "motif": "L'étape ne nomme aucun champ manquant.",
+            "libelle": "Incidence (IAM)"
+          },
+          {
+            "champ": "ombrage.solarAccess",
+            "etape": "mismatch_ombrage",
+            "motif": "« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Dispersion d'ombrage (I-V par chaîne)"
+          },
+          {
+            "champ": "",
+            "etape": "transformateur",
+            "motif": "L'étape ne nomme aucun champ manquant.",
+            "libelle": "Transformateur"
+          },
+          {
+            "champ": "auxiliaires_w_constants / auxiliaires_w_par_kw / auxiliaires_w_nuit",
+            "etape": "auxiliaires",
+            "motif": "« Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+            "libelle": "Auxiliaires"
+          }
+        ],
+        "diodesDansARenseigner": false
+      },
+      "cles": [
+        "calepinage",
+        "variante",
+        "simule",
+        "calcule_le",
+        "schema_version",
+        "hash_entree",
+        "version_moteur",
+        "pose",
+        "electrique",
+        "ratio_dc_ac",
+        "regle_chaine",
+        "norme",
+        "cables",
+        "longueurs",
+        "nomenclature",
+        "troncons",
+        "protections",
+        "justifications",
+        "terre",
+        "longueur_chaine"
+      ]
+    },
+    "posts": [
+      {
+        "url": "/django/calepinage/calepinages/161/brouillon/",
+        "len": 6255
+      },
+      {
+        "url": "/django/calepinage/calepinages/161/layout/",
+        "len": 6156
+      },
+      {
+        "url": "/django/calepinage/calepinages/161/simuler/",
+        "len": 15
+      }
+    ],
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  }
+}

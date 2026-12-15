@@ -1,0 +1,102 @@
+{
+  "toit": {
+    "bs": [
+      {
+        "n": "Sélectionner",
+        "x": 357,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Tracer un contour",
+        "x": 405,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Ajouter un obstacle",
+        "x": 453,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Mesurer",
+        "x": 501,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Annuler",
+        "x": 562,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Rétablir",
+        "x": 610,
+        "y": 822,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "n": "Plan",
+        "x": 674,
+        "y": 825,
+        "w": 53,
+        "h": 38
+      },
+      {
+        "n": "3D",
+        "x": 728,
+        "y": 825,
+        "w": 44,
+        "h": 38
+      }
+    ],
+    "alerts": [
+      "Un brouillon non enregistré du 20:19 a été trouvé sur le serveur (enregistré par votre compte depuis",
+      "Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client puis « Localiser », ou zoome"
+    ]
+  },
+  "elec": {
+    "bs": [
+      {
+        "n": "Raccorder automatiquement",
+        "x": 276,
+        "y": 821,
+        "w": 224,
+        "h": 44
+      },
+      {
+        "n": "Modifier une chaîne",
+        "x": 504,
+        "y": 821,
+        "w": 143,
+        "h": 44
+      },
+      {
+        "n": "Placer l’onduleur",
+        "x": 651,
+        "y": 821,
+        "w": 127,
+        "h": 44
+      },
+      {
+        "n": "Annuler le dernier geste du raccordement",
+        "x": 782,
+        "y": 821,
+        "w": 74,
+        "h": 44
+      }
+    ],
+    "alerts": [
+      "Un brouillon non enregistré du 20:19 a été trouvé sur le serveur (enregistré par votre compte depuis",
+      "Site non localisé — carte au niveau Maroc. Cherchez l’adresse du client puis « Localiser », ou zoome"
+    ]
+  }
+}

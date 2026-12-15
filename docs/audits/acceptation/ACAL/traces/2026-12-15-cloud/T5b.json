@@ -1,0 +1,72 @@
+{
+  "A": {
+    "cal": 179,
+    "devis": "12",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "avant": {
+      "present": true,
+      "info": {
+        "texte": "Un seul chiffre de production | Le devis retombera sur le standard de la ville | ? | Régler dans Documents",
+        "boutons": [
+          "|?",
+          "cal-pret-regler-un_seul_chiffre|Régler dans Documents"
+        ],
+        "classes": "cdoc-ligne"
+      }
+    },
+    "infobulleErr": "TimeoutError: locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.cdoc-ligne').filter({ has",
+    "infobulle": []
+  },
+  "B": {
+    "cal": 180,
+    "devis": "13",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "avant": {
+      "present": true,
+      "info": {
+        "texte": "Un seul chiffre de production | Ce devis est signé : il garde la production standard de la ville, il ne sera pas modifié. | ?",
+        "boutons": [
+          "|?"
+        ],
+        "classes": "cdoc-ligne"
+      }
+    }
+  },
+  "C": {
+    "cal": 181,
+    "devis": "14",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+    ],
+    "avant": {
+      "present": true,
+      "info": {
+        "texte": "Un seul chiffre de production | Le devis retombera sur le standard de la ville | ? | Régler dans Résultats",
+        "boutons": [
+          "|?",
+          "cal-pret-regler-un_seul_chiffre|Régler dans Résultats"
+        ],
+        "classes": "cdoc-ligne"
+      }
+    }
+  }
+}

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import process from 'node:process'
 import { feuilleAuDoigt } from './__tests__/feuilleAuDoigt'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -28,18 +31,30 @@ vi.mock('../../hooks/useHasPermission', () => ({
   useHasPermission: (code) => mocks.hasPermission(code),
 }))
 
+/* ACAL1293 — la VRAIE coque (étape Toit guidée) lit d'autres routes (parcours, layout, résultat…) : toute méthode non
+   doublée ci-dessous rend `{ data: {} }` (même règle que proxyPermissif) ; les doublures nommées restent des espions. */
+const { permissif } = vi.hoisted(() => ({
+  permissif: (doublures) => new Proxy(doublures, {
+    get: (cible, prop) => {
+      if (typeof prop === 'symbol' || prop === 'then' || prop in cible) return cible[prop]
+      cible[prop] = vi.fn(() => Promise.resolve({ data: {} }))
+      return cible[prop]
+    },
+  }),
+}))
 vi.mock('../../api/calepinageApi', () => ({
   default: {
-    calepinages: {
+    calepinages: permissif({
       get: vi.fn(),
       genererDevis: vi.fn(),
       syncDevis: vi.fn(),
       modulesDisponibles: vi.fn(() => Promise.resolve({ data: {} })), // ACAL867 — le rail monte l'étape Toit
-    },
+      parcours: vi.fn(() => Promise.resolve({ data: { etapes: [], manque: [] } })),
+    }),
     // CAL70 — PanneauAllees (monté ici, emplacement CAL37) lit les réglages
     // société et interroge le moteur ; sans double par défaut, la promesse
     // non résolue laisse `.get`/`.calculer` undefined et casse CE fichier.
-    parametres: { get: vi.fn().mockResolvedValue({ data: { degagements: {} } }) },
+    parametres: permissif({ get: vi.fn().mockResolvedValue({ data: { degagements: {} } }) }),
     moteur: { calculer: vi.fn() },
   },
 }))
@@ -53,6 +68,8 @@ import crmApi from '../../api/crmApi'
 import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
+import CoqueAtelier from './atelier/coque/CoqueAtelier'
+import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -351,6 +368,16 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     expect(bouton.classList.contains('cal-bouton-or-grand')).toBe(true)
   }, 30_000)
 
+  it('ACAL1726 — l’étape Documents guidée monte le bouton or avec sa flèche « → » ; l’Expert, bouton à filet, n’en porte pas', async () => {
+    rendreA('?onglet=documents')
+    const bouton = await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    expect(bouton.querySelector('svg')).not.toBeNull()
+    cleanup()
+    rendreA('?onglet=documents&mode=expert')
+    await waitFor(() => expect(dansActions()).not.toBeNull())
+    expect(screen.getByTestId('cal-generer-devis').querySelector('svg')).toBeNull()
+  }, 30_000)
+
   it('ACAL867 — dans la coque : le bouton est porté dans l’emplacement ouvert par l’écran de l’étape (portail), une seule fois', async () => {
     const emplacement = document.createElement('div')
     emplacement.setAttribute('data-testid', 'cal-etape-documents-devis')
@@ -397,4 +424,92 @@ describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () =>
       expect(getComputedStyle(hote.querySelector('a')).minHeight).toBe('44px')
     } finally { style.remove(); hote.remove() }
   })
+})
+
+/* ACAL1293 — l'étape Toit guidée de la VRAIE coque, à l'image de la maquette v2 (Main.dc.html) : « Étape 1 sur 5 »,
+   « Le toit », les quatre blocs dans l'ordre (Forme, Dimensions, Pente et orientation, Obstacles), le bouton de pied
+   « Poser les panneaux ». L'adresse du client (#rp9-search / #rp9-address, posée par le constructeur dans la scène) est
+   MONTÉE, id inchangé, mais cachée une fois un toit fermé (50-coque-atelier.css) ; Expert la rouvre, et un calepinage
+   sans toit la garde (ACAL1410). Mutant : réafficher #rp9-address en Guidé ⇒ ce cas rougit. */
+describe('ACAL1293 — étape Toit guidée de la coque', () => {
+  let style
+  beforeEach(() => {
+    style = chargerFeuilles('49-jetons-v2.css', '50-coque-atelier.css')
+  })
+  afterEach(() => { style.remove(); cleanup(); window.localStorage.clear() })
+
+  // Ce que le constructeur pose dans la scène : la recherche d'adresse, la carte et (toit fermé) « + Ajouter une zone ».
+  const rendreCoque = ({ toitFerme = true } = {}) => render(
+    <MemoryRouter initialEntries={['/calepinage/1']}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={(
+          <>
+            <form id="rp9-search"><input id="rp9-address" placeholder="Adresse du client" /><button type="submit">Localiser</button></form>
+            <div className="rp9-map-wrap">
+              <button id="rp9-finish" disabled>Terminer le tracé</button>
+              {toitFerme && <button id="rp9-add-area">+ Ajouter une zone</button>}
+            </div>
+          </>
+        )} />
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+
+  it('étape Toit guidée : 4 blocs dans l’ordre, adresse absente, bouton de pied', async () => {
+    rendreCoque()
+    expect(await screen.findByText('Étape 1 sur 5', {}, { timeout: 15_000 })).toBeInTheDocument()
+    expect(screen.getByText('Le toit')).toBeInTheDocument()
+    await waitFor(() => expect([...document.querySelectorAll('.cal-etape-toit h2')].map((n) => n.textContent))
+      .toEqual(['Forme', 'Dimensions', 'Pente et orientation', 'Obstacles']), { timeout: 15_000 })
+    expect(screen.getByTestId('cal-action-etape-suivante')).toHaveTextContent('Poser les panneaux')
+    const adresse = document.getElementById('rp9-address')
+    expect(adresse, 'l’adresse reste montée (id inchangé)').toBeInTheDocument()
+    expect(adresse, 'Guidé, toit fermé : pas d’adresse à l’écran').not.toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Localiser' })).toBeNull()
+    // Expert rouvre l'adresse (et le formulaire de pente du constructeur).
+    fireEvent.click(within(screen.getByTestId('cal-barre-projet')).getByRole('button', { name: 'Expert' }))
+    await waitFor(() => expect(document.getElementById('rp9-address')).toBeVisible())
+  }, 30_000)
+
+  it('ACAL1410 — sans toit, l’adresse reste à l’écran en Guidé (pour localiser le toit)', async () => {
+    rendreCoque({ toitFerme: false })
+    await screen.findByText('Étape 1 sur 5', {}, { timeout: 15_000 })
+    await waitFor(() => expect(document.querySelector('.cal-coque').dataset.sansToit).toBe('1'), { timeout: 15_000 })
+    expect(document.getElementById('rp9-address')).toBeVisible()
+  }, 30_000)
+})
+
+/* ACAL1807 — au téléphone, le tiroir s'ouvre RÉDUIT et montre la poignée, « Étape n sur 5 · titre » et le bouton or : la
+   règle de la feuille 56 qui masque corps et contrôle du tiroir réduit ne désigne AUCUN de ces éléments rendus. */
+describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la position, le titre et le bouton or', () => {
+  let style
+  let avant
+  beforeEach(() => {
+    avant = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener() {}, removeEventListener() {} })
+    style = document.createElement('style')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    document.head.appendChild(style)
+  })
+  afterEach(() => { style.remove(); window.matchMedia = avant; cleanup(); window.localStorage.clear() })
+
+  it('ACAL1807 — data-deplie=0 : poignée, « Étape 2 sur 5 », titre, bouton de pied présents, hors de la règle qui masque', async () => {
+    render(coqueSurRoute(CoqueAtelier, 'fiches'))
+    const panneau = await screen.findByTestId('cal-panneau-etape', {}, { timeout: 15_000 })
+    expect(panneau).toHaveAttribute('data-deplie', '0')
+    const poignee = within(panneau).getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })
+    const rang = within(panneau).getByText('Étape 2 sur 5')
+    const titre = within(panneau).getByTestId('cal-panneau-etape-titre')
+    const bouton = await within(panneau).findByTestId('cal-action-etape-suivante', {}, { timeout: 15_000 })
+    expect(titre).toHaveTextContent('Les panneaux')
+    expect(bouton).toHaveTextContent('Raccorder les panneaux')
+    expect(bouton.closest('.cal-panneau-etape-pied')).not.toBeNull()
+    const mq = [...style.sheet.cssRules].find((r) => r.type === 4 && r.conditionText === '(max-width: 639px)')
+    const cache = [...mq.cssRules].find((r) => r.selectorText?.includes("[data-deplie='0'] :is(") && r.selectorText.includes('cal-panneau-etape-corps'))
+    expect(cache.style.display).toBe('none')
+    // Le même sélecteur, posé sur le DOM rendu : il attrape le corps, jamais la poignée, la position, le titre ni le bouton
+    // (ni aucun de leurs ancêtres).
+    expect(panneau.querySelector('.cal-panneau-etape-corps').matches(cache.selectorText)).toBe(true)
+    for (const el of [poignee, rang, titre, bouton]) expect(el.closest(cache.selectorText), el.outerHTML.slice(0, 60)).toBeNull()
+  }, 60_000)
 })

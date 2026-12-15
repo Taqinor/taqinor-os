@@ -1,0 +1,18 @@
+{
+  "mes": [
+    [
+      "Préparer les documents",
+      1056,
+      814,
+      340,
+      52,
+      "rgb(226, 181, 74)"
+    ]
+  ],
+  "piedTexte": "Préparer les documents",
+  "url": "http://localhost:4173/calepinage/31?onglet=documents",
+  "pret": 1,
+  "docTexte": "Calepinages\nT6-demo mxp2cdyz2 — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 10 kW\nEnregistré à 18:58\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n5 à régler\nRésultats\nen cours\n1 à régler\nDocuments\nen cours\nAvancé\n\nÉtape 5 sur 5\n\nLes documents\nPrêt à envoyer ?\n13 contrôles sur 19 sont bons.\n6 points à régler\nÉlectrique\nDossier électrique\nÀ compléter\n?\nRégler dans Électrique\nCourant des panneaux face à l’entrée de l’onduleur\nLe courant d",
+  "restaure": "Réglages enregistrés.",
+  "err": []
+}

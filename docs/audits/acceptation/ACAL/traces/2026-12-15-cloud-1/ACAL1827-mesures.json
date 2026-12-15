@@ -1,0 +1,249 @@
+{
+  "reel": {
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2. Les cotes du toit entier ne sont pas connues.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles · 2\n+ Ajouter\nCheminée\n0,6 × 0,6 m · 1,2 m\nAutre\n2,0 × 1,2 m · 0,9 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "entete": "Obstacles",
+    "enteteBoite": {
+      "x": 1062,
+      "y": 792,
+      "l": 78,
+      "h": 20,
+      "rayon": "0px",
+      "ombre": "aucune",
+      "fond": "rgba(0, 0, 0, 0)",
+      "couleur": "rgb(74, 80, 114)",
+      "taille": "13px",
+      "graisse": "600",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "0px rgb(74, 80, 114)"
+    },
+    "confirmer": {
+      "x": 1062,
+      "y": 726,
+      "l": 166,
+      "h": 44,
+      "rayon": "11px",
+      "ombre": "aucune",
+      "fond": "rgb(12, 19, 53)",
+      "couleur": "rgb(255, 255, 255)",
+      "taille": "14px",
+      "graisse": "600",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "0px rgb(255, 255, 255)"
+    },
+    "jeNeLaConnaisPas": {
+      "x": 1236,
+      "y": 726,
+      "l": 166,
+      "h": 44,
+      "rayon": "11px",
+      "ombre": "aucune",
+      "fond": "rgb(255, 255, 255)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "14px",
+      "graisse": "600",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "1px rgba(12, 19, 53, 0.14)"
+    },
+    "surUneLigne": true,
+    "carte": {
+      "x": 1062,
+      "y": 617,
+      "l": 340,
+      "h": 98,
+      "rayon": "14px",
+      "ombre": "aucune",
+      "fond": "rgb(251, 246, 230)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "14px",
+      "graisse": "400",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "1px rgb(239, 223, 174)"
+    },
+    "pastille": {
+      "x": 1309,
+      "y": 637,
+      "l": 80,
+      "h": 22,
+      "rayon": "9px",
+      "ombre": "aucune",
+      "fond": "color(srgb 0.952941 0.883137 0.706196)",
+      "couleur": "rgb(91, 74, 18)",
+      "taille": "12px",
+      "graisse": "600",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "0px rgb(91, 74, 18)"
+    },
+    "cadran": null,
+    "champs": [
+      {
+        "valeur": "",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 44,
+        "rayon": "10px"
+      },
+      {
+        "valeur": "",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 44,
+        "rayon": "10px"
+      },
+      {
+        "valeur": "12,4",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 44,
+        "rayon": "10px"
+      },
+      {
+        "valeur": "4,3",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 44,
+        "rayon": "10px"
+      }
+    ],
+    "suffixe": {
+      "x": 1204,
+      "y": 418,
+      "l": 11,
+      "h": 20,
+      "rayon": "0px",
+      "ombre": "aucune",
+      "fond": "rgba(0, 0, 0, 0)",
+      "couleur": "rgb(101, 107, 140)",
+      "taille": "13px",
+      "graisse": "400",
+      "famille": "\"Noto Sans Arabic\"",
+      "bord": "0px rgb(101, 107, 140)"
+    },
+    "lignesObstacles": [
+      "Obstacles · 2 | + Ajouter | Cheminée | 0,6 × 0,6 m · 1,2 m | Autre | 2,0 × 1,2 m · 0,9 m",
+      "Cheminée | 0,6 × 0,6 m · 1,2 m",
+      "Autre | 2,0 × 1,2 m · 0,9 m",
+      "Cheminée · 0,6 × 0,6 m · hauteur 1,2 m · Relevé sur place · Zone 1",
+      "Autre · 2,0 × 1,2 m · hauteur 0,9 m · Relevé sur place · Zone 1",
+      " |               bat-1 — 8 panneaux · 5,68 kWc |             "
+    ],
+    "id": 35,
+    "etape": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\n"
+  },
+  "maquette": {
+    "texte": "12,4\nm\n8,6\nm\nVilla Bennani — Casablanca\nLead · facture 900 MAD / mois\nEnregistré à 14:32\nGuidé\nExpert\nGénérer le devis\nToit\nPanneaux\nÉlectrique\nRésultats\nDocuments\nAvancé\nContour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.\n\nSurface du toit\n107 m²\nPans\n2\nBesoin d'après la facture\n≈ 7 kWc\nPlan\n3D\nSoleil\n21 juin · 14:30\nÉtape 1 sur 5\nLe toit\nForme\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nObstacles · 2\n+ Ajouter\nCheminée\n0,6 × 0,6 m · 1,2 m\nChauffe-eau solaire\n2,0 × 1,2 m · 0,9 m\nPoser les panneaux",
+    "entete": "Obstacles",
+    "enteteBoite": {
+      "x": 1062,
+      "y": 648,
+      "l": 81,
+      "h": 15,
+      "rayon": "0px",
+      "ombre": "aucune",
+      "fond": "rgba(0, 0, 0, 0)",
+      "couleur": "rgb(74, 80, 114)",
+      "taille": "13px",
+      "graisse": "600",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "0px rgb(74, 80, 114)"
+    },
+    "confirmer": {
+      "x": 1062,
+      "y": 579,
+      "l": 166,
+      "h": 44,
+      "rayon": "11px",
+      "ombre": "aucune",
+      "fond": "rgb(12, 19, 53)",
+      "couleur": "rgb(255, 255, 255)",
+      "taille": "14px",
+      "graisse": "600",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "0px rgb(255, 255, 255)"
+    },
+    "jeNeLaConnaisPas": {
+      "x": 1236,
+      "y": 579,
+      "l": 166,
+      "h": 44,
+      "rayon": "11px",
+      "ombre": "aucune",
+      "fond": "rgb(255, 255, 255)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "14px",
+      "graisse": "600",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "1px rgba(12, 19, 53, 0.18)"
+    },
+    "surUneLigne": true,
+    "carte": {
+      "x": 1062,
+      "y": 478,
+      "l": 340,
+      "h": 91,
+      "rayon": "14px",
+      "ombre": "aucune",
+      "fond": "rgb(251, 246, 230)",
+      "couleur": "rgb(12, 19, 53)",
+      "taille": "14px",
+      "graisse": "400",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "1px rgb(239, 223, 174)"
+    },
+    "pastille": {
+      "x": 1306,
+      "y": 496,
+      "l": 83,
+      "h": 18,
+      "rayon": "9px",
+      "ombre": "aucune",
+      "fond": "rgb(243, 227, 168)",
+      "couleur": "rgb(111, 84, 7)",
+      "taille": "12px",
+      "graisse": "600",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "0px rgb(111, 84, 7)"
+    },
+    "cadran": null,
+    "champs": [
+      {
+        "valeur": "12,4",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 46,
+        "rayon": "10px"
+      },
+      {
+        "valeur": "8,6",
+        "ph": "",
+        "aria": null,
+        "l": 166,
+        "h": 46,
+        "rayon": "10px"
+      }
+    ],
+    "suffixe": {
+      "x": 575,
+      "y": 243,
+      "l": 11,
+      "h": 15,
+      "rayon": "0px",
+      "ombre": "aucune",
+      "fond": "rgba(0, 0, 0, 0)",
+      "couleur": "rgb(74, 80, 114)",
+      "taille": "13px",
+      "graisse": "500",
+      "famille": "\"Hanken Grotesk\"",
+      "bord": "0px rgb(74, 80, 114)"
+    },
+    "lignesObstacles": []
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

@@ -162,6 +162,7 @@ import { bandesDuPan, enveloppeAccesSolaire, type MemoAcces } from './roofPro11/
 import { etiquette, registreAtelier } from './roofPro11/numerotation'; // CALX403 câblage — le repère d'un module vient du DOCUMENT
 import { poserSourceCellulesSurAllees } from './roofPro11/teinteAllees'; // CALX403 câblage
 import { creerInfoBulleOmbrage } from './roofPro11/infoBulleOmbrage'; // CALX122 câblage
+import { brancherSurvolModules, poserAffectationChaines } from './roofPro11/survolModules'; // ACAL1641 — survol et affectation, testables
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './roofPro11/fondDocument'; // CALX107 câblage
 import { monterAtelierPose } from './roofPro11/poseSurfaces'; // ACAL26 — liste rafraîchie après hydratation
 import {
@@ -206,7 +207,7 @@ import { type ModeClavier } from './roofPro11/clavier'; // CALX128 câblage
 import { createShadingUi } from './roofPro11/shadingUi'; import { ajouterLegendeAuPng } from './roofPro11/legendeAcces'; // ACAL1621
 import { createMapDraw } from './roofPro11/mapDraw';
 import { createEdgesUi } from './roofPro11/edgesUi'; // CALX94 câblage
-import { monterFormesToit, propagerPenteDecoupe } from './roofPro11/formesToit'; // ACAL410, ACAL1735
+import { confirmerPenteDuPan, idsDeLaDecoupe, monterFormesToit } from './roofPro11/formesToit'; // ACAL410, ACAL1735
 import { creerBarreSelection } from './roofPro11/barreSelection'; // ACAL411
 import { creerAnnulerAtelier } from './roofPro11/annulerAtelier'; // ACAL412
 import { appliquerHypotheses, etatHypotheses, sourcePenteClic, type EtatHypotheses } from './roofPro11/hypotheses'; // ACAL417
@@ -215,7 +216,7 @@ import { type TableOmbrage } from './roofPro11/tableOmbrage'; // ACAL459
 import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
 import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
-import { monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422
+import { CLE_COTES_TOIT, avecCotesToit, monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422 · ACAL1706
 import { optionsGestesCarte, geleDefilementPendantGeste } from './roofPro11/gestesCarte'; // ACAL952
 import { coinsDuPlanCale, type RessourceFond } from './roofPro11/underlay'; // CALX108 câblage
 import {
@@ -225,7 +226,7 @@ import {
   rotationDepuisMolette,
   surLeFond,
 } from './roofPro11/calageFondUi'; // CALX108 câblage
-import { buildAffectationColoring, createScene3d, projectPlanView, panelQuadsLngLat, type AffectationMode, type AffectationRow } from './roofPro11/scene3d';
+import { createScene3d, projectPlanView, panelQuadsLngLat, type AffectationMode, type AffectationRow } from './roofPro11/scene3d';
 import {
   createOptimizer,
   departagerRemplissage,
@@ -1190,6 +1191,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       const ys = pts.map((p) => p[1]);
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => v.toFixed(6)).join('|');
     },
+    relues: () => ctx.documentRelu?.[CLE_COTES_TOIT], // ACAL1706 — les cotes saisies reviennent à la réouverture
   });
   // ACAL410 — « Forme du toit » : un clic remplace le pan actif par les pans de la forme.
   let idsDecoupe = new Set<string>(); // ACAL1735 — les pans de la dernière découpe : une confirmation de pente vaut pour eux
@@ -1197,7 +1199,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     ancre: addAreaBtn, contour: () => (closed ? vertices : []), pente: () => pitchDeg, existants: () => areas,
     obstacles: () => obstacles.length, setStatus: (m) => setStatus(m),
     appliquer: (pans) => { heriterDuPanDecoupe(activeArea(), { neededPanels, neededAuto }, pans, opts.chiffrage !== undefined); // ACAL1448 — taille et module du pan découpé
-      idsDecoupe = new Set(pans.length > 1 ? pans.map((p) => p.id) : []);
+      idsDecoupe = idsDeLaDecoupe(pans);
       areas.splice(Math.max(0, areas.findIndex((a) => a.id === activeAreaId)), 1, ...pans);
       poserRetraitsSurPansDecoupes(ctx, pans); // ACAL1504 — le pan remplacé emportait la table de la société posée à sa fermeture
       activeAreaId = pans[0].id;
@@ -1659,24 +1661,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // Sans mesure d'ombrage, `moduleShadeTooltip` DIT que rien n'est renseigné : l'info-bulle
   // affiche cette phrase, jamais un chiffre à la place d'une mesure absente.
   const infoBulleOmbrage = creerInfoBulleOmbrage({ hote: map.getContainer?.() ?? null });
-  map.on('mousemove', (e) => {
-    if (!ctx.layoutMode || ctx.obstacleMode || !ctx.layoutState) {
-      infoBulleOmbrage.cacher();
-      return;
-    }
-    const cellule = layoutEditor.layoutPanelAt(e.point);
-    if (cellule == null) {
-      infoBulleOmbrage.cacher();
-      return;
-    }
-    const point = (e.originalEvent ?? null) as MouseEvent | null;
-    infoBulleOmbrage.montrer(
-      shadingUi.moduleShadeTooltip(cellule), // CALX122 câblage
-      point?.clientX ?? 0,
-      point?.clientY ?? 0,
-    );
-  });
-  map.on('mouseout', () => infoBulleOmbrage.cacher());
+  brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641
 
   const updateCompass = () => {
     if (compassArrow) compassArrow.style.transform = `rotate(${-map.getBearing()}deg)`;
@@ -2161,6 +2146,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
         layoutEditor.rejouerPoseEnregistree(posed, true); // ACAL1330 — la pose enregistrée est rejouée telle quelle, VIDE comprise (jamais re-pavée) ; ACAL1527 — document chargé : historique neuf
+        shadingUi.refreshHeatmap(); // ACAL1620 — obstacles relus et pose rejouée : l'accès solaire se relit, sans rien réécrire
         return true;
       }
     }
@@ -2171,6 +2157,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       imposeTarget();
       landCameraOnRoof(vertices); // W120 — cadre le contour ENTIER avant la bascule 3D
       close();
+      shadingUi.refreshHeatmap(); // ACAL1620
       return true;
     }
     if (h.center) {
@@ -3719,7 +3706,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     else if (facingManual) facingNoteEl.textContent = 'Face réglée à la main (votre choix est tenu pour cette zone).';
     else facingNoteEl.textContent = etatHypotheses(h).noteFace;
   }
-  const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
+  const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
   const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
   const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé ou existant : refus nommé, rien d'écrit
@@ -4249,7 +4236,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL26 — le wrapper délègue au sérialiseur CÂBLÉ (`hydratation.ts`) : la composition
     // de la meta (origine devis, accès solaire, retraits, horizon, modules) est la même
     // qu'avant, et ses DEUX branches portent désormais la couche électrique.
-    serializeLayout: (billKwh?: number | null, meta?: import('./roofPro11/prefill').SerializeMeta) =>
+    serializeLayout: (billKwh?: number | null, meta?: import('./roofPro11/prefill').SerializeMeta) => avecCotesToit(
       serialiserDocumentAtelier(
         ctx,
         // ACAL31 — sans facture saisie, le billKwh RELU (ou null) ; ACAL311 — les kWh SERVIS d'abord.
@@ -4272,7 +4259,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
           coucheElectrique,
         },
         meta,
-      ),
+      ), toitParCotes.pourDocument()), // ACAL1706 — les cotes saisies à « Créer le toit » voyagent avec le document
     // ACAL71 — un contour géoréférencé (plan importé calé…) devient un NOUVEAU pan : même
     // validateur et même refus de croisement que le tracé ; le pan actif est figé d'abord,
     // puis le nouveau est chargé et fermé par la voie du tracé (`loadArea` → `recalc`).
@@ -4313,8 +4300,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // MPPT) teinte les modules du pan actif ; table vide ou non servie ⇒ teinte éteinte.
     // Aucune écriture : la teinte est dérivée du résultat serveur, jamais sérialisée.
     setAffectationChaines: (rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine') => {
-      const coloring = buildAffectationColoring(rows, mode);
-      ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
+      poserAffectationChaines(ctx, rows, mode); // ACAL1641
       optimizer.repeindreCarte(); // ACAL1914 — l'estimation de la carte ne compte que les panneaux raccordés
       scene3d.rafraichirAffectation();
     },

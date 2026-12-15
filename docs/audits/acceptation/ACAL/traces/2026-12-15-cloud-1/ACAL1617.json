@@ -1,0 +1,205 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "production": {
+    "panneauEtape": {
+      "x": 108,
+      "w": 1316,
+      "h": 796,
+      "sw": 1316,
+      "cw": 1316,
+      "flex": "1 1 auto"
+    },
+    "cal236-panneau": {
+      "x": 155,
+      "w": 1222,
+      "h": 1917,
+      "sw": 1220,
+      "cw": 1220
+    },
+    "cal236-par-pan": {
+      "x": 172,
+      "w": 1188,
+      "h": 53,
+      "sw": 1188,
+      "cw": 1188
+    },
+    "debordements": [
+      {
+        "tag": "DIV",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 536,
+        "cw": 1
+      },
+      {
+        "tag": "CAPTION",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 399,
+        "cw": 1
+      },
+      {
+        "tag": "DIV",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 175,
+        "cw": 1
+      },
+      {
+        "tag": "CAPTION",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 395,
+        "cw": 1
+      }
+    ],
+    "carte": {
+      "x": 0,
+      "w": 1440,
+      "h": 619
+    },
+    "tilesTxt": [
+      "Trier par ensoleillement"
+    ],
+    "texte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nBacs lestés inclinés — pas entre rangées 3,71 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 20°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas po"
+  },
+  "pertes": {
+    "panneauEtape": {
+      "x": 108,
+      "w": 1316,
+      "h": 796,
+      "sw": 1316,
+      "cw": 1316,
+      "flex": "1 1 auto"
+    },
+    "cal236-panneau": null,
+    "cal236-par-pan": null,
+    "debordements": [
+      {
+        "tag": "DIV",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 4278,
+        "cw": 1
+      },
+      {
+        "tag": "CAPTION",
+        "tid": "",
+        "cls": "sr-only",
+        "sw": 540,
+        "cw": 1
+      }
+    ],
+    "carte": {
+      "x": 0,
+      "w": 1440,
+      "h": 619
+    },
+    "tilesTxt": [
+      "Trier par ensoleillement",
+      "Écrêtage"
+    ],
+    "texte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nBacs lestés inclinés — pas entre rangées 3,71 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 20°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas po"
+  },
+  "economie": {
+    "panneauEtape": {
+      "x": 108,
+      "w": 1316,
+      "h": 796,
+      "sw": 1316,
+      "cw": 1316,
+      "flex": "1 1 auto"
+    },
+    "cal236-panneau": null,
+    "cal236-par-pan": null,
+    "debordements": [],
+    "carte": {
+      "x": 0,
+      "w": 1440,
+      "h": 619
+    },
+    "tilesTxt": [
+      "Trier par ensoleillement"
+    ],
+    "texte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nBacs lestés inclinés — pas entre rangées 3,71 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 20°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas po"
+  },
+  "batterie": {
+    "panneauEtape": {
+      "x": 108,
+      "w": 1316,
+      "h": 796,
+      "sw": 1316,
+      "cw": 1316,
+      "flex": "1 1 auto"
+    },
+    "cal236-panneau": null,
+    "cal236-par-pan": null,
+    "debordements": [],
+    "carte": {
+      "x": 0,
+      "w": 1440,
+      "h": 619
+    },
+    "tilesTxt": [
+      "Trier par ensoleillement"
+    ],
+    "texte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nBacs lestés inclinés — pas entre rangées 3,71 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 20°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas po"
+  },
+  "toit": {
+    "panneauEtape": {
+      "x": 1040,
+      "w": 384,
+      "h": 796,
+      "sw": 384,
+      "cw": 384,
+      "flex": "0 0 auto"
+    },
+    "cal236-panneau": null,
+    "cal236-par-pan": null,
+    "debordements": [
+      {
+        "tag": "SPAN",
+        "tid": "",
+        "cls": "line-clamp-1 flex-1 text-left",
+        "sw": 73,
+        "cw": 27
+      },
+      {
+        "tag": "SPAN",
+        "tid": "",
+        "cls": "line-clamp-1 flex-1 text-left",
+        "sw": 72,
+        "cw": 27
+      },
+      {
+        "tag": "INPUT",
+        "tid": "cal-calage-fichier",
+        "cls": "peer sr-only",
+        "sw": 166,
+        "cw": 1
+      },
+      {
+        "tag": "INPUT",
+        "tid": "",
+        "cls": "peer sr-only",
+        "sw": 166,
+        "cw": 1
+      }
+    ],
+    "carte": {
+      "x": 108,
+      "w": 916,
+      "h": 515
+    },
+    "tilesTxt": [
+      "Trier par ensoleillement"
+    ]
+  }
+}

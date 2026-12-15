@@ -48,6 +48,17 @@ describe('ACAL583 — packConfig : option chassis', () => {
     }
   });
 
+  it('les deux rangs d’un châssis sont écartés de 0,03 m (jeu saisi) : profondeur de pente + jeu', () => {
+    const g = packConfig(rect(28, 12), LAT0, { ...base, chassis: CHASSIS }).portrait;
+    expect(g.count).toBeGreaterThan(0);
+    const profondeur = MODULE.longM * Math.cos(15 * DEG2RAD);
+    const cys = [...new Set(g.panels.map((p) => Math.round(p.cy * 1e6) / 1e6))].sort((a, b) => a - b);
+    const ecarts = cys.slice(1).map((v, i) => v - cys[i]);
+    const dansUnChassis = Math.min(...ecarts); // le plus petit écart de rangs = les deux rangs d'un même châssis
+    expect(dansUnChassis - profondeur).toBeCloseTo(0.03, 4);
+    expect(ecarts.length).toBeGreaterThan(0);
+  });
+
   it('sans option, ou à 1 × 1 : JSON identique', () => {
     const sans = JSON.stringify(packConfig(rect(30, 12), LAT0, base));
     const un = JSON.stringify(packConfig(rect(30, 12), LAT0, { ...base, chassis: { rangs: 1, modulesParRang: 1, jeuEntreRangsM: 0 } }));

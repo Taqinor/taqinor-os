@@ -1438,13 +1438,25 @@ def document_avec_conso_de_la_conception(calepinage, document):
                                            source={'origine': 'conception', 'version': lu[3]}))
 
 
-def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None):
+#: Les champs de la fiche d'où la facture du lead tire un chiffre (kWh déclaré, factures).
+_CHAMPS_CHIFFRES_DU_LEAD = ('conso_mensuelle_kwh', 'facture_hiver', 'facture_ete')
+
+
+def _sans_chiffre(lead):
+    return all(getattr(lead, champ, None) in (None, '') for champ in _CHAMPS_CHIFFRES_DU_LEAD)
+
+
+def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None, *, sans_chiffre_rien=False):
     lead = (lire_lead or _lire_lead)(company, lead_id) if lead_id else None
     if lead is None:
         raise LeadIntrouvable('Introuvable.')
     lu = _consommation_de_la_conception(calepinage)
     if lu is not None:
         return _depuis_la_conception(lu, lead)
+    if sans_chiffre_rien and _sans_chiffre(lead):
+        # Budget de ``resultat/`` (CALX390) — ni kWh déclaré ni facture : la courbe serait nulle
+        # quel que soit le barème, qui n'est donc pas lu (la grille horaire l'a déjà lu une fois).
+        return None, None, {}, [], 'facture'
     classe = _classe_saisie(corps, lead)
     declares = _kwh_declares_du_lead(lead, company)
     if declares is not None:  # critique M, B3 — CAD166 : le kWh déclaré passe avant la facture
@@ -1474,13 +1486,26 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
     company = getattr(calepinage, 'company', None)
     if not lead_id or company is None:
         return None
+    from apps.ventes.selectors_calepinage import marche_du_lead
+
     try:
         lead = _lire_lead(company, lead_id)
         if lead is None:
             return None
-        classe = _classe_saisie({}, lead)
+        if not getattr(lead, 'type_installation', None) and _sans_chiffre(lead):
+            # ACAL2085 — ni marché ni chiffre sur la fiche : rien à proposer, et la conception n'est
+            # pas lue (une lecture par ligne de la liste des devis, et un premier calcul mis en file).
+            return None
+        # R100 — le marché NON renseigné suit la règle de l'étape Panneaux et du devis
+        # (vide ⇒ résidentiel) ; un C&I reste sans classe déduite (omission d'avant).
+        try:
+            marche = marche_du_lead(lead)
+        except ValueError:  # marché inconnu du moteur : aucune classe déduite
+            marche = ''
+        classe = _classe_saisie({'classe': CLASSE_DU_TYPE_INSTALLATION.get(marche, '')}, lead)
         courbe24, _annuel, saisons, _avis, _methode = _depuis_lead(
-            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage)
+            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage,
+            sans_chiffre_rien=True)
     except (ProfilInvalide, LeadIntrouvable):
         return None
     if courbe24 is None:

@@ -665,6 +665,33 @@ class ChaineReelleTest(SimpleTestCase):
         self.assertIsNone(premier['p_w'])
 
 
+class ModulePoseCascadeTest(SimpleTestCase):
+    """ACAL1959 — la cascade publiée porte la LID du module POSÉ, pas du défaut."""
+
+    def test_la_lid_publiee_est_celle_du_module_pose(self):
+        import copy
+
+        table = {
+            'p-type PERC': {'pct': 1.5, 'source': 'texte', 'reference': 'Table d essai'},
+            'N-type TOPCon': {'pct': 0.4, 'source': 'texte', 'reference': 'Table d essai'}}
+        reglages = copy.deepcopy(REGLAGES)
+        reglages['simulation']['lid_par_techno'] = {
+            'valeur': table, 'source': 'note interne', 'reference': 'Table d essai'}
+        layout = copy.deepcopy(LAYOUT)
+        layout['modules'] = [{'id': 'm1', 'produitId': 22984, 'pmaxWc': 710.0}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm1'
+        materiel = dict(MATERIEL, produits={'module': 1}, fiches_modules={
+            22984: {'specs': dict(MODULE, techno_cellule='N-type TOPCon'), 'designation': 'Module pose'}})
+        materiel['module'] = dict(MODULE, techno_cellule='p-type PERC')  # le défaut de l'entrée
+
+        rendu = _simuler(_Calepinage(layout), materiel=materiel, reglages=reglages)
+
+        lid = next(e for e in rendu['blocs']['cascade']['etapes'] if e['etape'] == 'lid')
+        self.assertEqual(lid['motif_omission'], '')
+        self.assertEqual(lid['entree']['techno_lue'], 'N-type TOPCon')
+        self.assertEqual(lid['entree']['pct'], 0.4)
+
+
 class DureeDeLaSimulationTest(SimpleTestCase):
     """Lot 11 (durée) — mesuré le 04/12/2026 sur la pile de revue : 111 à 122 s pour un pan de
     16 modules, 2 échecs sur 4 à la limite de 120 s, tous dans une demande FACULTATIVE."""

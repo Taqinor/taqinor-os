@@ -991,6 +991,34 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     return copie(neuf().serializeLayout() as Doc);
   }
 
+  // ACAL913 (C4) — un devis relu dont AUCUN pan n'a de `moduleId`, avec un catalogue : le pan relu porte le
+  // module de départ (chemin réel `applyDevisHydration` ; mutant : `poserDepart` neutralisé ⇒ échec).
+  it('devis relu sans module + catalogue ⇒ le pan relu porte le module de départ (ACAL913)', async () => {
+    const enregistre = await enregistreAvecProduction();
+    const zones = enregistre.zones as Array<{ geometry?: { moduleId?: unknown } }>;
+    expect(zones.length).toBeGreaterThan(0);
+    zones.forEach((z) => expect(z.geometry?.moduleId).toBeUndefined()); // le document n'a aucun module
+    const module = { id: 'cs-710', produitId: 41, libelle: 'Canadian Solar 710 W', longueurMm: 2384,
+      largeurMm: 1303, epaisseurMm: 35, poidsKg: 34, pmaxWc: 710, source: 'fiche produit du stock' };
+    const modulesDisponibles = { calepinage: 1, champs_requis: [], motif_liste_vide: null,
+      modules: [{ module, selectionnable: true, champs_manquants: [], motif: null }] };
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.body.appendChild(el('button', 'rp9-shade-add'));
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      modulesDisponibles,
+      hydrate: { devis: { id: 11, geometrie: { roof_layout: copie(enregistre) }, cibleVendue: false } } as never,
+      onApiReady: () => undefined,
+    } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    await flush();
+    expect(document.getElementById('rp9-pan-module-mention')?.textContent)
+      .toBe('Canadian Solar 710 W — module de départ, à confirmer');
+  }, 180000);
+
   it('rouvert AVEC sa production enregistrée puis horizon 25° : le document baisse du facteur de la carte', async () => {
     const enregistre = await enregistreAvecProduction();
     expect(enregistre.result.annualKwh).toBeGreaterThan(0);
@@ -1165,6 +1193,36 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     // Persistance : rouvert sans geste, la production recalculée sur 35° est relue telle quelle.
     const relu = copie(api().serializeLayout() as Doc);
     expect(lecture((await rouvrir(relu, 12))()).doc).toBe(relu.result.annualKwh);
+  }, 120000);
+
+  // ACAL1706 (F7) — toit « 2 pans » créé par « Créer le toit » 12,4 × 8,6, enregistré, rouvert : les cotes SAISIES du
+  // toit entier reviennent telles quelles (`#rp9-toit-cotes`.toitEntier(), lu par l'étape Toit) ; un toit tracé à la
+  // main n'en affirme aucune. Mutant : `cotesToit` non émis par l'enregistrement ⇒ `null` à la réouverture.
+  it('ACAL1706 — cotes du toit entier saisies à « Créer le toit » : relues telles quelles à la réouverture', async () => {
+    Object.assign(FakeMap.prototype, { getCenter() { return { lng: -7.62, lat: 33.59 }; } }); // « Créer le toit » pose au centre
+    const cotes = () => (document.getElementById('rp9-toit-cotes') as HTMLFormElement & { toitEntier?: () => unknown }).toitEntier?.();
+    const neuf = await boot();
+    const champs = Array.from(document.querySelectorAll<HTMLInputElement>('#rp9-toit-cotes input'));
+    for (const [i, v] of ['12,4', '8,6', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-toit-cotes button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-formes-toit button')).find((b) => b.textContent === '2 pans')!.click();
+    await flush();
+    expect(txt('rp9-status')).toContain('Toit découpé en 2 pans');
+    expect(cotes()).toEqual({ longueur: '12,4', largeur: '8,6' });
+    const enregistre = copie(neuf().serializeLayout() as Doc);
+    expect(enregistre.zones).toHaveLength(2);
+    await rouvrir(enregistre, 21);
+    expect(cotes()).toEqual({ longueur: '12,4', largeur: '8,6' });
+    const traceMain = await boot(); // toit tracé à la main : aucune cote affirmée, ni écrite, ni relue
+    traceRoof(fakeMaps[0]);
+    const sansCotes = copie(traceMain().serializeLayout() as Doc);
+    expect('cotesToit' in sansCotes).toBe(false);
+    await rouvrir(sansCotes, 22);
+    expect(cotes()).toBeNull();
   }, 120000);
 
   // ACAL379 — la section « zones » rend TOUS les pans à leurs valeurs ENREGISTRÉES (« Saisie de la

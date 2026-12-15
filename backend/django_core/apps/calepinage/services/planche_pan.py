@@ -132,6 +132,8 @@ def _etendue_du_pan(pan, modules_du_pan, zones=()):
 _DECALAGES_DU_NUMERO = (0.0, 3.4, -3.4, 5.0, -5.0)
 _DEMI_LISERE = 3.0 * 0.4  # TRAIT_PAN (0,4) × 6 / 2
 _CORPS_NUMERO = 3.0
+#: ACAL1719 — le débord (mm de feuille) du fond du numéro autour de sa boîte de texte.
+_MARGE_FOND_NUMERO = 0.4
 
 
 def _distance_au_segment(p, a, b):
@@ -174,25 +176,39 @@ def _positions_des_numeros(modules_du_pan, chaines, vers_feuille):
     return positions
 
 
-def _dessin_du_module(module, vers_feuille, position_numero=None):
-    """Un module teinté de sa chaîne, avec son numéro (neutre sans chaîne)."""
+def _forme_du_module(module, vers_feuille):
+    """La forme d'un module, teintée de sa chaîne (neutre sans chaîne)."""
     couleur = module['couleur']
     centre = vers_feuille(module['centre'])
-    place = position_numero or centre
     if module['coins'] is None:
-        forme = ('<circle cx="%s" cy="%s" r="1.4" fill="%s" />'
-                 % (_n(centre[0]), _n(centre[1]),
-                    couleur or COULEUR_NON_AFFECTE))
-    else:
-        forme = _polygone(module['coins'], vers_feuille,
-                          contour=couleur or COULEUR_NON_AFFECTE,
-                          remplissage=couleur or 'none', trait=TRAIT_MODULE)
-    texte = ('<text x="%s" y="%s" font-size="3" font-weight="bold" '
-             'text-anchor="middle" fill="%s">%s</text>'
-             % (_n(place[0]), _n(place[1] + 3.2),
-                '#ffffff' if couleur else GRIS_TEXTE,
-                escape(_numero(module))))
-    return forme + texte
+        return ('<circle cx="%s" cy="%s" r="1.4" fill="%s" />'
+                % (_n(centre[0]), _n(centre[1]),
+                   couleur or COULEUR_NON_AFFECTE))
+    return _polygone(module['coins'], vers_feuille,
+                     contour=couleur or COULEUR_NON_AFFECTE,
+                     remplissage=couleur or 'none', trait=TRAIT_MODULE)
+
+
+def _numero_du_module(module, vers_feuille, position_numero=None):
+    """Le numéro d'un module. ACAL1719 — il est dessiné APRÈS les flèches de
+    chaîne (``_feuille_de_pan``), sur un petit fond de la teinte du module : un
+    trait de flèche qui le croise passe dessous, le numéro reste lisible."""
+    couleur = module['couleur']
+    place = position_numero or vers_feuille(module['centre'])
+    numero = _numero(module)
+    fond = ''
+    if couleur:
+        demi_l = 0.3 * _CORPS_NUMERO * len(numero) + _MARGE_FOND_NUMERO
+        fond = ('<rect class="fond-numero" x="%s" y="%s" width="%s" '
+                'height="%s" fill="%s" />'
+                % (_n(place[0] - demi_l),
+                   _n(place[1] + 3.2 - _CORPS_NUMERO - _MARGE_FOND_NUMERO),
+                   _n(2 * demi_l),
+                   _n(_CORPS_NUMERO + 2 * _MARGE_FOND_NUMERO), couleur))
+    return fond + ('<text x="%s" y="%s" font-size="3" font-weight="bold" '
+                   'text-anchor="middle" fill="%s">%s</text>'
+                   % (_n(place[0]), _n(place[1] + 3.2),
+                      '#ffffff' if couleur else GRIS_TEXTE, escape(numero)))
 
 
 def _reperes_de_chaine(chaine, vers_feuille):
@@ -751,11 +767,14 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
-    corps += [_dessin_du_module(m, vers_feuille, positions.get(id(m))) for m in modules_du_pan]
+    corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
                               _numeros_de_modules(modules_du_pan, vers_feuille, positions))
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
+    # ACAL1719 — les numéros APRÈS les flèches (et leur fond) : aucune flèche, la leur ou celle d'une autre chaîne,
+    # ne peut cacher un numéro de module.
+    corps += [_numero_du_module(m, vers_feuille, positions.get(id(m))) for m in modules_du_pan]
     corps += _reperes_de_chantier(reperes, vers_feuille, echelle)
     lignes = _colonne_de_legende(chaines, not entrees)
     if any(len(chaine['modules']) > 1

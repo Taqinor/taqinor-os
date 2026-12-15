@@ -1,0 +1,43 @@
+// ACAL1641 — le survol d'un module et l'affectation servie, sortis de `roof-tool-pro11.ts` SANS changer leur comportement :
+// la fermeture `map.on('mousemove', …)` et la méthode `setAffectationChaines` de l'objet rendu par `initRoofToolPro8`
+// n'avaient aucun point d'accroche pour un test (maplibre, three, WebGL). Ici, deux fonctions pures de branchement :
+// rien n'est calculé, l'info-bulle reçoit le texte de `shadingUi.moduleShadeTooltip` (chaîne servie comprise).
+import { buildAffectationColoring, type AffectationMode, type AffectationRow } from './scene3d';
+import { type Ctx } from './context';
+import { type InfoBulleOmbrage } from './infoBulleOmbrage';
+
+/** ACAL286 — la table d'affectation SERVIE teinte les modules (et nomme leur chaîne au survol) ; vide ou non servie ⇒ rien. */
+export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine'): void {
+  const coloring = buildAffectationColoring(rows, mode);
+  ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
+}
+
+interface CarteSurvol {
+  on(type: 'mousemove', f: (e: { point: unknown; originalEvent?: unknown }) => void): unknown;
+  on(type: 'mouseout', f: () => void): unknown;
+}
+
+/** CALX122 câblage — en « Déplacer les panneaux » (hors mode obstacle), la bulle dit le texte du module sous le curseur
+ *  (`cellule` = le hit-test du surlignage W88) ; ailleurs, ou hors module, elle se cache. */
+export function brancherSurvolModules(
+  map: CarteSurvol,
+  ctx: Pick<Ctx, 'layoutMode' | 'obstacleMode' | 'layoutState'>,
+  cellule: (point: unknown) => number | null,
+  texte: (cellule: number) => string | null,
+  bulle: Pick<InfoBulleOmbrage, 'montrer' | 'cacher'>,
+): void {
+  map.on('mousemove', (e) => {
+    if (!ctx.layoutMode || ctx.obstacleMode || !ctx.layoutState) {
+      bulle.cacher();
+      return;
+    }
+    const c = cellule(e.point);
+    if (c == null) {
+      bulle.cacher();
+      return;
+    }
+    const point = (e.originalEvent ?? null) as MouseEvent | null;
+    bulle.montrer(texte(c), point?.clientX ?? 0, point?.clientY ?? 0);
+  });
+  map.on('mouseout', () => bulle.cacher());
+}

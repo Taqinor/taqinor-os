@@ -1,0 +1,1436 @@
+{
+  "cal": {
+    "id": 107,
+    "lead": 111
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "secours": {
+    "form": {
+      "l": 58,
+      "r": 317
+    },
+    "out": [
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Stratégie"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-strategie",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "backup",
+        "txt": "— non choisi —\nAutoconsommation\nEffaceme"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Couplage"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-couplage",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "— non choisi —\nAC\nDC"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Nombre de packs"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-packs",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Seuil d’effacement (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-seuil_effacement_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Réserve de secours (kWh)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-reserve_backup_kwh",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de charge (0-23, séparées par des"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_charge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de décharge (0-23, séparées par d"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_decharge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Appareil"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-0-nom",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "Frigo",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Puissance en marche (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-0-puissance_continue_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "0.15",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Puissance au démarrage (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-0-puissance_pointe_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "0.6",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Quantité"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-0-quantite",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "1",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal788-retirer",
+        "type": "button",
+        "h": 44,
+        "w": 63,
+        "right": 121,
+        "val": "",
+        "txt": "Retirer"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Appareil"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-1-nom",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "Lumières",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Puissance en marche (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-1-puissance_continue_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "0.2",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Puissance au démarrage (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-1-puissance_pointe_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "0.2",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Quantité"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-1-quantite",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "5",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal788-retirer",
+        "type": "button",
+        "h": 44,
+        "w": 63,
+        "right": 121,
+        "val": "",
+        "txt": "Retirer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal788-ajouter",
+        "type": "button",
+        "h": 44,
+        "w": 129,
+        "right": 187,
+        "val": "",
+        "txt": "Ajouter un appareil"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Durée de coupure à tenir (heures)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal788-duree",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "4",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Combien de coupures par an ?"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal799-nombre_par_an",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "De combien d’heures ?"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal799-duree_h",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Vers quelle heure commencent-elles ? (0-"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal799-heure_debut",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Le site est hors réseau"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-actif",
+        "type": "button",
+        "h": 44,
+        "w": 44,
+        "right": 102,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "type": "checkbox",
+        "h": 44,
+        "w": 44,
+        "right": 58,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Jours d’autonomie"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-jours",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer",
+        "type": "submit",
+        "h": 44,
+        "w": 84,
+        "right": 142,
+        "val": "",
+        "txt": "Enregistrer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer-relancer",
+        "type": "button",
+        "h": 44,
+        "w": 219,
+        "right": 277,
+        "val": "",
+        "txt": "Enregistrer et relancer la simulation"
+      }
+    ]
+  },
+  "secoursClip": [
+    {
+      "id": "acal167-packs",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-seuil_effacement_kw",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-reserve_backup_kwh",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-heures_charge",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-heures_decharge",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-0-nom",
+      "v": "Frigo",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-0-puissance_continue_kw",
+      "v": "0.15",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-0-puissance_pointe_kw",
+      "v": "0.6",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-0-quantite",
+      "v": "1",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-1-nom",
+      "v": "Lumières",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-1-puissance_continue_kw",
+      "v": "0.2",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-1-puissance_pointe_kw",
+      "v": "0.2",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-1-quantite",
+      "v": "5",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal788-duree",
+      "v": "4",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal799-nombre_par_an",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal799-duree_h",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal799-heure_debut",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "",
+      "v": "on",
+      "sw": 44,
+      "cw": 44,
+      "h": 44,
+      "w": 44
+    },
+    {
+      "id": "acal167-jours",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    }
+  ],
+  "refus": [
+    "Déclaration non enregistrée : à corriger — Puissance en marche de l’appareil 1.",
+    "Puissance en marche de l’appareil 1 : saisissez un nombre positif"
+  ],
+  "fenetre": {
+    "form": {
+      "l": 58,
+      "r": 317
+    },
+    "out": [
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Stratégie"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-strategie",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "decalage",
+        "txt": "— non choisi —\nAutoconsommation\nEffaceme"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Couplage"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-couplage",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "— non choisi —\nAC\nDC"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Nombre de packs"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-packs",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Seuil d’effacement (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-seuil_effacement_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Réserve de secours (kWh)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-reserve_backup_kwh",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de charge (0-23, séparées par des"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_charge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de décharge (0-23, séparées par d"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_decharge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "De (heure, 0 à 23)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-debut",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "10",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "À (heure exclue, 1 à 24)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-fin",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "14",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Jusqu’à (% de charge visé)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-soc",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "80",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-retirer-charge",
+        "type": "button",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Retirer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-ajouter-charge",
+        "type": "button",
+        "h": 44,
+        "w": 130,
+        "right": 188,
+        "val": "",
+        "txt": "Ajouter une fenêtre"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-ajouter-decharge",
+        "type": "button",
+        "h": 44,
+        "w": 130,
+        "right": 188,
+        "val": "",
+        "txt": "Ajouter une fenêtre"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Le site est hors réseau"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-actif",
+        "type": "button",
+        "h": 44,
+        "w": 44,
+        "right": 102,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "type": "checkbox",
+        "h": 44,
+        "w": 44,
+        "right": 58,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Jours d’autonomie"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-jours",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer",
+        "type": "submit",
+        "h": 44,
+        "w": 84,
+        "right": 142,
+        "val": "",
+        "txt": "Enregistrer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer-relancer",
+        "type": "button",
+        "h": 44,
+        "w": 219,
+        "right": 277,
+        "val": "",
+        "txt": "Enregistrer et relancer la simulation"
+      }
+    ]
+  },
+  "fenetreClip": [
+    {
+      "id": "acal167-packs",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-seuil_effacement_kw",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-reserve_backup_kwh",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-heures_charge",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal167-heures_decharge",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal792-charge-0-debut",
+      "v": "10",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal792-charge-0-fin",
+      "v": "14",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "acal792-charge-0-soc",
+      "v": "80",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    },
+    {
+      "id": "",
+      "v": "on",
+      "sw": 44,
+      "cw": 44,
+      "h": 44,
+      "w": 44
+    },
+    {
+      "id": "acal167-jours",
+      "v": "",
+      "sw": 233,
+      "cw": 233,
+      "h": 44,
+      "w": 259
+    }
+  ],
+  "hr": {
+    "form": {
+      "l": 58,
+      "r": 317
+    },
+    "out": [
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Stratégie"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-strategie",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "decalage",
+        "txt": "— non choisi —\nAutoconsommation\nEffaceme"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Couplage"
+      },
+      {
+        "tag": "SELECT",
+        "id": "acal167-couplage",
+        "type": "select-one",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "— non choisi —\nAC\nDC"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Nombre de packs"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-packs",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Seuil d’effacement (kW)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-seuil_effacement_kw",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Réserve de secours (kWh)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-reserve_backup_kwh",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de charge (0-23, séparées par des"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_charge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Heures de décharge (0-23, séparées par d"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-heures_decharge",
+        "type": "text",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "De (heure, 0 à 23)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-debut",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "10",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "À (heure exclue, 1 à 24)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-fin",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "14",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Jusqu’à (% de charge visé)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal792-charge-0-soc",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "80",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-retirer-charge",
+        "type": "button",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Retirer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-ajouter-charge",
+        "type": "button",
+        "h": 44,
+        "w": 130,
+        "right": 188,
+        "val": "",
+        "txt": "Ajouter une fenêtre"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal792-ajouter-decharge",
+        "type": "button",
+        "h": 44,
+        "w": 130,
+        "right": 188,
+        "val": "",
+        "txt": "Ajouter une fenêtre"
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Le site est hors réseau"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-actif",
+        "type": "button",
+        "h": 44,
+        "w": 44,
+        "right": 102,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "INPUT",
+        "id": "",
+        "type": "checkbox",
+        "h": 44,
+        "w": 44,
+        "right": 58,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Jours d’autonomie"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal167-jours",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Mise en veille (% de la capacité utile)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal791-veille_pct",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 28,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Recharge d’entretien (% de la capacité u"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal791-entretien_pct",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 14,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Arrêt complet (% de la capacité utile)"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal791-arret_pct",
+        "type": "number",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": ""
+      },
+      {
+        "tag": "LABEL",
+        "id": "",
+        "type": "",
+        "h": 44,
+        "w": 259,
+        "right": 317,
+        "val": "",
+        "txt": "Il y a un groupe sur le site"
+      },
+      {
+        "tag": "INPUT",
+        "id": "acal803-actif",
+        "type": "checkbox",
+        "h": 20,
+        "w": 20,
+        "right": 78,
+        "val": "on",
+        "txt": ""
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer",
+        "type": "submit",
+        "h": 44,
+        "w": 84,
+        "right": 142,
+        "val": "",
+        "txt": "Enregistrer"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "acal167-enregistrer-relancer",
+        "type": "button",
+        "h": 44,
+        "w": 219,
+        "right": 277,
+        "val": "",
+        "txt": "Enregistrer et relancer la simulation"
+      }
+    ]
+  }
+}

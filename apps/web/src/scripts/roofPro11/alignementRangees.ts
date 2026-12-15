@@ -114,8 +114,8 @@ export function alignerRangees<T extends Pose>(
   for (const { rangee, idx } of troncons(g, uv)) {
     const dans = new Set(idx);
     const autres = sortie.map((p, i) => (dans.has(i) ? null : panelCornersFor(g, p))).filter((c): c is Vec2[] => !!c);
-    const pose = (du: number): FreeViolation[] => {
-      for (const i of idx) {
+    const pose = (du: number, sous: readonly number[] = idx): FreeViolation[] => {
+      for (const i of sous) {
         const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
         const v = violationsDures(g, ringUV, c, autres, [], du === 0 ? true : 'v'); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement aussi, sur l'axe v seulement (arête haute/basse) — jamais hors du contour en u
         if (v.length) return v;
@@ -128,24 +128,31 @@ export function alignerRangees<T extends Pose>(
       continue;
     }
     // Course maximale d'un bloc dans un sens : pas grossier jusqu'au premier refus, puis dichotomie.
-    const course = (sens: 1 | -1): number => {
+    const course = (sens: 1 | -1, sous: readonly number[] = idx): number => {
       let ok = 0;
-      while (ok + PAS_M <= portee && !pose(sens * (ok + PAS_M)).length) ok += PAS_M;
+      while (ok + PAS_M <= portee && !pose(sens * (ok + PAS_M), sous).length) ok += PAS_M;
       let ko = ok + PAS_M;
       for (let k = 0; k < 10; k++) {
         const m = (ok + ko) / 2;
-        if (pose(sens * m).length) ko = m;
+        if (pose(sens * m, sous).length) ko = m;
         else ok = m;
       }
       return ok;
     };
     const gauche = Math.min(...idx.map((i) => uv[i][0])) - g.widthM / 2;
     const droite = Math.max(...idx.map((i) => uv[i][0])) + g.widthM / 2;
-    const L = gauche - course(-1) + retraitM;
-    const R = droite + course(1) - retraitM;
+    const tri = [...idx].sort((a, b) => uv[a][0] - uv[b][0]);
+    const coursePleine = { [-1]: course(-1), [1]: course(1) } as Record<1 | -1, number>;
+    const L = gauche - coursePleine[-1] + retraitM;
+    const R = droite + coursePleine[1] - retraitM;
     const n = idx.length;
     let cible: number[] | null = null; // centres u visés, dans l'ordre croissant de u
-    const tri = [...idx].sort((a, b) => uv[a][0] - uv[b][0]);
+    // ACAL2072 — la place libre AU-DELÀ du module de bout, lui seul : quand le tronçon entier va moins loin, c'est un
+    // obstacle (ou le contour) ENTRE ses modules qui le retient ; la cible d'alignement se lit sur cette place-là.
+    const retenue = ([-1, 1] as const).map((sens) => {
+      const libre = course(sens, [tri[sens > 0 ? tri.length - 1 : 0]]);
+      return libre - coursePleine[sens] > 0.005 ? { sens, libre, v: pose(sens * (coursePleine[sens] + 0.001))[0] } : null;
+    });
     if (R - L < n * g.widthM) {
       // Rangée qui remplit déjà tout le tronçon (à 5 mm près) : elle est alignée, rien à dire.
       if (n * g.widthM - (R - L) <= 0.005) continue;
@@ -155,12 +162,15 @@ export function alignerRangees<T extends Pose>(
         motif: `rangée ${rangee} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
       });
       continue;
-    } else if (mode === 'centre') cible = tri.map((i) => uv[i][0] + (L + (R - L - (droite - gauche)) / 2 - gauche));
-    else if (mode === 'droite') cible = tri.map((i) => uv[i][0] + (R - droite));
-    else if (n > 1) {
-      const jeu = (R - L - n * g.widthM) / (n - 1);
-      cible = tri.map((_, k) => L + g.widthM / 2 + k * (g.widthM + jeu));
     }
+    const cibleEntre = (l: number, r: number): number[] | null => {
+      if (mode === 'centre') return tri.map((i) => uv[i][0] + (l + (r - l - (droite - gauche)) / 2 - gauche));
+      if (mode === 'droite') return tri.map((i) => uv[i][0] + (r - droite));
+      if (n < 2) return null;
+      const jeu = (r - l - n * g.widthM) / (n - 1);
+      return tri.map((_, k) => l + g.widthM / 2 + k * (g.widthM + jeu));
+    };
+    cible = cibleEntre(L, R);
     if (!cible) {
       immobiles.push({ rangee, motif: `rangée ${rangee} : un seul module, rien à justifier` });
       continue;
@@ -180,6 +190,14 @@ export function alignerRangees<T extends Pose>(
     if (motif) {
       immobiles.push({ rangee, motif: `rangée ${rangee} : ne peut pas bouger — ${MOTIF[motif]}` });
       continue;
+    }
+    // ACAL2072 — la cible atteignable n'est pas la cible d'alignement (à 5 mm près) : la rangée est retenue, et le dit,
+    // même si elle a bougé de quelques millimètres ; sinon la note concluait « déjà alignées ».
+    const [rg, rd] = retenue;
+    const ideale = rg || rd ? cibleEntre(rg ? gauche - rg.libre + retraitM : L, rd ? droite + rd.libre - retraitM : R) : null;
+    if (ideale && ideale.some((u, k) => Math.abs(u - cible![k]) >= 0.005)) {
+      const raisons = [...new Set((mode === 'droite' ? [rd] : retenue).filter((r) => !!r).map((r) => (r!.v ? MOTIF[r!.v] : 'contrainte de pose')))];
+      immobiles.push({ rangee, motif: `rangée ${rangee} : ne peut pas atteindre sa place — ${raisons.join(', ')} entre ses modules` });
     }
     for (const { i, u } of poses) {
       const [cx, cy] = toENU(g, u, uv[i][1]);

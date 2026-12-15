@@ -1,0 +1,69 @@
+{
+  "id": "192",
+  "viewport": "390x664 Chromium mobile émulé (PAS WebKit)",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "horizonVisible": true,
+  "points": 10,
+  "messageVisible": 1,
+  "boutonEnregistrer": [
+    66,
+    379,
+    156,
+    44
+  ],
+  "message": [
+    66,
+    431,
+    258,
+    80
+  ],
+  "pastille": null,
+  "pastilleVisible": false,
+  "barre": [
+    0,
+    600,
+    390,
+    64
+  ],
+  "rail": true,
+  "champs": [
+    "Récupérer depuis PVGIS 179x44@y-1187",
+    "cal-horizon-fichier 312x44@y-1106",
+    "INPUT 13x44@y-1050",
+    "INPUT 13x44@y-994",
+    "Importer 82x44@y-994",
+    "Retirer 44x44@y-517",
+    "Retirer 44x44@y-469",
+    "Retirer 44x44@y-421",
+    "Retirer 44x44@y-373",
+    "Retirer 44x44@y-325",
+    "Retirer 44x44@y-277",
+    "Retirer 44x44@y-229",
+    "Retirer 44x44@y-181",
+    "Retirer 44x44@y-133",
+    "Retirer 44x44@y-85",
+    "INPUT 112x44@y-25",
+    "INPUT 112x44@y31",
+    "Ajouter le point 124x44@y83",
+    "horizon-tel-precision 112x44@y219",
+    "horizon-tel-viser 168x44@y319",
+    "Enregistrer le profil 156x44@y379"
+  ],
+  "defilementH": 0,
+  "pastilleApresDefil": null,
+  "barreApres": [
+    0,
+    600,
+    390,
+    64
+  ],
+  "chip": {
+    "ferme": null,
+    "poignee": 0,
+    "chip_Toit": null,
+    "chip_Panneaux": null
+  }
+}

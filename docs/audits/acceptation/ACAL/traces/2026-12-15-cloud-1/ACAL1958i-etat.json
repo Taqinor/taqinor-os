@@ -1,0 +1,9 @@
+{
+  "avant": {
+    "val": "2",
+    "src": "texte",
+    "ref": "Profil de départ — PVsyst, Array mismatch losses : « PVsyst considers a maximum default value of 2%, for classic strings length » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+  },
+  "msg": "Réglages enregistrés.",
+  "err": []
+}

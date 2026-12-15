@@ -15,7 +15,8 @@ annuelle déjà enregistrée, effectifs par statut.
   signe qu'elle voit — un nombre de modules poses par la simulation qui n'est plus
   celui du document ⇒ ``None``. ACAL2070 — et la pose simulée NOMMÉE par le résultat
   (``comparaison.CLE_EMPREINTE_POSE``, lue EN SQL) qui n'est plus le ``layout_hash`` du
-  document ⇒ ``None`` (l'écran dit « à refaire ») : jamais le P50 d'une pose modifiée
+  document ⇒ ``None`` (la carte n'affiche alors aucune production,
+  ``CalepinageList.helpers.js::morceauxMesures``) : jamais le P50 d'une pose modifiée
   depuis. L'écran de résultats reste l'arbitre de la fraîcheur.
 * ``compteurs_statut`` — les calepinages visibles, comptés par statut DÉRIVÉ en UNE
   requête groupée (même annotation que le filtre ``?statut=``).

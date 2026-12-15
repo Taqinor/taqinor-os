@@ -488,7 +488,8 @@
       "plages": {
         "etapes": {},
         "total": null,
-        "motif_absence": "aucune bande sourcée"
+        "motif_absence": "aucune bande sourcée",
+        "sans_bande": []
       },
       "limites_connues": [
         {
@@ -1388,7 +1389,8 @@
       "plages": {
         "etapes": {},
         "total": null,
-        "motif_absence": "aucune bande sourcée"
+        "motif_absence": "aucune bande sourcée",
+        "sans_bande": []
       },
       "limites_connues": []
     },
@@ -2065,7 +2067,8 @@
       "plages": {
         "etapes": {},
         "total": null,
-        "motif_absence": "aucune bande sourcée"
+        "motif_absence": "aucune bande sourcée",
+        "sans_bande": []
       },
       "limites_connues": [
         {
@@ -3265,7 +3268,8 @@
       "plages": {
         "etapes": {},
         "total": null,
-        "motif_absence": "aucune bande sourcée"
+        "motif_absence": "aucune bande sourcée",
+        "sans_bande": []
       },
       "limites_connues": [
         {

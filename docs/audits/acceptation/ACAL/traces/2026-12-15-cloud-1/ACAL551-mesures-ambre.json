@@ -1,0 +1,74 @@
+{
+  "cal": 43,
+  "avant": {
+    "couches": [],
+    "note": "Placement libre du dossier rechargé — 6 panneaux reposés à l'identique.",
+    "nPoses": "6\nPANNEAUX POSÉS\n4,26 kWc\nPUISSANCE\n0\nEMPLACEMENTS LIBRES\n150 %\nPOSÉS ÷ CIBLE\nPO"
+  },
+  "from": {
+    "x": 568.5099999735348,
+    "y": 675.8162392882474
+  },
+  "to": {
+    "x": 697.6599999735349,
+    "y": 585.4112439990367
+  },
+  "essais": [
+    {
+      "cx": -8.9,
+      "cy": -4,
+      "note": "Ici : il passerait sous le retrait de rive que vous avez fixé.",
+      "nature": [
+        "relachable"
+      ],
+      "apres": []
+    },
+    {
+      "cx": -8.5,
+      "cy": -4,
+      "note": "Relâchez pour poser — rive 87 cm, voisin 368 cm.",
+      "nature": [],
+      "apres": []
+    },
+    {
+      "cx": -8,
+      "cy": -4,
+      "note": "1 panneaux dans la sélection — relâchez pour les sélectionner.",
+      "nature": [],
+      "apres": []
+    },
+    {
+      "cx": -3.3,
+      "cy": -4,
+      "note": "1 panneaux dans la sélection — relâchez pour les sélectionner.",
+      "nature": [],
+      "apres": []
+    },
+    {
+      "cx": -2.8,
+      "cy": -4,
+      "note": "1 panneaux dans la sélection — relâchez pour les sélectionner.",
+      "nature": [],
+      "apres": []
+    },
+    {
+      "cx": -6,
+      "cy": -5.2,
+      "note": "Aucun panneau dans le rectangle.",
+      "nature": [],
+      "apres": []
+    },
+    {
+      "cx": -6,
+      "cy": -6.2,
+      "note": "Aucun panneau dans le rectangle.",
+      "nature": [],
+      "apres": []
+    }
+  ],
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

@@ -1,0 +1,258 @@
+{
+  "id": 178,
+  "lead": 182,
+  "req": [
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/layout/",
+      "c": "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7.999873395936723,31.630071864894],[-8,31.630071864894]],\"obstacles\":[],\"roofType\":\"pitched\",\"pitchDeg\":22,\"pitchSource\":{\"mode\":\"degres\",\"degres\":22},\"facingAzimuthDeg\":180,\"facingManual\":false,\"neededPanels\":3,\"neededAuto\":false,\"buildingId\":\"bat-1\",\"geometry\":{\"azimuthDeg\":180,\"tiltDeg\":22,\"family\":\"south\",\"flush\":true,\"kwc\":2.16,\"count\":3,\"poseManuelle\":true,\"origin\":[-7.999936697968362,31.63003"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/roof-image/",
+      "c": "{\"roof_image\":\"roofs/1/calepinage-178.png\",\"url\":\"/api/django/calepinage/calepinages/178/roof-image/fichier/\"}"
+    },
+    {
+      "s": 200,
+      "m": "DELETE",
+      "u": "/api/django/calepinage/calepinages/178/brouillon/",
+      "c": "null"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/generer-devis/",
+      "c": "{\"devis\":11,\"reference\":\"DEV-202612-0006\",\"statut\":\"brouillon\",\"layout_hash\":\"4fe51f55bdae3246e0da956f854dfec1c9c9667d4b896aa037e454002b85eaec\",\"deduplique\":false,\"avertissements\":[\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\"],\"marques_manquantes\":[],\"electrique\":{\"verdict\":\"indetermine\",\"manquantes\":[\"module : tension au point de puissance maximale (Vmp)\",\"module : tension à vide (Voc)\",\"module : courant de court-circuit (Isc)\",\"module : courant au point de puissance maximale (Imp)\"],\"etat\":\"a_completer\",\"points\":5,\"derogation\":null}}"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/adminops/tracker-usage/",
+      "c": "{\"ok\":true}"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/ventes/devis/11/whatsapp-preview/",
+      "c": "{\"wa_url\":\"https://wa.me/212661819538?text=Bonjour%20T5-1320%20mxp2tjtd1%2C%20voici%20votre%20devis%20TAQINOR%20D%C3%A9mo%20%28DEV-202612-0006%29%20%3A%20https%3A//taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"phone\":\"212661819538\",\"message\":\"Bonjour T5-1320 mxp2tjtd1, voici votre devis TAQINOR Démo (DEV-202612-0006) : https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"url\":\"https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"message_relance\":\"Bonjour T5-1320 mxp2tjtd1, petit rappel concernant votre devis TAQINOR Démo (DEV-202612-0006) : https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"devis"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/ventes/devis/11/whatsapp/",
+      "c": "{\"wa_url\":\"https://wa.me/212661819538?text=Bonjour%20T5-1320%20mxp2tjtd1%2C%20voici%20votre%20devis%20TAQINOR%20D%C3%A9mo%20%28DEV-202612-0006%29%20%3A%20https%3A//taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"phone\":\"212661819538\",\"message\":\"Bonjour T5-1320 mxp2tjtd1, voici votre devis TAQINOR Démo (DEV-202612-0006) : https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"url\":\"https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\",\"devis_statut\":\"envoye\"}"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/adminops/tracker-usage/",
+      "c": "{\"ok\":true}"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/layout/",
+      "c": "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7.999873395936723,31.630071864894],[-8,31.630071864894]],\"obstacles\":[],\"roofType\":\"pitched\",\"pitchDeg\":22,\"pitchSource\":{\"mode\":\"degres\",\"degres\":22},\"facingAzimuthDeg\":180,\"facingManual\":false,\"neededPanels\":2,\"neededAuto\":false,\"buildingId\":\"bat-1\",\"geometry\":{\"azimuthDeg\":180,\"tiltDeg\":22,\"family\":\"south\",\"flush\":true,\"kwc\":1.44,\"count\":2,\"poseManuelle\":false,\"origin\":[-7.999936697968362,31.6300"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/roof-image/",
+      "c": "{\"roof_image\":\"roofs/1/calepinage-178.png\",\"url\":\"/api/django/calepinage/calepinages/178/roof-image/fichier/\"}"
+    },
+    {
+      "s": 200,
+      "m": "DELETE",
+      "u": "/api/django/calepinage/calepinages/178/brouillon/",
+      "c": "null"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/layout/",
+      "c": "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7.999873395936723,31.630071864894],[-8,31.630071864894]],\"obstacles\":[],\"roofType\":\"pitched\",\"pitchDeg\":22,\"pitchSource\":{\"mode\":\"degres\",\"degres\":22},\"facingAzimuthDeg\":180,\"facingManual\":false,\"neededPanels\":2,\"neededAuto\":false,\"buildingId\":\"bat-1\",\"geometry\":{\"azimuthDeg\":180,\"tiltDeg\":22,\"family\":\"south\",\"flush\":true,\"kwc\":1.44,\"count\":2,\"poseManuelle\":false,\"origin\":[-7.999936697968362,31.6300"
+    },
+    {
+      "s": 200,
+      "m": "DELETE",
+      "u": "/api/django/calepinage/calepinages/178/brouillon/",
+      "c": "null"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/178/sync-devis/",
+      "c": "{\"inchange\":false,\"panneaux\":2,\"kwc\":1.44,\"scenario\":\"reseau\",\"batterie\":false,\"lignes_modifiees\":1,\"lignes_ajoutees\":0,\"avertissements\":[\"La conception 3D porte le devis de 3 à 2 panneaux.\",\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\"],\"electrique\":{\"verdict\":\"indetermine\",\"manquantes\":[\"module : tension au point de puissance maximale (Vmp)\",\"module : tension à vide (Voc)\",\"module : courant de court-circuit (Isc)\",\"module : courant au point de puissance maximale (Imp)\"],\"etat\":\"a_completer\",\"points\":4,\"derogation\":null}}"
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/adminops/tracker-usage/",
+      "c": "{\"ok\":true}"
+    }
+  ],
+  "etapes": {},
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "devisId": "11",
+  "venteAvant": "e D demo_admin DEV-202612-0006 Client : T5-1320 mxp2tjtd1 Brouillon Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste des d",
+  "ttcAvant": "32 600,00 MAD",
+  "dialogue": [
+    "BUTTON||Fermer",
+    "BUTTON||Ouvrir WhatsApp",
+    "BUTTON||"
+  ],
+  "dialogueTxt": "Envoyer par WhatsApp — DEV-202612-0006\n\nVérifiez le message ci-dessous puis ouvrez WhatsApp — vous appuierez vous-même sur Envoyer. Le devis passera « Envoyé » quand vous ouvrirez WhatsApp ; fermer cette fenêtre le laisse en brouillon.\n\nBonjour T5-1320 mxp2tjtd1, voici votre devis TAQINOR Démo (DEV-202612-0006) : https://taqinor.ma/proposition/fdHpjINCon59jXNykvPvzNbO9VnKmKiMuLCwmoDdkiI\nFermer\nOuvrir WhatsApp",
+  "dialogueBoite": {
+    "dialog": [
+      464,
+      976,
+      323
+    ],
+    "scrollW": 598,
+    "clientW": 510,
+    "b": [
+      [
+        "Fermer",
+        794,
+        870
+      ],
+      [
+        "Ouvrir WhatsApp",
+        878,
+        1043
+      ],
+      [
+        "Fermer",
+        939,
+        963
+      ]
+    ]
+  },
+  "venteApresEnvoi": "⌘K 95 FR Clair Système Sombre D demo_admin DEV-202612-0006 Client : T5-1320 mxp2tjtd1 Envoyé Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste des devis Ouvrir le calepinage (T5-1320 mxp2tk8c2) DÉSIGNATION QTÉ PRIX UNITAIRE HT REMISE TOTAL HT ",
+  "err2": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "unDeMoins": 1,
+  "entete": "Calepinages T5-1320 mxp2tk8c2 — Marrakech 2 panneaux · 1,44 kWc Modifications non e",
+  "libelleAvant": {
+    "boutons": [
+      "cal-generer-devis-haut|Resynchroniser le devis",
+      "cal-resynchroniser-devis|Resynchroniser le devis"
+    ],
+    "phrase": "D (glTF) Vidéo 10 s 2 panneaux · 1,44 kWc · — CALEPINAGE Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, puis corrige sur place le devis déjà reçu par le client (sa page et son PDF montreront la version corrigée) Comparer les variantes Photos du site Relevé de visite Montrer au client Démarrage rapide des réglages Comparer d’autres modules — CIBLE — PANNEAUX — CIBLE — PUISSANCE Factures du lead SOURCE DE LA CIBLE Brouillon STATU",
+    "jamais": null,
+    "liaison": "contraintes Raccourcis clavier (?) Resynchroniser le devis Devis lié : DEV-202612-0006 La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  },
+  "apresClic": {
+    "dialogue": null,
+    "texte": " inclinaison des tables (°) Enregistrer le contour tracé Corriger le type d’une arêtePrendre l’azimut du pan sur une arêteType d’arête Faîtage Noue Arêtier Égout Rive Inconnue Aucune arête sélectionnée. Numéroter les modules Préfixe Premier numéro Sens — à choisir — Ligne (chaque rangée dans le même sens) Serpentin (une rangée sur deux à l’envers) Afficher à partir du zoom Pan Bât. Mod. kWc Az. Pente m² Occ. Zone 1 bat-1 2 1,44 180° 22° 96 6 % SITE — PANS DE TOIT ET SURFACES DE POSE Total du site : 2 modules · 1,44 kWc SURFACE MODULES · KWC · ",
+    "boutons": [
+      "cal-generer-devis-haut|Resynchroniser le devis",
+      "|Appliquer les cotes",
+      "|Corriger le type d’une arête",
+      "cal-resynchroniser-devis|Resynchroniser le devis",
+      "cal-devis-resync-confirmer|Corriger le devis envoyé",
+      "cal-devis-resync-annuler|Annuler"
+    ]
+  },
+  "apercuConfirm": "Devis DEV-202612-0006 — Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page et son PDF montreront la version corrigée, et la correction sera notée sur le devis.\n\nCALX109 Module mxovghpp6 : quantité 3 → 2 · 3 000,00 MAD → 2 000,00 MAD HT\n\nTotal TTC : 32 600,00 MAD → 31 400,00 MAD\n\nLa conception 3D porte le devis de 3 à 2 panneaux.\nPose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\n\nLa vérification électrique se fait à la confirmation : si elle bloque, rien n’est écrit et l’écran dit pourquoi.\n\nCorriger le devis envoyé\nAnnuler",
+  "banniere199": [
+    "cal-etat-enregistrement|Enregistré à 19:11",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "|",
+    "calx65-bandeau|Estimation rapide de l'atelier | Conception du lead (4,26 kWc) : 6 818 kWh/an — production standard de la ville | Le devis lié DEV-202612-0006 : Écart au devis non calculé : la pose n'a pas de simulation à jour. Lancez la simulation.",
+    "cal-fiche-archiver-indisponible|Archivage indisponible : le devis DEV-202612-0006 lit encore ce calepinage (devis actif, ou brouillon qui lit son ombrage). Le serveur refuse l’archivage tant que ce lien tient.",
+    "cal-devis-resync-statut|Devis DEV-202612-0006 — Ce devis a déjà été envoyé au client : il sera corrigé sur place. Sa page et son PDF montreront la version corrigée, et la correction sera notée sur le devis.",
+    "|La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  ],
+  "apresConfirmer": {
+    "texte": "eçu par le client (sa page et son PDF montreront la version corrigée) Comparer les variantes Photos du site Relevé de visite Montrer au client Démarrage rapide des réglages Comparer d’autres modules 6 panneaux de 710 W CIBLE — PANNEAUX 4,26 kWc CIBLE — PUISSANCE Factures du lead SOURCE DE LA CIBLE Brouillon STATUT Archiver Archivage indisponible : le devis DEV-202612-0006 lit encore ce calepinage (devis actif, ou brouillon qui lit son ombrage). Le serveur refuse l’archivage tant que ce lien tient. Dupliquer Marquer comme modèle RÉFÉRENCE CAL-2612-0178 ",
+    "boutons": [
+      "Resynchroniser le devis",
+      "Corriger le type d’une arête",
+      "Resynchroniser le devis"
+    ]
+  },
+  "reqFin": [
+    [
+      200,
+      "DELETE",
+      "/api/django/calepinage/calepinages/178/brouillon/",
+      "null"
+    ],
+    [
+      200,
+      "POST",
+      "/api/django/calepinage/calepinages/178/layout/",
+      "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7.999873395936723,31.630071864894],[-8,31.630071864894]],\"obstacles\":[],\"roofType\":\"pitched\",\"pitchDeg"
+    ],
+    [
+      200,
+      "DELETE",
+      "/api/django/calepinage/calepinages/178/brouillon/",
+      "null"
+    ],
+    [
+      200,
+      "POST",
+      "/api/django/calepinage/calepinages/178/sync-devis/",
+      "{\"inchange\":false,\"panneaux\":2,\"kwc\":1.44,\"scenario\":\"reseau\",\"batterie\":false,\"lignes_modifiees\":1,\"lignes_ajoutees\":0,\"avertissements\":[\"La conception 3D porte le devis de 3 à 2 panneaux.\",\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\"],\"electrique\":{\"verdict\":\"indetermine\",\"manquantes\":[\"module : tension au point de puissance maximale (Vmp)\",\"module : tensio"
+    ]
+  ],
+  "devisRouvert": {
+    "statut": "⌘K 95 FR Clair Système Sombre D demo_admin DEV-202612-0006 Client : T5-1320 mxp2tjtd1 Envoyé Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste des devis Ouvrir le ",
+    "ttc": "31 400,00 MAD",
+    "lignes": [
+      "\nCALX109 Module mxovghpp6\t2\t1 000,00 MAD\t—\t2"
+    ],
+    "historique": null
+  }
+}

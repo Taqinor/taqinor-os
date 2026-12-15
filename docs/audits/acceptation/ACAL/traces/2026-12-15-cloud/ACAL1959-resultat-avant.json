@@ -1,0 +1,3291 @@
+{
+  "calepinage": 161,
+  "variante": null,
+  "simule": true,
+  "calcule_le": "2026-12-15T18:56:46Z",
+  "schema_version": 1,
+  "hash_entree": "f798e8ea52bfa25316a238d3aaeb17ff5db133b1a040cd89c831b7db11b31fee",
+  "version_moteur": "3.1.0",
+  "pose": {
+    "total_modules": 14,
+    "kwc": 9.94,
+    "puissance_module_wc": 710,
+    "pans": [
+      {
+        "pan": "Zone 1",
+        "modules": 14,
+        "kwc": 9.94,
+        "azimut_deg": 180,
+        "inclinaison_deg": 20,
+        "cle": "area-1",
+        "module_id": "produit-32"
+      }
+    ],
+    "zones": {
+      "aire_retiree_m2": 0,
+      "par_nature": {
+        "ENVELOPPE": {
+          "nombre": 0,
+          "aire_m2": 0,
+          "aire_retiree_m2": 0
+        },
+        "INTERDITE": {
+          "nombre": 0,
+          "aire_m2": 0,
+          "aire_retiree_m2": 0
+        },
+        "RESERVEE": {
+          "nombre": 0,
+          "aire_m2": 0,
+          "aire_retiree_m2": 0
+        },
+        "PREFEREE": {
+          "nombre": 0,
+          "aire_m2": 0,
+          "aire_retiree_m2": 0
+        }
+      }
+    }
+  },
+  "electrique": {
+    "chainage": {
+      "modules": 14,
+      "modules_par_chaine": 14,
+      "chaines": 1,
+      "reste": 0,
+      "puissance_module_wc": 710
+    },
+    "onduleurs": [
+      {
+        "reference": "Onduleur hybride Deye 10kW Triphasé",
+        "taille_kw": 10,
+        "nombre": 1,
+        "puissance_dc_kwc": 9.94,
+        "ratio_dc_ac": 0.994,
+        "n_mppt": 2,
+        "conforme": true,
+        "motif": ""
+      }
+    ],
+    "affectation": [
+      {
+        "module": "area-1#55",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#56",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#57",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#58",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#59",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#60",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#61",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#62",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#63",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#46",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#47",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#48",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#49",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      },
+      {
+        "module": "area-1#54",
+        "pan": "Zone 1",
+        "chaine": 1,
+        "onduleur": 1,
+        "mppt": 1,
+        "source": "automatique",
+        "couleur_chaine": "rgb(36, 130, 214)",
+        "couleur_mppt": "rgb(36, 130, 214)"
+      }
+    ],
+    "verdicts": [
+      {
+        "code": "voc_cold_under_vmax",
+        "libelle": "Voc à froid sous la tension maximale admissible de l'onduleur",
+        "conforme": true,
+        "bloquant": true,
+        "source": "fiche",
+        "detail": "715,9 V sous 800,0 V",
+        "raison": null,
+        "temperature_c": 5.2,
+        "temperature_source": "tmy",
+        "temperature_mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+      },
+      {
+        "code": "vmp_cold_under_mppt_max",
+        "libelle": "Vmp à froid dans le haut de la plage MPPT",
+        "conforme": true,
+        "bloquant": false,
+        "source": "fiche",
+        "detail": "601,7 V sous 650,0 V",
+        "raison": null,
+        "temperature_c": 5.2,
+        "temperature_source": "tmy",
+        "temperature_mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+      },
+      {
+        "code": "vmp_hot_over_mppt_min",
+        "libelle": "Vmp à chaud au-dessus du bas de la plage MPPT",
+        "conforme": true,
+        "bloquant": false,
+        "source": "fiche",
+        "detail": "494,8 V au-dessus de 200,0 V",
+        "raison": null,
+        "temperature_c": 70,
+        "temperature_source": "tmy",
+        "temperature_mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+      },
+      {
+        "code": "courant_par_entree_mppt",
+        "libelle": "Courant par entrée MPPT sous le courant admissible",
+        "conforme": true,
+        "bloquant": false,
+        "source": "fiche",
+        "detail": "17,5 A sous 26,0 A",
+        "raison": null,
+        "temperature_c": null,
+        "temperature_source": "tmy",
+        "temperature_mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+      },
+      {
+        "code": "ratio_dc_ac",
+        "libelle": "Ratio DC/AC face à la borne du devis ou de la société",
+        "conforme": false,
+        "bloquant": false,
+        "source": "fiche",
+        "detail": "Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,99, sous le seuil bas de 1,00 réglé par la société (2,00 au plus, capacité publiée de l'onduleur)",
+        "temperature_c": null,
+        "temperature_source": "tmy",
+        "temperature_mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+      }
+    ],
+    "affectation_obsolete": []
+  },
+  "ratio_dc_ac": {
+    "valeur": 0.994,
+    "borne": 2,
+    "borne_source": "capacité publiée de l'onduleur",
+    "borne_reference": "fiche constructeur : 20 kWc au plus",
+    "seuil_alerte": null,
+    "dans_bornes": false,
+    "puissance_dc_kwc": 9.94,
+    "puissance_ac_kw": 10,
+    "dc_au_dessus_de_l_ac_kwc": 0,
+    "ecretage_pct": 0,
+    "ecretage_methode": "calculée heure par heure sur la série de puissance DC"
+  },
+  "regle_chaine": {
+    "regle": "voc_module",
+    "libelle": "longueur de chaîne fermée par le Voc À FROID du module sous la tension maximale absolue de l'onduleur",
+    "source": "fiches module et onduleur",
+    "verdicts_entree": [],
+    "bornes_non_verifiables": [],
+    "longueur_max_modules": null,
+    "longueur_source": "",
+    "longueur_reference": ""
+  },
+  "norme": {
+    "applicable": false,
+    "norme": null,
+    "reference": "",
+    "pays": "",
+    "coefficients": {},
+    "motif": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "avertissements": []
+  },
+  "cables": [],
+  "longueurs": {
+    "dc": null,
+    "ac": null,
+    "source_dc": "defaut"
+  },
+  "nomenclature": [],
+  "troncons": null,
+  "protections": [],
+  "justifications": [],
+  "terre": {
+    "lignes": [],
+    "justification_requise": false,
+    "justification_fournie": false,
+    "mesure": null,
+    "mesures_saisies": {},
+    "piece_jointe": null,
+    "omissions": [
+      "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer."
+    ]
+  },
+  "longueur_chaine": {
+    "longueur": 14,
+    "origine": "fiche",
+    "detail": "longueur CALCULÉE sur les fiches par core.electrique (Voc à froid, plage MPPT, démarrage)",
+    "longueur_dossier": 6,
+    "ecart": 8,
+    "hors_tolerance": true,
+    "par_pan": {
+      "Zone 1": 14
+    },
+    "plafond_modules": null
+  },
+  "suppose": [
+    {
+      "code": "allee_par_defaut",
+      "libelle": "allée technique de 0,60 m (valeur du moteur : rien n'est réglé)",
+      "valeur": 0.6,
+      "champ": "panneau Allées de l'atelier (largeur de l'allée technique)",
+      "cible": {
+        "onglet": "reglages",
+        "champ": "allees"
+      }
+    }
+  ],
+  "temperatures": {
+    "froid_c": 5.24,
+    "chaud_c": 70,
+    "source": "tmy",
+    "mention": "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site",
+    "detail": "froid : minimum de l'année type du lieu (règle D-ACAL-80), 5,24 °C ; TMY PVGIS au point 33.5731 / -7.5898, base PVGIS-SARAH3, fenêtre 2005-2023 ; chaud : repli du noyau électrique (70.0 °C de cellule) — la fiche module ne publie pas « noct_c », la T2m ambiante (31.96 °C) n'est pas une température de cellule"
+  },
+  "production": {
+    "base": {
+      "source": "pvgis",
+      "commentaire": "Aucune perte n'est passée à PVGIS : l'irradiance est demandée NUE (pvcalculation=0) et toute la cascade est celle du module (bloc « cascade »).",
+      "fenetre_annees": "2020-2020",
+      "loss_passee_pct": null,
+      "base_rayonnement": "PVGIS-SARAH3"
+    },
+    "total": {
+      "kwc": 9.94,
+      "portee": "annee_moyenne",
+      "mention": "borne haute — 1 perte non renseignée",
+      "p50_kwh": 19941.6,
+      "p75_kwh": null,
+      "p90_kwh": null,
+      "p95_kwh": null,
+      "complete": false,
+      "p75_kwh_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+      "p90_kwh_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+      "p95_kwh_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+      "annees_fenetre": 1,
+      "socle_manquant": [
+        "indisponibilite"
+      ],
+      "total_loss_pct": 10.3,
+      "performance_ratio": null,
+      "annual_variability": null,
+      "specific_yield_kwh_kwc": 2006.2,
+      "performance_ratio_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+      "annual_variability_annees": null,
+      "annual_variability_source": "absente"
+    },
+    "annees": [
+      {
+        "kwh": 19941.6,
+        "annee": 2020,
+        "source": "chaine_pertes",
+        "observe": true
+      }
+    ],
+    "mensuel": [
+      {
+        "mois": 1,
+        "p50_kwh": 1370.1
+      },
+      {
+        "mois": 2,
+        "p50_kwh": 1486.7
+      },
+      {
+        "mois": 3,
+        "p50_kwh": 1601
+      },
+      {
+        "mois": 4,
+        "p50_kwh": 1692.1
+      },
+      {
+        "mois": 5,
+        "p50_kwh": 2033.8
+      },
+      {
+        "mois": 6,
+        "p50_kwh": 1904
+      },
+      {
+        "mois": 7,
+        "p50_kwh": 2125.3
+      },
+      {
+        "mois": 8,
+        "p50_kwh": 1988
+      },
+      {
+        "mois": 9,
+        "p50_kwh": 1821.2
+      },
+      {
+        "mois": 10,
+        "p50_kwh": 1561.9
+      },
+      {
+        "mois": 11,
+        "p50_kwh": 1249.5
+      },
+      {
+        "mois": 12,
+        "p50_kwh": 1108
+      }
+    ],
+    "par_pan": [
+      {
+        "kwc": 9.94,
+        "pan": "Zone 1",
+        "tof": 0.9768,
+        "tsrf": null,
+        "source": "pvgis",
+        "modules": 14,
+        "p50_kwh": 19941.6,
+        "p75_kwh": null,
+        "p90_kwh": null,
+        "azimut_deg": 180,
+        "inclinaison_deg": 20,
+        "performance_ratio": null,
+        "azimut_optimal_deg": 185,
+        "specific_yield_kwh_kwc": 2006.2,
+        "shading_annual_loss_pct": null,
+        "inclinaison_optimale_deg": 31
+      }
+    ],
+    "par_mppt": [
+      {
+        "mppt": 1,
+        "modules": 14,
+        "p50_kwh": 19941.572,
+        "onduleur": 1,
+        "acces_min": null
+      }
+    ],
+    "par_chaine": [
+      {
+        "kwc": null,
+        "pan": "Zone 1",
+        "mppt": 1,
+        "chaine": 1,
+        "source": "PVGIS-SARAH3",
+        "modules": 14,
+        "p50_kwh": 19941.572,
+        "onduleur": 1,
+        "motif_ecretage": "aucune cascade de pertes n'est fournie pour cette chaîne : le mismatch et l'écrêtage ne sont pas lus, et aucune valeur n'est supposée.",
+        "motif_mismatch": "aucune cascade de pertes n'est fournie pour cette chaîne : le mismatch et l'écrêtage ne sont pas lus, et aucune valeur n'est supposée.",
+        "perte_ecretage_pct": null,
+        "perte_mismatch_pct": null,
+        "acces_solaire_min_pct": null,
+        "ecart_intra_chaine_pct": null
+      }
+    ],
+    "par_module": [
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#55",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#56",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#57",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#58",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#59",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#60",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#61",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#62",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#63",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#46",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#47",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#48",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#49",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      },
+      {
+        "pan": "Zone 1",
+        "chaine": 1,
+        "module": "area-1#54",
+        "source": "PVGIS-SARAH3",
+        "p50_kwh": 1424.398,
+        "acces_solaire_pct": null
+      }
+    ],
+    "projection": [
+      {
+        "annee": 1,
+        "source": "chaine",
+        "facteur": 0.99,
+        "p50_kwh": 19941.6,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 2,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9855,
+        "p50_kwh": 19850.956,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 3,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.981,
+        "p50_kwh": 19760.313,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 4,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9765,
+        "p50_kwh": 19669.669,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 5,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.972,
+        "p50_kwh": 19579.025,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 6,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9675,
+        "p50_kwh": 19488.382,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 7,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.963,
+        "p50_kwh": 19397.738,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 8,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9585,
+        "p50_kwh": 19307.095,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 9,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.954,
+        "p50_kwh": 19216.451,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 10,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9495,
+        "p50_kwh": 19125.807,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 11,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.945,
+        "p50_kwh": 19035.164,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 12,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9405,
+        "p50_kwh": 18944.52,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 13,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.936,
+        "p50_kwh": 18853.876,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 14,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9315,
+        "p50_kwh": 18763.233,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 15,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.927,
+        "p50_kwh": 18672.589,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 16,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9225,
+        "p50_kwh": 18581.945,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 17,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.918,
+        "p50_kwh": 18491.302,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 18,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9135,
+        "p50_kwh": 18400.658,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 19,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.909,
+        "p50_kwh": 18310.015,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 20,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9045,
+        "p50_kwh": 18219.371,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 21,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.9,
+        "p50_kwh": 18128.727,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 22,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.8955,
+        "p50_kwh": 18038.084,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 23,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.891,
+        "p50_kwh": 17947.44,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 24,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.8865,
+        "p50_kwh": 17856.796,
+        "capacite_batterie_pct": null
+      },
+      {
+        "annee": 25,
+        "source": "lineaire — fiche produit",
+        "facteur": 0.882,
+        "p50_kwh": 17766.153,
+        "capacite_batterie_pct": null
+      }
+    ],
+    "hors_chaine": {
+      "modules": 0,
+      "p50_kwh": 0
+    },
+    "duree_de_vie": {
+      "garantie": {
+        "motif": "Non renseigné : « FicheTechnique.garantie_pct_a_10_ans », « FicheTechnique.garantie_pct_a_25_ans »",
+        "produit": "",
+        "pct_a_10_ans": null,
+        "pct_a_25_ans": null
+      },
+      "horizon_annees": 25,
+      "motif_omission": "",
+      "source_horizon": "reglage",
+      "produit_horizon": ""
+    },
+    "par_onduleur": [
+      {
+        "modules": 14,
+        "p50_kwh": 19941.572,
+        "onduleur": 1,
+        "acces_min": null,
+        "motif_ecretage": "",
+        "perte_ecretage_pct": 0
+      }
+    ],
+    "bilan_mensuel": [
+      {
+        "pr": null,
+        "mois": 1,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 12.22
+      },
+      {
+        "pr": null,
+        "mois": 2,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 15.5
+      },
+      {
+        "pr": null,
+        "mois": 3,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 15.13
+      },
+      {
+        "pr": null,
+        "mois": 4,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 16.81
+      },
+      {
+        "pr": null,
+        "mois": 5,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 20.45
+      },
+      {
+        "pr": null,
+        "mois": 6,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 21.31
+      },
+      {
+        "pr": null,
+        "mois": 7,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 24.91
+      },
+      {
+        "pr": null,
+        "mois": 8,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 23.86
+      },
+      {
+        "pr": null,
+        "mois": 9,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 23.09
+      },
+      {
+        "pr": null,
+        "mois": 10,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 18.89
+      },
+      {
+        "pr": null,
+        "mois": 11,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 17.37
+      },
+      {
+        "pr": null,
+        "mois": 12,
+        "pr_motif": "Pertes non renseignées (indisponibilité) : la valeur serait une borne haute fausse — non publiée.",
+        "temperature_ambiante_c": 13.85
+      }
+    ],
+    "gain_inclinaison": {
+      "gain_pct": 1.83,
+      "ghi_mensuel": [
+        {
+          "mois": 1,
+          "ghi_kwh_m2": 143.4
+        },
+        {
+          "mois": 2,
+          "ghi_kwh_m2": 158.755
+        },
+        {
+          "mois": 3,
+          "ghi_kwh_m2": 175.304
+        },
+        {
+          "mois": 4,
+          "ghi_kwh_m2": 189.102
+        },
+        {
+          "mois": 5,
+          "ghi_kwh_m2": 230.609
+        },
+        {
+          "mois": 6,
+          "ghi_kwh_m2": 217.222
+        },
+        {
+          "mois": 7,
+          "ghi_kwh_m2": 241.567
+        },
+        {
+          "mois": 8,
+          "ghi_kwh_m2": 223.102
+        },
+        {
+          "mois": 9,
+          "ghi_kwh_m2": 200.674
+        },
+        {
+          "mois": 10,
+          "ghi_kwh_m2": 168.592
+        },
+        {
+          "mois": 11,
+          "ghi_kwh_m2": 132.306
+        },
+        {
+          "mois": 12,
+          "ghi_kwh_m2": 116.075
+        }
+      ],
+      "motif_omission": "",
+      "ghi_annuel_kwh_m2": 2196.707,
+      "plan_annuel_kwh_m2": 2236.927
+    },
+    "irradiation_mensuelle": [
+      {
+        "mois": 1,
+        "irradiation_plan_kwh_m2": 153.684
+      },
+      {
+        "mois": 2,
+        "irradiation_plan_kwh_m2": 166.764
+      },
+      {
+        "mois": 3,
+        "irradiation_plan_kwh_m2": 179.588
+      },
+      {
+        "mois": 4,
+        "irradiation_plan_kwh_m2": 189.817
+      },
+      {
+        "mois": 5,
+        "irradiation_plan_kwh_m2": 228.139
+      },
+      {
+        "mois": 6,
+        "irradiation_plan_kwh_m2": 213.575
+      },
+      {
+        "mois": 7,
+        "irradiation_plan_kwh_m2": 238.404
+      },
+      {
+        "mois": 8,
+        "irradiation_plan_kwh_m2": 222.997
+      },
+      {
+        "mois": 9,
+        "irradiation_plan_kwh_m2": 204.296
+      },
+      {
+        "mois": 10,
+        "irradiation_plan_kwh_m2": 175.208
+      },
+      {
+        "mois": 11,
+        "irradiation_plan_kwh_m2": 140.161
+      },
+      {
+        "mois": 12,
+        "irradiation_plan_kwh_m2": 124.294
+      }
+    ]
+  },
+  "pertes": [],
+  "cascade": {
+    "ordre": [
+      "horizon",
+      "ombrage_proche",
+      "acces_module",
+      "ombrage_diffus",
+      "inter_rangees",
+      "bifacial",
+      "iam",
+      "spectral",
+      "salissure",
+      "neige",
+      "niveau_irradiance",
+      "thermique",
+      "qualite_module",
+      "lid",
+      "mismatch_fabricant",
+      "mismatch_ombrage",
+      "diodes",
+      "optimiseur",
+      "ohmique_dc",
+      "mppt",
+      "onduleur",
+      "ecretage",
+      "ohmique_ac",
+      "transformateur",
+      "auxiliaires",
+      "indisponibilite"
+    ],
+    "etapes": [
+      {
+        "gain": false,
+        "rang": 1,
+        "etape": "horizon",
+        "entree": null,
+        "source": null,
+        "libelle": "Masque lointain (ligne d'horizon)",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Notre profil d'horizon est parti dans « userhorizon » et PVGIS l'a appliqué à la série rendue (mesuré le 21/09/2026 : 793,86 W/m² sans profil contre 105,23 W/m² avec un mur de 40°) : le masquer une seconde fois ici le compterait deux fois.",
+        "motif_lisible": "Notre profil d'horizon est parti dans « userhorizon » et PVGIS l'a appliqué à la série rendue (mesuré le 21/09/2026 : 793,86 W/m² sans profil contre 105,23 W/m² avec un mur de 40°) : le masquer une seconde fois ici le compterait deux fois."
+      },
+      {
+        "gain": false,
+        "rang": 2,
+        "etape": "ombrage_proche",
+        "entree": null,
+        "source": null,
+        "libelle": "Ombrage proche (matrice 12×24)",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche n'est pas calculé. Un facteur 1 supposé se lirait « aucune ombre, vérifié ». Champ manquant : « matrice d'ombrage 12 mois × 24 heures ».",
+        "motif_lisible": "Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche n'est pas calculé. Un facteur 1 supposé se lirait « aucune ombre, vérifié ». Champ manquant : « matrice d'ombrage 12 mois × 24 heures »."
+      },
+      {
+        "gain": false,
+        "rang": 3,
+        "etape": "acces_module",
+        "entree": null,
+        "source": null,
+        "libelle": "Accès solaire, module par module",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) ».",
+        "motif_lisible": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+      },
+      {
+        "gain": false,
+        "rang": 4,
+        "etape": "ombrage_diffus",
+        "entree": null,
+        "source": null,
+        "libelle": "Ombrage du diffus (vue du ciel)",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Le document de toiture ne porte aucun facteur de vue du ciel : l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est supposé. Champ manquant : « facteur de vue du ciel ».",
+        "motif_lisible": "Le document de toiture ne porte aucun facteur de vue du ciel : l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est supposé. Champ manquant : « facteur de vue du ciel »."
+      },
+      {
+        "gain": false,
+        "rang": 5,
+        "etape": "inter_rangees",
+        "entree": null,
+        "source": null,
+        "libelle": "Auto-ombrage entre rangées",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "L'auto-ombrage entre rangées se calcule sur la géométrie des rangées posées (pas, inclinaison, côté de table dans la pente) : elle est incomplète dans le document, et aucune ombre n'est supposée à sa place. Champ manquant : « côté de table dans la pente ».",
+        "motif_lisible": "L'auto-ombrage entre rangées se calcule sur la géométrie des rangées posées (pas, inclinaison, côté de table dans la pente) : elle est incomplète dans le document, et aucune ombre n'est supposée à sa place. Champ manquant : « côté de table dans la pente »."
+      },
+      {
+        "gain": false,
+        "rang": 6,
+        "etape": "bifacial",
+        "entree": null,
+        "source": null,
+        "libelle": "Gain bifacial en face arrière",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici.",
+        "motif_lisible": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici."
+      },
+      {
+        "gain": false,
+        "rang": 7,
+        "etape": "iam",
+        "entree": null,
+        "source": null,
+        "libelle": "Incidence (IAM)",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée",
+        "motif_lisible": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée"
+      },
+      {
+        "gain": false,
+        "rang": 8,
+        "etape": "spectral",
+        "entree": null,
+        "source": null,
+        "libelle": "Correction spectrale",
+        "kwh_apres": null,
+        "kwh_avant": 22235.053,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.",
+        "motif_lisible": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
+      },
+      {
+        "gain": false,
+        "rang": 9,
+        "etape": "salissure",
+        "entree": {
+          "mode": "annuelle",
+          "mois": [
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre"
+          ],
+          "moyenne_pct": 3,
+          "valeurs_pct": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "reference_saisie": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : salissure de 3 % par an pour un toit raccordé, avec un nettoyage environ deux fois par an en plus de la pluie (fréquence non sourcée, à confirmer) ; repères publiés : 3,0 % dans PVsyst 6.02 (Sandia SAND2013-3880P), 2 % par défaut dans PVWatts v5 (NREL/TP-6A20-62641), 1,95 % avec nettoyage mensuel à Benguerir et 5,8 % sans nettoyage sur un site minier marocain (Abraim 2022, Ghennioui 2026, https://elib.dlr.de/223442/1/Abraim2026online1-s2.0-S2590123026011187-main.pdf) — https://elib.dlr.de/189135/ — lu le 2026-11-23 — valeur publiée, non mesurée",
+          "nettoyages_par_an": null,
+          "source_du_reglage": "texte",
+          "source_nettoyages": null,
+          "origine_du_reglage": "societe",
+          "colonnes_appliquees": [
+            "p_w",
+            "gi_w_m2",
+            "gb_i_w_m2",
+            "gd_i_w_m2",
+            "gr_i_w_m2"
+          ],
+          "avertissement_inclinaison": ""
+        },
+        "source": "texte",
+        "libelle": "Salissure",
+        "kwh_apres": 21568.001,
+        "kwh_avant": 22235.053,
+        "perte_kwh": 667.052,
+        "perte_pct": 3,
+        "reference": "PVsyst — Soiling loss : la salissure se saisit en facteurs de perte MENSUELS, très dépendants de la pluviométrie, sans valeur universelle par défaut (https://www.pvsyst.com/help/project-design/array-and-system-losses/soiling-loss.html) ; Aurora — System Losses : « Shading, snow, and soiling losses can all be specified on an annual OR monthly basis. The default is annual. » (https://help.aurorasolar.com/hc/en-us/articles/220450107-System-Losses).",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 10,
+        "etape": "neige",
+        "entree": null,
+        "source": null,
+        "libelle": "Couverture de neige",
+        "kwh_apres": null,
+        "kwh_avant": 21568.001,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Aucune valeur mensuelle de neige saisie (avec sa source) pour cette société : l'étape figure dans la cascade pour être VUE, et reste omise tant que les mois ne sont pas renseignés (0 % par défaut ferait croire à un calcul). Champ manquant : « Perte de neige, mois par mois (12 valeurs, ou une seule pour les douze) ».",
+        "motif_lisible": "Aucune valeur mensuelle de neige saisie (avec sa source) pour cette société : l'étape figure dans la cascade pour être VUE, et reste omise tant que les mois ne sont pas renseignés (0 % par défaut ferait croire à un calcul). Champ manquant : « Perte de neige, mois par mois (12 valeurs, ou une seule pour les douze) »."
+      },
+      {
+        "gain": false,
+        "rang": 11,
+        "etape": "niveau_irradiance",
+        "entree": null,
+        "source": null,
+        "libelle": "Niveau d'irradiance",
+        "kwh_apres": null,
+        "kwh_avant": 21568.001,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Aucune courbe de rendement à éclairement partiel n'est publiée sur la fiche de Panneau Jinko 710W : le rendement de la fiche est celui du STC seul, et rien ne permet de dire ce que le module rend sous faible éclairement. L'étape est omise — aucun forfait n'est appliqué à sa place. Une donnée manque.",
+        "motif_lisible": "Aucune courbe de rendement à éclairement partiel n'est publiée sur la fiche de Panneau Jinko 710W : le rendement de la fiche est celui du STC seul, et rien ne permet de dire ce que le module rend sous faible éclairement. L'étape est omise — aucun forfait n'est appliqué à sa place. Une donnée manque."
+      },
+      {
+        "gain": false,
+        "rang": 12,
+        "etape": "thermique",
+        "entree": null,
+        "source": null,
+        "libelle": "Échauffement des modules",
+        "kwh_apres": null,
+        "kwh_avant": 21568.001,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque.",
+        "motif_lisible": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque."
+      },
+      {
+        "gain": true,
+        "rang": 13,
+        "etape": "qualite_module",
+        "entree": {
+          "pct": 0.75,
+          "mode": "tolerance_supposee",
+          "regle": "quart_pvsyst",
+          "mention": "supposé — aucune tolérance de puissance publiée sur la fiche de Panneau Jinko 710W : tri usuel des fabricants supposé (0 % à +3 %), remplacé dès que la tolérance est saisie sur la fiche",
+          "supposee": true,
+          "champ_manquant": "fiche_module.tolerance_pmax_min_pct",
+          "source_du_reglage": "texte",
+          "tolerance_max_pct": 3,
+          "tolerance_min_pct": 0
+        },
+        "source": "texte",
+        "libelle": "Qualité module",
+        "kwh_apres": 21729.761,
+        "kwh_avant": 21568.001,
+        "perte_kwh": -161.76,
+        "perte_pct": -0.75,
+        "reference": "supposé — aucune tolérance de puissance publiée sur la fiche de Panneau Jinko 710W : tri usuel des fabricants supposé (0 % à +3 %), remplacé dès que la tolérance est saisie sur la fiche. PVsyst — Module quality losses : un quart de la différence entre les bornes de tolérance du fabricant est proposé, et un tri positif seul devient un gain (https://www.pvsyst.com/help/project-design/array-and-system-losses/module-quality-losses.html).",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 14,
+        "etape": "lid",
+        "entree": {
+          "pct": 1,
+          "mention": "",
+          "supposee": false,
+          "techno_lue": "N-type TOPCon (Tiger Neo)",
+          "ligne_retenue": "topcon",
+          "source_du_reglage": "texte",
+          "source_de_la_ligne": "texte",
+          "reference_de_la_ligne": "Valeur supposée de départ (D-ACAL-82) — Garantie de première année de 1 % des fiches TOPCon (Trina Vertex S+ i-TOPCon) ; médiane PVEL/Kiwa 2026 de 0,4 % (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1 % retenu pour le TOPCon de type n"
+        },
+        "source": "texte",
+        "libelle": "LID (première exposition)",
+        "kwh_apres": 21512.463,
+        "kwh_avant": 21729.761,
+        "perte_kwh": 217.298,
+        "perte_pct": 1,
+        "reference": "PVsyst — LID loss : le LID ne concerne que le cristallin dopé bore de type p, les technologies de type n n'étant pas affectées, et PVsyst ne propose aucune valeur de LID par défaut (https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html).",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 15,
+        "etape": "mismatch_fabricant",
+        "entree": {
+          "pct": 2,
+          "champ": "reglages_simulation.mismatch_fabricant_pct"
+        },
+        "source": "texte",
+        "libelle": "Dispersion de fabrication (mismatch)",
+        "kwh_apres": 21082.214,
+        "kwh_avant": 21512.463,
+        "perte_kwh": 430.249,
+        "perte_pct": 2,
+        "reference": "Profil de départ — PVsyst, Array mismatch losses : « PVsyst considers a maximum default value of 2%, for classic strings length » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html — lu le 2026-11-20 — valeur publiée, non mesurée",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 16,
+        "etape": "mismatch_ombrage",
+        "entree": null,
+        "source": null,
+        "libelle": "Dispersion d'ombrage (I-V par chaîne)",
+        "kwh_apres": null,
+        "kwh_avant": 21082.214,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) ».",
+        "motif_lisible": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+      },
+      {
+        "gain": false,
+        "rang": 17,
+        "etape": "diodes",
+        "entree": null,
+        "source": null,
+        "libelle": "Diodes de chaîne",
+        "kwh_apres": null,
+        "kwh_avant": 21082.214,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place.",
+        "motif_lisible": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place."
+      },
+      {
+        "gain": false,
+        "rang": 18,
+        "etape": "optimiseur",
+        "entree": null,
+        "source": null,
+        "libelle": "Optimiseurs de puissance",
+        "kwh_apres": null,
+        "kwh_avant": 21082.214,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Aucun optimiseur n'est déclaré (ni produit pour le document, ni module marqué) : aucune perte de conversion à compter.",
+        "motif_lisible": "Aucun optimiseur n'est déclaré (ni produit pour le document, ni module marqué) : aucune perte de conversion à compter."
+      },
+      {
+        "gain": false,
+        "rang": 19,
+        "etape": "ohmique_dc",
+        "entree": {
+          "pct": 1.5,
+          "mode": "valeur_de_conception",
+          "mention": "supposé — valeur de départ du réglage « ohmique_dc_conception_pct », remplacée dès que le calcul réel est possible",
+          "supposee": true,
+          "champ_du_reglage": "simulation.ohmique_dc_conception_pct",
+          "source_du_reglage": "texte",
+          "motif_du_calcul_reel": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+          "reference_du_reglage": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : pertes de câbles en continu de 1,5 %, valeur de CONCEPTION appliquée tant que les longueurs réelles des câbles ne sont pas connues (un calcul sur câbles réels prime) ; repères publiés : 1,5 % de fraction continue globale à STC dans PVsyst 6.02 (SAND2013-3880P), 2 % dans PVWatts v5 et dans Solargis, 3 % au maximum côté continu dans la norme UTE C 15-712-1 §11.2 — https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.pdf — lu le 2026-11-23 — valeur publiée, non mesurée"
+        },
+        "source": "texte",
+        "libelle": "Pertes ohmiques DC",
+        "kwh_apres": 20765.981,
+        "kwh_avant": 21082.214,
+        "perte_kwh": 316.233,
+        "perte_pct": 1.5,
+        "reference": "PVsyst — Array ohmic wiring loss : Ploss = Rw·I², la perte pondérée en énergie valant « de l'ordre de 60 % » de la fraction déclarée au STC (https://www.pvsyst.com/help/project-design/array-and-system-losses/ohmic-losses/array-ohmic-wiring-loss.html)",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 20,
+        "etape": "mppt",
+        "entree": null,
+        "source": null,
+        "libelle": "Fenêtre MPPT",
+        "kwh_apres": null,
+        "kwh_avant": 20765.981,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "La série ne porte pas de température de cellule heure par heure : sans elle, la tension de la chaîne ne se calcule pour aucune heure et l'étape est omise. Elle est écrite par l'étape « thermique » quand celle-ci s'applique. Champ manquant : « température de cellule de la série horaire ».",
+        "motif_lisible": "La série ne porte pas de température de cellule heure par heure : sans elle, la tension de la chaîne ne se calcule pour aucune heure et l'étape est omise. Elle est écrite par l'étape « thermique » quand celle-ci s'applique. Champ manquant : « température de cellule de la série horaire »."
+      },
+      {
+        "gain": false,
+        "rang": 21,
+        "etape": "onduleur",
+        "entree": {
+          "champ": "fiche_onduleur.rendement_euro_pct",
+          "motif": "Aucune courbe de rendement n'est publiée sur la fiche : le rendement européen est une valeur unique, une moyenne pondérée de la norme, appliquée à plat à chaque heure. Elle ne distingue pas une heure à pleine charge d'une heure à 10 % de charge.",
+          "modele": "rendement européen appliqué à plat",
+          "rendement_pct": 97
+        },
+        "source": "fiche",
+        "libelle": "Rendement onduleur",
+        "kwh_apres": 20143.002,
+        "kwh_avant": 20765.981,
+        "perte_kwh": 622.979,
+        "perte_pct": 3,
+        "reference": "PV*SOL — Inverters : P_AC = P_DC · η_nominal · η_relatif, le rendement relatif étant une courbe de la puissance d'entrée (https://help.valentin-software.com/pvsol/en/calculation/inverters/)",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 22,
+        "etape": "ecretage",
+        "entree": {
+          "mention": "cos φ non saisi : la borne d'écrêtage reste la puissance ACTIVE de l'onduleur. Aucun cos φ n'est supposé — saisissez « raccordement.cos_phi_impose » et sa source « raccordement.source_cos_phi » au raccordement pour borner l'injection sur la puissance apparente.",
+          "borne_kw": 10,
+          "base_borne": "fiche_onduleur.ac_kw",
+          "declassement": {
+            "mention": "déclassement thermique non modélisé — fiche incomplète",
+            "applique": false
+          },
+          "distribution": {
+            "classes": [
+              {
+                "a_kw": 0.5,
+                "de_kw": 0,
+                "energie_kwh": 88.852
+              },
+              {
+                "a_kw": 1,
+                "de_kw": 0.5,
+                "energie_kwh": 180.916
+              },
+              {
+                "a_kw": 1.5,
+                "de_kw": 1,
+                "energie_kwh": 367.606
+              },
+              {
+                "a_kw": 2,
+                "de_kw": 1.5,
+                "energie_kwh": 408.166
+              },
+              {
+                "a_kw": 2.5,
+                "de_kw": 2,
+                "energie_kwh": 376.624
+              },
+              {
+                "a_kw": 3,
+                "de_kw": 2.5,
+                "energie_kwh": 519.98
+              },
+              {
+                "a_kw": 3.5,
+                "de_kw": 3,
+                "energie_kwh": 733.604
+              },
+              {
+                "a_kw": 4,
+                "de_kw": 3.5,
+                "energie_kwh": 833.451
+              },
+              {
+                "a_kw": 4.5,
+                "de_kw": 4,
+                "energie_kwh": 616.474
+              },
+              {
+                "a_kw": 5,
+                "de_kw": 4.5,
+                "energie_kwh": 807.705
+              },
+              {
+                "a_kw": 5.5,
+                "de_kw": 5,
+                "energie_kwh": 1217.191
+              },
+              {
+                "a_kw": 6,
+                "de_kw": 5.5,
+                "energie_kwh": 1280.17
+              },
+              {
+                "a_kw": 6.5,
+                "de_kw": 6,
+                "energie_kwh": 883.904
+              },
+              {
+                "a_kw": 7,
+                "de_kw": 6.5,
+                "energie_kwh": 1593.976
+              },
+              {
+                "a_kw": 7.5,
+                "de_kw": 7,
+                "energie_kwh": 2270.224
+              },
+              {
+                "a_kw": 8,
+                "de_kw": 7.5,
+                "energie_kwh": 1483.26
+              },
+              {
+                "a_kw": 8.5,
+                "de_kw": 8,
+                "energie_kwh": 2093.069
+              },
+              {
+                "a_kw": 9,
+                "de_kw": 8.5,
+                "energie_kwh": 2047.256
+              },
+              {
+                "a_kw": 9.5,
+                "de_kw": 9,
+                "energie_kwh": 2099.763
+              },
+              {
+                "a_kw": 10,
+                "de_kw": 9.5,
+                "energie_kwh": 230.791
+              },
+              {
+                "a_kw": 10.5,
+                "de_kw": 10,
+                "energie_kwh": 10.016
+              }
+            ],
+            "borne_kw": 10,
+            "largeur_kw": 0.5,
+            "part_ecretee_pct": 0,
+            "energie_totale_kwh": 20143.002,
+            "energie_ecretee_kwh": 0.016
+          },
+          "ecretage_pct": 0,
+          "portee_heures": "annee_moyenne",
+          "heures_ecretees": 1,
+          "puissance_ac_kw": 10,
+          "colonne_ecretage": "ecretage_kw",
+          "nombre_onduleurs": 1,
+          "colonne_plafonnee": "p_ac_kw",
+          "motif_distribution": ""
+        },
+        "source": "fiche",
+        "libelle": "Écrêtage",
+        "kwh_apres": 20142.985,
+        "kwh_avant": 20143.002,
+        "perte_kwh": 0.017,
+        "perte_pct": 0,
+        "reference": "HelioScope — Understanding DC/AC Ratio : table chiffrée de la perte par écrêtage selon le ratio (1,18 → 0,1 % ; 1,50 → 2,2 %) (https://help-center.helioscope.com/hc/en-us/articles/8198321934867-Understanding-DC-AC-Ratio) ; Aurora publie l'énergie écrêtée dans son diagramme de pertes (https://aurorasolar.com/blog/choosing-the-right-size-inverter-for-your-solar-design-a-primer-on-inverter-clipping/). Chiffres CITÉS, jamais repris : la perte publiée ici est celle de CETTE série.",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 23,
+        "etape": "ohmique_ac",
+        "entree": {
+          "pct": 1,
+          "mode": "valeur_de_conception",
+          "mention": "supposé — valeur de départ du réglage « ohmique_ac_conception_pct », remplacée dès que le calcul réel est possible",
+          "supposee": true,
+          "champ_du_reglage": "simulation.ohmique_ac_conception_pct",
+          "source_du_reglage": "texte",
+          "motif_du_calcul_reel": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+          "reference_du_reglage": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : pertes de câbles en alternatif de 1 %, valeur de CONCEPTION appliquée tant que la longueur réelle de la liaison onduleur → tableau général n'est pas connue (un calcul sur câble réel prime) ; repères publiés : 1 % recommandé et 3 % au maximum côté alternatif dans la norme UTE C 15-712-1 §11.3, 1 % en basse tension dans Solargis Evaluate — https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.pdf — lu le 2026-11-23 — valeur publiée, non mesurée"
+        },
+        "source": "texte",
+        "libelle": "Pertes ohmiques AC",
+        "kwh_apres": 19941.555,
+        "kwh_avant": 20142.985,
+        "perte_kwh": 201.43,
+        "perte_pct": 1,
+        "reference": "PV*SOL — Cables : les pertes de câble se traitent séparément pour l'AC, la ligne principale DC et les chaînes, en forfait ou en détaillé (longueur / section / matériau) (https://help.valentin-software.com/pvsol/en/pages/cables/)",
+        "motif_omission": ""
+      },
+      {
+        "gain": false,
+        "rang": 24,
+        "etape": "transformateur",
+        "entree": null,
+        "source": null,
+        "libelle": "Transformateur",
+        "kwh_apres": null,
+        "kwh_avant": 19941.555,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "transformateur non déclaré : déclarez-le ou répondez ‘pas de transformateur’",
+        "motif_lisible": "transformateur non déclaré : déclarez-le ou répondez ‘pas de transformateur’"
+      },
+      {
+        "gain": false,
+        "rang": 25,
+        "etape": "auxiliaires",
+        "entree": null,
+        "source": null,
+        "libelle": "Auxiliaires",
+        "kwh_apres": null,
+        "kwh_avant": 19941.555,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Aucune puissance d'auxiliaires saisie : les trois champs « Auxiliaires — terme constant en marche », « Auxiliaires — terme proportionnel à la production » et « Auxiliaires — consommation de nuit » sont vides, et la fiche de l'onduleur ne publie pas de consommation de nuit exploitable. L'étape est omise — un pourcentage ne décrit pas une énergie soutirée. Champ manquant : « Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit ».",
+        "motif_lisible": "Aucune puissance d'auxiliaires saisie : les trois champs « Auxiliaires — terme constant en marche », « Auxiliaires — terme proportionnel à la production » et « Auxiliaires — consommation de nuit » sont vides, et la fiche de l'onduleur ne publie pas de consommation de nuit exploitable. L'étape est omise — un pourcentage ne décrit pas une énergie soutirée. Champ manquant : « Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit »."
+      },
+      {
+        "gain": false,
+        "rang": 26,
+        "etape": "indisponibilite",
+        "entree": null,
+        "source": null,
+        "libelle": "Indisponibilité",
+        "kwh_apres": null,
+        "kwh_avant": 19941.555,
+        "perte_kwh": null,
+        "perte_pct": null,
+        "reference": null,
+        "motif_omission": "Aucune fenêtre d'arrêt saisie pour cette installation : l'indisponibilité se décrit par des périodes datées. Aucun forfait de départ n'est réglé non plus. Champ manquant : « Fenêtres d'arrêt de l'installation (début, fin, motif) ».",
+        "motif_lisible": "Aucune fenêtre d'arrêt saisie pour cette installation : l'indisponibilité se décrit par des périodes datées. Aucun forfait de départ n'est réglé non plus. Champ manquant : « Fenêtres d'arrêt de l'installation (début, fin, motif) »."
+      }
+    ],
+    "plages": {
+      "total": null,
+      "etapes": {},
+      "motif_absence": "aucune bande sourcée pour cette ligne : pages lues, sans bande applicable : https://www.pvsyst.com/help/project-design/array-and-system-losses/index.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/soiling-loss.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/array-thermal-losses/index.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/module-quality-losses.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/ohmic-losses/array-ohmic-wiring-loss.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/ohmic-losses/ac-ohmic-loss-inverter-to-injections.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/unavailability-loss.html ; https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html ; non lue (refus du site) : https://help-center.helioscope.com/hc/en-us/articles/8198852043027-Typical-Loss-Factors"
+    },
+    "total_pct": 10.3,
+    "hash_entree": "f798e8ea52bfa25316a238d3aaeb17ff5db133b1a040cd89c831b7db11b31fee",
+    "a_renseigner": {
+      "lignes": [
+        {
+          "cle": "rendement_par_irradiance",
+          "cible": {
+            "champ": "rendement_par_irradiance",
+            "onglet": "fiches"
+          },
+          "etape": "niveau_irradiance",
+          "unite": "",
+          "nature": "fiche_panneau",
+          "libelle": "Niveau d'irradiance",
+          "section": "fiche_module",
+          "ou_trouver": "Fiche technique du panneau : champ « rendement_par_irradiance », à lire sur la fiche du fabricant",
+          "libelle_champ": "rendement_par_irradiance"
+        },
+        {
+          "cle": "thermique_par_pose",
+          "cible": {
+            "champ": "thermique_par_pose",
+            "onglet": "reglages"
+          },
+          "etape": "thermique",
+          "motif": "aucune ligne « Plein sud » dans la table société des coefficients par type de pose.",
+          "unite": "W/m²K et W·s/m³K",
+          "nature": "reglage_societe",
+          "libelle": "Échauffement des modules",
+          "section": "simulation",
+          "ou_trouver": "Où lire la valeur : PVsyst — Array thermal losses (Faiman). Aucune valeur n'est proposée ici.",
+          "libelle_champ": "Coefficients Uc/Uv par type de pose"
+        },
+        {
+          "cle": "indisponibilite_fenetres",
+          "cible": {
+            "champ": "indisponibilite_fenetres",
+            "onglet": "reglages"
+          },
+          "etape": "indisponibilite",
+          "unite": "",
+          "nature": "reglage_societe",
+          "libelle": "Indisponibilité",
+          "section": "simulation",
+          "ou_trouver": "Où lire la valeur : PVsyst — Unavailability loss (des périodes d'arrêt explicites, jamais un forfait annuel). Aucune valeur n'est proposée ici.",
+          "libelle_champ": "Fenêtres d'arrêt de l'installation (début, fin, motif)"
+        }
+      ],
+      "etapes_comptees": 8,
+      "etapes_a_compter": 22,
+      "non_localisables": [
+        {
+          "champ": "",
+          "etape": "horizon",
+          "motif": "L'étape ne nomme aucun champ manquant.",
+          "libelle": "Masque lointain (ligne d'horizon)"
+        },
+        {
+          "champ": "ombrage.shading12x24",
+          "etape": "ombrage_proche",
+          "motif": "« matrice d'ombrage 12 mois × 24 heures » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Ombrage proche (matrice 12×24)"
+        },
+        {
+          "champ": "ombrage.solarAccess",
+          "etape": "acces_module",
+          "motif": "« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Accès solaire, module par module"
+        },
+        {
+          "champ": "ombrage.skyViewFactor",
+          "etape": "ombrage_diffus",
+          "motif": "« facteur de vue du ciel » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Ombrage du diffus (vue du ciel)"
+        },
+        {
+          "champ": "zones[].geometry.panelSlopeLenM (côté de table dans la pente)",
+          "etape": "inter_rangees",
+          "motif": "« côté de table dans la pente (côté de table dans la pente) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Auto-ombrage entre rangées"
+        },
+        {
+          "champ": "",
+          "etape": "bifacial",
+          "motif": "L'étape ne nomme aucun champ manquant.",
+          "libelle": "Gain bifacial en face arrière"
+        },
+        {
+          "champ": "",
+          "etape": "iam",
+          "motif": "L'étape ne nomme aucun champ manquant.",
+          "libelle": "Incidence (IAM)"
+        },
+        {
+          "champ": "ombrage.solarAccess",
+          "etape": "mismatch_ombrage",
+          "motif": "« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Dispersion d'ombrage (I-V par chaîne)"
+        },
+        {
+          "champ": "serie.points[].t_cell_c",
+          "etape": "mppt",
+          "motif": "« température de cellule de la série horaire » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Fenêtre MPPT"
+        },
+        {
+          "champ": "",
+          "etape": "transformateur",
+          "motif": "L'étape ne nomme aucun champ manquant.",
+          "libelle": "Transformateur"
+        },
+        {
+          "champ": "auxiliaires_w_constants / auxiliaires_w_par_kw / auxiliaires_w_nuit",
+          "etape": "auxiliaires",
+          "motif": "« Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.",
+          "libelle": "Auxiliaires"
+        }
+      ]
+    },
+    "etapes_omises": [
+      "horizon",
+      "ombrage_proche",
+      "acces_module",
+      "ombrage_diffus",
+      "inter_rangees",
+      "bifacial",
+      "iam",
+      "spectral",
+      "neige",
+      "niveau_irradiance",
+      "thermique",
+      "mismatch_ombrage",
+      "diodes",
+      "optimiseur",
+      "mppt",
+      "transformateur",
+      "auxiliaires",
+      "indisponibilite"
+    ],
+    "limites_connues": [
+      {
+        "code": "pas_horaire",
+        "texte_en": "The simulation runs hourly: a cloud passing for a few minutes is not seen, and the quarter-hour step is refused on export.",
+        "texte_fr": "La simulation travaille à l'heure : un passage nuageux de quelques minutes n'est pas vu, et le pas du quart d'heure est refusé à l'export."
+      },
+      {
+        "code": "suiveurs",
+        "texte_en": "Every mounting is fixed: no solar tracker is modelled.",
+        "texte_fr": "Toute pose est fixe : aucun suiveur solaire n'est modélisé."
+      },
+      {
+        "code": "courbe_iv",
+        "texte_en": "The module follows its datasheet coefficients, not a cell-by-cell current-voltage curve.",
+        "texte_fr": "Le panneau suit les coefficients de sa fiche, pas une courbe courant-tension cellule par cellule."
+      },
+      {
+        "code": "charges_structure",
+        "texte_en": "Wind and snow on the structure: entered by the company, no value is taken from a standard.",
+        "texte_fr": "Vent et neige sur la structure : saisis par la société, aucune valeur n'est tirée d'une norme."
+      }
+    ],
+    "postes_lisibles": {
+      "postes": [
+        {
+          "cause": "déjà compté : horizon du site ; non calculé : aucun obstacle saisi ; non calculé : ombre par panneau ; non calculé : vue du ciel ; non calculé : géométrie des rangées",
+          "poste": "ombres_proches",
+          "etapes": [
+            {
+              "etape": "horizon",
+              "libelle": "Masque lointain (ligne d'horizon)",
+              "motif_omission": "Notre profil d'horizon est parti dans « userhorizon » et PVGIS l'a appliqué à la série rendue (mesuré le 21/09/2026 : 793,86 W/m² sans profil contre 105,23 W/m² avec un mur de 40°) : le masquer une seconde fois ici le compterait deux fois."
+            },
+            {
+              "etape": "ombrage_proche",
+              "libelle": "Ombrage proche (matrice 12×24)",
+              "motif_omission": "Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche n'est pas calculé. Un facteur 1 supposé se lirait « aucune ombre, vérifié ». Champ manquant : « matrice d'ombrage 12 mois × 24 heures »."
+            },
+            {
+              "etape": "acces_module",
+              "libelle": "Accès solaire, module par module",
+              "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+            },
+            {
+              "etape": "ombrage_diffus",
+              "libelle": "Ombrage du diffus (vue du ciel)",
+              "motif_omission": "Le document de toiture ne porte aucun facteur de vue du ciel : l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est supposé. Champ manquant : « facteur de vue du ciel »."
+            },
+            {
+              "etape": "inter_rangees",
+              "libelle": "Auto-ombrage entre rangées",
+              "motif_omission": "L'auto-ombrage entre rangées se calcule sur la géométrie des rangées posées (pas, inclinaison, côté de table dans la pente) : elle est incomplète dans le document, et aucune ombre n'est supposée à sa place. Champ manquant : « côté de table dans la pente »."
+            },
+            {
+              "etape": "mismatch_ombrage",
+              "libelle": "Dispersion d'ombrage (I-V par chaîne)",
+              "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+            }
+          ],
+          "statut": "non_compte",
+          "libelle": "Ombres proches",
+          "perte_kwh": null,
+          "perte_pct": null
+        },
+        {
+          "cause": "non renseigné : neige du site",
+          "poste": "poussiere",
+          "etapes": [
+            {
+              "etape": "neige",
+              "libelle": "Couverture de neige",
+              "motif_omission": "Aucune valeur mensuelle de neige saisie (avec sa source) pour cette société : l'étape figure dans la cascade pour être VUE, et reste omise tant que les mois ne sont pas renseignés (0 % par défaut ferait croire à un calcul). Champ manquant : « Perte de neige, mois par mois (12 valeurs, ou une seule pour les douze) »."
+            }
+          ],
+          "statut": "partiel",
+          "libelle": "Poussière",
+          "perte_kwh": 667.1,
+          "perte_pct": 3
+        },
+        {
+          "cause": "non renseigné : fiche du module",
+          "poste": "chaleur",
+          "etapes": [
+            {
+              "etape": "thermique",
+              "libelle": "Échauffement des modules",
+              "motif_omission": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque."
+            }
+          ],
+          "statut": "non_compte",
+          "libelle": "Chaleur",
+          "perte_kwh": null,
+          "perte_pct": null
+        },
+        {
+          "cause": "non calculé : température des cellules ; non renseigné : transformateur",
+          "poste": "cables_et_onduleur",
+          "etapes": [
+            {
+              "etape": "mppt",
+              "libelle": "Fenêtre MPPT",
+              "motif_omission": "La série ne porte pas de température de cellule heure par heure : sans elle, la tension de la chaîne ne se calcule pour aucune heure et l'étape est omise. Elle est écrite par l'étape « thermique » quand celle-ci s'applique. Champ manquant : « température de cellule de la série horaire »."
+            },
+            {
+              "etape": "transformateur",
+              "libelle": "Transformateur",
+              "motif_omission": "transformateur non déclaré : déclarez-le ou répondez ‘pas de transformateur’"
+            }
+          ],
+          "statut": "partiel",
+          "libelle": "Câbles et onduleur",
+          "perte_kwh": 1140.7,
+          "perte_pct": 5.13
+        },
+        {
+          "cause": "sans objet : face arrière du module ; non calculé : heure du site ; non modélisé : modèle spectral ; non renseigné : fiche du module ; sans objet : optimiseurs ; non renseigné : consommation des auxiliaires ; non renseigné : périodes d'arrêt",
+          "poste": "autres",
+          "etapes": [
+            {
+              "etape": "bifacial",
+              "libelle": "Gain bifacial en face arrière",
+              "motif_omission": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici."
+            },
+            {
+              "etape": "iam",
+              "libelle": "Incidence (IAM)",
+              "motif_omission": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée"
+            },
+            {
+              "etape": "spectral",
+              "libelle": "Correction spectrale",
+              "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
+            },
+            {
+              "etape": "niveau_irradiance",
+              "libelle": "Niveau d'irradiance",
+              "motif_omission": "Aucune courbe de rendement à éclairement partiel n'est publiée sur la fiche de Panneau Jinko 710W : le rendement de la fiche est celui du STC seul, et rien ne permet de dire ce que le module rend sous faible éclairement. L'étape est omise — aucun forfait n'est appliqué à sa place. Une donnée manque."
+            },
+            {
+              "etape": "diodes",
+              "libelle": "Diodes de chaîne",
+              "motif_omission": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place."
+            },
+            {
+              "etape": "optimiseur",
+              "libelle": "Optimiseurs de puissance",
+              "motif_omission": "Aucun optimiseur n'est déclaré (ni produit pour le document, ni module marqué) : aucune perte de conversion à compter."
+            },
+            {
+              "etape": "auxiliaires",
+              "libelle": "Auxiliaires",
+              "motif_omission": "Aucune puissance d'auxiliaires saisie : les trois champs « Auxiliaires — terme constant en marche », « Auxiliaires — terme proportionnel à la production » et « Auxiliaires — consommation de nuit » sont vides, et la fiche de l'onduleur ne publie pas de consommation de nuit exploitable. L'étape est omise — un pourcentage ne décrit pas une énergie soutirée. Champ manquant : « Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit »."
+            },
+            {
+              "etape": "indisponibilite",
+              "libelle": "Indisponibilité",
+              "motif_omission": "Aucune fenêtre d'arrêt saisie pour cette installation : l'indisponibilité se décrit par des périodes datées. Aucun forfait de départ n'est réglé non plus. Champ manquant : « Fenêtres d'arrêt de l'installation (début, fin, motif) »."
+            }
+          ],
+          "statut": "partiel",
+          "libelle": "Autres pertes",
+          "perte_kwh": 485.8,
+          "perte_pct": 2.185
+        }
+      ],
+      "total_pct": 10.3,
+      "depart_kwh": 22235.053,
+      "arrivee_kwh": 19941.555,
+      "arrivee_pct": 89.685,
+      "motif_absence": ""
+    },
+    "postes_non_sources": [],
+    "irradiation_incidente_kwh_m2": 2236.927
+  },
+  "meteo": {
+    "url": "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?lat=33.57309999998314&lon=-7.589799999998151&raddatabase=PVGIS-SARAH3&startyear=2020&endyear=2020&pvcalculation=0&angle=20.0&aspect=0.0&localtime=1&outputformat=json&usehorizon=1&userhorizon=2.3%2C2.3%2C2.68%2C2.7%2C2.7%2C2.7%2C2.35%2C2.3%2C2.3%2C2.3%2C1.98%2C1.59%2C1.8%2C1.61%2C1.5%2C1.78%2C1.9%2C1.9%2C1.9%2C1.9%2C1.66%2C1.73%2C1.9%2C1.9%2C1.7%2C1.5%2C1.5%2C1.5%2C1.5%2C1.5%2C1.23%2C0.8%2C0.8%2C0.8%2C0.8%2C0.69%2C0.51%2C0.8%2C0.8%2C0.8%2C0.93%2C1.57%2C1.9%2C1.95%2C2.3%2C2.3%2C2.3%2C2.3%2C2.3&components=1",
+    "mode": "pluriannuel",
+    "heure": {
+      "base": "locale_legale",
+      "motif": "",
+      "fuseau_site": "Africa/Casablanca",
+      "decalage_minutes": [
+        0,
+        60
+      ],
+      "provenance_fuseau": "profil_societe"
+    },
+    "point": {
+      "lat": 33.57309999998314,
+      "lon": -7.589799999998151,
+      "altitude_m": 44
+    },
+    "annees": [
+      2020
+    ],
+    "fichier": null,
+    "horizon": {
+      "origine": "profil_mesure",
+      "base_horizon": null,
+      "hauteur_max_deg": 2.7
+    },
+    "service": "seriescalc",
+    "base_meteo": "ERA5",
+    "obtenue_le": "2026-12-15T18:56:46Z",
+    "pas_minutes": 60,
+    "appels_pvgis": 3,
+    "depuis_cache": false,
+    "interpolation": false,
+    "fenetre_annees": "2020-2020",
+    "note_resolution": "La météo est au pas de 60 min (PVGIS sert une ligne par heure) et aucune interpolation infra-horaire n'est faite : entre deux heures, l'irradiance n'est jamais lissée.",
+    "base_rayonnement": "PVGIS-SARAH3",
+    "comparaison_base": {
+      "motif": "",
+      "mensuel": [
+        {
+          "mois": 1,
+          "comparee": 153.7,
+          "ecart_pct": 0,
+          "principale": 153.7
+        },
+        {
+          "mois": 2,
+          "comparee": 166.8,
+          "ecart_pct": 0,
+          "principale": 166.8
+        },
+        {
+          "mois": 3,
+          "comparee": 179.6,
+          "ecart_pct": 0,
+          "principale": 179.6
+        },
+        {
+          "mois": 4,
+          "comparee": 189.8,
+          "ecart_pct": 0,
+          "principale": 189.8
+        },
+        {
+          "mois": 5,
+          "comparee": 228.1,
+          "ecart_pct": 0,
+          "principale": 228.1
+        },
+        {
+          "mois": 6,
+          "comparee": 213.6,
+          "ecart_pct": 0,
+          "principale": 213.6
+        },
+        {
+          "mois": 7,
+          "comparee": 238.4,
+          "ecart_pct": 0,
+          "principale": 238.4
+        },
+        {
+          "mois": 8,
+          "comparee": 223,
+          "ecart_pct": 0,
+          "principale": 223
+        },
+        {
+          "mois": 9,
+          "comparee": 204.3,
+          "ecart_pct": 0,
+          "principale": 204.3
+        },
+        {
+          "mois": 10,
+          "comparee": 175.2,
+          "ecart_pct": 0,
+          "principale": 175.2
+        },
+        {
+          "mois": 11,
+          "comparee": 140.2,
+          "ecart_pct": 0,
+          "principale": 140.2
+        },
+        {
+          "mois": 12,
+          "comparee": 124.3,
+          "ecart_pct": 0,
+          "principale": 124.3
+        }
+      ],
+      "ecart_pct": 0,
+      "base_comparee": "PVGIS-ERA5",
+      "base_principale": "PVGIS-SARAH3",
+      "irradiation_kwh_m2": {
+        "comparee": 2236.9,
+        "principale": 2236.9
+      }
+    },
+    "albedo_face_avant": {
+      "motif": "saisi par la société (source : texte)",
+      "valeur": 0.2
+    },
+    "convention_azimut": "pvgis_sud_0_est_-90",
+    "pas_charge_minutes": null,
+    "resolution_minutes": 60,
+    "comparaison_nasa_power": {
+      "meteo": null,
+      "motif": "NASA POWER a refusé la demande (HTTP 503) : la comparaison météo est omise.",
+      "annees": [],
+      "ecart_pct": null,
+      "source_comparee": "nasa_power",
+      "source_du_chiffre": "pvgis",
+      "irradiation_horizontale_kwh_m2": {
+        "pvgis": 2196.707,
+        "nasa_power": null
+      }
+    }
+  },
+  "incertitude": {
+    "portee": "annuelle",
+    "methode": null,
+    "quantiles": {
+      "p50_kwh": 19941.6,
+      "p75_kwh": null,
+      "p90_kwh": null,
+      "p95_kwh": null
+    },
+    "composantes": [],
+    "motif_refus": "Pertes non renseignées (indisponibilite) : la valeur serait une borne haute fausse — non publiée.",
+    "sigma_total": null
+  },
+  "performance": {
+    "pr": null,
+    "motif": "",
+    "periode": "annuelle",
+    "pr_methode": "iec_61724_1",
+    "pr_reference": "IEC 61724-1 — Performance des systèmes photovoltaïques, partie 1 : surveillance. Le ratio de performance y est le rapport du rendement FINAL (énergie livrée rapportée à la puissance crête, en kWh/kWc) au rendement de RÉFÉRENCE (irradiation reçue dans le plan des modules rapportée à l'irradiance de référence STC, 1 000 W/m²). PVsyst rappelle que le PR est défini par cette norme pour les systèmes raccordés au réseau SANS stockage, et publie depuis une variante corrigée en température (https://www.pvsyst.com/help/project-design/results/performance-ratio-pr.html).",
+    "colonne_energie": "p_ac_kw",
+    "irradiation_plan_kwh_m2": 2236.927,
+    "motif_pr_corrige_temperature": "Le PR corrigé en température n'est PAS publié : 4350 heure(s) recevant de la lumière ne portent pas de température de cellule — l'étape thermique n'a pas tourné sur toute la série. Aucune heure n'est corrigée à 25 °C par défaut."
+  },
+  "autoconsommation": {
+    "energie": null,
+    "plafond": null,
+    "par_mois": null,
+    "soutirage": null,
+    "definition": "",
+    "etape_plafond": null,
+    "motif_absence": "Ce calepinage est déclaré hors réseau : il n’y a ni import ni injection, donc aucun taux d’autoconsommation réseau à publier. L’autoconsommation n’est pas calculée — c’est le fonctionnement hors réseau qui décrit ce mode.",
+    "taux_autonomie": null,
+    "taux_couverture": null,
+    "heures_sans_import": null,
+    "taux_autoconsommation": null
+  },
+  "batterie": {
+    "total": {
+      "energie": {
+        "export_kwh": 16879.769,
+        "production_kwh": 19941.555,
+        "autoconsomme_kwh": 3042.974,
+        "consommation_kwh": 5856,
+        "charge_reseau_kwh": 0,
+        "import_reseau_kwh": 2813.026,
+        "pertes_batterie_kwh": 0.372,
+        "variation_stock_kwh": 18.44,
+        "ecretage_recupere_kwh": 0
+      },
+      "secours": {
+        "coupures": null,
+        "appareils": null,
+        "motif_coupures": "Aucune coupure déclarée : saisissez « batterie.coupures » (nombre par an, durée, heure de début).",
+        "motif_appareils": "Aucun appareil secouru déclaré (stratégie « backup » avec « batterie.appareils ») : aucune durée tenue.",
+        "energie_disponible_kwh": null,
+        "heures_tenues_ensemble": null
+      },
+      "verdict": null,
+      "strategie": "peak_shaving",
+      "definition": "Taux d'autonomie = 1 − énergie importée du réseau ÷ consommation. Heures sans import = les pas où le réseau n’a rien fourni. Les deux se comptent APRÈS le dispatch de la batterie.",
+      "faits_serie": {
+        "jours_total": 366,
+        "jours_pleine": 366,
+        "nuits_au_plancher": 1,
+        "part_surplus_injecte": 0.9984,
+        "taux_autoconsommation_sans_batterie": 0.1521
+      },
+      "motif_verdict": "Verdict non rendu : réglage société non saisi (Part de nuits au plancher à partir de laquelle la batterie est dite trop petite, Part de jours pleine en dessous de laquelle la batterie est dite trop grande).",
+      "taux_autonomie": 0.5196,
+      "vieillissement": {
+        "champ": "fiche_batterie.cycles_publies",
+        "annees": [],
+        "modele": null,
+        "mention": "Seul le vieillissement PAR CYCLES est publié : le vieillissement calendaire n’est pas publié par la fiche, il n’est donc pas supposé.",
+        "reference": "OpenSolar — dégradation de la batterie par le débit d’énergie (https://support.opensolar.com/hc/en-us/articles/12382460685455-How-OpenSolar-Models-Battery-Energy-Storage) ; HelioScope — dégradation par profondeur de décharge et cycles (https://help-center.helioscope.com/hc/en-us/articles/8198547156371-Energy-Storage).",
+        "cycles_fiche": null,
+        "eol_pct_fiche": null,
+        "motif_absence": "La fiche de la batterie ne publie pas ce qu’il faut pour son vieillissement par cycles — non renseigné(s) : une donnée, une donnée. La capacité année par année n’est donc pas calculée : aucune durée de vie ni aucune rétention de fin de vie n’est supposée.",
+        "cycles_annuels": 0.4921275323261624,
+        "annee_fin_de_vie": null
+      },
+      "pointe_apres_kw": 1.2,
+      "pointe_avant_kw": 1.44,
+      "reserve_secours": null,
+      "capacite_utile_kwh": 18.44,
+      "heures_sans_import": 3758,
+      "energie_stockee_kwh": 27.887,
+      "energie_restituee_kwh": 9.075,
+      "objectif_dimensionnant": "Effacer le soutirage au-dessus du seuil SAISI de 1.2 kW.",
+      "heures_au_dessus_du_seuil": 78,
+      "nombre_depassements_residuels": 0
+    },
+    "groupes": [
+      {
+        "packs": 2,
+        "groupe": "Batterie Dyness 10 kWh",
+        "source": "fiche",
+        "cycles_an": 0.49,
+        "strategie": "peak_shaving",
+        "capacite_utile_kwh": 18.44,
+        "energie_restituee_kwh": 9.075,
+        "profondeur_decharge_pct": 90
+      }
+    ],
+    "motif_absence": "",
+    "avertissements": [],
+    "capacites_candidates": {
+      "motif_absence": "",
+      "par_motivation": {
+        "pointe": {
+          "ordre": "croissant",
+          "critere": "Pointe de soutirage après effacement (kW), la batterie ne servant que le soutirage au-dessus du seuil SAISI de 1.2 kW. Classement de la plus basse à la plus haute ; à égalité, la plus petite capacité d’abord.",
+          "libelle": "Effacement de pointe",
+          "candidates": [
+            {
+              "rang": 1,
+              "source": "fiche",
+              "valeur": 1.2,
+              "libelle": "Batterie Dyness 5 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": 1.2,
+              "taux_couverture": 0.5196,
+              "import_reseau_kwh": 2813.026,
+              "capacite_utile_kwh": 4.6,
+              "energie_restituee_kwh": 9.075,
+              "taux_autoconsommation": 0.1528
+            },
+            {
+              "rang": 2,
+              "source": "fiche",
+              "valeur": 1.2,
+              "libelle": "Batterie Dyness 10 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": 1.2,
+              "taux_couverture": 0.5196,
+              "import_reseau_kwh": 2813.026,
+              "capacite_utile_kwh": 9.22,
+              "energie_restituee_kwh": 9.075,
+              "taux_autoconsommation": 0.1531
+            },
+            {
+              "rang": 3,
+              "source": "fiche",
+              "valeur": 1.2,
+              "libelle": "Batterie Dyness PowerBrick SC 16 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": 1.2,
+              "taux_couverture": 0.5196,
+              "import_reseau_kwh": 2813.026,
+              "capacite_utile_kwh": 15.28,
+              "energie_restituee_kwh": 9.075,
+              "taux_autoconsommation": 0.1534
+            },
+            {
+              "rang": 4,
+              "source": "fiche",
+              "valeur": null,
+              "libelle": "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+              "motif_absence": "Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas. (champ : une donnée).",
+              "pointe_apres_kw": null,
+              "taux_couverture": null,
+              "import_reseau_kwh": null,
+              "capacite_utile_kwh": 14.472,
+              "energie_restituee_kwh": null,
+              "taux_autoconsommation": null
+            }
+          ],
+          "indicateur": "pointe_apres_kw",
+          "motivation": "pointe",
+          "motif_absence": "",
+          "avertissements": [
+            "« Batterie Deye BOS-B Pro haute tension — 16 kWh » est ÉCARTÉE du classement : Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas."
+          ],
+          "strategie_simulee": "peak_shaving"
+        },
+        "autoconso": {
+          "ordre": "decroissant",
+          "critere": "Taux d’autoconsommation : la part de la production solaire consommée sur place, directement ou restituée par la batterie. Classement du plus élevé au plus faible ; à égalité, la plus petite capacité d’abord.",
+          "libelle": "Autoconsommation",
+          "candidates": [
+            {
+              "rang": 1,
+              "source": "fiche",
+              "valeur": 0.2969,
+              "libelle": "Batterie Dyness PowerBrick SC 16 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.9994,
+              "import_reseau_kwh": 3.42,
+              "capacite_utile_kwh": 15.28,
+              "energie_restituee_kwh": 2818.68,
+              "taux_autoconsommation": 0.2969
+            },
+            {
+              "rang": 2,
+              "source": "fiche",
+              "valeur": 0.2964,
+              "libelle": "Batterie Dyness 10 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.9986,
+              "import_reseau_kwh": 8.149,
+              "capacite_utile_kwh": 9.22,
+              "energie_restituee_kwh": 2813.951,
+              "taux_autoconsommation": 0.2964
+            },
+            {
+              "rang": 3,
+              "source": "fiche",
+              "valeur": 0.2375,
+              "libelle": "Batterie Dyness 5 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.8029,
+              "import_reseau_kwh": 1154.172,
+              "capacite_utile_kwh": 4.6,
+              "energie_restituee_kwh": 1667.928,
+              "taux_autoconsommation": 0.2375
+            },
+            {
+              "rang": 4,
+              "source": "fiche",
+              "valeur": null,
+              "libelle": "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+              "motif_absence": "Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas. (champ : une donnée).",
+              "pointe_apres_kw": null,
+              "taux_couverture": null,
+              "import_reseau_kwh": null,
+              "capacite_utile_kwh": 14.472,
+              "energie_restituee_kwh": null,
+              "taux_autoconsommation": null
+            }
+          ],
+          "indicateur": "taux_autoconsommation",
+          "motivation": "autoconso",
+          "motif_absence": "",
+          "avertissements": [
+            "« Batterie Deye BOS-B Pro haute tension — 16 kWh » est ÉCARTÉE du classement : Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas."
+          ],
+          "strategie_simulee": "autoconso"
+        },
+        "couverture": {
+          "ordre": "decroissant",
+          "critere": "Taux de couverture : la part de la consommation servie sans le réseau (production directe et restitution de la batterie). Aucun montant n’entre : le classement dit quelle capacité évite le plus de kWh importés, jamais combien elle rapporte. Classement du plus élevé au plus faible ; à égalité, la plus petite capacité d’abord.",
+          "libelle": "Couverture des besoins",
+          "candidates": [
+            {
+              "rang": 1,
+              "source": "fiche",
+              "valeur": 0.9994,
+              "libelle": "Batterie Dyness PowerBrick SC 16 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.9994,
+              "import_reseau_kwh": 3.42,
+              "capacite_utile_kwh": 15.28,
+              "energie_restituee_kwh": 2818.68,
+              "taux_autoconsommation": 0.2969
+            },
+            {
+              "rang": 2,
+              "source": "fiche",
+              "valeur": 0.9986,
+              "libelle": "Batterie Dyness 10 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.9986,
+              "import_reseau_kwh": 8.149,
+              "capacite_utile_kwh": 9.22,
+              "energie_restituee_kwh": 2813.951,
+              "taux_autoconsommation": 0.2964
+            },
+            {
+              "rang": 3,
+              "source": "fiche",
+              "valeur": 0.8029,
+              "libelle": "Batterie Dyness 5 kWh",
+              "motif_absence": "",
+              "pointe_apres_kw": null,
+              "taux_couverture": 0.8029,
+              "import_reseau_kwh": 1154.172,
+              "capacite_utile_kwh": 4.6,
+              "energie_restituee_kwh": 1667.928,
+              "taux_autoconsommation": 0.2375
+            },
+            {
+              "rang": 4,
+              "source": "fiche",
+              "valeur": null,
+              "libelle": "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+              "motif_absence": "Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas. (champ : une donnée).",
+              "pointe_apres_kw": null,
+              "taux_couverture": null,
+              "import_reseau_kwh": null,
+              "capacite_utile_kwh": 14.472,
+              "energie_restituee_kwh": null,
+              "taux_autoconsommation": null
+            }
+          ],
+          "indicateur": "taux_couverture",
+          "motivation": "couverture",
+          "motif_absence": "",
+          "avertissements": [
+            "« Batterie Deye BOS-B Pro haute tension — 16 kWh » est ÉCARTÉE du classement : Le rendement aller-retour de la batterie est inconnu : complétez la fiche produit de la batterie ou saisissez-le. Aucun rendement de 100 % n’est supposé — une batterie sans pertes n’existe pas."
+          ],
+          "strategie_simulee": "autoconso"
+        }
+      },
+      "capacites_stock": [
+        {
+          "source": "fiche",
+          "libelle": "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+          "produit": 195,
+          "capacite_utile_kwh": 14.472
+        },
+        {
+          "source": "fiche",
+          "libelle": "Batterie Dyness 10 kWh",
+          "produit": 34,
+          "capacite_utile_kwh": 9.22
+        },
+        {
+          "source": "fiche",
+          "libelle": "Batterie Dyness 5 kWh",
+          "produit": 33,
+          "capacite_utile_kwh": 4.6
+        },
+        {
+          "source": "fiche",
+          "libelle": "Batterie Dyness PowerBrick SC 16 kWh",
+          "produit": 35,
+          "capacite_utile_kwh": 15.28
+        }
+      ],
+      "motivation_declaree": null
+    }
+  },
+  "hors_reseau": {
+    "banque": {
+      "dod_pct": 90,
+      "source_dod": "fiche",
+      "jours_autonomie": 2,
+      "capacite_utile_kwh": 32.653,
+      "capacite_nominale_kwh": 36.281
+    },
+    "groupe": {
+      "mention": "Groupe d'appoint de 5 kW : il démarre quand l'état de charge au début du pas est au plus 20 % et s'arrête à 80 % au moins, dans la limite de 8 h de marche par jour ; en marche il sert d'abord le besoin que le soleil ne couvre pas, puis recharge la batterie. Le courant de démarrage des moteurs n'est pas modélisé. Aucun carburant, aucun prix.",
+      "par_mois": [
+        {
+          "mois": 1,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 2,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 3,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 4,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 5,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 6,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 7,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 8,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 9,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 10,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 11,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        },
+        {
+          "mois": 12,
+          "heures_de_marche": 0,
+          "energie_fournie_kwh": 0
+        }
+      ],
+      "puissance_kw": 5,
+      "cause_inactif": "le groupe ne démarre jamais : seuil de démarrage sous la veille (démarrage à 20 %, veille à 30 %) — la batterie cesse de se décharger à la veille, son état de charge n'atteint donc jamais le démarrage",
+      "soc_arret_pct": 80,
+      "heures_de_marche": 0,
+      "soc_demarrage_pct": 20,
+      "energie_fournie_kwh": 0,
+      "heures_max_par_jour": 8
+    },
+    "heures": 8784,
+    "mentions": [
+      "Banque majorée du rendement aller-retour publié (98.0 %).",
+      "Banque supposée PLEINE au premier pas : c’est l’hypothèse la plus favorable, et elle est annoncée.",
+      "Seuils de protection SAISIS — veille 30 %, recharge d’entretien 20 %, arrêt 10 % de la capacité utile — lus sur l’état de charge au DÉBUT de chaque pas (schéma à trois niveaux de PV*SOL). Sous la veille, l’onduleur ne décharge plus tant que le soleil n’a pas rechargé la banque au-dessus du seuil ; l’arrêt est un plancher de décharge que l’état de charge ne franchit jamais.",
+      "La consommation journalière qui dimensionne la banque est DÉRIVÉE de la courbe de charge assemblée (5856.0 kWh sur 366.0 jour(s)), jamais saisie séparément : deux chiffres pour une même grandeur finiraient par diverger."
+    ],
+    "par_mois": [
+      {
+        "mois": 1,
+        "libelle": "janvier",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 446.4,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 2,
+        "libelle": "février",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 417.6,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 3,
+        "libelle": "mars",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 446.4,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 4,
+        "libelle": "avril",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 432.36,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 5,
+        "libelle": "mai",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 446.04,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 6,
+        "libelle": "juin",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 576,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 7,
+        "libelle": "juillet",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 595.2,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 8,
+        "libelle": "août",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 595.2,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 9,
+        "libelle": "septembre",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 576,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 10,
+        "libelle": "octobre",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 446.4,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 11,
+        "libelle": "novembre",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 432,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      },
+      {
+        "mois": 12,
+        "libelle": "décembre",
+        "defaillance_kwh": 0,
+        "consommation_kwh": 446.4,
+        "taux_defaillance": 0,
+        "heures_defaillantes": 0
+      }
+    ],
+    "servi_kwh": 5856,
+    "motif_absence": "",
+    "portee_heures": "annee_moyenne",
+    "production_kwh": 19941.555,
+    "defaillance_kwh": 0,
+    "motif_quantiles": "Hors réseau, aucun quantile de production (P50/P90) n'est publié : ce qui décide d'un site isolé n'est pas l'énergie produite une année sur dix, c'est l'heure où la charge n'est pas servie. Le taux de défaillance et le mois le plus défavorable tiennent ce rôle.",
+    "soc_minimal_pct": 69.73,
+    "consommation_kwh": 5856,
+    "taux_defaillance": 0,
+    "surplus_perdu_kwh": 14032.484,
+    "banque_mois_charge": {
+      "mois": 7,
+      "mention": "Banque dimensionnée sur le mois de plus forte consommation journalière (7, 19.2 kWh/jour), mêmes jours d’autonomie, fiche, seuils et groupe ; la banque moyenne ci-dessus reste publiée telle quelle. Ce n'est pas le « mois le plus défavorable » de la simulation (celui-ci est un résultat).",
+      "defaillance_kwh": 0,
+      "jours_autonomie": 2,
+      "taux_defaillance": 0,
+      "capacite_utile_kwh": 39.184,
+      "capacite_nominale_kwh": 43.537,
+      "consommation_journaliere_kwh": 19.2
+    },
+    "heures_defaillantes": 0,
+    "quantiles_publiables": false,
+    "mois_le_plus_defavorable": 12,
+    "motif_banque_mois_charge": ""
+  },
+  "consommation": {
+    "charges": [],
+    "total_kwh": 5856,
+    "pas_minutes": 60,
+    "avertissements": [
+      "Courbe de base : les 24 valeurs horaires SAISIES dans l'atelier (méthode « facture »), modulées par la saisonnalité SAISIE : été ×1.2 (juin–septembre), hiver ×0.9.",
+      "La charge n°1 (vehicule) est déjà comprise dans les factures : elle est ignorée pour ne pas être comptée deux fois (décochez la case pour l'ajouter)."
+    ],
+    "courbe_origine": "layout",
+    "profil_mensuel": [
+      {
+        "kwh": 446.4,
+        "mois": 1
+      },
+      {
+        "kwh": 417.6,
+        "mois": 2
+      },
+      {
+        "kwh": 446.4,
+        "mois": 3
+      },
+      {
+        "kwh": 432.36,
+        "mois": 4
+      },
+      {
+        "kwh": 446.04,
+        "mois": 5
+      },
+      {
+        "kwh": 576,
+        "mois": 6
+      },
+      {
+        "kwh": 595.2,
+        "mois": 7
+      },
+      {
+        "kwh": 595.2,
+        "mois": 8
+      },
+      {
+        "kwh": 576,
+        "mois": 9
+      },
+      {
+        "kwh": 446.4,
+        "mois": 10
+      },
+      {
+        "kwh": 432,
+        "mois": 11
+      },
+      {
+        "kwh": 446.4,
+        "mois": 12
+      }
+    ],
+    "total_base_kwh": 5856,
+    "total_charges_kwh": 0
+  },
+  "ombrage": {
+    "methode": "tof_pvcalc_optimalangles_x_acces_solaire",
+    "par_pan": [
+      {
+        "pan": "Zone 1",
+        "tof": 0.9768,
+        "tsrf": null,
+        "cascade": {
+          "etapes": [
+            {
+              "gain": false,
+              "rang": 1,
+              "etape": "horizon",
+              "entree": null,
+              "source": null,
+              "libelle": "Masque lointain (ligne d'horizon)",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Notre profil d'horizon est parti dans « userhorizon » et PVGIS l'a appliqué à la série rendue (mesuré le 21/09/2026 : 793,86 W/m² sans profil contre 105,23 W/m² avec un mur de 40°) : le masquer une seconde fois ici le compterait deux fois."
+            },
+            {
+              "gain": false,
+              "rang": 2,
+              "etape": "ombrage_proche",
+              "entree": null,
+              "source": null,
+              "libelle": "Ombrage proche (matrice 12×24)",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche n'est pas calculé. Un facteur 1 supposé se lirait « aucune ombre, vérifié ». Champ manquant : « matrice d'ombrage 12 mois × 24 heures »."
+            },
+            {
+              "gain": false,
+              "rang": 3,
+              "etape": "acces_module",
+              "entree": null,
+              "source": null,
+              "libelle": "Accès solaire, module par module",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+            },
+            {
+              "gain": false,
+              "rang": 4,
+              "etape": "ombrage_diffus",
+              "entree": null,
+              "source": null,
+              "libelle": "Ombrage du diffus (vue du ciel)",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Le document de toiture ne porte aucun facteur de vue du ciel : l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est supposé. Champ manquant : « facteur de vue du ciel »."
+            },
+            {
+              "gain": false,
+              "rang": 5,
+              "etape": "inter_rangees",
+              "entree": null,
+              "source": null,
+              "libelle": "Auto-ombrage entre rangées",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "L'auto-ombrage entre rangées se calcule sur la géométrie des rangées posées (pas, inclinaison, côté de table dans la pente) : elle est incomplète dans le document, et aucune ombre n'est supposée à sa place. Champ manquant : « côté de table dans la pente »."
+            },
+            {
+              "gain": false,
+              "rang": 6,
+              "etape": "bifacial",
+              "entree": null,
+              "source": null,
+              "libelle": "Gain bifacial en face arrière",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici."
+            },
+            {
+              "gain": false,
+              "rang": 7,
+              "etape": "iam",
+              "entree": null,
+              "source": null,
+              "libelle": "Incidence (IAM)",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée"
+            },
+            {
+              "gain": false,
+              "rang": 8,
+              "etape": "spectral",
+              "entree": null,
+              "source": null,
+              "libelle": "Correction spectrale",
+              "kwh_apres": null,
+              "kwh_avant": 22235.053,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place."
+            },
+            {
+              "gain": false,
+              "rang": 9,
+              "etape": "salissure",
+              "entree": {
+                "mode": "annuelle",
+                "mois": [
+                  "janvier",
+                  "février",
+                  "mars",
+                  "avril",
+                  "mai",
+                  "juin",
+                  "juillet",
+                  "août",
+                  "septembre",
+                  "octobre",
+                  "novembre",
+                  "décembre"
+                ],
+                "moyenne_pct": 3,
+                "valeurs_pct": [
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "reference_saisie": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : salissure de 3 % par an pour un toit raccordé, avec un nettoyage environ deux fois par an en plus de la pluie (fréquence non sourcée, à confirmer) ; repères publiés : 3,0 % dans PVsyst 6.02 (Sandia SAND2013-3880P), 2 % par défaut dans PVWatts v5 (NREL/TP-6A20-62641), 1,95 % avec nettoyage mensuel à Benguerir et 5,8 % sans nettoyage sur un site minier marocain (Abraim 2022, Ghennioui 2026, https://elib.dlr.de/223442/1/Abraim2026online1-s2.0-S2590123026011187-main.pdf) — https://elib.dlr.de/189135/ — lu le 2026-11-23 — valeur publiée, non mesurée",
+                "nettoyages_par_an": null,
+                "source_du_reglage": "texte",
+                "source_nettoyages": null,
+                "origine_du_reglage": "societe",
+                "colonnes_appliquees": [
+                  "p_w",
+                  "gi_w_m2",
+                  "gb_i_w_m2",
+                  "gd_i_w_m2",
+                  "gr_i_w_m2"
+                ],
+                "avertissement_inclinaison": ""
+              },
+              "source": "texte",
+              "libelle": "Salissure",
+              "kwh_apres": 21568.001,
+              "kwh_avant": 22235.053,
+              "perte_kwh": 667.052,
+              "perte_pct": 3,
+              "reference": "PVsyst — Soiling loss : la salissure se saisit en facteurs de perte MENSUELS, très dépendants de la pluviométrie, sans valeur universelle par défaut (https://www.pvsyst.com/help/project-design/array-and-system-losses/soiling-loss.html) ; Aurora — System Losses : « Shading, snow, and soiling losses can all be specified on an annual OR monthly basis. The default is annual. » (https://help.aurorasolar.com/hc/en-us/articles/220450107-System-Losses).",
+              "motif_omission": ""
+            },
+            {
+              "gain": false,
+              "rang": 10,
+              "etape": "neige",
+              "entree": null,
+              "source": null,
+              "libelle": "Couverture de neige",
+              "kwh_apres": null,
+              "kwh_avant": 21568.001,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Aucune valeur mensuelle de neige saisie (avec sa source) pour cette société : l'étape figure dans la cascade pour être VUE, et reste omise tant que les mois ne sont pas renseignés (0 % par défaut ferait croire à un calcul). Champ manquant : « Perte de neige, mois par mois (12 valeurs, ou une seule pour les douze) »."
+            },
+            {
+              "gain": false,
+              "rang": 11,
+              "etape": "niveau_irradiance",
+              "entree": null,
+              "source": null,
+              "libelle": "Niveau d'irradiance",
+              "kwh_apres": null,
+              "kwh_avant": 21568.001,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Aucune courbe de rendement à éclairement partiel n'est publiée sur la fiche de Panneau Jinko 710W : le rendement de la fiche est celui du STC seul, et rien ne permet de dire ce que le module rend sous faible éclairement. L'étape est omise — aucun forfait n'est appliqué à sa place. Une donnée manque."
+            },
+            {
+              "gain": false,
+              "rang": 12,
+              "etape": "thermique",
+              "entree": null,
+              "source": null,
+              "libelle": "Échauffement des modules",
+              "kwh_apres": null,
+              "kwh_avant": 21568.001,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque."
+            },
+            {
+              "gain": true,
+              "rang": 13,
+              "etape": "qualite_module",
+              "entree": {
+                "pct": 0.75,
+                "mode": "tolerance_supposee",
+                "regle": "quart_pvsyst",
+                "mention": "supposé — aucune tolérance de puissance publiée sur la fiche de Panneau Jinko 710W : tri usuel des fabricants supposé (0 % à +3 %), remplacé dès que la tolérance est saisie sur la fiche",
+                "supposee": true,
+                "champ_manquant": "fiche_module.tolerance_pmax_min_pct",
+                "source_du_reglage": "texte",
+                "tolerance_max_pct": 3,
+                "tolerance_min_pct": 0
+              },
+              "source": "texte",
+              "libelle": "Qualité module",
+              "kwh_apres": 21729.761,
+              "kwh_avant": 21568.001,
+              "perte_kwh": -161.76,
+              "perte_pct": -0.75,
+              "reference": "supposé — aucune tolérance de puissance publiée sur la fiche de Panneau Jinko 710W : tri usuel des fabricants supposé (0 % à +3 %), remplacé dès que la tolérance est saisie sur la fiche. PVsyst — Module quality losses : un quart de la différence entre les bornes de tolérance du fabricant est proposé, et un tri positif seul devient un gain (https://www.pvsyst.com/help/project-design/array-and-system-losses/module-quality-losses.html).",
+              "motif_omission": ""
+            },
+            {
+              "gain": false,
+              "rang": 14,
+              "etape": "lid",
+              "entree": {
+                "pct": 1,
+                "mention": "",
+                "supposee": false,
+                "techno_lue": "N-type TOPCon (Tiger Neo)",
+                "ligne_retenue": "topcon",
+                "source_du_reglage": "texte",
+                "source_de_la_ligne": "texte",
+                "reference_de_la_ligne": "Valeur supposée de départ (D-ACAL-82) — Garantie de première année de 1 % des fiches TOPCon (Trina Vertex S+ i-TOPCon) ; médiane PVEL/Kiwa 2026 de 0,4 % (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1 % retenu pour le TOPCon de type n"
+              },
+              "source": "texte",
+              "libelle": "LID (première exposition)",
+              "kwh_apres": 21512.463,
+              "kwh_avant": 21729.761,
+              "perte_kwh": 217.298,
+              "perte_pct": 1,
+              "reference": "PVsyst — LID loss : le LID ne concerne que le cristallin dopé bore de type p, les technologies de type n n'étant pas affectées, et PVsyst ne propose aucune valeur de LID par défaut (https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html).",
+              "motif_omission": ""
+            },
+            {
+              "gain": false,
+              "rang": 15,
+              "etape": "mismatch_fabricant",
+              "entree": {
+                "pct": 2,
+                "champ": "reglages_simulation.mismatch_fabricant_pct"
+              },
+              "source": "texte",
+              "libelle": "Dispersion de fabrication (mismatch)",
+              "kwh_apres": 21082.214,
+              "kwh_avant": 21512.463,
+              "perte_kwh": 430.249,
+              "perte_pct": 2,
+              "reference": "Profil de départ — PVsyst, Array mismatch losses : « PVsyst considers a maximum default value of 2%, for classic strings length » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html — lu le 2026-11-20 — valeur publiée, non mesurée",
+              "motif_omission": ""
+            },
+            {
+              "gain": false,
+              "rang": 16,
+              "etape": "mismatch_ombrage",
+              "entree": null,
+              "source": null,
+              "libelle": "Dispersion d'ombrage (I-V par chaîne)",
+              "kwh_apres": null,
+              "kwh_avant": 21082.214,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) »."
+            },
+            {
+              "gain": false,
+              "rang": 17,
+              "etape": "diodes",
+              "entree": null,
+              "source": null,
+              "libelle": "Diodes de chaîne",
+              "kwh_apres": null,
+              "kwh_avant": 21082.214,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place."
+            },
+            {
+              "gain": false,
+              "rang": 18,
+              "etape": "optimiseur",
+              "entree": null,
+              "source": null,
+              "libelle": "Optimiseurs de puissance",
+              "kwh_apres": null,
+              "kwh_avant": 21082.214,
+              "perte_kwh": null,
+              "perte_pct": null,
+              "reference": null,
+              "motif_omission": "Aucun optimiseur n'est déclaré (ni produit pour le document, ni module marqué) : aucune perte de conversion à compter."
+            },
+            {
+              "gain": false,
+              "rang": 19,
+              "etape": "ohmique_dc",
+              "entree": {
+                "pct": 1.5,
+                "mode": "valeur_de_conception",
+                "mention": "supposé — valeur de départ du réglage « ohmique_dc_conception_pct », remplacée dès que le calcul réel est possible",
+                "supposee": true,
+                "champ_du_reglage": "simulation.ohmique_dc_conception_pct",
+                "source_du_reglage": "texte",
+                "motif_du_calcul_reel": "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+                "reference_du_reglage": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : pertes de câbles en continu de 1,5 %, valeur de CONCEPTION appliquée tant que les longueurs réelles des câbles ne sont pas connues (un calcul sur câbles réels prime) ; repères publiés : 1,5 % de fraction continue globale à STC dans PVsyst 6.02 (SAND2013-3880P), 2 % dans PVWatts v5 et dans Solargis, 3 % au maximum côté continu dans la norme UTE C 15-712-1 §11.2 — https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.pdf — lu le 2026-11-23 — valeur publiée, non mesurée"
+              },
+              "source": "texte",
+              "libelle": "Pertes ohmiques DC",
+              "kwh_apres": 20765.981,
+              "kwh_avant": 21082.214,
+              "perte_kwh": 316.233,
+              "perte_pct": 1.5,
+              "reference": "PVsyst — Array ohmic wiring loss : Ploss = Rw·I², la perte pondérée en énergie valant « de l'ordre de 60 % » de la fraction déclarée au STC (https://www.pvsyst.com/help/project-design/array-and-system-losses/ohmic-losses/array-ohmic-wiring-loss.html)",
+              "motif_omission": ""
+            }
+          ],
+          "total_pct": 6.6,
+          "etapes_omises": [
+            "horizon",
+            "ombrage_proche",
+            "acces_module",
+            "ombrage_diffus",
+            "inter_rangees",
+            "bifacial",
+            "iam",
+            "spectral",
+            "neige",
+            "niveau_irradiance",
+            "thermique",
+            "mismatch_ombrage",
+            "diodes",
+            "optimiseur"
+          ]
+        },
+        "motif_omission": "L'ombre de ce pan n'est pas encore calculée : la part du soleil qu'il reçoit, ombre comprise, n'est pas publiée. Lancez le calcul des ombres du toit (un pan non calculé n'est pas un pan sans ombre).",
+        "perte_ombrage_pct": null,
+        "acces_solaire_moyen_pct": null
+      }
+    ]
+  },
+  "validation": {
+    "motif": "La réponse PVGIS fournie ne porte aucune production : ni « outputs.hourly[].P » (seriescalc sous pvcalculation=1), ni « outputs.monthly.fixed[].E_m » (PVcalc). Aucun écart n'est mesuré.",
+    "mensuel": [],
+    "verdict": null,
+    "faite_le": null,
+    "ecart_pct": null,
+    "avertissement": null,
+    "tolerance_pct": null,
+    "pertes_totales": null,
+    "poste_principal": null,
+    "tolerance_source": null,
+    "total_pvcalc_kwh": null,
+    "total_chaine_locale_kwh": null
+  },
+  "simulation_perimee": false,
+  "motif": "",
+  "ecart_devis": null,
+  "ecart_devis_motif": "",
+  "devis_lie_reference": "",
+  "production_devis": null,
+  "conception": {
+    "production_annuelle_kwh": 6696.92,
+    "option": "avec",
+    "puissance_kwc": 4.26,
+    "nb_panneaux": 6,
+    "version": 26,
+    "calcule_le": "2026-12-15T18:56:50.023936+00:00",
+    "designations": [
+      "Onduleur désigné à la main « Onduleur hybride Deye 10kW Triphasé » : il sert l'option avec batterie ; l'option sans batterie garde l'onduleur choisi par le moteur."
+    ],
+    "devis_envoye": null,
+    "devis_lie": null
+  },
+  "simulation": {
+    "hash_entree": "f798e8ea52bfa25316a238d3aaeb17ff5db133b1a040cd89c831b7db11b31fee",
+    "version_simulation": "sim-3",
+    "reglages_utilises": {
+      "b0_iam": {
+        "source": "texte",
+        "valeur": 0.05,
+        "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « measurements on real crystalline modules indicate a value of bo = 0.05 » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "mode_meteo": {
+        "source": "societe",
+        "valeur": "pluriannuel",
+        "reference": "démonstration faux PVGIS"
+      },
+      "modele_iam": {
+        "source": "texte",
+        "valeur": "fresnel",
+        "reference": "Profil de départ — PVsyst, Array incidence loss (IAM) : « Fresnel model (recommended with default coefficients) » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "albedo_mensuel": {
+        "source": "texte",
+        "valeur": 0.2,
+        "reference": "Profil de départ — PVsyst, Albedo usual coefficients : « The usual value is 0.2 (default in PVsyst). » (une seule valeur pour les douze mois) — https://www.pvsyst.com/help/physical-models-used/irradiation-models/albedo-usual-coefficients.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "fenetre_annees": {
+        "source": "societe",
+        "valeur": [
+          2020,
+          2020
+        ],
+        "reference": "démonstration faux PVGIS"
+      },
+      "lid_par_techno": {
+        "source": "texte",
+        "valeur": {
+          "hjt": {
+            "pct": 1,
+            "source": "texte",
+            "reference": "Valeur supposée de départ (D-ACAL-82) — PVEL/Kiwa 2026 : LID de 0,7 % et LeTID de 0,4 % pour l'hétérojonction (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1 % retenu"
+          },
+          "perc": {
+            "pct": 1.5,
+            "source": "texte",
+            "reference": "Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette « typically ranges from 1% to 3% », défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1,5 % retenu pour le PERC de type p"
+          },
+          "topcon": {
+            "pct": 1,
+            "source": "texte",
+            "reference": "Valeur supposée de départ (D-ACAL-82) — Garantie de première année de 1 % des fiches TOPCon (Trina Vertex S+ i-TOPCon) ; médiane PVEL/Kiwa 2026 de 0,4 % (https://taiyangnews.info/technology/kiwa-pvel-2026-module-reliability-testing-scorecard) — 1 % retenu pour le TOPCon de type n"
+          },
+          "inconnue": {
+            "pct": 1.5,
+            "source": "texte",
+            "reference": "Valeur supposée de départ (D-ACAL-82) — PVWatts v5 (NREL/TP-6A20-62641) : dégradation initiale de 1,5 % par défaut — appliquée quand la technologie de cellule de la fiche du module est absente ou ne figure pas dans cette table"
+          }
+        },
+        "reference": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : dégradation initiale (LID) de 1,5 % pour le PERC et pour une technologie inconnue, de 1 % pour le TOPCon et le HJT ; PVsyst ne propose aucune valeur par défaut et chiffre 1 à 3 % (page LID loss), PVEL/Kiwa 2026 mesure des médianes de 0,4 à 0,7 % — https://www.pvsyst.com/help/project-design/array-and-system-losses/lid-loss.html — lu le 2026-11-23 — valeur publiée, non mesurée"
+      },
+      "modele_degradation": {
+        "source": "societe",
+        "valeur": "lineaire",
+        "reference": "démonstration"
+      },
+      "resolution_minutes": {
+        "source": "texte",
+        "valeur": 60,
+        "reference": "Profil de départ — PVGIS, API non-interactive service, seriescalc (« Hourly radiation ») : « First year of the output of hourly averages » — pas horaire = 60 minutes — https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "thermique_par_pose": {
+        "source": "texte",
+        "valeur": {
+          "dos_isole": {
+            "source": "texte",
+            "uc_w_m2k": 16,
+            "reference": "PVsyst, U-value (thermal losses) : « for fully insulated backside » : Uc = 15 W/m²K, Uv = 0",
+            "uv_w_m3sk": 0
+          }
+        },
+        "reference": "Profil de départ — PVsyst, U-value (thermal losses) : deux lignes nommées par les cas chiffrés de la page (pose libre, dos isolé) ; la semi-intégration n'y a pas de valeur (« between these 2 limits »), relu le 20/11/2026 ; aucune correspondance vers les types de pose du document n'est supposée — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-thermal-losses/u-value-measurement.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "annees_exploitation": {
+        "source": "societe",
+        "valeur": 25,
+        "reference": "démonstration"
+      },
+      "regle_qualite_module": {
+        "source": "texte",
+        "valeur": "quart_pvsyst",
+        "reference": "Profil de départ — PVsyst, Module quality losses : « PVsyst uses one-quarter of the difference between these values » — https://www.pvsyst.com/help/project-design/array-and-system-losses/module-quality-losses.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "mismatch_fabricant_pct": {
+        "source": "texte",
+        "valeur": 2,
+        "reference": "Profil de départ — PVsyst, Array mismatch losses : « PVsyst considers a maximum default value of 2%, for classic strings length » — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-mismatch-losses/index.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "salissure_mensuelle_pct": {
+        "source": "texte",
+        "valeur": 3,
+        "reference": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : salissure de 3 % par an pour un toit raccordé, avec un nettoyage environ deux fois par an en plus de la pluie (fréquence non sourcée, à confirmer) ; repères publiés : 3,0 % dans PVsyst 6.02 (Sandia SAND2013-3880P), 2 % par défaut dans PVWatts v5 (NREL/TP-6A20-62641), 1,95 % avec nettoyage mensuel à Benguerir et 5,8 % sans nettoyage sur un site minier marocain (Abraim 2022, Ghennioui 2026, https://elib.dlr.de/223442/1/Abraim2026online1-s2.0-S2590123026011187-main.pdf) — https://elib.dlr.de/189135/ — lu le 2026-11-23 — valeur publiée, non mesurée"
+      },
+      "ohmique_ac_conception_pct": {
+        "source": "texte",
+        "valeur": 1,
+        "reference": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : pertes de câbles en alternatif de 1 %, valeur de CONCEPTION appliquée tant que la longueur réelle de la liaison onduleur → tableau général n'est pas connue (un calcul sur câble réel prime) ; repères publiés : 1 % recommandé et 3 % au maximum côté alternatif dans la norme UTE C 15-712-1 §11.3, 1 % en basse tension dans Solargis Evaluate — https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.pdf — lu le 2026-11-23 — valeur publiée, non mesurée"
+      },
+      "ohmique_dc_conception_pct": {
+        "source": "texte",
+        "valeur": 1.5,
+        "reference": "Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : pertes de câbles en continu de 1,5 %, valeur de CONCEPTION appliquée tant que les longueurs réelles des câbles ne sont pas connues (un calcul sur câbles réels prime) ; repères publiés : 1,5 % de fraction continue globale à STC dans PVsyst 6.02 (SAND2013-3880P), 2 % dans PVWatts v5 et dans Solargis, 3 % au maximum côté continu dans la norme UTE C 15-712-1 §11.2 — https://f1atb.fr/wp-content/uploads/2022/10/photovoltaique-norme-UTE-C157-12-1.pdf — lu le 2026-11-23 — valeur publiée, non mesurée"
+      },
+      "bifacial_mismatch_arriere_pct": {
+        "source": "texte",
+        "valeur": 10,
+        "reference": "Profil de départ — PVsyst, Bifacial systems : « it is set to 10% by default and can be changed by the user » — https://www.pvsyst.com/help/project-design/bifacial-systems/index.html — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "electrique_societe.seuil_bas_dc_ac": {
+        "source": "texte",
+        "valeur": 1,
+        "reference": "Profil de départ — PV*SOL, Configuration check : facteur de dimensionnement (puissance DC / puissance AC) — « As a rule, it should not be smaller than 100%. » (100 % = 1,0) — https://help.valentin-software.com/pvsol/en/pages/inverters/configuration-check/ — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "electrique_societe.tolerance_polystring_bloquante_pct": {
+        "source": "texte",
+        "valeur": 10,
+        "reference": "Profil de départ — PV*SOL, Polystring connection : « if the MPP voltages between the strings differ by more than 10%, the wiring is in the blocking range » (écart de tension MPP entre chaînes) — https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connection/ — lu le 2026-11-20 — valeur publiée, non mesurée"
+      },
+      "electrique_societe.tolerance_polystring_acceptable_pct": {
+        "source": "texte",
+        "valeur": 4,
+        "reference": "Profil de départ — PV*SOL, Polystring connection : « If the MPP voltages between the strings differ by more than 4%, the wiring is within the tolerance range » (écart de tension MPP entre chaînes) — https://help.valentin-software.com/pvsol/en/pages/inverters/polystring-connection/ — lu le 2026-11-20 — valeur publiée, non mesurée"
+      }
+    },
+    "meteo_fichier": null,
+    "calcule_le": "2026-12-15T18:56:46Z",
+    "duree_s": 0.589
+  },
+  "simulation_automatique": {
+    "en_cours": false,
+    "job_id": null,
+    "manquants": []
+  },
+  "panneaux_non_raccordes": null,
+  "avertissements": [
+    "Production publiée en « borne haute — 1 perte non renseignée » : PR, P75, P90 et P95 non publiés tant que les pertes du socle ne sont pas saisies (indisponibilité).",
+    "La météo est au pas de 60 min (PVGIS sert une ligne par heure) et aucune interpolation infra-horaire n'est faite : entre deux heures, l'irradiance n'est jamais lissée.",
+    "Courbe de base : les 24 valeurs horaires SAISIES dans l'atelier (méthode « facture »), modulées par la saisonnalité SAISIE : été ×1.2 (juin–septembre), hiver ×0.9.",
+    "La charge n°1 (vehicule) est déjà comprise dans les factures : elle est ignorée pour ne pas être comptée deux fois (décochez la case pour l'ajouter).",
+    "ratio DC/AC de 0,99 sous le seuil bas réglé par la société — onduleur sous-utilisé",
+    "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).",
+    "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).",
+    "Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+    "longueur de chaîne calculée 14 contre 6 à la conception (écart 8) — information : le devis n'est pas modifié",
+    "températures habituelles supposées pour le chaud seulement : la fiche du module ne donne pas son NOCT ; le froid vient du fichier météo du site"
+  ],
+  "derogations": [],
+  "ecarts_longueur": [
+    {
+      "ecart": 14,
+      "par_pan": {
+        "Zone 1": 18
+      },
+      "longueur": 18,
+      "longueur_dossier": 4
+    },
+    {
+      "ecart": 3,
+      "par_pan": {
+        "Zone 1": 9
+      },
+      "longueur": 9,
+      "longueur_dossier": 6
+    },
+    {
+      "ecart": 3,
+      "par_pan": {
+        "Zone 1": 9
+      },
+      "longueur": 9,
+      "longueur_dossier": 6
+    },
+    {
+      "ecart": 8,
+      "par_pan": {
+        "Zone 1": 14
+      },
+      "longueur": 14,
+      "longueur_dossier": 6
+    }
+  ]
+}

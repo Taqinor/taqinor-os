@@ -16,7 +16,8 @@ vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     schemaUnifilaire: vi.fn(), get: vi.fn(), resultat: vi.fn(), documents: vi.fn(),
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
-    explications: vi.fn(), pertes: vi.fn(),
+    explications: vi.fn(), pertes: vi.fn(), parcours: vi.fn(), designContext: vi.fn(),
+    cibleFactures: vi.fn(), modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), couverture: vi.fn(), // ACAL1917
   }, parametres: { get: vi.fn() } },
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -32,7 +33,11 @@ import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
 import EtapeResultats from './EtapeResultats'
+import EtapePanneaux from './EtapePanneaux'
+import { oublierLecturesServies } from './panneaux/lectures'
+import CoqueAtelier from '../CoqueAtelier'
 import { premierOngletEtape } from '../../parcoursGuide'
+import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
 
@@ -485,5 +490,229 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     // Les phrases de la conception sans chiffre restent dites.
     expect(document.body).toHaveTextContent(d.conception.designations[0])
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
+  })
+})
+
+/* ACAL1630 (D-ACAL-260 : en Guidé, UN seul bloc « Ce que ce résultat suppose », l'Expert garde le détail) — module voisin :
+   `EtapeResultats.test.jsx` dépasse 2 000 lignes. Le cas du calepinage 2029 : les DEUX replis servis par le contrat
+   (`exemple_vide.suppose` : longueur de chaîne de dossier 16 modules, allée 0,60 m) posés sur un résultat complet. */
+describe('Étape Résultats guidée — les deux suppositions dans le bloc unique (ACAL1630)', () => {
+  const ouvrir = async (d, id) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+    return screen.findByTestId('cal-resultats-tuiles')
+  }
+
+  it('deux replis servis ⇒ chacun UNE fois à l’écran, dans le bloc unique sous la production, avec le lien vers son champ', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = contrat('calepinage_resultat', 'exemple_vide').suppose
+    expect(d.suppose.map((s) => s.valeur)).toEqual([16, 0.6])
+    const tuiles = await ouvrir(d, 21)
+    const blocs = screen.getAllByTestId('cal-res-suppose')
+    expect(blocs).toHaveLength(1)
+    expect(within(blocs[0]).getAllByText('Ce que ce résultat suppose')).toHaveLength(1)
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
+    expect(tuiles.compareDocumentPosition(blocs[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const repli of d.suppose) {
+      // Jumeau « Ce qui manque encore » : une seule mention par supposition sur tout l'écran.
+      const lignes = screen.getAllByTestId(`acal980-${repli.code}`)
+      expect(lignes).toHaveLength(1)
+      expect(blocs[0].contains(lignes[0])).toBe(true)
+      expect(lignes[0]).toHaveTextContent(repli.libelle)
+      expect(within(lignes[0]).getByRole('link', { name: repli.champ })).toBeInTheDocument()
+    }
+    expect(within(screen.getByTestId('acal980-longueur_chaine_dossier')).getByRole('link'))
+      .toHaveAttribute('href', '/calepinage/21?onglet=fiches')
+    expect(within(screen.getByTestId('acal980-allee_par_defaut')).getByRole('link'))
+      .toHaveAttribute('href', '/calepinage/reglages/allees')
+  })
+
+  it('aucun repli servi ⇒ aucune ligne de supposition', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = []
+    await ouvrir(d, 22)
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  it('ni supposition ni perte chiffrée ⇒ aucun bloc ni titre « Ce que ce résultat suppose » ; le détail reste ouvert au clic', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.suppose = []
+    await ouvrir(d, 23)
+    expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+    expect(screen.queryByText('Ce que ce résultat suppose')).toBeNull()
+    expect(screen.getByText('Détail des pertes et réglages')).toBeInTheDocument()
+  })
+})
+
+/* ACAL1638 (D-ACAL-203 : dès qu'un devis est lié, la ligne dit ce que le document imprime) — module voisin :
+   `EtapeResultats.test.jsx` dépasse 2 000 lignes. L'écart avec l'étude technique n'est dit que sur un résultat complet :
+   un plafond « au plus » n'est pas un chiffre à comparer ; la ligne, elle, reste. Écart servi : `exemple_ecart_devis`. */
+describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devis est lié (ACAL1638)', () => {
+  const ouvrir = async (d, id) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+    return screen.findByTestId('acal1638-devis-annonce')
+  }
+  const ecart = () => contrat('calepinage_resultat', 'exemple_ecart_devis').ecart_devis
+
+  it('résultat complet ⇒ le chiffre imprimé par le devis et l’écart servi avec l’étude technique', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.ecart_devis = ecart()
+    const ligne = await ouvrir(d, 23)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+  })
+
+  it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
+    const borne = contrat('calepinage_simulation', 'exemple_borne_haute')
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.production = borne.production
+    d.simulation = borne.simulation
+    d.cascade = borne.cascade
+    d.ecart_devis = ecart()
+    const ligne = await ouvrir(d, 24)
+    await screen.findByTestId('acal700-incomplet')
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
+
+/* ACAL2077 (R87 D9) — la règle qui borne la hauteur de l'étape Résultats en Guidé (`flex: 1 0 auto`) visait
+   `.cal-coque-plein > .cal-res` ; le vrai parent de `.cal-res` est `.cal-coque-ecran-hote` (`display: contents`) : elle ne
+   s'appliquait jamais. Module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes. La coque est rendue pour de vrai (Guidé,
+   étape Résultats), la feuille réelle est chargée sous jsdom, et le sélecteur LU dans la feuille doit correspondre à l'élément rendu.
+   Que l'axe des mois tienne dans 1440 × 900 reste à voir à l'écran. */
+describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019élément rendu (ACAL2077)', () => {
+  it('le sélecteur de la feuille 54 qui donne `flex-grow: 1` à `.cal-res` correspond au `.cal-res` rendu par la coque', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat') })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(coqueSurRoute(CoqueAtelier, 'production'))
+    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 20000 })
+    const coque = screen.getByTestId('cal-coque')
+    expect(coque).toHaveAttribute('data-expert', '0')
+    const res = coque.querySelector('.cal-res')
+    expect(res).not.toBeNull()
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const regles = Array.from(style.sheet.cssRules).filter((r) => r.selectorText && r.style?.flexGrow === '1'
+        && r.selectorText.split(',').some((sel) => /\.cal-res$/.test(sel.trim())))
+      expect(regles.length).toBe(1)
+      expect(res.matches(regles[0].selectorText)).toBe(true)
+    } finally { style.remove() }
+  }, 30000)
+})
+
+/* ACAL1301 — atteignable : « Voir » de la carte Électrique écrit `?onglet=schema` ; la VRAIE coque monte alors l'écran
+   Schéma (schéma en blocs au centre, légende et cartouche à droite), pas l'étape Électrique ni un autre panneau. */
+describe('Coque guidée — l\u2019adresse ?onglet=schema monte l\u2019écran Schéma (ACAL1301)', () => {
+  it('schéma en blocs servi, légende et cartouche dans le panneau de la coque', async () => {
+    servir()
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=schema']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const blocs = await screen.findByTestId('csch-blocs', {}, { timeout: 20000 })
+    expect(blocs).toHaveTextContent('Onduleur')
+    expect(await screen.findByTestId('cal-schema-legende')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zoomer' })).toBeTruthy()
+  }, 30000)
+})
+
+/* ACAL1917 / ACAL1514 — « Combien de panneaux ? » de l'étape Panneaux : les DEUX cartes disent panneaux, kWc ET part de
+   la consommation dès l'ouverture et après un rechargement, sans dépendre de la pose. La part de « Couvrir la facture »
+   est `cible_factures.couverture_pct` (`cible-factures/`), celle de « Le plus de panneaux » `couverture/?kwc=<son kWc>` :
+   la même fonction serveur, aucun prorata à l'écran ; omise, la carte dit le motif servi, sans chiffre. Rangé ici :
+   `EtapePanneaux.test.jsx` dépasse 2 000 lignes. Réponses : les échantillons du contrat `calepinage_cible_factures`. */
+describe('Étape Panneaux — la part de la consommation servie des deux cartes (ACAL1917)', () => {
+  const cibleServie = (cle) => contrat('calepinage_cible_factures', cle)
+  const couvertureServie = (cle, kwc = 11.6) => ({ ...contrat('calepinage_cible_factures', cle), kwc })
+  function constructeur({ besoin = '5', lePlus = false, panneaux = '5 × 580 W', kwc = '2,90 kWc', cover = '—' } = {}) {
+    const racine = document.createElement('div')
+    racine.innerHTML = `<input id="rp9-need-input" value="${besoin}" ${lePlus ? 'data-le-plus="1"' : ''}>
+      <p id="rp9-need-note" data-tiennent="20">${besoin} posés — il reste de la place sur le toit, laissée libre.</p>
+      <p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p><p id="rp9-reco-cover">${cover}</p>`
+    document.body.appendChild(racine)
+  }
+  function ouvrir(reponseCible, reponseCouverture) {
+    const api = calepinageApi.calepinages
+    api.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900 } } })
+    api.cibleFactures.mockResolvedValue({ data: reponseCible })
+    api.couverture.mockReturnValue(reponseCouverture)
+    for (const nom of ['modulesDisponibles', 'entreeElectrique', 'resultat']) api[nom].mockResolvedValue({ data: null })
+    api.explications.mockResolvedValue({ data: { entrees: [] } })
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    render(<MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte }, prendrePied: () => () => {} }}>
+      <EtapePanneaux calepinageId={7} /></ContexteCoque.Provider></MemoryRouter>)
+    return { facture: screen.getByTestId('cal-panneaux-option-facture'), max: screen.getByTestId('cal-panneaux-option-max') }
+  }
+  afterEach(() => oublierLecturesServies())
+
+  it('à l’ouverture puis au rechargement, chaque carte dit panneaux · kWc · part servie ; en vol, aucun pourcentage', async () => {
+    let repondre
+    constructeur()
+    const { facture, max } = ouvrir(cibleServie('exemple'), new Promise((r) => { repondre = r }))
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
+    expect(max).toHaveTextContent('20 panneaux · 11,60 kWc')
+    expect(max).not.toHaveTextContent('%') // la réponse n'est pas arrivée : rien de faux, pas de « 0 % »
+    expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 11.6)
+    repondre({ data: couvertureServie('exemple_couverture') })
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    // Rechargement sur la pose « Le plus de panneaux » enregistrée : la carte recommandée garde SA part, et la part que le
+    // constructeur lit pour la pose posée (105 %) n'est pas celle de la carte (une seule source : le serveur).
+    cleanup(); document.body.innerHTML = ''; oublierLecturesServies()
+    constructeur({ besoin: '12', lePlus: true, panneaux: '20 × 580 W', kwc: '11,60 kWc', cover: '105 %' })
+    const rouverte = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    await waitFor(() => expect(rouverte.facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
+    await waitFor(() => expect(rouverte.max).toHaveTextContent('20 panneaux · 11,60 kWc · ≈ 68 % de la consommation'))
+    expect(rouverte.max).not.toHaveTextContent('105')
+  })
+
+  it('omise, chaque carte dit le motif servi en clair, sans aucun chiffre de part', async () => {
+    constructeur()
+    const cible = cibleServie('exemple_cible_couverture_omise')
+    const omise = couvertureServie('exemple_couverture_omise')
+    const { facture, max } = ouvrir(cible, Promise.resolve({ data: omise }))
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead'))
+    expect(facture).toHaveTextContent(`Part de la consommation non calculée. ${cible.cible_factures.couverture_pct.motif}`)
+    expect(max).toHaveTextContent('20 panneaux · 11,60 kWc')
+    await waitFor(() => expect(max).toHaveTextContent(`Part de la consommation non calculée. ${omise.motif}`))
+    expect(facture).not.toHaveTextContent('%')
+    expect(max).not.toHaveTextContent('%')
+  })
+
+  // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand
+  // l'écart dépasse 1 point ; à 1 point ou sans devis : rien. Le nombre vient du serveur, jamais recalculé ici.
+  it.each([
+    ['écart de 6 points', 68, 'le devis annonce 68 % (méthode du devis)'],
+    ['écart de 1 point', 63, null],
+    ['aucun devis', null, null],
+  ])('ACAL1613 — « Couvrir la facture » et le pourcentage du devis : %s', async (_cas, valeur, attendu) => {
+    constructeur()
+    const servie = cibleServie('exemple')
+    servie.couverture_devis = valeur == null ? null : { ...servie.couverture_devis, valeur }
+    const { facture } = ouvrir(servie, Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
+    if (attendu) expect(facture).toHaveTextContent(`≈ 62 % de la consommation · ${attendu}`)
+    else expect(facture).not.toHaveTextContent('devis')
   })
 })

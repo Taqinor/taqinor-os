@@ -1,0 +1,105 @@
+{
+  "id": 122,
+  "reseau": [
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/122/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    },
+    {
+      "s": 409,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/122/simuler/",
+      "c": "{\"parametres.simulation.mode_meteo\":[\"Choisissez le mode météo : année type ou plusieurs années.\"],\"manquants\":[{\"champ\":\"parametres.simulation.mode_meteo\",\"motif\":\"Choisissez le mode météo : année type ou plusieurs années.\",\"cible\":{\"onglet\":\"reglages\",\"champ\":\"calx69-mode_meteo\"}},{\"champ\":\"parametres.simulation.fenetre_annees\",\"motif\":\"Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans.\",\"cible\":{\"onglet\":\"reglages\",\"champ\":\"calx69-fenetre_annees\"}},{\"champ\":\"plans\",\"motif\":\"Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation.\",\"cible\":null}]}"
+    }
+  ],
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avantResultats": {
+    "rail": "Toit | fait | Panneaux | fait | Électrique | en cours | 4 à régler | Résultats | à faire | 1 à régler | Documents | à faire | Avancé",
+    "coque": "Étape 3 sur 5\n\nLe raccordement\nPrêt à envoyer ?\n4 points à régler\nDossier électrique\nÀ compléter\n?\nRégler\nMatériel électrique désigné\nNon désigné\n?\nRégler\nChutes de tension des câbles\n1 point\n?\nRégler\nTerre et protections\n1 point\n?\nRégler\nContrôles · 1 bon sur 10\nUne seule orientation par entrée\nAucun point relevé\n?\nTension des chaînes par grand froid\nNon évaluée : chaînes non calculées\n?\nTension des chaînes par forte chaleur\nNon évaluée : chaînes non calculées\n?\nCourant des panneaux face à l’entrée de l’onduleur\nNon évalué : chaînes non calculées\n?\nPuissance des panneaux face à l’onduleur\nNon calculé : conception non calculée\n?\nCompatibilité du matériel\nNon vérifiable : matériel non désigné\n?\nOnduleur\nOnduleur à désigner\n— à désigner —\nOnduleur hybride Deye 10kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 10kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 15kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 20kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 5kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 80kW Triphasé (Deye) · En stock\nOnduleur réseau Huawei 100kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 10kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 150kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 15kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 20kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 25kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 50kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 5kW Monophasé (Huawei) · En stock\nSchéma électrique\nDessiné tout seul à partir du raccordement\nVoir\nRéglages avancés\nVoir les résultats",
+    "manques": []
+  },
+  "resultatsAvant": {
+    "rail": "Toit | fait | Panneaux | fait | Électrique | en cours | 4 à régler | Résultats | à faire | 5 à régler | Documents | à faire | Avancé",
+    "coque": "Étape 4 sur 5Les résultats↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~660 m²Type de toitToit platToit en pente / tuiles↺ RéinitialiserOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.OrientationPlein sud ✓Est-Ouest ✓InclinaisonRecommandé ✓29° ✓15° ✓10° ✓Inclinaison fine29°AzimutPlein sud ✓Aligné toit ✓PanneauxAutoPortrait ✓Paysage ✓Mixte ✓Marge de riveGarder ✓Pleine rive ✓Débord (m)Accès solaire minimal (%)Priorité de poseAucune (ordre du pavage)Coller au faîtageColler à l’égoutColler à la rive de départColler à la rive opposéeMeilleur ensoleillement (loin des ombres)Alignement des rangéesGauche (pavage d’origine)CentreDroiteJustifié (jeux égaux)Retrait latéral (m) Retrait d’extrémité (m) Retrait d’acrotère (m) Retrait de joint (m) Pose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.Pente~15°~22°~30°~45°Pente fine22°Pente en % Portée (m) Hauteur faîtage (m) Face du panSudSud-EstSud-OuestEstOuestFace : Sud par défaut — à confirmerSens de la penteSud · 180°Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 180.ObstaclesAjouter un obstacle (cheminée…)Tout effacer🌳 Poser un arbreTracer une haie ou un mur🏢 Poser un bâtiment voisinPoser un poteauZone interditeZone réservéeZone préféréeGabarit réglementairePoser une zone depuis ce gabaritAucun gabarit réglementaire saisi dans les réglages de la société.Obstacle polygonalObstacle circulaireRayon (m)Gabarit de votre sociétéAucun gabarit enregistréPoser ce gabaritAucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.Tracer une allée de circulationLargeur de l’allée (m)Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.Marquez les obstacles (climatiseur, cheminée, lanterneau, citerne…) — on n'y posera pas de panneaux. Glissez sur le toit pour dessiner un rectangle ; touchez-le pour le redimensionner.Obstacle sélectionné× SupprimerProvenance Non renseignéeRelevé sur placeRelevé douteuxDéclaré par le clientDepuis un plan (bloque le compte)Deviné (bloque le compte)ÉcartéType d’obstacle CheminéeVentilation / VMCChien-assis / lucarneÉdicule / local techniqueAntenne / paraboleLanterneauExutoire de fuméeClimatiseur / groupe de climCite",
+    "manques": []
+  },
+  "boutons": [
+    "Lancer la simulation"
+  ],
+  "resultatsApres": {
+    "rail": "Toit | fait | Panneaux | fait | Électrique | en cours | 4 à régler | Résultats | à faire | 8 à régler | Documents | à faire | Avancé",
+    "coque": "Étape 4 sur 5Les résultats↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~660 m²Type de toitToit platToit en pente / tuiles↺ RéinitialiserOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.OrientationPlein sud ✓Est-Ouest ✓InclinaisonRecommandé ✓29° ✓15° ✓10° ✓Inclinaison fine29°AzimutPlein sud ✓Aligné toit ✓PanneauxAutoPortrait ✓Paysage ✓Mixte ✓Marge de riveGarder ✓Pleine rive ✓Débord (m)Accès solaire minimal (%)Priorité de poseAucune (ordre du pavage)Coller au faîtageColler à l’égoutColler à la rive de départColler à la rive opposéeMeilleur ensoleillement (loin des ombres)Alignement des rangéesGauche (pavage d’origine)CentreDroiteJustifié (jeux égaux)Retrait latéral (m) Retrait d’extrémité (m) Retrait d’acrotère (m) Retrait de joint (m) Pose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.Pente~15°~22°~30°~45°Pente fine22°Pente en % Portée (m) Hauteur faîtage (m) Face du panSudSud-EstSud-OuestEstOuestFace : Sud par défaut — à confirmerSens de la penteSud · 180°Inclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 180.ObstaclesAjouter un obstacle (cheminée…)Tout effacer🌳 Poser un arbreTracer une haie ou un mur🏢 Poser un bâtiment voisinPoser un poteauZone interditeZone réservéeZone préféréeGabarit réglementairePoser une zone depuis ce gabaritAucun gabarit réglementaire saisi dans les réglages de la société.Obstacle polygonalObstacle circulaireRayon (m)Gabarit de votre sociétéAucun gabarit enregistréPoser ce gabaritAucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.Tracer une allée de circulationLargeur de l’allée (m)Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.Marquez les obstacles (climatiseur, cheminée, lanterneau, citerne…) — on n'y posera pas de panneaux. Glissez sur le toit pour dessiner un rectangle ; touchez-le pour le redimensionner.Obstacle sélectionné× SupprimerProvenance Non renseignéeRelevé sur placeRelevé douteuxDéclaré par le clientDepuis un plan (bloque le compte)Deviné (bloque le compte)ÉcartéType d’obstacle CheminéeVentilation / VMCChien-assis / lucarneÉdicule / local techniqueAntenne / paraboleLanterneauExutoire de fuméeClimatiseur / groupe de climCite",
+    "manques": []
+  },
+  "refus": [
+    "cal-etat-enregistrement :: Enregistré à 17:09",
+    "acal-cible-estimee :: Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: Il manque ceci pour que la simulation parte seule : | Choisissez le mode météo : année type ou plusieurs années. | Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. | Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation. | Aucun module n'est désigné pour cette pose : choisissez le panneau posé. | Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur.",
+    "calx48-refus :: La simulation ne peut pas démarrer : | Choisissez le mode météo : année type ou plusieurs années. Ouvrir ce réglage | Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. Ouvrir ce réglage | Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation. Ouvrir le matériel électrique",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: ",
+    "null :: Parametres.simulation.mode meteo : Choisissez le mode météo : année type ou plusieurs années."
+  ],
+  "liste": "Production pas encore calculée | Le calcul estime ce que vos panneaux produiront chaque année, mois par mois, à partir de leur pose et du soleil du site. | Lancer la simulation | La simulation ne peut pas démarrer : | Choisissez le mode météo : année type ou plusieurs années. Ouvrir ce réglage | Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. Ouvrir ce réglage | Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation. Ouvrir le matériel électrique | Pour un résultat complet | 1 | À compléter : le verdict électrique? | Terminez l’étape Électrique : le raccordement y est vérifié. | Renseigner | 2 | À compléter : le panneau et l’onduleur? | Choisissez-les dans « Matériel électrique » (étape Électrique). | Renseigner | 3 | À compléter : le tracé des câbles? | Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite. | Renseigner | 4 | Choisir la norme électrique de votre société? | Sans elle, les câbles et les protections ne sont pas calculés. | Renseigner | 5 | Ombrage panneau par panneau? | Aucune ombre n’est signalée, mais cela ne prouve pas qu’il n’y en a pas. | Voir les ombres | 6 | À vérifier : 9 valeurs supposées par le calcul? | Faute de donnée, le calcul les suppose : remplacez-les par vos valeurs quand vous les avez. | Renseigner | 7 | Températures de référence? | Des valeurs standard servent en attendant celles du site. | Renseigner",
+  "expert": {
+    "rail": "Toit | fait | Panneaux | fait | Électrique | en cours | 4 à régler | Résultats | à faire | 1 à régler | Documents | à faire | Avancé",
+    "coque": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nPose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.\n\nPENTE\n~15°\n~22°\n~30°\n~45°\nPENTE FINE\n22°\nPente en % \nPortée (m) \nHauteur faîtage (m) \n\nFACE DU PAN\nSud\nSud-Est\nSud-Ouest\nEst\nOuest\n\nFace : Sud par défaut — à confirmer\n\nSENS DE LA PENTE\nSud · 180°\n\nInclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 180.\n\nOBSTACLES\nAjouter un obstacle (cheminée…)\nTout effacer\n🌳 Poser un arbre\nTracer une haie ou un mur\n🏢 Poser un bâtiment voisin\nPoser un poteau\nZone interdite\nZone réservée\nZone préférée\nGabarit réglementaire\nPoser une zone depuis ce gabarit\nAucun gabarit réglementaire saisi dans les réglages de la société.\nObstacle polygonal\nObstacle circulaire\nRayon (m)\nGabarit de votre société\nAucun gabarit enregistré\nPoser ce gabarit\nAucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.\nTracer une allée de circulation\nLargeur de l’allée (m)\nAllée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.\n\nMarquez les obstacles (climatiseur, cheminée, lanterneau, citerne…) — on n'y posera pas de panneaux. Glissez sur le toit pour dessiner un rectangle ; touchez-le pour le redimensionner.\n\nOmbre d'un voisin ou d'un arbre\nMesurer une hauteur par son ombre\nEffacer les ombres\nHeure solaire de l'image\n\nMidi solaire = 12 h, ce n'est pas l'heure de la montre.\n\nHauteur du bâtiment (m)\n\nHauteur saisie : 7,5 m (releve).\n\nBâtiment — ce qui est SAISI ici voyage avec le dossier ; ce qui est vide reste vide.\n\nProvenance de la hauteur \nNombre d’étages (information d’écran) \nHauteur d’un étage (m) \nRelev",
+    "manques": [
+      "calx48-manques :: Ce qui manque encore : | Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. | module PV non désigné — désignez-le dans l'onglet Matériel électrique ; onduleur non désigné — désignez-le dans l'onglet Matériel électrique | aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable. | Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. | La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira. | L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). | Longueur des chaînes à confirmer : la fiche du module et celle de l'onduleur ne permettent pas encore de la vérifier — complétez-les× 9 | températures habituelles supposées : celles du site ne sont pas connues",
+      "calx48-manques-liste :: Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. | module PV non désigné — désignez-le dans l'onglet Matériel électrique ; onduleur non désigné — désignez-le dans l'onglet Matériel électrique | aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable. | Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. | La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira. | L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). | Longueur des chaînes à confirmer : la fiche du module et celle de l'onduleur ne permettent pas encore de la vérifier — complétez-les× 9 | températures habituelles supposées : celles du site ne sont pas connues",
+      "calx48-manque-ligne :: Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "calx48-manque-ligne :: module PV non désigné — désignez-le dans l'onglet Matériel électrique ; onduleur non désigné — désignez-le dans l'onglet Matériel électrique",
+      "calx48-manque-ligne :: aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable.",
+      "calx48-manque-ligne :: Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.",
+      "calx48-manque-ligne :: La production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira.",
+      "calx48-manque-ligne :: L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).",
+      "calx48-manque-ligne :: Longueur des chaînes à confirmer : la fiche du module et celle de l'onduleur ne permettent pas encore de la vérifier — complétez-les",
+      "calx48-manque-ligne :: températures habituelles supposées : celles du site ne sont pas connues"
+    ]
+  }
+}

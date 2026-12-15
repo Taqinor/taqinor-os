@@ -2,10 +2,21 @@
    « Montrer au client » s'ouvre depuis la barre : l'entrée ne porte AUCUN chiffre et ne calcule AUCUNE estimation — elle ouvre la
    vue client (`/calepinage/:id/client`), qui lit la conception courante servie (client/VueClient.test.jsx, ACAL2023). */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
+import CoqueAtelier from './CoqueAtelier'
+import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
+
+/* ACAL2079 — la coque montée lit `resultat/` et `calepinages/<id>/` (relecture de l'enregistrement) ; le reste de l'API est
+   une doublure PERMISSIVE (les écrans d'étape montés en chemin ne tombent sur aucune méthode absente). */
+const api = vi.hoisted(() => ({ resultat: vi.fn(), get: vi.fn() }))
+vi.mock('../../../../api/calepinageApi', async () => (await import('../../../../test/fixtures/proxyPermissif')).moduleApiPermissif({
+  calepinages: new Proxy({}, { get: (_c, prop) => (prop === 'resultat' ? (...a) => api.resultat(...a)
+    : prop === 'get' ? (...a) => api.get(...a)
+      : prop === 'parcours' ? () => Promise.resolve({ data: { etapes: [], manque: [] } }) : () => Promise.resolve({ data: {} })) }),
+}))
 
 afterEach(cleanup)
 
@@ -116,4 +127,54 @@ describe('en-tête du projet — la pose ENREGISTRÉE, le brouillon dit à part 
     expect(sousTitrePose(servi, { panneaux: 27, kwc: null }, { pompage: true }))
       .toBe('23 panneaux · 16,56 kWc · non enregistré : 27 panneaux')
   })
+})
+
+/* ACAL2079 (R93 D6) — la VRAIE coque : le serveur tient 12 panneaux, 8,64 kWc, 1 onduleur 10 kW (contract_samples
+   `calepinage_resultat`) ; le document enregistré et la scène en portent 14. On parcourt les cinq étapes par le rail, sans
+   rien modifier, puis avec une modification signalée : l'en-tête redit à CHAQUE étape la pose servie, onduleur compris, et le
+   brouillon n'est dit, à part, que quand il existe. */
+describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque étape, le brouillon dit à part', () => {
+  const SERVI = '12 panneaux · 8,64 kWc · 1 onduleur 10 kW'
+  const parcourir = async (modifiee) => {
+    const servi = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    expect([servi.pose.total_modules, servi.pose.kwc, servi.electrique.onduleurs.map((o) => [o.nombre, o.taille_kw])])
+      .toEqual([12, 8.64, [[1, 10]]]) // la ligne attendue est celle du serveur
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
+    api.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple')) // l'exemple du contrat, tel quel
+    api.get.mockResolvedValue({ data: detail })
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const vues = []
+    for (const etape of ['toit', 'panneaux', 'electrique', 'resultats', 'documents', 'toit']) {
+      fireEvent.click(screen.getByTestId(`cal-etape-${etape}`))
+      await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape), { timeout: 10_000 })
+      await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre').textContent).toMatch(/^12 panneaux/))
+      vues.push([etape, screen.getByTestId('cal-projet-sous-titre').textContent])
+    }
+    return vues
+  }
+
+  it('ACAL2079 — rien de modifié : 12 panneaux et 1 onduleur 10 kW à chacune des cinq étapes, jamais « non enregistré »', async () => {
+    const vues = await parcourir(false)
+    expect(vues).toEqual([['toit', SERVI], ['panneaux', SERVI], ['electrique', SERVI], ['resultats', SERVI], ['documents', SERVI], ['toit', SERVI]])
+  }, 60_000)
+
+  it('ACAL2079 — une modification signalée : la pose servie reste, « non enregistré : 14 panneaux » à part, à chaque étape', async () => {
+    const ligne = `${SERVI} · non enregistré : 14 panneaux`
+    const vues = await parcourir(true)
+    expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
+  }, 60_000)
 })

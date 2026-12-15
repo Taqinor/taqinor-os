@@ -34,6 +34,14 @@ logger = logging.getLogger(__name__)
 #: La clé dont la date de création EST le retrait. Le préfixe ``en-service:``
 #: est celui que le retour arrière du déploiement efface (cycle en échec).
 CLE_RETRAIT_COUPURES = 'en-service:ventes.retrait_coupures'
+#: ACAL1220 (D-AGNR-6, reprise B1) — même mécanisme, clé PROPRE à la règle « une
+#: page résidentielle sans consommation : économie estimée omise » : sa date de
+#: création est l'instant où ce code a commencé à servir. Une acceptation ou une
+#: signature antérieure garde le rendu d'avant (D-ACAL-194). Jamais l'instant du
+#: lot 22 (déjà passé : un devis accepté entre les deux a vu l'économie).
+CLE_UNE_PAGE_SANS_ECONOMIE = 'en-service:ventes.une_page_sans_economie'
+#: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
+CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -49,36 +57,48 @@ def _cles():
     return IdempotencyKey
 
 
-def instant_retrait_coupures():
-    """L'instant (``datetime`` aware, UTC) où le code du retrait a commencé à
-    servir, ou ``None`` s'il ne sert pas encore. Une requête au plus par
-    processus une fois l'instant trouvé."""
-    instant = _CACHE.get(CLE_RETRAIT_COUPURES)
+def _instant_en_service(cle):
+    """L'instant (``datetime`` aware, UTC) où le code de la clé ``cle`` a
+    commencé à servir, ou ``None`` s'il ne sert pas encore. Une requête au plus
+    par processus une fois l'instant trouvé."""
+    instant = _CACHE.get(cle)
     if instant is not None:
         return instant
-    instant = (_cles().objects.filter(cle=CLE_RETRAIT_COUPURES)
+    instant = (_cles().objects.filter(cle=cle)
                .values_list('created_at', flat=True).first())
     if instant is None:
         return None
     if timezone.is_naive(instant):
         # USE_TZ=False : Django stocke l'heure locale du réglage TIME_ZONE.
         instant = timezone.make_aware(instant)
-    _CACHE[CLE_RETRAIT_COUPURES] = instant
+    _CACHE[cle] = instant
     return instant
+
+
+def instant_retrait_coupures():
+    """L'instant où le code du retrait des coupures a commencé à servir, ou
+    ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_RETRAIT_COUPURES)
+
+
+def instant_une_page_sans_economie():
+    """ACAL1220 — l'instant où la règle « une page sans économie estimée » a
+    commencé à servir, ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_UNE_PAGE_SANS_ECONOMIE)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):
     """Récepteur ``connection_created`` (une fois par processus serveur) : pose
-    la clé si elle est absente, puis se débranche. Une erreur (table absente sur
+    les clés de :data:`CLES_MISE_EN_SERVICE` absentes, puis se débranche. Une erreur (table absente sur
     une base pas encore migrée) est journalisée et retentée à la connexion
     suivante ; jamais bloquante."""
     if connection is not None and getattr(connection, 'alias', 'default') != 'default':
         return
     try:
         modele = _cles()
-        modele.objects.bulk_create([modele(cle=CLE_RETRAIT_COUPURES)], ignore_conflicts=True)
+        modele.objects.bulk_create([modele(cle=cle) for cle in CLES_MISE_EN_SERVICE], ignore_conflicts=True)
     except DatabaseError:
-        logger.warning("mise en service du retrait des coupures : clé non posée (réessai)", exc_info=True)
+        logger.warning("mise en service : clés « en-service » non posées (réessai)", exc_info=True)
         return
     connection_created.disconnect(dispatch_uid=UID_MISE_EN_SERVICE)
 

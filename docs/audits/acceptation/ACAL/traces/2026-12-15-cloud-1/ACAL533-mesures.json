@@ -1,0 +1,104 @@
+{
+  "c": {
+    "id": 41,
+    "lead": 47
+  },
+  "bloc": 1,
+  "visible": true,
+  "resume": "Objets du site (30)",
+  "n": 30,
+  "premieres": [
+    "Climatiseur / groupe de clim · 0,8 × 0,8 m · hauteur 0,8 m · Deviné · Zone 1",
+    "Lanterneau · 1,0 × 0,5 m · hauteur 1,1 m · Plan · Zone 1",
+    "Lanterneau · 0,6 × 0,5 m · hauteur 0,8 m · Deviné · Zone 1",
+    "Ventilation / VMC · 0,8 × 0,8 m · hauteur 1,1 m · Plan · Zone 1",
+    "Ventilation / VMC · 1,0 × 0,8 m · hauteur 0,8 m · Deviné · Zone 1",
+    "Cheminée · 0,6 × 0,5 m · hauteur — · Plan · Zone 1",
+    "Cheminée · 0,8 × 0,5 m · hauteur — · Deviné · Zone 2",
+    "Climatiseur / groupe de clim · 1,0 × 0,8 m · hauteur 1,1 m · Plan · Zone 2",
+    "Climatiseur / groupe de clim · 0,6 × 0,8 m · hauteur 0,8 m · Deviné · Zone 2",
+    "Lanterneau · 0,8 × 0,5 m · hauteur 1,1 m · Plan · Zone 2",
+    "Lanterneau · 1,0 × 0,5 m · hauteur 0,8 m · Deviné · Zone 2",
+    "Ventilation / VMC · 0,6 × 0,8 m · hauteur 1,1 m · Plan · Zone 2"
+  ],
+  "dernieres": [
+    "Cheminée · 0,6 × 0,5 m · hauteur — · Relevé sur place · Zone 2",
+    "Climatiseur / groupe de clim · 0,8 × 0,8 m · hauteur 0,5 m · Relevé sur place · Zone 2",
+    "Cheminée · 0,8 × 0,5 m · hauteur — · Déclaré par le client · Zone 2",
+    "Climatiseur / groupe de clim · 1,0 × 0,8 m · hauteur 1,7 m · Relevé sur place · Zone 2"
+  ],
+  "tailles": {
+    "minH": 55.3125,
+    "maxH": 73.96875,
+    "minFs": 14,
+    "maxFs": 14,
+    "lab": [
+      {
+        "t": "SUMMARY",
+        "h": 44,
+        "fs": 12
+      },
+      {
+        "t": "LABEL",
+        "h": 44,
+        "fs": 12
+      },
+      {
+        "t": "SELECT",
+        "h": 44,
+        "fs": 14
+      },
+      {
+        "t": "LABEL",
+        "h": 44,
+        "fs": 12
+      },
+      {
+        "t": "SELECT",
+        "h": 44,
+        "fs": 14
+      }
+    ]
+  },
+  "optType": [
+    "Tous",
+    "Climatiseur / groupe de clim",
+    "Lanterneau",
+    "Ventilation / VMC",
+    "Cheminée"
+  ],
+  "optProv": [
+    "Toutes",
+    "Deviné",
+    "Plan",
+    "Relevé sur place",
+    "Déclaré par le client"
+  ],
+  "nDevine": 6,
+  "devine": [
+    "Climatiseur / groupe de clim · 0,8 × 0,8 m · hauteur 0,8 m · Deviné · Zone 1",
+    "Lanterneau · 0,6 × 0,5 m · hauteur 0,8 m · Deviné · Zone 1",
+    "Ventilation / VMC · 1,0 × 0,8 m · hauteur 0,8 m · Deviné · Zone 1"
+  ],
+  "nDevineCheminee": 1,
+  "autreTxt": "Cheminée · 0,8 × 0,5 m · hauteur — · Deviné · Zone 2",
+  "apresClic": {
+    "edit": {
+      "vis": true,
+      "txt": "OBSTACLE SÉLECTIONNÉ\n× Supprimer\nProvenance\nNon renseignée\nRelevé sur place\nRelevé douteux\nDéclaré par le client\nDepuis un plan (bloque le compte)\nDeviné (bloque le compte)\nÉcarté\nType d’obstacle\nCheminée\nVentilation / VMC\nChien-assis / lucarne\nÉdicule / local technique\nAntenne / parabole\nLanterneau"
+    },
+    "actif": [
+      "Expert",
+      "Toit en pente / tuiles",
+      "Plein sud ✓",
+      "Recommandé ✓",
+      "Plein sud ✓",
+      "Auto"
+    ]
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

@@ -86,14 +86,20 @@ def _manques_meteo(contexte):
 def _cible_sans_module(contexte):
     """ACAL1639 — où agir quand aucun pan n'est équipé : l'étape « Toit » sans
     aucun pan, « Panneaux » quand un pan existe sans module, ``None`` sinon (des
-    modules posés mais sans module PV désigné : l'onglet Matériel, côté écran)."""
+    modules posés mais sans module PV désigné : l'onglet Matériel, côté écran).
+
+    Le chaînage ne garde que les pans POSÉS (``plans_poses`` est vide pour un
+    toit tracé sans module) : un toit tracé se lit donc sur le DOCUMENT, avec
+    le critère de l'étape Toit du parcours (``layout_decrit_une_geometrie``)."""
+    from .layout import layout_decrit_une_geometrie
+
     pans = (contexte or {}).get('plans_poses') or (contexte or {}).get('plans') or []
-    if not pans:
-        etape = 'toit'
-    elif not any(pan.get('modules') for pan in pans):
+    if any(pan.get('modules') for pan in pans):
+        return None
+    if pans or layout_decrit_une_geometrie((contexte or {}).get('layout')):
         etape = 'panneaux'
     else:
-        return None
+        etape = 'toit'
     return {'etape': etape, 'onglet': '', 'champ': ''}
 
 

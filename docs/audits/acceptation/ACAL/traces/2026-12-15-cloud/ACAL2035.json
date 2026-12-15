@@ -1,0 +1,82 @@
+{
+ "id": "193",
+ "req": [
+  {
+   "s": 201,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/",
+   "c": "{\"ok\":true}"
+  },
+  {
+   "s": 200,
+   "m": "POST",
+   "u": "/api/django/ventes/devis/16/whatsapp-preview/",
+   "c": "{\"wa_url\":\"https://wa.me/212664016417?text=Bonjour%20T8-ombre%20mxp44mxs1%2C%20voici%20votre%20devis%20TAQINOR%20D%C3%A9mo%20%28DEV-202612-0011%29%20%3A%20https%3A//taqinor.ma/proposition/ErYIUr-Oluq-REx188vMu6s3BYLFe-83ps2FLFMjOIo\",\"phone\":\"212664016417\",\"message\":\"Bonjour T8-ombre mxp44mxs1, voici"
+  },
+  {
+   "s": 200,
+   "m": "POST",
+   "u": "/api/django/ventes/devis/16/whatsapp/",
+   "c": "{\"wa_url\":\"https://wa.me/212664016417?text=Bonjour%20T8-ombre%20mxp44mxs1%2C%20voici%20votre%20devis%20TAQINOR%20D%C3%A9mo%20%28DEV-202612-0011%29%20%3A%20https%3A//taqinor.ma/proposition/ErYIUr-Oluq-REx188vMu6s3BYLFe-83ps2FLFMjOIo\",\"phone\":\"212664016417\",\"message\":\"Bonjour T8-ombre mxp44mxs1, voici"
+  },
+  {
+   "s": 201,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/",
+   "c": "{\"ok\":true}"
+  }
+ ],
+ "err": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "lienN": 1,
+ "devisId": "16",
+ "boutonsDoc": [
+  "cal-docs-colonne-telecharger-plan_pose|Télécharger",
+  "|Rapport d’étude",
+  "cal-docs-telecharger-rapport_etude|"
+ ],
+ "liensDoc": [],
+ "venteAvant": "tes Devis ⌘K 99+ FR Clair Système Sombre D demo_admin DEV-202612-0011 Client : T8-ombre mxp44mxs1 Brouillon Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste des devis Ouvrir le calep",
+ "venteApres": "tes Devis ⌘K 99+ FR Clair Système Sombre D demo_admin DEV-202612-0011 Client : T8-ombre mxp44mxs1 Envoyé Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste des devis Ouvrir le calepinage (T8-ombre mxp44nxk2) DÉSIGNATION QTÉ PRIX UNITA",
+ "ttc": "36 300,00 MAD",
+ "versionTxt": null,
+ "boutonsVente": [
+  "Déconnexion",
+  "VENTES",
+  "⌘K",
+  "99+",
+  "FR",
+  "Clair",
+  "Système",
+  "Sombre",
+  "D demo_admin",
+  "Aperçu du PDF",
+  "↗ T8-ombre mxp44mxs1",
+  "Facturé 0,00 MAD · Payé 0,00 MAD · Reste",
+  "PDF",
+  "Relancer",
+  "Accepter",
+  "Refuser",
+  "Générer facture"
+ ],
+ "resultatsGuide": {
+  "devis": "1 onduleur 5 kW Simulation à jour · 19:51 Mode expert Guidé Expert Montrer au client Resynchroniser le devis Toit fait Panneaux fait Électrique en cours 3 à régler Résultats en cours 1 à régler Documents fait Avancé Étape 4 sur 5 Les résultats Production de la conception : 5 268 kWh par an Le devis envoyé DEV-202612-0011 porte le même chiffre. Le devis lié DEV-202612-0011 : Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis. Production la première année 5 268 k",
+  "reviser": null
+ },
+ "docsApres": {
+  "reviser": null,
+  "etude": "lcul Tension par temps froid, câbles, protections : chaque chiffre avec sa règle. PDF. Prêt · PDF Rapport d’étude Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF. Prêt · PDF Plan au format DXF Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Prêt · DXF",
+  "seul": null,
+  "retenue": null
+ },
+ "boutonsDoc2": [
+  "cal-generer-devis-haut|Resynchroniser le devis",
+  "cal-resynchroniser-devis|Resynchroniser le devis",
+  "cal-docs-colonne-telecharger-plan_pose|Télécharger",
+  "|Rapport d’étude",
+  "cal-docs-telecharger-rapport_etude|"
+ ]
+}

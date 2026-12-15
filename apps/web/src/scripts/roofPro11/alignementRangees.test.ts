@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // ACAL584 — alignement des rangées par post-traitement du pavage (fonction pure, sans DOM).
-import { describe, expect, it } from 'vitest';
-import { alignerRangees, monterAlignementRangees, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
+import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
@@ -9,6 +11,13 @@ import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
+
+// ACAL2072 — le contexte du VRAI outil : la scène WebGL est absente en jsdom, on relève le `ctx` que l'outil lui passe.
+const pris: { ctx: Ctx | null } = { ctx: null };
+vi.mock('./scene3d', async (orig) => {
+  const reel = await orig<typeof import('./scene3d')>();
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { pris.ctx = ctx; return (reel.createScene3d as (...a: unknown[]) => unknown)(ctx, ...r); } };
+});
 
 const W = 1.13;
 /** Tronçon libre de 10,30 m (x de 0 à 10,30), 6 m de profondeur ; u = x, v = y. */
@@ -260,7 +269,7 @@ describe('alignement des rangées — suit le mode Expert', () => {
 // GARDÉ (marge conservée) même quand la marge était retirée, puis taisait le refus de place.
 describe('R93 — alignement en « Pleine rive » : la note dit la vérité', () => {
   /** Anneau de 20 m (x de -10 à 10) ; 9 modules de 2 m jointifs à gauche (18 m) ⇒ 2 m libres à droite. */
-  function montePleineRive(retrait: () => number) {
+  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[], obstacles: unknown[] = []) {
     document.body.innerHTML = '<div class="rp9-priorite"></div>';
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -270,9 +279,9 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
       grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: [{ cx: 0, cy: 0 }] },
       tiltDeg: 0, family: 'S', flush: false,
     } as unknown as LayoutPlan;
-    const panneaux = Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
+    const panneaux = posees ?? Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
     const ctx = {
-      layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
+      layoutMode: true, closed: true, vertices: [], obstacles, areas: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
       layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) },
     } as unknown as Ctx;
@@ -321,6 +330,54 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     choisir('centre');
     choisir('centre');
     expect(note()).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+  });
+
+  // ACAL2072 — deux rangées décalées, marge retirée, de la place libre : chaque mode les bouge et la note ne dit jamais « déjà alignées ».
+  it('ACAL2072 — Pleine rive, deux rangées décalées avec de la place libre : Centre, Droite et Justifié les alignent', () => {
+    const decalees = [...Array.from({ length: 7 }, (_, k) => ({ cx: -9 + 2 * k, cy: -1.2 })), ...Array.from({ length: 6 }, (_, k) => ({ cx: -8 + 1.4 + 2 * k, cy: 1.2 }))];
+    for (const mode of ['centre', 'droite', 'justifie']) {
+      const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), decalees.map((p) => ({ ...p })));
+      const avant = gauchesM(editor);
+      choisir(mode);
+      expect(gauchesM(editor), mode).not.toEqual(avant);
+      expect(note(), mode).not.toContain('déjà alignées');
+      expect(note(), mode).toContain('Rangées alignées');
+    }
+  });
+
+  // ACAL2072 (relecture lot 26, D1) — un obstacle dans un trou plus étroit qu'un module, entre un bloc de 4 et un bloc de 3
+  // de la même rangée (2 mm de jeu de chaque côté), 1,398 m libres à gauche et 3,398 m à droite : Centre et Droite ne
+  // bougeaient le tronçon que de 1,5 à 3 mm et la note disait « Rangées déjà alignées » ; c'est l'obstacle qui la retient.
+  it('ACAL2072 — Pleine rive, obstacle entre deux blocs d’une rangée : Centre et Droite nomment l’obstacle, jamais « déjà alignées »', () => {
+    const obstacle = { id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.6, widthM: 0.6, type: 'other', degagementM: 0.3 };
+    const bord = 0.6 + 0.002; // demi-largeur de l'obstacle + dégagement, et 2 mm de jeu
+    const posees = [
+      ...Array.from({ length: 4 }, (_, k) => ({ cx: -bord - 1 - 2 * k, cy: 0 })),
+      ...Array.from({ length: 3 }, (_, k) => ({ cx: bord + 1 + 2 * k, cy: 0 })),
+    ];
+    for (const mode of ['centre', 'droite']) {
+      const { choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), posees.map((p) => ({ ...p })), [obstacle]);
+      choisir(mode);
+      expect(note(), mode).not.toContain('déjà alignées');
+      expect(note(), mode).toContain('rangée 1');
+      expect(note(), mode).toContain('obstacle');
+    }
+  });
+
+  // ACAL2072 (relecture lot 26, R1) — la garde contre la FAUSSE alerte : rangée déjà centrée, un obstacle entre deux
+  // blocs de 4 (2 mm de jeu de chaque côté), 1,398 m libres de chaque bord. La place visée (lue au-delà des modules de
+  // bout) est la place actuelle : Centre ne dit rien d'autre que « déjà alignées » et ne pousse aucun pas d'historique.
+  it('ACAL2072 — rangée déjà centrée, obstacle entre ses blocs : Centre ⇒ « déjà alignées », aucun pas d’historique, aucun « ne peut pas atteindre sa place »', () => {
+    const obstacle = { id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.6, widthM: 0.6, type: 'other', degagementM: 0.3 };
+    const bord = 0.6 + 0.002;
+    const posees = [-1, 1].flatMap((s) => Array.from({ length: 4 }, (_, k) => ({ cx: s * (bord + 1 + 2 * k), cy: 0 })));
+    const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), posees.map((p) => ({ ...p })), [obstacle]);
+    const avant = gauchesM(editor);
+    choisir('centre');
+    expect(note()).not.toContain('ne peut pas atteindre sa place');
+    expect(note()).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+    expect(gauchesM(editor)).toEqual(avant);
+    expect(editor.undo()).toBe(false);
   });
 
   it('alignerRangees : un tronçon trop court pour ses modules entre les retraits nomme son motif (jamais muet)', () => {
@@ -386,5 +443,64 @@ describe('ACAL584 — revalidation de la position cible', () => {
     const r = alignerRangees(geom(obs), p, 'justifie');
     expect(r.immobiles).toEqual([{ rangee: 1, motif: 'rangée 1 : ne peut pas bouger — obstacle' }]);
     expect(r.panels).toEqual(p);
+  });
+});
+
+// ACAL2072 — l'ÉCRAN monté : l'outil réel passe au sélecteur le retrait effectif de la marge choisie (Pleine rive ⇒ 0),
+// puis la pose alignée survit à la relecture (sérialiser puis recharger le plan).
+describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la pose alignée est relue à l’identique', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; pris.ctx = null;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  async function monterOutil() {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
+    const ctx = pris.ctx!;
+    const plan = {
+      pack: { origin: [-7.6, 33.5], ringENU: [[-10, -3], [10, -3], [10, 3], [-10, 3]], azimuthDeg: 0 },
+      grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: [{ cx: 0, cy: 0 }] },
+      tiltDeg: 0, family: 'S', flush: false,
+    } as unknown as LayoutPlan;
+    Object.assign(ctx, {
+      layoutMode: true, closed: true, roofType: 'flat', pitchDeg: 0, layoutPlan: plan, freeMode: true,
+      freeState: { panels: Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 })) },
+    });
+    return ctx;
+  }
+  const choisir = (v: string) => {
+    const select = document.getElementById('rp9-alignement-select') as HTMLSelectElement;
+    select.value = v; select.dispatchEvent(new Event('change'));
+  };
+  const note = () => document.getElementById('rp9-alignement-note')!.textContent ?? '';
+  const xs = (ctx: Ctx) => (ctx.freeState!.panels as { cx: number }[]).map((p) => p.cx);
+
+  it('ACAL2072 — marge conservée : les rangées ne bougent pas et la note nomme le retrait ; Pleine rive : Centre aligne, la pose relue est identique', async () => {
+    const ctx = await monterOutil();
+    const plan = ctx.layoutPlan;
+    const lateral = document.getElementById('rp9-setback-lateral') as HTMLInputElement; // retrait latéral gardé : 1,2 m
+    lateral.value = '1.2'; lateral.dispatchEvent(new Event('change'));
+    Object.assign(ctx, { layoutPlan: ctx.layoutPlan, freeState: { panels: Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 })) } });
+    const depart = xs(ctx);
+    choisir('centre');
+    expect(xs(ctx)).toEqual(depart);
+    expect(note()).not.toContain('déjà alignées');
+    expect(note()).toContain('retrait latéral');
+    // Le geste de l'utilisateur : la puce « Pleine rive » du groupe marge.
+    vi.stubGlobal('confirm', () => true); // PV28 : changer la marge d'une pose posée demande confirmation
+    (document.querySelector('[data-margin="remove"]') as HTMLButtonElement).click();
+    Object.assign(ctx, { layoutPlan: plan, freeMode: true, freeState: { panels: depart.map((cx) => ({ cx, cy: 0 })) } }); // pose reprise à gauche, marge retirée
+    choisir('centre');
+    const alignee = xs(ctx);
+    expect(alignee[0] - depart[0]).toBeCloseTo(1, 1); // 2 m libres à droite ⇒ 1 m de chaque côté
+    expect(note()).toContain('Rangées alignées (Centre)');
+    // Relecture de la pose (réouverture, Ctrl+Z) : la liste redit la pose RÉELLE, lue avec le même retrait effectif.
+    document.dispatchEvent(new Event(EVT_POSE_RELUE));
+    expect((document.getElementById('rp9-alignement-select') as HTMLSelectElement).value).toBe('centre');
+    expect(note()).toContain('Pose relue');
+    expect(xs(ctx)).toEqual(alignee);
   });
 });

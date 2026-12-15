@@ -256,6 +256,21 @@ describe('ACAL807 — le niveau d’eau, le réservoir jour par jour, les alerte
     expect(screen.queryByTestId('cal-pompage-bilan-motif')).toBeNull()
   })
 
+  it('ACAL807 — chaque barre de jours de manque porte la valeur du mois servi et une hauteur proportionnelle', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    const carte = await screen.findByTestId('cal-pompage-bilan')
+    const servis = RESULTAT.bilan_reservoir.jours_manque_mois
+    expect(servis).toHaveLength(12)
+    expect(Math.max(...servis)).toBeGreaterThan(0)
+    const barres = [...carte.querySelectorAll('[data-mois-manque]')]
+    expect(barres.map((b) => Number(b.getAttribute('data-mois-manque')))).toEqual(servis)
+    barres.forEach((barre, i) => {
+      expect(parseFloat(barre.firstElementChild.style.height)).toBeCloseTo((servis[i] / 31) * 48, 5)
+    })
+  })
+
   it('chaque alerte apparaît SOUS son champ : une phrase simple puis le texte du serveur', async () => {
     pompage.mockResolvedValue({ data: RESULTAT })
     rendre()

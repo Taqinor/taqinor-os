@@ -137,6 +137,18 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(document.querySelector('.cal-coque').dataset.sansToit).toBeUndefined()
   })
 
+  it('ACAL1410 — retrait à chaud : un contour fermé sans démontage retire data-sans-toit ; sa disparition le repose', async () => {
+    rendre({}, (hote) => hote.querySelector('#rp9-add-area').remove())
+    const coque = document.querySelector('.cal-coque')
+    expect(coque.dataset.sansToit).toBe('1')
+    const ajouter = document.createElement('button')
+    ajouter.id = 'rp9-add-area'
+    coque.appendChild(ajouter) // le constructeur rend « Ajouter une zone » dès qu'un contour est fermé
+    await vi.waitFor(() => expect(coque.dataset.sansToit).toBeUndefined())
+    ajouter.remove()
+    await vi.waitFor(() => expect(coque.dataset.sansToit).toBe('1'))
+  })
+
   // ACAL1945 — le moteur lit ce drapeau pour ne montrer aucun panneau posé à l'étape Toit du Guidé ; Expert : la 3D reste.
   it('ACAL1945 — Guidé : la coque porte data-pose-masquee tant que l’étape Toit est montée, et le moteur en est prévenu à l’entrée et à la sortie ; Expert : aucun drapeau', () => {
     const signaux = vi.fn()
@@ -1235,6 +1247,14 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     }
   })
 
+  it('ACAL1421 — la ligne d’origine de l’image est masquée au repos en Guidé, visible en Expert', async () => {
+    await rendreCarte()
+    const ligne = document.getElementById('rp9-image-source')
+    expect(cs(ligne).display).toBe('none')
+    document.querySelector('.cal-coque').dataset.avance = '1'
+    expect(cs(ligne).display).not.toBe('none')
+  })
+
   it('un clic hors des champs traverse la carte ; les champs, le bouton et les suggestions le reçoivent', async () => {
     const carte = await rendreCarte()
     expect(cs(carte).pointerEvents).toBe('none')
@@ -1272,6 +1292,29 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     } finally {
       roofbuilder.remove()
     }
+  })
+
+  it('ACAL1410 — Guidé sans toit : le champ est visible (display flex, jamais none), Localiser fait 44 px', async () => {
+    const carte = await rendreCarte()
+    expect(cs(carte).display).toBe('flex')
+    expect(cs(carte).display).not.toBe('none')
+    expect(cs(carte.querySelector('button[type="submit"]')).height).toBe('44px')
+    expect(cs(document.getElementById('rp9-address')).height).toBe('44px')
+  })
+
+  it('ACAL1410 — le champ disparaît dès qu’un contour est fermé (Guidé) ; en Expert la règle flottante ne s’applique pas', async () => {
+    const carte = await rendreCarte()
+    const hote = document.querySelector('.cal-coque')
+    expect(cs(carte).display).toBe('flex')
+    // Contour fermé : la coque perd data-sans-toit, la règle du Guidé masque le champ.
+    delete hote.dataset.sansToit
+    expect(cs(carte).display).toBe('none')
+    // Expert (data-avance='1') avec data-sans-toit : la règle du Guidé (bornée à data-avance='0') ne s'applique pas.
+    hote.dataset.avance = '1'
+    hote.dataset.sansToit = '1'
+    expect(cs(carte).display).not.toBe('none')
+    expect(cs(carte).position).not.toBe('absolute')
+    expect(cs(carte).minHeight).not.toBe('44px')
   })
 
   it('au repos la carte ne tient que la hauteur d’un champ ; elle ne déplie notes et date que pendant la saisie', async () => {
@@ -1644,5 +1687,90 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     const { margesCouvertes } = await import('../cadrageZoneLibre')
     poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 120, 72, 600] })
     expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 96, gauche: 72, droite: 0 })
+  })
+})
+
+/* Lot 26 — défauts d'écran lus dans la VRAIE feuille 51-etape-toit.css (corps de règle par sélecteur exact). */
+describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zones, carte obstacle', () => {
+  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/calepinage/51-etape-toit.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const corps = (selecteur) => {
+    const re = new RegExp(`(?:^|\\})\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm')
+    return (feuille().match(re) || [])[1] || ''
+  }
+
+  it('ACAL1904 — la bande de résumé a une largeur maximale (pile de zoom et panneau libres) et passe à la ligne', () => {
+    const r = corps('.cal-coque .cal-sur-carte-resume')
+    expect(r).not.toMatch(/white-space:\s*nowrap/)
+    expect(r).toMatch(/flex-wrap:\s*wrap/)
+    // centrée : 72 px de réserve de chaque côté (44 px de pile + 16 de marge + 12 d'écart) = 144 px de moins que la carte
+    expect(r).toMatch(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)
+    expect(parseInt(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/.exec(r)[1], 10)).toBeGreaterThanOrEqual(144)
+  })
+
+  /* ACAL1904 (suite au rejeu, 1 440 × 900) — au bureau la bande est posée par 56-coque-responsive.css (à 16 px du rail) :
+     sa hauteur fixe de 62 px laissait déborder un long message, la carte d'adresse (site sans toit) la couvrait, et à côté
+     de la bulle « Contour tracé » elle passait sous la pile de zoom. Règles lues dans les blocs @media de la vraie feuille. */
+  const bloc = (media) => {
+    const src = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const debut = src.indexOf(`${media} {`)
+    if (debut < 0) return ''
+    let prof = 0
+    for (let i = src.indexOf('{', debut); i < src.length; i += 1) {
+      if (src[i] === '{') prof += 1
+      if (src[i] === '}' && --prof === 0) return src.slice(debut, i)
+    }
+    return ''
+  }
+  const regle = (texte, selecteur) => {
+    const re = new RegExp(`(?:\\{|\\})\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)
+    return (texte.match(re) || [])[1] || ''
+  }
+  const reserve = (r) => /max-width:\s*calc\(100%\s*-\s*(\d+)px\s*-\s*(\d+)px\)/.exec(r)?.slice(1).map(Number) ?? []
+
+  it('ACAL1904 (rejeu) — au bureau, la bande grandit avec son message et s’arrête avant la pile de zoom', () => {
+    const bureau = bloc('@media (min-width: 640px)')
+    const r = regle(bureau, '.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume')
+    expect(r).toMatch(/height:\s*auto/)
+    expect(r).toMatch(/min-height:\s*62px/)
+    // pile : 16 px de débord du calque + 16 de marge + 46 de pile + 12 d'écart = 90 px à droite ; 16 px à gauche (rail)
+    const [gauche, droite] = reserve(r)
+    expect(gauche).toBe(16)
+    expect(droite).toBeGreaterThanOrEqual(90)
+    const aCote = regle(bureau, '.cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume')
+    expect(reserve(aCote)).toEqual([328, droite]) // posée à 16 + 296 + 16 px, après la bulle
+  })
+
+  it('ACAL1904 (rejeu) — site sans toit : la bande garde sa place (16 px), la carte d’adresse et la bulle « 2 · … » se retirent le temps de la bande', () => {
+    const bureau = bloc('@media (min-width: 640px)')
+    // la place de la maquette (ACAL1804) n'est pas déplacée pour le site sans toit
+    expect(bureau).not.toMatch(/data-sans-toit='1'\][^{}]*\.cal-sur-carte-resume\s*\{[^}]*\btop:/)
+    expect(regle(bureau, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(.cal-sur-carte-resume) #rp9-search"))
+      .toMatch(/display:\s*none/)
+    expect(regle(bureau, ".rp9-host.cal-coque[data-avance='0'][data-sans-toit='1']:has(.cal-sur-carte-resume) #rp9-etat-vide"))
+      .toMatch(/display:\s*none\s*!important/)
+    // tablette : la bande s'arrête avant la pile (descendue de 74 px)
+    const tab = bloc('@media (min-width: 640px) and (max-width: 1023px)')
+    expect(regle(tab, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume"))
+      .toMatch(/right:\s*90px/)
+  })
+
+  it('ACAL1904 (rejeu) — 1 024 à 1 279 px : la bande passe sous la bulle « Contour tracé » au lieu d’être écrasée à côté', () => {
+    const etroit = bloc('@media (min-width: 1024px) and (max-width: 1279px)')
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:not([hidden]):has(.cal-toit-bulle)"))
+      .toMatch(/flex-direction:\s*column/)
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume)"))
+      .toMatch(/position:\s*static/)
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume"))
+      .toMatch(/order:\s*1;.*max-width:\s*calc\(100% - 74px\)/)
+  })
+
+  it('ACAL1519 — deux colonnes du total des zones tiennent dans les 254 px d’une colonne de 272 px', () => {
+    const r = corps('.cal-coque #rp9-areas-window dl')
+    const min = parseFloat(/minmax\(\s*([\d.]+)rem/.exec(r)[1]) * 16
+    expect(2 * min + 24).toBeLessThanOrEqual(254) // 24 px : l'écart de colonnes `gap-x-6` d'InspecteurBuilder
+  })
+
+  it('ACAL1441 — la parenthèse de dégagement est une note à part, sur sa ligne sous la mesure', () => {
+    expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note')).toMatch(/display:\s*block/)
   })
 })

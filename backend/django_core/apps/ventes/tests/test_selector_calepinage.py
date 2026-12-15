@@ -89,7 +89,8 @@ class SelectorCalepinageTest(TestCase):
         with mock.patch(lire, return_value=(None, 'base de la ville')):
             bloc = production_annoncee_du_devis(self.devis.pk, self.company)
             self.assertIs(bloc['signe'], False)
-            self.assertEqual(set(bloc), {'regles_a_jour', 'servie', 'motif', 'signe'})
+            self.assertEqual(set(bloc), {
+                'regles_a_jour', 'servie', 'motif', 'signe', 'cree_apres_le_niveau'})
             DevisSignature.objects.create(
                 company=self.company, devis=self.devis,
                 signataire_nom='Signataire', consentement_explicite=True,
@@ -98,6 +99,33 @@ class SelectorCalepinageTest(TestCase):
                 production_annoncee_du_devis(self.devis.pk, self.company)['signe'],
                 True)
             self.assertIsNone(production_annoncee_du_devis(self.devis.pk, self.autre))
+
+    def test_acal2055_le_bloc_dit_si_le_devis_est_cree_apres_le_niveau(self):
+        """ACAL2055 — clé additive ``cree_apres_le_niveau`` : créé STRICTEMENT
+        après le 21/11/2026 ⇒ vrai ; le jour même ou avant ⇒ faux ; sans date
+        ⇒ faux. Mutant : inverser la comparaison ⇒ rouge."""
+        from datetime import datetime, timezone as fuseau
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.selectors_calepinage import (
+            production_annoncee_du_devis)
+
+        lire = 'apps.ventes.horaire.productible_pose.diagnostic_base_de_production'
+        with mock.patch(lire, return_value=(None, 'base de la ville')):
+            for jour, attendu in ((22, True), (21, False), (20, False)):
+                Devis.objects.filter(pk=self.devis.pk).update(
+                    regles_calcul=14,
+                    date_creation=datetime(2026, 11, jour, 12, tzinfo=fuseau.utc))
+                bloc = production_annoncee_du_devis(self.devis.pk, self.company)
+                self.assertIs(bloc['regles_a_jour'], False)
+                self.assertIs(bloc['cree_apres_le_niveau'], attendu, jour)
+            sans_date = SimpleNamespace(
+                mode_installation='', regles_calcul=14, date_creation=None)
+            with mock.patch('apps.ventes.models.Devis.objects') as objets:
+                objets.filter.return_value.first.return_value = sans_date
+                bloc = production_annoncee_du_devis(self.devis.pk, self.company)
+            self.assertIs(bloc['cree_apres_le_niveau'], False)
 
     def test_ventes_n_importe_aucun_modele_calepinage(self):
         motif = re.compile(r'from\s+apps\.calepinage\.models|'

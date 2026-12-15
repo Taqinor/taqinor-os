@@ -1,0 +1,164 @@
+{
+ "texte": "Villa Bennani\nCasablanca · pan sud\nGlissez un doigt pour tourner autour\n21 juin · 12 h\nHiver\nÉté\n11 480\nEstimation\nkWh par an\n12\npanneaux\n82 %\nde votre facture\nEstimation pour une année moyenne à Casablanca. Les montants figurent dans le devis.\nRetour au relevé\nEnvoyer le lien",
+ "url": "/home/user/pile/docs/audits/l5-calepinage/maquettes-v2/TelephoneClient.dc.html",
+ "cartes": [
+  {
+   "t": "Villa Bennani Casablanca · pan sud",
+   "x": 16,
+   "y": 16,
+   "l": 190,
+   "h": 53,
+   "r": "16px",
+   "fond": "rgba(255, 255, 255, 0.86)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.14) 0px 10px 30px 0px"
+  },
+  {
+   "t": "21 juin · 12 h Hiver Été 11 480 Estimation kWh par",
+   "x": 0,
+   "y": 426,
+   "l": 390,
+   "h": 418,
+   "r": "26px",
+   "fond": "rgb(245, 244, 240)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.14) 0px -12px 30px 0px"
+  },
+  {
+   "t": "21 juin · 12 h Hiver Été",
+   "x": 16,
+   "y": 442,
+   "l": 358,
+   "h": 66,
+   "r": "18px",
+   "fond": "rgb(255, 255, 255)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px"
+  },
+  {
+   "t": "11 480 Estimation kWh par an 12 panneaux 82 % de v",
+   "x": 16,
+   "y": 520,
+   "l": 358,
+   "h": 177,
+   "r": "22px",
+   "fond": "rgb(12, 19, 53)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.3) 0px 16px 36px 0px"
+  },
+  {
+   "t": "Retour au relevé",
+   "x": 16,
+   "y": 770,
+   "l": 172,
+   "h": 56,
+   "r": "15px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "15px",
+   "fw": "600",
+   "ombre": ""
+  },
+  {
+   "t": "Envoyer le lien",
+   "x": 196,
+   "y": 770,
+   "l": 178,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgb(226, 181, 74)",
+   "fs": "16px",
+   "fw": "700",
+   "ombre": "rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"
+  }
+ ],
+ "boutons": [
+  {
+   "t": "Faire passer la journée",
+   "tag": "BUTTON",
+   "x": 24,
+   "y": 451,
+   "l": 48,
+   "h": 48,
+   "r": "14px",
+   "fond": "rgb(12, 19, 53)",
+   "fs": "13.3333px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.28) 0px 6px 14px 0px"
+  },
+  {
+   "t": "Hiver",
+   "tag": "BUTTON",
+   "x": 265,
+   "y": 453,
+   "l": 55,
+   "h": 44,
+   "r": "10px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "14px",
+   "fw": "500",
+   "ombre": ""
+  },
+  {
+   "t": "Été",
+   "tag": "BUTTON",
+   "x": 319,
+   "y": 453,
+   "l": 44,
+   "h": 44,
+   "r": "10px",
+   "fond": "rgb(255, 255, 255)",
+   "fs": "14px",
+   "fw": "600",
+   "ombre": "rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"
+  },
+  {
+   "t": "Retour au relevé",
+   "tag": "A",
+   "x": 16,
+   "y": 770,
+   "l": 172,
+   "h": 56,
+   "r": "15px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "15px",
+   "fw": "600",
+   "ombre": ""
+  },
+  {
+   "t": "Envoyer le lien",
+   "tag": "BUTTON",
+   "x": 196,
+   "y": 770,
+   "l": 178,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgb(226, 181, 74)",
+   "fs": "16px",
+   "fw": "700",
+   "ombre": "rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"
+  }
+ ],
+ "aria": [
+  "La villa vue de trois quarts : 12 panneaux bleu nuit posés sur le pan sud du toit, soleil de midi en juin"
+ ],
+ "data": [],
+ "canvas": [],
+ "gros": [
+  {
+   "t": "11 480",
+   "x": 36,
+   "y": 536,
+   "l": 131,
+   "h": 46,
+   "r": "0px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "46px",
+   "fw": "700",
+   "ombre": ""
+  }
+ ]
+}

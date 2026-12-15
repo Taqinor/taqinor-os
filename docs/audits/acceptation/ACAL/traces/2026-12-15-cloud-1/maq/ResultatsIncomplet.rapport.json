@@ -1,0 +1,129 @@
+{
+  "ecran": "ResultatsIncomplet",
+  "taille": "1440x900",
+  "tactile": false,
+  "theme": "clair",
+  "v1_disponible": true,
+  "url_reelle": "/calepinage/3?onglet=production",
+  "banc": {
+    "calepinage": 3,
+    "variante": "complet",
+    "materiel": {
+      "ok": true,
+      "module": "Panneau Canadian Solar 710W",
+      "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+    },
+    "simulation": {
+      "etat": "non_lancee",
+      "raison": "le serveur a refusé la simulation (HTTP 409)"
+    }
+  },
+  "etat_atteint": false,
+  "raison_non_atteint": "le banc n'a pas de simulation terminée : le serveur a refusé la simulation (HTTP 409)",
+  "libelles_attendus": 34,
+  "libelles_trouves": [
+    "Générer le devis",
+    "Étapes",
+    "Toit",
+    "Panneaux",
+    "Électrique",
+    "Résultats",
+    "Documents",
+    "Ce qui est déjà sûr",
+    "Puissance",
+    "Ombres proches",
+    "Indice de performance",
+    "À renseigner",
+    "Pour un résultat complet",
+    "Renseigner",
+    "Années basses",
+    "9 fois sur 10 au-dessus"
+  ],
+  "libelles_manquants": [],
+  "libelles_non_evalues": [
+    "Retour aux calepinages",
+    "Production la première année",
+    "au plus",
+    "Plafond",
+    "C'est un plafond",
+    "Étapes du calcul",
+    "Poussière",
+    "Vieillissement",
+    "Écarts entre panneaux",
+    "Raccordement",
+    "S'affiche dès que le résultat est complet",
+    "réglages vides",
+    "Poussière sur les panneaux",
+    "Aucune valeur pour votre société",
+    "Vieillissement de la première année",
+    "Absent de la fiche du panneau",
+    "Démarrage rapide",
+    "Voir les valeurs"
+  ],
+  "acceptes_absents": [],
+  "controles_visibles": {
+    "maquette": 13,
+    "reel": 22
+  },
+  "debordement_horizontal_reel": false,
+  "boites": {
+    "bandeau": {
+      "maquette": {
+        "x": 16,
+        "y": 16,
+        "l": 1408,
+        "h": 56
+      },
+      "reel": {
+        "x": 16,
+        "y": 16,
+        "l": 1408,
+        "h": 56
+      }
+    },
+    "rail": {
+      "maquette": {
+        "x": 16,
+        "y": 88,
+        "l": 76,
+        "h": 796
+      },
+      "reel": {
+        "x": 16,
+        "y": 156,
+        "l": 76,
+        "h": 728
+      }
+    },
+    "carte": {
+      "maquette": {
+        "x": 108,
+        "y": 88,
+        "l": 1316,
+        "h": 796
+      },
+      "reel": null
+    },
+    "outils_carte": {
+      "maquette": null,
+      "reel": null
+    },
+    "panneau": {
+      "maquette": null,
+      "reel": null
+    },
+    "bouton_pied_panneau": {
+      "maquette": null,
+      "reel": null
+    },
+    "bouton_devis": {
+      "maquette": {
+        "x": 1269,
+        "y": 24,
+        "l": 145,
+        "h": 40
+      },
+      "reel": null
+    }
+  }
+}

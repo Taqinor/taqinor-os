@@ -1,0 +1,228 @@
+{
+ "av": "false",
+ "apres": "false",
+ "opts": [
+  [
+   "90°",
+   "45°"
+  ],
+  [
+   "Nord vrai"
+  ],
+  [
+   "Aucune (ordre du pavage)",
+   "Coller au faîtage",
+   "Coller à l’égout",
+   "Coller à la rive de départ",
+   "Coller à la rive opposée",
+   "Meilleur ensoleillement (loin des ombres)"
+  ],
+  [
+   "Gauche (pavage d’origine)",
+   "Centre",
+   "Droite",
+   "Justifié (jeux égaux)"
+  ],
+  [],
+  [
+   "Aucun gabarit enregistré"
+  ],
+  [
+   "Non renseignée",
+   "Relevé sur place",
+   "Relevé douteux",
+   "Déclaré par le client",
+   "Depuis un plan (bloque le compte)",
+   "Deviné (bloque le compte)",
+   "Écarté"
+  ],
+  [
+   "Cheminée",
+   "Ventilation / VMC",
+   "Chien-assis / lucarne",
+   "Édicule / local technique",
+   "Antenne / parabole",
+   "Lanterneau",
+   "Exutoire de fumée",
+   "Climatiseur / groupe de clim",
+   "Citerne / réservoir",
+   "Garde-corps",
+   "Joint de dilatation",
+   "Autre"
+  ],
+  [
+   "Point d'accroche (antichute)",
+   "Accès",
+   "Passage de câble",
+   "Autre"
+  ],
+  [
+   "Année entière",
+   "Janvier",
+   "Février",
+   "Mars",
+   "Avril",
+   "Mai",
+   "Juin",
+   "Juillet",
+   "Août",
+   "Septembre",
+   "Octobre",
+   "Novembre",
+   "Décembre"
+  ],
+  [
+   "Module par défaut de l'atelier (2,384 × 1,303 m, 720 Wc)",
+   "Panneau Jinko 710W",
+   "Panneau Canadian Solar 710W"
+  ],
+  [
+   "Champ au sol",
+   "Ombrière",
+   "Façade"
+  ],
+  [
+   "Faîtage",
+   "Noue",
+   "Arêtier",
+   "Égout",
+   "Rive",
+   "Inconnue"
+  ],
+  [
+   "— à choisir —",
+   "Ligne (chaque rangée dans le même sens)",
+   "Serpentin (une rangée sur deux à l’envers)"
+  ],
+  [
+   "Toutes les orientations (119 configs)",
+   "Est-Ouest · paysage",
+   "Est-Ouest · portrait",
+   "orienté sud-est · paysage",
+   "orienté sud-est · portrait",
+   "orienté sud-ouest · paysage",
+   "orienté sud-ouest · portrait",
+   "plein sud · paysage",
+   "plein sud · portrait"
+  ],
+  [
+   "— à saisir —",
+   "Résidentiel",
+   "Force motrice",
+   "Agricole"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "kWh",
+   "MAD"
+  ],
+  [
+   "Climatisation",
+   "Recharge voiture électrique",
+   "Chauffe-eau électrique (cumulus)",
+   "Pompe de piscine",
+   "Four électrique",
+   "Plaque / cuisinière électrique ou induction",
+   "Lave-linge",
+   "Lave-vaisselle",
+   "Sèche-linge",
+   "Réfrigérateur / congélateur",
+   "Chauffage électrique / radiateur",
+   "Pompe à eau / forage",
+   "Fer à repasser",
+   "Micro-ondes",
+   "Pompe à chaleur (chauffage / refroidissement)",
+   "Téléviseur + électronique",
+   "Éclairage LED",
+   "Autre appareil…"
+  ],
+  [
+   "9 000 BTU (≈ 1 CV)",
+   "12 000 BTU (≈ 1.5 CV)",
+   "18 000 BTU (≈ 2 CV)",
+   "24 000 BTU (≈ 3 CV)"
+  ],
+  [
+   "2,3 kW",
+   "3,7 kW",
+   "7,4 kW",
+   "11,0 kW",
+   "22,0 kW"
+  ],
+  [
+   "Voiture électrique",
+   "Pompe à chaleur",
+   "Climatisation"
+  ],
+  [
+   "Ligne batterie du devis lié",
+   "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+   "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+   "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+   "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles"
+  ],
+  [
+   "— non choisi —",
+   "Autoconsommation",
+   "Effacement de pointe",
+   "Secours (backup)",
+   "Décalage horaire",
+   "Plafond d’injection",
+   "Heures du tarif"
+  ],
+  [
+   "— non choisi —",
+   "AC",
+   "DC"
+  ],
+  [
+   "Aucun",
+   "FM Global",
+   "APSAD",
+   "Autre"
+  ]
+ ]
+}

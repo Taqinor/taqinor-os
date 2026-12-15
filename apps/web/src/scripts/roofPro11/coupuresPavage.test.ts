@@ -86,6 +86,21 @@ describe('ACAL576 — coupuresPavage', () => {
   });
 });
 
+describe('ACAL577 — parité atelier / serveur : mêmes débuts littéraux', () => {
+  it('rectangle 40 × 30 m, pas 1,134 m, N = 8, 0,50 m ⇒ débuts uMin + 9,072 et + 19,278, largeur 1,134 m', () => {
+    const ring = rectRing(40, 30);
+    const anneaux = anneauxDeCoupures(ring, COUPURE, { azimuthDeg: 180, pasColonneM: 1.134, retraitLateralM: 0 });
+    expect(anneaux.length).toBeGreaterThanOrEqual(2);
+    const m = 111320 * Math.cos((33.5 * Math.PI) / 180); // mètres par degré de longitude (azimut 180 : u = +x)
+    const uMin = Math.min(...ring.map((p) => p[0])) * m;
+    const bornes = anneaux.map((a) => [Math.min(...a.map((p) => p[0])) * m - uMin, Math.max(...a.map((p) => p[0])) * m - uMin]);
+    [9.072, 19.278].forEach((attendu, i) => {
+      expect(bornes[i][0]).toBeCloseTo(attendu, 2);
+      expect(bornes[i][1] - bornes[i][0]).toBeCloseTo(1.134, 2);
+    });
+  });
+});
+
 describe('ACAL1522 — « Structure et pose » sans l\'outil de déplacement', () => {
   it('les champs de structure sont visibles sans l\'outil de déplacement', () => {
     document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel" hidden></div></div>';

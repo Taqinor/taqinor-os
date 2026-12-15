@@ -119,6 +119,18 @@
      quand elle est là), barre d'outils à 28 px du bas. */
   .cal-coque .cal-coque-sur-carte [data-testid='cal-sur-carte-resume'] { top: 16px; left: 16px; transform: none; }
   .cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) [data-testid='cal-sur-carte-resume'] { left: calc(16px + 296px + 16px); }
+  /* ACAL1904 (suite au rejeu) — la bande de l'étape Toit (`.cal-sur-carte-resume`, jamais la puce Panneaux ni la pastille
+     Électrique) : un long message (« Surface du toit refusée — … ») tenait dans 62 px fixes et débordait. Elle grandit
+     (62 px au moins), s'arrête avant la pile de zoom (16 px de débord du calque + 16 px de marge + 46 px de pile + 12 px
+     d'écart = 90 px à droite) et garde sa place de la maquette (16 px). Site sans toit, tracé en cours (la bande porte la
+     surface du contour ouvert) : la carte d'adresse (« Localiser », posée à 12 px du haut, là où la bande se pose) se
+     retire le temps de la bande au lieu de la recouvrir, et revient quand la bande s'efface. La bulle
+     « 2 · Un clic par coin… » dit alors la même chose que la ligne d'état et le bouton « Terminer le tracé » : elle se
+     tait aussi le temps de la bande. */
+  .cal-coque .cal-coque-sur-carte .cal-sur-carte-resume { height: auto; min-height: 62px; padding: 8px 6px; max-width: calc(100% - 16px - 90px); }
+  .cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { max-width: calc(100% - 328px - 90px); }
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(.cal-sur-carte-resume) #rp9-search { display: none; }
+  .rp9-host.cal-coque[data-avance='0'][data-sans-toit='1']:has(.cal-sur-carte-resume) #rp9-etat-vide { display: none !important; }
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 28px; }
   /* « Avancé » (feuille) : une pièce flottante comme le panneau. */
   .cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden]) {
@@ -234,9 +246,9 @@
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-panneau-etape-pied:empty { display: block; }
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { width: auto; height: 52px; padding: 0 20px; }
 
-  /* Bandeau sur deux rangées (H7 — ordre de lecture) : retour · nom · Guidé | Expert, puis l'état d'enregistrement
-     À GAUCHE et « Générer le devis » à droite (l'enregistrement précède le devis, comme sur la barre large ; s'ils
-     ne tiennent pas sur une ligne, le devis passe dessous, jamais au-dessus). */
+  /* Bandeau sur trois rangées (H7 — ordre de lecture) : retour · nom · Guidé | Expert, puis l'état d'enregistrement
+     seul sur sa rangée, puis « Générer le devis » à droite (ACAL1348 : l'enregistrement est AU-DESSUS du devis ;
+     la maquette v2 du téléphone ne dessine pas ce bandeau). */
   .cal-coque .cal-barre-projet { height: auto; flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px; }
   .cal-coque .cal-barre-projet > * { order: 1; }
   .cal-coque .cal-retour { height: 44px; min-width: 44px; padding: 0; justify-content: center; font-size: 0; }
@@ -244,7 +256,7 @@
   .cal-coque .cal-barre-projet .cal-segmente { order: 2; }
   .cal-coque .cal-barre-projet .cal-segmente > button { height: 44px; padding: 0 14px; }
   .cal-coque .cal-barre-espace { order: 3; flex-basis: 100%; height: 0; }
-  .cal-coque .cal-barre-enregistrement { order: 4; flex-wrap: wrap; max-width: 100%; }
+  .cal-coque .cal-barre-enregistrement { order: 4; flex-wrap: wrap; flex-basis: 100%; max-width: 100%; }
   .cal-coque .cal-barre-projet .cal-bouton-devis { order: 5; margin-left: auto; height: 44px; padding: 0 12px; }
   .cal-coque .cal-barre-messages { right: auto; left: 0; width: min(22rem, calc(100vw - 16px)); }
 
@@ -314,6 +326,7 @@
     padding: 6px 4px;
     gap: 0;
     justify-content: space-between;
+    flex-wrap: nowrap; /* une seule rangée : la feuille 51 (ACAL1904) autorise le retour à la ligne au bureau */
     white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
@@ -476,6 +489,17 @@
   .cal-coque .cal-pan-curseur { width: 190px; }
 }
 
+/* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
+   de l'étape Toit que 160 px environ (un message sur une vingtaine de lignes). La bulle et la bande passent EN FLUX, l'une
+   sous l'autre, à 16 px du rail et du bandeau ; la bande s'arrête toujours avant la pile de zoom (90 px à droite). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:not([hidden]):has(.cal-toit-bulle) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px;
+  }
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume) { position: static; transform: none; }
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { order: 1; max-width: calc(100% - 74px); }
+}
+
 /* C12 (lot 11) — l'étape Raccordement : la barre d'actions du bas (« Raccorder automatiquement · Modifier une chaîne ·
    Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
    rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
@@ -536,6 +560,8 @@
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { display: none; }
+  /* ACAL1904 (suite au rejeu) — site sans toit, la bande s'arrête avant la pile de zoom (descendue de 74 px). */
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume { right: 90px; }
   /* La barre d'outils du plan (≈ 440 px) passait sous le rail et sous le panneau : bornée à la zone (16 px de chaque
      bord, centrée), elle défile ; Plan / 3D en tête comme au téléphone (T4-X8-009, ordre visuel seul). Le repère
      « Soleil » (posé à 50 % + 228 px, donc sous le panneau) se range au-dessus d'elle, à gauche. */
@@ -549,13 +575,34 @@
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  /* ACAL2088 — EXPERT 640-1023 px : le constructeur est EN FLUX (la carte plein cadre ne vaut que pour le Guidé) ; le panneau de
+     344 px et le rail ne laissaient au centre que ~290 px (carte d'adresse écrasée, champ d'environ 90 px, libellés sur 4 lignes),
+     et la bulle de consigne (absolue, 296 px, à 16 px du haut de la scène) se posait sur « Angles droits » et la liste 90°.
+     Le panneau passe SOUS le centre, à toute la largeur ; la bulle se range dans le flux, sous la carte. */
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-panneau-etape { flex: 1 1 100%; width: auto; }
+  .cal-coque[data-expert='1'] .cal-coque-sur-carte { position: static; }
+  .cal-coque[data-expert='1'] .cal-coque-sur-carte .cal-toit-bulle { position: static; width: auto; margin: 8px 12px; }
+  /* ACAL2088 (suite au rejeu, 700 / 768 / 1 000 px) — le centre tenait dans ses 520 px : sous la carte d'adresse (≈ 230 px) et
+     au-dessus des réglages du tracé (≈ 96 px), la carte ne gardait que 187 px, la pile de zoom sortait de la carte et la ligne
+     d'état (posée pour le Guidé, 220 px au-dessus du bas de la scène) tombait sur la bulle « 1 · Localisez le toit… » et sur
+     le « + » du zoom. La carte garde 360 px au moins (la scène grandit, le corps défile) ; la ligne d'état se range dans le
+     flux, sous les réglages du tracé, comme la bulle : elle ne se pose plus sur rien. */
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { flex: 1 0 auto; min-height: 360px; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-map { min-height: 360px; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene > .cal-coque-statut {
+    position: static; align-self: flex-end; max-width: calc(100% - 24px); margin: 8px 12px;
+  }
   /* ACAL1272 (tablette) — « Terminer le tracé » / « Annuler le dernier point » partageaient la bande du repère « Soleil »
      (96 px) : ils se posent au-dessus de lui (barre 56 + écart 12 + Soleil 56 + écart 12), jamais dans sa bande. */
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
   .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
   .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
-  /* La ligne d'état au-dessus de la légende (lecteur 56 + légende 80 + écarts), sur toute la largeur de la zone. */
-  .cal-coque.cal-coque[data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut { bottom: 172px; max-width: calc(100% - 32px); }
+  /* La ligne d'état au-dessus de la légende (lecteur 56 + légende 80 + écarts) ET au-dessus de la rangée « Terminer le tracé » /
+     « Annuler le dernier point » (164 à 208 px) : ACAL1272, jamais posée sur les boutons ; sur toute la largeur de la zone. */
+  .cal-coque.cal-coque[data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut { bottom: calc(28px + 56px + 12px + 56px + 12px + 44px + 12px); max-width: calc(100% - 32px); }
   /* T4-B4-006 — le bandeau à 820 px : « ‹ Calepinages » et « Relevé / Montrer au client » en pictogramme seul (44 × 44, le
      libellé reste lu par les lecteurs d'écran), le nom du projet prend la place libre ; nom et pose sur UNE ligne chacun
      (points de suspension, jamais six lignes qui débordent du bandeau), « ✓ Enregistré à HH:MM » sur une ligne. */

@@ -1081,6 +1081,10 @@ function AtelierToiture({
         hashSceneReferenceRef.current = hacherScene()
         setSceneModifiee(false)
         setEnregistreLe(new Date().toISOString())
+        // ACAL1816 — la même remise à zéro qu'« Enregistrer le calepinage » : le brouillon s'efface, la scène écrite
+        // devient sa référence, la clé suit l'empreinte servie. Sans cela, le sondage de repli l'écrit et l'envoie.
+        gestionnaireBrouillonRef.current?.effacerEtAmorcer()
+        setHashBaseBrouillon(empreinteApres)
       },
     }, cle, valeur, empreinteApres),
   }), [empreinteDocument, sceneHydratee, sceneEstModifiee, hacherScene])

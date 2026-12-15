@@ -15,8 +15,10 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fi
 import { formatNumber } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn(), explications: vi.fn(), pertes: vi.fn(), designContext: vi.fn() }, parametres: { get: vi.fn() } },
 }))
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
@@ -25,6 +27,7 @@ import BandeauProvenanceProduction, {
 } from './BandeauProvenanceProduction'
 import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
+import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -714,7 +717,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
   it('T4-X9-004 (rejeu) — un résultat relu après l’enregistrement et publié remplace la lecture de l’ouverture', async () => {
     simule() // ouverture : pose 71 kWc = la conception
     rendreAvec(ville, false)
-    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Moteur du devis sur cette pose (71,00 kWc')
+    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Le futur devis annoncerait')
     const { publierResultat } = await import('../atelier/simulationFraiche')
     const apres = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
     apres.pose.kwc = 5.68
@@ -747,8 +750,10 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const espaces = (t) => t.replace(/\s/g, ' ')
     const ligne = await screen.findByTestId('acal995-devis-annonce')
     expect(espaces(ligne.textContent)).toBe(espaces(
-      `Moteur du devis sur cette pose (71,00 kWc enregistrés) — aucun devis lié à ce calepinage : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
-      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`))
+      `Le futur devis annoncerait : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
+      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %). `
+      + 'Pose enregistrée : 71,00 kWc ; aucun devis lié à ce calepinage.'))
+    expect(ligne).not.toHaveTextContent('Moteur du devis')
     expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('Le devis annonce')
   })
 
@@ -777,7 +782,9 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     simule(bloc(null))
     rendreAvec(ville, true)
     const t = await texte()
-    expect(t).toContain(`Moteur du devis sur cette pose (71,00 kWc enregistrés) — aucun devis lié à ce calepinage : ${chiffreVille()}`.replace(/\s/g, ' '))
+    expect(t).toContain(`Le futur devis annoncerait : ${chiffreVille()}`)
+    expect(t).toContain('Pose enregistrée : 71,00 kWc ; aucun devis lié à ce calepinage.'.replace(/\s/g, ' '))
+    expect(t).not.toContain('Moteur du devis')
     expect(t).not.toContain('Le devis annonce')
   })
 
@@ -922,5 +929,80 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     rendreAvec(indisponible)
     expect(await screen.findByTestId('acal995-devis-annonce'))
       .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
+  })
+})
+
+/* ACAL995 — la ligne « Le futur devis annoncerait … » (calepinage sans devis lié, production « standard de la ville ») est
+   LISIBLE à l'étape Résultats, au niveau essentiel (Guidé), et non plus seulement dans le panneau « Avancé » caché. UNE seule
+   ligne, la même que celle du bandeau : montée à côté du bandeau, elle ne paraît qu'une fois. */
+describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, en Guidé', () => {
+  const ville = exempleContrat('ventes', 'chiffrage_conception', 'exemple_ville')
+  const servirSansDevis = () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = exempleContrat('ventes', 'chiffrage_conception', 'exemple').production_annuelle_kwh.valeur
+    r.data.pose.kwc = 71
+    r.data.conception = null
+    r.data.ecart_devis = null
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+  }
+  const contexte = { chiffrage: ville, calepinage: {} }
+
+  it('sans devis lié, « standard ville » : la ligne est dans l’étape, une seule fois, hors du panneau « Avancé »', async () => {
+    servirSansDevis()
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    const ligne = await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })
+    expect(ligne.textContent.replace(/\s/g, ' ')).toContain(
+      `Le futur devis annoncerait : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })}`.replace(/\s/g, ' '))
+    expect(ligne).toHaveTextContent('production standard de la ville')
+    expect(screen.getAllByTestId('acal995-devis-annonce')).toHaveLength(1)
+    expect(ligne.closest('[data-zone="avance"]')).toBeNull()
+    expect(ligne.closest('[data-zone="etape-resultats"]')).not.toBeNull()
+  })
+
+  it('avec le bandeau de la colonne « Avancé » monté en même temps : toujours UNE seule ligne', async () => {
+    servirSansDevis()
+    render(
+      <MemoryRouter>
+        <EtapeResultats calepinageId={1} contexte={contexte} />
+        <BandeauProvenanceProduction calepinageId={1} chiffrage={ville} devisLie={false} />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })
+    await screen.findByTestId('calx65-simulation')
+    expect(screen.getAllByTestId('acal995-devis-annonce')).toHaveLength(1)
+    expect(screen.getByTestId('acal995-devis-annonce').closest('[data-zone="etape-resultats"]')).not.toBeNull()
+  })
+
+  it('l’étape démontée, le bandeau reprend sa ligne', async () => {
+    servirSansDevis()
+    const { rerender } = render(
+      <MemoryRouter>
+        <EtapeResultats calepinageId={1} contexte={contexte} />
+        <BandeauProvenanceProduction calepinageId={1} chiffrage={ville} devisLie={false} />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })
+    expect(screen.getByTestId('acal995-devis-annonce').closest('[data-zone="etape-resultats"]')).not.toBeNull()
+    rerender(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} chiffrage={ville} devisLie={false} /></MemoryRouter>)
+    await waitFor(() => expect(screen.getAllByTestId('acal995-devis-annonce')).toHaveLength(1))
+    expect(screen.getByTestId('acal995-devis-annonce').closest('[data-zone="etape-resultats"]')).toBeNull()
+  })
+
+  // Relecture p2 (B3) — devis lié d'une autre taille que la pose (ou taille de pose inconnue), écart nul et motif servi :
+  // l'étape disait deux fois « Le devis lié … : <motif> » (la ligne de l'annonce ET `DevisSansEcart`). Une seule ligne.
+  it.each([['autre taille', 5.68], ['taille de la pose inconnue', null]])('R77 — %s, motif servi : la phrase du motif une seule fois dans l’étape', async (_cas, kwc) => {
+    const MOTIF = 'Écart au devis non calculé : resynchronisez le devis.'
+    servirSansDevis()
+    const r = await calepinageApi.calepinages.resultat()
+    Object.assign(r.data, { ecart_devis_motif: MOTIF, devis_lie_reference: 'DEV-1' })
+    r.data.pose.kwc = kwc
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={{ chiffrage: ville, calepinage: { devis_lie: { reference: 'DEV-1' } } }} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })).toHaveTextContent('Conception du lead (71,00 kWc)')
+    const lignes = screen.getAllByText(`Le devis lié DEV-1 : ${MOTIF}`)
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].closest('[data-zone="etape-resultats"]')).not.toBeNull()
   })
 })

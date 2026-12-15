@@ -4,7 +4,7 @@
    main : l'échantillon vient du contrat partagé
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -17,6 +17,8 @@ import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
 import TuileCouverture from './TuileCouverture'
+import TuilesResultat from './TuilesResultat'
+import PiedResultats from './PiedResultats'
 import LigneSurLaDuree from './LigneSurLaDuree'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
@@ -73,6 +75,18 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
   })
 
+  it('ACAL700 — « Ce qui est déjà sûr » : le poste Ombres proches compté montre sa valeur, pas « à renseigner »', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute'))
+    d.production.total.complete = false
+    const ombres = d.cascade.postes_lisibles.postes.find((q) => q.poste === 'ombres_proches')
+    Object.assign(ombres, { statut: 'compte', perte_pct: 1.8, perte_kwh: 302.4 })
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={d} /></MemoryRouter>)
+    const sur = screen.getByTestId('acal700-sur')
+    expect(sur).toHaveTextContent('Ombres proches')
+    expect(sur).toHaveTextContent(/1,8\s*%/)
+    expect(sur).not.toHaveTextContent('à renseigner')
+  })
+
   it('ACAL709 — sans batterie, « batterie comprise » n’est pas dit', () => {
     const base = exempleContrat('calepinage', 'calepinage_simulation', 'exemple').autoconsommation
     const auto = { ...base, energie: { ...base.energie, apres_batterie: false } }
@@ -94,5 +108,39 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     q.duree_de_vie = { ...q.duree_de_vie, motif_omission: null }
     render(<MemoryRouter><LigneSurLaDuree production={q} /></MemoryRouter>)
     expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent(/10.600 kWh/)
+  })
+
+  it('ACAL710 — le tableau Sur N ans montre le facteur servi de chaque année', () => {
+    const q = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple').production)
+    q.projection = Array.from({ length: 25 }, (_, i) => ({ annee: i + 1, p50_kwh: 13000 - 100 * i, facteur: i === 0 ? 1 : 0.99 }))
+    q.duree_de_vie = { ...q.duree_de_vie, motif_omission: null }
+    render(<MemoryRouter><LigneSurLaDuree production={q} /></MemoryRouter>)
+    expect(screen.getByTestId('acal710-annee-2')).toHaveTextContent('0,9900')
+  })
+})
+
+/* ACAL1657 / ACAL1302 — la tuile de tête de l'étape Résultats (déplacés de `PanneauProduction.test.jsx`, qui dépasse 2 000
+   lignes ; assertions inchangées). */
+describe('Tuile de tête des Résultats — pastilles « Année basse » et « Dans N ans » (ACAL1657, ACAL1302)', () => {
+  it('ACAL1657 / ACAL1302 — la tuile de tête de l’étape Résultats porte « Année basse … · Dans N ans … » (D-ACAL-233), le pied ne les redit pas', () => {
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    render(<MemoryRouter><TuilesResultat data={complet} /><PiedResultats production={complet.production} /></MemoryRouter>)
+    const heros = document.querySelector('[data-tuile="heros"]')
+    expect(within(heros).getByTestId('cal-resultats-heros-basse')).toHaveTextContent('Année basse 11 900 kWh')
+    expect(within(heros).getByTestId('cal-resultats-heros-basse'))
+      .toHaveAttribute('title', 'Année basse (variabilité météo seule, 9 années sur 10 au-dessus)')
+    expect(within(heros).getByTestId('cal-resultats-heros-derniere')).toHaveTextContent('Dans 2 ans 12 929 kWh')
+    expect(screen.getByTestId('cal-resultats-pied')).not.toHaveTextContent(/Année basse|Dans \d+ ans/)
+  })
+
+  it('ACAL1302 — une lecture non servie n’a pas de pastille : ni « Année basse » sans p90, ni « Dans N ans » sans projection', () => {
+    const complet = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
+    delete complet.production.total.p90_kwh
+    complet.production.projection = complet.production.projection.slice(0, 1)
+    render(<MemoryRouter><TuilesResultat data={complet} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-resultats-heros-basse')).toBeNull()
+    expect(screen.queryByTestId('cal-resultats-heros-derniere')).toBeNull()
+    expect(screen.queryByTestId('cal-resultats-heros-pastilles')).toBeNull()
   })
 })

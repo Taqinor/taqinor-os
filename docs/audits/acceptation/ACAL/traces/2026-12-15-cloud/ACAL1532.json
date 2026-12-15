@@ -1,0 +1,25 @@
+{
+  "id": "192",
+  "guide_1_sans_seuil": "Étape 2 sur 5 | Les panneaux | Panneau | Panneau Jinko 710W | 710 Wc · 2,38 × 1,3 m | Module posé : Panneau Jinko 710W. | Combien de panneaux ? | Couvrir la facture | Recommandé | 4 panneaux | 2,84 kWc | Factures du lead | ≈ 48 % de la consommation | Le plus de panneaux | 13 panneaux | 9,23 kWc | Sens de pose | Portrait | Paysage | Au mieux | Au mieux · paysage retenu | Personnaliser la disposition | Retirer un panneau | Raccorder les panneaux",
+  "alerte_1_sans_seuil": [
+    " :: "
+  ],
+  "avecSeuil": {
+    "entete": "13 panneaux · 9,23 kWc · 1 onduleur 5 kW"
+  },
+  "boutonEnregistrerVisible": 0,
+  "coqueApresSeuil": "Enregistré à 19:40",
+  "statut2": "Enregistré à 19:40",
+  "guide_2_seuil95": "Étape 2 sur 5 | Les panneaux | Panneau | Panneau Jinko 710W | 710 Wc · 2,38 × 1,3 m | Module posé : Panneau Jinko 710W. | Combien de panneaux ? | Couvrir la facture | Recommandé | 4 panneaux | 2,84 kWc | Factures du lead | ≈ 48 % de la consommation | Le plus de panneaux | 13 panneaux | 9,23 kWc | Sens de pose | Portrait | Paysage | Au mieux | Au mieux · paysage retenu | Personnaliser la disposition | Retirer un panneau | Raccorder les panneaux",
+  "alerte_2_seuil95": [
+    " :: "
+  ],
+  "seuil99": {
+    "seuilAvant": "95",
+    "entete99": "8 panneaux · 5,68 kWc · 1 onduleur 5 kW",
+    "acces99": "Accès solaire (année entière) — moyenne du pan 100 % sur 8 module(s), du plus ombragé 99,6 % au plus dégagé 100 %. | Ombrage du pan, perte : moins de 1 % de la production annuelle (estimation de l’atelier) — 0 module sous le seuil de votre société.",
+    "bouton": 1,
+    "guide99": "Étape 2 sur 5 | Les panneaux | Panneau | Panneau Jinko 710W | 710 Wc · 2,38 × 1,3 m | Module posé : Panneau Jinko 710W. | Combien de panneaux ? | Couvrir la facture | Recommandé | 4 panneaux | 2,84 kWc | Factures du lead | ≈ 48 % de la consommation | Le plus de panneaux | 8 panneaux | 5,68 kWc | Sens de pose | Portrait | Paysage | Au mieux | Au mieux · paysage retenu | Personnaliser la disposition | Retirer un panneau | Raccorder les panneaux",
+    "ombre": null
+  }
+}

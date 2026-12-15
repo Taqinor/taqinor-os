@@ -211,35 +211,124 @@ async function ouvrirAtelierGestes(page, id) {
 
 // Trois coins à des pixels FIXES dans la zone libre de la carte (là où le canvas reçoit le clic, ni puce ni
 // contrôle) : A, B à 120 px à droite de A, C à 90 px sous B. Renvoie leurs coordonnées d'écran.
-async function coinsLibres(page) {
-  const libres = await page.evaluate(() => {
+// `depart` (coin A déjà posé) + `exclure` (boîte [haut, bas] de la paire « Annuler / Terminer », apparue au premier
+// coin) : on ne cherche plus que B (toujours 120 px à droite de A, l'échelle se lit sur cet écart) et C, hors de cette boîte.
+// ACAL1346 — haut de la carte une fois stable (la barre « Modifications non enregistrées » et la bannière « Site non
+// localisé » font grandir l'en-tête : la carte descend). Trois lectures identiques à 150 ms d'écart.
+async function hautCarteStable(page) {
+  const lire = () => page.locator('#rp9-map canvas').first().evaluate((el) => el.getBoundingClientRect().top)
+  let dernier = null
+  let n = 0
+  await expect.poll(async () => {
+    const h = await lire()
+    n = h === dernier ? n + 1 : 0
+    dernier = h
+    return n >= 2
+  }, { intervals: [150], timeout: 10_000 }).toBe(true)
+  return dernier
+}
+
+async function coinsLibres(page, { depart = null, exclure = null } = {}) {
+  if (!depart) await hautCarteStable(page)
+  const libres = await page.evaluate(({ depart, exclure }) => {
     const canvas = document.querySelector('#rp9-map canvas')
     const b = canvas.getBoundingClientRect()
-    const ok = (x, y) => document.elementFromPoint(x, y) === canvas
+    const ok1 = (x, y) => document.elementFromPoint(x, y) === canvas && !(exclure && y > exclure[0] && y < exclure[1] && x > exclure[2] && x < exclure[3])
+    // Un doigt couvre ~16 px : le coin se pose à plus de 16 px de toute pièce (boussole, plein écran, zoom, consigne).
+    const ok = (x, y) => ok1(x, y) && ok1(x - 16, y) && ok1(x + 16, y) && ok1(x, y - 16) && ok1(x, y + 16)
+    const bas = Math.min(b.bottom, innerHeight) - 20
+    if (depart) {
+      // B reste à 120 px à droite de A (l'échelle se lit sur cet écart ; la longitude ne dépend pas de y). Au téléphone la
+      // carte visible est une bande : C se cherche n'importe où de libre, hors de l'alignement A-B.
+      const x = depart.x + 120
+      for (let y = Math.max(b.top, 0) + 20; y < bas; y += 10) {
+        if (!ok(x, y)) continue
+        for (let y2 = Math.max(b.top, 0) + 20; y2 < bas; y2 += 10) {
+          for (let x2 = b.left + 20; x2 < b.right - 20; x2 += 10) {
+            const croix = Math.abs((x - depart.x) * (y2 - depart.y) - (y - depart.y) * (x2 - depart.x))
+            if (croix >= 3000 && Math.hypot(x2 - x, y2 - y) >= 40 && Math.hypot(x2 - depart.x, y2 - depart.y) >= 40 && ok(x2, y2)) return [[depart.x, depart.y], [x, y], [x2, y2]]
+          }
+        }
+      }
+      return null
+    }
     for (let y = Math.max(b.top, 0) + 20; y < Math.min(b.bottom, innerHeight) - 100; y += 10) {
       for (let x = b.left + 20; x < b.right - 140; x += 10) {
         if (ok(x, y) && ok(x + 120, y) && ok(x + 120, y + 90) && ok(x + 60, y + 45)) return [[x, y], [x + 120, y], [x + 120, y + 90]]
       }
     }
     return null
-  })
+  }, { depart, exclure })
   expect(libres, 'une zone libre de 120×90 px sur la carte').toBeTruthy()
   return libres.map(([x, y]) => ({ x, y }))
 }
 
 // Geste « clic coin » ×3, puis fermeture du contour (double-clic sur le dernier coin à la souris ; « Terminer le
-// tracé » au doigt). `poser` = (x, y) => Promise : clic souris ou tap.
-async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
-  for (const { x, y } of coins) {
-    await poser(x, y)
+// tracé » au doigt). `poser` = (x, y) => Promise : clic souris ou tap. Renvoie les coins réellement posés.
+// ACAL1346 — la paire « Annuler / Terminer » apparaît au premier coin, EN PLEIN dans la zone libre mesurée avant lui
+// (au téléphone la carte visible ne fait que 200 px) : le premier coin posé, on la mesure et B, C s'écartent d'elle.
+async function poserCoins(page, coins, poser) {
+  // La carte peut encore descendre entre le plan des coins et le premier tap (sous-titre du dossier qui arrive, bannière
+  // « Site non localisé ») : on replanifie sur la carte stable, tout juste avant de poser.
+  await attendreCarteImmobile(page) // un tap posé pendant l'inertie du geste précédent n'est pas pris comme un coin
+  coins = await coinsLibres(page)
+  const haut0 = await page.locator('#rp9-map canvas').first().evaluate((el) => el.getBoundingClientRect().top)
+  for (let i = 0; i < 3; i++) {
+    // Un tap posé trop près du précédent (ou pendant un rendu de la carte) peut n'être pas pris comme un coin : on le
+    // reconnaît à la carte qui ne change pas (le coin et son segment se dessinent), et on le repose UNE fois.
+    const canvas = page.locator('#rp9-map canvas').first()
+    const lire = async () => (await canvas.screenshot({ animations: 'disabled' })).toString('base64')
+    for (let essai = 0; essai < 2; essai++) {
+      const avant = await lire()
+      await poser(coins[i].x, coins[i].y)
+      const pris = await expect.poll(lire, { intervals: [150], timeout: 4_000 }).not.toBe(avant).then(() => true, () => false)
+      if (pris) break
+    }
     await expect(page.locator('#rp9-undo-point')).toBeVisible()
+    if (i === 0) {
+      // ACAL1346 — le premier coin fait apparaître la barre « Modifications non enregistrées » : l'en-tête grandit et la
+      // carte descend (43 px à 390×844). On attend qu'elle ne bouge plus, puis le premier coin se relit décalé d'autant.
+      const dernier = await hautCarteStable(page)
+      coins = [{ x: coins[0].x, y: coins[0].y + (dernier - haut0) }, coins[1], coins[2]]
+      // La paire « Annuler / Terminer » se redimensionne encore après le premier coin (Terminer s'active, la consigne
+      // change) : on attend que sa boîte ne bouge plus avant de la mesurer.
+      let boite = null
+      let avant = ''
+      let egales = 0
+      await expect.poll(async () => {
+        boite = await page.locator('#rp9-finish').evaluate((el) => {
+          const r = el.parentElement.getBoundingClientRect()
+          return [r.top - 52, r.bottom + 4, r.left - 4, r.right + 4] // la paire s'ancre par le bas : si « Terminer » passe à la ligne, elle monte de 44 + 8 px
+        })
+        const cle = JSON.stringify(boite)
+        egales = cle === avant ? egales + 1 : 0
+        avant = cle
+        return egales >= 2
+      }, { intervals: [150], timeout: 10_000 }).toBe(true)
+      coins = await coinsLibres(page, { depart: coins[0], exclure: boite })
+    }
     await page.waitForFunction((depuis) => Date.now() - depuis >= 300, Date.now(), { polling: 50 }) // anti-double-clic (W77)
   }
+  return coins
+}
+
+async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
+  coins = await poserCoins(page, coins, poser)
   await expect(page.locator('#rp9-finish')).toBeEnabled()
   if (doubleClic) await page.mouse.dblclick(coins[2].x, coins[2].y)
   else await page.locator('#rp9-finish').click()
+  // ACAL1346 — au téléphone le tiroir du bas est replié et son corps (`#rp9-config`) n'est pas affiché (coque, 56) :
+  // on le déplie pour lire la configuration du toit, puis on le replie pour rendre la carte aux gestes qui suivent.
+  const poignee = page.locator('.cal-tiroir-poignee')
+  const replie = (await poignee.count()) > 0 && (await poignee.getAttribute('aria-expanded')) === 'false'
+  if (replie) await poignee.click()
   await expect(page.locator('#rp9-config')).toBeVisible()
+  if (replie) {
+    await poignee.click()
+    await expect(poignee).toHaveAttribute('aria-expanded', 'false')
+  }
   await expect(page.locator('#rp9-finish')).toBeDisabled() // contour fermé
+  return coins
 }
 
 // Enregistre et relit le contour : [[lat, lng], …] dans l'ordre des coins posés.
@@ -291,8 +380,10 @@ async function defilement(page) {
 async function centreCarte(page) {
   const b = await page.locator('#rp9-map canvas').first().boundingBox()
   const haut = Math.max(b.y, 0)
-  const bas = Math.min(b.y + b.height, page.viewportSize().height)
-  return { x: b.x + b.width / 2, y: haut + (bas - haut) / 2 }
+  // ACAL1346 — au téléphone le tiroir du bas recouvre le pied du canvas : la partie visible s'arrête à son bord haut.
+  const tiroir = await page.locator('#rp9-studio-inspecteur[data-tiroir="1"]').boundingBox().catch(() => null)
+  const bas = Math.min(b.y + b.height, page.viewportSize().height, tiroir ? tiroir.y : Infinity)
+  return { x: b.x + b.width / 2, y: haut + (bas - haut) / 2, demi: (bas - haut) / 2 }
 }
 
 // Une carte VIERGE par mesure (« Effacer » ne rend pas le contour : une fois fermé, la carte n'accepte plus de
@@ -304,11 +395,11 @@ async function mesurerApres(page, poser, appliquer = null, options = {}, nom = '
   const erreurs = await ouvrirAtelierGestes(page, id)
   if (appliquer) await appliquer(erreurs)
   const coins = await coinsLibres(page)
-  await tracerContour(page, coins, poser, options)
+  const poses = await tracerContour(page, coins, poser, options)
   const contour = await contourEnregistre(page, id)
   const echelle = Math.abs(contour[1][1] - contour[0][1]) / 120
   console.log(`[ACAL988] mesure ${nom || 'carte'} : ${echelle.toExponential(3)} deg/px, coin A ${contour[0].map((v) => v.toFixed(5)).join(' ; ')}`)
-  return { id, erreurs, coins, contour, echelle, coinA: contour[0] }
+  return { id, erreurs, coins: poses, contour, echelle, coinA: contour[0] }
 }
 
 // « + » ou « − » : le CENTRE du bouton reçoit le clic de zoom, pas la puce « Plein écran » (T1-F1-002).
@@ -465,7 +556,8 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
       await page.locator('#rp9-map canvas').first().scrollIntoViewIfNeeded()
       const c = await centreCarte(page)
       const avant = await defilement(page)
-      await doigts(page, [{ de: { x: c.x, y: c.y + 120 }, vers: { x: c.x, y: c.y - 120 } }])
+      const amplitude = Math.min(120, Math.floor(c.demi) - 10) // la carte visible est une bande de ~160 px au téléphone
+      await doigts(page, [{ de: { x: c.x, y: c.y + amplitude }, vers: { x: c.x, y: c.y - amplitude } }])
       await expect.poll(() => defilement(page), { message: `geste « un doigt » (${IPHONE}) : la page défile` }).toBeGreaterThan(avant + 20)
       sansErreur(base.erreurs, 'un doigt')
     })
@@ -532,12 +624,7 @@ for (const [nom, viewport] of [['téléphone 390×664', { width: 390, height: 66
       await carteRefusee(page.context())
       const id = await calepinageVide(page.request)
       await ouvrirAtelierGestes(page, id)
-      const coins = await coinsLibres(page)
-      for (const { x, y } of coins) {
-        await page.touchscreen.tap(x, y)
-        await expect(page.locator('#rp9-undo-point')).toBeVisible()
-        await page.waitForFunction((depuis) => Date.now() - depuis >= 300, Date.now(), { polling: 50 }) // anti-double-clic (W77)
-      }
+      await poserCoins(page, await coinsLibres(page), (x, y) => page.touchscreen.tap(x, y))
       await expect(page.locator('#rp9-finish')).toBeEnabled()
       for (const sel of ['#rp9-finish', '#rp9-undo-point']) {
         const m = await page.locator(sel).evaluate((el) => {

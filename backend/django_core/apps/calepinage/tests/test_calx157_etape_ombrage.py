@@ -226,7 +226,8 @@ class EntreeManquanteTest(SimpleTestCase):
         rendue, etape = ombrage_proche.appliquer(self.serie, {'ombrage': {}})
         self.assertIs(rendue, self.serie)
         self.assertIn('ombrage.shading12x24', etape['motif_omission'])
-        self.assertIn('aucune ombre, vérifié', etape['motif_omission'])
+        self.assertIn('matrice d\'ombrage (12 mois × 24 heures) manque',
+                      etape['motif_omission'])
 
     def test_sans_composantes_le_motif_est_celui_de_calx152(self):
         serie = serie_de(SANS_COMPOSANTES, composantes=False)

@@ -1,8 +1,22 @@
 /* ACAL737 — l'histogramme d'écrêtage : l'exemple du contrat rend barres,
    borne et phrase ; étape omise ⇒ motif ; périmée / guidé ⇒ rien. */
+import { cloneElement } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, waitFor } from '@testing-library/react'
+import { render, act, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+// jsdom ne mesure rien : ResponsiveContainer est remplacé par un conteneur de 384 px
+// (le panneau d'étape) qui impose sa largeur au tracé (convention BarArrondie.test).
+const LARGEUR_PANNEAU = 384
+vi.mock('recharts', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children, height }) => cloneElement(children, {
+      width: LARGEUR_PANNEAU, height: typeof height === 'number' ? height : 220,
+    }),
+  }
+})
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: { resultat: vi.fn() } },
@@ -48,6 +62,15 @@ describe('HistogrammeEcretageVue (ACAL737)', () => {
     expect(g.querySelector('.recharts-reference-line')).not.toBeNull()
   })
 
+  it('ACAL1617 — le tracé prend la largeur de son conteneur (384 px), sans largeur fixe de 640 px', async () => {
+    render(<HistogrammeEcretageVue etape={etape(ecretage())} />)
+    const g = screen.getByTestId('acal737-histogramme')
+    await waitFor(() => expect(g.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(4))
+    const surface = g.querySelector('svg.recharts-surface')
+    expect(Number(surface.getAttribute('width'))).toBeLessThanOrEqual(LARGEUR_PANNEAU)
+    expect(g.querySelector('.recharts-xAxis')).not.toBeNull() // étiquettes d'axe conservées
+  })
+
   it('distribution null : le motif servi remplace le graphe ; étape omise : « Écrêtage non calculé »', () => {
     const entree = { ...ecretage(), distribution: null, motif_distribution: 'Aucune production à répartir.' }
     render(<HistogrammeEcretageVue etape={etape(entree)} />)
@@ -78,6 +101,9 @@ describe('HistogrammeEcretage (ACAL737) — monté sur le résultat', () => {
   it('guidé, périmée ou jamais simulée : rien', async () => {
     servir()
     render(<HistogrammeEcretage calepinageId={7} />)
+    // Laisse le temps au résultat de se résoudre avant d'affirmer l'absence.
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(calepinageApi.calepinages.resultat).not.toHaveBeenCalled()
     expect(screen.queryByTestId('acal737-carte')).toBeNull()
     cleanup()
     localStorage.setItem(CLE_EXPERT, '1')

@@ -1,0 +1,89 @@
+{
+  "id": "161",
+  "etapes": {
+    "depart": {
+      "txt": "Batterie | Déclarer la batterie | Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié. | Batterie du stock | Ligne batterie du devis lié | Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles | Batterie Dyness 10 kWh — 9,22 kWh utiles | Batterie Dyness 5 kWh — 4,6 kWh utiles | Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Heures de charge (0-23, séparées par des virgules) | Heures de décharge (0-23, séparées par des virgules) | Mode hors réseau | Le site est hors réseau | Jours d’autonomie | Enregistrer | Enregistrer et relancer la simulation | Recalculer | Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client. Champ manquant : « batterie : choisissez-la sur le calepinage (liste Batterie de l’étape Électrique) ou, à défaut, ajoutez le produit batterie au devis lié, puis relancez la simulation ». | Comparer des capacités du stock | Hors réseau | Ce calepinage n'est pas déclaré hors réseau : il n'y a donc aucun défaut d'alimentation à chiffrer. Le fonctionnement hors réseau n'est pas calculé — c’est l’autoconsommation qui décrit un site raccordé. À renseigner : Le site est hors réseau.",
+      "produit": 1,
+      "selects": [
+        {
+          "id": "acal167-produit",
+          "opts": [
+            "Ligne batterie du devis lié",
+            "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+            "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+            "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+            "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles"
+          ]
+        },
+        {
+          "id": "acal167-strategie",
+          "opts": [
+            "— non choisi —",
+            "Autoconsommation",
+            "Effacement de pointe",
+            "Secours (backup)",
+            "Décalage horaire",
+            "Plafond d’injection",
+            "Heures du tarif"
+          ]
+        },
+        {
+          "id": "acal167-couplage",
+          "opts": [
+            "— non choisi —",
+            "AC",
+            "DC"
+          ]
+        }
+      ]
+    },
+    "stock": [
+      "Ligne batterie du devis lié",
+      "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+      "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+      "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+      "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles"
+    ],
+    "corpsStock": "{\"batterie\":{\"produit\":195}}",
+    "stock_bouton": "Recalculer",
+    "apresStock": "Batterie | Déclarer la batterie | Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié. | Batterie du stock | Ligne batterie du devis lié | Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles | Batterie Dyness 10 kWh — 9,22 kWh utiles | Batterie Dyness 5 kWh — 4,6 kWh utiles | Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Heures de charge (0-23, séparées par des virgules) | Heures de décharge (0-23, séparées par des virgules) | Mode hors réseau | Le site est hors réseau | Jours d’autonomie | Enregistrer | Enregistrer et relancer la simulation | Recalculer | Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client. Champ manquant : « batterie : choisissez-la sur le calepinage (liste Batterie de l’étape Électrique) ou, à défaut, ajoutez le produit batterie au devis lié, puis relancez la simulation ». | Comparer des capacités du stock | Hors réseau | Ce calepinage n'est pas déclaré hors réseau : il n'y a donc aucun défaut d'alimentation à chiffrer. Le fonctionnement hors réseau n'est pas calculé — c’est l’autoconsommation qui décrit un site raccordé. À renseigner : Le site est hors réseau.",
+    "strategies": [
+      "— non choisi —",
+      "Autoconsommation",
+      "Effacement de pointe",
+      "Secours (backup)",
+      "Décalage horaire",
+      "Plafond d’injection",
+      "Heures du tarif"
+    ],
+    "corpsSecours": "{\"batterie\":{\"strategie\":\"backup\",\"appareils\":[{\"nom\":\"Frigo\",\"puissance_continue_kw\":0.15,\"puissance_pointe_kw\":0.6,\"quantite\":1},{\"nom\":\"Lumières\",\"puissance_continue_kw\":0.2,\"puissance_pointe_kw\":0.2,\"quantite\":5}],\"duree_secours_h\":4,\"reserve_backup_kwh\":null}}",
+    "secours_bouton": null,
+    "secours_clicErr": "TimeoutError: locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Recalculer|Lancer la simulation/ }).",
+    "apresSecours": "Batterie | simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 15/12/2026 | Déclarer la batterie | Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié. | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Remplacée par les appareils | Heures de charge (0-23, séparées par des virgules) | Heures de décharge (0-23, séparées par des virgules) | Appareils à tenir pendant une coupure | Listez les appareils que la batterie doit alimenter. La réserve de secours est alors déduite de leur puissance et de la durée de coupure : elle remplace la réserve saisie en bloc. | Appareil | Puissance en marche (kW) | Puissance au démarrage (kW) | Quantité | Retirer | Appareil | Puissance en marche (kW) | Puissance au démarrage (kW) | Quantité | Retirer | Ajouter un appareil | Durée de coupure à tenir (heures) | Réserve déduite : non calculée. Enregistrez puis relancez la simulation. | Coupures | Combien de coupures par an ? | De combien d’heures ? | Vers quelle heure commencent-elles ? (0-23) | Énergie non fournie attendue : non calculé : relancez la simulation. | Heures tenues : non calculé : relancez la simulation. | Mode hors réseau | Le site est hors réseau | Jours d’autonomie | Enregistrer | Enregistrer et relancer la simulation | Relancer la simulation",
+    "reserveSecours": [],
+    "corpsPointe": "{\"batterie\":{\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2}}",
+    "pointe_bouton": null,
+    "pointe_clicErr": "TimeoutError: locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Recalculer|Lancer la simulation/ }).",
+    "apresPointe": "Batterie | simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 15/12/2026 | Déclarer la batterie | Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié. | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Heures de charge (0-23, séparées par des virgules) | Heures de décharge (0-23, séparées par des virgules) | Part effaçable | Part de la consommation qu’on accepte d’effacer (%) | Puissance effaçable maximale (kW) | Vide = aucune borne. | Mode hors réseau | Le site est hors réseau | Jours d’autonomie | Enregistrer | Enregistrer et relancer la simulation | Relancer la simulation",
+    "reservePointe": [],
+    "corpsGroupe": "{\"batterie\":{\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2},\"hors_reseau\":{\"actif\":true,\"jours_autonomie\":2,\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8}}}",
+    "avertGroupe": [
+      "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %)."
+    ],
+    "groupe_bouton": null,
+    "groupe_clicErr": "TimeoutError: locator.click: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Recalculer|Lancer la simulation/ }).",
+    "apresGroupe": "Batterie | simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 15/12/2026 | Déclarer la batterie | Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié. | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Heures de charge (0-23, séparées par des virgules) | Heures de décharge (0-23, séparées par des virgules) | Part effaçable | Part de la consommation qu’on accepte d’effacer (%) | Puissance effaçable maximale (kW) | Vide = aucune borne. | Mode hors réseau | Le site est hors réseau | Jours d’autonomie | Seuils de protection de la batterie | Trois niveaux de charge, du plus haut au plus bas : veille, recharge d’entretien, arrêt. Sans seuil, la batterie se décharge jusqu’à vide. | Mise en veille (% de la capacité utile) | Recharge d’entretien (% de la capacité utile) | Arrêt complet (% de la capacité utile) | Il y a un groupe sur le site | Puissance du groupe (kW) | Démarre à (% de charge) | S’arrête à (% de charge) | Heures de marche maximum par jour | Enregistrer | Enregistrer et relancer la simulation | Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %). | Relancer la simulation",
+    "phraseGroupe": [
+      "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %)."
+    ],
+    "heures": [
+      "Bacs lestés inclinés — pas entre rangées 3,82 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 22°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas pour repousser ce moment."
+    ]
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ]
+}

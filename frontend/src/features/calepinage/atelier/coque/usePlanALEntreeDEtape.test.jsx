@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 
 vi.mock('./cadrageZoneLibre', () => ({ cadrerDansZoneLibre: vi.fn() }))
 vi.mock('../../../../api/calepinageApi', () => ({
@@ -21,6 +23,7 @@ import { cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import { coqueSurRoute } from '../../__tests__/montageCoque'
 
 const builder = { appliquerVue: vi.fn() }
 const builderRef = { current: builder } // stable, comme le useRef de la coque
@@ -108,4 +111,54 @@ describe('CoqueAtelier — la poignée du tiroir rejoue le cadrage (ACAL2088)', 
     await waitFor(() => expect(panneau().getAttribute('data-deplie')).toBe('1'))
     await waitFor(() => expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(avant))
   })
+})
+
+/* ACAL2077 (R87 D9) — Guidé, étape Résultats : la VRAIE coque montée sur un résultat complet (contract_samples), sous les VRAIES
+   feuilles 50-coque-atelier.css et 54-etape-resultats.css. jsdom ne mesure aucune hauteur et ignore les requêtes de conteneur :
+   le bloc `@container (min-width: 861px)` est posé à plat, et la hauteur réellement occupée à 1440 × 900 reste à voir à l'écran.
+   Ce qui se prouve ici : le graphique ET l'axe des douze mois sont montés DANS la colonne du milieu, que la feuille borne
+   (300 à 448 px, cartes qui défilent seules) ; le détail des pertes, monté après elle, est replié. */
+describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dans la colonne bornée, détail replié', () => {
+  const styles = []
+  beforeEach(() => {
+    vi.useRealTimers()
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    for (const nom of ['50-coque-atelier.css', '54-etape-resultats.css']) {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+        .replace(/@container \(min-width: 861px\) \{([\s\S]*?)\n\}/, '$1')
+      document.head.appendChild(style)
+      styles.push(style)
+    }
+  })
+  afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
+
+  it('ACAL2077 — le milieu (300 à 448 px) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
+    render(coqueSurRoute(CoqueAtelier, 'production'))
+    await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 15_000 }) // l'écran d'étape arrive par import() paresseux
+    const coque = screen.getByTestId('cal-coque')
+    expect(coque).toHaveAttribute('data-expert', '0')
+    expect(coque).toHaveAttribute('data-etape', 'resultats')
+    const milieu = screen.getByTestId('cal-resultats-mois').closest('.cal-res-milieu')
+    expect(milieu).not.toBeNull()
+    expect(getComputedStyle(milieu).minHeight).toBe('300px')
+    expect(getComputedStyle(milieu).maxHeight).toBe('448px')
+    expect(milieu.querySelector('.cal-res-graphe')).not.toBeNull()
+    expect(getComputedStyle(milieu.querySelector('.cal-res-graphe')).minHeight).toBe('150px')
+    expect(milieu.querySelectorAll('.cal-res-mois-noms > span')).toHaveLength(12)
+    const cartes = [...milieu.children]
+    expect(cartes.map((c) => c.getAttribute('data-testid'))).toEqual(['cal-resultats-mois', 'cal-resultats-pertes'])
+    for (const carte of cartes) {
+      expect(getComputedStyle(carte).overflowY).toBe('auto')
+      expect(getComputedStyle(carte).minHeight).toBe('0px')
+    }
+    const detail = screen.getByText('Détail des pertes et réglages').closest('details')
+    expect(detail.open).toBe(false)
+    expect(milieu.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }, 30_000)
 })

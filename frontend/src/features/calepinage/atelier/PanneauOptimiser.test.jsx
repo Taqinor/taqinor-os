@@ -127,6 +127,61 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(refus.textContent).not.toMatch(/mode_meteo|parametres\./)
   })
 
+  /* ACAL1629 — l'échec du JOB de balayage : l'écran lit `elements[0].{champ, motif}` publiés
+     par `_publier_echec` (charge `exemple_refus` du contrat de simulation, même route
+     `moteur/resultat`). Phrases = `MOTIF_BALAYAGE_*` de `apps/calepinage/tasks.py`. */
+  const echecDuJob = (champ, motif) => {
+    const refus = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_refus')
+    calepinageApi.calepinages.balayer.mockResolvedValue({ data: accuse() })
+    calepinageApi.moteur.resultat.mockResolvedValue({
+      data: { ...refus, message_erreur: motif, elements: [{ ...refus.elements[0], champ, motif }] },
+    })
+  }
+  const lancerEtLireLeRefus = async () => {
+    render(<PanneauOptimiser calepinageId={7} />)
+    fireEvent.click(screen.getByTestId('acal469-lancer'))
+    return screen.findByTestId('acal469-refus')
+  }
+
+  it('ACAL1629 — job dépassé en temps : la phrase servie avec le geste, jamais le nom de l’exception', async () => {
+    echecDuJob('', 'Le balayage a dépassé le temps permis : réduisez la grille (moins d\'inclinaisons ou d\'orientations) puis relancez-le.')
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe(
+      'Le balayage a dépassé le temps permis : réduisez la grille (moins d\'inclinaisons ou d\'orientations) puis relancez-le.')
+  })
+
+  it('ACAL1629 — un ancien job qui publie « SoftTimeLimitExceeded() » ne le montre pas', async () => {
+    echecDuJob('', 'SoftTimeLimitExceeded()')
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).not.toContain('SoftTimeLimitExceeded')
+    expect(refus.textContent).toContain('relancez')
+    expect(refus.textContent).not.toMatch(/simulation/i)
+  })
+
+  /* ACAL1629 (suite) — la phrase de remplacement d'un nom d'exception brut parle du BALAYAGE
+     dans cet onglet (l'onglet de la simulation garde la sienne : PanneauProduction.test.jsx). */
+  it('ACAL1629 (suite) — un ancien job qui publie « KeyError: ’zones’ » dit que le balayage a échoué, jamais « la simulation »', async () => {
+    echecDuJob('', "KeyError: 'zones'")
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe('Le balayage a échoué : relancez-le.')
+  })
+
+  it('ACAL1629 (suite) — la phrase du serveur pour une erreur inattendue du balayage passe telle quelle', async () => {
+    const phrase = 'Le balayage a échoué sur une erreur inattendue du serveur : relancez-le ; si cela se reproduit, signalez-le à l\'administrateur.'
+    echecDuJob('', phrase)
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe(phrase)
+    expect(refus.textContent).not.toMatch(/simulation/i)
+  })
+
+  it('ACAL1629 — job refusé sur la météo pluriannuelle : la phrase seule, sans la clé publiée', async () => {
+    echecDuJob('meteo.gi_w_m2', 'L\'optimisation demande une année type ou une série horaire : passez la fenêtre météo à un an (Réglages simulation).')
+    const refus = await lancerEtLireLeRefus()
+    expect(refus.textContent).toBe(
+      'L\'optimisation demande une année type ou une série horaire : passez la fenêtre météo à un an (Réglages simulation).')
+    for (const cle of ['meteo.', 'gi_w_m2', 'gh_w_m2']) expect(refus.textContent).not.toContain(cle)
+  })
+
   it('ACAL1629 (revue) — un champ pointé utile (axes.*) reste nommé', async () => {
     calepinageApi.calepinages.balayer.mockRejectedValue({ response: { data: {
       'axes.inclinaison_deg': ['Le minimum dépasse le maximum.'],

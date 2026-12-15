@@ -38,7 +38,7 @@ from apps.calepinage.services.simulation import (
 )
 from apps.stock.models import FicheTechnique, Produit
 
-from .test_api_liste import BaseApiCalepinage
+from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx188_batterie import contexte_de_test, serie_de_test
 
 FICHE = dict(bat_kwh_nominal=10.0, bat_kwh_usable=9.0, bat_dod_pct=90.0,
@@ -295,6 +295,31 @@ class Declaration(BaseApiCalepinage):
         for accepte in ({'actif': False}, None):
             enregistrer_entree(self.calepinage, {'hors_reseau': dict(
                 reseau, groupe=accepte)})
+
+    def test_acal1644_fenetres_absentes_refusees_en_mots_par_la_vue_http(self):
+        """Décalage sans fenêtre de décharge (ou de charge) : le POST de la
+        déclaration rend 400, la clé du champ et une phrase qui dit quoi faire
+        — ni « decharge » sans accent, ni « module », ni « tarif »."""
+        url = f'{url_detail(self.calepinage.pk)}entree-electrique/'
+        attendu = {
+            'decharge': ('batterie.fenetres.decharge',
+                         'Ajoutez au moins une fenêtre de décharge '
+                         '(les heures où la batterie rend son énergie).'),
+            'charge': ('batterie.fenetres.charge',
+                       'Ajoutez au moins une fenêtre de charge '
+                       '(les heures où la batterie se remplit).'),
+        }
+        for sorte, autre in (('decharge', 'charge'), ('charge', 'decharge')):
+            with self.subTest(absente=sorte):
+                fenetres = {autre: [{'heures': [10, 11, 12, 13],
+                                     'soc_cible_pct': 80}], sorte: []}
+                reponse = self.api.post(
+                    url, {'batterie': {'strategie': 'decalage',
+                                       'fenetres': fenetres}}, format='json')
+                champ, phrase = attendu[sorte]
+                self.assertEqual(reponse.status_code, 400, reponse.content)
+                self.assertEqual(reponse.json(), {champ: phrase})
+                self.assertNotIn('module', phrase)
 
     def test_declaration_enregistree_et_relue_telle_quelle(self):
         saisie = {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}

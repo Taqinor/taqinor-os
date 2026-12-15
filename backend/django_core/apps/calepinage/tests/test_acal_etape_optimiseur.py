@@ -99,6 +99,17 @@ class PerteDesModulesEquipes(SimpleTestCase):
             SERIE, contexte_de([True, False, False, False]))
         self.assertGreater(serie['points'][0]['p_w'], 4000 * 0.995)
 
+    def test_la_cascade_applique_la_perte_de_0_20(self):
+        # Chemin réel : l'étape doit être branchée dans ``appliquer_chaine``.
+        contexte = contexte_de([True, True] + [False] * 8, acces=[1.0] * 10)
+        _, cascade = appliquer_chaine(SERIE, contexte)
+        etape = next(e for e in cascade['etapes']
+                     if e['etape'] == 'optimiseur')
+        self.assertEqual(etape['motif_omission'], '')
+        # 2 modules équipés sur 10 × (100 − rendement de la fiche) : la valeur se lit de sa source, jamais recopiée.
+        attendu = 2 / 10 * (100.0 - FICHE['rendement_pct'])
+        self.assertAlmostEqual(etape['entree']['perte_pct'], attendu, 6)
+
 
 class Omissions(SimpleTestCase):
     def test_aucun_optimiseur_omis_et_non_compte(self):
@@ -128,3 +139,40 @@ class Omissions(SimpleTestCase):
             SERIE, contexte_de([True, False], fiche=None))
         self.assertIn('FicheTechnique.opt_rendement_pct',
                       etape['motif_omission'])
+
+
+class ServiParLaSimulation(SimpleTestCase):
+    """ACAL2074 — le motif d'omission est SERVI par la vraie simulation
+    (``simuler_calepinage``, client rejoué), avec son champ nommé."""
+
+    def _etape_servie(self, optimiseur_fiche):
+        import copy
+
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue,
+        )
+        materiel = dict(MATERIEL, optimiseur=optimiseur_fiche)
+        blocs = simuler_calepinage(
+            _Calepinage(layout=copy.deepcopy(LAYOUT), pertes=None),
+            client=_ClientRejoue(), materiel=materiel, reglages=REGLAGES,
+            enregistrer=False)['blocs']
+        return next(e for e in blocs['cascade']['etapes']
+                    if e['etape'] == 'optimiseur')
+
+    def test_fiche_sans_rendement_servie_omise_avec_motif_et_champ(self):
+        etape = self._etape_servie({'modules_par_optimiseur': 2})
+        # Texte français LITTÉRAL : retirer le motif ou le champ rougit.
+        self.assertIn('sa fiche ne publie pas son rendement',
+                      etape['motif_omission'])
+        self.assertIn('Champ manquant : « FicheTechnique.opt_rendement_pct »',
+                      etape['motif_omission'])
+        self.assertIsNone(etape['perte_pct'])
+
+    def test_sans_optimiseur_servie_omise_avec_son_motif(self):
+        etape = self._etape_servie(None)
+        # Servi : le motif de l'exclusivité de la chaîne (même sens que celui
+        # de l'étape), jamais un silence.
+        self.assertEqual(etape['motif_omission'],
+                         EXCLUSIVITES['optimiseur'][1])

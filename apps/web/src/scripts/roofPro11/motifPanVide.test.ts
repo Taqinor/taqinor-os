@@ -115,6 +115,10 @@ describe('ACAL1966 — statutSurfaceTropPetite', () => {
     expect(s).toContain('1,50 m de large');
     expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
   });
+  it('retraits d\'arête qui vident l\'anneau : la pastille nomme ces retraits et la largeur réelle du pan', () => {
+    const s = statutSurfaceTropPetite('p1', rect(6, 3), LAT, 0.5, [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }]);
+    expect(s).toBe('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large. Élargissez le tracé.');
+  });
   it('ACAL1966 — statutSurfaceTropPetite : anneau vidé par les retraits d\'arête ⇒ la pastille nomme ces retraits et la largeur réelle du pan', () => {
     const aretes = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
     const s = statutSurfaceTropPetite('p2', rect(6, 3), LAT, 0.5, aretes);
@@ -183,6 +187,25 @@ describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 6 : phrase d�
       const m = (doc.motifsPansVides as Record<string, { code: string; mesures: Record<string, number> }>).z1;
       expect(m.code).toBe('retrait_rive');
       expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+    } finally { g.document = avant; }
+  });
+});
+
+// ACAL1966 (clause manquante) — l'appelant de production `optimizer.ts::motifPanActif` passe le CONTOUR du pan et les
+// retraits d'arête : sans eux la note redirait « aucune surface posable » sans la largeur réelle du pan, ni les retraits.
+describe('ACAL1966 — la note de l\'optimiseur d\'un pan dont les retraits d\'arête vident l\'anneau', () => {
+  it('pan 6 × 3 m, retraits d\'arête 1,60 m sur les deux longs côtés : la note nomme les retraits et la largeur réelle du pan', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, pan, deps } = montagePlat(rectRing(6, 3), { chiffrage: null, rendementPvgis: null }, 6);
+      (pan as unknown as { edges: unknown }).edges = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
+      const retraits = { lateralM: 0.5, extremityM: 0.5, parapetM: 0.5, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large');
+      expect(note).not.toContain('0,00 m sur 0,00 m');
     } finally { g.document = avant; }
   });
 });

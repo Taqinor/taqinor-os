@@ -1,0 +1,7 @@
+# ACAL1253 — reprise : P50 original / copie, deux captures distinctes
+> Simulation sur faux PVGIS : chiffres sans valeur
+- Pile 2. Original cal 2 « T6-demo… » ; copie cal 28 « T6-demo… (copie) » (lead 1). Script zzPS-1253a ; JSON ACAL1253r.json.
+- VU Résultats > Production, cadrées : ACAL1253r_original_P50.png (cal 2) = « PRODUCTION ANNUELLE (P50) 7 983 kWh », 12,78 kWc, 624,6 kWh/kWc, pertes 44,2 % ; ACAL1253r_copie_P50.png (cal 28) = mêmes 7 983 kWh / 12,78 / 624,6 / 44,2 %. Pages entières ouvertes (titres distincts, md5 différents) : ACAL1253r_original_page.png (« Enregistré à 18:04 »), ACAL1253r_copie_page.png (« (copie) », « Enregistré à 18:42 »). Les deux recadrages sont identiques au pixel (md5 identique) car les valeurs sont égales ; l'identité de l'objet se lit sur les pages entières.
+- Onduleur : en-tête des deux « 18 panneaux · 12,78 kWc · 1 onduleur 5 kW » ; copie seule porte la note « L'onduleur repris de l'original « …5kW Monophasé » n'est pas celui que le devis portera (« …15kW Triphasé »)… HORS SPÉCIFICATION ». Bandeau « Données insuffisantes » : absent maintenant (lead 1 avec facture posée par shell avant).
+- Les deux pages disent « simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 15/12/2026 » (P50 affiché pourtant égal).
+- Non joué : +1,9 % du cal 9 de production : POSTE ; relecture persistance onduleur par shell seulement.

@@ -1,0 +1,23 @@
+{
+  "copie": 189,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "annonceVisible": 1,
+  "annonceTexte": "cal-bouton-devis :: L’onduleur repris de l’original « Onduleur hybride Deye 5kW Monophasé » est un hybride : le devis sera généré « avec batterie », une batterie et son prix y seront ajoutés. Pour un autre onduleur, changez-le à l’étape Électrique avant de générer le devis.",
+  "boutonsDevis": [
+    "cal-generer-devis-haut:Générer le devis",
+    "cal-etape-documents-devis:Le devis portera :\n\nmodule Panneau Canadian Solar ",
+    "cal-bouton-devis:Le devis portera :\n\nmodule Panneau Canadian Solar ",
+    "cal-generer-devis:Générer le devis",
+    "cal-docs-info-devis:Le devis remis au client ne se fait pas ici : il e"
+  ],
+  "libelleOption": [],
+  "devisHref": "/ventes/devis/15",
+  "devisTexte": [
+    "Batterie Dyness 5 kWh\t1\t11 666,67 MAD\t—\t11 666,67 MAD"
+  ],
+  "annonceApresGeneration": 0,
+  "bandeauxDevis": null
+}

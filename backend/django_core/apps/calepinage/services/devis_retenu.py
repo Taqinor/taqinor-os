@@ -460,3 +460,22 @@ def bloc_production_devis(calepinage):
         return None
     return {cle: conception[cle] for cle in ('devis', 'reference', 'statut',
                                              'production_annuelle_kwh', 'production_origine')}
+
+
+#: ACAL1613 — la mention servie avec la couverture du devis : ce chiffre suit la méthode du devis.
+MENTION_COUVERTURE_DEVIS = 'méthode du devis'
+
+
+def bloc_couverture_devis(calepinage):
+    """ACAL1613 — ``couverture_devis`` de ``GET cible-factures/`` : la part couverte que le devis REÇU
+    annonce, LUE dans le devis figé (``conception_retenue_du_devis['couverture_pct']``, aucun recalcul),
+    ``{valeur, unite, mention, reference}``. Même périmètre que ``ecart_devis`` (relecture p2, B4) : la
+    lecture est ``_devis_recu_du_calepinage`` — devis lié envoyé ou accepté, sinon dernier devis reçu
+    du lead. ``None`` sans devis reçu (devis encore brouillon compris), devis d'une autre société
+    (lecture bornée à la société du calepinage) ou devis qui n'imprime aucune couverture."""
+    conception = _devis_recu_du_calepinage(calepinage)
+    valeur = (conception or {}).get('couverture_pct')
+    if valeur is None:
+        return None
+    return {'valeur': valeur, 'unite': '%', 'mention': MENTION_COUVERTURE_DEVIS,
+            'reference': conception.get('reference') or ''}

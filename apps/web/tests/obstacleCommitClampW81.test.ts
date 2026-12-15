@@ -8,6 +8,7 @@
 //   - le `change` (commit) borne (<0,5 → 0,5) et déclenche un seul recalcul.
 import { describe, expect, it, beforeEach } from 'vitest';
 import { createObstaclesUi } from '../src/scripts/roofPro11/obstaclesUi';
+import { gridPositions } from '../src/lib/obstacles';
 import { defaultObstacle } from '../src/lib/obstacles';
 import type { Ctx } from '../src/scripts/roofPro11/context';
 
@@ -174,6 +175,32 @@ describe('ACAL1032 — duplication et trame', () => {
     el('rp9-obs-duplicate').click();
     expect(ctx.obstacles[1].centerLng).toBeGreaterThan(ctx.obstacles[0].centerLng);
     expect(ctx.obstacles[1].centerLat).toBe(ctx.obstacles[0].centerLat);
+  });
+
+  // ACAL1032 (C2b) — l'obstacle sélectionné PREND le premier point de la trame (mutant : il reste au centre).
+  it('ACAL1032 — la trame 3 × 3 m 3 × 2 : l\'obstacle d\'origine prend le premier point, 5 copies suivent', () => {
+    const { ctx } = monte();
+    el('rp9-obs-grid-spacing').value = '3';
+    el('rp9-obs-grid-cols').value = '3';
+    el('rp9-obs-grid-rows').value = '2';
+    el('rp9-obs-grid-place').click();
+    const premier = gridPositions([-7.5, 33.5], 3, 3, 2)[0];
+    expect(ctx.obstacles[0].id).toBe('obs-1');
+    expect([ctx.obstacles[0].centerLng, ctx.obstacles[0].centerLat]).toEqual(premier);
+    expect([ctx.obstacles[0].centerLng, ctx.obstacles[0].centerLat]).not.toEqual([-7.5, 33.5]);
+    expect(ctx.obstacles).toHaveLength(6);
+  });
+
+  // ACAL1032 (C5b) — la carte « Obstacle sélectionné » n'est visible qu'avec une sélection.
+  it('ACAL1032 — rp9-obs-edit : visible avec un obstacle sélectionné, cachée sans sélection', () => {
+    const { ctx } = monte();
+    const carte = el('rp9-obs-edit');
+    el('rp9-obs-duplicate').click(); // la copie est sélectionnée
+    expect(ctx.selectedObsId).not.toBeNull();
+    expect(carte.hidden).toBe(false);
+    el('rp9-obs-delete').click(); // supprime la sélection
+    expect(ctx.selectedObsId).toBeNull();
+    expect(carte.hidden).toBe(true);
   });
 
   it('ACAL1032 — champ fautif marqué ET focalisé (pas vide, colonnes 0, pas 0 puis -3)', () => {

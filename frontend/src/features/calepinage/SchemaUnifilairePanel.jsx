@@ -349,6 +349,41 @@ function BlocAc({ b, onOuvrir }) {
   )
 }
 
+/* ACAL1301 — la phrase du côté réseau (« choisissez la norme… ») est coupée en lignes : un `<text>` SVG ne
+   revient jamais à la ligne, et sa fin passait sous la carte Onduleur. La largeur disponible est celle qui sépare le
+   départ du texte de la première carte qui occupe les lignes qu'il prendrait (ou du bord du dessin). */
+export const X_ETIQUETTE_RESEAU = 212
+export const MARGE_ETIQUETTE = 16
+export const PAS_LIGNE_ETIQUETTE = 16
+export const LARGEUR_CARACTERE = 7.2 // 12 px × 0,6 : une borne HAUTE de la chasse du texte `csch-t12`
+const LIGNES_RESERVEES = 3
+
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (ACAL1301)
+export function largeurEtiquetteReseau(plan, yTitre) {
+  const haut = yTitre - 12
+  const bas = yTitre + (LIGNES_RESERVEES - 1) * PAS_LIGNE_ETIQUETTE + 4
+  const cartes = [plan.onduleur, plan.batterie, plan.coffretDc, ...(plan.blocsAc ?? [])]
+    .filter((c) => c && [c.x, c.y, c.l, c.h].every(Number.isFinite) && c.x > X_ETIQUETTE_RESEAU && c.y < bas && c.y + c.h > haut)
+  const droite = Math.min(plan.largeur, ...cartes.map((c) => c.x)) - MARGE_ETIQUETTE
+  return droite - X_ETIQUETTE_RESEAU
+}
+
+/** Les lignes de la phrase, entière (jamais de « … ») : `couperTexte` (mots entiers) à la largeur disponible. */
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (ACAL1301)
+export function lignesEtiquetteReseau(plan, y, texte) {
+  const parLigne = Math.max(1, Math.floor(largeurEtiquetteReseau(plan, y) / LARGEUR_CARACTERE))
+  return couperTexte(texte, parLigne, 12)
+}
+
+function EtiquetteReseau({ plan, y, texte, className, testId = undefined }) {
+  const lignes = lignesEtiquetteReseau(plan, y, texte)
+  return (
+    <text x={X_ETIQUETTE_RESEAU} y={y} className={className} data-testid={testId}>
+      {lignes.map((l, i) => <tspan key={`${i}-${l}`} x={X_ETIQUETTE_RESEAU} dy={i === 0 ? 0 : PAS_LIGNE_ETIQUETTE}>{i < lignes.length - 1 ? `${l} ` : l}</tspan>)}
+    </text>
+  )
+}
+
 /** F3 — le schéma en blocs de la maquette `Schema.dc.html`, dessiné depuis `planSchemaEnBlocs` (données servies). */
 export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
   const { largeur, hauteur, bandes, chaines, coffretDc, onduleur, blocsAc, liaisons, terre } = plan
@@ -376,10 +411,10 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null }) {
                 <g role="button" tabIndex={0} className="csch-element csch-a-calculer" data-testid="csch-a-calculer"
                   onClick={coteReseau.onOuvrir}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); coteReseau.onOuvrir() } }}>
-                  <text x="212" y={b.y + 22} className="csch-t12 csch-lien-svg csch-etiquette">{coteReseau.texte}</text>
+                  <EtiquetteReseau plan={plan} y={b.y + 22} texte={coteReseau.texte} className="csch-t12 csch-lien-svg csch-etiquette" />
                 </g>
               )
-              : <text x="212" y={b.y + 22} className="csch-t12 csch-attenue csch-etiquette" data-testid="csch-a-calculer">{coteReseau.texte}</text>
+              : <EtiquetteReseau plan={plan} y={b.y + 22} texte={coteReseau.texte} className="csch-t12 csch-attenue csch-etiquette" testId="csch-a-calculer" />
           )}
         </g>
       ))}

@@ -1,0 +1,19 @@
+{
+  "url": "http://localhost:4174/calepinage/50/client",
+  "err": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "texte": "T6-demo mxp2j3vu2\nCasablanca · pan sud\nGlissez pour tourner autour\nSoleil\n20 juin · 12 h\n6 h\n9 h\n12 h\n15 h\n18 h\nHiver\nÉté\nVotre toit produirait\n3 963\nSimulation à jour\nkWh la première année\n6\npanneaux\n48 %\nde votre consommation\nProduction la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis.\nRetour à l’atelier\nEnvoyer le lien\n\nAucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.\n\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.",
+  "tuilesKwh": [
+    "Votre toit produirait\n3 963\nSimulation à jour\nkWh la première année"
+  ],
+  "tuiles": [
+    "client-tuiles|Votre toit produirait 3 963 Simulation à jour kWh la première année 6 panneaux 48 % de votre consommation Production la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis.",
+    "client-tuile-kwh|Votre toit produirait 3 963 Simulation à jour kWh la première année",
+    "client-tuile-panneaux|6 panneaux",
+    "client-tuile-couverture|48 % de votre consommation"
+  ],
+  "motsInterdits": false,
+  "kwhVisibles": []
+}

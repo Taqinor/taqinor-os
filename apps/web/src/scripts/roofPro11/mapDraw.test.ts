@@ -414,6 +414,9 @@ describe('ACAL1421 — ligne « Image : … » et pays de recherche', () => {
     const draw = monter({ pays: 'fr' });
     expect(document.getElementById('rp9-image-source')?.textContent).toMatch(/^Image : .+ — date et résolution non annoncées par le fournisseur$/);
     expect(document.getElementById('rp9-geocode-country')?.textContent).toBe('Recherche limitée au pays : FR');
+    // ACAL1421 — la ligne est posée sous la barre d'adresse : même parent que le champ.
+    expect(document.getElementById('rp9-image-source')?.parentElement).toBe(document.getElementById('rp9-address')?.parentElement);
+    expect(document.getElementById('rp9-image-source')?.parentElement).not.toBe(document.body);
     const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
     vi.stubGlobal('fetch', f);
     try {
@@ -428,6 +431,21 @@ describe('ACAL1421 — ligne « Image : … » et pays de recherche', () => {
     const map = { getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(), getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
     createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
     expect(document.getElementById('rp9-image-source')?.textContent).toMatch(/^Image : Mapbox Satellite/);
+  });
+
+  // ACAL508 — 12 px minimum ET la couleur d'un jeton de l'ERP : la feuille réelle de l'atelier (`roofbuilder.css`) doit
+  // donner à une classe de la ligne une couleur `--rp-*` qui se résout sur un jeton de l'ERP ; aucune opacité ne la délave.
+  it('ACAL508 — la ligne « Image : » est en 12 px et prend la couleur d’un jeton de l’ERP (feuille réelle)', async () => {
+    monter({ pays: 'ma' });
+    const classes = (document.getElementById('rp9-image-source')?.className ?? '').split(/\s+/);
+    expect(classes).toContain('text-xs'); // 12 px
+    expect(classes.some((c) => /^opacity-/.test(c))).toBe(false);
+    const { racineDepot } = await import('./harnaisAtelier');
+    const css = readFileSync(resolve(racineDepot(), 'frontend/src/styles/roofbuilder.css'), 'utf8');
+    const jetons = new Map(Array.from(css.matchAll(/(--rp-[\w-]+):\s*var\((--[\w-]+)\)/g), (m) => [m[1], m[2]] as const));
+    const couleur = classes.map((c) => css.match(new RegExp(`\\.rp9-host \\.${c} \\{ color: var\\((--rp-[\\w-]+)\\); \\}`))?.[1]).find(Boolean);
+    expect(couleur).toBeDefined();
+    expect(jetons.get(couleur!)).toMatch(/^--(muted-foreground|foreground)$/);
   });
 
   it('sans `imagery` (avant ACAL1421 côté ERP) : aucune ligne, repli MA dit', () => {

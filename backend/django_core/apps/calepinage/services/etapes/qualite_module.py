@@ -120,10 +120,8 @@ MENTION_TOLERANCE_SUPPOSEE = (
     'remplacé dès que la tolérance est saisie sur la fiche')
 
 MOTIF_REGLE_ABSENTE = (
-    "La tolérance de puissance de {produit} est publiée, mais la société n'a "
-    "pas choisi ce qu'il faut en faire : retenir la borne basse, la moyenne "
-    'ou le quart proposé par PVsyst sont trois décisions différentes. '
-    "L'étape est omise tant que la règle n'est pas saisie et sourcée.")
+    "La règle de calcul de la qualité du module n'est pas choisie : "
+    "saisissez-la, avec sa source, dans les réglages de la société.")
 
 MOTIF_REGLE_INCONNUE = (
     'La règle de qualité module saisie par la société, « {valeur} », ne fait '
@@ -131,9 +129,9 @@ MOTIF_REGLE_INCONNUE = (
     "l'étape est omise.")
 
 MOTIF_REGLE_AUCUNE = (
-    'La société a choisi de n\'appliquer aucune perte de qualité module '
-    '({source}) : l\'étape figure dans la cascade pour être VUE et reste '
-    "sans effet. C'est une décision déclarée, pas une donnée manquante.")
+    'La société a choisi de ne retenir aucune perte de qualité module '
+    "({source}) : l'étape est sans effet, ce n'est pas une donnée "
+    "manquante.")
 
 MOTIF_BORNE_HAUTE_ABSENTE = (
     'La règle « {regle} » a besoin des deux bornes de tolérance, et la borne '

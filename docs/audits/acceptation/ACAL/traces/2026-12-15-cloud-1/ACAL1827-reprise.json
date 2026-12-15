@@ -1,0 +1,100 @@
+{
+  "c": {
+    "id": 83,
+    "lead": 124
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "apresToit": {
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "obstacles": {
+      "t": "Obstacles\n+ Ajouter",
+      "y": 836,
+      "bottom": 868,
+      "visible": false
+    },
+    "longueur": "12,4",
+    "largeur": "8,6",
+    "scroll": "728/728"
+  },
+  "ajout1": {
+    "btn": [
+      "Expert",
+      "Générer le devis",
+      "En savoir plus",
+      "Confirmer",
+      "Je ne la connais pas",
+      "+ Ajouter",
+      "Plat",
+      "2 pans",
+      "4 pans",
+      "En L",
+      "En T",
+      "Tracé libre",
+      "Poser les panneaux"
+    ],
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "obstacles": {
+      "t": "Obstacles\n+ Ajouter",
+      "y": 757,
+      "bottom": 789,
+      "visible": true
+    },
+    "longueur": "12,4",
+    "largeur": "8,6",
+    "scroll": "728/728"
+  },
+  "pose1": {
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles · 1\n+ Ajouter\nObstacle\n2,0 × 2,0 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nOBSTACLE SÉLECTIONNÉ\n× Supprimer\nProvenance\nNon renseignée\nRelevé sur place\nRelevé douteux\nDéclaré par le client\nDepuis un plan (bloque le compte)\nDeviné (bloque le compte)\nÉcarté\nType d’obstacle\nCheminée\nVentilation / VMC\nChien-assis / lucarne\nÉdicule / local technique\nAntenne / parabole\nLanterneau\nExutoire de ",
+    "obstacles": {
+      "t": "Obstacles · 1\n+ Ajouter\nObstacle\n2,0 × 2",
+      "y": 757,
+      "bottom": 841,
+      "visible": false
+    },
+    "longueur": "12,4",
+    "largeur": "8,6",
+    "scroll": "728/728"
+  },
+  "ajout2": {
+    "btn": [
+      "Expert",
+      "Générer le devis",
+      "En savoir plus",
+      "Confirmer",
+      "Je ne la connais pas",
+      "+ Ajouter",
+      "Plat",
+      "2 pans",
+      "4 pans",
+      "En L",
+      "En T",
+      "Tracé libre",
+      "Poser les panneaux"
+    ],
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles · 1\n+ Ajouter\nObstacle\n2,0 × 2,0 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+    "obstacles": {
+      "t": "Obstacles · 1\n+ Ajouter\nObstacle\n2,0 × 2",
+      "y": 757,
+      "bottom": 841,
+      "visible": false
+    },
+    "longueur": "12,4",
+    "largeur": "8,6",
+    "scroll": "728/728"
+  },
+  "pose2": {
+    "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles · 2\n+ Ajouter\nObstacle\n2,0 × 2,0 m\nObstacle\n2,0 × 2,0 m\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nOBSTACLE SÉLECTIONNÉ\n× Supprimer\nProvenance\nNon renseignée\nRelevé sur place\nRelevé douteux\nDéclaré par le client\nDepuis un plan (bloque le compte)\nDeviné (bloque le compte)\nÉcarté\nType d’obstacle\nCheminée\nVentilation / VMC\nChien-assis / lucarne\nÉdicule / local technique\nAntenne / parabole\nLa",
+    "obstacles": {
+      "t": "Obstacles · 2\n+ Ajouter\nObstacle\n2,0 × 2",
+      "y": 757,
+      "bottom": 881,
+      "visible": false
+    },
+    "longueur": "12,4",
+    "largeur": "8,6",
+    "scroll": "728/728"
+  }
+}

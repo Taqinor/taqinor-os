@@ -83,6 +83,9 @@ const JETONS_V2 = {
   '--cal-actif': ['#0c1335', '#e2b54a'],
   '--cal-actif-texte': ['#ffffff', '#0c1335'],
   '--cal-actif-picto': ['#e2b54a', '#0c1335'],
+  // ACAL1828 — « Générer le devis » : marine en clair, blanc #f3f5fb à texte bleu nuit en sombre (maquette v2 ToitSombre)
+  '--cal-marine': ['#0c1335', '#f3f5fb'],
+  '--cal-marine-texte': ['#ffffff', '#0c1335'],
   '--cal-action': ['#e2b54a', null],
   '--cal-action-texte': ['#0c1335', null],
   '--cal-or-texte': ['#8a6a12', '#e2b54a'],
@@ -160,14 +163,32 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   const titres = {
     '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre', '.cal-coque .cal-rail-etape'],
     '58-telephone.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
+    '55-etape-documents.css': ['.cdoc-titre'], // « Documents du projet », « Prêt à envoyer ? » (maquette v2 Documents.dc.html : Archivo)
   }
   for (const [f, selecteurs] of Object.entries(titres)) {
     const regs = feuille(f)
     for (const s of selecteurs) {
       const familles = regs.filter((r) => r.sel === s).map((r) => declarations(r.corps)['font-family']).filter(Boolean)
-      assert.deepEqual(familles, ['var(--cal-police-titre)'], `${f} › ${s}`)
+      assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-titre)'], `${f} › ${s}`)
     }
   }
+})
+
+/* ACAL1941 (garde de classe) — une feuille du calepinage qui lit `var(--cal-police-X)` doit lire un jeton DÉFINI quelque
+   part (`--cal-police-titres`, au pluriel, ne l'était nulle part : le repli `--font-display` mettait Noto en tête). */
+test('ACAL1941 : aucune feuille du calepinage ne lit un jeton --cal-police-* qui n’est défini nulle part', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const sources = readdirSync(dossier).filter((f) => f.endsWith('.css')).sort()
+    .map((f) => [f, readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')])
+  const definis = new Set()
+  for (const [, src] of sources) for (const m of src.matchAll(/(--cal-police-[a-z0-9-]+)\s*:/g)) definis.add(m[1])
+  assert.ok(definis.has('--cal-police-titre'), [...definis].join(', '))
+  const inconnus = []
+  for (const [f, src] of sources) {
+    for (const m of src.matchAll(/var\(\s*(--cal-police-[a-z0-9-]+)/g)) if (!definis.has(m[1])) inconnus.push(`${f} › ${m[1]}`)
+  }
+  assert.deepEqual(inconnus, [], `jetons de police lus mais définis nulle part : ${inconnus.join(' | ')}`)
 })
 
 /* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais
@@ -435,6 +456,76 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
+/** Valeur CSS « bottom » en px : nombres, px, + et var(--cal-tiroir) (280 px au téléphone). */
+const enPx = (v) => Number(Function(`return (${v.replace(/^calc/, '').replace(/var\(--cal-tiroir\)/g, '280').replace(/px/g, '')})`)())
+
+test('ACAL1272 : tablette et téléphone, la pastille d’état ne recouvre aucune part de « Terminer le tracé » / « Annuler le dernier point »', () => {
+  const HAUT_BOUTON = 44 // .rp9-btn : cible de 44 px (rejeu : 139 × 44 et 181 × 44)
+  const toutes = feuille('calepinage/56-coque-responsive.css')
+  const bandes = (entete, selStatut) => {
+    const bloc = blocMedia(toutes, entete)
+    const rangee = bloc.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel) && declarations(r.corps).bottom).pop()
+    const statut = bloc.filter((r) => selStatut.test(r.sel) && declarations(r.corps).bottom && declarations(r.corps).bottom !== 'auto').pop()
+    assert.ok(rangee && statut, `rangée et pastille de ${entete}`)
+    const b = enPx(declarations(rangee.corps).bottom)
+    const s = enPx(declarations(statut.corps).bottom)
+    return { rangee: [b, b + HAUT_BOUTON], statut: [s, s + 1] } // la pastille occupe au moins sa ligne : [bas, bas + 1[
+  }
+  const disjointes = (a, b) => a[1] <= b[0] || b[1] <= a[0]
+  const tab = bandes('@media (min-width: 640px) and (max-width: 1023px)', /cal-coque-statut$/)
+  assert.ok(disjointes(tab.rangee, tab.statut), `tablette : rangée ${tab.rangee} / pastille ${tab.statut} se chevauchent`)
+  // la pastille est au-dessus de la rangée entière (pas dedans, pas dessous : une seule bande de haut sur la carte).
+  assert.ok(tab.statut[0] >= tab.rangee[1], 'tablette : la pastille commence au-dessus du haut des boutons')
+  const tel = bandes('@media (max-width: 639px)', /data-expert='0'\]\[data-cadre='carte'\]|data-cadre='carte'\]:not\(\[data-presentation='1'\]\) \.cal-coque-statut$/)
+  assert.ok(disjointes(tel.rangee, tel.statut), `téléphone : rangée ${tel.rangee} / pastille ${tel.statut} se chevauchent`)
+})
+
+test('ACAL2088 : Expert 640-1023 px, le panneau passe sous le centre (champ d’adresse non écrasé) et la bulle de consigne quitte le dessus des rangées', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel)).map((r) => declarations(r.corps))
+  const corps = regle(/data-expert='1'\]\s+\.cal-coque-corps$/)
+  assert.ok(corps.some((d) => d['flex-wrap'] === 'wrap'), 'le corps de l’Expert passe à la ligne : le panneau ne vole plus 344 px au centre')
+  const panneau = regle(/data-expert='1'\]\s+\.cal-panneau-etape$/)
+  assert.ok(panneau.some((d) => d.width === 'auto' && /^1 1 100%$/.test(d.flex)), 'le panneau prend toute la largeur sous le centre')
+  const bulle = regle(/data-expert='1'\].*\.cal-toit-bulle$/)
+  assert.ok(bulle.some((d) => d.position === 'static'), 'la bulle n’est plus posée en absolu sur les rangées du constructeur')
+})
+
+/* ACAL2088 (suite au rejeu) — à 700/768/1 000 px en Expert, le centre wrappé ne gardait que ≈ 187 px de carte
+   (pile de zoom coupée) et la pastille d'état, placée pour le Guidé, tombait sur la bulle et sur le zoom +.
+   Règle qui tient : la carte garde au moins 360 px (la scène grandit), la pastille passe dans le flux sous
+   les rangées ; l'étape Résultats (centre plein cadre) n'est pas visée. */
+test('ACAL2088 (rejeu) : Expert 640-1023 px, carte d’au moins 360 px et pastille d’état dans le flux, hors Résultats', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel))
+  const horsResultats = (rs) => rs.length > 0 && rs.every((r) => /:not\(\[data-etape='resultats'\]\)/.test(r.sel))
+  const scene = regle(/data-expert='1'\]\s+\.cal-coque-scene$/)
+  assert.ok(horsResultats(scene), 'règle de la scène de l’Expert, hors Résultats')
+  assert.ok(scene.some((r) => declarations(r.corps).flex === '1 0 auto'), 'la scène grandit au lieu d’écraser la carte')
+  const carte = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)$/)
+  assert.ok(horsResultats(carte), 'règle du cadre de carte de l’Expert, hors Résultats')
+  assert.ok(carte.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'le cadre de carte garde au moins 360 px')
+  const map = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)\s+#rp9-map$/)
+  assert.ok(map.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'la carte elle-même garde au moins 360 px')
+  const statut = regle(/data-expert='1'\].*\.cal-coque-scene\s*>\s*\.cal-coque-statut$/)
+  assert.ok(horsResultats(statut), 'règle de la pastille d’état de l’Expert, hors Résultats')
+  assert.ok(statut.some((r) => declarations(r.corps).position === 'static'), 'la pastille n’est plus posée en absolu sur la bulle ni sur le zoom')
+})
+
+test('ACAL2030 : Expert, les listes déroulantes du constructeur prennent le cadre du champ du Guidé (filet fort, surface, 44 px, rayon de champ)', () => {
+  const guide = declarations(regles(feuille('calepinage/51-etape-toit.css')).find((r) => /(^|\s)\.cal-toit-saisie$/.test(r.sel)).corps)
+  const liste = regles(feuille('roofbuilder.css'))
+    .filter((r) => /data-expert='1'/.test(r.sel) && /\bselect\b/.test(r.sel) && !/:focus/.test(r.sel))
+    .map((r) => declarations(r.corps))
+  assert.ok(liste.length > 0, 'une règle Expert vise les select du constructeur')
+  const d = Object.assign({}, ...liste)
+  assert.ok(d.border.includes('var(--cal-filet-fort)'), d.border)
+  assert.equal(d['background-color'] ?? d.background, 'var(--cal-surface)')
+  assert.equal(d['min-height'], '44px')
+  assert.equal(d['border-radius'], 'var(--cal-rayon-champ)') // 8 px : la valeur du texte de la tâche, jetons v2 (le Guidé garde ses 10 px)
+  assert.ok(guide.border.includes('var(--cal-filet-fort)'), 'référence : le champ du Guidé')
+})
+
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
@@ -477,6 +568,19 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
   assert.equal(declarations(zone.corps).inset, '-12px 0', '20 + 2 × 12 = 44 px de cible')
   // la légende reste au-dessus du lecteur : sa position verticale n'est pas touchée par la règle courte.
   assert.equal(d.bottom, undefined)
+})
+
+// ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
+// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement prend toute sa rangée du bandeau ; le devis,
+// placé après lui, passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
+// (`e2e/calepinage-mesures-ecran.spec.js`) : ce test garde la RÈGLE.
+test('ACAL1348 : téléphone, l’état d’enregistrement occupe sa rangée et « Générer le devis » passe dessous', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const enr = tel.filter((r) => /\.cal-barre-enregistrement$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
+  const devis = tel.filter((r) => /\.cal-barre-projet \.cal-bouton-devis$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
+  assert.ok(enr && devis, 'règles de la barre au téléphone')
+  assert.ok(Number(enr.order) < Number(devis.order), 'l’enregistrement se lit avant le devis')
+  assert.equal(enr['flex-basis'], '100%', 'l’enregistrement seul sur sa rangée : le devis passe dessous')
 })
 
 test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d’alertes, hors du contexte d’empilement du panneau', () => {
@@ -538,4 +642,77 @@ test('ACAL1982 : au téléphone, la pastille d’état laisse la pile de zoom et
   const court = blocMedia(src, '@media (max-width: 639px) and (max-height: 700px)')
   const legende = court.find((r) => r.sel === ".cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende")
   assert.equal(declarations(legende.corps).width, 'calc(100% - 80px)', 'titre sur une ligne, la boussole (à droite) reste libre')
+})
+
+// ACAL1907 — rien de la carte ne dépasse ni ne se cache (1440 × 900). Règles figées ; la mesure (pile à y, barre sombre) se prend au navigateur.
+test('ACAL1907 : la pile de zoom suit le bandeau (--cal-libre-haut inclut --cal-alertes-h) et le panneau plein masque la carte', () => {
+  const bureau = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px)')
+  const hote = bureau.find((r) => r.sel === '.rp9-host.cal-coque:not([data-presentation=\'1\'])')
+  assert.ok(/var\(--cal-alertes-h/.test(declarations(hote.corps)['--cal-libre-haut']), 'libre-haut ajoute la bande d’alertes')
+  const pile = bureau.find((r) => r.sel === ".cal-coque[data-avance='0'] .maplibregl-ctrl-top-right")
+  assert.equal(declarations(pile.corps).top, 'var(--cal-libre-haut)', 'pile de zoom sous le bandeau')
+  const plein = bureau.find((r) => r.sel === ".cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-centre" && /visibility/.test(r.corps))
+  assert.equal(declarations(plein.corps).visibility, 'hidden', 'carte cachée sous le panneau plein')
+})
+
+test('ACAL1907 : « Localiser » mesure 44 px et ne s’étire pas à la hauteur de la carte d’adresse', () => {
+  const base = valeursFeuille(feuille('calepinage/50-coque-atelier.css'), ".cal-coque #rp9-search > button[type='submit']")
+  assert.equal(base.height, '44px')
+  assert.equal(base.flex, 'none')
+  const r = regles(feuille('calepinage/56-coque-responsive.css')).find((x) => /#rp9-search > button\[type='submit'\]$/.test(x.sel))
+  assert.equal(declarations(r.corps)['align-self'], 'center')
+})
+
+/* ACAL1986 — la barre de progression du panneau d'étape : l'or (`--cal-action`) marque l'étape COURANTE seule ; les étapes
+   faites sont d'un neutre SOUTENU, les à-venir plus clairs, en clair comme en sombre. Les VALEURS des jetons sont lues
+   (un nom de jeton ne dit rien de sa couleur). Mutants : `--cal-progression-faite` = l'or ; = la valeur d'« à venir ». */
+const composantes = (v) => {
+  const n = String(v).replace(/rgba?\(|\)/g, '').replace(/[,/]/g, ' ').trim().split(/\s+/).map(Number)
+  return { r: n[0], g: n[1], b: n[2], a: n.length > 3 ? n[3] : 1 }
+}
+const luminance = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const neutre = ({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b) < 16
+test('ACAL1986 : « fait » = neutre soutenu, « à venir » plus clair, jamais l’or ; clair et sombre', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const [fC, avC, orC] = [clair['--cal-progression-faite'], clair['--cal-progression-a-venir'], clair['--cal-action']].map(composantes)
+  assert.ok(neutre(fC), `fait (clair) doit être un neutre : ${JSON.stringify(fC)}`)
+  assert.notDeepEqual(fC, orC, 'fait (clair) ≠ l’or')
+  assert.ok(luminance(fC) < luminance(avC), 'clair : le fait est plus soutenu (plus sombre) que l’à-venir')
+  const [fS, avS] = [sombre['--cal-progression-faite'], sombre['--cal-progression-a-venir']].map(composantes)
+  assert.ok(neutre(fS), `fait (sombre) doit être un blanc translucide neutre : ${JSON.stringify(fS)}`)
+  assert.ok(fS.a > avS.a, 'sombre : le fait est plus opaque que l’à-venir')
+  assert.ok(fS.a < 1 && !(fS.r === 226 && fS.g === 181), 'sombre : pas l’or')
+  // Les règles de la barre : l'actif porte l'or, le fait le jeton « fait », les autres « à venir ».
+  const sheet = regles(feuille('calepinage/50-coque-atelier.css'))
+  const bg = (sel) => valeursFeuille(sheet.map((r) => `${r.sel}{${r.corps}}`).join('\n'), sel).background
+  assert.equal(bg('.cal-coque .cal-progression-etapes > span'), 'var(--cal-progression-a-venir)')
+  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='fait']"), 'var(--cal-progression-faite)')
+  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='actif']"), 'var(--cal-action)')
+})
+
+/* ACAL1804 — « sombre rgba(12,19,53,.82) » : le fond des pièces posées sur la carte (`--cal-flottante-dense`) vaut
+   blanc 90 % en clair, bleu nuit 82 % en sombre ; et les quatre familles de pièces (carte flottante, pile de zoom,
+   barre d'outils Toit, pilule/pastille Panneaux et Électrique) le lisent. Mutant : le jeton sombre = blanc 90 %. */
+test('ACAL1804 : --cal-flottante-dense = blanc 90 % en clair, bleu nuit 82 % en sombre ; les pièces de la carte le lisent', () => {
+  assert.equal(normaliser(blocDe(RACINES)['--cal-flottante-dense']), normaliser('rgba(255,255,255,0.9)'))
+  assert.equal(normaliser(blocDe(RACINES.map((r) => `.dark ${r}`))['--cal-flottante-dense']), normaliser('rgba(12,19,53,0.82)'))
+  const lit = (f, sel) => valeursFeuille(feuille(`calepinage/${f}`), sel).background
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .cal-carte-flottante'), 'var(--cal-flottante-dense)')
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group'), 'var(--cal-flottante-dense)')
+})
+
+/* ACAL1801 — « sur Résultats et Documents le fond est --cal-papier et les pièces sont opaques » : le bandeau et le rail
+   ne deviennent translucides (`--cal-flottante`) QUE sous `data-cadre='carte'` ; les cadres pleins (Résultats, Documents)
+   gardent le fond opaque de base. (Que Documents soit en cadre plein : Rail.test.jsx, ACAL1801.) Mutant : dégater la règle. */
+test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est réservé au cadre « carte » ; la coque pose le papier', () => {
+  const hors = []
+  for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
+    for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
+      if (declarations(corps).background !== 'var(--cal-flottante)') continue
+      if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
+    }
+  }
+  assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
+  assert.equal(valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.rp9-host.cal-coque').background, 'var(--cal-papier)')
 })

@@ -1,0 +1,10 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "url": "http://localhost:4174/calepinage/50?mode=expert&onglet=pompage",
+  "pan": 1,
+  "txt": "Calepinages\nT6-demo mxp2j3vu2 — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 10 kW\nEnregistré à 19:07\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n5 à régler\nRésultats\nen cours\n1 à régler\nDocuments\nen cours\nAvancé\nAdresse\nRecherche limitée au pays : MA\nDate de la photo (AAAA-MM-JJ)\nSource de cette date\nLocaliser\nN\nS\nPlein écran\nAngles droits\n90°\n45°\nAimanter aux pans\nGrille\nNord vrai\nCaler le fond\n\nFond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).\n\nJeu de réglages Réglages société — toiture béton appliqué aux nouveaux pans\n\n×\n↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~96 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant : votre choix est tenu, le reste se re-résout pour maximiser la génération. « Réinitialiser » relâche tous les verrous.\nORIENTATION\nPlein sud ✓\nEst-Ouest\nINCLINAISON\nRecommandé ✓\n29°\n15°\n10°\nINCLINAISON FINE\n20°\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMixte\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait d"
+}

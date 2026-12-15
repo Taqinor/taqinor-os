@@ -63,6 +63,26 @@ export interface ToitParCotesDeps {
   /** Empreinte du dessin tel qu'il est maintenant : l'enveloppe de tous les pans fermés (`''` sans pan). Optionnelle :
    *  sans elle, aucune cote du toit n'est jamais affirmée (`toitEntier` rend `null`). */
   empreinte?: () => string;
+  /** ACAL1706 — la clé `cotesToit` du document RELU (`{ longueur, largeur, empreinte }`) : les cotes saisies à la création,
+   *  relues telles quelles tant que le dessin rouvert a la même empreinte. Optionnelle : sans elle, rien n'est relu. */
+  relues?: () => unknown;
+}
+
+/** ACAL1706 — la clé du document qui porte les cotes du toit entier saisies à « Créer le toit » (avec l'empreinte du dessin créé). */
+export const CLE_COTES_TOIT = 'cotesToit';
+
+type CotesCreees = CotesToitEntier & { empreinte: string };
+
+/** ACAL1706 — le document enregistré, avec les cotes du toit entier quand elles valent encore pour le dessin ; sinon tel quel. */
+export function avecCotesToit<T extends object>(doc: T, cotes: CotesCreees | null): T {
+  return cotes ? { ...doc, [CLE_COTES_TOIT]: cotes } : doc;
+}
+
+/** ACAL1706 — les cotes relues d'un document : trois textes, sinon rien (jamais complétées ni recalculées). */
+function lireCotesRelues(v: unknown): CotesCreees | null {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  return o && typeof o.longueur === 'string' && typeof o.largeur === 'string' && typeof o.empreinte === 'string' && o.empreinte !== ''
+    ? { longueur: o.longueur, largeur: o.largeur, empreinte: o.empreinte } : null;
 }
 
 /** Les cotes du toit ENTIER : celles saisies à « Créer le toit », tant que les pans dessinés sont ceux qu'il a créés. */
@@ -78,10 +98,18 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
   rafraichir: () => void;
   creerDepuisSaisie: (longueur: string, largeur: string, orientation: string) => boolean;
   toitEntier: () => CotesToitEntier | null;
+  pourDocument: () => CotesCreees | null;
 } {
-  let cree: (CotesToitEntier & { empreinte: string }) | null = null;
-  const toitEntier = (): CotesToitEntier | null => (cree && deps.empreinte?.() === cree.empreinte
-    ? { longueur: cree.longueur, largeur: cree.largeur } : null);
+  // ACAL1706 — `undefined` : rien créé dans la séance, les cotes du document relu valent ; une création les remplace.
+  let cree: CotesCreees | null | undefined;
+  const pourDocument = (): CotesCreees | null => {
+    const c = cree === undefined ? lireCotesRelues(deps.relues?.()) : cree;
+    return c && deps.empreinte?.() === c.empreinte ? { ...c } : null;
+  };
+  const toitEntier = (): CotesToitEntier | null => {
+    const c = pourDocument();
+    return c ? { longueur: c.longueur, largeur: c.largeur } : null;
+  };
   const creerDepuisSaisie = (longueur: string, largeur: string, orientation: string): boolean => {
     const refus = (motif: string): false => {
       deps.setStatus(motif);
@@ -100,7 +128,7 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
     return true;
   };
   const ancre = deps.ancre;
-  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie, toitEntier };
+  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie, toitEntier, pourDocument };
   const rangee = document.createElement('form');
   rangee.id = 'rp9-toit-cotes';
   rangee.noValidate = true;
@@ -135,5 +163,5 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
   });
   (rangee as HTMLFormElement & { toitEntier?: () => CotesToitEntier | null }).toitEntier = toitEntier;
   ancre.insertAdjacentElement('afterend', rangee);
-  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie, toitEntier };
+  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie, toitEntier, pourDocument };
 }

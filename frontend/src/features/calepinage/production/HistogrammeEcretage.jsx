@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Bar, BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber, formatPercent } from '../../../lib/format'
@@ -61,9 +61,10 @@ export function HistogrammeEcretageVue({ etape }) {
         rows={lignes}
         getRowKey={(r) => r.classe}
       >
-        <BarChart width={640} height={220} data={lignes} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+        <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={lignes} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
           <CartesianGrid {...CHART_GRID_STYLE} />
-          <XAxis dataKey="classe" tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} />
+          <XAxis dataKey="classe" interval={0} tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} />
           <YAxis tick={{ fontSize: 12, fill: CHART_TOKENS.axis }} tickLine={false} axisLine={false} unit=" kWh" />
           <Tooltip content={<ChartTooltip format={kwhTexte} />} />
           <Bar dataKey="energie" name="Énergie" fill={CHART_TOKENS.primary}
@@ -71,6 +72,7 @@ export function HistogrammeEcretageVue({ etape }) {
           {surBorne && <ReferenceLine x={surBorne} stroke={CHART_TOKENS.warning} strokeDasharray="4 3"
             label={{ value: 'Borne', fontSize: 12, fill: CHART_TOKENS.axis }} />}
         </BarChart>
+        </ResponsiveContainer>
       </ChartFrame>
       <p className="text-xs text-muted-foreground">
         La comparaison est approchée : le rendement de conversion n'est pas retiré.

@@ -108,6 +108,20 @@ class ContexteConceptionTest(BaseApiCalepinage):
         self.assertEqual(self.api.get(f'{url_detail(self.etranger.pk)}cible-factures/').status_code, 404)
         self.assertNotIn('cible_factures', self._contexte(self.nu))
 
+    def test_acal1917_couverture_a_une_taille_bornee_societe(self):
+        # NON JOUÉ ICI (base) — ``GET couverture/?kwc=`` : 404 hors société, 400 qui nomme ``kwc``,
+        # sans simulation la part est omise avec sa raison (la forme du contrat).
+        url = f'{url_detail(self.nu.pk)}couverture/'
+        self.assertEqual(self.api.get(f'{url_detail(self.etranger.pk)}couverture/?kwc=8.12').status_code, 404)
+        for requete in (url, f'{url}?kwc=0', f'{url}?kwc=abc'):
+            refus = self.api.get(requete)
+            self.assertEqual(refus.status_code, 400, requete)
+            self.assertEqual(refus.data, CONTRAT_CIBLE['exemple_couverture_400'])
+        reponse = self.api.get(f'{url}?kwc=8,12')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data, {'kwc': 8.12, 'couverture_pct': {'valeur': None, 'unite': '%', 'etat': 'omis'},
+                                        'motif': 'Aucune simulation à jour : lancez la simulation.'})
+
     def test_acal1500_lead_commercial_cible_de_sa_conception_calculee(self):
         """ACAL1500 réaligné par la relecture E5 B1 — un lead commercial AVEC
         facture et sans conception rangée : la première lecture met UN calcul en
@@ -156,8 +170,11 @@ class ContexteConceptionTest(BaseApiCalepinage):
         self.assertEqual(sorted(reponse.data), sorted(CONTRAT_CIBLE['exemple']))
         self.assertEqual(reponse.data, {
             'cible_factures': {'panneaux': panneaux, 'kwc': kwc, 'module_wc': float(round(kwc * 1000 / panneaux)),
-                               'version': version.version, 'raison': (version.declencheur or {}).get('raison') or None},
-            'refus': '', 'calcul_en_cours': False})
+                               'version': version.version, 'raison': (version.declencheur or {}).get('raison') or None,
+                               # ACAL1917 — aucune simulation : la part est omise, avec sa raison.
+                               'couverture_pct': {'valeur': None, 'unite': '%', 'etat': 'omis',
+                                                  'motif': 'Aucune simulation à jour : lancez la simulation.'}},
+            'refus': '', 'calcul_en_cours': False, 'couverture_devis': None})  # ACAL1613 : aucun devis lié
         sans_lead = self.api.get(f'{url_detail(self.nu.pk)}cible-factures/')
         self.assertEqual(sans_lead.data, CONTRAT_CIBLE['exemple_vide'])
 
@@ -471,6 +488,23 @@ class ContexteConceptionTest(BaseApiCalepinage):
         self.assertEqual({sans_lead[c]['etat'] for c in ('kwc', 'production_annuelle_kwh')}, {'non_servi'})
         self.assertEqual(sans_lead['omissions'], CONTRAT['exemple_vide']['chiffrage']['omissions'])
 
+    def test_acal993_moteur_en_panne_indisponible_jamais_500(self):
+        """ACAL993 C3 — le moteur de conception lève : la vue rend 200,
+        ``chiffrage`` indisponible avec son motif, les autres clés servies.
+        Mutant : ``except Exception`` → ``except ImportError`` ⇒ rouge."""
+        from apps.ventes.domain.chiffrage_conception import MOTIF_ECHEC
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead_lie.pk, titre='ACAL993 panne',
+            roof_layout=LAYOUT, layout_hash='c' * 64)
+        with mock.patch('apps.ventes.conception.service.conception_ou_calcul',
+                        side_effect=RuntimeError('panne')):
+            contexte = self._contexte(calepinage)
+        chiffrage = contexte['chiffrage']
+        self.assertEqual(chiffrage['production_annuelle_kwh']['etat'], 'indisponible')
+        self.assertIn(MOTIF_ECHEC, str(chiffrage))
+        self.assertLessEqual(set(EXEMPLE_SERVI) - {'chiffrage'}, set(contexte))
+
     def test_r2_15_toiture_declaree_du_lead_servie(self):
         """R2-15 / R2-01 — le lead en tuiles, 25°, sud-ouest, ombrage partiel :
         ``toiture_lead`` le redit ; ``mode_pose`` est celui du DOCUMENT (CIQ112) ;
@@ -579,7 +613,12 @@ class CibleFacturesTest(unittest.TestCase):
     def test_taille_tiree_des_factures_servie_telle_quelle(self):
         servi = self.servi({'panneaux': 12, 'panel_watt': 580, 'kwc': 6.96, 'source': 'factures',
                             'refus': None, 'motif_code': None, 'version': 3, 'raison': 'Recalculé le 25/11'})
-        self.assertEqual(set(servi), set(CONTRAT_CIBLE['exemple']['cible_factures']))
+        # ACAL1917 — la vue y joint ``couverture_pct`` (``avec_couverture``) : la forme SERVIE est celle du contrat.
+        from apps.calepinage.views.toiture_lead import avec_couverture
+
+        part = CONTRAT_CIBLE['exemple']['cible_factures']['couverture_pct']
+        self.assertEqual(set(avec_couverture(mock.Mock(), servi, lire_couverture=lambda c, k: part)),
+                         set(CONTRAT_CIBLE['exemple']['cible_factures']))
         self.assertNotIn('cible_factures', CONTRAT['exemple'])  # H3 : hors du démarrage de l'atelier
         # Lane E9 — la version et la raison de la conception voyagent avec ses chiffres.
         self.assertEqual(servi, {'panneaux': 12, 'kwc': 6.96, 'module_wc': 580.0, 'version': 3,
@@ -630,6 +669,78 @@ class CibleFacturesTest(unittest.TestCase):
         factures = {'panneaux': 12, 'panel_watt': 580, 'kwc': 6.96, 'source': 'factures', 'refus': None}
         servi, texte = cible_factures_et_refus(mock.Mock(), lire_cible=lambda c: factures)
         self.assertEqual((servi['panneaux'], texte), (12, ''))
+
+    def test_acal1917_la_part_couverte_est_lue_a_la_taille_des_factures(self):
+        from apps.calepinage.views.toiture_lead import avec_couverture
+
+        lus = []
+
+        def lire(calepinage, kwc):
+            lus.append(kwc)
+            return {'valeur': 61.85, 'unite': '%', 'etat': 'servi', 'motif': ''}
+
+        cible = {'panneaux': 12, 'kwc': 6.96, 'module_wc': 580.0, 'version': 3, 'raison': None}
+        servi = avec_couverture(mock.Mock(), cible, lire_couverture=lire)
+        self.assertEqual(lus, [6.96])  # la taille des FACTURES, jamais la pose
+        self.assertEqual(servi['couverture_pct'], CONTRAT_CIBLE['exemple']['cible_factures']['couverture_pct'])
+        self.assertEqual({k: v for k, v in servi.items() if k != 'couverture_pct'}, cible)
+        self.assertIsNone(avec_couverture(mock.Mock(), None, lire_couverture=lire))
+        self.assertEqual(lus, [6.96])  # sans cible, rien n'est calculé
+
+    def test_acal1917_couverture_a_une_taille_forme_du_contrat(self):
+        from apps.calepinage.views.toiture_lead import corps_couverture
+
+        omis = {'valeur': None, 'unite': '%', 'etat': 'omis',
+                'motif': CONTRAT_CIBLE['exemple_couverture_omise']['motif']}
+        self.assertEqual(corps_couverture(mock.Mock(), 8.12, lire_couverture=lambda c, k: omis),
+                         CONTRAT_CIBLE['exemple_couverture_omise'])
+        servi = {'valeur': 68.4, 'unite': '%', 'etat': 'servi', 'motif': ''}
+        self.assertEqual(corps_couverture(mock.Mock(), 8.12, lire_couverture=lambda c, k: servi),
+                         CONTRAT_CIBLE['exemple_couverture'])
+
+    def test_acal1917_kwc_lu_ou_refuse_en_francais(self):
+        from apps.calepinage.views.toiture_lead import MOTIF_KWC_INVALIDE, kwc_demande
+
+        self.assertEqual(CONTRAT_CIBLE['exemple_couverture_400'], {'kwc': [MOTIF_KWC_INVALIDE]})
+        self.assertEqual((kwc_demande('8.12'), kwc_demande('8,12'), kwc_demande(' 6 ')), (8.12, 8.12, 6.0))
+        for brut in (None, '', 'abc', '0', '-1', 'nan', 'inf'):
+            with self.subTest(brut=brut):
+                self.assertIsNone(kwc_demande(brut))
+
+    def test_acal1613_couverture_du_devis_lie_lue_telle_quelle(self):
+        from apps.calepinage.services import devis_retenu
+
+        attendu = CONTRAT_CIBLE['exemple']['couverture_devis']
+        lu = {'devis': 7, 'reference': attendu['reference'], 'couverture_pct': attendu['valeur'], 'recu': True}
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=lu):
+            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)), attendu)
+        # Sans devis lié (ou devis d'une autre société : le sélecteur borné rend None), ou devis muet : null.
+        for conception in (None, dict(lu, couverture_pct=None), {'devis': 7, 'reference': 'DEV-1', 'recu': True}):
+            with self.subTest(conception=conception), \
+                    mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=conception):
+                self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)))
+
+    def test_acal1613_couverture_devis_borne_au_devis_recu(self):
+        """Relecture p2 (B4) — même périmètre que ``ecart_devis`` : un devis lié encore brouillon
+        n'annonce rien au client, sa couverture n'est pas servie (et aucun devis reçu du lead)."""
+        from apps.calepinage.services import devis_retenu
+
+        brouillon = {'devis': 7, 'reference': 'DEV-1', 'couverture_pct': 42, 'recu': False}
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=brouillon):
+            self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None)))
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=dict(brouillon, recu=True)):
+            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock(lead_id=None))['valeur'], 42)
+
+    def test_acal1613_couverture_devis_servie_a_cote_de_la_cible(self):
+        from apps.calepinage.views.toiture_lead import corps_cible_factures
+
+        attendu = CONTRAT_CIBLE['exemple']
+        corps = corps_cible_factures(
+            mock.Mock(), None, 'Aucune facture.', False,
+            lire_couverture_devis=lambda calepinage: attendu['couverture_devis'])
+        self.assertEqual(sorted(corps), sorted(attendu))
+        self.assertEqual(corps['couverture_devis'], attendu['couverture_devis'])
+        self.assertEqual((corps['cible_factures'], corps['refus']), (None, 'Aucune facture.'))
 
 
 class FactureMensuelleDuLeadTest(unittest.TestCase):

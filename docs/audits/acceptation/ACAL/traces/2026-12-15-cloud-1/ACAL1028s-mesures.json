@@ -1,0 +1,1656 @@
+{
+  "n": 104,
+  "keys": [
+    "id",
+    "produit",
+    "produit_nom",
+    "produit_marque",
+    "produit_garantie",
+    "pmax_wc",
+    "voc_v",
+    "isc_a",
+    "vmp_v",
+    "imp_a",
+    "rendement_pct",
+    "type_fiche",
+    "longueur_mm",
+    "largeur_mm",
+    "epaisseur_mm",
+    "poids_kg",
+    "techno_cellule",
+    "bifacial",
+    "temp_coeff_voc_pct_c",
+    "temp_coeff_pmax_pct_c",
+    "noct_c",
+    "uc_w_m2k",
+    "uv_w_m3sk",
+    "bifacialite_pct",
+    "ond_n_mppt",
+    "ond_mppt_v_min",
+    "ond_mppt_v_max",
+    "ond_v_max_abs",
+    "ond_i_max_mppt_a",
+    "ond_ac_kw",
+    "ond_phases",
+    "ond_rendement_euro_pct",
+    "ond_v_demarrage_v",
+    "ond_isc_max_mppt_a",
+    "ond_bat_aucune",
+    "ond_bat_v_min",
+    "ond_bat_v_max",
+    "ond_bat_max_charge_kw",
+    "ond_bat_max_decharge_kw",
+    "bat_kwh_nominal",
+    "bat_kwh_usable",
+    "bat_dod_pct",
+    "bat_v_nominal",
+    "bat_max_charge_kw",
+    "bat_max_decharge_kw",
+    "bat_max_modules_par_banc",
+    "rendement_par_irradiance",
+    "tolerance_pmax_min_pct",
+    "tolerance_pmax_max_pct",
+    "ond_courbe_rendement",
+    "ond_rendement_max_pct",
+    "ond_rendement_cec_pct",
+    "ond_conso_nuit_w",
+    "ond_dc_max_kwc",
+    "bat_c_rate_charge",
+    "bat_c_rate_decharge",
+    "bat_chimie",
+    "bat_temp_min_c",
+    "bat_temp_max_c",
+    "bat_serie_min_modules",
+    "bat_serie_max_modules",
+    "bat_v_module",
+    "bat_grappes_max_parallele",
+    "ond_bat_nb_entrees",
+    "ond_max_parallele",
+    "ond_bat_i_max_a",
+    "opt_ac_kw",
+    "opt_ac_tension_v",
+    "opt_ac_i_max_a",
+    "opt_ac_unites_max_par_branche",
+    "opt_v_out_nominal_v",
+    "opt_v_out_min",
+    "opt_v_out_max",
+    "opt_i_out_max_a",
+    "opt_pmax_out_w",
+    "opt_modules_max_par_chaine",
+    "pompe_i_nominal_a",
+    "pompe_diametre_ext_mm",
+    "pompe_nb_etages",
+    "pompe_immersion_min_m",
+    "pompe_rendement_pct",
+    "pompe_q_nominal_m3h",
+    "pompe_hmt_nominale_m",
+    "var_voc_reco_min_v",
+    "var_voc_reco_max_v",
+    "var_v_sortie_v",
+    "var_i_sortie_nominal_a",
+    "var_protection_marche_a_sec",
+    "var_rendement_mppt_pct",
+    "var_bus_dc_redresse_v",
+    "ond_limitation_export",
+    "ond_compteurs_compatibles",
+    "ond_relais_decouplage",
+    "ond_cos_phi_min",
+    "ond_cos_phi_max",
+    "lim_mode",
+    "lim_i_max_a",
+    "lim_onduleurs_max",
+    "lim_marques",
+    "lim_phases",
+    "lim_calibre_a",
+    "log_type",
+    "log_onduleurs_max",
+    "log_marques",
+    "prot_type",
+    "prot_cote",
+    "prot_calibre_a",
+    "prot_pouvoir_coupure_ka",
+    "prot_poles",
+    "prot_tension_v",
+    "cable_cote",
+    "cable_section_mm2",
+    "cable_ame",
+    "struct_type_pose",
+    "struct_masse_kg_m2",
+    "struct_notice",
+    "serrage_min_mm",
+    "serrage_max_mm",
+    "serrage_source",
+    "cellules_serie",
+    "temp_coeff_isc_pct_c",
+    "ond_pnom_reduite_debut_c",
+    "ond_pnom_pente_pct_c",
+    "ond_mppt_independants",
+    "opt_onduleurs_compatibles",
+    "sous_chaines_par_module",
+    "degradation_annuelle_pct",
+    "degradation_annee1_pct",
+    "garantie_pct_a_10_ans",
+    "garantie_pct_a_25_ans",
+    "opt_pmax_in_w",
+    "opt_v_in_min",
+    "opt_v_in_max",
+    "opt_i_in_max_a",
+    "opt_rendement_pct",
+    "opt_modules_par_optimiseur",
+    "pdf_url",
+    "pdf_filename",
+    "pdf_size",
+    "pdf_mime",
+    "date_creation",
+    "date_mise_a_jour"
+  ],
+  "fiches": [
+    {
+      "id": 94,
+      "p": 25,
+      "nom": "Onduleur réseau Huawei 150kW Triphasé",
+      "n": 7,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "150.00"
+    },
+    {
+      "id": 93,
+      "p": 24,
+      "nom": "Onduleur réseau Huawei 100kW Triphasé",
+      "n": 10,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "100.00"
+    },
+    {
+      "id": 100,
+      "p": 196,
+      "nom": "Onduleur hybride Deye 80kW Triphasé",
+      "n": 6,
+      "vmin": "150.0",
+      "vmax": "850.0",
+      "vabs": "1000.0",
+      "ac": "80.00"
+    },
+    {
+      "id": 104,
+      "p": 195,
+      "nom": "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 103,
+      "p": 35,
+      "nom": "Batterie Dyness PowerBrick SC 16 kWh",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 102,
+      "p": 34,
+      "nom": "Batterie Dyness 10 kWh",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 101,
+      "p": 33,
+      "nom": "Batterie Dyness 5 kWh",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 99,
+      "p": 30,
+      "nom": "Onduleur hybride Deye 20kW Triphasé",
+      "n": 2,
+      "vmin": "160.0",
+      "vmax": "650.0",
+      "vabs": "800.0",
+      "ac": "20.00"
+    },
+    {
+      "id": 98,
+      "p": 29,
+      "nom": "Onduleur hybride Deye 15kW Triphasé",
+      "n": 2,
+      "vmin": "160.0",
+      "vmax": "650.0",
+      "vabs": "800.0",
+      "ac": "15.00"
+    },
+    {
+      "id": 97,
+      "p": 28,
+      "nom": "Onduleur hybride Deye 10kW Triphasé",
+      "n": 2,
+      "vmin": "200.0",
+      "vmax": "650.0",
+      "vabs": "800.0",
+      "ac": "10.00"
+    },
+    {
+      "id": 96,
+      "p": 27,
+      "nom": "Onduleur hybride Deye 10kW Monophasé",
+      "n": 2,
+      "vmin": "150.0",
+      "vmax": "425.0",
+      "vabs": "600.0",
+      "ac": "10.00"
+    },
+    {
+      "id": 95,
+      "p": 26,
+      "nom": "Onduleur hybride Deye 5kW Monophasé",
+      "n": 2,
+      "vmin": "150.0",
+      "vmax": "425.0",
+      "vabs": "500.0",
+      "ac": "5.00"
+    },
+    {
+      "id": 92,
+      "p": 23,
+      "nom": "Onduleur réseau Huawei 50kW Triphasé",
+      "n": 4,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "50.00"
+    },
+    {
+      "id": 91,
+      "p": 22,
+      "nom": "Onduleur réseau Huawei 25kW Triphasé",
+      "n": 2,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "25.00"
+    },
+    {
+      "id": 90,
+      "p": 21,
+      "nom": "Onduleur réseau Huawei 20kW Triphasé",
+      "n": 2,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "20.00"
+    },
+    {
+      "id": 89,
+      "p": 20,
+      "nom": "Onduleur réseau Huawei 15kW Triphasé",
+      "n": 2,
+      "vmin": "200.0",
+      "vmax": "1000.0",
+      "vabs": "1100.0",
+      "ac": "15.00"
+    },
+    {
+      "id": 88,
+      "p": 18,
+      "nom": "Onduleur réseau Huawei 10kW Triphasé",
+      "n": 2,
+      "vmin": "140.0",
+      "vmax": "980.0",
+      "vabs": "1100.0",
+      "ac": "10.00"
+    },
+    {
+      "id": 87,
+      "p": 16,
+      "nom": "Onduleur réseau Huawei 5kW Monophasé",
+      "n": 2,
+      "vmin": "90.0",
+      "vmax": "560.0",
+      "vabs": "600.0",
+      "ac": "5.00"
+    },
+    {
+      "id": 86,
+      "p": 32,
+      "nom": "Panneau Jinko 710W",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 85,
+      "p": 31,
+      "nom": "Panneau Canadian Solar 710W",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 84,
+      "p": 42,
+      "nom": "Wifi Dongle",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 83,
+      "p": 45,
+      "nom": "Smart Meter Huawei DTSU666-H + TC externes (> 250 A)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 82,
+      "p": 44,
+      "nom": "Smart Meter Huawei DTSU666-H 250 A (avec TC)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 81,
+      "p": 43,
+      "nom": "Smart Meter Huawei DTSU666-H 100 A (raccordement direct)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 80,
+      "p": 117,
+      "nom": "Structure au sol pompage",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 79,
+      "p": 71,
+      "nom": "VARIATEUR VEICHI SI23 75KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 78,
+      "p": 70,
+      "nom": "VARIATEUR VEICHI SI23 55KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 77,
+      "p": 69,
+      "nom": "VARIATEUR VEICHI SI23 45KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 76,
+      "p": 68,
+      "nom": "VARIATEUR VEICHI SI23 37KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 75,
+      "p": 67,
+      "nom": "VARIATEUR VEICHI SI23 30KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 74,
+      "p": 66,
+      "nom": "VARIATEUR VEICHI SI23 22KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 73,
+      "p": 65,
+      "nom": "VARIATEUR VEICHI SI23 18KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 72,
+      "p": 64,
+      "nom": "VARIATEUR VEICHI SI23 15KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 71,
+      "p": 63,
+      "nom": "VARIATEUR VEICHI SI23 11KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 70,
+      "p": 62,
+      "nom": "VARIATEUR VEICHI SI23 7.5KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 69,
+      "p": 61,
+      "nom": "VARIATEUR VEICHI SI23 5.5KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 68,
+      "p": 60,
+      "nom": "VARIATEUR VEICHI SI23 4KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 67,
+      "p": 59,
+      "nom": "VARIATEUR VEICHI SI23 2.2KW 380V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "780.0",
+      "ac": null
+    },
+    {
+      "id": 66,
+      "p": 58,
+      "nom": "VARIATEUR VEICHI SI23 2.2KW 220V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "450.0",
+      "ac": null
+    },
+    {
+      "id": 65,
+      "p": 57,
+      "nom": "VARIATEUR VEICHI SI22 2.2KW 220V",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": "400.0",
+      "ac": null
+    },
+    {
+      "id": 64,
+      "p": 184,
+      "nom": "Structure ombrière C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 63,
+      "p": 183,
+      "nom": "Structure toit plat lestée C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 62,
+      "p": 182,
+      "nom": "Structure au sol C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 61,
+      "p": 181,
+      "nom": "Structure toit plat fixé C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 60,
+      "p": 180,
+      "nom": "Structure toiture inclinée C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 59,
+      "p": 179,
+      "nom": "Structure bac acier C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 58,
+      "p": 178,
+      "nom": "Logger de supervision C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 57,
+      "p": 177,
+      "nom": "Contrôleur d'injection C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 56,
+      "p": 176,
+      "nom": "Compteur triphasé à TC (injection)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 55,
+      "p": 172,
+      "nom": "Parafoudre AC C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 54,
+      "p": 171,
+      "nom": "Parafoudre DC C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 53,
+      "p": 170,
+      "nom": "Protection DC C&I",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 52,
+      "p": 169,
+      "nom": "Sectionneur AC 630 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 51,
+      "p": 168,
+      "nom": "Sectionneur AC 500 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 50,
+      "p": 167,
+      "nom": "Sectionneur AC 400 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 49,
+      "p": 166,
+      "nom": "Sectionneur AC 315 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 48,
+      "p": 165,
+      "nom": "Sectionneur AC 250 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 47,
+      "p": 164,
+      "nom": "Sectionneur AC 200 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 46,
+      "p": 163,
+      "nom": "Sectionneur AC 160 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 45,
+      "p": 162,
+      "nom": "Sectionneur AC 125 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 44,
+      "p": 161,
+      "nom": "Sectionneur AC 100 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 43,
+      "p": 160,
+      "nom": "Sectionneur AC 80 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 42,
+      "p": 159,
+      "nom": "Sectionneur AC 63 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 41,
+      "p": 158,
+      "nom": "Sectionneur AC 50 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 40,
+      "p": 157,
+      "nom": "Sectionneur AC 40 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 39,
+      "p": 156,
+      "nom": "Sectionneur AC 32 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 38,
+      "p": 155,
+      "nom": "Sectionneur AC 25 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 37,
+      "p": 154,
+      "nom": "Sectionneur AC 20 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 36,
+      "p": 153,
+      "nom": "Sectionneur AC 16 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 35,
+      "p": 152,
+      "nom": "Sectionneur AC 10 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 34,
+      "p": 151,
+      "nom": "Sectionneur AC 6 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 33,
+      "p": 150,
+      "nom": "Disjoncteur AC 630 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 32,
+      "p": 149,
+      "nom": "Disjoncteur AC 500 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 31,
+      "p": 148,
+      "nom": "Disjoncteur AC 400 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 30,
+      "p": 147,
+      "nom": "Disjoncteur AC 315 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 29,
+      "p": 146,
+      "nom": "Disjoncteur AC 250 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 28,
+      "p": 145,
+      "nom": "Disjoncteur AC 200 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 27,
+      "p": 144,
+      "nom": "Disjoncteur AC 160 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 26,
+      "p": 143,
+      "nom": "Disjoncteur AC 125 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 25,
+      "p": 142,
+      "nom": "Disjoncteur AC 100 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 24,
+      "p": 141,
+      "nom": "Disjoncteur AC 80 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 23,
+      "p": 140,
+      "nom": "Disjoncteur AC 63 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 22,
+      "p": 139,
+      "nom": "Disjoncteur AC 50 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 21,
+      "p": 138,
+      "nom": "Disjoncteur AC 40 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 20,
+      "p": 137,
+      "nom": "Disjoncteur AC 32 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 19,
+      "p": 136,
+      "nom": "Disjoncteur AC 25 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 18,
+      "p": 135,
+      "nom": "Disjoncteur AC 20 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 17,
+      "p": 134,
+      "nom": "Disjoncteur AC 16 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 16,
+      "p": 133,
+      "nom": "Disjoncteur AC 10 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 15,
+      "p": 132,
+      "nom": "Disjoncteur AC 6 A tétrapolaire (C&I)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 14,
+      "p": 131,
+      "nom": "Câble AC cuivre 5×240 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 13,
+      "p": 130,
+      "nom": "Câble AC cuivre 5×185 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 12,
+      "p": 129,
+      "nom": "Câble AC cuivre 5×150 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 11,
+      "p": 128,
+      "nom": "Câble AC cuivre 5×120 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 10,
+      "p": 127,
+      "nom": "Câble AC cuivre 5×95 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 9,
+      "p": 126,
+      "nom": "Câble AC cuivre 5×70 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 8,
+      "p": 125,
+      "nom": "Câble AC cuivre 5×50 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 7,
+      "p": 124,
+      "nom": "Câble AC cuivre 5×35 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 6,
+      "p": 123,
+      "nom": "Câble AC cuivre 5×25 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 5,
+      "p": 122,
+      "nom": "Câble AC cuivre 5×16 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 4,
+      "p": 121,
+      "nom": "Câble AC cuivre 5×10 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 3,
+      "p": 120,
+      "nom": "Câble AC cuivre 5×6 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 2,
+      "p": 119,
+      "nom": "Câble AC cuivre 5×4 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    },
+    {
+      "id": 1,
+      "p": 118,
+      "nom": "Câble AC cuivre 5×2,5 mm² (au mètre)",
+      "n": null,
+      "vmin": null,
+      "vmax": null,
+      "vabs": null,
+      "ac": null
+    }
+  ],
+  "prod": [
+    {
+      "id": 9,
+      "d": "Batterie 5 kWh",
+      "sku": "BAT-5K",
+      "c": {
+        "id": 2,
+        "nb_produits": 4,
+        "nom": "Onduleurs",
+        "description": "Onduleurs et micro-onduleurs",
+        "ordre": 100,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 34,
+      "d": "Batterie Dyness 10 kWh",
+      "sku": "BAT-DEY-10",
+      "c": {
+        "id": 7,
+        "nb_produits": 6,
+        "nom": "Batteries",
+        "description": "Catalogue simulateur",
+        "ordre": 40,
+        "type_equipement": "batterie",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 33,
+      "d": "Batterie Dyness 5 kWh",
+      "sku": "BAT-DEY-5",
+      "c": {
+        "id": 7,
+        "nb_produits": 6,
+        "nom": "Batteries",
+        "description": "Catalogue simulateur",
+        "ordre": 40,
+        "type_equipement": "batterie",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 35,
+      "d": "Batterie Dyness PowerBrick SC 16 kWh",
+      "sku": "BAT-DYN-PB-SC-16",
+      "c": {
+        "id": 7,
+        "nb_produits": 6,
+        "nom": "Batteries",
+        "description": "Catalogue simulateur",
+        "ordre": 40,
+        "type_equipement": "batterie",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 104,
+      "d": "Coffret AC",
+      "sku": "COF-AC",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 93,
+      "d": "Disjoncteur AC courbe C 16 A monophasé",
+      "sku": "DISJ-AC-C-16-1P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 97,
+      "d": "Disjoncteur AC courbe C 16 A tétrapolaire",
+      "sku": "DISJ-AC-C-16-4P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 94,
+      "d": "Disjoncteur AC courbe C 20 A monophasé",
+      "sku": "DISJ-AC-C-20-1P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 98,
+      "d": "Disjoncteur AC courbe C 20 A tétrapolaire",
+      "sku": "DISJ-AC-C-20-4P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 95,
+      "d": "Disjoncteur AC courbe C 25 A monophasé",
+      "sku": "DISJ-AC-C-25-1P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 99,
+      "d": "Disjoncteur AC courbe C 25 A tétrapolaire",
+      "sku": "DISJ-AC-C-25-4P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 96,
+      "d": "Disjoncteur AC courbe C 32 A monophasé",
+      "sku": "DISJ-AC-C-32-1P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 100,
+      "d": "Disjoncteur AC courbe C 32 A tétrapolaire",
+      "sku": "DISJ-AC-C-32-4P",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 6,
+      "d": "Micro-onduleur 800W",
+      "sku": "OND-800M",
+      "c": {
+        "id": 2,
+        "nb_produits": 4,
+        "nom": "Onduleurs",
+        "description": "Onduleurs et micro-onduleurs",
+        "ordre": 100,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 4,
+      "d": "Onduleur hybride 5kW",
+      "sku": "OND-5KH",
+      "c": {
+        "id": 2,
+        "nb_produits": 4,
+        "nom": "Onduleurs",
+        "description": "Onduleurs et micro-onduleurs",
+        "ordre": 100,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 27,
+      "d": "Onduleur hybride Deye 10kW Monophasé",
+      "sku": "OND-H-DEY-10M",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 28,
+      "d": "Onduleur hybride Deye 10kW Triphasé",
+      "sku": "OND-H-DEY-10T",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 29,
+      "d": "Onduleur hybride Deye 15kW Triphasé",
+      "sku": "OND-H-DEY-15T",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 30,
+      "d": "Onduleur hybride Deye 20kW Triphasé",
+      "sku": "OND-H-DEY-20T",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 26,
+      "d": "Onduleur hybride Deye 5kW Monophasé",
+      "sku": "OND-H-DEY-5M",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 196,
+      "d": "Onduleur hybride Deye 80kW Triphasé",
+      "sku": "OND-H-DEY-80T",
+      "c": {
+        "id": 5,
+        "nb_produits": 6,
+        "nom": "Onduleurs hybrides",
+        "description": "Catalogue simulateur",
+        "ordre": 30,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 5,
+      "d": "Onduleur réseau 10kW",
+      "sku": "OND-10KR",
+      "c": {
+        "id": 2,
+        "nb_produits": 4,
+        "nom": "Onduleurs",
+        "description": "Onduleurs et micro-onduleurs",
+        "ordre": 100,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 24,
+      "d": "Onduleur réseau Huawei 100kW Triphasé",
+      "sku": "OND-R-HUA-100T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 18,
+      "d": "Onduleur réseau Huawei 10kW Triphasé",
+      "sku": "OND-R-HUA-10T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 25,
+      "d": "Onduleur réseau Huawei 150kW Triphasé",
+      "sku": "OND-R-HUA-150T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 20,
+      "d": "Onduleur réseau Huawei 15kW Triphasé",
+      "sku": "OND-R-HUA-15T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 21,
+      "d": "Onduleur réseau Huawei 20kW Triphasé",
+      "sku": "OND-R-HUA-20T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 22,
+      "d": "Onduleur réseau Huawei 25kW Triphasé",
+      "sku": "OND-R-HUA-25T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 23,
+      "d": "Onduleur réseau Huawei 50kW Triphasé",
+      "sku": "OND-R-HUA-50T",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 16,
+      "d": "Onduleur réseau Huawei 5kW Monophasé",
+      "sku": "OND-R-HUA-5M",
+      "c": {
+        "id": 4,
+        "nb_produits": 8,
+        "nom": "Onduleurs réseau",
+        "description": "Catalogue simulateur",
+        "ordre": 20,
+        "type_equipement": "onduleur",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    },
+    {
+      "id": 42,
+      "d": "Wifi Dongle",
+      "sku": "WIFI-DON",
+      "c": {
+        "id": 10,
+        "nb_produits": 87,
+        "nom": "Protection & accessoires",
+        "description": "Catalogue simulateur",
+        "ordre": 60,
+        "type_equipement": "protection",
+        "strategie_picking_defaut": "aucune",
+        "company": 1
+      }
+    }
+  ]
+}

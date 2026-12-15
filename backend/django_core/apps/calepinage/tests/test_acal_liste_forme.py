@@ -408,6 +408,47 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
         self.assertIsNone(production_annuelle(ligne('a' * 64, '')))
         self.assertEqual(production_annuelle(ligne(None, 'b' * 64)), 11480)
 
+    def test_acal2070_simulee_par_la_chaine_reelle_puis_pose_modifiee_la_liste_ne_sert_rien(self):
+        """ACAL2070 — sans base : la VRAIE simulation (rien d'écrit) range l'empreinte de la pose
+        dans son résultat ; relu tel que stocké (JSON) puis extrait comme ``annoter`` le fait en
+        SQL, il sert son P50 tant que la pose est celle simulée, plus rien une fois la pose
+        modifiée (même nombre de modules) — et relire deux fois rend la même réponse."""
+        import copy
+
+        from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.comparaison import CLE_EMPREINTE_POSE
+        from apps.ventes.domain.geometrie import layout_hash
+
+        from .test_calx5_simulation import LAYOUT, _Calepinage, _simuler
+
+        simule = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        simule.layout_hash = layout_hash(simule.roof_layout)
+        rangee = json.loads(json.dumps(_simuler(calepinage=simule)['blocs']))  # rouvert
+        self.assertEqual(rangee[CLE_EMPREINTE_POSE], simule.layout_hash)
+        p50 = int(round(rangee['production']['total']['p50_kwh']))
+
+        def texte(*chemin):  # ``KeyTextTransform`` : l'opérateur ->> de PostgreSQL
+            valeur = rangee
+            for cle in chemin:
+                valeur = valeur.get(cle) if isinstance(valeur, dict) else None
+            return valeur if valeur is None or isinstance(valeur, str) else json.dumps(valeur)
+
+        def ligne(layout):
+            return SimpleNamespace(**{
+                'roof_layout': layout, 'layout_hash': layout_hash(layout),
+                lecture_liste._ATTR_P50: texte('production', 'total', 'p50_kwh'),
+                lecture_liste._ATTR_KWC_PRODUCTION: texte('production', 'total', 'kwc'),
+                lecture_liste._ATTR_MODULES_SIMULES: texte('pose', 'total_modules'),
+                lecture_liste._ATTR_KWC_SIMULE: texte('pose', 'kwc'),
+                lecture_liste._ATTR_EMPREINTE_POSE: texte(CLE_EMPREINTE_POSE)})
+
+        self.assertEqual(lecture_liste.production_annuelle(ligne(simule.roof_layout)), p50)
+        retouche = copy.deepcopy(LAYOUT)
+        retouche['zones'][0]['geometry']['tiltDeg'] = 30.0
+        modifiee = ligne(retouche)
+        self.assertIsNone(lecture_liste.production_annuelle(modifiee))
+        self.assertIsNone(lecture_liste.production_annuelle(modifiee))  # relire : identique
+
 
 class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):
     """D07-L6 — « compteurs_statut » et les deux chiffres de la carte (test à base : non lancé)."""

@@ -890,6 +890,9 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     const utilisateur = userEvent.setup()
     rendre()
     expect(await screen.findByTestId('cal-doc-bouton-plan_lestage_pdf')).toBeEnabled()
+    // les deux mots de la carte
+    expect(screen.getByTestId('cal-doc-bouton-plan_lestage_pdf')).toHaveTextContent('Télécharger')
+    expect(screen.getByTestId('cal-doc-sorties-apercu-plan_lestage_pdf')).toHaveTextContent('Aperçu')
     await utilisateur.click(await screen.findByTestId('cal-doc-sorties-apercu-plan_lestage_pdf'))
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('blob:lestage', '_blank', 'noopener'))
     expect(calepinageApi.calepinages.telechargerSortie)
@@ -1368,6 +1371,17 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // dix « ? », « Régler dans Toit », trois lignes de groupe repliées, « Générer le devis », « Aperçu » + « Télécharger » de la colonne, cinq titres de carte, cinq icônes de téléchargement
     console.info(`ACAL1193 contrôles visibles (écran guidé, 10 contrôles) : ${n} :: ${controlesVisibles(container).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join(' | ')}`)
     expect(n).toBeLessThanOrEqual(26)
+  })
+  it('ACAL1193 — niveau essentiel (mode expert éteint) : mêmes contrôles que la mesure d’écran (désactivés compris), au plus 22', async () => {
+    servir()
+    const { container } = monter()
+    await screen.findByTestId('cal-docs-liste')
+    await screen.findByTestId('cal-pret-ligne-visite_validee')
+    // le sélecteur de `e2e/calepinage-mesures-ecran.spec.js` (SEL), sans filtre sur `disabled`
+    const tous = [...container.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')]
+      .filter((e) => !e.hidden && !e.closest('[hidden]'))
+    const noms = tous.map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join(' | ')
+    expect(tous.length, `${tous.length} contrôles visibles (22 au plus) : ${noms}`).toBeLessThanOrEqual(22)
   })
   it('F4 — gabarit de la maquette : aucune marge propre à l’écran, vignettes à plat', async () => {
     const css = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')

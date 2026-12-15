@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { racineDepot } from './harnaisAtelier';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { corpsDepuisLignes, facturesAEcrire, htmlBarres, liaisonFactures, monterGrilleFactures, MOIS_COURTS, MOTIF_LECTURE_VIDE, releireFacturesMois, type LectureFacture, type MoisPropose } from './consommationMois';
 
 const CONTRAT = JSON.parse(readFileSync(join(
@@ -47,6 +48,21 @@ describe('ACAL837 — 12 barres lues dans mois[]', () => {
 
 // Mots coupés (« fact/ure », « esti/mé ») : une barre fait ~20 px ; chaque libellé tient en une lettre
 // insécable, le mot entier vit dans `title`/`aria-label` et dans UNE légende commune sous les barres.
+describe('ACAL1643 — barres en largeur relative', () => {
+  it('barres en largeur relative : aucune largeur fixe en px, chacune partage la colonne (flex 1 1 0, min-width 0)', () => {
+    document.body.innerHTML = htmlBarres(MOIS);
+    const barres = Array.from(document.querySelectorAll<HTMLElement>('[data-cons-mois-barre]'));
+    expect(barres).toHaveLength(12);
+    for (const b of barres) {
+      expect(b.getAttribute('style')).not.toMatch(/(^|;)\s*(min-)?width\s*:\s*[\d.]+px/);
+      expect(b.style.flexGrow).toBe('1');
+      expect(b.style.flexShrink).toBe('1');
+      expect(b.style.minWidth).toBe('0px');
+      expect(b.style.flexBasis).toMatch(/^0(px|%)?$/);
+    }
+  });
+});
+
 describe('barres de factures — libellés entiers à 375 px', () => {
   it('aucune coupe : ni overflow-wrap:anywhere, libellés d’une lettre insécables, mot entier en title', () => {
     document.body.innerHTML = htmlBarres(MOIS);
@@ -319,5 +335,18 @@ describe('ACAL1610 — grille remplie depuis le document relu', () => {
     expect(second.source).toEqual(premier.source);
     expect(premier.source).toEqual({ origine: 'atelier', saisi_le: '2026-11-24T17:55:28.193Z' });
     expect((ctx as { consSource?: unknown }).consSource).toBeUndefined(); // jamais « relue » pour autant
+  });
+});
+
+// R100 F1 — dans la colonne étroite de l'atelier, la liste BTU tenait dans une case d'environ
+// 56 px (grille à 4 colonnes déclenchée par la largeur de l'ÉCRAN) : « 9 0( » au lieu de la valeur.
+describe('R100 F1 — la puissance du climatiseur se lit en entier', () => {
+  it('la liste BTU occupe toute la ligne de sa grille, jamais une colonne sur quatre', () => {
+    document.body.innerHTML = CONS_WINDOW_HTML;
+    const grille = document.getElementById('rp9-appl-ac')!;
+    const champ = document.getElementById('rp9-ac-btu')!.closest('label')!;
+    expect(grille.className).not.toMatch(/grid-cols-4/);
+    expect(champ.parentElement).toBe(grille);
+    expect(champ.className.split(/\s+/)).toContain('col-span-2');
   });
 });

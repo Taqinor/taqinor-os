@@ -1,0 +1,16 @@
+{
+  "Clairclasse": "|light",
+  "Clairbox": {
+    "x": 1087,
+    "y": 477.984375,
+    "width": 169.34375,
+    "height": 16
+  },
+  "Sombreclasse": "dark|dark",
+  "Sombrebox": {
+    "x": 1087,
+    "y": 477.984375,
+    "width": 169.34375,
+    "height": 16
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "31",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "ond": [
+    "Onduleur hybride Deye 10kW Monophasé (Deye) · En stock",
+    "Onduleur hybride Deye 10kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 15kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 20kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 5kW Monophasé (Deye) · En stock",
+    "Onduleur hybride Deye 80kW Triphasé (Deye) · En stock",
+    "Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"
+  ],
+  "ondChoisi": "Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock",
+  "horizon": {
+    "t": "HORIZON LOINTAIN\n\nLe relief à distance (montagne, crête, immeuble éloigné) qui masque le soleil aux heures rasantes — un poste de perte SÉPARÉ de l’ombrage proche tracé sur le toit. Saisissez au moins 8 directions réparties sur tout le tour (azimut, hauteur angulaire) : le calcul exige un tour complet ; sans profil, rien ne change.\n\nRécupérer depuis PVGIS\nFICHIER D’HORIZON (.TXT, .CSV)\n0° = Nord, sens horaire\n0° = Sud, + vers l’Ouest\nImporter\nN\nE\nS\nO\nN\n0°\n30°\n60°\n90°\nSolstice d’été\nÉquinoxe\nSolstice d’hiver\nHorizon saisi\nHAUTEUR MAXIMALE\n—\nHEURES MASQUÉES (JOUR MOYEN DE CHAQUE MOIS, EN HEURES)\n—\n\nPOINTS DU PROFIL (AZIMUT °, HAUTEUR °)\n\nAucun point saisi.\nAZIMUT (°, 0=NORD)\nHAUTEUR ANGULAIRE (°)\nAjouter le point\nRelever au téléphone\nEnregistrer le profil",
+    "btn": [
+      "|Récupérer depuis PVGIS",
+      "|Importer",
+      "|Ajouter le point",
+      "horizon-tel-demarrer|",
+      "|Enregistrer le profil"
+    ]
+  }
+}

@@ -47,6 +47,9 @@ from __future__ import annotations
 import math
 import textwrap
 from html import escape
+
+from core.calepinage.pans_poses import POSES, pans_poses
+
 from .libelle_materiel import libelle_onduleur_imprime
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
@@ -272,6 +275,20 @@ def _comptes_du_devis(roof_layout):
     return toits if len(toits) == len(_zones(roof_layout)) else []
 
 
+#: ACAL1003 — la pose rendue par ``pans_poses`` -> la pose déclarée (ACAL601).
+_POSE_DECLAREE = {rendue: declaree for declaree, rendue in POSES}
+
+
+def _pans_du_devis(roof_layout):
+    """ACAL1003 — par zone de :func:`_zones`, son pan POSÉ lu par
+    ``core.calepinage.pans_poses.pans_poses`` (la lecture du devis : azimut
+    ``geometry.azimuthDeg``, sinon ``facingAzimuthDeg``, sinon ``aspect``),
+    ou ``None`` pour un pan sans module (il garde la lecture de la planche).
+    Lu zone par zone : aucun rapprochement de clé entre deux lectures."""
+    return [next(iter(pans_poses({'zones': [zone]})), None)
+            for zone in _zones(roof_layout)]
+
+
 #: ACAL1003 — la marche à suivre, INTERNE : elle n'est imprimée que sur les
 #: pièces de l'atelier (planche A3 servie à l'atelier, DXF, plan de câblage,
 #: fixation), jamais sur une pièce remise au client.
@@ -358,6 +375,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     motifs = motifs if isinstance(motifs, dict) else {}
     # ACAL1003 — le compte du devis, pan par pan (même lecture que le devis).
     comptes = _comptes_du_devis(roof_layout)
+    # ACAL1003 — pose et azimut d'un pan POSÉ : ceux du devis (``pans_poses``).
+    devis = _pans_du_devis(roof_layout)
     for rang, zone in enumerate(_zones(roof_layout), start=1):
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
@@ -369,15 +388,16 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         # les rangées, la fixation et le plan de câblage).
         reperes, orients = {}, {}
         modules = _modules_du_pan(geometrie, local, reperes, orients)
+        lu = devis[rang - 1]
         pan = {
             'repere': str(zone.get('id') or 'PAN-%d' % rang),
             'libelle': str(zone.get('label') or ''),
             'points': points,
             # Chaque grandeur d'orientation est OMISE quand elle est absente :
             # un pan sans azimut connu n'affiche pas « 0° » (CAL172).
-            'azimut_deg': _nombre(geometrie.get('azimuthDeg')
-                                  if 'azimuthDeg' in geometrie
-                                  else zone.get('facingAzimuthDeg')),
+            'azimut_deg': _nombre(lu['azimut_deg'] if lu else (
+                geometrie.get('azimuthDeg') if 'azimuthDeg' in geometrie
+                else zone.get('facingAzimuthDeg'))),
             # D-ACAL-149 — sans ``tiltDeg``, un toit plat a une pente de 0 (sa
             # ``pitchDeg`` n'est que le curseur mémorisé) ; ``toit_plat_corrige``
             # faux garde la lecture d'avant (devis envoyé avant la coupure).
@@ -389,8 +409,10 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
             'reperes_modules': reperes,
             # ACAL601 — la pose DÉCLARÉE (``None`` si absente ou inconnue :
             # le module reste alors figuré par son centre).
-            'orientation_modules': geometrie.get('panelOrientation')
-            if geometrie.get('panelOrientation') in MODES_DE_POSE else None,
+            'orientation_modules': _POSE_DECLAREE.get(lu['pose']) if lu else (
+                geometrie.get('panelOrientation')
+                if geometrie.get('panelOrientation') in MODES_DE_POSE
+                else None),
             'orientations_par_module': orients,
             # ACAL263 — le module de CE pan (catalogue puis repli kit).
             'module_m': _dimensions_module(roof_layout, zone),

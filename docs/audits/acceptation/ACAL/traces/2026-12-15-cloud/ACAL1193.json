@@ -1,0 +1,497 @@
+{
+  "id": 115,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "guideDocuments": {
+    "mesureDepot": {
+      "onglets": 0,
+      "controles_panneau": 44
+    },
+    "ctlEcran": [
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:Pourquoi : Une seule orientation par ent",
+      "BUTTON:Pourquoi : Puissance des panneaux face à",
+      "BUTTON:?",
+      "BUTTON:Régler dans Résultats",
+      "BUTTON:Pourquoi : Pièces du dossier réglementai",
+      "BUTTON:Pourquoi : Consommation déclarée cohéren",
+      "BUTTON:Pourquoi : Écart avec PVGIS",
+      "BUTTON:Pourquoi : Ombrage proche chiffré",
+      "BUTTON:Pourquoi : Hypothèses de consommation",
+      "BUTTON:Pourquoi : Visite technique validée",
+      "BUTTON:Pourquoi : Approbation à jour",
+      "BUTTON:Pourquoi : Pentes et faces confirmées",
+      "BUTTON:Pourquoi : Obstacles dans leur pan",
+      "BUTTON:Pourquoi : Pans garnis de panneaux",
+      "BUTTON:Pourquoi : Devis à jour de la conception",
+      "BUTTON:Pourquoi : Facture ou taille souhaitée r",
+      "BUTTON:Pourquoi : Puissance annoncée cohérente ",
+      "BUTTON:Pourquoi : Un seul chiffre de production",
+      "BUTTON:Générer le devis",
+      "BUTTON:Aperçu",
+      "BUTTON:Télécharger",
+      "BUTTON:Plan de pose pour l’équipe",
+      "BUTTON:Télécharger : Plan de pose pour l’équipe",
+      "BUTTON:Schéma électrique",
+      "BUTTON:Plan de câblage",
+      "BUTTON:Télécharger : Schéma électrique",
+      "BUTTON:Note de calcul",
+      "BUTTON:Télécharger : Note de calcul",
+      "BUTTON:Rapport d’étude",
+      "BUTTON:Télécharger : Rapport d’étude",
+      "BUTTON:Plan au format DXF",
+      "BUTTON:Télécharger : Plan au format DXF"
+    ],
+    "nbCtlEcran": 44,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": false
+      }
+    ],
+    "url": "/calepinage/115?onglet=documents",
+    "onglets": [],
+    "nbControlesPanneau": 0,
+    "panneauPresent": true,
+    "titrePanneau": "Étape 5 sur 5Les documents↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~660 m²Type de toitToit platToit en pente / tuiles↺ Réini",
+    "railOnglets": []
+  },
+  "guideCoque": [
+    "cal-coque",
+    "cal-barre-projet",
+    "cal-retour-liste",
+    "cal-projet-titre",
+    "cal-projet-sous-titre",
+    "cal-enregistrer-calepinage",
+    "cal-etat-enregistrement",
+    "cal-barre-montrer-client",
+    "cal-generer-devis-haut",
+    "acal-cible-estimee",
+    "cal-rail-etapes",
+    "cal-etape-toit",
+    "cal-etape-toit-etat",
+    "cal-etape-panneaux",
+    "cal-etape-panneaux-etat",
+    "cal-etape-electrique",
+    "cal-etape-electrique-etat",
+    "cal-etape-resultats",
+    "cal-etape-resultats-etat",
+    "cal-etape-documents",
+    "cal-etape-documents-etat",
+    "cal-rail-avance",
+    "cal-plein-etape-tete",
+    "cal-etape-documents-ecran",
+    "cal-docs-controles",
+    "cal-pret-a-envoyer",
+    "cal-documents-synthese",
+    "cal-docs-anneau",
+    "cal-pret-groupes",
+    "cal-pret-groupe-electrique",
+    "cal-pret-ligne-verdict_electrique",
+    "cal-pret-regler-verdict_electrique",
+    "cal-pret-ligne-materiel_designe",
+    "cal-pret-regler-materiel_designe",
+    "cal-pret-ligne-chutes_tension",
+    "cal-pret-regler-chutes_tension",
+    "cal-pret-ligne-terre_protections",
+    "cal-pret-regler-terre_protections",
+    "cal-pret-ligne-tension_froid",
+    "cal-pret-ligne-tension_chaud",
+    "cal-pret-ligne-courant_entree",
+    "cal-pret-ligne-compatibilite_equipements",
+    "cal-pret-ligne-orientation_mppt",
+    "cal-pret-ligne-ratio_dc_ac",
+    "cal-pret-groupe-resultats",
+    "cal-pret-ligne-simulation_fraiche",
+    "cal-pret-regler-simulation_fraiche",
+    "cal-pret-ligne-dossier_pieces",
+    "cal-pret-ligne-kwh_declare",
+    "cal-pret-ligne-ecart_pvgis",
+    "cal-pret-ligne-ombrage_chiffre",
+    "cal-pret-ligne-hypotheses_conso",
+    "cal-pret-groupe-toit",
+    "cal-pret-ligne-visite_validee",
+    "cal-pret-ligne-approbation_a_jour",
+    "cal-pret-ligne-pentes_confirmees",
+    "cal-pret-ligne-obstacle_hors_pan",
+    "cal-pret-ligne-pans_vides",
+    "cal-pret-ligne-conception_perimee",
+    "cal-pret-groupe-panneaux",
+    "cal-pret-ligne-taille_sans_facture",
+    "cal-pret-ligne-kwc_coherent",
+    "cal-pret-ligne-un_seul_chiffre",
+    "cal-etape-documents-devis",
+    "cal-bouton-devis",
+    "cal-generer-devis",
+    "cal-docs-liste",
+    "cal-docs-colonne-apercu",
+    "cal-docs-colonne-feuille-pdf",
+    "cal-docs-colonne-legende",
+    "cal-docs-apercu-plan_pose",
+    "cal-docs-colonne-telecharger-plan_pose",
+    "cal-docs-info-devis",
+    "cal-docs-carte",
+    "cal-docs-pastille-plan_pose",
+    "cal-docs-telecharger-plan_pose",
+    "cal-docs-carte",
+    "cal-docs-pastille-schema",
+    "cal-docs-plan-cablage-schema",
+    "cal-docs-motif-schema"
+  ],
+  "guideAvance": {
+    "mesureDepot": {
+      "onglets": 1,
+      "controles_panneau": 103
+    },
+    "ctlEcran": [
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:Régler dans Électrique",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:?",
+      "BUTTON:Pourquoi : Une seule orientation par ent",
+      "BUTTON:Pourquoi : Puissance des panneaux face à",
+      "BUTTON:?",
+      "BUTTON:Régler dans Résultats",
+      "BUTTON:Pourquoi : Pièces du dossier réglementai",
+      "BUTTON:Pourquoi : Consommation déclarée cohéren",
+      "BUTTON:Pourquoi : Écart avec PVGIS",
+      "BUTTON:Pourquoi : Ombrage proche chiffré",
+      "BUTTON:Pourquoi : Hypothèses de consommation",
+      "BUTTON:Pourquoi : Visite technique validée",
+      "BUTTON:Pourquoi : Approbation à jour",
+      "BUTTON:Pourquoi : Pentes et faces confirmées",
+      "BUTTON:Pourquoi : Obstacles dans leur pan",
+      "BUTTON:Pourquoi : Pans garnis de panneaux",
+      "BUTTON:Pourquoi : Devis à jour de la conception",
+      "BUTTON:Pourquoi : Facture ou taille souhaitée r",
+      "BUTTON:Pourquoi : Puissance annoncée cohérente ",
+      "BUTTON:Pourquoi : Un seul chiffre de production",
+      "BUTTON:Générer le devis",
+      "BUTTON:Aperçu",
+      "BUTTON:Télécharger",
+      "BUTTON:Plan de pose pour l’équipe",
+      "BUTTON:Télécharger : Plan de pose pour l’équipe",
+      "BUTTON:Schéma électrique",
+      "BUTTON:Plan de câblage",
+      "BUTTON:Télécharger : Schéma électrique",
+      "BUTTON:Note de calcul",
+      "BUTTON:Télécharger : Note de calcul",
+      "BUTTON:Rapport d’étude",
+      "BUTTON:Télécharger : Rapport d’étude",
+      "BUTTON:Plan au format DXF",
+      "BUTTON:Télécharger : Plan au format DXF"
+    ],
+    "nbCtlEcran": 44,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": true
+      }
+    ],
+    "url": "/calepinage/115?onglet=documents",
+    "onglets": [
+      "Documents"
+    ],
+    "nbControlesPanneau": 59,
+    "panneauPresent": true,
+    "titrePanneau": "Avancé\nFermer\nAngles droits\nAimanter aux pans\nGrille\nNord vrai\n\nEstimation rapide de l'atelier\n\nCALQUES\nTracé client\nObstacles\nZones (interdites / réservées / préférées)\nMesures\nÉlectrique\nVue 3D\nVue ",
+    "railOnglets": [
+      "cal-onglets-vue:Vue 3D\nVue 2D — plan\nVUE\nDessus\nSud\n3/4\nFace aux panneaux",
+      "cal-onglet-3d:Vue 3D",
+      "cal-onglet-2d:Vue 2D — plan",
+      "cal-rail-onglets:Lexique des termes du solaire\n\nDocuments",
+      "cal-onglet-documents:Documents"
+    ]
+  },
+  "expertDocuments": {
+    "mesureDepot": {
+      "onglets": 8,
+      "controles_panneau": 299
+    },
+    "ctlEcran": null,
+    "nbCtlEcran": null,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": true
+      },
+      {
+        "t": "Dossiers réglementaires",
+        "vis": true
+      },
+      {
+        "t": "Activité",
+        "vis": true
+      },
+      {
+        "t": "Versions",
+        "vis": true
+      },
+      {
+        "t": "Comparer les versions",
+        "vis": true
+      },
+      {
+        "t": "Approbation",
+        "vis": true
+      },
+      {
+        "t": "Pose réelle",
+        "vis": true
+      },
+      {
+        "t": "Projet",
+        "vis": true
+      }
+    ],
+    "url": "/calepinage/115?onglet=documents",
+    "onglets": [
+      "Documents",
+      "Dossiers réglementaires",
+      "Activité",
+      "Versions",
+      "Comparer les versions",
+      "Approbation",
+      "Pose réelle",
+      "Projet"
+    ],
+    "nbControlesPanneau": 299,
+    "panneauPresent": true,
+    "titrePanneau": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum viv",
+    "railOnglets": [
+      "cal-onglets-vue:Vue 3D\nVue 2D — plan\nVUE\nDessus\nSud\n3/4\nFace aux panneaux",
+      "cal-onglet-3d:Vue 3D",
+      "cal-onglet-2d:Vue 2D — plan",
+      "cal-rail-onglets:Lexique des termes du solaire\n\nDocuments\nDossiers réglementaires\nActivité\nVersions\nComparer les versions\nApprobation\nPose réelle\nProjet\nPrêt à envoyer ?\n8 contrôles sur 13 sont bons.\n5 points à régler\nÉlectrique\nDossier électrique\nÀ compléter\n?\nRégler dans Électrique\nMatériel électrique désigné\nNon désigné\n?\nRégler dans Électrique\nChutes de tension des câbles\n1 point\n?\nRégler dans Électrique\nTerre et protections\n1 point\n?\nRégler dans Électrique\nTension des chaînes par grand froid\nNon évaluée : chaînes non calculées\n?\nTension des chaînes par forte chaleur\nNon évaluée : chaînes non calculées\n?\nCourant des panneaux face à l’entrée de l’onduleur\nNon évalué : chaînes non calculées\n?\nCompatibilité du matériel\nNon vérifiable : matériel non désigné\n?\nAutres contrôles — 1 bon · 1 pour information\nRésultats\nSimulation à jour\nJamais lancée\n?\nRégler dans Résultats\nAutres contrôles — 1 bon · 4 pour information\nToit — 5 bons · 1 pour information\nPanneaux — 1 bon · 2 pour information\nLes points à régler n’empêchent pas le devis : ils restent signalés tant qu’ils ne sont pas réglés.\nBon\nÀ régler\nBloque le devis\nDocuments\n\nEmpreinte de la conception : 553f51abdb0b\n\nRapport d'étude (site, système, pertes, production, électrique)\n\nPDF\n\nTélécharger\nAperçu\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nRapport d'ombrage (cartes de chaleur et TOF/TSRF)\n\nPDF\n\nTélécharger\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nExport JSON projet + résultats\n\nJSON\n\nTélécharger\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPlan de câblage (schéma unifilaire + cheminements)\n\nPDF\n\nTélécharger\nAperçu\nTélécharger le DXF\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nManuel propriétaire (mise en service et entretien)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDocument as-built (conforme à l'exécution)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDossier de fin de chantier (pièces techniques fusionnées)\n\nPDF\n\nComposer\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDiagramme de pertes (cascade des pertes)\n\nSVG\n\nTélécharger\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPrésentation compacte (synthèse une page)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPertes expliquées en 5 postes (une page)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPlans et exports\n\nPlanche de calepinage cotée (A3)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlanche de calepinage cotée (source vectorielle)\n\nSVG\n\nTélécharger\n\nPlanche de calepinage cotée (image)\n\nPNG\n\nTélécharger\n\nPlan de pose (équipe terrain)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlan de toiture\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlan de masse (bâtiment dans sa parcelle)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nNote de calcul\n\nPDF\n\nAperçu\nTélécharger\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nExport DXF (calques TOITURE / OBSTACLES / MODULES / COTES)\n\nDXF\n\nTélécharger\n\nModules, chaînes et nomenclature (classeur)\n\nXLSX\n\nTélécharger\n\nModules, chaînes et nomenclature (CSV)\n\nCSV\n\nTélécharger\n\nRendu 3D de la toiture\n\nPNG\n\nAucun rendu 3D enregistré pour ce calepinage.\n\nDossier technique (pièces fusionnées)\n\nPDF\n\nComposer le dossier technique\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nPlan de lestage\n\nPDF\n\nAperçu\nTélécharger\n\nAucun système de fixation n'est saisi dans le catalogue de la société : la nomenclature de fixation n'est pas calculée. Saisissez un système et ses composants (rôle, unité, règle de quantité, source) pour l'obtenir.\n\nExport pour Google Earth (KML)\n\nExporter pour Google Earth\n\nDocument de conception\n\nExporter la conception (JSON)\nImporter une conception\n\nImages de l’atelier\n\nJoindre la carte de chaleur",
+      "cal-onglet-documents:Documents",
+      "cal-onglet-dossiers:Dossiers réglementaires",
+      "cal-onglet-activite:Activité",
+      "cal-onglet-versions:Versions",
+      "cal-onglet-diff-versions:Comparer les versions",
+      "cal-onglet-approbation:Approbation",
+      "cal-onglet-pose-reelle:Pose réelle",
+      "cal-onglet-projet:Projet",
+      "cal-onglet-panneau:Prêt à envoyer ?\n8 contrôles sur 13 sont bons.\n5 points à régler\nÉlectrique\nDossier électrique\nÀ compléter\n?\nRégler dans Électrique\nMatériel électrique désigné\nNon désigné\n?\nRégler dans Électrique\nChutes de tension des câbles\n1 point\n?\nRégler dans Électrique\nTerre et protections\n1 point\n?\nRégler dans Électrique\nTension des chaînes par grand froid\nNon évaluée : chaînes non calculées\n?\nTension des chaînes par forte chaleur\nNon évaluée : chaînes non calculées\n?\nCourant des panneaux face à l’entrée de l’onduleur\nNon évalué : chaînes non calculées\n?\nCompatibilité du matériel\nNon vérifiable : matériel non désigné\n?\nAutres contrôles — 1 bon · 1 pour information\nRésultats\nSimulation à jour\nJamais lancée\n?\nRégler dans Résultats\nAutres contrôles — 1 bon · 4 pour information\nToit — 5 bons · 1 pour information\nPanneaux — 1 bon · 2 pour information\nLes points à régler n’empêchent pas le devis : ils restent signalés tant qu’ils ne sont pas réglés.\nBon\nÀ régler\nBloque le devis\nDocuments\n\nEmpreinte de la conception : 553f51abdb0b\n\nRapport d'étude (site, système, pertes, production, électrique)\n\nPDF\n\nTélécharger\nAperçu\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nRapport d'ombrage (cartes de chaleur et TOF/TSRF)\n\nPDF\n\nTélécharger\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nExport JSON projet + résultats\n\nJSON\n\nTélécharger\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPlan de câblage (schéma unifilaire + cheminements)\n\nPDF\n\nTélécharger\nAperçu\nTélécharger le DXF\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nManuel propriétaire (mise en service et entretien)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDocument as-built (conforme à l'exécution)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDossier de fin de chantier (pièces techniques fusionnées)\n\nPDF\n\nComposer\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nDiagramme de pertes (cascade des pertes)\n\nSVG\n\nTélécharger\nLangue du document\nFR\nEN\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPrésentation compacte (synthèse une page)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPertes expliquées en 5 postes (une page)\n\nPDF\n\nTélécharger\nAperçu\n\nCe document n’existe qu’en français.\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRésultat de calcul enregistré (simulation) — Lancer la simulation à l'étape Résultats avant d'imprimer ce document.\n\nPlans et exports\n\nPlanche de calepinage cotée (A3)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlanche de calepinage cotée (source vectorielle)\n\nSVG\n\nTélécharger\n\nPlanche de calepinage cotée (image)\n\nPNG\n\nTélécharger\n\nPlan de pose (équipe terrain)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlan de toiture\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nPlan de masse (bâtiment dans sa parcelle)\n\nPDF\n\nAperçu\nTélécharger\nRemettre\n\nNote de calcul\n\nPDF\n\nAperçu\nTélécharger\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nExport DXF (calques TOITURE / OBSTACLES / MODULES / COTES)\n\nDXF\n\nTélécharger\n\nModules, chaînes et nomenclature (classeur)\n\nXLSX\n\nTélécharger\n\nModules, chaînes et nomenclature (CSV)\n\nCSV\n\nTélécharger\n\nRendu 3D de la toiture\n\nPNG\n\nAucun rendu 3D enregistré pour ce calepinage.\n\nDossier technique (pièces fusionnées)\n\nPDF\n\nComposer le dossier technique\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nPlan de lestage\n\nPDF\n\nAperçu\nTélécharger\n\nAucun système de fixation n'est saisi dans le catalogue de la société : la nomenclature de fixation n'est pas calculée. Saisissez un système et ses composants (rôle, unité, règle de quantité, source) pour l'obtenir.\n\nExport pour Google Earth (KML)\n\nExporter pour Google Earth\n\nDocument de conception\n\nExporter la conception (JSON)\nImporter une conception\n\nImages de l’atelier\n\nJoindre la carte de chaleur"
+    ]
+  },
+  "expert_dossiers_onglet": 1,
+  "expert_dossiers": {
+    "mesureDepot": {
+      "onglets": 8,
+      "controles_panneau": 213
+    },
+    "ctlEcran": null,
+    "nbCtlEcran": null,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": true
+      },
+      {
+        "t": "Dossiers réglementaires",
+        "vis": true
+      },
+      {
+        "t": "Activité",
+        "vis": true
+      },
+      {
+        "t": "Versions",
+        "vis": true
+      },
+      {
+        "t": "Comparer les versions",
+        "vis": true
+      },
+      {
+        "t": "Approbation",
+        "vis": true
+      },
+      {
+        "t": "Pose réelle",
+        "vis": true
+      },
+      {
+        "t": "Projet",
+        "vis": true
+      }
+    ],
+    "url": "/calepinage/115?onglet=dossiers",
+    "onglets": [
+      "Documents",
+      "Dossiers réglementaires",
+      "Activité",
+      "Versions",
+      "Comparer les versions",
+      "Approbation",
+      "Pose réelle",
+      "Projet"
+    ],
+    "nbControlesPanneau": 213,
+    "panneauPresent": true,
+    "titrePanneau": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum viv",
+    "railOnglets": [
+      "cal-onglets-vue:Vue 3D\nVue 2D — plan\nVUE\nDessus\nSud\n3/4\nFace aux panneaux",
+      "cal-onglet-3d:Vue 3D",
+      "cal-onglet-2d:Vue 2D — plan",
+      "cal-rail-onglets:Lexique des termes du solaire\n\nDocuments\nDossiers réglementaires\nActivité\nVersions\nComparer les versions\nApprobation\nPose réelle\nProjet\nDossiers réglementaires\n\nPays de la société : — · gabarits déposés : 0\n\nLe pays de votre société n'est pas renseigné : aucun gabarit de dossier n'est proposé, même si vous en avez déposé. Renseignez le pays dans Réglages › Calepinage › Site et imagerie.",
+      "cal-onglet-documents:Documents",
+      "cal-onglet-dossiers:Dossiers réglementaires",
+      "cal-onglet-activite:Activité",
+      "cal-onglet-versions:Versions",
+      "cal-onglet-diff-versions:Comparer les versions",
+      "cal-onglet-approbation:Approbation",
+      "cal-onglet-pose-reelle:Pose réelle",
+      "cal-onglet-projet:Projet",
+      "cal-onglet-panneau:Dossiers réglementaires\n\nPays de la société : — · gabarits déposés : 0\n\nLe pays de votre société n'est pas renseigné : aucun gabarit de dossier n'est proposé, même si vous en avez déposé. Renseignez le pays dans Réglages › Calepinage › Site et imagerie."
+    ]
+  },
+  "expert_approbation_onglet": 1,
+  "expert_approbation": {
+    "mesureDepot": {
+      "onglets": 8,
+      "controles_panneau": 216
+    },
+    "ctlEcran": null,
+    "nbCtlEcran": null,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": true
+      },
+      {
+        "t": "Dossiers réglementaires",
+        "vis": true
+      },
+      {
+        "t": "Activité",
+        "vis": true
+      },
+      {
+        "t": "Versions",
+        "vis": true
+      },
+      {
+        "t": "Comparer les versions",
+        "vis": true
+      },
+      {
+        "t": "Approbation",
+        "vis": true
+      },
+      {
+        "t": "Pose réelle",
+        "vis": true
+      },
+      {
+        "t": "Projet",
+        "vis": true
+      }
+    ],
+    "url": "/calepinage/115?onglet=approbation",
+    "onglets": [
+      "Documents",
+      "Dossiers réglementaires",
+      "Activité",
+      "Versions",
+      "Comparer les versions",
+      "Approbation",
+      "Pose réelle",
+      "Projet"
+    ],
+    "nbControlesPanneau": 216,
+    "panneauPresent": true,
+    "titrePanneau": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum viv",
+    "railOnglets": [
+      "cal-onglets-vue:Vue 3D\nVue 2D — plan\nVUE\nDessus\nSud\n3/4\nFace aux panneaux",
+      "cal-onglet-3d:Vue 3D",
+      "cal-onglet-2d:Vue 2D — plan",
+      "cal-rail-onglets:Lexique des termes du solaire\n\nDocuments\nDossiers réglementaires\nActivité\nVersions\nComparer les versions\nApprobation\nPose réelle\nProjet\nApprobation\n\nL’accord porte sur la conception dessinée (implantation des modules). Il ne couvre ni la saisie électrique (onduleur, chaînes, longueur forcée, batterie) ni le système de fixation : les modifier après l’accord ne le périme pas.\n\nAucune décision n’a encore été prise.\n\nMotif (obligatoire pour un refus)\nApprouver\nRefuser",
+      "cal-onglet-documents:Documents",
+      "cal-onglet-dossiers:Dossiers réglementaires",
+      "cal-onglet-activite:Activité",
+      "cal-onglet-versions:Versions",
+      "cal-onglet-diff-versions:Comparer les versions",
+      "cal-onglet-approbation:Approbation",
+      "cal-onglet-pose-reelle:Pose réelle",
+      "cal-onglet-projet:Projet",
+      "cal-onglet-panneau:Approbation\n\nL’accord porte sur la conception dessinée (implantation des modules). Il ne couvre ni la saisie électrique (onduleur, chaînes, longueur forcée, batterie) ni le système de fixation : les modifier après l’accord ne le périme pas.\n\nAucune décision n’a encore été prise.\n\nMotif (obligatoire pour un refus)\nApprouver\nRefuser"
+    ]
+  },
+  "retourGuide": {
+    "mesureDepot": {
+      "onglets": 0,
+      "controles_panneau": 3
+    },
+    "ctlEcran": null,
+    "nbCtlEcran": null,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": false
+      },
+      {
+        "t": "Approbation",
+        "vis": false
+      }
+    ],
+    "url": "/calepinage/115?onglet=approbation",
+    "onglets": [],
+    "nbControlesPanneau": 0,
+    "panneauPresent": true,
+    "titrePanneau": "Étape 5 sur 5Les documents↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~660 m²Type de toitToit platToit en pente / tuiles↺ Réini",
+    "railOnglets": []
+  },
+  "lienApprobation": {
+    "mesureDepot": {
+      "onglets": 0,
+      "controles_panneau": 3
+    },
+    "ctlEcran": null,
+    "nbCtlEcran": null,
+    "tabsTous": [
+      {
+        "t": "Documents",
+        "vis": false
+      },
+      {
+        "t": "Approbation",
+        "vis": false
+      }
+    ],
+    "url": "/calepinage/115?onglet=approbation",
+    "onglets": [],
+    "nbControlesPanneau": 0,
+    "panneauPresent": true,
+    "titrePanneau": "Étape 5 sur 5Les documents↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~660 m²Type de toitToit platToit en pente / tuiles↺ Réini",
+    "railOnglets": [],
+    "approbationTitre": [
+      "cal-onglet-approbation:Approbation"
+    ],
+    "texte": "Calepinages\nT4-1193 mxoy9jr62 — Marrakech\n13 panneaux · 9,36 kWc\nEnregistré à 17:02\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\n\nFond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce).\n\nCalcul de la conception du lead en cours.\nOuvrir la fiche du lead\n\nEn savoir plus\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nà faire\n1 à régler\nDocuments\nà faire\nAvancé\n\nÉtape 5 sur 5\n\nLes documents\nApprobation\n\nL’accord porte sur la conception dessinée (implantation des modules). Il ne couvre ni la saisie électrique (onduleur, chaînes, longueur forcée, batterie) ni le système de fixation : les modifier après l’accord ne le périme pas.\n\nAucune décision n’a encore été prise.\n\nMotif (obligatoire pour un refus)\nApprouver\nRefuser"
+  }
+}

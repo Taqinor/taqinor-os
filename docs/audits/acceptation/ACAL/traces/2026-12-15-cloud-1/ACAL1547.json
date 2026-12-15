@@ -1,0 +1,43 @@
+{
+  "id": 57,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "blocPresent": 1,
+  "avant": "Parcours du câble, par pan\n\nPan Sud — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nModule n° 7\nModule n° 8\nModule n° 9\nModule n° 10\nModule n° 11\nModule n° 12\nModule n° 13\nModule n° 14\nModule n° 15\nModule n° 16\nEnregistrer le parcours",
+  "motifOptions": [
+    "— non choisi —",
+    "Le long de la rangée",
+    "Aller-retour"
+  ],
+  "pointOptions": [
+    "— non choisi —",
+    "Module n° 1",
+    "Module n° 2",
+    "Module n° 3",
+    "Module n° 4",
+    "Module n° 5",
+    "Module n° 6",
+    "Module n° 7",
+    "Module n° 8",
+    "Module n° 9",
+    "Module n° 10",
+    "Module n° 11",
+    "Module n° 12",
+    "Module n° 13",
+    "Module n° 14",
+    "Module n° 15",
+    "Module n° 16"
+  ],
+  "apresEnreg": "Parcours du câble, par pan\n\nPan Sud — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nModule n° 7\nModule n° 8\nModule n° 9\nModule n° 10\nModule n° 11\nModule n° 12\nModule n° 13\nModule n° 14\nModule n° 15\nModule n° 16\nEnregistrer le parcours",
+  "apresF5": {
+    "motif": "Aller-retour",
+    "point": "Module n° 14",
+    "texte": "Parcours du câble, par pan\n\nPan Sud — parcours\n— non choisi —\nLe long de la rangée\nAller-retour\nPoint de collecte\n— non choisi —\nModule n° 1\nModule n° 2\nModule n° 3\nModule n° 4\nModule n° 5\nModule n° 6\nModule n° 7\nModule n° 8\nModule n° 9\nModule n° 10\nModule n° 11\nModule n° 12\nModule n° 13\nModule n° 14\nModule n° 15\nModule n° 16\nEnregistrer le parcours"
+  }
+}

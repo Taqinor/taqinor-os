@@ -1,0 +1,73 @@
+{
+  "req": [
+    [
+      200,
+      "POST",
+      "/api/django/calepinage/calepinages/179/layout/",
+      "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7."
+    ],
+    [
+      200,
+      "DELETE",
+      "/api/django/calepinage/calepinages/179/brouillon/",
+      "null"
+    ]
+  ],
+  "avant": {
+    "texte": "Un seul chiffre de production | Le devis retombera sur le standard de la ville | ? | Régler dans Documents",
+    "classe": "cdoc-lignes",
+    "boutons": [
+      "|?|Pourquoi : Un seul chiffre de production",
+      "cal-pret-regler-un_seul_chiffre|Régler dans Documents|"
+    ]
+  },
+  "infobulle": [
+    "Enregistré à 19:13",
+    "Produit 199 introuvable dans le catalogue vendable de la société (inconnu, archivé ou sans prix de vente). | Ouvrir la fiche du lead",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "?",
+    "devis créé après le 21/11 mais resté aux règles d’avant | Vérifie que le devis lié imprimera la production calculée pour cette pose, et pas la production standard de la ville. | Resynchroniser le devis | Si ce n'est pas bon : suivez le geste indiqué, par exemple relancer la simulation ou resynchroniser le devis."
+  ],
+  "apresRegler": {
+    "url": "http://localhost:4175/calepinage/179?onglet=documents",
+    "etapeActive": [
+      "Documents\nfait"
+    ]
+  },
+  "btnTexte": "Resynchroniser le devis",
+  "carte": {
+    "texte": "Resynchroniser le devis | Devis lié : DEV-202612-0007 | Rien à changer : le devis porte déjà cette conception. Rien n’a été écrit.",
+    "boutons": [
+      "cal-resynchroniser-devis|Resynchroniser le devis"
+    ]
+  },
+  "apresResync": {
+    "dialogue": null,
+    "bouton": 0
+  },
+  "apres": {
+    "texte": "Un seul chiffre de production | Le devis retombera sur le standard de la ville | ? | Régler dans Documents",
+    "classe": "cdoc-lignes",
+    "boutons": [
+      "|?|Pourquoi : Un seul chiffre de production",
+      "cal-pret-regler-un_seul_chiffre|Régler dans Documents|"
+    ]
+  }
+}

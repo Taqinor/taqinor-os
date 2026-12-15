@@ -128,7 +128,7 @@ def appliquer(serie, contexte):
         return serie, _etapes.etape_omise(
             LIBELLE,
             f'La ligne « {lue} » de la table société « {CLE_REGLAGE} » est '
-            'REFUSÉE : elle ne porte pas sa source. Chaque technologie se '
+            'refusée : sa source n\'est pas indiquée. Chaque technologie se '
             'saisit avec la provenance de son chiffre.',
             champ=f'simulation.{CLE_REGLAGE} (ligne « {lue} », source)')
 

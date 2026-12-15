@@ -37,7 +37,8 @@ export const partNonCalculee = (autoconsommation) => !!autoconsommation && !Numb
   && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
 
 /** T4-X7-002 + R77 — la part de la CONCEPTION se dit-elle à côté de cette pose ? Non quand la simulation a trouvé un écart
-    réel (`taux_source: 'autre_installation'`) ou sert la part « non calculée » (l'étape Panneaux la tait alors). */
+    réel (`taux_source: 'autre_installation'`) ou sert la part « non calculée » (l'étape Panneaux la tait alors). Lue par
+    `PuceResume` seulement : la part des cartes est servie à leur taille, `omis` dans ces deux cas (relecture p2, B5). */
 export const partDeLaConceptionDite = (resultat) => resultat?.autoconsommation?.taux_source !== 'autre_installation'
   && !partNonCalculee(resultat?.autoconsommation)
 

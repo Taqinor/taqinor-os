@@ -21,6 +21,7 @@ import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './fond
 import { type Ctx } from './context';
 import { createShadingUi } from './shadingUi'; // ACAL1641
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
+import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
 
 /** Les SOURCES câblés ici (pages à effets de bord, non importables en test). Chemins
  *  depuis le dossier de travail (`apps/web`), comme `cablageLot2.test.ts`. */
@@ -293,9 +294,11 @@ describe('CALX122 câblage — l’ombrage d’un module s’affiche au survol',
   });
 
   it('l’entrée l’alimente avec la cellule SURVOLÉE et le texte de `shadingUi`', () => {
-    expect(SOURCE_ENTREE).toContain('const cellule = layoutEditor.layoutPanelAt(e.point);');
-    expect(SOURCE_ENTREE).toContain('shadingUi.moduleShadeTooltip(cellule), // CALX122 câblage');
-    expect(SOURCE_ENTREE).toContain("map.on('mouseout', () => infoBulleOmbrage.cacher());");
+    // ACAL1641 — la fermeture vit dans `survolModules.ts` (jouée par le test ACAL1641 plus bas) ; l'entrée la branche.
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage);');
+    const survol = source('src/scripts/roofPro11/survolModules.ts');
+    expect(survol).toContain('const c = cellule(e.point);');
+    expect(survol).toContain("map.on('mouseout', () => bulle.cacher());");
     // Le hit-test est exposé par l'éditeur (interface, append-only).
     const editeur = source('src/scripts/roofPro11/layoutEditor.ts');
     expect(editeur).toContain('layoutPanelAt, // CALX122 câblage');
@@ -366,7 +369,7 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       ...(rows ? { affectationColoration: buildAffectationColoring(rows, 'chaine') } : {}),
     } as unknown as Ctx;
     const map = new Proxy({}, { get: () => () => undefined }) as never;
-    return createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    return Object.assign(createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} }), { ctx });
   }
 
   it('affectation servie : le module raccordé dit « · chaîne 1 », le module hors chaîne « · non raccordé »', () => {
@@ -384,6 +387,41 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(ui.moduleShadeTooltip(0)).not.toMatch(/chaîne|raccordé/);
   });
 
+  // Clause « When on survole un module en Déplacer les panneaux » JOUÉE : l'affectation passe par `poserAffectationChaines`
+  // (le corps de `setAffectationChaines`), le survol par `brancherSurvolModules` (la fermeture `mousemove` de l'entrée),
+  // avec le texte de `moduleShadeTooltip` et la vraie bulle ; l'entrée est vérifiée sur sa source.
+  it('ACAL1641 — survol joué en « Déplacer les panneaux » : « · chaîne 1 », « · non raccordé », bulle cachée ailleurs', () => {
+    const ui = atelier(null);
+    const ctx = ui.ctx as Ctx;
+    Object.assign(ctx, { layoutMode: true, obstacleMode: false, layoutState: {} });
+    const ecouteurs = new Map<string, (e?: unknown) => void>();
+    const carte = { on: (type: string, f: (e?: unknown) => void) => void ecouteurs.set(type, f) };
+    const bulle = creerInfoBulleOmbrage();
+    brancherSurvolModules(carte as never, ctx, (p) => p as number | null, ui.moduleShadeTooltip, bulle);
+    const survoler = (cellule: number | null) => ecouteurs.get('mousemove')!({ point: cellule, originalEvent: { clientX: 40, clientY: 30 } });
+    poserAffectationChaines(ctx, [{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: null, mppt: null }]);
+    survoler(0);
+    expect(bulle.texte()).toContain('· chaîne 1 ·');
+    survoler(1);
+    expect(bulle.texte()).toContain('· non raccordé ·');
+    expect(bulle.texte()).not.toContain('chaîne');
+    survoler(null); // hors module : rien
+    expect(bulle.texte()).toBe('');
+    survoler(0);
+    ecouteurs.get('mouseout')!();
+    expect(bulle.texte()).toBe('');
+    ctx.layoutMode = false; // hors « Déplacer les panneaux » : rien
+    survoler(0);
+    expect(bulle.texte()).toBe('');
+    ctx.layoutMode = true;
+    poserAffectationChaines(ctx, []); // table vide : ni chaîne ni « non raccordé » (rien d'inventé)
+    survoler(0);
+    expect(bulle.texte()).not.toMatch(/chaîne|raccordé/);
+    expect(bulle.texte()).not.toBe('');
+    expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
+    expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+  });
+
   it('ACAL729 — chaque module dit SON accès annuel (pas celui du premier), et un module hors plan ne dit rien', () => {
     // Le 2ᵉ module est à l'ombre de l'obstacle (≈ 34 %), le 1ᵉʳ en plein soleil (100 %).
     const panneaux = [{ cx: 0, cy: 0 }, { cx: -9, cy: 10 }];
@@ -395,5 +433,111 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
       expect(ui.moduleShadeTooltip(k)).toContain(`Accès solaire ${Math.round(acces[k] * 100)} % (année entière)`);
     }
     expect(ui.moduleShadeTooltip(99)).toBeNull();
+  });
+});
+
+// ACAL2051 — chemin réel : createShadingUi.recomputeShading → renderSolarAccess → publierOmbrePourEcran publie sur
+// `#rp9-solar-access` la perte DU RETRAIT (`data-ombre-retrait`), la saison et l'heure où l'ombre pèse le plus, lues
+// dans la matrice `hourlyShadeFactors` des modules visés. Pose : 8 modules dégagés + 2 au nord-ouest d'un obstacle bas
+// (1,15 m) qui ne les masque que soleil bas, le matin en hiver ; seuil réglé 95 %.
+describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saison et son heure', () => {
+  const LAT = 33.5;
+  const CENTRE: [number, number] = [-7.6, LAT];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  const COS = Math.cos((LAT * Math.PI) / 180);
+  const ll = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
+  const RING = [ll(-6, -4), ll(6, -4), ll(6, 4), ll(-6, 4)];
+  const POSES = [...[-5, -4, -3, -2, -1, 0, 1, 2].map((x) => ({ cx: x, cy: -3.5 })), { cx: -4, cy: 2.5 }, { cx: -5, cy: 2.5 }];
+  afterEach(() => { poserChoixOptimisation(null); document.body.innerHTML = ''; });
+
+  function hiverLeMatin(): Ctx {
+    const [lng, lat] = ll(-3, 0.77);
+    const obstacle = { id: 'ch-1', centerLng: lng, centerLat: lat, lengthM: 2, widthM: 2, heightM: 1.15, type: 'cheminee' };
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [obstacle], buildingId: null };
+    return {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [obstacle], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: POSES, kwc: 4 } }, layoutOptimalCount: POSES.length, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+  }
+  function ouvrir(ctx: Ctx) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      removePanels: () => 0,
+    });
+    ui.recomputeShading();
+    return { ui, bloc: document.getElementById('rp9-solar-access')! };
+  }
+
+  it('ACAL2051 — 2 modules sur 10 sous le seuil, ombrés le matin en hiver : % = Σ accès retirés ÷ Σ accès des 10, « hiver », une heure du matin', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const { ui, bloc } = ouvrir(hiverLeMatin());
+    const parModule = ui.solarAccess()!.perModule;
+    expect(parModule).toHaveLength(10);
+    expect(parModule.filter((v) => v < 0.95)).toHaveLength(2); // les deux modules au nord-ouest de l'obstacle
+    expect(bloc.textContent).toContain('retirer les 2 module');
+    const total = parModule.reduce((a, b) => a + b, 0);
+    const retire = parModule.filter((v) => v < 0.95).reduce((a, b) => a + b, 0);
+    expect(bloc.dataset.ombreRetrait).toBe(String(Math.round((retire / total) * 100)));
+    expect(bloc.dataset.ombreSaison).toBe('hiver'); // le mois le plus masqué, par la table unique mois → saison
+    const heure = Number(bloc.dataset.ombreHeure);
+    expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
+  });
+
+  it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const ctx = hiverLeMatin();
+    const lire = (b: HTMLElement) => ({ retrait: b.dataset.ombreRetrait, saison: b.dataset.ombreSaison, heure: b.dataset.ombreHeure });
+    const premiere = ouvrir(ctx);
+    const avant = lire(premiere.bloc);
+    expect(avant.retrait).toBeDefined();
+    expect(lire(ouvrir(ctx).bloc)).toEqual(avant); // rouvert : la même pose donne les mêmes chiffres
+    expect(ctx.layoutPlan!.grid.panels).toHaveLength(10); // rien n'est retiré ni écrit par la lecture
+    poserChoixOptimisation(null);
+    const { ui, bloc } = ouvrir(ctx);
+    bloc.dataset.ombreRetrait = '42'; bloc.dataset.ombreSaison = 'été'; bloc.dataset.ombreHeure = '15'; // reliquat d'un rendu précédent
+    ui.recomputeShading();
+    expect(lire(bloc)).toEqual({ retrait: undefined, saison: undefined, heure: undefined });
+  });
+});
+
+// ACAL726 — « la carte déjà allumée reste allumée » sur la vraie interface : le bouton de la carte de chaleur est cliqué,
+// puis la capture est prise ; après elle, la carte est toujours allumée (et teinte toujours la même chose).
+describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà allumée reste allumée', () => {
+  function atelierAvecBouton() {
+    document.body.innerHTML = '<button id="rp9-heatmap-toggle" aria-pressed="false">Carte</button>';
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 3, widthM: 3, heightM: 8 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], kwc: 1 } }, activePanelCellIndex: [0, 1],
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: unknown[] = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    return { ui, teintes, bouton: document.getElementById('rp9-heatmap-toggle') as HTMLButtonElement };
+  }
+
+  it('carte allumée par le bouton : après la capture elle reste allumée (dernière teinte = une fonction, bouton pressé)', async () => {
+    const { ui, teintes, bouton } = atelierAvecBouton();
+    bouton.click();
+    expect(typeof teintes.at(-1)).toBe('function');
+    expect(bouton.getAttribute('aria-pressed')).toBe('true');
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(typeof teintes.at(-1)).toBe('function');
+    expect(bouton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('carte éteinte : la capture l’allume puis la remet éteinte (dernière teinte null, bouton non pressé)', async () => {
+    const { ui, teintes, bouton } = atelierAvecBouton();
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(teintes.some((t) => typeof t === 'function')).toBe(true);
+    expect(teintes.at(-1)).toBeNull();
+    expect(bouton.getAttribute('aria-pressed')).toBe('false');
   });
 });

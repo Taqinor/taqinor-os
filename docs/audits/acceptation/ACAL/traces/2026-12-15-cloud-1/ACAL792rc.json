@@ -1,0 +1,23 @@
+{
+  "n": 1,
+  "lignes": [
+    "Pointe : non calculé : cette valeur ne se calcule qu’en stratégie « Effacement de pointe ».",
+    "Dépassements restants : non calculé : cette valeur ne se calcule qu’en stratégie « Effacement de pointe ».",
+    "Comparer des capacités du stock",
+    "État de charge de la batterie",
+    "Janvier",
+    "Février",
+    "8/3 0 h",
+    "9/3 0 h",
+    "10/3 0 h",
+    "11/3 0 h",
+    "12/3 0 h",
+    "13/3 0 h",
+    "14/3 0 h",
+    "8/3 0 h\t64.2 %",
+    "8/3 1 h\t64.2 %",
+    "8/3 2 h\t64.2 %",
+    "8/3 3 h\t64.2 %",
+    "8/3 4 h\t64.2 %"
+  ]
+}

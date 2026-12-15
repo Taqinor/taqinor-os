@@ -1,0 +1,33 @@
+{
+ "id": "193",
+ "req": [
+  {
+   "s": 201,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/",
+   "c": "{\"ok\":true}"
+  },
+  {
+   "s": 201,
+   "m": "POST",
+   "u": "/api/django/adminops/tracker-usage/",
+   "c": "{\"ok\":true}"
+  }
+ ],
+ "err": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "url": "http://localhost:4175/calepinage/193?onglet=production",
+ "apres": "Calepinages T8-ombre mxp44nxk2 — Casablanca 3 panneaux · 2,13 kWc · 1 onduleur 5 kW Simulation à jour · 19:57 Mode expert Guidé Expert Montrer au client Resynchroniser le devis Toit en cours 1 à régler Panneaux fait Électrique en cours 3 à régler Résultats en cours 1 à régler Documents fait Avancé Étape 4 sur 5 Les résultats Production de la conception : 4 465 kWh par an, calculée pour la conception du lead : 2,84 kWc (4 panneaux de 710 W) — votre pose en compte 2,13 kWc (3 panneaux). La production simulée de votre pose est ci-dessous. Devis DEV-202612-0011 envoyé le 15/12/2026 : 5 268 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Révision… Le devis lié DEV-202612-0011 : Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose. Production la première année 3 951 kWh 1 855 kWh par kWc · année moyenne (P50) De la consommation 44 % Pourquoi ce chiffre ? Pertes au total 17,1 % Mois par mois Juillet 411 kWh produits 490 kWh consommés 0 ",
+ "d16": {
+  "statut": "ssement Toutes les apps Déconnexion VENTES Ventes Devis ⌘K 99+ FR Clair Système Sombre D demo_admin DEV-202612-0011 Client : T8-ombre mxp44mxs1 Envoyé Créé le 15/12/2026 Valable jusqu’au 14/01/2027 Retour à la liste de",
+  "ttc": "36 300,00 MAD",
+  "panneaux": "— 11 666,67 MAD Smart Meter 1 1 500,00 MAD — 1 500,00 MAD Wifi Dongle 1 1 000,00 MAD — 1 000,00 MAD Panneau Jinko 710W 4 1 272,73 MAD — 5 090,92 MAD Structures acier 4 375,00 MAD —"
+ },
+ "liste": [
+  "DEV-202612-0012v2 Voir les versions T8-ombre mxp44mxs1 ↗ T8-ombre mxp44mxs1 Visite technique : aucune 15/12/2026 14/01/2027 36 300,00 M",
+  "DEV-202612-0010 T5-CIBLE-2053-hyb-5985 ↗ T5-CIBLE-2053-hyb-5985 Visite technique : aucune 15/12/2026 14/01/2027 45 200,00 MAD Facturé 0"
+ ],
+ "liste2": "Aller au contenu Devis TAQINOR Démo ERP SOLAIRE VENTES ADMINISTRATEUR Cockpit Devis Conception 3D Bons de commande Factures Avoirs Encaissements Import relevé bancaire Relances / Impayés Action requise Listes de prix Dossiers réglementaires Remises d'encaissement Toutes les apps Déconnexion VENTES Ventes Devis ⌘K 99+ FR Clair Système Sombre D demo_admin Devis 16 devis · 1 version remplacée Exporter Excel Imprimer Nouveau devis Brouillon 10 469 100,00 MAD Envoyé 3 144 400,00 MAD Accepté 1 110 400,00 MAD Refusé 1 20 000,00 MAD Expiré 1 28 900,00 MAD Tous Brouillon Envoyé Accepté Refusé Expiré ⭐ Enregistrer cette vue Vues Voir les versions remplacées (1) Liste Board RÉFÉRENCE CLIENT CRÉÉ LE VALIDITÉ TOTAL TTC STATUT ACTIONS DEV-202612-0012v2 Voir les versions T8-ombre mxp44mxs1 ↗ T8-ombre mxp44mxs1 Visite technique : aucune 15/12/2026 14/01/2027 36 300,00 MAD Facturé 0,00 MAD · Payé 0,00 MAD · Reste à facturer 36 300,00 MAD Brouillon PDF Envoyer Générer facture Passez le devis en « Accepté » pour générer les factures. DEV-202612-0010 T5-CIBLE-2053-hyb-5985 ↗ T5-CIBLE-2053-hyb-5985 Visite technique : aucune 15/12/2026 14/01/2027 45 200,00 MAD Facturé 0,00 MAD · Payé 0,00 MAD · Reste à facturer 45 200,00 MAD Brouillon PDF Envoyer Générer facture Passez le devis en « Accepté » pour générer les factures. DEV-202612-0009 T5-17-C mxp2yaxv5 ↗ T5-17-C mxp2yaxv5 Visite technique : aucune 15/12/2026 14/01/2027 32 600,00 MAD Facturé 0,00 MAD · Payé 0,00 MAD · Reste à facturer 32 600,00 MAD"
+}

@@ -1,0 +1,25 @@
+{
+  "reprise_t7": {
+    "id": "161",
+    "e": {
+      "modele_degradation_ligne": 1,
+      "modele_degradation_champ": "SELECT:select-one:lineaire:/lineaire/exponentiel",
+      "annees_exploitation_ligne": 1,
+      "annees_exploitation_champ": "INPUT:text:25:",
+      "message": "Réglages enregistrés.",
+      "erreurs": [],
+      "bouton": 1,
+      "ligne": "Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : non calculée — σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source. · Dans 25 ans : 20 779 kWh\n\nSur 25 ans",
+      "derniere": [
+        " · Dans 25 ans : 20 779 kWh"
+      ],
+      "motif": []
+    },
+    "etat": "état préparé par le shell : FicheTechnique stock pk=86 (Jinko 710W) degradation_annuelle_pct=0.45, degradation_annee1_pct=1.0 (valeurs d'origine NULL/NULL, remises ensuite)",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  }
+}

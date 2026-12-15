@@ -516,7 +516,8 @@ _TYPIQUE_DE = re.compile(r"^typique de (\d+)")
 def lignes_equipements(entree, blocs):
     """ACAL1713 — les équipements que la planche DESSINE, pour la nomenclature
     d'une planche sans norme (aucune protection retenue) : panneaux,
-    onduleur(s), coffret DC, batterie. ``(désignation, quantité)`` ; la
+    onduleur(s), coffret DC, batterie, barrette de terre. ``(désignation,
+    quantité)`` ; la
     quantité n'est écrite que quand elle est connue (nombre de modules, nombre
     d'onduleurs repliés), jamais un calibre."""
     lignes = []
@@ -532,6 +533,10 @@ def lignes_equipements(entree, blocs):
                            "%d u" % (int(typique.group(1)) if typique else 1)))
         elif famille in ("coffret_dc", "batterie"):
             lignes.append((bloc.titre, ""))
+    # La planche dessine UNE barrette de terre dès qu'un organe y est relié
+    # (cf. :func:`_barrette_de_terre`) : la nomenclature la nomme aussi.
+    if any(_famille(bloc.clef) in _A_LA_TERRE for bloc in blocs):
+        lignes.append(("Barrette de terre", "1 u"))
     return tuple(lignes)
 
 

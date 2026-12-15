@@ -1,0 +1,45 @@
+{
+  "c": {
+    "id": 13,
+    "lead": 17
+  },
+  "devisDesign": {
+    "url": "http://localhost:4173/devis-design/17",
+    "ecart": 0,
+    "iw": 390,
+    "nHote": 16,
+    "nChips": 46,
+    "hotePetits": [],
+    "tousPetits": [
+      "Aller au contenu 1x1",
+      "Toutes les apps 245x38"
+    ],
+    "nTous": 25
+  },
+  "atelier": {
+    "url": "http://localhost:4173/calepinage/13",
+    "ecart": 0,
+    "iw": 390,
+    "nHote": 25,
+    "nChips": 46,
+    "hotePetits": [],
+    "tousPetits": [
+      "Close toast 19x42",
+      "Close toast 18x40",
+      "Close toast 17x37",
+      "Close toast 16x35",
+      "Close toast 15x33",
+      "Close toast 14x31",
+      "Close toast 13x29"
+    ],
+    "nTous": 34
+  },
+  "taps": [
+    "toit ok 0",
+    "panneaux ok 0",
+    "electrique ok 0",
+    "resultats ok 0",
+    "documents ok 0"
+  ],
+  "err": []
+}

@@ -1101,6 +1101,10 @@ describe('ACAL1529 — le glissé et son relâchement disent la même chose', ()
     const r = glisser([[-6, 0]], 1, { obstacle: true });
     expect(r.peint.some((f) => f.some((p) => p.nature === 'dur'))).toBe(true);
   });
+  it('ACAL551 — sur un obstacle, la note du glissé dit la cause en toutes lettres', () => {
+    const r = glisser([[-6, 0]], 1, { obstacle: true });
+    expect(r.notes[0]).toContain('il tomberait sur un obstacle');
+  });
 });
 
 describe('ACAL510 — pan existant : ses modules ne se glissent pas', () => {

@@ -33,6 +33,22 @@ def _plat(texte):
     return ' '.join(texte.split())
 
 
+def _donnees_onepage(devis, niveau, mode='onepage', **sur):
+    """Les données du une-page au niveau de règles ``niveau``, sans ancrage (ni facture ni consommation) : l'aide de
+    ``OnepageSansAncrageTests`` et du test de mesure de ``OnepageDernierBlocTests``."""
+    Devis.objects.filter(pk=devis.pk).update(regles_calcul=niveau)
+    devis.refresh_from_db()
+    data = build_quote_data(devis, clean_pdf_options({'pdf_mode': mode}))
+    # Le chiffre « sans ancrage » : tarif de repli, aucune donnée réelle.
+    return {**data, 'savings_estimated': True, 'factures_reelles': None, 'conso_annuelle_kwh': None,
+            'onepage_branche': data.get('onepage_branche') or 'sans', 'eco_s_ann': 7420, **sur}
+
+
+def _html_onepage(data, mode='onepage'):
+    with G._RENDER_LOCK:
+        return G.render_html_for({**data, 'pdf_mode': mode})
+
+
 @unittest.skipUnless(_WEASY, "WeasyPrint absent : mesure impossible")
 @tag('pdf')
 class OnepageDernierBlocTests(TestCase):
@@ -112,13 +128,36 @@ class OnepageDernierBlocTests(TestCase):
         # Garde : l'ajustement ne laisse pas l'état tronqué derrière lui.
         self.assertFalse(G.ONEPAGE_TEXTES_TRONQUES)
 
+    def test_acal1220_une_seule_page_sans_trou_ni_titre_orphelin(self):
+        import tempfile
+        from pathlib import Path
+        import fitz
+        data = _donnees_onepage(self.devis, 14)
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        avant = {k: v for k, v in data.items() if k != 'une_page_sans_economie'}
+        cellule = '<div style="flex:1;text-align:center;">'
+        html, html_avant = _html_onepage(data), _html_onepage(avant)
+        self.assertIn('economie_annuelle', html_avant)
+        self.assertNotIn('conomie annuelle', html)
+        # Le bloc retiré est une cellule entière de la rangée du résumé : ni
+        # cellule vide, ni libellé sans valeur.
+        self.assertEqual(html.count(cellule), html_avant.count(cellule) - 1)
+        with tempfile.TemporaryDirectory() as dossier, G._RENDER_LOCK:
+            chemin = G.generate_premium_pdf({**data, 'pdf_mode': 'onepage'}, Path(dossier) / 'une-page.pdf')
+            with fitz.open(chemin) as pdf:
+                self.assertEqual(len(pdf), 1)
+                texte = _plat(''.join(page.get_text() for page in pdf)).lower()
+        self.assertNotIn('conomie annuelle', texte)
+        self.assertIn('puissance', texte)
+
 
 class OnepageSansAncrageTests(TestCase):
     """ACAL1033 (D-ACAL-45, D-ACAL-40) — au niveau 15, sans facture ni
     consommation, le une-page n'imprime plus la vignette « Économie annuelle »
-    ni son ancre ; avec une consommation, il est inchangé ; au niveau 14 (tout
-    devis existant) il est rendu comme aujourd'hui, sans clé
-    ``regles_pose_reelle`` ; le PDF complet ne bouge pas. Mutants : retirer
+    ni son ancre ; avec une consommation, il est inchangé ; au niveau 14 il n'a
+    pas de clé ``regles_pose_reelle`` et suit la règle ACAL1220 ci-dessous
+    (économie omise sans consommation, sauf devis accepté ou signé avant la
+    mise en service de cette règle) ; le PDF complet ne bouge pas. Mutants : retirer
     ``ECONOMIES_SANS_ANCRAGE`` de ``page_onepage`` ⇒ rouge ; ignorer le niveau ⇒
     le cas « niveau 14 » rougit ; brancher le drapeau dans
     ``_sans_economies_publiees`` ⇒ le cas « PDF complet » rougit."""
@@ -134,16 +173,10 @@ class OnepageSansAncrageTests(TestCase):
             ], reference='DEV-ACAL1033-1')
 
     def _data(self, niveau, mode='onepage', **sur):
-        Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=niveau)
-        self.devis.refresh_from_db()
-        data = build_quote_data(self.devis, clean_pdf_options({'pdf_mode': mode}))
-        # Le chiffre « sans ancrage » : tarif de repli, aucune donnée réelle.
-        return {**data, 'savings_estimated': True, 'factures_reelles': None, 'conso_annuelle_kwh': None,
-                'onepage_branche': data.get('onepage_branche') or 'sans', 'eco_s_ann': 7420, **sur}
+        return _donnees_onepage(self.devis, niveau, mode, **sur)
 
     def _html(self, data, mode='onepage'):
-        with G._RENDER_LOCK:
-            return G.render_html_for({**data, 'pdf_mode': mode})
+        return _html_onepage(data, mode)
 
     def test_niveau_15_sans_ancrage_aucune_economie_annuelle(self):
         data = self._data(15)
@@ -168,15 +201,160 @@ class OnepageSansAncrageTests(TestCase):
         self.assertIn('economie_annuelle', html)
         self.assertEqual(html, self._html(sans_niveau))
 
-    def test_niveau_14_rendu_comme_aujourd_hui(self):
+    def test_niveau_14_brouillon_sans_consommation_aucune_economie(self):
+        # ACAL1220 (D-AGNR-6, fondateur 15/12/2026) — réaligné : au niveau 14
+        # aussi, un résidentiel sans consommation connue n'imprime plus la
+        # vignette (drapeau de rendu du builder, jamais ``regles_pose_reelle``).
         data = self._data(14)
         self.assertNotIn('regles_pose_reelle', data)
-        self.assertIn('economie_annuelle', self._html(data))
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        self.assertNotIn('economie_annuelle', self._html(data))
 
     def test_niveau_15_pdf_complet_identique(self):
         data = self._data(15, mode='full')
         sans_niveau = {k: v for k, v in data.items() if k != 'regles_pose_reelle'}
         self.assertEqual(self._html(data, 'full'), self._html(sans_niveau, 'full'))
+
+    # ── ACAL1220 (D-AGNR-6 ; D-ACAL-181 : sans coupure datée ; D-ACAL-194 :
+    # un devis accepté ou signé garde son rendu). Mutants : retirer le drapeau
+    # de ``drapeaux_rendu`` ⇒ cas « brouillon » et « envoyé » rouges ; ne plus
+    # le lire dans ``_economies_sans_ancrage`` ⇒ mêmes cas rouges ; retirer
+    # l'exclusion accepté / signé ⇒ « accepté ou signé » rouge ; retirer le
+    # marché ou le niveau ⇒ « hors cas » rouge ; retirer ``ancrage_reel_absent``
+    # du drapeau ⇒ « avec consommation » rouge.
+    def _statut(self, **champs):
+        Devis.objects.filter(pk=self.devis.pk).update(**champs)
+        self.devis.refresh_from_db()
+
+    def test_acal1220_avec_consommation_rendu_inchange(self):
+        self._statut(etude_params={'conso_annuelle': 6000})
+        data = self._data(14, conso_annuelle_kwh=6000)
+        self.assertNotIn('une_page_sans_economie', data)
+        html = self._html(data)
+        self.assertIn('economie_annuelle', html)
+        # Garde au rendu : même une charge qui porterait le drapeau imprime
+        # l'économie dès qu'une consommation est connue.
+        self.assertEqual(self._html({**data, 'une_page_sans_economie': True}), html)
+
+    def test_acal1220_envoye_non_signe_economie_retiree(self):
+        from datetime import datetime
+        from django.utils import timezone
+        self._statut(statut='envoye', date_envoi=timezone.make_aware(datetime(2026, 10, 1, 9, 0)))
+        data = self._data(14)
+        self.assertIs(data.get('une_page_sans_economie'), True)
+        self.assertNotIn('economie_annuelle', self._html(data))
+
+    def test_acal1220_accepte_ou_signe_garde_son_rendu(self):
+        from django.utils import timezone
+        from apps.ventes.models import DevisSignature
+        self._statut(statut='accepte')
+        data = self._data(14)
+        self.assertNotIn('une_page_sans_economie', data)
+        self.assertIn('economie_annuelle', self._html(data))
+        # Signé puis dés-accepté : la signature (D-ACAL-194) garde le rendu.
+        self._statut(statut='envoye')
+        DevisSignature.objects.create(company=self.company, devis=self.devis, signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=timezone.now())
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+        data = self._data(14)
+        self.assertNotIn('une_page_sans_economie', data)
+        self.assertIn('economie_annuelle', self._html(data))
+
+    def test_acal1220_drapeau_hors_cas(self):
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.rib_devis_final import drapeaux_rendu
+        sans_conso = {'pdf_mode': 'onepage', 'savings_estimated': True, 'factures_reelles': False,
+                      'conso_annuelle_kwh': None, 'etude': {'kwc': 5}}
+
+        def drapeau(devis, **sur):
+            return drapeaux_rendu(devis, {**sans_conso, **sur}).get('une_page_sans_economie')
+        brouillon = NS(statut='brouillon', date_envoi=None, regles_calcul=14, mode_installation=None)
+        self.assertIs(drapeau(brouillon), True)
+        self.assertIs(drapeau(NS(**{**vars(brouillon), 'mode_installation': 'residentiel'})), True)
+        for marche in ('commercial', 'industriel', 'agricole'):
+            with self.subTest(marche=marche):
+                self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'mode_installation': marche}),
+                                          mode_installation=marche))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'regles_calcul': 15})))
+        self.assertIsNone(drapeau(None))
+        self.assertIsNone(drapeau(brouillon, pdf_mode='full'))
+        self.assertIsNone(drapeau(brouillon, factures_reelles=True))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'statut': 'accepte'})))
+        self.assertIsNone(drapeau(NS(**{**vars(brouillon), 'signature': object()})))
+
+    # ── ACAL1220, reprise B1 — l'exclusion « accepté ou signé » est BORNÉE à
+    # l'instant où le code de cette règle a commencé à servir (clé
+    # ``en-service:`` de ``selectors_deploiement``, patron du lot 22, D-ACAL-194).
+    # Avant la borne : le client a vu l'économie, il la garde. Après : il ne l'a
+    # jamais vue, elle ne revient jamais. Mutant : retirer la borne (toute
+    # acceptation ou signature garde l'économie) ⇒ « après la mise en service » rouge.
+    CLE_EN_SERVICE = 'en-service:ventes.une_page_sans_economie'
+
+    def _en_service(self, instant):
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        IdempotencyKey.objects.create(cle=self.CLE_EN_SERVICE)
+        self.assertEqual(IdempotencyKey.objects.filter(cle=self.CLE_EN_SERVICE).update(created_at=instant), 1)
+
+    def _signer(self, quand):
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(company=self.company, devis=self.devis, signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=quand)
+        self.devis = Devis.objects.get(pk=self.devis.pk)
+
+    def _sans_economie(self, attendu):
+        data = self._data(14)
+        if attendu:
+            self.assertIs(data.get('une_page_sans_economie'), True)
+            self.assertNotIn('economie_annuelle', self._html(data))
+        else:
+            self.assertNotIn('une_page_sans_economie', data)
+            self.assertIn('economie_annuelle', self._html(data))
+        return data
+
+    def test_acal1220_b1_accepte_ou_signe_apres_la_mise_en_service_reste_sans_economie(self):
+        from datetime import date, datetime, timedelta, timezone as tz
+        instant = datetime(2026, 12, 10, 10, 0, tzinfo=tz.utc)
+        self._en_service(instant)
+        self._statut(statut='envoye', date_envoi=instant + timedelta(hours=1))
+        self._sans_economie(True)
+        for jour in (date(2026, 12, 11), date(2026, 12, 10)):  # lendemain ; jour même (prudence : omis)
+            with self.subTest(accepte_le=jour):
+                self._statut(statut='accepte', date_acceptation=jour)
+                self._sans_economie(True)
+        self._signer(instant + timedelta(days=1))
+        self._sans_economie(True)
+
+    def test_acal1220_b1_accepte_ou_signe_avant_la_mise_en_service_garde_son_rendu(self):
+        from datetime import date, datetime, timedelta, timezone as tz
+        instant = datetime(2026, 12, 10, 10, 0, tzinfo=tz.utc)
+        self._statut(statut='accepte', date_acceptation=date(2026, 12, 9))
+        reference = self._html(self._data(14))  # pas encore en service : rendu d'avant la règle
+        self.assertIn('economie_annuelle', reference)
+        self._en_service(instant)
+        self._sans_economie(False)
+        self.assertEqual(self._html(self._data(14)), reference)
+        # Signé avant la borne : gardé, même si l'acceptation tombe le jour de la borne.
+        self._statut(date_acceptation=date(2026, 12, 10))
+        self._signer(instant - timedelta(minutes=5))
+        self._sans_economie(False)
+
+    def test_acal1220_b1_mise_en_service_posee_par_le_mecanisme_du_depot(self):
+        from django.db.backends.signals import connection_created
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        self.addCleanup(connection_created.disconnect, dispatch_uid=sd.UID_MISE_EN_SERVICE)
+        self.assertTrue(self.CLE_EN_SERVICE.startswith('en-service:'))  # effacée par le retour arrière
+        self.assertIsNone(sd.instant_une_page_sans_economie())
+        sd.marquer_mise_en_service()
+        sd.marquer_mise_en_service()
+        self.assertEqual(IdempotencyKey.objects.filter(cle=self.CLE_EN_SERVICE).count(), 1)
+        self.assertEqual(IdempotencyKey.objects.filter(cle=sd.CLE_RETRAIT_COUPURES).count(), 1)
+        self.assertIsNotNone(sd.instant_une_page_sans_economie())
 
 
 class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):

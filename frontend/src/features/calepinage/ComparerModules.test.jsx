@@ -12,6 +12,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 const mocks = vi.hoisted(() => ({
   modulesDisponibles: vi.fn(), variantesParModule: vi.fn(),
   designContext: vi.fn(), cibleFactures: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(), explications: vi.fn(),
+  couverture: vi.fn(), // ACAL1917 — `couverture/?kwc=`
 }))
 vi.mock('../../api/calepinageApi', () => ({
   default: {
@@ -23,6 +24,7 @@ vi.mock('../../api/calepinageApi', () => ({
       entreeElectrique: mocks.entreeElectrique,
       resultat: mocks.resultat,
       explications: mocks.explications,
+      couverture: mocks.couverture,
     },
   },
 }))
@@ -75,6 +77,19 @@ describe('ComparerModules (ACAL600)', () => {
     rendre()
     await waitFor(() => expect(mocks.modulesDisponibles)
       .toHaveBeenCalledWith(5, expect.objectContaining({ silencieuxExpiration: true, timeout: 60000 })))
+  })
+
+  it('ACAL2075 — modules-disponibles expiré : une phrase dans le panneau dit quoi faire, « Réessayer » relit (plus d’échec muet)', async () => {
+    mocks.modulesDisponibles.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' })
+    rendre()
+    const phrase = await screen.findByTestId('cal-comparer-modules-lent')
+    expect(phrase).toHaveTextContent(/modules/)
+    expect(phrase).toHaveTextContent(/« Réessayer »/)
+    expect(phrase.textContent).not.toMatch(/ECONNABORTED|timeout|modules-disponibles/)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-comparer-modules')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-comparer-modules-lent')).toBeNull()
+    expect(mocks.modulesDisponibles).toHaveBeenCalledTimes(2)
   })
 
   it('2 modules cochés ⇒ un appel variantesParModule, puis navigation', async () => {
@@ -190,9 +205,14 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
 
 /* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
    réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
-function monterPoseEnregistree({ chiffrage, carte = false, builderApi } = {}) {
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax } = {}) {
+  // ACAL1917 — la pose du constructeur au montage : par défaut « Le plus de panneaux » enregistrée (20 × 710 W).
+  const { besoin = '400', lePlus = true, panneaux = 20, kwc = '14,20 kWc', cover = '105 %' } = pose
   mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
-  mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710 } } })
+  // ACAL1917 — la part de chaque carte, SERVIE à sa taille : `cible_factures.couverture_pct` et `couverture/?kwc=`.
+  mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710,
+    ...(partFacture ? { couverture_pct: partFacture } : {}) } } })
+  mocks.couverture.mockResolvedValue({ data: partMax ?? { couverture_pct: null, motif: '' } })
   mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
   mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
   mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
@@ -200,9 +220,9 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi } = {}) {
   const racine = document.createElement('div')
   racine.id = 'faux-constructeur'
   racine.innerHTML = `
-    <input id="rp9-need-input" value="400" data-le-plus="1"><p id="rp9-need-note" data-tiennent="20">20 posés — tout ce qui tient.</p>
-    <p id="rp9-reco-panels">20 × 710 W</p><p id="rp9-reco-kwc">14,20 kWc</p>
-    <p id="rp9-reco-prod">23 100 kWh/an</p><p id="rp9-reco-cover">105 %</p>
+    <input id="rp9-need-input" value="${besoin}"${lePlus ? ' data-le-plus="1"' : ''}><p id="rp9-need-note" data-tiennent="20">${panneaux} posés — tout ce qui tient.</p>
+    <p id="rp9-reco-panels">${panneaux} × 710 W</p><p id="rp9-reco-kwc">${kwc}</p>
+    <p id="rp9-reco-prod">23 100 kWh/an</p><p id="rp9-reco-cover">${cover}</p>
     ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
     <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
     <span id="rp9-pan-module-mention"></span><span id="rp9-pan-module-erreur" hidden></span>
@@ -228,34 +248,53 @@ const nettoyerPose = () => {
   oublierLecturesServies()
 }
 
-/* ACAL1514 / ACAL1917 — pose « Le plus de panneaux » enregistrée (20 × 710 W), chiffrage servi à la taille de la POSE
-   (`chiffrage.kwc` = 14,2 kWc), cible des factures 12 panneaux : au remontage, la part de la consommation de la carte
-   « Couvrir la facture » n'est ni servie à sa taille ni gardée — la carte dit en mots qu'elle est à recalculer, jamais un
-   pourcentage d'une autre pose ni une carte muette. */
+/* ACAL1514 / ACAL1917 — pose « Le plus de panneaux » enregistrée (20 × 710 W), cible des factures 12 panneaux (8,52 kWc) :
+   au remontage comme à l'ouverture, chaque carte dit panneaux, kWc et SA part, SERVIE à SA taille (« Couvrir la facture » :
+   `cible_factures.couverture_pct` ; « Le plus de panneaux » : `couverture/?kwc=14.2`). Ni la part que le constructeur lit
+   pour la pose posée (`rp9-reco-cover`), ni celle de la conception (`chiffrage.couverture_pct` du design-context). */
 describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
   afterEach(nettoyerPose)
+  const servie = (valeur) => ({ valeur, unite: '%', etat: 'servi', motif: '' })
   const chiffrage = (kwc, pct) => ({
     ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple').chiffrage,
     kwc: { valeur: kwc, unite: 'kWc', source: 'conception', etat: 'servi' },
     couverture_pct: { valeur: pct, unite: '%', source: 'conception', etat: 'servi' },
   })
+  const parts = { partFacture: servie(63), partMax: { kwc: 14.2, couverture_pct: servie(91), motif: '' } }
 
-  it('ACAL1514 — part servie à une autre taille : « à recalculer » en mots, aucun pourcentage', async () => {
-    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 91) })
+  it('ACAL1917 — rechargement sur « Le plus » : les deux cartes disent panneaux, kWc et part de la consommation', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 77), pose: { cover: '105 %' }, ...parts })
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     const max = screen.getByTestId('cal-panneaux-option-max')
-    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc'))
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    expect(max).toHaveTextContent('20 panneaux · 14,20 kWc')
-    expect(facture).toHaveTextContent('part de la consommation à recalculer')
-    expect(facture).not.toHaveTextContent('%')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 91 % de la consommation'))
+    expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
+    expect(max).not.toHaveTextContent('105')
   })
 
-  it('ACAL1514 — part servie à la taille de la carte : le pourcentage servi revient', async () => {
-    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 63) })
+  it('ACAL1917 — ouverture sur « Couvrir la facture » : « Le plus de panneaux », non choisie, dit aussi ses trois chiffres', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 77),
+      pose: { besoin: '12', lePlus: false, panneaux: 12, kwc: '8,52 kWc', cover: '63 %' }, ...parts })
     const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
+    expect(facture).toHaveAttribute('aria-pressed', 'true')
+    expect(max).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 91 % de la consommation'))
+    expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
+  })
+
+  it('ACAL1514 — part servie à la taille de la carte : jamais la part de la conception ni « à recalculer »', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 77), ...parts })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const max = screen.getByTestId('cal-panneaux-option-max')
     await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
-    expect(facture).not.toHaveTextContent('à recalculer')
+    await waitFor(() => expect(max).toHaveTextContent('≈ 91 % de la consommation'))
+    for (const carte of [facture, max]) {
+      expect(carte).not.toHaveTextContent('77 %') // `chiffrage.couverture_pct` (la conception) n'est la part d'aucune carte
+      expect(carte).not.toHaveTextContent('à recalculer')
+    }
   })
 })
 

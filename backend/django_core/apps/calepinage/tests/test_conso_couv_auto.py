@@ -185,6 +185,77 @@ class CibleDeCouvertureTest(unittest.TestCase):
                 self.assertEqual(erreur.exception.champ, champ)
                 self.assertFalse(erreur.exception.forme)
 
+    def test_acal1917_la_couverture_a_une_taille_est_celle_du_balayage(self):
+        """ACAL1917 — LA part couverte à une taille (cartes « Couvrir la facture » et « Le plus de
+        panneaux ») : production rangée ramenée au prorata des kWc, bilan COUV-AUTO. 5 kWc posés
+        produisent 2 kW à plat : 2 kWc produisent 0,8 kW et couvrent 80 % (= 4 modules sur 10)."""
+        from apps.calepinage.services.cible_couverture import _couverture_du_socle
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        servi = _couverture_du_socle(frais, self._serie(), mesures, 2.0)
+        self.assertEqual(servi, {'valeur': 80.0, 'unite': '%', 'etat': 'servi', 'motif': ''})
+        self.assertEqual(servi['valeur'], self._cherche(70)['couverture_pct'])
+        # Au-delà de la pose, la même règle ; jamais plus de 100 %.
+        self.assertEqual(_couverture_du_socle(frais, self._serie(), mesures, 10.0)['valeur'], 100.0)
+
+    def test_acal1917_sans_socle_la_part_est_omise_avec_sa_raison(self):
+        from apps.calepinage.services.cible_couverture import (
+            MOTIF_KWC_POSE_INCONNU, MOTIF_KWC_VISE_INCONNU, _couverture_du_socle)
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        cas = [((dict(frais, simule=False), self._serie(), mesures, 2.0),
+                'Aucune simulation à jour : lancez la simulation.'),
+               ((frais, self._serie(batterie_soc_pct=50.0), mesures, 2.0),
+                "La batterie déplace l'énergie : la couverture visée n'est pas cherchée avec elle."),
+               ((frais, self._serie(), {'modules': 10, 'kwc': None}, 2.0), MOTIF_KWC_POSE_INCONNU)]
+        cas += [((frais, self._serie(), mesures, kwc), MOTIF_KWC_VISE_INCONNU)
+                for kwc in (None, 0, -1.0, True, float('nan'))]
+        for arguments, motif in cas:
+            with self.subTest(arguments=arguments[2:]):
+                self.assertEqual(_couverture_du_socle(*arguments),
+                                 {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
+
+    def test_acal1917_part_non_calculee_ou_sans_conso_horaire_la_carte_est_omise(self):
+        """Relecture p2 (B5) — la part d'une carte n'est servie que du bilan horaire rangé
+        (``charge_kwh`` sur chaque point, écrit par la seule autoconsommation calculée). Part non
+        calculée par la simulation, ou consommation non horaire (agricole / pompage sans courbe) :
+        ``omis`` avec le motif de la simulation, même si le bloc relit des taux de la conception
+        (T4-X7-002 ne sert jamais une carte)."""
+        from apps.calepinage.services.cible_couverture import _couverture_du_socle
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        sans_charge = {'pas_minutes': 60, 'tronquee': False, 'points': [{'p_ac_kw': 2.0} for _ in range(24)]}
+        non_calculee = {'taux_couverture': None, 'motif_absence': 'Motif servi par la simulation.'}
+        cas = [(dict(frais, autoconsommation=non_calculee), sans_charge, 'Motif servi par la simulation.'),
+               (dict(frais, autoconsommation=non_calculee), self._serie(charge_kwh=None),
+                'Motif servi par la simulation.'),
+               (frais, sans_charge, 'Aucune consommation horaire.'),
+               (dict(frais, autoconsommation={'taux_couverture': 0.63, 'motif_absence': ''}), sans_charge,
+                'Aucune consommation horaire.')]
+        for servi, serie, motif in cas:
+            for kwc in (2.0, 5.0, 8.0):
+                with self.subTest(autoconsommation=servi.get('autoconsommation'), kwc=kwc):
+                    self.assertEqual(_couverture_du_socle(servi, serie, mesures, kwc),
+                                     {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
+
+    def test_acal1917_la_couverture_lit_la_simulation_stockee(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services.cible_couverture import couverture_a_la_taille
+
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()})
+        with mock.patch.object(selectors, 'resultat_servi',
+                               return_value={'simule': True, 'simulation_perimee': False}), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10, 'kwc': 5.0}):
+            self.assertEqual(couverture_a_la_taille(calepinage, 3.0)['valeur'], 100.0)
+            self.assertEqual(couverture_a_la_taille(calepinage, 1.0)['valeur'], 40.0)
+
     def test_acal835_balayer_objectif_lit_la_simulation_stockee(self):
         from types import SimpleNamespace
         from unittest import mock
@@ -481,13 +552,19 @@ class CalepinageDeLeadTest(unittest.TestCase):
         self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
                          ('conception', 0.38, 0.66))
 
-    def test_r95_reprise_une_autre_consommation_garde_le_bloc_de_la_version_simulee(self):
-        """Reprise de R95 n° 2 — la simulation d'un lead lit la consommation de la conception
-        (``document_avec_conso_de_la_conception``), l'empreinte ne la compte pas. Conception
-        recalculée (version 3 → 5) : ``resultat_calepinage`` ne sert PAS les taux de la version 5
-        à côté d'énergies tirées de la consommation de la version 3 ; il sert le bloc simulé, et sa
-        définition nomme les deux versions. Aucune empreinte ne change (aucun résultat périmé).
-        Mutant : retirer la garde ⇒ taux 0,38 / 0,66, échec ; retirer l'appel ⇒ pas de note, échec."""
+    def test_r95_reprise_une_autre_consommation_sert_la_part_du_jour_et_le_dit(self):
+        """ACAL2083, décision du lot 26 voie (a) — la source unique de la part est la conception DU
+        JOUR du lead. La simulation d'un lead lit la consommation de la conception
+        (``document_avec_conso_de_la_conception``), l'empreinte ne la compte pas et NE la compte
+        toujours pas (aucune simulation périmée par un recalcul de la conception). Conception
+        recalculée (version 3 → 5) : ``resultat_calepinage`` sert la part de la version 5, celle
+        que lit le chiffrage du lead (une seule part), et la définition dit que les ÉNERGIES datent
+        de la version 3 et qu'il faut relancer la simulation. (Avant la décision, ce test figeait
+        l'inverse : le bloc de la version simulée, 53 % servis à côté d'un chiffrage à 55 %.)
+        Mutants : rétablir le ``return`` de la garde ⇒ taux de la version 3, échec ; ne plus
+        ajouter la note ⇒ échec."""
+        import copy
+
         from apps.calepinage.services.etapes import autoconsommation as etape
         from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
 
@@ -504,11 +581,18 @@ class CalepinageDeLeadTest(unittest.TestCase):
                     'panneaux': 16, 'kwc': None, 'batterie': False}
         servi = self._servi_par_resultat_calepinage(range_, courante)
         self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
-                         (range_['taux_source'], range_['taux_autoconsommation'], range_['taux_couverture']))
-        self.assertEqual(servi['energie'], range_['energie'])
-        self.assertTrue(servi['definition'].startswith(range_['definition']))
+                         ('conception', 0.38, 0.66))
+        self.assertEqual(servi['energie'], range_['energie'])  # les énergies restent celles simulées
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
         self.assertIn('consommation de la conception du lead version 3', servi['definition'])
         self.assertIn("aujourd'hui en version 5", servi['definition'])
+        self.assertIn('relancer la simulation', servi['definition'])
+        self.assertNotIn('taux simulés', servi['definition'])  # les taux servis ne sont pas ceux de la v3
+        # Relu deux fois (copie déjà relue) : une seule note, mêmes taux.
+        note = etape.NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=3, courante=5)
+        relu = etape.relire_les_taux_a_la_conception(copy.deepcopy(servi), courante, 11.36)
+        self.assertEqual(relu['definition'].count(note), 1)
+        self.assertEqual(relu['taux_couverture'], 0.66)
 
         # Même version : la relecture d'aujourd'hui s'applique (aucune note).
         servi = self._servi_par_resultat_calepinage(range_, dict(courante, version=3))

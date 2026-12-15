@@ -104,6 +104,23 @@ class VerdictNonPersisteTest(BaseApiCalepinage):
         self.assertNotIn('verdict_electrique', Calepinage.objects.get(
             pk=self.calepinage.pk).resultat)
 
+    def test_acal2082_pose_modifiee_la_lecture_dit_perimee_sans_p50_et_n_ecrit_rien(self):
+        """ACAL2082 — pose changée depuis la simulation : ``GET resultat/`` ne sert plus la P50 de l'ancienne pose
+        (``simulation_perimee`` vrai, production nulle, motif) et n'écrit rien."""
+        url = f'{url_detail(self.calepinage.pk)}resultat/'
+        with patch_materiel():
+            frais = self.api.get(url)
+            self.assertFalse(frais.data['simulation_perimee'])
+            self.assertGreater(frais.data['production']['total']['p50_kwh'], 0)
+            enregistrer_layout(self.calepinage, self._document_modifie(), user=self.user)
+            avant = Calepinage.objects.get(pk=self.calepinage.pk).resultat
+            servi = self.api.get(url)
+        self.assertEqual(servi.status_code, 200, servi.data)
+        self.assertTrue(servi.data['simulation_perimee'])
+        self.assertIsNone(servi.data['production'])
+        self.assertTrue(servi.data['motif'])
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).resultat, avant)
+
 
 class LongueurDeLaConceptionTest(BaseApiCalepinage):
     """ACAL2014 (C4-E5) — la longueur de chaîne d'un calepinage de LEAD se compare à

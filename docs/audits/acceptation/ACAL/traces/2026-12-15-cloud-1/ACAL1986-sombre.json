@@ -1,0 +1,442 @@
+{
+  "theme": "sombre",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "toit": {
+    "barres": [
+      {
+        "etat": "fait",
+        "bg": "rgb(226, 181, 74)",
+        "x": 24,
+        "y": 99,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 169,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 239,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 343,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 447,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "actif",
+        "bg": "rgb(226, 181, 74)",
+        "x": 1062,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1131,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a-venir",
+        "bg": "rgba(255, 255, 255, 0.1)",
+        "x": 1200,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1268,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a-venir",
+        "bg": "rgba(255, 255, 255, 0.1)",
+        "x": 1337,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      }
+    ],
+    "texte": "Étape 1 sur 5"
+  },
+  "panneaux": {
+    "barres": [
+      {
+        "etat": "fait",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 99,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgb(226, 181, 74)",
+        "x": 24,
+        "y": 169,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 239,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 343,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 447,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1062,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "actif",
+        "bg": "rgb(226, 181, 74)",
+        "x": 1131,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a-venir",
+        "bg": "rgba(255, 255, 255, 0.1)",
+        "x": 1200,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1268,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a-venir",
+        "bg": "rgba(255, 255, 255, 0.1)",
+        "x": 1337,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      }
+    ],
+    "texte": "Étape 2 sur 5"
+  },
+  "electrique": {
+    "barres": [
+      {
+        "etat": "fait",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 99,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 169,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgb(226, 181, 74)",
+        "x": 24,
+        "y": 239,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 343,
+        "w": 60,
+        "h": 98,
+        "vis": true
+      },
+      {
+        "etat": "en_cours",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 24,
+        "y": 447,
+        "w": 60,
+        "h": 64,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1062,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1131,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "actif",
+        "bg": "rgb(226, 181, 74)",
+        "x": 1200,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "fait",
+        "bg": "rgba(255, 255, 255, 0.34)",
+        "x": 1268,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a-venir",
+        "bg": "rgba(255, 255, 255, 0.1)",
+        "x": 1337,
+        "y": 106,
+        "w": 65,
+        "h": 4,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 239,
+        "w": 302,
+        "h": 52,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 256,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 291,
+        "w": 302,
+        "h": 143,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 354,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 434,
+        "w": 302,
+        "h": 212,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 531,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 646,
+        "w": 302,
+        "h": 68,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 671,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 714,
+        "w": 302,
+        "h": 52,
+        "vis": true
+      },
+      {
+        "etat": "a_regler",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1081,
+        "y": 731,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      },
+      {
+        "etat": "ok",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1063,
+        "y": 743,
+        "w": 338,
+        "h": 57,
+        "vis": true
+      },
+      {
+        "etat": "ok",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1063,
+        "y": 800,
+        "w": 338,
+        "h": 73,
+        "vis": true
+      },
+      {
+        "etat": "ok",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1063,
+        "y": 873,
+        "w": 338,
+        "h": 73,
+        "vis": true
+      },
+      {
+        "etat": "ok",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1063,
+        "y": 946,
+        "w": 338,
+        "h": 57,
+        "vis": true
+      },
+      {
+        "etat": "info",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1063,
+        "y": 1003,
+        "w": 338,
+        "h": 69,
+        "vis": true
+      },
+      {
+        "etat": "info",
+        "bg": "rgba(0, 0, 0, 0)",
+        "x": 1075,
+        "y": 1028,
+        "w": 18,
+        "h": 18,
+        "vis": true
+      }
+    ],
+    "texte": "Étape 3 sur 5"
+  },
+  "jetons": {
+    "faite": "#ffffff57",
+    "venir": "#ffffff1a",
+    "action": "#e2b54a"
+  }
+}

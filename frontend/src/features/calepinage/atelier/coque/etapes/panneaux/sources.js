@@ -14,7 +14,21 @@ export const fmtKwc = (kw) => `${formatNumber(kw, { decimals: 2 })} kWc`
 export function cibleFactures(contexte) {
   const c = contexte?.cible_factures
   if (!c || !(Number(c.panneaux) > 0)) return null
-  return { panneaux: Number(c.panneaux), kwc: typeof c.kwc === 'number' ? c.kwc : null, moduleWc: c.module_wc ?? null }
+  return { panneaux: Number(c.panneaux), kwc: typeof c.kwc === 'number' ? c.kwc : null, moduleWc: c.module_wc ?? null,
+    couverture: c.couverture_pct ?? null } // ACAL1917 — la part de la consommation à CETTE taille, servie
+}
+
+/**
+ * ACAL1917 — LA part de la consommation SERVIE pour la taille d'une carte (`couverture_pct` de `cible-factures/` ou de
+ * `couverture/?kwc=`, une seule fonction serveur ; jamais un prorata à l'écran) : `{ texte, pct }` servie, `{ motif }` (la
+ * phrase servie, en clair) omise, `null` sans bloc lisible (lecture en vol ou en échec : rien n'est affirmé).
+ */
+export function partServie(bloc, motif) {
+  if (bloc?.etat === 'servi' && typeof bloc.valeur === 'number') {
+    const pct = Math.round(bloc.valeur)
+    return { pct, texte: `≈ ${formatNumber(pct)} % de la consommation` }
+  }
+  return bloc?.etat === 'omis' && motif ? { motif: `Part de la consommation non calculée. ${motif}` } : null
 }
 
 /**

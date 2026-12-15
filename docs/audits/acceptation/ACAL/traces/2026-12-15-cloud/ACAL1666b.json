@@ -1,0 +1,9 @@
+{
+  "cal": {
+    "id": 109,
+    "lead": 113
+  },
+  "stratApresReload": "peak_shaving",
+  "seuil": "1.2",
+  "appareilsApresReload": []
+}

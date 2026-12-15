@@ -1,0 +1,60 @@
+{
+  "id": 182,
+  "lead": 186,
+  "trouve": {
+    "Toit": [],
+    "Panneaux": [],
+    "Électrique": [],
+    "Résultats": [],
+    "Documents": [],
+    "expert": [
+      ":Dupliquer ce pan",
+      "cal-lien-variantes:Comparer les variantes",
+      "cal-fiche-dupliquer:Dupliquer"
+    ]
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avance": 1,
+  "selects": [
+    "rp9-snap-angle-pas|90°;45°",
+    "rp9-grille-axe|Nord vrai",
+    "rp9-priorite-remplissage|Aucune (ordre du pavage);Coller au faîtage;Coller à l’égout",
+    "rp9-alignement-select|Gauche (pavage d’origine);Centre;Droite",
+    "rp9-zone-gabarit|",
+    "rp9-obs-gabarit|Aucun gabarit enregistré",
+    "rp9-obs-provenance|Non renseignée;Relevé sur place;Relevé douteux",
+    "rp9-obs-type|Cheminée;Ventilation / VMC;Chien-assis / lucarne",
+    "rp9-repere-type|Point d'accroche (antichute);Accès;Passage de câble",
+    "rp9-heatmap-month|Année entière;Janvier;Février",
+    "rp9-pan-module-select|Module par défaut de l'atelier (2,384 × 1,303 m, 720 Wc);CALX109 Module mxovghpp6;Panneau Canadian Solar 710W",
+    "|Champ au sol;Ombrière;Façade",
+    "rp9-edge-type|Faîtage;Noue;Arêtier",
+    "rp11-numerotation-sens|— à choisir —;Ligne (chaque rangée dans le même sens);Serpentin (une rangée sur deux à l’envers)",
+    "rp9-matrix-filter|Toutes les orientations",
+    "|— à saisir —;Résidentiel;Force motrice",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "|kWh;MAD",
+    "rp9-appl-kind|Climatisation;Recharge voiture électrique;Chauffe-eau électrique (cumulus)",
+    "rp9-ac-btu|9 000 BTU (≈ 1 CV);12 000 BTU (≈ 1.5 CV);18 000 BTU (≈ 2 CV)",
+    "rp9-ev-kw|2,3 kW;3,7 kW;7,4 kW",
+    "|Voiture électrique;Pompe à chaleur;Climatisation",
+    "cal-doc-langue-rapport_etude|FR;EN",
+    "cal-doc-langue-rapport_ombrage|FR;EN",
+    "cal-doc-langue-diagramme_pertes|FR;EN",
+    "ciq138-assureur|Aucun;FM Global;APSAD"
+  ]
+}

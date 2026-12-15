@@ -342,6 +342,47 @@ def signe_avant_retrait_reel(devis) -> bool:
     return _signe_electroniquement_avant_retrait(devis, instant_retrait_coupures_schema)
 
 
+def instant_une_page_sans_economie():
+    """ACAL1220 (reprise B1) — l'instant RÉEL où la règle « une page
+    résidentielle sans consommation : économie estimée omise » a commencé à
+    servir (``apps.ventes.selectors_deploiement``, même mécanisme que
+    :func:`instant_retrait_coupures_schema`, clé propre). ``None`` : pas encore
+    en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_une_page_sans_economie as lire
+    return lire()
+
+
+def accepte_ou_signe_avant_retrait(devis, retrait) -> bool:
+    """D-ACAL-194 étendu à l'acceptation (ACAL1220, reprise B1) — ce devis
+    était-il ACCEPTÉ ou SIGNÉ électroniquement avant ``retrait`` (un ``datetime``
+    aware ou une fonction qui le lit, comme pour
+    :func:`_signe_electroniquement_avant_retrait`) ? Il garde alors le rendu
+    qu'il avait. Accepté ou signé à partir du retrait : le client n'a vu que le
+    rendu neuf, il le garde aussi (rien ne revient).
+
+    L'acceptation est un JOUR (``date_acceptation``) : seul un jour antérieur au
+    jour du retrait (heure de Casablanca) compte comme antérieur ; le jour même
+    est lu comme postérieur (prudence : un chiffre retiré ne réapparaît jamais).
+    Une acceptation sans date compte comme antérieure (donnée ancienne, rendu
+    inchangé), comme une signature sans ``signed_at``. ``retrait`` ``None`` (pas
+    encore en service) : tout devis accepté ou signé compte comme antérieur. La
+    signature n'est lue que si l'acceptation ne suffit pas."""
+    if devis is None:
+        return False
+    if getattr(devis, 'statut', None) == 'accepte':
+        accepte_le = getattr(devis, 'date_acceptation', None)
+        if accepte_le is None:
+            return True
+        instant = retrait() if callable(retrait) else retrait
+        if instant is None:
+            return True
+        if isinstance(accepte_le, datetime):
+            accepte_le = accepte_le.date()
+        if accepte_le < instant.astimezone(FUSEAU_SIGNATURE).date():
+            return True
+    return _signe_electroniquement_avant_retrait(devis, retrait)
+
+
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:
     """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
     rendu d'aujourd'hui, envoyé compris ; seul un devis que l'ancienne règle

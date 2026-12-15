@@ -123,11 +123,19 @@ class AcalDryrunInclinaison20Tests(TestCase):
     def test_ecriture_avalee_comptee_rendu_incomplet(self):
         out, _ = self._jouer(builder=builder_qui_avale)
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
-        # le devis figure dans la section « rendu incomplet » (jamais dans la LISTE des changements)
+        # Assertion rendue (retirée pendant une reprise) : le devis reste DANS LA LISTE, avec son motif
+        # (mutant : liste par défaut sans les rendus incomplets ⇒ rouge).
+        self.assertIn(
+            f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet\n',
+            out)
+        # ... et aussi dans sa section « rendu incomplet », avec le nombre d'écritures tentées
         self.assertRegex(
             out, rf'rendu incomplet \(le moteur a tenté[^\n]*\n  devis {self.a.pk} \(réf\. DEV-ACAL2061-A, '
                  rf'société {self.co.pk}, envoye, niveau 14\) : \d+ écriture\(s\) tentée\(s\)')
         self.assertIn('changent : 0', out)
+        # compté « non évalué » (A incomplet, B illisible), jamais oublié du verdict
+        self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, '
+                      'non rendus) : 2 ; la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 1', out)
 
     def test_liste_vide_jamais_dite_si_des_devis_ne_sont_pas_evalues(self):
         """Rendu impossible ou non rendu (--limit) : la liste vide ne prouve rien,

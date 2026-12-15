@@ -76,18 +76,33 @@ export function panneauxQuiCouvrent(r: MatrixEvalV6): number | null {
   const n = Math.max(1, Math.ceil((r.placedCount * 100) / r.pctOfTarget - 1e-9));
   return n <= Math.max(r.fitCount ?? 0, r.placedCount) ? n : null;
 }
+/** ACAL1505 — une cible SERVIE par l'ERP (son nombre de panneaux et sa source). */
+export interface CibleServie { panneaux: number; origine: string }
+/** ACAL1505 — LE critère « cette pose couvre », partagé par la carte « Couvre le besoin » et la note du maximum :
+ *  avec une cible servie, la cible quand elle tient sur la ligne (ce qui tient ≥ la cible) ; sans elle, l'estimation
+ *  du navigateur (`panneauxQuiCouvrent`). `null` : la ligne ne couvre pas. */
+export function panneauxDeCouverture(r: MatrixEvalV6, cible?: CibleServie | null): number | null {
+  if (!cible) return panneauxQuiCouvrent(r);
+  return Math.max(r.fitCount ?? 0, r.placedCount) >= cible.panneaux ? cible.panneaux : null;
+}
 /** ACAL547 — la part du besoin au maximum du toit (tous les panneaux qui tiennent, même rendement par panneau). */
 const pctAuMax = (r: MatrixEvalV6): number => (r.pctOfTarget * Math.max(r.fitCount ?? 0, r.placedCount)) / r.placedCount;
 
 /** ACAL547 — aucune ligne du balayage n'atteint le besoin : le maximum MESURÉ, dit en toutes lettres.
  *  `servie` (ERP) : la couverture SERVIE de la pose tenue (`couvertureServie`, `null` sans elle) et ses panneaux —
- *  un seul chiffre par valeur : la part servie si cette pose est le maximum, sinon une phrase sans pourcentage. */
+ *  un seul chiffre par valeur : la part servie si cette pose est le maximum, sinon une phrase sans pourcentage.
+ *  ACAL1505 — `cible` (cible servie) : même critère que la carte (`panneauxDeCouverture`) ; elle tient quelque part ⇒ aucune
+ *  phrase ; elle ne tient nulle part ⇒ la phrase nomme la cible et le plus grand nombre qui tient, sans pourcentage estimé. */
 export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, pctTuile?: number,
-  servie?: { pct: number | null; panneaux?: number | null }): string | null {
+  servie?: { pct: number | null; panneaux?: number | null }, cible?: CibleServie | null): string | null {
   // R2-16 — sans cible positive (facture inconnue) `pctOfTarget` vaut 0 : aucune phrase (« au plus 0 % » ne dit rien de vrai).
   const rows = (result?.rows ?? []).filter((r) => Number.isFinite(r.pctOfTarget) && r.pctOfTarget > 0 && r.placedCount > 0);
   // R3-04 — jamais « aucune pose ne couvre » à côté d'une tuile qui couvre (`pctTuile` ≥ 100) ; lot 17 — ni quand le toit PLEIN couvre.
-  if (!rows.length || rows.some((r) => panneauxQuiCouvrent(r) != null) || Math.max(pctTuile ?? 0, servie?.pct ?? 0) >= 100) return null;
+  if (!rows.length || rows.some((r) => panneauxDeCouverture(r, cible) != null) || Math.max(pctTuile ?? 0, servie?.pct ?? 0) >= 100) return null;
+  if (cible) {
+    const f = (v: number) => v.toLocaleString('fr-FR'), tient = Math.max(...rows.map((r) => Math.max(r.fitCount ?? 0, r.placedCount)));
+    return `Aucune pose ne tient la cible (${cible.origine}, ${f(cible.panneaux)} panneaux) : le toit en tient au plus ${f(tient)}.`;
+  }
   const max = rows.reduce((a, r) => (pctAuMax(r) > pctAuMax(a) ? r : a)), n = Math.max(max.fitCount ?? 0, max.placedCount);
   if (!servie) return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(pctAuMax(max))} % (${n} panneaux).`;
   return servie.pct != null && servie.panneaux === n

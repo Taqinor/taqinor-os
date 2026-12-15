@@ -991,7 +991,6 @@ describe('ACAL405 — Démarrage rapide', () => {
       const bouton = screen.getByTestId('acal405-appliquer')
       expect(bouton).toBeDisabled()
       expect(bouton).not.toHaveTextContent('Aucun réglage')
-      expect(screen.getByTestId('acal405-retirer')).toBeDisabled()
       rejeter(new Error('lent'))
       expect(await screen.findByTestId('acal405-echec-lecture')).toHaveTextContent('n’ont pas pu être lus')
       expect(screen.queryAllByTestId('acal405-ligne-en-lecture')).toHaveLength(0)
@@ -1112,9 +1111,9 @@ describe('ACAL405 — Démarrage rapide', () => {
         // En-tête : colonne au téléphone, la ligne du bureau (titre à gauche, pastille à droite) revient dès `sm:`.
         expect(classes(entete)).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row', 'sm:items-end', 'sm:justify-between', 'sm:gap-8']))
         expect(classes(entete)).toEqual(expect.arrayContaining(['px-4', 'sm:px-7']))
-        // Pied : il passe déjà à la ligne ; ses trois actions prennent la largeur au téléphone seulement.
+        // Pied : il passe déjà à la ligne ; ses deux actions prennent la largeur au téléphone seulement.
         expect(classes(screen.getByTestId('acal405-pied'))).toContain('flex-wrap')
-        for (const id of ['acal405-retirer', 'acal405-saisir-main', 'acal405-appliquer']) {
+        for (const id of ['acal405-saisir-main', 'acal405-appliquer']) {
           expect(classes(screen.getByTestId(id)), id).toEqual(expect.arrayContaining(['max-sm:w-full', 'max-sm:justify-center']))
         }
       } finally {
@@ -1137,6 +1136,20 @@ describe('ACAL405 — Démarrage rapide', () => {
         window.history.replaceState(null, '', '/')
       }
     })
+  })
+
+  it('ACAL1311 — la page DemarrageRapidePage porte le fil d’Ariane « Réglages / Calepinage / Démarrage rapide »', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    servirReglages({})
+    const { MemoryRouter } = await import('react-router-dom')
+    const { default: DemarrageRapidePage } = await import('../DemarrageRapidePage')
+    render(<MemoryRouter><DemarrageRapidePage /></MemoryRouter>)
+    const fil = await screen.findByRole('navigation', { name: 'Fil d’Ariane' })
+    expect(within(fil).getByRole('link', { name: 'Réglages' })).toHaveAttribute('href', '/calepinage/reglages')
+    expect(within(fil).getByRole('link', { name: 'Calepinage' })).toHaveAttribute('href', '/calepinage')
+    expect(within(fil).getByText('Démarrage rapide')).toHaveAttribute('aria-current', 'page')
+    // Le tableau du composant est bien monté sous ce fil.
+    expect(await screen.findByTestId('acal405-appliquer')).toBeInTheDocument()
   })
 
   it('le clic appelle POST puis relit les réglages', async () => {
@@ -1170,8 +1183,38 @@ describe('ACAL405 — Démarrage rapide', () => {
     expect(message).toHaveAttribute('role', 'status')
   })
 
-  it('« Retirer le profil » appelle DELETE', async () => {
+  // ACAL1311 — le pied de la maquette v2 : le texte, « Tout saisir à la main », « Remplir les N réglages vides » (principal,
+  // en dernier). « Retirer le profil » n'y est plus : il est offert à part, seulement quand le profil a posé des valeurs.
+  it('ACAL1311 — le pied porte « Tout saisir à la main » puis « Remplir les N réglages vides », sans « Retirer le profil »', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: profilA('posee_par_profil') })
+    servirReglages({})
+    rendre()
+    await screen.findByTestId(`acal405-etat-${CLE}`)
+    const pied = screen.getByTestId('acal405-pied')
+    const commandes = within(pied).getAllByRole('button').concat(within(pied).getAllByRole('link'))
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    expect(commandes.map((c) => c.textContent.trim())).toEqual(['Tout saisir à la main', 'Aucun réglage à remplir'])
+    expect(within(pied).queryByText('Retirer le profil')).toBeNull()
+    // La capacité reste : hors du pied, tant que le profil a posé au moins une valeur.
+    const retirer = screen.getByTestId('acal405-retirer')
+    expect(pied).not.toContainElement(retirer)
+    expect(retirer).toHaveTextContent('Retirer le profil')
+  })
+
+  it('ACAL1311 — le pied annonce le N réel de réglages vides ; sans valeur posée, pas de « Retirer le profil »', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    servirReglages({})
+    rendre()
+    await screen.findByTestId(`acal405-etat-${CLE}`)
+    const pied = screen.getByTestId('acal405-pied')
+    const vides = PROFIL.valeurs.length
+    expect(within(pied).getByTestId('acal405-appliquer')).toHaveTextContent(
+      vides === 1 ? 'Remplir le réglage vide' : `Remplir les ${vides} réglages vides`)
+    expect(screen.queryByTestId('acal405-retirer')).toBeNull()
+  })
+
+  it('« Retirer le profil » appelle DELETE', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: profilA('posee_par_profil') })
     mocks.retirerProfilDepart.mockResolvedValue({ data: { retirees: [{ cle: CLE }], gardees: [] } })
     servirReglages({})
     rendre()

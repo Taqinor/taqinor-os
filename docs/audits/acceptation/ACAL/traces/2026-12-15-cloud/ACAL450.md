@@ -1,0 +1,2 @@
+# ACAL450 — carte « Conseils du moteur »
+- NON JOUÉ. Le moteur ne sert des conseils (ALLEE_GRATUITE, KITS_MIXTES, ARBITRER_*, RIVE_RELACHEE, ORIENTATION_ALTERNATIVE) que sur des cas précis ; le bouton cal-remplissage-lancer (« Remplir automatiquement ») existe à Résultats > Optimiser (vu dans ACAL1629) mais je n'ai pas construit un toit qui en fasse servir, faute de budget. Clauses 0 / 5. Aucun défaut prouvé.

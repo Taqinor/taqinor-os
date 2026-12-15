@@ -1135,20 +1135,6 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
 SIGNE_GARDE_LA_VILLE = ('Ce devis est signé : il garde la production standard '
                         'de la ville, il ne sera pas modifié.')
 
-#: ACAL1709 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
-NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
-
-
-def _cree_apres_le_niveau(devis):
-    """Le devis est-il créé APRÈS le jour du niveau « pose réelle » ? Faux sans date."""
-    from datetime import date
-
-    cree = getattr(devis, 'date_creation', None)
-    if cree is None:
-        return False
-    jour = cree.date() if hasattr(cree, 'date') else cree
-    return jour > date(*NIVEAU_POSE_REELLE_DECLARE_LE)
-
 
 def controle_un_seul_chiffre(calepinage):
     """ACAL1171 — ``un_seul_chiffre`` : le devis lié imprimera-t-il la
@@ -1173,7 +1159,7 @@ def controle_un_seul_chiffre(calepinage):
                       cible=CIBLE_PRODUCTION)
     if not lu['regles_a_jour'] and lu.get('signe'):
         return signe
-    if not lu['regles_a_jour'] and _cree_apres_le_niveau(devis):
+    if not lu['regles_a_jour'] and lu['cree_apres_le_niveau']:
         # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
         # imprimer la pose : jamais « info » sans geste.
         return _controle(

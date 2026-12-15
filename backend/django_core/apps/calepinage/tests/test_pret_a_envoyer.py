@@ -1188,9 +1188,6 @@ ANNONCEE = 'apps.ventes.selectors_calepinage.production_annoncee_du_devis'
 class _DevisPose:
     pk = 41
 
-    def __init__(self, date_creation=None):
-        self.date_creation = date_creation
-
 
 class UnSeulChiffreTest(SimpleTestCase):
     """ACAL1171 — le chiffre que le PDF du devis imprimera : la pose ou la ville."""
@@ -1206,9 +1203,10 @@ class UnSeulChiffreTest(SimpleTestCase):
         return controle, lecture
 
     @staticmethod
-    def _lu(motif='', *, servie=False, regles=True, signe=False):
+    def _lu(motif='', *, servie=False, regles=True, signe=False, apres=False):
+        # ``apres`` : clé ``cree_apres_le_niveau`` du bloc de ventes (ACAL2055).
         return {'regles_a_jour': regles, 'servie': servie, 'motif': motif,
-                'signe': signe}
+                'signe': signe, 'cree_apres_le_niveau': apres}
 
     def test_base_servie_ok_et_lecture_bornee_societe(self):
         controle, lecture = self._controle(self._lu(servie=True))
@@ -1259,40 +1257,35 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['cause'], motif)
 
     def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
-        from datetime import datetime
-
-        for creation in (datetime(2026, 11, 23, 10, 0), datetime(2026, 11, 22)):
-            controle, _ = self._controle(
-                self._lu('base de la ville', regles=False),
-                devis=_DevisPose(date_creation=creation))
-            self.assertEqual(controle['etat'], 'a_regler', creation)
-            self.assertEqual(controle['geste'], 'Resynchroniser le devis')
-            self.assertEqual(controle['cible']['etape'], 'documents')
-            self.assertEqual(controle['valeur_texte'],
-                             'Le devis retombera sur le standard de la ville')
-            self.assertIn('21/11', controle['cause'])
+        controle, _ = self._controle(
+            self._lu('base de la ville', regles=False, apres=True))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['geste'], 'Resynchroniser le devis')
+        self.assertEqual(controle['cible']['etape'], 'documents')
+        self.assertEqual(controle['valeur_texte'],
+                         'Le devis retombera sur le standard de la ville')
+        self.assertIn('21/11', controle['cause'])
 
     def test_acal2056_devis_signe_info_sans_geste_non_signe_garde_le_geste(self):
         """ACAL2056 (D-ACAL-223) — signé ⇒ ``info``, la phrase décidée, aucun
         geste ; le même devis non signé garde « Resynchroniser le devis ».
         Mutant : ne pas lire ``signe`` ⇒ ``a_regler`` avec geste ⇒ rouge."""
-        from datetime import datetime
-
-        recent = _DevisPose(date_creation=datetime(2026, 11, 22))
         phrase = ('Ce devis est signé : il garde la production standard de la '
                   'ville, il ne sera pas modifié.')
-        cas_signes = (self._lu('base de la ville', regles=False, signe=True),
+        cas_signes = (self._lu('base de la ville', regles=False, signe=True,
+                               apres=True),
                       self._lu('lignes du devis différentes du calepinage',
-                               signe=True),
+                               signe=True, apres=True),
                       self._lu('Conception modifiée depuis le devis : '
-                               'resynchronisez le devis.', signe=True))
+                               'resynchronisez le devis.', signe=True,
+                               apres=True))
         for lu in cas_signes:
-            controle, _ = self._controle(lu, devis=recent)
+            controle, _ = self._controle(lu)
             self.assertEqual(controle['etat'], 'info', lu)
             self.assertEqual(controle['geste'], '', lu)
             self.assertEqual(controle['valeur_texte'], phrase, lu)
         for lu in cas_signes:
-            controle, _ = self._controle(dict(lu, signe=False), devis=recent)
+            controle, _ = self._controle(dict(lu, signe=False))
             self.assertEqual(controle['etat'], 'a_regler', lu)
             self.assertEqual(controle['geste'], 'Resynchroniser le devis', lu)
         # Signé et servi : la pose est imprimée, la ligne reste verte.
@@ -1300,11 +1293,8 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'ok')
 
     def test_info_sans_verdict_ni_geste(self):
-        from datetime import datetime
-
-        ancien = _DevisPose(date_creation=datetime(2026, 11, 21, 18, 0))
         controle, _ = self._controle(
-            self._lu('règles d’avant le 21/11', regles=False), devis=ancien)
+            self._lu('règles d’avant le 21/11', regles=False, apres=False))
         self.assertEqual(controle['etat'], 'info')
         self.assertEqual(controle['geste'], '')
         cas = (self._lu('règles d’avant le 21/11', regles=False),
@@ -1921,6 +1911,33 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
             self.assertEqual((calculs.call_count, lectures.call_count),
                              (2 * premiere[0], 2 * premiere[1]))
 
+    def test_acal2055_un_seul_chiffre_selon_la_creation_du_devis_par_la_route(self):
+        """ACAL2055 — chemin de production, sans doublure : devis à règles
+        d'avant le niveau, créé après le 21/11 ⇒ ``a_regler`` avec geste ;
+        créé avant ⇒ ``info`` sans geste."""
+        from datetime import datetime, timezone as fuseau
+
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.models import Devis
+
+        for jour, etat, geste in ((22, 'a_regler', 'Resynchroniser le devis'),
+                                  (20, 'info', '')):
+            devis = Devis.objects.create(
+                company=self.company, client=self.client_a,
+                reference=f'DEV-202611-20{jour}')
+            Devis.objects.filter(pk=devis.pk).update(
+                regles_calcul=14,
+                date_creation=datetime(2026, 11, jour, 12, tzinfo=fuseau.utc))
+            calepinage = Calepinage.objects.create(
+                company=self.company, client=self.client_a, devis=devis,
+                titre=f'QA-ACAL2055-{jour}')
+            reponse = self.api.get(
+                f'{url_detail(calepinage.pk)}pret-a-envoyer/')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            ligne = next(c for c in reponse.data['controles']
+                         if c['code'] == 'un_seul_chiffre')
+            self.assertEqual((ligne['etat'], ligne['geste']), (etat, geste), jour)
+
     def test_la_lecture_complete_range_son_verdict_le_filtre_non(self):
         """ACAL1333 — verdict rangé par la lecture complète seule, idempotent,
         sans toucher ``updated_at``."""
@@ -1947,6 +1964,48 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         # Relire le même document : aucune réécriture (même date de lecture).
         self.assertEqual(self.api.get(url).status_code, 200)
         self.assertEqual(Calepinage.objects.get(pk=calepinage.pk).dernier_verdict, verdict)
+
+    def test_acal1709_devis_cree_apres_le_21_11_ligne_a_regler_par_la_route(self):
+        """ACAL1709 — chemin de production : la VUE ``pret-a-envoyer/`` sur un
+        devis RÉEL en base, resté aux règles d'avant le niveau 15 (sélecteur
+        ventes réel, rien de remplacé). Créé après le 21/11 ⇒ la ligne « Un seul
+        chiffre de production » est ``a_regler`` avec « Resynchroniser le
+        devis » (jamais une ligne grise sans geste) ; créé le 21/11 ⇒ ``info``.
+        Rien n'est écrit sur le devis."""
+        from datetime import datetime, timezone as tz
+
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a,
+            reference='DEV-QA-ACAL1709', statut='brouillon',
+            regles_calcul=REGLES_POSE_REELLE_2111 - 1)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis,
+            titre='QA-ACAL1709')
+        url = f'{url_detail(calepinage.pk)}pret-a-envoyer/'
+
+        def _ligne(cree_le):
+            Devis.objects.filter(pk=devis.pk).update(date_creation=cree_le)
+            avant = Devis.objects.filter(pk=devis.pk).values().get()
+            reponse = self.api.get(url)
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
+            lignes = [c for c in reponse.data['controles']
+                      if c['code'] == 'un_seul_chiffre']
+            self.assertEqual(len(lignes), 1, reponse.data['controles'])
+            return lignes[0]
+
+        recent = _ligne(datetime(2026, 11, 22, 12, 0, tzinfo=tz.utc))
+        self.assertEqual(recent['etat'], 'a_regler', recent)
+        self.assertEqual(recent['geste'], 'Resynchroniser le devis')
+        self.assertEqual(recent['cible']['etape'], 'documents')
+        self.assertIn('21/11', recent['cause'])
+        ancien = _ligne(datetime(2026, 11, 21, 12, 0, tzinfo=tz.utc))
+        self.assertEqual(ancien['etat'], 'info', ancien)
+        self.assertEqual(ancien['geste'], '')
 
 
 EST_POMPAGE = 'apps.calepinage.services.rapport.est_pompage'

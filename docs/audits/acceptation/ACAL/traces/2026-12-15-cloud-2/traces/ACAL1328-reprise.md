@@ -1,0 +1,19 @@
+# ACAL1328 (reprise) — cotes d'arêtes : site public sans cote ; atelier ERP : requêtes d'écriture du glisser + « Annuler »
+- Pile 1. Scripts : e2e/acceptation/zzP7-1328p.spec.js (site public), zzP7-1328e.spec.js (atelier) ; JSON : ACAL1328rp.json, ACAL1328re.json ; captures ACAL1328r_*.
+- Objet atelier : calepinages 40, 41, 42 « P7-cotes » (créés par l'API, pan 12,4 × 8,1, 0 panneau, Marrakech) ; le dernier passage (42) est celui des captures 3-5.
+## 1. Site public /devis/mon-toit avec un toit tracé (1440 × 900)
+- Réserve d'environnement (dite, pas un défaut du produit) : en mode développement Astro, le worker de maplibre répond 404 (`/node_modules/.vite/deps/maplibre-gl-worker.mjs`, VU dans le JSON) ; je l'ai servi par le script depuis node_modules (lecture seule) ; la clé de carte est factice (`/api/roof-config` simulé), le style MapTiler est un fond uni vert, le reste de MapTiler répond 403. Une sonde ajoutée par le script (aucun fichier du produit modifié) lit la carte.
+- Gestes : façade « Pointer mon toit sur la carte » cliquée, « Dessiner mon toit », 4 clics sur la carte puis clic sur le 1er point.
+- VU (ACAL1328r_7_public_toit_ferme.png ouverte) : contour pointillé doré à 4 coins, aucune cote ; statut « Contour tracé. Remplissez vos coordonnées ci-dessous, puis envoyez. ». Sonde : calques = bg, rp9-pans-fill, rp9-pans-line, rp9-line, rp9-pts, rp9-pin ; `getLayer('rp9-cotes')` = false, `getSource('rp9-cotes')` = false. Clause « aucune cote sur le site public » : conforme.
+- Témoin positif : même type de scénario dans l'atelier ERP, les cotes s'affichent (capture 3 : 12,4 / 8,1 / 8,1 / 12,4 m). Les captures 6 (4 points, avant fermeture) montrait le fond vide : non utilisée (premier essai sans style valide).
+## 2. Atelier ERP : glisser un coin puis « Annuler », écoute du réseau (1440 × 900, mode Guidé, étape Toit)
+- Gestes : écoute branchée après l'ouverture ; glisser le coin haut-droit (souris), attendre 5,5 s ; clic sur le bouton « Annuler » de la barre d'outils du bas ; attendre 15 s. Aucun clic sur « Enregistrer le calepinage ».
+- VU (ACAL1328r_4_atelier_glisse.png ouverte) : quadrilatère, cotes 16,8 / 11,3 / 12,4 / 8,1 m ; en-tête « Modifications non enregistrées ».
+- RELEVÉ (ACAL1328re.json, rejoué 2 fois : calepinages 41 et 42, même résultat) : pendant le glisser, 0 requête d'écriture (un seul GET cible-factures). Après le clic sur « Annuler » : `PUT /api/django/calepinage/calepinages/<id>/brouillon/` (corps = `{"layout":{"version":2,"pin":…` : le brouillon du calepinage), phase « annuler ». C'est donc 1 requête d'écriture non-GET déclenchée par « Annuler » : la clause « 0 requête d'écriture » n'est pas tenue sur cette pile.
+- VU (ACAL1328r_5_atelier_annule.png ouverte) : forme rectangulaire rétablie, cotes 12,4 / 8,1 / 8,1 / 12,4 m, bulle « Action annulée. », surface 100 m². Mais l'en-tête reste « Modifications non enregistrées » (il disait « Enregistré à 18:53 » avant le glisser) et « 27 panneaux · 19,17 kWc » (capture 3 avant : aucun chiffre de pose ; capture 4 : « 30 panneaux · 21,30 kWc ») sur un objet créé à 0 panneau.
+## Écarts vus
+- « Annuler » après un glisser émet un PUT /brouillon/ (clause « 0 requête d'écriture » non tenue). Non vérifié : si ce PUT est l'enregistrement de brouillon voulu par le produit ou un effet de bord ; le texte de la clause (« 0 requête d'écriture en déplaçant un sommet puis en annulant ») ne l'exclut pas.
+- Après « Annuler » le sujet est revenu à la forme initiale mais reste marqué « Modifications non enregistrées », avec des chiffres de panneaux qui n'étaient pas là avant (pose automatique, déjà notée au 1er essai).
+- Deux bulles se chevauchent en bas à droite (captures 3, 4 : « Fond non affiché… » / « Jeu de réglages… ») : déjà noté au 1er essai.
+## Console / réseau
+- Site public : 3 erreurs 403 (MapTiler simulé fermé), aucune erreur de page. Atelier : 403 tuiles / 409 à l'ouverture comme avant.

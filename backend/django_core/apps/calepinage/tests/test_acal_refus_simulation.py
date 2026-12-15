@@ -329,6 +329,49 @@ class PreVerificationApiTest(_BaseApi):
         self.assertEqual(ligne['cible']['etape'], 'toit')
         soumettre.assert_not_called()
 
+    def test_acal1639_toit_trace_sans_module_409_vers_l_etape_panneaux(self):
+        """ACAL1639 — calepinage EN BASE dont le toit est tracé (un pan à
+        sommets, un contour) sans aucun module : la cible du refus est l'étape
+        « Panneaux », jamais « Toit ». Le pan non pavé ne survit pas jusqu'à
+        ``plans_poses`` (le chaînage ne garde que les pans posés) : c'est le
+        DOCUMENT qui dit que le toit est tracé."""
+        from apps.calepinage.services import manquants_simulation
+        from apps.calepinage.services.simulation import construire_contexte
+
+        sommets = [[0, 0], [10, 0], [10, 6], [0, 6]]
+        cas = {
+            'pan à sommets, aucun module': {
+                'version': 2, 'pin': LAYOUT['pin'],
+                'zones': [{'id': 'a', 'label': 'PAN-A', 'vertices': sommets,
+                           'facingAzimuthDeg': 180.0, 'pitchDeg': 15.0}]},
+            'pan à sommets, pavage vide': {
+                'version': 2, 'pin': LAYOUT['pin'],
+                'zones': [{'id': 'a', 'label': 'PAN-A', 'vertices': sommets,
+                           'geometry': {'panels': [], 'azimuthDeg': 180.0,
+                                        'tiltDeg': 15.0}}]},
+            'contour tracé, zones vides': {
+                'version': 2, 'pin': LAYOUT['pin'], 'outline': sommets,
+                'zones': [{'id': 'a', 'vertices': []}]},
+        }
+        for nom, layout in cas.items():
+            with self.subTest(nom):
+                self.calepinage.roof_layout = layout
+                self.calepinage.save(update_fields=['roof_layout'])
+                with mock.patch(
+                        'apps.calepinage.services.electrique.resoudre_materiel',
+                        return_value=MATERIEL):
+                    contexte, meta = construire_contexte(self.calepinage)
+                self.assertEqual(contexte['plans_poses'], [])
+                ligne = next(m for m in manquants_simulation.manquants_de_simulation(contexte, meta)
+                             if m['champ'] == 'plans')
+                self.assertEqual(ligne['cible'], {'etape': 'panneaux', 'onglet': '', 'champ': ''})
+
+                reponse, soumettre = self._poster()
+                self.assertEqual(reponse.status_code, 409, reponse.content[:300])
+                ligne = next(m for m in reponse.data['manquants'] if m['champ'] == 'plans')
+                self.assertEqual(ligne['cible']['etape'], 'panneaux')
+                soumettre.assert_not_called()
+
     def test_temperature_partielle_409_pas_500(self):
         self.calepinage.resultat = {
             'entree_electrique': {'temperature_min_c': -5.0}}
@@ -488,3 +531,74 @@ class EchecDeJobStructureTest(_BaseApi):
                       element['motif'])
         for cle in ('gh_w_m2', 'gi_w_m2', 'mode_meteo'):
             self.assertNotIn(cle, element['motif'])
+
+
+class BalayageEchecPublieSansBaseTest(SimpleTestCase):
+    """ACAL1629 — sans base : ce que ``balayer_calepinage`` PUBLIE à l'échec, c'est-à-dire
+    la charge du cache que l'écran lit (``elements[0].champ`` / ``elements[0].motif``)
+    et ``message_erreur`` : une phrase avec le geste, jamais un nom d'exception ni une clé."""
+
+    def _publier(self, exception):
+        from apps.calepinage import models as modeles_calepinage
+        from apps.calepinage import tasks
+        from core import models as modeles_core
+
+        job = mock.Mock(pk=11, company_id=3)
+        publie = {}
+        with mock.patch.object(modeles_core.BackgroundJob, 'objects') as jobs, \
+                mock.patch.object(modeles_calepinage.Calepinage, 'objects') as calepinages, \
+                mock.patch.object(tasks, '_livraison_de_trop', return_value=''), \
+                mock.patch('apps.calepinage.services.balayage.balayer', side_effect=exception), \
+                mock.patch('core.cache.set',
+                           side_effect=lambda societe, cle, charge, **_: publie.update(charge)):
+            jobs.filter.return_value.first.return_value = job
+            calepinages.filter.return_value.first.return_value = mock.Mock(pk=7)
+            issue = tasks.balayer_calepinage(job_id=11, company_id=3, calepinage_id=7,
+                                             corps={'pan': 1, 'axes': []})
+        (message_erreur,), _ = job.marquer_echec.call_args
+        return issue, publie['elements'][0], message_erreur
+
+    def test_depassement_de_temps_dit_de_reduire_la_grille(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage import tasks
+
+        issue, element, message = self._publier(SoftTimeLimitExceeded())
+        self.assertEqual((issue['statut'], element['statut']), ('failed', 'failed'))
+        self.assertEqual(element['champ'], '')
+        self.assertEqual(element['motif'], tasks.MOTIF_BALAYAGE_TEMPS_DEPASSE)
+        self.assertTrue(element['motif'].startswith(
+            'Le balayage a dépassé le temps permis : réduisez la grille'))
+        self.assertEqual(message, element['motif'])
+        for texte in (element['motif'], message, issue['motif']):
+            self.assertNotIn('SoftTimeLimitExceeded', texte)
+
+    def test_meteo_pluriannuelle_dit_la_fenetre_a_un_an_sans_cle(self):
+        from apps.calepinage import tasks
+        from apps.calepinage.services import chaine_pertes as cp
+
+        issue, element, message = self._publier(
+            cp.MeteoIndecise(cp.MOTIF_TMY_HORIZONTAL, champ='meteo.gi_w_m2'))
+        self.assertEqual(issue['statut'], 'failed')
+        self.assertEqual(element['motif'], tasks.MOTIF_BALAYAGE_METEO)
+        self.assertTrue(element['motif'].startswith(
+            "L'optimisation demande une année type ou une série horaire : passez la "
+            'fenêtre météo à un an'))
+        for texte in (element['motif'], message):
+            for cle in ('gh_w_m2', 'gi_w_m2', 'meteo.', 'mode_meteo', 'MeteoIndecise'):
+                self.assertNotIn(cle, texte)
+
+    def test_erreur_inattendue_jamais_le_nom_de_l_exception(self):
+        from apps.calepinage import tasks
+
+        issue, element, message = self._publier(KeyError('zones'))
+        # ACAL1629 (suite) — l'onglet Optimiser lit un BALAYAGE : l'ancienne attente
+        # (``MOTIF_ERREUR_INATTENDUE``, « La simulation a échoué… ») y figeait le mauvais mot.
+        self.assertEqual(element['motif'], tasks.MOTIF_BALAYAGE_ERREUR_INATTENDUE)
+        self.assertTrue(element['motif'].startswith(
+            'Le balayage a échoué sur une erreur inattendue du serveur : relancez-le'))
+        self.assertEqual(message, element['motif'])
+        for texte in (element['motif'], message, issue['motif']):
+            self.assertNotIn('KeyError', texte)
+            self.assertNotIn("'zones'", texte)
+            self.assertNotIn('simulation', texte.lower())

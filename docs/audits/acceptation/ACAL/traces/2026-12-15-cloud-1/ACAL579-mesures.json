@@ -1,0 +1,31 @@
+{
+  "cal": 55,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "btns": [
+    "Vue 3D",
+    "Vue 2D — plan",
+    "Plan importé",
+    "À quoi sert « Plan importé »"
+  ],
+  "testids": [
+    "cal-onglets-vue",
+    "cal-onglet-3d",
+    "cal-vue-dessus",
+    "cal-vue-sud",
+    "cal-vue-trois-quarts",
+    "cal-vue-face-panneaux"
+  ],
+  "gl": true,
+  "hidden": {
+    "hidden": false,
+    "disp": "block",
+    "open": true
+  },
+  "champ": 1,
+  "err2": "",
+  "apres": "12\nPANNEAUX POS"
+}

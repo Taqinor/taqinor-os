@@ -148,6 +148,42 @@ class ConceptionReelle(BaseConceptionReelle):
         for bloc in reponse.data['blocs']:
             self.assertFalse(bloc['repere'], bloc)
 
+    def test_acal1713_sans_norme_la_nomenclature_servie_liste_ce_que_la_planche_dessine(self):
+        """ACAL1713 — calepinage en base, AUCUNE norme : la planche servie par
+        ``GET schema-unifilaire/`` dessine panneaux, coffret DC, onduleur et
+        barrette de terre ; sa nomenclature les liste avec leur quantité RÉELLE
+        (12 modules posés, 1 onduleur, 1 barrette), sans calibre ni section
+        inventés."""
+        import re
+
+        reponse = self.api.get(url_schema(self.calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        svg = reponse.data['svg']
+        self.assertTrue(svg)
+        # Les en-têtes d'une planche sans norme : ni « Calibre », ni section.
+        self.assertIn('>Qté<', svg)
+        self.assertNotIn('Calibre / section', svg)
+        lignes = re.findall(r'<g data-equipement="\d+">(.*?)</g>', svg)
+        textes = [re.findall(r'>([^<]+)</text>', ligne) for ligne in lignes]
+        self.assertTrue(textes, 'nomenclature vide : en-têtes seuls')
+        dessines = {bloc['clef']: bloc['titre'] for bloc in reponse.data['blocs']}
+        for clef in ('champ', 'coffret_dc', 'onduleur'):
+            self.assertIn(clef, dessines)
+        par_titre = {ligne[0]: ligne[1:] for ligne in textes}
+        conception, _m, _d, _doc = conception_du_calepinage(self.calepinage)
+        self.assertEqual(par_titre[dessines['champ']],
+                         ['%d u' % conception.entree.nb_modules])
+        self.assertEqual(conception.entree.nb_modules, 12)
+        self.assertEqual(par_titre[dessines['onduleur']], ['1 u'])
+        self.assertIn(dessines['coffret_dc'], par_titre)
+        # La planche dessine UNE barrette de terre : la nomenclature la liste.
+        self.assertIn('Barrette de terre unique', svg)
+        self.assertEqual(par_titre.get('Barrette de terre'), ['1 u'])
+        for valeurs in textes:
+            for valeur in valeurs:
+                self.assertNotIn('mm²', valeur)
+                self.assertNotRegex(valeur, r'\d+\s?A\b')
+
     def test_le_schema_colore_chaque_chaine_comme_la_carte(self):
         """ACAL1337 — les couleurs du SVG servi sont celles de l'affectation servie
         (``couleur_chaine``), une ligne de légende par chaîne."""

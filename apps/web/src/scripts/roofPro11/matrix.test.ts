@@ -10,7 +10,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMatrix } from './matrix';
 import { poserChoixOptimisation, cibleOptimisationSaisie, createOptimizer } from './optimizer';
-import { fineGridMatrixV6 } from '../../lib/estimatorBrainV6';
+import { fineGridMatrixV6, matrixGroupKey } from '../../lib/estimatorBrainV6';
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
@@ -442,5 +442,69 @@ describe('ACAL1916b — le filtre annonce le nombre de lignes réellement montr�
     const lignes = document.querySelectorAll('#rp9-compare tr').length;
     const libelle = document.querySelector('#rp9-matrix-filter option[value="all"]')!.textContent ?? '';
     expect(libelle).toContain(`(${lignes} configs)`);
+  });
+});
+
+// ACAL546 — le tableau est triable (en-têtes data-rp9-sort), filtrable (select rp9-matrix-filter) et un clic sur une ligne
+// applique la pose. Les écouteurs d'en-tête et du select vivent dans roof-tool-pro11.ts : ils appellent `setMatrixSort` et
+// posent `ctx.matrixFilter` puis repeignent ; on joue ici ces mêmes appels sur le tableau réellement peint.
+describe('ACAL546 — tri, filtre et clic de ligne du tableau comparatif', () => {
+  const ids = () => Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare tr')).map((tr) => tr.dataset.id!);
+  const montrerEnTetes = () => {
+    document.body.innerHTML =
+      '<select id="rp9-matrix-filter"></select><table><thead><tr><th><button data-rp9-sort="annualKwh"><span class="rp9-sort-arrow"></span></button></th></tr></thead></table>' +
+      '<div id="rp9-compare-wrap" hidden><table><tbody id="rp9-compare"></tbody></table></div>';
+  };
+
+  it('un clic sur « annualKwh » (déjà actif en décroissant) range en croissant les lignes sous la ligne recommandée', () => {
+    montrerEnTetes();
+    const ctx = makeCtx();
+    const m = matrice(ctx);
+    m.paintComparison();
+    const avant = ids();
+    expect(avant.length).toBeGreaterThan(3);
+    m.setMatrixSort('annualKwh');
+    const apres = ids();
+    expect(ctx.matrixSort).toEqual({ key: 'annualKwh', dir: 'asc' });
+    expect(apres[0]).toBe(avant[0]); // la ligne recommandée reste épinglée en tête
+    expect([...apres].sort()).toEqual([...avant].sort()); // les mêmes lignes, autrement rangées
+    const kwh = Array.from(document.querySelectorAll('#rp9-compare tr')).slice(1).map((tr) => Number((tr.children[3].textContent ?? '').replace(/\D/g, '')));
+    for (let i = 1; i < kwh.length; i++) expect(kwh[i]).toBeGreaterThanOrEqual(kwh[i - 1]); // croissant
+    expect(kwh[kwh.length - 1]).toBeGreaterThan(kwh[0]);
+    expect(document.querySelector('th')!.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('le filtre de groupe ne garde que les lignes de ce groupe (plus la ligne recommandée)', () => {
+    montrerEnTetes();
+    const ctx = makeCtx();
+    const m = matrice(ctx);
+    m.paintComparison();
+    const options = Array.from(document.querySelectorAll<HTMLOptionElement>('#rp9-matrix-filter option')).map((o) => o.value).filter((v) => v !== 'all');
+    expect(options.length).toBeGreaterThan(1);
+    const tout = ids().length;
+    const groupe = options[options.length - 1];
+    ctx.matrixFilter = groupe; // ce que fait l'écouteur « change » du select
+    m.paintComparison();
+    const gardees = ids();
+    expect(gardees.length).toBeLessThan(tout);
+    const cle = (r: { family: string; tiltDeg: number; azimuthDeg: number; orientation: string; margin: number }) => `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg)}|${r.orientation}|${r.margin}`;
+    const duGroupe = new Set(ctx.matrixResult!.rows.filter((r) => matrixGroupKey(r) === groupe).map(cle));
+    for (const id of gardees.slice(1)) expect(duGroupe.has(id), `${id} n'est pas du groupe ${groupe}`).toBe(true);
+    expect(gardees.length).toBeGreaterThan(1);
+    expect((document.getElementById('rp9-matrix-filter') as HTMLSelectElement).value).toBe(groupe);
+  });
+
+  it('cliquer une ligne appelle renderConfig avec la pose de cette ligne', () => {
+    montrerEnTetes();
+    const ctx = makeCtx();
+    const appels: { rowId?: string; grid?: { count: number } }[] = [];
+    const m = createMatrix(ctx, { renderConfig: (a: unknown) => { appels.push(a as never); }, monthlyBill: () => FACTURE, obstructionRings: () => [] });
+    m.paintComparison();
+    const lignes = Array.from(document.querySelectorAll<HTMLElement>('#rp9-compare tr'));
+    const cible = lignes[2];
+    cible.click();
+    expect(appels).toHaveLength(1);
+    expect(appels[0].rowId).toBe(cible.dataset.id);
+    expect(ctx.useRecommended).toBe(false);
   });
 });

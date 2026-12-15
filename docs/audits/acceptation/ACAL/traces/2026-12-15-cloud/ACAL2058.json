@@ -1,0 +1,20 @@
+{
+  "cal": 189,
+  "boutons_FR": [
+    "DIV:cal-doc-sortie-rapport_etude:Rapport d'étude (site, système",
+    "BUTTON:cal-doc-bouton-rapport_etude:Télécharger",
+    "BUTTON:cal-doc-apercu-rapport_etude:Aperçu",
+    "BUTTON:cal-doc-remettre-rapport_etude:Remettre",
+    "SELECT:cal-doc-langue-rapport_etude:FR\nEN"
+  ],
+  "n_btn": 3,
+  "fichier_FR": "calepinage-189-t5-2053-hyb-mxp3cjni2-copie.rapport-etude.pdf",
+  "boutons_EN": [
+    "DIV:cal-doc-sortie-rapport_etude:Rapport d'étude (site, système",
+    "BUTTON:cal-doc-bouton-rapport_etude:Télécharger",
+    "BUTTON:cal-doc-apercu-rapport_etude:Aperçu",
+    "BUTTON:cal-doc-remettre-rapport_etude:Remettre",
+    "SELECT:cal-doc-langue-rapport_etude:FR\nEN"
+  ],
+  "fichier_EN": "calepinage-189-t5-2053-hyb-mxp3cjni2-copie.rapport-etude.pdf"
+}

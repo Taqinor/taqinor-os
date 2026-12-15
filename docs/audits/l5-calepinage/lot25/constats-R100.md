@@ -1,0 +1,32 @@
+# Constats R100 hors clause (rejeu lot25, pile 5251, code d53202590)
+
+Captures : `C:\dev\taqinor-pile-revue\tmp\preuves\R100\`.
+
+## F1 — mineur — calculateur d'appareils : valeur BTU tronquée, deux entrées « climatisation » côte à côte
+Gestes : 687, Expert › Toit › « Affiner ma consommation » (1440 × 900, clair et sombre). Vu : la liste BTU du calculateur d'appareils affiche sa valeur coupée (« 9 0( » dans une boîte d'environ 56 px) (`1645_2_relue.png`, `1645_0_liste_sombre.png`). Le même panneau dit « Aucun appareil ajouté — votre courbe suit le type calé sur la facture » juste au-dessus d'une charge à venir « Climatisation » déclarée : deux portes d'entrée pour un climatiseur, sans dire laquelle compte. Attendu : la valeur choisie lisible en entier ; une seule façon claire de déclarer un climatiseur (ou un mot qui dit la différence).
+
+## F2 — mineur — Batterie : « reprennent la ligne batterie du devis lié » écrit sans devis, au-dessus de la liste à choisir
+Gestes : 688 (aucun devis lié), Résultats › Batterie, 1440 × 900. Vu : sous « Déclarer la batterie », la phrase fixe « Le produit et le nombre de packs reprennent la ligne batterie du devis lié. » juste au-dessus de « Batterie du stock » (`1668_3_relu_688_clair.png`, `1668_1_liste_688_sombre.png`). Il n'y a pas de devis : la phrase contredit la liste qu'on vient de remplir, on se demande quelle batterie comptera. Attendu : la phrase seulement quand un devis porte une ligne batterie (la liste dit alors déjà « Ligne batterie du devis lié »).
+
+## F3 — majeur — « Générer le devis » enregistre une consommation que personne n'a saisie et rend la simulation périmée
+Gestes : 688 (copie de 105, jamais enregistré dans l'atelier, simulation à jour 20:18, aucune consommation dans le document), clic « Générer le devis » en en-tête, à 20:21. Vu : la page poste `layout/` + `roof-image/` avant `generer-devis/` ; le document porte ensuite `consumption = {source:{origine:"atelier", saisi_le:"…20:21:29"}, methode:"facture", courbe24:[…]}` alors que rien n'a été saisi ; `layout_hash` passe de a6687c82… à eb1a4651… et la simulation devient « Périmée » (« Prêt à envoyer ? » : « Simulation à jour — Périmée ») (`gdv_1.png`, `gdv_voir.json`, relecture API). Aucun devis n'est créé (devis = null). Attendu : un clic qui n'ajoute rien n'écrit pas de consommation « atelier » ; la facture du lead reste l'origine (ACAL1608, D-ACAL-259) et la simulation fraîche le reste.
+
+## F4 — mineur — Batterie, décalage : refus des fenêtres de décharge en phrase de développeur, bandeau muet sur le champ
+Gestes : 687, Résultats › Batterie, stratégie « Décalage horaire », fenêtre de charge 10 → 14 à 80 %, aucune fenêtre de décharge, « Enregistrer » (1440 × 900 et 375 px, clair). Vu : bandeau « Déclaration non enregistrée : un champ est refusé, il est signalé en rouge. » (sans nommer le champ, alors que les autres refus le nomment), et sous « Fenêtres de décharge » : « Les fenêtres de decharge sont obligatoires pour la stratégie de décalage : aucune heure n'est devinée (aucun tarif n'est connu de ce module). » — « decharge » sans accent, « connu de ce module » parle du code (`1644_2_decalage_1440_clair.png`, réponse 400 relue dans `1644_1440_clair.json`). Attendu : « Ajoutez au moins une fenêtre de décharge (heures où la batterie rend son énergie) » et le bandeau qui la nomme. Par ailleurs les deux fenêtres de charge ne portent aucun titre (« Fenêtre 1 », « Fenêtre 2 ») alors que le refus parle de « la 2e fenêtre de charge » (`1644_3_fenetre2_1440_clair.png`).
+
+## F5 — mineur — Résultats : majuscules d'insistance et phrase de développeur sur la carte « De la consommation »
+Gestes : 689 (aucune consommation), étape Résultats, 1440 × 900, clair et sombre. Vu : « Aucune courbe horaire (consommation ou production) n'est disponible : le taux d'autoconsommation et la couverture ne sont PAS publiés. Ils se calculent heure par heure — un ratio forfaitaire serait un chiffre inventé. », répété sous « Mois par mois » (`1655_2_689_clair.png`, `1655_3_vue_689_sombre.png`). Attendu : une phrase courte qui dit quoi faire (« Saisissez la consommation pour voir l'autoconsommation »), sans majuscules d'insistance.
+
+## F6 — moyen — Plan de pose : la flèche de chaîne cache un numéro de module sur six
+Gestes : 689 (5 chaînes de 6), téléchargement de `plan-pose.pdf`, page « Pan Zone 1 — plan de pose », lue à l'écran et zoomée. Vu : le trait de retour en diagonale de chaque chaîne (noir à liseré blanc, ≈ 4 pt) passe sur le numéro du 4e module de la rangée : 29, 24, 19, 14 et 9 sont dans le texte du PDF mais invisibles sur la page (`689_plan-pose.pdf_p2.png`, `1719_pose_zoom29.png`). Attendu : chaque numéro de module lisible (le poseur repère les modules par ce numéro), la flèche passant à côté des numéros ou les numéros au-dessus de la flèche avec un fond.
+
+## F7 — mineur — Les cotes du toit entier saisies sont perdues à la réouverture d'un toit 2 pans
+Gestes : calepinage neuf 690 (et 691 sombre), étape Toit, tuile « 2 pans », Longueur 12,4, Largeur 8,6, « Créer le toit » ⇒ champs 12,4 / 8,6 ; enregistrement ; rouvrir l'atelier, étape Toit.
+Vu : Longueur et Largeur vides et « Les cotes du toit entier ne sont pas connues. » (`1735_1_clair.png`, `1735_1_sombre.png`).
+Attendu : 12,4 × 8,6, les cotes que le commercial a lui-même tapées ; sinon il doute de ce qui a été enregistré ou les retape.
+
+## À vérifier (vu une fois ou non joué)
+- ACAL1668 : la branche « devis lié » n'a pas été jouée (aucun devis envoyé n'est à moi ; envoyer un devis est interdit).
+- ACAL1719 : les chaînes de 3 et de 9 modules n'ont pas été jouées (689 a 5 chaînes de 6).
+- Calepinage neuf ouvert juste après la création du lead (694 avant rejeu, capture `1707_err_sombre.png`) : tant que la conception du lead est « calcul en cours », « Créer le toit » pave le toit ENTIER (30 panneaux · 21,45 kWc pour une facture de 900 MAD/mois). La carte « Couvrir la facture » est grisée et « Générer le devis » reste actif. Même chose sur 690 / 691 (ACAL1706 : 15 panneaux posés pour un besoin « ≈ 4,29 kWc »). Une fois la conception arrivée (6 panneaux), la carte n'est pas choisie d'office. Vu deux fois, mais la cause (lead créé par l'API quelques secondes avant, poste chargé) n'est pas établie. À rejouer avec un lead saisi à l'écran.
+- Documents de 690 : « Le devis portera : … onduleur Onduleur réseau Huawei 10kW Triphasé » alors que l'en-tête dit « 1 onduleur 5 kW » (`1735_3_docs_clair.png`). Je ne sais pas quel onduleur est réellement retenu.
