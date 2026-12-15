@@ -32,7 +32,7 @@ const saisirTout = (kwh) => {
   })
 }
 
-beforeEach(() => { vi.clearAllMocks(); mocks.hasPermission.mockReturnValue(true) })
+beforeEach(() => { vi.clearAllMocks(); mocks.hasPermission.mockImplementation((code) => code === 'calepinage_approuver') })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('EcartMesures (ACAL847)', () => {
@@ -92,7 +92,8 @@ describe('EcartMesures (ACAL847)', () => {
   })
 
   it('sans le droit : la mention seule, aucune requête', () => {
-    mocks.hasPermission.mockReturnValue(false)
+    // ACAL847 : seul le code calepinage_approuver ouvre l'onglet (calepinage_voir ne suffit pas).
+    mocks.hasPermission.mockImplementation((code) => code !== 'calepinage_approuver')
     rendre()
 
     expect(screen.getByTestId('acal847-sans-droit'))
