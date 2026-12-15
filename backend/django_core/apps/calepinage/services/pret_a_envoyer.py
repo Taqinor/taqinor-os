@@ -453,13 +453,20 @@ def pourquoi_sans_chaine(conception, resolu):
 
 def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
-    la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme."""
+    la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
+
+    Critique lot 24 (ACAL2013) — matériel absent ou fiche incomplète : la ligne
+    est « à régler » (même règle que le ratio non calculé faute de fiche,
+    relecture E6), sinon l'écran ne montre ni la ligne ni son « Régler » vers
+    l'onglet Matériel électrique (le bouton n'existe que pour un point à régler).
+    Rien de nommé : « info » comme avant."""
     cause, geste, cible = pourquoi or ('', '', None)
     autres = {'cause': cause, 'geste': geste}
     if cible is not None:
         autres['cible'] = cible
+    etat = 'a_regler' if cause and cible == CIBLE_MATERIEL else 'info'
     texte = 'Non évalué : chaînes non calculées' if code == 'courant_entree' else NON_EVALUEE_SANS_CHAINE
-    return _elec(code, libelle, 'info', texte, **autres)
+    return _elec(code, libelle, etat, texte, **autres)
 
 
 def _courant_entree(verdicts, pourquoi=None):

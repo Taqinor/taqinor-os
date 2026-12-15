@@ -614,13 +614,14 @@ class ControlesElectriquesTest(SimpleTestCase):
             for code in ('tension_froid', 'tension_chaud', 'courant_entree'):
                 with self.subTest(code=code, cause=cause):
                     ligne = controles[code]
-                    self.assertEqual(ligne['etat'], 'info')  # jamais vert
+                    # Critique lot 24 : « à régler », sinon l'écran n'offre pas le lien.
+                    self.assertEqual(ligne['etat'], 'a_regler')
                     self.assertIn('chaînes non calculées', ligne['valeur_texte'])
                     self.assertEqual((ligne['cause'], ligne['geste']), (cause, geste))
                     self.assertEqual(ligne['cible'], CIBLE_MATERIEL)
         # Aucun motif nommé par le calcul : rien n'est inventé.
         muet = self._controles(materiel={'absents': ()})['tension_froid']
-        self.assertEqual((muet['cause'], muet['geste']), ('', ''))
+        self.assertEqual((muet['cause'], muet['geste'], muet['etat']), ('', '', 'info'))
 
     def test_chutes_et_terre_lues(self):
         troncons = {'verdicts': [{'conforme': False, 'bloquant': False,
