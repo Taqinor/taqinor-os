@@ -557,6 +557,20 @@ describe('ACAL25 — le plan calculé ne survit pas à une entrée changée', ()
     expect(screen.getByTestId('cal-terrain-puissanceWc').value).toBe('720')
   })
 
+  it('plan relu : le pas mesuré à l’enregistrement est affiché, et l’écran ne dit PAS « moins de deux rangées »', async () => {
+    // Un plan RELU n'a plus ses rangées : le pas revient de `engine.rowPitchM`. Le placeur, lui, ne voit que
+    // le plan sans rangées et publie « pas non mesurable » : deux phrases contradictoires sur le même champ.
+    const s = documentTerrain(SAISIE, REPONSE)
+    expect(s.engine.rowPitchM).toBeCloseTo(PAS_REPONSE, 9)
+    layout.mockResolvedValue({
+      data: { roof_layout: { zones: [], poseSurfaces: [s] }, empreinte_document: 'E0' },
+    })
+    monter()
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-pas').textContent).toMatch(/\d/))
+    expect(screen.getByTestId('cal-terrain-pas').textContent).not.toContain('Pas non mesurable')
+    expect(screen.queryByTestId('cal-terrain-nonmesure')?.textContent ?? '').not.toMatch(/pas inter-rangées non mesurable/)
+  })
+
   it('enregistrer → rouvrir → enregistrer sans toucher ⇒ surface octet-identique', async () => {
     const premiere = documentTerrain({ ...SAISIE, alleeM: '0' }, REPONSE)
     layout.mockResolvedValue({

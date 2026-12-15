@@ -192,6 +192,56 @@ class TestReappliquerLead(TestCase):
         self.assertEqual(Devis.objects.get(pk=self.devis.pk).echeancier, tout_pct)
 
 
+class ACAL1228CiReprisRelu(TestCase):
+    """ACAL1228 (réel, avec base) — un brouillon C&I dont ``etude_params.rythme`` dit 1x8, 8-17
+    reprend les horaires 3x8, 8 h → 23 h du lead au POST ``reappliquer-lead``."""
+
+    def setUp(self):
+        from apps.crm.models import Client
+        self.company = make_company('acal1228-co')
+        self.user = User.objects.create_user(
+            username='acal1228_resp', password='x', role_legacy='responsable', company=self.company)
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Hotel', prenom='Lead', email='acal1228@example.com',
+            ville='Casablanca', type_installation='commercial', categorie_commerciale='bureau',
+            facture_hiver=Decimal('5000'), regime_equipes='1x8', heure_debut=8, heure_fin=17)
+        client = Client.objects.create(company=self.company, nom='Client 1228')
+        self.devis = Devis.objects.create(
+            company=self.company, lead=self.lead, client=client, reference='DEV-ACAL1228',
+            mode_installation='commercial', statut=Devis.Statut.BROUILLON,
+            etude_params={'rythme': {'equipes': '1x8', 'plages': {'ouvre': [[8, 17]]},
+                                     'categorie_commerciale': 'bureau'}})
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+
+    def _poster(self):
+        r = self.api.post(f'/api/django/ventes/devis/{self.devis.id}/reappliquer-lead/', {}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r
+
+    def _equipes_plages(self):
+        from apps.ventes.domain import etude_ci
+        devis = Devis.objects.get(pk=self.devis.pk)
+        res = etude_ci.resoudre_entrees({}, devis=devis, lead=Lead.objects.get(pk=self.lead.pk))
+        return res.valeur('equipes'), res.valeur('plages'), devis.etude_params
+
+    def test_acal1228_le_lead_3x8_reprend_et_relire_donne_le_meme_rythme(self):
+        """ACAL1228 — lead 3x8 8-23 : la phrase de taille est dite, le devis relu porte le rythme du lead."""
+        from apps.ventes.domain.pipeline import PHRASE_TAILLE_CI
+        self.lead.regime_equipes, self.lead.heure_fin = '3x8', 23
+        self.lead.save(update_fields=['regime_equipes', 'heure_fin'])
+        r = self._poster()
+        self.assertIn(PHRASE_TAILLE_CI, r.json()['avertissements'])
+        equipes, plages, params = self._equipes_plages()
+        self.assertEqual(equipes, '3x8')
+        self.assertEqual(plages, {'ouvre': [[8, 23]]})
+        self.assertNotEqual((params.get('rythme') or {}).get('equipes'), '1x8')
+        self._poster()
+        relu = self._equipes_plages()
+        self.assertEqual(relu[:2], (equipes, plages))
+        self.assertEqual(relu[2].get('rythme'), params.get('rythme'))
+
+
 class ACAL1228CiHorairesReprisPhraseDeTaille(SimpleTestCase):
     """ACAL1228 — C&I : horaires repris, phrase de taille. La copie « devis » de
     ``etude_params.rythme`` (1x8, 8-17) passait devant le lead (3x8, 8 h → 23 h) au

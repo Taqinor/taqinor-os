@@ -1262,6 +1262,72 @@ class ExemplesFondateurTest(TestCase):
         sans = self._hypotheses_973(None)
         self.assertTrue(any('pertes système' in h for h in sans['items']))
 
+    # ── ACAL973 — le chemin SERVI : ``build_quote_data`` (celui de /proposal) ──
+    def _devis_973(self, niveau=15):
+        """Devis 71 kWc (100 × 710 W) sans facture ni bloc horaire."""
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.tests._quote_engine_common import make_produit
+        devis = self._devis_1170(niveau)
+        for i, (desig, qte, pu) in enumerate((('Panneau mono 710W', '100', '1100'),
+                                              ('Onduleur réseau 60kW', '1', '45000'))):
+            LigneDevis.objects.create(
+                devis=devis, produit=make_produit(self.company, desig, 'A973-%d-%d' % (niveau, i), pu),
+                designation=desig, quantite=Decimal(qte), prix_unitaire=Decimal(pu),
+                remise=Decimal('0'))
+        return devis
+
+    @staticmethod
+    def _servi_973(kwh_kwc):
+        return {'perime': False, 'pertes_et_ombrage_inclus': True,
+                'kwh_kwc_annuel': kwh_kwc, 'kwh_kwc_mensuel': [kwh_kwc / 12] * 12,
+                'kwc_simule': 71.0, 'source': 'calepinage_enregistre'}
+
+    def _document_973(self, devis, servi):
+        from unittest import mock
+
+        from apps.ventes.quote_engine.builder import build_quote_data
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi',
+                        return_value=servi):
+            data = build_quote_data(devis, {})
+        return data
+
+    def test_acal973_build_quote_data_niveau_15_imprime_la_pose_et_nomme_le_calepinage(self):
+        """ACAL973 (clauses 1-3) — ``build_quote_data`` d'un devis niveau 15 sans
+        facture : 98 576 kWh/an (sans derate) et la ligne « Production » de
+        l'annexe dit « calepinage enregistré » ; niveau 14 : production de la ville × derate, sans mention.
+        Mutant : ``base_pose = None`` dans ``_productible_canonique``."""
+        data = self._document_973(self._devis_973(15), self._servi_973(1388.4))
+        self.assertEqual(data['prod_kwh'], 98576)
+        production = [h for h in data['hypotheses']['items'] if h.startswith('Production')]
+        self.assertEqual(len(production), 1, data['hypotheses'])
+        self.assertIn('calepinage enregistré', production[0])
+        ancien = self._document_973(self._devis_973(14), self._servi_973(1388.4))
+        from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
+        self.assertEqual(ancien['prod_kwh'], round(71.0 * 1651 * PRODUCTION_DERATE))  # ville × derate, golden
+        self.assertFalse(any('calepinage enregistré' in h for h in ancien['hypotheses']['items']))
+
+    def test_acal973_envoye_puis_calepinage_resimule_toujours_98576_sur_le_chemin_servi(self):
+        """ACAL973 (clause 6) — le brouillon imprime 98 576 ; passé « envoyé »
+        (base rangée), le calepinage re-simulé à une autre valeur ne change plus
+        le chiffre imprimé par ``build_quote_data``."""
+        from apps.ventes.horaire.productible_pose import (
+            CLE_BASE_ENVOI, base_a_ranger_a_l_envoi)
+        from apps.ventes.models import Devis
+        devis = self._devis_973(15)
+        avant = self._document_973(devis, self._servi_973(1388.4))
+        self.assertEqual(avant['prod_kwh'], 98576)
+        from unittest import mock
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi',
+                        return_value=self._servi_973(1388.4)):
+            rangee = base_a_ranger_a_l_envoi(devis)
+        self.assertIsNotNone(rangee)
+        devis.etude_params = {**(devis.etude_params or {}), CLE_BASE_ENVOI: rangee}
+        devis.statut = Devis.Statut.ENVOYE
+        devis.save(update_fields=['etude_params', 'statut'])
+        devis.refresh_from_db()
+        apres = self._document_973(devis, self._servi_973(1200.0))  # re-simulé
+        self.assertEqual(apres['prod_kwh'], 98576)
+
 
 class BaseProductionMoteurTest(SimpleTestCase):
     """ACAL1169 — le moteur horaire avec ``base_production`` (pertes incluses :

@@ -286,7 +286,7 @@ export interface Ctx {
    *  `createShadingUi` l'initialise à null au premier calcul, jamais lu en aveugle. TOUJOURS
    *  un POSTE DE PERTE SÉPARÉ de `shadeFactors`/`shadeAnnualFactor` (l'ombrage PROCHE) —
    *  les deux ne se mélangent jamais dans la même matrice. */
-  horizonProfile?: import('../../lib/horizonEngine').HorizonPoint[] | null;
+  horizonProfile?: import('../../lib/horizonEngine').HorizonProfile | null;
   /** CAL93 — matrice 12×24 du dérate d'horizon LOINTAIN, calculée depuis `horizonProfile`
    *  (null tant qu'aucun profil n'est renseigné → chiffres inchangés). */
   horizonFactors?: number[][] | null;

@@ -29,6 +29,8 @@ from apps.calepinage.services.chaine_pertes import (
 )
 from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache
 
+from .test_api_liste import BaseApiCalepinage
+
 RACINE = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLONS = RACINE / 'contract_samples'
 FIXTURES = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -427,6 +429,33 @@ class ComparaisonDeBasesTest(unittest.TestCase):
         self.assertIsNone(sans['ecart_pct'])
         self.assertTrue(sans['motif'])
 
+    def test_acal744_la_simulation_publie_le_bloc_et_la_relecture_le_sert(self):
+        """ACAL744 — `comparaison_base` posé dans `resultat['meteo']`, relu à l'identique."""
+        from apps.calepinage.services.electrique import (
+            CLE_SIMULATION, resultat_calepinage)
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue)
+        from .test_calx70_resultat_sert_la_simulation import (
+            _Calepinage as _Pivot)
+
+        blocs = simuler_calepinage(
+            _Calepinage(), client=_ClientRejoue(), materiel=MATERIEL,
+            reglages=REGLAGES, enregistrer=False)['blocs']
+        publie = blocs['meteo']['comparaison_base']
+        modele = CONTRAT['exemple']['meteo']['comparaison_base']
+        self.assertEqual(sorted(publie), sorted(modele))
+        self.assertEqual(publie['base_comparee'], 'PVGIS-ERA5')
+
+        pivot = _Pivot(copy.deepcopy(LAYOUT))
+        blocs[CLE_SIMULATION]['hash_entree'] = resultat_calepinage(
+            pivot, materiel=MATERIEL)['hash_entree']
+        pivot.resultat = blocs
+        servi = resultat_calepinage(pivot, materiel=MATERIEL)
+        self.assertTrue(servi['simule'])
+        self.assertEqual(servi['meteo']['comparaison_base'], publie)
+
 
 # ═══ ACAL746 (D-ACAL-81) — NASA POWER : seconde source météo, en comparaison seulement ═══
 # La référence est une réponse RÉELLE de l'API horaire de NASA POWER, enregistrée le
@@ -564,6 +593,34 @@ class NasaPowerComparaisonTest(unittest.TestCase):
         self.assertIsNone(bloc['irradiation_horizontale_kwh_m2']['nasa_power'])
         self.assertIsNone(bloc['ecart_pct'])
         self.assertIn('injoignable', bloc['motif'])
+
+    def test_r95_le_motif_d_un_service_muet_parle_en_clair_jamais_un_nom_technique(self):
+        """R95 n° 5 (D-ACAL-228) — Expert › Production affichait « NASA POWER est injoignable
+        (TimeoutError) » : un nom d'exception, un code HTTP ou « JSON » n'arrive jamais à l'écran.
+        Appelant de production : ``meteo_comparee.comparer_nasa_power`` → ``comparaison_horizontale``."""
+        import urllib.error
+
+        class _Illisible(_TransportNasa):
+            def __call__(self, url, timeout_s):
+                self.urls.append((url, timeout_s))
+                return 200, '{pas du json'
+
+        transports = {
+            'TimeoutError': _TransportNasa(erreur=TimeoutError()),
+            'URLError': _TransportNasa(erreur=urllib.error.URLError('hors ligne')),
+            'OSError': _TransportNasa(erreur=OSError('réseau coupé')),
+            'HTTP 503': _TransportNasa({}, statut=503),
+            'JSON': _Illisible(),
+        }
+        for cas, transport in transports.items():
+            with self.subTest(cas=cas):
+                motif = _client_nasa(transport).comparaison_horizontale(
+                    lat=33.5, lon=-7.6, annee_debut=2023, annee_fin=2023,
+                    ghi_pvgis_kwh_m2=1900.0)['motif']
+                self.assertIn('NASA POWER', motif)
+                self.assertIn('PVGIS reste la source', motif)
+                for technique in ('Error', 'HTTP', 'JSON', '503', '('):
+                    self.assertNotIn(technique, motif)
 
     def test_annee_incomplete_aucune_moyenne(self):
         bloc = _client_nasa(_TransportNasa(copy.deepcopy(_reponse_nasa()))).comparaison_horizontale(
@@ -724,6 +781,50 @@ class NasaPowerDansLaSimulationTest(unittest.TestCase):
         self.assertEqual(self._comparer(client, fichier={'identite': {}})['motif'], MOTIF_NASA_FICHIER)
         self.assertEqual(self._comparer(client, decision={'fenetre_annees': None})['motif'], MOTIF_NASA_FENETRE)
         self.assertEqual(transport.urls, [])
+
+
+class NasaPowerResultatServiTest(BaseApiCalepinage):
+    """ACAL2043 — ``meteo.comparaison_nasa_power`` relu au résultat SERVI après une simulation."""
+
+    def test_acal2043_comparaison_relue_au_resultat_servi_apres_simulation(self):
+        """ACAL2043 Persistance — fenêtre 2014-2023, service refusant > 1 an : l'écart est servi."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from unittest import mock
+
+        from .acal_livrables_helpers import _reglages_du_cas
+        from .test_calx5_simulation import LAYOUT, MATERIEL, _ClientRejoue
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='NASA 2043', roof_layout=copy.deepcopy(LAYOUT))
+
+        def reglages_du_cas(pivot):  # la MÊME fenêtre au calcul et à la lecture
+            reglages = _reglages_du_cas(pivot)
+            reglages['simulation']['fenetre_annees'] = {
+                'valeur': [2014, 2023], 'source': 'note interne', 'reference': 'fenêtre de test ACAL2043'}
+            return reglages
+
+        def patch_materiel():
+            return mock.patch.multiple(
+                'apps.calepinage.services.electrique', resoudre_materiel=mock.Mock(return_value=MATERIEL),
+                parametres_societe=mock.Mock(side_effect=reglages_du_cas))
+
+        transport = _TransportNasaParAnnee(NasaPowerDansLaSimulationTest._deux_annees(210.0, 2014, 2023))
+        client = _ClientRejoue()
+        client.client_nasa_power = _client_nasa(transport)
+        with patch_materiel():
+            simuler_calepinage(calepinage, client=client, materiel=MATERIEL, enregistrer=True, forcer=True)
+        calepinage.refresh_from_db()
+        with patch_materiel():
+            servi = resultat_servi(calepinage)
+        bloc = servi['meteo']['comparaison_nasa_power']
+        self.assertEqual(bloc['motif'], '')
+        self.assertEqual(bloc['annees'], list(range(2014, 2024)))
+        self.assertIsNotNone(bloc['irradiation_horizontale_kwh_m2']['nasa_power'])
+        self.assertIsNotNone(bloc['ecart_pct'])
+        self.assertEqual(len(transport.urls), 10)
 
 
 if __name__ == '__main__':

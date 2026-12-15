@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 /* ============================================================================
@@ -9,18 +9,30 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
    `calepinage_variantes_par_module.json`.
    ========================================================================== */
 
-const mocks = vi.hoisted(() => ({ modulesDisponibles: vi.fn(), variantesParModule: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  modulesDisponibles: vi.fn(), variantesParModule: vi.fn(),
+  designContext: vi.fn(), cibleFactures: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(), explications: vi.fn(),
+}))
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       modulesDisponibles: mocks.modulesDisponibles,
       variantesParModule: mocks.variantesParModule,
+      designContext: mocks.designContext,
+      cibleFactures: mocks.cibleFactures,
+      entreeElectrique: mocks.entreeElectrique,
+      resultat: mocks.resultat,
+      explications: mocks.explications,
     },
   },
 }))
 
 import ComparerModules from './ComparerModules'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
+import EtapePanneaux from './atelier/coque/etapes/EtapePanneaux'
+import { ContexteCoque } from './atelier/coque/contexteCoque'
+import { oublierLecturesServies } from './atelier/coque/etapes/panneaux/lectures'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { couleurAccesActive } from '@rooflib/shadingEngine'
 
 const DISPONIBLES = exempleContrat('calepinage', 'calepinage_modules_disponibles')
 const VIDE = exempleContrat('calepinage', 'calepinage_modules_disponibles', 'exemple_vide')
@@ -59,6 +71,12 @@ beforeEach(() => {
 })
 
 describe('ComparerModules (ACAL600)', () => {
+  it('ACAL2075 — la lecture modules-disponibles (entrée Expert) suit la règle de resultat/ : silencieuse à l\'expiration, délai long', async () => {
+    rendre()
+    await waitFor(() => expect(mocks.modulesDisponibles)
+      .toHaveBeenCalledWith(5, expect.objectContaining({ silencieuxExpiration: true, timeout: 60000 })))
+  })
+
   it('2 modules cochés ⇒ un appel variantesParModule, puis navigation', async () => {
     rendre()
     fireEvent.click(await screen.findByTestId('cal-comparer-modules'))
@@ -119,5 +137,168 @@ describe('ComparerModules (ACAL600)', () => {
     const motif = await screen.findByTestId('cal-comparer-modules-absent')
     expect(motif).toHaveTextContent(VIDE.motif_liste_vide)
     expect(screen.queryByTestId('cal-comparer-modules')).toBeNull()
+  })
+})
+
+/* ACAL1298 — l'étape guidée Panneaux ne montre AUCUNE clé technique : les fiches du catalogue servi portent `noct_c`,
+   `uc_w_m2k`, `bifacialite_pct` (ce que « Fiches incomplètes » affichait) ; l'écran n'en laisse rien paraître. */
+describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé technique', () => {
+  afterEach(() => {
+    cleanup()
+    document.getElementById('faux-constructeur')?.remove()
+    oublierLecturesServies()
+  })
+
+  it('ACAL1298 — ni noct_c, ni uc_w_m2k, ni bifacialite_pct, ni aucun nom en snake_case dans le texte de l’écran', async () => {
+    const fiche = { id: 'produit-1', libelle: 'Module A 580 Wc', pmaxWc: 580, longueurMm: 2278, largeurMm: 1134,
+      noct_c: 45, uc_w_m2k: 29, bifacialite_pct: 70 }
+    mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
+    mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 6.96, module_wc: 580 } } })
+    mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: fiche, selectionnable: true, motif: null }] } })
+    mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+    mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
+    mocks.explications.mockResolvedValue({ data: { entrees: [] } })
+    const racine = document.createElement('div')
+    racine.id = 'faux-constructeur'
+    racine.innerHTML = `
+      <input id="rp9-need-input" value="12"><p id="rp9-need-note"></p>
+      <p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>
+      <p id="rp9-reco-prod">11 480 kWh/an</p><p id="rp9-reco-cover">82 %</p>
+      ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
+      <select id="rp9-pan-module-select"><option value="">Module par défaut</option><option value="produit-1">Module A 580 Wc</option></select>
+      <span id="rp9-pan-module-mention">module de départ, à confirmer</span><span id="rp9-pan-module-erreur" hidden></span>`
+    document.body.appendChild(racine)
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const noeudCarte = document.createElement('div')
+    document.body.appendChild(noeudCarte)
+    render(
+      <MemoryRouter>
+        <ContexteCoque.Provider value={{ noeuds: { surCarte: noeudCarte }, prendrePied: () => () => {} }}>
+          <EtapePanneaux calepinageId={7} />
+        </ContexteCoque.Provider>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-module')).toHaveTextContent('580 Wc · 2,28 × 1,13 m'))
+    expect(await screen.findByText('Recommandé')).toBeInTheDocument()
+    expect(screen.getByText('Sens de pose')).toBeInTheDocument()
+    const texte = document.body.textContent
+    expect(texte).not.toMatch(/noct_c|uc_w_m2k|bifacialite_pct/)
+    expect(texte).not.toMatch(/[a-z]+_[a-z0-9_]+/)
+    noeudCarte.remove()
+  })
+})
+
+/* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
+   réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi } = {}) {
+  mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
+  mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710 } } })
+  mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+  mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+  mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
+  mocks.explications.mockResolvedValue({ data: { entrees: [] } })
+  const racine = document.createElement('div')
+  racine.id = 'faux-constructeur'
+  racine.innerHTML = `
+    <input id="rp9-need-input" value="400" data-le-plus="1"><p id="rp9-need-note" data-tiennent="20">20 posés — tout ce qui tient.</p>
+    <p id="rp9-reco-panels">20 × 710 W</p><p id="rp9-reco-kwc">14,20 kWc</p>
+    <p id="rp9-reco-prod">23 100 kWh/an</p><p id="rp9-reco-cover">105 %</p>
+    ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
+    <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
+    <span id="rp9-pan-module-mention"></span><span id="rp9-pan-module-erreur" hidden></span>
+    <button id="rp9-heatmap-toggle" aria-pressed="${carte}">carte</button>`
+  document.body.appendChild(racine)
+  const noeudCarte = document.createElement('div')
+  noeudCarte.id = 'faux-noeud-carte'
+  document.body.appendChild(noeudCarte)
+  const contexte = { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' }, chiffrage }
+  render(
+    <MemoryRouter>
+      <ContexteCoque.Provider value={{ noeuds: { surCarte: noeudCarte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} contexte={chiffrage ? contexte : undefined} builderApi={builderApi} />
+      </ContexteCoque.Provider>
+    </MemoryRouter>,
+  )
+}
+
+const nettoyerPose = () => {
+  cleanup()
+  document.getElementById('faux-constructeur')?.remove()
+  document.getElementById('faux-noeud-carte')?.remove()
+  oublierLecturesServies()
+}
+
+/* ACAL1514 / ACAL1917 — pose « Le plus de panneaux » enregistrée (20 × 710 W), chiffrage servi à la taille de la POSE
+   (`chiffrage.kwc` = 14,2 kWc), cible des factures 12 panneaux : au remontage, la part de la consommation de la carte
+   « Couvrir la facture » n'est ni servie à sa taille ni gardée — la carte dit en mots qu'elle est à recalculer, jamais un
+   pourcentage d'une autre pose ni une carte muette. */
+describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
+  afterEach(nettoyerPose)
+  const chiffrage = (kwc, pct) => ({
+    ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple').chiffrage,
+    kwc: { valeur: kwc, unite: 'kWc', source: 'conception', etat: 'servi' },
+    couverture_pct: { valeur: pct, unite: '%', source: 'conception', etat: 'servi' },
+  })
+
+  it('ACAL1514 — part servie à une autre taille : « à recalculer » en mots, aucun pourcentage', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 91) })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc'))
+    expect(max).toHaveAttribute('aria-pressed', 'true')
+    expect(max).toHaveTextContent('20 panneaux · 14,20 kWc')
+    expect(facture).toHaveTextContent('part de la consommation à recalculer')
+    expect(facture).not.toHaveTextContent('%')
+  })
+
+  it('ACAL1514 — part servie à la taille de la carte : le pourcentage servi revient', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 63) })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
+    expect(facture).not.toHaveTextContent('à recalculer')
+  })
+})
+
+/* ACAL1829 — les bornes de la légende d'ensoleillement : l'accès solaire par module DÉJÀ calculé et enregistré
+   (`zones[].geometry.solarAccess.values`, 0–1, aligné sur `geometry.panels`), lu sur le document du constructeur.
+   Reprise B1 : la borne dit l'ACCÈS SOLAIRE (0,6 = 60 % de soleil, pas « 60 % ombragé ») et le dégradé va de l'accès
+   le plus faible servi au plus fort, chaque bout peint de la couleur que porte ce panneau sur la carte
+   (`couleurAccesActive`, une seule source). Sans valeurs (ou non alignées sur la pose) : les mots seuls. */
+describe('ACAL1829 — bornes chiffrées de la légende d’ensoleillement', () => {
+  afterEach(nettoyerPose)
+  const document_ = (zones) => ({ serializeLayout: () => ({ zones }) })
+  const bornes = () => document.querySelector('.cal-pan-legende-bornes')
+  const rgb = (a) => {
+    const c = couleurAccesActive(a)
+    return `rgb(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)})`
+  }
+
+  it('ACAL1829 — accès par module servi : « accès solaire 60 % » / « plein soleil 100 % », dégradé de 0,6 à 1', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([
+      { geometry: { panels: [{}, {}, {}], solarAccess: { values: [0.85, 0.6, 1] } } },
+      { geometry: { panels: [{}], solarAccess: { values: [0.2, 0.3] } } }, // non alignée sur la pose : ignorée
+    ]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('accès solaire 60 %'))
+    expect(bornes()).toHaveTextContent('plein soleil 100 %')
+    expect(bornes()).not.toHaveTextContent('ombragé')
+    expect(bornes()).not.toHaveTextContent('20 %')
+    const fond = document.querySelector('.cal-pan-degrade').style.background
+    expect(fond).toMatch(new RegExp(`^linear-gradient\\(90deg, ${rgb(0.6).replace(/[()]/g, '\\$&')} 0%`))
+    expect(fond).toMatch(new RegExp(`${rgb(1).replace(/[()]/g, '\\$&')} 100%\\)$`))
+    expect(rgb(0.6)).not.toBe(rgb(0)) // la borne de 60 % n'est plus posée sur la couleur de l'accès 0
+  })
+
+  it('ACAL1829 — accès le plus fort servi sous 100 % : la borne droite le dit, sous sa couleur', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([
+      { geometry: { panels: [{}, {}], solarAccess: { values: [0.4, 0.9] } } },
+    ]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('accès solaire 40 %accès solaire 90 %'))
+    expect(document.querySelector('.cal-pan-degrade').style.background).toMatch(new RegExp(`${rgb(0.9).replace(/[()]/g, '\\$&')} 100%\\)$`))
+  })
+
+  it('ACAL1829 — sans accès par module : les mots seuls, aucun chiffre', async () => {
+    monterPoseEnregistree({ carte: true, builderApi: document_([{ geometry: { panels: [{}, {}] } }]) })
+    await waitFor(() => expect(bornes()).toHaveTextContent('OmbragéPlein soleil'))
+    expect(bornes().textContent).not.toMatch(/\d/)
   })
 })

@@ -249,6 +249,17 @@ class SupposeTest(SimpleTestCase):
         self.assertTrue(sans_module[0]['libelle'].startswith('Complétez la fiche du module pour vérifier'))
         self.assertNotIn('repli', sans_onduleur[0]['libelle'])
 
+    def test_acal1648_contact_sans_onduleur_ni_longueur_aucun_chiffre(self):
+        """ACAL1648 (D-ACAL-225) — contact sans onduleur choisi : « Choisissez l'onduleur… » sans chiffre."""
+        from apps.calepinage.services.suppositions import liste_des_suppositions
+
+        suppose = liste_des_suppositions(
+            {'origine': self.DOSSIER, 'longueur': None}, {'degagements': {'allee_technique_m': 0.8}},
+            self.DOSSIER, ('onduleur : fiche absente',))
+        self.assertIsNone(suppose[0]['valeur'])
+        self.assertEqual(suppose[0]['libelle'], "Choisissez l'onduleur pour vérifier la longueur des chaînes")
+        self.assertNotRegex(suppose[0]['libelle'], r'\d|par défaut')
+
     def test_acal1648_le_detail_du_repli_ne_porte_plus_la_phrase_interne(self):
         # Lot 22 — `repli_longueur_dossier.detail` (avertissements de l'étape Électrique) : mots de métier.
         from apps.calepinage.services.suppositions import repli_longueur_dossier
@@ -271,6 +282,58 @@ class SupposeTest(SimpleTestCase):
         self.assertEqual(
             [s['code'] for s in self._liste(self.FICHE, {})],
             ['allee_par_defaut'])
+
+    #: Décision du fondateur du 15/12/2026 — un devis à deux options qui portent deux onduleurs.
+    CONCEPTION_DEUX_ONDULEURS = {'etat': 'complet', 'option_retenue': 'sans', 'valeurs': {
+        'sans': {'onduleur_produit': {'valeur': 5}, 'onduleurs': {'valeur': [
+            {'produit': 5, 'designation': 'Onduleur réseau 5 kW'}]}},
+        'avec': {'onduleur_produit': {'valeur': 9}, 'onduleurs': {'valeur': [
+            {'produit': 9, 'designation': 'Onduleur hybride 6 kW'}]}}}}
+
+    def _onduleur_atelier(self, produit, designation, provenance='explicite', conception=None):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services.suppositions import supposition_onduleur_de_l_atelier
+
+        materiel = {'produits': {'onduleur': produit}, 'designations': {'onduleur': designation},
+                    'provenances': {'onduleur': provenance}}
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        return_value=conception or self.CONCEPTION_DEUX_ONDULEURS):
+            return supposition_onduleur_de_l_atelier(materiel, SimpleNamespace(company=None, lead_id=3))
+
+    def test_onduleur_choisi_dans_l_atelier_nomme_et_l_autre_option_signalee(self):
+        """Décision du 15/12/2026 — la production unique se calcule avec l'onduleur CHOISI
+        dans l'atelier (``resoudre_materiel`` : la désignation explicite d'abord) ; le résultat
+        servi le NOMME et signale l'option du devis qui en porte un autre. Rouge sur la tête :
+        la fonction n'existe pas."""
+        suppose = self._onduleur_atelier(5, 'Onduleur réseau 5 kW')
+        self.assertEqual(len(suppose), 1)
+        entree = suppose[0]
+        self.assertEqual(sorted(entree), ['champ', 'cible', 'code', 'libelle', 'valeur'])
+        self.assertEqual(entree['code'], 'onduleur_de_l_atelier')
+        self.assertEqual(entree['valeur'], 'Onduleur réseau 5 kW')
+        self.assertEqual(entree['libelle'],
+                         "production calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau 5 kW ») ; "
+                         "l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)")
+        self.assertEqual(entree['champ'], "étape Électrique de l'atelier (onduleur)")
+        # Critique O (A3) — le constat mène à l'étape Électrique (la cible du contrôle « Matériel électrique »).
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+        self.assertEqual(entree['cible'], {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''})
+        self.assertEqual(entree['cible'], CIBLE_MATERIEL)
+
+    def test_onduleur_de_l_atelier_absent_des_deux_options_les_nomme_toutes_deux(self):
+        libelle = self._onduleur_atelier(11, 'Onduleur réseau 8 kW')[0]['libelle']
+        self.assertIn("« Onduleur réseau 8 kW »", libelle)
+        self.assertIn("l'option sans batterie du devis porte un autre onduleur (« Onduleur réseau 5 kW »)", libelle)
+        self.assertIn("l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)", libelle)
+
+    def test_sans_onduleur_choisi_dans_l_atelier_rien_ne_change(self):
+        # Sans désignation à l'étape Électrique : comportement d'aujourd'hui (l'option retenue), rien n'est dit.
+        self.assertEqual(self._onduleur_atelier(5, 'Onduleur réseau 5 kW', provenance='moteur'), [])
+        meme = {'etat': 'complet', 'option_retenue': 'sans', 'valeurs': {
+            'sans': {'onduleur_produit': {'valeur': 5}}, 'avec': {'onduleur_produit': {'valeur': 5}}}}
+        self.assertEqual(self._onduleur_atelier(5, 'Onduleur réseau 5 kW', conception=meme), [])
 
     def test_la_forme_est_celle_du_contrat_partage(self):
         import json

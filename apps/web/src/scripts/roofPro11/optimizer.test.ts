@@ -5,7 +5,7 @@
 // panneaux tiennent (le compte baisse), jamais l'inverse.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
-import { montagePlat } from './montageOptimiseur.testutil';
+import { depsQuiNotent, montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
 import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
@@ -469,10 +469,7 @@ describe('ACAL1903 — « Production visée » : le maximum est celui que « + �
       pinned: new Set(verrou ? ['orient'] : []), sel: { family: 'south', tilt: 'reco', orient: verrou ?? 'auto', azimuth: 'south', margin: 'keep' },
       v4YieldCache: new Map(), overhangM: 0, documentRelu: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, useRecommended: true } as unknown as Ctx;
     let dessinee = -1;
-    const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
-      syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800,
-      obstructionRings: vi.fn(() => []), obstructionClearances: () => [], setStatus: vi.fn() };
-    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+    const opt = createOptimizer(ctx, depsQuiNotent((n) => { dessinee = n; }));
     opt.liveResolveFlat(); // la pose affichée : 5 panneaux
     const plus = () => { ctx.neededPanels = clampNeeded(Number.MAX_SAFE_INTEGER); opt.liveResolveFlat(); return dessinee; };
     return { opt, plus, fin: () => { g.document = avant; } };
@@ -819,10 +816,10 @@ describe('ACAL1900 — une pose relue n’est pas re-posée par le recalcul de f
       expect(carte.textContent).toMatch(new RegExp(`^${n} `));
       expect(opt.etatCarte()?.kwhParPanneau).toBeGreaterThan(0); // même rendement par panneau (ACAL1903 le lit)
       const note = () => document.getElementById('rp9-need-note')!.textContent;
-      expect(note()).toBe(noteEcartPoseRelue(n, 5, fmt, false));
+      expect(note()).toBe(noteEcartPoseRelue(n, 5, fmt, false, '', 'à poser'));
       opt.majChiffrage(null); // après « Enregistrer » : le contexte relu repeint carte et note
       expect(carte.textContent).toMatch(new RegExp(`^${n} `));
-      expect(note()).toBe(`${n} posés / 5 cible — pose tenue telle quelle (${n - 5} de plus que la cible, rien n’est retiré ni ajouté).`);
+      expect(note()).toBe(`${n} posés / 5 à poser — pose tenue telle quelle (${n - 5} de plus que le nombre à poser, rien n’est retiré ni ajouté).`);
       const publique = await ouvrir({ rendementPvgis: null }); // site public : la carte reste celle du gagnant
       publique.opt.peindreCartePosee(n);
       expect(carte.textContent).toMatch(/^5 /);
@@ -839,7 +836,7 @@ describe('ACAL1900 — une pose relue n’est pas re-posée par le recalcul de f
       const n = cellules.length;
       opt.peindreCartePosee(n);
       expect(document.getElementById('rp9-need-note')!.textContent).toBe(
-        `${n} posés / 5 cible · 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle (${n - 5} de plus que la cible, rien n’est retiré ni ajouté).`);
+        `${n} posés / 5 à poser · 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle (${n - 5} de plus que le nombre à poser, rien n’est retiré ni ajouté).`);
       opt.majChiffrage(null); // le contexte relu après « Enregistrer » : la même phrase
       expect(document.getElementById('rp9-need-note')!.textContent).toContain('· 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle');
     } finally { remettre(); }
@@ -1700,9 +1697,9 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const sansCompte = monter({ chiffrage: null, devisLie: true }, { ...lie, panneauxDevis: null });
     const publique = monter({}, { devisMode: true, cibleVendue: true, neededPanels: 12 });
     try {
-      expect(a.t('rp9-need-note')).toContain('10 posés / 12 cible · 14 au devis — seuls 10 tiennent');
+      expect(a.t('rp9-need-note')).toContain('10 posés / 12 à poser · 14 au devis — seuls 10 tiennent');
       for (const x of [sansDevis, nonVendu, sansCompte]) {
-        expect(x.t('rp9-need-note')).toContain('10 posés / 12 cible — seuls');
+        expect(x.t('rp9-need-note')).toContain('10 posés / 12 à poser — seuls');
         expect(x.t('rp9-need-note')).not.toContain('au devis');
       }
       expect(publique.t('rp9-need-note')).toContain('10 posés / 12 au devis — seuls 10 tiennent'); // site public : texte d’avant
@@ -1744,7 +1741,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     });
 
     it('sans cible servie, ou sans compte servi pour le module posé : le texte d’avant, jamais « 0 cible »', () => {
-      const avant = '10 posés / 12 cible — seuls 10 tiennent en plein sud (toit ou obstacles).';
+      const avant = '10 posés / 12 à poser — seuls 10 tiennent en plein sud (toit ou obstacles).';
       expect(note({ chiffrage: null }, 12)).toBe(avant);
       expect(note({ chiffrage: null, hydrate: { devis: { panneauxSelonWatt: { [String(watt)]: 7 } } } }, 12)).toBe(avant); // une table seule n'est pas une origine
       expect(note({ chiffrage: null, hydrate: hydrate({ panneaux: null, panel_watt: null }) }, 12)).toBe(avant); // refus du moteur : aucune cible
@@ -1770,7 +1767,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       expect(document.getElementById('rp9-need-note')!.textContent)
         .toBe('16 posés / 7 cible (Factures du lead) — pose tenue telle quelle (9 de plus que la cible, rien n’est retiré ni ajouté).');
       direEcartALaPose(16, { neededPanels: 12, opts: { chiffrage: null } } as never, watt, fmt, true, '');
-      expect(document.getElementById('rp9-need-note')!.textContent).toBe(noteEcartPoseRelue(16, 12, fmt, true));
+      expect(document.getElementById('rp9-need-note')!.textContent).toBe(noteEcartPoseRelue(16, 12, fmt, true, '', 'à poser'));
       document.body.innerHTML = '<p id="rp9-need-note">intact</p>';
       direEcartALaPose(7, ctx as never, watt, fmt, true, ''); // pose = cible : rien à dire
       expect(document.getElementById('rp9-need-note')!.textContent).toBe('intact');
@@ -1796,7 +1793,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       // un besoin ordinaire : le champ et la note d'avant
       expect(champ(ordinaire).value).toBe('12');
       expect(champ(ordinaire).dataset.lePlus ?? '').toBe('');
-      expect(ordinaire.t('rp9-need-note')).toContain('10 posés / 12 cible — seuls 10 tiennent');
+      expect(ordinaire.t('rp9-need-note')).toContain('10 posés / 12 à poser — seuls 10 tiennent');
       expect(publique.t('rp9-need-note')).toContain('10 posés / 400 au devis'); // site public : texte d’avant
     } finally { for (const x of [lePlus, sansTable, ordinaire, publique]) x.fin(); }
     // la pose rouverte ne se compare jamais au plafond (« 9 posés / 400 cible … 391 de moins que la cible »)
@@ -1810,7 +1807,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const sans = monter({ chiffrage: null, devisLie: true, hydrate: { devis: { referenceDevis: 'DEV-202611-0022', optionCible: 'sans' } } }, lie);
     const estimee = monter({ chiffrage: null, devisLie: true, hydrate: { devis: { referenceDevis: 'DEV-202611-0022', optionCible: null } } }, lie);
     try {
-      expect(avec.t('rp9-need-note')).toContain('10 posés / 12 cible · 14 au devis DEV-202611-0022 (option avec batterie) — seuls 10 tiennent');
+      expect(avec.t('rp9-need-note')).toContain('10 posés / 12 à poser · 14 au devis DEV-202611-0022 (option avec batterie) — seuls 10 tiennent');
       expect(sans.t('rp9-need-note')).toContain('· 14 au devis DEV-202611-0022 (option sans batterie) — seuls');
       expect(estimee.t('rp9-need-note')).toContain('· 14 au devis DEV-202611-0022 — seuls');
       expect(estimee.t('rp9-need-note')).not.toContain('option');
@@ -1983,7 +1980,7 @@ describe('ACAL1526 — seuil d’accès : la note dit la pose dessinée', () => 
     const r = poser(0.99, sansSeuil.capacite); // cible = tout ce qui tient : le seuil en écarte forcément
     expect(r.dessines).toBeLessThan(sansSeuil.capacite);
     const ecartes = sansSeuil.capacite - r.dessines;
-    expect(r.note).toBe(`${fmt(r.dessines)} posés / ${fmt(sansSeuil.capacite)} cible — ${fmt(ecartes)} emplacement${ecartes > 1 ? 's' : ''} écarté${ecartes > 1 ? 's' : ''} par le seuil d’accès solaire.`);
+    expect(r.note).toBe(`${fmt(r.dessines)} posés / ${fmt(sansSeuil.capacite)} à poser — ${fmt(ecartes)} emplacement${ecartes > 1 ? 's' : ''} écarté${ecartes > 1 ? 's' : ''} par le seuil d’accès solaire.`);
     expect(r.note).not.toContain('il reste de la place');
   });
 });
@@ -2397,5 +2394,249 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
         plat.remettre();
       }
     }
+  });
+});
+
+// R93 (lane outil-toit-5) — le DÉPARTAGE doit tenir le retrait RÉELLEMENT appliqué : en « Pleine rive »
+// le pavage est posé à 0, mais l'écran passait le retrait SAISI (`setbacks.lateralM`). Tout panneau
+// posé à moins de ce retrait de la rive faisait alors échouer chaque décalage : « aucun mou », à tort.
+describe('R93 — le départage tient le retrait réel (Pleine rive = 0), pas le retrait saisi', () => {
+  const grandToit = rectRing(30, 26);
+  const pleineRive = packConfig(grandToit, 33.5, { ...baseOpts, setbackM: 0 });
+  const entree = (setbackM: number): EntreeDepartage => ({
+    ringENU: pleineRive.ringENU,
+    panels: pleineRive.best.panels,
+    azimuthDeg: pleineRive.azimuthDeg,
+    rowWidthM: pleineRive.best.rowWidthM,
+    footprintPerPanelM2: pleineRive.best.footprintPerPanelM2,
+    setbackM,
+  });
+
+  it('pavage posé à 0 de la rive, retrait réel 0 : le mou existe et le départage le prend (compte inchangé)', () => {
+    expect(pleineRive.best.panels.length).toBeGreaterThan(10);
+    const prises = (['faitage', 'egout', 'rive-debut', 'rive-fin'] as const)
+      .map((id) => departagerRemplissage(entree(retraitAlignementM('remove', 0.5)), id));
+    expect(prises.some((r) => r.departage)).toBe(true);
+    for (const r of prises) expect(r.count).toBe(pleineRive.best.panels.length);
+  });
+
+  it('le retrait SAISI (0,5 m) passé en pleine rive ne laisse rien bouger : c’est le défaut que le câblage évite', () => {
+    for (const id of ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const) {
+      expect(departagerRemplissage(entree(0.5), id).departage, id).toBe(false);
+    }
+  });
+
+  it('câblage de production : la priorité de pose passe `retraitAlignementM(sel.margin, setbacks.lateralM)`, jamais `setbacks.lateralM` nu', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
+    expect(bloc).toMatch(/setbackM: retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
+    expect(bloc).not.toMatch(/setbackM: setbacks\.lateralM/);
+  });
+});
+
+describe('R93 — le départage ne pose jamais un module sur un obstacle (empreinte + dégagement), marge gardée ou Pleine rive', () => {
+  const PRIORITES = ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const;
+  const DEGAGEMENT_M = 0.1;
+  const demi = 0.05;
+  const JEU_M = 0.1; // distance libre entre le module de tête et le dégagement de l'obstacle
+  const carre = (cx: number, cy: number): [number, number][] => [
+    [cx - demi, cy - demi], [cx + demi, cy - demi], [cx + demi, cy + demi], [cx - demi, cy + demi],
+  ];
+  /** Demi-étendue d'un module dans le sens `dir` (m) : de son centre à son bord de tête. */
+  const demiSelonSens = (azimuthDeg: number, largeurM: number, profondeurM: number, dir: [number, number]): number => {
+    const { u, v } = axesDepartage(azimuthDeg);
+    return Math.abs(dir[0] * u[0] + dir[1] * u[1]) * (largeurM / 2) + Math.abs(dir[0] * v[0] + dir[1] * v[1]) * (profondeurM / 2);
+  };
+  const pavages = [
+    { nom: 'marge gardée (0,5 m)', setbackM: 0.5 },
+    { nom: 'Pleine rive (0 m)', setbackM: 0 },
+  ];
+
+  for (const { nom, setbackM } of pavages) {
+    const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM });
+    const entree = (obstacles?: EntreeDepartage['obstacles']): EntreeDepartage => ({
+      ringENU: pack.ringENU,
+      panels: pack.best.panels,
+      azimuthDeg: pack.azimuthDeg,
+      rowWidthM: pack.best.rowWidthM,
+      footprintPerPanelM2: pack.best.footprintPerPanelM2,
+      setbackM,
+      ...(obstacles ? { obstacles } : {}),
+    });
+    const profondeur = pack.best.footprintPerPanelM2 / pack.best.rowWidthM;
+    /** Un obstacle posé sur le chemin du décalage libre : devant le module de tête, à `avance` m de lui, dégagement compris. */
+    const obstacleSurLeChemin = (du: number, dv: number) => {
+      const { u, v } = axesDepartage(pack.azimuthDeg); // le décalage est donné dans le repère (u, v) du départage : on le passe en ENU
+      const dx = du * u[0] + dv * v[0];
+      const dy = du * u[1] + dv * v[1];
+      const L = Math.hypot(dx, dy);
+      const dir: [number, number] = [dx / L, dy / L];
+      const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+      const reach = demiSelonSens(pack.azimuthDeg, pack.best.rowWidthM, profondeur, dir) + DEGAGEMENT_M + demi + JEU_M;
+      return { L, reach, centre: [tete.cx + dir[0] * reach, tete.cy + dir[1] * reach] as [number, number] };
+    };
+
+    it(`${nom} : un obstacle dans le mou borne le décalage (jamais un module sur lui), compte inchangé`, () => {
+      let teste = 0;
+      for (const id of PRIORITES) {
+        const libre = departagerRemplissage(entree(), id);
+        if (!libre.departage) continue;
+        const { L, reach, centre } = obstacleSurLeChemin(libre.decalageU_m, libre.decalageV_m);
+        if (L <= reach + 0.05) continue; // mou trop court pour y poser un obstacle sans toucher le pavage d'origine
+        teste += 1;
+        const obstacles = [{ ring: carre(centre[0], centre[1]), clearanceM: DEGAGEMENT_M }];
+        const res = departagerRemplissage(entree(obstacles), id);
+        expect(res.count, id).toBe(pack.best.panels.length);
+        const course = Math.hypot(res.decalageU_m, res.decalageV_m);
+        // La course s'arrête AVANT l'obstacle : au plus le jeu libre devant le module de tête (le pas d'exploration est de 1 cm).
+        expect(course, `${id} : la course s'arrête avant l'obstacle`).toBeLessThanOrEqual(JEU_M + 1e-6);
+        expect(course, `${id} : le décalage n'est pas refusé en bloc`).toBeGreaterThan(JEU_M - 0.02);
+        expect(course, id).toBeLessThan(L - 0.04);
+      }
+      expect(teste, 'au moins une priorité a un mou assez long pour le test').toBeGreaterThan(0);
+    });
+
+    it(`${nom} : un obstacle hors du chemin laisse le décalage identique à celui d'aujourd'hui`, () => {
+      const loin = [{ ring: carre(-200, -200), clearanceM: DEGAGEMENT_M }];
+      for (const id of PRIORITES) {
+        const avant = departagerRemplissage(entree(), id);
+        const apres = departagerRemplissage(entree(loin), id);
+        expect(apres.decalageU_m, id).toBeCloseTo(avant.decalageU_m, 9);
+        expect(apres.decalageV_m, id).toBeCloseTo(avant.decalageV_m, 9);
+        expect(apres.departage, id).toBe(avant.departage);
+      }
+    });
+  }
+
+  it('obstacle collé au pavage dans le sens du décalage : refus avec un motif en clair, pas « déjà collé »', () => {
+    const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM: 0 });
+    const base: EntreeDepartage = {
+      ringENU: pack.ringENU, panels: pack.best.panels, azimuthDeg: pack.azimuthDeg,
+      rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, setbackM: 0,
+    };
+    let verifie = 0;
+    for (const id of PRIORITES) {
+      const libre = departagerRemplissage(base, id);
+      if (!libre.departage) continue;
+      const L = Math.hypot(libre.decalageU_m, libre.decalageV_m);
+      const axes = axesDepartage(pack.azimuthDeg);
+      const dir: [number, number] = [
+        (libre.decalageU_m * axes.u[0] + libre.decalageV_m * axes.v[0]) / L,
+        (libre.decalageU_m * axes.u[1] + libre.decalageV_m * axes.v[1]) / L,
+      ];
+      const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+      const reach = demiSelonSens(pack.azimuthDeg, pack.best.rowWidthM, pack.best.footprintPerPanelM2 / pack.best.rowWidthM, dir) + DEGAGEMENT_M + demi + 0.005;
+      const res = departagerRemplissage(
+        { ...base, obstacles: [{ ring: carre(tete.cx + dir[0] * reach, tete.cy + dir[1] * reach), clearanceM: DEGAGEMENT_M }] },
+        id,
+      );
+      if (res.departage) continue; // l'obstacle n'est pas assez collé pour bloquer le premier pas : autre test
+      verifie += 1;
+      expect(res.motif, id).toMatch(/obstacle/i);
+    }
+    expect(verifie).toBeGreaterThan(0);
+  });
+
+  it('câblage de production : la priorité de pose reçoit les obstacles de `freeGeomFrom(ctx.layoutPlan, ctx.obstacles)`', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
+    expect(bloc).toMatch(/obstacles: freeGeomFrom\(ctx\.layoutPlan, ctx\.obstacles \?\? \[\]\)\?\.obstacles/);
+  });
+});
+import { retraitAlignementM } from './alignementRangees';
+import { axesDepartage } from './departageGeometrie';
+
+// Critique lot 25 (k) B2 — le départage lit les obstacles par `freeGeomFrom` ; ceux-ci doivent suivre la règle du PAVAGE
+// (`anneauxObstruction` + `obstructionClearancesFor` : forme réelle, dégagement PROPRE s'il existe), pas la boîte et le
+// dégagement du type. Chemin de production : `roof-tool-pro11.ts` (priorité de pose) → `freeGeomFrom(...)?.obstacles`.
+describe('critique k B2 — le départage lit les obstacles avec la règle du pavage (forme réelle, dégagement propre)', () => {
+  const PRIORITES = ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const;
+  const ORIGINE_B2: [number, number] = [-7.6, 33.5];
+  const JEU_M = 0.1;
+  const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM: 0 });
+  const profondeur = pack.best.footprintPerPanelM2 / pack.best.rowWidthM;
+  const plan = {
+    pack: { origin: ORIGINE_B2, azimuthDeg: pack.azimuthDeg, ringENU: pack.ringENU },
+    grid: { rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, slopeLenM: profondeur, panels: pack.best.panels },
+    tiltDeg: 0, family: 'S', flush: false,
+  } as unknown as LayoutPlan;
+  const base: EntreeDepartage = {
+    ringENU: pack.ringENU, panels: pack.best.panels, azimuthDeg: pack.azimuthDeg,
+    rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, setbackM: 0,
+  };
+  const cosLat = Math.cos((ORIGINE_B2[1] * Math.PI) / 180);
+  const versLngLat = ([x, y]: [number, number]): [number, number] => [ORIGINE_B2[0] + x / (DEG2M_TEST * cosLat), ORIGINE_B2[1] + y / DEG2M_TEST];
+  const demiSelonSens = (dir: [number, number]): number => {
+    const { u, v } = axesDepartage(pack.azimuthDeg);
+    return Math.abs(dir[0] * u[0] + dir[1] * u[1]) * (pack.best.rowWidthM / 2) + Math.abs(dir[0] * v[0] + dir[1] * v[1]) * (profondeur / 2);
+  };
+  /** Pour chaque priorité qui a du mou : sa direction (ENU), sa course libre et le centre du module de tête. */
+  const chemins = PRIORITES.flatMap((id) => {
+    const libre = departagerRemplissage(base, id);
+    if (!libre.departage) return [];
+    const L = Math.hypot(libre.decalageU_m, libre.decalageV_m);
+    const { u, v } = axesDepartage(pack.azimuthDeg);
+    const dir: [number, number] = [(libre.decalageU_m * u[0] + libre.decalageV_m * v[0]) / L, (libre.decalageU_m * u[1] + libre.decalageV_m * v[1]) / L];
+    const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+    return [{ id, L, dir, tete }];
+  });
+  const course = (obstacles: Obstacle[], id: (typeof PRIORITES)[number]) => {
+    const r = departagerRemplissage({ ...base, obstacles: freeGeomFrom(plan, obstacles)?.obstacles }, id);
+    expect(r.count, id).toBe(pack.best.panels.length);
+    return { r, d: Math.hypot(r.decalageU_m, r.decalageV_m) };
+  };
+  /** Un petit carré (0,1 m) devant le module de tête, à `ecart` m de son bord dans le sens du décalage. */
+  const carreDevant = (c: (typeof chemins)[number], ecart: number, extra: Partial<Obstacle> & Record<string, unknown>): Obstacle => {
+    const r = demiSelonSens(c.dir) + ecart + 0.05;
+    const [lng, lat] = versLngLat([c.tete.cx + c.dir[0] * r, c.tete.cy + c.dir[1] * r]);
+    return { id: 'b2', centerLng: lng, centerLat: lat, lengthM: 0.1, widthM: 0.1, type: 'cheminee', ...extra } as Obstacle;
+  };
+
+  it('dégagement propre (1,0 m) PLUS GRAND que celui du type (0,5 m) : la course s’arrête au dégagement propre, jamais dedans', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= JEU_M + 0.6) continue;
+      teste += 1;
+      const { d } = course([carreDevant(c, 1.0 + JEU_M, { degagementM: 1.0 })], c.id);
+      expect(d, c.id).toBeLessThanOrEqual(JEU_M + 1e-6);
+      expect(d, c.id).toBeGreaterThan(JEU_M - 0.02);
+    }
+    expect(teste).toBeGreaterThan(0);
+  });
+
+  it('dégagement propre (0,05 m) PLUS PETIT que celui du type : le pavage posé à 0,3 m n’est pas refusé à tort', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= 0.4) continue;
+      teste += 1;
+      const { r, d } = course([carreDevant(c, 0.3, { degagementM: 0.05 })], c.id);
+      expect(r.departage, `${c.id} : ${r.motif}`).toBe(true);
+      expect(d, c.id).toBeLessThanOrEqual(0.25 + 1e-6);
+      expect(d, c.id).toBeGreaterThan(0.23);
+    }
+    expect(teste).toBeGreaterThan(0);
+  });
+
+  it('obstacle NON rectangulaire (triangle dans une boîte de 4 m) : seule sa forme réelle borne la course', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= JEU_M + 0.3) continue;
+      teste += 1;
+      // Le triangle (côté 0,2 m) est à 0,5 m (dégagement du type) + JEU du module de tête ; sa boîte de 4 m × 4 m, centrée
+      // 1,3 m en deçà de la pointe, mord sur le pavage : la lire ferait refuser tout décalage.
+      const r = demiSelonSens(c.dir) + 0.5 + JEU_M;
+      const pointe: [number, number] = [c.tete.cx + c.dir[0] * r, c.tete.cy + c.dir[1] * r];
+      const perp: [number, number] = [-c.dir[1], c.dir[0]];
+      const loin = (k: number, s: number): [number, number] => [pointe[0] + c.dir[0] * k + perp[0] * s, pointe[1] + c.dir[1] * k + perp[1] * s];
+      const centreBoite = versLngLat(loin(0.2 - 1.5, 0));
+      const obstacle = {
+        id: 'b2-tri', centerLng: centreBoite[0], centerLat: centreBoite[1], lengthM: 4, widthM: 4, type: 'cheminee',
+        forme: 'polygone', contour: [pointe, loin(0.2, 0.1), loin(0.2, -0.1)].map(versLngLat),
+      } as unknown as Obstacle;
+      const { d } = course([obstacle], c.id);
+      expect(d, c.id).toBeLessThanOrEqual(JEU_M + 1e-6);
+      expect(d, c.id).toBeGreaterThan(JEU_M - 0.02);
+    }
+    expect(teste).toBeGreaterThan(0);
   });
 });

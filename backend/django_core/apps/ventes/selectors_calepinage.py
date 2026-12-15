@@ -56,9 +56,32 @@ def conception_pour_lead(lead, company):
     # Clé ADDITIVE : le devis le plus récent du lead (statut : « vendus » ne se
     # dit que d'un devis accepté).
     return {'kwc': kwc, 'image_url': image_url, 'calepinage': calepinage,
-            'devis': ({'id': dernier.pk, 'reference': dernier.reference,
-                       'statut': dernier.statut}
-                      if dernier is not None else None)}
+            'devis': _devis_servi(dernier)}
+
+
+def _devis_servi(devis):
+    """``{id, reference, statut}`` du devis le plus récent, ou ``None``.
+
+    ACAL2021 (lot 25) — ACCEPTÉ, il porte en plus ``kwc`` : SA puissance
+    (``puissance_kwc_du_devis``, la règle unique du kWc d'un devis ; ``None``
+    illisible). La pastille ne dit « vendus » que si ce kWc est celui de la
+    conception qu'elle affiche ; un devis accepté sur une autre puissance ne
+    fait plus passer le kWc CONÇU pour le kWc vendu. Lu seulement pour un devis
+    accepté : aucune requête de plus sur les autres fiches.
+    """
+    if devis is None:
+        return None
+    servi = {'id': devis.pk, 'reference': devis.reference,
+             'statut': devis.statut}
+    if devis.statut == 'accepte':
+        from .domain.scenario import puissance_kwc_du_devis
+        try:
+            brut = puissance_kwc_du_devis(devis)
+            servi['kwc'] = float(brut) if brut not in (None, '') else None
+        except Exception as exc:  # noqa: BLE001 — une pastille ne casse jamais la fiche (D-ENF22-BLE001)
+            logger.warning('ACAL2021 : kWc du devis %s illisible : %s', devis.pk, exc)
+            servi['kwc'] = None
+    return servi
 
 
 logger = logging.getLogger(__name__)
@@ -766,6 +789,13 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
     return sortie
 
 
+def devis_est_signe(devis):
+    """ACAL2056 — UNE définition de « signé » : le devis porte une
+    ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
+    lue comme « non signé »). Lecture pure."""
+    return getattr(devis, 'signature', None) is not None
+
+
 def production_annoncee_du_devis(devis_id, company):
     """ACAL1171 — ce que le PDF du devis imprimera comme production : celle de
     la pose réelle SERVIE par le calepinage, ou le standard de la ville.
@@ -793,7 +823,7 @@ def production_annoncee_du_devis(devis_id, company):
     base, motif = lire(devis)
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
             'servie': base is not None, 'motif': motif,
-            'signe': getattr(devis, 'signature', None) is not None}
+            'signe': devis_est_signe(devis)}
 
 
 def pose_reelle_au_niveau(niveau):
@@ -819,29 +849,68 @@ def liaison_dc_tracee_ouverte(jour=None):
     return ouverte(jour if jour is not None else timezone.localdate())
 
 
-def production_imprimee_du_devis(devis):
+def production_imprimee_detaillee(devis):
+    """Lot 25 — ``(unique, par_option)`` : la production que le PDF ``/proposal`` imprime pour ce devis
+    (instance), lue sur UN rendu. ``unique`` est ``quote_engine.figures.production_imprimee`` (kWh,
+    ``Decimal``, ``None`` quand le document n'en imprime pas UNE). Quand les options divergent (le
+    document imprime « sans · avec »), ``par_option`` est ``{'sans': kWh, 'avec': kWh}`` des options
+    présentées, lu par la lecture de parité du moteur (``figures_depuis_proposition``, identité
+    ``production_annuelle_kwh@<option>``) — aucune règle ici, aucun recalcul ; ``{}`` sinon (et toujours
+    en pompage / C&I, dont le document n'imprime pas ces champs PV). ``(None, {})`` sans devis ou rendu en échec.
+
+    UN APPEL = UN RENDU (mêmes réserves que ``production_imprimee_du_devis``)."""
+    from .quote_engine.builder import build_quote_data
+    from .quote_engine.figures import (
+        MODES_CI, OPTIONS, figures_depuis_proposition, identite, production_imprimee)
+
+    if devis is None:
+        return None, {}
+    try:
+        quote = build_quote_data(devis, {'pdf_mode': 'full'})
+        unique = production_imprimee(quote)
+        mode = str((quote or {}).get('mode_installation') or '').strip().lower()
+        if unique is not None or mode == 'agricole' or mode in MODES_CI:
+            return unique, {}
+        mesures = figures_depuis_proposition({'quote': quote})
+        par_option = {opt: mesures[identite('production_annuelle_kwh', opt)][0].valeur
+                      for opt in OPTIONS if mesures.get(identite('production_annuelle_kwh', opt))}
+        return None, par_option
+    except Exception:  # noqa: BLE001 — document jamais bloqué par le rendu (D-ENF22-BLE001)
+        logger.warning('production imprimée indisponible', exc_info=True)
+        return None, {}
+
+
+def option_acceptee_du_devis(devis):
+    """Lot 25 — l'option que le client a ACCEPTÉE (``Devis.option_acceptee``, ce qui sera FACTURÉ) :
+    ``'sans'`` | ``'avec'``, ``''`` quand le devis ne la porte pas (ou sans devis). Lue, jamais déduite :
+    l'option « retenue » d'une conception (``conception_retenue_du_devis``) est la RECOMMANDÉE, qui peut
+    différer de celle que le client a acceptée."""
+    brut = str(getattr(devis, 'option_acceptee', '') or '')
+    return {'sans_batterie': 'sans', 'avec_batterie': 'avec'}.get(brut, '')
+
+
+def production_imprimee_du_devis(devis, option=None):
     """R2-14 (D-ACAL-6) — LA production annuelle (kWh, ``Decimal``) que le PDF
     ``/proposal`` imprime pour ce devis (instance) : le MÊME rendu que
     ``chiffrage_conception._depuis_devis`` (``build_quote_data(devis,
     {'pdf_mode': 'full'})``), lu par ``quote_engine.figures.
     production_imprimee``. ``None`` sans devis, sans production imprimée
-    (pompage, options divergentes, production nulle) ou rendu en échec.
+    (pompage, production nulle) ou rendu en échec.
+
+    Options divergentes (le document imprime une production PAR option) : ``None``
+    par défaut ; avec ``option`` (``'sans'`` | ``'avec'``, lot 25) c'est la
+    production imprimée pour CETTE option (``production_imprimee_detaillee``),
+    ``None`` si le document ne la présente pas.
 
     UN APPEL = UN RENDU, qui n'est pas une lecture pure (le rendu crée le
     profil société absent, ACON87) : réservé à un DOCUMENT généré à la demande
     (présentation compacte). Jamais dans ``resultat_calepinage`` : le rendu du
     devis relit ce résultat (ombrage servi, D-RES-2710-1) — boucle — et le
     profil créé périmerait la simulation lue juste avant."""
-    from .quote_engine.builder import build_quote_data
-    from .quote_engine.figures import production_imprimee
-
-    if devis is None:
-        return None
-    try:
-        return production_imprimee(build_quote_data(devis, {'pdf_mode': 'full'}))
-    except Exception:  # noqa: BLE001 — document jamais bloqué par le rendu (D-ENF22-BLE001)
-        logger.warning('production imprimée indisponible', exc_info=True)
-        return None
+    unique, par_option = production_imprimee_detaillee(devis)
+    if unique is not None or not option:
+        return unique
+    return par_option.get(option)
 
 
 def economie_imprimee_du_devis(devis, option):
@@ -1439,6 +1508,17 @@ def forme_horaire_du_lead(lead):
             'libelle': libelles.get(drapeau, drapeau),
             'suppose': cj.profil_suppose(source),
             'reponse': str(getattr(lead, 'occupation_jour', '') or '')}
+
+
+def conso_kwh_du_lead(lead, company):
+    """Critique M, B3 (ACAL1608) — les douze kWh mensuels que le DEVIS prend pour ce
+    lead, ``(kwh_mensuels | None, source, detail)`` : la règle CAD166 (kWh mensuel
+    déclaré AVANT les factures, barème de la société), jamais une seconde règle
+    (``domain.entrees.conso_kwh_du_lead``). ``source`` vaut ``'kwh_mensuel_saisi'``
+    quand le kWh déclaré l'emporte. Lecture pure."""
+    from .domain.entrees import conso_kwh_du_lead as conso
+
+    return conso(lead, company)
 
 
 def devis_suit_les_designations(devis):

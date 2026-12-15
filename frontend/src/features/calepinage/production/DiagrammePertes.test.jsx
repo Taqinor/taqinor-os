@@ -9,11 +9,13 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
-    calepinages: { resultat: vi.fn(), simuler: vi.fn() },
+    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn() },
     moteur: { resultat: vi.fn() },
   },
 }))
@@ -23,6 +25,8 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
+import CartePostesPertes, { DuSoleilAuReseau } from './CartePostesPertes'
+import ResultatIncomplet from './ResultatIncomplet'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
@@ -405,6 +409,31 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
       'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
     )
   })
+
+  it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesAvecCascadeDetaillee() })
+    rendre()
+
+    const table = within(await screen.findByTestId('calx48-cascade-detaillee')).getByRole('table')
+    const lignes = [...table.querySelectorAll('tbody tr')]
+    // Les lignes de départ et d'arrivée (« Irradiance incidente », « Électricité produite ») n'ont pas de rang.
+    const total = lignes.filter((tr) => tr.querySelector('td[data-label="Rang"]')?.textContent.trim() === '—')
+    expect(total.length).toBeGreaterThan(0)
+    const etapes = lignes.filter((tr) => !total.includes(tr))
+    expect(etapes.length).toBeGreaterThan(1)
+    for (const tr of etapes) {
+      expect(tr.querySelector('[data-grandeur="pertes.etape"]')).not.toBeNull()
+    }
+    // L'étape omise (spectral) porte aussi le sien, à côté de son motif servi.
+    const spectrale = within(table).getByText('Correction spectrale').closest('tr')
+    const bouton = spectrale.querySelector('[data-grandeur="pertes.etape"]')
+    expect(bouton).not.toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(registre.find((e) => e.cle === 'pertes.etape').phrase)).toBeInTheDocument()
+  })
 })
 
 /* ACAL140 — les barres viennent des énergies SERVIES (kwh_avant / kwh_apres),
@@ -546,11 +575,102 @@ describe('DiagrammePertes — pastille inhabituel (ACAL703)', () => {
   })
 })
 
+/* ACAL696 / ACAL703 — la carte « Du soleil au réseau » (onglet Production) : postes bâtis dans le test (aucun exemple du contrat n'a de poste compté). */
+describe('CartePostesPertes — valeurs et pastille (ACAL696, ACAL703)', () => {
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const cascadeAvecPostes = (plages = null) => {
+    const c = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').cascade
+    c.postes_lisibles = {
+      depart_kwh: 16800, arrivee_kwh: 13400, arrivee_pct: 79.9, total_pct: 20.1, motif_absence: '',
+      postes: [{ poste: 'chaleur', libelle: 'Chaleur', perte_kwh: 900, perte_pct: 5.4, statut: 'compte', etapes: [] }],
+    }
+    c.total_pct = 20.1
+    if (plages) c.plages = plages
+    return c
+  }
+  const BANDE = { min: 1, max: 3, unite: '%', url: 'https://exemple.test/source', date_lecture: '2026-11-01' }
+
+  it('ACAL696 — « 100 % » en tête, « − 5,4 % » sur le poste, « 79,9 % » en pied (arrivee_pct servi)', () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    render(<CartePostesPertes cascade={cascadeAvecPostes()} />)
+    expect(screen.getByTestId('acal696-soleil')).toHaveTextContent(/100\s?%/)
+    expect(screen.getByTestId('acal696-poste-chaleur')).toHaveTextContent(/−\s5,4\s?%/)
+    expect(screen.getByTestId('acal696-arrivee')).toHaveTextContent(/79,9\s?%/)
+  })
+
+  it('ACAL703 — onglet Production : la pastille « inhabituel » est dans les lignes dépliées (expert)', () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const c = cascadeAvecPostes()
+    const id = c.etapes[0].etape
+    c.plages = { etapes: { [id]: { statut: 'inhabituel', ...BANDE } }, total: null, motif_absence: '' }
+    render(<CartePostesPertes cascade={c} />)
+    fireEvent.click(screen.getByTestId('acal696-voir-etapes'))
+    expect(screen.getByTestId(`acal703-pastille-${id}`)).toHaveTextContent('inhabituel')
+  })
+
+  it('ACAL703 — en guidé, aucune pastille même avec une bande « inhabituel » servie (onglet Pertes)', async () => {
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const id = donnees.cascade.etapes[0].etape
+    donnees.cascade.plages = { etapes: { [id]: { statut: 'inhabituel', ...BANDE } }, total: null, motif_absence: '' }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    rendre()
+    await screen.findByTestId('calx48-cascade-detaillee')
+    expect(screen.queryAllByTestId(/^acal703-pastille-/)).toHaveLength(0)
+  })
+})
+
 /* ACAL1652 — la fenêtre MPPT se lit « Plage de tension de l'onduleur » (ce que le calcul fait : couper ce qui sort de la plage
    de tension), jamais « Réglage de la puissance » ; le terme servi reste en infobulle. */
 describe('nomsPertes — la fenêtre MPPT en clair (ACAL1652)', () => {
   it('l’étape « mppt » se lit « Plage de tension de l’onduleur », le terme servi reste en infobulle', () => {
     expect(nomDePerte('mppt', 'Fenêtre MPPT')).toEqual({ nom: 'Plage de tension de l’onduleur', technique: 'Fenêtre MPPT' })
     expect(JSON.stringify(NOMS_PERTES)).not.toContain('Réglage de la puissance')
+  })
+})
+
+/* ACAL1303 — « Voir les N étapes » (carte « Du soleil au réseau ») ouvre la cascade complète ; le même bouton la referme.
+   ACAL1305 — la barre « N étapes sur M » du résultat incomplet n'est dite que si le serveur sert LES DEUX comptes. */
+describe('Résultats — carte « Du soleil au réseau » et barre de progression (ACAL1303, ACAL1305)', () => {
+  const BORNE = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
+
+  it('ACAL1303 — clic sur « Voir les N étapes » : une ligne par étape de la cascade, bouton « Masquer les étapes », aria-expanded', () => {
+    render(<DuSoleilAuReseau cascade={BORNE.cascade} />)
+    const n = BORNE.cascade.etapes.length
+    expect(n).toBeGreaterThan(0)
+    const bouton = screen.getByRole('button', { name: `Voir les ${n} étapes` })
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('acal444-lignes')).toBeNull()
+    fireEvent.click(bouton)
+    expect(screen.getByRole('button', { name: 'Masquer les étapes' })).toHaveAttribute('aria-expanded', 'true')
+    const liste = screen.getByTestId('acal444-lignes')
+    for (const e of BORNE.cascade.etapes) {
+      expect(within(liste).getByTestId(`acal444-ligne-${e.etape}`)).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Masquer les étapes' }))
+    expect(screen.queryByTestId('acal444-lignes')).toBeNull()
+  })
+
+  const rendreIncomplet = (aRenseigner) => render(
+    <MemoryRouter>
+      <ResultatIncomplet calepinageId={1} data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
+    </MemoryRouter>,
+  )
+
+  it('ACAL1305 — « N étapes sur M » seulement si `etapes_comptees` ET `etapes_a_compter` sont servis', () => {
+    const a = BORNE.cascade.a_renseigner
+    expect(a.lignes.length).toBeGreaterThan(0)
+    // Les deux comptes servis : la barre dit les deux nombres du serveur.
+    rendreIncomplet({ ...a, etapes_comptees: 4, etapes_a_compter: 21 })
+    expect(screen.getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+    cleanup()
+    // Un compte non servi, ou les deux : aucune barre, aucun « undefined » ni « NaN » à l'écran.
+    for (const [comptees, aCompter] of [[4, null], [null, 21], [undefined, undefined]]) {
+      rendreIncomplet({ ...a, etapes_comptees: comptees, etapes_a_compter: aCompter })
+      expect(screen.getByTestId('acal700-incomplet')).toBeInTheDocument()
+      expect(screen.queryByTestId('acal700-progression')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/undefined|NaN|null/)
+      cleanup()
+    }
   })
 })

@@ -551,3 +551,84 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         # mêmes lignes, production différente avec et sans calepinage.
         self.assertNotEqual(documents[pose.pk]['prod_kwh'],
                             documents[nu.pk]['prod_kwh'])
+
+    @staticmethod
+    def _lignes_calepinage(ctx):
+        """Lot 25 — requêtes qui CHARGENT une ligne ``calepinage_calepinage``
+        (sa colonne ``resultat`` dans la clause SELECT ; un ``Exists`` de
+        l'annotation du viewset ne la charge pas)."""
+        return sum(1 for q in ctx.captured_queries
+                   if '"calepinage_calepinage"."resultat"'
+                   in q['sql'].split(' FROM ')[0])
+
+    def test_liste_lit_chaque_calepinage_une_fois_par_page(self):
+        """Lot 25 (liste des devis, suite) — ``DevisViewSet.list`` ouvre
+        ``calepinage.selectors.lignes_lues_une_fois`` autour de TOUTE la page
+        (GET, lecture seule) : un devis ou un calepinage déjà lu pendant la
+        page n'est plus relu en base. Page : devis à deux options dont deux
+        PARTAGENT un calepinage (le second par une variante), un à deux
+        options avec son propre calepinage, un à deux options sans
+        calepinage, des mono-option. Bornes : lignes chargées au plus celles
+        de la même page SANS le bloc de page, au plus 3 par devis listé ;
+        valeurs servies identiques avec et sans le bloc ; rien ne survit à la
+        requête (une seconde page relit autant, mémoire vide après) ; aucune
+        écriture.
+
+        Test-du-test : retirer le bloc de ``DevisViewSet.list`` ⇒ le
+        sélecteur n'est plus ouvert par la page (``ouvertures`` vide)."""
+        import contextlib
+        from apps.calepinage import selectors as cal_selectors
+        from apps.calepinage.models import Calepinage, CalepinageVariante
+        deux = [self._devis_chiffre(71 + i, 'residentiel', LIGNES_DEUX,
+                                    deux=True) for i in range(4)]
+        monos = [self._devis_chiffre(81 + i, 'residentiel', LIGNES_MONO)
+                 for i in range(2)]
+        partage = Calepinage.objects.create(
+            company=self.company, client=deux[0].client, devis=deux[0],
+            titre='Lot25 partagé')
+        CalepinageVariante.objects.create(
+            company=self.company, calepinage=partage, nom='Option B',
+            devis=deux[1])
+        Calepinage.objects.create(
+            company=self.company, client=deux[2].client, devis=deux[2],
+            titre='Lot25 propre')
+        Calepinage.objects.create(
+            company=self.company, client=monos[0].client, devis=monos[0],
+            titre='Lot25 mono')
+        # Le partage est réel : le devis B lit le calepinage de A.
+        self.assertEqual(
+            cal_selectors.calepinage_du_devis(deux[1].pk, self.company).pk,
+            partage.pk)
+
+        with mock.patch.object(cal_selectors, 'lignes_lues_une_fois',
+                               side_effect=contextlib.nullcontext):
+            sans, ctx_sans = self._get_liste()
+
+        vrai = cal_selectors.lignes_lues_une_fois
+        ouvertures = []
+
+        def _espion():
+            ouvertures.append(cal_selectors._memoire() is None)
+            return vrai()
+
+        with mock.patch.object(cal_selectors, 'lignes_lues_une_fois',
+                               side_effect=_espion):
+            avec, ctx_avec = self._get_liste()
+        self.assertTrue(ouvertures, 'la page n\'ouvre pas le bloc')
+        self.assertTrue(ouvertures[0], 'le bloc de page est le plus extérieur')
+        self.assertIsNone(cal_selectors._memoire())
+        self.assertEqual(_ecritures(ctx_avec), [])
+
+        lignes_avec = self._lignes(avec)
+        self.assertEqual(len(lignes_avec), len(deux) + len(monos))
+        self.assertEqual(lignes_avec, self._lignes(sans))
+        charges_avec = self._lignes_calepinage(ctx_avec)
+        self.assertGreater(charges_avec, 0)
+        self.assertLessEqual(charges_avec, self._lignes_calepinage(ctx_sans))
+        self.assertLessEqual(charges_avec, 3 * len(lignes_avec))
+
+        # Rien ne survit d'une requête à l'autre : la page suivante relit.
+        encore, ctx_encore = self._get_liste()
+        self.assertEqual(self._lignes(encore), lignes_avec)
+        self.assertEqual(self._lignes_calepinage(ctx_encore), charges_avec)
+        self.assertIsNone(cal_selectors._memoire())

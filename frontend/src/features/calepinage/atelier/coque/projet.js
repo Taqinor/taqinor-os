@@ -33,7 +33,7 @@ export function sousTitreProjet({ devisId, devisLabel, contexte }) {
    (`pompage`, lu par l'appelant sur `estAtelierPompage`) : un devis de pompage n'a ni onduleur ni batterie
    (invariant `DOC_POMPAGE_SANS_ONDULEUR_BATTERIE`), l'en-tête ne contredit pas la carte « sans onduleur ni batterie ». */
 
-function texteOnduleurs(onduleurs) {
+export function texteOnduleurs(onduleurs) {
   const lignes = (Array.isArray(onduleurs) ? onduleurs : [])
     .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
     .map((o) => `${o.nombre} onduleur${o.nombre > 1 ? 's' : ''} ${formatNumber(o.taille_kw, { locale: 'fr' })} kW`)
@@ -42,19 +42,19 @@ function texteOnduleurs(onduleurs) {
 
 export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}) {
   const onduleurs = () => (pompage ? '' : texteOnduleurs(resultat?.electrique?.onduleurs))
-  // Tant que la scène n'est pas enregistrée, la pose AFFICHÉE par la carte (`{ panneaux, kwc }` lus sur le constructeur) prime
-  // sur la servie : changement de module, retraits, remplissage — l'en-tête ne reste pas sur l'ancienne pose. Le kWc n'est dit
-  // que lu ; l'onduleur reste celui du résultat servi ; zéro panneau se dit tel quel.
-  if (vivante && Number.isFinite(vivante.panneaux)) {
-    if (vivante.panneaux <= 0) return 'Aucun panneau posé'
-    const n = vivante.panneaux
-    return [`${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`, vivante.kwc, onduleurs()]
-      .filter(Boolean).join(' · ')
-  }
+  const mots = (n) => `${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`
+  // ACAL2079 — la ligne dit la pose ENREGISTRÉE (panneaux, kWc, onduleur : tous lus sur le résultat servi, jamais mêlés au
+  // brouillon). Quand la scène non enregistrée porte un AUTRE nombre de panneaux, elle le dit À PART, étiqueté « non
+  // enregistré » : un nombre de brouillon n'est jamais présenté comme la pose enregistrée, ni l'inverse.
   const n = Number(resultat?.pose?.total_modules)
   const kwc = Number(resultat?.pose?.kwc)
-  if (!(n > 0) || !(kwc > 0)) return ''
-  const morceaux = [`${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`, `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`]
-  morceaux.push(onduleurs())
-  return morceaux.filter(Boolean).join(' · ')
+  const enregistree = n > 0 && kwc > 0
+    ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`, onduleurs()].filter(Boolean).join(' · ') : ''
+  if (vivante && Number.isFinite(vivante.panneaux)) {
+    const brouillon = Math.max(0, Math.trunc(vivante.panneaux))
+    if (!enregistree) return brouillon > 0 ? `non enregistré : ${mots(brouillon)}` : 'Aucun panneau posé'
+    if (brouillon === n) return enregistree
+    return `${enregistree} · non enregistré : ${brouillon > 0 ? mots(brouillon) : 'aucun panneau'}`
+  }
+  return enregistree
 }

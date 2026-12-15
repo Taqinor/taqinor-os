@@ -27,7 +27,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.calepinage.models import ProfilTypeConsommation
-from apps.crm.models import Lead
+from apps.crm.models import Client, Lead
 from apps.parametres import pvgis_profils as pp
 from apps.parametres.models import CompanyProfile
 from apps.parametres.pvgis_profils import (
@@ -37,11 +37,19 @@ from apps.parametres.pvgis_profils import (
     vers_heure_locale,
 )
 from apps.stock.models import FicheTechnique, Produit
+from apps.ventes import tarif_ci
 from apps.ventes.domain import etude_ci
 from apps.ventes.domain.estimation_puissance_ci import (
     FEUILLE_ESTIMEE, MOTIF_SOUS_RESERVE, estimer_consommation)
 from apps.ventes.domain.suppositions_ci import (
-    MESSAGE_FACTURE_ETE_NON_LUE, alerte_facture_ete_non_lue, alertes_pour_la_commerciale)
+    CODE_ETE_SUPPOSE, MESSAGE_FACTURE_ETE_NON_LUE, alerte_facture_ete_non_lue,
+    alertes_pour_la_commerciale)
+from apps.ventes.horaire.base import MOIS_ETE_FACTURE
+from apps.ventes.horaire.conso import serie_mad_mensuelle
+from apps.ventes.management.commands.acal_dryrun_ete_ci import (
+    ALERTE_SEULE, MOIS_ETE, _lecture_seule,
+)
+from apps.ventes.models import Devis, LigneDevis
 from apps.ventes.moteur_ci.charge import heures_ouverture_par_mois
 from apps.ventes.moteur_ci.production import (
     CLE_POSE_RASANTE,
@@ -361,19 +369,6 @@ class LeadTests(_Base):
         res = etude_ci.resoudre_entrees(self._corps_lead(lead), lead=lead)
         conso, feuille = etude_ci._consommation(res, {}, [], [])
         self.assertEqual((feuille, sum(conso)), ('kwh_mensuel_declare', 48000))
-
-    def test_acal1227_ete_different_alerte_nommant_facture_ete_sans_changer_un_chiffre(self):
-        # ACAL1227 — hôtel 117 : été 1,4 × hiver déclaré, feuille facture_hiver_mad.
-        commun = dict(facture_hiver=Decimal('5000'), categorie_commerciale='hotel',
-                      tension_raccordement='bt', contrat_electricite='bt_patente')
-        avec = self.post(self._corps_lead(self._lead(
-            facture_ete=Decimal('7000'), ete_differente=True, **commun)))
-        sans = self.post(self._corps_lead(self._lead(**commun)))
-        alerte = next(a for a in avec['alertes'] if a['champ_lead'] == 'facture_ete')
-        self.assertEqual(alerte['message'], MESSAGE_FACTURE_ETE_NON_LUE)
-        self.assertTrue(alerte['interne'])
-        self.assertNotIn('facture_ete', [a['champ_lead'] for a in sans['alertes']])
-        self.assertEqual(avec['bilan']['par_mois'], sans['bilan']['par_mois'])
 
     def test_lead_kwh_seulement_meme_taille_aperçu_et_moteur(self):
         lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), categorie_commerciale='bureau')
@@ -1021,6 +1016,278 @@ class EstimationPuissanceMaxTests(SimpleTestCase):
         self.assertTrue(reserve['valeur'])
         self.assertIn(MOTIF_SOUS_RESERVE, reserve['motif'])
         self.assertNotIn('profil horaire non déclaré', reserve['motif'])
+
+
+#: ACAL1230 — le devis C&I du test : entrées rangées SANS consommation (la
+#: facture d'hiver du lead est donc la feuille retenue).
+ENTREES_SANS_CONSO = {
+    'mode': 'commercial', 'tension': 'bt', 'phases': 'tri',
+    'site': {'ville': 'Casablanca', 'lat': None, 'lon': None},
+    'tarif_declare': {'contrat': 'bt_patente'},
+}
+
+
+class EteDeLaFicheDciq28(_Base):
+    """ACAL1230 (D-CIQ-28, fondateur 15/12/2026, « prendre_ete ») — la facture
+    d'été déclarée vaut sur les mois d'été par la MÊME table et la MÊME règle
+    que le résidentiel (``horaire.conso.serie_mad_mensuelle``). Nouveaux devis
+    seulement : une étude déjà rangée (ou un devis envoyé) garde ses chiffres."""
+
+    COMMUN = dict(facture_hiver=Decimal('5000'), categorie_commerciale='hotel',
+                  tension_raccordement='bt', contrat_electricite='bt_patente')
+
+    def _lead_ci(self, **kw):
+        return self._lead(**dict(self.COMMUN, **kw))
+
+    def _apercu(self, **kw):
+        return self.post(LeadTests._corps_lead(self, self._lead_ci(**kw)))
+
+    @staticmethod
+    def _conso(data):
+        return [m['consommation_kwh'] for m in data['bilan']['par_mois']]
+
+    def _serie(self, lead):
+        res = etude_ci.resoudre_entrees(LeadTests._corps_lead(self, lead), lead=lead)
+        td = res.valeur('tarif_declare')
+        tarif = tarif_ci.tarif_applicable(td, tension=res.valeur('tension'),
+                                          **tarif_ci.regles_du(None))
+        hypotheses = []
+        conso, feuille = etude_ci._consommation(res, tarif, [], hypotheses)
+        self.assertEqual(feuille, 'facture_hiver_mad')
+        return conso, tarif, td, hypotheses
+
+    def _devis(self, lead, statut='brouillon', ref='DEV-ACAL1230-01'):
+        client = Client.objects.create(company=self.co, nom='Hôtel %s' % ref)
+        devis = Devis.objects.create(
+            company=self.co, reference=ref, client=client, lead=lead, statut=statut,
+            taux_tva=Decimal('20'), mode_installation='commercial',
+            etude_params=json.loads(json.dumps(ENTREES_SANS_CONSO)))
+        LigneDevis.objects.create(
+            devis=devis, produit=self.panneau, designation='Panneau 710W',
+            quantite=Decimal('70'), prix_unitaire=Decimal('1272.73'), remise=Decimal('0'))
+        LigneDevis.objects.create(
+            devis=devis, produit=self.onduleur, designation='Onduleur 50 kW',
+            quantite=Decimal('1'), prix_unitaire=Decimal('45833.33'), remise=Decimal('0'))
+        return devis
+
+    @staticmethod
+    def _rendu(devis):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        return json.loads(json.dumps(build_quote_data(Devis.objects.get(pk=devis.pk), {}),
+                                     sort_keys=True, default=str))
+
+    # (1) même table, même règle que le résidentiel
+    def test_ete_declare_applique_aux_mois_d_ete_de_la_table_residentielle(self):
+        avec = self._apercu(facture_ete=Decimal('7000'), ete_differente=True)
+        sans = self._apercu()
+        differents = {m for m, (a, b) in enumerate(zip(self._conso(avec), self._conso(sans)), 1)
+                      if a != b}
+        self.assertEqual(differents, {i + 1 for i in MOIS_ETE_FACTURE})
+        self.assertTrue(all(self._conso(avec)[i] > self._conso(sans)[i] for i in MOIS_ETE_FACTURE))
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in avec['alertes']])
+        conso, tarif, td, hypotheses = self._serie(self._lead_ci(
+            facture_ete=Decimal('7000'), ete_differente=True))
+        attendu = [etude_ci._kwh_depuis_mad(mad, tarif, td)
+                   for mad in serie_mad_mensuelle(Decimal('5000'), Decimal('7000'), True)]
+        self.assertEqual(conso, attendu)
+        source = next(h['source'] for h in hypotheses if h['cle'] == 'consommation')
+        self.assertTrue(source.startswith('factures MAD converties au tarif C&I'))
+        self.assertIn(etude_ci.SOURCE_ETE_LUE, source)
+        # La table est LUE, jamais recopiée : la changer change les mois C&I.
+        with mock.patch('apps.ventes.horaire.conso.MOIS_ETE_FACTURE', frozenset({0, 11})):
+            autre, _t, _td, _h = self._serie(self._lead_ci(
+                facture_ete=Decimal('7000'), ete_differente=True))
+        hiver = etude_ci._kwh_depuis_mad(5000.0, tarif, td)
+        self.assertEqual([m for m, v in enumerate(autre) if v != hiver], [0, 11])
+
+    # (2) case cochée sans montant : été = hiver, supposition dite en clair
+    def test_ete_coche_sans_montant_suppose_egal_hiver_et_dit(self):
+        coche = self._apercu(ete_differente=True)
+        sans = self._apercu()
+        self.assertEqual(coche['bilan']['par_mois'], sans['bilan']['par_mois'])
+        alerte = next(a for a in coche['alertes'] if a['code'] == CODE_ETE_SUPPOSE)
+        self.assertEqual(alerte['champ_lead'], 'facture_ete')
+        self.assertEqual(alerte['message'],
+                         "Facture d'été supposée égale à celle d'hiver (« Été différent » coché "
+                         "sans montant) : renseignez « Facture été » sur la fiche.")
+        self.assertTrue(alerte['interne'])
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in coche['alertes']])
+        self.assertNotIn(CODE_ETE_SUPPOSE, [a['code'] for a in sans['alertes']])
+
+    # (3) case non cochée : rien ne change
+    def test_ete_non_coche_rien_ne_change(self):
+        non_coche = self._apercu(facture_ete=Decimal('7000'), ete_differente=False)
+        sans = self._apercu()
+        self.assertEqual(non_coche['bilan'], sans['bilan'])
+        self.assertEqual([a['code'] for a in non_coche['alertes']],
+                         [a['code'] for a in sans['alertes']])
+        self.assertEqual(non_coche['hypotheses'], sans['hypotheses'])
+
+    # (4) étude déjà rangée : chiffres et rendu identiques
+    def test_etude_rangee_garde_son_rendu_champ_par_champ(self):
+        # Devis envoyé, étude rangée sur la règle d'avant (été déclaré, non lu) :
+        # le rendu ``build_quote_data`` est identique après un recalcul forcé.
+        devis = self._devis(self._lead_ci(facture_ete=Decimal('7000'), ete_differente=True),
+                            statut='envoye', ref='DEV-ACAL1230-06')
+        etude_ci.rafraichir_etude_ci_devis(devis)
+        rangee = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+        self.assertEqual(rangee['feuille_consommation_retenue'], 'facture_hiver_mad')
+        self.assertNotIn(etude_ci.SOURCE_ETE_LUE, json.dumps(rangee['hypotheses'], ensure_ascii=False))
+        avant = self._rendu(devis)
+        etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
+        self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params['etude_ci'], rangee)
+        apres = self._rendu(devis)
+        self.assertEqual(set(apres), set(avant))
+        for cle in avant:
+            self.assertEqual(apres[cle], avant[cle], cle)
+
+    def test_brouillon_range_avant_l_ete_prend_l_ete_au_recalcul(self):
+        # D-CIQ-28 (fondateur) : la facture d'été sert aux NOUVEAUX devis ; un
+        # BROUILLON recalculé la lit, même si son étude était déjà rangée (sur
+        # l'hiver seul, ou par le code d'avant). C'est le STATUT qui décide.
+        lead = self._lead_ci()
+        devis = self._devis(lead)
+        etude_ci.rafraichir_etude_ci_devis(devis)
+        rangee = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+        self.assertIsNotNone(rangee['bilan'])
+        Lead.objects.filter(pk=lead.pk).update(facture_ete=Decimal('7000'), ete_differente=True)
+        etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
+        apres = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+        avant_mois = [m['consommation_kwh'] for m in rangee['bilan']['par_mois']]
+        apres_mois = [m['consommation_kwh'] for m in apres['bilan']['par_mois']]
+        self.assertEqual({i for i, (a, b) in enumerate(zip(avant_mois, apres_mois)) if a != b},
+                         set(MOIS_ETE_FACTURE))
+        self.assertTrue(all(apres_mois[i] > avant_mois[i] for i in MOIS_ETE_FACTURE))
+        self.assertIn(etude_ci.SOURCE_ETE_LUE, json.dumps(apres['hypotheses'], ensure_ascii=False))
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in apres['alertes']])
+
+    def test_brouillon_range_avec_l_ete_puis_envoye_ne_bouge_plus(self):
+        # Un brouillon rangé sous D-CIQ-28 puis ENVOYÉ garde son étude (chiffres,
+        # alertes, hypothèses) au recalcul forcé, y compris quand l'été déclaré égale l'hiver
+        # (aucune alerte « Facture d'été non prise en compte » à tort).
+        for i, ete in enumerate((Decimal('7000'), Decimal('5000')), 7):
+            devis = self._devis(self._lead_ci(facture_ete=ete, ete_differente=True),
+                                ref='DEV-ACAL1230-%02d' % i)
+            etude_ci.rafraichir_etude_ci_devis(devis)
+            rangee = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+            self.assertNotIn('facture_ete_non_lue', [a['code'] for a in rangee['alertes']], ete)
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+            etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
+            apres = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+            # Seule l'hypothèse ``base_production`` d'ACAL1195 (servie aux
+            # brouillons seulement, sans lien avec l'été) peut partir à l'envoi.
+            for bloc in (rangee, apres):
+                bloc['hypotheses'] = [h for h in bloc['hypotheses']
+                                      if h.get('cle') != 'base_production']
+            self.assertEqual(apres, rangee, ete)
+
+    def test_envoye_revise_la_v_plus_1_brouillon_prend_l_ete(self):
+        # Révision d'un envoyé rangé sur l'hiver : la V+1 est un nouveau
+        # brouillon ⇒ elle lit l'été ; la V1 envoyée ne bouge pas.
+        from apps.ventes.domain.revision import reviser_devis
+        v1 = self._devis(self._lead_ci(facture_ete=Decimal('7000'), ete_differente=True),
+                         statut='envoye', ref='DEV-ACAL1230-09')
+        etude_ci.rafraichir_etude_ci_devis(v1)
+        rangee_v1 = Devis.objects.get(pk=v1.pk).etude_params['etude_ci']
+        alerte = next(a for a in rangee_v1['alertes'] if a['code'] == 'facture_ete_non_lue')
+        self.assertEqual(alerte['message'], MESSAGE_FACTURE_ETE_NON_LUE)
+        v2 = reviser_devis(Devis.objects.get(pk=v1.pk))
+        self.assertEqual(v2.statut, 'brouillon')
+        etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=v2.pk), force=True)
+        bloc_v2 = Devis.objects.get(pk=v2.pk).etude_params['etude_ci']
+        self.assertNotEqual(bloc_v2['bilan'], rangee_v1['bilan'])
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in bloc_v2['alertes']])
+        self.assertEqual(Devis.objects.get(pk=v1.pk).etude_params['etude_ci'], rangee_v1)
+
+    # (5) la commande à blanc : quels devis changeraient, rangés par statut
+    def _dryrun(self, *args):
+        from io import StringIO
+        from django.core.management import call_command
+        buf = StringIO()
+        with CaptureQueriesContext(connection) as requetes:
+            call_command('acal_dryrun_ete_ci', *args, stdout=buf)
+        return buf.getvalue(), [q['sql'] for q in requetes.captured_queries]
+
+    def test_dryrun_liste_par_statut_sans_montant_ni_nom_et_n_ecrit_rien(self):
+        ete = dict(facture_ete=Decimal('7000'), ete_differente=True)
+        # Brouillon rangé sur l'hiver, PUIS l'été saisi : changerait.
+        lead = self._lead_ci()
+        brouillon = self._devis(lead, ref='DEV-ACAL1230-10')
+        etude_ci.rafraichir_etude_ci_devis(brouillon)
+        Lead.objects.filter(pk=lead.pk).update(**ete)
+        # Envoyé rangé sous la règle d'avant : listé pour information.
+        envoye = self._devis(self._lead_ci(**ete), statut='envoye', ref='DEV-ACAL1230-11')
+        coche = self._devis(self._lead_ci(ete_differente=True), statut='accepte',
+                            ref='DEV-ACAL1230-12')
+        # Brouillon rangé sous D-CIQ-28, lead sans été, devis sans étude : non listés.
+        deja = self._devis(self._lead_ci(**ete), ref='DEV-ACAL1230-13')
+        sans_ete = self._devis(self._lead_ci(), statut='envoye', ref='DEV-ACAL1230-14')
+        for devis in (envoye, coche, deja, sans_ete):
+            etude_ci.rafraichir_etude_ci_devis(devis)
+        nu = self._devis(self._lead_ci(**ete), ref='DEV-ACAL1230-15')
+        avant = list(Devis.objects.order_by('pk').values())
+        sortie, requetes = self._dryrun('--company', str(self.co.pk))
+        self.assertEqual(list(Devis.objects.order_by('pk').values()), avant)
+        self.assertTrue(requetes)
+        self.assertTrue(all(q.lstrip().upper().startswith('SELECT') for q in requetes), requetes)
+        lignes = sortie.splitlines()
+        self.assertIn('brouillon — 1 devis — changerait au prochain recalcul de l\'étude', lignes)
+        self.assertIn('devis %d | société %d | %s' % (brouillon.pk, self.co.pk, MOIS_ETE), lignes)
+        self.assertIn('envoye — 1 devis — ne bouge pas (règle d\'avant gardée), listé pour '
+                      'information', lignes)
+        self.assertIn('devis %d | société %d | %s' % (envoye.pk, self.co.pk, MOIS_ETE), lignes)
+        self.assertIn('devis %d | société %d | %s' % (coche.pk, self.co.pk, ALERTE_SEULE), lignes)
+        for absent in (deja, sans_ete, nu):
+            self.assertNotIn('devis %d |' % absent.pk, sortie)
+        self.assertIn('Sans étude rangée (non évaluables sans calcul) : brouillon 1.', lignes)
+        self.assertIn('1 brouillon(s) changerai(en)t ; 2 devis émis ne bouge(nt) pas.', lignes)
+        for interdit in ('7000', '5000', 'Hôtel', 'DEV-ACAL1230'):
+            self.assertNotIn(interdit, sortie)
+        # --company : une autre société ne voit rien de celle-ci.
+        autre = Company.objects.create(slug='acal1230-autre', nom='Autre')
+        sortie_autre, _r = self._dryrun('--company', str(autre.pk))
+        self.assertNotIn('devis %d |' % brouillon.pk, sortie_autre)
+        self.assertIn('0 brouillon(s) changerai(en)t ; 0 devis émis ne bouge(nt) pas.', sortie_autre)
+
+    def test_dryrun_refuse_toute_requete_autre_qu_un_select(self):
+        from django.core.management.base import CommandError
+        appels = []
+        with self.assertRaisesMessage(CommandError, 'écriture refusée'):
+            _lecture_seule(lambda *a: appels.append(a), 'UPDATE ventes_devis SET statut = %s',
+                           ['brouillon'], False, {})
+        _lecture_seule(lambda *a: appels.append(a), ' select 1', [], False, {})
+        self.assertEqual(len(appels), 1)
+        with mock.patch('apps.ventes.management.commands.acal_dryrun_ete_ci.releve',
+                        side_effect=lambda _c: (Devis.objects.filter(pk=0).update(statut='x'), {})):
+            with self.assertRaisesMessage(CommandError, 'écriture refusée'):
+                self._dryrun()
+
+    def test_devis_envoye_sans_etude_rangee_reste_sur_l_hiver(self):
+        hiver = self._devis(self._lead_ci(), statut='envoye', ref='DEV-ACAL1230-02')
+        ete = self._devis(self._lead_ci(facture_ete=Decimal('7000'), ete_differente=True),
+                          statut='envoye', ref='DEV-ACAL1230-03')
+        for devis in (hiver, ete):
+            etude_ci.rafraichir_etude_ci_devis(devis)
+        bloc_hiver = Devis.objects.get(pk=hiver.pk).etude_params['etude_ci']
+        bloc_ete = Devis.objects.get(pk=ete.pk).etude_params['etude_ci']
+        self.assertEqual(bloc_ete['bilan'], bloc_hiver['bilan'])
+        self.assertIn('facture_ete_non_lue', [a['code'] for a in bloc_ete['alertes']])
+
+    def test_nouveau_brouillon_prend_l_ete_et_le_garde_au_recalcul(self):
+        hiver = self._devis(self._lead_ci(), ref='DEV-ACAL1230-04')
+        ete = self._devis(self._lead_ci(facture_ete=Decimal('7000'), ete_differente=True),
+                          ref='DEV-ACAL1230-05')
+        for devis in (hiver, ete):
+            etude_ci.rafraichir_etude_ci_devis(devis)
+        bloc_ete = Devis.objects.get(pk=ete.pk).etude_params['etude_ci']
+        self.assertNotEqual(bloc_ete['bilan'],
+                            Devis.objects.get(pk=hiver.pk).etude_params['etude_ci']['bilan'])
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in bloc_ete['alertes']])
+        avant = self._rendu(ete)
+        etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=ete.pk), force=True)
+        self.assertEqual(Devis.objects.get(pk=ete.pk).etude_params['etude_ci']['bilan'],
+                         bloc_ete['bilan'])
+        self.assertEqual(self._rendu(ete), avant)
 
 
 class FactureEteNonLueAcal1227(SimpleTestCase):

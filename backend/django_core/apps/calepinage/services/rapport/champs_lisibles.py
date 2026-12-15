@@ -419,6 +419,20 @@ def _phrases_lisibles(phrases):
     return phrases if lues == phrases else lues
 
 
+#: ACAL1928 — listes de CODES de poste servies (``production.total``) : à
+#: l'écran, le libellé du poste ; le stocké garde le code (``balayage``,
+#: ``selectors_devis`` et ``a_renseigner`` le relisent).
+_CLES_POSTES_SERVIS = frozenset(('socle_manquant',))
+
+
+def _postes_lisibles(postes):
+    """Chaque code de poste en son libellé (inconnu : ``motif_lisible``) ; la
+    MÊME liste si rien ne change."""
+    lues = [(libelle_de_poste(p) or motif_lisible(p)) if isinstance(p, str) else p
+            for p in postes]
+    return postes if lues == postes else lues
+
+
 def _cle_de_motif(cle, cles):
     """ACAL1928 — une clé de motif servie : celles de ``cles``, et (au parcours
     du résultat entier) toute clé ``*_motif`` (« p75_kwh_motif » porte
@@ -435,6 +449,9 @@ def _servis_lisibles(noeud, cles=_CLES_MOTIF_SERVI):
     if not isinstance(noeud, dict):
         return noeud
     lus = {c: (motif_lisible(v) if _cle_de_motif(c, cles) and isinstance(v, str) and v
+               else _postes_lisibles(v)
+               if c in _CLES_POSTES_SERVIS and isinstance(v, list)
+               and cles is _CLES_MOTIF_SERVI
                else _phrases_lisibles(v)
                if c in _CLES_PHRASES_SERVIES and isinstance(v, list)
                and cles is _CLES_MOTIF_SERVI

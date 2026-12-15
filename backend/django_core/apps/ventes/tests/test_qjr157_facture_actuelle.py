@@ -251,6 +251,15 @@ class UneSeuleEconomieAvecBatterieTests(SimpleTestCase):
             hier = self._methode(modele, False)
             self.assertEqual((hier['economie'], hier['facture_avec_solaire']), (11205, 3795), modele)
 
+    def test_acal1218_brouillon_rendu_deux_fois_meme_rendu(self):
+        """ACAL1218 Persistance — un brouillon « avec batterie » rendu deux fois imprime les mêmes chiffres."""
+        for modele in ('horaire', 'factures'):
+            premier = self._methode(modele, True)
+            second = self._methode(modele, True)
+            self.assertEqual(premier, second, modele)
+            self.assertEqual(second['economie'], 11204, modele)
+            self.assertEqual(second['facture_avec_solaire'], 15000 - 11204, modele)
+
     def test_le_predicat_suit_la_coupure_du_lot_8(self):
         from datetime import datetime, time, timedelta, timezone
         from types import SimpleNamespace

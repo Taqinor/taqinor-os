@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /* ============================================================================
    CALX320 — le panneau « Documents » BASCULE sur l'inventaire `documents/`
@@ -51,6 +52,13 @@ vi.mock('../../../utils/downloadBlob', () => ({
 }))
 
 // ACAL1726 — pdfjs n'est pas chargé en test : la première page du PDF est une image servie par ce double.
+// ACAL878 — le registre des explications est lu UNE fois par page (promesse de module) : un test peut imposer
+// le sien ; sinon, le vrai crochet.
+const registre = vi.hoisted(() => ({ force: null }))
+vi.mock('../commun/useExplications', async (original) => {
+  const vrai = await original()
+  return { ...vrai, default: () => { const lu = vrai.default(); return registre.force ?? lu } }
+})
 vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -631,6 +639,43 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     expect(screen.getByTestId('cal-doc-post-lien-ged')).toHaveAttribute('href', '/ged')
   })
 
+  it('ACAL878 — chaque pièce du dossier composé, avec ses pages, porte son « ? » (phrase du registre)', async () => {
+    const entrees = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    registre.force = entrees
+    onTestFinished(() => { registre.force = null })
+    servirInventaire('exemple')
+    const doc = documentDe('exemple', 'dossier_fin_chantier')
+    calepinageApi.calepinages.documents.mockResolvedValue({
+      data: {
+        ...exempleContrat(APP, NOM, 'exemple'),
+        documents: [{ ...doc, disponible: true, manque: [], motif_indisponible: null }],
+      },
+    })
+    calepinageApi.calepinages.declencherDocument.mockResolvedValue({
+      data: {
+        document: 9, nom: 'Dossier de fin de chantier',
+        pieces: [
+          { code: 'plan_pose', libelle: 'Plan de pose', pages: 2 },
+          { code: 'planche', libelle: 'Planche', pages: 1 },
+        ],
+        pages_attendues: 3, signalements: [],
+      },
+    })
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-dossier_fin_chantier'))
+
+    const lignes = [...(await screen.findByTestId('cal-doc-post-pieces')).querySelectorAll('li')]
+    expect(lignes).toHaveLength(2)
+    for (const li of lignes) {
+      expect(li.querySelector('[data-grandeur="documents.pages"]')).not.toBeNull()
+    }
+    fireEvent.click(lignes[0].querySelector('[data-grandeur="documents.pages"]'))
+    expect(await screen.findByText(/Le nombre de pages de cette pièce dans le dossier composé/)).toBeInTheDocument()
+  })
+
   it('Remettre appelle remettreDocument puis recharge les versions', async () => {
     servirInventaire('exemple')
     calepinageApi.calepinages.remettreDocument.mockResolvedValue({ data: { numero: 3 } })
@@ -986,6 +1031,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
     servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) }) // autonome : l'aperçu de l'écran est lu
     calepinageApi.calepinages.sorties.mockRejectedValue(new Error('500'))
     monter()
     const droite = await screen.findByTestId('cal-docs-liste')
@@ -1009,6 +1055,20 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       </MemoryRouter>,
     )
     await waitFor(() => expect(calepinageApi.calepinages.sorties.mock.calls.length).toBeGreaterThan(avant))
+  })
+
+  it('ACAL1931 — l’en-tête dit la version enregistrée la plus récente après un nouvel enregistrement', async () => {
+    servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00' })
+    expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
+    expect(screen.queryByText(/11:18/)).toBeNull()
   })
 
   // ACAL942 — « Enregistrer le calepinage » : les cartes Schéma électrique et Rapport d'étude restaient sur l'inventaire

@@ -13,7 +13,7 @@ export const ETAPE_LOCALISER = '1 · Localisez le toit : tapez l’adresse, puis
 export const ETAPE_COINS = '2 · Un clic par coin, double-clic pour fermer le contour';
 /** ACAL1808 — mêmes étapes au doigt : aucun mot de souris sur un écran tactile. */
 export const ETAPE_LOCALISER_TACTILE = '1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin';
-export const ETAPE_COINS_TACTILE = '2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »';
+export const ETAPE_COINS_TACTILE = '2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer';
 
 /** Le pointeur est un doigt : la détection est celle des gestes de la carte (1 définition). */
 export function pointeurTactile(fenetre: { matchMedia?: (requete: string) => { matches: boolean } } | undefined): boolean {
@@ -33,11 +33,11 @@ export function consigneTrace(
   }
   if (cas === 'efface') {
     return tactile
-      ? 'Touchez les coins de votre toit, puis « Terminer le tracé ».'
+      ? 'Touchez les coins de votre toit, puis touchez le premier coin pour fermer.'
       : 'Cliquez les coins de votre toit. Double-cliquez pour fermer.';
   }
   return tactile
-    ? `${libelle} — tracez le contour de cette nouvelle zone (touchez les coins, puis « Terminer le tracé »).`
+    ? `${libelle} — tracez le contour de cette nouvelle zone (touchez les coins, puis touchez le premier coin pour fermer).`
     : `${libelle} — tracez le contour de cette nouvelle zone (double-cliquez pour fermer).`;
 }
 
@@ -50,10 +50,20 @@ export function statutCalculPret(atelierErp: boolean): string {
     : 'Calcul prêt. Comparez les configurations, faites pivoter la 3D, puis recevez l’étude.';
 }
 
-/** ACAL1808 — après 3 coins, la consigne de fermeture : au doigt, « Terminer le tracé » (pas de double-clic). */
+/** ACAL1808 — après 3 coins, la consigne de fermeture : au doigt, le geste qui ferme (pas de double-clic). Toucher le 1er
+ *  coin ferme (`mapDraw.ts::addVertex` → `clicSurLePremierCoin` → « Terminer le tracé »), le bouton aussi : les deux sont dits. */
 export function consigneFermeture(texteSouris: string): string {
   return pointeurTactile(typeof window === 'undefined' ? undefined : window)
-    ? 'Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul.'
+    ? 'Touchez le premier coin (ou « Terminer le tracé ») pour fermer le toit et lancer le calcul.'
+    : texteSouris;
+}
+
+/** ACAL1808 (reprise B2) — la consigne d'OUVERTURE (aucun coin posé : adresse choisie, retour à 0 coin). Au doigt, le geste
+ *  réel : un toucher pose un coin, toucher le premier coin ferme (dès 3 coins, `clicSurLePremierCoin`), « Terminer le tracé »
+ *  reste le secours. À la souris, le texte reçu, tel quel. */
+export function consigneOuverture(texteSouris: string): string {
+  return pointeurTactile(typeof window === 'undefined' ? undefined : window)
+    ? 'Touchez les coins de votre toit, puis touchez le premier coin (ou « Terminer le tracé ») pour fermer et lancer le calcul.'
     : texteSouris;
 }
 

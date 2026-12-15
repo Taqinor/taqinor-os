@@ -488,6 +488,29 @@ def _hors_reseau_du_lead(lead):
     return est_site_isole(getattr(lead, 'raccordement', None))
 
 
+def conso_kwh_du_lead(lead, company):
+    """Les douze kWh mensuels d'un lead, ``(kwh_mensuels | None, source, detail)``.
+
+    ERR-QAC-CONSO-KWH-SAISI-DEUX-DERIVATIONS — mêmes arguments que le chemin
+    devis (``etude_horaire.profil_conso_du_devis``) : le kWh mensuel DÉCLARÉ
+    de la fiche (CAD166, priorité « 1 bis » : il passe AVANT les factures) et
+    le barème de la SOCIÉTÉ. Sans eux, le lead et le devis qui en découle se
+    dimensionnaient sur deux consommations différentes. Seul point d'entrée
+    de cette règle pour un lead (le calepinage la lit par
+    ``selectors_calepinage.conso_kwh_du_lead`` — critique M, B3). Lecture pure.
+    """
+    from apps.ventes.horaire.conso import profil_depuis_factures
+
+    tranches, charges_fixes = _reglages_tarifaires_de(company)
+    return profil_depuis_factures(
+        facture_hiver_mad=getattr(lead, 'facture_hiver', None),
+        facture_ete_mad=getattr(lead, 'facture_ete', None),
+        ete_differente=getattr(lead, 'ete_differente', False),
+        conso_kwh_mensuelle_unique=_kwh_declare(
+            getattr(lead, 'conso_mensuelle_kwh', None)),
+        tranches=tranches, charges_fixes_mad=charges_fixes)
+
+
 def entrees_depuis_lead(lead, company, *, contexte=True, jour_reference=None):
     """QJR42 — LES MÊMES entrées, lues sur un LEAD (le chemin auto-devis /
     tunnel, où aucun devis n'existe encore).
@@ -520,21 +543,9 @@ def entrees_depuis_lead(lead, company, *, contexte=True, jour_reference=None):
     from apps.crm.selectors import equipements_pour_lead
     from apps.ventes.courbes_journalieres import (
         composer_equipements, occupation_du_lead)
-    from apps.ventes.horaire.conso import profil_depuis_factures
 
-    # ERR-QAC-CONSO-KWH-SAISI-DEUX-DERIVATIONS — mêmes arguments que le chemin
-    # devis (``etude_horaire.profil_conso_du_devis``) : le kWh mensuel DÉCLARÉ
-    # de la fiche (CAD166, priorité « 1 bis ») et le barème de la SOCIÉTÉ. Sans
-    # eux, le lead et le devis qui en découle se dimensionnaient sur deux
-    # consommations différentes.
     tranches, charges_fixes = _reglages_tarifaires_de(company)
-    conso, source_conso, _detail = profil_depuis_factures(
-        facture_hiver_mad=getattr(lead, 'facture_hiver', None),
-        facture_ete_mad=getattr(lead, 'facture_ete', None),
-        ete_differente=getattr(lead, 'ete_differente', False),
-        conso_kwh_mensuelle_unique=_kwh_declare(
-            getattr(lead, 'conso_mensuelle_kwh', None)),
-        tranches=tranches, charges_fixes_mad=charges_fixes)
+    conso, source_conso, _detail = conso_kwh_du_lead(lead, company)
 
     if not conso or not contexte:
         return EntreesMoteur(

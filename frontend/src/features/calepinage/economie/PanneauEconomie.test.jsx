@@ -11,9 +11,11 @@
    saisie. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cloneElement } from 'react'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 // jsdom : ResponsiveContainer n'a pas de taille — dimensions fixes (convention BarArrondie.test).
 vi.mock('recharts', async (importOriginal) => {
@@ -27,7 +29,7 @@ vi.mock('recharts', async (importOriginal) => {
 })
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { get: vi.fn(), resultat: vi.fn() } },
+  default: { calepinages: { get: vi.fn(), resultat: vi.fn(), explications: vi.fn() } },
 }))
 vi.mock('../../../api/ventesApi', () => ({
   default: { getEconomieDevis: vi.fn() },
@@ -167,6 +169,27 @@ describe('PanneauEconomie (CALX289)', () => {
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
   })
 
+  it("ACAL875 — « horizon retenu » nomme l'horizon servi dans son « ? » et le tableau du flux porte le sien", async () => {
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_detail', 'exemple') })
+    const exemple = reponseContrat('ventes', 'ventes_economie', 'exemple')
+    ventesApi.getEconomieDevis.mockResolvedValue(exemple)
+
+    rendre()
+
+    const horizon = await screen.findByTestId('calx289-horizon')
+    const bouton = horizon.querySelector('[data-grandeur="economie.horizon"]')
+    expect(bouton).not.toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(
+      new RegExp(`jusqu.à l.horizon retenu sur le devis, ${exemple.data.horizon_ans} ans`))).toBeInTheDocument()
+
+    const tableau = screen.getAllByTestId('calx289-flux-ligne')[0].closest('table')
+    expect(tableau.querySelector('thead [data-grandeur="economie.flux"]')).not.toBeNull()
+  })
+
   it("ACAL448 : le graphique du flux se trace ; une valeur null est un trou ; flux vide = aucun graphique", async () => {
     const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
     calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
@@ -223,6 +246,13 @@ describe('PanneauEconomie (CALX289)', () => {
       expect(phrase).toHaveTextContent(/13.000 kWh\/an/)
       expect(phrase).toHaveTextContent(/écart \+30,0 %/) // valeur SERVIE (P50 − devis) ÷ devis, le signe du serveur et du bandeau
       expect(phrase).toHaveTextContent('méthode du devis')
+    })
+
+    it('ACAL1611 — la ligne « Production année 1 » du tableau des hypothèses porte sa source (moteur de devis)', async () => {
+      await monter()
+      const tableau = await screen.findByTestId('calx289-hypotheses')
+      const ligne = within(tableau).getByText('Production année 1').closest('tr')
+      expect(ligne).toHaveTextContent(/moteur de devis/)
     })
 
     it("à l'égalité (à 1 % près) : aucune phrase", async () => {

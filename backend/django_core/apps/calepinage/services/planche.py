@@ -48,6 +48,8 @@ import math
 import textwrap
 from html import escape
 from .libelle_materiel import libelle_onduleur_imprime
+from .repere_tables import (
+    PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
 
 __all__ = [
@@ -253,6 +255,64 @@ def _annee(valeur):
     return valeur
 
 
+def _comptes_du_devis(roof_layout):
+    """ACAL1003 — le compte de modules de chaque pan de toit, LU comme le devis.
+
+    Une seule lecture : ``pans_du_document`` (ventes, par ses services, via
+    ``modules_pans.pans_de_toit_du_devis`` — planche n'importe pas ventes), dans
+    l'ordre des ``zones`` de la planche. Rend ``[]`` (aucune mention) quand
+    les deux lectures ne se correspondent pas pan pour pan : la planche ne
+    rapproche jamais au hasard un compte d'un autre pan.
+    """
+    zones = (roof_layout or {}).get('zones')
+    if not isinstance(zones, (list, tuple)) or not zones:
+        return []
+    from .modules_pans import pans_de_toit_du_devis
+    toits = pans_de_toit_du_devis(roof_layout)
+    return toits if len(toits) == len(_zones(roof_layout)) else []
+
+
+#: ACAL1003 — la marche à suivre, INTERNE : elle n'est imprimée que sur les
+#: pièces de l'atelier (planche A3 servie à l'atelier, DXF, plan de câblage,
+#: fixation), jamais sur une pièce remise au client.
+CONSIGNE_POSITIONS = "Rouvrir l'atelier et enregistrer."
+
+
+def _mention_de_positions(libelle, compte, dessines):
+    """ACAL1003 (décision du 15/12/2026) — le pan qui COMPTE des modules sans
+    leurs positions : ``(mention, consigne)``.
+
+    ``mention`` (pièces remises au client) : le compte vrai et le fait que la
+    position des panneaux n'est pas encore enregistrée — aucune instruction
+    interne. ``consigne`` (pièces de l'atelier) : le compte, ce qui manque et
+    la marche à suivre. ``(None, None)`` quand tout est dessiné (ou que le pan
+    ne compte rien) : un pan posé n'imprime rien de plus. Aucune position
+    n'est jamais inventée.
+    """
+    if not compte or dessines >= compte:
+        return None, None
+    entete = 'Pan « %s » : %d module%s.' % (libelle, compte,
+                                            's' if compte > 1 else '')
+    if not dessines:
+        etat = ("Les positions des panneaux de ce pan ne sont pas "
+                "enregistrées : aucun n'est dessiné.")
+    else:
+        etat = ("Les positions des panneaux de ce pan ne sont pas toutes "
+                "enregistrées : %d seulement %s." % (
+                    dessines, 'sont dessinés' if dessines > 1
+                    else 'est dessiné'))
+    if not dessines:
+        client = ("La position des panneaux de ce pan n'est pas encore "
+                  "enregistrée.")
+    else:
+        client = ("La position des panneaux de ce pan n'est pas encore "
+                  "entièrement enregistrée : %d seulement %s." % (
+                      dessines, 'sont dessinés' if dessines > 1
+                      else 'est dessiné'))
+    return ('%s %s' % (entete, client),
+            '%s %s %s' % (entete, etat, CONSIGNE_POSITIONS))
+
+
 def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     """``roof_layout`` -> géométrie PLANE en mètres, prête à dessiner.
 
@@ -296,6 +356,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     # ACAL550 - la cause d'un pan sans module (ACAL555), lue telle quelle.
     motifs = (roof_layout or {}).get('motifsPansVides')
     motifs = motifs if isinstance(motifs, dict) else {}
+    # ACAL1003 — le compte du devis, pan par pan (même lecture que le devis).
+    comptes = _comptes_du_devis(roof_layout)
     for rang, zone in enumerate(_zones(roof_layout), start=1):
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
@@ -343,6 +405,19 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         message = motif.get('message') if isinstance(motif, dict) else None
         pan['motif_vide'] = (str(message).strip() or None) \
             if message and not modules else None
+        # ACAL1003 — un pan qui compte N modules sans (toutes) leurs positions
+        # porte N et la marche à suivre ; un pan posé ne gagne aucune clé.
+        if comptes:
+            lu = comptes[rang - 1]
+            compte = int(lu.get('modules') or 0)
+            mention, consigne = _mention_de_positions(
+                str(lu.get('libelle') or pan['libelle'] or pan['repere']),
+                compte, len(modules))
+            if mention:
+                pan['modules_au_devis'] = compte
+                pan['mention_positions'] = mention
+                pan['consigne_positions'] = consigne
+                pan['motif_vide'] = None
         pans.append(pan)
         obstacles.extend(_obstacles_du_pan(zone, local, rang))
 
@@ -419,9 +494,10 @@ def _points_metres(brut):
 
 def _surfaces_de_pose(roof_layout):
     """Les surfaces de pose DESSINABLES : ``[{cle, kind, libelle, contour,
-    tables, modules, etendue}]`` — contour et tables dans le repère LOCAL du
-    moteur (mètres), ``modules`` = ``engine.modules`` RECOPIÉ (jamais
-    recompté), ``None`` quand le moteur ne l'a pas publié. Une surface sans
+    tables, coins_tables, modules, etendue}]`` — contour et tables dans le
+    repère LOCAL (mètres) ; ``coins_tables`` = les tables ramenées dans le
+    repère du contour (lot 25, :mod:`.repere_tables`), ``modules`` =
+    ``engine.modules`` RECOPIÉ (jamais recompté), ``None`` quand le moteur ne l'a pas publié. Une surface sans
     contour ni table n'a rien à dessiner : elle n'est pas rendue."""
     brutes = (roof_layout or {}).get('poseSurfaces')
     surfaces = []
@@ -445,10 +521,19 @@ def _surfaces_de_pose(roof_layout):
                            max(x0, x1), max(y0, y1)))
         if len(contour) < 3 and not tables:
             continue
-        xs = [p[0] for p in contour] + [t[0] for t in tables] \
-            + [t[2] for t in tables]
-        ys = [p[1] for p in contour] + [t[1] for t in tables] \
-            + [t[3] for t in tables]
+        # Lot 25 (D-ACAL-264) — tables posées dans le repère des RANGÉES
+        # (marqueur ``engine.repereTables``) : chaque coin revient dans le
+        # repère du contour. ``None`` = identité, le calcul d'avant.
+        vers_carte = retour_carte(surface)
+        coins_tables = [coins_de_table(t, vers_carte) for t in tables]
+        if vers_carte is None:
+            xs = [p[0] for p in contour] + [t[0] for t in tables] \
+                + [t[2] for t in tables]
+            ys = [p[1] for p in contour] + [t[1] for t in tables] \
+                + [t[3] for t in tables]
+        else:
+            points = contour + [c for coins in coins_tables for c in coins]
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
         modules = _nombre(moteur.get('modules'))
         kind = surface.get('kind')
         appuis = surface.get('appuis') if isinstance(surface.get('appuis'), dict) else {}
@@ -461,7 +546,14 @@ def _surfaces_de_pose(roof_layout):
             'libelle': str(surface.get('label') or surface.get('id')
                            or 'Surface %d' % rang),
             'contour': contour if len(contour) >= 3 else [],
+            # ``tables`` : les rectangles du MOTEUR, inchangés (les comptes) ;
+            # ``coins_tables`` : leurs quatre coins dans le repère du contour
+            # (ce que les dessins tracent).
             'tables': tables,
+            'coins_tables': coins_tables,
+            # Ancien champ tracé dont les tables précèdent le lot 25 : le plan
+            # le DIT (une ligne), sans rien changer au dessin.
+            'a_recalculer': est_a_recalculer(surface),
             'modules': int(modules) if modules is not None else None,
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
@@ -1168,7 +1260,7 @@ def _pied_svg(texte):
 
 
 def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
-                   contenu=CONTENU_IMPLANTATION):
+                   contenu=CONTENU_IMPLANTATION, interne=False):
     """Compose le SVG A3 paysage de la planche. Ne recalcule aucune grandeur.
 
     ``bandeau`` est une suite de lignes de texte DÉJÀ composées par l'appelant
@@ -1192,10 +1284,10 @@ def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
     if geometrie.get('etendue') or not surfaces:
         feuilles.append(_corps_feuille_toit(
             geometrie, titre=titre, sous_titre=sous_titre, bandeau=bandeau,
-            pied=pied, contenu=contenu))
+            pied=pied, contenu=contenu, interne=interne))
     for surface in surfaces:
         feuilles.append(_corps_feuille_surface(
-            surface, titre=titre, pied=pied, contenu=contenu))
+            surface, titre=titre, pied=pied, contenu=contenu, interne=interne))
     if len(feuilles) == 1:
         return _svg_a3(feuilles[0])
     return _svg_empile(feuilles)
@@ -1245,7 +1337,7 @@ def _svg_empile(feuilles):
 
 
 def _corps_feuille_surface(surface, *, titre='', pied='',
-                           contenu=CONTENU_IMPLANTATION):
+                           contenu=CONTENU_IMPLANTATION, interne=False):
     """ACAL260 — la feuille DÉDIÉE d'une surface de pose : son contour, ses
     tables posées par le moteur (sauf plan de toiture), cotée, à l'échelle,
     dans le repère local du moteur — jamais projetée sur le toit."""
@@ -1266,9 +1358,9 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                   remplissage=GRIS_PAN, trait=TRAIT_CONTOUR),
     ]
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
-        for x0, y0, x1, y1 in surface['tables']:
+        for coins in surface['coins_tables']:
             morceaux.append(_polygone(
-                ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), vers_feuille,
+                coins, vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
@@ -1287,6 +1379,9 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
+    if interne and surface.get('a_recalculer'):  # consigne de l'atelier, jamais sur le PDF client
+        # APRÈS les lignes d'avant : aucune ne change de place.
+        lignes.append(PHRASE_A_RECALCULER)
     morceaux.extend(_bandeau_svg(titre, TITRE_FEUILLE_SURFACE, lignes, {},
                                  contenu))
     morceaux.append(_pied_svg(pied))
@@ -1363,7 +1458,7 @@ TITRE_FEUILLE_SURFACE = 'Surface de pose (feuille dédiée)'
 
 
 def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
-                        pied='', contenu=CONTENU_IMPLANTATION):
+                        pied='', contenu=CONTENU_IMPLANTATION, interne=False):
     """La feuille du TOIT — le dessin d'avant ACAL260, inchangé."""
     etendue = geometrie.get('etendue')
     if not etendue:
@@ -1443,13 +1538,13 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
     morceaux.append(_mention_d_echelle_svg(cadre, echelle))
 
     morceaux.extend(_bandeau_svg(titre, sous_titre, bandeau, geometrie,
-                                 contenu))
+                                 contenu, interne))
     morceaux.append(_pied_svg(pied))
     return morceaux
 
 
 def _bandeau_svg(titre, sous_titre, lignes, geometrie,
-                 contenu=CONTENU_IMPLANTATION):
+                 contenu=CONTENU_IMPLANTATION, interne=False):
     """Le bandeau latéral : titre, sous-titre, légende, orientations, lignes.
 
     ``lignes`` est ce que l'appelant apporte (CAL173 : empreinte et version du
@@ -1502,6 +1597,22 @@ def _bandeau_svg(titre, sous_titre, lignes, geometrie,
                             '</text>' % (_n(x), _n(y), NOIR, escape(ligne)))
             y += 4.4
         y += 3.0
+
+    # ACAL1003 — sur les feuilles qui DESSINENT les modules, le pan compté sans
+    # positions dit son compte (rien pour un pan posé) ; la marche à suivre
+    # n'est imprimée que sur la pièce INTERNE de l'atelier (``interne``).
+    if contenu in CONTENUS_AVEC_MODULES:
+        for pan in geometrie.get('pans') or ():
+            mention = pan.get('consigne_positions' if interne
+                              else 'mention_positions')
+            if not mention:
+                continue
+            for morceau in _lignes_du_bandeau(mention):
+                morceaux.append(
+                    '<text x="%s" y="%s" font-size="3.4" fill="%s">%s</text>'
+                    % (_n(x), _n(y), ORANGE, escape(morceau)))
+                y += 4.2
+            y += 1.8
 
     # T4-V1-006 — chaque ligne se coupe à la largeur du bandeau (même règle que
     # la légende, R3-21) : « Onduleur … Monophas », « Chaîne 1 : … météo type
@@ -1635,7 +1746,9 @@ def rendre_planche_svg(calepinage, *, moment=None, roof_layout=None,
         sous_titre=options.pop('sous_titre', ''),
         bandeau=options.pop('bandeau', ()),
         pied=options.pop('pied', None)
-        or pied_du_calepinage(calepinage, moment=moment))
+        or pied_du_calepinage(calepinage, moment=moment),
+        # ACAL1003 — vrai SEULEMENT pour l'atelier (views/sorties.py).
+        interne=options.pop('interne', False))
 
 
 def planche_svg_ou_vide(calepinage, *, roof_layout=None):
@@ -1882,7 +1995,7 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
         bandeau=options.pop('bandeau', ()),
         pied=options.pop('pied', None)
         or pied_du_calepinage(calepinage, moment=moment),
-        contenu=contenu)
+        contenu=contenu, interne=options.pop('interne', False))
 
 
 def rendre_plan_pdf(calepinage, *, contenu=CONTENU_IMPLANTATION, company=None,

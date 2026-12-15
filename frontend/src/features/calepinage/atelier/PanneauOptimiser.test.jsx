@@ -5,7 +5,7 @@
    `exemple` = accusé 202, `exemple_resultat` = résultat du job) — jamais d'un
    objet écrit à la main. Mutant visé : ne pas épingler l'azimut ⇒ échec. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -95,6 +95,14 @@ describe('PanneauOptimiser (ACAL469)', () => {
     await screen.findByTestId('acal469-optimum')
     expect(calepinageApi.calepinages.balayer.mock.calls[0][1]).not.toHaveProperty('critere')
     expect(screen.queryByTestId('acal813-mois')).toBeNull()
+  })
+
+  it('ACAL813 — la liste offre « Toute l’année » puis les 12 mois', () => {
+    render(<PanneauOptimiser calepinageId={7} />)
+    const options = within(screen.getByLabelText('Optimiser pour le mois de')).getAllByRole('option')
+    expect(options).toHaveLength(13)
+    expect(options[0]).toHaveTextContent('Toute l’année')
+    expect(options[12]).toHaveTextContent('décembre')
   })
 
   /* ACAL1629 — la météo dite AVANT le bouton, jamais une clé de réglage. */

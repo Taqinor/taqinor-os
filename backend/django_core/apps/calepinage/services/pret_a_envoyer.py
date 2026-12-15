@@ -1012,10 +1012,16 @@ def controle_pans_vides(calepinage):
         return _controle('pans_vides', libelle, 'info', ' ; '.join(
             'le pan %s est laissé sans panneau : il n’est ni chiffré ni '
             'simulé' % pan['pan'] for pan in vides), cible=CIBLE_PANNEAUX)
-    vides = ['le pan %s n’a aucun panneau : %s' % (pan['pan'], pan['motif'])
-             for pan in vides]
-    return _controle('pans_vides', libelle, 'a_regler', ' ; '.join(vides),
-                     geste='Remplir le pan', cible=CIBLE_PANNEAUX)
+    # ACAL1734 — toit entièrement vide : à régler, geste « Poser les
+    # panneaux », les pans nommés sans le motif interne (« non pavé »).
+    noms = ['le pan %s' % pan['pan'] for pan in vides]
+    if len(noms) == 1:
+        texte = 'aucun panneau posé : %s est vide' % noms[0]
+    else:
+        texte = 'aucun panneau posé : %s et %s sont vides' % (
+            ', '.join(noms[:-1]), noms[-1])
+    return _controle('pans_vides', libelle, 'a_regler', texte,
+                     geste='Poser les panneaux', cible=CIBLE_PANNEAUX)
 
 
 # ── ACAL862 — la puissance annoncée par le document = modules × Wc des fiches.

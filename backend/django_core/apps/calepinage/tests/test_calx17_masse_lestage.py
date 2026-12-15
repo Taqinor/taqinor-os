@@ -333,6 +333,42 @@ class PlanLestagePurTest(SimpleTestCase):
             self.assertIn(attendu, svg)
         self.assertEqual(mots_d_argent(svg), [])
 
+    def _mention(self, zones):
+        """La mention de source, ses lignes repliées remises bout à bout."""
+        import html
+        import re
+
+        from apps.calepinage.services.plan_lestage import _svg_de_plan_lestage
+        from apps.calepinage.services.planche import geometrie_de_planche
+
+        from .test_cal171_planche import LAYOUT
+
+        svg = _svg_de_plan_lestage(self._nu(LAYOUT),
+                                   geometrie_de_planche(LAYOUT), zones)
+        lignes = [html.unescape(t) for t in re.findall(r'<text[^>]*>([^<]*)</text>', svg)]
+        debut = next(i for i, t in enumerate(lignes)
+                     if t.startswith('Lest additionnel total')) + 1
+        return ' '.join(lignes[debut:])
+
+    def test_acal1534_la_mention_de_source_se_lit_en_une_phrase(self):
+        """ACAL1534 — une source commune est dite UNE fois, sans les quatre
+        libellés collés « … (m) : …; … » ; des sources distinctes nomment
+        chacune ce qu'elles fondent, dans la même phrase."""
+        mention = self._mention(_zones_saisies())
+        self.assertIn("Valeurs saisies par la société d'après notice K2 "
+                      "(essai), non calculées.", mention)
+        self.assertEqual(mention.count('notice K2 (essai)'), 1)
+        for colle in (';', '(m) :', '(kg par module) :'):
+            self.assertNotIn(colle, mention)
+        zones = _zones_saisies()
+        for cle in ('lest_rive_kg_par_module', 'lest_coin_kg_par_module'):
+            zones[cle] = dict(zones[cle], source='essai de tenue T1')
+        self.assertIn(
+            "Valeurs saisies par la société d'après notice K2 (essai) "
+            "(largeur de la bande de rive, largeur de coin) et essai de "
+            "tenue T1 (lest additionnel en rive, lest additionnel en coin), "
+            "non calculées.", self._mention(zones))
+
     def test_sans_conception_le_motif_le_dit(self):
         from apps.calepinage.services.plan_lestage import (
             SANS_CONCEPTION, motif_plan_lestage,

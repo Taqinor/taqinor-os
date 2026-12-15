@@ -10,9 +10,14 @@ toujours celle passée en argument, jamais lue d'un corps de requête.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import copy
 import re
 
 import logging
+
+from django.db.models.signals import post_delete, post_save
 
 logger = logging.getLogger(__name__)
 
@@ -446,11 +451,318 @@ def calepinage_detail(pk, company, *, inclure_archives=False):
 
     if company is None or not pk:
         return None
+    memoire = None if inclure_archives else _memoire()
+    if memoire is not None:  # Lot 25 — la ligne déjà lue dans cette lecture
+        cle = _cle_ligne(company, pk)
+        if cle in memoire['detail']:
+            return _servir_ligne(memoire, memoire['detail'][cle])
+        deja = memoire['lignes'].get(cle)  # lue par ``calepinage_du_devis``
+        if deja is not None and deja.archive_le is None:
+            memoire['detail'][cle] = cle
+            return _servir_ligne(memoire, cle)
     base = (Calepinage.objects.filter(company=company) if inclure_archives
             else calepinages_actifs(company))
-    return (base.filter(pk=pk)
-            .select_related('client', 'devis')
-            .first())
+    ligne = (base.filter(pk=pk)
+             .select_related('client', 'devis')
+             .first())
+    if memoire is not None:
+        memoire['detail'][cle] = _ranger_ligne(memoire, company, ligne)
+        return _servir_ligne(memoire, memoire['detail'][cle])
+    return ligne
+
+
+# ── Lot 25 — une lecture SQL (et un décodage) par calepinage et par lecture ──
+#: La mémoire de la lecture en cours : ``None`` hors de
+#: :func:`lignes_lues_une_fois`. ``lignes`` : ``(société, pk) -> ligne``
+#: (le ``resultat`` y est décodé UNE fois) ; ``detail`` / ``devis`` : la clé de
+#: recherche ``(société, pk|devis_id) -> (société, pk)`` de la ligne trouvée,
+#: ou ``None`` (rien de lisible). La société est dans CHAQUE clé.
+_LIGNES = contextvars.ContextVar('calepinage_lignes_lues', default=None)
+
+
+def _memoire():
+    return _LIGNES.get()
+
+
+@contextlib.contextmanager
+def lignes_lues_une_fois():
+    """Lot 25 — dans ce bloc, ``calepinage_detail`` (actifs) et
+    ``calepinage_du_devis`` ne relisent jamais en base une ligne déjà lue :
+    une requête SQL et un décodage du ``resultat`` par calepinage.
+
+    Portée : le bloc LE PLUS EXTÉRIEUR (ré-entrant : un bloc imbriqué
+    partage la mémoire de l'englobant), jamais au-delà — rien ne survit à la
+    lecture, ni d'une requête HTTP à l'autre, ni d'une tâche à l'autre. Il
+    n'est ouvert que par des lectures PURES (``resultat_servi``,
+    ``selectors_devis.productible_pose_servi``) ; un enregistrement
+    (``save`` / ``delete``) d'un calepinage ou d'une variante pendant le bloc
+    vide la mémoire (receveurs ci-dessous). Chaque appelant reçoit sa propre
+    instance (copie superficielle) : ses attributs posés (mémos ACAL2012…)
+    ne fuient pas ; les documents JSON décodés sont partagés, comme ils le
+    sont déjà entre lecteurs d'une même instance (l'écriture du ``resultat``
+    passe par ``services/resultat.py``, sur une ligne relue sous verrou)."""
+    if _LIGNES.get() is not None:
+        yield
+        return
+    jeton = _LIGNES.set({'lignes': {}, 'detail': {}, 'devis': {}})
+    try:
+        yield
+    finally:
+        _LIGNES.reset(jeton)
+
+
+def oublier_lignes_lues():
+    """Lot 25 — vide la mémoire de la lecture en cours (sans effet hors
+    bloc). Appelée à tout enregistrement d'un calepinage ou d'une variante.
+    ACAL2085 — vide aussi la mémoire de la page de liste (:func:`page_de_liste`)."""
+    memoire = _LIGNES.get()
+    if memoire is not None:
+        for table in memoire.values():
+            table.clear()
+    page = _PAGE.get()
+    if page is not None:
+        for table in page.values():
+            table.clear()
+
+
+def _oublier_sur_ecriture(sender, **kwargs):
+    oublier_lignes_lues()
+
+
+for _signal in (post_save, post_delete):
+    for _modele in ('calepinage.Calepinage', 'calepinage.CalepinageVariante',
+                    'calepinage.ParametresCalepinage'):
+        _signal.connect(_oublier_sur_ecriture, sender=_modele, weak=False,
+                        dispatch_uid='lot25_lignes_lues_' + _modele)
+del _signal, _modele
+
+
+# ── Lot 25 — le DÉTAIL d'un calepinage : le lead et les réglages lus une fois ──
+#: La mémoire du détail en cours : ``None`` hors de :func:`detail_lu_une_fois`.
+_DETAIL = contextvars.ContextVar('calepinage_detail_lu', default=None)
+
+
+def detail_lu_une_fois(servir, *args):
+    """``servir(*args)`` (le détail agrégé, lecture pure) dans un bloc où le lead du
+    calepinage (:func:`lead_lu`) et les réglages de la société
+    (:func:`parametres_de_societe`) ne sont lus en base qu'UNE fois : trois lectures
+    du même lead et deux des mêmes réglages sinon (``docs/query-budgets.yml``, plafond
+    de 25). Ré-entrant ; rien ne survit à l'appel ; la société est dans chaque clé."""
+    if _DETAIL.get() is not None:
+        return servir(*args)
+    jeton = _DETAIL.set({})
+    try:
+        return servir(*args)
+    finally:
+        _DETAIL.reset(jeton)
+
+
+def _lu_pour_le_detail(cle, lire, copie=True):
+    memoire = _DETAIL.get()
+    if memoire is None:
+        return lire()
+    if cle not in memoire:
+        memoire[cle] = lire()
+    return copy.deepcopy(memoire[cle]) if copie else memoire[cle]
+
+
+def lead_lu(company, lead_id):
+    """Le lead du calepinage, corbeille comprise (ACAL178), par le sélecteur du CRM ;
+    lu une fois dans :func:`detail_lu_une_fois` (la même instance, en lecture seule) ;
+    sous :func:`page_de_liste`, en une requête pour tous les leads de la page ; à chaque
+    appel ailleurs."""
+    from apps.crm.selectors import get_company_lead, get_company_leads_by_ids
+    if company is None or not lead_id:
+        return get_company_lead(company, lead_id, avec_corbeille=True)
+    page = _PAGE.get()
+    if page is not None:
+        societe = _societe(company)
+        if (societe, str(lead_id)) not in page['leads']:
+            ids = {str(lead_id)} | {str(ligne.lead_id) for ligne in lignes_rangees_de_la_page(company)
+                                    if getattr(ligne, 'lead_id', None)}
+            ids = [pk for pk in ids if (societe, pk) not in page['leads']]
+            lus = {str(pk): lead for pk, lead in
+                   get_company_leads_by_ids(company, ids, avec_corbeille=True).items()}
+            page['leads'].update({(societe, pk): lus.get(pk) for pk in ids})
+        return copy.copy(page['leads'][(societe, str(lead_id))])
+    return _lu_pour_le_detail(
+        ('lead', _societe(company), str(lead_id)),
+        lambda: get_company_lead(company, lead_id, avec_corbeille=True), copie=False)
+
+
+# ── ACAL2085 — la PAGE de liste des devis : un nombre de requêtes qui ne grandit pas ──
+#: La mémoire de la page en cours : ``None`` hors de :func:`page_de_liste`.
+#: ``societe`` : ``(nom, société) -> valeur`` (lectures identiques pour toute la
+#: société, servies en COPIE) ; ``devis`` : ``(société, pk) -> devis`` de la page
+#: (préchargés par la vue) ; ``a_prelire`` : les devis dont le calepinage n'est pas
+#: encore cherché ; ``meteo`` : ``(société, calepinage) -> pièces météo candidates`` ;
+#: ``leads`` : ``(société, lead) -> lead`` (corbeille comprise).
+_PAGE = contextvars.ContextVar('calepinage_page_de_liste', default=None)
+
+
+@contextlib.contextmanager
+def page_de_liste():
+    """ACAL2085 — le bloc de la LISTE des devis (``DevisViewSet.list``, par la porte
+    ``ventes.horaire.productible_pose.lignes_de_la_page``), et d'elle seule : les
+    lectures identiques pour toute la société y sont faites UNE fois, les calepinages,
+    leurs leads et les pièces météo des devis de la page en UNE requête groupée chacun, le devis
+    de la page n'est pas relu. Contient :func:`lignes_lues_une_fois`. Rien ne survit
+    au bloc (ni d'une requête à l'autre, ni d'une société à l'autre : la société est
+    dans chaque clé) ; tout enregistrement d'un calepinage, d'une variante ou des
+    réglages du calepinage vide la mémoire. Le détail, le PDF et l'atelier ne
+    l'ouvrent jamais : leurs lectures sont inchangées."""
+    if _PAGE.get() is not None:
+        with lignes_lues_une_fois():
+            yield
+        return
+    jeton = _PAGE.set({'societe': {}, 'devis': {}, 'a_prelire': {}, 'meteo': {}, 'leads': {}})
+    try:
+        with lignes_lues_une_fois():
+            yield
+    finally:
+        _PAGE.reset(jeton)
+
+
+def memoire_de_la_page():
+    """ACAL2085 — la mémoire de :func:`page_de_liste`, ``None`` hors du bloc."""
+    return _PAGE.get()
+
+
+def lu_pour_la_page(cle, lire):
+    """ACAL2085 — ``lire()`` une fois par page de liste sous ``cle`` (qui porte la
+    société), servie en copie profonde (un appelant ne modifie jamais la valeur du
+    suivant) ; hors page : ``lire()`` à chaque appel, comme avant."""
+    page = _PAGE.get()
+    if page is None:
+        return lire()
+    if cle not in page['societe']:
+        page['societe'][cle] = lire()
+    return copy.deepcopy(page['societe'][cle])
+
+
+#: ACAL2085 — « pas de page de liste ouverte » (``None`` est une réponse : aucune pièce).
+HORS_PAGE = object()
+
+
+def piece_meteo_de_la_page(calepinage, company, en_corbeille):
+    """ACAL2085 — sous la page de liste des devis (``selectors.page_de_liste``), la
+    pièce météo de ``services.simulation.lire_piece_meteo`` lue pour TOUS les calepinages de la page
+    en UNE requête (mêmes filtres : société, type, ``meteo/``, hors corbeille ; la
+    plus récente d'abord), servie en copie. Appelée seulement sans ``meteo_retirees``.
+    Hors page : ``HORS_PAGE`` (la requête d'aujourd'hui, à la ligne)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+
+    page = memoire_de_la_page()
+    if page is None or getattr(company, 'pk', None) is None:
+        return HORS_PAGE
+    modele = type(calepinage)
+    societe = str(company.pk)
+    cle = (societe, modele._meta.label_lower, str(calepinage.pk))
+    if cle not in page['meteo']:
+        pks = {str(calepinage.pk)} | {
+            str(ligne.pk) for ligne in lignes_rangees_de_la_page(company)
+            if type(ligne) is modele and ligne.pk is not None}
+        pks = sorted(pk for pk in pks
+                     if (societe, modele._meta.label_lower, pk) not in page['meteo'])
+        for pk in pks:
+            page['meteo'][(societe, modele._meta.label_lower, pk)] = None
+        for piece in (Attachment.objects
+                      .filter(company=company,
+                              content_type=ContentType.objects.get_for_model(modele),
+                              object_id__in=[int(pk) for pk in pks],
+                              file_key__startswith='meteo/')
+                      .exclude(pk__in=en_corbeille)
+                      .order_by('-id')):
+            cle_piece = (societe, modele._meta.label_lower, str(piece.object_id))
+            if page['meteo'].get(cle_piece) is None:
+                page['meteo'][cle_piece] = piece
+    piece = page['meteo'].get(cle)
+    return copy.copy(piece) if piece is not None else None
+
+
+def devis_de_la_page(devis, company):
+    """ACAL2085 — déclare les devis (déjà chargés) de la page de liste : leur
+    calepinage est ensuite cherché en UNE requête, et le devis n'est pas relu
+    (:func:`devis_lu_par_la_page`). Sans effet hors de :func:`page_de_liste`."""
+    page = _PAGE.get()
+    if page is None or company is None:
+        return
+    societe = _societe(company)
+    for un in devis:
+        if getattr(un, 'pk', None) is None or str(getattr(un, 'company_id', '')) != societe:
+            continue
+        cle = (societe, str(un.pk))
+        if cle not in page['devis']:
+            page['devis'][cle] = un
+            page['a_prelire'][cle] = company
+
+
+def devis_lu_par_la_page(devis_id, company):
+    """ACAL2085 — le devis ``devis_id`` de la page (une copie), ou ``None`` (hors
+    page, devis absent de la page ou d'une autre société)."""
+    page = _PAGE.get()
+    if page is None or company is None:
+        return None
+    un = page['devis'].get((_societe(company), str(devis_id)))
+    return copy.copy(un) if un is not None else None
+
+
+def lignes_rangees_de_la_page(company):
+    """ACAL2085 — les calepinages déjà lus par la page de liste pour ``company``
+    (les instances rangées, à ne pas modifier) ; ``[]`` hors de :func:`page_de_liste`."""
+    memoire = _memoire()
+    if _PAGE.get() is None or memoire is None or company is None:
+        return []
+    societe = _societe(company)
+    return [ligne for cle, ligne in memoire['lignes'].items() if cle[0] == societe]
+
+
+def _prelire_calepinages_de_la_page(memoire, company):
+    """ACAL2085 — le calepinage DIRECT de chaque devis déclaré de la page, en une
+    requête : la même recherche que :func:`_calepinage_du_devis_en_base` (actifs,
+    le plus récent d'abord). Un devis sans calepinage direct n'est pas rangé : il
+    garde la recherche d'aujourd'hui (variante, chaîne de révision)."""
+    page = _PAGE.get()
+    if page is None or not page['a_prelire']:
+        return
+    societe = _societe(company)
+    ids = [cle[1] for cle in page['a_prelire']
+           if cle[0] == societe and cle not in memoire['devis']]
+    for cle in [cle for cle in page['a_prelire'] if cle[0] == societe]:
+        del page['a_prelire'][cle]
+    if not ids:
+        return
+    trouves = {}
+    for ligne in (calepinages_actifs(company).filter(devis_id__in=ids)
+                  .select_related('company').order_by('-created_at', '-id')):
+        trouves.setdefault(str(ligne.devis_id), ligne)
+    for devis_id, ligne in trouves.items():
+        memoire['devis'][(societe, devis_id)] = _ranger_ligne(memoire, company, ligne)
+
+
+def _societe(company):
+    return str(getattr(company, 'pk', company))
+
+
+def _cle_ligne(company, pk):
+    return (_societe(company), str(pk))
+
+
+def _ranger_ligne(memoire, company, ligne):
+    """Range ``ligne`` (ou rien) et rend la clé ``(société, pk)`` à servir."""
+    if ligne is None:
+        return None
+    cle = _cle_ligne(company, ligne.pk)
+    memoire['lignes'].setdefault(cle, ligne)
+    return cle
+
+
+def _servir_ligne(memoire, cle):
+    """Une instance PROPRE à l'appelant de la ligne rangée sous ``cle``."""
+    ligne = memoire['lignes'].get(cle) if cle is not None else None
+    return copy.copy(ligne) if ligne is not None else None
 
 
 def versions(calepinage):
@@ -714,6 +1026,22 @@ def calepinage_du_devis(devis_id, company):
     """
     if company is None or not devis_id:
         return None
+    memoire = _memoire()
+    if memoire is None:
+        return _calepinage_du_devis_en_base(devis_id, company)
+    # Lot 25 — une recherche (et une ligne) par devis et par lecture : la
+    # page qui sert le productible posé relisait cette ligne à chaque appel.
+    cle = (_societe(company), str(devis_id))
+    if cle not in memoire['devis']:
+        _prelire_calepinages_de_la_page(memoire, company)  # ACAL2085 — la page en une requête
+    if cle not in memoire['devis']:
+        memoire['devis'][cle] = _ranger_ligne(
+            memoire, company, _calepinage_du_devis_en_base(devis_id, company))
+    return _servir_ligne(memoire, memoire['devis'][cle])
+
+
+def _calepinage_du_devis_en_base(devis_id, company):
+    """La recherche en base de :func:`calepinage_du_devis` (sans mémoire)."""
     # ACAL118 — un ARCHIVÉ n'est jamais « le calepinage du devis » (la fiche
     # devis ne pointe plus vers un 404).
     # ACAL92 (D-ACAL-3) — à la révision, le calepinage est RE-LIÉ à la V2 :
@@ -1199,7 +1527,6 @@ def contexte_geographique(calepinage, *, avec_repere=False):
     from apps.crm.selectors import (
         REPERE_SOURCE_GPS,
         get_company_client,
-        get_company_lead,
         repere_toit,
     )
 
@@ -1214,8 +1541,7 @@ def contexte_geographique(calepinage, *, avec_repere=False):
 
     contexte = dict(vide)
 
-    lead = get_company_lead(
-        company, getattr(calepinage, 'lead_id', None), avec_corbeille=True)
+    lead = lead_lu(company, getattr(calepinage, 'lead_id', None))
     if lead is not None:
         contexte['adresse'] = _texte(getattr(lead, 'adresse', None))
         contexte['ville'] = _texte(getattr(lead, 'ville', None))
@@ -1273,16 +1599,21 @@ def parametres_de_societe(company):
     vide = {section: {} for section in SECTIONS_PARAMETRES}
     if company is None:
         return vide
-    reglages = (ParametresCalepinage.objects
-                .filter(company=company)
-                .order_by('id')
-                .first())
-    if reglages is None:
-        return vide
-    return {
-        section: (getattr(reglages, section, None) or {})
-        for section in SECTIONS_PARAMETRES
-    }
+
+    def lire():
+        reglages = (ParametresCalepinage.objects
+                    .filter(company=company)
+                    .order_by('id')
+                    .first())
+        if reglages is None:
+            return vide
+        return {
+            section: (getattr(reglages, section, None) or {})
+            for section in SECTIONS_PARAMETRES
+        }
+    # ACAL2085 — une fois par PAGE de liste des devis (copie servie) ; ailleurs, lu à chaque appel.
+    cle = ('parametres_calepinage', _societe(company))
+    return _lu_pour_le_detail(cle, lambda: lu_pour_la_page(cle, lire))  # et une fois par détail (lot 25)
 
 
 def imagerie_site(company):
@@ -1599,6 +1930,11 @@ def resultat_servi(calepinage, *, variante=None):
     comme ``motif`` — l'appelant n'a jamais à attraper une exception du
     module.
     """
+    with lignes_lues_une_fois():  # Lot 25 — la ligne relue par l'empreinte
+        return _resultat_servi(calepinage, variante=variante)
+
+
+def _resultat_servi(calepinage, *, variante=None):
     from .services.electrique import TemperaturesInvalides, resultat_calepinage
 
     try:

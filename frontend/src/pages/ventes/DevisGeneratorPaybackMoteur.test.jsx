@@ -133,6 +133,34 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(roi?.textContent || container.textContent).toContain('après enregistrement')
   }, 20000)
 
+  // ACAL1204 — aucune ligne panneau ⇒ aucun retour chiffré (« à chiffrer ») ; un panneau ⇒ le retour servi revient.
+  it('ACAL1204 — onduleur seul (aucun panneau) : « à chiffrer : ajoutez les panneaux », jamais le retour servi', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.lignes = devis.data.lignes.filter((l) => l.produit !== PANNEAU.id)
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: APERCU_SUR_LES_LIGNES })
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1400' } }) })
+    await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
+    await waitFor(() => expect(container.querySelector('[data-testid="bandeau-modele-conception"]')).not.toBeNull(),
+      { timeout: 5000 })
+    expect(container.textContent).toContain('à chiffrer : ajoutez les panneaux')
+    expect(container.textContent).not.toContain('4,2 ans')
+    expect(figure(container, 'payback_ans')).toBeNull()  // aucune ancre chiffrée
+  }, 20000)
+
+  it('ACAL1204 — avec une ligne panneau > 0 : le retour servi revient', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({
+      data: corps?.investissement ? APERCU_SUR_LES_LIGNES : APERCU }))
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '1400' } }) })
+    await waitFor(() => expect(figure(container, 'payback_ans')).toBe('4,2 ans'), { timeout: 5000 })
+  }, 20000)
+
   it('sans lead : rien avant la saisie, « Calcul en cours… » pendant l’appel, puis les chiffres servis', async () => {
     ventesApi.getDevisById.mockResolvedValue(devisRouvert(null))
     let repondre

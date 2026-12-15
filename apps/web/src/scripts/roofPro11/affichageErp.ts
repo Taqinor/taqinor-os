@@ -48,22 +48,30 @@ export function phraseSurplus(annualKwh: number, consommationKwh: number | null 
   return ` Pose très au-dessus de la consommation : ${fmt(Math.round(annualKwh))} kWh/an produits pour ${fmt(Math.round(consommationKwh as number))} kWh/an consommés.`;
 }
 
-/** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP : la fiche du module servie ne porte pas sa dégradation. */
-export const SANS_DEGRADATION = 'Dans la durée : non estimée — la fiche du module ne porte pas sa dégradation.';
+/** ACAL1612 / ACAL1634 — la fiche du module servie ne porte pas sa dégradation : LA phrase de l'écran Résultats et du PDF
+ *  (`frontend/…/LigneSurLaDuree.helpers.js::phraseSansDegradation`, `rapport/production.py::phrase_du_motif_duree`). Avec
+ *  l'horizon SERVI (`duree.horizon_annees`, entier positif), « Production dans N ans » ; sans lui, « sur la durée » —
+ *  jamais 25 ans supposés. */
+export const SANS_DEGRADATION = 'Production sur la durée : la fiche du module ne porte pas sa dégradation.';
+export function phraseSansDegradation(horizon: unknown): string {
+  return Number.isInteger(horizon) && (horizon as number) > 0
+    ? `Production dans ${horizon as number} ans : la fiche du module ne porte pas sa dégradation.`
+    : SANS_DEGRADATION;
+}
 
 /** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP, d'après ce que la simulation À JOUR a SERVI sur la durée
  *  (`chiffrage.simulation.duree`, relayé tel quel par la page hôte) : une projection servie est dite avec ses deux nombres
  *  (jamais un taux : l'atelier n'en connaît pas) ; sinon la raison servie — la fiche du module sans dégradation, ou « la simulation
  *  ne l'a pas projetée » pour un autre motif ; sans lecture de la simulation, l'atelier ne dit que ce qu'il sait. */
 export function phraseDansLaDuree(chiffrage: ChiffrageAtelier | null | undefined): string {
-  const duree = (chiffrage as { simulation?: { a_jour?: boolean; duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string } | null } | null } | null | undefined)?.simulation;
+  const duree = (chiffrage as { simulation?: { a_jour?: boolean; duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string; horizon_annees?: number | null } | null } | null } | null | undefined)?.simulation;
   const d = duree?.a_jour === true ? duree.duree : null;
   if (!d) return DUREE_NON_LUE;
   const derniere = (d.projection ?? []).filter((l) => typeof l?.annee === 'number' && typeof l?.p50_kwh === 'number').slice(-1)[0];
   if (derniere && (d.projection?.length ?? 0) >= 2 && !d.motif_omission) {
     return `Dans la durée : Année ${derniere.annee} ~${fmt(Math.round(derniere.p50_kwh as number))} kWh/an (projection de la simulation, dégradation de la fiche du module).`;
   }
-  return /fiche du module ne porte pas sa dégradation/i.test(d.motif_omission ?? '') ? SANS_DEGRADATION : DUREE_NON_PROJETEE;
+  return /fiche du module ne porte pas sa dégradation/i.test(d.motif_omission ?? '') ? phraseSansDegradation(d.horizon_annees) : DUREE_NON_PROJETEE;
 }
 export const DUREE_NON_LUE = 'Dans la durée : non estimée dans l’atelier.';
 export const DUREE_NON_PROJETEE = 'Dans la durée : non estimée — la simulation ne l’a pas projetée.';
@@ -108,6 +116,11 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
 export const cibleOuABesoin = (ctx: Parameters<typeof cibleDeLAtelier>[0] & { neededPanels: number }, watt: number | null | undefined): number =>
   cibleDeLAtelier(ctx, watt)?.panneaux ?? ctx.neededPanels;
 
+/** Le mot du nombre en face des posés : « cible » seulement si une cible est servie, sinon « à poser » (même règle que `texteSurDevis`
+ *  et `direEcartALaPose`). Sert au libellé « Posés ÷ … » de la fenêtre de pose. */
+export const motDeLaCible = (ctx: Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined): 'cible' | 'à poser' =>
+  cibleDeLAtelier(ctx, watt) ? 'cible' : 'à poser';
+
 /** L'écart entre ce qui est posé et LA cible, avec les deux nombres déjà à l'écran (jamais un troisième). */
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;
@@ -123,7 +136,7 @@ export const phraseTiennent = (placed: number, cible: CibleAtelier | null): stri
 export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null): string {
   if (!erp) return `${fmt(placed)} posés / ${fmt(besoin)} au devis`;
   // ACAL1665 — « le plus de panneaux » (le plafond 400) n'est pas une cible : dit en mots, jamais « / 400 cible ».
-  const base = cible ? `${fmt(placed)} posés / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} cible`;
+  const base = cible ? `${fmt(placed)} posés / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
   return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${base} · ${fmt(duDevis)} au devis${qui}` : base;
 }
 
@@ -164,7 +177,7 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     // T4-X2-006 (rejeu R5B) — une simulation À JOUR existe : l'Année 1 la lit (même chiffre que le Total), au lieu de dire
     // « au prochain enregistrement » alors que la conception est enregistrée et simulée. Sinon la raison vraie.
     if (servieProd == null) {
-      const p50 = p50ADate(chiffrage);
+      const p50 = p50ADate(chiffrage, kwc);
       if (p50 != null) return `Année 1 ~${fmt(Math.round(p50))} kWh/an (simulation). ${phraseDansLaDuree(chiffrage)}`;
       return `Année 1 : ${raisonSansValeur(chiffrage, kwc, 'production')}. ${DUREE_NON_LUE}`;
     }
@@ -195,7 +208,7 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   if (estPompage(chiffrage)) return '—'; // ACAL1268
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
-  if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage)}`;
+  if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage, kwc)}`;
   return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
 }
 
@@ -220,13 +233,18 @@ export function peindreTotalProduction(el: HTMLElement, texte: string): void {
  *  si elle existe (« 5 131 kWh/an · simulation », l'estimation de l'atelier n'est plus montrée à côté), sinon la raison vraie.
  *  Lue par le Total ET par la case « Production » de la recommandation : un seul chiffre par valeur. */
 export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): string {
-  const p50 = p50ADate(chiffrage);
+  const p50 = p50ADate(chiffrage, kwc);
   return p50 != null ? `${fmt(Math.round(p50))} kWh/an · simulation` : raisonSansValeur(chiffrage, kwc, 'production');
 }
 
-/** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. */
-export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined): number | null {
-  const sim = (chiffrage as { simulation?: { p50_kwh?: number | null; a_jour?: boolean } | null } | null | undefined)?.simulation;
+/** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. Lot 25 — le P50 est celui
+ *  d'une pose d'une puissance : quand la simulation dit la sienne (`simulation.kwc`) ET que l'appelant dit celle qu'il affiche
+ *  (`kwc`), les deux sont la même puissance (`memeTaille`), sinon `null` (jamais 17 971 kWh à côté de 19,17 kWc pour une pose
+ *  de 11,36 kWc) : l'écran retombe sur ce qu'il dit quand la simulation n'est pas à jour. Une puissance inconnue d'un côté
+ *  (page publique : aucune simulation) ne change rien. */
+export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null = null): number | null {
+  const sim = (chiffrage as { simulation?: { p50_kwh?: number | null; a_jour?: boolean; kwc?: number | null } | null } | null | undefined)?.simulation;
+  if (tailleDifferente(sim?.kwc, kwc)) return null;
   return sim?.a_jour === true && typeof sim.p50_kwh === 'number' && sim.p50_kwh > 0 ? sim.p50_kwh : null;
 }
 
@@ -254,8 +272,8 @@ export function texteEconomie(chiffrage: ChiffrageAtelier | null | undefined, kw
 /** ACAL1612 — le P50 de la simulation À JOUR et l'écart « estimation de l'atelier / P50 » : (estimation − P50) / P50, calculé ICI
  *  seulement, depuis deux valeurs servies (la production de la conception `kwh` et le P50 de `chiffrage.simulation`). Aucun hôte ne
  *  sert un écart prêt : lire `simulation.ecart_pct` (retiré par erreur, ed2a06b99) laissait le texte sans écart. */
-function texteSimulation(kwh: number, chiffrage: ChiffrageAtelier | null | undefined): string {
-  const p50 = p50ADate(chiffrage);
+function texteSimulation(kwh: number, chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null = null): string {
+  const p50 = p50ADate(chiffrage, kwc);
   if (p50 == null || !(kwh > 0)) return '';
   const ecart = Math.round(((kwh - p50) / p50) * 100);
   return ` · simulation : ${fmt(Math.round(p50))} kWh/an (écart ${ecart < 0 ? '−' : '+'} ${fmt(Math.abs(ecart))} %)`;

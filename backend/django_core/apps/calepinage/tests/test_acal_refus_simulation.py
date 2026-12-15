@@ -462,6 +462,20 @@ class EchecDeJobStructureTest(_BaseApi):
         for texte in (element['motif'], job.message_erreur, issue['motif']):
             self.assertNotIn('SoftTimeLimitExceeded', texte)
 
+    def test_acal1629_balayage_meteo_indecise_dit_la_fenetre(self):
+        # La chaîne lève ``MeteoIndecise`` (une ValueError, PAS une SimulationRefusee) pour une
+        # série horizontale : le balayage dit la fenêtre à un an, jamais « erreur inattendue ».
+        from apps.calepinage.services import chaine_pertes as cp
+        from apps.calepinage.tasks import MOTIF_BALAYAGE_METEO
+
+        issue, job, element = self._echouer_balayage(
+            cp.MeteoIndecise(cp.MOTIF_TMY_HORIZONTAL, champ='meteo.gi_w_m2'))
+        self.assertEqual(issue['statut'], 'failed')
+        self.assertEqual(element['motif'], MOTIF_BALAYAGE_METEO)
+        for texte in (element['motif'], job.message_erreur, issue.get('motif') or ''):
+            for cle in ('gh_w_m2', 'gi_w_m2', 'meteo.'):
+                self.assertNotIn(cle, texte)
+
     def test_acal1629_balayage_meteo_refusee_sans_cle_technique(self):
         refus = SimulationRefusee(
             "La série météo ne porte que l'irradiance HORIZONTALE "

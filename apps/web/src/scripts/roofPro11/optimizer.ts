@@ -81,6 +81,7 @@ import {
 import { majNoteChassis, optionChassis } from './chassisPavage'; // ACAL585
 import { phraseDensiteMax } from './phrasesRecommandation'; // ACAL1919
 import { axesDepartage, distanceAuBord } from './departageGeometrie'; // CAL83
+import { FREE_EDGE_EPS_M, hardViolationsFor, type FreeGeom, type FreeObstacle } from '../../lib/freeLayout'; // R93 — tolérance « pile sur la rive »
 import {
   anneauPosableParArete, // CALX95 câblage
   solveLive,
@@ -293,8 +294,12 @@ const borneDerate = (f: number | undefined): number => (typeof f === 'number' &&
 /** Lot 22 (restes-c) — LA pose dessinée du pan actif en disposition personnalisée (« − » / « + », pose libre) ;
  *  `undefined` hors disposition. Lue par le tableau des pans (`zones.ts::liveActiveResult`) ET la note du nombre
  *  (`syncNeedControl`) : les deux disent le même nombre posé. */
-export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'>): number | undefined {
-  return c.layoutMode ? (c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size) : undefined;
+export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'> & { opts?: { chiffrage?: unknown } }): number | undefined {
+  if (c.layoutMode) return c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size;
+  // R95 n° 1 — l'atelier ERP rouvert hors disposition affiche la pose TENUE (`poseTenue`, rendue par `renderCustomLayout`) :
+  // le Total et le tableau des pans la disent, jamais la proposition pleine densité du solveur à côté de sa production.
+  if (!poseTenue(c)) return undefined;
+  return c.freeMode && c.freeState ? c.freeState.panels.length : c.layoutState?.occupied.size;
 }
 /** ACAL356 — LE dérate annuel de la production vivante : ombrage tracé × horizon lointain (deux
  *  postes qui se MULTIPLIENT), appliqué par `renderConfig`, les gagnants vivants et le document. */
@@ -1777,7 +1782,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     computeMatrixPvgis,
     clampNeeded,
     majChiffrage, peindreCartePosee, repeindreCarte, // ACAL1900, ACAL1914
-    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
+    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage, kwc); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
   };
 }
 
@@ -1849,6 +1854,9 @@ export interface EntreeDepartage {
   setbackM?: number;
   /** Centres des sources d'ombre relevées (m, même repère). Sert à `ensoleillement`. */
   sourcesOmbreENU?: [number, number][];
+  /** R93 — obstacles (empreinte ENU + dégagement) : un décalage ne pose jamais un module dessus ni dans son dégagement.
+   *  Se construit par `freeGeomFrom(plan, obstacles).obstacles` : la MÊME règle que l'alignement des rangées et la pose libre. */
+  obstacles?: readonly FreeObstacle[];
 }
 
 export interface ResultatDepartage {
@@ -1876,21 +1884,32 @@ const MOU_MAX_M = 20;
  * la rive : exactement le test du pavage (`roofPro2.layoutProRows2`), pas un
  * critère plus doux inventé pour faire passer un décalage.
  */
-function pavageValide(e: EntreeDepartage, du: number, dv: number): boolean {
+function pavageValide(e: EntreeDepartage, du: number, dv: number, avecObstacles = true): boolean {
   const { u, v } = axesDepartage(e.azimuthDeg);
   const setback = Number.isFinite(e.setbackM as number) ? (e.setbackM as number) : PERIMETER_SETBACK_M;
   const demiU = e.rowWidthM / 2;
   const demiV = (e.rowWidthM > 0 ? e.footprintPerPanelM2 / e.rowWidthM : 0) / 2;
   const dx = du * u[0] + dv * v[0];
   const dy = du * u[1] + dv * v[1];
+  // R93 — obstacles : la règle dure de la pose libre (`hardViolationsFor`, empreinte + dégagement), repère ENU pris tel quel.
+  const geom: FreeGeom | null = avecObstacles && e.obstacles?.length
+    ? { u: [1, 0], s: [0, 1], widthM: e.rowWidthM, depthM: demiV * 2, ringENU: e.ringENU, obstacles: [...e.obstacles] }
+    : null;
   for (const p of e.panels) {
     const cx = p.cx + dx;
     const cy = p.cy + dy;
+    const empreinte: [number, number][] = [];
+    for (const [su, sv] of [[-demiU, -demiV], [demiU, -demiV], [demiU, demiV], [-demiU, demiV]]) {
+      empreinte.push([cx + su * u[0] + sv * v[0], cy + su * u[1] + sv * v[1]]);
+    }
+    if (geom && hardViolationsFor(geom, geom.ringENU, empreinte, [], []).includes('obstacle')) return false;
     for (const su of [-demiU, demiU]) {
       for (const sv of [-demiV, demiV]) {
         const coin: [number, number] = [cx + su * u[0] + sv * v[0], cy + su * u[1] + sv * v[1]];
-        if (!pointInPolygon(coin, e.ringENU)) return false;
-        if (distanceAuBord(coin, e.ringENU) < setback - 1e-9) return false;
+        // R93 — « pile sur la rive » (à 1 mm) : un coin posé exactement sur l'arête (Pleine rive) est tranché au hasard de l'arrondi par `pointInPolygon`; même tolérance que le pavage et la pose libre.
+        const bord = distanceAuBord(coin, e.ringENU);
+        if (!pointInPolygon(coin, e.ringENU) && bord > FREE_EDGE_EPS_M) return false;
+        if (bord < setback - 1e-9) return false;
       }
     }
   }
@@ -1898,10 +1917,10 @@ function pavageValide(e: EntreeDepartage, du: number, dv: number): boolean {
 }
 
 /** Le plus grand décalage VALIDE dans une direction donnée (m), 0 si le mou est nul. */
-function mouDisponible(e: EntreeDepartage, sensU: number, sensV: number): number {
+function mouDisponible(e: EntreeDepartage, sensU: number, sensV: number, avecObstacles = true): number {
   let retenu = 0;
   for (let d = PAS_DEPARTAGE_M; d <= MOU_MAX_M + 1e-9; d += PAS_DEPARTAGE_M) {
-    if (!pavageValide(e, sensU * d, sensV * d)) break;
+    if (!pavageValide(e, sensU * d, sensV * d, avecObstacles)) break;
     retenu = d;
   }
   return retenu;
@@ -1999,7 +2018,13 @@ export function departagerRemplissage(
   };
   const [su, sv] = sensPriorite[priorite];
   const mou = mouDisponible(entree, su, sv);
-  if (mou <= 0) return immobile('Le pavage est déjà collé de ce côté : aucun mou à reprendre.');
+  if (mou <= 0) {
+    // R93 — rien ne bouge : est-ce la rive, ou un obstacle (avec son dégagement) posé dans le mou ? Jamais un silence trompeur.
+    if (entree.obstacles?.length && mouDisponible(entree, su, sv, false) > 0) {
+      return immobile('Un obstacle (avec son dégagement) borne le décalage de ce côté : le pavage ne peut pas être poussé plus loin.');
+    }
+    return immobile('Le pavage est déjà collé de ce côté : aucun mou à reprendre.');
+  }
   return {
     panels: translater(entree, su * mou, sv * mou),
     count: entree.panels.length,

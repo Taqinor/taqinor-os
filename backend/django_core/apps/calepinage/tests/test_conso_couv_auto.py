@@ -210,6 +210,35 @@ class CibleDeCouvertureTest(unittest.TestCase):
         self.assertEqual(resultat['etat'], 'done')
         self.assertEqual(etapes, [95])
 
+    def test_acal835_le_resultat_a_la_forme_du_contrat_et_dit_l_hypothese(self):
+        """C2 : le résultat sert EXACTEMENT les clés du contrat, l'hypothèse
+        dite mot pour mot, le maximum = les N0 posés, rien d'omis."""
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services import balayage
+        from apps.calepinage.services.cible_couverture import MENTION_HYPOTHESE
+
+        contrat = json.loads(
+            (RACINE_MODULE / 'contract_samples' / 'calepinage_balayage.json'
+             ).read_text(encoding='utf-8'))['exemple_resultat_objectif']
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()})
+        corps = {'objectif': {'critere': 'couverture', 'cible_pct': 70}}
+        with mock.patch.object(selectors, 'resultat_servi',
+                               return_value={'simule': True,
+                                             'simulation_perimee': False}), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10}):
+            resultat = balayage.balayer_objectif(calepinage, corps)
+        self.assertEqual(set(resultat), set(contrat))
+        self.assertEqual(set(resultat['maximum']), set(contrat['maximum']))
+        self.assertEqual(resultat['hypothese'], MENTION_HYPOTHESE)
+        self.assertEqual(resultat['hypothese'], contrat['hypothese'])
+        self.assertEqual(resultat['socle_manquant'], [])
+        self.assertEqual(resultat['maximum']['nombre_modules'], 10)
+
     def test_acal1628_serie_au_jour_dit_le_reglage_et_le_geste(self):
         from apps.calepinage.services.balayage import BalayageInvalide
         from apps.calepinage.services.cible_couverture import lire_socle
@@ -379,6 +408,124 @@ class CalepinageDeLeadTest(unittest.TestCase):
             _serie, bloc = etape.bloc_autoconsommation(serie_de_test(), contexte)
             self.assertEqual(bloc['taux_source'], 'pose')
             self.assertEqual(bloc['definition'], etape.DEFINITION_TAUX)
+
+    def test_r95_le_bloc_servi_relit_la_conception_d_aujourd_hui(self):
+        """R95 n° 2 — la conception du lead est recalculée APRÈS la simulation (version 3 à
+        5,68 kWc, puis version 5 à la puissance de la pose) : l'empreinte de simulation ne la
+        compte pas, le résultat reste « à jour ». « Pourquoi ce chiffre ? » ne nomme plus la
+        version 3 : le bloc SERVI relit la conception courante, celle que lit le chiffrage du lead
+        (``chiffrer_conception`` → ``conception_ou_calcul``). Appelant de production :
+        ``electrique.resultat_calepinage``, juste après ``_simulation_servie``."""
+        import copy
+
+        from apps.calepinage.services.etapes import autoconsommation as etape
+
+        ancienne = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
+                    'panneaux': 8, 'kwc': 5.68, 'batterie': False}
+        courante = {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': 5,
+                    'panneaux': 16, 'kwc': 11.36, 'batterie': False}
+        range_ = self._bloc_de_lead(ancienne, kwc_pose=11.36)
+        self.assertEqual(range_['taux_source'], 'autre_installation')
+
+        servi = etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), courante, 11.36)
+        self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
+                         ('conception', 0.38, 0.66))
+        self.assertIn('conception du lead (version 5, 16 panneaux)', servi['definition'])
+        self.assertNotIn('version 3', servi['definition'])
+        self.assertEqual(servi['energie'], range_['energie'])  # les énergies restent celles de la pose
+
+        # Sens inverse : rangé « conception », la conception change de puissance — les taux redeviennent
+        # ceux des énergies publiées (jamais les anciens taux de la conception).
+        meme = dict(ancienne, kwc=11.36)
+        range_ = self._bloc_de_lead(meme, kwc_pose=11.36)
+        servi = etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), dict(courante, kwc=9.0), 11.36)
+        energie = servi['energie']
+        self.assertEqual(servi['taux_source'], 'autre_installation')
+        self.assertAlmostEqual(servi['taux_couverture'],
+                               energie['autoconsomme_kwh'] / energie['consommation_kwh'], places=3)
+        self.assertAlmostEqual(servi['taux_autoconsommation'],
+                               energie['autoconsomme_kwh'] / energie['production_kwh'], places=3)
+        self.assertIn('(version 5, 16 panneaux, 9,00 kWc) décrit une autre installation', servi['definition'])
+
+        # Conception inchangée : le bloc servi est le bloc rangé, au caractère près.
+        self.assertEqual(etape.relire_les_taux_a_la_conception(copy.deepcopy(range_), meme, 11.36), range_)
+
+    def _servi_par_resultat_calepinage(self, range_, courante):
+        """Le bloc ``autoconsommation`` que sert ``electrique.resultat_calepinage`` (appelant de
+        production) quand ``range_`` est déposé dans une simulation À JOUR et que la conception
+        COURANTE du lead vaut ``courante``."""
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import resultat_calepinage
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.tests.test_calx70_resultat_sert_la_simulation import (
+            LAYOUT, MATERIEL, _Calepinage, _document_simule, _empreinte_du_document)
+
+        depose = _document_simule(_empreinte_du_document(LAYOUT))
+        depose['autoconsommation'] = range_
+        with mock.patch.object(etape, 'taux_de_la_conception', return_value=courante):
+            servi = resultat_calepinage(_Calepinage(LAYOUT, resultat=depose), materiel=MATERIEL)
+        self.assertFalse(servi['simulation_perimee'])
+        return servi['autoconsommation']
+
+    def test_r95_reprise_le_service_relit_la_conception_d_aujourd_hui(self):
+        """R95 n° 2 par l'appelant de production : ``resultat_calepinage`` sert les taux de la
+        conception COURANTE (version 5) à côté d'un bloc rangé sur la version 3. Mutant : retirer
+        l'appel à ``relire_les_taux_a_la_conception`` ⇒ le bloc rangé est servi, échec."""
+        ancienne = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
+                    'panneaux': 8, 'kwc': 5.68, 'batterie': False}
+        courante = {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': 5,
+                    'panneaux': 16, 'kwc': None, 'batterie': False}
+        range_ = self._bloc_de_lead(ancienne, kwc_pose=11.36)
+        servi = self._servi_par_resultat_calepinage(range_, courante)
+        self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
+                         ('conception', 0.38, 0.66))
+
+    def test_r95_reprise_une_autre_consommation_garde_le_bloc_de_la_version_simulee(self):
+        """Reprise de R95 n° 2 — la simulation d'un lead lit la consommation de la conception
+        (``document_avec_conso_de_la_conception``), l'empreinte ne la compte pas. Conception
+        recalculée (version 3 → 5) : ``resultat_calepinage`` ne sert PAS les taux de la version 5
+        à côté d'énergies tirées de la consommation de la version 3 ; il sert le bloc simulé, et sa
+        définition nomme les deux versions. Aucune empreinte ne change (aucun résultat périmé).
+        Mutant : retirer la garde ⇒ taux 0,38 / 0,66, échec ; retirer l'appel ⇒ pas de note, échec."""
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
+
+        ancienne = {'taux_autoconsommation': 0.42, 'taux_couverture': 0.61, 'version': 3,
+                    'panneaux': 8, 'kwc': 5.68, 'batterie': False}
+        contexte = dict(contexte_de_test(), **{etape.CLE_TAUX_CONCEPTION: ancienne})
+        contexte['consommation'] = dict(contexte['consommation'],
+                                        source={'origine': 'conception', 'version': 3})
+        contexte['plans_poses'] = [{'kwc': 11.36}]
+        _serie, range_ = etape.bloc_autoconsommation(serie_de_test(), contexte)
+        self.assertEqual(range_[etape.CLE_CONSO_SIMULEE], {'version': 3})
+
+        courante = {'taux_autoconsommation': 0.38, 'taux_couverture': 0.66, 'version': 5,
+                    'panneaux': 16, 'kwc': None, 'batterie': False}
+        servi = self._servi_par_resultat_calepinage(range_, courante)
+        self.assertEqual((servi['taux_source'], servi['taux_autoconsommation'], servi['taux_couverture']),
+                         (range_['taux_source'], range_['taux_autoconsommation'], range_['taux_couverture']))
+        self.assertEqual(servi['energie'], range_['energie'])
+        self.assertTrue(servi['definition'].startswith(range_['definition']))
+        self.assertIn('consommation de la conception du lead version 3', servi['definition'])
+        self.assertIn("aujourd'hui en version 5", servi['definition'])
+
+        # Même version : la relecture d'aujourd'hui s'applique (aucune note).
+        servi = self._servi_par_resultat_calepinage(range_, dict(courante, version=3))
+        self.assertEqual(servi['taux_source'], 'conception')
+        self.assertNotIn("aujourd'hui en version", servi['definition'])
+
+    def test_r95_reprise_sans_conso_de_conception_le_bloc_ne_change_pas_de_forme(self):
+        """Consommation importée, saisie, ou calepinage sans lead : aucune clé ajoutée."""
+        from apps.calepinage.services.etapes import autoconsommation as etape
+        from apps.calepinage.tests.test_calx190_autoconsommation import contexte_de_test, serie_de_test
+
+        for source in (None, {'origine': 'lead'}, {'origine': 'atelier'}):
+            contexte = contexte_de_test()
+            if source is not None:
+                contexte['consommation'] = dict(contexte['consommation'], source=source)
+            _serie, bloc = etape.bloc_autoconsommation(serie_de_test(), contexte)
+            self.assertNotIn(etape.CLE_CONSO_SIMULEE, bloc)
 
 
 if __name__ == '__main__':  # pragma: no cover

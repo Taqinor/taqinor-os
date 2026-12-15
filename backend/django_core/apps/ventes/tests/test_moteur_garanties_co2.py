@@ -143,6 +143,20 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertIn("5 ans</b> — Onduleur", html)
         self.assertNotIn("10 ans</b> — Onduleur", html)
 
+    def test_acal2063_artefact_deux_onduleurs_dans_la_meme_option_garde_son_omission(self):
+        """ACAL2063 : deux onduleurs non optionnels dans la même option : aucune ligne Onduleur, drapeau fermé."""
+        base = self._mono_donnees()
+        pan = _ligne("Panneau X 585W", quantite=8, taux_tva=10)
+        ond = _ligne("Onduleur réseau 10kW", garantie_mois=120)
+        ond_h = _ligne("Onduleur hybride 5kW", garantie_mois=60)
+        panier = [pan, ond, ond_h, _TABLEAU, _STRUCT, _INSTALL]
+        base.update(sans_items=list(panier), avec_items=list(panier), sans_ok=True, avec_ok=True)
+        ouvert = dict(base, **{theme.CLE_OPTION_RENDUE: True})
+        html = render.build_html(renderer._augment(ouvert))
+        self.assertNotIn("— Onduleur", html)
+        self.assertNotIn("ans</b> — Onduleur", html)
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False), {})
+
     def test_niveaux_1_et_2_mono_lisent_l_onduleur_rendu(self):
         # Lot 22 : aux règles d'origine (niveau 1) et d'avant le 27/10 (niveau
         # 2), la bande lisait le PREMIER onduleur de l'union (« sans »).
@@ -162,6 +176,18 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
                          {theme.CLE_OPTION_RENDUE: True})
         self.assertEqual(theme.drapeau_garanties_option_rendue(dict(base, deux_options=True), False), {})
         self.assertNotIn("— Onduleur", self._mono_avec_batterie())
+
+    def test_acal2063_artefact_deux_onduleurs_garde_son_omission_voulue(self):
+        # ACAL2063 — les deux options restent servables (``avec_ok == sans_ok``) : deux onduleurs,
+        # une garantie par option (10 ans / 5 ans). Aucune option « rendue » ne se désigne : la
+        # bande garde l'union et OMET la ligne Onduleur (jamais l'une des deux durées), et le
+        # drapeau de rendu n'est pas posé (l'empreinte du PDF ne bouge pas).
+        base = self._mono_donnees()
+        base.update(sans_ok=True, avec_ok=True)
+        self.assertEqual(theme._lignes_option_rendue(base), [])
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False), {})
+        html = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertNotIn("— Onduleur", html)
 
     def test_document_mono_sans_batterie_n_imprime_aucune_garantie_batterie(self):
         # Lot 22 (critique 0612, n. 3) : rétréci à « sans batterie », le

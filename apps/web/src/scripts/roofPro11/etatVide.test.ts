@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_LOCALISER, statutCalculPret } from './etatVide';
+import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_COINS_TACTILE, ETAPE_LOCALISER, statutCalculPret } from './etatVide';
+import { createMapDraw } from './mapDraw'; // ACAL1808 — le geste « toucher le premier coin » joué sur le vrai tracé
+import { methodesCarteInertes } from './harnaisAtelier';
+import { type Ctx } from './context';
 import { monterFormesToit } from './formesToit';
 
 const MOT_SOURIS = /clic|clique/i;
@@ -74,13 +77,13 @@ describe('monterFormesToit — la consigne du tracé libre lit le pointeur (ACAL
 
 describe('consigneTrace — la pilule d’état lit le pointeur (ACAL1808 revue)', () => {
   const cas = ['adresse', 'efface', 'nouvelle-zone'] as const;
-  it('au doigt : ni clic ni double-clic, et « Terminer le tracé »', () => {
+  it('au doigt : ni clic ni double-clic, et « touchez le premier coin pour fermer » (le geste qui ferme)', () => {
     for (const c of cas) {
       const t = consigneTrace(c, true, 'Pan 2');
       expect(t).not.toMatch(MOT_SOURIS);
       expect(t).toMatch(/touchez/i);
     }
-    expect(consigneTrace('efface', true)).toContain('Terminer le tracé');
+    expect(consigneTrace('efface', true)).toContain('touchez le premier coin pour fermer');
   });
   it('à la souris : les mots d’aujourd’hui', () => {
     expect(consigneTrace('adresse', false)).toBe('Cherchez votre adresse, puis cliquez les coins de votre toit.');
@@ -98,10 +101,11 @@ describe('consigneTrace — la pilule d’état lit le pointeur (ACAL1808 revue)
 
 describe('consigneFermeture — après 3 coins, la consigne de fermeture lit le pointeur (ACAL1808)', () => {
   const SOURIS = 'Double-cliquez (ou « Terminer ») pour fermer le toit et lancer le calcul.';
-  it('au doigt : « Terminer le tracé », ni clic ni double-clic', () => {
+  it('au doigt : « touchez le premier coin » et « Terminer le tracé », ni clic ni double-clic', () => {
     monter(true);
     const t = consigneFermeture(SOURIS);
     expect(t).not.toMatch(MOT_SOURIS);
+    expect(t).toContain('Touchez le premier coin');
     expect(t).toContain('Terminer le tracé');
   });
   it('à la souris : le texte d’aujourd’hui, tel quel', () => {
@@ -130,4 +134,88 @@ describe('statutCalculPret — la phrase du calcul prêt dit à qui elle parle (
     expect(src).toContain('setStatus(statutCalculPret(opts.chiffrage !== undefined))');
     expect(src).not.toContain("setStatus('Calcul prêt. Comparez les configurations");
   });
+});
+
+/* ACAL1808 — la consigne au doigt nomme un geste QUI FERME. Au doigt, MapLibre change un toucher sans glissé en `click`
+   portant son point écran (`roof-tool-pro11.ts`, `map.on('click')` → `addVertex(v, pt)` ; `touchstart` ne saisit un
+   sommet que sur un contour FERMÉ, `obstaclesUi.ts::tryBeginVertexMove`) : on joue ces touchers sur le vrai tracé. */
+describe('ACAL1808 — au doigt, quatre touchers puis « toucher le premier coin » ferment le contour, et la consigne le dit', () => {
+  const ZOOM = 20;
+  const projeter = ([lng, lat]: [number, number]) => {
+    const monde = 512 * 2 ** ZOOM;
+    const phi = (lat * Math.PI) / 180;
+    return { x: ((lng + 180) / 360) * monde, y: ((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * monde };
+  };
+  function tracer() {
+    const doc = monter(true);
+    doc.body.insertAdjacentHTML('beforeend', '<button id="rp9-finish" type="button" disabled></button>');
+    const map = { getSource: () => undefined, ...methodesCarteInertes(), getZoom: () => ZOOM, getCenter: () => ({ lng: -7.6, lat: 33.5 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
+    const ctx = { opts: { maptilerKey: 'K', reducedMotion: true }, vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.6, 33.5] } as unknown as Ctx;
+    const setStatus = vi.fn();
+    const draw = createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+    const fermer = vi.fn(() => { (ctx as { closed: boolean }).closed = true; });
+    doc.getElementById('rp9-finish')!.addEventListener('click', fermer);
+    const toucher = (ll: [number, number]) => draw.addVertex(ll, projeter(ll));
+    return { ctx, setStatus, fermer, toucher };
+  }
+
+  it('la consigne de fermeture dit « touchez le premier coin », et ce toucher ferme sans sommet en double', () => {
+    const { ctx, setStatus, fermer, toucher } = tracer();
+    const coins: [number, number][] = [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.50008], [-7.6, 33.50008]];
+    coins.forEach(toucher);
+    expect(ctx.vertices).toHaveLength(4);
+    const consigne = setStatus.mock.calls.at(-1)![0] as string;
+    expect(consigne).not.toMatch(MOT_SOURIS);
+    expect(consigne).toMatch(/touchez le premier coin/i);
+    expect(ETAPE_COINS_TACTILE).toContain('touchez le premier coin pour fermer');
+    expect(fermer).not.toHaveBeenCalled();
+    toucher([-7.6 + 0.000002, 33.5 + 0.000001]); // le doigt sur la pastille du 1er coin (≈ 0,2 m)
+    expect(fermer).toHaveBeenCalledTimes(1);
+    expect(ctx.vertices).toHaveLength(4);
+  });
+});
+
+/* ACAL1808 (reprise B2) — la consigne d'OUVERTURE (aucun coin posé) lit le pointeur : après le choix d'une adresse
+   (`flyToCenter`) et quand « Annuler le dernier point » revient à 0 coin (`undoLastPoint`). Au doigt, elle nomme le geste
+   réel : un toucher pose un coin, toucher le premier coin ferme (dès 3 coins), « Terminer le tracé » reste le secours. */
+describe('ACAL1808 — la consigne d’ouverture du tracé lit le pointeur (adresse choisie, retour à 0 coin)', () => {
+  const SOURIS = 'Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul.';
+  function monterCarte(tactile: boolean, vertices: [number, number][]) {
+    const doc = monter(tactile);
+    doc.body.insertAdjacentHTML('beforeend',
+      '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form><button id="rp9-undo-point" type="button"></button>');
+    const map = {
+      getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(),
+      getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+    };
+    const ctx = { opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: false }, vertices, obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    const setStatus = vi.fn();
+    const draw = createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+    return { doc, draw, setStatus };
+  }
+  async function choisirUneAdresse(tactile: boolean) {
+    const { doc, draw, setStatus } = monterCarte(tactile, []);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+    await draw.geocode('33.5731, -7.5898');
+    await new Promise((r) => setTimeout(r, 0));
+    setStatus.mockClear();
+    doc.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new (doc.defaultView as unknown as { Event: typeof Event }).Event('mousedown', { cancelable: true }));
+    return String(setStatus.mock.calls.at(-1)![0]);
+  }
+  function annulerJusquAZero(tactile: boolean) {
+    const { draw, setStatus } = monterCarte(tactile, [[-7.62, 33.58]]);
+    draw.undoLastPoint();
+    return String(setStatus.mock.calls.at(-1)![0]);
+  }
+  const verifierDoigt = (t: string) => {
+    expect(t).not.toMatch(/cliqu|double-cli/i);
+    expect(t).toContain('Touchez les coins');
+    expect(t).toContain('touchez le premier coin');
+    expect(t).toContain('Terminer le tracé');
+  };
+
+  it('adresse choisie, au doigt : le geste réel, ni clic ni double-clic', async () => verifierDoigt(await choisirUneAdresse(true)));
+  it('adresse choisie, à la souris : le texte d’aujourd’hui, tel quel', async () => expect(await choisirUneAdresse(false)).toBe(SOURIS));
+  it('retour à 0 coin, au doigt : le geste réel, ni clic ni double-clic', () => verifierDoigt(annulerJusquAZero(true)));
+  it('retour à 0 coin, à la souris : le texte d’aujourd’hui, tel quel', () => expect(annulerJusquAZero(false)).toBe(SOURIS));
 });

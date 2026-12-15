@@ -456,6 +456,18 @@ class ProfilDepartFichierTest(SimpleTestCase):
                          {c for s, c in servi if s == 'lestage'})
         self.assertFalse(any(s == 'lestage' for s, _c in proposees))
 
+    def test_acal1968_valeurs_de_depart_de_la_decision_d_acal_82(self):
+        """ACAL1968 : le profil de départ porte les valeurs acceptées par D-ACAL-82 (pertes de départ)."""
+        from apps.calepinage.services.profil_depart import charger_profil
+
+        par_cle = {v['cle']: v['valeur'] for v in charger_profil()['valeurs']}
+        self.assertEqual(par_cle['salissure_mensuelle_pct'], 3)
+        self.assertEqual(par_cle['indisponibilite_forfait_pct'], 2)
+        self.assertEqual(par_cle['ohmique_dc_conception_pct'], 1.5)
+        self.assertEqual(par_cle['ohmique_ac_conception_pct'], 1)
+        self.assertEqual({t: ligne['pct'] for t, ligne in par_cle['lid_par_techno'].items()},
+                         {'perc': 1.5, 'inconnue': 1.5, 'topcon': 1, 'hjt': 1})
+
     def test_acal404_chaque_ligne_lisible_sourcee_et_comptee_une_fois(self):
         # ACAL404 — la valeur passe la validation de TYPE du registre, la
         # date de lecture n'est pas future, la référence et l'URL existent ;
@@ -507,6 +519,22 @@ class ProfilDepartFichierTest(SimpleTestCase):
                                  if ligne['cle'] != 'charge_neige_kn_m2']
         with self.assertRaises(AssertionError):
             verifier(mutant)
+
+    def test_url_des_trois_pertes_est_la_page_qui_imprime_la_valeur(self):
+        # Salissure 3 %, indisponibilité 2 %, câbles CC 1,5 % : les trois
+        # chiffres servis sont ceux du tableau PVsyst 6.02 de SAND2013-3880P
+        # (``docs/audits/l5-calepinage/controles/R-pertes-par-defaut.md``).
+        # L'URL d'une ligne est la page où la valeur est IMPRIMÉE : ni la
+        # mesure de Benguerir (1,95 %), ni la médiane NREL (0,99), ni la
+        # norme UTE (3 % maximum) ne portent ces nombres.
+        from apps.calepinage.services.profil_depart import charger_profil
+
+        sand = 'https://www.osti.gov/servlets/purl/1661115'
+        par_cle = {v['cle']: v for v in charger_profil()['valeurs']}
+        for cle in ('salissure_mensuelle_pct', 'indisponibilite_forfait_pct',
+                    'ohmique_dc_conception_pct'):
+            self.assertEqual(par_cle[cle]['url'], sand, cle)
+            self.assertIn('SAND2013-3880P', par_cle[cle]['reference'], cle)
 
     def test_reference_ecrite_dit_page_date_et_valeur_publiee(self):
         from apps.calepinage.services.profil_depart import reference_ecrite

@@ -95,6 +95,20 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
     expect(screen.getByTestId('cal195-panneau').className).toContain('min-w-0')
   })
 
+  // D7 (R86) — la vignette ne montre plus de libellés de 2-4 px : ils sont masqués, et un indice dit où les lire.
+  it('D7 — la vignette masque les libellés illisibles et dit de cliquer pour les lire en grand', async () => {
+    servir({
+      calepinage: 12, svg: '<svg width="1122" height="794"><text>Coffret AC</text></svg>',
+      bloquants: [], manquantes: [],
+    })
+
+    rendre()
+
+    const vignette = await screen.findByTestId('cal195-svg')
+    expect(vignette.className).toContain('[&_text]:hidden')
+    expect(screen.getByTestId('cal195-agrandir-indice').textContent).toMatch(/vue agrandie/)
+  })
+
   // R64 — dans l'onglet expert, la planche tient dans la largeur du panneau : une vignette illisible. Un clic
   // l'ouvre en GRAND, dans la planche de l'atelier (`PlancheSchema` : le même SVG, zoom et déplacement).
   it('R64 — un clic sur la vignette ouvre la planche en grand, avec son zoom, et Échap la referme', async () => {

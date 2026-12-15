@@ -80,6 +80,8 @@ from .validation import (
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .refus_simulation import SimulationRefusee
+from .comparaison import (  # ACAL2070 : rafraichir_empreinte_pose y vit, réexporté ici
+    CLE_EMPREINTE_POSE, empreinte_pose_du_porteur, rafraichir_empreinte_pose)
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -88,8 +90,8 @@ __all__ = [
     'SOURCE_ENTREE_CHAINE', 'SimulationRefusee', 'VERSION_SIMULATION',
     'construire_contexte', 'empreinte_simulation', 'fichier_meteo_depose',
     'lire_compagnon_meteo', 'lire_piece_meteo',
-    'recalculer_simulations_societe', 'simuler_calepinage',
-    'verifier_simulable',
+    'rafraichir_empreinte_pose', 'recalculer_simulations_societe',
+    'simuler_calepinage', 'verifier_simulable',
 ]
 
 logger = logging.getLogger(__name__)
@@ -434,17 +436,23 @@ def _section_de_l_entree(donnees, nom):
     return dict(section) if isinstance(section, dict) else {}
 
 
-def _declaration_consommation(document):
+def _declaration_consommation(document, facture_lead=None):
     """La déclaration de consommation du document (CALX255), ou ``{}``.
 
     ``layout`` y entre toujours : c'est par lui que ``courbe_charge`` atteint
     ``consumption.courbe24``. Les autres entrées admises (import d'intervalle,
     profil mensuel, kWh annuel, profil type, charges) sont reprises telles
     quelles quand le document les porte — aucune n'est fabriquée.
+    ACAL1608 — ``facture_lead`` (la proposition de la carte pour la facture du
+    lead) n'y entre que par le SERVEUR : dernière source de la cascade, une
+    consommation saisie l'emporte toujours.
     """
     document = document if isinstance(document, dict) else {}
     brute = document.get('consumption')
     declaration = dict(brute) if isinstance(brute, dict) else {}
+    declaration.pop('facture_lead', None)
+    if facture_lead:
+        declaration['facture_lead'] = facture_lead
     declaration['layout'] = document
     return declaration
 
@@ -514,6 +522,12 @@ def lire_piece_meteo(calepinage):
     # en UNE requête — ``GET resultat/`` relit cette signature à chaque appel
     # (budget CALX390).
     en_corbeille = ids_dans_corbeille('records.attachment', company=company)
+    if not (getattr(calepinage, 'meteo_retirees', None) or []):
+        from ..selectors import HORS_PAGE, piece_meteo_de_la_page  # ACAL2085
+
+        groupee = piece_meteo_de_la_page(calepinage, company, en_corbeille)
+        if groupee is not HORS_PAGE:
+            return groupee
     return (Attachment.objects
             .filter(company=company,
                     content_type=ContentType.objects.get_for_model(
@@ -590,6 +604,8 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     * le site (lat/lon arrondis à 5 décimales, altitude, fuseau effectif) ;
     * la signature du fichier météo retenu ;
     * la grille horaire TOU de la société ;
+    * ce que la simulation lit de la fiche du lead (facture, classe, barème, kWh
+      déclarés), seulement quand la consommation vient de lui (critique M, B2) ;
     * :data:`VERSION_SIMULATION`.
 
     ``document`` est un PARAMÈTRE : la même fonction sert une variante
@@ -655,6 +671,13 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
         'tou_heures': heures_tarif_societe(getattr(calepinage, 'company',
                                                    None)),
     }
+    # Critique M, B2 (ACAL1608) — ce que la simulation lit de la FICHE du lead, seulement
+    # quand la consommation vient de lui (ou quand la cascade y descend faute de toute
+    # saisie lisible, relecture « reprises-o » B2) : une conso saisie garde son empreinte,
+    # un calepinage sans lead ni facture aussi (clé absente).
+    facture_lead = _conso.facture_du_lead_lue(calepinage, document)
+    if facture_lead:
+        charge['facture_lead'] = facture_lead
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 
@@ -781,7 +804,9 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'postes_saisis': postes_du_calepinage(calepinage),
         # ── les déclarations aval ───────────────────────────────────────
         'consommation': _declaration_consommation(_conso.document_avec_conso_de_la_conception(
-            calepinage, document)),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            calepinage, document),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            # ACAL1608 — repli : la facture du lead (B3 : ou les kWh déclarés, dits comme tels)
+            facture_lead=_conso.proposition_facture_du_lead(calepinage, dire_la_source=True)),
         'batterie': _declaration_batterie(calepinage, donnees,
                                           materiel_resolu, company),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond
@@ -1466,6 +1491,29 @@ def _ecrire_les_blocs(calepinage, variante, blocs):
         _annoncer_simulation(calepinage)
 
 
+def _reponse_deja_calculee(calepinage, variante, empreinte, enregistrer):
+    """« Déjà calculé » : l'en-tête rangé, et la pose simulée renommée (ACAL2070) quand on enregistre."""
+    porteur = variante if variante is not None else calepinage
+    entete = _simulation_enregistree(porteur)
+    if enregistrer:
+        rafraichir_empreinte_pose(calepinage, variante)
+    return {
+        'deja_calcule': True,
+        'calcule_le': entete.get('calcule_le'),
+        'hash_entree': empreinte,
+        'detail': DETAIL_DEJA_CALCULE,
+    }
+
+
+def _avertissements_de_fin(blocs, projection, avertissements):
+    """Le motif de la projection omise, puis les avertissements du contexte (dans cet ordre)."""
+    if projection.get('motif_omission'):
+        _ajouter_avertissement(blocs, MOTIF_PROJECTION.format(
+            motif=projection['motif_omission']))
+    for texte in avertissements:
+        _ajouter_avertissement(blocs, texte)
+
+
 @au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
@@ -1516,14 +1564,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     empreinte = meta['hash_entree']
 
     porteur = variante if variante is not None else calepinage
-    entete = _simulation_enregistree(porteur)
     if not forcer and empreinte_deja_calculee(porteur, empreinte):
-        return {
-            'deja_calcule': True,
-            'calcule_le': entete.get('calcule_le'),
-            'hash_entree': empreinte,
-            'detail': DETAIL_DEJA_CALCULE,
-        }
+        return _reponse_deja_calculee(calepinage, variante, empreinte, enregistrer)
 
     # 1. LE MODE MÉTÉO, AVANT LE MOINDRE APPEL RÉSEAU (CALX153) — et les
     # autres refus nommés, par LA fonction que la vue appelle aussi (ACAL126).
@@ -1702,12 +1744,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
                                blocs['production'].get('par_pan'), maintenant))
     _parties_et_projection(blocs, meta['document'], projection, contexte, maintenant)
     _annexes_de_production(blocs, serie_reference, projection, contexte)
-    if projection.get('motif_omission'):
-        _ajouter_avertissement(blocs, MOTIF_PROJECTION.format(
-            motif=projection['motif_omission']))
-
-    for texte in meta['avertissements']:
-        _ajouter_avertissement(blocs, texte)
+    _avertissements_de_fin(blocs, projection, meta['avertissements'])
 
     calcule_le = _horodatage(maintenant)
     blocs[CLE_SIMULATION] = {
@@ -1725,6 +1762,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
     }
+    # ACAL2070 — la pose simulée est nommée dans le résultat rangé : la liste
+    # des calepinages ne sert plus le P50 d'une pose modifiée depuis.
+    blocs[CLE_EMPREINTE_POSE] = empreinte_pose_du_porteur(porteur)
     _franchir(progression, 'enregistrement')
     if enregistrer:
         _ecrire_les_blocs(calepinage, variante, blocs)

@@ -622,5 +622,67 @@ class GainInclinaisonTest(unittest.TestCase):
         self.assertTrue(fichier['motif_omission'])
 
 
+class BalayageObjectifRouteTest(unittest.TestCase):
+    """ACAL835 C1 — ``POST balayage/ {objectif}`` : 202 + ``job_id`` ; une cible
+    hors ]0 ; 100] est refusée AVANT la file (400, champ nommé)."""
+
+    def _poster(self, corps, *, serie):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from rest_framework.parsers import JSONParser
+        from rest_framework.request import Request
+        from rest_framework.test import APIRequestFactory
+
+        from apps.calepinage import selectors, tasks
+        from apps.calepinage.views import balayage as vue
+        from apps.calepinage.views.calepinages import CalepinageViewSet
+
+        calepinage = SimpleNamespace(
+            pk=7, company=object(), resultat={'serie_horaire': serie})
+        requete = Request(APIRequestFactory().post(
+            '/x/', corps, format='json'), parsers=[JSONParser()])
+        requete.user = object()
+        job = SimpleNamespace(pk=42, kind='calepinage', statut='pending',
+                              progress_pct=0, message_erreur='')
+        with mock.patch.object(CalepinageViewSet, 'get_object',
+                               return_value=calepinage), \
+                mock.patch.object(selectors, 'resultat_servi', return_value={
+                    'simule': True, 'simulation_perimee': False}), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10}), \
+                mock.patch.object(tasks, 'soumettre_sur_calepinage',
+                                  return_value=job) as soumettre:
+            reponse = vue.balayage(CalepinageViewSet(), requete, pk=7)
+        return reponse, soumettre
+
+    @staticmethod
+    def _serie():
+        return {'pas_minutes': 60, 'tronquee': False, 'points': [
+            {'p_ac_kw': 2.0, 'charge_kwh': 1.0} for _ in range(24)]}
+
+    def test_acal835_un_objectif_part_en_file_202_avec_job_id(self):
+        reponse, soumettre = self._poster(
+            {'objectif': {'critere': 'couverture', 'cible_pct': 70}},
+            serie=self._serie())
+        self.assertEqual(reponse.status_code, 202)
+        self.assertEqual(reponse.data['job_id'], 42)
+        self.assertEqual(reponse.data['nature'], 'balayage')
+        soumettre.assert_called_once()
+        self.assertEqual(soumettre.call_args.kwargs['corps'],
+                         {'objectif': {'critere': 'couverture',
+                                       'cible_pct': 70}})
+
+    def test_acal835_une_cible_hors_bornes_est_refusee_avant_la_file(self):
+        for cible in (0, 101, -5):
+            with self.subTest(cible=cible):
+                reponse, soumettre = self._poster(
+                    {'objectif': {'critere': 'couverture', 'cible_pct': cible}},
+                    serie=self._serie())
+                self.assertEqual(reponse.status_code, 400)
+                self.assertIn('objectif.cible_pct', reponse.data)
+                soumettre.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

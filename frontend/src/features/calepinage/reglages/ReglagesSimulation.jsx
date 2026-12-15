@@ -710,6 +710,12 @@ export default function ReglagesSimulation() {
           Gabarits des dossiers réglementaires
         </a>
       </p>
+      {/* ACAL1311 — la page autonome du démarrage rapide (tableau « Remplir · Réglage · Valeur proposée · Source · État »). */}
+      <p className="mt-1 text-sm">
+        <a href="/calepinage/reglages/demarrage-rapide" className="underline" data-testid="acal1311-lien-demarrage-rapide">
+          Démarrage rapide
+        </a>
+      </p>
 
       <DemarrageRapide
         reglages={servis}

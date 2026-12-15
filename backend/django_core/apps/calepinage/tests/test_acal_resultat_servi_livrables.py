@@ -247,5 +247,33 @@ class PlanDePoseEtClasseurSurResultatServiTest(SimpleTestCase):
         self.assertEqual(len(modules), 1)
         self.assertEqual(modules[0][1], servi['pose']['total_modules'])
 
+    def test_acal885_feuille_verification_dans_l_export_voc_de_l_ecran(self):
+        """ACAL885 : l'export généré ajoute la feuille « Vérification » dont la Voc à froid est celle de l'écran."""
+        from apps.calepinage import selectors
+        from apps.calepinage.services import electrique
+
+        precedent = electrique.enregistrer_fournisseur_temperatures(
+            lambda lat, lon: {'temperature_min_c': -2.0, 'temperature_max_c': 41.0})
+        self.addCleanup(electrique.enregistrer_fournisseur_temperatures, precedent)
+        tables = {titre: lignes for titre, _entetes, lignes in self._tables(self.pivot)}
+        self.assertEqual(list(tables)[-1], 'Vérification')
+        self.assertNotIn('Vérification', export_tableur.FEUILLES)
+        voc = [ligne for ligne in tables['Vérification'] if ligne[0].startswith('Voc à froid')]
+        self.assertEqual(len(voc), 1)
+        self.assertIn('N × Voc × (1 + (β %/°C ÷ 100) × (Tmin − 25))', voc[0][1])
+        with patch_materiel():
+            servi = selectors.resultat_servi(self.pivot)
+        ecran = next(v for v in servi['electrique']['verdicts'] if v['code'] == 'voc_cold_under_vmax')
+        voc_ecran = float(ecran['detail'].split(' V')[0].replace(',', '.'))
+        voc_feuille = float(voc[0][3].split(' V')[0].replace('\u202f', '').replace(',', '.'))
+        self.assertAlmostEqual(voc_feuille, voc_ecran, delta=0.1)
+
+    def test_acal885_calepinage_non_chaine_sans_feuille_verification(self):
+        """ACAL885 : un calepinage non chaîné n'ajoute aucune feuille « Vérification »."""
+        jamais = PivotSansBase(copy.deepcopy(LAYOUT_PLANCHE_SIMULABLE))
+        with mock.patch.object(export_tableur, '_table_fixation', return_value=None):
+            titres = [titre for titre, _e, _l in export_tableur._tables_du_calepinage(jamais)]
+        self.assertNotIn('Vérification', titres)
+
     def test_deux_exports_successifs_donnent_les_memes_tables(self):
         self.assertEqual(self._tables(self.pivot), self._tables(self.pivot))

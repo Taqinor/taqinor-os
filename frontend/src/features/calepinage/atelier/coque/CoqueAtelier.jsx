@@ -1,9 +1,11 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
-import { estAtelierPompage, formaterHeureBrouillon } from '../contexteAtelier'
+import {
+  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterHeureBrouillon, lireIssueDevis,
+} from '../contexteAtelier'
 import { ecouterResultat, publierPoseModifiee, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
@@ -178,11 +180,15 @@ function boutonDevisVisible() {
   return bouton && !bouton.closest('[hidden]') ? bouton : null
 }
 
-/** Met le focus sur le vrai bouton de devis dès qu'il est monté (étape Documents). */
-function focaliserBoutonDevis(essais = 30) {
+/** ACAL2078 — le bouton du haut, cliqué hors de l'étape Documents : on attend que le vrai bouton y soit monté et ACTIF, puis on le
+    clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé, on lui
+    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. */
+function cliquerBoutonDevisQuandPret(etat, essais = 30) {
   const bouton = boutonDevisVisible()
-  if (bouton) { bouton.focus(); return }
-  if (essais > 0) window.setTimeout(() => focaliserBoutonDevis(essais - 1), 100)
+  if (bouton && !bouton.disabled) { etat.minuterie = null; bouton.click(); return }
+  if (essais > 0) { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
+  etat.minuterie = null
+  bouton?.focus()
 }
 
 /* ACAL1292 — les réglages de tracé (puces du constructeur, masquées en Guidé) : chaque bouton CLIQUE le contrôle d'origine et en
@@ -322,7 +328,6 @@ export default function CoqueAtelier({
   const documentLisible = Boolean(builderApiCoque) && enregistrement?.hydratee === true // jamais avant l'hydratation (ACAL311)
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
-  const poseVivante = poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
   const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe)
   const derniereVersionLe = detailServi.le
@@ -339,16 +344,33 @@ export default function CoqueAtelier({
   // Lot 23 / O-2 — la scène diffère du document enregistré : publié aux lecteurs de la simulation (Total du constructeur,
   // résumé, bande de l'étape Panneaux), qui n'y disent plus le chiffre simulé d'une autre pose. Jamais depuis la vue client.
   const sceneModifiee = !presentation && (enregistrement?.modifiee === true || ecartAuServi)
+  // ACAL2079 (critique L, L2) — le brouillon n'est dit dans l'en-tête (« non enregistré : N panneaux ») que sur CE signal :
+  // une pose enregistrée dont le résultat servi compte autrement (simulation antérieure, relecture pas encore revenue)
+  // n'est jamais dite « non enregistré ». Une carte encore vide que personne n'a modifiée (scène pas encore posée) non plus.
+  const poseVivante = sceneModifiee && poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
 
   // ACAL1437 — un bouton qui dit « Générer » génère quand son bloc est à l'écran (Documents, ou Expert), même route.
+  // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
+  const devisEnCours = useSyncExternalStore(abonnerIssuesDevis,
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
+  const lancementDevis = useRef({ minuterie: null })
   const onDevis = () => {
+    if (devisEnCours) return
     const bouton = boutonDevisVisible()
-    if (bouton && !bouton.disabled) { bouton.click(); return }
+    if (bouton && !bouton.disabled) {
+      // Le bouton est déjà là : ce clic lance LA génération — un lancement encore en attente (clic précédent) est annulé, sinon il la doublerait.
+      window.clearTimeout(lancementDevis.current.minuterie)
+      lancementDevis.current.minuterie = null
+      bouton.click()
+      return
+    }
+    if (lancementDevis.current.minuterie) return // un lancement attend déjà le bouton : deux clics, une génération
     if (cleEtape !== 'documents') allerA('documents')
-    focaliserBoutonDevis()
+    cliquerBoutonDevisQuandPret(lancementDevis.current)
   }
+  useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
 
   const Ecran = ecran?.composant ?? null
   const ecranMonte = Ecran && (
@@ -384,7 +406,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisEnCours={devisEnCours} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>

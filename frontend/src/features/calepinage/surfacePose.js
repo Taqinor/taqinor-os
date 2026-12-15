@@ -47,6 +47,24 @@ export function pasMesure(rangees) {
   return Number.isFinite(min) && min > 0 ? min : null
 }
 
+/** La phrase du placeur (`scene3d`) quand il ne lit pas deux rangées sur le plan qu'on lui donne. */
+const PREFIXE_PAS_NON_MESURABLE = 'pas inter-rangées non mesurable'
+
+/**
+ * Un plan RELU n'a plus ses rangées : le placeur ne voit que ce plan et publie « pas inter-rangées non mesurable
+ * (moins de deux rangées posées) », alors que l'écran affiche le pas mesuré à l'enregistrement (`_pasRecharge`).
+ * Deux phrases contradictoires sur le même champ : quand le pas est connu, cette phrase-là est retirée de `nonMesure`
+ * (le reste est inchangé) et le pas connu est reporté sur le champ. Pas connu absent ⇒ le champ est rendu tel quel.
+ */
+export function champAvecPasConnu(champ, pas) {
+  if (!champ || !Array.isArray(champ.nonMesure) || !Number.isFinite(pas)) return champ
+  return {
+    ...champ,
+    pasInterRangeeM: champ.pasInterRangeeM ?? pas,
+    nonMesure: champ.nonMesure.filter((m) => !String(m).startsWith(PREFIXE_PAS_NON_MESURABLE)),
+  }
+}
+
 /** Emprise totale (m²) des tables RENDUES par le moteur. */
 export function empriseTablesM2(tables) {
   return (tables ?? []).reduce((acc, t) => {
@@ -77,6 +95,25 @@ export function contourTerrain(largeurM, profondeurM) {
 }
 
 export const KIND_SOL = 'sol'
+
+/**
+ * ACAL2073 — un champ au sol TRACÉ sur la carte : le marqueur persisté est `vertices` (contrat poseSurface : « présent
+ * quand le terrain a été tracé sur la carte ») ; un rectangle largeur × profondeur n'en écrit jamais.
+ */
+export function estSurfaceTracee(surface) {
+  return Boolean(surface) && surface.kind === KIND_SOL && Array.isArray(surface.vertices) && surface.vertices.length >= 3
+}
+
+/**
+ * ACAL2073 — le contour MÉTRIQUE d'un champ tracé (`contourM`, le repère du moteur), ou `null` : pas tracé, ou moins
+ * de trois sommets lisibles. Jamais un rectangle de remplacement.
+ */
+export function contourTraceM(surface) {
+  if (!estSurfaceTracee(surface) || !Array.isArray(surface.contourM)) return null
+  const contour = surface.contourM.map((p) => [Number(p?.[0]), Number(p?.[1])])
+  if (contour.length < 3 || !contour.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return null
+  return contour
+}
 export const KIND_OMBRIERE = 'ombriere'
 
 /**
@@ -112,6 +149,14 @@ export function entreeMoteurChangee(cle) {
   return CLES_ENTREE_MOTEUR.includes(cle)
 }
 
+/**
+ * Lot 25 — le marqueur `engine.repereTables` (contrat arrêté) : « les tables de cette surface sont dans le repère des
+ * rangées », c.-à-d. `contourM` tourné par `versRepereRangees(·, ·, rowAzimuthDeg)`. Écrit SEULEMENT quand la demande
+ * envoyée au moteur a réellement été tournée ; la réponse le porte alors sous la clé d'écran `_repereTables` (posée par
+ * l'appelant du moteur, relue d'une surface par `reponseDepuisSurface`). Absent : aucune rotation, comme avant le lot.
+ */
+export const REPERE_RANGEES = 'rangees'
+
 /** Le bloc `engine` : tout ce que le moteur a rendu, recopié sans calcul. */
 function blocMoteur(reponse, aire) {
   const plan = (reponse?.plans ?? [])[0] ?? null
@@ -125,6 +170,8 @@ function blocMoteur(reponse, aire) {
     groundCoverageRatio: tauxOccupation(tables, aire),
     versionMoteur: reponse?.version_moteur ?? null,
     hashEntree: reponse?.hash_entree ?? null,
+    // Lot 25 — jamais une clé vide : un document sans marqueur reste octet-identique à celui d'avant.
+    ...(reponse?._repereTables === REPERE_RANGEES ? { repereTables: REPERE_RANGEES } : {}),
   }
 }
 
@@ -133,10 +180,14 @@ function blocMoteur(reponse, aire) {
  * (`kind: 'sol'`) ou une ombrière (`kind: 'ombriere'`). Aucune clé de
  * structure, de charge ni de prix : le contrat n'en déclare aucune.
  */
-export function documentSurfacePose(saisie, reponse, kind) {
+export function documentSurfacePose(saisie, reponse, kind, surfaceEnregistree = null) {
   const defauts = PAR_DEFAUT[kind] ?? PAR_DEFAUT[KIND_SOL]
-  const contour = contourTerrain(saisie.largeurM, saisie.profondeurM)
-  const aire = contour ? nombre(saisie.largeurM) * nombre(saisie.profondeurM) : null
+  // ACAL2073 (« Garder le contour », 15/12/2026) — un champ au sol TRACÉ garde son contour, ses sommets et sa vraie
+  // surface : le plan a été posé DANS ce contour (`demandeMoteur`), jamais dans le rectangle largeur × profondeur.
+  const trace = kind === KIND_SOL ? contourTraceM(surfaceEnregistree) : null
+  const aireTracee = trace ? nombre(surfaceEnregistree.areaM2) : null
+  const contour = trace ?? contourTerrain(saisie.largeurM, saisie.profondeurM)
+  const aire = trace ? aireTracee : (contour ? nombre(saisie.largeurM) * nombre(saisie.profondeurM) : null)
   const module = {
     moduleLongM: nombre(saisie.moduleLongM),
     moduleCourtM: nombre(saisie.moduleCourtM),
@@ -167,6 +218,7 @@ export function documentSurfacePose(saisie, reponse, kind) {
     label: saisie.label || defauts.label,
     contourM: contour ?? [],
     areaM2: aire,
+    ...(trace ? { vertices: surfaceEnregistree.vertices } : {}),
     terrainSlopeDeg: nombre(saisie.penteTerrainDeg),
     rowAzimuthDeg: nombre(saisie.rowAzimuthDeg),
     tiltDeg: nombre(saisie.tiltDeg),
@@ -233,6 +285,8 @@ export function reponseDepuisSurface(surface) {
     version_moteur: engine.versionMoteur ?? null,
     hash_entree: engine.hashEntree ?? null,
     _pasRecharge: engine.rowPitchM ?? null,
+    // Lot 25 — le marqueur relu repart avec le plan : réenregistrer sans recalculer le garde, son absence aussi.
+    ...(engine.repereTables === REPERE_RANGEES ? { _repereTables: REPERE_RANGEES } : {}),
   }
 }
 

@@ -9,7 +9,7 @@ import { originFrom } from './origin'
 import { errorMessageFrom, toastError } from '../lib/toast'
 import { apiErrorMessageServi } from '../lib/apiError'
 import {
-  estEcritureExpiree, finDeCoupure, MESSAGE_ECRITURE_EXPIREE, premiereErreurDeLaCoupure,
+  estEcritureExpiree, finDeCoupure, MESSAGE_DELAI_DEPASSE, MESSAGE_ECRITURE_EXPIREE, premiereErreurDeLaCoupure,
 } from '../lib/apiError'
 // NTADM26 — entité active (filtre d'affichage, module pur sans React ici).
 import { lireEntiteActive } from '../lib/entiteActive'
@@ -214,7 +214,7 @@ api.interceptors.response.use(
         // (lecture lourde, `timeout` relevé) dit lui-même « prend plus de temps que
         // prévu » ; le toast global le couvrirait. Sans l'option : toast inchangé.
         if (originalRequest.silencieuxExpiration) return Promise.reject(error)
-        toastError('La connexion a expiré. Vérifiez votre connexion et réessayez.', { id: ID_TOAST_EXPIRATION })
+        toastError(MESSAGE_DELAI_DEPASSE, { id: ID_TOAST_EXPIRATION })
         return Promise.reject(error)
       }
       // AVIS342 — sans réponse : « Connexion perdue » une fois par coupure.

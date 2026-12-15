@@ -169,4 +169,36 @@ describe('ACAL1032 — duplication et trame', () => {
     expect(el('rp9-obs-grid-rows').getAttribute('aria-invalid')).toBe('true');
     expect(el('rp9-obs-grid-spacing').hasAttribute('aria-invalid')).toBe(false);
   });
+  it('ACAL1032 — la copie « Dupliquer » est posée à l\'est, même latitude', () => {
+    const { ctx } = monte();
+    el('rp9-obs-duplicate').click();
+    expect(ctx.obstacles[1].centerLng).toBeGreaterThan(ctx.obstacles[0].centerLng);
+    expect(ctx.obstacles[1].centerLat).toBe(ctx.obstacles[0].centerLat);
+  });
+
+  it('ACAL1032 — champ fautif marqué ET focalisé (pas vide, colonnes 0, pas 0 puis -3)', () => {
+    const { ctx, photos } = monte();
+    el('rp9-obs-grid-cols').value = '3';
+    el('rp9-obs-grid-rows').value = '2';
+    el('rp9-obs-grid-place').click();
+    expect(document.activeElement).toBe(el('rp9-obs-grid-spacing'));
+
+    el('rp9-obs-grid-spacing').value = '3';
+    el('rp9-obs-grid-cols').value = '0';
+    el('rp9-obs-grid-place').click();
+    expect(ctx.obstacles).toHaveLength(1);
+    expect(photos()).toBe(0);
+    expect(el('rp9-obs-grid-cols').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(el('rp9-obs-grid-cols'));
+
+    el('rp9-obs-grid-cols').value = '3';
+    for (const bad of ['0', '-3']) {
+      el('rp9-obs-grid-spacing').value = bad;
+      el('rp9-obs-grid-place').click();
+      expect(ctx.obstacles).toHaveLength(1);
+      expect(photos()).toBe(0);
+      expect(el('rp9-obs-grid-spacing').getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(el('rp9-obs-grid-spacing'));
+    }
+  });
 });

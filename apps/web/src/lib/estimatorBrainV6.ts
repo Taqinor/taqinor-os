@@ -336,31 +336,26 @@ interface MatrixCfg {
   azimuthAxis: AzimuthAxis;
 }
 
-function evalMatrixConfig(
+/** ACAL1902 / ACAL1752 — LE pavage d'une ligne du balayage, appelé par le balayage ET par le clic sur une ligne
+ *  (`matrix.ts::renderMatrixRow`) : la pose cliquée est celle que la ligne a comptée (retraits saisis, dégagements
+ *  d'obstacle, débord). `setbackM` est le retrait uniforme passé à `packConfig` (ACAL549). */
+export function paveLigneMatrice(
   ring: LngLat[],
   latitudeDeg: number,
-  cfg: MatrixCfg,
-  needed: number,
-  target: number,
+  cfg: Pick<MatrixCfg, 'family' | 'tiltDeg' | 'azimuthDeg' | 'margin'>,
   obstructions: LngLat[][],
-  defaultSetbackM: number,
-  overhangM: number,
-  tariff: TariffGrid,
-  yieldFn: YieldFn | undefined,
-  cache: Map<string, PackResult>,
-  obstructionClearancesM?: number[],
-  setbacksMKeep?: Partial<PerimeterSetbacks>,
-  mesuresCible?: (config: ConfigurationMesurable) => MesuresCible | null | undefined,
-  moduleWatt?: number,
-): MatrixEvalV6 {
-  const setbackM = cfg.margin === 'keep' ? defaultSetbackM : 0;
+  options: Pick<MatrixV6Options, 'overhangM' | 'obstructionClearancesM' | 'setbacksM'> = {},
+  cache?: Map<string, PackResult>,
+): { pack: PackResult; setbackM: number } {
+  const setbackM = cfg.margin === 'keep' ? PERIMETER_SETBACK_M : 0;
+  const overhangM = Math.max(0, options.overhangM ?? 0); // W109 — défaut 0 → balayage inchangé
   // PV63 — marge gardée : les trois retraits saisis ; pleine rive : tout à zéro.
   const setbacksM: Partial<PerimeterSetbacks> | undefined =
-    cfg.margin === 'keep' ? setbacksMKeep : { lateralM: 0, extremityM: 0, parapetM: 0 };
+    cfg.margin === 'keep' ? options.setbacksM : { lateralM: 0, extremityM: 0, parapetM: 0 };
   const sbKey = setbacksM ? `${setbacksM.lateralM ?? ''}/${setbacksM.extremityM ?? ''}/${setbacksM.parapetM ?? ''}` : '';
   // W109 — overhangM dans la clé (sinon collision entre overhangs) ; 0 → clé/pavage inchangés.
   const key = `${cfg.family}|${cfg.tiltDeg}|${Math.round(cfg.azimuthDeg * 1000)}|${Math.round(setbackM * 1000)}|${Math.round(overhangM * 1000)}|${sbKey}`;
-  let pack = cache.get(key);
+  let pack = cache?.get(key);
   if (!pack) {
     pack = packConfig(ring, latitudeDeg, {
       family: cfg.family,
@@ -369,11 +364,28 @@ function evalMatrixConfig(
       obstructions,
       setbackM,
       overhangM,
-      obstructionClearancesM, // PV61 — dégagement par type d'obstacle
+      obstructionClearancesM: options.obstructionClearancesM, // PV61 — dégagement par type d'obstacle
       setbacksM, // PV63 — retraits latéral / extrémité / acrotère
     });
-    cache.set(key, pack);
+    cache?.set(key, pack);
   }
+  return { pack, setbackM };
+}
+
+function evalMatrixConfig(
+  ring: LngLat[],
+  latitudeDeg: number,
+  cfg: MatrixCfg,
+  needed: number,
+  target: number,
+  obstructions: LngLat[][],
+  options: MatrixV6Options,
+  tariff: TariffGrid,
+  cache: Map<string, PackResult>,
+): MatrixEvalV6 {
+  const { yieldFn, mesuresCible } = options;
+  const moduleWatt = (options.moduleWatt ?? 0) > 0 ? options.moduleWatt : undefined;
+  const { pack } = paveLigneMatrice(ring, latitudeDeg, cfg, obstructions, options, cache);
   const grid = cfg.orientation === 'portrait' ? pack.portrait : pack.landscape;
   const fitCount = grid.count;
   const placedCount = needed > 0 ? Math.min(needed, fitCount) : fitCount;
@@ -693,8 +705,6 @@ export function fineGridMatrixV6(
   const needed = (options.neededPanelsPose ?? 0) > 0 ? Math.round(options.neededPanelsPose as number) : neededPanelsForTarget(target, latitudeDeg);
   const roofAz = roofDominantAzimuthDeg(ring);
   const offSouthDeg = ((roofAz - 180 + 540) % 360) - 180;
-  const setback = PERIMETER_SETBACK_M;
-  const overhang = Math.max(0, options.overhangM ?? 0); // W109 — défaut 0 → balayage inchangé
   const southTilts = matrixTiltGrid(latitudeDeg);
   const orientations: AxisOrient[] = ['portrait', 'landscape'];
   const margins: AxisMargin[] = retraitsSaisis(options.setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
@@ -714,7 +724,7 @@ export function fineGridMatrixV6(
   let aFaitage = false;
 
   const consider = (cfg: MatrixCfg) => {
-    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, setback, overhang, tariff, options.yieldFn, cache, options.obstructionClearancesM, options.setbacksM, options.mesuresCible, (options.moduleWatt ?? 0) > 0 ? options.moduleWatt : undefined);
+    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, options, tariff, cache);
     // ACAL1918 — une pose déjà listée (même libellé, mêmes nombres, même énergie — typiquement marge gardée /
     // retirée sans effet sur ce toit) n'est pas listée deux fois ; la première, dans l'ordre d'évaluation, reste.
     const signature = `${e.label}|${e.fitCount}|${e.placedCount}|${Math.round(e.annualKwh)}`;

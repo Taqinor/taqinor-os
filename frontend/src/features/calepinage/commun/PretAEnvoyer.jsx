@@ -13,7 +13,7 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
 import {
-  GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, groupeDuControle, heureDe,
+  GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
@@ -168,6 +168,7 @@ export default function PretAEnvoyer({
   const n = filtre
     ? controles.filter((c) => c.etat === 'bloquant' || c.etat === 'a_regler').length
     : Number(data.nombre_bloquants ?? 0) + Number(data.nombre_a_regler ?? 0)
+  const etat = etatPret(controles, n, 'contrôle') // Critique O (K1) — la formule unique des cartes
   const enTete = controles.filter((c) => c.etat in RANG).sort((a, b) => RANG[a.etat] - RANG[b.etat])
   const reussis = controles.filter((c) => c.etat === 'ok')
 
@@ -200,9 +201,9 @@ export default function PretAEnvoyer({
     <section data-testid="cal-pret-a-envoyer" aria-label="Prêt à envoyer ?" className="mb-3 rounded-lg border border-border bg-card p-3">
       {avis}
       <div className="flex flex-wrap items-baseline gap-x-2">
-        {(n > 0 || compte) && <h3 className="text-base font-semibold">Prêt à envoyer ?</h3>}
+        {(!etat.pret || compte) && <h3 className="text-base font-semibold">Prêt à envoyer ?</h3>}
         <p data-testid={testIdCompte} className="text-base font-medium" data-lecture={compte ?? undefined}>
-          {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} contrôle${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+          {compte ? LIBELLE_LECTURE_PRET[compte] : etat.texte}
         </p>
         {compte === 'non_relu' && <BoutonRelireCompte calepinageId={calepinageId} />}
       </div>

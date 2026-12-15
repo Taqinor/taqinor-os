@@ -202,6 +202,25 @@ class VerdictTest(unittest.TestCase):
             {'module': 'PAN-A#2', 'chaine': 1, 'mppt': 1, 'onduleur': 1},
         ]), ())
 
+    def test_table_complete_avec_optimiseurs_sans_bloquant_et_relue_telle_quelle(
+            self):  # ACAL1509
+        auto = affectation(_conception())
+        self.assertEqual(len(auto), 5)
+        lignes = [{'module': x['module'], 'chaine': x['chaine'],
+                   'mppt': x['mppt'], 'onduleur': x['onduleur']}
+                  for x in auto]
+        lignes[0]['optimiseur'] = True
+        lignes[3]['optimiseur'] = True
+        self.assertEqual(self._verdict(lignes), ())
+        relues = affectation(
+            _conception(), imposee=normaliser_affectation_imposee(lignes))
+        self.assertEqual(len(relues), 5)
+        self.assertEqual(
+            [x['module'] for x in relues if x.get('optimiseur') is True],
+            [lignes[0]['module'], lignes[3]['module']])
+        self.assertEqual([x['chaine'] for x in relues],
+                         [x['chaine'] for x in auto])
+
     def test_module_inconnu_du_document_refuse_en_le_nommant(self):
         refus = self._verdict([{'module': 'PAN-Z#9', 'chaine': 1}])
         self.assertEqual(len(refus), 1)

@@ -4,16 +4,20 @@
    main : l'échantillon vient du contrat partagé
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
+import LigneValeursPubliees from './LigneValeursPubliees'
+import ResultatIncomplet from './ResultatIncomplet'
+import TuileCouverture from './TuileCouverture'
+import LigneSurLaDuree from './LigneSurLaDuree'
 
 // Charge du contrat partagé (variante nommée), servie par le mock d'API,
 // puis bandeau rendu sous un routeur mémoire.
@@ -24,8 +28,9 @@ function afficherAvec(variante) {
     <MemoryRouter><BandeauProvenanceProduction calepinageId={1} /></MemoryRouter>)
 }
 
-beforeEach(() => vi.clearAllMocks())
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+beforeEach(() => { vi.clearAllMocks(); localStorage.setItem(CLE_EXPERT, '1') })
+afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.removeItem(CLE_EXPERT) })
 
 describe('BandeauProvenanceProduction — écart devis (ACAL105)', () => {
   it('affiche la production du devis et l’écart', async () => {
@@ -44,5 +49,50 @@ describe('BandeauProvenanceProduction — écart devis (ACAL105)', () => {
 
     await screen.findByTestId('calx65-simulation')
     expect(screen.queryByTestId('acal-ecart-devis')).toBeNull()
+  })
+})
+
+describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
+  it('ACAL698 — la ligne experte nomme le réglage avec le libellé du registre servi', async () => {
+    calepinageApi.parametres.get.mockResolvedValue({ data: { registre: { pertes: [
+      { cle: 'salissure_mensuelle_pct', libelle: 'Salissure (registre)' }] } } })
+    render(<LigneValeursPubliees onVoirSources={() => {}} simulation={{ reglages_utilises: {
+      salissure_mensuelle_pct: { reference: 'Profil de départ — PVsyst' } } }} />)
+    await waitFor(() => expect(screen.getByTestId('acal698-texte')).toHaveTextContent('Salissure (registre)'))
+  })
+
+  it('ACAL700 — un résultat complet ne rend aucun des blocs « incomplet » (lignes à renseigner gardées)', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute'))
+    expect(d.cascade.a_renseigner.lignes.length).toBeGreaterThan(0)
+    d.production.total.complete = false
+    const { unmount } = render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={d} /></MemoryRouter>)
+    expect(screen.queryByTestId('acal700-incomplet')).not.toBeNull()
+    unmount()
+    d.production.total.complete = true
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={d} /></MemoryRouter>)
+    expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
+  })
+
+  it('ACAL709 — sans batterie, « batterie comprise » n’est pas dit', () => {
+    const base = exempleContrat('calepinage', 'calepinage_simulation', 'exemple').autoconsommation
+    const auto = { ...base, energie: { ...base.energie, apres_batterie: false } }
+    render(<TuileCouverture autoconsommation={auto} />)
+    const tuile = screen.getByTestId('acal709-couverture')
+    expect(tuile).toHaveTextContent('71')
+    expect(tuile).not.toHaveTextContent('batterie comprise')
+  })
+
+  it('ACAL710 — incomplet : « non publié » à la place de l’année basse ; colonne P50 du tableau', () => {
+    const p = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute').production)
+    const { unmount } = render(<MemoryRouter><LigneSurLaDuree production={p} /></MemoryRouter>)
+    expect(screen.getByTestId('acal710-basse')).toHaveTextContent('non publié')
+    expect(screen.getByTestId('acal710-basse')).not.toHaveTextContent('kWh')
+    expect(screen.getByTestId('acal710-basse')).not.toHaveTextContent('non calculée')
+    unmount()
+    const q = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple').production)
+    q.projection = Array.from({ length: 25 }, (_, i) => ({ annee: i + 1, p50_kwh: 13000 - 100 * i, facteur: 1 }))
+    q.duree_de_vie = { ...q.duree_de_vie, motif_omission: null }
+    render(<MemoryRouter><LigneSurLaDuree production={q} /></MemoryRouter>)
+    expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent(/10.600 kWh/)
   })
 })

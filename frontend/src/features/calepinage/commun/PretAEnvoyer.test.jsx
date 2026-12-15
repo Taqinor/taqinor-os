@@ -123,7 +123,10 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     )
     expect(await screen.findByTestId('compte')).toHaveTextContent('6 points à régler')
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
-    expect(screen.getByTestId('cal-pret-bons')).toHaveTextContent('Contrôles · 4 bons sur 10')
+    // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
+    const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
+    expect(resume.textContent).toBe('Détail des contrôles')
+    expect(screen.getByTestId('cal-pret-bons')).not.toHaveTextContent(/bons? sur/)
     // 6 + 4 : les lignes de la carte sont exactement les contrôles comptés.
     expect(codesAffiches(screen.getByTestId('cal-pret-a-envoyer'))).toHaveLength(10)
     expect(screen.getByTestId('cal-pret-ligne-verdict_electrique')).toHaveTextContent('Bloquant : 2 points du dossier')
@@ -137,7 +140,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([dossier]))
     monter({ calepinageId: 109 })
     const ligneDossier = await screen.findByTestId('cal-pret-ligne-verdict_electrique')
-    expect(ligneDossier.textContent.match(/Bloquant : 2 points du dossier/g)).toHaveLength(1)
+    expect(ligneDossier.textContent.split('Bloquant : 2 points du dossier')).toHaveLength(2)
     expect(ligneDossier).not.toHaveTextContent('Bloquant : 2 Bloquant')
   })
 
@@ -554,9 +557,9 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(toit).not.toHaveAttribute('open')
     expect(within(toit).getByText('Toit — 4 bons')).toBeTruthy()
     expect(screen.getByTestId('cal-pret-groupe-panneaux')).toHaveTextContent('Panneaux — 2 bons')
-    expect(codesAffiches(toit)).toHaveLength(4)
     await userEvent.click(within(toit).getByText('Toit — 4 bons'))
     expect(toit).toHaveAttribute('open')
+    expect(codesAffiches(toit)).toHaveLength(4)
   })
 
   it('les groupes qui portent un point à régler restent dépliés, en tête, avec leurs six points ; aucune hauteur fixe', async () => {
@@ -573,10 +576,30 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     // plus de dix contrôles : un groupe déplié ne montre que ses points, le reste suit sur une ligne repliée
     const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')
     expect(reste).not.toHaveAttribute('open')
+    await userEvent.click(within(reste).getByText('Autres contrôles — 2 bons'))
     expect(codesAffiches(reste)).toEqual(['tension_froid', 'orientation_mppt'])
     expect(within(screen.getByTestId('cal-pret-groupe-resultats')).getByText('Autres contrôles — 1 bon')).toBeTruthy()
     expect(groupes.style.height).toBe('')
     expect(groupes.style.maxHeight).toBe('')
+  })
+
+  // ACAL1193 — la mesure de l'étape Documents (spec `mesurerEtapeOuverte`, Chromium) comptait les « ? » des plis
+  // FERMÉS (21 sur 45 relevés sur la pile) : un pli fermé ne monte aucune commande ; un clic sur son titre les
+  // montre toutes (rien d'introuvable, un geste de plus).
+  it('ACAL1193 — un pli fermé ne monte aucune commande ; un clic sur son titre montre ses contrôles et leurs « ? »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
+    monter({ calepinageId: 304, groupes: true })
+    const toit = await screen.findByTestId('cal-pret-groupe-toit')
+    const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')
+    for (const pli of [toit, reste]) {
+      expect(pli).not.toHaveAttribute('open')
+      expect(pli.querySelectorAll('button, a[href], input, select, textarea')).toHaveLength(0)
+    }
+    await userEvent.click(within(toit).getByText('Toit — 4 bons'))
+    expect(toit).toHaveAttribute('open')
+    expect(codesAffiches(toit)).toEqual(['visite_validee', 'approbation_a_jour', 'pentes_confirmees', 'obstacle_hors_pan'])
+    await userEvent.click(within(reste).getByText('Autres contrôles — 2 bons'))
+    expect(codesAffiches(reste)).toEqual(['tension_froid', 'orientation_mppt'])
   })
 
   it('ACAL901 — « Non vérifiable » (compatibilité du matériel) reste déplié, hors « Autres contrôles », avec la fiche nommée', async () => {
@@ -717,6 +740,27 @@ describe('PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983)', () =
     expect(screen.getByTestId('cal-pret-regler-chutes_tension')).toHaveTextContent(/^Régler/)
     cleanup()
   })
+
+  it('ACAL1983 — le clic sur « Compléter la fiche du module » ouvre ?onglet=materiel-electrique', async () => {
+    const Ou = () => {
+      const lieu = useLocation()
+      return <output data-testid="ou">{`${lieu.pathname}${lieu.search}`}</output>
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'materiel_designe'), libelle: 'Matériel électrique désigné',
+      valeur_texte: 'Fiche incomplète : tension au point de puissance maximale (Vmp) du module',
+      geste: 'Compléter la fiche du module', cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/209']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={209} groupes testIdCompte="compte" /><Ou /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Compléter la fiche du module' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/209?onglet=materiel-electrique')
+  })
 })
 
 describe('PretAEnvoyer — la ligne d’un obstacle fautif dit le geste (ACAL1971)', () => {
@@ -782,5 +826,72 @@ describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
     await userEvent.keyboard(' ')
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
     cleanup()
+  })
+})
+
+// Critique O (K1) — un contrôle servi « Non calculé » / « Non évalué » (état `info`) n'a pas été joué : aucune carte ne dit
+// « Prêt à envoyer » en vert. La formule est UNE (`etatPret`) : carte courte, carte par étape et carte simple disent la même.
+describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non joué (critique O, K1)', () => {
+  const NON_CALCULE = {
+    ...ligne(modeleInfo, 'ratio_dc_ac'), etat: 'info', valeur_texte: 'Non calculé : conception non calculée',
+  }
+  const NON_JOUES = [ligne(modeleOk, 'orientation_mppt'), NON_CALCULE, SANS_CHAINE]
+
+  it('carte courte : la pastille dit « 2 contrôles non calculés », jamais le ton `ok`', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 701, filtre: 'electrique', court: true })
+    const badge = await screen.findByTestId('compte')
+    expect(badge).toHaveTextContent('2 contrôles non calculés')
+    expect(badge.dataset.ton).toBe('non_calcule')
+    expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte').dataset.ton).toBe('non_calcule')
+    expect(screen.queryByText('Prêt à envoyer')).toBeNull()
+  })
+
+  it('carte par étape : la pastille et l’en-tête comptent les non joués (« 1 contrôle sur 3 est bon »)', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 702, groupes: true })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('1 contrôle sur 3 est bon.')
+    const badge = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cdoc-badge')
+    expect(badge).toHaveTextContent('2 contrôles non calculés')
+    expect(badge.dataset.ton).toBe('non_calcule')
+  })
+
+  it('carte simple : « 2 contrôles non calculés » sous le titre', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(NON_JOUES))
+    monter({ calepinageId: 703 })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('2 contrôles non calculés')
+    expect(screen.getByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
+  })
+
+  it('un `info` qui n’est pas « non joué » (Non vérifiable, micro-onduleurs) laisse « Prêt à envoyer »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ligne(modeleOk, 'orientation_mppt'), { ...NON_CALCULE, valeur_texte: 'Non vérifiable' },
+    ]))
+    monter({ calepinageId: 704, filtre: 'electrique', court: true })
+    const badge = await screen.findByTestId('compte')
+    expect(badge).toHaveTextContent('Prêt à envoyer')
+    expect(badge.dataset.ton).toBe('ok')
+  })
+})
+
+describe('PretAEnvoyer — détail tronqué à deux lignes (ACAL1306)', () => {
+  it('ACAL1306 : le détail d’une ligne rendue porte la classe dont la feuille réelle le coupe à deux lignes', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const longue = 'Une phrase de détail volontairement très longue pour dépasser largement deux lignes de la colonne. '.repeat(3)
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{ ...ligne(modeleARegler, 'ratio_dc_ac'), valeur_texte: longue }]))
+      monter({ calepinageId: 1306, groupes: true })
+      await screen.findByTestId('compte')
+      const detail = screen.getByTestId('cal-pret-ligne-ratio_dc_ac').querySelector('[data-ouvert]')
+      expect(detail).toHaveTextContent('volontairement très longue')
+      expect(detail.getAttribute('data-ouvert')).toBe('non')
+      const regle = [...style.sheet.cssRules].find((r) => r.selectorText && r.selectorText === '.cdoc-ligne-detail' && detail.matches(r.selectorText))
+      expect(regle).toBeTruthy()
+      expect(regle.style.getPropertyValue('-webkit-line-clamp')).toBe('2')
+      expect(regle.style.getPropertyValue('overflow')).toBe('hidden')
+    } finally { style.remove() }
   })
 })

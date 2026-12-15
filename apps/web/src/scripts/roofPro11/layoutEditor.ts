@@ -98,7 +98,7 @@ import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, 
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
-import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
+import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, motDeLaCible, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
@@ -263,7 +263,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   const layoutKwcEl = $('rp9-layout-kwc');
   const layoutFreeEl = $('rp9-layout-free');
   // R2-05 — ce ratio est « posés ÷ cible » : l'ERP ne l'appelle pas « Couverture » (mot du PDF pour l'autoconsommation).
-  const layoutCoverEl = renommerDt($('rp9-layout-cover'), opts?.chiffrage !== undefined ? 'Posés ÷ cible' : null);
+  // Le mot (« cible » / « à poser ») se pose à chaque rendu : il suit la cible servie dans le module posé (voir `motDeLaCible`).
+  const layoutCoverEl = $('rp9-layout-cover');
   const layoutMinusEl = $<HTMLButtonElement>('rp9-layout-minus');
   const layoutPlusEl = $<HTMLButtonElement>('rp9-layout-plus');
   const layoutResetEl = $<HTMLButtonElement>('rp9-layout-reset');
@@ -982,7 +983,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!freeActive() || !g) return false;
     const enu = dernierPointSurvol ? screenToENU(dernierPointSurvol) : null;
     const copies = collerAuPoint(g, enu);
-    if (!copies) return false;
+    if (!copies) {
+      // Lot 25 — Ctrl + V sans rien en mémoire n'était pas muet par choix mais par oubli : on le dit, une fois.
+      if (layoutNoteEl) layoutNoteEl.textContent = 'Rien à coller — copiez d’abord des panneaux (Ctrl + C).';
+      return false;
+    }
     collageJoue = true;
     return poserCopies(copies, [], 'Collage refusé', 'collé', `Collé — ${fmt(copies.length)} panneaux`);
   }
@@ -1340,6 +1345,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
     const besoinCouv = cibleOuABesoin(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); const cover = ctx.neededPanels > 0 && !lePlusErp(ctx) ? Math.round((count / besoinCouv) * 100) : 0; // T4-X8-012 — jamais contre le plafond « le plus »
+    if (opts?.chiffrage !== undefined) renommerDt(layoutCoverEl, `Posés ÷ ${motDeLaCible(ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc)}`);
     if (layoutCoverEl) layoutCoverEl.textContent = ctx.neededPanels > 0 && !lePlusErp(ctx) ? `${cover} %` : '—';
     if (layoutMinusEl) layoutMinusEl.disabled = count <= 0;
     // PV30 — en libre, « + » n'est jamais bloqué par un stock de cellules : c'est la
@@ -2089,6 +2095,27 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     renderLayoutPanel();
     return true;
   }
+  /** Un dialogue Radix ouvert garde le clavier (même garde que le gestionnaire de l'écran). */
+  function dialogueOuvert(): boolean {
+    return !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+  }
+
+  /** Lot 25 (D5) — Suppr : retire la sélection ET le dit, une seule fois, avec la vraie raison si rien ne part. */
+  function supprimerSelectionAuClavier(): void {
+    const cibles = [...new Set(selection)];
+    let texte: string;
+    if (!cibles.length) {
+      texte = 'Aucun panneau sélectionné — sélectionnez d’abord les panneaux à supprimer.';
+    } else {
+      const n = removeCells(cibles);
+      texte = n
+        ? `Supprimé — ${fmt(n)} ${n > 1 ? 'panneaux' : 'panneau'}.`
+        : 'Rien n’a été supprimé — un pan garde au moins un panneau.';
+    }
+    if (layoutNoteEl) layoutNoteEl.textContent = texte;
+    renderLayoutPanel();
+  }
+
   document.addEventListener('keydown', (e) => {
     if (!ctx.layoutMode || !ctx.layoutState) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -2110,6 +2137,14 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       return;
     }
     if (mod) return;
+    // Lot 25 (D5) — Suppr en pose : l'éditeur de pose en est le SEUL propriétaire (un chemin par touche et par mode).
+    // Le tracé (mapDraw) ne la réclame plus dès que le contour est fermé ; l'écran ne la rejoue pas (stopPropagation).
+    if (key === 'delete' && !saisie && !ctx.selectedObsId && !isObstacleMode() && !dialogueOuvert()) {
+      supprimerSelectionAuClavier();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     // PV29 — Échap : abandonne la sélection (le geste « je me suis trompé » universel).
     if (key === 'escape') {
       // PV30 — Échap désarme d'abord la pose d'un nouveau panneau.

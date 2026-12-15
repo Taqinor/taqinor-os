@@ -506,6 +506,6 @@ export function useCompositionEcran(ctx) {
   }, [recalcDimTick])
 
   return {
-    handleAutoFill, appliquerTailleDimensionnement, recalculerDimensionnement, panneauDefaut,
+    handleAutoFill, appliquerTailleDimensionnement, recalculerDimensionnement, panneauDefaut, attendLead,
   }
 }

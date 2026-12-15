@@ -140,6 +140,28 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
     expect(String(etat.erreurs.autofill)).not.toMatch(/en cours de chargement/)
   })
 
+  // ACAL1212 — fini quand, le lead industriel appliqué, Auto-remplir compose les lignes de l'aperçu C&I.
+  it('ACAL1212 — lead industriel appliqué ⇒ Auto-remplir compose par etude-ci/preview (jamais le chemin résidentiel)', async () => {
+    const { poserProfilCi, profilCiVide } = await import('../../features/ventes/quote/profilCi')
+    const profilCi = poserProfilCi(poserProfilCi(profilCiVide(), 'saisieConso', 'annuel'), 'kwhAnnuel', '120000')
+    const { etat, composerDevis, etudeCiPreview, ctx, monte } = await bancAutoFill()
+    etudeCiPreview.mockResolvedValue({ data: { taille: { nb_panneaux: 40 },
+      composition: { lignes: [{ designation: 'Panneau PV', quantite: 40, produit: 1, prix_connu: true }] } } })
+    const recomposerLignes = vi.fn()
+    const base = { kwp: 0, leadAttendu: '119', modeInstallation: 'industriel', marcheCi: true, profilCi,
+      ctxProfilCi: { mode: 'industriel' }, recomposerLignes }
+    const { result, rerender } = monte(ctx(base))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(etudeCiPreview).not.toHaveBeenCalled()
+    expect(composerDevis).not.toHaveBeenCalled()
+    await act(async () => { rerender(ctx({ ...base, selectedLead: { id: 119 } })) })
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(etudeCiPreview).toHaveBeenCalledTimes(1)
+    expect(composerDevis).not.toHaveBeenCalled()
+    expect(recomposerLignes).toHaveBeenCalledTimes(1)
+    expect(String(etat.erreurs.autofill ?? '')).not.toMatch(/nombre de panneaux/)
+  })
+
   // Revue 4 — un lead `?lead=` introuvable (absent de la liste, relu en 404) ne bloque plus Auto-remplir derrière un faux
   // « Lead en cours de chargement » : la recherche terminée sans lead lève l'attente, l'écran dit « Lead introuvable ».
   it('lead introuvable ⇒ l\'attente cesse : Auto-remplir suit sa branche normale (refus faute de taille, nommé)', async () => {
@@ -154,6 +176,17 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
     const erreur = await screen.findByTestId('autofill-erreur')
     expect(erreur.textContent).not.toMatch(/en cours de chargement/)
     expect(erreur.textContent).toMatch(/Aucune taille/)
+  })
+  // ACAL1212 — « tant que le lead n'est pas appliqué, le bouton est inactif » et il dit pourquoi.
+  it('ACAL1212 — lead en cours de chargement ⇒ Auto-remplir inactif, avec le motif lisible', async () => {
+    crmApi.getLead.mockReturnValue(new Promise(() => {}))
+    renderGeneratorPage(DevisGenerator, {
+      crmApi, stockApi, produits: [PANNEAU, ONDULEUR], store: makeStoreDirecteur(), leads: [LEAD],
+      route: '/ventes/devis/nouveau?lead=999',
+    })
+    const bouton = (await screen.findAllByTestId('btn-auto-remplir'))[0]
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.getAttribute('title') || bouton.textContent).toMatch(/lead.*en cours de chargement/i)
   })
   it('clic pendant l\'attente puis recherche terminée sans lead ⇒ « en cours » est remplacé par « aucun lead appliqué »', async () => {
     const { etat, ctx, monte } = await bancAutoFill()
@@ -285,6 +318,33 @@ describe('ACAL1209 — le distributeur du lead est repris tant que le commercial
   it('valeur SRM inconnue du sélecteur ⇒ ONEE inchangé', async () => {
     await ouvrirDepuisLead('srm_beni_mellal')
     expect(libelle()).toMatch(/ONEE/)
+  })
+  it('ACAL1209 — lead « lydec » : le devis enregistré porte distributeur « lydec »', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const { exempleContrat: exemple } = await import('../../test/fixtures/contractSamples')
+    ventesApi.composerDevis = vi.fn(() => Promise.resolve({ data: exemple('ventes', 'devis_composition', 'exemple') }))
+    ventesApi.patchEtudeParams = vi.fn(() => Promise.resolve({ data: {} }))
+    ventesApi.postEtudeHorairePreview = vi.fn(() => Promise.resolve({ data: {} }))
+    ventesApi.createDevisAtomic.mockResolvedValue({ data: { id: 900, reference: 'DEV-202610-0900', statut: 'brouillon' } })
+    await ouvrirDepuisLead('lydec')
+    await waitFor(() => expect(libelle()).toMatch(/Lydec/))
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/Nombre de panneaux/), { target: { value: '8' } })
+    })
+    // Tant que l'étude « avec batterie » charge, le geste répond « en cours » : on reclique jusqu'à la composition.
+    await waitFor(async () => {
+      await act(async () => { fireEvent.click(screen.getByTestId('btn-auto-remplir')) })
+      expect(ventesApi.composerDevis).toHaveBeenCalled()
+    }, { timeout: 5000 })
+    await act(async () => {
+      fireEvent.click((await screen.findAllByRole('button', { name: /Créer le devis/ })).at(-1))
+    })
+    await waitFor(() => expect(ventesApi.createDevisAtomic).toHaveBeenCalled(), { timeout: 5000 })
+    await waitFor(() => expect(ventesApi.patchEtudeParams).toHaveBeenCalled(), { timeout: 5000 })
+    // Les entrées réelles de l'écran partent par l'écriture d'étude qui suit la création (`entreesDeEtat`).
+    const [idDevis, etude] = ventesApi.patchEtudeParams.mock.calls.at(-1)
+    expect(idDevis).toBe(900)
+    expect(etude.distributeur).toBe('lydec')
   })
   // Revue 4 — le lead RÉ-appliqué (sélecteur) n'écrase jamais un distributeur choisi à la main ; avant ce choix, il le pose.
   it('choix manuel ⇒ un lead ré-appliqué ne change pas le distributeur', async () => {

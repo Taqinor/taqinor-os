@@ -209,7 +209,7 @@ export function libelleCibleEstimee(cible, { sansLead = false } = {}) {
   if (!Number.isFinite(n) || n <= 0) return null
   const origine = cible.source === 'lead'
     ? 'la taille souhaitée du lead' : 'les factures du lead'
-  return `Cible estimée depuis ${origine} : ${n} panneaux` // ACAL1733 — « estimée » le dit déjà : jamais « (estimation) » en plus
+  return `Estimation d’après ${origine} : ${n} panneaux` // ACAL1733 — le mot « estimation » remplace « (non vendue) »
 }
 
 // R2-15 / R2-01 (décision Q1, 22/11) — « Le lead déclare : tuiles · pente 25° · sud-ouest · ombrage partiel

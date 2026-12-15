@@ -6,9 +6,12 @@ PURE ; la tolérance de kWc vient TOUJOURS de l'appelant (registre de
 cohérence de ventes), jamais d'ici. Un résultat incomplet n'est jamais servi
 comme production (``perime: True``).
 """
+import contextlib
+import contextvars
+
 from .selectors import (
     MOTIF_CONCEPTION_DIVERGENTE, _calepinage_lisible_pour_devis,
-    resultat_servi, variante_portant_le_devis)
+    lignes_lues_une_fois, resultat_servi, variante_portant_le_devis)
 from .services.periode_meteo import periode_partielle
 
 MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
@@ -110,14 +113,72 @@ def productible_pose_du_calepinage(calepinage, *, variante=None,
     if conception_rapide(calepinage):  # ACAL1008 — jamais servi au devis
         return None
     return contrat_depuis_servi(
-        resultat_servi(calepinage, variante=variante),
+        _servi_pour_le_contrat(calepinage, variante),
         _kwc_document(variante or calepinage),
         tolerance_kwc_ratio=tolerance_kwc_ratio)
 
 
+#: ACAL2085 — vrai dans :func:`productible_seul` : le contrat du productible
+#: posé se calcule sur la production servie SEULE (mêmes valeurs), jamais sur
+#: toute la publication du résultat. ``False`` hors bloc (chemin d'aujourd'hui).
+_PRODUCTIBLE_SEUL = contextvars.ContextVar('productible_pose_seul',
+                                           default=False)
+
+
+@contextlib.contextmanager
+def productible_seul():
+    """ACAL2085 — dans ce bloc (ouvert par la LISTE des devis seule), le
+    productible posé lit ``services.electrique.production_servie_seule`` :
+    les clés de ``resultat_servi`` qui entrent dans le contrat, aux MÊMES valeurs
+    (même conception, même empreinte, même verdict de fraîcheur), sans la
+    publication électrique ni le bloc ``conception``. Rien n'est mémorisé :
+    chaque lecture recalcule, seul le travail inutile au contrat est sauté.
+    Le détail d'un devis, le PDF et l'atelier n'ouvrent jamais ce bloc."""
+    jeton = _PRODUCTIBLE_SEUL.set(True)
+    try:
+        yield
+    finally:
+        _PRODUCTIBLE_SEUL.reset(jeton)
+
+
+def _servi_pour_le_contrat(calepinage, variante):
+    """``resultat_servi`` — ou, sous :func:`productible_seul`, sa projection
+    sur ``CLES_PRODUCTION_SERVIE`` (même refus de températures, même forme)."""
+    if not _PRODUCTIBLE_SEUL.get():
+        return resultat_servi(calepinage, variante=variante)
+    from .services.electrique import (
+        TemperaturesInvalides, production_servie_seule)
+
+    with lignes_lues_une_fois():
+        try:
+            if variante is not None:  # ACON80 — la simulation de LA variante
+                return production_servie_seule(
+                    calepinage, layout=variante.roof_layout,
+                    porteur_simulation=variante)
+            return production_servie_seule(calepinage)
+        except TemperaturesInvalides as refus:  # même repli que ``resultat_servi``
+            return {'calepinage': getattr(calepinage, 'pk', None),
+                    'simule': False, 'calcule_le': None, 'production': None,
+                    'pertes': [], 'cascade': None,
+                    'simulation_perimee': False, 'motif': str(refus),
+                    'avertissements': [str(refus)]}
+
+
 def productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     """Le productible posé de la conception d'un devis, ``None`` ou périmé —
-    mêmes verdicts de fraîcheur qu'``ombrage_servi`` (patron)."""
+    mêmes verdicts de fraîcheur qu'``ombrage_servi`` (patron).
+
+    Lot 25 — lecture PURE sous :func:`selectors.lignes_lues_une_fois` : la
+    ligne du calepinage est lue (et son ``resultat`` décodé) UNE fois, même
+    quand l'empreinte de la conception (``ventes.selectors_conception``) la
+    redemande deux fois. Un appelant qui sert plusieurs devis ouvre le même
+    bloc autour de sa boucle pour lire chaque calepinage une seule fois."""
+    with lignes_lues_une_fois():
+        return _productible_pose_servi(
+            devis_id, company, tolerance_kwc_ratio=tolerance_kwc_ratio)
+
+
+def _productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     calepinage = _calepinage_lisible_pour_devis(devis_id, company)
     if calepinage is None or conception_rapide(calepinage):
         return None
@@ -127,7 +188,11 @@ def productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
         from apps.ventes.selectors import get_devis_by_pk
         from apps.ventes.selectors_calepinage import _conception_a_jour
 
-        if _conception_a_jour(get_devis_by_pk(devis_id), porteur) is False:
+        from .selectors import devis_lu_par_la_page
+
+        # ACAL2085 — le devis de la page de liste n'est pas relu (hors page : relu).
+        devis = devis_lu_par_la_page(devis_id, company) or get_devis_by_pk(devis_id)
+        if _conception_a_jour(devis, porteur) is False:
             return contrat_depuis_servi(
                 {'simulation_perimee': True,
                  'motif': MOTIF_CONCEPTION_DIVERGENTE},
@@ -198,3 +263,17 @@ def devis_ids_du_calepinage(calepinage):
         calepinage=calepinage, company_id=calepinage.company_id,
         devis_id__isnull=False).values_list('devis_id', flat=True))
     return list(dict.fromkeys(ids))
+
+
+def etats_des_devis_du_calepinage(calepinage):
+    """ACAL1250 — ``[(statut, signé)]`` des devis que porte ce calepinage (le sien et ceux de
+    ses variantes, :func:`devis_ids_du_calepinage`), de SA société seulement. « Signé » = LA
+    définition de ventes (``selectors_calepinage.devis_est_signe``). Lecture pure."""
+    from apps.ventes.selectors_calepinage import devis_est_signe, devis_lu_par_pk
+
+    etats = []
+    for devis_id in devis_ids_du_calepinage(calepinage):
+        devis = devis_lu_par_pk(devis_id)
+        if devis is not None and devis.company_id == calepinage.company_id:
+            etats.append((devis.statut, devis_est_signe(devis)))
+    return etats

@@ -31,6 +31,12 @@ def _production_cloche():
 
 class TestCourbeDeclaree(unittest.TestCase):
 
+    def test_acal1244_plage_22_a_6_compte_huit_heures_d_occupation(self):
+        """ACAL1244 : une plage 22 -> 6 (enjambe minuit) compte 8 h d'occupation (0..5, 22, 23)."""
+        occupation = charge._occupation([[22, 6]])
+        self.assertEqual(sum(occupation), 8.0)
+        self.assertEqual([h for h, v in enumerate(occupation) if v], [0, 1, 2, 3, 4, 5, 22, 23])
+
     def test_bureau_lun_ven_dimanche_talon(self):
         rythme = {'jours_ouverts': LUN_VEN, 'plages': {'ouvre': [[8, 18]]},
                   'talon': {'kw': 2.0}}

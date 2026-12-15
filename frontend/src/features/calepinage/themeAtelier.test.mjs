@@ -511,3 +511,31 @@ test('lot 20 : ordre visuel Schéma < Batterie < Avancé dans l’étape Électr
   assert.ok(ordre('.cel-batterie') > ordre('.cel-schema'), 'Batterie après Schéma')
   assert.ok(ordre('.cel-avances') > ordre('.cel-batterie'), 'Avancé après Batterie')
 })
+
+// ACAL1813 — cause reproduite (WebKit 390 × 664) : aucun toucher, aucune classe `maplibregl-show` ; le voile « Utilisez deux
+// doigts… » est créé AVEC la carte alors que la feuille de MapLibre (lien ajouté au même instant) arrive ~4 s plus tard : sans
+// elle, le voile est statique et opaque (opacité 1). L'atelier le cache lui-même tant qu'aucun geste ne l'a montré ; MapLibre garde
+// la main sur l'apparition (`.maplibregl-show` n'est jamais redéfini ici).
+test('ACAL1813 : le voile coopératif est invisible sans geste, même avant la feuille de MapLibre', () => {
+  const cache = regles(css).find((r) => r.sel.split(',').some((s) => /\.rp9-host\b.*\.maplibregl-cooperative-gesture-screen:not\(\.maplibregl-show\)$/.test(s.trim())))
+  assert.ok(cache, 'règle qui cache le voile hors geste')
+  assert.equal(declarations(cache.corps).opacity, '0')
+  assert.deepEqual(regles(css).filter((r) => /\.maplibregl-show(?![\w-)])/.test(r.sel)).map((r) => r.sel), [], 'apparition laissée à MapLibre')
+})
+
+// ACAL1982 — 390 × 664, Guidé (mesures WebKit R97) : la pastille « Imagerie satellite indisponible » (y 208-251, 366 px de large)
+// couvrait le « + » de la pile de zoom (x 332-378, posée au même top: 88px) ; pendant le chargement elle couvrait aussi la consigne
+// « 1 · Localisez le toit… » (#rp9-etat-vide, top: 80px) ; la légende du soleil (196 px, titre sur deux lignes) mordait sur le toit.
+test('ACAL1982 : au téléphone, la pastille d’état laisse la pile de zoom et la consigne libres ; la légende tient en une ligne de titre', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = blocMedia(src, '@media (max-width: 639px)')
+  const SEL = ".cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1'])"
+  const statut = tel.find((r) => r.sel === `${SEL} .cal-coque-statut` && declarations(r.corps).top === '88px')
+  assert.equal(declarations(statut.corps)['max-width'], 'calc(100% - 80px)', '12 px + pile de 46 px + 8 px + 12 px réservés à droite')
+  const consigne = tel.find((r) => r.sel === `${SEL}:has(#rp9-etat-vide:not([hidden])) .cal-coque-statut`)
+  assert.ok(consigne, 'pastille déplacée tant que la consigne du tracé est affichée')
+  assert.equal(declarations(consigne.corps).top, '164px', 'sous la consigne (top 80 px, trois lignes)')
+  const court = blocMedia(src, '@media (max-width: 639px) and (max-height: 700px)')
+  const legende = court.find((r) => r.sel === ".cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende")
+  assert.equal(declarations(legende.corps).width, 'calc(100% - 80px)', 'titre sur une ligne, la boussole (à droite) reste libre')
+})

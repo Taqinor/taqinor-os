@@ -13,10 +13,12 @@
    CALX40 — la génération est SERVIE : le bouton n'est actif que si le serveur
    déclare `peut_generer`, et un refus 400 est rendu sous le champ nommé. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fichierContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 vi.mock('../../api/calepinageApi', () => ({
   default: {
@@ -25,6 +27,7 @@ vi.mock('../../api/calepinageApi', () => ({
       genererDossier: vi.fn(),
       enregistrerChampsDossier: vi.fn(),
       joindrePiece: vi.fn(),
+      explications: vi.fn(),
     },
   },
 }))
@@ -63,6 +66,31 @@ describe('DossiersReglementaires (ACAL309) - packs France', () => {
       }
     }
     expect(screen.getByTestId('acal309-avancement-enedis')).toHaveTextContent('pièces fournies')
+  })
+})
+
+describe('DossiersReglementaires (ACAL878) - le « ? » du statut et de l\'avancement', () => {
+  it('ACAL878 — l\'avancement porte son « ? » qui dit pièces fournies sur exigées avec les valeurs servies ; le dossier, celui du statut', async () => {
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    servir('exemple')
+    rendre()
+    await screen.findByTestId('cal196-ecran')
+
+    const exemple = echantillon('exemple')
+    const av = exemple.packs_france.find((p) => p.genre === 'enedis').dossiers[0].avancement
+    const ligne = screen.getByTestId('acal309-avancement-enedis')
+    const bouton = ligne.querySelector('[data-grandeur="documents.avancement"]')
+    expect(bouton).not.toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(
+      `Pièces fournies sur pièces exigées par le gabarit déposé : ${av.pieces_fournies} sur ${av.pieces_total}.`,
+    )).toBeInTheDocument()
+
+    const dossier = exemple.dossiers[0]
+    expect(screen.getByTestId(`cal196-dossier-${dossier.id}`)
+      .querySelector('[data-grandeur="documents.statut"]')).not.toBeNull()
   })
 })
 
@@ -505,7 +533,7 @@ describe('DossiersReglementaires — ACAL242', () => {
     calepinageApi.calepinages.dossiersReglementaires.mockResolvedValue(sansFichier)
     rendre()
     await screen.findByTestId('cal196-ecran')
-    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le')
+    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le 19/10/2025')
     expect(screen.getByTestId(`acal824-perime-${premier.id}`)).toBeInTheDocument()
   })
 

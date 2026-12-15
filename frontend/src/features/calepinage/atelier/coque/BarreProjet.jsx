@@ -49,7 +49,7 @@ function EntreeVisite({ id }) {
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, cache = false,
+  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -86,8 +86,9 @@ export default function BarreProjet({
         onChange={(v) => onExpert(v === 'expert')} />
       {calepinageId && <EntreeVisite id={calepinageId} />}
       {onDevis && peutDevis && (
-        <BoutonMarine onClick={onDevis} className="cal-bouton-devis" data-testid="cal-generer-devis-haut">
-          {libelleDevis}
+        <BoutonMarine onClick={onDevis} className="cal-bouton-devis" data-testid="cal-generer-devis-haut"
+          disabled={devisEnCours} aria-busy={devisEnCours || undefined}>
+          {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation…' : 'Génération…') : libelleDevis}
         </BoutonMarine>
       )}
     </header>

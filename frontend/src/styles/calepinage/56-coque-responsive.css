@@ -14,6 +14,21 @@
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
 
+/* ACAL1312 — les `@media` d'entrée (survol, doigt) de la coque, déplacées de 50-coque-atelier.css : mêmes règles, mêmes sélecteurs
+   (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
+@media (hover: hover) {
+  .cal-coque .cal-retour:hover { color: var(--foreground); }
+}
+@media (hover: hover) {
+  .cal-coque .cal-rail-etape:not([aria-current='step']):hover { color: var(--cal-texte-1); background: var(--cal-piste); }
+}
+@media (hover: hover) {
+  .cal-coque .cal-bouton-enregistrer-etat:hover:not(:disabled) .cal-etat-ok { text-decoration: underline; }
+}
+@media (pointer: coarse) {
+  .cal-coque .cal-coque-avance a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
 /* ── ACAL1801 — BUREAU (≥ 1 280 px, maquettes v2 Main et Resultats) : LA CARTE EST LE DÉCOR. ────────────────
    Bandeau (16,16 · 56 de haut · rayon 16), rail (76 de large · rayon 20) et panneau d'étape (384 · rayon 20) flottent à
    16 px des bords et entre eux ; le centre (la scène) est la zone LIBRE entre eux. En guidé, l'enveloppe de la carte
@@ -327,7 +342,7 @@
     top: 88px;
     left: 12px;
     right: auto;
-    max-width: calc(100% - 24px);
+    max-width: calc(100% - 80px); /* ACAL1982 — la pile de zoom (même top, 46 px à 12 px du bord) reste libre : le « + » se touche */
   }
   /* ACAL1807 — toit lisible au tiroir réduit : la phrase des deux tailles (et les phrases d'alerte) de la puce tient sur UNE
      ligne tronquée (la bande finit à ~80 px, sous la pastille d'état), la pastille tient sur une ligne, la légende se pose
@@ -354,6 +369,8 @@
   .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search > .relative { min-width: 0; }
   .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide { top: 80px !important; }
   .cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut { top: 164px; }
+  /* ACAL1982 — la consigne du tracé (#rp9-etat-vide) s'affiche aussi pendant le chargement, sur toute étape : la pastille passe sous elle. */
+  .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(#rp9-etat-vide:not([hidden])) .cal-coque-statut { top: 164px; }
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(var(--cal-tiroir) + 28px + 56px + 12px); }
   /* ACAL1745 — une alerte à boutons (GPS du lead corrigé…) ne tient pas sur UNE ligne à 390 px : le texte passe à la
      ligne, les boutons s'empilent en colonne, chacun de 44 px de haut, rien ne sort de l'écran. */
@@ -463,6 +480,30 @@
    Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
    rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
    ses boutons passent à la ligne au lieu d'être coupés, et elle se pose AU-DESSUS de la légende (56 px + 12 px d'écart). */
+/* Lot 25 (D5, R86 1944_c_apres_pose, 1440 × 900) — la même borne au BUREAU : avec un onduleur posé la barre compte cinq
+   boutons, plus large que la zone libre (916 px à 1 440 : 108 → 1 024) ; centrée à 50 % sans borne, elle passait sous le
+   rail (« automatiquement » coupé) et sa bulle de message débordait. Bornée à la zone (le calque déborde de 16 px, d'où
+   `left/right: 16px`), centrée comme avant : tant que les boutons tiennent, rien ne bouge ; sinon ils passent à la ligne.
+   La position verticale (28 px du bas) ne change pas.
+   Lot 25 (critique D5) — deux suites. (1) La barre sur DEUX rangées mesure 6 + 44 + 2 + 44 + 6 + 2 de bordure = 104 px ; la
+   légende des chaînes (53-etape-electrique.css : bas à 92 px, pour UNE rangée de 56 px) était recouverte sur ses 40 derniers
+   pixels : elle se pose au-dessus des 104 px réels (28 + 104 + 8 = 140 px). (2) La barre couvre maintenant toute la largeur de la
+   zone : sa bande transparente ne prend plus les clics (`pointer-events: none`), seuls ses enfants (message, boutons) les
+   prennent — la carte reste cliquable et glissable derrière. */
+@media (min-width: 1280px) {
+  .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; }
+  .cal-coque .cel-barre.cel-barre { pointer-events: none; }
+  .cal-coque .cel-barre > * { pointer-events: auto; }
+  .cal-coque .cel-legende {
+    bottom: calc(28px + 104px + 8px);
+    max-height: calc(100% - 140px - 16px - 62px - 16px);
+  }
+  .cal-coque .cel-barre-message { max-width: min(420px, 100%); }
+  .cal-coque .cel-barre-outils {
+    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+  }
+}
+
 @media (min-width: 640px) and (max-width: 1279px) {
   .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; bottom: calc(28px + 56px + 12px); }
   .cal-coque .cel-barre-message { max-width: 100%; }
@@ -545,5 +586,6 @@
 @media (max-width: 639px) and (max-height: 700px) {
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre { min-height: 20px; position: relative; }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
-  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; }
+  /* ACAL1982 — largeur : titre sur UNE ligne (il en prenait deux à 196 px) ; la boussole, à droite, reste libre. */
+  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; width: calc(100% - 80px); }
 }

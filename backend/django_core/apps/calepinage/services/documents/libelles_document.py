@@ -375,6 +375,12 @@ for _code, _fr, _en in (
          'typical activity profile'),
         ('cons_origine_facture_lead', 'profil de la facture',
          'profile of the bill'),
+        # Relecture lot 25 B1 — les kWh DÉCLARÉS de la fiche servent (origine
+        # ``facture_lead``) : LA phrase de l'écran et des avertissements
+        # (``courbe_charge.CONSO_DECLAREE_SUR_LA_FICHE`` la lit ici).
+        ('cons_origine_kwh_declares',
+         'consommation déclarée sur la fiche du lead',
+         'consumption declared on the lead record'),
         ('cons_annuelle', 'Consommation annuelle (kWh)',
          'Annual consumption (kWh)'),
         ('cons_base', 'Part base (kWh)', 'Base share (kWh)'),

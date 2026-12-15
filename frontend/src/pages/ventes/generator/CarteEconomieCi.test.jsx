@@ -75,12 +75,15 @@ describe('CIQ223 — CarteEconomieCi', () => {
     expect(bloc).toHaveTextContent('Sans batterie')
     expect(bloc).toHaveTextContent('Avec batterie')
     expect(screen.getByTestId('eco-ci-deux-economie')).toHaveTextContent(/63\s?012 MAD/)
-    // L'offre réseau ne sert pas le retour au dixième : années pleines des DEUX côtés.
+    // ACAL1213 — chaque colonne lit son propre retour : l'offre réseau (sans dixième) garde
+    // son entier, l'option « avec » (4,3 servi) s'affiche au dixième.
     const sansRetour = CONTRAT.exemple.indicateurs.retour_ans
     expect(CONTRAT.exemple.indicateurs.retour_dixieme_ans).toBeUndefined()
     expect(screen.getByTestId('eco-ci-deux-retour')).toHaveTextContent(`${sansRetour} ans`)
-    expect(screen.getByTestId('eco-ci-deux-retour')).toHaveTextContent('5 ans')
-    expect(screen.getByTestId('eco-ci-deux-retour')).not.toHaveTextContent('4,3')
+    const [, colSans, colAvec] = screen.getByTestId('eco-ci-deux-retour').querySelectorAll('td')
+    expect(colSans).toHaveTextContent(`${sansRetour} ans`)
+    expect(colSans).not.toHaveTextContent('4,3')
+    expect(colAvec).toHaveTextContent('4,3 ans')
     expect(bloc).toHaveTextContent('21,8 % sur 25 ans')
     expect(screen.getByTestId('eco-ci-avec-systeme')).toHaveTextContent('3 × Batterie 16 kWh')
     expect(screen.getByTestId('eco-ci-avec-systeme')).toHaveTextContent('34,32 kWc')
@@ -213,5 +216,15 @@ describe('Lot 11 — les lignes envoyées à l’aperçu C&I sont NETTES de la r
   it('sans remise de ligne, rien ne change', () => {
     const [l] = lignesEconomieCi([{ produit: 1, quantite: 2, taux_tva: 20, prix_unit_ttc: 120 }])
     expect(l.totaux.ttc).toBeCloseTo(240, 2)
+  })
+})
+
+describe('ACAL1214 — le libellé servi, jamais un code de poste', () => {
+  it('l’exemple du contrat ⇒ « Énergie tranche 2 » et aucun « tranche_2 »', () => {
+    const { container } = render(<CarteEconomieCi apercu={apercu('exemple')} />)
+    expect(screen.getByTestId('eco-ci-postes')).toHaveTextContent('Énergie tranche 2')
+    expect(screen.getByTestId('eco-ci-factures')).toHaveTextContent('Énergie, toutes tranches')
+    expect(container).not.toHaveTextContent(/tranche_2/)
+    expect(container).not.toHaveTextContent(/tranche_1\+tranche_2/)
   })
 })

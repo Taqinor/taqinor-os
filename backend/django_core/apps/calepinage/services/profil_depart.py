@@ -27,7 +27,7 @@ FICHIER_PROFIL = Path(__file__).resolve().parents[1] / 'data' / 'profil_depart.j
 SUFFIXE_REFERENCE = 'valeur publiée, non mesurée'
 
 __all__ = ['FICHIER_PROFIL', 'appliquer_profil', 'charger_profil',
-           'reference_ecrite', 'retirer_profil']
+           'est_valeur_de_depart', 'reference_ecrite', 'retirer_profil']
 
 
 def charger_profil():
@@ -40,6 +40,26 @@ def reference_ecrite(ligne):
     (la référence du fichier commence déjà par ``Profil de départ — ``)."""
     return (f"{ligne['reference']} — {ligne['url']} — lu le "
             f"{ligne['date_lecture']} — {SUFFIXE_REFERENCE}")
+
+
+def est_valeur_de_depart(cle, saisie):
+    """ACAL1968 (D-ACAL-82) — vrai quand ``saisie`` est encore celle que le profil a posée
+    (valeur, source ET référence, la règle de :func:`retirer_profil`) : une valeur SUPPOSÉE."""
+    if not isinstance(saisie, dict):
+        return False
+    for ligne in charger_profil().get('valeurs', []):
+        if ligne.get('cle') == cle and 'valeur' in ligne:
+            return (saisie.get('source') == ligne.get('source')
+                    and saisie.get('reference') == reference_ecrite(ligne)
+                    and _meme_valeur(saisie.get('valeur'), ligne['valeur']))
+    return False
+
+
+def _meme_valeur(saisie, posee):
+    try:
+        return float(saisie) == float(posee)
+    except (TypeError, ValueError):
+        return saisie == posee
 
 
 def _saisie_du_profil(ligne):

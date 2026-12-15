@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -49,6 +50,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import AtelierPanneaux from '../AtelierPanneaux'
 import config from '../module.config.jsx'
 import Rail from './Rail'
+import CoqueAtelier from './coque/CoqueAtelier'
 import RailGuide from '../commun/RailGuide'
 import { BoutonCalculer } from '../production/PanneauProduction'
 import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } from './coque/primitives'
@@ -102,6 +104,34 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
     const panneau = await screen.findByTestId('cal-onglet-panneau')
     const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+  })
+
+  it('ACAL437 — repli propre du rail (chargement jamais résolu) : carte + deux lignes de texte, onglet inchangé dans l’URL', async () => {
+    const entree = ONGLETS.find((o) => o.cle === 'production')
+    const original = entree.composant
+    /* Un lazy qui ne se résout jamais : le Suspense du RAIL reste sur son repli, sans l'aide du préchargement ni de
+       l'état propre du panneau. */
+    entree.composant = lazy(() => new Promise(() => {}))
+    try {
+      let recherche = ''
+      const Sonde = () => { recherche = useLocation().search; return null }
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?onglet=production`]}>
+          <Sonde />
+          <Routes>
+            <Route path="/calepinage/:id" element={<Rail />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
+      /* carte (avatar + 2 lignes + 3 lignes de texte) puis 2 lignes de texte */
+      expect(etat.querySelectorAll('.skeleton-shimmer')).toHaveLength(8)
+      expect(etat.querySelector('.rounded-xl'), 'pas de carte squelette').not.toBeNull()
+      expect(recherche).toBe('?onglet=production')
+    } finally {
+      entree.composant = original
+    }
   })
 })
 
@@ -1047,5 +1077,27 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
     expect(bouton).toHaveAttribute('data-etat', '')
     expect(await within(bouton).findByText('1 à régler')).toBeInTheDocument()
     expect(bouton).toHaveAttribute('data-etat', 'en_cours')
+  })
+})
+
+/* ACAL1727 (D-ACAL-179) — les cadres pleins Résultats et Documents n'ont AUCUNE tête visible : « Étape N sur 5 » et le
+   titre ne sont lus que par les lecteurs d'écran. Par la VRAIE coque. */
+describe('ACAL1727 — la position de l’étape est annoncée aux lecteurs d’écran, sans tête visible', () => {
+  it.each([
+    ['production', 'Étape 4 sur 5', 'Les résultats'],
+    ['documents', 'Étape 5 sur 5', 'Les documents'],
+  ])('ACAL1727 — ?onglet=%s annonce « %s — %s » dans un bloc sr-only', async (onglet, position, titre) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const tete = await screen.findByTestId('cal-plein-etape-tete', {}, { timeout: DELAI_PANNEAU })
+    expect(tete).toHaveClass('sr-only')
+    expect(within(tete).getByText(position)).toBeInTheDocument()
+    expect(within(tete).getByRole('heading', { level: 2, name: titre })).toBeInTheDocument()
   })
 })

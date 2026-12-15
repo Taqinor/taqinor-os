@@ -129,6 +129,13 @@ class UneSurfaceNEstComptee1FoisTest(SimpleTestCase):
         self.assertEqual(sum(p['modules'] for p in production), 218,
                          'production : une surface comptée 0 ou 2 fois')
 
+    def test_acal984_le_devis_chiffre_218_modules(self):
+        """ACAL984 (5) — le total de modules CHIFFRÉS par le devis (lire_layout) = 218 = 42 + 176."""
+        from apps.ventes.domain.geometrie import lire_layout
+        lecture = lire_layout(self.LAYOUT)
+        self.assertEqual(lecture.compte, 218)
+        self.assertEqual(sorted(p['modules'] for p in lecture.pans), [42, 176])
+
 
 def _surface(kind, azimut, ident='s1'):
     return {'version': 2, 'zones': [], 'poseSurfaces': [

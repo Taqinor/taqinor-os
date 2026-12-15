@@ -134,6 +134,50 @@ class ContraintesMoteurTests(SimpleTestCase):
         self.assertIn('allée de maintenance', traduction.regle_coupures)
         self.assertIn('jeu latéral', traduction.regle_coupures)
 
+    @staticmethod
+    def _doc_coupures():
+        doc = _document('cheminee')
+        doc['zones'][0]['coupuresPavage'] = {
+            'tousLesNModules': 8, 'largeurCoupureM': 0.5,
+            'source': 'allée de maintenance'}
+        return doc
+
+    def test_acal577_debuts_litteraux_partages_avec_l_atelier(self):
+        """ACAL577 — pas imposé : débuts origine+9,072 / +19,278 et largeur 1,134 m."""
+        doc = self._doc_coupures()
+        traduction = entree_depuis_layout(doc)
+        xs = [traduction.projection(p)[0]
+              for p in doc['zones'][0]['vertices']]
+        origine = min(xs) + traduction.document['parametres']['rives'][
+            'laterale_m']
+        coupures = self._coupures(traduction)
+        self.assertGreaterEqual(len(coupures), 2)
+        for zone, attendu in zip(coupures[:2], (9.072, 19.278)):
+            debut = min(p[0] for p in zone['sommets'])
+            largeur = max(p[0] for p in zone['sommets']) - debut
+            self.assertAlmostEqual(debut - origine, attendu, places=2)
+            self.assertAlmostEqual(largeur, 1.134, places=2)
+
+    def test_acal577_le_compte_avec_coupures_est_inferieur_au_compte_sans(self):
+        """ACAL577 — le compte serveur avec coupures ne dépasse pas (ici : sous) le compte sans."""
+        from apps.calepinage.villa_service import calepiner_surface
+        from core.calepinage.serialisation import EntreeCalepinage
+
+        def compte(doc):
+            traduction = entree_depuis_layout(doc)
+            entree = EntreeCalepinage.depuis_dict(traduction.document)
+            sortie = calepiner_surface(
+                surface=entree.surfaces[0], kits=entree.kits,
+                parametres=entree.parametres, obstacles=entree.obstacles,
+                zones=entree.zones, politique=traduction.politique,
+                repere=entree.repere)
+            return sortie['resultat'].modules
+
+        avec = compte(self._doc_coupures())
+        sans = compte(_document('cheminee'))
+        self.assertGreater(sans, 0)
+        self.assertLess(avec, sans)
+
     def test_acal577_sans_cle_document_identique(self):
         sans = entree_depuis_layout(_document('cheminee'))
         self.assertEqual(self._coupures(sans), [])

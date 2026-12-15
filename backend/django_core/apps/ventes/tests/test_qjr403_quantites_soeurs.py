@@ -160,19 +160,19 @@ class ACAL927PoseAffleuranteKitDeFixation(_Base):
 
     LAYOUT = {'zones': [{'id': 'A', 'geometry': {'count': 48, 'flush': True}}]}
 
-    def _catalogue(self, kit=True):
+    def _catalogue(self, kit=True, kit_prix='90'):
         from apps.stock.models import Produit
         from apps.ventes.tests.test_composition_source_unique import CATALOGUE
-        lignes = list(CATALOGUE) + ([('Kit de fixation toit en pente', 'KIT-FIX', '90')] if kit else [])
+        lignes = list(CATALOGUE) + ([('Kit de fixation toit en pente', 'KIT-FIX', kit_prix)] if kit else [])
         return [Produit.objects.create(
             company=self.company, nom=nom, sku='%s-927-%s' % (sku, self.company.pk),
             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=1000)
             for nom, sku, prix in lignes]
 
-    def _lignes(self, affleurants, kit=True, avertissements=None):
+    def _lignes(self, affleurants, kit=True, avertissements=None, kit_prix='90'):
         from apps.ventes.domain.composition import composition_residentielle
         lignes = composition_residentielle(
-            self._catalogue(kit), kwc=34.08, panel_watt=710, nb_panneaux=48,
+            self._catalogue(kit, kit_prix), kwc=34.08, panel_watt=710, nb_panneaux=48,
             modules_affleurants=affleurants, avertissements=avertissements)
         return {li.designation: li.quantite for li in lignes}
 
@@ -194,10 +194,49 @@ class ACAL927PoseAffleuranteKitDeFixation(_Base):
         self.assertIn('Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.',
                       avertissements)
 
+    def test_acal1172_kit_a_prix_zero_jamais_chiffre_par_l_auto_remplissage(self):
+        """ACAL1172 : un kit de fixation à prix 0 n'est jamais chiffré, l'avertissement le dit."""
+        avertissements = []
+        lignes = self._lignes(48, avertissements=avertissements, kit_prix='0')
+        self.assertNotIn('Kit de fixation toit en pente', lignes)
+        self.assertNotIn('Structures acier', lignes)
+        self.assertIn('Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.',
+                      avertissements)
+
     def test_sans_affleurant_identique_au_bit_pres(self):
         lignes = self._lignes(0)
         self.assertEqual((lignes['Structures acier'], lignes['Socles']), (48, 96))
         self.assertNotIn('Kit de fixation toit en pente', lignes)
+
+    def _resynchroniser(self, affleurants):
+        """Devis niveau 15 « panneau × 48 + kit × 48 » au catalogue complet, puis la complétion du kit."""
+        from apps.ventes.domain.composition import _completer_kit_residentiel
+        from apps.ventes.models import Devis
+        produits = {p.nom: p for p in self._catalogue(kit=True)}
+        devis = self._devis(cible=48)
+        Devis.objects.filter(pk=devis.pk).update(regles_calcul=15)
+        devis.refresh_from_db()
+        devis.lignes.all().delete()
+        for ordre, (nom, quantite) in enumerate((('Panneau Canadien Solar 710W', 48),
+                                                 ('Kit de fixation toit en pente', 48)), start=1):
+            produit = produits[nom]
+            devis.lignes.create(produit=produit, designation=nom, quantite=Decimal(quantite),
+                                prix_unitaire=produit.prix_vente, remise=Decimal('0'), ordre=ordre)
+        avertissements = []
+        _completer_kit_residentiel(devis, kwc=34.08, watt=710, nb_panneaux=48, avec_batterie=False,
+                                   avertissements=avertissements, modules_affleurants=affleurants)
+        return {ligne.designation for ligne in devis.lignes.all()}, avertissements
+
+    def test_acal927_resynchronisation_ne_dit_pas_structure_absente_a_zero(self):
+        """ACAL927 : la resynchronisation ne redit pas « Structure absente » quand la quantité attendue est 0."""
+        designations, avertissements = self._resynchroniser(48)
+        self.assertFalse([d for d in designations if d.startswith(('Structure', 'Socle'))], designations)
+        self.assertFalse([a for a in avertissements if 'Structure' in a or 'Socle' in a], avertissements)
+
+    def test_acal927_temoin_sans_affleurant_la_structure_est_completee(self):
+        """ACAL927 : témoin, sans module affleurant la même complétion ajoute la structure."""
+        designations, _ = self._resynchroniser(0)
+        self.assertTrue([d for d in designations if d.startswith('Structure')], designations)
 
     def test_le_pipeline_ne_lit_les_affleurants_qu_au_niveau_15(self):
         from apps.ventes.models import Devis
@@ -244,6 +283,12 @@ class ACAL1238LeKitSuitLesAffleurants(SimpleTestCase):
 
     def test_niveau_14_le_kit_inchange(self):
         self.assertEqual(self._appliquer(self._specs(), 14)[self.KIT], '8')
+
+    def test_acal1238_kit_au_role_structure_suit_les_affleurants_jamais_0(self):
+        """ACAL1238 : un kit rangé au rôle structure_acier passe à 10, jamais 0, au niveau 15."""
+        specs = self._specs()
+        specs[1]['role_devis'] = 'structure_acier'
+        self.assertEqual(self._appliquer(specs, 15)[self.KIT], '10')
 
 
 class T4X4001PanneauxRetouchesALEcran(_Base):

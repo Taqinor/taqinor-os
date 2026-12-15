@@ -28,10 +28,14 @@ describe('ACAL717 — directPerduParHeure', () => {
     expect(s[12]).toBe(0); // midi solaire : creux de la perte
     expect(s.some((v) => v === 1)).toBe(true);
   });
-  it('la phrase tire ses heures de la courbe', () => {
+  // ACAL717 (vérificateur p6, 15/12/2026) — l'attendu reprenait la règle fautive (première et dernière heure au maximum de la
+  // journée) et reliait le matin au soir : « entre 7 h et 17 h », alors que la courbe vaut 0 de 9 h à 15 h. Écrit en dur : une
+  // plage contiguë par épisode.
+  it('la phrase tire ses heures de la courbe : une plage par épisode, jamais le matin relié au soir', () => {
     const s = directPerduParHeure(LAT, mur, modules, 11);
-    const heures = s.flatMap((v, h) => (v === 1 ? [h] : []));
-    expect(phraseDirectPerdu(s, 'Décembre')).toContain(`jusqu’à 100 % des modules entre ${heures[0]} h et ${heures[heures.length - 1] + 1} h solaire`);
+    expect(s.slice(7, 17)).toEqual([1, 1, 0, 0, 0, 0, 0, 0, 1, 1]);
+    expect(phraseDirectPerdu(s, 'Décembre')).toBe('Décembre (jour milieu de mois) : le direct est perdu pour jusqu’à 100 % des modules entre 7 h et 9 h puis entre 15 h et 17 h solaire.');
+    expect(phraseDirectPerdu([null, 0.5, 0.5, 0.2, 0, null], 'Juin')).toBe('Juin (jour milieu de mois) : le direct est perdu pour jusqu’à 50 % des modules entre 1 h et 3 h solaire.');
   });
   it('sans obstruction : aucune perte (et le SVG ne trace pas de trait à zéro hors jour)', () => {
     const s = directPerduParHeure(LAT, [], modules, 11);

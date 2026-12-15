@@ -72,17 +72,17 @@ describe('ACAL1523 — la note châssis ne dit que ce qui est POSÉ, jamais la c
 
   it('8 modules posés sur un pan qui tient plusieurs châssis : aucun châssis complet, et la note le dit', () => {
     expect(capacite).toBeGreaterThanOrEqual(2); // la grille tient au moins 2 châssis : l'ancienne note disait « 2+ châssis posés »
-    expect(noteChassis(pack, pack.portrait, 8)).toBe('8 modules posés : moins d’un châssis de 2 × 10 (20 modules)');
+    expect(noteChassis(pack, pack.portrait, 8)).toBe('1 châssis de 2 × 10, 8 places prises sur 20');
     expect(noteChassis(pack, pack.portrait, 28)).toBe('1 châssis de 2 × 10 posé et un châssis entamé (8 modules sur 20)');
     expect(noteChassis(pack, pack.portrait, 40)).toBe('2 châssis de 2 × 10 posés');
     expect(noteChassis(pack, pack.portrait, 0)).toBe('Aucun module posé');
   });
   // Lot 22 (reprise restes) — l'accord au singulier : « 1 modules posés » et « 1 modules sur 20 » étaient servis.
-  it('un seul module : « 1 module posé » et « 1 module sur 20 », jamais « 1 modules »', () => {
-    expect(noteChassis(pack, pack.portrait, 1)).toBe('1 module posé : moins d’un châssis de 2 × 10 (20 modules)');
+  it('un seul module : « 1 place prise » et « 1 module sur 20 », jamais « 1 modules »', () => {
+    expect(noteChassis(pack, pack.portrait, 1)).toBe('1 châssis de 2 × 10, 1 place prise sur 20');
     expect(noteChassis(pack, pack.portrait, 21)).toBe('1 châssis de 2 × 10 posé et un châssis entamé (1 module sur 20)');
     expect(noteChassis(pack, pack.portrait, 41)).toBe('2 châssis de 2 × 10 posés et un châssis entamé (1 module sur 20)');
-    expect(noteChassis(pack, pack.portrait, 2)).toBe('2 modules posés : moins d’un châssis de 2 × 10 (20 modules)');
+    expect(noteChassis(pack, pack.portrait, 2)).toBe('1 châssis de 2 × 10, 2 places prises sur 20');
     expect(noteChassis(pack, pack.portrait, 22)).toBe('1 châssis de 2 × 10 posé et un châssis entamé (2 modules sur 20)');
   });
 });

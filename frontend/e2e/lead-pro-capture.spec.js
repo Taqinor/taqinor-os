@@ -122,7 +122,7 @@ test.describe('CIQ424 — lead pro, du site au générateur', () => {
     })
   })
 
-  test('3. questionnaire : sections pro seulement ; réponse « société » avec ICE', async ({ request, playwright, baseURL }) => {
+  test('3. questionnaire : sections pro seulement ; « société » non servie (raison sociale connue), ICE posé par la commerciale', async ({ request, playwright, baseURL }) => {
     test.skip(webhookFerme, 'webhook fermé : voir le temps 1')
     const lien = await lireJson(await request.post(
       `${API}/crm/leads/${lead.id}/questionnaire-lien/`, { data: {} }), 'lien du questionnaire')
@@ -139,18 +139,24 @@ test.describe('CIQ424 — lead pro, du site au générateur', () => {
     try {
       const lecture = await lireJson(
         await anonyme.get(`${API}/crm/public/questionnaire/${jetonQuestionnaire}/`), 'questionnaire public')
-      expect(lecture.sections).toContain('societe')
+      // Fondateur 09/12/2026 (a3b780a1f, docs/claude-memory/questionnaire-client-l5.md) : la TVA n'est plus demandée et
+      // l'ICE est facultatif (08/12) ; la section « société » ne manque donc qu'à un lead SANS raison sociale. Ce lead
+      // l'a reçue du site : la section n'est pas servie, et une réponse forcée est refusée en le disant.
+      expect(lecture.sections, 'raison sociale donnée par le site : section « société » non servie').not.toContain('societe')
       for (const residentielle of ['occupation', 'equipements', 'toiture', 'energie']) {
         expect(lecture.sections).not.toContain(residentielle)
       }
-      const reponse = await lireJson(await anonyme.post(
-        `${API}/crm/public/questionnaire/${jetonQuestionnaire}/`,
-        { data: { section: 'societe', reponses: { societe, ice, fonction_contact: 'Directeur' } } }),
-      'réponse « société »')
-      expect(reponse.enregistrees).toEqual(expect.arrayContaining(['ice']))
+      const forcee = await anonyme.post(`${API}/crm/public/questionnaire/${jetonQuestionnaire}/`,
+        { data: { section: 'societe', reponses: { societe, ice, fonction_contact: 'Directeur' } } })
+      expect(forcee.status(), 'réponse à une section non servie').toBe(400)
+      expect((await forcee.json()).detail).toContain('Section non demandée sur ce lien')
     } finally {
       await anonyme.dispose()
     }
+    expect((await leadDetail(request, lead.id)).ice || '', 'la réponse refusée n’a rien écrit').toBe('')
+    // L'ICE se demande à la signature (D-CIQ) : la commerciale le pose sur la fiche, comme la fonction du contact.
+    await lireJson(await request.patch(`${API}/crm/leads/${lead.id}/`, { data: { ice, fonction_contact: 'Directeur' } }),
+      'ICE et fonction posés par la commerciale')
     const relu = await leadDetail(request, lead.id)
     expect(relu.ice).toBe(ice)
     expect(relu.societe).toBe(societe)

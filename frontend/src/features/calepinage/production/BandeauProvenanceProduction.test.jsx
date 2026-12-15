@@ -165,6 +165,22 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
     expect(within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem')).toHaveLength(1)
   })
 
+  it('ACAL2037 — le N de la mention est la longueur de la liste affichée (mention servie, et repli du décompte)', () => {
+    const nombreAnnonce = () => Number(/(\d+) pertes?/.exec(screen.getByTestId('acal52-mention').textContent)[1])
+    const tailleListe = () => within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem').length
+    const servie = { ...borneHaute.production.total, mention: 'borne haute — 1 perte non renseignée',
+      socle_manquant: ['qualite_module'] }
+    const { unmount } = render(<MemoryRouter><BandeauBorneHaute total={servie} /></MemoryRouter>)
+    expect(nombreAnnonce()).toBe(tailleListe())
+    unmount()
+
+    // Sans mention servie, l'écran compte lui-même : toujours la liste qu'il montre.
+    const sansMention = { ...servie, mention: '', socle_manquant: ['qualite_module', 'lid'] }
+    render(<MemoryRouter><BandeauBorneHaute total={sansMention} /></MemoryRouter>)
+    expect(tailleListe()).toBe(2)
+    expect(nombreAnnonce()).toBe(tailleListe())
+  })
+
   it('complet ou jamais simulé : aucun bandeau', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').production.total
     const vide = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide').production.total
@@ -303,6 +319,22 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     expect(bloc).toHaveTextContent(incertitude.methode)
     expect(bloc).toHaveTextContent(`portée ${incertitude.portee}`)
     expect(screen.queryByTestId('enf15-incertitude-refus')).toBeNull()
+  })
+
+  it('σ : colonnes espacées (px-3 sur chaque cellule) et Référence bornée, texte entier au survol (R87 D5)', () => {
+    const { incertitude } = exempleContrat('calepinage', 'calepinage_incertitude')
+    const longue = 'Reference anglaise tres longue : Photovoltaic Performance Modeling Collaborative, performance uncertainty, section 4.2'
+    const composantes = incertitude.composantes.map((c, i) => (i === 0 ? { ...c, reference: longue } : c))
+    render(<IncertitudeSigma incertitude={{ ...incertitude, composantes }} />)
+    const table = within(screen.getByTestId('enf15-incertitude')).getByRole('table')
+    // jamais « σSource » / « 1,6 %PVGIS » : chaque en-tête et chaque cellule porte 12 px de marge de chaque côté.
+    table.querySelectorAll('th, td').forEach((cellule) => expect(cellule.className).toMatch(/\bpx-3\b/))
+    // défilement horizontal propre plutôt qu'un débordement de la carte
+    expect(table.parentElement.className).toMatch(/overflow-x-auto/)
+    const reference = within(screen.getAllByTestId('enf15-composante')[0]).getByTestId('enf15-reference')
+    expect(reference.className).toMatch(/\btruncate\b/)
+    expect(reference).toHaveAttribute('title', longue)
+    expect(reference).toHaveTextContent(longue)
   })
 
   it('σ refusé : le motif du serveur mot pour mot, aucun σ inventé', () => {
@@ -503,7 +535,8 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
       "Choisissez l'onduleur pour vérifier la longueur des chaînes (16 modules par défaut, à confirmer)",
     )
     expect(within(bloc).getByTestId('acal980-allee_par_defaut')).toHaveTextContent(
-      "À renseigner : panneau Allées de l'atelier (largeur de l'allée technique)",
+      // Critique O (A3) — l'allée servie (0,60 m du moteur) est une valeur présente : à vérifier, pas « à renseigner ».
+      "À vérifier : panneau Allées de l'atelier (largeur de l'allée technique)",
     )
   })
 
@@ -539,6 +572,31 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
     const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
     expect(within(ligne).getByTestId('acal980-titre').textContent).not.toMatch(/à confirmer/)
     expect(ligne).toHaveTextContent('16 modules par défaut')
+  })
+
+  // Critique O (A3) — « À renseigner » seulement sur une valeur vraiment absente ; les deux constats neufs
+  // (`suppositions.py::supposition_onduleur_de_l_atelier`, `::supposition_conso_du_lead`) mènent à leur cible servie.
+  it('« À renseigner » sur une valeur absente, « À vérifier » sinon ; onduleur et facture du lead en liens', () => {
+    const suppose = [
+      { code: 'longueur_chaine_dossier', libelle: 'longueur non calculée', valeur: null,
+        champ: 'fiche technique du module et de l\'onduleur', cible: { onglet: 'fiches' } },
+      { code: 'onduleur_de_l_atelier', libelle: "production calculée avec l'onduleur choisi dans l'atelier",
+        valeur: 'Onduleur réseau 5 kW', champ: "étape Électrique de l'atelier (onduleur)",
+        cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' } },
+      { code: 'consommation_facture_lead', libelle: 'consommation tirée de la facture du lead', valeur: 4380,
+        champ: "fiche du lead : facture d'hiver et facture d'été", cible: { lead: 42, champ: 'facture' } },
+    ]
+    render(<MemoryRouter><Suppose suppose={suppose} calepinageId={7} /></MemoryRouter>)
+    const etiquette = (code) => within(screen.getByTestId(`acal980-${code}`)).getByTestId('acal980-etiquette')
+    expect(etiquette('longueur_chaine_dossier')).toHaveTextContent(/^À renseigner : /)
+    const onduleur = etiquette('onduleur_de_l_atelier')
+    expect(onduleur).toHaveTextContent(/^À vérifier : /)
+    expect(within(onduleur).getByRole('link', { name: /étape Électrique/ }))
+      .toHaveAttribute('href', '/calepinage/7?onglet=materiel-electrique')
+    const lead = etiquette('consommation_facture_lead')
+    expect(lead).toHaveTextContent(/^À vérifier : /)
+    expect(within(lead).getByRole('link', { name: /fiche du lead/ })).toHaveAttribute('href', '/crm/leads/42')
+    expect(screen.queryAllByText(/À renseigner/)).toHaveLength(1)
   })
 
   it('liste vide ou absente : rien', () => {
@@ -848,6 +906,20 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     simule()
     rendreAvec(vide)
     const motif = vide.omissions.find((o) => o.grandeur === 'production_annuelle_kwh').motif
+    expect(await screen.findByTestId('acal995-devis-annonce'))
+      .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
+  })
+
+  it('ACAL995 — indisponible ⇒ « Le devis n’est pas encore chiffré : <motif servi> » comme non servi', async () => {
+    const vide = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide').chiffrage
+    const motif = 'le moteur du devis n’a pas pu chiffrer cette pose'
+    const indisponible = {
+      ...vide,
+      production_annuelle_kwh: { ...vide.production_annuelle_kwh, etat: 'indisponible' },
+      omissions: [{ grandeur: 'production_annuelle_kwh', motif }],
+    }
+    simule()
+    rendreAvec(indisponible)
     expect(await screen.findByTestId('acal995-devis-annonce'))
       .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
   })

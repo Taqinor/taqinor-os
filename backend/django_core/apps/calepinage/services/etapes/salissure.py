@@ -73,6 +73,10 @@ REFERENCE = (
 
 LIBELLE = 'Salissure'
 
+#: ACAL1968 (D-ACAL-82) — la salissure encore posée par le profil de départ.
+MENTION_SUPPOSEE = ('supposé — valeur de départ du réglage « %s », remplacée dès '
+                    "qu'une salissure du site est saisie" % CLE_REGLAGE)
+
 __all__ = ['CLE_REGLAGE', 'COLONNE_IRRADIANCE', 'MODE_MENSUEL',
            'MODE_ANNUEL', 'REFERENCE', 'LIBELLE', 'valeurs_mensuelles',
            'appliquer', 'appliquer_mensuel']
@@ -147,6 +151,10 @@ def appliquer(serie, contexte):
         'colonnes_appliquees': _colonnes_touchees(serie),
     }
     entree.update(_nettoyage_et_inclinaison(contexte))  # ACAL743
+    from ..profil_depart import est_valeur_de_depart
+
+    if est_valeur_de_depart(CLE_REGLAGE, saisie):  # ACAL1968
+        entree.update(supposee=True, mention=MENTION_SUPPOSEE)
     return rendue, _etapes.etape_appliquee(
         LIBELLE, source=saisie.get('source'), entree=entree,
         reference=REFERENCE)

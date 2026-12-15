@@ -118,7 +118,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     from apps.ventes.models import Devis
 
     from .modifiabilite import apercu_conception_franchi
-    from .resynchronisation import sync_devis_from_layout
+    from .resynchronisation import MESSAGE_REGLES_A_RELEVER, brouillon_a_relever, sync_devis_from_layout
 
     jeton = jeton_de_resynchronisation(devis, layout, designations)  # AVANT de jouer : les entrées lues
     avant = _photo(Devis.objects.get(pk=devis.pk))
@@ -132,6 +132,11 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
             frais = Devis.objects.get(pk=devis.pk)  # jamais l'instance de l'appelant : elle serait recalée
             jeu['resultat'] = dict(sync_devis_from_layout(frais, layout, user, designations=designations) or {})
             jeu['apres'] = _photo(Devis.objects.get(pk=devis.pk))
+            # Critique M (B1) — ACAL1709 : sans ligne changée, le geste réel (``resynchroniser_conception``)
+            # RELÈVE encore un brouillon resté sous le niveau 15 et refait ses études. L'aperçu le dit
+            # (``inchange`` faux, une phrase) : l'écran demande alors la confirmation et appelle ``sync-devis``.
+            jeu['releve'] = bool(jeu['resultat'].get('inchange')) and brouillon_a_relever(
+                Devis.objects.get(pk=devis.pk))
             # La trace « corrigé après envoi » que le geste réel POSERAIT (QJR518 : seulement quand un
             # contenu vu par le client change) — lue sous le point de sauvegarde, jamais devinée.
             jeu['trace'] = _traces_de_correction(devis.pk) > traces_avant
@@ -141,13 +146,14 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     resultat, apres = jeu['resultat'], jeu['apres']
     ajouts, retraits, changements = ecarts_de_lignes(avant['lignes'], apres['lignes'])
     return {
-        'inchange': bool(resultat.get('inchange')),
+        'inchange': bool(resultat.get('inchange')) and not jeu['releve'],
         'statut': statut,
         'reference': getattr(devis, 'reference', None) or None,
         'corrige_apres_envoi': bool(jeu['trace']),
         'ajouts': ajouts, 'retraits': retraits, 'changements': changements,
         'totaux': {'avant': avant['totaux'], 'apres': apres['totaux']},
-        'avertissements': list(resultat.get('avertissements') or ()),
+        'avertissements': list(resultat.get('avertissements') or ()) + (
+            [MESSAGE_REGLES_A_RELEVER] if jeu['releve'] else []),
         'panneaux': resultat.get('panneaux'), 'kwc': resultat.get('kwc'),
         'scenario': resultat.get('scenario'), 'batterie': resultat.get('batterie'),
         'jeton': jeton,

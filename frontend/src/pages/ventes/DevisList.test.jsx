@@ -169,7 +169,7 @@ describe('DevisList — un délai dépassé se dit en français (T4-U1-011)', ()
   it('« timeout of 20000ms exceeded » rangé par le slice : jamais affiché, phrase claire + Réessayer', () => {
     renderList({ loading: false, error: 'timeout of 20000ms exceeded', devis: [] })
     expect(document.body.textContent).not.toMatch(/timeout of/)
-    expect(screen.getByText(/La connexion a expiré/)).toBeVisible()
+    expect(screen.getByText(/Le serveur met plus de temps que prévu/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible()
   })
 })
@@ -1653,6 +1653,23 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     const panneau = await screen.findByTestId('panneau-vente')
     expect(within(panneau).getByText('BROUILLON-117')).toBeInTheDocument()
     expect(within(panneau).queryByRole('button', { name: /Facturer/ })).toBeNull()
+  })
+
+  // ACAL1241 (D-ADEV-7) — la puce dit le RESTE À PAYER servi (prix − payé,
+  // `vente.reste_a_payer_ttc`, le même que la fiche) ; l'acompte en brouillon
+  // est « prévu » à part ; jamais le reste à facturer (prix − émis − brouillons).
+  it('brouillon d\'acompte ⇒ reste à payer et prévu à part (ACAL1241)', () => {
+    const d = accepte('exemple_acompte_brouillon')
+    renderList({ loading: false, devis: [d] })
+    const puce = within(screen.getByText('DEV-202610-0021').closest('tr'))
+      .getByRole('button', { name: /Vente de DEV-202610-0021/ })
+    const texte = puce.textContent.replace(/\s/g, ' ')
+    const norm = (s) => s.replace(/\s/g, ' ')
+    expect(texte).toContain(norm(`Reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`))
+    expect(texte).toContain(norm(`Prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}`))
+    expect(texte).not.toContain('Reste à facturer')
+    expect(texte).not.toContain(norm(formatMAD(d.vente.reste_a_facturer_ttc)))
+    expect(puce.getAttribute('aria-label')).toContain(`reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`)
   })
 
   it('vente neuve : UN bouton « Facturer… » qui ouvre « Facturer la vente »', async () => {

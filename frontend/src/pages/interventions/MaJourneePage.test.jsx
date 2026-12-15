@@ -32,7 +32,17 @@ vi.mock('../../api/installationsApi', async () => ({
     // rien ne bloque dans les autres tests).
     getMonConsentementGps: vi.fn(),
     accepterConsentementGps: vi.fn(),
+    getPlanPose: vi.fn(),
+    getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
+  },
+}))
+
+// Un arrêt rattaché à un chantier fait charger le parc et les tickets du chantier.
+vi.mock('../../api/savApi', () => ({
+  default: {
+    getEquipements: vi.fn(() => Promise.reject(new Error('non mocké'))),
+    getTickets: vi.fn(() => Promise.reject(new Error('non mocké'))),
   },
 }))
 
@@ -43,7 +53,7 @@ vi.mock('../../api/crmApi', () => ({
 import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
 import { polyfillResizeObserver } from '../../test/selectNatif'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 
 // getMaTournee est désormais partagé par les deux blocs (VX42 + VX226) : sans
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
@@ -141,6 +151,34 @@ describe('MaJourneePage (VX42)', () => {
     const banner = screen.getByTestId('mj-next-action')
     expect(banner).toHaveTextContent('Prochaine action')
     expect(banner).toHaveTextContent('photos obligatoires')
+  })
+
+  it('ACAL589 — l’onglet « Plan » est monté dans la fiche et rend le plan de pose du chantier de l’arrêt', async () => {
+    const user = userEvent.setup()
+    installationsApi.getPlanPose.mockResolvedValue({
+      data: exempleContrat('installations', 'calepinage_plan_pose'),
+    })
+    installationsApi.getMaTournee.mockResolvedValue({
+      data: {
+        stops: [{
+          id: 3,
+          installation: 9,
+          date_prevue: todayISO(),
+          client_nom: 'Client Plan',
+          type_intervention: 'installation',
+          statut: 'sur_site',
+        }],
+      },
+    })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+
+    // L'arrêt figure deux fois (bandeau « prochain arrêt » + liste) : l'un ou l'autre ouvre la fiche.
+    await user.click((await screen.findAllByText('Client Plan')).at(-1))
+    await screen.findByTestId('mj-tab-rail')
+    await user.click(screen.getByRole('tab', { name: /Plan/ }))
+
+    expect(await screen.findByTestId('plan-pose-image')).toBeInTheDocument()
+    expect(installationsApi.getPlanPose).toHaveBeenCalledWith(9)
   })
 })
 

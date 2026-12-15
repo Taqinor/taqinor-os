@@ -1,7 +1,11 @@
 // ACAL1966 — la cause d'un pan vide quand l'anneau posable est vide, mesurée par la VRAIE chaîne
 // `anneauPosableParArete` → `packConfig` → `mesurerPanVide` → `causeDuPanVide` (celle de
 // `optimizer.ts::paveDuGagnant`). La phrase part telle quelle sur la planche PDF : la cause doit être VRAIE.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { createOptimizer } from './optimizer';
+import { montagePlat } from './montageOptimiseur.testutil';
+import { rectRing } from './harnaisAtelier';
 import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
@@ -111,6 +115,11 @@ describe('ACAL1966 — statutSurfaceTropPetite', () => {
     expect(s).toContain('1,50 m de large');
     expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
   });
+  it('ACAL1966 — statutSurfaceTropPetite : anneau vidé par les retraits d\'arête ⇒ la pastille nomme ces retraits et la largeur réelle du pan', () => {
+    const aretes = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
+    const s = statutSurfaceTropPetite('p2', rect(6, 3), LAT, 0.5, aretes);
+    expect(s).toBe('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large. Élargissez le tracé.');
+  });
   it('contour dégénéré : la phrase générique, aucune cause inventée', () => {
     expect(statutSurfaceTropPetite('p1', [pt(0, 0), pt(1, 0)], LAT, 0.8)).toBe(STATUT_PAN_TROP_PETIT);
   });
@@ -137,5 +146,43 @@ describe('ACAL549 — entrées racine du motif', () => {
       expect(doc.motifsPansVides).toEqual({ z1: courant });
     }
     semerMotifsDepuisDocument({});
+  });
+});
+
+describe('ACAL1966 — appelant optimizer.ts::motifPanActif : largeur réelle du pan quand l\'anneau est vide', () => {
+  it('ACAL1966 — la note du pan actif dit les retraits d\'arête saisis et la largeur réelle (3,00 m), jamais « 0,00 m sur 0,00 m »', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, pan, deps } = montagePlat(rectRing(6, 3), { chiffrage: null, rendementPvgis: null }, 6);
+      (pan as unknown as { edges: unknown[] }).edges = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
+      const retraits = { lateralM: 0.5, extremityM: 0.5, parapetM: 0.5, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large.');
+      expect(note).not.toContain('0,00 m sur 0,00 m');
+    } finally { g.document = avant; }
+  });
+});
+
+// ACAL549 — le toit PLAT : la note de « Panneaux nécessaires » dit la phrase exacte ET le motif part au document.
+describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 6 : phrase d’écran et motifsPansVides', () => {
+  it('ACAL549 — la note affiche la cause en toutes lettres ; l’écriture du document porte retrait_rive avec ses mesures', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, deps } = montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, 6);
+      const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.');
+      const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
+      expect(ecrireMotifsDansDocument(doc)).toBe(true);
+      const m = (doc.motifsPansVides as Record<string, { code: string; mesures: Record<string, number> }>).z1;
+      expect(m.code).toBe('retrait_rive');
+      expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+    } finally { g.document = avant; }
   });
 });

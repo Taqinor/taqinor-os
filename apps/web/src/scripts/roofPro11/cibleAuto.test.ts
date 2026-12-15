@@ -4,11 +4,14 @@ import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Ctx } from './context';
-import { createOptimizer } from './optimizer';
+import { clampNeeded, createOptimizer } from './optimizer';
+import { cibleDepuisCarte, phraseCible } from './cibleProduction';
 import { hydrateFromDevis, serializeLayout, type DevisPayload } from './prefill';
 import { rectRing } from './harnaisAtelier';
 import { createLayoutState } from '../../lib/layoutVariability';
 import { heriterDuPanDecoupe } from './tailleAuto';
+import { decouperContour } from './formesToit';
+import { depsQuiNotent } from './montageOptimiseur.testutil';
 
 // ACAL1331 + ACAL1448 (D-ACAL-76 « dimensionner », 23/11/2026) — un calepinage VIERGE de l'atelier ERP se pose, dès que son
 // toit est fermé, à la taille de la cible servie (celle du devis lié, sinon celle tirée de la facture du lead), et l'écran
@@ -137,6 +140,33 @@ describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepi
     expect(publics).toEqual([{ id: 'area-2', neededPanels: 0, neededAuto: true }]);
   });
 
+  // ACAL1707 — l'optimiseur VIVANT : après « 2 pans » le pan chargé garde le nombre posé (4), pas le maximum du toit.
+  it('ACAL1707 — « 2 pans » sur un toit à 4 panneaux : l’optimiseur repose 4 panneaux sur le pan chargé, pas le maximum', () => {
+    const a = fermer(12, 8, ERP('factures'));
+    try {
+      a.ctx.neededPanels = 4; // la pose tenue à 4 (cible de la facture)
+      a.ctx.neededAuto = false;
+      a.opt.liveResolveFlat();
+      expect(a.dessinee()).toBe(4);
+      const vuAvant = a.opt.etatCarte();
+      const v = decouperContour(a.ctx.vertices, 'gable', 22, []);
+      if (!v.ok) throw new Error(v.motif);
+      const pans = v.pans;
+      heriterDuPanDecoupe({ moduleId: undefined }, { neededPanels: a.ctx.neededPanels, neededAuto: a.ctx.neededAuto }, pans, true);
+      const p0 = pans[0];
+      // ce que `loadArea(pans[0])` pose sur le contexte avant le re-calcul de l'écran
+      Object.assign(a.ctx, {
+        areas: pans, activeAreaId: p0.id, activeArea: () => p0, vertices: [...p0.vertices], roofType: p0.roofType, pitchDeg: p0.pitchDeg,
+        facingAzimuthDeg: p0.facingAzimuthDeg, neededPanels: p0.neededPanels, neededAuto: p0.neededAuto, pitchedYieldCache: new Map(), pitchedLocks: {},
+        layoutPlan: null, layoutState: null, layoutOptimalCount: 0,
+      });
+      a.opt.liveResolvePitched();
+      expect(a.dessinee()).toBe(4);
+      expect(serializeLayout(a.ctx, null).zones[0].geometry!.count).toBe(4);
+      expect(vuAvant).not.toBeNull();
+    } finally { a.fin(); }
+  });
+
   // Lot 11 (rejeu R1a) — lead SANS position (pin null, contour vide, aucune pose) : le boot `applyDevisHydration` sortait
   // par `return false` sans `imposeTarget()`, `neededAuto` restait vrai et le premier toit dessiné ENSUITE se remplissait
   // au maximum (15 posés pour une cible de 6) ; « 2 pans » recopiait alors 0 / « remplir » au premier pan.
@@ -188,5 +218,37 @@ describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', 
     const { phraseDensiteMax } = await import('./phrasesRecommandation');
     const p = phraseDensiteMax({ fitCount: 8, placedCount: 8, tiltDeg: 15, layoutLabel: 'paysage' });
     expect(p).toBe('La plus dense en plein sud : 8 panneaux tiennent à 15°, paysage.');
+  });
+});
+
+// ACAL1903 (C3 + C4) — le sens de la pose une fois « + » au bout est celui que la phrase « au plus N » annonce ; cas du module 710 W.
+describe('ACAL1903 — sens de la pose après « + » = sens annoncé', () => {
+  it.each([[undefined], [710]])('ACAL1903 — plat 12 × 8 m, cible 5, module %s W : après « + », sens et compte posés = ceux annoncés', (wc) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-prod"></dd><p id="rp9-need-note"></p></body>').window.document;
+    try {
+      const vertices = rectRing(12, 8);
+      const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
+      const m = wc ? { id: 'produit-7', produitId: 7, libelle: `Module ${wc} W`, longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: wc, source: 'fiche' } : null;
+      const catalogue = m ? { calepinage: 1, modules: [{ module: m, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } : undefined;
+      const pan = { id: 'area-1', vertices, obstacles: [], roofType: 'flat', ...(m ? { moduleId: 'produit-7' } : {}) };
+      const ctx = { opts: { chiffrage: null, ...(catalogue ? { modulesDisponibles: catalogue } : {}) }, centroidLat: cLat, centroid: [cLng, cLat], neededPanels: 5, neededAuto: false, batiments: [], environment: [],
+        shadeObstructions: [], obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices, roofType: 'flat', closed: true,
+        pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+        v4YieldCache: new Map(), overhangM: 0, documentRelu: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, useRecommended: true } as unknown as Ctx;
+      let dessinee = -1;
+      const opt = createOptimizer(ctx, depsQuiNotent((n) => { dessinee = n; }));
+      opt.liveResolveFlat();
+      const max = opt.etatCarte()!.maxSens!;
+      expect(max?.sens).toBeTruthy();
+      const r = cibleDepuisCarte(1e6, opt.etatCarte(), clampNeeded)!;
+      ctx.neededPanels = clampNeeded(Number.MAX_SAFE_INTEGER); // « + » jusqu'au bout
+      opt.liveResolveFlat();
+      expect(dessinee).toBe(max.n);
+      expect(r.panneaux).toBe(dessinee);
+      expect((ctx.liveResult as unknown as { winner: { layout: string } }).winner.layout).toBe(max.sens);
+      expect(phraseCible(r)).toContain(max.sens === 'portrait' ? 'en portrait' : 'en paysage');
+    } finally { g.document = avant; }
   });
 });

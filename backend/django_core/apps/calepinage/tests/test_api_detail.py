@@ -76,6 +76,17 @@ class DetailContratTest(BaseApiCalepinage):
             affirmer_non_servies(self, detail, EN_ATTENTE)
             self.assertEqual(set(detail), attendues)
 
+    def test_acal1006_le_detail_sert_etat_conception_rapide_et_son_motif(self):
+        """ACAL1006 — le détail servi d'un calepinage `rapide` rend `etat_conception: rapide` et le motif."""
+        from apps.calepinage.serializers import MOTIF_ETAT_RAPIDE
+        Calepinage.objects.filter(pk=self.neuf.pk).update(etat_conception='rapide')
+        detail = self._detail(self.neuf)
+        self.assertEqual(detail['etat_conception'], 'rapide')
+        self.assertEqual(detail['etat_conception_motif'], MOTIF_ETAT_RAPIDE)
+        complet = self._detail(self.rempli)
+        self.assertEqual(complet['etat_conception'], 'complet')
+        self.assertIsNone(complet['etat_conception_motif'])
+
     def test_sous_blocs_conformes_au_contrat(self):
         detail = self._detail(self.rempli)
         affirmer_non_servies(self, detail, EN_ATTENTE)
@@ -86,6 +97,22 @@ class DetailContratTest(BaseApiCalepinage):
         for bloc in ('lead', 'devis'):
             self.assertEqual(set(detail[bloc]),
                              set(EXEMPLE_SERVI[bloc]), bloc)
+
+    def test_acal2056_devis_signe_servi_vrai_si_signature_faux_sinon(self):
+        """ACAL2056 — ``devis.signe`` : même définition que
+        ``production_annoncee_du_devis`` (``devis_est_signe``). Mutant :
+        constante ``False`` ⇒ la seconde assertion échoue."""
+        from django.utils import timezone
+        from apps.ventes.models import DevisSignature
+        from apps.ventes.selectors_calepinage import production_annoncee_du_devis
+        self.assertIs(self._detail(self.rempli)['devis']['signe'], False)
+        DevisSignature.objects.create(
+            company=self.company, devis=self.devis, signataire_nom='Client',
+            signed_at=timezone.now())
+        detail = self._detail(self.rempli)
+        self.assertIs(detail['devis']['signe'], True)
+        lu = production_annoncee_du_devis(self.devis.pk, self.company)
+        self.assertEqual(detail['devis']['signe'], lu['signe'])
 
     def test_calepinage_neuf_rend_des_null_jamais_des_zeros(self):
         detail = self._detail(self.neuf)

@@ -1346,7 +1346,7 @@
   ],
   "moteur.resultat": [
     {
-      "config": null,
+      "config": { "silencieuxExpiration": true },
       "data": null,
       "url": "/calepinage/moteur/resultat/7/",
       "verbe": "get"
