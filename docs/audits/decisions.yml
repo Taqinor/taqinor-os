@@ -7508,6 +7508,116 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 4"
     taches: []
+  - id: D-ACAL-249
+    question: "Dans le calepinage, « Voir le devis » ouvre quoi, puisque la fiche détaillée du devis n'existe pas encore ?"
+    options:
+      - cle: ecran_detail_simple
+        texte: "Un vrai écran de détail du devis à /ventes/devis/:id, simple, fait avec l'existant, sans fonction nouvelle"
+      - cle: liste_surlignee
+        texte: "La liste des devis, la ligne du devis mise en évidence"
+    reponse: ecran_detail_simple
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL866]
+  - id: D-ACAL-250
+    question: "ACAL515 : quelle pose bloque le pivot de l'orientation ?"
+    options:
+      - cle: pose_main_seule
+        texte: "Seule une pose faite à la main bloque le pivot ; une pose automatique ne le bloque pas"
+      - cle: toute_pose
+        texte: "Toute pose, manuelle ou automatique, bloque le pivot"
+    reponse: pose_main_seule
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL515]
+  - id: D-ACAL-251
+    question: "ACAL1552 : le bouton « Remplir » garde-t-il 42 modules sur le cas cité, ou change-t-il ?"
+    options:
+      - cle: garder_42_corriger_texte
+        texte: "Le bouton garde 42 modules ; c'est le texte de la tâche qui est corrigé"
+      - cle: changer_bouton
+        texte: "Changer le bouton pour qu'il pose davantage de modules"
+    reponse: garder_42_corriger_texte
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question). Précision établie le 15/12/2026 par un vérificateur (calcul rejoué) : sur un toit plat de 20 × 12 m le bouton pose 42 modules dès un retrait de 0,36 m et 56 de 0,23 à 0,35 m ; la borne « ≥ 0,35 m » de la note du lot 23 est fausse d'un centimètre"
+    taches: [ACAL1552]
+  - id: D-ACAL-252
+    question: "ACAL1410 : un test nommé est-il accepté comme preuve ?"
+    options:
+      - cle: test_nomme_accepte
+        texte: "Oui : un test nommé est accepté comme preuve"
+      - cle: capture_exigee
+        texte: "Non : une preuve à l'écran reste exigée"
+    reponse: test_nomme_accepte
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL1410]
+  - id: D-ACAL-253
+    question: "ACAL579 : garde-t-on la valeur 2,7 m ?"
+    options:
+      - cle: garder_2_7_corriger_texte
+        texte: "La valeur 2,7 m est gardée ; le texte de la tâche est corrigé"
+      - cle: changer_valeur
+        texte: "Changer la valeur pour suivre le texte de la tâche"
+    reponse: garder_2_7_corriger_texte
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL579]
+  - id: D-ACAL-254
+    question: "ACAL447 : la clause en question reste-t-elle dans la tâche ?"
+    options:
+      - cle: retirer_clause
+        texte: "La clause est retirée de la tâche"
+      - cle: garder_clause
+        texte: "La clause reste et le code s'y conforme"
+    reponse: retirer_clause
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL447]
+  - id: D-ACAL-255
+    question: "ACAL1951 : que devient cette tâche ?"
+    options:
+      - cle: remplacee
+        texte: "ACAL1951 est remplacée par ACAL2012 et ACAL2025"
+      - cle: maintenue
+        texte: "ACAL1951 est maintenue telle quelle"
+    reponse: remplacee
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: [ACAL1951, ACAL2012, ACAL2025]
+  - id: D-ACAL-256
+    question: "L'économie annuelle portée par un plan de toit est-elle encore reprise par le devis ?"
+    options:
+      - cle: retiree_calcul_horaire
+        texte: "Non, elle est retirée : l'économie du devis vient du calcul horaire"
+      - cle: reprise_plan
+        texte: "Oui, le devis continue de reprendre l'économie du plan"
+    reponse: retiree_calcul_horaire
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question). Mesuré en production le 15/12/2026 en lecture seule : 0 devis concerné sur 619"
+    taches: []
+  - id: D-ACAL-257
+    question: "Relevé au téléphone : un petit jour entre deux pans entre-t-il dans la cote d'ensemble ?"
+    options:
+      - cle: ignorer_10cm
+        texte: "Un jour de 10 cm ou moins entre deux pans est ignoré dans la cote d'ensemble"
+      - cle: compter_tout
+        texte: "Tout jour est compté"
+    reponse: ignorer_10cm
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: []
+  - id: D-ACAL-258
+    question: "La session du calepinage L5 peut-elle fusionner et déployer le lot 24 de nuit sans attendre le fondateur ?"
+    options:
+      - cle: fusion_deploiement_de_nuit
+        texte: "Oui, sans attendre ; si une migration d'une autre session paraît risquée, elle s'arrête à la fusion et le dit"
+      - cle: attendre_fondateur
+        texte: "Non : attendre le fondateur"
+    reponse: fusion_deploiement_de_nuit
+    date: "2026-12-15"
+    source: "séance du 15/12/2026 (outil de question)"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
