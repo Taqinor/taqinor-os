@@ -10,8 +10,8 @@ test('2087b', async ({ page }) => {
     const f = (r) => reqs.push(r.method() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 110))
     await ouvrir(page, 34, '?mode=expert'); await page.waitForTimeout(1500)
     await page.getByTestId('cal-rail-etapes').getByText('Résultats', { exact: true }).click(); await page.waitForTimeout(3000)
-    const lien = page.locator('a[href="/ventes/devis/7"]').first()
-    R.v[nom] = { lienCount: await page.locator('a[href="/ventes/devis/7"]').count() }
+    const lien = page.locator('a[href="/ventes/devis/7"]:visible').first()
+    R.v[nom] = { lienCount: await page.locator('a[href="/ventes/devis/7"]:visible').count() }
     if (!R.v[nom].lienCount) { await cap(page, `ACAL2087_${nom}_pas_de_lien`); continue }
     R.v[nom].href = await lien.getAttribute('href')
     page.on('request', f)

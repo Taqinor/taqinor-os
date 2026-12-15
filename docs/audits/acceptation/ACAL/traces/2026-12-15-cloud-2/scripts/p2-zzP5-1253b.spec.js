@@ -1,0 +1,20 @@
+import { test } from '@playwright/test'
+import { carteRefusee, amorcer, ouvrir, cap, ecrire, CAL } from './_e2lib'
+test('1253b', async ({ page, request }) => {
+  test.setTimeout(900_000)
+  await carteRefusee(page.context()); await amorcer(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const err = await ouvrir(page, 2, '?mode=expert'); await page.waitForTimeout(3000)
+  const orig = await (await request.get(`${CAL}/calepinages/2/`)).json()
+  const ctx2 = await (await request.get(`${CAL}/calepinages/2/design-context/`)).json()
+  await page.getByTestId('cal-fiche-dupliquer').click()
+  await page.locator('#cal-fiche-dupliquer-lead').click(); await page.waitForTimeout(800)
+  await page.keyboard.type('Idrissi'); await page.waitForTimeout(2500)
+  await cap(page, 'ACAL1253_2_choix_lead')
+  await page.getByRole('option').first().click().catch(async()=>{ await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter') })
+  await page.waitForTimeout(800)
+  const choisi = await page.locator('#cal-fiche-dupliquer-lead').innerText()
+  await page.getByTestId('cal-fiche-dupliquer-confirmer').click(); await page.waitForTimeout(8000)
+  await cap(page, 'ACAL1253_3_apres_duplication')
+  ecrire('ACAL1253b', { err, url: page.url(), choisi, resultatOrig: Object.keys(orig.resultat||{}), eoOrig: orig.resultat?.entree_electrique,  })
+})
