@@ -406,14 +406,16 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
         && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
-    const ctrls = [...document.querySelectorAll(SEL)].filter(visible).filter((el) => !el.closest('.cal-coque-alertes'))
+    // Le bandeau d'alerte sort du COMPTE des contrôles (amendement du 15/12), jamais de la mesure des cibles tactiles.
+    const tous = [...document.querySelectorAll(SEL)].filter(visible)
+    const ctrls = tous.filter((el) => !el.closest('.cal-coque-alertes'))
     const tailles = new Set()
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.nodeValue.trim() || !n.parentElement || !visible(n.parentElement)) continue
       tailles.add(getComputedStyle(n.parentElement).fontSize)
     }
-    const petits = ctrls.filter((el) => {
+    const petits = tous.filter((el) => {
       const r = el.getBoundingClientRect()
       return Math.min(r.width, r.height) < 44
     })
