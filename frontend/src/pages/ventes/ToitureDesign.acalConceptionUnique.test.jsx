@@ -25,7 +25,7 @@ import {
   CTX_CALEPINAGE_DEVIS as CTX, DEVIS_ID_CALEPINAGE as DEVIS_ID,
 } from '../../test/toitureDesignHarnessCalepinage'
 import {
-  initRoofToolPro8, rendreDevis, reinitialiserBootMinimal,
+  initRoofToolPro8, rendreDevis, rendreCalepinage, reinitialiserBootMinimal, serializeLayout, apiBuilder, LAYOUT,
 } from '../../test/toitureDesignHarness'
 import api from '../../api/axios'
 import ventesApi from '../../api/ventesApi'
@@ -113,4 +113,25 @@ describe('ACAL37 — la conception d’un devis EST son calepinage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Devis introuvable (#999).')
     expect(initRoofToolPro8).not.toHaveBeenCalled()
   })
+})
+
+/* ACAL1661 — visiter les étapes du rail (Toit, Panneaux, Électrique, Résultats, Documents) n'est pas un geste d'édition :
+   le rail est une `<nav>` que `suivreGestes` exclut. L'outil qui se réécrit seul pendant la visite n'arme donc
+   AUCUN « Modifications non enregistrées ». */
+describe('ACAL1661 — la visite des étapes du rail n’arme rien', () => {
+  it('cliquer Panneaux, Résultats, Documents puis laisser la scène se réécrire seule : pas de « Modifications non enregistrées »', async () => {
+    initRoofToolPro8.mockImplementation((options) => {
+      options?.onApiReady?.(apiBuilder())
+      options?.onHydrationTerminee?.()
+    })
+    rendreCalepinage(CTX.calepinage.id)
+    await screen.findByTestId('cal-coque')
+    await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+    for (const etape of ['panneaux', 'resultats', 'documents']) {
+      await userEvent.click(screen.getByTestId(`cal-etape-${etape}`))
+    }
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+    await new Promise((r) => { setTimeout(r, 3300) })
+    expect(screen.queryByTestId('cal-etat-enregistrement')).toBeNull()
+  }, 20000)
 })
