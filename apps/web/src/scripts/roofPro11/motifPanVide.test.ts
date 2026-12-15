@@ -1,7 +1,11 @@
 // ACAL1966 — la cause d'un pan vide quand l'anneau posable est vide, mesurée par la VRAIE chaîne
 // `anneauPosableParArete` → `packConfig` → `mesurerPanVide` → `causeDuPanVide` (celle de
 // `optimizer.ts::paveDuGagnant`). La phrase part telle quelle sur la planche PDF : la cause doit être VRAIE.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { createOptimizer } from './optimizer';
+import { montagePlat } from './montageOptimiseur.testutil';
+import { rectRing } from './harnaisAtelier';
 import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
@@ -137,5 +141,26 @@ describe('ACAL549 — entrées racine du motif', () => {
       expect(doc.motifsPansVides).toEqual({ z1: courant });
     }
     semerMotifsDepuisDocument({});
+  });
+});
+
+// ACAL549 — le toit PLAT : la note de « Panneaux nécessaires » dit la phrase exacte ET le motif part au document.
+describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 6 : phrase d’écran et motifsPansVides', () => {
+  it('ACAL549 — la note affiche la cause en toutes lettres ; l’écriture du document porte retrait_rive avec ses mesures', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, deps } = montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, 6);
+      const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.');
+      const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
+      expect(ecrireMotifsDansDocument(doc)).toBe(true);
+      const m = (doc.motifsPansVides as Record<string, { code: string; mesures: Record<string, number> }>).z1;
+      expect(m.code).toBe('retrait_rive');
+      expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+    } finally { g.document = avant; }
   });
 });
