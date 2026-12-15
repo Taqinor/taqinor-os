@@ -717,6 +717,27 @@ describe('PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983)', () =
     expect(screen.getByTestId('cal-pret-regler-chutes_tension')).toHaveTextContent(/^Régler/)
     cleanup()
   })
+
+  it('ACAL1983 — le clic sur « Compléter la fiche du module » ouvre ?onglet=materiel-electrique', async () => {
+    const Ou = () => {
+      const lieu = useLocation()
+      return <output data-testid="ou">{`${lieu.pathname}${lieu.search}`}</output>
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'materiel_designe'), libelle: 'Matériel électrique désigné',
+      valeur_texte: 'Fiche incomplète : tension au point de puissance maximale (Vmp) du module',
+      geste: 'Compléter la fiche du module', cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/209']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={209} groupes testIdCompte="compte" /><Ou /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Compléter la fiche du module' }))
+    expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/209?onglet=materiel-electrique')
+  })
 })
 
 describe('PretAEnvoyer — la ligne d’un obstacle fautif dit le geste (ACAL1971)', () => {
