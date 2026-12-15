@@ -480,6 +480,8 @@ def conception_retenue_du_devis(devis, lignes=None):
       défaut ``production_annuelle`` (figure recalée, ACAL101) quand les deux
       options ont le même champ. Clé absente ⇒ ``None``, jamais un nombre
       supposé ; agricole ⇒ ``None``.
+    * ``couverture_pct`` (ACAL1613) — la part couverte que le devis imprime,
+      :func:`couverture_annoncee_du_devis` ; ``None`` quand il n'en imprime aucune lisible.
     """
     if devis is None:
         return None
@@ -517,6 +519,7 @@ def conception_retenue_du_devis(devis, lignes=None):
         _compte_panneaux(lignes, 'sans', _lignes)
         != _compte_panneaux(lignes, 'avec', _lignes))
     production, origine = _production_retenue(devis, etude, option, divergent)
+    module = _module_retenu(panneaux, _lignes)
     return {
         'devis': devis.pk,
         'reference': devis.reference,
@@ -524,7 +527,7 @@ def conception_retenue_du_devis(devis, lignes=None):
         'recu': devis.statut in STATUTS_DEVIS_RECU,
         'option': option,
         'deux_options': deux_options,
-        'module': _module_retenu(panneaux, _lignes),
+        'module': module,
         'onduleurs': [{'produit': li.produit_id,
                        'designation': li.designation or getattr(li.produit, 'nom', '') or '',
                        'quantite': _quantite_entiere(li.quantite)}
@@ -533,7 +536,72 @@ def conception_retenue_du_devis(devis, lignes=None):
                     if not deux_options or option == 'avec' else None),
         'production_annuelle_kwh': production,
         'production_origine': origine,
+        # ACAL1613 — la part couverte que le devis imprime, LUE (jamais recalculée).
+        'couverture_pct': couverture_annoncee_du_devis(devis, etude, option, divergent, _kwc_du_module(module)),
     }
+
+
+def _kwc_du_module(module):
+    """ACAL1613 — la puissance de l'option (panneaux × Wc de la ligne), ou ``None`` si le Wc manque."""
+    if not module or not module.get('watt') or not module.get('quantite'):
+        return None
+    return module['quantite'] * float(module['watt']) / 1000
+
+
+def couverture_annoncee_du_devis(devis, etude, option, divergent, kwc):
+    """ACAL1613 — la part de la consommation couverte que le devis IMPRIME, en %, LUE dans son
+    étude RANGÉE (aucun recalcul, rien n'est écrit), ou ``None`` quand il n'en imprime aucune
+    lisible sans recalcul. ``kwc`` = la puissance de l'option retenue (``None`` : inconnue).
+
+    * C&I — ``etude_ci.bilan.taux_couverture`` (option « avec » : ``etude_ci.option_avec``), au
+      dixième (``ci.synthese._pct``), seulement quand l'étude décrit cette puissance (même
+      tolérance que le PDF) et porte aussi le taux d'autoconsommation (sinon le PDF omet le bloc).
+    * Résidentiel — ``couverture_sans`` / ``couverture_avec`` du bloc horaire de cette puissance
+      (``etude_chiffrage.bloc_horaire_pour_kwc``), lu par LA garde du moteur du devis
+      (``pricing._lire_etude_horaire``) ; avec ≥ sans ; entier borné à 1–100 comme la page 1.
+      Deux options à comptes de panneaux différents : ``None`` (le bloc imprimé n'est pas
+      déterminable sans le rendu).
+    * Agricole — ``None``.
+    """
+    marche = getattr(devis, 'mode_installation', '') or 'residentiel'
+    etude = etude if isinstance(etude, dict) else {}
+    if marche == 'agricole':
+        return None
+    if marche in ('commercial', 'industriel'):
+        return _couverture_ci(etude, option, kwc)
+    if divergent or _nombre_positif(kwc) is None:
+        return None
+    from .quote_engine.etude_chiffrage import bloc_horaire_pour_kwc
+    from .quote_engine.pricing import _lire_etude_horaire
+
+    lu = _lire_etude_horaire(bloc_horaire_pour_kwc(etude, kwc), kwc)
+    if not lu:
+        return None
+    sans, avec = lu.get('couverture_sans'), lu.get('couverture_avec')
+    if sans is not None and avec is not None:
+        avec = max(avec, sans)
+    fraction = avec if option == 'avec' else sans
+    return None if fraction is None else min(100, max(1, round(fraction * 100)))
+
+
+def _couverture_ci(etude, option, kwc):
+    """ACAL1613 — le taux de couverture que le bloc « énergie » du PDF C&I imprime, ou ``None``."""
+    from .quote_engine.ci.synthese import TOLERANCE_KWC_ETUDE, _pct
+
+    etude_ci = etude.get('etude_ci') if isinstance(etude.get('etude_ci'), dict) else {}
+    bloc = etude_ci
+    taille = etude_ci.get('taille') if isinstance(etude_ci.get('taille'), dict) else {}
+    kwc_etude = taille.get('retenue_kwc')
+    if option == 'avec' and isinstance(etude_ci.get('option_avec'), dict):
+        bloc = etude_ci['option_avec']
+        kwc_etude = bloc.get('kwc')
+    bilan = bloc.get('bilan') if isinstance(bloc.get('bilan'), dict) else {}
+    kwc_etude, kwc = _nombre_positif(kwc_etude), _nombre_positif(kwc)
+    if kwc_etude is not None and kwc is not None and abs(kwc - kwc_etude) / kwc_etude > TOLERANCE_KWC_ETUDE:
+        return None
+    if _pct(bilan.get('taux_autoconso')) is None:
+        return None
+    return _pct(bilan.get('taux_couverture'))
 
 
 def _quantite_entiere(valeur):

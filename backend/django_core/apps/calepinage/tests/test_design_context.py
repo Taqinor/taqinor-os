@@ -174,7 +174,7 @@ class ContexteConceptionTest(BaseApiCalepinage):
                                # ACAL1917 — aucune simulation : la part est omise, avec sa raison.
                                'couverture_pct': {'valeur': None, 'unite': '%', 'etat': 'omis',
                                                   'motif': 'Aucune simulation à jour : lancez la simulation.'}},
-            'refus': '', 'calcul_en_cours': False})
+            'refus': '', 'calcul_en_cours': False, 'couverture_devis': None})  # ACAL1613 : aucun devis lié
         sans_lead = self.api.get(f'{url_detail(self.nu.pk)}cible-factures/')
         self.assertEqual(sans_lead.data, CONTRAT_CIBLE['exemple_vide'])
 
@@ -689,6 +689,30 @@ class CibleFacturesTest(unittest.TestCase):
         for brut in (None, '', 'abc', '0', '-1', 'nan', 'inf'):
             with self.subTest(brut=brut):
                 self.assertIsNone(kwc_demande(brut))
+
+    def test_acal1613_couverture_du_devis_lie_lue_telle_quelle(self):
+        from apps.calepinage.services import devis_retenu
+
+        attendu = CONTRAT_CIBLE['exemple']['couverture_devis']
+        lu = {'devis': 7, 'reference': attendu['reference'], 'couverture_pct': attendu['valeur']}
+        with mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=lu):
+            self.assertEqual(devis_retenu.bloc_couverture_devis(mock.Mock()), attendu)
+        # Sans devis lié (ou devis d'une autre société : le sélecteur borné rend None), ou devis muet : null.
+        for conception in (None, dict(lu, couverture_pct=None), {'devis': 7, 'reference': 'DEV-1'}):
+            with self.subTest(conception=conception), \
+                    mock.patch.object(devis_retenu, 'conception_du_devis_lie', return_value=conception):
+                self.assertIsNone(devis_retenu.bloc_couverture_devis(mock.Mock()))
+
+    def test_acal1613_couverture_devis_servie_a_cote_de_la_cible(self):
+        from apps.calepinage.views.toiture_lead import corps_cible_factures
+
+        attendu = CONTRAT_CIBLE['exemple']
+        corps = corps_cible_factures(
+            mock.Mock(), None, 'Aucune facture.', False,
+            lire_couverture_devis=lambda calepinage: attendu['couverture_devis'])
+        self.assertEqual(sorted(corps), sorted(attendu))
+        self.assertEqual(corps['couverture_devis'], attendu['couverture_devis'])
+        self.assertEqual((corps['cible_factures'], corps['refus']), (None, 'Aucune facture.'))
 
 
 class FactureMensuelleDuLeadTest(unittest.TestCase):

@@ -174,11 +174,22 @@ def cible_factures_servie(self, request, pk=None):
 
     calepinage = self.get_object()
     cible, refus = cible_factures_et_refus(calepinage)
-    return Response({'cible_factures': avec_couverture(calepinage, cible), 'refus': refus,
-                     'calcul_en_cours': attend_son_premier_calcul(calepinage)})
+    return Response(corps_cible_factures(calepinage, cible, refus, attend_son_premier_calcul(calepinage)))
 
 
 CalepinageViewSet.cible_factures_servie = cible_factures_servie
+
+
+def corps_cible_factures(calepinage, cible, refus, calcul_en_cours, *, lire_couverture=None,
+                         lire_couverture_devis=None):
+    """Le corps de ``cible-factures/`` : la cible et sa part couverte (ACAL1917), le refus, ``calcul_en_cours``,
+    et ACAL1613 ``couverture_devis`` — la part que le devis LIÉ annonce, lue du devis figé
+    (``services.devis_retenu.bloc_couverture_devis``), à côté de la nôtre, jamais à sa place."""
+    if lire_couverture_devis is None:
+        from ..services.devis_retenu import bloc_couverture_devis as lire_couverture_devis
+    return {'cible_factures': avec_couverture(calepinage, cible, lire_couverture=lire_couverture),
+            'refus': refus, 'calcul_en_cours': calcul_en_cours,
+            'couverture_devis': lire_couverture_devis(calepinage)}
 
 
 def avec_couverture(calepinage, cible, *, lire_couverture=None):
