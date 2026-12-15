@@ -215,10 +215,15 @@ async function coinsLibres(page) {
   const libres = await page.evaluate(() => {
     const canvas = document.querySelector('#rp9-map canvas')
     const b = canvas.getBoundingClientRect()
-    const ok = (x, y) => document.elementFromPoint(x, y) === canvas
+    // La paire « Annuler / Terminer » n'existe pas avant le premier coin (conteneur de taille nulle) mais son ancre est
+    // déjà posée : elle se déploie VERS LE HAUT depuis ce bord (deux boutons empilés au plus, 2 × 44 px + écart) — les
+    // coins ne se posent pas dans cette bande, sinon le troisième tombe sur « Annuler le dernier point ».
+    const ancre = document.querySelector('#rp9-finish')?.parentElement?.getBoundingClientRect()
+    const bande = ancre ? [ancre.bottom - 110, ancre.bottom + 8] : null
+    const ok = (x, y) => document.elementFromPoint(x, y) === canvas && !(bande && y > bande[0] && y < bande[1])
     for (let y = Math.max(b.top, 0) + 20; y < Math.min(b.bottom, innerHeight) - 100; y += 10) {
       for (let x = b.left + 20; x < b.right - 140; x += 10) {
-        if (ok(x, y) && ok(x + 120, y) && ok(x + 120, y + 90) && ok(x + 60, y + 45)) return [[x, y], [x + 120, y], [x + 120, y + 90]]
+        if (ok(x, y) && ok(x + 120, y) && ok(x + 120, y + 90) && ok(x + 60, y + 45) && ok(x + 60, y + 90)) return [[x, y], [x + 120, y], [x + 120, y + 90]]
       }
     }
     return null
