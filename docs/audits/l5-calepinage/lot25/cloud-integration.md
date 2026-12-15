@@ -1,7 +1,8 @@
 # Lot 25 — session cloud d'intégration (15/12/2026)
 
-État : EN COURS — mis à jour après chaque étape. Branche : `dev-lot25` (base `origin/lot24/ci-serveur` 287b75c5c6,
-qui contient `dev-lot24` ; la PR 1662 n'était pas fusionnée au départ).
+État : EN COURS (tests Django : base de test encore en construction) — mis à jour après chaque étape.
+Branche : `dev-lot25`, partie de `origin/lot24/ci-serveur` 287b75c5c6 ; la PR 1662 a été fusionnée pendant la session
+(`origin/main` 19b2535bc8), `main` est plié dans `dev-lot25` : les gardes « --base origin/main » ne voient plus que le lot 25.
 
 ## 1. Machine
 - Base : OUI. Postgres 16 installé sur la machine + `postgresql-16-pgvector` 0.6.0 (apt), Redis local, Python 3.11
@@ -34,7 +35,11 @@ qui contient `dev-lot24` ; la PR 1662 n'était pas fusionnée au départ).
 | 17 | lot25/liste-documents | 27ee0ea2dc | non |
 | 18 | lot25/specs-bout-en-bout | 4c9b636b7b | non |
 | 19 | lot25/documents | 0a3494a67c | non |
-| + | cloud/integration-serveur (correction, voir § 4) | 2778bf2db0 | non |
+| + | cloud/integration-serveur (correction : `lire_pans` découpée) | 2778bf2db0 | non |
+| + | origin/dev-lot24 (2 commits de plan, ACAL2086-2088) | e217f9a9e5 | OUI, plan : deux ajouts au même endroit (groupe ACAL2075-2083 du lot 25, tâches ACAL2086-2088), les deux gardés dans cet ordre |
+| 11 bis | lot25/schema-chaines, 3 commits arrivés après le premier pli (5fb6e25a43, 1de6b36c4d, ac4f2c4e18) | bb9b689f75 | non |
+| 14 bis | lot25/clavier-carte, 1 commit arrivé après (63890ddd92) | 15df375c1a | non |
+| + | origin/main (PR 1662 fusionnée) | voir historique | non |
 
 Branches contenues vérifiées par `git merge-base --is-ancestor` : resultats-lisibles, bouton-resynchro,
 lot24/simulation-resynchro, electrique-lisible, outil-toit-4, lot24/ombre-toit, listes-a-blanc.
@@ -43,60 +48,110 @@ Annulation de `6876e0cf2` : vérifiée après CHAQUE pli (le correctif de l'annu
 proprement de l'arbre, `git apply -R --check`) — elle tient, y compris après `points-a-completer` et `rapport-formats`
 (qui porte la seconde annulation `da8a44ee4`).
 
-PAS pliées (pas finies) : `lot25/une-version-de-pose`, `lot25/forme-toit` (présentes sur origin) ;
-`lot25/groupe-a3`, `lot25/resultats-ecran`, `lot25/entete-devis` (absentes d'origin au moment du relevé).
+PAS pliées (pas finies, aucun rapport ni message reçu) : `lot25/une-version-de-pose`, `lot25/forme-toit`,
+`lot25/groupe-a3`, `lot25/resultats-ecran`, `lot25/entete-devis` (toutes présentes sur origin à 16:40 UTC).
+Branches déjà pliées à re-vérifier avant la PR : toute branche de la liste qui reçoit encore des commits
+(`schema-chaines` et `clavier-carte` ont avancé pendant la session).
 
-## 3. Gardes (`scripts/ci_guards.py stage-names`, 196 gardes)
-189 vertes. Rouges, comparés à la base `lot24/ci-serveur` rejouée dans un arbre à part :
+## 3. Gardes de la CI rejouées (`scripts/ci_guards.py`)
 
-### Rouges apportés par le lot 25
-1. `check_tests_source_regex.py` (et son test `test_main_sur_le_vrai_depot_est_vert`) :
-   `frontend/src/features/calepinage/electrique/barreActionsBureau.test.mjs` (commit 050e95c983) lit un CSS et
-   l'asserte par motif. En correction (lane écrans).
-2. `check_duplicats_litteraux.py` : bloc `168ce4f856c0`, 6 lignes de balises fermantes identiques entre
-   `apps/web/src/pages/proposition/[...token].astro` et `BandeauProvenanceProduction.jsx` (commit 52194ca223).
-   En correction (lane écrans).
-3. `codemap_fingerprint.py --check` : empreinte de structure à rafraîchir (attendu après les plis ; à faire en dernier).
-4. `check_forme_code.py --base origin/main` — fonction neuve `lire_pans` de 68 lignes : CORRIGÉ (491ca2927d,
-   découpe sans changement de comportement ; la garde ne la cite plus).
-5. `check_forme_code.py` — fichiers de 2 000 lignes et plus que le lot 25 fait grossir. NON corrigé ici : la garde
-   demande « lignes nettes attendues ≤ N » sur une tâche COCHÉE qui cite le chemin exact, et cette session ne coche rien.
-   À justifier par l'orchestrateur (lignes logiques nettes mesurées contre `origin/main`, lot 24 + lot 25) :
-   | Fichier | Total | dont lot 24 | Commits du lot 25 |
-   |---|---|---|---|
-   | apps/web/src/scripts/roofPro11/layoutEditor.ts | +56 (budget ACAL1330 : 27) | +30 | 9cf0d90159 (ACAL1528), 4dd9d196c6 (D5) |
-   | apps/web/src/scripts/roofPro11/optimizer.test.ts | +186 | +53 | 9c7360e9d9, 062427952f |
-   | apps/web/src/scripts/roofPro11/optimizer.ts | +19 | +3 | 9c7360e9d9, 062427952f |
-   | apps/web/src/scripts/roofPro11/scene3d.ts | +64 | +51 | 6d3dda43f5 (ACAL2042) |
-   | apps/web/src/scripts/roofPro11/zones.test.ts | +140 | +96 | 6c747dbc45 (P2) |
-   | backend/django_core/apps/calepinage/views/calepinages.py | +1 (passe à 2 012 lignes) | 0 | 601c778de2 (ACAL2056) |
-   | frontend/.../etapes/EtapeResultats.test.jsx | +86 | +71 | c61c016fa2 |
-   | frontend/.../production/PanneauProduction.test.jsx | +67 | +51 | 593634132a, b33cc765d5 (ACAL1617) |
-6. `check_test_placement.py --base origin/main` — 8 fichiers de test neufs du lot 25 :
-   - `apps/ventes/tests/test_acal_dryrun_inclinaison_20.py` (ACAL2061), `test_acal_dryrun_niveau_15_seul.py`
-     (ACAL2065), `test_acal_dryrun_pdf_lot10.py` (ACAL2059) : commandes NEUVES ; aucun module existant ne teste de
-     commande voisine (preuve de la lane : sur `origin/main`, seuls `test_acal_orientation_pose.py`,
-     `test_acal_pans_du_document.py`, `test_acal102_backfill.py` appellent une commande à blanc, chacun avec sa
-     propre fonction). RESTE ROUGE : il faut « Nouveau fichier car : » avec le chemin sur ces trois tâches (orchestrateur).
-   - `clavierEcran.test.ts`, `refleterTypeDeToit.test.ts`, `EtapeElectrique.carteOnduleur.test.jsx`,
-     `barreActionsBureau.test.mjs`, `CartePostesPertes.test.jsx` : en cours (lane écrans).
+### `backend-lint-fast` (59 gardes)
+58 vertes au premier passage ; flake8 rouge sur 9 lignes de plus de 120 caractères (commandes à blanc du lot 25) :
+CORRIGÉ (3a9dea7de9, lignes repliées, aucun texte changé ; flake8 rejoué vert sur ces fichiers).
+NON REJOUÉ en entier depuis cette correction.
 
-### Rouges déjà présents sur la base `lot24/ci-serveur` (cités, non corrigés ici)
-- `check_forme_code.py` : 9 constats de fichiers de 2 000 lignes et plus (colonne « dont lot 24 » ci-dessus, plus
-  `test_calx5_simulation.py` +100 et `EtapePanneaux.test.jsx` +150, que le lot 25 ne touche pas).
-- `check_test_placement.py` : `usePlanALEntreeDEtape.test.jsx`, `FicheDevisParId.test.jsx`.
+### `stage-names` (196 gardes), dernière passe sur 15df375c1a puis gardes rouges rejouées une à une
+Vertes : 189, plus `check_stages.py` (rouge seulement à cause des arbres de travail des lanes de cette session,
+retirés ; rejoué vert), `check_duplicats_litteraux.py` (corrigé, voir plus bas) et `codemap_fingerprint.py --check`
+(empreinte de structure rafraîchie après les derniers plis, comme le commit d194537e62 du lot 24).
 
-### Rouges de machine
-- `test_nightly_qa_scripts` (pwsh absent). `check_forme_code` / `check_test_placement` étaient rouges « clone
-  superficiel » au premier passage : corrigé par `git fetch --unshallow`, rejoués ensuite.
+ROUGES RESTANTS, tous du lot 25, tous à trancher par l'orchestrateur (cette session ne coche pas de tâche et ne
+modifie ni golden ni liste) :
+
+1. `check_forme_code.py --base origin/main` — 10 fichiers de 2 000 lignes et plus qui grossissent (lignes logiques
+   nettes du lot 25 seul) ; la garde veut « lignes nettes attendues ≤ N » sur une tâche cochée citant le chemin exact :
+   | Fichier | Lignes nettes | Commits |
+   |---|---|---|
+   | apps/web/src/scripts/roof-tool-pro11.ts | +8 | 63890ddd92, 6845b68238, 96120e5809, d2e61cc23c (ACAL1422) |
+   | apps/web/src/scripts/roofPro11/layoutEditor.ts | +26 | 9cf0d90159 (ACAL1528), 4dd9d196c6 (D5) |
+   | apps/web/src/scripts/roofPro11/obstaclesUi.ts | +5 | 63890ddd92 |
+   | apps/web/src/scripts/roofPro11/optimizer.test.ts | +133 | 9c7360e9d9, 062427952f |
+   | apps/web/src/scripts/roofPro11/optimizer.ts | +16 | 9c7360e9d9, 062427952f |
+   | apps/web/src/scripts/roofPro11/scene3d.ts | +13 | 6d3dda43f5 (ACAL2042) |
+   | apps/web/src/scripts/roofPro11/zones.test.ts | +44 | 6c747dbc45 (P2) |
+   | backend/django_core/apps/calepinage/views/calepinages.py | +1 (2 012 lignes) | 601c778de2 (ACAL2056) |
+   | frontend/.../etapes/EtapeResultats.test.jsx | +15 | c61c016fa2 |
+   | frontend/.../production/PanneauProduction.test.jsx | +16 | 593634132a, b33cc765d5 (ACAL1617) |
+   (La fonction neuve `lire_pans` de 68 lignes est CORRIGÉE : 491ca2927d, découpe à l'identique, la garde ne la cite plus.)
+
+2. `check_test_placement.py --base origin/main` — 8 fichiers de test neufs sans « Nouveau fichier car : » :
+   - `apps/ventes/tests/test_acal_dryrun_inclinaison_20.py` (ACAL2061), `test_acal_dryrun_niveau_15_seul.py` (ACAL2065),
+     `test_acal_dryrun_pdf_lot10.py` (ACAL2059) : commandes NEUVES ; sur `main`, aucun module ne teste de commande
+     voisine (seuls `test_acal_orientation_pose.py`, `test_acal_pans_du_document.py`, `test_acal102_backfill.py`
+     appellent une commande à blanc, chacun pour sa propre fonction). Rien déplacé.
+   - `apps/web/src/scripts/roofPro11/refleterTypeDeToit.test.ts` : teste un module NEUF du lot. Rien déplacé.
+   - `apps/web/src/scripts/roofPro11/clavierEcran.test.ts` (16 tests) : monte ensemble `createMapDraw` et
+     `createLayoutEditor` ; ni `mapDraw.test.ts` ni `layoutEditor.test.ts` n'est un accueil cohérent. Rien déplacé.
+   - `frontend/.../production/CartePostesPertes.test.jsx` : le seul module qui rend déjà ce composant est
+     `PanneauProduction.test.jsx` (2 078 lignes, ne doit pas grossir). Rien déplacé.
+   - `frontend/.../electrique/EtapeElectrique.carteOnduleur.test.jsx` : un déplacement vers
+     `VerdictElectrique.test.jsx` (1 808 lignes après, 102 tests verts) a été fait puis ANNULÉ, parce que la lane
+     `schema-chaines` écrit encore dans ce fichier (conflit à chaque pli). Le déplacement reste possible à la fin du lot :
+     il est sur la branche `cloud/integration-ecrans`, commit 3df987773c.
+   - `frontend/.../electrique/barreActionsBureau.test.mjs` : voir le point 3.
+
+3. `check_tests_source_regex.py` (et son test `test_main_sur_le_vrai_depot_est_vert`) :
+   `barreActionsBureau.test.mjs` (050e95c983) lit `56-coque-responsive.css` et l'asserte par motif. NON corrigé.
+   Une proposition existe sur `cloud/integration-ecrans`, commit 9950283603 : mesure par `boundingBox()` dans
+   `frontend/e2e/calepinage-maquettes.spec.js` + suppression du fichier. Elle N'EST PAS pliée : cette spec ne tourne qu'à
+   la demande (`CAL_MAQUETTES_SORTIE`) et se saute si la barre est absente ; remplacer un test joué en CI par une spec
+   jamais jouée affaiblit la preuve. À décider : accepter cette spec (et la jouer), ou une entrée datée de la liste.
+
+### Rouge de machine
+`scripts.tests.test_nightly_qa_scripts::test_message_suit_le_journal_du_serveur` : « pwsh introuvable » (pas de
+PowerShell ici). Les 45 autres tests du module passent ou se sautent.
 
 ## 4. Tests
-- Django (`apps.calepinage apps.ventes core apps.parametres`, 24 852 tests, mêmes options que la CI) : EN COURS
-  (construction de la base).
-- vitest `frontend` (tout) : EN COURS. vitest `apps/web` : PAS ENCORE LANCÉ.
-- `scripts/ci_guards.py backend-lint-fast` : EN COURS.
-- eslint sur les fichiers changés, `vite build` : PAS ENCORE JOUÉS.
 
-## 5. Non vérifié à ce stade
-Tout le § 4 ; les specs Playwright (`frontend/e2e`) ne sont pas jouées (pas de pile complète ici) ; rien n'a été
-regardé à l'écran.
+### Frontend (`frontend/`)
+- vitest complet (passe sur 0a3494a67c, 37 min) : 1 125 fichiers verts sur 1 127, 12 974 tests verts, 2 rouges :
+  `ToitureDesign.calepinage.test.jsx` (H1 et ACAL1801) attendaient `zoomMax: 22` ; fd4625261e (ACAL1422, lot 25) a porté
+  le plafond à 24 en ne mettant à jour que `useAtelierBoot.test.js`. Verts sur la base du lot 24 (94/94), donc apportés
+  par le lot 25. CORRIGÉ (0354654e05) : les deux assertions lisent `ZOOM_MAX_CADRAGE_ATELIER`, comme
+  `EtapeToit.test.jsx` ; fichier rejoué : 94/94.
+  (Le « 2e fichier rouge » de cette passe était un fichier déplacé pendant qu'elle tournait.)
+- Après les plis suivants, rejoués : `src/features/calepinage/electrique/` + `atelier/coque/` : 16 fichiers, 580 tests verts.
+  Le vitest COMPLET n'a pas été rejoué sur la tête finale.
+- `npm run lint` : 1 erreur au premier passage (`ligneCalculSansModele` exportée d'un fichier de composant) ; la lane
+  `schema-chaines` a livré la même correction (ac4f2c4e18), la mienne est annulée ; rejoué sur 15df375c1a : 0 erreur.
+- `npm run check-hex`, `check-dockerfile-context`, `check-no-alert-parametres` : verts. `npm run build` (vite) : vert.
+  `npm run check-bundle-budget` : vert (4 162 Ko gzippés sur 6 000, 639 morceaux). Joués sur 0354654e05.
+- `node --test "src/**/*.test.mjs"` : 4 585 verts, 2 ROUGES du lot 25, NON corrigés (golden et contrat, à trancher) :
+  a. `src/api/calepinageApi.golden.test.mjs` (SPL291) : `moteur.resultat` passe maintenant
+     `config: {silencieuxExpiration: true}` (fb81836a1a, branche `serveur-lent`) ; l'instantané attend `config: null`.
+     Le test dit « si c'est voulu, régénérer l'instantané dans le même commit » : la lane ne l'a pas fait.
+  b. `src/features/calepinage/e2eHooks.test.mjs` (garde anti-invention) : `data-testid="cal-devis-signe"` dans
+     `BoutonDevis.jsx` (39ae40ba3e / ba24d9598b, ACAL2056) n'est pas déclaré dans la liste des crochets du contrat.
+  Les deux sont verts sur la base du lot 24 (19/19).
+
+### Site (`apps/web/`)
+- `npm run check` (tsc + types Astro) : vert (rejoué sur 15df375c1a). `npm run build` (astro) : vert.
+- vitest complet (sur 0354654e05) : 364 fichiers, 10 767 tests verts une fois le site construit (les 18 rouges de la
+  première passe, `tests/seo-pages.test.ts` et `tests/seo-dist.test.ts`, lisaient un `dist/` absent : rejoués après
+  `npm run build`, 147/147). Après le pli de `clavier-carte` : `src/scripts/roofPro11/` rejoué, 60 fichiers, 1 948 tests verts.
+
+### Django
+`manage.py test apps.calepinage apps.ventes core apps.parametres --exclude-tag=pdf --exclude-tag=slow --parallel 4
+--keepdb` (24 852 tests trouvés) : EN COURS — la base de test se construit (rejeu des migrations, lent sur cette machine).
+Aucun résultat à ce stade. Lancé sur 0a3494a67c : les fichiers Python changés depuis (pans_poses.py, lignes repliées)
+seront rejoués à part.
+
+## 5. Non vérifié
+- Tests Django (voir ci-dessus) ; les lanes `pdf` et `slow` ; les tests qui écrivent dans MinIO.
+- `backend-lint-fast` en entier après la correction flake8 ; vitest complet du frontend et de `apps/web` sur la tête finale.
+- Aucune spec Playwright (`frontend/e2e`, `apps/web`), aucun écran regardé : pas de pile complète ici.
+- La spec e2e proposée (9950283603) n'a jamais été jouée.
+- Les cinq branches non finies ne sont pas pliées.
+
+## 6. Commit de tête
+Voir `git log -1 origin/dev-lot25` (ce fichier est poussé après chaque étape ; dernière tête de code vérifiée : 0d17b484c0).
