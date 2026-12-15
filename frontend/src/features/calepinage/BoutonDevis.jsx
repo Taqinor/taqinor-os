@@ -425,6 +425,10 @@ function BoutonDevisCalepinage({
     setDevisExistant(null)
     setRetour(null)
     setEnCours(true)
+    // D4 — le bouton du HAUT de l'atelier lit ce même état (store des issues du devis, déjà partagé avec la coque).
+    const cleCreation = cleIssueDevis(calepinageId, 'creation-en-cours')
+    const epoqueCreation = epoqueIssuesDevis(calepinageId)
+    poserIssueDevis(cleCreation, true, { calepinageId, epoque: epoqueCreation })
     try {
       return await appel()
     } catch (erreur) {
@@ -471,6 +475,7 @@ function BoutonDevisCalepinage({
       setRefus({ ...refusLu, message: phraseLisible(refusLu.message) })
       return null
     } finally {
+      poserIssueDevis(cleCreation, false, { calepinageId, epoque: epoqueCreation })
       setEnCours(false)
     }
   }

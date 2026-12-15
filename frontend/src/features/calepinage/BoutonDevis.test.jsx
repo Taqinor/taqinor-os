@@ -32,7 +32,9 @@ import BoutonDevis, {
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
-import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
+import {
+  cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
+} from './atelier/contexteAtelier'
 import { texteBloquant } from './refusDevis'
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 
@@ -895,6 +897,19 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     // Visible d'emblée : pas dans le repli « Détails pour le technicien ».
     expect(etat.closest('details')).toBeNull()
     expect(carte).not.toHaveTextContent(/indéterminé|conforme/i)
+  })
+
+  it('D4 : pendant la création du devis, l’état « en cours » est publié pour le bouton du haut, puis retiré', async () => {
+    let finir
+    calepinageApi.calepinages.genererDevis.mockImplementationOnce(() => new Promise((r) => { finir = r }))
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    const cle = cleIssueDevis(DETAIL_VIDE.id, 'creation-en-cours')
+    expect(lireIssueDevis(cle)).not.toBe(true)
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(lireIssueDevis(cle)).toBe(true))
+    expect(screen.getByTestId('cal-generer-devis')).toHaveTextContent('Génération…')
+    finir({ data: { devis: 714, reference: 'DEV-2612-0714', electrique: { etat: 'pret', points: 0, manquantes: [] } } })
+    await waitFor(() => expect(lireIssueDevis(cle)).toBe(false))
   })
 
   it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {

@@ -1,9 +1,11 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
-import { estAtelierPompage, formaterHeureBrouillon } from '../contexteAtelier'
+import {
+  abonnerIssuesDevis, cleIssueDevis, estAtelierPompage, formaterHeureBrouillon, lireIssueDevis,
+} from '../contexteAtelier'
 import { ecouterResultat, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
@@ -356,7 +358,11 @@ export default function CoqueAtelier({
   const { le: derniereVersionLe } = useDetailServi(presentation ? null : calepinageId, enregistreLe)
 
   // ACAL1437 — un bouton qui dit « Générer » génère quand son bloc est à l'écran (Documents, ou Expert), même route.
+  // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
+  const devisEnCours = useSyncExternalStore(abonnerIssuesDevis,
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
   const onDevis = () => {
+    if (devisEnCours) return
     const bouton = boutonDevisVisible()
     if (bouton && !bouton.disabled) { bouton.click(); return }
     if (cleEtape !== 'documents') allerA('documents')
@@ -397,7 +403,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisEnCours={devisEnCours} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrement && <BarreEnregistrement {...enregistrement} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>
