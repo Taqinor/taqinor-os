@@ -1055,7 +1055,7 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     // la cible se lit dans la pilule « Besoin d'après la facture » de l'étape Toit) ; la carte gagne 52 px.
     await screen.findByTestId('cal-coque')
     expect(screen.queryByTestId('acal-cible-estimee')).toBeNull()
-    expect(screen.queryByText(/Cible estimée depuis/)).toBeNull()
+    expect(screen.queryByText(/Estimation d’après/)).toBeNull()
   })
 
   it('une cible source devis garde cibleVendue true', async () => {
