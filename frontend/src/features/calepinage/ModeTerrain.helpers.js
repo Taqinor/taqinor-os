@@ -58,8 +58,10 @@ export function motifRefus(data) {
  * CAL89 — la DEMANDE envoyée au moteur (contrat `pose.json`, clé `demande`).
  * Aucune clé inventée : chaque nom est celui du document d'entrée du moteur.
  */
-export function demandeMoteur(saisie, { alleeParDefautM = null } = {}) {
-  const contour = contourTerrain(saisie.largeurM, saisie.profondeurM)
+export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null } = {}) {
+  // ACAL2073 — un champ TRACÉ est posé DANS son contour (`contourM`, surface `polygone` du moteur) ; largeur ×
+  // profondeur ne valent que pour un champ non tracé.
+  const contour = contourM ?? contourTerrain(saisie.largeurM, saisie.profondeurM)
   if (!contour) return null
   const azimut = nombre(saisie.rowAzimuthDeg)
   const inclinaison = nombre(saisie.tiltDeg)
@@ -276,10 +278,11 @@ export function planVue2D({
  * compte du `champ` rendu par le service, les rangées du plan du moteur. Pas de
  * champ posé ⇒ rien à dessiner (`null`), jamais un champ supposé.
  */
-export function vueDuChamp(champ, plan, saisie) {
+export function vueDuChamp(champ, plan, saisie, contourM = null) {
   if (!champ) return null
   return planVue2D({
-    contourM: contourTerrain(saisie.largeurM, saisie.profondeurM),
+    // ACAL2073 — un champ tracé se dessine dans SON contour, celui où le moteur a posé les tables.
+    contourM: contourM ?? contourTerrain(saisie.largeurM, saisie.profondeurM),
     tables: champ.tables,
     rangees: plan?.rangees ?? [],
     pasM: champ.pasInterRangeeM,
