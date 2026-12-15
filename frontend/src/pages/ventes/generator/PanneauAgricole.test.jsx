@@ -297,6 +297,7 @@ describe('résultat serveur (AGR129)', () => {
     const nommes = screen.getByTestId('taille-sans-prix-recommandee')
     expect(nommes.textContent).toContain('Structure au sol pompage')
     expect(nommes.textContent).toContain('Câble DC')
+    expect(nommes.textContent.trim()).toMatch(/^prix à renseigner : Structure au sol pompage, Câble DC$/i)
     expect(carte.textContent).not.toMatch(/MAD|DH/)
   })
 
