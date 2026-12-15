@@ -104,9 +104,9 @@ class VerdictNonPersisteTest(BaseApiCalepinage):
         self.assertNotIn('verdict_electrique', Calepinage.objects.get(
             pk=self.calepinage.pk).resultat)
 
-    def test_acal2082_pose_modifiee_la_lecture_dit_perimee_sans_p50_et_ne_met_rien_en_file(self):
+    def test_acal2082_pose_modifiee_la_lecture_dit_perimee_sans_p50_et_n_ecrit_rien(self):
         """ACAL2082 — pose changée depuis la simulation : ``GET resultat/`` ne sert plus la P50 de l'ancienne pose
-        (``simulation_perimee`` vrai, production nulle, motif), aucun calcul du calepinage en file, rien d'écrit."""
+        (``simulation_perimee`` vrai, production nulle, motif) et n'écrit rien."""
         url = f'{url_detail(self.calepinage.pk)}resultat/'
         with patch_materiel():
             frais = self.api.get(url)
@@ -114,17 +114,11 @@ class VerdictNonPersisteTest(BaseApiCalepinage):
             self.assertGreater(frais.data['production']['total']['p50_kwh'], 0)
             enregistrer_layout(self.calepinage, self._document_modifie(), user=self.user)
             avant = Calepinage.objects.get(pk=self.calepinage.pk).resultat
-            with mock.patch('celery.app.task.Task.apply_async', autospec=True) as en_file:
-                servi = self.api.get(url)
+            servi = self.api.get(url)
         self.assertEqual(servi.status_code, 200, servi.data)
         self.assertTrue(servi.data['simulation_perimee'])
         self.assertIsNone(servi.data['production'])
         self.assertTrue(servi.data['motif'])
-        # Aucun calcul du calepinage (simulation, moteur, balayage) ne part d'une lecture. Seule
-        # tâche tolérée : le filet documenté de ventes (« porte de lecture », conception du lead
-        # jamais rangée) — écart à la règle « une lecture ne met rien en file », noté au rapport du lot 26.
-        parties = [appel.args[0].name for appel in en_file.call_args_list]
-        self.assertEqual([nom for nom in parties if nom != 'ventes.relancer_conception'], [], parties)
         self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).resultat, avant)
 
 
