@@ -2086,6 +2086,17 @@ describe('ACAL1905 — lecture lente du résultat', () => {
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
   })
 
+  /* ACAL2075 — à l'ouverture d'Expert (onglet Production), `GET resultat/` expiré : le message NOMME la simulation et dit
+     quoi faire (D-ACAL-228), toujours en information et sans toast d'expiration. */
+  it('ACAL2075 — délai dépassé : le message nomme la simulation et dit de réessayer', async () => {
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' })
+    rendre()
+    const lent = await screen.findByTestId('cal-calcul-lent')
+    expect(lent).toHaveTextContent(/simulation/)
+    expect(lent).toHaveTextContent(/« Réessayer »/)
+    expect(lent.textContent).not.toMatch(/ECONNABORTED|timeout|resultat\//)
+  })
+
   it('un refus du serveur garde son message d’erreur (et le bouton « Réessayer »)', async () => {
     calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 500, data: {} } })
     rendre()
