@@ -1132,7 +1132,7 @@ class EteDeLaFicheDciq28(_Base):
         etude_ci.rafraichir_etude_ci_devis(devis)
         rangee = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
         self.assertEqual(rangee['feuille_consommation_retenue'], 'facture_hiver_mad')
-        self.assertNotIn(etude_ci.SOURCE_ETE_LUE, json.dumps(rangee['hypotheses']))
+        self.assertNotIn(etude_ci.SOURCE_ETE_LUE, json.dumps(rangee['hypotheses'], ensure_ascii=False))
         avant = self._rendu(devis)
         etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
         self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params['etude_ci'], rangee)
