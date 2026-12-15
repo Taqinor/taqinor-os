@@ -186,4 +186,33 @@ describe('ACAL876 — le « ? » de la coupe des rangées', () => {
     expect(texte).toContain("à l'heure de conception servie")
     expect(texte).not.toMatch(/\d/)
   })
+
+  it('ACAL876 — la carte « Recommandation » porte un « ? » par grandeur ; la couverture dit production contre consommation', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const { default: InspecteurBuilder } = await import('./InspecteurBuilder')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    explications.mockResolvedValue({ data: { entrees: registre } })
+    const { container } = render(<MemoryRouter><InspecteurBuilder /></MemoryRouter>)
+    const attendues = {
+      'rp9-reco-kwc': 'toit.reco_puissance',
+      'rp9-reco-panels': 'toit.reco_panneaux',
+      'rp9-reco-prod': 'toit.reco_production',
+      'rp9-reco-cover': 'toit.reco_couverture',
+      'rp9-reco-savings': 'toit.reco_economies',
+    }
+    for (const [id, cle] of Object.entries(attendues)) {
+      const ligne = container.querySelector(`[id="${id}"]`).parentElement
+      await vi.waitFor(() => expect(ligne.querySelector(`[data-grandeur="${cle}"]`), id).not.toBeNull())
+    }
+    await userEvent.click(container.querySelector('[data-grandeur="toit.reco_couverture"]'))
+    const phrase = registre.find((e) => e.cle === 'toit.reco_couverture').phrase
+    const texte = (await screen.findByText(phrase)).textContent
+    expect(texte).toMatch(/produite/)
+    expect(texte).toMatch(/consommation/)
+    expect(texte).not.toMatch(/\d/)
+  })
 })
