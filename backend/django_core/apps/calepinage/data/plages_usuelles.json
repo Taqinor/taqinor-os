@@ -263,6 +263,11 @@
       ]
     },
     {
+      "etape": "optimiseur",
+      "motif": "Aucune page publiée n'a été relue pour cette étape (l'optimiseur de puissance a été ajouté à la cascade après la relecture des pages du 21/11) : aucune bande (minimum ; maximum) n'est donc écrite. Aucune bande n'est recopiée de mémoire ni inventée ; elle ne sera ajoutée que d'après une page publiée relue, avec son adresse et sa date de lecture.",
+      "pages_lues": []
+    },
+    {
       "etape": "ohmique_dc",
       "motif": "La page PVsyst des pertes ohmiques DC n'imprime qu'une valeur par défaut (« In PVsyst we have chosen a default initial value of 1.5% (at STC) for this usual loss. »), aucune bande (minimum ; maximum). Relue le 26/11/2026 (ACAL1625). Aucune page publiée relue n'imprime une bande (minimum ; maximum) de cette perte définie comme part de l'énergie qui entre dans l'étape : PVsyst (page des pertes) ne publie aucune valeur chiffrée ; la page HelioScope « Typical Loss Factors » refuse les lecteurs automatiques (HTTP 403, non contournée). Aucune bande n'est recopiée de mémoire.",
       "pages_lues": [
