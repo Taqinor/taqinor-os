@@ -130,13 +130,23 @@ def supposition_conso_du_lead(consommation, calepinage):
     if (consommation or {}).get('courbe_origine') != 'facture_lead':
         return []
     from .consommation import CHAMP_KWH_DECLARE, _lire_lead, champ_facture_du_lead
+    from .courbe_charge import (CONSO_DE_LA_CONCEPTION, conception_dit_la_facture,
+                                conso_de_la_conception_sans_source, kwh_declares_servis)
 
     lead_id = getattr(calepinage, 'lead_id', None)
     lead = _lire_lead(calepinage.company, lead_id) if lead_id else None
-    champ = champ_facture_du_lead(lead, calepinage.company) if lead is not None else 'fiche du lead'
+    # ACAL1608 (suite à la relecture) — courbe lue sur la conception du lead : la source est celle que
+    # la courbe servie dit (ce que la conception a rangé), jamais relue autrement sur la fiche.
+    facture = conception_dit_la_facture(consommation)
+    champ = (champ_facture_du_lead(lead, calepinage.company, sans_kwh_declares=facture) if lead is not None
+             else 'fiche du lead')
+    if kwh_declares_servis(consommation):
+        champ = CHAMP_KWH_DECLARE
     # Relecture « reprises-o », B3 — les kWh DÉCLARÉS sur la fiche servent : la phrase le dit.
     source = ('consommation déclarée sur la fiche du lead' if champ == CHAMP_KWH_DECLARE
               else 'consommation tirée de la facture du lead')
+    if conso_de_la_conception_sans_source(consommation):
+        champ, source = 'fiche du lead', CONSO_DE_LA_CONCEPTION
     return [{
         'code': 'consommation_facture_lead',
         'libelle': (source + " (rien n'est saisi dans l'atelier : "

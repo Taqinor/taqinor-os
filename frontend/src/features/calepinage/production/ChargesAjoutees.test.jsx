@@ -38,4 +38,22 @@ describe('ChargesAjoutees (ACAL781)', () => {
     render(<ChargesAjoutees consommation={{ ...c, courbe_origine: 'layout', avertissements: [] }} />)
     expect(screen.getByTestId('calx-courbe-origine')).toHaveTextContent("Courbe de base : courbe saisie dans l'atelier")
   })
+
+  it('ACAL1608 (suite à la relecture) — courbe de la conception : la vraie source rangée, jamais « facture » d\'office', () => {
+    // Les phrases exactes de `courbe_charge._provenance_dite` (kWh déclarés, puis source non dite).
+    const c = conso()
+    c.charges = []
+    c.courbe_origine = 'facture_lead'
+    c.avertissements = ["Courbe de base : les 24 valeurs horaires lues sur la conception du lead (version 2), tirée de la consommation déclarée sur la fiche du lead : rien n'a été saisi dans l'atelier, modulées mois par mois par la répartition de la consommation de la conception du lead."]
+    render(<ChargesAjoutees consommation={c} />)
+    let ligne = screen.getByTestId('calx-courbe-origine')
+    expect(ligne).toHaveTextContent('Courbe de base : consommation déclarée sur la fiche du lead')
+    expect(ligne).not.toHaveTextContent('facture')
+    cleanup()
+    c.avertissements = ["Courbe de base : les 24 valeurs horaires lues sur la conception du lead (version 2), la conception ne dit pas d'où vient sa consommation : rien n'a été saisi dans l'atelier, modulées mois par mois par la répartition de la consommation de la conception du lead."]
+    render(<ChargesAjoutees consommation={c} />)
+    ligne = screen.getByTestId('calx-courbe-origine')
+    expect(ligne).toHaveTextContent('Courbe de base : consommation de la conception du lead')
+    expect(ligne).not.toHaveTextContent('facture')
+  })
 })

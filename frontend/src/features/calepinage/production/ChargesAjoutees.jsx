@@ -35,12 +35,20 @@ export const CONSO_DECLAREE_SUR_LA_FICHE = 'consommation déclarée sur la fiche
 // ACAL1608 (rejeu R101) — rien saisi, la simulation a lu la conception du lead : le serveur le dit dans
 // `consommation.avertissements` (`courbe_charge.LUES_SUR_LA_CONCEPTION`), jamais « courbe saisie dans l'atelier ».
 const LUES_SUR_LA_CONCEPTION = 'lues sur la conception du lead'
+// Suite à la relecture (B1) — la phrase dit la VRAIE source rangée par la conception : kWh déclarés (la phrase
+// `CONSO_DECLAREE_SUR_LA_FICHE`, lue ci-dessous d'abord), facture, ou source non dite (`courbe_charge.SOURCE_NON_DITE`) :
+// alors « consommation de la conception du lead », jamais « facture ». Le relevé collé arrive en `import_intervalle`.
+const SOURCE_NON_DITE = "la conception ne dit pas d'où vient sa consommation"
+export const CONSO_DE_LA_CONCEPTION = 'consommation de la conception du lead'
 
 function libelleOrigine(consommation) {
   const origine = consommation?.courbe_origine
   const avis = Array.isArray(consommation?.avertissements) ? consommation.avertissements : []
   if (origine === 'facture_lead' && avis.some((a) => typeof a === 'string' && a.includes(CONSO_DECLAREE_SUR_LA_FICHE))) {
     return CONSO_DECLAREE_SUR_LA_FICHE
+  }
+  if (origine === 'facture_lead' && avis.some((a) => typeof a === 'string' && a.includes(SOURCE_NON_DITE))) {
+    return CONSO_DE_LA_CONCEPTION
   }
   if (origine === 'facture_lead' && avis.some((a) => typeof a === 'string' && a.includes(LUES_SUR_LA_CONCEPTION))) {
     return 'facture du lead, lue sur sa conception'

@@ -67,14 +67,16 @@ from __future__ import annotations
 from .autoconsommation import MOTIF_SANS_COURBE as MOTIF_AUTOCONSOMMATION
 from .charges import (ChargeInvalide, ajouter_charges, courbe_pac,
                       courbe_vehicule)
-from .consommation import profil_depuis_layout
+from .consommation import (PROVENANCE_FACTURE, PROVENANCE_KWH_DECLARES,
+                           PROVENANCE_RELEVE, profil_depuis_layout)
 from .documents.libelles_document import LIBELLES
 from .profils_types import courbe_journaliere
 
 __all__ = ['CourbeChargeInvalide', 'MOTIF_AUTOCONSOMMATION',
            'MOTIF_BATTERIE', 'MOTIF_CONSOMMATION', 'MOIS_SAISON_CHAUDE',
            'ORIGINES', 'PERIODICITES', 'TYPES_DE_CHARGE',
-           'construire_courbe_charge', 'kwh_declares_servis']
+           'construire_courbe_charge', 'kwh_declares_servis',
+           'conso_de_la_conception_sans_source', 'conception_dit_la_facture']
 
 #: Les provenances possibles de la courbe de BASE, dans l'ordre de priorité
 #: (décision fondateur Q14 du 21/09 : la saisie la plus proche du client
@@ -276,8 +278,13 @@ def _forme_du_profil(profil_type, *, saison='annuel'):
 
 #: ACAL1608 (rejeu R101) — la courbe du document est celle que le SERVEUR a posée depuis la
 #: conception du lead (rien n'est saisi dans l'atelier) : la phrase et l'origine le disent.
-LUES_SUR_LA_CONCEPTION = ("lues sur la conception du lead (version {version}), tirée de la facture du "
-                          "lead : rien n'a été saisi dans l'atelier")
+#: Suite à la relecture (B1) — la phrase dit la VRAIE source que la conception a rangée
+#: (``consumption.source.provenance``, :func:`consommation._provenance_de_la_conception`) :
+#: :func:`_provenance_dite`.
+LUES_SUR_LA_CONCEPTION = "lues sur la conception du lead (version {version}), {provenance}"
+#: La conception ne dit pas lisiblement d'où vient sa consommation : jamais « facture » d'office.
+CONSO_DE_LA_CONCEPTION = 'consommation de la conception du lead'
+SOURCE_NON_DITE = "la conception ne dit pas d'où vient sa consommation"
 
 
 def _conception_posee_par_le_serveur(layout):
@@ -306,7 +313,8 @@ def _base_layout(points, declaration, avertissements):
     saisons = ((layout.get('consumption') or {}).get('saisons')
                if isinstance(layout, dict) else None)
     conception = _conception_posee_par_le_serveur(layout)
-    origine = (LUES_SUR_LA_CONCEPTION.format(version=conception.get('version'))
+    origine = (LUES_SUR_LA_CONCEPTION.format(version=conception.get('version'),
+                                             provenance=_provenance_dite(conception.get('provenance')))
                if conception is not None else
                "SAISIES dans l'atelier (méthode « {methode} »)".format(
                    methode=profil.get('methode') or 'non renseignée'))
@@ -544,6 +552,36 @@ MOTIF_KWH_DECLARES_NON_RESIDENTIELS = (
     "d'une activité. Saisissez la consommation dans l'atelier.")
 
 
+def _provenance_dite(provenance):
+    """ACAL1608 (suite à la relecture) — la source de la conception en mots : facture du lead,
+    kWh déclarés de la fiche (la phrase de :data:`CONSO_DECLAREE_SUR_LA_FICHE`, que l'écran et le
+    PDF lisent déjà), relevé collé au calepinage, sinon « source non dite »."""
+    rien = " : rien n'a été saisi dans l'atelier"
+    return {PROVENANCE_FACTURE: 'tirée de la facture du lead' + rien,
+            PROVENANCE_KWH_DECLARES: 'tirée de la ' + CONSO_DECLAREE_SUR_LA_FICHE + rien,
+            PROVENANCE_RELEVE: 'tirée du relevé collé au calepinage'}.get(provenance, SOURCE_NON_DITE + rien)
+
+
+def conso_de_la_conception_sans_source(consommation):
+    """ACAL1608 (suite à la relecture) — vrai quand la courbe servie est celle de la conception du
+    lead sans que celle-ci dise d'où vient sa consommation (:data:`SOURCE_NON_DITE` dans les
+    avertissements). Lu par la supposition et le PDF (même règle que :func:`kwh_declares_servis`)."""
+    bloc = consommation if isinstance(consommation, dict) else {}
+    avis = bloc.get('avertissements')
+    return bloc.get('courbe_origine') == 'facture_lead' and isinstance(avis, list) and any(
+        isinstance(a, str) and SOURCE_NON_DITE in a for a in avis)
+
+
+def conception_dit_la_facture(consommation):
+    """ACAL1608 (suite à la relecture) — vrai quand la courbe servie est celle de la conception du
+    lead et que celle-ci dit l'avoir tirée de la facture de la fiche."""
+    bloc = consommation if isinstance(consommation, dict) else {}
+    avis = bloc.get('avertissements')
+    return bloc.get('courbe_origine') == 'facture_lead' and isinstance(avis, list) and any(
+        isinstance(a, str) and 'lues sur la conception du lead' in a and 'tirée de la facture du lead' in a
+        for a in avis)
+
+
 def kwh_declares_servis(consommation):
     """Relecture lot 25 B1 — vrai quand la courbe servie vient des kWh DÉCLARÉS de la fiche du
     lead : origine ``facture_lead`` et un avertissement qui le dit (la règle de l'écran,
@@ -644,9 +682,12 @@ def _courbe_de_base(points, declaration, avertissements, annees=1):
         if courbe is not None:
             if origine == 'layout':
                 avertissements.extend(tampon)
-                if _conception_posee_par_le_serveur(declaration.get('layout')) is not None:
-                    # ACAL1608 (rejeu R101) — rien n'est saisi : la facture du lead, par sa conception.
-                    return courbe, 'facture_lead'
+                conception = _conception_posee_par_le_serveur(declaration.get('layout'))
+                if conception is not None:
+                    # ACAL1608 (rejeu R101) — rien n'est saisi : la consommation du lead, par sa
+                    # conception ; suite à la relecture : le relevé collé se dit « relevé importé ».
+                    return courbe, ('import_intervalle' if conception.get('provenance') == PROVENANCE_RELEVE
+                                    else 'facture_lead')
             return courbe, origine
     if declaration.get('charges'):
         # ACAL1962 (suite lecture) — aucune source n'a donné de base et des

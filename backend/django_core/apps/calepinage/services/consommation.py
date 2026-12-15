@@ -1322,6 +1322,42 @@ def _selon_le_releve(conception):
             and isinstance(entree, dict) and entree.get('source') == 'calepinage')
 
 
+#: ACAL1608 (suite à la relecture) — d'où la conception rangée DIT avoir pris sa consommation
+#: (:func:`_provenance_de_la_conception`) ; posée sur la copie que lit la simulation
+#: (``consumption.source.provenance``) et lue par ``courbe_charge`` pour la dire. Absente : la
+#: conception ne le dit pas lisiblement (jamais « facture du lead » d'office).
+PROVENANCE_RELEVE, PROVENANCE_KWH_DECLARES, PROVENANCE_FACTURE = 'releve', 'kwh_declares', 'facture'
+
+
+def _positif(valeur):
+    try:
+        return not isinstance(valeur, bool) and float(valeur) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _provenance_de_la_conception(conception):
+    """ACAL1608 (suite à la relecture) — la source de la consommation de la conception, lue sur ce
+    qu'elle a RANGÉ (``entrees_utilisees``, contrat ``conception_lead.json``) : le relevé collé
+    (:func:`_selon_le_releve`) ; au résidentiel, les kWh déclarés de la fiche (entrée
+    ``conso_mensuelle_kwh`` de source ``lead``, > 0 : ils passent avant la facture, CAD166) puis la
+    facture (``facture_hiver`` de source ``lead``). Autre chose (consommation imposée par le devis,
+    marché C&I, entrée absente) : ``None``. Lecture pure."""
+    if _selon_le_releve(conception):
+        return PROVENANCE_RELEVE
+    if conception.get('marche') != 'residentiel':
+        return None
+    entrees = conception.get('entrees_utilisees') if isinstance(conception.get('entrees_utilisees'), dict) else {}
+    kwh, facture = entrees.get('conso_mensuelle_kwh'), entrees.get('facture_hiver')
+    if isinstance(kwh, dict) and kwh.get('source') != 'lead':
+        return None  # consommation imposée (devis) : ni la fiche ni sa facture
+    if isinstance(kwh, dict) and _positif(kwh.get('valeur')):
+        return PROVENANCE_KWH_DECLARES
+    if isinstance(facture, dict) and facture.get('source') == 'lead' and _positif(facture.get('valeur')):
+        return PROVENANCE_FACTURE
+    return None
+
+
 def _nombres(valeurs, longueur):
     """``valeurs`` si ce sont ``longueur`` nombres positifs ou nuls, sinon ``None``."""
     if not isinstance(valeurs, list) or len(valeurs) != longueur or any(
@@ -1346,7 +1382,8 @@ def _jour_moyen_des_jours_types(jours_types):
 
 def _consommation_de_la_conception(calepinage):
     """ACAL2020 (D-ACAL-97) — ``(kwh des douze mois, parts horaires | None, marché,
-    version, selon le relevé)`` lus sur la conception COURANTE du calepinage (``devis_retenu``, porte de
+    version, provenance)`` (provenance : :func:`_provenance_de_la_conception`) lus sur la
+    conception COURANTE du calepinage (``devis_retenu``, porte de
     ventes) : résidentiel ``blocs.etude_horaire.mois[].consommation_kwh`` ; sinon
     ``blocs.etude_ci.bilan.par_mois[].consommation_kwh`` et la journée moyenne de
     ``blocs.etude_ci.profil_charge.jours_types``. ``None`` sans conception complète qui
@@ -1378,7 +1415,7 @@ def _consommation_de_la_conception(calepinage):
                     for m in mois or []], 12)
     if kwh is None or not sum(kwh):
         return None
-    return kwh, parts, marche, conception.get('version'), _selon_le_releve(conception)
+    return kwh, parts, marche, conception.get('version'), _provenance_de_la_conception(conception)
 
 
 def _depuis_la_conception(lu, lead):
@@ -1386,7 +1423,7 @@ def _depuis_la_conception(lu, lead):
     :func:`_consommation_de_la_conception`) : ses kWh, ses saisons, sa forme horaire
     (résidentiel : la silhouette d'occupation du moteur, ``_forme_du_devis``)."""
     kwh, parts, marche, version = lu[:4]
-    releve = len(lu) > 4 and lu[4] is True  # reste d'ACAL2020 : jamais affirmé sans la conception
+    releve = len(lu) > 4 and lu[4] == PROVENANCE_RELEVE  # reste d'ACAL2020 : jamais affirmé sans la conception
     annuel = round(sum(kwh), 1)
     jour_moyen = annuel / sum(JOURS_DU_MOIS)
     saisons = _saisons_des_mois(kwh) or {}
@@ -1434,8 +1471,11 @@ def document_avec_conso_de_la_conception(calepinage, document):
     courbe24, annuel, _saisons, _avis, methode = _depuis_la_conception(lu, lead)
     jour_moyen = annuel / sum(JOURS_DU_MOIS)
     facteurs = [round(kwh / jours / jour_moyen, 4) for kwh, jours in zip(lu[0], JOURS_DU_MOIS)]
+    source = {'origine': 'conception', 'version': lu[3]}
+    if len(lu) > 4 and lu[4] in (PROVENANCE_RELEVE, PROVENANCE_KWH_DECLARES, PROVENANCE_FACTURE):
+        source['provenance'] = lu[4]  # ACAL1608 (suite à la relecture) — ce que la conception a rangé
     return dict(document, consumption=dict(conso, courbe24=courbe24, methode=methode, saisons={'mois': facteurs},
-                                           source={'origine': 'conception', 'version': lu[3]}))
+                                           source=source))
 
 
 #: Les champs de la fiche d'où la facture du lead tire un chiffre (kWh déclaré, factures).
@@ -1535,10 +1575,12 @@ def facture_du_lead_lue(calepinage, document):
     return proposition_facture_du_lead(calepinage)
 
 
-def champ_facture_du_lead(lead, company=None):
+def champ_facture_du_lead(lead, company=None, *, sans_kwh_declares=False):
     """ACAL1608 — le champ de la fiche du lead d'où vient la consommation supposée (critique M,
-    B3 : le kWh mensuel déclaré quand il l'emporte sur la facture, règle CAD166)."""
-    if _kwh_declares_du_lead(lead, company) is not None:
+    B3 : le kWh mensuel déclaré quand il l'emporte sur la facture, règle CAD166).
+    ``sans_kwh_declares`` (suite à la relecture) : la conception a dit la facture, le champ des
+    factures est nommé même si la fiche porte depuis des kWh déclarés."""
+    if not sans_kwh_declares and _kwh_declares_du_lead(lead, company) is not None:
         return CHAMP_KWH_DECLARE
     if getattr(lead, 'ete_differente', False) and getattr(lead, 'facture_ete', None):
         return "fiche du lead : facture d'hiver et facture d'été"

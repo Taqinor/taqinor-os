@@ -37,6 +37,12 @@ ORIGINES_COURBE = {
 }
 
 
+#: ACAL1608 (suite à la relecture) — la courbe lue sur la conception du lead, sans source dite
+#: (``courbe_charge.conso_de_la_conception_sans_source``) ; même phrase que l'écran.
+ORIGINE_CONSO_DE_LA_CONCEPTION = {'fr': 'consommation de la conception du lead',
+                                  'en': "consumption from the lead's design"}
+
+
 def _n(valeur, langue='fr'):
     return nombre_tel_que_servi(valeur, langue)
 
@@ -57,10 +63,13 @@ def _texte(valeur):
 def _origine(bloc, langue):
     """L'origine de la courbe en mots ; les kWh DÉCLARÉS de la fiche (relecture lot 25 B1) :
     la phrase de l'écran, jamais « profil de la facture »."""
-    from ..courbe_charge import kwh_declares_servis
+    from ..courbe_charge import conso_de_la_conception_sans_source, kwh_declares_servis
 
     if kwh_declares_servis(bloc):
         return libelle('cons_origine_kwh_declares', langue)
+    if conso_de_la_conception_sans_source(bloc):
+        # ACAL1608 (suite à la relecture) — la conception ne dit pas sa source : jamais « facture ».
+        return ORIGINE_CONSO_DE_LA_CONCEPTION.get(langue, ORIGINE_CONSO_DE_LA_CONCEPTION['fr'])
     origine = bloc.get('courbe_origine')
     code = 'cons_origine_%s' % origine
     if code in LIBELLES:

@@ -506,8 +506,12 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.facture_hiver = self.lead.facture_ete = Decimal('650')
         self.lead.ete_differente = False
         self.lead.save()
-        ProposerTest._ranger(self, 'residentiel', {'etude_horaire': {'mois': [
+        version = ProposerTest._ranger(self, 'residentiel', {'etude_horaire': {'mois': [
             {'mois': rang + 1, 'consommation_kwh': kwh} for rang, kwh in enumerate(ProposerTest.KWH_CONCEPTION)]}})
+        # ACAL1608 (suite à la relecture) — la conception DIT avoir lu la facture de la fiche (ce que
+        # ``conception/entrees.py::_provenance_residentielle`` range pour ce lead).
+        type(version).objects.filter(pk=version.pk).update(
+            entrees_utilisees={'facture_hiver': {'valeur': '650', 'source': 'lead'}})
         declaration = self._declaration()
         self.assertEqual(declaration['source']['origine'], 'conception')  # le chemin du rejeu
         bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
@@ -538,6 +542,73 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertEqual(saisie['courbe_origine'], 'layout')
         self.assertIn("SAISIES dans l'atelier", ' '.join(saisie['avertissements']))
         self.assertEqual(supposition_conso_du_lead(saisie, self.calepinage), [])
+
+    def test_acal1608_conception_dit_sa_vraie_source_kwh_declares_releve_ou_non_dite(self):
+        """ACAL1608 (suite à la relecture, B1) — rien saisi, conception rangée : la provenance dite est
+        celle que la CONCEPTION a rangée sur son entrée ``conso_mensuelle_kwh`` (kWh déclarés de la
+        fiche, ou relevé collé au calepinage), jamais « facture du lead » d'office. kWh déclarés :
+        avertissement, origine du PDF et supposition disent « consommation déclarée sur la fiche du
+        lead », aucun mot « facture ». Relevé : « relevé importé », aucune supposition de la fiche.
+        Source illisible : « consommation de la conception du lead ». Les chiffres ne bougent pas."""
+        from apps.calepinage.services.consommation import CHAMP_KWH_DECLARE, CODE_SUPPOSITION_RELEVE
+        from apps.calepinage.services.rapport.consommation import _origine
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        from .test_calx189_courbe_charge import serie_de_test
+
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        version = ProposerTest._ranger(self, 'residentiel', {'etude_horaire': {'mois': [
+            {'mois': rang + 1, 'consommation_kwh': kwh} for rang, kwh in enumerate(ProposerTest.KWH_CONCEPTION)]}})
+        lignes = type(version).objects.filter(pk=version.pk)
+
+        def bloc_servi():
+            self.calepinage = Calepinage.objects.get(pk=self.calepinage.pk)  # conception relue (mémoire)
+            declaration = self._declaration()
+            self.assertEqual(declaration['source']['origine'], 'conception')
+            return construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
+
+        lignes.update(entrees_utilisees={'conso_mensuelle_kwh': {'valeur': '500', 'source': 'lead'},
+                                         'facture_hiver': {'valeur': '650', 'source': 'lead'}})
+        declares = bloc_servi()
+        avis = ' '.join(declares['avertissements'])
+        self.assertEqual(declares['courbe_origine'], 'facture_lead')
+        self.assertIn('conception du lead', avis)
+        self.assertIn('consommation déclarée sur la fiche du lead', avis)
+        self.assertNotIn('facture', avis.lower())  # rouge sur la tête : « tirée de la facture du lead »
+        self.assertEqual(_origine(declares, 'fr'), 'consommation déclarée sur la fiche du lead')
+        suppose = supposition_conso_du_lead(declares, self.calepinage)
+        self.assertIn('consommation déclarée sur la fiche du lead', suppose[0]['libelle'])
+        self.assertNotIn('facture', suppose[0]['libelle'])
+        self.assertEqual(suppose[0]['champ'], CHAMP_KWH_DECLARE)
+
+        mensuel = round(sum(ProposerTest.KWH_CONCEPTION) / 12, 1)
+        lignes.update(entrees_utilisees={'conso_mensuelle_kwh': {'valeur': mensuel, 'source': 'calepinage'}},
+                      suppositions=[{'code': CODE_SUPPOSITION_RELEVE, 'champ': 'conso_mensuelle_kwh',
+                                     'valeur': mensuel, 'source': 'calepinage', 'message': 'relevé'}])
+        releve = bloc_servi()
+        avis = ' '.join(releve['avertissements'])
+        self.assertEqual(releve['courbe_origine'], 'import_intervalle')
+        self.assertIn('relevé collé au calepinage', avis)
+        self.assertNotIn('facture', avis.lower())
+        self.assertNotIn("SAISIES dans l'atelier", avis)
+        self.assertEqual(_origine(releve, 'fr'), 'relevé importé')
+        self.assertEqual(supposition_conso_du_lead(releve, self.calepinage), [])
+
+        lignes.update(entrees_utilisees={}, suppositions=[])
+        non_dite = bloc_servi()
+        avis = ' '.join(non_dite['avertissements'])
+        self.assertIn('conception du lead', avis)
+        self.assertNotIn('facture', avis.lower())
+        self.assertNotIn('déclarée', avis)
+        self.assertEqual(_origine(non_dite, 'fr'), 'consommation de la conception du lead')
+        suppose = supposition_conso_du_lead(non_dite, self.calepinage)
+        self.assertIn('consommation de la conception du lead', suppose[0]['libelle'])
+        self.assertNotIn('facture', suppose[0]['libelle'])
+
+        for cle in ('total_kwh', 'total_base_kwh', 'profil_mensuel'):  # les chiffres ne bougent pas
+            self.assertEqual(declares[cle], non_dite[cle], cle)
+            self.assertEqual(releve[cle], non_dite[cle], cle)
 
     def test_les_kwh_declares_passent_avant_la_facture(self):
         """Critique M, B3 — CAD166 : les kWh mensuels DÉCLARÉS sur la fiche
