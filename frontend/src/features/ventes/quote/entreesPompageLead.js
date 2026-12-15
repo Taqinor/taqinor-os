@@ -110,7 +110,6 @@ const SAISIE_PAR_COLONNE = {
   pompe_actuelle_phases: 'plaque.phases',
 }
 const PHASES_ECRAN = { 1: 'mono', 3: 'tri' }
-const KW_PAR_CV = 0.7355
 
 // Rejeu live AGQ41 (24/10) — le débit du forage du lead (`debit_forage_m3h`)
 // alimente « Débit d'exploitation du forage » (`source.debit_exploitation_m3h`) ;
@@ -201,7 +200,8 @@ export function entreesPompageDuLead(lead) {
   // ACAL1260 — CV seul (aucune plaque kW) : RIEN n'est écrit dans
   // « Plaque : puissance (kW) ». Les CV partent dans le corps (`plaque.cv`) ;
   // le serveur en dérive le kW (`pompe.kw_derive`, affiché sous le champ par
-  // PanneauAgricole) et garde l'alerte « kW de plaque à relever ».
+  // PanneauAgricole) et garde l'alerte « kW de plaque à relever ». Aucune
+  // conversion CV → kW ici : un seul calcul, celui du serveur.
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {
     saisie['besoin.mode'] = 'volume_declare'
