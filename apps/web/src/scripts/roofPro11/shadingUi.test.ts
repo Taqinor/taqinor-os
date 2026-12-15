@@ -805,6 +805,28 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
   });
+
+  // ACAL726 — la vraie carte (ici `applyHeatmap`) est ÉTEINTE après la capture : le dernier appel est `null`. Mutant : `setHeatmap(on)` → `setHeatmap(true)`.
+  it('ACAL726 — après la capture, la carte de chaleur est remise éteinte (applyHeatmap(null)), à chaque capture', async () => {
+    document.body.innerHTML = '';
+    const ctx = {
+      areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 1, widthM: 1, heightM: 1 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } },
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: unknown[] = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(typeof teintes[0]).toBe('function'); // allumée pendant la capture
+    expect(teintes.at(-1)).toBeNull(); // éteinte ensuite
+    teintes.length = 0;
+    expect(await ui.avecCarteDAcces(async () => 'png2')).toBe('png2');
+    expect(typeof teintes[0]).toBe('function');
+    expect(teintes.at(-1)).toBeNull();
+  });
 });
 
 // ACAL1621 — l'image déposée porte son bandeau de légende : mêmes couleurs et mêmes mots que la légende de l'écran.
