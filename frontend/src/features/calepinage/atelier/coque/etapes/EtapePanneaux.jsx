@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { PHRASE_SIMULATION_EN_COURS, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -110,10 +110,17 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
+  // La version de la pose que cette bande affiche devient celle que toutes les relectures servent (le Total du constructeur
+  // en donne une autre chaîne pour la même pose : `declarerSource` ne les départage qu'à CHAQUE changement).
+  const sourceRef = useRef(sourceResultat)
+  useEffect(() => { sourceRef.current = sourceResultat })
+  useEffect(() => { declarerSource(calepinageId, sourceResultat) }, [calepinageId, sourceResultat])
+  // Un résultat relu par un autre écran (le Total du constructeur) est celui de la pose affichée ici : la bande l'écoute.
+  useEffect(() => ecouterResultat(calepinageId, (data) => setRelu({ source: sourceRef.current, data })), [calepinageId])
   const relireResultat = useCallback(async () => {
-    const rep = await relireResultatPartage(calepinageId, sourceResultat)
+    const rep = await relireResultatPartage(calepinageId)
     // Une réponse reçue après un enregistrement (version de la pose dépassée) porte l'ancienne simulation : jamais rangée.
-    if (sourceCourante(calepinageId) !== sourceResultat) return
+    if (sourceRef.current !== sourceResultat) return
     setRelu({ source: sourceResultat, data: rep?.data ?? null })
   }, [calepinageId, sourceResultat])
   useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)

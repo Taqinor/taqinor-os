@@ -303,10 +303,13 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     })
 
     it('relireResultatPartage : deux poses différentes ne partagent pas une lecture en vol', async () => {
-      const { relireResultatPartage } = await import('./simulationFraiche')
+      const { relireResultatPartage, declarerSource } = await import('./simulationFraiche')
       calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(fait)
-      await Promise.all([relireResultatPartage(3011, 'a'), relireResultatPartage(3011, 'b')])
-      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
+      declarerSource(3011, 'a')
+      const a = relireResultatPartage(3011)
+      declarerSource(3011, 'b') // un enregistrement : la lecture de « a » en vol est dépassée
+      await Promise.all([a, relireResultatPartage(3011)])
+      expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2) // « a » (jetée), puis UNE seule lecture pour « b » (la relance de « a » et l'appel direct la partagent)
     })
 
     /* Lot 24 / O-7 (reprise 2) — une erreur DÉFINITIVE (session expirée, droit retiré, calepinage supprimé) arrête la

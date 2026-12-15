@@ -24,7 +24,7 @@ export const erreurDefinitive = (e) => [401, 403, 404].includes(e?.response?.sta
     `INTERVALLE_SIMULATION_MS`, SANS plafond de durée (une simulation dure environ 2 minutes ; elle s'arrête quand le
     serveur ne dit plus « en cours », ou au démontage). Un échec réseau ou un 5xx n'arrête rien : le tour suivant réessaie,
     de plus en plus espacé (5 s, 10, 20, 40, puis 60 s) ; ce qui est affiché reste. Une erreur DÉFINITIVE (401, 403, 404)
-    arrête la relecture : réinterroger toutes les 5 s une session expirée ou un calepinage supprimé n'a aucun sens (une
+    arrête la relecture : réinterroger une session expirée ou un calepinage supprimé n'a aucun sens (une
     nouvelle source, ou un nouveau montage, repart). Le tour suivant est planifié quand la relecture est finie (jamais deux
     en vol). */
 export function useRelectureTantQueSimulation(enCours, relire, source) {
@@ -95,27 +95,37 @@ export function publierResultat(calepinageId, resultat) {
 const lecturesEnVol = new Map()
 const sourcesCourantes = new Map()
 
-/** La version de la pose (calepinage + enregistrement, `source` de `useSimulationEtDuree` / étape Panneaux) que la dernière
-    relecture d'un écran a demandée pour `calepinageId` ; '' tant qu'aucun écran n'en a donné. */
+/** LA version de la pose d'un calepinage, partagée par tous les écrans montés (Total du constructeur, résumé « Avancé »,
+    étape Panneaux) ; '' tant qu'aucun écran n'en a donné. */
 export const sourceCourante = (calepinageId) => sourcesCourantes.get(String(calepinageId)) ?? ''
+
+/** Un écran dit la version de la pose qu'il affiche (`calepinage|enregistrement`) : À CHAQUE CHANGEMENT de cette version,
+    pas à chaque relecture. Les écrans ne donnent pas la même chaîne pour la même pose (le Total la tient de l'heure du
+    navigateur, l'étape Panneaux de l'heure du serveur) : si chaque relecture l'imposait, ils se l'arracheraient et ne
+    partageraient plus rien. Une version qui change dépasse toute lecture déjà en vol (`relireResultatPartage`). */
+export function declarerSource(calepinageId, source) {
+  if (calepinageId == null || calepinageId === '') return
+  sourcesCourantes.set(String(calepinageId), String(source ?? ''))
+}
 
 /** Lot 24 / O-7 — LA relecture de `resultat/` d'un calepinage, commune à tous les écrans (étape Panneaux, onglet Production,
     Total du constructeur, résumé « Avancé ») : une lecture déjà en vol est reprise (jamais deux requêtes en même temps pour
-    le même calepinage ET la même version de la pose) et le résultat relu est PUBLIÉ (`publierResultat`) : chaque écran
-    affiche le même chiffre. Un échec réseau est rendu à l'appelant (la boucle `useRelectureTantQueSimulation` réessaie).
-    `source` = la version de la pose que l'écran affiche (le calepinage et son dernier enregistrement) : une lecture partie
-    AVANT un enregistrement ne sert jamais la demande d'après (elle porte la simulation de l'ancienne pose), et sa réponse,
-    devenue celle d'une version dépassée, n'est PAS publiée : l'appelant la compare à `sourceCourante` et l'ignore. Sans
-    `source`, l'écran suit la version que les autres écrans ont donnée en dernier. */
-export function relireResultatPartage(calepinageId, source) {
-  if (source != null) sourcesCourantes.set(String(calepinageId), String(source))
+    le même calepinage ET la même version de la pose, `declarerSource`) et le résultat relu est PUBLIÉ (`publierResultat`) :
+    chaque écran affiche le même chiffre. Une lecture partie AVANT un enregistrement porte la simulation de l'ancienne pose :
+    sa réponse n'est JAMAIS publiée ni rendue, la lecture repart sur la version courante. Un échec réseau est rendu à
+    l'appelant (la boucle `useRelectureTantQueSimulation` réessaie). */
+export function relireResultatPartage(calepinageId) {
   const version = sourceCourante(calepinageId)
   const cle = `${calepinageId}|${version}`
   if (lecturesEnVol.has(cle)) return lecturesEnVol.get(cle)
   const lecture = Promise.resolve()
     .then(() => calepinageApi.calepinages.resultat(calepinageId))
-    .then((rep) => { if (rep?.data && sourceCourante(calepinageId) === version) publierResultat(calepinageId, rep.data); return rep })
-    .finally(() => { lecturesEnVol.delete(cle) })
+    .then((rep) => {
+      if (sourceCourante(calepinageId) !== version) return relireResultatPartage(calepinageId) // pose dépassée : on relit
+      if (rep?.data) publierResultat(calepinageId, rep.data)
+      return rep
+    })
+    .finally(() => { if (lecturesEnVol.get(cle) === lecture) lecturesEnVol.delete(cle) })
   lecturesEnVol.set(cle, lecture)
   return lecture
 }
@@ -166,6 +176,8 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
   const source = `${calepinageId ?? ''}|${rechargerLe ?? ''}`
   const sourceRef = useRef(source)
   useEffect(() => { sourceRef.current = source })
+  // La version de la pose que cet écran affiche devient celle que toutes les relectures servent (`declarerSource`).
+  useEffect(() => { declarerSource(calepinageId, source) }, [calepinageId, source])
   const [etat, setEtat] = useState({ p50: null, duree: null, cle: null, source: null })
   // Un résultat publié par un autre écran vaut pour la version de la pose que cet écran affiche.
   useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({
@@ -173,9 +185,9 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
   })), [calepinageId])
   const [enCours, setEnCours] = useState({ source, vrai: false })
   const lire = useCallback(async () => {
-    const rep = await relireResultatPartage(calepinageId, source) // publie : les autres écrans reprennent le même chiffre
+    const rep = await relireResultatPartage(calepinageId) // publie : les autres écrans reprennent le même chiffre
     // Une réponse reçue pour une version dépassée de la pose (enregistrement survenu entre-temps) n'est jamais rangée comme fraîche.
-    if (sourceRef.current !== source || sourceCourante(calepinageId) !== source) return
+    if (sourceRef.current !== source) return
     const d = rep?.data
     setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId, source })
     setEnCours({ source, vrai: p50Frais(d) == null && d?.simulation_automatique?.en_cours === true })
