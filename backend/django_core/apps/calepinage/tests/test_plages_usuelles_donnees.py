@@ -74,6 +74,16 @@ class PlagesUsuellesDonneesTest(unittest.TestCase):
                 self.assertNotIn(ligne['etape'], avec)
                 self.assertTrue(ligne['motif'].strip())
 
+    def test_chaque_etape_est_dans_exactement_une_des_deux_listes(self):
+        # ACAL701 — chaque étape de la cascade a, ou bien une bande sourcée,
+        # ou bien une entrée « sans bande » motivée : jamais aucune, jamais les deux.
+        avec = [bande['etape'] for bande in self.donnees['bandes']]
+        sans = [ligne['etape'] for ligne in self.donnees['sans_bande']]
+        for etape in ORDRE_ETAPES:
+            with self.subTest(etape=etape):
+                self.assertEqual(avec.count(etape) + sans.count(etape), 1)
+        self.assertEqual(sorted(avec + sans), sorted(ORDRE_ETAPES))
+
     def test_le_garde_refuse_une_bande_sans_url(self):
         # Mutant « retirer l'url d'une bande » : le garde la refuse.
         bande = {'etape': 'thermique', 'min': 1.0, 'max': 2.0, 'unite': '%',
