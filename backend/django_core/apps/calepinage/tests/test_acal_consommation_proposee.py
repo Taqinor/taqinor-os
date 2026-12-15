@@ -724,6 +724,39 @@ class LaCascadeAtteintLaFactureTest(SimpleTestCase):
             self.assertFalse(atteint(dict(vide, **saisie)), saisie)
 
 
+class FactureDuLeadSansChiffreTest(SimpleTestCase):
+    """CALX390 (budget de ``resultat/``) — ACAL1608 fait lire la facture d'un lead au marché non
+    renseigné : sans kWh déclaré ni facture sur sa fiche, la proposition est nulle quel que soit
+    le barème, qui n'est alors pas relu (l'empreinte l'a déjà lu pour la grille horaire)."""
+
+    def _proposer(self, **fiche):
+        import types
+        from unittest import mock
+
+        from apps.calepinage.services import consommation as service
+
+        lead = types.SimpleNamespace(**dict({'type_installation': None, 'conso_mensuelle_kwh': None,
+                                             'facture_hiver': None, 'facture_ete': None,
+                                             'ete_differente': False}, **fiche))
+        calepinage = types.SimpleNamespace(lead_id=1, company=object())
+        with mock.patch.object(service, '_lire_lead', return_value=lead), \
+                mock.patch.object(service, '_consommation_de_la_conception', return_value=None), \
+                mock.patch.object(service, '_lire_reglages_tarif', return_value=None) as bareme, \
+                mock.patch('apps.ventes.selectors_calepinage.conso_kwh_du_lead',
+                           return_value=(None, 'aucune', {})) as declares:
+            proposition = service.proposition_facture_du_lead(calepinage)
+        return proposition, bareme.call_count + declares.call_count
+
+    def test_sans_chiffre_le_bareme_n_est_pas_lu(self):
+        self.assertEqual(self._proposer(), (None, 0))
+        self.assertEqual(self._proposer(facture_hiver='', conso_mensuelle_kwh=''), (None, 0))
+
+    def test_une_facture_garde_la_lecture_du_bareme(self):
+        proposition, lectures = self._proposer(facture_hiver=Decimal('900'))
+        self.assertIsNone(proposition)  # barème absent (None) : aucun kWh converti
+        self.assertEqual(lectures, 2)  # kWh déclarés (ventes) puis conversion des factures
+
+
 class ProfilsTypesPutEnBaseTest(BaseApiCalepinage):
     """ERR-ENF11-FUZZ-CALEPINAGE (w4) — ``PUT parametres/profils-types/`` :
     FORME fautive 400 (chemin ``profils[<rang>].<champ>``), état 409 (clé en
