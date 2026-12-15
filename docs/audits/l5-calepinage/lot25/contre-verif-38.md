@@ -4,7 +4,7 @@ Révision lue : 19b2535bc. Verdicts d'origine : `origin/cloud/verdicts-<zone>`. 
 
 Avancement : 16 sur 38 contre-vérifiés — 13 CONFIRMÉ, 3 REJETÉ.
 
-Rejetés : ACAL508, ACAL1421, ACAL1641, ACAL1966
+Rejetés : ACAL508, ACAL1641, ACAL1966
 
 ## Lot outil-toit-1
 
