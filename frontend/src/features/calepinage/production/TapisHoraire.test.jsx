@@ -28,14 +28,18 @@ import { polyfillResizeObserver } from '../../../test/selectNatif'
 const CONTRAT = documentContrat('calepinage', 'calepinage_serie_horaire')
 
 const exportCsv = vi.fn()
+const resultat = vi.fn()
 //: ACAL446 — la liste de colonnes demandée à la porte d'export (CALX313).
 const COLONNES_DEMANDEES = 'annee,mois,jour,heure,production_kw,irradiance_plan_w_m2,charge_kwh,p_dc_kw'
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { exportCsv: (...a) => exportCsv(...a) } },
+  default: { calepinages: { exportCsv: (...a) => exportCsv(...a), resultat: (...a) => resultat(...a) } },
 }))
+//: ACAL781 — la permission du bouton de calcul (le panneau est rendu en entier ci-dessous).
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 const { default: TapisHoraire } = await import('./TapisHoraire')
 const { MoisParMois } = await import('./GraphiqueMensuel')
+const { default: PanneauProduction } = await import('./PanneauProduction')
 
 beforeAll(polyfillResizeObserver)
 
@@ -475,5 +479,25 @@ describe('ACAL1832 — « Mois par mois » : bascule Année / Journée type', ()
     await screen.findByTestId('cal-resultats-mois')
     expect(exportCsv).not.toHaveBeenCalled()
     expect(screen.queryByRole('group', { name: 'Période' })).toBeNull()
+  })
+})
+
+describe('ACAL781 — « Charges ajoutées » est placée SOUS la journée type', () => {
+  it('dans PanneauProduction, la ligne calx-charges-ajoutees vient après le bloc de la journée type', async () => {
+    const rep = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const sim = reponseContrat('calepinage', 'calepinage_simulation', 'exemple').data
+    rep.data.consommation = JSON.parse(JSON.stringify(sim.consommation))
+    resultat.mockResolvedValue(rep)
+    exportCsv.mockResolvedValue({ data: [
+      'Provenance;Module Calepinage', '',
+      'annee;mois;jour;heure;production_kw;irradiance_plan_w_m2;charge_kwh',
+      ...[10, 11, 12, 13].map((h) => `2021;6;15;${h};5,${h};800,00;0,${h}`),
+    ].join('\r\n') })
+    render(<MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>)
+
+    const ligne = await screen.findByTestId('calx-charges-ajoutees')
+    const journee = await screen.findByTestId('cal-tapis-journee-type')
+    // La ligne SUIT la journée type dans le document.
+    expect(journee.compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
