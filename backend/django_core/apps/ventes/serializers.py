@@ -657,8 +657,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             import contextlib
             from .horaire.productible_pose import productible_de_liste
             donnees = {}
-            with (productible_de_liste() if self.parent is not None
-                  else contextlib.nullcontext()):
+            # ACAL2085 — les devis de la page (déjà chargés) : leurs
+            # calepinages lus en une requête, jamais relus un à un.
+            page = getattr(self.parent, 'instance', None)
+            page = list(page) if isinstance(
+                self.parent, serializers.ListSerializer) and page is not None else [obj]
+            with (productible_de_liste(page, obj.company)
+                  if self.parent is not None else contextlib.nullcontext()):
                 obj._display_totals_cache = display_totals(
                     obj, lignes_prechargees=self.parent is not None,
                     donnees=donnees)

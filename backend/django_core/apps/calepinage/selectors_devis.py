@@ -188,7 +188,11 @@ def _productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
         from apps.ventes.selectors import get_devis_by_pk
         from apps.ventes.selectors_calepinage import _conception_a_jour
 
-        if _conception_a_jour(get_devis_by_pk(devis_id), porteur) is False:
+        from .selectors import devis_lu_par_la_page
+
+        # ACAL2085 — le devis de la page de liste n'est pas relu (hors page : relu).
+        devis = devis_lu_par_la_page(devis_id, company) or get_devis_by_pk(devis_id)
+        if _conception_a_jour(devis, porteur) is False:
             return contrat_depuis_servi(
                 {'simulation_perimee': True,
                  'motif': MOTIF_CONCEPTION_DIVERGENTE},

@@ -974,3 +974,35 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                     mock.patch.object(electrique, etape, side_effect=RuntimeError('panne semée')):
                 leger, complet = self._deux_chemins()
                 self.assertEqual(leger, complet)
+
+    def test_q_la_page_de_liste_coute_autant_a_5_qu_a_25_lignes_concues(self):
+        """ACAL2085 (budget constant) — la page de LISTE des devis (``DevisViewSet.list``, bloc
+        ``selectors.page_de_liste``) coûte EXACTEMENT le même nombre de requêtes pour 5 et pour
+        25 lignes conçues à deux options, poses fraîches SERVIES comprises : les lectures de la
+        société (réglages du calepinage, fuseau du profil, heures du barème) une fois par page,
+        les calepinages et les pièces météo des devis de la page en une requête groupée, le devis
+        et ses lignes préchargés jamais relus. Mêmes valeurs que le chemin complet (le détail).
+
+        Test-du-test (mutant « une lecture par ligne réintroduite » : la page ouvre seulement
+        ``lignes_lues_une_fois``, comme avant) ⇒ au moins une requête de plus par ligne."""
+        from apps.calepinage import selectors
+
+        self._simulation_rejouee()
+        simule = self._poses_servies()
+        self._semer_page_concue(5, simule)
+        self._page_des_devis()  # à blanc : caches de processus (types de contenu…)
+        lignes_5, capture_5 = self._page_des_devis()
+        self._semer_page_concue(20, simule)
+        lignes_25, capture_25 = self._page_des_devis()
+        self.assertEqual((len(lignes_5), len(lignes_25)), (5, 25))
+        self.assertGreaterEqual(len(self._calepinages_frais()), 10)  # des poses réellement servies
+        self.assertTrue(any((ligne.get('comparaison_options') or {}).get('roi') for ligne in lignes_25))
+        leger, complet = self._deux_chemins()
+        self.assertEqual(leger, lignes_25)
+        self.assertEqual(leger, complet)  # tous les champs de toutes les lignes, contre le détail
+        self.assertEqual(len(capture_25.captured_queries), len(capture_5.captured_queries))
+
+        with mock.patch.object(selectors, 'page_de_liste', selectors.lignes_lues_une_fois):
+            mutant, capture_mutant = self._page_des_devis()
+        self.assertEqual(mutant, lignes_25)
+        self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
