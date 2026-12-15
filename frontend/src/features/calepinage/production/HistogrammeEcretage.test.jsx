@@ -1,8 +1,22 @@
 /* ACAL737 — l'histogramme d'écrêtage : l'exemple du contrat rend barres,
    borne et phrase ; étape omise ⇒ motif ; périmée / guidé ⇒ rien. */
+import { cloneElement } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+// jsdom ne mesure rien : ResponsiveContainer est remplacé par un conteneur de 384 px
+// (le panneau d'étape) qui impose sa largeur au tracé (convention BarArrondie.test).
+const LARGEUR_PANNEAU = 384
+vi.mock('recharts', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children, height }) => cloneElement(children, {
+      width: LARGEUR_PANNEAU, height: typeof height === 'number' ? height : 220,
+    }),
+  }
+})
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: { resultat: vi.fn() } },
@@ -46,6 +60,15 @@ describe('HistogrammeEcretageVue (ACAL737)', () => {
     const g = screen.getByTestId('acal737-histogramme')
     await waitFor(() => expect(g.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(4))
     expect(g.querySelector('.recharts-reference-line')).not.toBeNull()
+  })
+
+  it('ACAL1617 — le tracé prend la largeur de son conteneur (384 px), sans largeur fixe de 640 px', async () => {
+    render(<HistogrammeEcretageVue etape={etape(ecretage())} />)
+    const g = screen.getByTestId('acal737-histogramme')
+    await waitFor(() => expect(g.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(4))
+    const surface = g.querySelector('svg.recharts-surface')
+    expect(Number(surface.getAttribute('width'))).toBeLessThanOrEqual(LARGEUR_PANNEAU)
+    expect(g.querySelector('.recharts-xAxis')).not.toBeNull() // étiquettes d'axe conservées
   })
 
   it('distribution null : le motif servi remplace le graphe ; étape omise : « Écrêtage non calculé »', () => {

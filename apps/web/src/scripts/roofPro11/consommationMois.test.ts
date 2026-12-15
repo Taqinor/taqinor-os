@@ -47,6 +47,21 @@ describe('ACAL837 — 12 barres lues dans mois[]', () => {
 
 // Mots coupés (« fact/ure », « esti/mé ») : une barre fait ~20 px ; chaque libellé tient en une lettre
 // insécable, le mot entier vit dans `title`/`aria-label` et dans UNE légende commune sous les barres.
+describe('ACAL1643 — barres en largeur relative', () => {
+  it('barres en largeur relative : aucune largeur fixe en px, chacune partage la colonne (flex 1 1 0, min-width 0)', () => {
+    document.body.innerHTML = htmlBarres(MOIS);
+    const barres = Array.from(document.querySelectorAll<HTMLElement>('[data-cons-mois-barre]'));
+    expect(barres).toHaveLength(12);
+    for (const b of barres) {
+      expect(b.getAttribute('style')).not.toMatch(/(^|;)\s*(min-)?width\s*:\s*[\d.]+px/);
+      expect(b.style.flexGrow).toBe('1');
+      expect(b.style.flexShrink).toBe('1');
+      expect(b.style.minWidth).toBe('0px');
+      expect(b.style.flexBasis).toMatch(/^0(px|%)?$/);
+    }
+  });
+});
+
 describe('barres de factures — libellés entiers à 375 px', () => {
   it('aucune coupe : ni overflow-wrap:anywhere, libellés d’une lettre insécables, mot entier en title', () => {
     document.body.innerHTML = htmlBarres(MOIS);

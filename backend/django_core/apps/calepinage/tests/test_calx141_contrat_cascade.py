@@ -371,6 +371,108 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
                       if m not in self.ACRONYMES]
             self.assertEqual(criees, [], (nom, motif))
 
+    def test_les_textes_servis_des_trois_fichiers_sont_sans_phrase_relevee(self):
+        """ACAL1655 — les constantes servies de ``chaine_pertes``, de
+        ``ombrage_diffus`` et de ``diodes`` ne portent ni la liste fermée des
+        phrases relevées ni un mot en capitales d'insistance."""
+        import re
+
+        from apps.calepinage.services import chaine_pertes
+        from apps.calepinage.services.etapes import diodes, ombrage_diffus
+
+        textes = [chaine_pertes.TOUJOURS_OMISES.values(),
+                  chaine_pertes.POSTES_HORS_CHAINE.values()]
+        for module in (diodes, ombrage_diffus):
+            textes.append(v for k, v in vars(module).items()
+                          if k.startswith(('MOTIF_', 'RAISON_'))
+                          and isinstance(v, str))
+        servis = [t for groupe in textes for t in groupe]
+        servis += [t for t in vars(chaine_pertes).values()
+                   if isinstance(t, dict)
+                   for t in t.values() if isinstance(t, str)]
+        self.assertGreater(len(servis), 10)
+        for texte in servis:
+            for interdit in ('en v1', 'PV*SOL assume', 'littéral',
+                             "n'est pas dérate", 'silence est explicite',
+                             'fiche de le ', 'Étape non modélisée en v1',
+                             'PLURIANNUEL', 'GAIN'):
+                self.assertNotIn(interdit, texte)
+        for texte in [diodes.MOTIF_SANS_DONNEES,
+                      ombrage_diffus.MOTIF_SANS_FACTEUR,
+                      chaine_pertes.POSTES_HORS_CHAINE['vieillissement']]:
+            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte)
+                      if m not in self.ACRONYMES]
+            self.assertEqual(criees, [], texte)
+
+    # ── ACAL1655 — les phrases en ligne, lues telles que les fonctions les servent ──
+
+    PHRASES_RELEVEES = ('GAIN', 'PLURIANNUEL', 'SON pas', 'NUE', 'RÉCENTES',
+                        'VUE', 'CALX178')
+
+    def _rien_de_releve(self, texte):
+        for interdit in self.PHRASES_RELEVEES:
+            self.assertNotIn(interdit, texte)
+
+    def test_le_motif_du_vieillissement_et_du_bifacial_servis_sont_sans_majuscule(self):
+        """Le vieillissement est lu tel que ``statuts_des_postes`` le sert ;
+        le bifacial, dans la table des étapes hors catalogue (aucune autre
+        lecture ne le sert)."""
+        from apps.calepinage.services.chaine_pertes import (
+            ETAPES_HORS_CATALOGUE, statuts_des_postes)
+
+        servi = statuts_des_postes(
+            [{'poste': 'vieillissement', 'source': 'x'}])['vieillissement']
+        self.assertEqual(servi['statut'], 'hors_chaine')
+        self.assertIn('plusieurs années', servi['raison'])
+        self._rien_de_releve(servi['raison'])
+        self.assertIn('Le bifacial est un gain',
+                      ETAPES_HORS_CATALOGUE['bifacial'])
+        self._rien_de_releve(ETAPES_HORS_CATALOGUE['bifacial'])
+
+    def test_la_meteo_au_pas_qui_ne_divise_pas_dit_son_propre_pas(self):
+        from apps.calepinage.services.chaine_pertes import (
+            CLE_METEO_AU_PAS, _installer_meteo_au_pas)
+
+        contexte = {}
+        _installer_meteo_au_pas(contexte, self.SERIE, 60)
+        # 7 ne divise pas 60 : la phrase de repli est servie.
+        servi = contexte[CLE_METEO_AU_PAS](7)
+        self.assertFalse(servi['escalier'])
+        self.assertIn('à son propre pas', servi['motif'])
+        self._rien_de_releve(servi['motif'])
+
+    def test_la_base_de_production_dit_sans_perte_sans_majuscule(self):
+        from apps.calepinage.services.chaine_pertes import _base_production
+
+        base = _base_production({}, {'meteo': {'service': 'pvgis'}})
+        self.assertIn('sans perte', base['commentaire'])
+        self._rien_de_releve(base['commentaire'])
+
+    def test_la_fenetre_ramenee_au_plafond_dit_les_annees_les_plus_recentes(self):
+        from apps.calepinage.services.chaine_pertes import (
+            PLAFOND_FENETRE_ANNEES, _fenetre_pluriannuelle)
+
+        contexte = {'reglages_simulation': {'fenetre_annees': {
+            'valeur': '2000-2024', 'source': 'décision société'}}}
+        decision = _fenetre_pluriannuelle(contexte)
+        self.assertEqual(decision['fenetre_annees'],
+                         (2024 - PLAFOND_FENETRE_ANNEES + 1, 2024))
+        self.assertIn('les années les plus récentes qui sont gardées',
+                      decision['motif_fenetre'])
+        self._rien_de_releve(decision['motif_fenetre'])
+
+    def test_le_motif_de_qualite_module_sans_perte_dit_pour_etre_visible(self):
+        from apps.calepinage.services.etapes import qualite_module
+
+        contexte = {
+            'fiche_module': {'tolerance_pmax_min_pct': 0.0},
+            'reglages_simulation': {qualite_module.CLE_REGLAGE: {
+                'valeur': 'aucune', 'source': 'décision société'}}}
+        _serie, etape = qualite_module.appliquer(self.SERIE, contexte)
+        motif = etape['motif_omission']
+        self.assertIn('pour être visible', motif)
+        self._rien_de_releve(motif)
+
 
 class AdressesPublieesIntactesTest(unittest.TestCase):
     """Revue lot 6 (ACAL1654/1656) — une adresse publiée citée comme source

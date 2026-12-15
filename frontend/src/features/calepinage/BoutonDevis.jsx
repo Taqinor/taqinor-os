@@ -13,7 +13,7 @@ import {
 import { totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
-import { genererSansDoublon } from './delaiReseau'
+import { direSansReponse, genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
 import { toastWarning } from '../../lib/toast'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
@@ -619,7 +619,8 @@ function BoutonDevisCalepinage({
     const config = corps.apercu_confirme && passeOutreGeste.current
       ? avecPasseOutre({ suppressErrorToast: true }) : { suppressErrorToast: true }
     const res = await executer(
-      () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config))
+      () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
+        .catch((err) => { direSansReponse(err); throw err })) // ACAL1439 : sans réponse, le toast réseau reste
     if (!res && apercuPerime.current) {
       apercuPerime.current = false
       setBloquage(null)

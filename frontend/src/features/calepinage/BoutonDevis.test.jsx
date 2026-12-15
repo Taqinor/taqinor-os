@@ -38,6 +38,8 @@ import {
 import { texteBloquant } from './refusDevis'
 import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 import { publierRefus } from './production/refusPublie'
+import { nombreErreursEmises } from '../../lib/toast'
+import { finDeCoupure } from '../../lib/apiError'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
@@ -273,6 +275,27 @@ describe('BoutonDevis (CAL38)', () => {
     // Chaque envoi attend jusqu'au délai du client : un seul renvoi borne l'attente à deux délais, jamais treize.
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2)
     expect(MESSAGE_GENERATION_NON_CONFIRMEE).not.toMatch(/Réessayez/)
+  })
+
+  // ACAL1439 — le toast global est coupé pour les refus SERVIS (dits dans l'encadré) ; une erreur réseau (sans
+  // réponse) garde son toast, une fois, après le renvoi.
+  it('ACAL1439 — génération sans réponse : l’erreur réseau garde UN toast', async () => {
+    finDeCoupure()
+    const avant = nombreErreursEmises()
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ message: 'Network Error' })
+    await expect(genererSansDoublon(7, {})).rejects.toMatchObject({
+      response: { data: { detail: MESSAGE_GENERATION_NON_CONFIRMEE } } })
+    expect(nombreErreursEmises()).toBe(avant + 1)
+  })
+
+  it('ACAL1439 (jumeau) — resynchronisation sans réponse : l’erreur réseau garde UN toast', async () => {
+    finDeCoupure()
+    const avant = nombreErreursEmises()
+    calepinageApi.calepinages.syncDevis.mockRejectedValue({ message: 'Network Error' })
+    rendre()
+    await resynchroniserEtConfirmer()
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalled())
+    await waitFor(() => expect(nombreErreursEmises()).toBe(avant + 1))
   })
 
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
@@ -795,6 +818,23 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).toHaveTextContent('reste à cocher')
     expect(bloc).not.toHaveTextContent('terre.justification_continuite')
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
+  })
+
+  // ACAL1439 (C3) — le refus « module substitué » (forme servie : exemple committé) est dit UNE fois, dans
+  // l'encadré : ni toast global (option coupée), ni toast de l'écran, ni clé technique du champ.
+  it('ACAL1439 — 409 module_substitue : refus dit une fois dans l’encadré, sans toast', async () => {
+    const SUBSTITUE = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_module_substitue')
+    const avant = nombreErreursEmises()
+    calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({ response: { status: 409, data: SUBSTITUE } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const bloc = await screen.findByTestId('cal-devis-conflit')
+    expect(bloc).toHaveTextContent(SUBSTITUE.detail)
+    expect(document.body.textContent.split(SUBSTITUE.detail).length - 1).toBe(1)
+    expect(document.body).not.toHaveTextContent(SUBSTITUE.champ)
+    expect(document.body).not.toHaveTextContent(SUBSTITUE.code)
+    expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
+    expect(nombreErreursEmises()).toBe(avant)
   })
 
   it('R52 (ACAL867) — le refus est AMENÉ dans la vue (scrollIntoView), annoncé, et nomme le contrôle rouge avec « Régler »', async () => {

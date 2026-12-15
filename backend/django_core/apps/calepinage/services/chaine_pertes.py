@@ -224,7 +224,7 @@ ETAPES_HORS_CATALOGUE = {
     'ombrage_diffus': 'Le diffus vient du facteur de vue du ciel du pan.',
     'inter_rangees': "L'auto-ombrage se calcule sur la géométrie des "
                      'rangées.',
-    'bifacial': 'Le bifacial est un GAIN : le catalogue ne décrit que des '
+    'bifacial': 'Le bifacial est un gain : le catalogue ne décrit que des '
                 'pertes.',
     'spectral': "L'effet spectral n'est pas modélisé : aucun forfait n'est "
                 'appliqué à sa place.',
@@ -243,7 +243,7 @@ ETAPES_HORS_CATALOGUE = {
 #: chacun avec la raison. Sans cette table, un poste saisi pourrait
 #: disparaître silencieusement de la cascade.
 POSTES_HORS_CHAINE = {
-    'vieillissement': "Le vieillissement est PLURIANNUEL (CALX178) : la "
+    'vieillissement': "Le vieillissement se calcule sur plusieurs années : la "
                       "chaîne est celle de l'année 1, et il ne se "
                       'soustrait pas deux fois.',
     'auxiliaires_nocturnes': "L'énergie soutirée la nuit (CAL139) n'est pas "
@@ -1241,7 +1241,7 @@ def _installer_meteo_au_pas(contexte, serie, mesure):
             return {'pas_minutes': mesure, 'points': list(points),
                     'escalier': False,
                     'motif': ('Le pas demandé ne divise pas le pas météo : '
-                              'la série est servie à SON pas, sans escalier '
+                              'la série est servie à son propre pas, sans escalier '
                               'ni interpolation.')}
         facteur = mesure // cible
         tenus = []
@@ -1869,7 +1869,7 @@ def _base_production(production, resultat):
         'loss_passee_pct': None,
         'commentaire': (
             "Aucune perte n'est passée à PVGIS : l'irradiance est demandée "
-            'NUE (pvcalculation=0) et toute la cascade est celle du module '
+            'sans perte (pvcalculation=0) et toute la cascade est celle du module '
             '(bloc « cascade »).'),
     }
 
@@ -2192,7 +2192,7 @@ def _fenetre_pluriannuelle(contexte):
             f'({ancien}-{fin}). Le plafond est la borne arrêtée par la '
             'société le 21/09/2026 (« toute la base disponible, plafond '
             f'{PLAFOND_FENETRE_ANNEES} ans ») ; ce sont les années les plus '
-            'RÉCENTES qui sont gardées.')
+            'récentes qui sont gardées.')
     return {
         'fenetre_annees': (debut, fin),
         'fenetre_source': saisie.get('source'),

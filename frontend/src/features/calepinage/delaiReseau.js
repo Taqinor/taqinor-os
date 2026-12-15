@@ -4,6 +4,8 @@
 //  (b) un enregistrement dont la réponse n'est pas revenue : le serveur a pu l'écrire (gunicorn va au bout),
 //      l'écran RELIT l'empreinte du document avant de dire quoi que ce soit.
 import calepinageApi from '../../api/calepinageApi'
+import { premiereErreurDeLaCoupure } from '../../lib/apiError'
+import { errorMessageFrom, toastError } from '../../lib/toast'
 
 /** Texte unique d'une lecture de résultat qui dépasse son délai (reconnu par EtatEcranAtelier). */
 export const MESSAGE_CALCUL_LENT = 'Calcul en cours… le serveur met plus de temps que prévu à répondre.'
@@ -95,10 +97,19 @@ const clesGeneration = new Map()
 const nouvelleCle = () => globalThis.crypto?.randomUUID?.()
   || `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 
+/* ACAL1439 — l'option `suppressErrorToast` coupe le toast global pour les refus SERVIS (dits dans l'encadré) ; une
+   requête restée SANS RÉPONSE garde le toast que l'intercepteur d'`api/axios.js` lui aurait donné : délai dépassé
+   toujours, coupure du réseau une fois par coupure ; même texte (`errorMessageFrom`). */
+export function direSansReponse(err) {
+  if (!err || err.response || err.code === 'ERR_CANCELED') return
+  if (err.code === 'ECONNABORTED' || premiereErreurDeLaCoupure()) toastError(errorMessageFrom(err))
+}
+
 export async function genererSansDoublon(calepinageId, corps) {
   const demande = `${calepinageId}|${JSON.stringify(corps)}`
   if (!clesGeneration.has(demande)) clesGeneration.set(demande, nouvelleCle())
   const config = { suppressErrorToast: true, idempotencyKey: clesGeneration.get(demande) }
+  let derniere
   for (let essai = 0; essai <= RENVOIS_GENERATION; essai += 1) {
     try {
       const res = await calepinageApi.calepinages.genererDevis(calepinageId, corps, config)
@@ -111,8 +122,10 @@ export async function genererSansDoublon(calepinageId, corps) {
         clesGeneration.delete(demande)
         throw err
       }
+      derniere = err
     }
   }
+  direSansReponse(derniere)
   const detail = MESSAGE_GENERATION_NON_CONFIRMEE // la clé est GARDÉE : le prochain envoi reprend la même demande
   throw Object.assign(new Error(detail), { response: { status: 0, data: { detail } } })
 }
