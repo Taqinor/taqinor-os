@@ -170,6 +170,19 @@ class MaterielDeLaConception(BaseMateriel):
         self.assertIn("L'onduleur de la conception est introuvable ou archivé", textes)
         self.assertNotIn(str(self.onduleur.pk), textes)
 
+    def test_onduleur_actif_a_fiche_non_typee_dit_la_vraie_cause(self):
+        # Critique lot 24 (constat 3, D-ACAL-228) — le moteur choisit l'onduleur par son NOM ; un
+        # onduleur ACTIF dont la fiche n'a pas son type n'est ni introuvable ni archivé. Le produit
+        # servi ne change pas (toujours non servi) : seul le diagnostic dit la vraie cause.
+        self._conception()
+        FicheTechnique.objects.filter(produit=self.onduleur).update(type_fiche='')
+        _c, materiel, _d, _doc = conception_du_calepinage(self._calepinage())
+        textes = ' | '.join(materiel['absents'])
+        self.assertIn("L'onduleur de la conception (Onduleur 10 kW) a une fiche technique dont le type "
+                      "n'est pas renseigné — ouvrez ce produit dans le catalogue (Stock) et choisissez "
+                      "le type de fiche « Onduleur »", textes)
+        self.assertNotIn('introuvable ou archivé', textes)
+
     def test_la_provenance_moteur_n_est_pas_persistee(self):
         self._conception()
         calepinage = self._calepinage()
