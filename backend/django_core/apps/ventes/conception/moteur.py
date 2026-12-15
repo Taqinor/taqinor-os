@@ -346,45 +346,15 @@ def marche_au_plan_par_defaut(marche):
     return marche != 'agricole'
 
 
-def _option_des_deux(resultat, devis=None):
-    """ACAL1666 (critique simulation-resynchro) — l'option RETENUE quand le moteur sert DEUX
-    options (``valeurs.options`` : scénario « Les deux »), sinon ``None``. Les entrées sont
-    celles du devis EN MÉMOIRE : ``_base_de_la_pose`` tourne avant que ``resultat.
-    etude_params`` en soit copié (``_lignes_du_moteur``, ``_residentiel``)."""
-    params = getattr(devis, 'etude_params', None) or getattr(resultat, 'etude_params', None)
-    if not isinstance(params, dict) or not hasattr(resultat, 'marche'):
-        return None
-    from types import SimpleNamespace
-
-    from apps.ventes.conception.valeurs import options
-
-    retenue, toutes = options(SimpleNamespace(etude_params=params, marche=resultat.marche))
-    return retenue if len(toutes) > 1 else None
-
-
 def _materiel_des_lignes(resultat, devis=None):
     """``{module, onduleur}`` (identifiants produit) des lignes du moteur : l'onduleur de
-    l'option « avec » d'abord. Le rôle RANGÉ d'abord (``domain.classe_ligne``), sinon les mots-clés.
-
-    ACAL1666 (critique simulation-resynchro) — à DEUX options, le matériel de l'option
-    RETENUE, lu comme la conception le range (``valeurs._materiel`` : lignes ``''`` ou de
-    l'option, dans l'ordre) et comme la relecture le lit (``equipements.
-    materiel_de_la_conception`` → ``electrique.resoudre_materiel``) : « Les deux » avec
-    l'option « sans » retenue imposait l'onduleur de « avec », la simulation rangée portait
-    l'empreinte d'un autre onduleur que celle relue, périmée dès son écriture. Une seule
-    option : inchangé."""
+    l'option « avec » d'abord. Le rôle RANGÉ d'abord (``domain.classe_ligne``), sinon les mots-clés."""
     from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.domain.classe_ligne import role_de_ligne
 
-    retenue = _option_des_deux(resultat, devis)
-    lignes = [li for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle
-              and (retenue is None or (li.variante or '') in ('', retenue))]
     classes = [(li, role_de_ligne(li, lambda li=li: classer_produit(
         getattr(li.produit, 'nom', '') or li.designation), devis=devis) or '')
-               for li in lignes]
-    if retenue is not None:
-        return {'module': next((li.produit_id for li, c in classes if c == 'panneau'), None),
-                'onduleur': next((li.produit_id for li, c in classes if c.startswith('onduleur')), None)}
+               for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle]
     return {'module': next((li.produit_id for li, c in classes if c == 'panneau'), None),
             'onduleur': next((li.produit_id for li, c in sorted(
                 classes, key=lambda paire: (paire[0].variante or '') != 'avec') if c.startswith('onduleur')),

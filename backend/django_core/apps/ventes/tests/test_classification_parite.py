@@ -1005,50 +1005,6 @@ class LecteursAvalSuite3Test(SimpleTestCase):
         for devis in (_BROUILLON, _avant_la_coupure()):
             self.assertEqual(self._materiel(devis, *ordinaires), {'module': 1, 'onduleur': 2})
 
-    def test_acal1666_les_deux_option_sans_retenue_impose_l_onduleur_que_la_relecture_lit(self):
-        """ACAL1666 (critique simulation-resynchro) — « Les deux », option « sans » retenue
-        (C&I, ``decisions.etude_params_creation_ci``), aucun onduleur désigné : le matériel
-        que le moteur IMPOSE à la pose (``_base_de_la_pose`` → ``productible_de_la_pose``)
-        est celui que la relecture lit (``valeurs._materiel`` de l'option retenue →
-        ``equipements.materiel_de_la_conception``) — sinon l'empreinte rangée diffère de
-        celle relue et la simulation est périmée dès son écriture. Les entrées sont celles
-        du devis EN MÉMOIRE : ``resultat.etude_params`` est encore vide à cet instant."""
-        from apps.ventes.conception.moteur import _materiel_des_lignes
-        from apps.ventes.conception.valeurs import _materiel, options
-        from apps.ventes.domain import scenario as S
-
-        lignes = []
-        for pid, (nom, variante) in enumerate((
-                ('Panneau Jinko 710W', ''), ('Onduleur hybride Deye 10kW', 'avec'),
-                ('Onduleur réseau 10 kW Triphasé', 'sans')), start=1):
-            li = _ligne(nom, variante=variante)
-            li.produit_id = pid
-            lignes.append(li)
-
-        def moteur_et_relecture(scenario, recommandee=None):
-            params = {'scenario': scenario}
-            if recommandee:
-                params['recommended_option'] = recommandee
-            devis = SimpleNamespace(**vars(_BROUILLON), etude_params=params)
-            impose = _materiel_des_lignes(
-                SimpleNamespace(lignes=lignes, etude_params={}, marche='residentiel'), devis)
-            retenue, _ = options(SimpleNamespace(etude_params=params, marche='residentiel'))
-            lu = _materiel(SimpleNamespace(lignes=lignes), retenue)[2][0]['produit']
-            return impose, lu
-
-        impose, lu = moteur_et_relecture(S.SCENARIO_LES_DEUX, S.SCENARIO_SANS_BATTERIE)
-        self.assertEqual(impose, {'module': 1, 'onduleur': 3})
-        self.assertEqual(impose['onduleur'], lu)
-        # Inchangés : « Les deux » option « avec », une seule option, sans entrées.
-        for scenario, recommandee, onduleur in (
-                (S.SCENARIO_LES_DEUX, None, 2), (S.SCENARIO_LES_DEUX, S.SCENARIO_AVEC_BATTERIE, 2),
-                (S.SCENARIO_AVEC_BATTERIE, None, 2)):
-            impose, lu = moteur_et_relecture(scenario, recommandee)
-            self.assertEqual(impose, {'module': 1, 'onduleur': onduleur}, (scenario, recommandee))
-            self.assertEqual(impose['onduleur'], lu, (scenario, recommandee))
-        self.assertEqual(_materiel_des_lignes(SimpleNamespace(lignes=lignes), _BROUILLON),
-                         {'module': 1, 'onduleur': 2})
-
     @staticmethod
     def _devis_aux_lignes(devis, *lignes):
         """``devis`` (doublure) dont ``lignes`` répond à ``all`` / ``filter`` / ``select_related``."""
