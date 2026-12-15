@@ -1438,13 +1438,21 @@ def document_avec_conso_de_la_conception(calepinage, document):
                                            source={'origine': 'conception', 'version': lu[3]}))
 
 
-def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None):
+#: Les champs de la fiche d'où la facture du lead tire un chiffre (kWh déclaré, factures).
+_CHAMPS_CHIFFRES_DU_LEAD = ('conso_mensuelle_kwh', 'facture_hiver', 'facture_ete')
+
+
+def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None, *, sans_chiffre_rien=False):
     lead = (lire_lead or _lire_lead)(company, lead_id) if lead_id else None
     if lead is None:
         raise LeadIntrouvable('Introuvable.')
     lu = _consommation_de_la_conception(calepinage)
     if lu is not None:
         return _depuis_la_conception(lu, lead)
+    if sans_chiffre_rien and all(getattr(lead, champ, None) in (None, '') for champ in _CHAMPS_CHIFFRES_DU_LEAD):
+        # Budget de ``resultat/`` (CALX390) — ni kWh déclaré ni facture : la courbe serait nulle
+        # quel que soit le barème, qui n'est donc pas lu (la grille horaire l'a déjà lu une fois).
+        return None, None, {}, [], 'facture'
     classe = _classe_saisie(corps, lead)
     declares = _kwh_declares_du_lead(lead, company)
     if declares is not None:  # critique M, B3 — CAD166 : le kWh déclaré passe avant la facture
@@ -1488,7 +1496,8 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
             marche = ''
         classe = _classe_saisie({'classe': CLASSE_DU_TYPE_INSTALLATION.get(marche, '')}, lead)
         courbe24, _annuel, saisons, _avis, _methode = _depuis_lead(
-            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage)
+            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage,
+            sans_chiffre_rien=True)
     except (ProfilInvalide, LeadIntrouvable):
         return None
     if courbe24 is None:
