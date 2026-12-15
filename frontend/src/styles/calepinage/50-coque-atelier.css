@@ -2,8 +2,8 @@
    COQUE DE L'ATELIER DE CALEPINAGE (maquettes v2 du 23/11 : Main, Resultats ; Tablette v1).
    Bandeau 56 px · rail 76 px (tuiles 60 × 64) · centre (carte ou écran plein) · panneau 384 px.
    ACAL1801 — au bureau (≥ 1 280 px) la carte est le DÉCOR : plein écran sous le bandeau, le rail et le
-   panneau qui flottent dessus (marge 16) — cette géométrie vit dans 56-coque-responsive.css, comme
-   toutes les règles @media de la coque. Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
+   panneau qui flottent dessus (marge 16) — cette géométrie vit dans 56-coque-responsive.css, avec
+   les règles @media de CETTE feuille (les feuilles 51 à 55 gardent encore les leurs, ACAL1312 reste ouverte). Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
    Jetons uniquement (thème sombre par les jetons seuls) ; tailles de texte des
    maquettes : 12 / 14 / 16 / 20 px. Importée par atelier/coque/CoqueAtelier.jsx.
    ========================================================================== */
@@ -70,9 +70,6 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   color: var(--muted-foreground);
   text-decoration: none;
   font-size: 0.875rem;
-}
-@media (hover: hover) {
-  .cal-coque .cal-retour:hover { color: var(--foreground); }
 }
 .cal-coque .cal-projet { display: flex; flex-direction: column; min-width: 0; margin: 0; font-size: 0.875rem; font-weight: 400; }
 .cal-coque .cal-projet-titre {
@@ -235,9 +232,6 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-size: 0.75rem;
 }
 .cal-coque .cal-rail-avance { min-height: 56px; }
-@media (hover: hover) {
-  .cal-coque .cal-rail-etape:not([aria-current='step']):hover { color: var(--cal-texte-1); background: var(--cal-piste); }
-}
 /* ACAL1802 — l'étape active : tuile bleu nuit, texte clair, pictogramme or (sombre : tuile or, texte bleu nuit). */
 .cal-coque .cal-rail-etape[aria-current='step'] {
   background: var(--cal-actif);
@@ -600,9 +594,6 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   background: transparent;
   font-weight: 400;
 }
-@media (hover: hover) {
-  .cal-coque .cal-bouton-enregistrer-etat:hover:not(:disabled) .cal-etat-ok { text-decoration: underline; }
-}
 .cal-coque .cal-bouton-enregistrer-etat:disabled { opacity: 1; cursor: default; }
 
 /* Mode guidé : les rangées que le constructeur insère SOUS la carte (aides de tracé « Angles droits »,
@@ -756,9 +747,6 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-size: 0.875rem;
 }
 /* T4-X7-010 — au doigt (tablette, téléphone), les liens de la feuille « Avancé » mesuraient 20 px de haut : 44 px. */
-@media (pointer: coarse) {
-  .cal-coque .cal-coque-avance a { display: inline-flex; align-items: center; min-height: 44px; }
-}
 /* Étape pleine (Résultats, Documents) : le panneau d'étape reste replié, seule la feuille s'affiche. */
 .cal-coque[data-feuille='1'][data-cadre='plein'] .cal-panneau-etape { width: 0; border: 0; }
 .cal-coque[data-feuille='1'][data-cadre='plein'] .cal-panneau-etape > :not(.cal-panneau-etape-corps) { display: none; }

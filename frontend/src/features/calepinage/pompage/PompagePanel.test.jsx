@@ -269,6 +269,18 @@ describe('ACAL807 — le niveau d’eau, le réservoir jour par jour, les alerte
     expect(forage).toHaveTextContent('Le forage ne donne pas assez d\'eau pour ce besoin')
   })
 
+  it('ACAL807 — l’alerte diametre_tubage porte « La pompe ne passe pas dans le tubage » sous le champ du diamètre', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT, alertes: [
+      { code: 'diametre_tubage', champ: 'diametre_tubage_mm', message: 'Message serveur du tubage.' },
+    ] } })
+    rendre()
+    calculer()
+    const alerte = await screen.findByTestId('cal-pompage-alerte-diametre_tubage')
+    expect(screen.getByTestId('cal-pompage-champ-diametre_tubage_mm')).toContainElement(alerte)
+    expect(alerte).toHaveTextContent('La pompe ne passe pas dans le tubage')
+    expect(alerte).toHaveTextContent('Message serveur du tubage.')
+  })
+
   it('sans réservoir, la carte dit pourquoi elle est absente', async () => {
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
     rendre()
@@ -499,6 +511,23 @@ describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
     })
   })
 
+  it('ACAL821 — un kW tapé puis vidé n’est jamais envoyé (ni chaîne vide, ni clé)', () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    const ajouter = screen.getByRole('button', { name: 'Ajouter une pompe' })
+    fireEvent.click(ajouter)
+    fireEvent.click(ajouter)
+    fireEvent.change(screen.getByLabelText('Nom de la pompe 1'), { target: { value: 'Secteur A' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 1'), { target: { value: '1.1' } })
+    fireEvent.change(screen.getByLabelText('Nom de la pompe 2'), { target: { value: 'B' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 2'), { target: { value: '1.1' } })
+    fireEvent.change(screen.getByLabelText('kW de plaque de la pompe 2'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ensemble' }))
+    calculer()
+    expect(pompage.mock.calls[0][1].pompes_variateur)
+      .toEqual([{ nom: 'Secteur A', kw: '1.1' }, { nom: 'B' }])
+  })
+
   it('conforme : « 4,4 kW demandés sur 5,5 kW : conforme »', async () => {
     pompage.mockResolvedValue({ data: RESULTAT })
     rendre()
@@ -566,6 +595,26 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
     expect(ligne).toHaveTextContent('Le champ ne passe pas au-dessus du bus : l’appoint fait tout le travail')
     expect(ligne).not.toHaveTextContent('Conforme')
     expect(ligne).toHaveClass('text-destructive')
+  })
+
+  it('ACAL820 — « Tension trop haute à froid » et « Conforme » se lisent en mots ; « Groupe » envoie groupe', async () => {
+    pompage.mockResolvedValue({ data: avecAppoint({ verdict: 'voc_au_dessus_limite' }) })
+    rendre()
+    calculer()
+    const trop = await screen.findByTestId('cal-pompage-appoint')
+    expect(trop).toHaveTextContent('Tension trop haute à froid')
+    expect(trop).not.toHaveTextContent('Conforme')
+    cleanup()
+    pompage.mockResolvedValue({ data: avecAppoint({ verdict: 'conforme' }) })
+    rendre()
+    calculer()
+    expect(await screen.findByTestId('cal-pompage-appoint')).toHaveTextContent('Conforme')
+    cleanup()
+    pompage.mockClear()
+    rendre()
+    fireEvent.click(screen.getByRole('button', { name: 'Groupe' }))
+    calculer()
+    expect(pompage.mock.calls.at(-1)[1]).toEqual({ appoint: 'groupe' })
   })
 
   it('sans tension redressée publiée : la ligne nomme la fiche à compléter ; sans appoint : absente', async () => {

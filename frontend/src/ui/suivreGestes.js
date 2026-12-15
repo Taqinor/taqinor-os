@@ -15,10 +15,13 @@ export const EVENEMENTS_DE_GESTE = Object.freeze(['pointerdown', 'keydown', 'tou
 const NAVIGATION_INTRA_PAGE = 'nav, [role="navigation"], [role="tablist"]'
 const TOUCHES_DE_FOCUS = Object.freeze(['Tab', 'Shift', 'Control', 'Alt', 'Meta'])
 
-export function suivreGestes(cible, auPremierGeste) {
+/* ACAL1661 (vue) — `ignorer(e)` (option de l'appelant) écarte en plus les gestes qui ne peuvent que régler la VUE (tourner,
+   incliner la carte ou la 3D) : comme un onglet, ils ne changent aucun document. */
+export function suivreGestes(cible, auPremierGeste, { ignorer = null } = {}) {
   let geste = false
   const lire = (e) => {
     if (geste) return
+    if (ignorer?.(e)) return
     if (e?.target?.closest?.('[role="tab"]')) return
     if (e?.target?.closest?.(NAVIGATION_INTRA_PAGE)) return
     if (e?.type === 'keydown' && TOUCHES_DE_FOCUS.includes(e.key)) return

@@ -279,13 +279,16 @@ describe('CALX113 câblage — une symétrie survit au rechargement (l’orienta
 // ACAL515 — « Pivoter le site » : un geste, un Annuler.
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('ACAL515 — pivoterSiteActif', () => {
-  const montage = (opts: { panneaux?: boolean } = {}) => {
+  const montage = (opts: { pose?: 'auto' | 'main' } = {}) => {
     const decale = (d: number) => CARRE.map(([x, y]) => [x + d, y] as LngLat);
     const areas = [
       { ...zone('area-1', [...CARRE]), obstacles: [{ id: 'o1', centerLng: LNG0, centerLat: LAT0 }] as never },
       { ...zone('area-2', decale(0.0004)), facingAzimuthDeg: 90 },
     ];
-    if (opts.panneaux) areas[1].result = { panels: 6, kwc: 3, annualKwh: 4000, savingsLow: 0, savingsHigh: 0 };
+    if (opts.pose) { // D-ACAL-250 — area-2 (non active) porte 2 panneaux, posés par le solveur ou à la main
+      areas[1].result = { panels: 2, kwc: 1, annualKwh: 1500, savingsLow: 0, savingsHigh: 0 };
+      areas[1].geometrieEnregistree = { count: 2, panels: [{ cx: 0, cy: 0 }, { cx: 2, cy: 0 }], origin: [LNG0, LAT0], poseManuelle: opts.pose === 'main' } as never;
+    }
     const ctx = {
       ...ctxDeBase(areas), activeArea: () => areas[0], closed: true, dom: {},
       environment: [{ id: 'e1', kind: 'tree', centerLng: LNG0 + 0.0002, centerLat: LAT0 + 0.0001 }],
@@ -336,8 +339,22 @@ describe('ACAL515 — pivoterSiteActif', () => {
     expect(historique.canUndo()).toBe(false); // une seule photo
   });
 
-  it('un pan avec panneaux posés : refus nommé, rien ne bouge, aucune photo', () => {
-    const { areas, zones, pousser, setStatus } = montage({ panneaux: true });
+  it('D-ACAL-250 — une pose AUTOMATIQUE ne bloque pas : le site pivote, la pose périmée du pan est effacée (re-pavée à son activation)', () => {
+    const { areas, zones } = montage({ pose: 'auto' });
+    expect(zones.pivoterSiteActif(90)).toBe(true);
+    expect([areas[1].result, areas[1].geometrieEnregistree, areas[1].renderPlan]).toEqual([null, undefined, null]);
+  });
+
+  it('D-ACAL-250 — une pose À LA MAIN du pan actif (placement libre) refuse en le nommant', () => {
+    const { ctx, zones, pousser, setStatus } = montage();
+    Object.assign(ctx, { freeMode: true, freeState: { panels: [{ cx: 0, cy: 0 }] } });
+    expect(zones.pivoterSiteActif(90)).toBe(false);
+    expect(pousser).not.toHaveBeenCalled();
+    expect(setStatus).toHaveBeenCalledWith('Zone area-1 : des panneaux sont posés — retirez la pose avant de pivoter le site.');
+  });
+
+  it('un pan avec une pose À LA MAIN : refus nommé, rien ne bouge, aucune photo', () => {
+    const { areas, zones, pousser, setStatus } = montage({ pose: 'main' });
     const avant = JSON.stringify(areas);
     expect(zones.pivoterSiteActif(90)).toBe(false);
     expect(JSON.stringify(areas)).toBe(avant);

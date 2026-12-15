@@ -294,8 +294,12 @@ const borneDerate = (f: number | undefined): number => (typeof f === 'number' &&
 /** Lot 22 (restes-c) — LA pose dessinée du pan actif en disposition personnalisée (« − » / « + », pose libre) ;
  *  `undefined` hors disposition. Lue par le tableau des pans (`zones.ts::liveActiveResult`) ET la note du nombre
  *  (`syncNeedControl`) : les deux disent le même nombre posé. */
-export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'>): number | undefined {
-  return c.layoutMode ? (c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size) : undefined;
+export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'> & { opts?: { chiffrage?: unknown } }): number | undefined {
+  if (c.layoutMode) return c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size;
+  // R95 n° 1 — l'atelier ERP rouvert hors disposition affiche la pose TENUE (`poseTenue`, rendue par `renderCustomLayout`) :
+  // le Total et le tableau des pans la disent, jamais la proposition pleine densité du solveur à côté de sa production.
+  if (!poseTenue(c)) return undefined;
+  return c.freeMode && c.freeState ? c.freeState.panels.length : c.layoutState?.occupied.size;
 }
 /** ACAL356 — LE dérate annuel de la production vivante : ombrage tracé × horizon lointain (deux
  *  postes qui se MULTIPLIENT), appliqué par `renderConfig`, les gagnants vivants et le document. */
@@ -1778,7 +1782,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     computeMatrixPvgis,
     clampNeeded,
     majChiffrage, peindreCartePosee, repeindreCarte, // ACAL1900, ACAL1914
-    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
+    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage, kwc); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
   };
 }
 

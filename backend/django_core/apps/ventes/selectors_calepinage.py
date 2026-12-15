@@ -1487,6 +1487,17 @@ def forme_horaire_du_lead(lead):
             'reponse': str(getattr(lead, 'occupation_jour', '') or '')}
 
 
+def conso_kwh_du_lead(lead, company):
+    """Critique M, B3 (ACAL1608) — les douze kWh mensuels que le DEVIS prend pour ce
+    lead, ``(kwh_mensuels | None, source, detail)`` : la règle CAD166 (kWh mensuel
+    déclaré AVANT les factures, barème de la société), jamais une seconde règle
+    (``domain.entrees.conso_kwh_du_lead``). ``source`` vaut ``'kwh_mensuel_saisi'``
+    quand le kWh déclaré l'emporte. Lecture pure."""
+    from .domain.entrees import conso_kwh_du_lead as conso
+
+    return conso(lead, company)
+
+
 def devis_suit_les_designations(devis):
     """Relecture D-ACAL-148 round 4 — le devis est-il NÉ sous la règle des désignations (il porte le
     marqueur privé de sa création depuis un calepinage) ? Lecture seule, lue par l'aperçu du calepinage."""

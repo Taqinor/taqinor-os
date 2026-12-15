@@ -104,3 +104,61 @@ describe('axios — expiration d’une écriture (ACAL2047)', () => {
     expect(toastError).not.toHaveBeenCalled()
   })
 })
+
+/* ACAL1351 — une LECTURE (GET) dont la réponse expire : sans option, le toast global « délai dépassé » s'affiche ;
+   marquée `silencieuxExpiration`, l'écran dit lui-même l'attente et AUCUN toast ne s'y ajoute (rejet rendu intact). */
+describe('axios — expiration d’une lecture GET (ACAL1351)', () => {
+  const lire = async (config) => {
+    vi.resetModules()
+    const api = (await import('./axios')).default
+    const { toastError } = await import('../lib/toast')
+    const gestionnaire = api.interceptors.response.handlers.find((h) => h && h.rejected)
+    const issue = gestionnaire.rejected({ code: 'ECONNABORTED', config: { method: 'get', url: '/calepinage/calepinages/1/pret-a-envoyer/', ...config } })
+    return { issue, toastError }
+  }
+
+  it('ACAL1351 — lecture GET sans option : le toast « délai dépassé » s’affiche', async () => {
+    const { MESSAGE_DELAI_DEPASSE } = await import('../lib/apiError')
+    const { issue, toastError } = await lire({})
+    await expect(issue).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect(toastError).toHaveBeenCalledWith(MESSAGE_DELAI_DEPASSE, expect.anything())
+  })
+
+  it('ACAL1351 — lecture GET avec `silencieuxExpiration` : aucun toast, l’erreur est rendue telle quelle', async () => {
+    const { issue, toastError } = await lire({ silencieuxExpiration: true })
+    await expect(issue).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(toastError).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL1351 — les deux lectures lourdes du calepinage (`pretAEnvoyer`, `designContext`) partent avec l'option et un délai
+   de 60 s : on joue le VRAI client sur un adaptateur simulé, qui fait expirer la lecture. Aucun toast ne doit paraître,
+   alors que la même lecture sans l'option en fait paraître un (témoin). */
+describe('calepinageApi — lectures lourdes qui expirent (ACAL1351)', () => {
+  const expirer = async (appel) => {
+    let vue = null
+    axios.defaults.adapter = (config) => {
+      vue = config
+      return Promise.reject(new axios.AxiosError('timeout of 60000ms exceeded', 'ECONNABORTED', config))
+    }
+    vi.resetModules()
+    const { default: calepinageApi } = await import('./calepinageApi')
+    const { default: api } = await import('./axios')
+    const { toastError } = await import('../lib/toast')
+    await expect(appel(calepinageApi, api)).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    return { config: vue, toastError }
+  }
+
+  it.each([
+    ['pretAEnvoyer', (c) => c.calepinages.pretAEnvoyer(1), 'pret-a-envoyer/'],
+    ['designContext', (c) => c.calepinages.designContext(1, {}), 'design-context/'],
+  ])('ACAL1351 — %s : délai de 60 s et aucun toast quand la lecture expire (le témoin sans option, lui, toaste)', async (_nom, appel, fin) => {
+    const { config, toastError } = await expirer(appel)
+    expect(config.url).toContain(fin)
+    expect(config.timeout).toBe(60000)
+    expect(toastError).not.toHaveBeenCalled()
+    const temoin = await expirer((c, api) => api.get('/calepinage/calepinages/1/lecture-sans-option/'))
+    expect(temoin.toastError).toHaveBeenCalledTimes(1)
+  })
+})

@@ -268,6 +268,18 @@ describe('ADEV101 — carte résultat : 4 chiffres en tête, détails du calcul 
     expect(screen.getByTestId('ci-alertes')).toHaveTextContent('Vendeur seulement')
   })
 
+  // ACAL1215 — la raison d'arrêt dit d'où vient la taille : calculée à la création, ou saisie.
+  it('ACAL1215 taille_explicite : « calculée à la création » si l’hypothèse servie est calculée, « saisie » si déclarée', () => {
+    const hyp = (statut) => [{ cle: 'taille_explicite_kwc', valeur: 12, statut, source: 's' }]
+    const taille = { ...EXEMPLE.taille, raison_arret: 'taille_explicite' }
+    const { rerender } = render(<CarteResultatCi donnees={donnees({ taille, hypotheses: hyp('calcule') })} />)
+    expect(screen.getByTestId('ci-raison-arret'))
+      .toHaveTextContent('taille calculée à la création (règle des 10 ans)')
+    expect(screen.getByTestId('ci-raison-arret')).not.toHaveTextContent('saisie par le vendeur')
+    rerender(<CarteResultatCi donnees={donnees({ taille, hypotheses: hyp('declare') })} />)
+    expect(screen.getByTestId('ci-raison-arret')).toHaveTextContent('taille saisie par le vendeur')
+  })
+
   // T4-X6-007 — UN retour pour l'offre réseau : celui de l'économie C&I sur les lignes de
   // l'option (`retourSans`, le chiffre du PDF), jamais celui que l'étude calcule sur le prix
   // de son propre moteur (`economie_ci.indicateurs.retour_ans` de l'aperçu).

@@ -163,6 +163,18 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertEqual(theme.drapeau_garanties_option_rendue(dict(base, deux_options=True), False), {})
         self.assertNotIn("— Onduleur", self._mono_avec_batterie())
 
+    def test_acal2063_artefact_deux_onduleurs_garde_son_omission_voulue(self):
+        # ACAL2063 — les deux options restent servables (``avec_ok == sans_ok``) : deux onduleurs,
+        # une garantie par option (10 ans / 5 ans). Aucune option « rendue » ne se désigne : la
+        # bande garde l'union et OMET la ligne Onduleur (jamais l'une des deux durées), et le
+        # drapeau de rendu n'est pas posé (l'empreinte du PDF ne bouge pas).
+        base = self._mono_donnees()
+        base.update(sans_ok=True, avec_ok=True)
+        self.assertEqual(theme._lignes_option_rendue(base), [])
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False), {})
+        html = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertNotIn("— Onduleur", html)
+
     def test_document_mono_sans_batterie_n_imprime_aucune_garantie_batterie(self):
         # Lot 22 (critique 0612, n. 3) : rétréci à « sans batterie », le
         # document n'imprime jamais la garantie de la batterie du panier non

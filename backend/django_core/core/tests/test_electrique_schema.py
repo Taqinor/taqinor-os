@@ -629,6 +629,29 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
             self.assertIn(entete, textes)
         self.assertIn("Nomenclature des équipements", textes)
 
+    def test_sans_norme_la_nomenclature_liste_panneaux_onduleur_et_coffret(self):
+        """ACAL1713 — sans norme, les protections sont retirées : la
+        nomenclature n'avait plus que ses en-têtes. Elle liste désormais ce que
+        la planche dessine (panneaux, onduleur, coffret), avec la quantité
+        connue et jamais un calibre."""
+        import dataclasses
+        entree = _mono_reseau()
+        resultat = dataclasses.replace(concevoir(entree), protections=())
+        svg = rendre_schema(entree, resultat, standard=True)
+        racine = ET.fromstring(svg)
+        lignes = [[(t.text or "") for t in g.iter(
+            "{http://www.w3.org/2000/svg}text")]
+            for g in racine.iter("{http://www.w3.org/2000/svg}g")
+            if "data-equipement" in g.attrib]
+        self.assertEqual(lignes, [["Modules 550 Wc", "8 u"], ["Coffret DC"],
+                                  ["Onduleur", "1 u"]])
+        self.assertNotIn("data-repere", svg.split("Nomenclature")[1])
+        # Avec norme, le tableau reste la liste des protections et des câbles.
+        avec = concevoir(entree)
+        self.assertNotIn("data-equipement", rendre_schema(entree, avec))
+        self.assertEqual(lignes_tableau(avec),
+                         lignes_tableau(avec, entree=entree))
+
 
 class LesTextesTiennentDansLeursBoites(unittest.TestCase):
     """Le SVG ne coupe pas un texte trop long : il le laisse déborder.
@@ -746,6 +769,19 @@ class UneCouleurParChaine(unittest.TestCase):
                             (seconde["stroke-width"], seconde.get("stroke-dasharray")))
         # Côté réseau : toujours le trait neutre.
         self.assertGreater(sum(1 for t in traits if t["stroke"] == "#1f3a5f"), 5)
+
+    def test_quatre_puis_six_chaines_restent_distinctes_en_noir_et_blanc(self):
+        entree = _triphase_deux_pans()
+        resultat = concevoir(entree)
+        plus = (("Chaîne 5", "rgb(1, 2, 3)"), ("Chaîne 6", "rgb(4, 5, 6)"))
+        for nombre in (4, 6):
+            couleurs = (self.COULEURS + plus)[:nombre]
+            traits = self._traits(rendre_schema(entree, resultat, couleurs_chaines=couleurs))
+            styles = []
+            for _libelle, couleur in couleurs:
+                t = [x for x in traits if x["stroke"] == couleur][0]
+                styles.append((t["stroke-width"], t.get("stroke-dasharray")))
+            self.assertEqual(len(set(styles)), nombre, styles)
 
     def test_sans_couleur_la_planche_d_avant_octet_pour_octet(self):
         entree = _mono_reseau()

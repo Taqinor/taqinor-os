@@ -466,6 +466,26 @@ class LimiteDeBoucleTest(SimpleTestCase):
             self.assertIn('limite non saisie : réglage `boucle_dc_max_m2`',
                           ligne['indetermine'])
 
+    def test_acal678_limite_saisie_sans_surface_ne_juge_pas(self):
+        from unittest import mock
+
+        # point de collecte absent : surface_m2 est null ; la limite saisie ne
+        # permet pas de juger (depasse null, aucune alerte de boucle).
+        with mock.patch(
+                'apps.calepinage.services.electrique.'
+                '_reglages_electrique_societe',
+                return_value={'boucle_dc_max_m2': {
+                    'valeur': 3, 'source': 'societe', 'reference': 'essai'}}):
+            evaluation = evaluation_electrique(
+                BoucleDeChaineTest._calepinage(),
+                materiel=_materiel(isc_max_mppt_a=45.0))
+
+        ligne = evaluation['boucles_dc'][0]
+        self.assertIsNone(ligne['surface_m2'])
+        self.assertEqual(ligne['limite_m2'], 3)
+        self.assertIsNone(ligne['depasse'])
+        self.assertFalse([a for a in evaluation['alertes'] if 'boucle' in a])
+
     def test_limite_au_dessus_de_la_surface_ne_depasse_pas(self):
         evaluation = self._evaluer(
             {'valeur': 10, 'source': 'societe', 'reference': 'essai'})

@@ -35,6 +35,7 @@ import { azimutNormaleArete, distanceEntreM } from './snap';
 import type { Ctx } from './context';
 import type { AreaRecord } from './types'; // ACAL1412
 import { affectationDesPans, cotesPourPan, estRefus, lireModulesDisponibles } from './moduleSelect'; // ACAL918
+import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from './numerotation'; // J1 (lot 25) — la rotation de la demande, réutilisée
 // CALX124 — la géométrie de placement de CAL89/CAL91 existe et est testée depuis des
 // mois sans qu'aucun fichier applicatif ne l'importe : c'est ICI qu'elle est branchée.
 // On la RÉUTILISE telle quelle — il n'y a pas une seconde formule de placement.
@@ -80,6 +81,10 @@ export interface PlanMoteurPose {
   groundCoverageRatio?: number | null;
   versionMoteur?: string | null;
   hashEntree?: string | null;
+  /** Lot 25 — « rangees » : les `tables` sont dans le repère des rangées (`contourM` tourné par `versRepereRangees`
+   *  d'azimut `rowAzimuthDeg`), écrit seulement quand la demande a réellement été tournée. ABSENT : les tables sont
+   *  dans le repère de `contourM` tel quel (tout document d'avant, plein sud, rectangle, ombrière, façade). */
+  repereTables?: 'rangees';
 }
 
 /** Une SURFACE DE POSE du document — miroir EXACT de `$defs/poseSurface`. Toute
@@ -175,6 +180,27 @@ export type VerdictSurface =
 /** Un nombre réellement SAISI ? (fini — le seul « saisi » qu'on accepte). */
 function estSaisi(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** Lot 25 — un azimut de rangées qui fait tourner la demande : saisi et ≠ 180 mod 360 (plein sud = identité). */
+function azimutTourne(az: unknown): az is number {
+  return estSaisi(az) && ((az % 360) + 360) % 360 !== 180;
+}
+
+/** Lot 25 — la phrase que l'atelier affiche sous un ancien champ (voir `champARecalculer`) : une seule source. */
+export { PHRASE_CHAMP_A_RECALCULER };
+
+/**
+ * Lot 25 — un champ au sol TRACÉ enregistré avant le marqueur `engine.repereTables` avec un azimut ≠ sud : ses tables
+ * ont été calculées sur le contour NON tourné. Il est dessiné tel qu'avant (le marqueur seul fait tourner) ; l'écran
+ * le DIT seulement. Sol + `vertices` ≥ 3 + azimut saisi ≠ 180 mod 360 + tables présentes + marqueur absent.
+ */
+export function champARecalculer(surface: SurfacePose | null | undefined): boolean {
+  if (!surface || surface.kind !== 'sol') return false;
+  if (!Array.isArray(surface.vertices) || surface.vertices.length < 3) return false;
+  if (!azimutTourne(surface.rowAzimuthDeg)) return false;
+  const e = surface.engine;
+  return Array.isArray(e?.tables) && e.tables.length > 0 && e.repereTables !== 'rangees';
 }
 
 // ═══════════════ CALX123 — DU CONTOUR TRACÉ AU CONTOUR EN MÈTRES ═══════════════
@@ -478,7 +504,7 @@ export interface AtelierPose {
 
 /** ACAL918 — le bloc `engine` depuis la réponse du moteur : recopié, jamais recalculé ; `null` ⇒ non publié. */
 export function engineDepuisReponseMoteur(reponse: unknown, aireM2: number | null | undefined): PlanMoteurPose {
-  const r = (reponse ?? {}) as { plans?: Array<Record<string, unknown>>; version_moteur?: unknown; hash_entree?: unknown };
+  const r = (reponse ?? {}) as { plans?: Array<Record<string, unknown>>; version_moteur?: unknown; hash_entree?: unknown; _repereTables?: unknown };
   const plan = r.plans?.[0] ?? {};
   const tables = (Array.isArray(plan.tables) ? plan.tables : []) as TablePoseDocument[];
   const ys = Array.from(new Set((Array.isArray(plan.rangees) ? plan.rangees : []).map((x: { y0?: number }) => Number(x?.y0)).filter(Number.isFinite))).sort((a, b) => a - b);
@@ -490,6 +516,9 @@ export function engineDepuisReponseMoteur(reponse: unknown, aireM2: number | nul
     groundCoverageRatio: estSaisi(aireM2) && aireM2 > 0 && tables.length ? emprise / aireM2 : null,
     versionMoteur: typeof r.version_moteur === 'string' ? r.version_moteur : null,
     hashEntree: typeof r.hash_entree === 'string' ? r.hash_entree : null,
+    // Lot 25 — la clé d'écran `_repereTables` (posée par `useAtelierBoot.js::demanderPlanSurfaceDepuis` quand la
+    // demande a été tournée) devient le marqueur du document ; sinon AUCUNE clé : l'`engine` d'avant au bit près.
+    ...(r._repereTables === 'rangees' ? { repereTables: 'rangees' as const } : {}),
   };
 }
 
@@ -582,7 +611,11 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
         const n = modulesPoses(s);
         const aire = estSaisi(s.areaM2) ? `${Math.round(s.areaM2)} m²` : '—';
         const mods = n === null ? '— (plan du moteur non reçu)' : `${n} modules`;
-        return `<li data-pose-ligne-surface="${esc(s.id)}">${esc(s.label || s.id)} — ${esc(aire)} · ${esc(mods)}</li>`;
+        // Lot 25 — un ancien champ tracé non orienté selon ses rangées se DIT, en une phrase ; son dessin ne change pas.
+        const aRecalculer = champARecalculer(s)
+          ? `<span class="mt-1 block text-[11px] text-amber-300" data-pose-a-recalculer>${esc(PHRASE_CHAMP_A_RECALCULER)}</span>`
+          : '';
+        return `<li data-pose-ligne-surface="${esc(s.id)}">${esc(s.label || s.id)} — ${esc(aire)} · ${esc(mods)}${aRecalculer}</li>`;
       })
       .join('');
   }
@@ -961,13 +994,40 @@ function formeContour(
   return shape;
 }
 
-/** Les TABLES posées par le moteur, en volumes — une par rectangle rendu. */
+/** J1 (lot 25) — le retour du repère des RANGÉES (celui du moteur) vers le repère est/nord du contour. */
+interface RetourCarte {
+  /** Un point du repère des rangées, ramené en (est, nord). */
+  point: (x: number, y: number) => [number, number];
+  /** L'angle (rad, autour de z) dont l'axe x des rangées tourne pour revenir sur la carte. */
+  angleRad: number;
+}
+
+/**
+ * J1 (lot 25) — un champ au sol TRACÉ part au moteur tourné dans le repère des rangées (le contour passé par
+ * `versRepereRangees` : `ModeTerrain.helpers.js::contourVersRangees`, appelé par `demandeMoteur` et
+ * `useAtelierBoot.js::demanderPlanSurfaceDepuis`) ; ses tables enregistrées sont dans ce repère. Elles en reviennent
+ * par la MÊME rotation, d'azimut opposé — aucune seconde formule. Lot 25 — le MARQUEUR seul fait foi
+ * (`engine.repereTables === 'rangees'`, écrit seulement quand la demande a été tournée) : sans lui (tout document
+ * d'avant, ombrière, façade), `null` ; plein sud (180°) ou azimut non saisi, `null` aussi. `null` = identité, le
+ * dessin d'avant au bit près.
+ */
+function retourCarte(surface: SurfacePose): RetourCarte | null {
+  const az = surface.rowAzimuthDeg;
+  if (surface.engine?.repereTables !== 'rangees' || !azimutTourne(az)) return null;
+  const point = (x: number, y: number) => versRepereRangees(x, y, -az);
+  const [c, s] = point(1, 0);
+  return { point, angleRad: Math.atan2(s, c) };
+}
+
+/** Les TABLES posées par le moteur, en volumes — une par rectangle rendu. J1 — `retour` (champ au sol tracé non
+ *  plein sud) ramène chaque table, position ET orientation, dans le repère du contour. */
 function volumesTables(
   tables: readonly TablePlacee[],
   offX: number,
   offY: number,
   dim: boolean,
   prefixe: string,
+  retour: RetourCarte | null = null,
 ): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (let i = 0; i < tables.length; i++) {
@@ -976,8 +1036,15 @@ function volumesTables(
     const geo = new THREE.BoxGeometry(t.largeurM, t.profondeurM, EPAISSEUR_COUVERTURE_DESSIN_M);
     const mesh = new THREE.Mesh(geo, materiauPose(dim));
     mesh.name = `${prefixe}-table-${i}`;
-    mesh.position.set(t.cx + offX, t.cy + offY, t.z);
-    mesh.rotation.x = t.inclinaisonRad;
+    if (retour) {
+      const [x, y] = retour.point(t.cx, t.cy);
+      mesh.position.set(x + offX, y + offY, t.z);
+      // Inclinaison autour de l'axe de la rangée, PUIS rotation de la rangée sur la carte (Rz · Rx).
+      mesh.rotation.set(t.inclinaisonRad, 0, retour.angleRad, 'ZXY');
+    } else {
+      mesh.position.set(t.cx + offX, t.cy + offY, t.z);
+      mesh.rotation.x = t.inclinaisonRad;
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     out.push(mesh);
@@ -1041,6 +1108,10 @@ export function construireOmbrierePose(
   couverture.quaternion
     .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -azRad)
     .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tiltRad));
+  // J1 (lot 25) — le sens d'écoulement oriente la PENTE, pas le contour : la couverture tournait de -azimut autour de
+  // son centre et quittait le contour tracé (où reposent poteaux et tables). La rotation inverse, appliquée d'abord,
+  // garde le contour à sa place et la même pente. Écoulement nul ou non saisi : rien ne change.
+  if (azRad !== 0) couverture.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), azRad));
   couverture.castShadow = true;
   couverture.receiveShadow = true;
   maillages.push(couverture);
@@ -1108,7 +1179,7 @@ export function construireChampSolPose(
   );
   emprise.name = `rp11-sol-${surface.id}-contour`;
   emprise.position.set(cx + offX, cy + offY, 0.03);
-  const maillages = [emprise, ...volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`)];
+  const maillages = [emprise, ...volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`, retourCarte(surface))];
   const nonDessine = placement.tables.length ? [] : ['plan du moteur non reçu : aucune table posée'];
   return { maillages, placement, nonDessine };
 }

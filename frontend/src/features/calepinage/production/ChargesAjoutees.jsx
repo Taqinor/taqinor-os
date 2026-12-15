@@ -7,6 +7,9 @@ import { formatNumber } from '../../../lib/format'
    ignorée — <motif> ». Le serveur la dit dans `consommation.avertissements` (« La charge n°2 (vehicule) est déjà
    comprise… ») : on en lit le type (libellé métier, jamais le code) et le motif servi.
    ACAL1608 — la source de la courbe de base est dite : `consommation.courbe_origine` (« facture du lead »…).
+   Relecture « reprises-o », B3 — quand ce sont les kWh DÉCLARÉS sur la fiche du lead qui servent, le serveur le dit
+   dans `consommation.avertissements` (« … consommation déclarée sur la fiche du lead … ») : l'écran le dit aussi,
+   jamais « facture du lead ».
    Sans charge déclarée ni ignorée, aucune ligne de charges. */
 
 const nombre = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -28,6 +31,16 @@ const LIBELLE_ORIGINE = {
   profil_type: 'profil type de la société',
   facture_lead: 'facture du lead',
 }
+export const CONSO_DECLAREE_SUR_LA_FICHE = 'consommation déclarée sur la fiche du lead'
+
+function libelleOrigine(consommation) {
+  const origine = consommation?.courbe_origine
+  const avis = Array.isArray(consommation?.avertissements) ? consommation.avertissements : []
+  if (origine === 'facture_lead' && avis.some((a) => typeof a === 'string' && a.includes(CONSO_DECLAREE_SUR_LA_FICHE))) {
+    return CONSO_DECLAREE_SUR_LA_FICHE
+  }
+  return LIBELLE_ORIGINE[origine]
+}
 
 // « La charge n°2 (vehicule) est déjà comprise dans les factures : elle est ignorée pour ne pas être comptée deux fois (…). »
 const AVIS_IGNOREE = /^La charge n°\d+ \(([^)]*)\) est (.+?) : elle est ignorée (.+)$/
@@ -47,7 +60,7 @@ const rangDuType = (liste, i) => liste.slice(0, i + 1).filter((x) => x.code === 
 export default function ChargesAjoutees({ consommation }) {
   const charges = Array.isArray(consommation?.charges) ? consommation.charges : []
   const ignorees = chargesIgnorees(consommation?.avertissements)
-  const origine = LIBELLE_ORIGINE[consommation?.courbe_origine]
+  const origine = libelleOrigine(consommation)
   const ligneOrigine = origine ? (
     <p className="text-sm text-muted-foreground" data-testid="calx-courbe-origine">{`Courbe de base : ${origine}`}</p>
   ) : null

@@ -83,7 +83,8 @@ export function noteChassis(
   if (n === 0) return 'Aucun module posé';
   // Lot 22 (reprise restes) — accord au singulier : « 1 module posé », « 1 module sur 20 ».
   const modules = (k: number): string => `${k} module${k > 1 ? 's' : ''}`;
-  if (complets === 0) return `${modules(n)} ${n > 1 ? 'posés' : 'posé'} : moins d’un châssis de ${forme} (${taille} modules)`;
+  // Décision fondateur 15/12 (ACAL1523) : besoin de 8 sur un châssis 2 × 10 ⇒ « 1 châssis de 2 × 10, 8 places prises sur 20 ».
+  if (complets === 0) return `1 châssis de ${forme}, ${n} place${n > 1 ? 's' : ''} prise${n > 1 ? 's' : ''} sur ${taille}`;
   const tete = `${complets} châssis de ${forme} ${complets > 1 ? 'posés' : 'posé'}`;
   return reste ? `${tete} et un châssis entamé (${modules(reste)} sur ${taille})` : tete;
 }

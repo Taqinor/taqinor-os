@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
-import { couvertureServie } from '@roofpro/affichageErp' // ACAL1613 — LA part « De la consommation » du constructeur
+import { couvertureServie, serviNb } from '@roofpro/affichageErp' // ACAL1613 — LA part « De la consommation » du constructeur
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber } from '../../../../../lib/format'
@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -110,13 +110,20 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
+  // La version de la pose que cette bande affiche devient celle que toutes les relectures servent (le Total du constructeur
+  // en donne une autre chaîne pour la même pose : `declarerSource` ne les départage qu'à CHAQUE changement).
+  const sourceRef = useRef(sourceResultat)
+  useEffect(() => { sourceRef.current = sourceResultat })
+  useEffect(() => { declarerSource(calepinageId, sourceResultat) }, [calepinageId, sourceResultat])
+  // Un résultat relu par un autre écran (le Total du constructeur) est celui de la pose affichée ici : la bande l'écoute.
+  useEffect(() => ecouterResultat(calepinageId, (data) => setRelu({ source: sourceRef.current, data })), [calepinageId])
   const relireResultat = useCallback(async () => {
-    const rep = await relireResultatPartage(calepinageId, sourceResultat)
+    const rep = await relireResultatPartage(calepinageId)
     // Une réponse reçue après un enregistrement (version de la pose dépassée) porte l'ancienne simulation : jamais rangée.
-    if (sourceCourante(calepinageId) !== sourceResultat) return
+    if (sourceRef.current !== sourceResultat) return
     setRelu({ source: sourceResultat, data: rep?.data ?? null })
   }, [calepinageId, sourceResultat])
-  useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)
+  const relectureArretee = useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)
   return {
     leadId: facture.leadId,
     facture,
@@ -139,6 +146,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     resultat, // ACAL1728 — les valeurs des « ? » de la production publiée
     aRefaire: simulationARefaire(resultat), // T4-X2-002
     simulationEnCours, // Lot 23 / O-7
+    relectureArretee, // la relecture s'est arrêtée (erreur définitive) : la bande le dit
     incomplete: simulationIncomplete(resultat), // ACAL1914 — la simulation dit son chiffre à côté de l'estimation
     // T4-X7-002 — la simulation de la pose a trouvé un ÉCART RÉEL avec la conception (`taux_source: 'autre_installation'` :
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
@@ -274,6 +282,9 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
+/** Une part servie (nombre) dite comme la bande du constructeur (« 54 % ») ; `null` sans part. */
+const pctTexte = (pct) => (pct != null ? `${Math.round(pct)} %` : null)
+
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
@@ -334,6 +345,10 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const pctServi = cible && servi.partDeLaConception ? couvertureServie(servi.chiffrage, cible.kwc) : null
   const partFacture = partLue ?? (gardee && cible && gardee.pour === cible.panneaux && gardee.watt === figures.watt
     ? gardee.texte : null) ?? (pctServi != null ? `≈ ${Math.round(pctServi)} % de la consommation` : null)
+    // ACAL1514 / ACAL1917 — rouverte sur une autre pose (« Le plus de panneaux » enregistrée), la part servie est celle d'une
+    // AUTRE taille et rien n'est gardé : la carte le dit en mots, jamais un pourcentage d'une autre pose ni une carte muette.
+    ?? (cible && servi.partDeLaConception && serviNb(servi.chiffrage?.couverture_pct) != null
+      ? 'part de la consommation à recalculer' : null)
   // ACAL2022 (T4-X2-001) — la carte dit la taille de la CONCEPTION (son nombre de panneaux et SON kWc, nommée) : jamais un nombre
   // de panneaux à côté du kWc d'un autre module ; la pose posée se dit à part (« Posé : … »).
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
@@ -356,6 +371,8 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const parTenue = besoin?.tiennent ? {
     panneaux: besoin.tiennent,
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
+    // ACAL1917 — sa part de la consommation dès l'ouverture : la SERVIE, seulement si la conception a CE kWc (jamais une autre pose).
+    couverture: figures.watt && servi.partDeLaConception ? pctTexte(couvertureServie(servi.chiffrage, (besoin.tiennent * figures.watt) / 1000)) : null,
   } : null
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
@@ -547,7 +564,7 @@ function AvisOmbresNonComptees({ manque }) {
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
-  const { n, origine, de, perte } = ombre
+  const { n, origine, de, perte, perteRetrait, saison, heure } = ombre
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte SERVIE (`shadeAnnualFactor`) est dite, avec son obstacle.
   if (!n) {
     return (
@@ -568,6 +585,9 @@ function AlerteOmbre({ ombre, g }) {
       <p className="cal-pan-alerte-texte">
         {`${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
           origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+        {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
+        {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
+          saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
         <BoutonMarine onClick={g.retirerOmbre}>
@@ -582,7 +602,7 @@ function AlerteOmbre({ ombre, g }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -618,7 +638,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const causeARefaire = phraseSimulationARefaire(resultat)
   // Lot 23 / O-7 — en file ou en cours (servi `simulation_automatique.en_cours`) : « en cours », jamais « à refaire ».
   const enCoursTexte = !publiee && simulationEnCours
-    ? PHRASE_SIMULATION_EN_COURS : null
+    ? (relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS) : null
   const aRefaireTexte = !publiee && aRefaire && !simulationEnCours
     ? (causeARefaire === SIMULATION_A_REFAIRE ? `${causeARefaire} Relancez-la à l’étape Les résultats.` : causeARefaire)
     : null
@@ -645,16 +665,38 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
 }
 
 /** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`),
-    aux arrêts de la rampe de la maquette. */
-const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => {
+    aux arrêts de la rampe de la maquette, rééchelonné de l'accès `bas` à l'accès `haut` (0–1) : la couleur sous chaque
+    bout est celle que porte sur la carte le panneau de cet accès. */
+const degrade = (bas = 0, haut = 1) => `linear-gradient(90deg, ${[bas, ...[0.3, 0.5, 0.72].filter((a) => a > bas && a < haut), haut].map((a, i, arrets) => {
   const c = couleurAccesActive(a)
-  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(a * 100)}%`
+  const position = haut > bas ? (a - bas) / (haut - bas) : i / (arrets.length - 1)
+  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(position * 100)}%`
 }).join(', ')})`
+
+/** ACAL1829 — l'accès solaire le plus faible et le plus fort des panneaux POSÉS (0–1), lus sur l'accès par module déjà
+    calculé et enregistré (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`, sur l'année) ; une liste
+    non alignée sur la pose est ignorée. */
+function accesServisPose(builderApi) {
+  let layout = null
+  try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
+  const valeurs = (Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
+    const acces = geometry?.solarAccess?.values
+    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
+  }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
+  return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
+}
+
+/** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
+const borneAcces = (a) => (Math.round(a * 100) >= 100 ? 'plein soleil 100 %' : `accès solaire ${Math.round(a * 100)} %`)
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-function LegendeSoleil({ carte, g }) {
+function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
+  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
+  // et la rampe entière.
+  const servis = active ? accesServisPose(builderApi) : null
+  const chiffree = servis != null && servis.min < 1
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -662,8 +704,13 @@ function LegendeSoleil({ carte, g }) {
         disabled={!carte} onClick={g.carteSoleil}>
         Ensoleillement de chaque panneau
       </button>
-      {active && <div className="cal-pan-degrade" style={{ background: degrade() }} />}
-      {active && <div className="cal-pan-legende-bornes"><span>Ombragé</span><span>Plein soleil</span></div>}
+      {active && <div className="cal-pan-degrade" style={{ background: chiffree ? degrade(servis.min, servis.max) : degrade() }} />}
+      {active && (
+        <div className="cal-pan-legende-bornes">
+          <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>
+          <span>{chiffree ? borneAcces(servis.max) : 'Plein soleil'}</span>
+        </div>
+      )}
     </CarteFlottante>
   )
 }
@@ -761,10 +808,10 @@ export default function EtapePanneaux({
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
-          aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} incomplete={poseModifiee ? null : servi.incomplete}
+          aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
-          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
+          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </div>
       </SurCarte>

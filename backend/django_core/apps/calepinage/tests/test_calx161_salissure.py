@@ -124,6 +124,31 @@ class SaisonnaliteTest(unittest.TestCase):
         self.assertEqual(etape['entree']['valeurs_pct'], ETE_SALE)
 
 
+class ValeurDeDepartTest(unittest.TestCase):
+    """ACAL1968 (D-ACAL-82) — la salissure posée par le profil de départ est dite
+    « supposé », comme les autres pertes de départ ; une saisie retouchée ou du site, non."""
+
+    def _contexte_du_profil(self, **retouche):
+        from apps.calepinage.services.profil_depart import charger_profil, reference_ecrite
+
+        ligne = next(ligne for ligne in charger_profil()['valeurs']
+                     if ligne['cle'] == salissure.CLE_REGLAGE)
+        saisie = {'valeur': ligne['valeur'], 'source': ligne['source'],
+                  'reference': reference_ecrite(ligne), **retouche}
+        return {'reglages_simulation': {salissure.CLE_REGLAGE: saisie}}
+
+    def test_la_valeur_du_profil_est_dite_supposee(self):
+        _rendue, etape = salissure.appliquer(SERIE, self._contexte_du_profil())
+        self.assertIs(etape['entree']['supposee'], True)
+        self.assertTrue(etape['entree']['mention'].startswith('supposé — valeur de départ'))
+        self.assertIn(salissure.CLE_REGLAGE, etape['entree']['mention'])
+
+    def test_une_valeur_retouchee_ou_du_site_n_est_pas_supposee(self):
+        for contexte in (self._contexte_du_profil(valeur=4), contexte_de(ETE_SALE)):
+            _rendue, etape = salissure.appliquer(SERIE, contexte)
+            self.assertFalse(etape['entree'].get('supposee'))
+
+
 class ApplicationTest(unittest.TestCase):
     """L'irradiance de l'heure, et ses composantes, suivent le même facteur."""
 

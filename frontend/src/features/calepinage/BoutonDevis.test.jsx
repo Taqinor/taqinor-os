@@ -14,7 +14,7 @@ import { exempleContrat } from '../../test/fixtures/contractSamples'
    objet tapé à la main. */
 
 vi.mock('../../api/calepinageApi', () => ({
-  default: { calepinages: { genererDevis: vi.fn(), syncDevis: vi.fn(), apercuDevis: vi.fn(), apercuResync: vi.fn() } },
+  default: { calepinages: { genererDevis: vi.fn(), syncDevis: vi.fn(), apercuDevis: vi.fn(), apercuResync: vi.fn(), layout: vi.fn() } },
 }))
 vi.mock('../../api/ventesApi', () => ({
   default: { reviserDevis: vi.fn() },
@@ -31,7 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
 } from './BoutonDevis'
-import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
+import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire } from './delaiReseau'
 import {
   cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
 } from './atelier/contexteAtelier'
@@ -125,6 +125,14 @@ describe('Documents — forme compacte des surfaces et flèche du bouton doré',
     rendre({ detail: DETAIL_SANS_SELECTION })
     expect(screen.queryByTestId('cal-devis-surfaces')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis').querySelector('svg')).toBeNull()
+  })
+
+  it('ACAL1726 — « Générer le devis » porte la flèche « → » quand il est l’action de l’étape, et seulement alors', async () => {
+    const vue = rendre({ detail: DETAIL_VIDE, actionEtape: true })
+    expect((await screen.findByTestId('cal-generer-devis')).querySelector('svg')).not.toBeNull()
+    vue.unmount()
+    rendre({ detail: DETAIL_VIDE })
+    expect((await screen.findByTestId('cal-generer-devis')).querySelector('svg')).toBeNull()
   })
 
   it('« Cochez au moins une surface » reste visible, même replié', async () => {
@@ -474,6 +482,20 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
     expect(screen.queryByTestId('cal-devis-details-technicien')).toBeNull()
     expect(screen.getByTestId('cal-devis-ouvrir'))
       .toHaveAttribute('href', `/ventes/devis/${PUBLICATION.devis}`)
+  })
+
+  it('ACAL866 — « Revenir à la conception » ferme la carte, garde l’atelier et ne navigue pas', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValue({
+      data: { ...PUBLICATION, avertissements: [], marques_manquantes: [] },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    expect(await screen.findByTestId('cal-devis-cree')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('cal-devis-revenir'))
+
+    expect(screen.queryByTestId('cal-devis-cree')).toBeNull()
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 
   it('ACAL866 — référence absente : « Devis créé » sans référence inventée', async () => {
@@ -1361,6 +1383,27 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
+  it('ACAL1709 (critique M, B1) — brouillon à relever sans ligne changée : l’aperçu le dit, la confirmation appelle sync-devis, l’écran recharge', async () => {
+    // Phrases servies par `ventes/domain/resynchronisation.py` (MESSAGE_REGLES_A_RELEVER / MESSAGE_REGLES_RELEVEES).
+    const A_RELEVER = 'Aucune ligne ne change, mais ce brouillon passera aux règles de calcul courantes et ses études seront refaites.'
+    const RELEVEES = 'Aucune ligne n’a changé : le brouillon est passé aux règles de calcul courantes et ses études ont été refaites.'
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...INCHANGE, inchange: false, avertissements: [A_RELEVER] } })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [RELEVEES] } })
+    const onRecharger = vi.fn()
+    rendre({ onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const carte = await screen.findByTestId('cal-devis-resync-apercu')
+    expect(carte).toHaveTextContent(A_RELEVER)
+    expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull()
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+
+    await userEvent.click(within(carte).getByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(await screen.findByTestId('cal-devis-avertissements')).toHaveTextContent(RELEVEES)
+    await userEvent.click(screen.getByTestId('cal-devis-j-ai-lu'))
+    await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(1))
+  })
+
   it('devis accepté : le 409 du serveur (révisable) dès l’aperçu, aucune confirmation, aucun sync-devis', async () => {
     calepinageApi.calepinages.apercuResync.mockRejectedValue({
       response: { status: 409, data: { detail: 'Devis accepté : révisez-le.', revision_possible: true } },
@@ -1563,5 +1606,30 @@ describe('ACAL2056 — le Directeur garde son chemin « Passer outre » sur un d
     await rendreAvecRole({ role: 'responsable', role_nom: 'Commercial', permissions: ['calepinage_gerer'] })
     expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+  })
+})
+
+const EMPREINTE_ANCIENNE = 'a'.repeat(64)
+const EMPREINTE_NOUVELLE = 'c'.repeat(64)
+const DOCUMENT_MIEN = { version: 'mien' }
+const sansAttente = () => Promise.resolve()
+
+describe('ACAL1905 — écriture sans réponse : la relecture rend la nouvelle empreinte, sans ré-écrire', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('ACAL1905 — délai dépassé, le serveur porte mon document : la réponse rendue porte la NOUVELLE empreinte, une seule écriture', async () => {
+    const ecrire = vi.fn().mockRejectedValue({ code: 'ECONNABORTED' })
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_NOUVELLE, roof_layout: DOCUMENT_MIEN } })
+    const rep = await ecrireOuRelire(ecrire, 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN, sansAttente)
+    expect(rep).toEqual({ data: { empreinte_document: EMPREINTE_NOUVELLE }, headers: {} })
+    expect(ecrire).toHaveBeenCalledTimes(1)
+  })
+
+  it('ACAL1905 — délai dépassé, le document relu est celui d’un autre : l’erreur d’origine est relancée, aucune empreinte adoptée', async () => {
+    const erreur = { code: 'ECONNABORTED' }
+    const ecrire = vi.fn().mockRejectedValue(erreur)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_NOUVELLE, roof_layout: { version: 'autre' } } })
+    await expect(ecrireOuRelire(ecrire, 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN, sansAttente)).rejects.toBe(erreur)
+    expect(ecrire).toHaveBeenCalledTimes(1)
   })
 })

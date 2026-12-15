@@ -1,5 +1,6 @@
 // ENF22 — helpers extraits de ModeTerrain.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
-import { nombre, contourTerrain, documentSurfacePose, KIND_OMBRIERE, KIND_SOL } from './surfacePose'
+import { nombre, contourTerrain, documentSurfacePose, KIND_OMBRIERE, KIND_SOL, REPERE_RANGEES } from './surfacePose'
+import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from '@roofpro/numerotation'
 
 /** Axe des rangées DÉRIVÉ par le serveur (ERR-QAH-CALEPINAGE-SOL-AXE-NORD-SUD). */
 export const AXE_AUTO = 'AUTO'
@@ -55,11 +56,59 @@ export function motifRefus(data) {
 }
 
 /**
+ * J1 (critique lot 25) — l'azimut qui TOURNE un contour tracé (repère est/nord de la carte) vers le repère du moteur,
+ * où x court le long des rangées (`SurfacePolygone` ne lit pas `axe_rangee`). `null` = identité : plein sud (180°) ou
+ * azimut non saisi (le moteur reçoit alors 180°) — le contour part tel quel, au bit près.
+ */
+function azimutDeRotation(saisie) {
+  const az = nombre(saisie?.rowAzimuthDeg)
+  if (az === null) return null
+  return ((az % 360) + 360) % 360 === 180 ? null : az
+}
+
+/** J1 — un contour tracé (est, nord) dans le repère des rangées : la rotation du constructeur
+ *  (`versRepereRangees`, rangées perpendiculaires à la visée), aucune seconde formule. */
+export function contourVersRangees(contourM, saisie) {
+  const az = azimutDeRotation(saisie)
+  return az === null ? contourM : contourM.map(([est, nord]) => versRepereRangees(est, nord, az))
+}
+
+/** J1 — l'inverse : un point du repère des rangées ramené en (est, nord) — la même rotation, d'azimut opposé. */
+function versCarteDepuisRangees(saisie) {
+  const az = azimutDeRotation(saisie)
+  return az === null ? null : ([x, y]) => versRepereRangees(x, y, -az)
+}
+
+/**
+ * Lot 25 — le marqueur que mérite la réponse à la demande `demandeMoteur(saisie, { contourM })` : `REPERE_RANGEES` si,
+ * et seulement si, le contour est parti TOURNÉ (contour tracé + azimut saisi ≠ plein sud), sinon `null`.
+ */
+export function repereDeLaDemande(saisie, contourM) {
+  return contourM && azimutDeRotation(saisie) !== null ? REPERE_RANGEES : null
+}
+
+/**
+ * Lot 25 — « à recalculer » : un champ au sol TRACÉ, azimut saisi ≠ plein sud, dont le plan affiché a des tables mais
+ * pas le marqueur — calculé avant que son contour parte tourné : ses tables sont dans le contour tel quel.
+ */
+export function champARecalculer({ tracee, saisie, reponse }) {
+  const tables = (reponse?.plans ?? [])[0]?.tables ?? []
+  return Boolean(tracee) && azimutDeRotation(saisie) !== null && tables.length > 0
+    && reponse?._repereTables !== REPERE_RANGEES
+}
+
+/** Lot 25 — la phrase dite à l'écran pour un champ « à recalculer » : celle de l'atelier et du plan PDF, une seule source. */
+export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
+
+/**
  * CAL89 — la DEMANDE envoyée au moteur (contrat `pose.json`, clé `demande`).
  * Aucune clé inventée : chaque nom est celui du document d'entrée du moteur.
  */
-export function demandeMoteur(saisie, { alleeParDefautM = null } = {}) {
-  const contour = contourTerrain(saisie.largeurM, saisie.profondeurM)
+export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null } = {}) {
+  // ACAL2073 — un champ TRACÉ est posé DANS son contour (`contourM`, surface `polygone` du moteur) ; largeur ×
+  // profondeur ne valent que pour un champ non tracé.
+  // J1 — le contour tracé part TOURNÉ dans le repère des rangées ; le rectangle saisi y est déjà.
+  const contour = contourM ? contourVersRangees(contourM, saisie) : contourTerrain(saisie.largeurM, saisie.profondeurM)
   if (!contour) return null
   const azimut = nombre(saisie.rowAzimuthDeg)
   const inclinaison = nombre(saisie.tiltDeg)
@@ -186,6 +235,7 @@ export function planVue2D({
   largeurPx = VUE_LARGEUR,
   hauteurPx = VUE_HAUTEUR,
   margePx = 28,
+  versCarte = null,
 } = {}) {
   const contour = (contourM ?? [])
     .map((p) => [Number(p?.[0]), Number(p?.[1])])
@@ -209,6 +259,7 @@ export function planVue2D({
     ])
   }
 
+  // Les bornes du repère des RANGÉES : les rangées et la cote du pas s'y tracent (x le long des rangées).
   let minX = Infinity
   let maxX = -Infinity
   let minY = Infinity
@@ -219,21 +270,39 @@ export function planVue2D({
     if (y < minY) minY = y
     if (y > maxY) maxY = y
   }
-  const etendueX = Math.max(1e-6, maxX - minX)
-  const etendueY = Math.max(1e-6, maxY - minY)
+  const yRangees = Array.from(new Set((rangees ?? [])
+    .map((r) => Number(r?.y0))
+    .filter((v) => Number.isFinite(v)))).sort((a, b) => a - b)
+  const pas = Number.isFinite(pasM) ? pasM : null
+  const xCote = minX + Math.max(1e-6, maxX - minX) / 2
+
+  // J1 — un champ TRACÉ se dessine dans le repère de la CARTE : chaque point posé y revient par `versCarte` (la
+  // rotation inverse de celle envoyée au moteur). Sans `versCarte`, les deux repères sont le même : rien ne bouge.
+  const carte = versCarte ?? ((p) => p)
+  const contourCarte = contour.map(carte)
+  const tablesCarte = rectangles.map((q) => q.map(carte))
+  let pMinX = Infinity
+  let pMaxX = -Infinity
+  let pMinY = Infinity
+  let pMaxY = -Infinity
+  for (const [x, y] of [...contourCarte, ...tablesCarte.flat()]) {
+    if (x < pMinX) pMinX = x
+    if (x > pMaxX) pMaxX = x
+    if (y < pMinY) pMinY = y
+    if (y > pMaxY) pMaxY = y
+  }
+  const etendueX = Math.max(1e-6, pMaxX - pMinX)
+  const etendueY = Math.max(1e-6, pMaxY - pMinY)
   const marge = Math.max(0, Math.min(Math.min(largeurPx, hauteurPx) / 2 - 1, margePx))
   const pxParM = Math.min((largeurPx - 2 * marge) / etendueX, (hauteurPx - 2 * marge) / etendueY)
   const decX = (largeurPx - etendueX * pxParM) / 2
   const decY = (hauteurPx - etendueY * pxParM) / 2
-  // L'axe des rangées monte vers le HAUT du dessin : y décroît à l'écran.
-  const versPx = ([x, y]) => [decX + (x - minX) * pxParM, decY + (maxY - y) * pxParM]
+  // L'axe des rangées (ou le nord, sur un champ tracé) monte vers le HAUT du dessin : y décroît à l'écran.
+  const versPx = (p) => {
+    const [x, y] = carte(p)
+    return [decX + (x - pMinX) * pxParM, decY + (pMaxY - y) * pxParM]
+  }
 
-  const yRangees = Array.from(new Set((rangees ?? [])
-    .map((r) => Number(r?.y0))
-    .filter((v) => Number.isFinite(v)))).sort((a, b) => a - b)
-
-  const pas = Number.isFinite(pasM) ? pasM : null
-  const xCote = minX + etendueX / 2
   const cotePas = pas !== null && yRangees.length >= 2
     ? {
       // Le trait de cote mesure EXACTEMENT le pas rendu par le service : on
@@ -276,10 +345,17 @@ export function planVue2D({
  * compte du `champ` rendu par le service, les rangées du plan du moteur. Pas de
  * champ posé ⇒ rien à dessiner (`null`), jamais un champ supposé.
  */
-export function vueDuChamp(champ, plan, saisie) {
+export function vueDuChamp(champ, plan, saisie, contourM = null, repereTables = null) {
   if (!champ) return null
+  // ACAL2073 — un champ tracé se dessine dans SON contour, celui où le moteur a posé les tables. J1 / lot 25 — si (et
+  // seulement si) le plan est MARQUÉ (`repereTables`, calcul neuf tourné ou surface relue marquée), ses tables sont
+  // dans le repère des rangées : le contour y est tourné, puis tout le dessin revient dans le repère de la carte
+  // (`versCarte`). Sans marqueur (ancien champ, plein sud, rectangle) : rien ne tourne, le dessin d'avant le lot 25.
+  const contour = contourM ?? contourTerrain(saisie.largeurM, saisie.profondeurM)
+  const versCarte = repereTables === REPERE_RANGEES ? versCarteDepuisRangees(saisie) : null
   return planVue2D({
-    contourM: contourTerrain(saisie.largeurM, saisie.profondeurM),
+    contourM: versCarte && contour ? contourVersRangees(contour, saisie) : contour,
+    versCarte,
     tables: champ.tables,
     rangees: plan?.rangees ?? [],
     pasM: champ.pasInterRangeeM,

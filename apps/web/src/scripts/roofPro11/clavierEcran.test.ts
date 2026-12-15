@@ -16,6 +16,7 @@ import { carteEditeurFactice, ctxTraceVide, depsEditeur, methodesCarteInertes } 
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { type FreePanel } from '../../lib/freeLayout';
+import { readFileSync } from 'node:fs';
 import { gestesObstacle } from './obstaclesUi';
 
 const NOTE_TRACE = 'Contour déjà fermé';
@@ -100,7 +101,8 @@ function atelierPose(panels: FreePanel[], halfWidthM = 40) {
   };
   window.addEventListener('keydown', ecran);
   posees.push(['window', ecran as never, undefined]);
-  return { ctx, draw, editor, setStatus, ecranSuppr, suppressionObstacle, ecranColle };
+  const retirerEcran = () => window.removeEventListener('keydown', ecran);
+  return { ctx, draw, editor, setStatus, ecranSuppr, suppressionObstacle, ecranColle, retirerEcran };
 }
 
 function frappe(key: string, mods: KeyboardEventInit = {}) {
@@ -321,15 +323,43 @@ describe('Suppr dans les outils obstacle, zone et mesure : la phrase « pas disp
 // `gestesObstacle(obstaclesUi, ecranSupprime)` sur un hôte qui monte l'écran).
 describe('critique k C1 — Suppr en outil obstacle : une suppression, aucune phrase contraire', () => {
   for (const [mode, libelle] of [['obstacle', 'Obstacles'], ['zone', 'Zones']] as const) {
-    const outil = () => {
+    const outil = (ecranMonte = true) => {
       const a = atelierPose([{ cx: 0, cy: 0 }]);
       (a.ctx as unknown as Record<string, unknown>).layoutMode = false; // l'écran ferme la pose avant d'ouvrir l'outil
+      if (!ecranMonte) a.retirerEcran(); // hôte ERP sans `RaccourcisAtelier` (mode lead de ToitureDesign)
       const quitterOutil = vi.fn(() => ({ ok: true as const, texte: 'Outil quitté.' }));
-      const ecranSupprime = () => Boolean(a.ctx.selectedObsId) || a.editor.selection().length > 0;
-      a.draw.enregistrerGestesClavier(mode, gestesObstacle({ quitterOutil }, ecranSupprime));
+      // Le retrait de la carte (`roof-tool-pro11.ts::supprimerSelection`) : obstacle sélectionné, sinon sélection de pose.
+      const retirer = vi.fn(() => {
+        if (a.ctx.selectedObsId) { a.suppressionObstacle(); return; }
+        a.editor.removeCells(a.editor.selection());
+      });
+      a.draw.enregistrerGestesClavier(mode, gestesObstacle({ quitterOutil }, {
+        ecranMonte: () => ecranMonte,
+        aRetirer: () => Boolean(a.ctx.selectedObsId) || a.editor.selection().length > 0,
+        retirer,
+      }));
       a.draw.setModeClavier(mode);
-      return a;
+      return { ...a, retirer };
     };
+
+    it(`critique L (L4) — outil ${mode}, obstacle sélectionné, AUCUN écran monté : la carte le retire elle-même, UNE fois`, () => {
+      const { ctx, ecranSuppr, suppressionObstacle, retirer } = outil(false);
+      (ctx as unknown as Record<string, unknown>).selectedObsId = 'o1';
+      const e = frappe('Delete');
+      expect(ecranSuppr).not.toHaveBeenCalled();
+      expect(retirer).toHaveBeenCalledTimes(1);
+      expect(suppressionObstacle).toHaveBeenCalledTimes(1);
+      expect(annonce()).not.toContain('pas disponible');
+      expect(e.defaultPrevented).toBe(true);
+    });
+
+    it(`critique L (L4) — outil ${mode}, écran monté : la carte cède, elle ne retire rien elle-même`, () => {
+      const { ctx, suppressionObstacle, retirer } = outil(true);
+      (ctx as unknown as Record<string, unknown>).selectedObsId = 'o1';
+      frappe('Delete');
+      expect(retirer).not.toHaveBeenCalled();
+      expect(suppressionObstacle).toHaveBeenCalledTimes(1); // par l'écran
+    });
 
     it(`outil ${mode}, obstacle sélectionné : l’écran le supprime UNE fois, le plan ne dit pas « pas disponible »`, () => {
       const { ctx, ecranSuppr, suppressionObstacle } = outil();
@@ -371,5 +401,27 @@ describe('critique k C1 — Suppr en outil obstacle : une suppression, aucune ph
     draw.setModeClavier('obstacle');
     frappe('Delete');
     expect(annonce()).toContain('n’est pas disponible en mode Obstacles');
+  });
+});
+
+// Critique L (L4) — le CÂBLAGE de production (`roof-tool-pro11.ts`) : la carte ne cède Suppr qu'à un écran qui l'a DIT
+// (`api.ecranDesRaccourcis`), jamais sur la seule présence de `onApiReady` ; le retrait sans écran est celui de
+// `raccourcis.supprimer`. Défaire le câblage (revenir à `gestesObstacle(obstaclesUi)`, ou armer sur `onApiReady`) rougit.
+describe('critique L (L4) — câblage de Suppr dans roof-tool-pro11.ts', () => {
+  const source = readFileSync(`${globalThis.process.cwd()}/src/scripts/roof-tool-pro11.ts`, 'utf8') // jsdom : `import.meta.url` n'est pas un fichier;
+  const debut = source.indexOf('let ecransDesRaccourcis = 0;');
+  const bloc = source.slice(debut, source.indexOf("mapDraw.enregistrerGestesClavier('mesure'", debut));
+
+  it('les gestes obstacle/zone reçoivent le Suppr de l’hôte ; la cession suit le signal de l’écran', () => {
+    expect(debut).toBeGreaterThan(0);
+    expect(bloc).toMatch(/gestesObstacle\(obstaclesUi, supprClavier\)/);
+    expect(bloc).toMatch(/ecranMonte: \(\) => ecransDesRaccourcis > 0/);
+    expect(bloc).toMatch(/retirer: supprimerSelection/);
+  });
+
+  it('l’API expose le signal, et `raccourcis.supprimer` est le même retrait que celui de la carte', () => {
+    const api = source.slice(source.indexOf('opts.onApiReady?.({'));
+    expect(api).toMatch(/ecranDesRaccourcis: \(monte: boolean\) =>/);
+    expect(source).toMatch(/supprimer: supprimerSelection/);
   });
 });

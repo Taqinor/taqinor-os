@@ -266,7 +266,8 @@ class SortiesMixin:
 
         calepinage = self.get_object()  # borné société par get_queryset
         try:
-            octets = rendre_planche_pdf(calepinage,
+            # ACAL1003 — la pièce de l'ATELIER : la marche à suivre y figure.
+            octets = rendre_planche_pdf(calepinage, interne=True,
                                         company=calepinage.company)
         except PlancheRefusee as refus:
             return Response({refus.champ or 'roof_layout': str(refus)},
@@ -292,7 +293,7 @@ class SortiesMixin:
 
         calepinage = self.get_object()  # borné société par get_queryset
         try:
-            svg = rendre_planche_svg(calepinage)
+            svg = rendre_planche_svg(calepinage, interne=True)  # ACAL1003
         except PlancheRefusee as refus:
             return Response({refus.champ or 'roof_layout': str(refus)},
                             status=status.HTTP_409_CONFLICT)
@@ -311,10 +312,11 @@ class SortiesMixin:
         calepinage = self.get_object()  # borné société par get_queryset
         try:
             if contenu == CONTENU_POSE:
-                octets = rendre_plan_pose_pdf(calepinage,
+                octets = rendre_plan_pose_pdf(calepinage, interne=True,
                                               company=calepinage.company)
             else:
                 octets = rendre_plan_pdf(calepinage, contenu=contenu,
+                                         interne=True,
                                          company=calepinage.company)
         except PlancheRefusee as refus:
             return Response({refus.champ or 'roof_layout': str(refus)},

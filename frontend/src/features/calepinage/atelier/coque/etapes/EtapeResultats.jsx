@@ -26,7 +26,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { publierResultat } from '../../simulationFraiche'
+import { relireResultatPartage } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
@@ -188,7 +188,7 @@ function phraseCouvertureConception(data, contexte) {
 const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { decimals: 2 })} kWc${
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
-function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null }) {
+function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false }) {
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   // T4-X5-001 — une pose d'une AUTRE taille que la conception : le chiffre de la conception dit sa taille, la pose est
@@ -208,6 +208,9 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
   const [enCours, reviser] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
   const lien = envoye ? <Link to={`/ventes/devis/${envoye.devis}`} className="cal-res-lien-devis">{envoye.reference || 'voir le devis'}</Link> : null
+  const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
+  // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
+  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
@@ -222,7 +225,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
               : 'La production de votre pose sera celle de sa simulation.'}
           </p>
         </>
-      ) : (
+      ) : sansChiffre ? null : (
         <p>{kwh != null ? `Production de la conception : ${dit(kwh)}` : 'Production de la conception : non calculée'}</p>
       )}
       {/* D-ACAL-109 / D-ACAL-110 — le matériel désigné à la main : quelle option il sert, l'arrondi au module désigné
@@ -256,7 +259,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart
           reste NOMMÉ (servi `conception.devis_lie.a_jour`, prédicat des empreintes), avec le geste qui le comble. */}
-      {lie && lie.a_jour === false && lie.devis !== envoye?.devis && (
+      {lieSansLaPose && (
         <p className="cal-res-sourdine" data-zone="devis-lie-pose">
           {'Le devis lié '}
           <Link to={`/ventes/devis/${lie.devis}`} className="cal-res-lien-devis">{lie.reference || 'voir le devis'}</Link>
@@ -313,19 +316,41 @@ function DevisSansEcart({ data }) {
 const PERTES_SUPPOSEES = [
   ['salissure', 'Poussière et salissure'], ['lid', 'Vieillissement initial'], ['mismatch_fabricant', 'Écarts entre panneaux'],
 ]
-function CeQueCeResultatSuppose({ cascade }) {
+function lignesPertes(cascade) {
   const etapes = cascade?.etapes ?? []
-  const lignes = PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
+  return PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
     .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
+}
+function ListePertes({ lignes }) {
+  return (
+    <ul className="m-0 list-disc pl-5 text-sm" data-testid="cal-res-suppose-pertes">
+      {lignes.map(([nom, pct]) => (
+        // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
+        <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
+    </ul>
+  )
+}
+/** Expert : le bloc des pertes seul (les replis servis et le détail ont leurs propres blocs). */
+function CeQueCeResultatSuppose({ cascade }) {
+  const lignes = lignesPertes(cascade)
   if (lignes.length === 0) return null
   return (
-    <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-pertes">
+    <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-bloc">
       <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
-      <ul className="m-0 list-disc pl-5 text-sm">
-        {lignes.map(([nom, pct]) => (
-          // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
-          <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
-      </ul>
+      <ListePertes lignes={lignes} />
+    </section>
+  )
+}
+/** Guidé — décision du fondateur (15/12) : UN SEUL bloc réunit les pertes appliquées, les replis servis (`suppose[]`, chacun
+    avec le lien vers son champ) et, en dépliant, le détail des pertes et réglages. Rien n'est calculé. */
+function BlocSuppose({ cascade, suppose, calepinageId, children }) {
+  const lignes = lignesPertes(cascade)
+  return (
+    <section className="cal-res-carte flex flex-col gap-2" data-testid="cal-res-suppose">
+      <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
+      {lignes.length > 0 && <ListePertes lignes={lignes} />}
+      <Suppose suppose={suppose} calepinageId={calepinageId} integre />
+      {children}
     </section>
   )
 }
@@ -492,11 +517,11 @@ export default function EtapeResultats({
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
     { select: (r) => r.data, errorMessage: messageResultatIndisponible },
   )
-  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur.
-  useEffect(() => { if (data) publierResultat(id, data) }, [id, data])
+  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
+  // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
   // rail compte les mêmes lignes que l'écran. Source propre : le retrait n'efface pas la publication du bouton.
   // Un pompage n'affiche pas ces lignes (pas d'onduleur à régler) : rien n'est publié, le rail ne les compte pas.
@@ -542,17 +567,31 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
-  // ACAL2015 / D-ACAL-86 — sans devis lié ni envoyé, à taille égale, la simulation à jour est LE chiffre (le plus réaliste) :
-  // la production de la conception n'est pas redite à côté ; les autres cas (autre taille, devis) restent comme avant.
+  // ACAL2015 / D-ACAL-86 — sans devis envoyé (aucun devis, ou un brouillon lié), à taille égale, la simulation à jour est LE
+  // chiffre (le plus réaliste) : ni la production de la conception ni celle du devis brouillon ne sont redites à côté (les
+  // phrases sans chiffre de la conception restent) ; les autres cas (autre taille, devis envoyé) restent comme avant.
   const tailleConception = data?.conception
     ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
-  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
-    && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
+  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye
+    && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
   const dataAvant = nonEnregistrees
     ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
+
+  const detail = (
+      <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
+        className={complet && !expert ? '' : 'cal-res-carte'} data-zone="avance">
+        <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>
+        {ouvert && (
+          <div className="mt-3 flex flex-col gap-4">
+            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} onEnregistre={refetch}
+              sourcesOuvertes={sourcesOuvertes} onSources={setSourcesOuvertes} />
+          </div>
+        )}
+      </details>
+  )
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
@@ -564,11 +603,12 @@ export default function EtapeResultats({
           </p>
           : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
-          ? (uniqueChiffre ? null : (
-            <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
-              p50={complet ? total?.p50_kwh : null} />))
+          ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
+            p50={complet ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
-      <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
+      {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
+          (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
+      {(!uniqueChiffre || !!data?.conception?.devis_lie) && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
@@ -591,11 +631,14 @@ export default function EtapeResultats({
             <MoisParMois data={data} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
-          <CeQueCeResultatSuppose cascade={data?.cascade} />
+          {expert && <CeQueCeResultatSuppose cascade={data?.cascade} />}
         </>
       )}
-      {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. */}
-      <Suppose suppose={data?.suppose} calepinageId={calepinageId} />
+      {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. En guidé,
+          ils sont dans le bloc unique plus bas. */}
+      {complet && !expert
+        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId}>{detail}</BlocSuppose>
+        : <Suppose suppose={data?.suppose} calepinageId={calepinageId} />}
       {/* ACAL1958 — le bouton de l'étape est là dans les TROIS états (avant simulation, incomplet, complet) ;
           la phrase de durée ne lit que les valeurs d'un résultat complet.
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
@@ -603,16 +646,7 @@ export default function EtapeResultats({
       <PiedEtape>
         <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
       </PiedEtape>
-      <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
-        className="cal-res-carte" data-zone="avance">
-        <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>
-        {ouvert && (
-          <div className="mt-3 flex flex-col gap-4">
-            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} onEnregistre={refetch}
-              sourcesOuvertes={sourcesOuvertes} onSources={setSourcesOuvertes} />
-          </div>
-        )}
-      </details>
+      {!(complet && !expert) && detail}
     </div>
   )
 }

@@ -38,7 +38,14 @@ import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
-import { poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { declarerSource, poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { ecrireModeExpert } from '../../modeExpert' // Critique O (A1) — l'Expert mémorisé, comme le choix du rail
+
+/* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
+   d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -63,6 +70,7 @@ const rendre = (props = {}) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  isolerLesLectures()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
   calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
@@ -235,6 +243,23 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(await screen.findByTestId('cal-pertes-unifie')).toBeInTheDocument()
   })
 
+  it('guidé : UN SEUL bloc « Ce que ce résultat suppose » réunit pertes, replis servis et détail dépliable (décision du 15/12)', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [{ etape: 'salissure', libelle: 's', perte_kwh: null, perte_pct: 2.5 }]
+    servir(d)
+    rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose')
+    expect(bloc).toHaveClass('cal-res-carte')
+    expect(screen.getAllByText('Ce que ce résultat suppose')).toHaveLength(1)
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
+    expect(within(bloc).getByTestId('cal-res-suppose-pertes')).toHaveTextContent('Poussière et salissure : 2,5 %')
+    expect(within(bloc).getByTestId('acal980-suppose')).toBeInTheDocument()
+    expect(within(bloc).getByText('Détail des pertes et réglages')).toBeInTheDocument()
+    expect(bloc.querySelectorAll('.cal-res-carte')).toHaveLength(0)
+    fireEvent.click(within(bloc).getByText('Détail des pertes et réglages'))
+    expect(await within(bloc).findByTestId('cal-pertes-unifie')).toBeInTheDocument()
+  })
+
   it('PanneauPertesUnifie (point d’entrée du parcours guidé) rend cet écran', async () => {
     servir(COMPLET())
     render(<MemoryRouter><PanneauPertesUnifie calepinageId={1} /></MemoryRouter>)
@@ -305,8 +330,8 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
       'Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh · Dans 2 ans : 12 929 kWhPréparer les documents')
     // Ordre global : tuiles, milieu (mois puis pertes), pied.
     const ordre = [...racine.children].map((n) => n.getAttribute('data-testid') || n.className)
-    // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — sa section vient entre le milieu et le pied.
-    expect(ordre.slice(0, 4)).toEqual(['cal-resultats-tuiles', 'cal-res-milieu', 'acal980-suppose', 'cal-resultats-pied'])
+    // ACAL1630 : l'exemple du contrat sert une supposition (`suppose[]`) — le bloc unique vient entre le milieu et le pied.
+    expect(ordre.slice(0, 4)).toEqual(['cal-resultats-tuiles', 'cal-res-milieu', 'cal-res-suppose', 'cal-resultats-pied'])
   })
 })
 
@@ -1315,12 +1340,13 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
   const zone = () => document.querySelector('[data-zone="production-conception"]')
   const sans = () => ({ ...SERVI(), devis_envoye: null })
 
-  it('sans devis : la conception ET la pose simulée, chacune sous son nom exact (relecture E5 M1)', async () => {
+  it('sans devis envoyé, même taille : la pose simulée sous son nom exact, la conception sans chiffre (relecture E5 M1, D-ACAL-86)', async () => {
     servir({ ...COMPLET(), conception: sans() })
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — à la taille de la pose, la simulation à jour est LE chiffre : la production de la conception n'est pas redite.
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     // ACAL700 (décision du fondateur du 06/12/2026) : un seul nom pour la production de la pose, partout.
     expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
     expect(document.body).not.toHaveTextContent('Production simulée de la pose')
@@ -1471,7 +1497,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled())
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — même taille, simulation à jour : la conception n'est pas redite à côté (D-ACAL-86, un seul chiffre).
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     expect(zone()).not.toHaveTextContent('votre pose en compte')
     expect(zone()).not.toHaveTextContent('3,85')
   })
@@ -1506,7 +1533,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     await waitFor(() => expect(calepinageApi.calepinages.designContext).toHaveBeenCalled())
-    expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
+    // ACAL2015 — même taille, simulation à jour : la conception n'est pas redite à côté (D-ACAL-86, un seul chiffre).
+    expect(document.body).not.toHaveTextContent('Production de la conception')
     expect(zone()).not.toHaveTextContent('votre pose en compte')
   })
 
@@ -1714,10 +1742,12 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     servir(d)
     rendre()
     const section = await screen.findByTestId('acal980-suppose')
-    expect(section).toHaveTextContent('Ce qui est supposé')
+    // Décision du 15/12 : en guidé, UN bloc « Ce que ce résultat suppose » (plus de titre « Ce qui est supposé » à part).
+    expect(screen.getByTestId('cal-res-suppose')).toHaveTextContent('Ce que ce résultat suppose')
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
     expect(within(section).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByTestId('acal980-longueur_chaine_dossier')).toHaveTextContent('Longueur de chaîne de dossier : 16 modules')
-    expect(screen.getByTestId('acal980-allee_par_defaut')).toHaveTextContent('À renseigner : panneau Allées de l’atelier')
+    expect(screen.getByTestId('acal980-allee_par_defaut')).toHaveTextContent('À vérifier : panneau Allées de l’atelier') // critique O (A3) : valeur servie
     expect(screen.getByTestId('cal-resultats-tuiles').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -1735,7 +1765,7 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     expect(within(screen.getByTestId('acal980-allee_par_defaut')).getByRole('link', { name: /Allées de l’atelier/ }))
       .toHaveAttribute('href', '/calepinage/reglages/allees')
     const sans = screen.getByTestId('acal980-sans_cible')
-    expect(sans).toHaveTextContent('À renseigner : un champ sans cible')
+    expect(sans).toHaveTextContent('À vérifier : un champ sans cible') // critique O (A3) : valeur servie
     expect(within(sans).queryByRole('link')).toBeNull()
   })
 
@@ -1746,6 +1776,44 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  // Critique O (A1, mutant M1) — hors du bloc unique (résultat incomplet), la supposition servie RESTE à l'écran, seule.
+  it('résultat incomplet + suppose servi ⇒ « Ce qui est supposé » reste, hors du bloc unique', async () => {
+    const base = COMPLET()
+    const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
+    servir({
+      ...base, production: borne.production, simulation: borne.simulation, cascade: borne.cascade,
+      suppose: [{ code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier' }],
+    })
+    rendre()
+    await screen.findByTestId('acal700-incomplet')
+    const section = screen.getByTestId('acal980-suppose')
+    expect(section).toHaveTextContent('Ce qui est supposé')
+    expect(within(section).getByTestId('acal980-allee_par_defaut')).toHaveTextContent('Allée : 0,60 m')
+    expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+  })
+
+  // Critique O (A1, mutants M1 et M2) — Expert, résultat complet : le bloc des pertes (« Ce que ce résultat suppose ») ET la
+  // liste des replis (« Ce qui est supposé ») restent, chacun à part ; jamais le bloc unique du guidé.
+  it('Expert, résultat complet ⇒ bloc des pertes et « Ce qui est supposé » à part, pas de bloc unique', async () => {
+    ecrireModeExpert(null, true)
+    try {
+      const d = COMPLET()
+      d.cascade.etapes = [{ etape: 'salissure', libelle: 'salissure', perte_kwh: null, perte_pct: 2.5 }]
+      d.suppose = [{ code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier' }]
+      servir(d)
+      rendre()
+      const pertes = await screen.findByTestId('cal-res-suppose-bloc')
+      expect(pertes).toHaveTextContent('Ce que ce résultat suppose')
+      expect(within(pertes).getByTestId('cal-res-suppose-pertes')).toHaveTextContent('Poussière et salissure : 2,5 %')
+      const section = screen.getByTestId('acal980-suppose')
+      expect(section).toHaveTextContent('Ce qui est supposé')
+      expect(pertes.contains(section)).toBe(false)
+      expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+    } finally {
+      ecrireModeExpert(null, false)
+    }
   })
 })
 
@@ -1788,7 +1856,7 @@ describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)',
     servir(d)
     rendre()
     const bloc = await screen.findByTestId('cal-res-suppose-pertes')
-    expect(bloc).toHaveTextContent('Ce que ce résultat suppose')
+    expect(bloc.closest('[data-testid="cal-res-suppose"]')).toHaveTextContent('Ce que ce résultat suppose')
     const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
     expect(puces).toEqual([
       'Poussière et salissure : 2,5 %', 'Vieillissement initial : 1,4 %', 'Écarts entre panneaux : 0,8 %',
@@ -2189,5 +2257,132 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
     await new Promise((r) => { setTimeout(r, 50) })
     expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
+  })
+
+  /* ACAL2079 (critique L, L2) — le résultat servi compte 12 panneaux, le document enregistré et la scène en portent 14, et
+     rien n'est modifié : l'en-tête dit la pose servie, JAMAIS « non enregistré » d'une pose enregistrée. La mention ne
+     paraît que sur le signal « modifié » de la coque. */
+  const monterEnTete = (modifiee) => {
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee, hydratee: true }} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('ACAL2079 — pose enregistrée, servie 12, scène 14 non modifiée : l’en-tête ne dit jamais « non enregistré »', async () => {
+    monterEnTete(false)
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Enregistré'))
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux/))
+    expect(screen.getByTestId('cal-projet-sous-titre')).not.toHaveTextContent('non enregistré')
+  })
+
+  it('ACAL2079 — la même scène MODIFIÉE : le brouillon est dit à part, « non enregistré : 14 panneaux »', async () => {
+    monterEnTete(true)
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('non enregistré : 14 panneaux'))
+    expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux/)
+  })
+})
+
+/* ACAL2076 / ACAL2077 (R87 D8, D9) — la mise en page de l'étape Résultats, lue sur la feuille de style RÉELLE (54-etape-resultats.css) :
+   jsdom ne mesure pas de pixels, il applique les règles aux éléments d'un petit arbre qui a les classes de la coque. Le bloc
+   `@container (min-width: 861px)` (deux colonnes) est posé à plat : jsdom ne connaît pas les requêtes de conteneur. */
+describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', () => {
+  const CSS = () => {
+    const brut = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    const debut = brut.indexOf('@container (min-width: 861px)')
+    const ouvre = brut.indexOf('{', debut)
+    let profondeur = 0
+    let fin = ouvre
+    for (let i = ouvre; i < brut.length; i += 1) {
+      if (brut[i] === '{') profondeur += 1
+      if (brut[i] === '}') { profondeur -= 1; if (profondeur === 0) { fin = i; break } }
+    }
+    return brut.slice(0, debut) + brut.slice(ouvre + 1, fin) + brut.slice(fin + 1)
+  }
+  const monter = (html) => {
+    const style = document.createElement('style')
+    style.textContent = CSS()
+    document.head.appendChild(style)
+    const racine = document.createElement('div')
+    racine.innerHTML = html
+    document.body.appendChild(racine)
+    return { racine, nettoyer: () => { racine.remove(); style.remove() } }
+  }
+
+  it('ACAL2076 — Expert, étape Résultats : le bloc des onglets passe avant les groupes Toit et Pose', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1" data-etape="resultats">
+      <div class="cal-coque-groupe" data-groupe="toit"></div><div class="cal-coque-groupe" data-groupe="pose"></div>
+      <div class="cal-coque-avance" id="onglets"></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#onglets')).order).toBe('-1')
+      expect(getComputedStyle(racine.querySelector('[data-groupe="toit"]')).order).not.toBe('-1')
+    } finally { nettoyer() }
+  })
+
+  it('ACAL2076 — l’ordre des autres étapes ne change pas (Expert à l’étape Toit, Guidé à Résultats)', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1" data-etape="toit"><div class="cal-coque-avance" id="a"></div></div>
+      <div class="cal-coque" data-expert="0" data-etape="resultats"><div class="cal-coque-avance" id="b"></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#a')).order).not.toBe('-1')
+      expect(getComputedStyle(racine.querySelector('#b')).order).not.toBe('-1')
+    } finally { nettoyer() }
+  })
+
+  it('ACAL2077 — Guidé : la colonne du milieu part de 300 px et ne dépasse pas 448 px, ses cartes défilent seules', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="0"><div class="cal-coque-plein"><div class="cal-res" id="res">
+      <section class="cal-res-milieu" id="milieu"><div class="cal-res-carte" id="carte"><div class="cal-res-graphe" id="graphe"></div></div></section>
+      </div></div></div>`)
+    try {
+      const milieu = getComputedStyle(racine.querySelector('#milieu'))
+      expect(milieu.minHeight).toBe('300px')
+      expect(milieu.maxHeight).toBe('448px')
+      expect(getComputedStyle(racine.querySelector('#carte')).overflowY).toBe('auto')
+      expect(getComputedStyle(racine.querySelector('#carte')).minHeight).toBe('0px')
+      expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('150px')
+      expect(getComputedStyle(racine.querySelector('#res')).flexGrow).toBe('1')
+    } finally { nettoyer() }
+  })
+
+  it('ACAL2077 — Expert garde sa mise en page : le milieu garde ses 448 px', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1"><div class="cal-res"><section class="cal-res-milieu" id="milieu">
+      <div class="cal-res-graphe" id="graphe"></div></section></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#milieu')).minHeight).toBe('448px')
+      expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('260px')
+    } finally { nettoyer() }
+  })
+})
+
+/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
+   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
+describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
+  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
+    const { ecouterResultat } = await import('../../simulationFraiche')
+    const ancienne = COMPLET()
+    ancienne.production.total.p50_kwh = 11111
+    const recente = COMPLET()
+    recente.production.total.p50_kwh = 22222
+    let rendreAncienne
+    calepinageApi.calepinages.resultat
+      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
+      .mockResolvedValue({ data: recente })
+    declarerSource(1, '1|v1')
+    const publies = []
+    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
+    rendreAncienne({ data: ancienne })
+    await waitFor(() => expect(publies).toContain(22222))
+    expect(publies).not.toContain(11111)
+    arret()
   })
 })

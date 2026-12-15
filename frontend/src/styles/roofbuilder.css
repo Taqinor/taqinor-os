@@ -151,6 +151,10 @@
    sans contexte d'empilement il passait par-dessus le tiroir et le bandeau. Le conteneur isolé le borne à la carte ;
    les contrôles de la carte (z-index 2) restent au-dessus. Voile MapLibre réutilisé, aucun voile maison. */
 .rp9-host #rp9-map .maplibregl-canvas-container.maplibregl-cooperative-gestures { isolation: isolate; }
+/* ACAL1813 (cause reproduite) — le voile naît avec la carte, la feuille de MapLibre (lien ajouté au même instant) arrive des
+   secondes plus tard : sans elle il était opaque, sans aucun toucher. Caché ici tant qu'aucun geste ne l'a montré ; son
+   apparition (`.maplibregl-show`, glissé d'un doigt) reste celle de MapLibre. */
+.rp9-host #rp9-map .maplibregl-cooperative-gesture-screen:not(.maplibregl-show) { opacity: 0; pointer-events: none; }
 .rp9-host .rp9-compass {
   position: absolute;
   top: 12px;

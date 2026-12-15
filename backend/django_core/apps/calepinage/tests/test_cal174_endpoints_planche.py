@@ -93,6 +93,26 @@ class EndpointsPlancheTest(BaseApiCalepinage):
             reponse = self.api.get(url_planche(self.etranger.pk, 'pdf'))
         self.assertEqual(reponse.status_code, 404)
 
+    # ── ACAL1003 — la planche de l'ATELIER porte la consigne interne ───────
+    def test_l_atelier_recoit_la_consigne_d_un_pan_sans_positions(self):
+        """Les deux routes de l'atelier passent ``interne=True`` : le pan qui
+        compte 12 modules sans positions y porte « Rouvrir l'atelier et
+        enregistrer » (mutant : la vue n'y passe rien ⇒ mention courte seule,
+        échec)."""
+        from .test_cal171_planche import CONSIGNE_ECHAPPEE, _pan_sans_positions
+
+        sans_positions = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Pan compté',
+            roof_layout=_pan_sans_positions('C'), layout_hash='b' * 64,
+            version_moteur='calepinage-1.0.0')
+        reponse = self.api.get(url_planche(sans_positions.pk, 'svg'))
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn(CONSIGNE_ECHAPPEE, reponse.content.decode('utf-8'))
+        with mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
+            reponse = self.api.get(url_planche(sans_positions.pk, 'pdf'))
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn(CONSIGNE_ECHAPPEE, rendu.call_args.kwargs['html'])
+
     # ── Le PNG reste une affaire de navigateur ─────────────────────────────
     def test_aucune_route_png_n_est_ouverte_par_le_serveur(self):
         # Aucun rasteriseur SVG n'est installé : ouvrir `planche.png` ici

@@ -18,6 +18,7 @@ import { referenceContourRing } from './prefill'; // ACAL71 — le validateur de
 import { economieAffichee, facteurDerateAnnuel, poseDessineeDuPanActif } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
+import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { peindrePhraseTailles } from './tailleConception'; // T4-X9-007
@@ -446,9 +447,9 @@ export interface Zones {
   /** CALX98 — duplique le pan ACTIF (contour, obstacles et réglages) dans une zone neuve
    *  décalée du pas SAISI. Renvoie false et ne crée RIEN sans pas saisi. */
   dupliquerPanActif: (pasM: number) => boolean;
-  /** CALX109/CALX110 câblage — pose le modèle de module `moduleId` sur le pan ACTIF (chaîne
+  /** CALX109/CALX110 câblage — pose le modèle de module `moduleId` sur TOUT le toit, hors pan existant (ACAL1732 ; chaîne
    *  vide = retour au module par défaut de l'atelier). Renvoie false et n'écrit RIEN quand le
-   *  modèle est grisé, inconnu, ou sans cotes — le refus NOMME le pan et le motif. */
+   *  modèle est grisé, inconnu, ou sans cotes — le refus NOMME le motif. */
   choisirModuleDuPanActif: (moduleId: string | null | undefined) => boolean;
 }
 
@@ -864,7 +865,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const verdict = pivoterSite({
       zones: ctx.areas.map((a) => ({
         label: a.label, vertices: a.vertices, obstacles: a.obstacles, facingAzimuthDeg: a.facingAzimuthDeg,
-        geometry: a.geometrieEnregistree, result: a.result,
+        geometry: a.geometrieEnregistree,
+        // D-ACAL-250 — le pan actif dit sa pose VIVANTE (même règle que `prefill.ts` › `poseManuelle`) ; les autres, leur géométrie.
+        ...(a === ctx.activeArea() ? { poseManuelle: !!(ctx.freeMode && ctx.freeState?.panels.length) || hasManualEdits(ctx.layoutState, ctx.layoutOptimalCount) } : {}),
       })),
       environment: ctx.environment ?? [], exclusionZones: ctx.exclusionZones ?? [], measurements: ctx.measurements ?? [],
     }, angleDeg);
@@ -880,6 +883,11 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       a.obstacles = tournees[i].obstacles;
       a.facingAzimuthDeg = tournees[i].facingAzimuthDeg;
       if (tournees[i].geometry) a.geometrieEnregistree = tournees[i].geometry;
+      // D-ACAL-250 — la pose AUTOMATIQUE d'un autre pan est périmée par le pivot : effacée, re-pavée à son activation
+      // (comme `jeuReglages.ts::appliquerReglagesAuxPans`) ; le pan actif se recalcule ci-dessous.
+      if (a !== ctx.activeArea() && (Number(a.result?.panels) > 0 || Number(a.geometrieEnregistree?.count) > 0)) {
+        a.result = null; a.renderPlan = null; a.geometrieEnregistree = undefined;
+      }
     });
     for (const k of ['environment', 'exclusionZones', 'measurements'] as const) {
       (ctx[k] as unknown[] | undefined)?.splice(0, Infinity, ...(verdict.site[k] as unknown[]));
@@ -1245,7 +1253,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   }
 
   /**
-   * CALX109/CALX110 — pose un modèle sur le pan ACTIF (chaîne vide = retour au module par
+   * CALX109/CALX110 — pose un modèle sur TOUT le toit, hors pan existant (ACAL1732 ; chaîne vide = retour au module par
    * défaut de l'atelier, NOMMÉ). Un modèle grisé, inconnu, ou dont la fiche n'a pas de cotes
    * est REFUSÉ en nommant le champ fautif : RIEN n'est écrit sur le pan, et le pavage ne
    * bouge pas. Un choix accepté re-pave immédiatement (`deps.recalc`) — c'est tout l'intérêt
@@ -1258,43 +1266,47 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (existant) { direRefusModule(existant); remettreSelecteur(a); return false; }
     const id = typeof moduleId === 'string' ? moduleId.trim() : '';
     if (!id) {
-      ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
-      delete a.moduleId;
-      delete (a as PanAuChoix).moduleChoisi; // ACAL1415 — plus de module désigné, plus de choix
-      direRefusModule(null);
-      deps.recalc?.();
-      renderAreasPanel();
-      deps.setStatus?.(`${nomDuPanActif()} : ${MODULE_PAR_DEFAUT_ATELIER.libelle}.`);
+      poserSurToutLeToit(null); // ACAL1732 — le module par défaut vaut, lui aussi, pour tout le toit
+      deps.setStatus?.(`${MODULE_PAR_DEFAUT_ATELIER.libelle} pour tout le toit.`);
       return true;
     }
     const grise = catalogueAtelier.grises.find((g) => g.module.id === id);
     if (grise) {
-      direRefusModule(`${nomDuPanActif()} : « ${grise.module.libelle} » — ${motifGrise(grise)}`);
+      direRefusModule(`« ${grise.module.libelle} » — ${motifGrise(grise)}`); // ACAL1732 — le choix vaut pour le toit : aucun nom de pan
       remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const module = resoudreModuleDuPan(catalogueAtelier.choisissables, id);
     if (estRefus(module)) {
-      direRefusModule(`${nomDuPanActif()} : ${module.message}`);
+      direRefusModule(module.message);
       remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const cotes = cotesDeModule(module);
     if (estRefus(cotes)) {
-      direRefusModule(`${nomDuPanActif()} : ${cotes.message}`);
+      direRefusModule(cotes.message);
       remettreSelecteur(a); syncModulePicker();
       return false;
     }
-    ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
-    a.moduleId = module.id;
-    (a as PanAuChoix).moduleChoisi = true; // ACAL913/ACAL1415 — choisi : plus « de départ », écrit au document
-    direRefusModule(null);
-    deps.recalc?.(); // le pavage repart avec les VRAIES cotes de ce module
-    renderAreasPanel();
-    deps.setStatus?.(
-      `${nomDuPanActif()} : module « ${module.libelle} » — le calepinage est repavé à ses cotes.`,
-    );
+    poserSurToutLeToit(module.id); // le pavage repart avec les VRAIES cotes de ce module, sur chaque pan
+    deps.setStatus?.(`« ${module.libelle} » choisi pour tout le toit — les panneaux sont reposés à la taille du nouveau modèle.`);
     return true;
+  }
+
+  /** ACAL1732 — écrit le panneau choisi (`null` = module par défaut) sur CHAQUE pan du toit hors pan existant (ACAL574),
+   *  re-pave le pan actif puis chaque autre pan en le visitant (le geste de « Appliquer ces réglages à… »), un seul ↶. */
+  function poserSurToutLeToit(id: string | null) {
+    ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
+    const actif = ctx.activeAreaId;
+    for (const p of ctx.areas.filter((z) => !z.existant)) {
+      if (id) { p.moduleId = id; (p as PanAuChoix).moduleChoisi = true; } // ACAL913/ACAL1415 — choisi : plus « de départ »
+      else { delete p.moduleId; delete (p as PanAuChoix).moduleChoisi; } // ACAL1415 — plus de module désigné, plus de choix
+    }
+    direRefusModule(null);
+    deps.recalc?.();
+    const autres = ctx.areas.filter((z) => z.id !== actif && !z.existant).map((z) => z.id);
+    if (deps.selectArea && autres.length) for (const panId of [...autres, actif]) deps.selectArea(panId);
+    renderAreasPanel();
   }
 
   moduleSelectEl?.addEventListener('change', () => {

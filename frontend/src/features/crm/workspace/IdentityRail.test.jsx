@@ -44,7 +44,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 vi.mock('../../../ui/confirm', async (importOriginal) => {
   const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, success: vi.fn() } }
+  return { ...actual, toast: { ...actual.toast, success: vi.fn(), error: vi.fn() } }
 })
 vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
 // AssigneePicker mocké en bouton cliquable pour tester le PATCH du responsable.
@@ -208,6 +208,18 @@ describe('LW14 — IdentityRail identité + actions', () => {
     fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
     await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
     expect(onglet.location.href).toBe('')
+    ouvrir.mockRestore()
+  })
+
+  it('ACAL1271 — refus du serveur : le motif est dit, précédé du nom du geste', async () => {
+    const { toast } = await import('../../../ui/confirm')
+    toast.error.mockClear()
+    calepinageApi.calepinages.depuisLead.mockRejectedValueOnce({ response: { data: { lead: ['Refusé.'] } } })
+    const onglet = { location: { href: '' }, close: vi.fn(), opener: {} }
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => onglet)
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Module Calepinage : Refusé.'))
     ouvrir.mockRestore()
   })
 

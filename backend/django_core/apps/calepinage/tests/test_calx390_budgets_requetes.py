@@ -634,10 +634,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         ranger_conception(calepinage=pivot, nb=19, watt=710)
 
         def mesurer():
+            # Une lecture = une instance neuve, comme chaque requête de production : la
+            # conception lue est mémorisée SUR l'instance (``devis_retenu._lire_conception``,
+            # ``_MEMOIRE_CONCEPTION``), relue sur la même instance elle ne rappellerait plus
+            # ``conception_courante`` ni ``_perimee`` (``selectors_conception.py:91``).
+            lu = Calepinage.objects.get(pk=pivot.pk)
             with mock.patch.object(selectors_conception, '_empreinte_des_entrees',
                                    wraps=selectors_conception._empreinte_des_entrees) as empreinte, \
                     CaptureQueriesContext(connection) as capture:
-                servi = resultat_servi(pivot)
+                servi = resultat_servi(lu)
             return empreinte.call_count, _lignes_chargees(capture), servi
 
         with _sans_memoire():

@@ -46,6 +46,7 @@ import { roofObstacleShadeEntries, type Obstacle } from '../../lib/obstacles';
 import { hourlyHorizonFactors, maskedHourCount, type HorizonProfile } from '../../lib/horizonEngine';
 import { environmentShadeEntries, type EnvironmentObject } from './environment';
 import { fallbackPerKwc, type PerKwcProduction } from '../../lib/productionEngine';
+import { decalageMarocH, seasonForDate, SEASON_INLINE, sunTimes } from '../../lib/dayProfiles'; // ACAL2051 — UNE table mois → saison (celle du serveur), l'heure civile
 import { pointInPolygon, type LngLat } from '../../lib/roof';
 import { DEG2M, DEG2RAD, FLOORS, FLOOR_HEIGHT_M, GOLD } from './constants';
 import {
@@ -129,6 +130,9 @@ export interface ShadingUi {
   /** ACAL378 — recalcule la matrice d'horizon à la latitude du toit (centroïde changé ou pan relu), le facteur annuel
    *  d'ombrage proche, la note d'horizon et le panneau « Bâtiment » (appelé par `roof-tool-pro11.ts`). */
   recomputeHorizon: () => void;
+  /** ACAL1501 — le rendement (PVGIS ou de l'atelier) vient d'arriver : les facteurs annuels sont repondérés par lui,
+   *  et l'écran redessiné s'ils ont changé (appelé par la fenêtre de production). */
+  suivreRendement: () => void;
   /** CALX122 — lecture géométrique d'ombrage PAR MODULE du pan actif, alignée sur
    *  `ctx.layoutPlan.grid.panels` : nombre d'heures représentatives masquées (sur les 288
    *  = 12 mois × 24 h de la matrice déjà calculée) et le premier mois concerné — jamais un
@@ -396,6 +400,42 @@ export function moduleShadeReadingsForPanels(
 ): ModuleShadeReading[] | null {
   if (!hasSource) return null;
   return panels.map((p) => moduleShadeReading(latitudeDeg, obstructions, p.cx, p.cy));
+}
+
+/**
+ * ACAL2051 — le moment (mois 0–11, heure 0–23 de la matrice) où l'ombre des modules RETIRÉS pèse le plus : la cellule où
+ * l'énergie du jour-type dont ils sont privés (`typicalDayByMonth[m][h] × (1 − facteur)`, sommée sur ces modules) est la
+ * plus grande. Les matrices sont celles de `hourlyShadeFactors` ; la production du jour-type est celle du contexte. `null`
+ * quand aucune cellule n'est masquée (rien à dire). PURE.
+ */
+export function momentOmbreLePlusLourd(
+  matrices: readonly number[][][],
+  typicalDayByMonth: readonly (readonly number[])[],
+): { monthIndex: number; hour: number } | null {
+  let meilleur: { monthIndex: number; hour: number } | null = null;
+  let max = 0;
+  for (let m = 0; m < 12; m++) {
+    for (let h = 0; h < 24; h++) {
+      const prive = matrices.reduce((a, mat) => a + (1 - (mat[m]?.[h] ?? 1)), 0) * (typicalDayByMonth[m]?.[h] ?? 0);
+      if (prive > max + 1e-12) { max = prive; meilleur = { monthIndex: m, hour: h }; }
+    }
+  }
+  return meilleur;
+}
+
+/** ACAL2051 — la saison (mot de phrase) du mois 0–11, lue dans la table UNIQUE de `dayProfiles` (jamais une seconde). */
+export const saisonDuMois = (monthIndex: number): string => SEASON_INLINE[seasonForDate(new Date(Date.UTC(2026, monthIndex, 15)))].fr;
+
+/** ACAL2051 (correction) — l'heure 0–23 de la matrice est une heure SOLAIRE (`roofPro2.ts::sunDirection` : (h − 12)·15°, sans
+ *  longitude ni fuseau) ; le client lit une heure d'HORLOGE. On dit le milieu de la cellule [h ; h+1[ décalé du midi solaire
+ *  du site en heure civile marocaine (longitude + équation du temps : `sunTimes`, le 15 du mois ; décalage : `decalageMarocH`
+ *  à la date de lecture), arrondi à l'heure. `null` sans longitude ni course du soleil (rien d'estimé). PURE. */
+export function heureLegaleDuMoment(monthIndex: number, heureSolaire: number, latDeg: number, lonDeg: number, quand: Date = new Date()): number | null {
+  if (!Number.isFinite(lonDeg)) return null;
+  const t = sunTimes(new Date(Date.UTC(2026, monthIndex, 15)), latDeg, lonDeg, decalageMarocH(quand));
+  if (!t) return null;
+  const midiCivilH = (t.sunriseMin + t.sunsetMin) / 120;
+  return (((Math.round(heureSolaire + 0.5 + midiCivilH - 12)) % 24) + 24) % 24;
 }
 
 /** ACAL500 — heures masquées lisibles : au dixième (une part d'heure compte), « moins de 0,1 » plutôt qu'un faux 0. */
@@ -1008,7 +1048,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         poseDeLaMatrice = pose;
         lastEntryCount = ctx.vertices.length >= 3 ? activeShadeEntries().length : 0;
         ctx.shadeFactors = enregistre.matrice.map((r) => r.slice());
-        ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+        pondererOmbrage();
         return;
       }
       ctx.ombrageEnregistre = null;
@@ -1023,10 +1063,23 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     ctx.shadeFactors = calcul.factors;
-    // Facteur annuel pondéré par la vraie saisonnalité : profils PVGIS si présents,
-    // sinon le repli interne étiqueté (forme saisonnière plausible, même pondération).
-    const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    ctx.shadeAnnualFactor = annualShadeFactor(prod, ctx.shadeFactors, ctx.centroidLat); // ACAL381
+    pondererOmbrage();
+  }
+
+  /** Facteur annuel pondéré par la vraie saisonnalité : profils PVGIS si présents, sinon le repli interne
+   *  étiqueté (forme saisonnière plausible, même pondération). ACAL381 : à la latitude du toit. ACAL1501 : LE
+   *  seul calcul du facteur d'ombrage proche (pose, relecture, latitude, arrivée du rendement). */
+  function pondererOmbrage() {
+    if (ctx.shadeFactors) ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+  }
+
+  /** ACAL1501 — le rendement est arrivé (ou a changé) : les deux facteurs annuels sont repesés par lui ; s'ils
+   *  bougent, tout ce qui les lit (note, verdict, pastille, carte) est redessiné ; sinon rien (aucune boucle). */
+  function suivreRendement() {
+    const avant = [ctx.shadeAnnualFactor, ctx.horizonAnnualFactor];
+    pondererOmbrage();
+    recomputeHorizonFactors();
+    if (ctx.shadeAnnualFactor !== avant[0] || ctx.horizonAnnualFactor !== avant[1]) recomputeShading();
   }
 
   /**
@@ -1247,6 +1300,29 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (de) el.dataset.ombreDe = de; else delete el.dataset.ombreDe;
     const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
     if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
+    publierPerteDuRetrait(el, s);
+  }
+
+  /** ACAL2051 — avec un seuil réglé et des modules à retirer : la part de production qu'ils portent (`data-ombre-retrait`,
+   *  % entier ≥ 1 : Σ accès des retirés ÷ Σ accès de tous, sur la même période que la proposition), et la saison / l'heure (`data-ombre-saison`,
+   *  `data-ombre-heure`) où leur ombre pèse le plus, lues dans `hourlyShadeFactors`. Rien si une de ces sources manque. */
+  function publierPerteDuRetrait(el: HTMLElement, s: SolarAccessSummary | null) {
+    delete el.dataset.ombreRetrait; delete el.dataset.ombreSaison; delete el.dataset.ombreHeure;
+    const seuil = seuilRetrait();
+    const points = pointsPosesDuPan(ctx);
+    if (!s || seuil == null || ctx.centroidLat < 0 || points.length !== s.perModule.length) return; // saisons du serveur = hémisphère nord
+    const visee = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil); // les MÊMES modules que le bouton « Retirer »
+    if (!visee || visee.lostProductionShare == null) return;
+    const pct = Math.round(visee.lostProductionShare * 100);
+    if (pct < 1) return;
+    el.dataset.ombreRetrait = String(pct);
+    const prod = ctx.prodPerKwc ?? fallbackPerKwc();
+    const entrees = activeShadeEntries();
+    const moment = momentOmbreLePlusLourd(visee.indices.map((i) => hourlyShadeFactors(ctx.centroidLat, entrees, points[i].x, points[i].y)), prod.typicalDayByMonth);
+    const heure = moment ? heureLegaleDuMoment(moment.monthIndex, moment.hour, ctx.centroidLat, ctx.centroid?.[0] ?? Number.NaN) : null;
+    if (!moment || heure == null) return; // saison et heure vont ensemble (l'écran n'en dit aucune seule)
+    el.dataset.ombreSaison = saisonDuMois(moment.monthIndex);
+    el.dataset.ombreHeure = String(heure); // heure civile marocaine, jamais l'index solaire de la matrice
   }
 
   /** CAL97 — publie le chiffre (et sa méthode) à côté de la carte, ou dit clairement
@@ -1689,10 +1765,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     recomputeHorizon: () => {
       recomputeHorizonFactors();
       // ACAL381 — le facteur annuel de l'ombrage proche lit lui aussi la latitude du toit.
-      if (ctx.shadeFactors) ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+      pondererOmbrage();
       renderHorizonNote();
       syncHeightUi(); // ACAL1405 — appelé à la fermeture du pan relu : le bâtiment de CE pan
     },
+    suivreRendement, // ACAL1501
     horizonStatus,
     syncHeightUi, // ACAL1405
     moduleShadeReadings,

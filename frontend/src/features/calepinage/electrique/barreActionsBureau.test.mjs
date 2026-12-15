@@ -8,36 +8,55 @@ import { readFileSync } from 'node:fs'
 const css = readFileSync(new URL('../../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 
-/** Le corps du bloc `@media (min-width: 1280px) { … }` qui contient `.cel-barre`. */
-function blocBureau() {
-  const re = /@media \(min-width: 1280px\) \{/g
-  let m
-  while ((m = re.exec(css))) {
-    let profondeur = 1
-    let i = re.lastIndex
-    while (i < css.length && profondeur > 0) {
-      if (css[i] === '{') profondeur += 1
-      else if (css[i] === '}') profondeur -= 1
+/** Lit une feuille CSS en arbre : [{ selecteur, declarations: {prop: valeur}, enfants: [...] }]. */
+function lireBlocs(texte) {
+  let i = 0
+  function lire() {
+    const blocs = []
+    let entete = ''
+    while (i < texte.length) {
+      const c = texte[i]
       i += 1
+      if (c === '{') {
+        const selecteur = entete.trim()
+        entete = ''
+        const enfants = lire()
+        const declarations = {}
+        for (const bloc of enfants.simples) declarations[bloc.prop] = bloc.valeur
+        blocs.push({ selecteur, declarations, enfants: enfants.blocs })
+      } else if (c === '}') {
+        return { blocs, simples: simples(entete) }
+      } else {
+        entete += c
+      }
     }
-    const corps = css.slice(re.lastIndex, i - 1)
-    if (corps.includes('.cel-barre ')) return corps
+    return { blocs, simples: simples(entete) }
   }
-  return null
+  function simples(corps) {
+    return corps.split(';').map((d) => d.split(':')).filter((d) => d.length >= 2)
+      .map(([prop, ...reste]) => ({ prop: prop.trim(), valeur: reste.join(':').trim() }))
+  }
+  return lire().blocs
+}
+
+/** Les règles du bloc `@media (min-width: 1280px) { … }` qui contient `.cal-coque .cel-barre`. */
+function reglesBureau() {
+  const media = lireBlocs(css).find((b) => b.selecteur === '@media (min-width: 1280px)'
+    && b.enfants.some((r) => r.selecteur === '.cal-coque .cel-barre'))
+  return media ? media.enfants : null
 }
 
 test('au bureau, la barre d’actions est bornée à la zone libre et ne se centre plus par translateX', () => {
-  const corps = blocBureau()
-  assert.ok(corps, 'aucun bloc @media (min-width: 1280px) ne règle .cel-barre')
-  const barre = /\.cal-coque \.cel-barre \{([^}]*)\}/.exec(corps)?.[1] ?? ''
-  assert.match(barre, /left:\s*16px/)
-  assert.match(barre, /right:\s*16px/)
-  assert.match(barre, /transform:\s*none/)
+  const regles = reglesBureau()
+  assert.ok(regles, 'aucun bloc @media (min-width: 1280px) ne règle .cel-barre')
+  const barre = regles.find((r) => r.selecteur === '.cal-coque .cel-barre').declarations
+  assert.equal(barre.left, '16px')
+  assert.equal(barre.right, '16px')
+  assert.equal(barre.transform, 'none')
 })
 
 test('au bureau, les boutons passent à la ligne au lieu de sortir de la zone', () => {
-  const corps = blocBureau() ?? ''
-  const outils = /\.cel-barre-outils \{([^}]*)\}/.exec(corps)?.[1] ?? ''
-  assert.match(outils, /max-width:\s*100%/)
-  assert.match(outils, /flex-wrap:\s*wrap/)
+  const outils = (reglesBureau() ?? []).find((r) => r.selecteur === '.cal-coque .cel-barre-outils')?.declarations ?? {}
+  assert.equal(outils['max-width'], '100%')
+  assert.equal(outils['flex-wrap'], 'wrap')
 })

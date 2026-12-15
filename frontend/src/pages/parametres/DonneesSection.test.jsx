@@ -305,4 +305,26 @@ describe('PV7 — fiches techniques (type_fiche, édition, PDF)', () => {
     // Un champ vide n'est jamais envoyé (ni 0, ni chaîne vide).
     expect(payload).not.toHaveProperty('serrage_source')
   })
+
+  it('ACAL571 — la source de serrage part quand elle est remplie ; un min/max vidé ne part jamais', async () => {
+    const user = userEvent.setup()
+    stockApi.getFichesTechniques.mockResolvedValue({
+      data: [{ ...FICHE_MODULE, serrage_min_mm: 345, serrage_max_mm: 415,
+        serrage_source: 'notice Aiko, p. 12' }],
+    })
+    stockApi.getProduits.mockResolvedValue({ data: PRODUITS })
+    stockApi.updateFicheTechnique.mockResolvedValue({ data: {} })
+    renderSection()
+    await screen.findByText('Panneau X')
+
+    await user.click(screen.getByRole('button', { name: 'Modifier la fiche' }))
+    await user.clear(screen.getByPlaceholderText('Zone de serrage min (mm)'))
+    await user.clear(screen.getByPlaceholderText('Zone de serrage max (mm)'))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les modifications' }))
+    await waitFor(() => expect(stockApi.updateFicheTechnique).toHaveBeenCalled())
+    const payload = stockApi.updateFicheTechnique.mock.calls[0][1]
+    expect(payload).toHaveProperty('serrage_source', 'notice Aiko, p. 12')
+    expect(payload).not.toHaveProperty('serrage_min_mm')
+    expect(payload).not.toHaveProperty('serrage_max_mm')
+  })
 })

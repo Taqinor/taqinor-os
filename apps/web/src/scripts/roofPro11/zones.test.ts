@@ -4,7 +4,7 @@
 // id/label/nature/vertices/setbackM/heightM), elles se relisent à l'identique, et — la
 // garantie centrale — INTERDITE et RESERVEE produisent une obstruction (le compte de
 // modules bouge), PREFEREE n'en produit AUCUNE (le compte ne bouge jamais).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom'; // ACAL574
@@ -45,7 +45,7 @@ import {
 import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
-import { decouperContour, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
+import { decouperContour, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
 import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
@@ -872,9 +872,9 @@ describe('ACAL514 — pivoterSite', () => {
     expect(d.zones[0].facingAzimuthDeg).toBe(180); // l’entrée n’est jamais modifiée
   });
 
-  it('un pan avec panneaux posés refuse TOUT le site en le nommant', () => {
+  it('un pan avec une pose À LA MAIN refuse TOUT le site en le nommant (D-ACAL-250)', () => {
     const d = site();
-    (d.zones[1] as Record<string, unknown>).geometry = { count: 4 };
+    (d.zones[1] as Record<string, unknown>).geometry = { count: 4, poseManuelle: true };
     const r = pivoterSite(d, 90);
     expect(r).toEqual({ ok: false, motif: 'Pan 2 : des panneaux sont posés — retirez la pose avant de pivoter le site.' });
   });
@@ -1698,6 +1698,28 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
     expect(r?.annualKwh).toBeCloseTo(4500, 6);
     expect(lire([])).toBeNull();
   });
+  // R95 n° 1 — atelier ERP rouvert, hors disposition : la pose TENUE (16) est le Total, jamais la proposition du solveur (27).
+  it('ERP, pose tenue de 16 hors disposition, solveur à 27 : 16 panneaux au kWc de 16 ; site public : le solveur', () => {
+    const lire = (opts: unknown) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 27, kwc: 19.17, annualKwh: 27000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: false, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(Array.from({ length: 16 }, (_, i) => i)) }, opts,
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const erp = lire({ chiffrage: null });
+    expect(erp?.panels).toBe(16);
+    expect(erp?.kwc).toBeCloseTo(11.36, 9);
+    expect(lire(undefined)?.panels).toBe(27); // la page publique ne change pas d'un chiffre
+  });
 });
 
 // ACAL1612 — la bande « Dans la durée » n'invente plus de taux de dégradation (la fiche n'en porte pas) et le Total
@@ -2168,6 +2190,51 @@ describe('ACAL1707 — « 2 pans » sur un toit à 4 panneaux pose et enregistre
     const { pose, doc } = decouperPuisEnregistrer({ neededPanels: 4, neededAuto: true });
     expect(pose).toBe(4);
     expect(doc.zones.reduce((s, z) => s + (z.geometry?.count ?? 0), 0)).toBe(4);
+  });
+});
+
+describe('ACAL1706 — la forme choisie avant « Créer le toit » est gardée, cochée, puis appliquée', () => {
+  // Par les VRAIES tuiles de la coque (DOM) : `monterFormesToit` est monté par roof-tool-pro11.ts, `rafraichir` est rappelé par
+  // `apresRendu` de `createZones` à chaque fermeture de contour (« Créer le toit » ferme par `close`).
+  const monter = () => {
+    const dom = new JSDOM('<!doctype html><body><div class="cal-coque"><button id="ancre"></button></div></body>');
+    vi.stubGlobal('window', dom.window);
+    vi.stubGlobal('document', dom.window.document);
+    let contour: LngLat[] = [];
+    const appliques: AreaRecord[][] = [];
+    const dites: string[] = [];
+    const f = monterFormesToit({
+      ancre: dom.window.document.getElementById('ancre'), contour: () => contour, pente: () => 22, existants: () => [], obstacles: () => 0,
+      appliquer: (pans) => void appliques.push(pans), setStatus: (m) => void dites.push(m),
+    });
+    const tuile = (forme: string) => dom.window.document.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement;
+    return { f, tuile, appliques, dites, fermer: () => { contour = [...rectRing(12.4, 8.6)]; f.rafraichir(); } };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('« 2 pans » avant tout contour : retenue et cochée ; « Créer le toit » donne deux pans, la tuile reste cochée', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').hasAttribute('aria-disabled')).toBe(false);
+    expect(m.appliques).toHaveLength(0);
+    m.fermer();
+    expect(m.appliques).toHaveLength(1);
+    expect(m.appliques[0]).toHaveLength(2);
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('flat').getAttribute('aria-pressed')).toBe('false');
+    m.f.rafraichir(); // une seule application
+    expect(m.appliques).toHaveLength(1);
+  });
+
+  it('« Tracé libre » choisi après la forme annule la forme retenue : le contour tracé reste tel que tracé', () => {
+    const m = monter();
+    m.tuile('gable').click();
+    m.tuile('libre').click();
+    m.fermer();
+    expect(m.appliques).toHaveLength(0);
+    expect(m.tuile('libre').getAttribute('aria-pressed')).toBe('true');
+    expect(m.tuile('gable').getAttribute('aria-pressed')).toBe('false');
   });
 });
 

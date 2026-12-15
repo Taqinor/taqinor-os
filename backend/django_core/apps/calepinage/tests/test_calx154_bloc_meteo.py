@@ -565,6 +565,34 @@ class NasaPowerComparaisonTest(unittest.TestCase):
         self.assertIsNone(bloc['ecart_pct'])
         self.assertIn('injoignable', bloc['motif'])
 
+    def test_r95_le_motif_d_un_service_muet_parle_en_clair_jamais_un_nom_technique(self):
+        """R95 n° 5 (D-ACAL-228) — Expert › Production affichait « NASA POWER est injoignable
+        (TimeoutError) » : un nom d'exception, un code HTTP ou « JSON » n'arrive jamais à l'écran.
+        Appelant de production : ``meteo_comparee.comparer_nasa_power`` → ``comparaison_horizontale``."""
+        import urllib.error
+
+        class _Illisible(_TransportNasa):
+            def __call__(self, url, timeout_s):
+                self.urls.append((url, timeout_s))
+                return 200, '{pas du json'
+
+        transports = {
+            'TimeoutError': _TransportNasa(erreur=TimeoutError()),
+            'URLError': _TransportNasa(erreur=urllib.error.URLError('hors ligne')),
+            'OSError': _TransportNasa(erreur=OSError('réseau coupé')),
+            'HTTP 503': _TransportNasa({}, statut=503),
+            'JSON': _Illisible(),
+        }
+        for cas, transport in transports.items():
+            with self.subTest(cas=cas):
+                motif = _client_nasa(transport).comparaison_horizontale(
+                    lat=33.5, lon=-7.6, annee_debut=2023, annee_fin=2023,
+                    ghi_pvgis_kwh_m2=1900.0)['motif']
+                self.assertIn('NASA POWER', motif)
+                self.assertIn('PVGIS reste la source', motif)
+                for technique in ('Error', 'HTTP', 'JSON', '503', '('):
+                    self.assertNotIn(technique, motif)
+
     def test_annee_incomplete_aucune_moyenne(self):
         bloc = _client_nasa(_TransportNasa(copy.deepcopy(_reponse_nasa()))).comparaison_horizontale(
             lat=33.5, lon=-7.6, annee_debut=2023, annee_fin=2023, ghi_pvgis_kwh_m2=1900.0)

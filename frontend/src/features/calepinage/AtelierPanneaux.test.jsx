@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { feuilleAuDoigt } from './__tests__/feuilleAuDoigt'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -332,6 +332,26 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     expect(bouton.classList.contains('cal-bouton-or-grand')).toBe(true)
   }, 30_000)
 
+  it('ACAL867 — dans la coque : le bouton est porté dans l’emplacement ouvert par l’écran de l’étape (portail), une seule fois', async () => {
+    const emplacement = document.createElement('div')
+    emplacement.setAttribute('data-testid', 'cal-etape-documents-devis')
+    document.body.appendChild(emplacement)
+    try {
+      render(
+        <MemoryRouter initialEntries={['/?onglet=documents']}>
+          <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} dansCoque portailDevis={emplacement} />
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(emplacement.querySelector('[data-testid="cal-generer-devis"]')).not.toBeNull(), { timeout: 15_000 })
+      expect(screen.getAllByTestId('cal-generer-devis')).toHaveLength(1)
+      expect(within(emplacement).getAllByTestId('cal-generer-devis')).toHaveLength(1)
+      expect(dansActions()).toBeNull()
+    } finally {
+      cleanup()
+      emplacement.remove()
+    }
+  }, 30_000)
+
   it('hors de l’étape Documents, ou en mode expert : le bouton reste dans cal-atelier-actions', async () => {
     rendreA('')
     await waitFor(() => expect(dansActions()).not.toBeNull())
@@ -350,7 +370,7 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
    20 px de haut. Toute cible de la feuille fait au moins 44 px de haut sur un écran tactile. */
 describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () => {
   it('un lien de la feuille fait 44 px de haut sous (pointer: coarse)', () => {
-    const style = feuilleAuDoigt('src/styles/calepinage/50-coque-atelier.css')
+    const style = feuilleAuDoigt('src/styles/calepinage/56-coque-responsive.css')
     const hote = document.createElement('div')
     hote.innerHTML = '<div class="cal-coque"><div class="cal-coque-avance"><div class="flex"><a href="#x">Montrer au client</a></div></div></div>'
     document.body.appendChild(hote)

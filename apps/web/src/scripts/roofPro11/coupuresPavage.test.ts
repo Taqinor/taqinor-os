@@ -171,3 +171,39 @@ describe('ACAL1523 — les champs de « Structure et pose » se remplissent sur 
     expect(champ.value).toBe('3');
   });
 });
+
+describe('ACAL579 — l’écouteur du champ « Portée entre pieds (m) »', () => {
+  const monter = (pan: Record<string, unknown> | undefined) => {
+    document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel" hidden></div></div>';
+    let recalc = 0;
+    monterChampPortee({ activeArea: () => pan } as never, { recalc: () => { recalc++; } });
+    const el = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const saisir = (v: string, s: string) => {
+      el('rp9-portee-valeur').value = v; el('rp9-portee-source').value = s;
+      document.getElementById('rp9-portee')!.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    return { saisir, erreur: el('rp9-portee-erreur'), recalcs: () => recalc };
+  };
+  it('ACAL579 — une saisie valide écrit la portée sur le pan et relance le calcul ; la vider la retire', () => {
+    const pan: Record<string, unknown> = {};
+    const { saisir, erreur, recalcs } = monter(pan);
+    saisir('2,7', 'notice du système');
+    expect(pan.porteeEntrePieds).toEqual({ valeurM: 2.7, source: 'notice du système' });
+    expect(recalcs()).toBe(1);
+    expect(erreur.hidden).toBe(true);
+    saisir('', '');
+    expect('porteeEntrePieds' in pan).toBe(false);
+    expect(recalcs()).toBe(2);
+  });
+  it('ACAL579 — une valeur ≤ 0 ou une source vide est refusée en nommant le champ, sans toucher le pan', () => {
+    const pan: Record<string, unknown> = {};
+    const { saisir, erreur, recalcs } = monter(pan);
+    saisir('0', 'notice');
+    expect(erreur.hidden).toBe(false);
+    expect(erreur.textContent).toContain('Portée entre pieds (m)');
+    saisir('2,7', '');
+    expect(erreur.textContent).toContain('Source de la portée');
+    expect(pan.porteeEntrePieds).toBeUndefined();
+    expect(recalcs()).toBe(0);
+  });
+});

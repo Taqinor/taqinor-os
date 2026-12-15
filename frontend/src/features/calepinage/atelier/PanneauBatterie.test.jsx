@@ -404,6 +404,23 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
         `Réserve déduite : ${formatNumber(energie)} kWh pour 2 appareils pendant ${SECOURS.duree_secours_h} h`)
     })
 
+    it('la réserve affichée est celle SERVIE par le serveur, jamais recalculée à l’écran', async () => {
+      const calcule = SECOURS.appareils.reduce(
+        (somme, a) => somme + a.puissance_continue_kw * a.quantite, 0) * SECOURS.duree_secours_h
+      const servie = calcule + 1.42
+      const donnees = donneesSimulees()
+      donnees.batterie.total.reserve_secours = {
+        energie_kwh: servie, duree_h: SECOURS.duree_secours_h, detail: SECOURS.appareils,
+      }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: { ...VIDE.entree, batterie: SECOURS } } })
+      rendre()
+      const reserve = await screen.findByTestId('acal788-reserve')
+      expect(reserve).toHaveTextContent(`Réserve déduite : ${formatNumber(servie)} kWh`)
+      expect(formatNumber(servie)).not.toBe(formatNumber(calcule))
+      expect(reserve).not.toHaveTextContent(`${formatNumber(calcule)} kWh`)
+    })
+
     it('un seul appareil : « 1 appareil » au singulier', async () => {
       const un = { ...SECOURS, appareils: SECOURS.appareils.slice(0, 1) }
       const donnees = donneesSimulees()
@@ -557,6 +574,35 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
     await screen.findByTestId('calx14-batterie-motif')
     expect(screen.queryByTestId('acal447-semaine')).toBeNull()
     expect(calepinageApi.calepinages.exportCsv).not.toHaveBeenCalled()
+  })
+
+  it('ACAL447 — valeurs servies telles quelles, heure vide = trou (jamais 0), première année, mois au choix', async () => {
+    const [a, b] = socs()
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({
+      data: csv([
+        `2021;3;8;10;${fr(b)}`, `2020;3;8;10;${fr(a)}`, '2020;3;8;11;', `2020;4;9;10;${fr(b)}`,
+      ]),
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+
+    const bloc = await screen.findByTestId('acal447-semaine')
+    const titre = await within(bloc).findByTestId('acal447-titre')
+    // première année de la série, pas la plus récente
+    expect(titre).toHaveTextContent('du 8 au 14 mars 2020 (')
+    const ligne = (rang) => Array.from(bloc.querySelectorAll('tr'))
+      .find((tr) => tr.textContent.includes(rang))?.textContent
+    // valeur servie, sans lissage ; heure sans valeur : « non calculé », jamais 0
+    expect(ligne('8/3 10 h')).toContain(`${a} %`)
+    expect(ligne('8/3 11 h')).toContain('non calculé')
+    expect(ligne('8/3 11 h')).not.toMatch(/\d %/)
+    // heure absente de la série : même trou
+    expect(ligne('8/3 12 h')).toContain('non calculé')
+
+    // mois au choix : avril
+    fireEvent.change(within(bloc).getByTestId('acal447-mois'), { target: { value: '4' } })
+    expect(await within(bloc).findByTestId('acal447-titre')).toHaveTextContent('du 8 au 14 avril 2020 (')
+    expect(ligne('9/4 10 h')).toContain(`${b} %`)
   })
 
   it('série agrégée au jour : le motif nomme la cause, aucune courbe', async () => {
@@ -1146,6 +1192,64 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     await screen.findByTestId('acal167-message')
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({})
+  })
+
+  // ACAL1668 (persistance) — la batterie enregistrée sans relance rend la simulation périmée (elle entre dans
+  // l'empreinte) : la liste ne dépend plus d'une simulation fraîche, elle vient du catalogue servi par
+  // `GET entree-electrique/` (`candidats.batteries`), la route que le formulaire lit déjà.
+  const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple')
+  const catalogue = () => [...EXEMPLE.candidats.batteries, { ...EXEMPLE.candidats.batteries[0], id: 906, libelle: 'Batterie 10 kWh (exemple)' }]
+  const servirEntree = (batterie, extra = {}) => calepinageApi.calepinages.entreeElectrique.mockResolvedValue({
+    data: { ...VIDE, entree: { ...VIDE.entree, batterie }, candidats: { ...VIDE.candidats, batteries: catalogue() }, ...extra },
+  })
+
+  it.each(['exemple_perime', 'exemple_vide'])('ACAL1668 — simulation %s : la batterie enregistrée est relue et reste modifiable', async (variante) => {
+    servir(variante)
+    servirEntree({ produit: 905 })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste).toHaveValue('905')
+    expect(Array.from(liste.querySelectorAll('option')).slice(1).map((o) => o.value)).toEqual(['905', '906'])
+    fireEvent.change(liste, { target: { value: '906' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    await screen.findByTestId('acal167-message')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({ batterie: { produit: 906 } })
+  })
+
+  it('ACAL1668 — une batterie enregistrée hors du catalogue servi reste affichée par sa désignation', async () => {
+    servir('exemple_perime')
+    servirEntree({ produit: 777 }, {
+      candidats: { batteries: [] },
+      materiel: { ...VIDE.materiel, batterie: { produit_id: 777, designation: 'Batterie retirée du catalogue', provenance: 'explicite' } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste).toHaveValue('777')
+    expect(liste.selectedOptions[0]).toHaveTextContent('Batterie retirée du catalogue')
+  })
+
+  it('ACAL1668 — sans devis lié, l’option vide ne parle pas d’une ligne de devis', async () => {
+    servir('exemple_vide')
+    servirEntree(null)
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste.querySelector('option[value=""]')).not.toHaveTextContent('devis')
   })
 
   it('chaque champ fait au moins 44 px (min-h-11) et s’empile sur une colonne', async () => {

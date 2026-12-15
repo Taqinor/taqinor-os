@@ -49,7 +49,14 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
-import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS } from '../atelier/simulationFraiche'
+import { PHRASE_SANS_DEGRADATION } from './LigneSurLaDuree.helpers'
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource } from '../atelier/simulationFraiche'
+
+/* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
+   d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -65,7 +72,7 @@ const rendre = () => render(
   <MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>,
 )
 
-beforeEach(() => { vi.clearAllMocks(); permission.gerer = true })
+beforeEach(() => { vi.clearAllMocks(); permission.gerer = true; isolerLesLectures() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('PanneauProduction (CAL236)', () => {
@@ -126,6 +133,44 @@ describe('PanneauProduction (CAL236)', () => {
     // Les sept grandeurs gardent leur en-tête.
     const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
     expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
+  })
+
+  it('ACAL1630 — Expert › Production montre « Ce qui est supposé » sous la production, un lien par champ ; aucune supposition ⇒ aucune section', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    const rendreExpert = () => render(<MemoryRouter initialEntries={['/calepinage/1?mode=expert']}><Routes>
+      <Route path="/calepinage/:id" element={<PanneauProduction calepinageId={1} />} />
+    </Routes></MemoryRouter>)
+    const { unmount } = rendreExpert()
+    const section = await screen.findByTestId('acal980-suppose')
+    expect(section).toHaveTextContent('Ce qui est supposé')
+    expect(within(section).getByRole('link', { name: /Allées de l’atelier/ })).toHaveAttribute('href', '/calepinage/reglages/allees')
+    expect(screen.getByTestId('cal236-panneau').contains(section)).toBe(true)
+    unmount()
+    d.suppose = []
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendreExpert()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  // Critique O (A2) — en guidé, l'onglet Production s'ouvre dans la feuille « Avancé », posée PAR-DESSUS l'écran Résultats
+  // qui montre déjà le bloc unique « Ce que ce résultat suppose » : la feuille n'en ajoute pas un second.
+  it('ACAL1630 — guidé (feuille « Avancé ») : aucun second bloc « Ce qui est supposé », même avec des suppositions servies', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
   })
 
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
@@ -771,6 +816,20 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
       expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
     })
 
+    /* Lot 25 — le calepinage a disparu (404) pendant la relecture : l'onglet le dit en clair au lieu de rester sur
+       « Simulation en cours » (ni numéro ni nom technique). */
+    it('relecture arrêtée sur un 404 : l\'onglet dit que la simulation n\'est plus suivie', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      await suivreSimulationDuServeur(1)
+      rendre()
+      await screen.findByTestId('cal236-panneau')
+      expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_EN_COURS)
+      calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      await waitFor(() => expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+      expect(screen.getByTestId('calx48-simulation-en-cours')).not.toHaveTextContent(/en cours/i)
+    })
+
     it('au démontage, la relecture s\'arrête', async () => {
       calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
       const { unmount } = rendre()
@@ -1036,6 +1095,17 @@ describe('PanneauProduction — charges ajoutées (ACAL781)', () => {
     avecCharges((c) => { c.courbe_origine = 'profil_mensuel' })
     rendre()
     expect(await screen.findByTestId('calx-courbe-origine')).toHaveTextContent('Courbe de base : douze mois saisis')
+  })
+
+  it('Relecture reprises-o B3 — les kWh déclarés de la fiche servent : « consommation déclarée sur la fiche du lead », jamais « facture du lead »', async () => {
+    avecCharges((c) => {
+      c.courbe_origine = 'facture_lead'
+      c.avertissements = ["Courbe de base : les 24 valeurs horaires tirées de la consommation déclarée sur la fiche du lead (kWh mensuels répartis également, rien n'a été saisi dans l'atelier), répétées pour chaque jour de l'année — aucune saisonnalité n'est inventée."]
+    })
+    rendre()
+    const ligne = await screen.findByTestId('calx-courbe-origine')
+    expect(ligne).toHaveTextContent('Courbe de base : consommation déclarée sur la fiche du lead')
+    expect(ligne).not.toHaveTextContent('facture du lead')
   })
 
   it('sans charge déclarée : aucune ligne', async () => {
@@ -1592,6 +1662,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree((p) => {
       p.duree_de_vie.motif_omission = 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS.'
+      p.duree_de_vie.horizon_annees = null // rangé avant la reprise : aucun horizon servi
       p.projection = projectionSur(1)
     })
     render(<MemoryRouter initialEntries={['/calepinage/7']}><Routes>
@@ -1601,7 +1672,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     const basse = within(ligne).getByTestId('acal710-basse')
     const motif = within(ligne).getByTestId('acal710-motif')
     expect(basse.compareDocumentPosition(motif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(motif).toHaveTextContent('La fiche du module ne porte pas sa dégradation')
+    expect(motif).toHaveTextContent(PHRASE_SANS_DEGRADATION)
     const lien = within(motif).getByRole('link', { name: 'Voir la fiche du module' })
     expect(lien).toHaveAttribute('href', '/calepinage/7?onglet=fiches')
     cleanup()
@@ -1624,7 +1695,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
   it('ACAL1634 (revue) — un motif de RÉGLAGE mène au réglage, jamais à la fiche du module ; l\'année 1 inconnue : aucun lien', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     for (const [cle, motif] of Object.entries(MOTIFS_DUREE)) {
-      servirDuree((p) => { p.duree_de_vie.motif_omission = motif; p.projection = projectionSur(1) })
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: null }); p.projection = projectionSur(1) })
       sousRoute(<PanneauProduction calepinageId={7} />)
       const zone = await screen.findByTestId('acal710-motif')
       expect(zone).toHaveTextContent(motif.slice(0, 30))
@@ -1643,13 +1714,13 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
   it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     const production = JSON.parse(JSON.stringify(complet.production))
-    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.' }
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
     const pied = screen.getByTestId('cal-resultats-pied')
     const ligne = pied.querySelector('.cal-res-pied-ligne')
     expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
     const motif = within(pied).getByTestId('cal-resultats-pied-motif')
-    expect(motif.textContent.trim()).toMatch(/^La fiche du module/)
+    expect(motif.textContent.trim().startsWith(PHRASE_SANS_DEGRADATION)).toBe(true)
     expect(motif.textContent).not.toMatch(/^\s*·/)
   })
 
@@ -1662,13 +1733,64 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       [MOTIFS_DUREE.modele, 'Renseigner le réglage', '/calepinage/reglages#calx69-modele_degradation'],
       [MOTIFS_DUREE.annee1, null, null],
     ]) {
-      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif }
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: null }
       sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
       const pied = screen.getByTestId('cal-resultats-pied')
       expect(pied).not.toHaveTextContent('Dans ')
-      expect(within(pied).getByTestId('cal-resultats-pied-motif')).toHaveTextContent(motif.slice(0, 30))
+      expect(within(pied).getByTestId('cal-resultats-pied-motif'))
+        .toHaveTextContent(nom === 'Voir la fiche du module' ? PHRASE_SANS_DEGRADATION : motif.slice(0, 30))
       if (nom) expect(within(pied).getByRole('link', { name: nom })).toHaveAttribute('href', href)
       else expect(within(pied).queryByRole('link')).toBeNull()
+      cleanup()
+    }
+  })
+
+  // R95 n° 3 — « sans dégradation » se lisait en deux phrases selon la date du calcul (601 : « le tableau pluriannuel est
+  // OMIS », 677 : « les années suivantes ne sont pas projetées ») et aucune n'était celle de la clause ACAL1634. Les deux
+  // écrans qui la disent (onglet Production en Expert, pied de l'étape Résultats) n'en disent plus qu'UNE, et gardent le
+  // champ à renseigner servi.
+  it('R95 n° 3 — sans dégradation : UNE phrase, celle de la clause, quel que soit le motif rangé', async () => {
+    const champs = 'Non renseigné(s) : « dégradation annuelle du module (%/an) ».'
+    const rangés = [
+      `La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l'année 1 est publiée. ${champs}`,
+      `La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. ${champs}`,
+    ]
+    const attendu = `${PHRASE_SANS_DEGRADATION} ${champs} Voir la fiche du module`
+    expect(PHRASE_SANS_DEGRADATION).toBe('Production sur la durée : la fiche du module ne porte pas sa dégradation.')
+    localStorage.setItem(CLE_EXPERT, '1')
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    for (const motif of rangés) {
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: null }); p.projection = projectionSur(1) })
+      sousRoute(<PanneauProduction calepinageId={7} />)
+      expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)
+      cleanup()
+      const production = JSON.parse(JSON.stringify(complet.production))
+      production.projection = production.projection.slice(0, 1)
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: null }
+      sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+      expect(screen.getByTestId('cal-resultats-pied-motif').textContent).toBe(attendu)
+      cleanup()
+    }
+  })
+  // Reprise d'ACAL1634 — la clause dit « production dans 25 ans : la fiche du module ne porte pas sa dégradation ».
+  // La durée est l'horizon SERVI (`duree_de_vie.horizon_annees`, lu par le serveur même sans dégradation), jamais 25
+  // en dur : un horizon de 30 ans se dit 30. Mutant : taire l'horizon ⇒ « Production sur la durée », échec.
+  it('ACAL1634 (reprise) — sans dégradation, la phrase nomme la durée réelle servie', async () => {
+    const champs = 'Non renseigné(s) : « dégradation annuelle du module (%/an) ».'
+    const motif = `La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. ${champs}`
+    localStorage.setItem(CLE_EXPERT, '1')
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    for (const horizon of [25, 30]) {
+      const attendu = `Production dans ${horizon} ans : la fiche du module ne porte pas sa dégradation. ${champs} Voir la fiche du module`
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: horizon }); p.projection = projectionSur(1) })
+      sousRoute(<PanneauProduction calepinageId={7} />)
+      expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)
+      cleanup()
+      const production = JSON.parse(JSON.stringify(complet.production))
+      production.projection = production.projection.slice(0, 1)
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: horizon }
+      sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+      expect(screen.getByTestId('cal-resultats-pied-motif').textContent).toBe(attendu)
       cleanup()
     }
   })

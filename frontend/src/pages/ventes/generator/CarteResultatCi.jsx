@@ -148,6 +148,11 @@ export default function CarteResultatCi(apercu) {
     autres.add(t.raison_arret)
     raisonArret = 'autre limite'
   }
+  // ACAL1215 — une taille relue du verdict de création est « calculée », jamais « saisie ».
+  if (t.raison_arret === 'taille_explicite' && (donnees.hypotheses || []).some(
+    (h) => h?.cle === 'taille_explicite_kwc' && h.statut === 'calcule')) {
+    raisonArret = 'taille calculée à la création (règle des 10 ans)'
+  }
   const retenu = (pl) => {
     if (pl.admis) return 'oui'
     if (!pl.borne) return 'non'

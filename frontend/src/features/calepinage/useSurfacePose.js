@@ -111,8 +111,9 @@ export default function useSurfacePose({
     setMessage(null)
   }
 
-  /** Soumet une demande DÉJÀ construite par l'écran ; `null` ⇒ `messageIncomplet`. */
-  const poser = (demande, messageIncomplet, extra) => {
+  /** Soumet une demande DÉJÀ construite par l'écran ; `null` ⇒ `messageIncomplet`. Lot 25 — `repereTables` : le
+   *  marqueur que mérite la réponse (demande tournée), recopié sur elle sous `_repereTables` ; `null` : rien. */
+  const poser = (demande, messageIncomplet, extra, repereTables = null) => {
     if (!demande) {
       setMessage(messageIncomplet)
       return
@@ -122,7 +123,8 @@ export default function useSurfacePose({
     Promise.resolve(calepinageApi.moteur.pose({ demande, ...extra }))
       .then((res) => {
         setEnCours(false)
-        setReponse(res?.data ?? null)
+        const data = res?.data ?? null
+        setReponse(data && repereTables ? { ...data, _repereTables: repereTables } : data)
         setMessage(motifChampVide(res?.data, kind)) // T4-U4-019 — les mots du genre de surface
       })
       .catch((e) => {
@@ -153,9 +155,11 @@ export default function useSurfacePose({
       setMessage('Aucun plan du moteur : il n’y a rien à enregistrer.')
       return
     }
-    // ACAL25 — la surface est remplacée PAR id : les autres surfaces restent.
+    // ACAL25 — la surface est remplacée PAR id : les autres surfaces restent. ACAL2073 — la surface enregistrée sous
+    // ce repère est passée : un champ TRACÉ garde son contour (`contourM`, `vertices`, `areaM2`), jamais un rectangle.
+    const enregistree = surfaces.find((s) => s.id === repereCourant) ?? null
     const valeur = remplacerSurface(
-      doc.document?.poseSurfaces, documentSurfacePose(saisie, reponse, kind),
+      doc.document?.poseSurfaces, documentSurfacePose(saisie, reponse, kind, enregistree),
     )
     await ecrire(valeur, libelles.enregistre, 'enregistrez de nouveau', libelles.nonEnregistre)
   }

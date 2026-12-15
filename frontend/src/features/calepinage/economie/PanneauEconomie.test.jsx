@@ -225,6 +225,13 @@ describe('PanneauEconomie (CALX289)', () => {
       expect(phrase).toHaveTextContent('méthode du devis')
     })
 
+    it('ACAL1611 — la ligne « Production année 1 » du tableau des hypothèses porte sa source (moteur de devis)', async () => {
+      await monter()
+      const tableau = await screen.findByTestId('calx289-hypotheses')
+      const ligne = within(tableau).getByText('Production année 1').closest('tr')
+      expect(ligne).toHaveTextContent(/moteur de devis/)
+    })
+
     it("à l'égalité (à 1 % près) : aucune phrase", async () => {
       const bloc = await monter(10050)
       await screen.findByTestId('calx289-hypotheses')
