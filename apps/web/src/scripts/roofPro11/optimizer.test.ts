@@ -819,10 +819,10 @@ describe('ACAL1900 — une pose relue n’est pas re-posée par le recalcul de f
       expect(carte.textContent).toMatch(new RegExp(`^${n} `));
       expect(opt.etatCarte()?.kwhParPanneau).toBeGreaterThan(0); // même rendement par panneau (ACAL1903 le lit)
       const note = () => document.getElementById('rp9-need-note')!.textContent;
-      expect(note()).toBe(noteEcartPoseRelue(n, 5, fmt, false));
+      expect(note()).toBe(noteEcartPoseRelue(n, 5, fmt, false, '', 'à poser'));
       opt.majChiffrage(null); // après « Enregistrer » : le contexte relu repeint carte et note
       expect(carte.textContent).toMatch(new RegExp(`^${n} `));
-      expect(note()).toBe(`${n} posés / 5 cible — pose tenue telle quelle (${n - 5} de plus que la cible, rien n’est retiré ni ajouté).`);
+      expect(note()).toBe(`${n} posés / 5 à poser — pose tenue telle quelle (${n - 5} de plus que le nombre à poser, rien n’est retiré ni ajouté).`);
       const publique = await ouvrir({ rendementPvgis: null }); // site public : la carte reste celle du gagnant
       publique.opt.peindreCartePosee(n);
       expect(carte.textContent).toMatch(/^5 /);
@@ -839,7 +839,7 @@ describe('ACAL1900 — une pose relue n’est pas re-posée par le recalcul de f
       const n = cellules.length;
       opt.peindreCartePosee(n);
       expect(document.getElementById('rp9-need-note')!.textContent).toBe(
-        `${n} posés / 5 cible · 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle (${n - 5} de plus que la cible, rien n’est retiré ni ajouté).`);
+        `${n} posés / 5 à poser · 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle (${n - 5} de plus que le nombre à poser, rien n’est retiré ni ajouté).`);
       opt.majChiffrage(null); // le contexte relu après « Enregistrer » : la même phrase
       expect(document.getElementById('rp9-need-note')!.textContent).toContain('· 5 au devis DEV-202611-0022 (option avec batterie) — pose tenue telle quelle');
     } finally { remettre(); }
@@ -1700,9 +1700,9 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const sansCompte = monter({ chiffrage: null, devisLie: true }, { ...lie, panneauxDevis: null });
     const publique = monter({}, { devisMode: true, cibleVendue: true, neededPanels: 12 });
     try {
-      expect(a.t('rp9-need-note')).toContain('10 posés / 12 cible · 14 au devis — seuls 10 tiennent');
+      expect(a.t('rp9-need-note')).toContain('10 posés / 12 à poser · 14 au devis — seuls 10 tiennent');
       for (const x of [sansDevis, nonVendu, sansCompte]) {
-        expect(x.t('rp9-need-note')).toContain('10 posés / 12 cible — seuls');
+        expect(x.t('rp9-need-note')).toContain('10 posés / 12 à poser — seuls');
         expect(x.t('rp9-need-note')).not.toContain('au devis');
       }
       expect(publique.t('rp9-need-note')).toContain('10 posés / 12 au devis — seuls 10 tiennent'); // site public : texte d’avant
@@ -1744,7 +1744,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     });
 
     it('sans cible servie, ou sans compte servi pour le module posé : le texte d’avant, jamais « 0 cible »', () => {
-      const avant = '10 posés / 12 cible — seuls 10 tiennent en plein sud (toit ou obstacles).';
+      const avant = '10 posés / 12 à poser — seuls 10 tiennent en plein sud (toit ou obstacles).';
       expect(note({ chiffrage: null }, 12)).toBe(avant);
       expect(note({ chiffrage: null, hydrate: { devis: { panneauxSelonWatt: { [String(watt)]: 7 } } } }, 12)).toBe(avant); // une table seule n'est pas une origine
       expect(note({ chiffrage: null, hydrate: hydrate({ panneaux: null, panel_watt: null }) }, 12)).toBe(avant); // refus du moteur : aucune cible
@@ -1770,7 +1770,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       expect(document.getElementById('rp9-need-note')!.textContent)
         .toBe('16 posés / 7 cible (Factures du lead) — pose tenue telle quelle (9 de plus que la cible, rien n’est retiré ni ajouté).');
       direEcartALaPose(16, { neededPanels: 12, opts: { chiffrage: null } } as never, watt, fmt, true, '');
-      expect(document.getElementById('rp9-need-note')!.textContent).toBe(noteEcartPoseRelue(16, 12, fmt, true));
+      expect(document.getElementById('rp9-need-note')!.textContent).toBe(noteEcartPoseRelue(16, 12, fmt, true, '', 'à poser'));
       document.body.innerHTML = '<p id="rp9-need-note">intact</p>';
       direEcartALaPose(7, ctx as never, watt, fmt, true, ''); // pose = cible : rien à dire
       expect(document.getElementById('rp9-need-note')!.textContent).toBe('intact');
@@ -1796,7 +1796,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       // un besoin ordinaire : le champ et la note d'avant
       expect(champ(ordinaire).value).toBe('12');
       expect(champ(ordinaire).dataset.lePlus ?? '').toBe('');
-      expect(ordinaire.t('rp9-need-note')).toContain('10 posés / 12 cible — seuls 10 tiennent');
+      expect(ordinaire.t('rp9-need-note')).toContain('10 posés / 12 à poser — seuls 10 tiennent');
       expect(publique.t('rp9-need-note')).toContain('10 posés / 400 au devis'); // site public : texte d’avant
     } finally { for (const x of [lePlus, sansTable, ordinaire, publique]) x.fin(); }
     // la pose rouverte ne se compare jamais au plafond (« 9 posés / 400 cible … 391 de moins que la cible »)
@@ -1810,7 +1810,7 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     const sans = monter({ chiffrage: null, devisLie: true, hydrate: { devis: { referenceDevis: 'DEV-202611-0022', optionCible: 'sans' } } }, lie);
     const estimee = monter({ chiffrage: null, devisLie: true, hydrate: { devis: { referenceDevis: 'DEV-202611-0022', optionCible: null } } }, lie);
     try {
-      expect(avec.t('rp9-need-note')).toContain('10 posés / 12 cible · 14 au devis DEV-202611-0022 (option avec batterie) — seuls 10 tiennent');
+      expect(avec.t('rp9-need-note')).toContain('10 posés / 12 à poser · 14 au devis DEV-202611-0022 (option avec batterie) — seuls 10 tiennent');
       expect(sans.t('rp9-need-note')).toContain('· 14 au devis DEV-202611-0022 (option sans batterie) — seuls');
       expect(estimee.t('rp9-need-note')).toContain('· 14 au devis DEV-202611-0022 — seuls');
       expect(estimee.t('rp9-need-note')).not.toContain('option');
@@ -1983,7 +1983,7 @@ describe('ACAL1526 — seuil d’accès : la note dit la pose dessinée', () => 
     const r = poser(0.99, sansSeuil.capacite); // cible = tout ce qui tient : le seuil en écarte forcément
     expect(r.dessines).toBeLessThan(sansSeuil.capacite);
     const ecartes = sansSeuil.capacite - r.dessines;
-    expect(r.note).toBe(`${fmt(r.dessines)} posés / ${fmt(sansSeuil.capacite)} cible — ${fmt(ecartes)} emplacement${ecartes > 1 ? 's' : ''} écarté${ecartes > 1 ? 's' : ''} par le seuil d’accès solaire.`);
+    expect(r.note).toBe(`${fmt(r.dessines)} posés / ${fmt(sansSeuil.capacite)} à poser — ${fmt(ecartes)} emplacement${ecartes > 1 ? 's' : ''} écarté${ecartes > 1 ? 's' : ''} par le seuil d’accès solaire.`);
     expect(r.note).not.toContain('il reste de la place');
   });
 });
