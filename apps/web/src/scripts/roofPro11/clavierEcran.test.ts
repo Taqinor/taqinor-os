@@ -281,3 +281,13 @@ describe('F1 — Échap en pose : abandonne d’abord « Caler le fond » s’il
     expect(e.defaultPrevented).toBe(true);
   });
 });
+
+describe('F2 — l’aide de la pose (« ? ») annonce ce qui marche vraiment', () => {
+  it('la touche « ? » en pose annonce Suppr, Ctrl+Z/Y, Ctrl+C/V, les flèches et Échap', () => {
+    atelierPose([0, 6].map((u) => ({ cx: -u, cy: 0 })));
+    frappe('?');
+    const texte = annonce();
+    for (const t of ['Suppr', 'Ctrl + Z', 'Ctrl + Y', 'Ctrl + C', 'Ctrl + V', 'Échap', '←']) expect(texte).toContain(t);
+    expect(texte).not.toContain('Retour arrière');
+  });
+});

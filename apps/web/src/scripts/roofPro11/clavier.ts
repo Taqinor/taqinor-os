@@ -118,11 +118,34 @@ function agitEn(r: Raccourci, mode: ModeClavier): boolean {
   return !r.modes || r.modes.includes(mode);
 }
 
+/** Les actions de l'atelier (table `atelier`) qui agissent RÉELLEMENT en pose : celles de l'éditeur de pose. */
+const ACTIONS_ATELIER_EN_POSE: readonly string[] = ['supprimer', 'copier', 'coller'];
+
+/**
+ * Lot 25 (F2) — l'aide de la POSE : ce qui y marche vraiment, lu des MÊMES tables que les gestes
+ * (`raccourcisAtelier.ts` : portées `atelier` et `disposition`, plus l'aide du plan du tracé). Les flèches
+ * et Échap n'y ont pas de ligne propre (la table `trace` parle du curseur de pose) : leurs deux phrases
+ * décrivent ce que fait l'éditeur de pose (`layoutEditor.ts`, écouteur `keydown`).
+ */
+function aidePose(): LigneAide[] {
+  const modes = LIBELLE_MODE.pose;
+  const ligne = (touches: string, libelle: string): LigneAide => ({ touches, libelle, modes });
+  const deTable = (l: { ecriture: string; libelle: string }) => ligne(l.ecriture, l.libelle);
+  return [
+    ...lignesDePortee('atelier').filter((l) => ACTIONS_ATELIER_EN_POSE.includes(l.action)).map(deTable),
+    ...lignesDePortee('disposition').map(deTable),
+    ligne('← ↑ → ↓', 'Déplacer les panneaux sélectionnés d’un pas'),
+    ligne('Échap', 'Abandonner le calage du fond en cours, sinon désarmer l’ajout ou effacer la sélection'),
+    ...PLAN_CLAVIER.filter((r) => r.action === 'aide').map((r) => ligne(r.ecriture, r.libelle)),
+  ];
+}
+
 /**
  * CALX128 — l'aide affichable, DÉRIVÉE du plan (jamais une seconde liste tenue à la main).
  * Filtrée sur un mode, elle ne montre que ce qui agit RÉELLEMENT dans ce mode.
  */
 export function aideClavier(mode?: ModeClavier): LigneAide[] {
+  if (mode === 'pose') return aidePose();
   return PLAN_CLAVIER.filter((r) => !mode || agitEn(r, mode)).map((r) => ({
     touches: r.ecriture,
     libelle: r.libelle,
