@@ -83,7 +83,7 @@ Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamai
 - Règle que l'étude recommandait : refuser les livrables qui dessinent. **Remplacée par la décision du fondateur du 15/12/2026**, transmise par l'orchestrateur : la planche imprime le vrai nombre et dit que les positions ne sont pas enregistrées (« rouvrir l'atelier et enregistrer »).
 - Non vérifié par l'étude : la liste nominative des « 15 exemples » (tracée nulle part), le repavage automatique par l'éditeur, les volumes de production.
 
-**Correction : en cours** sur `cloud/serveur-pans` (depuis `origin/main`).
+**Correction : en cours** sur `cloud/serveur-pans` (depuis `origin/main`). Un premier commit est poussé (`ac1b991ee`) ; la critique de l'orchestrateur demande trois reprises (import croisé au-dessus du plafond, consigne interne à ne pas montrer au client, cas mixte et DXF), en cours. Aucune sortie de test n'est encore citée ici : elle le sera avec la reprise.
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
@@ -183,3 +183,23 @@ Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec l
 - Avant / après du déplacement vers `core/calepinage/pans_poses.py` : 269 documents (goldens, fixtures, exemples), 5 366 comparaisons, **0 écart**. Aucun chiffre de devis ne change. `lint-imports` : 22 contrats tenus, `core` reste une couche de base.
 - À reprendre 1 : `pans_poses(document)` appelé sans son argument de face tourne de 90° l'azimut d'une surface posée au sol par rapport à la lecture du devis, contre sa propre promesse. Aucun appelant en production aujourd'hui, mais ACAL1003 fera lire cette fonction à la planche.
 - À reprendre 2 : la garde « une seule lecture de layout » (`test_qjr165_lecteur_layout.py:322-336`) ne surveille plus les fonctions déplacées : elle doit aussi lire le nouveau fichier.
+
+## 6. Sorties de test rejouées par l'orchestrateur de cette session
+Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des migrations), une base clonée par branche, depuis `backend/django_core`. Lignes collées telles quelles.
+
+| Branche (tête) | Commande | Sortie |
+|---|---|---|
+| `cloud/serveur-liste` (`c9a79eb62a`) | `python manage.py test apps.calepinage.tests.test_acal_liste_forme apps.calepinage.tests.test_calx390_budgets_requetes apps.calepinage.tests.test_acal_empreinte_simulation --keepdb --noinput` | `Ran 65 tests in 28.458s` — `FAILED (failures=1)` : `FAIL: test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents (…TriParTitreAfficheTest…)`, test non touché par la branche, rouge à l'identique sur la référence avec cette base (ordre de tri de la base rapide) |
+| `cloud/serveur-niveau15` (`26fda96141`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 86 tests in 3.456s` — `OK` |
+| `cloud/correctif-pvgis-hors-ligne` (`4d1cf990b9`) | même commande | `Ran 72 tests in 1.502s` — `OK` |
+| `cloud/serveur-pans` | à venir (reprise en cours) | — |
+| `cloud/serveur-liste-devis` | à venir (reprise en cours) | — |
+| `cloud/correctif-pans-poses` | à venir (en cours) | — |
+
+Sorties rapportées par les vérificateurs (non rejouées par l'orchestrateur de cette session), sur fusion locale non poussée : `lot25/presentation-mesure` 105 tests OK ; `lot25/economie-plan-restes` `Ran 872 tests — OK` ; `lot25/rapport-formats` `Ran 1468 tests`, 6 échecs de stockage d'objets identiques sur la référence ; `lot25/pans-poses` 4 118 tests, 20 rouges identiques sur la référence.
+
+## 7. Ce qui n'est PAS vérifié, pour toute la session
+- **Base migrée comme la CI** : jamais prête. Le rejeu à froid des 2 421 migrations avance à quelques migrations par minute sur cette machine (un seul cœur, calcul côté Python). Aucune sortie de ce rapport ne vient d'une base migrée : la CI reste le juge pour tout ce qui dépend d'une donnée semée par migration ou d'un SQL écrit dans une migration.
+- Stockage d'objets (MinIO) absent : les tests de dépôt de fichiers ne prouvent rien ici.
+- PVGIS refusé par le réseau de la session.
+- Aucun écran lancé, aucune preuve en direct sur une pile, rien contre la production ni contre une copie de la production.
