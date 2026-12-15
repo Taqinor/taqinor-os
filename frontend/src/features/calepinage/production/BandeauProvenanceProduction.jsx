@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { ecouterResultat } from '../atelier/simulationFraiche'
+import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
 import {
   estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
@@ -86,7 +86,7 @@ function useSourceCarte() {
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
   const { data: lu, loading: enLecture } = useResource(
-    () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
+    () => relireResultatPartage(calepinageId), calepinageId, // ACAL2075 — lecture partagée
     {
       select: (r) => r.data,
       errorMessage: 'Provenance de la production indisponible.',
@@ -263,13 +263,14 @@ const TITRES_SUPPOSE = { longueur_chaine_dossier: 'Longueur des chaînes', allee
 /* ACAL980 — « Ce qui est supposé » : les replis cachés du moteur (`suppose[]` de
    `GET resultat/`, contrat `calepinage_resultat.json`), chacun avec sa valeur et
    le champ à renseigner. Rien n'est calculé ici ; liste vide ou absente ⇒ rien. */
-export function Suppose({ suppose, calepinageId = null }) {
+export function Suppose({ suppose, calepinageId = null, integre = false }) {
   const { id: idUrl } = useParams()
   const id = calepinageId ?? idUrl
   if (!Array.isArray(suppose) || suppose.length === 0) return null
   return (
     <div className="text-sm" data-testid="acal980-suppose">
-      <p className="text-xs font-medium text-muted-foreground">Ce qui est supposé</p>
+      {/* `integre` : posé DANS le bloc unique « Ce que ce résultat suppose » de l'étape Résultats guidée (son titre). */}
+      {!integre && <p className="text-xs font-medium text-muted-foreground">Ce qui est supposé</p>}
       <ul className="list-disc pl-5 text-xs">
         {suppose.map((repli) => (
           <li key={repli.code} data-testid={`acal980-${repli.code}`}>

@@ -26,7 +26,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
-import { INTERVALLE_SIMULATION_MS, ecouterResultat, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
@@ -1307,6 +1307,18 @@ describe('étape Panneaux — sur la carte', () => {
     arreter()
   }))
 
+  it('Lot 25 — la relecture arrêtée (calepinage supprimé, 404) : la bande le dit en clair, plus « Simulation en cours »', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+    await tours(2)
+    await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+    expect(puce).not.toHaveTextContent('Simulation en cours')
+  }))
+
   it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {
     servir({ resultat: PERIME_EN_COURS() })
     monterConstructeur()
@@ -1320,6 +1332,44 @@ describe('étape Panneaux — sur la carte', () => {
     const appels = calepinageApi.calepinages.resultat.mock.calls.length
     await tours(6)
     expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(appels)
+  }))
+
+  /* Lot 25 / R1 — la MÊME pose porte deux numéros de version selon l'écran, avec les valeurs que donnent les VRAIS appelants :
+     le Total du constructeur (`ToitureDesign.jsx`, `useSimulationEtDuree(id, enregistreLe)`) tient l'heure du NAVIGATEUR de la
+     réponse d'enregistrement ; la bande (`CoqueAtelier.jsx` : `derniereVersionLe || enregistreLe`) l'heure du SERVEUR
+     (`derniere_le`). Les deux écrans partagent UNE version : une seule requête en vol à la fois, une lecture par tour (pas
+     deux), et le même chiffre au même moment. */
+  it('R1 — le Total (heure du navigateur) et la bande (heure du serveur) partagent la relecture : une requête en vol, aucun décalage', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const HEURE_NAVIGATEUR = '2026-12-15T10:00:00.412Z' // `new Date().toISOString()` à la réponse d'enregistrement
+    const HEURE_SERVEUR = '2026-12-15T10:00:00.101000+00:00' // `versions.derniere_le`, servie
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre({ enregistreLe: HEURE_SERVEUR })
+    const total = renderHook(() => useSimulationEtDuree(7, HEURE_NAVIGATEUR))
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    // Le serveur répond en 3 s ; la simulation finit au bout de 60 s.
+    let fini = false
+    let enVol = 0
+    let maxEnVol = 0
+    calepinageApi.calepinages.resultat.mockReset()
+    calepinageApi.calepinages.resultat.mockImplementation(() => new Promise((resolve) => {
+      enVol += 1
+      maxEnVol = Math.max(maxEnVol, enVol)
+      const reponse = { data: fini ? frais : PERIME_EN_COURS() }
+      window.setTimeout(() => { enVol -= 1; resolve(reponse) }, 3000)
+    }))
+    await tours(13) // 65 s : tant que la simulation tourne
+    // UNE boucle de relecture (3 s de réponse + 5 s d'attente = 8 s par tour, soit 8 lectures en 65 s) : jamais le double
+    // (une boucle par écran, 16 lectures) ni deux requêtes en vol.
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeLessThanOrEqual(10)
+    expect(maxEnVol).toBe(1)
+    fini = true
+    const accord = () => expect((total.result.current.p50 != null) === /Production la première année/.test(puce.textContent)).toBe(true)
+    for (let i = 0; i < 6; i += 1) { await tours(1); accord() } // jamais l'un « à jour » pendant que l'autre dit « en cours »
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(total.result.current.p50).toBe(frais.production.total.p50_kwh)
   }))
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {

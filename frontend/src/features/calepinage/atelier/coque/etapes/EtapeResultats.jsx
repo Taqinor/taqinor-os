@@ -26,7 +26,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { publierResultat } from '../../simulationFraiche'
+import { relireResultatPartage } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
@@ -313,19 +313,41 @@ function DevisSansEcart({ data }) {
 const PERTES_SUPPOSEES = [
   ['salissure', 'Poussière et salissure'], ['lid', 'Vieillissement initial'], ['mismatch_fabricant', 'Écarts entre panneaux'],
 ]
-function CeQueCeResultatSuppose({ cascade }) {
+function lignesPertes(cascade) {
   const etapes = cascade?.etapes ?? []
-  const lignes = PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
+  return PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
     .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
+}
+function ListePertes({ lignes }) {
+  return (
+    <ul className="m-0 list-disc pl-5 text-sm" data-testid="cal-res-suppose-pertes">
+      {lignes.map(([nom, pct]) => (
+        // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
+        <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
+    </ul>
+  )
+}
+/** Expert : le bloc des pertes seul (les replis servis et le détail ont leurs propres blocs). */
+function CeQueCeResultatSuppose({ cascade }) {
+  const lignes = lignesPertes(cascade)
   if (lignes.length === 0) return null
   return (
-    <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-pertes">
+    <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-bloc">
       <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
-      <ul className="m-0 list-disc pl-5 text-sm">
-        {lignes.map(([nom, pct]) => (
-          // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
-          <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
-      </ul>
+      <ListePertes lignes={lignes} />
+    </section>
+  )
+}
+/** Guidé — décision du fondateur (15/12) : UN SEUL bloc réunit les pertes appliquées, les replis servis (`suppose[]`, chacun
+    avec le lien vers son champ) et, en dépliant, le détail des pertes et réglages. Rien n'est calculé. */
+function BlocSuppose({ cascade, suppose, calepinageId, children }) {
+  const lignes = lignesPertes(cascade)
+  return (
+    <section className="cal-res-carte flex flex-col gap-2" data-testid="cal-res-suppose">
+      <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
+      {lignes.length > 0 && <ListePertes lignes={lignes} />}
+      <Suppose suppose={suppose} calepinageId={calepinageId} integre />
+      {children}
     </section>
   )
 }
@@ -492,11 +514,11 @@ export default function EtapeResultats({
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
     { select: (r) => r.data, errorMessage: messageResultatIndisponible },
   )
-  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur.
-  useEffect(() => { if (data) publierResultat(id, data) }, [id, data])
+  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
+  // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
   // rail compte les mêmes lignes que l'écran. Source propre : le retrait n'efface pas la publication du bouton.
   // Un pompage n'affiche pas ces lignes (pas d'onduleur à régler) : rien n'est publié, le rail ne les compte pas.
@@ -554,6 +576,19 @@ export default function EtapeResultats({
   const dataAvant = nonEnregistrees
     ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
 
+  const detail = (
+      <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
+        className={complet && !expert ? '' : 'cal-res-carte'} data-zone="avance">
+        <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>
+        {ouvert && (
+          <div className="mt-3 flex flex-col gap-4">
+            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} onEnregistre={refetch}
+              sourcesOuvertes={sourcesOuvertes} onSources={setSourcesOuvertes} />
+          </div>
+        )}
+      </details>
+  )
+
   return (
     <div className="cal-res" data-zone="etape-resultats">
       {data?.pose?.total_modules === 0
@@ -591,11 +626,14 @@ export default function EtapeResultats({
             <MoisParMois data={data} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
-          <CeQueCeResultatSuppose cascade={data?.cascade} />
+          {expert && <CeQueCeResultatSuppose cascade={data?.cascade} />}
         </>
       )}
-      {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. */}
-      <Suppose suppose={data?.suppose} calepinageId={calepinageId} />
+      {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. En guidé,
+          ils sont dans le bloc unique plus bas. */}
+      {complet && !expert
+        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId}>{detail}</BlocSuppose>
+        : <Suppose suppose={data?.suppose} calepinageId={calepinageId} />}
       {/* ACAL1958 — le bouton de l'étape est là dans les TROIS états (avant simulation, incomplet, complet) ;
           la phrase de durée ne lit que les valeurs d'un résultat complet.
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
@@ -603,16 +641,7 @@ export default function EtapeResultats({
       <PiedEtape>
         <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
       </PiedEtape>
-      <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
-        className="cal-res-carte" data-zone="avance">
-        <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>
-        {ouvert && (
-          <div className="mt-3 flex flex-col gap-4">
-            <PertesAvance calepinageId={id} lectureSeule={lectureSeule} onEnregistre={refetch}
-              sourcesOuvertes={sourcesOuvertes} onSources={setSourcesOuvertes} />
-          </div>
-        )}
-      </details>
+      {!(complet && !expert) && detail}
     </div>
   )
 }
