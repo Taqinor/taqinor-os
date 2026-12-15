@@ -1399,6 +1399,59 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const apres = (api().serializeLayout() as Doc).shadeObstructions;
     expect(apres).toEqual(avant);
   }, 120000);
+
+  // ACAL434 — la barre du soleil de l'atelier pilote ctx.sunHour / ctx.sunDay (lus dans `scene`),
+  // le script crée la date, et rouvrir replace le curseur sur l'instant relu.
+  it('ACAL434 — heure et saison déplacent l\'instant du soleil, la date créée suit, rouvrir replace le curseur', async () => {
+    const monterBarre = () => {
+      const barre = document.createElement('div');
+      barre.id = 'rp9-sun-controls';
+      const heure = document.createElement('input');
+      heure.id = 'rp9-sun-hour'; heure.type = 'range'; heure.min = '6'; heure.max = '18'; heure.value = '12';
+      const lu = document.createElement('span');
+      lu.id = 'rp9-sun-hour-value';
+      const rangee = document.createElement('div');
+      for (const saison of ['winter', 'summer']) {
+        const b = document.createElement('button');
+        b.dataset.sunSeason = saison;
+        rangee.appendChild(b);
+      }
+      barre.append(heure, lu, rangee);
+      document.body.appendChild(barre);
+      return { barre, heure, lu, rangee };
+    };
+    const enCours = boot(); // setupDom() a déjà tourné (partie synchrone) : on monte la barre du soleil
+    const { barre, heure, lu, rangee } = monterBarre();
+    const api = await enCours;
+    traceRoof(fakeMaps[0]);
+    const scene = () => (api().serializeLayout() as { scene: { sunHour: number; sunDay: number } }).scene;
+    const date = () => (document.getElementById('rp9-sun-date') as HTMLInputElement | null)?.value;
+    const hiver = scene().sunDay;
+    expect(scene().sunHour).toBe(12);
+    expect(date()).toMatch(/^\d{4}-\d{2}-\d{2}$/); // créée par le script dans la barre
+    expect(barre.contains(document.getElementById('rp9-sun-date'))).toBe(true);
+    const dateHiver = date();
+
+    heure.value = '16';
+    heure.dispatchEvent(new Event('input'));
+    expect(scene().sunHour).toBe(16);
+    expect(lu.textContent).toBe('16 h');
+
+    (rangee.querySelector('[data-sun-season="summer"]') as HTMLButtonElement).click();
+    expect(scene().sunDay).toBe(172);
+    expect(scene().sunDay).not.toBe(hiver);
+    expect(date()).not.toBe(dateHiver);
+    expect(date()).toBe('2028-06-20'); // jour 172 de l'année de référence (bissextile) de la scène
+
+    const doc = copie(api().serializeLayout() as Doc);
+    const reouvert = rouvrir(doc, 21);
+    const barre2 = monterBarre();
+    const a = await reouvert;
+    expect(a().serializeLayout()).toMatchObject({ scene: { sunDay: 172, sunHour: 16 } });
+    // le curseur reprend l'instant relu (et non son 12 h de départ)
+    expect(barre2.heure.value).toBe('16');
+    expect(barre2.lu.textContent).toBe('16 h');
+  }, 120000);
 });
 
 // ACAL421 — « Conception automatique » : le contour posé sur un atelier SANS pan tracé occupe
