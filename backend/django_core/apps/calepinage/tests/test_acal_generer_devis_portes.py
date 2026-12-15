@@ -1229,7 +1229,6 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         devis.refresh_from_db()
         self.assertEqual(panneaux(devis), 176)
 
-
     def test_acal968_dedup_sur_le_hash_de_la_copie_cochee(self):
         """ACAL968 (clause 6) — deux POST avec la même sélection rendent le
         MÊME devis (``deduplique``), dont ``layout_hash`` est celui de la COPIE

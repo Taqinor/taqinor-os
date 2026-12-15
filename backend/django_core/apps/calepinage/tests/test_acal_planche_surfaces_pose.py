@@ -422,10 +422,6 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
                     self._coins_attendus_dedans(tables, contour, 0.002)
 
     def test_dxf_tables_dans_le_contour(self):
-        try:
-            importlib.import_module('ezdxf')
-        except ImportError:  # pragma: no cover - dépend de l'environnement
-            self.skipTest('ezdxf indisponible')
         from apps.calepinage.services.export_dxf import octets_dxf
 
         for az in AZIMUTS_TRACE:
