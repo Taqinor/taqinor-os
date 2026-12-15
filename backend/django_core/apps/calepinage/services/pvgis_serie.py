@@ -542,27 +542,32 @@ class ClientPvgis:
                     url, timeout_s if timeout_s is not None
                     else self.timeout_s)
             except (urllib.error.URLError, TimeoutError, OSError) as erreur:
+                # R95 n° 5 (D-ACAL-228) — le nom de l'exception reste au
+                # journal, jamais dans le motif affiché.
+                logger.info('PVGIS injoignable : %r', erreur)
                 raise PvgisIndisponible(
-                    'PVGIS est injoignable '
-                    f'({type(erreur).__name__}) : aucune production n\'est '
-                    'publiée — le module ne remplace jamais une mesure '
-                    'manquante par une estimation de repli.')
+                    'PVGIS est injoignable ou trop lent à répondre : '
+                    'aucune production n\'est publiée — le module ne '
+                    'remplace jamais une mesure manquante par une estimation '
+                    'de repli.')
             if statut == 529:
-                dernier_motif = 'PVGIS est surchargé (529)'
+                dernier_motif = 'PVGIS est surchargé'
                 if tentative < self.retentatives_529:
                     self._dormir(ATTENTE_529_S * (tentative + 1))
                     continue
                 break
             if statut != 200:
+                logger.info('PVGIS a refusé la demande : statut %s', statut)
                 raise PvgisIndisponible(
-                    f'PVGIS a refusé la demande (HTTP {statut}) : aucune '
-                    'production n\'est publiée.')
+                    'PVGIS a refusé la demande : aucune production n\'est '
+                    'publiée.')
             try:
                 charge = json.loads(corps)
             except ValueError:
+                logger.info('PVGIS : réponse illisible')
                 raise PvgisIndisponible(
-                    'La réponse de PVGIS est illisible (JSON invalide) : '
-                    'aucune production n\'est publiée.')
+                    'La réponse de PVGIS est illisible : aucune production '
+                    'n\'est publiée.')
             self.cache.poser(cle, charge)
             return charge, False
 

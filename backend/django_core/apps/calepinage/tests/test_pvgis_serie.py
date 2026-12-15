@@ -157,6 +157,33 @@ class AucunRepliSilencieuxTest(unittest.TestCase):
             appel(client(transport))
         self.assertIn('aucune production', str(capture.exception).lower())
 
+    def test_r95_le_refus_parle_en_clair_jamais_un_nom_technique(self):
+        """R95 n° 5 (D-ACAL-228) — le motif servi ne nomme jamais une exception
+        (« TimeoutError »), un code HTTP ni « JSON » ; il dit ce qui manque."""
+        import urllib.error
+
+        class Casse(TransportEnregistre):
+            def __call__(self, url, timeout_s):
+                self.appels.append(url)
+                return 200, '{pas du json'
+
+        transports = {
+            'TimeoutError': TransportEnregistre(erreur=TimeoutError()),
+            'URLError': TransportEnregistre(
+                erreur=urllib.error.URLError('hors ligne')),
+            'HTTP 503': TransportEnregistre({}, statut=503),
+            'surcharge 529': TransportEnregistre({}, statut=529),
+            'JSON': Casse(),
+        }
+        for cas, transport in transports.items():
+            with self.subTest(cas=cas):
+                with self.assertRaises(PvgisIndisponible) as capture:
+                    appel(client(transport))
+                motif = str(capture.exception)
+                self.assertIn('aucune production', motif)
+                for technique in ('Error', 'HTTP', 'JSON', '503', '529', '('):
+                    self.assertNotIn(technique, motif)
+
     def test_529_retente_un_nombre_borne_de_fois_puis_refuse(self):
         transport = TransportEnregistre({}, statut=529)
         with self.assertRaises(PvgisIndisponible) as capture:
