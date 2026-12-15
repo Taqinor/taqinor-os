@@ -13,11 +13,13 @@ import { cadrageZoneLibre, type MargesCouvertes } from './zoneLibre';
 export const ZOOM_MAX_FERMETURE_ATELIER = 22;
 
 /** ACAL1422 (reprise 2) — à la fermeture du contour, la plus grande dimension du toit occupe 80 % de la plus petite cote de
- *  la zone LIBRE (jamais plus : le toit reste entièrement dans la zone libre, quelle que soit sa forme). Les marges RÉELLES
- *  de l'étape Toit à 1440 × 900 sont 88 (bandeau) / 108 (rail) / 416 (panneau) / 84 (barre d'outils posée sur la carte :
- *  `bottom: 28px` + 56 de haut, `56-coque-responsive.css:107`, `50-coque-atelier.css:551`) : la zone libre fait 916 × 728 px.
- *  Pour qu'un toit de 9 m fasse ≥ 40 % de la largeur de la CARTE (576 px) il faut une part ≥ 0,79 de ses 728 px ; à 0,72 il
- *  n'en faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (celui de MapLibre) le ramène à 579. */
+ *  la zone LIBRE (jamais plus : le toit reste entièrement dans la zone libre, quelle que soit sa forme). Marges de l'étape
+ *  Toit à 1440 × 900 (lues dans le CSS, pas mesurées au navigateur) : les boîtes que l'hôte mesure (`cadrageZoneLibre.js`) sont
+ *  bandeau 72 / rail 92 / panneau 400 (les variables CSS `--cal-libre-*` y ajoutent l'écart de 16 : 88 / 108 / 416), et la barre
+ *  d'outils posée SUR la carte, comptée dans `bas` (`cadrageZoneLibre.js:28`), mesure 84 (`bottom: 28px` + 56 de haut,
+ *  `56-coque-responsive.css:107`, `50-coque-atelier.css:551`). Zone libre : 948 × 744 px (916 × 728 avec les variables).
+ *  Pour qu'un toit de 9 m fasse ≥ 40 % de la largeur de la CARTE (576 px) il faut une part ≥ 0,79 de 728 px ; à 0,72 il n'en
+ *  faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (celui de MapLibre) le ramène à 579. */
 export const PART_FERMETURE_ATELIER = 0.8;
 
 export interface EntreeFermeture {

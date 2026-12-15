@@ -327,22 +327,33 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       expect((t.y0 + t.y1) / 2).toBeCloseTo((t.libre.y0 + t.libre.y1) / 2, 0);
     });
 
-    it('la barre d’outils de 76 px (lecture du CSS d’avant) tient aussi le seuil de 40 %', () => {
-      const t = apresFermeture(rect(-7.62, 33.59, 9, 7), { ...reelles, bas: 76 });
-      expect((t.x1 - t.x0) / W).toBeGreaterThanOrEqual(0.4);
+    // Les boîtes que l'hôte mesure n'incluent pas l'écart de 16 px des variables CSS : bandeau 72, rail 92, panneau 400 ; et la
+    // barre d'outils lue à 76 (20 + 56, `51-etape-toit.css:361`) si la règle de 28 px ne s'appliquait pas.
+    it('marges mesurées sans l’écart de 16 px (72 / 92 / 400 / 84 ou 76) : le seuil de 40 % tient aussi, toit dans la zone libre', () => {
+      for (const bas of [84, 76]) {
+        const t = apresFermeture(rect(-7.62, 33.59, 9, 7), { haut: 72, gauche: 92, droite: 400, bas });
+        expect((t.x1 - t.x0) / W, `bas ${bas}`).toBeGreaterThanOrEqual(0.4);
+        expect(t.x0).toBeGreaterThanOrEqual(t.libre.x0);
+        expect(t.x1).toBeLessThanOrEqual(t.libre.x1);
+        expect(t.y0).toBeGreaterThanOrEqual(t.libre.y0);
+        expect(t.y1).toBeLessThanOrEqual(t.libre.y1);
+      }
     });
 
     it('le toit reste ENTIÈREMENT dans la zone libre, marges comprises : grand toit 20 × 12 m, toits très allongés, toit étroit', () => {
+      const jeux = [reelles, { haut: 72, gauche: 92, droite: 400, bas: 84 }];
       const cas: Array<[string, number, number]> = [['20 × 12', 20, 12], ['40 × 4 (allongé en largeur)', 40, 4], ['4 × 40 (allongé en hauteur)', 4, 40], ['60 × 8', 60, 8], ['9 × 7', 9, 7]];
       for (const [nom, w, h] of cas) {
-        const t = apresFermeture(rect(-7.62, 33.59, w, h), reelles);
-        const ctx = `toit ${nom} m`;
-        expect(t.x0, ctx).toBeGreaterThanOrEqual(t.libre.x0 - 0.5);
-        expect(t.x1, ctx).toBeLessThanOrEqual(t.libre.x1 + 0.5);
-        expect(t.y0, ctx).toBeGreaterThanOrEqual(t.libre.y0 - 0.5);
-        expect(t.y1, ctx).toBeLessThanOrEqual(t.libre.y1 + 0.5);
-        // La plus grande dimension prend PART_FERMETURE_ATELIER de la plus petite cote de la zone libre (728 px), pas davantage.
-        expect(Math.max(t.x1 - t.x0, t.y1 - t.y0), ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * 728 + 1);
+        for (const m of jeux) {
+          const t = apresFermeture(rect(-7.62, 33.59, w, h), m);
+          const ctx = `toit ${nom} m, marges ${m.haut}/${m.gauche}/${m.droite}/${m.bas}`;
+          expect(t.x0, ctx).toBeGreaterThanOrEqual(t.libre.x0 - 0.5);
+          expect(t.x1, ctx).toBeLessThanOrEqual(t.libre.x1 + 0.5);
+          expect(t.y0, ctx).toBeGreaterThanOrEqual(t.libre.y0 - 0.5);
+          expect(t.y1, ctx).toBeLessThanOrEqual(t.libre.y1 + 0.5);
+          // La plus grande dimension prend PART_FERMETURE_ATELIER de la plus petite cote de la zone libre pas davantage.
+          expect(Math.max(t.x1 - t.x0, t.y1 - t.y0), ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * Math.min(W - m.gauche - m.droite, H - m.haut - m.bas) + 1);
+        }
       }
     });
 
