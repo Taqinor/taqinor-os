@@ -1,56 +1,44 @@
-# Relecture adverse — origin/cloud/budget-detail
+# Relecture adverse — origin/cloud/budget-detail (suite)
 
-Tête relue : 69728f47ac · base : origin/dev-lot25 bdcd40f2b9 (base de fusion unique) · 15/12/2026
-ATTENTION : pendant la relecture, `origin/cloud/budget-detail` a avancé à 69728f47ac. Les 3 commits ajoutés (922b581eaf docs, cbfe0cff99 test consommation, 69728f47ac tasks.py) ne sont PAS relus ici.
-Commits relus :
-- 4b0fadec7e : perf, le détail lit le lead et les réglages une fois.
-- 64ed3d060e : refactor, `get_devis_by_pk(avec_signature)`.
+Tête relue : a00dbf85e9 (celle attendue) · suite de 69728f47ac, relue PRÊTE · base : origin/dev-lot25 d93a29e34b · 15/12/2026
+Historique non réécrit : 69728f47ac est un ancêtre de la tête (`merge-base --is-ancestor` OK). Base de fusion unique avec dev-lot25 : 69728f47ac.
+Commits relus (2, documentation seulement) :
+- d373063ebe : rapport final de la branche.
+- a00dbf85e9 : passage complet arrêté sans verdict.
+Diff : un seul fichier, `docs/audits/l5-calepinage/lot25/cloud-budget-detail.md` (+19 −23). Aucun code, aucun test.
 
 ## Exécuté
-- `py_compile` sur selectors.py, consommation.py, views/calepinages.py et ventes/selectors.py : OK.
-- `flake8 --max-line-length=120` sur les 4 fichiers : sortie 0. Le retrait de l'import `get_company_lead` dans `contexte_geographique` ne laisse aucun nom indéfini.
-- Script hors dépôt, sans base (`scratchpad/scripts/memo_check.py`, `django.setup()`, `get_company_lead` simulé). Il vérifie :
-  - hors détail : 2 appels = 2 lectures ;
-  - dans `detail_lu_une_fois` : même instance pour (A, 7), lecture séparée pour la société B, la clé `'7'` vaut la clé `7`, l'appel ré-entrant reprend la même mémoire ;
-  - après l'appel et après une exception : `_DETAIL.get()` vaut `None` ;
-  - réglages : chaque appel reçoit une copie profonde (modifier p1 ne change pas p2) et une seule lecture est faite.
-- Mutant (clé du lead sans `_societe(company)`) : le script montre que la société B reçoit le lead de A. Le script tranche donc, mais aucun test du dépôt ne le ferait (voir Facultatif). Fichier restauré.
-- Non exécuté, faute de base Postgres : `test_calx390_budgets_requetes`. Les « 26 → 22 requêtes » du commit ne sont pas vérifiés ici.
-
-## Mémoïsation : le détail sert-il les mêmes données ?
-- Clé : `('lead', _societe(company), str(lead_id))` et `('parametres_calepinage', _societe(company))`. Chaque clé est donc par société.
-  - `company is None` ou lead absent : appel direct, comme avant (`selectors.py::lead_lu`).
-- Portée : un `ContextVar` posé par `detail_lu_une_fois` et remis à zéro dans `finally`. Seul `CalepinageViewSet.retrieve` l'ouvre (views/calepinages.py l.648).
-  - Aucun cache partagé entre requêtes ni entre sociétés.
-  - Hors du détail, la lecture est refaite à chaque appel, y compris dans les chemins qui écrivent (`_notifier_la_note`, suppositions, simulation).
-- Valeur périmée : le détail est un GET pur. `parametres_de_societe` ne crée rien (docstring et code l.1548-1557). Aucun appelant de `lead_lu`, `_lead_objet` ou `_lire_lead` n'écrit sur le lead (grep de `lead.x =`, `setattr(lead`, `lead.save` : rien).
-  - L'instance partagée (`copie=False`) reste sûre en lecture.
-  - Les réglages sont servis en copie profonde, comme `lu_pour_la_page`.
-- Données servies : la même fonction de lecture CRM (`get_company_lead(..., avec_corbeille=True)`) et le même `lire()` des réglages. Le contenu est donc identique à avant.
-- Imports entre apps : `apps.crm.selectors` uniquement. consommation.py importe `..selectors` de sa propre app.
-
-## Plafond de 25
-- `test_calx390_budgets_requetes.py::test_le_detail_ne_grandit_pas_avec_versions_et_variantes` lit le plafond dans `docs/query-budgets.yml` (25, `enforced: true`, inchangé) et fait `assertLessEqual(a_25, budget)`.
-  - Il rougirait à 26, si son banc emprunte bien les trois lectures du lead (lead avec facture). Non vérifié sans base.
-- La branche ne relève aucun plafond et ne modifie aucun test.
-
-## get_devis_by_pk(avec_signature)
-- Comportement : `Devis.objects.select_related('signature').filter(pk=pk).first()` produit le même SQL que l'ancien `filter().select_related().first()`. Sans le drapeau : `Devis.objects.filter(pk=pk).first()`, comme avant.
-- Appelants : grep `get_devis_by_pk`, une trentaine d'appels hors tests. Un seul passe `avec_signature=True` (views/calepinages.py l.1837).
-- Cloisonnement : la fonction reste « non scopée, l'appelant vérifie la société », comme avant. Aucun appelant n'est touché.
+- `git diff --stat 69728f47ac..origin/cloud/budget-detail` : seulement le rapport .md.
+  - Aucun golden, aucune liste d'exceptions, aucun `contract_samples`, aucun budget de requêtes (D-ACAL-242 respectée).
+- `git merge --no-commit --no-ff origin/dev-lot25` dans l'arbre jetable : « Automatic merge went well », aucun conflit, puis abandon.
+  - dev-lot25 ne touche pas ce fichier depuis 69728f47ac (`git diff --stat` vide).
+- flake8, py_compile, eslint, vitest : sans objet (aucun fichier .py, .js ou .jsx changé). Aucun mutant possible (rien d'exécutable).
+- Faits du rapport vérifiés dans git :
+  - 4b0fadec7e, 64ed3d060e, cbfe0cff99 et 69728f47ac sont dans origin/dev-lot25 ; 3117c1741b existe et est dans dev-lot25.
+  - Le test `…test_ecriture_avalee_comptee_rendu_incomplet` vient de 4d87e97581 (`git log -S`).
+  - a381619a79 est sur `origin/cloud/budget-detail-c` et change l'assertion, comme le rapport le dit.
+  - `BackgroundJobsBell.jsx` et `suiviSimulation.js` existent.
+- `node --test calepinageApi.golden.test.mjs e2eHooks.test.mjs` :
+  - sur la tête de la branche : 2 rouges (`moteur.resultat` avec `silencieuxExpiration`, `cal-*` hors contrat). Conforme au rapport.
+  - sur origin/dev-lot25 d93a29e34b : 21 réussis, 0 rouge. Ces deux rouges y sont déjà résolus.
+- Dépôt public : aucun montant, aucune adresse. Le prénom de l'ancienne version est retiré.
+- Arbre jetable retiré (`git worktree remove --force`), dépôt principal non modifié.
 
 ## Bloquant
 aucun
 
 ## Facultatif
-- Aucun test du dépôt ne couvre la mémoire elle-même : société dans la clé, remise à zéro, copie des réglages. Le mutant « clé sans société » resterait vert dans la suite. Un SimpleTestCase de 20 lignes suffirait.
-- `views/bibliotheque.py` l.302 sert aussi `detail_calepinage` (réponse d'une création), sans la mémoire. C'est correct mais plus coûteux, et le rapport de la branche le dit.
+- F1 (mineur, rapport) : `cloud-budget-detail.md` § « Plafond du détail » attribue la mémoire de lecture (`detail_lu_une_fois`, `lead_lu`) à 64ed3d060e.
+  - Elle est dans 4b0fadec7e (`git log` : « perf(calepinage) : le détail lit le lead… »).
+  - 64ed3d060e est le refactor `ventes/selectors.py::get_devis_by_pk(avec_signature)`, que le nouveau rapport ne mentionne plus.
+  - L'en-tête annonce « les trois commits de code », alors qu'il y en a quatre (4b0fadec7e, 64ed3d060e, cbfe0cff99, 69728f47ac).
+  - Erreur de traçabilité dans un document interne, sans effet sur le code ni sur un client. À corriger d'une ligne au prochain passage.
+- F2 : la section « Rouges vus sur mon ancienne tête de dev-lot25 » peut être fermée pour les deux tests node : ils sont verts sur d93a29e34b (voir Exécuté). Les gardes `check_forme_code`, `check_test_placement` et `check_tests_source_regex` n'ont pas été rejouées ici.
+- Les lignes du rapport dépassent 200 colonnes (jusqu'à 395). Aucune garde ne s'applique : `check_audit_dossier` ne vise que les dossiers marqués `dossier-v3`.
+- Repris de la fiche précédente : aucun test sans base ne fige la mémoire (société dans la clé, remise à zéro, copie des réglages).
 
 ## Non vérifié
-- Le décompte réel de requêtes (26 → 22) et la suite Django de la branche : pas de base.
-- Les 3 commits arrivés après 64ed3d060e.
-
-## Suite relue par l'orchestrateur : 922b581eaf (docs), cbfe0cff99, 69728f47ac
-- cbfe0cff99 : deux appels de test passent la déclaration par le mot-clé `consommation=` ; pas de code produit. Test à base, non exécuté.
-- 69728f47ac : `tasks.py::_publier_echec` n'écrit plus « champ : motif » mais le motif seul (D-ACAL-228) ; le champ reste servi à part. Aucun lecteur ne découpe ce préfixe (recherche dans `frontend/src/features/calepinage` et `apps/web/src/scripts` : rien). Aucun test ne fige ce texte : facultatif.
+- Les décomptes donnés par le rapport (22 requêtes, 29 tests, 91 tests, 806 tests) : pas de Postgres ici.
+- L'arrêt du passage complet de 24 886 tests : simple déclaration, rien à rejouer.
+- Les gardes Python citées en F2.
 PRÊTE
