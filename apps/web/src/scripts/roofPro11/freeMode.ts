@@ -8,8 +8,8 @@
  * L·cos β que le pavage a réellement utilisé), les axes de `pack.azimuthDeg`.
  */
 import { PERIMETER_SETBACK_M } from '../../lib/roofPro2';
-import { obstacleRing, type Obstacle } from '../../lib/obstacles';
-import { clearanceForType, type LayoutPlan } from './types';
+import type { Obstacle } from '../../lib/obstacles';
+import { anneauObstacle, degagementObstacle, type LayoutPlan, type ObstacleEtendu } from './types';
 import { DEG2M, DEG2RAD } from './constants';
 import {
   geomAxes,
@@ -92,9 +92,12 @@ export function freeGeomFrom(plan: LayoutPlan | null, obstacles: readonly Obstac
   const { u, s } = geomAxes(pack.azimuthDeg);
   const ringENU: Vec2[] = (pack.ringENU ?? []).map(([x, y]) => [x, y] as Vec2);
   const origin = pack.origin;
+  // Critique lot 25 (k) B2 — LA règle du pavage (`anneauxObstruction` + `obstructionClearancesFor`) : la forme RÉELLE de
+  // l'obstacle (contour, disque ; la boîte en repli) et SON dégagement s'il en porte un (gabarit société), sinon celui de
+  // son type. Le départage, l'alignement des rangées et la pose libre lisent ainsi les mêmes obstacles que le pavage.
   const obs = obstacles.map((o) => ({
-    ring: obstacleRing(o).map(([lng, lat]) => toEnu(lng, lat, origin)),
-    clearanceM: clearanceForType(o.type),
+    ring: anneauObstacle(o as ObstacleEtendu).map(([lng, lat]) => toEnu(lng, lat, origin)),
+    clearanceM: degagementObstacle(o as ObstacleEtendu),
   }));
   return { u, s, widthM, depthM, ringENU, obstacles: obs };
 }
