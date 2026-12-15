@@ -1887,3 +1887,93 @@ describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règl
   }, 300000);
 });
 
+describe('parcours pro-11 — ACAL1422 : la fermeture du toit passe par la caméra de l’hôte (atelier)', () => {
+  type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+  let apiCourante: Api | null = null;
+  let inactifs: Array<() => void> = [];
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    inactifs = [];
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    carteAtelier = true; // ACAL2081 — méthodes d'atelier de la FakeMap ; `once('idle')` est RETENU plus bas (la caméra re-pose le toit à idle)
+    // Carte de 1 440 × 900 px.
+    const carte = document.getElementById('rp9-map')!;
+    Object.defineProperty(carte, 'clientWidth', { value: 1440, configurable: true });
+    Object.defineProperty(carte, 'clientHeight', { value: 900, configurable: true });
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  async function bootAtelier() {
+    vi.resetModules();
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), chiffrage: null,
+      onApiReady: (a) => { apiCourante = a; },
+    } as Parameters<typeof init>[0]);
+    (fakeMaps[0] as unknown as { once: (ev: string, h: () => void) => unknown }).once = function (ev, h) { if (ev === 'idle') inactifs.push(h); return this; };
+    fakeMaps[0].fire('load', {});
+    // L'hôte mesure ses pièces flottantes (barre 88, rail 108, inspecteur 416, bas 84) et cadre une fois.
+    apiCourante!.cadrerToit({ margesPx: { haut: 88, gauche: 108, droite: 416, bas: 84 } } as never);
+  }
+  // Toit 9 × 7 m : quatre coins posés (le dernier par `dernierCoin`), puis la fermeture par `fermer`.
+  function coins9x7(): [number, number][] {
+    const lat0 = 33.59, lng0 = -7.62;
+    const dLat = 7 / 111320, dLng = 9 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    return [[lng0, lat0], [lng0 + dLng, lat0], [lng0 + dLng, lat0 + dLat], [lng0, lat0 + dLat]];
+  }
+  const poser = (cs: [number, number][]) => {
+    vi.useFakeTimers();
+    for (const [lng, lat] of cs) {
+      fakeMaps[0].fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+  };
+  type Pose = { zoom?: number; pitch?: number };
+  const largeurPx = (zoom: number) => {
+    // 9 m au sol, 33,59° N : mètres par pixel d'une carte à 512 px de tuile.
+    const mParPx = (40075016.686 * Math.cos((33.59 * Math.PI) / 180)) / (512 * 2 ** zoom);
+    return 9 / mParPx;
+  };
+
+  async function fermerPar(geste: 'dblclick' | 'bouton') {
+    await bootAtelier();
+    const cs = coins9x7();
+    if (geste === 'bouton') {
+      poser(cs);
+      (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    } else {
+      poser(cs.slice(0, 3));
+      const [lng, lat] = cs[3];
+      const evt = { lngLat: { lng, lat }, point: { x: 200, y: 200 }, preventDefault() {} };
+      vi.useFakeTimers();
+      fakeMaps[0].fire('click', evt);
+      fakeMaps[0].fire('click', evt);
+      fakeMaps[0].fire('dblclick', evt);
+      vi.advanceTimersByTime(241);
+      vi.useRealTimers();
+    }
+    await flush();
+    const poses = fakeMaps[0].jumpToCalls as Pose[];
+    return { dernier: poses.at(-1)!, nb: poses.length };
+  }
+
+  it.each(['dblclick', 'bouton'] as const)('ACAL1422 — fermeture par %s : toit cadré par la caméra de l’hôte (≥ 40 pour cent de la largeur, Plan gardé, re-posé à idle)', async (geste) => {
+    const { dernier, nb } = await fermerPar(geste);
+    expect(dernier.pitch ?? 0, 'la carte reste en Plan').toBe(0);
+    expect(largeurPx(dernier.zoom!) / 1440, 'toit 9 m ≥ 40 % de la largeur').toBeGreaterThanOrEqual(0.4);
+    // Le chemin de la caméra de l'hôte ré-écoute `idle` et re-pose le toit à l'identique ; le repli, lui, ne le fait pas.
+    expect(inactifs.length, 'la caméra de l’hôte attend `idle`').toBeGreaterThan(0);
+    const avant = nb;
+    inactifs.splice(0).forEach((h) => h());
+    const poses = fakeMaps[0].jumpToCalls as Pose[];
+    expect(poses.length, 'à `idle`, le toit est re-posé').toBeGreaterThan(avant);
+    expect(poses.at(-1)!.zoom).toBe(dernier.zoom);
+  }, 300000);
+});
