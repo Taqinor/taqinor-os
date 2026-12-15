@@ -5,6 +5,7 @@ import useDocumentCalepinage, { MESSAGE_ILLISIBLE } from './useDocumentCalepinag
 import { lireConflit } from './conflitEcriture'
 import { refusServeur } from './commun/refusServeur'
 import RetourAtelier from './atelier/RetourAtelier'
+import SelecteurFichier from './commun/SelecteurFichier' // ACAL1443 — le sélecteur de fichier en français, partagé avec PhotoSiteCalage
 import { echelleDepuisDeuxPoints, phraseControleEchelle } from './PlanImporteCalage.helpers'
 
 /* ============================================================================
@@ -55,30 +56,6 @@ const RAD = Math.PI / 180
 /** ACAL1443 — UNE classe de champ pour tout l'écran : celle de l'atelier (bordure, fond de champ, 44 px), jamais le
  *  fond noir translucide du thème sombre qui rendait les champs gris pleins en thème clair. */
 const CLASSE_CHAMP = 'mt-1 w-full min-h-11 border border-border bg-muted px-3 py-2 text-base text-foreground outline-none focus:border-brass-400'
-
-/** ACAL1443 — le sélecteur de fichier en français : un bouton relié à l'`input` masqué (qui garde son `data-testid`),
- *  suivi du nom choisi ou de « Aucun fichier choisi » — jamais le « Choose File » natif. */
-function SelecteurPlan({ id, testId, accept, ariaLabel, invalide, fichier, onChange }) {
-  return (
-    <div className="mt-1 flex flex-wrap items-center gap-2">
-      <input
-        type="file"
-        id={id}
-        data-testid={testId}
-        accept={accept}
-        aria-label={ariaLabel}
-        aria-invalid={invalide ? 'true' : undefined}
-        onChange={onChange}
-        className="peer sr-only"
-      />
-      <label htmlFor={id}
-        className="inline-flex min-h-11 cursor-pointer items-center rounded border border-border px-3 text-sm font-medium peer-focus-visible:ring-2">
-        Choisir un fichier
-      </label>
-      <span className="text-sm text-muted-foreground">{fichier ? fichier.name : 'Aucun fichier choisi'}</span>
-    </div>
-  )
-}
 
 /** Une valeur servie, ou le tiret de l'inconnu — jamais un zéro de repli. */
 function texte(brut, suffixe = '') {
@@ -142,6 +119,7 @@ export default function PlanImporteCalage({
   const [fichierDepose, setFichierDepose] = useState(null)
   const [analyse, setAnalyse] = useState(null)
   const [calqueChoisi, setCalqueChoisi] = useState('')
+  const [calqueManquant, setCalqueManquant] = useState(false) // « Proposer ce contour » sans calque : le champ le dit
   // ACAL213 — le rang (1, 2, …) de l'entité choisie dans le calque ('' = défaut serveur).
   const [entiteChoisie, setEntiteChoisie] = useState('')
   const [contourImporte, setContourImporte] = useState(null)
@@ -296,7 +274,7 @@ export default function PlanImporteCalage({
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Poser une image de plan (PNG ou JPEG) en fond de l’atelier
       </p>
-      <SelecteurPlan
+      <SelecteurFichier
         id="cal-calage-fond-fichier"
         accept="image/png,image/jpeg"
         ariaLabel="Image de plan (PNG ou JPEG)"
@@ -327,7 +305,7 @@ export default function PlanImporteCalage({
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Déposer un plan (DXF ou PDF vectoriel)
       </p>
-      <SelecteurPlan
+      <SelecteurFichier
         id="cal-calage-fichier"
         testId="cal-calage-fichier"
         accept=".dxf,.pdf"
@@ -362,8 +340,8 @@ export default function PlanImporteCalage({
             <select
               data-testid="cal-calage-calque"
               value={calqueChoisi}
-              aria-invalid={refusImport?.champ === 'calque' ? 'true' : undefined}
-              onChange={(e) => { setCalqueChoisi(e.target.value); setEntiteChoisie('') }}
+              aria-invalid={refusImport?.champ === 'calque' || calqueManquant ? 'true' : undefined}
+              onChange={(e) => { setCalqueChoisi(e.target.value); setEntiteChoisie(''); setCalqueManquant(false) }}
               className={CLASSE_CHAMP}
             >
               <option value="">— choisir un calque —</option>
@@ -373,6 +351,10 @@ export default function PlanImporteCalage({
                 </option>
               ))}
             </select>
+            {calqueManquant && (
+              <span role="alert" data-testid="cal-calage-calque-manquant"
+                className="mt-1 block text-xs text-red-300">Choisissez d’abord le calque du plan qui porte le contour</span>
+            )}
           </label>
           {entitesDuCalque.length > 0 && (
             <fieldset className="mt-2" data-testid="cal-calage-entites">
@@ -397,7 +379,7 @@ export default function PlanImporteCalage({
               ))}
             </fieldset>
           )}
-          <button type="button" onClick={() => envoyerPlan(calqueChoisi, entiteChoisie)}
+          <button type="button" onClick={() => (calqueChoisi ? envoyerPlan(calqueChoisi, entiteChoisie) : setCalqueManquant(true))}
             data-testid="cal-calage-proposer"
             className="mt-2 rounded bg-brass-500/20 px-3 py-1 text-sm font-semibold text-primary-text">
             Proposer ce contour

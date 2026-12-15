@@ -70,7 +70,8 @@ class DevisDeuxOptionsPortailTests(TestCase):
             company=self.co, reference=f'DEV-ADOC113-D{n}',
             client=self.client_a, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'),
-            etude_params={'scenario': 'Les deux (Sans + Avec)'})
+            etude_params={'scenario': 'Les deux (Sans + Avec)',
+                          'devis_final': True})  # CADV132
         for desig, qty, pu in [
                 ('Onduleur réseau', '1', '11700'),
                 ('Onduleur hybride', '1', '24000'),

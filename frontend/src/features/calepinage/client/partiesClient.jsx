@@ -118,20 +118,30 @@ export function PuceProjet({ titre, sousTitre }) {
   )
 }
 
-/** La mention sous les chiffres, seulement avec ses données servies (jamais un montant). */
+/** La mention sous les chiffres, seulement avec ses données servies (jamais un montant). Lot 23 — les mots de l'étape
+    Résultats : « Production la première année » (simulation à jour ; « année moyenne » seulement quand le résultat le sert,
+    `portee`) ; avant un résultat complet, « Estimation de la pose » (D-ACAL-88) — jamais à côté du P50. */
 function Mentions({ tuiles, ville }) {
   const miseAJour = tuiles.find((t) => t.cle === 'miseajour')
+  const kwh = tuiles.find((t) => t.cle === 'kwh')
+  const lieu = ville ? ` à ${ville}` : ''
   return (
     <>
       {miseAJour && <span className="cal-client-mention" data-testid="client-mention-miseajour">{miseAJour.libelle}</span>}
-      {tuiles.some((t) => t.cle === 'kwh' && !t.nature) && (
-        <span className="cal-client-mention">
-          {`Estimation pour une année moyenne${ville ? ` à ${ville}` : ''}. Les montants figurent dans le devis.`}
+      {kwh?.nature === 'simulation' && (
+        <span className="cal-client-mention" data-testid="client-mention-simulation">
+          {`Production la première année, simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}. `
+            + 'Les montants figurent dans le devis.'}
         </span>
       )}
-      {tuiles.some((t) => t.nature === 'pertes') && (
+      {kwh && !kwh.nature && (
+        <span className="cal-client-mention">
+          {`Estimation de la pose${lieu}. Les montants figurent dans le devis.`}
+        </span>
+      )}
+      {kwh?.nature === 'pertes' && (
         <span className="cal-client-mention" data-testid="client-mention-pertes">
-          {'Estimation : pertes par défaut. Les montants figurent dans le devis.'}
+          {'Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.'}
         </span>
       )}
     </>
@@ -152,7 +162,7 @@ function Chiffre({ tuile }) {
 
 /**
  * ACAL1837 — LA CARTE BLEU NUIT (maquette TelephoneClient : 358 × 178 r22) : la production en grand (46 px ; 72 px au
- * bureau) avec sa pilule « Estimation », puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
+ * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
 export function TuilesClient({ tuiles, ville, bureau = false }) {
@@ -168,9 +178,9 @@ export function TuilesClient({ tuiles, ville, bureau = false }) {
                 {bureau && <span className="cal-client-marine-sur">Votre toit produirait</span>}
                 <div className="cal-client-marine-tete">
                   <span className="cal-client-marine-gros">{kwh.valeur}</span>
-                  <span className="cal-client-pilule"><i aria-hidden="true" />Estimation</span>
+                  {kwh.etiquette && <span className="cal-client-pilule"><i aria-hidden="true" />{kwh.etiquette}</span>}
                 </div>
-                <span className="cal-client-marine-unite">{kwh.libelle.split(' · ')[0]}</span>
+                <span className="cal-client-marine-unite">{kwh.libelle}</span>
               </div>
             )}
             {kwh && autres.length > 0 && <hr className="cal-client-marine-filet" />}

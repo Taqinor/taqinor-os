@@ -82,7 +82,7 @@ class _BaseAcceptation(TestCase):
             statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'),
             mode_installation='residentiel', is_active=True,
             version=(parent.version + 1 if parent else 1),
-            version_parent=parent)
+            version_parent=parent, etude_params={'devis_final': True})  # CADV132 — devis final
         for nom, qte, pu in ((PANNEAU, '10', '1166.67'),
                              (RESEAU, '1', '15000.00')):
             self._sku += 1

@@ -23,6 +23,7 @@ import OnduleurEcretage from '../../components/proposition/OnduleurEcretage.astr
 import ComparaisonPose from '../../components/proposition/ComparaisonPose.astro';
 import { avenantASigner } from '../../lib/avenant';
 import BandeauAvenant from '../../components/proposition/BandeauAvenant.astro';
+import VisiteTechnique from '../../components/proposition/VisiteTechnique.astro';
 // LOT 6 (SCHEL-W2) — schéma électrique du devis (remplace le schéma unifilaire quand le backend le sert).
 import SchemaElectrique from '../../components/proposition/SchemaElectrique.astro';
 import { choisirSld } from '../../lib/schemaElectrique';
@@ -303,6 +304,7 @@ import {
 import { NON_RENTABILISE_25, libellesEconomie, libellesRetour, phraseRentabilise, type Libelles } from '../../lib/proposition/retour';
 import { garantieBatterieAns, garantieOnduleurAns, garantiesPanneauxAns } from '../../lib/proposition/garanties';
 import { cumulParOption as cumulParOptionDe, sousLigneCumul } from '../../lib/proposition/cumulOption';
+import { ctaEstUnStatut, libellesVersSigner, lireVisiteClient } from '../../lib/proposition/visite';
 // (fondateur 2026-08-17) le badge IEC ne s'affiche que s'il peut pointer vers la
 // fiche du panneau RÉELLEMENT devisé (catégorie « Panneaux photovoltaïques »).
 import { ficheBySlug } from '../../lib/fiches';
@@ -563,6 +565,10 @@ const resyncDate = ok ? resyncApresEnvoi(data!) : null;
 // inventée) : pilote la suppression du formulaire de signature + du CTA collant
 // pour toute offre qui n'est plus signable.
 const offerState = ok ? resolveOfferState(data!) : 'live';
+// CADV136 — « visite d'abord » : signature fermée par le serveur (clé `visite_client` absente = ouverte, la page d'avant).
+const visiteClient = ok ? lireVisiteClient(data) : null, visiteFermee = visiteClient?.signature_ouverte === false && offerState === 'live';
+const ctaStatut = ctaEstUnStatut(visiteFermee, visiteClient?.etat); // T2-06 — visite faite, devis final pas prêt : une ligne d'état, pas un bouton.
+const versSigner = libellesVersSigner(visiteFermee, visiteClient?.etat); // CADV137 — hero, CTA du pli, chapitre, barre collante, carte de taille.
 // QJR536 — version REMPLACÉE : « remplacée par <référence> » + lien vers la
 // version en vigueur quand elle a été envoyée (jamais une redirection, jamais
 // le contenu de la nouvelle version sous ce jeton).
@@ -2153,9 +2159,8 @@ const estPreVisite = ok && !heroHasRealPrice;
 
 // AGQ33 (D-AGQ-11) — agricole : les étapes servies (AGQ30), sans délai chiffré.
 // Devis final C&I (visite faite, `synthese_ci.devis_final`) : la visite technique n’est plus annoncée.
-// Fondateur 03/12/2026 — nouveaux rendus (`quote.visite_avant_signature`, le
-// drapeau que lit aussi le PDF) : la visite gratuite d'abord, puis la signature.
-const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true)
+// Fondateur 03/12/2026 (`quote.visite_avant_signature`, lu aussi par le PDF) et CADV137 (signature fermée) : la visite d'abord.
+const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true || visiteFermee)
   .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'));
 const assumptions = ok ? proposalAssumptions(data!) : [];
 // (fondateur 2026-08-18) « Suivi de production via l'application de votre
@@ -2265,7 +2270,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   ...(showEconomiesChapitre ? [{ href: '#economies', fr: 'Économies', en: 'Savings', ar: 'التوفير' }] : []),
   { href: '#options', fr: 'Options', en: 'Options', ar: 'الخيارات' },
   { href: '#confiance', fr: 'Taqinor', en: 'Taqinor', ar: 'تاقينور' },
-  { href: '#signer', fr: 'Signer', en: 'Sign', ar: 'التوقيع' },
+  { href: '#signer', ...versSigner.nav },
 ];
 ---
 
@@ -2448,11 +2453,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             Bonjour {clientName},
           </h1>
           <p class="v2-body cine-in cine-in-2 mt-4 max-w-xl text-lune" data-i18n
-            data-fr="Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous — vous pouvez la signer en ligne en bas de page."
-            data-en="Here is your personalized solar proposal. Everything is detailed below — you can sign it online at the bottom of the page."
-            data-ar="إليكم عرضكم الشمسي الشخصي. كل التفاصيل أدناه — يمكنكم التوقيع إلكترونياً أسفل الصفحة.">
-            Voici votre proposition solaire personnalisée. Tout est détaillé ci-dessous —
-            vous pouvez la signer en ligne en bas de page.
+            data-fr={versSigner.hero.fr} data-en={versSigner.hero.en} data-ar={versSigner.hero.ar}>
+            {versSigner.hero.fr}
           </p>
 
           {/* ── WJ114 · « DÉCIDER EN 10 SECONDES » ───────────────────────────
@@ -2607,15 +2609,18 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               contact plus bas) : aucun nouveau lien, aucun nouveau numéro. */}
           <div class="cine-in cine-in-3 mt-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {heroHasRealPrice ? (
+            {heroHasRealPrice && ctaStatut ? (
+              <p id="prop-fold-cta-statut" class="fig text-lg text-brass-300" role="status"
+                data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}>{versSigner.cta.fr}</p>
+            ) : heroHasRealPrice ? (
               <a
                 id="prop-fold-cta"
                 href="#signer"
                 class="btn-pill inline-flex w-full items-center justify-center sm:w-auto"
                 style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-                data-i18n data-fr="Signer en ligne" data-en="Sign online" data-ar="التوقيع إلكترونياً"
+                data-i18n data-fr={versSigner.cta.fr} data-en={versSigner.cta.en} data-ar={versSigner.cta.ar}
               >
-                Signer en ligne
+                {versSigner.cta.fr}
               </a>
             ) : (
               <a
@@ -5329,12 +5334,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                                 class="btn-pill inline-flex w-full items-center justify-center px-4 py-2 text-sm font-semibold"
                                 style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
                                 data-taille-cta="signer"
-                                data-i18n
-                                data-fr="C’est mon devis — aller à la signature"
-                                data-en="This is my quote — go to signing"
-                                data-ar="هذا عرضي — الانتقال إلى التوقيع"
+                                data-i18n data-fr={versSigner.taille.fr} data-en={versSigner.taille.en} data-ar={versSigner.taille.ar}
                               >
-                                C’est mon devis — aller à la signature
+                                {versSigner.taille.fr}
                               </a>
                             ) : (
                               <button
@@ -5940,10 +5942,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       <div class="pt-8" data-contact-token={token}>
         <div class="cine-card rounded-2xl p-6 sm:p-7">
           <p class="v2-body text-lune" data-i18n
-            data-fr="Une question avant de signer ? Parlons-en — sans engagement, et sans appel commercial non sollicité."
-            data-en="A question before signing? Let's talk — no obligation, and no unsolicited sales call."
-            data-ar="سؤال قبل التوقيع؟ لنتحدث — بدون التزام، وبدون مكالمات تجارية غير مرغوبة.">
-            Une question avant de signer ? Parlons-en — sans engagement, et sans appel commercial non sollicité.
+            data-fr={versSigner.question.fr}
+            data-en={versSigner.question.en}
+            data-ar={versSigner.question.ar}>
+            {versSigner.question.fr}
           </p>
           {/* WJ58 — promesse de délai honnête near la CTA de contact (WG9
                résolu par le fondateur, 2026-07-03 : « sous 1 h, 7j/7 »). Badge
@@ -6418,8 +6420,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             </div>
           )}
 
-          {/* Formulaire de signature — masqué si l'offre est morte (WJ82) ou
-               si le jeton est un aperçu interne (L-INTPREV / LANE T-WEB). */}
+          {/* Signature — masquée si l'offre est morte (WJ82) ou en aperçu interne (L-INTPREV) ; CADV136 : la visite d'abord. */}
+          {visiteFermee && visiteClient ? (<VisiteTechnique visite={visiteClient} waLink={waLinkDiscuss} apercuInterne={apercuInterne} />) : (
           <form id="sign-form" novalidate hidden={offerState !== 'live' || apercuInterne}>
             {/* ── WJ44 · Bandeau d'offre échue, directement au-dessus du formulaire
                  de signature — le client ne doit jamais découvrir l'expiration
@@ -6966,6 +6968,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               </p>
             )}
           </form>
+          )}
         </div>
 
         {/* ── PREVIEW-V3C (16/09/2026) · CE QUI A QUITTÉ L'ÉTAPE DE SIGNATURE
@@ -7541,10 +7544,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               href="#signer"
               class="btn-pill shrink-0 whitespace-nowrap"
               style="background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)"
-              data-i18n data-fr="Signer" data-en="Sign" data-ar="توقيع"
-            >
-              Signer
-            </a>
+              data-i18n data-fr={versSigner.collant.fr} data-en={versSigner.collant.en} data-ar={versSigner.collant.ar}
+            >{versSigner.collant.fr}</a>
           ) : (
             <a
               href={waLink}
@@ -7586,6 +7587,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   import { installerGardePdfSigne } from '../../lib/propositionPdfSigne';
   // ADEV98 — balise de lecture humaine + « Décliner / demander un délai ».
   import { installerBaliseVu, installerDeclin } from '../../lib/propositionSignaux';
+  import { installerVisite, messageRefusAcceptation409 } from '../../lib/proposition/visite'; // CADV136 ; A4 (409 jamais un succès).
   // LANE T-WEB (25/08/2026) — empreinte d'appareil anonyme (voir lib/visite.ts) :
   // jointe au beacon d'engagement /api/proposition-track ci-dessous, jamais à
   // un aperçu interne (trackProposalEvent le refuse déjà, cf. cfg.apercuInterne).
@@ -8766,6 +8768,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     // un aperçu interne) et « Décliner / demander un délai ».
     installerBaliseVu(cfg.token, !!cfg.apercuInterne);
     installerDeclin(cfg.token, () => currentLang);
+    installerVisite(cfg.token, () => currentLang);
 
     let submitting = false;
     form?.addEventListener('submit', async (e) => {
@@ -8908,10 +8911,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
           if (!showFieldError('entreprise.ice', data.detail ?? '')) showError(data.detail ?? '');
           return;
         }
-        // 400 / 409 / 404 : message backend inline. 409 = déjà accepté →
-        // on bascule quand même sur l'état confirmé (double-clic sûr).
+        // A4 — un 409 n'est JAMAIS « signé » (le double envoi répond 200, contrat ADEV2) : la phrase
+        // du serveur (visite d'abord, déjà accepté hors du lien…), traduite hors FR ; formulaire rendu.
         if (res.status === 409) {
-          showSuccess(data.accepte_par_nom || nom.trim(), undefined, signatureDataUrl, true);
+          showError(messageRefusAcceptation409(data, currentLang));
           return;
         }
         // WJ108 — LATENT : ce chemin ne se déclenche QUE si le backend a le

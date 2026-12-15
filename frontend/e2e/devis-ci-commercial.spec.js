@@ -24,7 +24,7 @@
 // Base partagée, workers: 1 : nettoyage best-effort en afterAll.
 import { test, expect } from '@playwright/test'
 import {
-  API_DJANGO as API, KWH_COMMERCIAL, choisirMarche, declarerProfilCi, executerDansDjango,
+  API_DJANGO as API, KWH_COMMERCIAL, choisirMarche, cocherDevisFinal, declarerProfilCi, executerDansDjango,
   lireJson, nombrePagesPdf, uniq, textePdf, cliquerCreerDevis, retirerLignesPrixARenseigner,
 } from './helpers'
 import { cleDe, comparer, figuresDepuisProposition, identitesComparees, lireFiguresPage } from './figures'
@@ -233,6 +233,8 @@ test('CIQ334 — page /proposition en FR et en AR (apps/web en dev, WEB_URL requ
 test('CIQ334 — signature entreprise : sans ICE refusée en nommant le champ, avec ICE acceptée et imprimée', async ({ request }) => {
   test.setTimeout(180_000)
   expect(etat.token, 'le test du lien doit précéder').toBeTruthy()
+  // CADV132 — visite faite : « Devis final » coché, la signature en ligne est ouverte (avant la lecture : la case entre dans l'empreinte).
+  await cocherDevisFinal(request, etat.devisId, { visiteFaite: true })
   // ADEV51 — la signature renvoie l'empreinte du contenu LU (servie par /data/).
   const lu = await lireJson(await request.get(`${API}/public/proposal/${etat.token}/data/`), 'lecture de la proposition')
   const corps = (entreprise) => ({
