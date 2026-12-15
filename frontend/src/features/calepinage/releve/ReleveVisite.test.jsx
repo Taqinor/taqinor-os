@@ -840,6 +840,21 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(screen.queryByTestId('releve-cotes-aucun-rectangle')).toBeNull()
   })
 
+  /* Les cotes viennent du plan vu du dessus (projection horizontale), pas de la longueur sur la pente : l'écran le dit. */
+  it('les cotes reprises du toit dessiné disent qu’elles sont vues de dessus (reprise seule, liste pan par pan, toit sans rectangle)', async () => {
+    avecToit(rectangle())
+    rendre()
+    expect(await screen.findByTestId('releve-cotes-reprises')).toHaveTextContent('cotes vues de dessus')
+    cleanup()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
+    rendre()
+    expect(await screen.findByTestId('releve-cotes-pans')).toHaveTextContent('Cotes du toit dessiné, pan par pan (cotes vues de dessus, pas la longueur sur la pente)')
+    cleanup()
+    avecToit([[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001], [-7.6, 33.5002]])
+    rendre()
+    expect(await screen.findByTestId('releve-cotes-aucun-rectangle')).toHaveTextContent('(vues de dessus)')
+  })
+
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {
     api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
       { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 13.1 }] },

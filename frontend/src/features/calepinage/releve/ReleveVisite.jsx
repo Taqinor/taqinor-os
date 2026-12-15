@@ -508,14 +508,14 @@ export default function ReleveVisite() {
             </div>
             {reprises && (
               <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
-                Reprises du toit dessiné, jamais mesurées : tapez votre mesure sur place pour l’envoyer avec le relevé.
+                Reprises du toit dessiné (cotes vues de dessus), jamais mesurées : tapez votre mesure sur place pour l’envoyer avec le relevé.
               </p>
             )}
             {pansNommes.length > 0 && (
               // ACAL1836 — un toit de plusieurs pans : les cotes dessinées de CHAQUE pan, nommé (jamais une seule cote de pan
               // prise pour celle du toit) ; un contour non rectangle n'a pas de cote inventée.
               <div className="cal-tel-aide" data-testid="releve-cotes-pans">
-                <p>Cotes du toit dessiné, pan par pan :</p>
+                <p>Cotes du toit dessiné, pan par pan (cotes vues de dessus, pas la longueur sur la pente) :</p>
                 <ul>
                   {pansNommes.map((p, i) => (
                     <li key={`${p.nom}-${i}`}>
@@ -529,7 +529,7 @@ export default function ReleveVisite() {
             )}
             {toitSansPanRectangle && (
               <p className="cal-tel-aide" data-testid="releve-cotes-aucun-rectangle">
-                Aucune cote reprise du toit dessiné : les cotes ne sont données que pour les pans rectangulaires, et aucun pan dessiné n’est un rectangle. Mesurez sur place.
+                Aucune cote reprise du toit dessiné : les cotes ne sont données que pour les pans rectangulaires (vues de dessus), et aucun pan dessiné n’est un rectangle. Mesurez sur place.
               </p>
             )}
 
