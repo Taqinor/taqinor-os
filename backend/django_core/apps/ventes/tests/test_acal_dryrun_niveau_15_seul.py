@@ -428,3 +428,60 @@ class AcalNiveau15AppliquerTests(TestCase):
         out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
         self.assertIn("devis revenus à leur niveau d'avant : 1", out)
         self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 12)
+
+
+class AcalNiveau15RenduReelTests(TestCase):
+    """Reprise c — le VRAI rendu, aucun simulacre du moteur ni du rendu : la
+    fonction de la page client ``/proposal`` (``build_quote_data`` avec
+    ``_opts_quote_data_public`` du lien, ``public_views.py``) sur un devis
+    ENVOYÉ au niveau 12 ancré sur 12 factures réelles. Monté par la commande,
+    il rend et le moteur lit le niveau 15 (``regles_pose_reelle``) ; ramené par
+    ``--retour-arriere``, il rend les MÊMES chiffres qu'à l'origine, champ par
+    champ. Le réseau PVGIS est interdit (``pvgis_profils.sans_reseau``) et le
+    test exige qu'aucun appel n'ait été refusé : ce rendu n'a besoin d'aucune
+    donnée PVGIS, aucune fixture hors ligne n'entre en jeu. Temps figé
+    (freezegun) pour les dates du document. Mutant : retour arrière sans
+    écriture ⇒ rouge (niveau, puis ``regles_pose_reelle`` champ par champ)."""
+
+    def setUp(self):
+        import tempfile
+        from apps.ventes.tests.test_adev50_cumul_25_ans_servi import devis_deux_options
+        self.devis = devis_deux_options('acal2065r')  # envoyé, étude ancrée sur 12 factures
+        Devis.objects.filter(pk=self.devis.pk).update(regles_calcul=12, date_envoi=timezone.now())
+        self.dossier = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, self.dossier, True)
+
+    def _rendre(self):
+        from apps.parametres import pvgis_profils
+        from apps.ventes.models import ShareLink
+        from apps.ventes.public_views import _opts_quote_data_public
+        from apps.ventes.quote_engine.builder import build_quote_data
+        devis = Devis.objects.get(pk=self.devis.pk)
+        lien = ShareLink.objects.filter(devis=devis).first() or ShareLink.objects.create(
+            company=devis.company, devis=devis)
+        with pvgis_profils.sans_reseau() as refus:
+            rendu = build_quote_data(devis, _opts_quote_data_public(lien))
+        self.assertEqual(refus, [])  # aucun appel PVGIS demandé : rien n'est venu d'un repli
+        return rendu
+
+    def _commande(self, *args):
+        call_command('acal_dryrun_niveau_15_seul', '--company', str(self.devis.company_id), *args,
+                     '--sauvegarde', f'{self.dossier}/sauvegarde.json', stdout=StringIO())
+
+    def test_monte_puis_ramene_rend_les_memes_chiffres(self):
+        from freezegun import freeze_time
+        with freeze_time('2026-12-15T10:00:00+01:00'):
+            origine = self._rendre()
+            self.assertNotIn('regles_pose_reelle', origine)
+            self.assertTrue(origine.get('cashflow_avec'))  # de vrais chiffres, pas un rendu vide
+            self._commande('--appliquer')
+            self.assertEqual(Devis.objects.get(pk=self.devis.pk).regles_calcul, 15)
+            monte = self._rendre()
+            self.assertIs(monte.get('regles_pose_reelle'), True)  # niveau 15 lu par le moteur
+            self._commande('--retour-arriere')
+            self.assertEqual(Devis.objects.get(pk=self.devis.pk).regles_calcul, 12)
+            ramene = self._rendre()
+        self.assertEqual(sorted(ramene), sorted(origine))
+        for cle in origine:
+            with self.subTest(champ=cle):
+                self.assertEqual(ramene[cle], origine[cle])
