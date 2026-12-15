@@ -188,6 +188,49 @@ class ListeBlanche3DPublique(TestCase):
         self.assertEqual(json.dumps(_safe_roof_layout(self.devis), sort_keys=True),
                          json.dumps(servie, sort_keys=True))
 
+    def _charge_publique(self):
+        """La charge utile servie par la vue publique (client HTTP, jeton d'aperçu interne du lien)."""
+        import uuid
+        from decimal import Decimal
+
+        from django.test import Client as DjangoClient
+
+        from apps.ventes.models import LigneDevis, ShareLink
+        from apps.ventes.tests._quote_engine_common import make_produit
+
+        if not self.devis.lignes.filter(designation__icontains='onduleur').exists():  # le moteur refuse sans onduleur
+            nom = 'Onduleur réseau Huawei 5kW'
+            LigneDevis.objects.create(
+                devis=self.devis, produit=make_produit(self.devis.company, nom, 'ACAL1196-OND', '8000'),
+                designation=nom, quantite=Decimal('1'), prix_unitaire=Decimal('8000'), remise=Decimal('0'))
+
+        jeton = str(uuid.uuid4())
+        # Un brouillon n'est jamais servi au jeton client (ADEV11) : l'aperçu du commercial passe par le jeton interne.
+        ShareLink.objects.create(company=self.devis.company, devis=self.devis, token=str(uuid.uuid4()),
+                                 token_interne=jeton, niveau=ShareLink.NIVEAU_CONFIANCE)
+        reponse = DjangoClient().get('/api/django/public/proposal/%s/data/' % jeton)
+        self.assertEqual(reponse.status_code, 200)
+        return reponse.json()
+
+    def test_acal1196_vue_publique_brouillon_rapide_roof_layout_null(self):
+        """ACAL1196 — la page publique d'un brouillon « rapide » reçoit ``roof_layout: null`` (motif journalisé,
+        aucun calepinage par option) ; envoyé ou vérifié, la géométrie est servie (mutant : retirer la garde)."""
+        calepinage = self._calepinage('rapide')
+        with self.assertLogs('apps.ventes.public_views', level='INFO') as journal:
+            charge = self._charge_publique()
+        self.assertIn('roof_layout', charge)
+        self.assertIsNone(charge['roof_layout'])
+        self.assertNotIn('calepinage_options', charge)
+        self.assertTrue(any('conception rapide non vérifiée : vue 3D non servie' in m for m in journal.output))
+        self.devis.statut = 'envoye'
+        self.devis.save(update_fields=['statut'])
+        self.assertTrue(self._charge_publique()['roof_layout']['zones'])
+        self.devis.statut = 'brouillon'
+        self.devis.save(update_fields=['statut'])
+        calepinage.etat_conception = 'complet'
+        calepinage.save(update_fields=['etat_conception'])
+        self.assertTrue(self._charge_publique()['roof_layout']['zones'])
+
     def test_ancien_devis_inchange(self):
         self.devis.roof_layout = {'version': 2, 'zones': []}
         self.devis.save(update_fields=['roof_layout'])
