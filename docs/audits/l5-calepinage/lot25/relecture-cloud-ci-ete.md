@@ -1,6 +1,6 @@
 # Relecture adverse — cloud/ci-ete
-Tête relue : 32f92f5474 (relue avant : f79ea712c0) · base : origin/dev-lot25, une seule base de fusion 2909ce1b8b · 2026-12-15
-Suite relue : 4f189d929e (« le statut du devis décide si la facture d'été est lue »), 32f92f5474 (« commande à blanc… ») ; aucun autre commit.
+Tête relue : 36a627e0c0 (relues avant : 32f92f5474, f79ea712c0) · base : origin/dev-lot25, une seule base de fusion 2909ce1b8b · 2026-12-15
+Suite relue : 4f189d929e (« le statut du devis décide si la facture d'été est lue »), 32f92f5474 (« commande à blanc… »), 36a627e0c0 (assertion « été absente ») ; aucun autre commit.
 Tâches visées : ACAL1230 (D-CIQ-28 = prendre_ete) ; touche ACAL1227. Diff branche : 4 fichiers (`etude_ci.py`, `suppositions_ci.py`,
 test `test_ciq118_etude_ci_preview.py`, nouvelle commande `management/commands/acal_dryrun_ete_ci.py`). Aucun golden, contract_samples ni liste d'exceptions.
 
@@ -14,6 +14,17 @@ test `test_ciq118_etude_ci_preview.py`, nouvelle commande `management/commands/a
 - Mutant `etude_ci.py::ete_de_la_fiche_lu` (« brouillon » retiré du tuple) : script → brouillon rangé False (la règle casse) ;
   les 9 tests sans base restent VERTS (les gardes sont dans `EteDeLaFicheDciq28`, TestCase avec base, non exécutable ici). Arbre remis propre.
 - flake8 (max 120) sur les 3 fichiers Python touchés : exit 0.
+
+## Suite relue : 36a627e0c0 (une ligne de test)
+- `test_ciq118_etude_ci_preview.py::EteDeLaFicheDciq28::test_etude_rangee_garde_son_rendu_champ_par_champ` l.1135 :
+  `assertNotIn(SOURCE_ETE_LUE, json.dumps(hypotheses))` devient `json.dumps(..., ensure_ascii=False)`.
+- La chaîne comparée est celle de la production : `etude_ci.py::SOURCE_ETE_LUE` (l.496), ajoutée telle quelle à la source de
+  l'hypothèse `consommation` (`_consommation`, l.592) quand `res.ete_lu`. Elle est aussi lue par `_trace_ete` (l.504).
+- Avant, l'assertion était trivialement vraie : SOURCE_ETE_LUE contient « é », que json.dumps écrit `\u00e9`. Preuve (venv, -I, chaîne
+  lue dans etude_ci.py à 36a627e0c0) : source avec la trace → « ancien (ascii) : False | nouveau (ensure_ascii=False) : True ».
+  L'apostrophe n'est pas échappée par json : la nouvelle comparaison est exacte.
+- Jumeaux dans le fichier : l.1161 (assertIn, même chaîne) et l.283 utilisaient déjà `ensure_ascii=False`. Aucun autre `json.dumps` comparé à un texte accentué.
+- Test NON exécuté (TestCase avec base Postgres) : je n'ai vu ni le passage au vert ni un mutant rouge.
 
 ## Bloquant
 aucun.
