@@ -297,6 +297,32 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         self.assertIsNone(self._ecart(None))
         self.assertEqual(html_de_section({'resultat': {'ecart_devis': None}}).count('production-ecart-devis'), 0)
 
+    def test_acal2058_la_ligne_de_la_pose_porte_le_titre_de_l_ecran_fr_et_en(self):
+        """ACAL2058 (D-ACAL-219, D-ACAL-269) — devis et simulation différents : la ligne du P50 de l'étude
+        s'intitule comme l'écran Résultats, unité comprise, en français ET en anglais ; la valeur, la mention
+        « borne haute », la ligne d'écart et le titre de la production du devis remis ne bougent pas. Sans base :
+        l'exemple du contrat, lu tel quel."""
+        exemple = CONTRAT['exemple_ecart_devis']
+        incomplet = copy.deepcopy(exemple)
+        incomplet['production']['total'].update(complete=False, mention='borne haute — 2 pertes non renseignées')
+        attendus = {
+            'fr': ('Production la première année (kWh/an)', '13 000,0', '+3,2 %',
+                   'Production retenue par le devis DEV-202610-0042, déjà remise au client (kWh/an)'),
+            'en': ('First-year production (kWh/year)', '13,000.0', '+3.2 %',
+                   'Yield used by quote DEV-202610-0042, already given to the client (kWh/year)')}
+        for langue, (titre, p50, ecart, titre_devis) in attendus.items():
+            with self.subTest(langue=langue):
+                html = html_de_section({'resultat': exemple, 'langue': langue})
+                self.assertIn('<tr><th>%s</th><td>%s</td></tr>' % (titre, p50), html)
+                self.assertIn('<th>%s</th>' % titre_devis, html)
+                self.assertIn(ecart, html)
+                for ancien in ('Production simulée de la pose', 'le chiffre le plus réaliste',
+                               'Simulated yield of the layout', 'most realistic'):
+                    self.assertNotIn(ancien, html)
+                html = html_de_section({'resultat': incomplet, 'langue': langue})
+                self.assertIn('<tr><th>%s</th><td>%s <span class="detail mention-borne-haute">borne haute — 2 pertes'
+                              ' non renseignées</span></td></tr>' % (titre, p50), html)
+
 
 class EcartDevisMotifTest(SimpleTestCase):
     """ACAL1915 — un devis LIÉ sans écart servi : ``ecart_devis_motif`` dit la
