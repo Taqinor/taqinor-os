@@ -518,6 +518,8 @@ class TestDCiq29ReglePure(SimpleTestCase):
                                   'COMPTAGE_CALIBRE_A_CONFIRMER'})
         alerte = next(a for a in apres['alertes'] if a['code'] == 'COMPTAGE_HUAWEI_NON_COMPOSE')
         self.assertTrue(alerte['interne'])
+        # Texte lu par l'équipe commerciale : aucun code interne de décision.
+        self.assertNotRegex(alerte['message'], r'\b(D-)?[A-Z]{2,}-?\d+')
         self.assertNotIn('prix_achat', str(apres))
         # La composition d'entrée n'est pas modifiée (le moteur reste pur).
         self.assertIn(7100, self._produits(composition))

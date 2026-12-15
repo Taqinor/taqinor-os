@@ -834,7 +834,7 @@ def sans_smart_meter_huawei_orphelin(composition, catalogue, onduleurs):
     alertes.append(_alerte(
         'COMPTAGE_HUAWEI_NON_COMPOSE',
         "Smart Meter Huawei non composé : les onduleurs de ce panier ne sont pas "
-        "tous Huawei (D-CIQ-29). Dispositif de comptage de la marque des "
+        "tous Huawei. Dispositif de comptage de la marque des "
         "onduleurs à confirmer."))
     return dict(composition, lignes=lignes, alertes=alertes,
                 prix_a_renseigner=prix_a_renseigner, a_chiffrer_visite=a_chiffrer_visite,
