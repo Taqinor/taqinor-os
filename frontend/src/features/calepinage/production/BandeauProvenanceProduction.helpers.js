@@ -82,7 +82,7 @@ function champsDeFamille(entree) {
   if (estNombre(entree.pct)) return `${NOMBRE(entree.pct)} %`
   const morceaux = []
   if (estNombre(entree.uc_w_m2k)) morceaux.push(`Uc ${NOMBRE(entree.uc_w_m2k)} W/m²K`)
-  if (estNombre(entree.uv_w_m3sk)) morceaux.push(`Uv ${NOMBRE(entree.uv_w_m3sk)} W/m³sK`)
+  if (estNombre(entree.uv_w_m3sk)) morceaux.push(`Uv ${NOMBRE(entree.uv_w_m3sk)} W·s/m³K`)
   return morceaux.length ? morceaux.join(', ') : null
 }
 

@@ -114,7 +114,7 @@ CLES_SIMULATION = (
     # CALX145
     ('mismatch_fabricant_pct', 'Mismatch de fabrication entre modules', '%', 'PVsyst — Array and system losses'),
     ('modele_degradation', 'Modèle de dégradation pluriannuelle', '', 'PVsyst — Array and system losses'),  # CALX145
-    ('thermique_par_pose', 'Coefficients Uc/Uv par type de pose', 'W/m²K et W/m³sK',
+    ('thermique_par_pose', 'Coefficients Uc/Uv par type de pose', 'W/m²K et W·s/m³K',
      'PVsyst — Array thermal losses (Faiman)'),  # CALX145
     # CALX145
     ('attenuation_horizon', "Atténuation appliquée au profil d'horizon", '', 'PVGIS — printhorizon, profil DEM'),
