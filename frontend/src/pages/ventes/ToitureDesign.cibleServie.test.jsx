@@ -111,6 +111,24 @@ describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par ét
   }, 60_000)
 })
 
+describe('ACAL1298 — l’étape Panneaux guidée rend l’écran des panneaux, dans l’ordre', () => {
+  it('ACAL1298 — le panneau d’étape porte la carte Panneau, « Combien de panneaux ? », « Sens de pose », dans cet ordre', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    await userEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    const panneau = await screen.findByTestId('cal-panneau-etape')
+    const carte = await within(panneau).findByTestId('cal-panneaux-module', {}, { timeout: 15_000 })
+    const combien = await within(panneau).findByRole('heading', { name: 'Combien de panneaux ?' })
+    const sens = within(panneau).getByRole('heading', { name: 'Sens de pose' })
+    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(apres(carte, combien)).toBe(true)
+    expect(apres(combien, sens)).toBe(true)
+  }, 60_000)
+})
+
 describe('ACAL1285 — le pied des étapes 4 et 5 dans la coque', () => {
   it('ACAL1285 — Résultats : le bouton or « Préparer les documents » est au pied ; Documents : aucun bouton de pied, « Générer le devis » à la place', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
