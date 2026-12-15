@@ -82,6 +82,142 @@ Branche `cloud/corrections-outil-toit` (partie de `origin/dev-lot25`, tests de `
 |---|---|---|---|---|
 | ACAL2051 | CORRIGÉ, branche `cloud/corrections-outil-toit-2051` | 6a44297be3 | `apps/web/src/scripts/roofPro11/shadingUi.test.ts` : le même toit décalé de 30° vers l'est dit une heure 2 h plus tôt (`expected +0 to be 2` avant) ; test direct de `heureLegaleDuMoment`. Mutant : remettre `String(moment.hour)` : rouge. | L'heure dite est l'heure d'horloge du Maroc, calculée (longitude du site, équation du temps, fuseau lu dans `dayProfiles.ts::decalageMarocH`, la fonction du dépôt : UTC+0 depuis le 20/09/2026 selon elle). Sans longitude, ni saison ni heure ne sont dites. Arrondi à l'heure (± 30 min). Moteur d'ombrage inchangé. À voir à l'écran : étape Panneaux, 1440 × 900, dossier avec seuil réglé. |
 
+## Propositions de texte (sans code) — ACAL1720, ACAL891, ACAL2074
+
+### Propositions — lot 25, zone outil-toit (ACAL1720, ACAL891, ACAL2074)
+
+Lecture seule sur `wt/p9` = origin/dev-lot25 @ 2909ce1b8b. Aucun fichier du dépôt modifié. Aucun test lancé (lecture du code, `git show`, `git log --all`, grep ciblés).
+
+---
+
+#### ACAL1720 — numérotation qui repart de 1 après un repavage complet
+
+##### Faits vérifiés
+- `309dbbb58` (26/11 06:09) : 2 fichiers, +20/−1. Dans `numerotation.ts::creerRegistre().appliquer`, la pose est jugée « remplacée » si le pan avait déjà des numéros et qu'AUCUN emplacement posé n'en portait un. Dans ce cas l'attribution repart de `HISTORIQUE_VIDE`. Un test a été ajouté. La preuve en direct (1946) n'a « pas été jouée ».
+- `8b98700c4` (26/11 09:07) est un revert sec, sans motif dans son message. Le motif est écrit dans `6b8feff0a2` (relecture finale du lot 7, `docs/audits/l5-calepinage/etat.md`) : « ACAL1720 RETIRÉE du lot (la numérotation qui repart de 1 faisait appliquer en silence une affectation manuelle stockée à d'autres modules) ».
+- Pourquoi l'affectation partait fausse :
+  - les lignes manuelles sont clées `<pan>#<n>` (`services/chaines.py::PanPose.cle_module` l.152 → `production.cle_de_module(cle_stable, rang, numeros)`) ;
+  - elles sont appliquées par clé (`chaines.py::_appliquer_imposee` l.1323) ;
+  - avec CALX111 (un numéro n'est jamais redonné), après un repavage les anciennes clés `#1…#5` ne désignent plus aucun module. Elles sortent donc « module introuvable » (`_affectation_obsolete` l.1706), une alerte visible ;
+  - quand la numérotation repart de 1, `#3` désigne le NOUVEAU module n° 3 : la ligne s'applique à lui, sans alerte.
+- Ce qui a été ajouté DEPUIS le revert, sous l'étiquette « suite ACAL1720 » (`git log --all --grep=ACAL1720`) :
+  - `13b1612425` : seul un enregistrement attribue un numéro ;
+  - `5dcce944e5` : le plafond voyage dans le document (`plafondsNumerotation`) ;
+  - `c7a8e4ce03` : un numéro ne sert jamais à une seconde place ;
+  - `15f6161fb0` et `2ad905b9cd` : restaurer, retenir ou importer garde le plafond (`services/layout.py::avec_plafonds_gardes` l.246, dont la docstring dit : « sinon … une affectation manuelle `<pan>#<n>` les viserait ») ;
+  - `452785ef37` : une ligne qui PORTE un centre mémorisé et ne trouve aucun module à moins d'un demi-pas devient orpheline, publiée obsolète et jamais appliquée (`chaines.py::_reancrer_par_position` l.1644).
+- Ce qui manque encore aujourd'hui :
+  - une ligne SANS centre suit toujours son numéro (dit dans le message de `452785ef37` : « Inchangé : une ligne SANS centre … suit son numéro ») ;
+  - les centres ne sont posés que lorsqu'on enregistre la saisie électrique (`electrique.py` l.975 → `memoriser_centres`), jamais lorsqu'on enregistre la pose.
+- L'atelier pose aujourd'hui un INVARIANT : « un numéro ENGAGÉ désigne UNE place pour toujours » (`numerotation.ts` l.20 et l.680, garde `assainirNumerosPortes` l.690). Repartir de 1 le contredit. Il faut donc une décision qui le lève pour un pan repavé d'un bloc. Une remise à zéro de `historiques` seule (comme dans 309dbbb58) laisserait `engages`, `provisoires` et le plafond lu en désaccord.
+- Il n'existe aujourd'hui aucun marqueur « pose remplacée d'un bloc ». `prefill.ts::pansPavesDansLaSession` (l.1250) marque TOUT pan dont l'empreinte de pose a changé, y compris un ajout partiel. La règle de 309dbbb58 (aucun emplacement commun) est une inférence géométrique, et elle se trompe dans les deux sens :
+  - un glisser de tous les modules la déclenche ;
+  - un repavage qui retombe sur un seul emplacement commun ne la déclenche pas.
+
+  Ce point est un raisonnement sur le code : je ne l'ai pas reproduit par un test.
+
+##### Texte proposé
+> [BLOCKED: attend une décision qui lève, pour un pan repavé d'un bloc, l'invariant « un numéro engagé désigne une place pour toujours » (`numerotation.ts`, revue du lot 8)] ACAL1720 — **Après un repavage complet d'un pan, numéroter la nouvelle pose à partir du premier numéro, sans jamais appliquer une affectation manuelle de chaînes à un module qui n'était pas le sien ; fini quand le plan de pose du calepinage 1946 (78 modules après « Le plus de panneaux ») numérote 1…78, et qu'une affectation manuelle posée avant le repavage est dite obsolète et non appliquée.**
+> Constat : T2-F2-DOCS-a-002. Le document dit « départ 1 », la feuille numérote 6…83. Un premier correctif (309dbbb58) a été retiré (8b98700c4) : la clé d'une ligne manuelle est `<pan>#<n>`, et en redonnant le n° 3 à un module neuf, la ligne de l'ancien n° 3 s'appliquait au nouveau, sans alerte.
+> Condition de sûreté (dans le même changement) : avant que la nouvelle pose remplace l'ancienne, chaque ligne d'affectation manuelle du pan qui n'a pas encore de centre reçoit le centre de son module dans l'ANCIEN document. Ainsi la règle existante (`_reancrer_par_position`) s'applique à toutes les lignes :
+> - aucun module neuf à moins d'un demi-pas : la ligne est publiée « module introuvable » et n'est jamais appliquée ;
+> - un module neuf au même endroit : la ligne est ré-ancrée et l'alerte « module(s) ont changé de chaîne » le dit.
+> La ligne n'est jamais effacée en silence.
+> Le repavage complet est désigné par le GESTE qui remplace toute la pose du pan (« Le plus de panneaux », « Couvrir la facture », « Remplir » sur un pan vidé). Il n'est pas déduit de la géométrie. Un ajout, un retrait ou un déplacement garde la règle CALX111 (numéro vacant, jamais redonné).
+> Given le calepinage 1946 : 5 modules numérotés 1…5, enregistrés, et une ligne manuelle sur le module 3 (sans centre) ; When « Le plus de panneaux » (78), Portrait, Enregistrer ; Then :
+> - `panels[].n` vaut 1…78 au document et sur la page 2 du plan de pose ;
+> - `affectation_obsolete` liste la ligne du module 3 ;
+> - le nouveau module 3 garde son affectation automatique (`source` ≠ manuelle).
+> Given la même pose ; When on retire un module ; Then son numéro reste vacant.
+> Given un pan sans aucune ligne manuelle ; When repavage complet ; Then 1…N et aucune alerte.
+> Persistance : relire et rouvrir donnent le même résultat. Les `n` sont ceux de la dernière pose, et `plafondsNumerotation` n'apparaît pas pour ce pan. La ligne manuelle reste stockée, avec son centre, et reste dite obsolète tant qu'on ne la retire pas dans l'onglet Affectation.
+> Emplacement :
+> - `apps/web/src/scripts/roofPro11/numerotation.ts::creerRegistre` (`appliquer`) : remise à zéro de TOUTE la mémoire du pan (historique, engagés, provisoires, plafond) sur le seul signal « pose remplacée » ;
+> - le geste de pavage qui pose ce signal ;
+> - `backend/django_core/apps/calepinage/services/layout.py::enregistrer_layout` → `services/chaines.py::memoriser_centres` : centres des lignes du pan pris dans le document remplacé.
+> Test rouge d'abord, deux tests :
+> - `numerotation.test.ts` : « un repavage complet repart de 1 ; un retrait garde son trou » (rouge sur la tête : 6…) ;
+> - un test Django : « une ligne sans centre sur `<pan>#3`, pose remplacée ⇒ obsolète, non appliquée » (mutant : ne pas poser le centre ⇒ appliquée au nouveau n° 3 ⇒ rouge).
+> Jumeaux : `production.py::numeros_des_modules` et le DXF (ACAL1721) lisent `n` sans changement. `avec_plafonds_gardes` (restaurer, retenir, importer) est inchangé.
+> Hors périmètre : la bascule « Numéroter » et le sens de numérotation.
+
+---
+
+#### ACAL891 — la clause « ou un import »
+
+##### Faits vérifiés
+- Le refus n'a qu'un appelant :
+  - `apps/web/src/scripts/roofPro11/layoutEditor.ts:1917-1918` (écouteur de `#rp9-layout-fill`, « Remplir ») ;
+  - la ligne est 1917 sur 2909ce1b8b, alors que le vérificateur citait 1913 sur sa branche ;
+  - grep `refusLimiteModules|limiteModules()|afficherRefusRemplir` sur `apps/web/src` et `frontend/src`, tests exclus : seulement cet appel et les définitions de `limiteModules.ts`.
+- Il EXISTE pourtant deux imports de pose dans le produit, et aucun ne passe par ce refus :
+  1. « Importer une conception » (fichier JSON). Chemin : `frontend/src/features/calepinage/documents/PanneauDocuments.jsx::SectionConception` (bouton `cal-doc-bouton-import-layout`) → `frontend/src/api/calepinage/sorties.js:62 importerConception` → `POST import-layout/` → `backend/.../views/io_layout.py::import_layout` (l.63) → `services/io_layout.py::importer_layout` (l.345). Ce chemin contrôle le schéma, le refus d'effacer le toit et le plafond des numéros. Il ne compte pas les modules.
+  2. Réimport du projet complet : `frontend/src/features/calepinage/atelier/PanneauProjet.jsx` → `api/calepinage/projet.js:124 importerProjet` → `POST import-projet/` (`views/projet_json.py::import_projet` l.128). Il crée un nouveau calepinage.
+- `importer-plan` (`views/import_plan.py` l.194) rend des calques et un contour, pas des modules : ce n'est pas un import de pose.
+- Il n'y a pas de collage de pose (aucun lecteur trouvé).
+- Les deux imports sont côté serveur, et la limite est une mesure de fluidité du NAVIGATEUR, compilée dans le build. Refuser un import, ou la réouverture d'un dossier, cacherait des modules déjà enregistrés.
+- État d'ACAL890 :
+  - le code de mesure est présent : `frontend/e2e/calepinage-perf.spec.js` l.16-19 et l.171-196, qui écrit `calepinage-perf.limite.json` si `CAL_PERF_ECRIRE=1` ;
+  - le fichier de limite n'existe dans AUCUNE branche. `git log --all -- frontend/e2e/calepinage-perf.limite.json apps/web/e2e/calepinage-perf.limite.json` et `git log --all -- '*limite.json'` ne rendent rien ;
+  - la reprise est ouverte : ACAL1758 (`docs/plans/PLAN_AUDIT_CALEPINAGE.md` l.1913, `[ ]`) ;
+  - conséquence : `limiteModules()` rend `null` dans tout build, et le refus est inerte.
+
+##### Texte proposé (remplace la phrase When et ajoute au « Hors périmètre »)
+> When un remplissage (bouton « Remplir » de l'étape Panneaux) dépasserait N modules. Total visé = modules posés + emplacements libres (`occupiedCount` + `emptyIndices`), comparé AVANT `fillAll`.
+> Hors périmètre :
+> - mesurer la limite (ACAL890, reprise par ACAL1758 : le fichier `frontend/e2e/calepinage-perf.limite.json` n'est commité nulle part ; tant qu'il manque, aucun refus n'a lieu, conformément à « limite absente ⇒ aucun refus ») ;
+> - les imports « Importer une conception » (JSON, `import-layout`) et « Réimporter le projet » (`import-projet`). Ils ne passent pas par l'atelier. Refuser un document déjà composé cacherait des modules enregistrés. S'il faut prévenir à l'ouverture d'un document au-delà de N, ce sera une tâche à part, un avertissement et non un refus, après ACAL1758.
+> Statut : le code de « Remplir » est livré. La preuve en direct PA2.5 attend le fichier de limite (ACAL1758).
+
+---
+
+#### ACAL2074 — étape `optimiseur` : page publiée relue et motif d'absence à l'écran
+
+##### Faits vérifiés
+- Données : `backend/django_core/apps/calepinage/data/plages_usuelles.json`, entrée `sans_bande` → `"etape": "optimiseur"` (l.266). Son motif dit « Aucune page publiée n'a encore été essayée ni relue », et `"pages_lues": []`. C'est la seule étape avec une liste vide : les 21 autres en ont 2 ou 3. `bandes` = `['lid']` seulement.
+- Serveur : `services/plages_usuelles.py::evaluer` (l.112-131) rend `{etapes, total, motif_absence}` :
+  - `motif_absence` est GLOBAL, et vide dès qu'une étape a une pastille (l.131) ;
+  - `_motif_absence` (l.88) ne compose que des URL ;
+  - le texte `sans_bande[].motif` ne sert qu'à détecter un refus du site (l.94, `_refusee`) et n'est jamais servi ;
+  - point d'entrée : `services/simulation.py::_annoter_cascade` l.1374 (`cascade['plages'] = evaluer(cascade)`).
+- Écran :
+  - `cascade.plages` EST lu (contrairement à `critique-cadrage-terrain.md` §ACAL701, qui dit « aucun fichier du frontend ne lit `cascade.plages` ») : `frontend/src/features/calepinage/production/CartePostesPertes.jsx:99` et `:197` → `DiagrammePertes.helpers.js::construireCascadeDetaillee` (l.62, `plage: plages?.etapes?.[etape.etape]` l.105) → `CascadePertesLignes.jsx` (pastille « inhabituel », l.204, niveau expert) ;
+  - seul `plages.etapes` est lu. `motif_absence` n'est lu par aucun fichier du front (grep `motif_absence|dans_la_plage|inhabituel` dans `frontend/src/features/calepinage`) ;
+  - le vérificateur a raison sur le fond, et l'emplacement `roofPro11/optimizer.ts` (optimiseur de POSE, atelier web) est faux.
+- Contrat : `contract_samples/calepinage_pertes_cascade.json` l.211-215 et l.247-251 (`plages: {etapes, total, motif_absence}`). `calepinage_resultat.json` porte aussi `plages`. Tests existants :
+  - `tests/test_plages_usuelles_donnees.py` (5 tests sur les données) ;
+  - `tests/test_calx141_contrat_cascade.py` l.517-535 (`evaluer`).
+
+##### Plus petit correctif (non codé)
+1. Données (geste humain, non codable) : relire UNE page publiée sur les pertes d'un optimiseur de puissance. Puis remplir l'entrée `optimiseur` :
+   - soit `pages_lues: [{url, date_lecture}]` et un motif qui nomme la page et dit pourquoi elle ne donne pas de bande ;
+   - soit une bande dans `bandes`, avec `url` et `citation` (garde `_citee`).
+2. Serveur (`plages_usuelles.py::evaluer`, environ 6 lignes) : ajouter la clé `absences: {<etape>: <motif>}` pour chaque étape APPLIQUÉE de la cascade, c'est-à-dire non omise et sans gain, qui n'a pas de pastille. Le motif est pris dans `sans_bande[].motif`. `motif_absence` (global) reste inchangé, pour la compatibilité. Il faut ajouter `absences` aux deux exemples de `calepinage_pertes_cascade.json`.
+3. Écran : `DiagrammePertes.helpers.js::construireCascadeDetaillee`, une ligne à côté de l.105 : `absencePlage: plages?.absences?.[etape.etape] ?? null`. Puis `CascadePertesLignes.jsx::Detail` (l.84) affiche cette phrase dans le détail de la ligne, en niveau expert, quand `plage` est nul.
+4. Tests rouges d'abord :
+   - Django dans `test_calx141_contrat_cascade.py` : une cascade avec l'étape `optimiseur` appliquée ⇒ `evaluer(...)['absences']['optimiseur']` est le motif de la donnée (rouge aujourd'hui : clé absente) ;
+   - `test_plages_usuelles_donnees.py` : « chaque `sans_bande` a au moins une page lue » (rouge aujourd'hui sur `optimiseur`) ;
+   - Vitest `CartePostesPertes.test.jsx` : une ligne Optimiseurs ouverte en expert montre le motif ;
+   - mutant : ne pas lire `absences` ⇒ rouge.
+
+##### Texte proposé
+> ACAL2074 — **Relire une page publiée pour l'étape `optimiseur` et dire, dans la ligne « Optimiseurs de puissance » de la cascade des pertes, pourquoi elle n'a pas de plage usuelle ; fini quand `plages_usuelles.json` nomme au moins une page relue (adresse et date) pour `optimiseur` et que le détail de cette ligne, en mode expert, affiche le motif d'absence.**
+> Constat : `critique-cadrage-terrain.md` §ACAL701. `pages_lues` est vide pour `optimiseur`. Le motif d'absence n'est servi qu'en global, et seulement quand aucune étape n'a de bande. Aucun écran ne le lit.
+> Given un calepinage avec optimiseurs et une simulation publiée ; When on ouvre l'étape Résultats, carte des pertes, mode expert, ligne « Optimiseurs de puissance » ; Then le détail dit en français pourquoi il n'y a pas de plage et nomme la page relue. Une étape qui a une bande garde sa pastille. Une étape omise ne montre rien.
+> Persistance : n/a, c'est une lecture servie à chaque simulation.
+> Emplacement :
+> - `backend/django_core/apps/calepinage/data/plages_usuelles.json` (entrée `sans_bande` `optimiseur`) ;
+> - `backend/django_core/apps/calepinage/services/plages_usuelles.py::evaluer` (nouvelle clé `absences`, par étape) ;
+> - `frontend/src/features/calepinage/production/DiagrammePertes.helpers.js::construireCascadeDetaillee` et `CascadePertesLignes.jsx::Detail`.
+> Contrat partagé : `contract_samples/calepinage_pertes_cascade.json` (clé additive `plages.absences`). `motif_absence` est inchangé.
+> Tests rouges d'abord :
+> - `test_calx141_contrat_cascade.py` (`absences.optimiseur`) ;
+> - `test_plages_usuelles_donnees.py` (chaque étape sans bande nomme au moins une page lue) ;
+> - `CartePostesPertes.test.jsx` (motif visible) ;
+> - mutant : ne pas servir `absences` ⇒ rouge.
+> Preuve en direct : capture 1440 × 900 de la ligne ouverte. Pour la page relue : l'adresse, la date et la phrase lue.
+> Hors périmètre : relire les autres étapes ; `roofPro11/optimizer.ts` (optimiseur de pose, sans rapport).
+
 ## Défauts (à part)
 
 | Tâche | Gravité / verdict | Défaut |
