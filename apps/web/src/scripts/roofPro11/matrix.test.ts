@@ -239,6 +239,8 @@ describe('ACAL1902 / ACAL1752 — un clic sur une ligne pose exactement ce que l
   const cas = [
     { nom: 'plat 10 × 7 m, retraits 2 m', toit: rectRing(10, 7, -7.6, LAT), retraits: uniformSetbacks(2), debord: 0, obstacles: [] as LngLat[][], degagements: [] as number[] },
     { nom: 'toit 8 × 24 m, retraits 2 m, débord 0,3 m', toit: TOIT, retraits: uniformSetbacks(2), debord: 0.3, obstacles: [], degagements: [] },
+    // ACAL1752 — sans retrait saisi (lignes « marge gardée » ET « retirée ») : le dégagement de l'obstacle et le débord suivent le clic.
+    { nom: 'toit 8 × 24 m, obstacle 1 × 1 m dégagé à 1,5 m, débord 0,3 m', toit: TOIT, retraits: undefined, debord: 0.3, obstacles: [rectRing(1, 1, -7.6, LAT)], degagements: [1.5] },
   ];
   it.each(cas)('$nom : chaque ligne, cliquée, pose son propre compte', ({ toit, retraits, debord, obstacles, degagements }) => {
     const ctx = { ...makeCtx(), vertices: toit, matrixResult: null, overhangM: debord } as unknown as Ctx;
