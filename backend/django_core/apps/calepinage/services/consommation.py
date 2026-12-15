@@ -1489,10 +1489,17 @@ def facture_du_lead_lue(calepinage, document):
     :func:`proposition_facture_du_lead` : facture été/hiver, classe, barème, kWh déclarés),
     quand la consommation du document n'est pas imposée par une saisie
     (:func:`_conso_imposee`) ; sinon ``None`` — une consommation saisie ne lit pas la fiche.
+    Relecture « reprises-o », B2 — SAUF quand la saisie imposée ne porte aucune source que la
+    cascade prenne avant la facture du lead (``courbe_charge.la_cascade_atteint_la_facture_du_lead``
+    sur la déclaration même de la simulation) : la courbe vient alors de la fiche, qui est lue.
     Lecture pure."""
     conso = document.get('consumption') if isinstance(document, dict) else None
     if _conso_imposee(conso if isinstance(conso, dict) else {}):
-        return None
+        from .courbe_charge import la_cascade_atteint_la_facture_du_lead
+        from .simulation import _declaration_consommation
+
+        if not la_cascade_atteint_la_facture_du_lead(_declaration_consommation(document)):
+            return None
     return proposition_facture_du_lead(calepinage)
 
 

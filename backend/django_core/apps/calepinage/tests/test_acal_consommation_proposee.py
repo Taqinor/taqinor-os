@@ -549,11 +549,54 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.save()
         self.assertEqual(self._empreinte(), avant)
 
+    def test_une_saisie_sans_courbe_suit_la_fiche_que_la_cascade_lit(self):
+        """Relecture « reprises-o », B2 — une consommation IMPOSÉE (méthode « appareils ») sans
+        aucune courbe : la cascade descend à la facture du lead, l'empreinte la suit donc ;
+        changer la facture périme la simulation. Une saisie AVEC courbe ne bouge pas (test d'à
+        côté)."""
+        from .test_calx189_courbe_charge import serie_de_test
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['consumption'] = {'methode': 'appareils', 'source': {'origine': 'atelier'}}
+        self.calepinage.roof_layout = layout
+        self.calepinage.save()
+        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        avant = self._empreinte()
+        self.lead.facture_hiver = Decimal('800')
+        self.lead.save()
+        self.assertNotEqual(self._empreinte(), avant)  # rouge : la facture ne périmait rien
+
     def test_lead_sans_facture_comportement_d_avant(self):
         self.lead.facture_hiver = None
         self.lead.facture_ete = None
         self.lead.save()
         self.assertNotIn('facture_lead', self._declaration())
+
+
+class LaCascadeAtteintLaFactureTest(SimpleTestCase):
+    """Relecture « reprises-o », B2 — la présence des sources qui précèdent la facture du lead
+    suit la cascade elle-même : même ordre, et chaque saisie lisible l'arrête."""
+
+    def test_les_presences_suivent_l_ordre_de_la_cascade(self):
+        from apps.calepinage.services import courbe_charge
+
+        self.assertEqual([o for o, _ in courbe_charge._PRESENCES_AVANT_LA_FACTURE],
+                         [o for o, _ in courbe_charge._SOURCES_DE_BASE][:-1])
+        self.assertEqual(courbe_charge._SOURCES_DE_BASE[-1][0], 'facture_lead')
+
+    def test_chaque_saisie_arrete_la_cascade_avant_la_facture(self):
+        from apps.calepinage.services.courbe_charge import la_cascade_atteint_la_facture_du_lead as atteint
+
+        vide = {'layout': {'consumption': {'methode': 'appareils'}}}
+        self.assertTrue(atteint(vide))
+        self.assertTrue(atteint({'layout': {'consumption': {'courbe24': [0.0] * 24}}}))
+        for saisie in ({'layout': {'consumption': {'courbe24': [1.0] * 24}}},
+                       {'import_intervalle': {'valeurs': [1.0]}},
+                       {'profil_mensuel': [{'mois': 1, 'kwh': 300}]},
+                       {'annuel_kwh': 4000},
+                       {'layout': {'consumption': {'courbe24': [1.0] * 3}}}):
+            self.assertFalse(atteint(dict(vide, **saisie)), saisie)
 
 
 class ProfilsTypesPutEnBaseTest(BaseApiCalepinage):

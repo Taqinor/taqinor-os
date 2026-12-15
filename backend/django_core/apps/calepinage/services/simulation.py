@@ -713,8 +713,9 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
                                                    None)),
     }
     # Critique M, B2 (ACAL1608) — ce que la simulation lit de la FICHE du lead, seulement
-    # quand la consommation vient de lui : une conso saisie garde son empreinte, un
-    # calepinage sans lead ni facture aussi (clé absente).
+    # quand la consommation vient de lui (ou quand la cascade y descend faute de toute
+    # saisie lisible, relecture « reprises-o » B2) : une conso saisie garde son empreinte,
+    # un calepinage sans lead ni facture aussi (clé absente).
     facture_lead = _conso.facture_du_lead_lue(calepinage, document)
     if facture_lead:
         charge['facture_lead'] = facture_lead

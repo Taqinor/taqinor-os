@@ -547,6 +547,42 @@ _SOURCES_DE_BASE = (
 )
 
 
+def _layout_present(declaration):
+    layout = declaration.get('layout')
+    return bool(layout) and profil_depuis_layout(layout).get('courbe24') is not None
+
+
+def _import_present(declaration):
+    importe = declaration.get('import_intervalle')
+    valeurs = importe.get('valeurs') if isinstance(importe, dict) else importe
+    return bool(importe) and bool(valeurs)
+
+
+#: Relecture « reprises-o », B2 — la présence de chaque source qui PRÉCÈDE ``facture_lead``
+#: dans :data:`_SOURCES_DE_BASE` (même ordre, mêmes tests que leurs fabriques, sans série
+#: météo) : la cascade n'atteint la facture du lead que si aucune n'est présente.
+_PRESENCES_AVANT_LA_FACTURE = (
+    ('layout', _layout_present),
+    ('import_intervalle', _import_present),
+    ('profil_mensuel', lambda declaration: bool(_kwh_par_mois(dict(declaration)))),
+    ('profil_type', lambda declaration: declaration.get('annuel_kwh') not in (None, '')),
+)
+
+
+def la_cascade_atteint_la_facture_du_lead(declaration):
+    """Relecture « reprises-o », B2 — la cascade de :func:`_courbe_de_base` prendrait-elle la
+    facture du lead (aucune source saisie avant elle) ? Lecture pure. Une source présente mais
+    illisible compte comme présente : la cascade la refuse, elle n'en descend pas."""
+    declaration = declaration if isinstance(declaration, dict) else {}
+    for _origine, presente in _PRESENCES_AVANT_LA_FACTURE:
+        try:
+            if presente(declaration):
+                return False
+        except (CourbeChargeInvalide, TypeError, ValueError):
+            return False
+    return True
+
+
 #: Les sources qui portent une énergie (et non une courbe journalière) : sur
 #: N années elles reçoivent N fois la saisie (ACAL1603).
 _SOURCES_EN_ENERGIE = ('profil_mensuel', 'profil_type')
