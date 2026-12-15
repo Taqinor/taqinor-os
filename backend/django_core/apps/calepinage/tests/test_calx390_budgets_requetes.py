@@ -615,3 +615,36 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             creer_variante(pivot, nom='Variante lot 25', roof_layout=LAYOUT, resultat={})
             with self.assertNumQueries(1):  # une variante enregistrée vide aussi la mémoire
                 selectors.calepinage_detail(pivot.pk, self.company)
+
+    def test_l_empreinte_de_la_conception_ne_relit_plus_la_ligne(self):
+        """Lot 25, point 2 — ``_empreinte_des_entrees`` (``ventes/selectors_conception.py``)
+        d'une conception portée par le calepinage (``version.calepinage_id``, sans lead) ne
+        reçoit pas la ligne déjà lue : ``_porteur``, ``designations_du_calepinage`` et
+        ``consommation_imposee`` la redemandent chacun à ``calepinage_de_societe`` (un
+        chargement et un décodage du ``resultat`` chacun). Sous ``resultat_servi`` : une
+        seule ligne chargée, la même réponse, la même vérification de péremption."""
+        from apps.calepinage.selectors import resultat_servi
+        from apps.ventes import selectors_conception
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=self._devis(), titre='Sans lead',
+            roof_layout=LAYOUT, layout_hash='b' * 64)
+        ranger_conception(calepinage=pivot, nb=19, watt=710)
+
+        def mesurer():
+            with mock.patch.object(selectors_conception, '_empreinte_des_entrees',
+                                   wraps=selectors_conception._empreinte_des_entrees) as empreinte, \
+                    CaptureQueriesContext(connection) as capture:
+                servi = resultat_servi(pivot)
+            return empreinte.call_count, _lignes_chargees(capture), servi
+
+        with _sans_memoire():
+            appels_avant, avant, attendu = mesurer()
+        appels, apres, servi = mesurer()
+        self.assertEqual(servi, attendu)
+        self.assertGreaterEqual(appels, 1)  # la péremption a bien été vérifiée…
+        self.assertEqual(appels, appels_avant)  # …autant de fois : le contrôle n'est pas allégé
+        self.assertGreaterEqual(avant, 2)  # mutant « sans mémo » : la ligne relue
+        self.assertLessEqual(apres, 1)
