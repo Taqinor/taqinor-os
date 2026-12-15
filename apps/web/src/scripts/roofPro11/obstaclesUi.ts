@@ -294,9 +294,20 @@ export interface ObstaclesUi {
   quitterOutil: () => { ok: true; texte: string } | { ok: false; motif: string };
 }
 
-/** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »). */
-export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>) {
-  return { sortir: ui.quitterOutil };
+/** Critique lot 25 (k) C1 — Suppr en outil obstacle ou zone sans rien à retirer : la vraie raison, jamais « pas disponible ». */
+export const MOTIF_SUPPR_SANS_SELECTION = 'Suppr : aucun obstacle sélectionné — cliquez d’abord sur l’obstacle à retirer.';
+
+/** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »).
+ *  Critique lot 25 (k) C1 — `ecranSupprime` (hôte qui monte l'écran des raccourcis, `RaccourcisAtelier.jsx`) : Suppr
+ *  appartient à l'ÉCRAN, qui retire l'obstacle sélectionné (`raccourcis.supprimer`). Quand l'écran a quelque chose à
+ *  retirer, le plan DÉCLINE (`null`, aucune phrase) ; sinon il dit pourquoi rien ne part. Sans écran (page publique),
+ *  aucun geste Suppr : le plan dit, comme avant, qu'il n'est pas disponible dans ce mode. */
+export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>, ecranSupprime?: () => boolean) {
+  if (!ecranSupprime) return { sortir: ui.quitterOutil };
+  return {
+    sortir: ui.quitterOutil,
+    supprimer: () => (ecranSupprime() ? null : { ok: false as const, motif: MOTIF_SUPPR_SANS_SELECTION }),
+  };
 }
 
 /** ACAL77 — motif affiché quand un glissé de sommet ferait croiser le contour (même mot que
