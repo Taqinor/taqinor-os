@@ -286,6 +286,25 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
     }, 20000)
 
+    it('ACAL1661 — tourner ou incliner la carte / la 3D n’est pas une modification ; une retouche après un vrai geste, si', async () => {
+      servirConceptionDevis(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      rendreDevis(DEVIS_ID)
+      await screen.findByTestId('cal-retour-liste')
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      const carte = document.getElementById('rp9-map')
+      fireEvent.pointerDown(carte, { button: 2 }) // clic droit glissé : MapLibre tourne / incline la vue
+      fireEvent.pointerUp(carte, { button: 2 })
+      fireEvent.pointerDown(document.getElementById('rp9-compass')) // la boussole remet le nord
+      // L'outil se règle ensuite tout seul (pose recalculée) : rien n'est armé.
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+      await new Promise((r) => { setTimeout(r, 3300) })
+      expect(beforeunloadArme()).toBe(false)
+      fireEvent.keyDown(document.body, { key: 'a' })
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 12 }] })
+      await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+    }, 20000)
+
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(
         reponseContrat('calepinage', 'calepinage_design_context'))
