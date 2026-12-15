@@ -159,5 +159,9 @@ Détail : `cloud-serveur-verif-economie-rapport.md`. Base RAPIDE, fusion locale 
 - Non vérifié : base migrée ; la capture de la page 15 demandée par la tâche des formats ; aucun test ne donne un nombre à point à `motif_quantiles`.
 - Remarques hors branche (déjà là avant) : pour un devis C&I, le brief « témoignage » sert encore une économie rangée que le PDF retire ; ACAL1666 reste ouverte quand aucun onduleur n'est désigné.
 
-### 5.5 `lot25/pans-poses`
-En cours.
+### 5.5 `lot25/pans-poses` — À REPRENDRE (2 points, correctif en cours sur `cloud/correctif-pans-poses`)
+Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec la référence.
+- Aucun rouge dû à la branche : ses tests → 27 OK ; 186 modules lecteurs de la géométrie, de la planche, du DXF, du plan de câblage → 4 118 tests, 20 rouges, les 20 mêmes sur la référence avec la même base (18 par absence de stockage d'objets, 2 déjà rouges sur la référence locale et corrigés depuis dans `main`).
+- Avant / après du déplacement vers `core/calepinage/pans_poses.py` : 269 documents (goldens, fixtures, exemples), 5 366 comparaisons, **0 écart**. Aucun chiffre de devis ne change. `lint-imports` : 22 contrats tenus, `core` reste une couche de base.
+- À reprendre 1 : `pans_poses(document)` appelé sans son argument de face tourne de 90° l'azimut d'une surface posée au sol par rapport à la lecture du devis, contre sa propre promesse. Aucun appelant en production aujourd'hui, mais ACAL1003 fera lire cette fonction à la planche.
+- À reprendre 2 : la garde « une seule lecture de layout » (`test_qjr165_lecteur_layout.py:322-336`) ne surveille plus les fonctions déplacées : elle doit aussi lire le nouveau fichier.
