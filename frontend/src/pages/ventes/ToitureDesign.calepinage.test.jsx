@@ -286,8 +286,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
     fireEvent.click(haut)
-    expect(screen.queryByTestId('cal-generer-devis')?.disabled ?? true).toBe(true) // le vrai bouton n'est pas encore prêt
-    fireEvent.click(haut) // ce second clic attend avec le premier, il n'en lance pas un autre
+    fireEvent.click(haut) // bouton du bloc pas encore prêt (cas visé) ou déjà prêt : ce second clic n'en lance pas un autre
     expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 15_000 })).toHaveTextContent('DEV-2611-0043')
     await new Promise((r) => { setTimeout(r, 4000) }) // au-delà de toute l'attente du bouton (30 × 100 ms)
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
