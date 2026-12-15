@@ -277,7 +277,13 @@ async function recouverts(page, css, { defiler = false } = {}) {
       const r = node.getBoundingClientRect()
       const x = r.left + r.width / 2
       const y = r.top + r.height / 2
+      // Une consigne posée sur la carte (`#rp9-etat-vide`) est en `pointer-events: none` pour laisser cliquer la carte :
+      // `elementFromPoint` la traverse toujours et rendait la carte, sans rien dire de ce qui est PEINT au-dessus.
+      // Le temps de la lecture, l'élément mesuré redevient touchable ; ce qui le recouvre vraiment reste rendu.
+      const avant = node.style.pointerEvents
+      node.style.pointerEvents = 'auto'
       const dessus = document.elementFromPoint(x, y)
+      node.style.pointerEvents = avant
       return {
         ok: Boolean(dessus) && (dessus === node || node.contains(dessus)),
         y: Math.round(y),
@@ -293,13 +299,21 @@ async function recouverts(page, css, { defiler = false } = {}) {
 test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ page }) => {
   await page.setContent('<button id="a" style="position:fixed;top:10px;left:10px;width:80px;height:40px">A</button>'
     + '<div style="position:fixed;top:0;left:0;width:200px;height:100px"></div>'
-    + '<button id="b" style="position:fixed;top:300px;left:10px;width:80px;height:40px">B</button>')
+    + '<button id="b" style="position:fixed;top:300px;left:10px;width:80px;height:40px">B</button>'
+    + '<p id="c" style="position:fixed;top:400px;left:10px;width:80px;height:40px;pointer-events:none;z-index:2">C</p>'
+    + '<div style="position:fixed;top:380px;left:0;width:200px;height:100px;z-index:1"></div>'
+    + '<p id="d" style="position:fixed;top:600px;left:10px;width:80px;height:40px;pointer-events:none">D</p>'
+    + '<div style="position:fixed;top:580px;left:0;width:200px;height:100px"></div>')
   const a = await recouverts(page, '#a')
   const b = await recouverts(page, '#b')
   expect(a.fautes).toHaveLength(1)
   expect(a.mesures).toBe(1)
   expect(b.fautes).toEqual([])
   expect(b.mesures).toBe(1)
+  // Consigne non touchable PEINTE au-dessus : pas une faute ; la même, peinte dessous : faute, et la consigne reste intouchable.
+  expect((await recouverts(page, '#c')).fautes).toEqual([])
+  expect((await recouverts(page, '#d')).fautes).toHaveLength(1)
+  expect(await page.locator('#d').evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
   expect((await recouverts(page, '#absent')).mesures).toBe(0)
 })
 
@@ -677,13 +691,25 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
     await expect(page.getByTestId('releve-mesures')).toBeVisible({ timeout: 120_000 })
     const terminer = page.getByTestId('releve-terminer')
     await expect(terminer, 'le bouton « Terminer le relevé » est toujours dans le pied du relevé').toBeVisible()
-    await terminer.click()
-    await expect(page.getByTestId('releve-message')).toBeVisible({ timeout: 60_000 })
-    noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
+    // ACAL1319 / D-ACAL-68 : en ligne et sans réserve, « Terminer » enregistre puis QUITTE le relevé (aucune réponse
+    // à couvrir) ; la réponse qui reste en vue est celle du relevé gardé sur le téléphone, hors réseau.
+    await page.context().setOffline(true)
+    try {
+      await terminer.click()
+      await expect(page.getByTestId('releve-message')).toHaveText(/Relevé gardé/, { timeout: 60_000 })
+      noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
+    } finally {
+      await page.context().setOffline(false)
+    }
+    // ACAL1810 : au retour du réseau le relevé gardé part seul. L'attendre ici vide la file : sans cela, le rejeu tombait
+    // pendant le tour suivant et « Relevé envoyé. » remplaçait la réponse hors ligne de ce tour-là.
+    await expect(page.getByTestId('releve-message')).toHaveText(/Relevé envoyé/, { timeout: 60_000 })
 
     // Vue client : messages et commandes de la page.
     await page.goto(`/calepinage/${trace}/client`)
     await expect(page.locator('[data-testid^="client-"]').first()).toBeVisible({ timeout: 120_000 })
+    // La vue client se redessine à l'arrivée de ses données : mesurer une page au repos, pas un nœud en train d'être remplacé.
+    await page.waitForLoadState('networkidle')
     noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"], [data-testid="client-lien-raison"]', { defiler: true }))
   }
   expect(fautes, 'pièce fixe ou flottante qui recouvre une réponse, une consigne ou une commande').toEqual([])
