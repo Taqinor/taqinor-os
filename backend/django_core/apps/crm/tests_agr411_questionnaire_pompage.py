@@ -8,6 +8,7 @@ Contrats partagés : ``contract_samples/questionnaire_lead.json``
 Run :
     python manage.py test apps.crm.tests_agr411_questionnaire_pompage -v 2
 """
+import datetime
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -238,6 +239,37 @@ class SectionPompageTests(TestCase):
         self.assertTrue(quest.manquantes(
             self._agricole(mode_pompe='existante'))['photo_pompe'])
 
+    def test_butane_le_prix_reglemente_est_pose_sans_le_demander(self):
+        # Fondateur 09/12/2026 — la page ne demande plus le prix de la
+        # bouteille : les bouteilles par jour suffisent, le serveur pose le
+        # prix réglementé (et le date) ; un prix déjà saisi n'est pas touché.
+        lead = self._agricole()
+        lien = QuestionnaireLien.objects.create(
+            company=self.company, lead=lead,
+            questions={s: True for s in quest.sections_du_lead(lead)})
+
+        def poster(reponses):
+            res = self.client.post(PUBLIC.format(lien.token), data=json.dumps(
+                {'section': 'pompage', 'reponses': reponses}),
+                content_type='application/json')
+            self.assertEqual(res.status_code, 200, res.content)
+            lead.refresh_from_db()
+
+        poster({'pompe_alim_actuelle': 'butane', 'butane_bouteilles_jour': 3})
+        self.assertEqual(lead.carburant_prix_unitaire_mad, Decimal(
+            quest.PRIX_BUTANE_12KG_REGLEMENTE_MAD))
+        self.assertIsNotNone(lead.carburant_prix_declare_le)
+        Lead.objects.filter(pk=lead.pk).update(
+            carburant_prix_unitaire_mad=Decimal('55'))
+        lead.refresh_from_db()
+        poster({'pompe_alim_actuelle': 'butane', 'butane_bouteilles_jour': 4})
+        self.assertEqual(lead.carburant_prix_unitaire_mad, Decimal('55'))
+        # Gasoil : jamais de prix posé à la place du client.
+        autre = self._agricole()
+        champs = quest._prix_butane_reglemente(
+            autre, {'pompe_alim_actuelle': 'diesel'})
+        self.assertNotIn('carburant_prix_unitaire_mad', champs)
+
     def test_sans_pompe_actuelle_ni_plaque_ni_debit_ecrits(self):
         # CQST9 — alimentation « aucune » : rien de la pompe actuelle n'est
         # écrit, une « pompe conservée » antérieure passe en neuve, la plaque
@@ -246,7 +278,11 @@ class SectionPompageTests(TestCase):
         # « volume déclaré » d'une pompe inexistante), casse ignorée.
         lead = self._agricole(
             mode_pompe='existante', pompe_actuelle_debit_m3h=Decimal('10'),
-            pompage_heures_jour=Decimal('8'), pompe_actuelle_kw=Decimal('5.5'))
+            pompage_heures_jour=Decimal('8'), pompe_actuelle_kw=Decimal('5.5'),
+            carburant_prix_unitaire_mad=Decimal('12.5'),
+            carburant_prix_declare_le=datetime.date(2026, 12, 1),
+            carburant_litres_mois=Decimal('140'),
+            depense_carburant_mad_mois=Decimal('1800'))
         lien = QuestionnaireLien.objects.create(
             company=self.company, lead=lead,
             questions={s: True for s in quest.sections_du_lead(lead)})
@@ -264,6 +300,11 @@ class SectionPompageTests(TestCase):
         self.assertIsNone(lead.pompe_actuelle_debit_m3h)
         self.assertIsNone(lead.pompage_heures_jour)
         self.assertIsNone(lead.pompe_actuelle_kw)
+        # Recette L5 — pas de pompe, pas de carburant : rien ne survit.
+        self.assertIsNone(lead.carburant_prix_unitaire_mad)
+        self.assertIsNone(lead.depense_carburant_mad_mois)
+        self.assertIsNone(lead.carburant_litres_mois)
+        self.assertIsNone(lead.carburant_prix_declare_le)
         self.assertEqual(lead.pompe_hmt_m, Decimal('40'))
         self.assertFalse(quest.manquantes(lead)['photo_pompe'])
         self.assertNotIn('photo_pompe', quest.sections_a_servir(

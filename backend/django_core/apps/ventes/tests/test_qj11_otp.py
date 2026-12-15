@@ -50,7 +50,8 @@ def _make_devis(company, client, ref='DEV-QJ11-0001',
                 statut=Devis.Statut.ENVOYE):
     return Devis.objects.create(
         company=company, reference=ref,
-        client=client, statut=statut, taux_tva=Decimal('20'))
+        client=client, statut=statut, taux_tva=Decimal('20'),
+        etude_params={'devis_final': True})  # CADV132 — devis final
 
 
 def _make_share_link(devis):

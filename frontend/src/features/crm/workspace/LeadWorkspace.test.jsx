@@ -88,6 +88,38 @@ describe('LW37 — fenêtre : édition autosauvée (migré de LeadForm.test / VX
 
 /* ADRG121 (C-ADRG-VER2-012) — la fiche est en lecture seule pour un rôle sans
    `crm_modifier` (Viewer : que des `*_voir`) ; le Commercial garde tout. */
+describe('R2-01 — téléphone : la fiche (Sheet) ne se ferme pas sur un geste hors du panneau', () => {
+  it('un pointeur sur un portail frère (boîte de confirmation racine) ne ferme pas la fiche ; Échap oui', async () => {
+    const origine = window.matchMedia
+    window.matchMedia = (q) => ({
+      matches: q === '(max-width: 767px)', media: q,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    })
+    try {
+      const onClose = vi.fn()
+      renderEdit({ onClose })
+      await settled()
+      expect(document.querySelector('.lw-sheet')).toBeInTheDocument()
+      // Radix arme son écoute « extérieur » au tick suivant le montage.
+      await act(() => new Promise((r) => { setTimeout(r, 20) }))
+      const frere = document.createElement('div')
+      document.body.appendChild(frere)
+      // Le toucher complet sur « Visite faite » de la boîte (portail frère).
+      fireEvent.pointerDown(frere, { button: 0 })
+      fireEvent.pointerUp(frere, { button: 0 })
+      fireEvent.click(frere, { button: 0 })
+      fireEvent.focusIn(frere)
+      await act(() => new Promise((r) => { setTimeout(r, 20) }))
+      expect(onClose).not.toHaveBeenCalled()
+      frere.remove()
+      fireEvent.keyDown(document, { key: 'Escape' })
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+    } finally {
+      window.matchMedia = origine
+    }
+  })
+})
+
 describe('ADRG121 — fiche lead en lecture seule sans crm_modifier', () => {
   const VIEWER = { permissions: ['crm_voir', 'ventes_voir'] }
   const COMMERCIAL = { permissions: ['crm_voir', 'crm_modifier', 'ventes_creer'] }

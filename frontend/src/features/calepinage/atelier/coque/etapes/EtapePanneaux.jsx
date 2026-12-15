@@ -17,6 +17,7 @@ import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
+import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 
@@ -40,9 +41,6 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
 // La palette bleu nuit → or de la carte d'accès solaire est posée au DÉMARRAGE de l'atelier (useAtelierBoot,
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
 
-/** R77 — la simulation sert la part de la consommation « non calculée » : `taux_couverture` absent ET un motif servi. */
-const partNonCalculee = (autoconsommation) => !!autoconsommation && !Number.isFinite(autoconsommation.taux_couverture)
-  && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
 
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
@@ -131,7 +129,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
     // signal la tait (`'pose'` = aucun taux de conception, résultat rangé sans clé : comme avant).
     // R77 — idem quand la simulation SERT la part « non calculée » (taux null et motif) : la carte ne dit pas « ≈ N % » à côté.
-    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation' && !partNonCalculee(resultat?.autoconsommation),
+    // Lot 23 — lu par LE sélecteur partagé avec « Montrer au client » (`chiffresServis.js`).
+    partDeLaConception: partDeLaConceptionDite(resultat),
   }
 }
 

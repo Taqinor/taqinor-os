@@ -67,7 +67,8 @@ class OtpSansCanalTests(TestCase):
         devis = Devis.objects.create(
             company=self.company, reference=f'DEV-ADEV20-{self.n:03d}',
             client=client, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'), created_by=self.user)
+            taux_tva=Decimal('20'), created_by=self.user,
+            etude_params={'devis_final': True})  # CADV132 — devis final
         lien = ShareLink.for_devis(devis)
         lien.otp_lecture = otp_lecture
         lien.save(update_fields=['otp_lecture'])

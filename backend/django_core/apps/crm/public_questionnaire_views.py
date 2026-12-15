@@ -56,7 +56,10 @@ class PublicQuestionnaireRateThrottle(SimpleRateThrottle):
     client légitime (même patron que ``PublicBookingRateThrottle``)."""
 
     scope = 'public_questionnaire'
-    rate = '20/minute'
+    # L5 (08/12/2026) — la page pose UNE question par écran et enregistre à
+    # chaque réponse : un client rapide dépassait 20 envois par minute et
+    # voyait « Trop de tentatives ». 60 laisse passer un humain, pas un robot.
+    rate = '60/minute'
 
     def get_rate(self):
         return self.rate

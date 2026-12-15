@@ -76,7 +76,7 @@ class _PortesBase(TestCase):
         return Devis.objects.create(
             company=self.company, reference=f'DEV-ADEV13-{self.n:03d}',
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'), created_by=self.admin)
+            taux_tva=Decimal('20'), created_by=self.admin, etude_params={'devis_final': True})  # CADV132 — devis final
 
     def _debloquer(self):
         Client.objects.filter(pk=self.client_obj.pk).update(

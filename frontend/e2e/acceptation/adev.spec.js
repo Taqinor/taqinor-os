@@ -25,7 +25,7 @@
 import { expect, request as pwRequest } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import {
-  API_DJANGO, assurerSessionPage, connexionApi, lireJson, listeDe, telephoneMobileUnique, textePdf,
+  API_DJANGO, assurerSessionPage, cocherDevisFinal, connexionApi, lireJson, listeDe, telephoneMobileUnique, textePdf,
 } from '../helpers.js'
 
 const etape = groupe('ADEV', ['ADEV43'])
@@ -487,6 +487,7 @@ etape('P5.1', ['ADEV43'], async ({ page, context, suivi, testInfo }) => {
     const lead = await creerLead(api, 'p51'); creeLeads.push(lead.id)
     const devis = await creerDevis(api, p, lead, { forfait: false }); creeDevis.push(devis.id)
     const lien = await envoyer(api, devis.id)
+    await cocherDevisFinal(api, devis.id) // CADV132 — visite faite : la signature en ligne est ouverte
     const clientId = (await lire(api, devis.id)).client
     await lireJson(await api.patch(`${API}/crm/clients/${clientId}/`, {
       ...T, data: { avertissement_vente: 'Client à traiter au comptant ADEV43', avertissement_bloquant: true },

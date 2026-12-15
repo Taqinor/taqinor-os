@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — questionnaire client TAQINOR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Archivo', 'Hanken Grotesk', sans-serif;
+    --ease: cubic-bezier(0.2, 0.65, 0.25, 1);
+    --azur-600: #2342b5; --azur-700: #1c3494; --azur-100: #dde5f8;
+    --brass-300: #f3cc66; --brass-400: #e8b54a; --brass-600: #8f6a0e;
+  }
+  /* Direction A — Salle blanche */
+  .theme-a {
+    --bg: #f3f6fc; --surface: #ffffff; --ink: #0c1335; --ink-soft: #3f4a6e; --ink-faint: #5a6488;
+    --line: #d9e0f0; --card: #ffffff; --card-on: #eef2fd; --accent: #2342b5; --accent-ink: #ffffff;
+    --track: #dde5f8; --cta: #e8b54a; --cta-ink: #0c1335; --shadow: 0 1px 2px rgba(12,19,53,.06), 0 8px 24px rgba(12,19,53,.06);
+    --why-bg: #eef2fd;
+  }
+  /* Direction B — Cinéma */
+  .theme-b {
+    --bg: #070b1d; --surface: #0b1226; --ink: #f4f6fc; --ink-soft: #d6dbe9; --ink-faint: #8d96b4;
+    --line: rgba(214,219,233,.16); --card: rgba(255,255,255,.05); --card-on: rgba(232,181,74,.12); --accent: #e8b54a; --accent-ink: #070b1d;
+    --track: rgba(214,219,233,.16); --cta: #e8b54a; --cta-ink: #070b1d; --shadow: none;
+    --why-bg: rgba(255,255,255,.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--font-sans); background: #e7ebf5; color: #0c1335; display: flex; flex-direction: column; align-items: center; }
+  .toolbar { display: flex; gap: 8px; padding: 14px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
+  .toolbar button { font: inherit; padding: 8px 14px; border-radius: 999px; border: 1px solid #c5cde3; background: #fff; color: #0c1335; cursor: pointer; }
+  .toolbar button[aria-pressed="true"] { background: #0c1335; color: #fff; border-color: #0c1335; }
+  .phone { width: 390px; max-width: 100vw; height: 844px; max-height: calc(100vh - 70px); background: var(--bg); color: var(--ink); border-radius: 36px; overflow: hidden; position: relative; box-shadow: 0 30px 80px rgba(12,19,53,.25); display: flex; flex-direction: column; transition: background .3s var(--ease), color .3s var(--ease); }
+  @media (max-width: 420px) { .phone { border-radius: 0; height: calc(100vh - 62px); } }
+
+  header.bar { padding: 18px 20px 0; display: flex; align-items: center; gap: 12px; }
+  .back { width: 44px; height: 44px; margin-left: -10px; border: 0; background: none; color: var(--ink-soft); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .back[hidden] { visibility: hidden; display: grid; }
+  .steps { flex: 1; display: flex; gap: 4px; }
+  .steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--track); transition: background .4s var(--ease); }
+  .steps i.on { background: var(--accent); }
+  .count { font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+
+  main { flex: 1; overflow-y: auto; padding: 28px 20px 16px; }
+  .screen { display: none; animation: in .45s var(--ease); }
+  .screen.on { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+
+  .eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin: 0 0 10px; }
+  h1 { font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1.15; letter-spacing: -.01em; margin: 0 0 10px; text-wrap: balance; }
+  .why { font-size: 15px; line-height: 1.45; color: var(--ink-soft); margin: 0 0 24px; }
+
+  .cards { display: grid; gap: 12px; }
+  .cards.two { grid-template-columns: 1fr 1fr; }
+  .card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 14px 16px; text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); cursor: pointer; transition: border-color .2s, background .2s, transform .15s; -webkit-tap-highlight-color: transparent; }
+  .card:active { transform: scale(.985); }
+  .card[aria-pressed="true"] { border-color: var(--accent); background: var(--card-on); }
+  .card .pic { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--why-bg); color: var(--accent); }
+  .card[aria-pressed="true"] .pic { background: var(--surface); }
+  .theme-b .card[aria-pressed="true"] .pic { background: rgba(232,181,74,.16); }
+  .card .t { font-weight: 600; font-size: 17px; line-height: 1.25; }
+  .card .s { display: block; font-weight: 400; font-size: 14px; color: var(--ink-faint); margin-top: 2px; }
+  .card .tick { margin-left: auto; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent; transition: all .2s; }
+  .card[aria-pressed="true"] .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .cards.two .card { flex-direction: column; align-items: flex-start; min-height: 124px; gap: 12px; position: relative; }
+  .cards.two .card .tick { position: absolute; top: 14px; right: 14px; }
+  .link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; font-size: 15px; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+
+  .amount { display: flex; align-items: baseline; gap: 10px; padding: 8px 0 12px; border-bottom: 2px solid var(--accent); }
+  .amount input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font-family: var(--font-display); font-weight: 600; font-size: 48px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; padding: 0; }
+  .amount input::placeholder { color: var(--ink-faint); opacity: .45; }
+  .amount span { font-size: 20px; font-weight: 600; color: var(--ink-soft); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 20px; padding: 5px; background: var(--why-bg); border-radius: 14px; }
+  .seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; font: inherit; font-weight: 600; font-size: 15px; color: var(--ink-soft); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  .theme-b .seg button[aria-pressed="true"] { background: rgba(255,255,255,.12); }
+  .lab { font-size: 14px; font-weight: 600; color: var(--ink-soft); margin: 22px 0 0; }
+
+  footer.act { padding: 12px 20px 22px; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+  .cta { width: 100%; min-height: 56px; border: 0; border-radius: 16px; background: var(--cta); color: var(--cta-ink); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .15s, opacity .2s; }
+  .cta:active { transform: scale(.985); }
+  .cta[disabled] { opacity: .4; }
+  .saved { text-align: center; font-size: 13px; color: var(--ink-faint); margin: 10px 0 0; min-height: 18px; }
+
+  .hello { padding-top: 34px; }
+  .logo { font-family: var(--font-display); font-weight: 700; letter-spacing: .14em; font-size: 14px; color: var(--ink-soft); }
+  .hello h1 { font-size: 34px; margin-top: 26px; }
+  .list { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
+  .list li { display: flex; gap: 14px; align-items: center; font-size: 16px; color: var(--ink-soft); }
+  .list .pic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--why-bg); color: var(--accent); }
+  .langs { display: flex; gap: 8px; margin-top: 30px; }
+  .langs button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--ink-soft); font: inherit; font-weight: 600; }
+  .langs button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+
+  .recap { display: grid; gap: 0; border: 1.5px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; }
+  .recap div { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; font-size: 15px; border-top: 1px solid var(--line); }
+  .recap div:first-child { border-top: 0; }
+  .recap dt { color: var(--ink-faint); } .recap dd { margin: 0; font-weight: 600; text-align: right; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tick svg { width: 14px; height: 14px; stroke-width: 2.6; }
+</style>
+</head>
+<body>
+<div class="toolbar" role="group" aria-label="Direction visuelle">
+  <button type="button" data-theme="a" aria-pressed="true">A — Salle blanche</button>
+  <button type="button" data-theme="b" aria-pressed="false">B — Cinéma</button>
+</div>
+
+<div class="phone theme-a" id="phone">
+  <header class="bar">
+    <button class="back" id="back" aria-label="Question précédente" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="steps" id="steps" aria-hidden="true"></div>
+    <div class="count" id="count"></div>
+  </header>
+
+  <main id="main">
+    <!-- 0 Accueil -->
+    <section class="screen hello on" data-step="0">
+      <div class="logo">TAQINOR</div>
+      <h1>Bonjour Amina.<br>Parlons de votre maison.</h1>
+      <p class="why">Vos réponses nous servent à calculer le nombre de panneaux qu'il vous faut, ni un de plus, ni un de moins.</p>
+      <ul class="list">
+        <li><span class="pic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>8 questions, environ 2 minutes</li>
+        <li><span class="pic"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M10 12h6M10 16h6"/></svg></span>Gardez votre dernière facture d'électricité à portée de main</li>
+        <li><span class="pic"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>Tout est enregistré : vous pouvez fermer et revenir</li>
+      </ul>
+      <div class="langs" role="group" aria-label="Langue">
+        <button type="button" aria-pressed="true">Français</button>
+        <button type="button" aria-pressed="false">العربية</button>
+        <button type="button" aria-pressed="false">English</button>
+      </div>
+    </section>
+
+    <!-- 1 Présence -->
+    <section class="screen" data-step="1">
+      <p class="eyebrow">Vos habitudes</p>
+      <h1>En semaine, y a-t-il quelqu'un à la maison en journée ?</h1>
+      <p class="why">Les panneaux produisent le jour : plus la maison vit en journée, plus ils vous servent.</p>
+      <div class="cards" data-single>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg></span><span class="t">Oui, presque toujours<span class="s">quelqu'un est là toute la journée</span></span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18z" fill="currentColor" stroke="none" opacity=".25"/><circle cx="12" cy="12" r="9"/></svg></span><span class="t">Une partie de la journée<span class="s">le matin ou l'après-midi</span></span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg></span><span class="t">Non, personne avant le soir<span class="s">tout le monde est dehors</span></span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+      </div>
+    </section>
+
+    <!-- 2 Équipements -->
+    <section class="screen" data-step="2">
+      <p class="eyebrow">Vos équipements</p>
+      <h1>Lesquels avez-vous à la maison ?</h1>
+      <p class="why">Ce sont eux qui consomment le plus. Touchez tout ce qui vous concerne.</p>
+      <div class="cards two" data-multi>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 9h10M8 17v2M12 16v3M16 17v2"/></svg></span><span class="t">Climatisation</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="16" rx="5"/><path d="M12 9c1.5 1.6 1.5 3 0 4.500-1.500-1.500-1.500-2.900 0-4.500zM9 21h6"/></svg></span><span class="t">Chauffe-eau électrique</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><path d="M3 16c2 0 2-1.500 4-1.500S9 16 11 16s2-1.500 4-1.500 2 1.500 4 1.500 2-1.500 2-1.500M3 20c2 0 2-1.500 4-1.500S9 20 11 20s2-1.500 4-1.500 2 1.500 4 1.500M8 12V5a2 2 0 014 0M14 12V5a2 2 0 014 0"/></svg></span><span class="t">Piscine</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+        <button type="button" class="card" aria-pressed="false"><span class="pic"><svg viewBox="0 0 24 24"><path d="M4 16v-4l2-5h9l3 5h2v4h-2M8 16h7"/><circle cx="6.500" cy="16.500" r="1.800"/><circle cx="16.500" cy="16.500" r="1.800"/><path d="M11 9l-1.500 2.500h3L11 14"/></svg></span><span class="t">Voiture électrique</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></button>
+      </div>
+      <button type="button" class="link" id="none">Aucun de ceux-là</button>
+    </section>
+
+    <!-- 3 Facture -->
+    <section class="screen" data-step="3">
+      <p class="eyebrow">Votre électricité</p>
+      <h1>Combien payez-vous d'électricité ?</h1>
+      <p class="why">Le total à payer de votre dernière facture. C'est le chiffre qui compte le plus pour le calcul.</p>
+      <label class="amount"><input id="mad" inputmode="decimal" autocomplete="off" placeholder="850" aria-label="Montant de la facture en dirhams"><span>DH</span></label>
+      <p class="lab">Cette facture couvre</p>
+      <div class="seg" role="group" aria-label="Période de la facture">
+        <button type="button" aria-pressed="true">1 mois</button>
+        <button type="button" aria-pressed="false">2 mois</button>
+      </div>
+      <button type="button" class="link"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Je préfère envoyer une photo de ma facture</button>
+    </section>
+
+    <!-- 4 Récap -->
+    <section class="screen" data-step="4">
+      <p class="eyebrow">Presque fini</p>
+      <h1>Tout est juste ?</h1>
+      <p class="why">Touchez une ligne pour la corriger.</p>
+      <dl class="recap">
+        <div><dt>En journée</dt><dd id="r1">—</dd></div>
+        <div><dt>Équipements</dt><dd id="r2">—</dd></div>
+        <div><dt>Facture</dt><dd id="r3">—</dd></div>
+        <div><dt>Compteur</dt><dd>Je ne sais pas</dd></div>
+        <div><dt>Toit</dt><dd>Terrasse en béton</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="act">
+    <button type="button" class="cta" id="cta">Commencer</button>
+    <p class="saved" id="saved"></p>
+  </footer>
+</div>
+
+<script>
+  const phone = document.getElementById('phone');
+  document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    phone.className = 'phone theme-' + b.dataset.theme;
+  }));
+  const screens = [...document.querySelectorAll('.screen')];
+  const TOTAL = 8; // la maquette montre 3 des 8 questions puis le récapitulatif
+  const shown = [0, 1, 2, 3, 8];
+  const steps = document.getElementById('steps');
+  for (let i = 0; i < TOTAL; i++) steps.appendChild(document.createElement('i'));
+  const cta = document.getElementById('cta'), back = document.getElementById('back');
+  const count = document.getElementById('count'), saved = document.getElementById('saved');
+  let cur = 0;
+  function show(i, flash) {
+    cur = Math.max(0, Math.min(screens.length - 1, i));
+    screens.forEach((s, k) => s.classList.toggle('on', k === cur));
+    const n = shown[cur];
+    [...steps.children].forEach((el, k) => el.classList.toggle('on', k < n));
+    steps.style.visibility = cur === 0 ? 'hidden' : 'visible';
+    count.textContent = cur === 0 || cur === screens.length - 1 ? '' : n + ' sur ' + TOTAL;
+    back.hidden = cur === 0;
+    cta.textContent = cur === 0 ? 'Commencer' : cur === screens.length - 1 ? 'Envoyer mes réponses' : 'Continuer';
+    cta.style.display = screens[cur].querySelector('[data-single]') ? 'none' : '';
+    saved.textContent = flash ? 'Réponse enregistrée' : '';
+    document.getElementById('main').scrollTop = 0;
+  }
+  cta.addEventListener('click', () => show(cur + 1, cur > 0));
+  back.addEventListener('click', () => show(cur - 1));
+  document.querySelectorAll('[data-single] .card').forEach((c) => c.addEventListener('click', () => {
+    c.parentElement.querySelectorAll('.card').forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+    document.getElementById('r1').textContent = c.querySelector('.t').firstChild.textContent;
+    setTimeout(() => show(cur + 1, true), 320);
+  }));
+  const multi = [...document.querySelectorAll('[data-multi] .card')];
+  function recapEquip() {
+    const on = multi.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.querySelector('.t').textContent);
+    document.getElementById('r2').textContent = on.length ? on.join(', ') : 'Aucun';
+  }
+  multi.forEach((c) => c.addEventListener('click', () => { c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); recapEquip(); }));
+  document.getElementById('none').addEventListener('click', () => { multi.forEach((x) => x.setAttribute('aria-pressed', 'false')); recapEquip(); show(cur + 1, true); });
+  document.querySelectorAll('.seg').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  document.getElementById('mad').addEventListener('input', (e) => {
+    const v = e.target.value.replace(/[^0-9.,]/g, ''); e.target.value = v;
+    document.getElementById('r3').textContent = v ? v + ' DH par mois' : '—';
+  });
+  show(0);
+</script>
+</body>
+</html>

@@ -63,6 +63,27 @@ def signable_au_jeton(devis):
     return permis
 
 
+#: CADV132 — la phrase du contrat ``proposal_accept.json::ajout_cadv127_refus_visite``.
+VISITE_AVANT_SIGNATURE = ('La signature se fera sur le devis final, après la visite '
+                          'technique. Demandez votre visite gratuite depuis cette page.')
+
+
+def refus_visite_avant_signature(devis, detail=VISITE_AVANT_SIGNATURE):
+    """CADV132 (fondateur 12/12/2026, « visite d'abord, signature après ») —
+    409 ``visite_avant_signature`` quand le devis serait signable au jeton
+    mais que sa signature attend le devis final (``payload_visite.signature_ouverte``,
+    la règle que la page lit) ; ``None`` sinon. Hors du cas signable, les
+    autres gardes disent elles-mêmes pourquoi. Rien n'est écrit. Portes :
+    ``proposal_accept``, ``proposal_request_otp``, ``proposal_virement_declare``
+    (et le portail, avec sa propre phrase ``detail`` : il n'a pas de bloc visite)."""
+    from .payload_visite import signature_ouverte
+    if signature_ouverte(devis) or not signable_au_jeton(devis):
+        return None
+    return _noindex(Response(
+        {'detail': detail, 'code': 'visite_avant_signature'},
+        status=status.HTTP_409_CONFLICT))
+
+
 def _refus_empreinte(request, devis, link=None):
     """ADEV51 — 409 ``empreinte_perimee`` quand le client signe un contenu
     autre que celui qu'il a lu (empreinte absente ou différente de
@@ -253,6 +274,8 @@ def proposal_request_otp(request, token):
     if link.via_interne:
         return _refus_apercu_interne()
     refus = _refus_brouillon(link)
+    if refus is None:  # CADV132 — pas de code de signature avant le devis final.
+        refus = refus_visite_avant_signature(link.devis)
     if refus is not None:
         return refus
     from ..services import request_esign_otp
@@ -466,6 +489,11 @@ def proposal_accept(request, token):
         return refus
     # QJ11 — code OTP si le toggle est actif (service gère la validation).
     otp_code, refus = _texte_du_corps(request, 'otp_code')
+    if refus is not None:
+        return refus
+    # CADV132 — signature fermée jusqu'au devis final : 409, rien n'est écrit
+    # (avant l'OTP de signature, qui consommerait le code).
+    refus = refus_visite_avant_signature(devis)
     if refus is not None:
         return refus
     from ..services import accept_devis, AcceptError, validate_esign_otp

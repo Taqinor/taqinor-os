@@ -122,7 +122,7 @@ class AcceptationRemonteAuClient(TestCase):
             company=self.company, reference=f'DEV-{MONTH}-C9{self.n:03d}',
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'), created_by=self.seller,
-            mode_installation=mode)
+            mode_installation=mode, etude_params={'devis_final': True})  # CADV132 — devis final
         for i, nom in enumerate(('Panneau Canadien Solar 710W',
                                  'Onduleur réseau Huawei 10kW Triphasé')):
             produit = Produit.objects.create(

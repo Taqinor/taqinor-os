@@ -569,6 +569,9 @@ class _Q7ProposalAcceptBase(TestCase):
         self.devis = make_devis(self.company, ref='DEV-Q7-0001')
         self.devis.statut = 'envoye'
         self.devis.save(update_fields=['statut'])
+        # CADV132 — un envoyé ne se signe qu'une fois « Devis final » coché.
+        from apps.ventes.tests._gammes_offre_common import cocher_devis_final
+        cocher_devis_final(self.devis)
         self.link = ShareLink.for_devis(self.devis)
         self.api = APIClient()
 
