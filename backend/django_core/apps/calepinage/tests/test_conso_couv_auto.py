@@ -189,19 +189,19 @@ class CibleDeCouvertureTest(unittest.TestCase):
         """ACAL1917 — LA part couverte à une taille (cartes « Couvrir la facture » et « Le plus de
         panneaux ») : production rangée ramenée au prorata des kWc, bilan COUV-AUTO. 5 kWc posés
         produisent 2 kW à plat : 2 kWc produisent 0,8 kW et couvrent 80 % (= 4 modules sur 10)."""
-        from apps.calepinage.services.cible_couverture import couverture_du_socle
+        from apps.calepinage.services.cible_couverture import _couverture_du_socle
 
         frais = {'simule': True, 'simulation_perimee': False}
         mesures = {'modules': 10, 'kwc': 5.0}
-        servi = couverture_du_socle(frais, self._serie(), mesures, 2.0)
+        servi = _couverture_du_socle(frais, self._serie(), mesures, 2.0)
         self.assertEqual(servi, {'valeur': 80.0, 'unite': '%', 'etat': 'servi', 'motif': ''})
         self.assertEqual(servi['valeur'], self._cherche(70)['couverture_pct'])
         # Au-delà de la pose, la même règle ; jamais plus de 100 %.
-        self.assertEqual(couverture_du_socle(frais, self._serie(), mesures, 10.0)['valeur'], 100.0)
+        self.assertEqual(_couverture_du_socle(frais, self._serie(), mesures, 10.0)['valeur'], 100.0)
 
     def test_acal1917_sans_socle_la_part_est_omise_avec_sa_raison(self):
         from apps.calepinage.services.cible_couverture import (
-            MOTIF_KWC_POSE_INCONNU, MOTIF_KWC_VISE_INCONNU, couverture_du_socle)
+            MOTIF_KWC_POSE_INCONNU, MOTIF_KWC_VISE_INCONNU, _couverture_du_socle)
 
         frais = {'simule': True, 'simulation_perimee': False}
         mesures = {'modules': 10, 'kwc': 5.0}
@@ -214,7 +214,7 @@ class CibleDeCouvertureTest(unittest.TestCase):
                 for kwc in (None, 0, -1.0, True, float('nan'))]
         for arguments, motif in cas:
             with self.subTest(arguments=arguments[2:]):
-                self.assertEqual(couverture_du_socle(*arguments),
+                self.assertEqual(_couverture_du_socle(*arguments),
                                  {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
 
     def test_acal1917_la_couverture_lit_la_simulation_stockee(self):

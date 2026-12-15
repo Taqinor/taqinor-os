@@ -55,7 +55,7 @@ MOTIF_KWC_POSE_INCONNU = ("La puissance de la pose est inconnue : choisissez le 
 MOTIF_KWC_VISE_INCONNU = "Cette taille n'a pas de puissance en kWc : la part couverte ne se calcule pas."
 
 
-def couverture_du_socle(servi, serie, mesures, kwc):
+def _couverture_du_socle(servi, serie, mesures, kwc):
     """ACAL1917 — LA part de la consommation couverte à ``kwc`` (COUV-AUTO, par
     :func:`_couverture_pct`) : la production stockée ramenée de la pose
     (``mesures['kwc']``) à ``kwc`` au prorata des kWc (``MENTION_HYPOTHESE``).
@@ -85,7 +85,7 @@ def _omis(motif):
 
 
 def couverture_a_la_taille(calepinage, kwc):
-    """ACAL1917 — :func:`couverture_du_socle` sur la simulation STOCKÉE du
+    """ACAL1917 — :func:`_couverture_du_socle` sur la simulation STOCKÉE du
     calepinage (le socle que lit ``balayage.valider_objectif``) : la carte
     « Couvrir la facture » (``cible-factures/``) et ``couverture/?kwc=`` ne
     lisent que cette fonction."""
@@ -93,7 +93,7 @@ def couverture_a_la_taille(calepinage, kwc):
 
     servi = selectors.resultat_servi(calepinage)
     serie = (getattr(calepinage, 'resultat', None) or {}).get('serie_horaire')
-    return couverture_du_socle(servi, serie, selectors.mesures_du_calepinage(calepinage), kwc)
+    return _couverture_du_socle(servi, serie, selectors.mesures_du_calepinage(calepinage), kwc)
 
 
 def lire_socle(servi, serie, n0):
