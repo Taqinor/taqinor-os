@@ -101,7 +101,20 @@ function ligneOnduleur(retenue, resultat) {
   ].filter(Boolean).join(' · ')
 }
 
-function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
+/* Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi : l'onduleur que le CALCUL compte,
+   `electrique.onduleurs`) pendant que la carte dit « Onduleur à désigner » (le MODÈLE désigné : `entree-electrique/`, ou la
+   configuration retenue). Ce sont deux choses : tant qu'aucun modèle n'est désigné, la carte nomme ce que le calcul compte au
+   lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
+export function ligneCalculSansModele(resultat) {
+  // Même lecture et même tournure que l'en-tête (`atelier/coque/projet.js::texteOnduleurs`, non exporté : hors du périmètre de ce lot).
+  const texte = (Array.isArray(resultat?.electrique?.onduleurs) ? resultat.electrique.onduleurs : [])
+    .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
+    .map((o) => `${o.nombre} onduleur${o.nombre > 1 ? 's' : ''} ${formatNumber(o.taille_kw, { locale: 'fr' })} kW`)
+    .join(' + ')
+  return texte ? `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.` : null
+}
+
+export function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -113,7 +126,7 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
   const retenue = configurations.find((c) => c.role === 'retenue') ?? null
   // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
   const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
-  const ligne = perime ? null : ligneOnduleur(retenue, resultat)
+  const ligne = perime ? null : (ligneOnduleur(retenue, resultat) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
