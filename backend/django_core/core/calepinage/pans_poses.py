@@ -150,6 +150,126 @@ def _faces_est_ouest(geo, azimut, inclinaison):
             if not total or comptes[face]]
 
 
+def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
+    """Le pan d'une zone de toit de :func:`lire_pans` (corps inchangé)."""
+    geo = zone.get('geometry')
+    geo = geo if isinstance(geo, dict) else {}
+    res = zone.get('result')
+    res = res if isinstance(res, dict) else {}
+    libelle = str(zone.get('label') or zone.get('id')
+                  or 'Pan %d' % (index + 1))
+    if isinstance(geo.get('panels'), list):
+        modules, source = len(geo['panels']), 'geometry.panels'
+    elif _entier_pose(geo.get('count')) is not None:
+        modules, source = _entier_pose(geo.get('count')), 'geometry.count'
+    elif _entier_pose(res.get('count')) is not None:
+        modules, source = _entier_pose(res.get('count')), 'result.count'
+    else:
+        modules, source = 0, 'aucune'
+    # ACAL62 — le MODÈLE posé sur ce pan (``geometry.moduleId`` →
+    # ``modules[]``). Un renvoi qui ne résout pas est un refus NOMMÉ
+    # (même règle que ``io_layout._refuser_module_inconnu``), porté
+    # par le pan et prononcé par la composition.
+    module_id = geo.get('moduleId')
+    modele = catalogue.get(module_id) if module_id is not None else None
+    watt_pan = (nombre_fini(modele.get('pmaxWc')) if modele else None)
+    kwc = nombre_fini(geo.get('kwc')) or nombre_fini(res.get('kwc'))
+    if kwc is None and modules and (watt_pan or watt_annonce):
+        kwc = modules * (watt_pan or watt_annonce) / 1000.0
+    orientation = orientation_du_pan(zone, toit_plat_corrige=toit_plat_corrige)
+    pan = {
+        'cle': str(zone.get('id') or 'zone-%d' % (index + 1)),
+        'kind': 'toit',
+        'libelle': libelle,
+        'modules': modules,
+        'kwc': round(kwc, 3) if (kwc and modules) else None,
+        'inclinaison_deg': orientation['inclinaison_deg'],
+        'azimut_deg': orientation['azimut_deg'],
+        'source': source,
+        'module_id': module_id,
+        'produit_id': (modele or {}).get('produitId'),
+        'module_wc': watt_pan,
+        # ACAL1029 (D-ACAL-39) — posé à plat sur la couverture (même sens
+        # que ``calepinage/services/etapes/thermique.py::_pose_du_plan``).
+        'affleurant': geo.get('flush') is True,
+    }
+    if zone.get('existant') is True:
+        # ACAL573 — modules DÉJÀ en place : gardés ici (production et
+        # chaînes du calepinage), jamais vendus (``pans_vendus``).
+        pan['existant'] = True
+    if module_id is not None and modele is None:
+        # Lot 22 — le constat, même sur un pan non pavé : la porte
+        # d'import (``io_layout._refuser_module_inconnu``) le lit ici.
+        pan['module_introuvable'] = constat_module_du_pan_introuvable(libelle)
+    if modules <= 0:
+        pan['kwc'] = None
+        pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
+    elif module_id is not None and modele is None:
+        pan['refus_champ'] = 'zones.%d.geometry.moduleId' % index
+        # Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc`` plus bas)
+        # — la phrase dit QUOI faire et OÙ, par le libellé de l'écran
+        # (« Module du pan », sélecteur du pan dans l'atelier).
+        # ``refus_champ`` reste le contrat du corps de refus. Lot 22 :
+        # ``refus_sans_suite`` (synchronisations) ne nomme aucun bouton ;
+        # ``refus`` (générateur) y ajoute « Générer le devis ».
+        pan['refus_sans_suite'] = (
+            "%s — sans lui, ses %d modules ne peuvent pas être chiffrés. "
+            "Sélectionnez ce pan et choisissez son module dans "
+            "« Module du pan »."
+            % (pan['module_introuvable'], modules))
+        pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
+                                  SUITE_GENERER_LE_DEVIS)
+    return pan
+
+
+def _pan_de_surface(index, surface, decalage):
+    """Le pan d'une surface de pose de :func:`lire_pans` (corps inchangé)."""
+    moteur = surface.get('engine')
+    moteur = moteur if isinstance(moteur, dict) else {}
+    modules = _entier_pose(moteur.get('modules')) or 0
+    watt = nombre_fini(surface.get('moduleWc'))
+    kind = surface.get('kind')
+    kind = kind if kind in KINDS_SURFACE else 'sol'
+    libelle = str(surface.get('label') or surface.get('id')
+                  or 'Surface %d' % (index + 1))
+    rangee = nombre_fini(surface.get('rowAzimuthDeg'))
+    if rangee is None and surface.get('rowAzimuthDeg') == 0:
+        rangee = 0.0
+    pan = {
+        'cle': str(surface.get('id') or 'surface-%d' % (index + 1)),
+        'kind': kind,
+        'libelle': libelle,
+        'modules': modules,
+        'kwc': (round(modules * watt / 1000.0, 3)
+                if (modules and watt) else None),
+        'inclinaison_deg': surface.get('tiltDeg'),
+        'azimut_deg': ((rangee + decalage) % 360.0
+                       if rangee is not None else None),
+        'source': 'engine.modules',
+        'module_id': None,
+        'produit_id': None,
+        'module_wc': watt,
+        'affleurant': False,
+    }
+    if modules <= 0:
+        pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
+    elif watt is None:
+        pan['refus_champ'] = 'poseSurfaces.%d.moduleWc' % index
+        # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de
+        # l'écran (le nom interne du champ n'apparaît jamais ; sa clé,
+        # ``refus_champ``, reste le contrat du corps de refus).
+        nom_surface, onglet = dict(_NOM_ECRAN_SURFACE)[kind]
+        # Lot 22 — même partage que le pan de toit : la suite « Générer
+        # le devis » sur la seule route du générateur.
+        pan['refus_sans_suite'] = (
+            "%s « %s » : renseignez « Module — puissance (Wc) »%s — "
+            "sans elle, ses %d modules ne peuvent pas être chiffrés."
+            % (nom_surface, libelle, onglet, modules))
+        pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
+                                  SUITE_GENERER_LE_DEVIS)
+    return pan
+
+
 def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
     """Corps de ``apps/ventes/domain/geometrie.py::pans_du_document`` (voir
     sa documentation, inchangée), déplacé à l'identique par ACAL1002.
@@ -168,74 +288,8 @@ def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
     for index, zone in enumerate(zones if isinstance(zones, list) else []):
         if not isinstance(zone, dict):
             continue
-        geo = zone.get('geometry')
-        geo = geo if isinstance(geo, dict) else {}
-        res = zone.get('result')
-        res = res if isinstance(res, dict) else {}
-        libelle = str(zone.get('label') or zone.get('id')
-                      or 'Pan %d' % (index + 1))
-        if isinstance(geo.get('panels'), list):
-            modules, source = len(geo['panels']), 'geometry.panels'
-        elif _entier_pose(geo.get('count')) is not None:
-            modules, source = _entier_pose(geo.get('count')), 'geometry.count'
-        elif _entier_pose(res.get('count')) is not None:
-            modules, source = _entier_pose(res.get('count')), 'result.count'
-        else:
-            modules, source = 0, 'aucune'
-        # ACAL62 — le MODÈLE posé sur ce pan (``geometry.moduleId`` →
-        # ``modules[]``). Un renvoi qui ne résout pas est un refus NOMMÉ
-        # (même règle que ``io_layout._refuser_module_inconnu``), porté
-        # par le pan et prononcé par la composition.
-        module_id = geo.get('moduleId')
-        modele = catalogue.get(module_id) if module_id is not None else None
-        watt_pan = (nombre_fini(modele.get('pmaxWc')) if modele else None)
-        kwc = nombre_fini(geo.get('kwc')) or nombre_fini(res.get('kwc'))
-        if kwc is None and modules and (watt_pan or watt_annonce):
-            kwc = modules * (watt_pan or watt_annonce) / 1000.0
-        orientation = orientation_du_pan(zone, toit_plat_corrige=toit_plat_corrige)
-        pan = {
-            'cle': str(zone.get('id') or 'zone-%d' % (index + 1)),
-            'kind': 'toit',
-            'libelle': libelle,
-            'modules': modules,
-            'kwc': round(kwc, 3) if (kwc and modules) else None,
-            'inclinaison_deg': orientation['inclinaison_deg'],
-            'azimut_deg': orientation['azimut_deg'],
-            'source': source,
-            'module_id': module_id,
-            'produit_id': (modele or {}).get('produitId'),
-            'module_wc': watt_pan,
-            # ACAL1029 (D-ACAL-39) — posé à plat sur la couverture (même sens
-            # que ``calepinage/services/etapes/thermique.py::_pose_du_plan``).
-            'affleurant': geo.get('flush') is True,
-        }
-        if zone.get('existant') is True:
-            # ACAL573 — modules DÉJÀ en place : gardés ici (production et
-            # chaînes du calepinage), jamais vendus (``pans_vendus``).
-            pan['existant'] = True
-        if module_id is not None and modele is None:
-            # Lot 22 — le constat, même sur un pan non pavé : la porte
-            # d'import (``io_layout._refuser_module_inconnu``) le lit ici.
-            pan['module_introuvable'] = constat_module_du_pan_introuvable(libelle)
-        if modules <= 0:
-            pan['kwc'] = None
-            pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
-        elif module_id is not None and modele is None:
-            pan['refus_champ'] = 'zones.%d.geometry.moduleId' % index
-            # Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc`` plus bas)
-            # — la phrase dit QUOI faire et OÙ, par le libellé de l'écran
-            # (« Module du pan », sélecteur du pan dans l'atelier).
-            # ``refus_champ`` reste le contrat du corps de refus. Lot 22 :
-            # ``refus_sans_suite`` (synchronisations) ne nomme aucun bouton ;
-            # ``refus`` (générateur) y ajoute « Générer le devis ».
-            pan['refus_sans_suite'] = (
-                "%s — sans lui, ses %d modules ne peuvent pas être chiffrés. "
-                "Sélectionnez ce pan et choisissez son module dans "
-                "« Module du pan »."
-                % (pan['module_introuvable'], modules))
-            pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
-                                      SUITE_GENERER_LE_DEVIS)
-        pans.append(pan)
+        pans.append(_pan_de_toit(index, zone, watt_annonce, catalogue,
+                                 toit_plat_corrige))
 
     surfaces = layout.get('poseSurfaces')
     decalage = 0.0 if face_saisie else 90.0
@@ -243,50 +297,7 @@ def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
             surfaces if isinstance(surfaces, list) else []):
         if not isinstance(surface, dict):
             continue
-        moteur = surface.get('engine')
-        moteur = moteur if isinstance(moteur, dict) else {}
-        modules = _entier_pose(moteur.get('modules')) or 0
-        watt = nombre_fini(surface.get('moduleWc'))
-        kind = surface.get('kind')
-        kind = kind if kind in KINDS_SURFACE else 'sol'
-        libelle = str(surface.get('label') or surface.get('id')
-                      or 'Surface %d' % (index + 1))
-        rangee = nombre_fini(surface.get('rowAzimuthDeg'))
-        if rangee is None and surface.get('rowAzimuthDeg') == 0:
-            rangee = 0.0
-        pan = {
-            'cle': str(surface.get('id') or 'surface-%d' % (index + 1)),
-            'kind': kind,
-            'libelle': libelle,
-            'modules': modules,
-            'kwc': (round(modules * watt / 1000.0, 3)
-                    if (modules and watt) else None),
-            'inclinaison_deg': surface.get('tiltDeg'),
-            'azimut_deg': ((rangee + decalage) % 360.0
-                           if rangee is not None else None),
-            'source': 'engine.modules',
-            'module_id': None,
-            'produit_id': None,
-            'module_wc': watt,
-            'affleurant': False,
-        }
-        if modules <= 0:
-            pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
-        elif watt is None:
-            pan['refus_champ'] = 'poseSurfaces.%d.moduleWc' % index
-            # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de
-            # l'écran (le nom interne du champ n'apparaît jamais ; sa clé,
-            # ``refus_champ``, reste le contrat du corps de refus).
-            nom_surface, onglet = dict(_NOM_ECRAN_SURFACE)[kind]
-            # Lot 22 — même partage que le pan de toit : la suite « Générer
-            # le devis » sur la seule route du générateur.
-            pan['refus_sans_suite'] = (
-                "%s « %s » : renseignez « Module — puissance (Wc) »%s — "
-                "sans elle, ses %d modules ne peuvent pas être chiffrés."
-                % (nom_surface, libelle, onglet, modules))
-            pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
-                                      SUITE_GENERER_LE_DEVIS)
-        pans.append(pan)
+        pans.append(_pan_de_surface(index, surface, decalage))
     return pans
 
 
