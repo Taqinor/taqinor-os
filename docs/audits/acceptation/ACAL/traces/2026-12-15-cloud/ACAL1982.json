@@ -1,0 +1,111 @@
+{
+  "id": "192",
+  "viewport": "390x664 Chromium (pas WebKit)",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "mode": false,
+  "selPanneauxExiste": 1,
+  "boites": {
+    "out": [
+      {
+        "tag": "DIV",
+        "id": "rp9-map",
+        "cls": "h-[56vh] min-h-[360px] w-full bg-muted maplibregl-map",
+        "rect": [
+          0,
+          120,
+          390,
+          480
+        ],
+        "pos": "relative",
+        "txt": ""
+      },
+      {
+        "tag": "DIV",
+        "id": "",
+        "cls": "cal-carte-flottante cal-pan-legende",
+        "rect": [
+          12,
+          356,
+          196,
+          72
+        ],
+        "pos": "absolute",
+        "txt": "Ensoleillement de chaque panneau\nOmbragé\nPlein soleil"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "cls": "cal-pan-legende-titre",
+        "rect": [
+          25,
+          361,
+          170,
+          32
+        ],
+        "pos": "relative",
+        "txt": "Ensoleillement de chaque panneau"
+      },
+      {
+        "tag": "DIV",
+        "id": "",
+        "cls": "cal-pan-legende-bornes",
+        "rect": [
+          25,
+          405,
+          170,
+          16
+        ],
+        "pos": "static",
+        "txt": "Ombragé\nPlein soleil"
+      },
+      {
+        "tag": "DIV",
+        "id": "",
+        "cls": "cal-coque-statut",
+        "rect": [
+          12,
+          208,
+          366,
+          42
+        ],
+        "pos": "absolute",
+        "txt": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalemen"
+      },
+      {
+        "tag": "P",
+        "id": "rp9-status",
+        "cls": "border-t border-border px-4 py-3 text-sm text-muted-foregrou",
+        "rect": [
+          13,
+          209,
+          364,
+          40
+        ],
+        "pos": "static",
+        "txt": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalemen"
+      }
+    ],
+    "carte": [
+      "rp9-map",
+      [
+        0,
+        120,
+        390,
+        480
+      ]
+    ],
+    "tiroir": [
+      [
+        "cal-tiroir-poignee",
+        [
+          147,
+          513,
+          96,
+          44
+        ]
+      ]
+    ]
+  }
+}
