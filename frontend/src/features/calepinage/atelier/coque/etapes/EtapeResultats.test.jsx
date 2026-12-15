@@ -38,7 +38,13 @@ import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
-import { poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { declarerSource, poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+
+/* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
+   d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -63,6 +69,7 @@ const rendre = (props = {}) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  isolerLesLectures()
   oublierLecturesServies()
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
   calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
@@ -2259,5 +2266,31 @@ describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', 
       expect(getComputedStyle(racine.querySelector('#milieu')).minHeight).toBe('448px')
       expect(getComputedStyle(racine.querySelector('#graphe')).minHeight).toBe('260px')
     } finally { nettoyer() }
+  })
+})
+
+/* Lot 25 (critique K, A2) — le résultat que l'étape Résultats relit n'est publié que s'il vaut pour la version COURANTE de la
+   pose (même porte que `relireResultatPartage`) : une lecture partie avant un enregistrement ne devient jamais « fraîche ». */
+describe('Étape Résultats — publication versionnée du résultat lu (critique K, A2)', () => {
+  it('une réponse partie avant un enregistrement n’est pas publiée ; la lecture repart sur la version courante', async () => {
+    const { ecouterResultat } = await import('../../simulationFraiche')
+    const ancienne = COMPLET()
+    ancienne.production.total.p50_kwh = 11111
+    const recente = COMPLET()
+    recente.production.total.p50_kwh = 22222
+    let rendreAncienne
+    calepinageApi.calepinages.resultat
+      .mockReturnValueOnce(new Promise((ok) => { rendreAncienne = ok }))
+      .mockResolvedValue({ data: recente })
+    declarerSource(1, '1|v1')
+    const publies = []
+    const arret = ecouterResultat(1, (r) => publies.push(r.production.total.p50_kwh))
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+    declarerSource(1, '1|v2') // un enregistrement survient pendant la lecture
+    rendreAncienne({ data: ancienne })
+    await waitFor(() => expect(publies).toContain(22222))
+    expect(publies).not.toContain(11111)
+    arret()
   })
 })

@@ -26,7 +26,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { publierResultat } from '../../simulationFraiche'
+import { relireResultatPartage } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
@@ -492,11 +492,11 @@ export default function EtapeResultats({
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data, loading, error, refetch } = useResource(
-    () => calepinageApi.calepinages.resultat(id), id,
+    () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
     { select: (r) => r.data, errorMessage: messageResultatIndisponible },
   )
-  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur.
-  useEffect(() => { if (data) publierResultat(id, data) }, [id, data])
+  // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
+  // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
   // rail compte les mêmes lignes que l'écran. Source propre : le retrait n'efface pas la publication du bouton.
   // Un pompage n'affiche pas ces lignes (pas d'onduleur à régler) : rien n'est publié, le rail ne les compte pas.
