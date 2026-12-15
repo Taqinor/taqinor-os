@@ -2,15 +2,15 @@
 
 Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone mixte : chaque tâche touche le serveur ET l’écran ; `TEST NOMMÉ` exige une preuve par moitié et une clé servie identique à la clé lue.
 
-## Totaux (17 jugées sur 61)
+## Totaux (25 jugées sur 61)
 
-- TEST NOMMÉ : 3
+- TEST NOMMÉ : 5
 - TEST À ÉCRIRE : 5
-- ÉCRAN : 3
-- DÉFAUT : 4
-- TEXTE : 2
+- ÉCRAN : 6
+- DÉFAUT : 5
+- TEXTE : 4
 
-En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACAL876, ACAL877, ACAL878, ACAL884, ACAL890, ACAL895, ACAL903, ACAL911, ACAL913, ACAL935, ACAL938, ACAL942, ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACAL994, ACAL995, ACAL1032, ACAL1258, ACAL1259, ACAL1260, ACAL1265, ACAL1272, ACAL1281, ACAL1290, ACAL1291, ACAL1295, ACAL1320, ACAL1328, ACAL1330, ACAL1337, ACAL1340, ACAL1347, ACAL1349, ACAL1352
+En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACAL876, ACAL877, ACAL878, ACAL884, ACAL890, ACAL895, ACAL903, ACAL911, ACAL913, ACAL935, ACAL938, ACAL942, ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACAL994, ACAL995, ACAL1032, ACAL1258, ACAL1259, ACAL1260, ACAL1265, ACAL1272, ACAL1281, ACAL1290, ACAL1291, ACAL1295
 
 ## Tableau
 
@@ -33,6 +33,14 @@ En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACA
 | ACAL1314 | TEXTE | « ne crée aucun lien » est faux : whatsapp_preview → ventes/models.py::ShareLink.for_devis crée le lien du devis s'il manque (chemin choisi par D-ACAL-191) ; « tuiles du seul calepinage enregistré » contredit par vueClient.helpers.js::tuilesClient + D-ACAL-97 ; écran sinon prouvé par VueClient.test.jsx (mutant partiesClient.jsx:281 rouge) ; reste la capture 390×844 jugée par un relecteur neuf |
 | ACAL1316 | TEXTE | titre annulé par D-ACAL-67 = garder_depart : la phrase devient « valeur de départ gardée, à confirmer, rien d'enregistré », déjà prouvée par EtapeToit.test.jsx « Je ne la connais pas : rien n'est écrit… » (mutant EtapeToit.jsx:200 rouge) |
 | ACAL1318 | TEST À ÉCRIRE | écran prouvé (EtapePanneaux.test.jsx « D-ACAL-71 — le menu dit « En stock »… », mutant EtapePanneaux.jsx:219 rouge ; en_stock épinglé par calepinage_modules_disponibles.json) ; côté serveur tous les tests mockent stock/selectors_disponibilite.py::produits_en_stock : écrire dans test_calx109_modules_disponibles.py un GET modules-disponibles avec stock 3/0 réel |
+| ACAL1320 | TEST NOMMÉ | Les deux moitiés ont leur test nommé et la clé corrige_apres_envoi est épinglée par le contrat des deux côtés ; mutants écran exécutés rouges, moitié serveur à base raisonnée (db_ready absent). |
+| ACAL1328 | ÉCRAN | Fonction de cote et calque prouvés sur carte factice (mutant rouge), mais le branchement dans roof-tool-pro11.ts:1837 n'a aucun test de comportement : à voir sur pile en Plan/3D/présentation et sur le site public. |
+| ACAL1330 | ÉCRAN | Le chemin rejouer→hydrateLayout est prouvé par mutant, mais 43,20 kWc, le cas sans module résolu et le branchement applyDevisHydration (regex seule) ne le sont pas : rejeu à voir sur le calepinage 5. |
+| ACAL1337 | DÉFAUT | Couleur et légende prouvées des deux côtés par mutant, mais _trait_de_chaine alterne deux styles seulement : à 4 chaînes, 1/3 et 2/4 sont identiques en noir et blanc (le test ne compare que les deux premières). |
+| ACAL1340 | TEST NOMMÉ | Palette atelier posée au boot (F6), lead/site public gardé, légende et stops serveur épinglés : quatre mutants exécutés rouges. |
+| ACAL1347 | ÉCRAN | La spec mesure 3 fois et teste la médiane contre 200 ms en local, mais la valeur n'existe que sur une pile au repos : mesure à rapporter. |
+| ACAL1349 | TEXTE | Profil appliqué ⇒ résultat complet prouvé (unitaire exécuté, mutant rouge) mais « base vide ⇒ simulation publiée » est faux par construction : le choix météo est sans source et le test épingle le refus ; la phrase doit poser ce préalable. |
+| ACAL1352 | TEXTE | La cible 4 050 / 630 est contredite par D-ACAL-171/177 puis suspendue par D-ACAL-244 (tailles hors critère, plafonds à 6000 / 1000) : la phrase doit être réécrite. |
 
 ## Détail par tâche
 
@@ -171,4 +179,70 @@ En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACA
 - Clé servie ↔ clé lue : `en_stock` dans `contract_samples/calepinage_modules_disponibles.json` (l. 24/45/99/118/156) et `calepinage_entree_electrique.json` (l. 129/142/155) ; chargés par l'écran (`ComparerModules.test.jsx` l. 25, `VerdictElectrique.test.jsx` l. 631) et par le serveur (`test_calx109…` `assertEqual(servi, CONTRAT['exemple'])`) — épinglé.
 - Mutant écran : `EtapePanneaux.jsx:219` `entree?.en_stock ? 'En stock' : ''` → `''` ⇒ `× D-ACAL-71 — le menu dit « En stock » sur la ligne servie…` (rendu `Jinko Tiger Neo 580 Wc580 Wc · 2,28 × 1,13 m`) (EXÉCUTÉ). Mutant serveur : supprimer l. 52 de `views/modules_disponibles.py`, ou `quantite_stock__gt=0` → `__gte=0` dans `selectors_disponibilite.py` ⇒ aucun test rouge (raisonné : tous les tests mockent le sélecteur et rejouent l'appel).
 - TEST À ÉCRIRE (moitié serveur) : clause 1-3 « lu du stock RÉEL » ; module `backend/django_core/apps/calepinage/tests/test_calx109_modules_disponibles.py` (508 lignes, `wc -l`) ; fixtures : une société A avec deux produits « module » à fiche complète (`quantite_stock` = 3 et 0), une société B avec le même modèle en stock, un calepinage de A (modèle de GET : `test_acal_materiel_electrique.py` l. 568 `self.api.get(f'{url_detail(pk)}modules-disponibles/')`) ; assertion : `en_stock` = `True` pour le produit à 3, `None` pour celui à 0, et la clé ne porte ni quantité ni prix ; mutant : `quantite_stock__gt=0` → `__gte=0` (ou l. 52 supprimée) ⇒ rouge. Base de test nécessaire (db_ready absent ici).
+
+### ACAL1320 — TEST NOMMÉ
+- Clauses : (1) devis envoyé : l'atelier ne dit plus « ne sera pas modifié » mais « corrigé sur place » ; (2) l'aperçu le dit AVANT d'agir, sync-devis seulement à la confirmation ; (3) serveur : l'aperçu sert `statut`/`corrige_apres_envoi`, n'écrit rien ; la synchro corrige le devis envoyé, garde le statut, journalise la correction après envoi.
+- Serveur : `apps/calepinage/services/devis_resync_apercu.py::apercu_resynchronisation`, `apps/ventes/domain/apercu_resynchro.py` l.147 `'corrige_apres_envoi': bool(jeu['trace'])`, `apps/ventes/activity.py::log_devis_correction_apres_envoi` — test `apps/calepinage/tests/test_acal_resync_annonce.py::ResyncAnnonceTest::test_acal1320_apercu_dit_ce_qui_change_et_n_ecrit_rien` (l.133-139 clés = `contrat['exemple']`, `(inchange, statut, corrige_apres_envoi) == (False, 'envoye', True)` ; rien d'écrit ; après POST sync-devis total_ttc = aperçu, l.152 statut 'envoye', l.153 activité `correction_apres_envoi`) + `test_acal1320_devis_envoye_ne_sous_la_regle_suit_la_designation_annoncee_avant` (l.913-935).
+- Écran : `frontend/src/features/calepinage/AtelierPanneaux.jsx::libelleDevisPerime` — test `AtelierPanneaux.test.jsx::R2-13 …` (l.146-149 texte envoyé, pas « ne sera pas modifié ») ; `BoutonDevis.jsx::phraseStatutApercu` (l.180) — test `ToitureDesign.acalResyncRefus.test.jsx::ACAL1320 — devis envoyé : l'aperçu dit la correction avant d'agir, sync-devis seulement à la confirmation` (« il sera corrigé sur place », syncDevis non appelé avant confirmation).
+- Clé servie ↔ clé lue : `statut` + `corrige_apres_envoi` ; servies par `apercu_resynchro.py` l.147, lues par `BoutonDevis.jsx` l.180 ; épinglées par `contract_samples` `calepinage_apercu_resync` (exemple : statut 'envoye', corrige_apres_envoi true), lu côté écran par `reponseContrat('calepinage','calepinage_apercu_resync')` et côté serveur par `set(reponse.data) == set(contrat['exemple'])`.
+- Mutant écran 1 (EXÉCUTÉ) : `AtelierPanneaux.jsx` libellé envoyé → « Devis envoyé : il ne sera pas modifié — créez une révision » ; `npx vitest run AtelierPanneaux.test.jsx` → FAIL R2-13 (toHaveTextContent). Mutant écran 2 (EXÉCUTÉ) : `BoutonDevis.jsx:180` `corrige_apres_envoi` → `corrige_apres_envoi_x` → FAIL « ACAL1320 — devis envoyé : l'aperçu dit la correction… ». Baseline des deux fichiers : 27 passed.
+- Mutant serveur (raisonné, base absente) : retirer l'appel `log_devis_correction_apres_envoi` ⇒ l.153 `assertTrue(... field='correction_apres_envoi').exists())` rouge ; `'corrige_apres_envoi': False` ⇒ l.139 rouge.
+
+### ACAL1328 — ÉCRAN
+- Clauses : (1) en Plan, chaque arête du pan porte sa cote en mètres à la virgule (« 12,4 m ») ; (2) la cote suit le sommet glissé ; (3) aucune cote en 3D (pitch > 1) ni en présentation ; (4) site public : aucune cote ; (5) branchement dans l'outil de l'ERP.
+- Serveur : n/a (front seul).
+- Écran : `apps/web/src/scripts/roofPro11/cotesAretes.ts::cotesDesAretes/texteCote/monterCotesAretes` — tests `apps/web/src/scripts/roofPro11/zones.test.ts::ACAL1328 — cotesDesAretes` (l.1843 : 4 cotes '12,4 m', '8,1 m'… ; n−1 ; vide) et `::ACAL1328 — calque rp9-cotes` (l.1863 suit le sommet via sourcedata `rp9-pts`, rien à pitch 60, rien en présentation ; l.2007 site public `demande=false` sans calque). Baseline : 8 passed.
+- Clé servie ↔ clé lue : n/a (aucune clé serveur).
+- Mutant (EXÉCUTÉ) : `cotesAretes.ts:19` `texteCote` → `${m.toFixed(1)} m` ⇒ 4 FAIL (« expected ['12.4 m'] to equal ['12,4 m'] »).
+- Manque : le branchement `apps/web/src/scripts/roof-tool-pro11.ts:1837` `monterCotesAretes(..., opts.chiffrage !== undefined)` n'est couvert par aucun test de comportement (toutes les occurrences `rp9-cotes` de zones.test.ts sont dans le banc de carte factice l.1839-2010) ; un mutant `false` sur cette ligne n'a pu être tranché (passe du dossier entier polluée par des échecs d'environnement).
+- ÉCRAN : pile vivante, 1440 × 900, calepinage 1 en Plan, pan rectangulaire ~12,4 × 8,1 m : voir 4 cotes « 12,4 m / 8,1 m » ; glisser un sommet ⇒ les deux cotes voisines changent ; incliner en 3D ⇒ cotes disparues ; mode présentation ⇒ disparues ; `/devis/mon-toit` du site public ⇒ aucune cote ; comparer à `docs/audits/l5-calepinage/maquettes/Main.dc.html`.
+
+### ACAL1330 — ÉCRAN
+- Clauses : (1) une pose servie de 60 modules se rejoue à 60 (43,20 kWc) à la réouverture ; (2) aucune écriture au chargement ; (3) retirer un module ⇒ Enregistrer écrit 59 ; (4) même résultat quand aucun module n'est résolu (réseau bâti depuis le module de 720 Wc par défaut).
+- Serveur : n/a pour le rejeu (lecture de la pose déjà servie).
+- Écran : `apps/web/src/scripts/roofPro11/layoutEditor.ts::rejouerPoseEnregistree` (l.1757-1785, l.1766 `if (geo.panels.length) return hydrateLayout(...)`) et `roof-tool-pro11.ts::applyDevisHydration` (l.2134-2138) — tests `apps/web/src/scripts/roofPro11/cablageLot2.test.ts::ACAL1330 / ACAL1552 — 60 servi ⇒ 60` (appelle `hydrateLayout` directement, `selectionSansChangement` vrai, retrait ⇒ 59), `layoutEditor.test.ts` l.424-458 (rejouerPoseEnregistree vide/non vide), `edges.test.ts:308`. Baseline cablageLot2 + layoutEditor : 99 passed, 1 FAIL préexistant sans rapport (« ACAL891 limite 2 < 3 modules visés »).
+- Clé servie ↔ clé lue : `posed.panels` (pose servie) lue par `applyDevisHydration` ; le branchement n'est prouvé que par des tests qui lisent la source par regex (cablageLot2.test.ts l.484-508) — ne comptent pas.
+- Mutant (EXÉCUTÉ) : `layoutEditor.ts:1766` → `return false` ⇒ FAIL `layoutEditor.test.ts` « ACAL1330 … pose non vide → même chemin que hydrateLayout » ; le test « 60 servi ⇒ 60 » de cablageLot2 reste VERT sous ce mutant (il contourne `rejouerPoseEnregistree`).
+- Manque : 43,20 kWc jamais affirmé ; cas « aucun module résolu, réseau du 720 Wc par défaut » non joué ; branchement d'`applyDevisHydration` prouvé seulement par regex.
+- ÉCRAN : pile vivante, 1440 × 900, calepinage 5 (pose servie de 60) : réouvrir ⇒ 60 modules et 43,20 kWc, aucun PATCH/POST au chargement (onglet réseau) ; retirer un module ⇒ Enregistrer écrit 59 (relire la pose servie).
+
+### ACAL1337 — DÉFAUT
+- Clauses : (1) le schéma unifilaire colore chaque chaîne de la couleur de la carte ; (2) légende « Chaîne N » suivant le numéro ; (3) sans couleurs servies, schéma inchangé à l'octet ; (4) imprimé en noir et blanc, les chaînes restent lisibles (traits d'épaisseurs/pointillés distincts) ; (5) écran : légende des chaînes.
+- Serveur : `core/electrique/schema.py::_trait_de_chaine` (l.941-946), `::_liaison_des_chaines` (l.949-959), `::_legende_des_chaines` ; `apps/calepinage/services/sld.py::_couleurs_des_chaines` (l.756, lit `couleur_chaine`) — tests `core/tests/test_electrique_schema.py::UneCouleurParChaine` (l.734 chaque couleur deux fois, légende Chaîne 1/4, les DEUX PREMIÈRES chaînes diffèrent en largeur/pointillé ; l.750 sans couleur = identique à l'octet) ; à base : `apps/calepinage/tests/test_acal_sld_conception_reelle.py::test_le_schema_colore_chaque_chaine_comme_la_carte` (l.151), `::test_la_legende_suit_le_numero_de_chaine` (l.166).
+- Écran : `apps/web/src/lib/schemaEnBlocs.ts::legendeChaine` (l.207) — test `EtapeSchema.test.jsx::document schema_electrique servi : quatre chaînes …` (l.313 légende ['Chaîne 1 · entrée 1', …, 'Chaîne 4 · entrée 2']).
+- Clé servie ↔ clé lue : `couleur_chaine` de l'affectation, lue par `sld.py::_couleurs_des_chaines` et par la carte `apps/web/src/scripts/roofPro11/scene3d.ts:1154` — même clé.
+- Mutant serveur (EXÉCUTÉ) : `schema.py:954` `if True or not couleurs …` ⇒ FAIL `test_chaque_chaine…` « AssertionError: 1 != 2 : rgb(36, 130, 214) » (baseline : Ran 2 OK). Mutant écran (EXÉCUTÉ) : `schemaEnBlocs.ts:207` `Chaîne ${c}` → `Chaîne 1` ⇒ FAIL « quatre chaînes » (baseline 1 passed).
+- DÉFAUT (mineur) : `core/electrique/schema.py::_trait_de_chaine`, entrée 4 chaînes (rangs 0-3) : exécuté en Python, chaînes 1 et 3 = largeur 2,5 sans pointillé, chaînes 2 et 4 = largeur 1,5 pointillé « 5 2 » ⇒ en noir et blanc, 4 chaînes ne donnent que 2 styles : chaînes 1/3 et 2/4 indiscernables sur un PDF imprimé. Le test ne compare que les deux premières chaînes, d'où le vert. Gravité : faible (lisibilité papier, aucun chiffre faux) ; correctif attendu : style par rang (largeur × pointillé) distinct jusqu'au nombre de chaînes servi, et test sur 4 chaînes.
+
+### ACAL1340 — TEST NOMMÉ
+- Clauses : (1) palette d'accès solaire bleu nuit → or posée dès le boot du calepinage, toute étape, Expert compris ; (2) le mode lead / site public garde la palette « site » ; (3) la légende reprend les couleurs de la palette active ; (4) le rapport serveur garde ses stops (contrat).
+- Serveur : `apps/calepinage/services/rapport_ombrage.py::STOPS_LEGENDE` (l.376) — test `apps/calepinage/tests/test_calx317_rapport_ombrage.py::LegendeAccesSolaireTest::test_stops_du_serveur_egaux_au_contrat`.
+- Écran : `frontend/src/features/calepinage/atelier/useAtelierBoot.js::bootCalepinage` (l.427 `choisirPaletteAcces('atelier')`, l.272 'site' au boot lead) ; `apps/web/src/lib/shadingEngine.ts` défaut 'site' — tests `ToitureDesign.calepinage.test.jsx::F6 — palette d'accès solaire bleu nuit → or posée dès le boot (toute étape, Expert compris)` (`couleurAccesActive(0)` = #1f3b73), `ToitureDesign.acalGenererLead.test.jsx` (lead garde 'site'), `apps/web/.../shadingUi.test.ts::ACAL441 : la légende reprend les couleurs de solarAccessColorRGB`.
+- Clé servie ↔ clé lue : stops de légende servis = contrat (test serveur) ; la carte et la légende lisent `couleurAccesActive` (`shadingUi.ts:1130`, `legendeAcces.ts`).
+- Mutants (EXÉCUTÉS) : `useAtelierBoot.js:427` commenté ⇒ FAIL F6 (« expected {r:1,g:0,b:0}… ») ; mutant de la tâche (palette posée au chargement d'EtapePanneaux, appel du boot retiré) ⇒ même FAIL ; `STOPS_LEGENDE` premier stop bleu ⇒ FAIL `test_stops_du_serveur_egaux_au_contrat` (Ran 3, failures=1) ; défaut `shadingEngine` 'atelier' ⇒ FAIL shadingUi ACAL441 (autres échecs du fichier = environnement).
+- Reste : Expert/Horizon non joués explicitement ; le code de boot est indépendant du mode (raisonné).
+
+### ACAL1347 — ÉCRAN
+- Clauses : (1) 500 modules, pile au repos, glissé de la sélection : pire interaction ≤ 200 ms ; (2) mesure répétée trois fois, médiane reportée ; (3) sinon cause (banc chargé) écrite avec la mesure ; aucune garde affaiblie.
+- Serveur : n/a (banc e2e).
+- Écran : `frontend/e2e/calepinage-perf.spec.js` (198 lignes) : `NB_MESURES = 3` (l.39), `mediane` (l.40), boucle l.157-158, `consigner` l.159, `expect(pire).toBeLessThanOrEqual(PLAFOND)` l.161 ; `PLAFOND = process.env.CI ? INP_MAUVAIS : INP_BON` (l.23, lu dans `vitals.js`).
+- Clé servie ↔ clé lue : n/a.
+- Mutant : raisonné — une médiane > 200 ms en local fait échouer l.161 ; non exécuté (Playwright + pile requis, interdit ici).
+- Remarque : sous CI le plafond devient le seuil « mauvais » de vitals.js, pas 200 ms ; la clause « sous 200 ms » n'est donc tenue qu'en exécution locale.
+- ÉCRAN : l'orchestrateur lance `npx playwright test e2e/calepinage-perf.spec.js` hors CI sur une pile au repos, 500 modules, et rapporte les trois mesures et la médiane (≤ 200 ms attendu) ; si > 200, la cause écrite avec la mesure.
+
+### ACAL1349 — TEXTE
+- Clauses : (1) Given une base vide When `semer_exemples_calepinage` Then un calepinage porte tous ses postes de pertes saisis par le profil de départ et une simulation publiée fraîche ; (2) l'étape Résultats lit les quatre tuiles (« Production la première année », « De la consommation », « Pertes au total », « Écart avec PVGIS ») et aucune « Pour un résultat complet » ; (3) idempotente ; (4) jamais en production ; aucune valeur inventée hors profil publié.
+- Serveur : `apps/calepinage/management/commands/semer_exemples_calepinage.py::Command._simuler` (`appliquer_profil` puis `simuler_calepinage` ; refus ⇒ « simulation non faite ») — tests à base `apps/calepinage/tests/test_acal_archivage_actif.py::…::test_semis_complet_applique_le_profil_et_publie_un_resultat_complet` (l.396-409 : `socle_manquant == []`, `complete` vrai, « simulation publiée », second semis sans « simulation », 3 exemples), `::test_sans_choix_meteo_la_simulation_est_refusee_et_dite` (l.411-415), `::test_acal1751_production_sans_confirmation_refuse_puis_ecrit_avec`, `::test_dry_run_ne_cree_rien` ; sans base : `apps/calepinage/tests/test_acal_ombrage_servi.py::DemarrageRapideResultatCompletTest` (profil appliqué ⇒ complet, postes « supposé », retirer une valeur ⇒ incomplet) — EXÉCUTÉ : Ran 4, OK.
+- Écran : `frontend/src/features/calepinage/production/chiffresServis.js::etatSimulation` + `atelier/coque/etapes/EtapeResultats.jsx` — tests `EtapeResultats.test.jsx::quatre tuiles dans l'ordre, puis « Mois par mois » et « Du soleil au réseau », puis le pied` (l.73-78) et `::même structure, mêmes mots, même ordre que Resultats.dc.html` (l.272-284), sur `exempleContrat('calepinage','calepinage_resultat','exemple')`.
+- Clé servie ↔ clé lue : `production.total.complete` / `socle_manquant` ; contrat `apps/calepinage/contract_samples/calepinage_resultat.json` exemple : `complete: True`, `socle_manquant: []` (lu par python3) ; le test serveur lit `exemple.resultat['production']['total']` (stocké), pas la réponse GET — lien GET ↔ stocké raisonné.
+- Mutant serveur 1 (EXÉCUTÉ) : `apps/calepinage/data/profil_depart.json:108` clé `indisponibilite_forfait_pct` → `…_x` ⇒ `DemarrageRapideResultatCompletTest` FAILED (errors=8), dont `test_profil_applique_donne_un_resultat_complet_accepte_du_devis` (ERROR, clé inconnue au registre). Mutant serveur 2 (raisonné, base absente) : retirer `appliquer_profil(company, user=None)` ⇒ l.402 `socle_manquant == []` rouge.
+- TEXTE : la clause (1) « Given une base vide » est inatteignable sans valeur inventée : `mode_meteo` et `fenetre_annees` sont rangés `sans_source` dans `profil_depart.json` (l.199-207, « Choix société »), et le test `test_sans_choix_meteo_la_simulation_est_refusee_et_dite` épingle qu'une base sans choix météo donne « simulation non faite » ; le test vert pose `mode_meteo='pluriannuel'`, `fenetre_annees=[2020, 2021]` avant le semis. De plus la 4e tuile « Écart avec PVGIS » n'est affirmée sur aucun exemple semé (n'apparaît que si `ecart_pct` servi, D-ACAL-202). Phrase corrigée proposée : « Given une société dont le choix météo (`mode_meteo`, `fenetre_annees`) est posé When `manage.py semer_exemples_calepinage --apply` Then … simulation publiée fraîche ; sans choix météo la commande crée les exemples et dit « simulation non faite » ; l'étape Résultats montre les tuiles servies (« Écart avec PVGIS » seulement si l'écart est servi) sans « Pour un résultat complet » ».
+
+### ACAL1352 — TEXTE
+- Clauses : (1) `check_bundle_budget.mjs` passe avec `TOTAL_BUDGET_KB = 4050` et `roof-tool: 630` rétablis ; (2) réduction par chargement paresseux ou code mort, jamais par relèvement.
+- Serveur / Écran : n/a (garde de construction).
+- État réel : `frontend/scripts/check_bundle_budget.mjs` l.319 `const TOTAL_BUDGET_KB = 6000`, l.353 `'roof-tool': 1000`, avec commentaire D-ACAL-244 (« plafond mis hors d'atteinte … Dernier plafond tenu : 4215 Ko » / « 665 Ko »).
+- Mutant : n/a.
+- TEXTE : la cible 4 050 / 630 est périmée par des décisions postérieures : D-ACAL-171 (27/11, figer au mesuré), D-ACAL-177 (04/12, regel du total à la mesure), D-ACAL-209/240 (06/12, module), et surtout D-ACAL-244 (`decisions.yml` l.7456, réponse `qualite_seule_toutes_tailles_ignorees`, 06/12/2026) : pendant la campagne L5 calepinage aucune taille n'est un critère. Phrase corrigée proposée : « Différée par D-ACAL-244 : à la fin de la campagne L5, quand le fondateur demande le resserrage, fini quand `check_bundle_budget.mjs` passe avec `TOTAL_BUDGET_KB` et `roof-tool` ramenés à la mesure du moment (dernier plafond tenu 4 215 / 665 Ko), sans relèvement nouveau. »
 
