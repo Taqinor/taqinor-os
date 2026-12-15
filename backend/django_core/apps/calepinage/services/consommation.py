@@ -1460,12 +1460,15 @@ def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None):
     return courbe24, annuel, saisons, avertissements, 'facture'
 
 
-def proposition_facture_du_lead(calepinage):
+def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
     """ACAL1608 (décision du 15/12/2026, « Partout ») — la courbe que la carte PROPOSE pour la
     facture du lead (:func:`_depuis_lead` : barème société, forme du devis), posée par la
     simulation sous ``facture_lead`` ; ``courbe_charge`` ne la prend que si rien n'est saisi.
     ``{courbe24, saisons, classe}`` ou ``None`` (pas de lead, pas de facture convertible, classe
-    inconnue : comportement d'avant). Lecture pure."""
+    inconnue : comportement d'avant). Lecture pure.
+    Relecture « reprises-o », B3 — ``dire_la_source`` (le constructeur du contexte, jamais
+    l'empreinte, qui reste au bit près) ajoute ``kwh_declares`` : la courbe vient des kWh déclarés
+    sur la fiche (même règle que :func:`champ_facture_du_lead`), pas de la facture."""
     lead_id = getattr(calepinage, 'lead_id', None)
     company = getattr(calepinage, 'company', None)
     if not lead_id or company is None:
@@ -1481,7 +1484,10 @@ def proposition_facture_du_lead(calepinage):
         return None
     if courbe24 is None:
         return None
-    return {'courbe24': list(courbe24), 'saisons': dict(saisons or {}), 'classe': classe}
+    proposition = {'courbe24': list(courbe24), 'saisons': dict(saisons or {}), 'classe': classe}
+    if dire_la_source:
+        proposition['kwh_declares'] = _kwh_declares_du_lead(lead, company) is not None
+    return proposition
 
 
 def facture_du_lead_lue(calepinage, document):

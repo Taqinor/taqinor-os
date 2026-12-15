@@ -591,6 +591,23 @@ class FactureDuLeadTests(unittest.TestCase):
             'facture_lead': dict(self.PROPOSITION)})['consommation']
         self.assertEqual(bloc['courbe_origine'], 'layout')
 
+    def test_les_kwh_declares_sont_dits_jamais_la_facture(self):
+        """Relecture « reprises-o », B3 — la proposition vient des kWh DÉCLARÉS sur la fiche
+        (``kwh_declares``) : la courbe de base le dit, jamais « facture du lead » ; C&I aussi."""
+        declares = dict(self.PROPOSITION, kwh_declares=True)
+        bloc = construire_courbe_charge(serie_de_test(), consommation={
+            'facture_lead': declares})['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('consommation déclarée sur la fiche du lead' in texte
+                            for texte in bloc['avertissements']))
+        self.assertFalse(any('facture' in texte for texte in bloc['avertissements']))
+        refus = construire_courbe_charge(serie_de_test(), consommation={
+            'facture_lead': dict(declares, classe='agricole')})
+        self.assertIsNone(refus['consommation'])
+        self.assertTrue(any('consommation déclarée sur la fiche du lead' in texte
+                            for texte in refus['avertissements']))
+        self.assertFalse(any('facture du lead' in texte for texte in refus['avertissements']))
+
     def test_lead_c_et_i_ou_agricole_garde_l_omission_motivee(self):
         for classe in ('force_motrice', 'agricole'):
             resultat = construire_courbe_charge(serie_de_test(), consommation={

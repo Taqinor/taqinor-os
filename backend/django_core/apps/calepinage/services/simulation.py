@@ -846,7 +846,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         # ── les déclarations aval ───────────────────────────────────────
         'consommation': _declaration_consommation(_conso.document_avec_conso_de_la_conception(
             calepinage, document),  # T4-X5-002 — calepinage de lead : la consommation de la conception
-            facture_lead=_conso.proposition_facture_du_lead(calepinage)),  # ACAL1608 — repli : la facture du lead
+            # ACAL1608 — repli : la facture du lead (B3 : ou les kWh déclarés, dits comme tels)
+            facture_lead=_conso.proposition_facture_du_lead(calepinage, dire_la_source=True)),
         'batterie': _declaration_batterie(calepinage, donnees,
                                           materiel_resolu, company),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond

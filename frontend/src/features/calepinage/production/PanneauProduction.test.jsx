@@ -1096,6 +1096,17 @@ describe('PanneauProduction — charges ajoutées (ACAL781)', () => {
     expect(await screen.findByTestId('calx-courbe-origine')).toHaveTextContent('Courbe de base : douze mois saisis')
   })
 
+  it('Relecture reprises-o B3 — les kWh déclarés de la fiche servent : « consommation déclarée sur la fiche du lead », jamais « facture du lead »', async () => {
+    avecCharges((c) => {
+      c.courbe_origine = 'facture_lead'
+      c.avertissements = ["Courbe de base : les 24 valeurs horaires tirées de la consommation déclarée sur la fiche du lead (kWh mensuels répartis également, rien n'a été saisi dans l'atelier), répétées pour chaque jour de l'année — aucune saisonnalité n'est inventée."]
+    })
+    rendre()
+    const ligne = await screen.findByTestId('calx-courbe-origine')
+    expect(ligne).toHaveTextContent('Courbe de base : consommation déclarée sur la fiche du lead')
+    expect(ligne).not.toHaveTextContent('facture du lead')
+  })
+
   it('sans charge déclarée : aucune ligne', async () => {
     avecCharges((c) => { c.charges = []; c.total_charges_kwh = 0 })
     rendre()

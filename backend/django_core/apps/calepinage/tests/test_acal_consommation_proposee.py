@@ -512,6 +512,27 @@ class FactureDuLeadDansLaSimulationTest(_Base):
             {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
         self.assertEqual(suppose[0]['champ'], CHAMP_KWH_DECLARE)
 
+    def test_les_kwh_declares_sont_dits_par_la_simulation_et_la_supposition(self):
+        """Relecture « reprises-o », B3 — les kWh DÉCLARÉS servent : la simulation (constructeur du
+        contexte puis cascade) et la supposition disent « consommation déclarée sur la fiche du
+        lead », jamais « facture du lead »."""
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        from .test_calx189_courbe_charge import serie_de_test
+
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        declaration = self._declaration()
+        self.assertIs(declaration['facture_lead']['kwh_declares'], True)
+        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('consommation déclarée sur la fiche du lead' in t for t in bloc['avertissements']))
+        self.assertFalse(any('facture du lead' in t for t in bloc['avertissements']))
+        suppose = supposition_conso_du_lead(
+            {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
+        self.assertIn('consommation déclarée sur la fiche du lead', suppose[0]['libelle'])
+        self.assertNotIn('facture', suppose[0]['libelle'])
+
     def _empreinte(self):
         from apps.calepinage.services.simulation import construire_contexte
 
