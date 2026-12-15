@@ -1361,7 +1361,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     // Item 14 (T4-U1-023) — sur les panneaux POSÉS (cellules rendues), jamais toutes les cellules du pavage.
-    el.textContent = phraseOmbrageParModule(readings, ctx.activePanelCellIndex, ctx.layoutPlan?.grid.count ?? 0)
+    el.textContent = phraseOmbrageParModule(readings, ctx.activePanelCellIndex, 0) // la capacité du pavage (grid.count) n'est PAS le nombre de posés : sans cellule posée indexée, aucune lecture
       ?? 'Ombrage par module : non calculé (aucun module posé sur ce pan).';
   }
 
