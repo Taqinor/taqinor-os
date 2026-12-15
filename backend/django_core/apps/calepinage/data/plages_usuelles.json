@@ -264,7 +264,7 @@
     },
     {
       "etape": "optimiseur",
-      "motif": "Aucune page publiée n'a encore été essayée ni relue pour cette étape : l'optimiseur de puissance a été ajouté à la cascade après la relecture du 21/11, et la relecture du 26/11 (ACAL1625) ne l'a pas reprise non plus. Aucune bande (minimum ; maximum) n'est donc écrite, et il n'y a aucune page refusée ou sans chiffre à citer pour elle. Aucune bande n'est recopiée de mémoire ni inventée ; elle ne sera ajoutée que d'après une page publiée relue, avec son adresse et sa date de lecture.",
+      "motif": "Aucune page publiée n'a été relue pour cette étape : l'optimiseur de puissance a été ajouté après la dernière relecture des pages de référence, et ces pages n'ont pas été relues pour lui. Aucune fourchette habituelle n'est donc affichée, et aucune n'est recopiée de mémoire ni inventée : elle ne sera ajoutée que d'après une page publiée relue.",
       "pages_lues": []
     },
     {

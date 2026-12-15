@@ -103,6 +103,9 @@ export function construireCascadeDetaillee(etapes, totalPct = null, plages = nul
       gain: Boolean(etape.gain) || bas > haut,
       // ACAL703 — la bande publiée de l'étape (`cascade.plages.etapes`), ou null.
       plage: plages?.etapes?.[etape.etape] ?? null,
+      // ACAL2074 — pourquoi cette étape n'a aucune bande publiée : le motif SERVI (`cascade.plages.sans_bande`), ou null.
+      motifSansBande: (Array.isArray(plages?.sans_bande)
+        ? plages.sans_bande.find((s) => s?.etape === etape.etape)?.motif : null) || null,
     })
     courant = bas
   }

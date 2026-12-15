@@ -591,6 +591,35 @@ describe('DiagrammePertes — pastille inhabituel (ACAL703)', () => {
   })
 })
 
+/* ACAL2074 — le motif « sans bande » servi par `cascade.plages.sans_bande`, lu de l'exemple du contrat. */
+describe('DiagrammePertes — motif sans bande (ACAL2074)', () => {
+  const servir = () => {
+    const sans = exempleContrat('calepinage', 'calepinage_pertes_cascade', 'exemple').cascade.plages.sans_bande
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    donnees.cascade.etapes[0].etape = sans[0].etape
+    donnees.cascade.plages = { etapes: {}, total: null, motif_absence: 'aucune bande sourcée', sans_bande: sans }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    return { sans, autres: donnees.cascade.etapes.slice(1) }
+  }
+
+  it('le motif servi est dit à la ligne de l\u2019étape, et seulement là', async () => {
+    const { sans, autres } = servir()
+    rendre()
+    await screen.findByTestId('calx48-cascade-detaillee')
+    const motif = screen.getByTestId(`acal2074-sans-bande-${sans[0].etape}`)
+    expect(motif).toHaveTextContent(sans[0].motif)
+    expect(motif.textContent).not.toMatch(/ACAL|HTTP|https?:/)
+    expect(screen.getAllByTestId(/^acal2074-sans-bande-/)).toHaveLength(1)
+    expect(autres.length).toBeGreaterThan(0)
+  })
+
+  it('sans clé sans_bande servie : aucun motif', () => {
+    const etapes = [{ rang: 1, etape: 'optimiseur', libelle: 'O', kwh_avant: 200, kwh_apres: 190, perte_pct: 5, gain: false, source: 'fiche', motif_omission: '' }]
+    expect(construireCascadeDetaillee(etapes, null, { etapes: {} })[1].motifSansBande).toBeNull()
+    expect(construireCascadeDetaillee(etapes, null, { etapes: {}, sans_bande: [{ etape: 'autre', motif: 'x' }] })[1].motifSansBande).toBeNull()
+  })
+})
+
 /* ACAL696 / ACAL703 — la carte « Du soleil au réseau » (onglet Production) : postes bâtis dans le test (aucun exemple du contrat n'a de poste compté). */
 describe('CartePostesPertes — valeurs et pastille (ACAL696, ACAL703)', () => {
   const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
