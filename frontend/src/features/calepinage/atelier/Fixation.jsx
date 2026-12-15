@@ -78,13 +78,6 @@ function LigneNomenclature({ ligne }) {
   const omise = ligne.quantite === null || ligne.quantite === undefined
   return (
     <tr data-testid={`calx360-ligne-${ligne.role}`}>
-      <th scope="row" className="py-1 text-left font-normal">{ligne.composant}</th>
-      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-role-${ligne.role}`}>
-        {ligne.role}
-      </td>
-      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
-        {ligne.regle || '—'}
-      </td>
       <td className="py-1" data-testid={`calx360-quantite-${ligne.role}`}>
         {omise ? (
           <span className="text-destructive" data-testid={`calx360-manquant-${ligne.role}`}>
@@ -93,6 +86,13 @@ function LigneNomenclature({ ligne }) {
         ) : (
           `${formatNumber(ligne.quantite, { maxDecimals: 2 })} ${ligne.unite || ''}`.trim()
         )}
+      </td>
+      <th scope="row" className="py-1 text-left font-normal">{ligne.composant}</th>
+      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-role-${ligne.role}`}>
+        {ligne.role}
+      </td>
+      <td className="py-1 text-xs text-muted-foreground" data-testid={`calx360-regle-${ligne.role}`}>
+        {ligne.regle || '—'}
       </td>
     </tr>
   )
@@ -301,10 +301,10 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <table className="w-full min-w-[32rem] text-left text-sm" data-testid="calx360-tableau">
             <thead>
               <tr className="text-xs uppercase text-muted-foreground">
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
                 <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Composant</th>
                 <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Rôle</th>
                 <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Règle appliquée</th>
-                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
               </tr>
             </thead>
             <tbody>

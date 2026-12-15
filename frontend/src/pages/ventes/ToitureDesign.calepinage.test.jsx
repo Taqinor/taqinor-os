@@ -338,6 +338,8 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       .mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
     serializeLayout.mockReturnValue(LAYOUT)
     calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: nouvelle, roof_layout: LAYOUT } })
+    // Autonome : « Enregistré à HH:MM » se dit sur la relecture serveur de la fiche (`get`), posée ici et non héritée d'un cas précédent.
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')) // même valeur que les cas voisins (l.214)
 
     rendreCalepinage(CTX.calepinage.id)
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
@@ -1104,7 +1106,7 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     // la cible se lit dans la pilule « Besoin d'après la facture » de l'étape Toit) ; la carte gagne 52 px.
     await screen.findByTestId('cal-coque')
     expect(screen.queryByTestId('acal-cible-estimee')).toBeNull()
-    expect(screen.queryByText(/Cible estimée depuis/)).toBeNull()
+    expect(screen.queryByText(/Estimation d’après/)).toBeNull()
   })
 
   it('une cible source devis garde cibleVendue true', async () => {

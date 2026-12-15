@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -27,6 +27,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import Rail from './Rail'
+import RailGuide from '../commun/RailGuide'
 
 const rendreRail = () => render(
   <MemoryRouter initialEntries={['/calepinage/7']}>
@@ -162,5 +163,30 @@ describe('CALX392 — le rail d’onglets au clavier', () => {
     // Rien n'a été ouvert en parcourant le rail.
     seulSelectionne(null)
     expect(screen.queryByRole('tabpanel')).toBeNull()
+  })
+})
+
+describe('ACAL1284 — le rail vertical d’étapes au clavier', () => {
+  const rendreVertical = () => render(
+    <MemoryRouter>
+      <RailGuide vertical etapeActive="toit" etats={{}} onChoisir={() => {}} />
+    </MemoryRouter>,
+  )
+
+  it('flèche bas / haut déplacent le focus d’une étape à l’autre, jusqu’à « Avancé », en bouclant', async () => {
+    const utilisateur = userEvent.setup()
+    rendreVertical()
+    const boutons = within(screen.getByTestId('cal-rail-etapes')).getAllByRole('button')
+    expect(boutons.length).toBeGreaterThanOrEqual(6)
+    boutons[0].focus()
+    await utilisateur.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(boutons[1])
+    await utilisateur.keyboard('{ArrowUp}')
+    expect(document.activeElement).toBe(boutons[0])
+    await utilisateur.keyboard('{ArrowUp}')
+    expect(document.activeElement).toBe(boutons[boutons.length - 1])
+    expect(boutons[boutons.length - 1]).toBe(screen.getByTestId('cal-rail-avance'))
+    await utilisateur.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(boutons[0])
   })
 })

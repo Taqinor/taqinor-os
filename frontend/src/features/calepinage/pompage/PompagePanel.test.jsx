@@ -269,6 +269,18 @@ describe('ACAL807 — le niveau d’eau, le réservoir jour par jour, les alerte
     expect(forage).toHaveTextContent('Le forage ne donne pas assez d\'eau pour ce besoin')
   })
 
+  it('ACAL807 — l’alerte diametre_tubage porte « La pompe ne passe pas dans le tubage » sous le champ du diamètre', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT, alertes: [
+      { code: 'diametre_tubage', champ: 'diametre_tubage_mm', message: 'Message serveur du tubage.' },
+    ] } })
+    rendre()
+    calculer()
+    const alerte = await screen.findByTestId('cal-pompage-alerte-diametre_tubage')
+    expect(screen.getByTestId('cal-pompage-champ-diametre_tubage_mm')).toContainElement(alerte)
+    expect(alerte).toHaveTextContent('La pompe ne passe pas dans le tubage')
+    expect(alerte).toHaveTextContent('Message serveur du tubage.')
+  })
+
   it('sans réservoir, la carte dit pourquoi elle est absente', async () => {
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
     rendre()

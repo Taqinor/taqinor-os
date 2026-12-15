@@ -986,6 +986,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
     servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) }) // autonome : l'aperçu de l'écran est lu
     calepinageApi.calepinages.sorties.mockRejectedValue(new Error('500'))
     monter()
     const droite = await screen.findByTestId('cal-docs-liste')
@@ -1009,6 +1010,20 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       </MemoryRouter>,
     )
     await waitFor(() => expect(calepinageApi.calepinages.sorties.mock.calls.length).toBeGreaterThan(avant))
+  })
+
+  it('ACAL1931 — l’en-tête dit la version enregistrée la plus récente après un nouvel enregistrement', async () => {
+    servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00' })
+    expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
+    expect(screen.queryByText(/11:18/)).toBeNull()
   })
 
   // ACAL942 — « Enregistrer le calepinage » : les cartes Schéma électrique et Rapport d'étude restaient sur l'inventaire

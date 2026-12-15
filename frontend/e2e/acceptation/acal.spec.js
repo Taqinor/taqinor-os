@@ -679,19 +679,26 @@ async function parcoursConsommation(page) {
   const kwhAn = page.locator('#rp9-bill-kwh')
   if (await kwhAn.count()) expect(chiffres(await kwhAn.innerText()), '« ≈ N kWh par an »').toBe(n)
 
-  const enregistrer = async () => {
-    const ecrit = page.waitForResponse((x) => x.url().includes(`/calepinages/${cal.id}/`) && x.request().method() !== 'GET'
-      && x.status() < 300, T)
-    await page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }).click()
-    await ecrit
+  const barre = page.getByTestId('cal-enregistrer-calepinage')
+  const bouton = barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+  const relire = async () => {
     const d = await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/`, T), 'calepinage relu')
     return (d.roof_layout ?? (await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/layout/`, T), 'layout')).roof_layout)?.consumption
   }
-  const c1 = await enregistrer()
+  // Coque (ACAL1287) : l'enregistrement se cherche dans le bandeau APRÈS une modification (ici « Reprendre du lead »).
+  await expect(bouton, '« Enregistrer le calepinage » dans le bandeau après la modification').toBeEnabled(T)
+  const ecrit = page.waitForResponse((x) => x.url().includes(`/calepinages/${cal.id}/`) && x.request().method() !== 'GET'
+    && x.status() < 300, T)
+  await bouton.click()
+  await ecrit
+  const c1 = await relire()
   expect(c1?.source?.bareme, 'source.bareme persisté').toBe('societe')
   await page.reload()
-  await expect(page.getByTestId('cal-enregistrer-calepinage')).toBeVisible({ timeout: 120_000 })
-  const c2 = await enregistrer()
-  expect(c2, 'consumption identique après F5 + enregistrer sans toucher').toEqual(c1)
+  await expect(barre).toBeVisible({ timeout: 120_000 })
+  // Scène propre déjà versionnée : l'état seul, sans bouton (rien à enregistrer sans toucher).
+  await expect(bouton, 'F5 sans toucher : aucun bouton « Enregistrer » (scène propre)').toHaveCount(0, T)
+  await expect(barre.getByTestId('cal-etat-enregistrement'), 'F5 : l’état enregistré se lit dans le bandeau').toBeVisible(T)
+  const c2 = await relire()
+  expect(c2, 'consumption identique après F5 (rien à réenregistrer)').toEqual(c1)
   console.log(`[P5.5] kwh_annuel ${servi.kwh_annuel} ; consumption.source ${JSON.stringify(c1?.source)}`)
 }

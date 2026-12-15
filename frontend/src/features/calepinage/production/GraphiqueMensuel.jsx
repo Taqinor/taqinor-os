@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import {
   Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { ChartEmpty, ChartFrame, ChartTooltip } from '../../../ui/charts'
 import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
 import { echelle, lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { journeesTypes, lireCsvHoraire, texteDuFichier } from './serieHoraire'
 
 /* ACAL453 — GRAPHIQUE MENSUEL Production / Consommation / Autoconsommée.
    Données SERVIES : `autoconsommation.par_mois` (ACAL445), sinon `production.mensuel` (R3-08). Aucun
@@ -108,15 +111,33 @@ export default function GraphiqueMensuel({ autoconsommation, production = null }
    produits · 1 400 kWh consommés ». Mêmes sources que ci-dessus (production : `production.mensuel` P50, sinon
    `autoconsommation.par_mois` ; consommation : `par_mois[].consommation_kwh`), aucune valeur calculée : un mois sans
    valeur servie n'a PAS de barre (jamais 0), pas de consommation servie = ni point, ni courbe, ni légende. Les
-   hauteurs ne sont qu'un rapport à l'échelle des repères (arrondie au-dessus du plus grand mois servi). La bascule
-   « Année / Journée type » n'existe pas : aucune série horaire n'est servie (un bloc sans donnée est absent). Les
+   hauteurs ne sont qu'un rapport à l'échelle des repères (arrondie au-dessus du plus grand mois servi). ACAL1832 —
+   la bascule « Année / Journée type » n'est offerte que si la série horaire est lisible : MÊME porte que le tapis
+   (`export-csv/?quoi=horaire`) et MÊME journée type (`journeesTypes`), aucun second calcul ; refus, série agrégée
+   au jour ou simulation périmée ⇒ pas de bascule. Les
    valeurs exactes sont en infobulle et dans un tableau lisible par les lecteurs d'écran. */
 const INITIALES = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 const MOIS_LONG = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre',
   'Novembre', 'Décembre']
-export function MoisParMois({ data, nomProduction = null }) {
+const COLONNES_JOURNEE = 'annee,mois,jour,heure,production_kw,irradiance_plan_w_m2,charge_kwh,p_dc_kw'
+export function MoisParMois({ data, nomProduction = null, calepinageId = null }) {
+  const { id: idRoute } = useParams()
+  const id = calepinageId ?? idRoute
+  const perime = data?.simulation_perimee === true
   const { prod, conso } = lectureMensuelle(data)
   const [touche, setTouche] = useState(null)
+  const [periode, setPeriode] = useState('annee')
+  const [serie, setSerie] = useState(null)
+  useEffect(() => {
+    if (!id || perime || typeof calepinageApi?.calepinages?.exportCsv !== 'function') return undefined
+    let actif = true
+    Promise.resolve(calepinageApi.calepinages.exportCsv(id, 'horaire', COLONNES_JOURNEE, { suppressErrorToast: true }))
+      .then(async (res) => { if (actif) setSerie(lireCsvHoraire(await texteDuFichier(res?.data))) })
+      .catch(() => {})
+    return () => { actif = false }
+  }, [id, perime])
+  const journees = useMemo(
+    () => (perime || !Array.isArray(serie?.points) ? [] : journeesTypes(serie.points, 'p_ac_kw')), [serie, perime])
   const avecProd = prod.some((v) => v !== null)
   const avecConso = conso.some((v) => v !== null)
   if (!avecProd && !avecConso) return null
@@ -126,6 +147,9 @@ export function MoisParMois({ data, nomProduction = null }) {
   const reference = avecProd ? prod : conso
   const fort = reference.indexOf(Math.max(...reference.filter((v) => v !== null)))
   const choisi = touche ?? fort
+  const journee = journees.find((j) => j.mois === choisi + 1) || null
+  const enJournee = periode === 'journee' && journees.length > 0
+  const hautJour = journee ? echelle(journee.pic ?? 0) : null
   const points = conso.map((v, i) => (v === null ? null : [((i + 0.5) / 12) * 100, 100 - h(v)])).filter(Boolean)
   return (
     <section className="cal-res-carte cal-res-carte-mois" data-testid="cal-resultats-mois">
@@ -140,6 +164,13 @@ export function MoisParMois({ data, nomProduction = null }) {
             <span><i className="cal-res-pastille cal-res-pastille-conso" /><b>{kwhOuNonCalcule(conso[choisi])}</b>{' '}consommés</span>
           )}
         </div>
+        {journees.length > 0 && (
+          <div role="group" aria-label="Période" className="cal-res-legende">
+            {[['annee', 'Année'], ['journee', 'Journée type']].map(([cle, nom]) => (
+              <button key={cle} type="button" aria-pressed={periode === cle} onClick={() => setPeriode(cle)}>{nom}</button>
+            ))}
+          </div>
+        )}
       </div>
       {/* ACAL1631 — la consommation n'est pas servie : une ligne le dit (le motif servi), jamais un graphe muet. */}
       {avecProd && !avecConso && (
@@ -148,6 +179,28 @@ export function MoisParMois({ data, nomProduction = null }) {
             ? data.autoconsommation.motif_absence : 'aucune consommation connue pour ce calepinage.'}`}
         </p>
       )}
+      {enJournee ? (
+        <div data-testid="cal-res-journee-type">
+          <p className="cal-res-sourdine">
+            {journee
+              ? `Journée type de ${MOIS_LONG[choisi]} : moyenne, heure par heure, de la production servie (pic ${formatNumber(journee.pic, { decimals: 2 })} kW).`
+              : `Journée type de ${MOIS_LONG[choisi]} : aucune heure servie pour ce mois.`}
+          </p>
+          <div className="cal-res-mois" role="img" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', minHeight: 200 }}
+            aria-label={`Production moyenne de chaque heure d'une journée type de ${MOIS_LONG[choisi]}`}>
+            {journee && journee.heures.map((v, heure) => (
+              <div key={heure} className="cal-res-mois-paire">
+                {v !== null && hautJour?.haut > 0 && (
+                  <div className="cal-res-barre" data-testid={`cal-res-journee-heure-${heure}`} data-kw={String(v)}
+                    title={`${heure} h · ${formatNumber(v, { decimals: 2 })} kW`}
+                    style={{ height: `${Math.max(0, Math.min(100, (v / hautJour.haut) * 100))}%`, width: 12 }} />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
       <div className="cal-res-graphe">
         <div className="cal-res-axe" aria-hidden="true">
           {/* T4-X7-005 — le repère 0 est dit : une courbe nulle se lit sur la ligne du bas, jamais « sous 400 kWh ». */}
@@ -177,6 +230,8 @@ export function MoisParMois({ data, nomProduction = null }) {
       <div className="cal-res-mois-noms" aria-hidden="true">
         {INITIALES.map((l, i) => <span key={MOIS_COURT[i]} data-choisi={i === choisi ? 'oui' : undefined}>{l}</span>)}
       </div>
+        </>
+      )}
       <table className="sr-only">
         <caption>Valeurs mensuelles</caption>
         <thead><tr><th>Mois</th>{avecProd && <th>{nomProduction ?? 'Production'}</th>}{avecConso && <th>Consommation</th>}</tr></thead>

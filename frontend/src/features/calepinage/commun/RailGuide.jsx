@@ -22,6 +22,21 @@ const LIBELLE_ETAT = {
   a_faire: 'à faire', en_cours: 'en cours', fait: 'fait', bloque: 'bloqué',
 }
 
+/* ACAL1284 — flèches haut/bas : le focus passe d'une étape à l'autre (Début/Fin aux extrémités), en bouclant ;
+   la touche Tab garde son trajet, rien n'est ouvert tant qu'on n'a pas appuyé sur Entrée ou Espace. */
+function aLaFleche(e) {
+  const touches = { ArrowDown: 1, ArrowUp: -1, Home: 'debut', End: 'fin' }
+  if (!(e.key in touches) || e.altKey || e.ctrlKey || e.metaKey) return
+  const boutons = [...e.currentTarget.querySelectorAll('button.cal-rail-etape')]
+  const rang = boutons.indexOf(document.activeElement)
+  if (rang < 0) return
+  const pas = touches[e.key]
+  const cible = pas === 'debut' ? 0 : pas === 'fin' ? boutons.length - 1
+    : (rang + pas + boutons.length) % boutons.length
+  e.preventDefault()
+  boutons[cible].focus()
+}
+
 function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, avance, onAvance, cache }) {
   // T4-B4-010 — quand « Prêt à envoyer ? » a été lu, le rail compte SUR CETTE liste (même compte que la colonne) :
   // une étape qui y a un point à régler n'est jamais dite « fait ». Sans lecture : le parcours servi, comme avant.
@@ -36,7 +51,7 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   const chargement = useLecturePretInitiale(calepinageId)
   return (
     <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}
-      aria-busy={chargement || undefined}>
+      onKeyDown={aLaFleche} aria-busy={chargement || undefined}>
       {ETAPES.map((etape) => {
         const actif = etape.cle === etapeActive
         const { aRegler, neutre } = aReglerDuRail({ cle: etape.cle, pret, refus, manque, chargement })

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { StrictMode } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { documentContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 
 /* ============================================================================
@@ -35,6 +35,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 const { default: TapisHoraire } = await import('./TapisHoraire')
+const { MoisParMois } = await import('./GraphiqueMensuel')
 
 beforeAll(polyfillResizeObserver)
 
@@ -420,5 +421,59 @@ describe('ACAL738 — la puissance des panneaux et la limite de l’onduleur son
     expect(screen.queryByText(/Limite de l.onduleur/)).toBeNull()
     expect(screen.getByTestId('acal738-sans-panneaux'))
       .toHaveTextContent('Puissance des panneaux non tracée : Aucun onduleur dimensionné.')
+  })
+})
+
+/* ACAL1832 — la bascule « Année / Journée type » de « Mois par mois » (maquette v2 Resultats.dc.html) :
+   la MÊME porte `export-csv/?quoi=horaire` et la MÊME journée type que le tapis ; absente quand la série n'est pas lisible. */
+describe('ACAL1832 — « Mois par mois » : bascule Année / Journée type', () => {
+  const csvJuillet = [
+    'Provenance;Module Calepinage',
+    '',
+    'annee;mois;jour;heure;production_kw;irradiance_plan_w_m2;charge_kwh;p_dc_kw',
+    '2021;7;1;11;4,000;800,00;;',
+    '2021;7;2;11;6,000;900,00;;',
+    '2021;7;1;12;8,000;950,00;;',
+    '2021;7;2;12;8,000;950,00;;',
+  ].join('\r\n')
+  const rendreMois = () => render(
+    <MemoryRouter><MoisParMois data={reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data} calepinageId={9} /></MemoryRouter>,
+  )
+
+  it('série lisible : « Année » pressé, « Journée type » montre la moyenne heure par heure du mois choisi', async () => {
+    exportCsv.mockResolvedValue({ data: csvJuillet })
+    rendreMois()
+    const groupe = await screen.findByRole('group', { name: 'Période' })
+    expect(exportCsv).toHaveBeenCalledWith(9, 'horaire', COLONNES_DEMANDEES, { suppressErrorToast: true })
+    expect(screen.getByRole('button', { name: 'Année' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByTestId('cal-res-journee-type')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Juillet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Journée type' }))
+    expect(groupe).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Journée type' })).toHaveAttribute('aria-pressed', 'true')
+    const journee = screen.getByTestId('cal-res-journee-type')
+    expect(journee).toHaveTextContent('Journée type de Juillet')
+    // 11 h : moyenne (4 + 6) / 2 = 5 ; 12 h : 8 — valeurs du fichier, jamais recalculées.
+    expect(screen.getByTestId('cal-res-journee-heure-11')).toHaveAttribute('data-kw', '5')
+    expect(screen.getByTestId('cal-res-journee-heure-12')).toHaveAttribute('data-kw', '8')
+    expect(screen.queryByTestId('cal-res-journee-heure-3')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Année' }))
+    expect(screen.queryByTestId('cal-res-journee-type')).toBeNull()
+  })
+
+  it('série refusée : aucune bascule', async () => {
+    exportCsv.mockRejectedValue(refusServeur('points', MOTIF_SANS_SERIE))
+    rendreMois()
+    await screen.findByTestId('cal-resultats-mois')
+    await waitFor(() => expect(exportCsv).toHaveBeenCalled())
+    expect(screen.queryByRole('group', { name: 'Période' })).toBeNull()
+  })
+
+  it('simulation périmée : la porte n\u2019est pas ouverte', async () => {
+    const data = { ...reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data, simulation_perimee: true }
+    render(<MemoryRouter><MoisParMois data={data} calepinageId={9} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-mois')
+    expect(exportCsv).not.toHaveBeenCalled()
+    expect(screen.queryByRole('group', { name: 'Période' })).toBeNull()
   })
 })

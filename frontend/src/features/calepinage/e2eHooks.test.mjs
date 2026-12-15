@@ -931,6 +931,8 @@ export const ALL_HOOKS = [
   'cal-res-regle-pertes',
   'cal-res-regle-pvgis',
   'cal-res-mois-choisi',
+  'cal-res-journee-type',
+  'cal-res-journee-heure',
   'cal-avant-simulation',
   'cal-avant-titre',
   'cal-avant-phrase',
