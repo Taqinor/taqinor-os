@@ -1802,15 +1802,16 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
   const o: [number, number] = [-7.6, 33.5];
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
-  function racine(): THREE.Object3D {
+  function racine(horaire = false): THREE.Object3D {
+    const sens = <T,>(l: T[]): T[] => (horaire ? [...l].reverse() : l); // même contour, parcouru dans l'autre sens
     const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
     const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
-    const zone = { id: 'A', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sommets };
+    const zone = { id: 'A', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sens(sommets) };
     // zone NON active, en pente, sans plan de rendu : `buildBareZoneRing` lui pose sa dalle inclinée et sa jupe (atelier ERP).
-    const nue = { id: 'B', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sommets.map(([x, y]): [number, number] => [x + 3 * d, y]) };
+    const nue = { id: 'B', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sens(sommets.map(([x, y]): [number, number] => [x + 3 * d, y])) };
     const ctx = {
-      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone, nue], activeArea: () => zone, vertices: sommets,
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone, nue], activeArea: () => zone, vertices: sens(sommets),
       obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
     } as unknown as Ctx;
     const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
@@ -1818,7 +1819,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     const groupe = new THREE.Group();
     scene.setCoucheElectrique(groupe);
     const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
-    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 25, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    const pack = { origin: o, ringENU: sens([[0, 0], [8, 0], [8, 8], [0, 8]]), azimuthDeg: 180, tiltDeg: 25, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
     scene.renderScene(pack as never, grille as never, 25, 'south', 0, true);
     const r = groupe.parent!;
     r.updateMatrixWorld(true);
@@ -1854,7 +1855,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     const pire = ecarts.reduce((a, b) => (b.ecart < a.ecart ? b : a));
     expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (RETRAIT_OMBRE_MURS_M)
     // « la 3D garde ses ombres » : chaque jupe (double face) a son porteur d'ombre, invisible, qui monte jusqu'à 0,10 m sous la dalle
-    const jupes = maillages(r).filter((m) => m.geometry.type === 'BufferGeometry' && (m.material as THREE.Material).side === THREE.DoubleSide);
+    const jupes = maillages(r).filter((m) => m.children.some((c: { name: string }) => c.name === 'ombre-jupe')); // reconnue à son porteur, pas à son `side`
     expect(jupes).toHaveLength(2);
     for (const j of jupes) {
       expect(j.castShadow).toBe(false);
@@ -1863,6 +1864,49 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
       expect((porteur?.material as THREE.MeshBasicMaterial | undefined)?.colorWrite).toBe(false);
       j.geometry.computeBoundingBox(); porteur!.geometry.computeBoundingBox();
       expect(j.geometry.boundingBox!.max.z - porteur!.geometry.boundingBox!.max.z).toBeCloseTo(0.1, 6); // le pignon projette encore
+    }
+  });
+
+  // D-A1 (relecture) — l'OMBRE AU SOL des pignons, mesurée comme la carte d'ombre de three (PCF) la fait : un triangle n'y
+  // entre que par le côté `shadowSide ?? {Front→Back, Back→Front, Double→Double}[side]` vu du soleil (WebGLShadowMap.js l.51,
+  // l.490). Un point du sol est à l'ombre si son rayon vers le soleil touche un triangle rendu. Référence : l'ancienne jupe
+  // (la jupe visible, double face, qui projetait). Le porteur est la même jupe descendue de 0,10 m : son ombre est celle de la
+  // référence décalée de δ = 0,10 / tan(hauteur) vers le soleil. Tolérance = ce décalage exact, rien de plus.
+  type V3 = ReturnType<typeof monde>[number]; type Maillages = ReturnType<typeof maillages>; // `three` est typé `any` ici (shim)
+  const COTE: Record<number, number> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+  function ombre(projetants: Maillages, soleil: V3): (p: V3) => boolean {
+    const tris: V3[][] = [];
+    for (const m of projetants) {
+      const mat = m.material as THREE.Material, cote = mat.shadowSide ?? COTE[mat.side], v = monde(m);
+      const idx: number[] = m.geometry.index ? Array.from(m.geometry.index.array as ArrayLike<number>) : v.map((_, i) => i);
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        const [a, b, c] = [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]];
+        const vuDeFace = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).dot(soleil) > 0;
+        if (cote === THREE.DoubleSide || cote === (vuDeFace ? THREE.FrontSide : THREE.BackSide)) tris.push([a, b, c]);
+      }
+    }
+    return (p) => { const ray = new THREE.Ray(p, soleil), h = new THREE.Vector3(); return tris.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, h) !== null); };
+  }
+  it.each([false, true])('sens horaire = %s : le sol ombré par les pignons (pan actif, zone nue) reste celui de l’ancienne jupe, au retrait près', (horaire) => {
+    const r = racine(horaire);
+    const tous = maillages(r), jupes = tous.filter((m) => m.children.some((c: { name: string }) => c.name === 'ombre-jupe'));
+    expect(jupes).toHaveLength(2);
+    const haut = (35 * Math.PI) / 180, delta = 0.1 / Math.tan(haut);
+    for (const j of jupes) {
+      let vus = 0; const manques: string[] = [];
+      for (const az of [180, 90, 270, 0]) {
+      const a = (az * Math.PI) / 180, u = new THREE.Vector3(Math.sin(a), Math.cos(a), 0), soleil = u.clone().multiplyScalar(Math.cos(haut)).setZ(Math.sin(haut));
+      const avant = ombre([j], soleil), apres = ombre(j.children.filter((c: { name: string }) => c.name === 'ombre-jupe') as Maillages, soleil);
+      const murs = ombre(tous.filter((m) => m.castShadow && m.name !== 'ombre-jupe'), soleil); // l'ombre que les murs donnent déjà
+      const boite = new THREE.Box3().setFromObject(j), L = boite.max.z / Math.tan(haut) + 1;
+      for (let x = boite.min.x - L + 0.13; x < boite.max.x + L; x += 0.5) for (let y = boite.min.y - L + 0.29; y < boite.max.y + L; y += 0.5) {
+        const p = new THREE.Vector3(x, y, 0), vers = p.clone().addScaledVector(u, delta), depuis = p.clone().addScaledVector(u, -delta);
+        if (avant(p) && !murs(p)) { vus++; if (!apres(vers) && !murs(vers)) manques.push(`perdu ${az}° (${x.toFixed(2)}, ${y.toFixed(2)})`); }
+        if (apres(p) && !murs(p) && !avant(depuis) && !murs(depuis)) manques.push(`ajouté ${az}° (${x.toFixed(2)}, ${y.toFixed(2)})`);
+      }
+      }
+      expect(vus).toBeGreaterThan(100); // les pignons ombrent bien du sol que les murs n'ombrent pas (soleil au nord : 0, tout tombe sur le toit)
+      expect(manques.slice(0, 3), `${manques.length} points sur ${vus}`).toEqual([]);
     }
   });
 });
