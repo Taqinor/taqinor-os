@@ -328,7 +328,6 @@ export default function CoqueAtelier({
   const documentLisible = Boolean(builderApiCoque) && enregistrement?.hydratee === true // jamais avant l'hydratation (ACAL311)
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
-  const poseVivante = poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
   const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe)
   const derniereVersionLe = detailServi.le
@@ -345,6 +344,10 @@ export default function CoqueAtelier({
   // Lot 23 / O-2 — la scène diffère du document enregistré : publié aux lecteurs de la simulation (Total du constructeur,
   // résumé, bande de l'étape Panneaux), qui n'y disent plus le chiffre simulé d'une autre pose. Jamais depuis la vue client.
   const sceneModifiee = !presentation && (enregistrement?.modifiee === true || ecartAuServi)
+  // ACAL2079 (critique L, L2) — le brouillon n'est dit dans l'en-tête (« non enregistré : N panneaux ») que sur CE signal :
+  // une pose enregistrée dont le résultat servi compte autrement (simulation antérieure, relecture pas encore revenue)
+  // n'est jamais dite « non enregistré ».
+  const poseVivante = sceneModifiee ? poseLue : null
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
 
