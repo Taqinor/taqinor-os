@@ -509,6 +509,21 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
 
+  /* Lot 25 — le P50 n'est lisible qu'à la puissance simulée : le hook relaie `production.total.kwc` (la « Puissance installée »
+     des Résultats) et `chiffrageAvecSimulation` le pose dans `simulation.kwc`, que `affichageErp.ts::p50ADate` compare. */
+  it('Lot 25 — la puissance simulée (production.total.kwc) est relayée avec le P50 : hook et bloc chiffrage', async () => {
+    const { useSimulationEtDuree, chiffrageAvecSimulation, kwcFrais } = await import('./simulationFraiche')
+    const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971, kwc: 11.36 } } }
+    calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue({ data: frais })
+    const { result } = renderHook(() => useSimulationEtDuree(3051, 'enregistre-k'))
+    await waitFor(() => expect(result.current.p50).toBe(17971))
+    expect(result.current.kwc).toBe(11.36)
+    expect(chiffrageAvecSimulation(null, result.current.p50, null, result.current.kwc)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } })
+    expect(chiffrageAvecSimulation(null, 17971)).toEqual({ simulation: { p50_kwh: 17971, a_jour: true } }) // puissance inconnue : rien d'inventé
+    expect(kwcFrais({ ...frais, simulation_perimee: true })).toBeNull() // jamais la puissance d'une simulation périmée
+    expect(kwcFrais({ simule: true, simulation_perimee: false, production: { total: { p50_kwh: 17971 } } })).toBeNull()
+  })
+
   /* ACAL1612 — le chemin RÉEL : `chiffrageAvecSimulation` (le seul producteur du bloc `simulation` lu par l'atelier) puis
      `texteTotalProduction`. L'écart « estimation de l'atelier / P50 servi » est calculé à UN seul endroit (`affichageErp.ts`)
      depuis deux valeurs servies ; aucune clé `ecart_pct` n'est injectée à la main (le défaut passait inaperçu ainsi). */
