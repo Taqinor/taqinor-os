@@ -399,6 +399,63 @@ class ModulesHorsChaineTest(unittest.TestCase):
         self.assertFalse(any('raccordé' in texte for texte in
                              self.tous.get('avertissements') or ()))
 
+    def test_acal1602_sans_affectation_tous_les_modules_restent_comptes(self):
+        """ACAL1602 — sans affectation, tous les modules restent comptés."""
+        from unittest import mock
+
+        from apps.calepinage.services import agregation_electrique
+
+        from .test_calx5_simulation import _simuler
+
+        original = agregation_electrique.affectation_du_calepinage
+
+        def sans_affectation(conception, entree_electrique=None):
+            return dict(original(conception, entree_electrique),
+                        affectation=())
+
+        with mock.patch.object(agregation_electrique,
+                               'affectation_du_calepinage',
+                               side_effect=sans_affectation):
+            blocs = _simuler()['blocs']
+        tous = self.tous['production']['total']
+        total = blocs['production']['total']
+        self.assertAlmostEqual(total['p50_kwh'], tous['p50_kwh'],
+                               delta=tous['p50_kwh'] * 0.005)
+        self.assertAlmostEqual(total['kwc'], 8.52, places=2)
+        self.assertFalse((blocs['production'].get('hors_chaine') or {})
+                         .get('modules'))
+        self.assertFalse(any('raccordé' in texte for texte in
+                             blocs.get('avertissements') or ()))
+
+    def test_acal1602_le_resultat_range_porte_le_p50_des_raccordes(self):
+        """ACAL1602 — le résultat rangé porte le P50 des raccordés."""
+        from unittest import mock
+
+        from apps.calepinage.services import agregation_electrique
+
+        from .test_calx5_simulation import _Calepinage, _simuler
+
+        original = agregation_electrique.affectation_du_calepinage
+
+        def quatre_en_reserve(conception, entree_electrique=None):
+            rendu = original(conception, entree_electrique)
+            table = [dict(ligne) for ligne in rendu['affectation']]
+            for ligne in table[-4:]:
+                ligne.update(chaine=None, mppt=None, onduleur=None)
+            return dict(rendu, affectation=tuple(table))
+
+        calepinage = _Calepinage()
+        with mock.patch.object(agregation_electrique,
+                               'affectation_du_calepinage',
+                               side_effect=quatre_en_reserve):
+            _simuler(calepinage, enregistrer=True)
+
+        tous = self.tous['production']['total']['p50_kwh']
+        rangee = calepinage.resultat['production']
+        self.assertAlmostEqual(rangee['total']['p50_kwh'], tous * 8 / 12,
+                               delta=tous * 0.005)
+        self.assertEqual(rangee['hors_chaine']['modules'], 4)
+
 
 ACRONYMES = {'STC', 'MPPT', 'PVGIS', 'LID', 'IAM', 'NOCT', 'TRI', 'DEM'}
 INTERDITS = ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
