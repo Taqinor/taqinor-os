@@ -857,7 +857,7 @@ sortie(dict(id=p.pk, nom=p.nom))`)
 MouvementStock.objects.filter(produit_id=${x.id}).delete(); Produit.objects.filter(pk=${x.id}).delete()
 sortie(True)`))
   const MSG_ECRITURE = "La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer."
-  const MSG_LECTURE = 'La connexion a expiré. Vérifiez votre connexion et réessayez.'
+  const MSG_LECTURE = 'Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant.'
   suivi.attendre(/\/api\/django\/stock\/mouvements\/$/, 'reseau')
   await page.goto('/stock/mouvements')
   await page.getByRole('button', { name: 'Saisir mouvement' }).click({ timeout: 60_000 })
@@ -896,7 +896,7 @@ sortie([MouvementStock.objects.filter(produit_id=${x.id}, reference='ACNC52-${m}
     await route.abort('timedout').catch(() => undefined)
   })
   await page.reload()
-  await expect(toast(page, MSG_LECTURE), 'lecture expirée : « La connexion a expiré… »').toBeVisible({ timeout: 45_000 })
+  await expect(toast(page, MSG_LECTURE), 'lecture expirée : « Le serveur met plus de temps… »').toBeVisible({ timeout: 45_000 })
   await expect(toast(page, MSG_ECRITURE), 'jamais le texte d\'écriture sur une lecture').toHaveCount(0)
   liberer2()
   await page.unrouteAll({ behavior: 'ignoreErrors' })

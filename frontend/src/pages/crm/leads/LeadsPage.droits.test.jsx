@@ -144,7 +144,7 @@ describe('LeadsPage — liste en échec, fiche par son lien (T4-U3-014)', () => 
         <MemoryRouter initialEntries={['/crm/leads?lead=42']}><LeadsPage /></MemoryRouter>
       </Provider>,
     )
-    expect(await screen.findByText(/La connexion a expiré/)).toBeInTheDocument()
+    expect(await screen.findByText(/Le serveur met plus de temps que prévu/)).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/timeout of/)
     expect(screen.getByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith('42'))

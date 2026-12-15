@@ -169,7 +169,7 @@ describe('DevisList — un délai dépassé se dit en français (T4-U1-011)', ()
   it('« timeout of 20000ms exceeded » rangé par le slice : jamais affiché, phrase claire + Réessayer', () => {
     renderList({ loading: false, error: 'timeout of 20000ms exceeded', devis: [] })
     expect(document.body.textContent).not.toMatch(/timeout of/)
-    expect(screen.getByText(/La connexion a expiré/)).toBeVisible()
+    expect(screen.getByText(/Le serveur met plus de temps que prévu/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible()
   })
 })
