@@ -521,6 +521,10 @@ def lire_piece_meteo(calepinage):
     # en UNE requête — ``GET resultat/`` relit cette signature à chaque appel
     # (budget CALX390).
     en_corbeille = ids_dans_corbeille('records.attachment', company=company)
+    if not (getattr(calepinage, 'meteo_retirees', None) or []):
+        groupee = _piece_meteo_de_la_page(calepinage, company, en_corbeille)
+        if groupee is not _HORS_PAGE:
+            return groupee
     return (Attachment.objects
             .filter(company=company,
                     content_type=ContentType.objects.get_for_model(
@@ -531,6 +535,50 @@ def lire_piece_meteo(calepinage):
             .exclude(pk__in=getattr(calepinage, 'meteo_retirees', None) or [])
             .order_by('-id')
             .first())
+
+
+#: ACAL2085 — « pas de page de liste ouverte » (``None`` est une réponse : aucune pièce).
+_HORS_PAGE = object()
+
+
+def _piece_meteo_de_la_page(calepinage, company, en_corbeille):
+    """ACAL2085 — sous la page de liste des devis (``selectors.page_de_liste``), la
+    pièce météo de :func:`lire_piece_meteo` lue pour TOUS les calepinages de la page
+    en UNE requête (mêmes filtres : société, type, ``meteo/``, hors corbeille ; la
+    plus récente d'abord), servie en copie. Appelée seulement sans ``meteo_retirees``.
+    Hors page : ``_HORS_PAGE`` (la requête d'aujourd'hui, à la ligne)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+
+    from ..selectors import lignes_rangees_de_la_page, memoire_de_la_page
+
+    page = memoire_de_la_page()
+    if page is None or getattr(company, 'pk', None) is None:
+        return _HORS_PAGE
+    modele = type(calepinage)
+    societe = str(company.pk)
+    cle = (societe, modele._meta.label_lower, str(calepinage.pk))
+    if cle not in page['meteo']:
+        pks = {str(calepinage.pk)} | {
+            str(ligne.pk) for ligne in lignes_rangees_de_la_page(company)
+            if type(ligne) is modele and ligne.pk is not None}
+        pks = sorted(pk for pk in pks
+                     if (societe, modele._meta.label_lower, pk) not in page['meteo'])
+        for pk in pks:
+            page['meteo'][(societe, modele._meta.label_lower, pk)] = None
+        for piece in (Attachment.objects
+                      .filter(company=company,
+                              content_type=ContentType.objects.get_for_model(modele),
+                              object_id__in=[int(pk) for pk in pks],
+                              file_key__startswith='meteo/')
+                      .exclude(pk__in=en_corbeille)
+                      .order_by('-id')):
+            cle_piece = (societe, modele._meta.label_lower, str(piece.object_id))
+            if page['meteo'].get(cle_piece) is None:
+                page['meteo'][cle_piece] = piece
+    piece = page['meteo'].get(cle)
+    return copy.copy(piece) if piece is not None else None
 
 
 #: ACAL146 — le suffixe de l'objet COMPAGNON d'un fichier météo déposé :

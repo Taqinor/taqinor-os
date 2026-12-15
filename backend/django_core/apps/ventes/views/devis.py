@@ -372,11 +372,12 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         sérialiseur, ni ``display_totals``, ni le chiffrage d'étude n'écrivent
         un devis, un calepinage ou une variante) lit la ligne de chaque
         calepinage UNE fois pour toute la page, par le sélecteur du calepinage
-        (``lignes_lues_une_fois`` : vidée par tout enregistrement d'un
-        calepinage ou d'une variante, rien ne survit à la requête). Ni
+        (``lignes_lues_une_fois``, ouvert par la porte
+        ``horaire.productible_pose.lignes_de_la_page`` : vidée par tout
+        enregistrement d'un calepinage ou d'une variante, rien ne survit à la requête). Ni
         ``retrieve`` ni les actions n'ouvrent ce bloc."""
-        from apps.calepinage.selectors import lignes_lues_une_fois
-        with lignes_lues_une_fois():
+        from ..horaire.productible_pose import lignes_de_la_page
+        with lignes_de_la_page():
             return super().list(request, *args, **kwargs)
 
     def filter_queryset(self, queryset):
