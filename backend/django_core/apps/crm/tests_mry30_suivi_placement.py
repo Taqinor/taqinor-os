@@ -115,6 +115,8 @@ class _Base(TestCase):
         création, d'où l'UPDATE (jamais un monkeypatch de l'horloge)."""
         self._compteur += 1
         lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom=nom, stage=stage,
             owner=self.acteur if owner is None else owner,
             telephone=f'+21266111{self._compteur:04d}', **kw)
@@ -1352,6 +1354,8 @@ class ListeFroideTests(TestCase):
         kw.setdefault('owner', self.moi)
         kw.setdefault('source', Lead.Source.META_LEAD_ADS)
         kw.setdefault('facture_hiver', Decimal('2500'))
+        # 15/12/2026 — avec la ville, la fiche permet de chiffrer.
+        kw.setdefault('ville', 'Casablanca')
         kw.setdefault('telephone', f'+2126612{self._n:05d}')
         lead = Lead.objects.create(company=kw.pop('company', self.company),
                                    nom=nom, stage=stages.COLD, **kw)
@@ -1498,6 +1502,8 @@ class ListeFroideTests(TestCase):
         kw.setdefault('owner', None)
         kw.setdefault('telephone', f'+2126613{self._n:05d}')
         lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom=nom, stage=stage or stages.CONTACTED,
             source=Lead.Source.ODOO_IMPORT_TEST, **kw)
         Lead.objects.filter(pk=lead.pk).update(
@@ -1524,6 +1530,8 @@ class ListeFroideTests(TestCase):
             self._reste_odoo('Odoo que je suis', owner=self.moi),
         ]
         sans_resp = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Meta sans responsable',
             stage=stages.CONTACTED, source=Lead.Source.META_LEAD_ADS,
             telephone='+212661399999')

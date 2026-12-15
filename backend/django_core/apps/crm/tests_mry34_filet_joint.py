@@ -105,6 +105,8 @@ class _Base(TestCase):
             username=f'{self.slug}-u', password='x',
             role_legacy='responsable', company=self.company)
         self.lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Prospect', owner=self.acteur,
             telephone='+212661112233')
         self.api = APIClient()
@@ -377,6 +379,8 @@ class FiletJointTests(_Base):
         """Le journal d'appel direct (log-interaction) compte autant que la
         touche : un client joint doit avoir une suite, cadence ou pas."""
         seul = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Sans cadence', owner=self.acteur)
         LeadActivity.objects.create(
             company=self.company, lead=seul, user=self.acteur,
@@ -396,6 +400,8 @@ class RattrapageCommandeTests(_Base):
         """Un lead joint AVANT le filet : issue de succès au chatter, plus
         aucune touche ouverte (l'état exact laissé par le bug)."""
         lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom=nom, owner=self.acteur)
         LeadActivity.objects.create(
             company=self.company, lead=lead, user=self.acteur,

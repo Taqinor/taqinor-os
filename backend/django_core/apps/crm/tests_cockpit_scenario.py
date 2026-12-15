@@ -108,6 +108,9 @@ class ControleDuSuiviScenarioTests(ParcoursBase):
         if code in TYPES_DES_DOSSIERS:
             corps['type_installation'] = TYPES_DES_DOSSIERS[code]
         resp = self.appel('post', '/api/django/crm/leads/', corps)
+        # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+        Lead.objects.filter(pk=resp.data['id']).update(
+            conso_mensuelle_kwh=450, ville='Casablanca')
         lead = Lead.objects.get(pk=resp.data['id'])
         self.assertEqual(lead.owner_id, owner.pk, self.msg('responsable du lead', lead))
         self.dossiers[code] = lead
