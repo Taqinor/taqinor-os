@@ -155,3 +155,35 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     expect(Object.keys(window.localStorage).filter((k) => /brouillon/i.test(k))).toEqual([])
   }, 60_000)
 })
+
+describe('ToitureDesign — délai dépassé à l’enregistrement (ACAL1905)', () => {
+  it('ACAL1905 — l’écriture expirée mais faite : une seule écriture, « Enregistré », et le prochain « Enregistrer » porte la NOUVELLE empreinte', async () => {
+    const ecrire = calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+    const nouvelle = 'c'.repeat(64)
+    // Le serveur, une fois l'écriture faite, sert la nouvelle empreinte dans le design-context relu (jeton de la suite).
+    const relu = reponseContrat('calepinage', 'calepinage_design_context')
+    relu.data = { ...relu.data, geometrie: { ...relu.data.geometrie, empreinte_document: nouvelle } }
+    calepinageApi.calepinages.designContext
+      .mockResolvedValueOnce(reponseContrat('calepinage', 'calepinage_design_context')).mockResolvedValue(relu)
+    ecrire.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
+    ecrire.mockResolvedValue({ data: { empreinte_document: 'd'.repeat(64) } })
+    serializeLayout.mockReturnValue(LAYOUT)
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: nouvelle, roof_layout: LAYOUT } })
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await screen.findByText(/Enregistré à \d{2}:\d{2}/)
+    // L'écriture expirée n'est pas rejouée : le serveur l'a faite, rien n'est écrit deux fois.
+    expect(ecrire).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
+
+    // Une retouche de la conception rouvre « Enregistrer » (un geste, puis une scène modifiée).
+    fireEvent.pointerDown(document.body)
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 6000 }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][2]).toBe(nouvelle) // le jeton If-Match : l'empreinte relue, pas celle d'avant
+  }, 30_000)
+})
+
