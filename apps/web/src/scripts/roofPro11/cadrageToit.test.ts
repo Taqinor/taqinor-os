@@ -415,6 +415,13 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       expect(source).toContain("finishBtn?.addEventListener('click', () => terminerLeTrace());");
       expect(source).not.toContain("finishBtn?.addEventListener('click', close);");
     });
+    it('la carte de l’atelier reçoit `maxZoom: ZOOM_MAX_CARTE_ATELIER` (24), et le site public garde le défaut (aucun maxZoom)', () => {
+      const i = source.indexOf('new maplibregl.Map(');
+      const construction = source.slice(i, source.indexOf('attributionControl', i));
+      expect(construction).toContain('...(opts.chiffrage !== undefined ? { maxZoom: ZOOM_MAX_CARTE_ATELIER } : {}),');
+      expect(source).toMatch(/import \{[^}]*ZOOM_MAX_CARTE_ATELIER[^}]*\} from '\.\/roofPro11\/vueFermetureToit'/);
+      expect(ZOOM_MAX_CARTE_ATELIER).toBe(24);
+    });
     it('l’atelier ERP cadre la fermeture par la caméra de l’hôte (cadrerALaFermeture), l’ancien chemin restant le repli', () => {
       const i = source.indexOf('function go3DView() {');
       const corps = source.slice(i, source.indexOf('function clearEditorState', i));
