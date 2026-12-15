@@ -1640,6 +1640,19 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     }
   })
 
+  it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    const production = JSON.parse(JSON.stringify(complet.production))
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.' }
+    sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+    const pied = screen.getByTestId('cal-resultats-pied')
+    const ligne = pied.querySelector('.cal-res-pied-ligne')
+    expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
+    const motif = within(pied).getByTestId('cal-resultats-pied-motif')
+    expect(motif.textContent.trim()).toMatch(/^La fiche du module/)
+    expect(motif.textContent).not.toMatch(/^\s*·/)
+  })
+
   it('ACAL1634 (revue) — le pied de l\'étape Résultats dit le motif servi et mène au même endroit', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     const production = JSON.parse(JSON.stringify(complet.production))
