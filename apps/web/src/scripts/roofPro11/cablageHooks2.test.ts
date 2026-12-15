@@ -448,4 +448,20 @@ describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saiso
     const heure = Number(bloc.dataset.ombreHeure);
     expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
   });
+
+  it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const ctx = hiverLeMatin();
+    const lire = (b: HTMLElement) => ({ retrait: b.dataset.ombreRetrait, saison: b.dataset.ombreSaison, heure: b.dataset.ombreHeure });
+    const premiere = ouvrir(ctx);
+    const avant = lire(premiere.bloc);
+    expect(avant.retrait).toBeDefined();
+    expect(lire(ouvrir(ctx).bloc)).toEqual(avant); // rouvert : la même pose donne les mêmes chiffres
+    expect(ctx.layoutPlan!.grid.panels).toHaveLength(10); // rien n'est retiré ni écrit par la lecture
+    poserChoixOptimisation(null);
+    const { ui, bloc } = ouvrir(ctx);
+    bloc.dataset.ombreRetrait = '42'; bloc.dataset.ombreSaison = 'été'; bloc.dataset.ombreHeure = '15'; // reliquat d'un rendu précédent
+    ui.recomputeShading();
+    expect(lire(bloc)).toEqual({ retrait: undefined, saison: undefined, heure: undefined });
+  });
 });
