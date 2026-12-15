@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
-import { exempleContrat } from '../../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
 
 /* ACAL2079 — la coque montée lit `resultat/` et `calepinages/<id>/` (relecture de l'enregistrement) ; le reste de l'API est
    une doublure PERMISSIVE (les écrans d'étape montés en chemin ne tombent sur aucune méthode absente). */
@@ -140,7 +140,7 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     expect([servi.pose.total_modules, servi.pose.kwc, servi.electrique.onduleurs.map((o) => [o.nombre, o.taille_kw])])
       .toEqual([12, 8.64, [[1, 10]]]) // la ligne attendue est celle du serveur
     const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
-    api.resultat.mockResolvedValue({ data: servi })
+    api.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple')) // l'exemple du contrat, tel quel
     api.get.mockResolvedValue({ data: detail })
     const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
     const { Provider } = await import('react-redux')
