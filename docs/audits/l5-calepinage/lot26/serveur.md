@@ -17,6 +17,7 @@ Aucun golden, aucun `contract_samples`, aucune liste d'exceptions, aucun plafond
 ## ACAL1959 — les neuf étapes lisent la fiche du module posé
 
 - Trouvé : `services/etapes/__init__.py::fiche_du_module` existe et les neuf étapes l'appellent.
+- La LID était déjà prouvée par un autre test (`ModulePoseTest.test_la_lid_du_module_pose_est_appliquee`) ; ce qui manquait, c'est son cas dans le test des neuf étapes.
 - Mutant « relire `contexte.get('fiche_module')` » joué étape par étape : rouge pour bifacial, diodes, IAM, mismatch ombrage, MPPT, ohmique CC, onduleur, vieillissement ; **vert pour la LID** (le test ne la couvrait pas).
 - Tests :
   - `apps.calepinage.tests.test_calx166_lid.ModulePoseToutesEtapesTest.test_chaque_etape_lit_la_fiche_du_module_pose` (cas `lid` ajouté : défaut PERC, posé TOPCon) ;
@@ -58,9 +59,10 @@ Aucun golden, aucun `contract_samples`, aucune liste d'exceptions, aucun plafond
 ## ACAL2082 — P50 du total « Toutes les zones » : part serveur seulement
 
 - Trouvé : les deux écrans lisent `GET calepinages/<id>/resultat/`. Quand la pose a changé depuis la simulation, le serveur rend `simulation_perimee: true`, `production: null` et un `motif` : il ne sert jamais la P50 de l'ancienne pose. La garde restante est côté écran (hors de ce paquet).
-- Test ajouté : `apps.calepinage.tests.test_acal_verdict_non_persiste.VerdictNonPersisteTest.test_acal2082_pose_modifiee_la_lecture_dit_perimee_sans_p50_et_ne_met_rien_en_file`.
+- Test ajouté : `apps.calepinage.tests.test_acal_verdict_non_persiste.VerdictNonPersisteTest.test_acal2082_pose_modifiee_la_lecture_dit_perimee_sans_p50_et_n_ecrit_rien` (commits `0eec4814` puis correctif du test après relecture).
 - Rouge sous mutant « `simulation_perimee` forcé à faux » : `AssertionError: False is not true`.
-- **Constat à trancher (trouvé en jouant ce test) :** cette lecture met une tâche en file. Chemin : `views/electrique.py::resultat` → `resultat_calepinage` → `suppositions.reference_de_longueur` → `devis_retenu._lire_conception` → `ventes/conception/service.py::_conception_ou_calcul` → `receivers.mettre_en_file(origine='remplissage')` → `ventes.relancer_conception`. Elle part quand le lead n'a aucune conception rangée. C'est voulu et documenté côté ventes (« porte de lecture », une relance dédupliquée), mais c'est contraire à la règle « une lecture ne met jamais de calcul en file ». Je n'ai pas changé ce comportement : il appartient à ventes et dépasse cette tâche. Le test affirme donc : aucune tâche `calepinage.*` ne part, et la seule tâche tolérée est `ventes.relancer_conception`.
+- **Ce que le test ne prouve PAS : « la lecture ne met rien en file ».** Une première version l'affirmait ; le premier relecteur a montré qu'elle restait verte avec un lancement de simulation ajouté dans la vue (la classe est un `TestCase` : les rappels `on_commit` ne s'exécutent pas ; et au niveau 15 la simulation du calepinage part sous le nom `ventes.relancer_conception`, celui que le test tolérait). L'affirmation a été retirée du test, de son nom et de ce rapport. Le message du commit `0eec4814` la porte encore : il est faux sur ce point.
+- **Constat, vérifié par le relecteur :** cette lecture met une tâche en file. Chemin : `views/electrique.py::resultat` → `resultat_calepinage` → `suppositions.reference_de_longueur` → `devis_retenu._lire_conception` → `ventes/conception/service.py::_conception_ou_calcul` (l. 459-461) → `receivers.mettre_en_file(origine='remplissage')` → `ventes.relancer_conception`. Elle part quand le lead n'a aucune conception rangée. Le défaut existait avant cette branche. **Réponse de l'orchestrateur (15/12) : ce comportement reste tel quel** (porte de lecture voulue et dédupliquée côté ventes). Aucun test ne le garde ni ne l'interdit aujourd'hui.
 
 ## Machine et tests à base
 
@@ -69,6 +71,14 @@ Aucun golden, aucun `contract_samples`, aucune liste d'exceptions, aucun plafond
 - Hôtes refusés par le réseau de la session : PVGIS (`re.jrc.ec.europa.eu`), `www.pvsyst.com`, `support.tigoenergy.com`.
 - Contrôle de style : `python -m flake8 --isolated --max-line-length=120` propre sur tous les fichiers touchés.
 
-## Contrôles larges et relecture
+## Contrôles larges (base créée depuis les modèles)
 
-Voir la section ajoutée en fin de fichier après le passage du relecteur neuf.
+- `test_calx310_plan_cablage` : 48 tests, OK. `test_acal_compte_surfaces_pose_partout` : 20, OK. `test_acal_etape_optimiseur` : 10, OK. `test_calx141_contrat_cascade` : 30, OK.
+- `lint-imports` : 22 contrats tenus, 0 cassé. `scripts/check_api_shapes.py` : OK.
+- `test_calx390_budgets_requetes` : 23 tests, **1 échec** — `LignesLuesUneFoisTest.test_q_la_page_de_liste_coute_autant_a_5_qu_a_25_lignes_concues` (`66 != 30`). Rejoué sur `origin/lot25/pli-2` sans aucun de mes commits : même échec, mêmes nombres. Il ne vient donc pas de ce paquet ; je ne sais pas s'il existe aussi sur une base migrée (la CI de la PR le dira). Aucun plafond n'a été touché.
+
+## Relecture
+
+- Premier relecteur neuf (opus) : **PAS PRÊTE**, un seul point bloquant — le test d'ACAL2082 affirmait « rien en file » sans le prouver. Corrigé (voir ACAL2082). Il a jugé ACAL1959, ACAL2055 et ACAL2074 tenues et prouvées par ses propres mutants, ACAL984 verte sans mutant de sa part.
+- Ses remarques gardées, non corrigées : les phrases de `controle_un_seul_chiffre` portent « 21/11 » en dur (comme avant) : si la date bouge dans ventes, ces phrases seront fausses ; `cree.date()` donne le jour UTC (comportement d'avant, conservé).
+- Second relecteur neuf : voir la dernière ligne de ce fichier.
