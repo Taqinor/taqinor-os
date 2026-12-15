@@ -482,6 +482,19 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
   assert.equal(d.bottom, undefined)
 })
 
+// ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
+// pas seulement à sa gauche sur la même rangée. L'état d'enregistrement prend toute sa rangée du bandeau ; le devis,
+// placé après lui, passe donc à la rangée suivante. La hauteur rendue se mesure au navigateur
+// (`e2e/calepinage-mesures-ecran.spec.js`) : ce test garde la RÈGLE.
+test('ACAL1348 : téléphone, l’état d’enregistrement occupe sa rangée et « Générer le devis » passe dessous', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const enr = tel.filter((r) => /\.cal-barre-enregistrement$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
+  const devis = tel.filter((r) => /\.cal-barre-projet \.cal-bouton-devis$/.test(r.sel)).map((r) => declarations(r.corps)).pop()
+  assert.ok(enr && devis, 'règles de la barre au téléphone')
+  assert.ok(Number(enr.order) < Number(devis.order), 'l’enregistrement se lit avant le devis')
+  assert.equal(enr['flex-basis'], '100%', 'l’enregistrement seul sur sa rangée : le devis passe dessous')
+})
+
 test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d’alertes, hors du contexte d’empilement du panneau', () => {
   const coque = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => r.sel === ".cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden])")
   assert.ok(declarations(coque.corps).top.startsWith('var(--cal-libre-haut,'), 'top = barre + alertes')
