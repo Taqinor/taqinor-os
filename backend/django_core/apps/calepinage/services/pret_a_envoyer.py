@@ -429,7 +429,7 @@ NON_EVALUEE_SANS_CHAINE = 'Non évaluée : chaînes non calculées'
 GESTE_RENVOI_MATERIEL = 'Se règle à la ligne « Matériel électrique désigné »'
 
 
-def pourquoi_sans_chaine(conception, resolu):
+def _pourquoi_sans_chaine(conception, resolu):
     """ACAL2013 (D-ACAL-228) — POURQUOI aucune chaîne n'est servie, en clair :
     ``(cause, geste, cible)`` lus sur ce que le calcul a DÉJÀ dit, jamais deviné.
 
@@ -754,7 +754,7 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
-    pourquoi = pourquoi_sans_chaine(conception, resolu)  # ACAL2013 : la cause, pas un « non calculé » muet
+    pourquoi = _pourquoi_sans_chaine(conception, resolu)  # ACAL2013 : la cause, pas un « non calculé » muet
     detail = [
         materiel,
         _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),
