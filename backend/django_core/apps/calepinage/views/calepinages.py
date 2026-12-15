@@ -1835,7 +1835,7 @@ def _devis_lie(calepinage, company):
     devis_id = getattr(calepinage, 'devis_id', None)
     if not devis_id or company is None:  # sans société connue : jamais de devis
         return None
-    devis = get_devis_by_pk(devis_id)
+    devis = get_devis_by_pk(devis_id, avec_signature=True)  # ``_devis`` sert ``signe``
     if devis is None or devis.company_id != company.pk:
         return None
     return devis
