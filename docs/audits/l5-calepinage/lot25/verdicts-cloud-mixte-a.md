@@ -2,15 +2,15 @@
 
 Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone mixte : chaque tâche touche le serveur ET l’écran ; `TEST NOMMÉ` exige une preuve par moitié et une clé servie identique à la clé lue.
 
-## Totaux (9 jugées sur 61)
+## Totaux (17 jugées sur 61)
 
-- TEST NOMMÉ : 2
-- TEST À ÉCRIRE : 3
-- ÉCRAN : 1
-- DÉFAUT : 3
-- TEXTE : 0
+- TEST NOMMÉ : 3
+- TEST À ÉCRIRE : 5
+- ÉCRAN : 3
+- DÉFAUT : 4
+- TEXTE : 2
 
-En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACAL876, ACAL877, ACAL878, ACAL884, ACAL890, ACAL895, ACAL903, ACAL911, ACAL913, ACAL935, ACAL938, ACAL942, ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACAL994, ACAL995, ACAL1032, ACAL1258, ACAL1259, ACAL1260, ACAL1265, ACAL1272, ACAL1281, ACAL1290, ACAL1291, ACAL1295, ACAL1296, ACAL1297, ACAL1299, ACAL1306, ACAL1310, ACAL1314, ACAL1316, ACAL1318, ACAL1320, ACAL1328, ACAL1330, ACAL1337, ACAL1340, ACAL1347, ACAL1349, ACAL1352
+En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACAL876, ACAL877, ACAL878, ACAL884, ACAL890, ACAL895, ACAL903, ACAL911, ACAL913, ACAL935, ACAL938, ACAL942, ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACAL994, ACAL995, ACAL1032, ACAL1258, ACAL1259, ACAL1260, ACAL1265, ACAL1272, ACAL1281, ACAL1290, ACAL1291, ACAL1295, ACAL1320, ACAL1328, ACAL1330, ACAL1337, ACAL1340, ACAL1347, ACAL1349, ACAL1352
 
 ## Tableau
 
@@ -25,6 +25,14 @@ En cours de jugement : ACAL589, ACAL663, ACAL669, ACAL873, ACAL874, ACAL875, ACA
 | ACAL1233 | TEST À ÉCRIRE | Serveur prouvé (raisonné) ; écran : mutant de ChatterTimeline.jsx::timeAgo l.67 survit, cas « date nue du jour » à écrire. |
 | ACAL1235 | TEST NOMMÉ | test_qx32…::test_acal1235… + tests_crx37…::test_acal1235… (raisonné) ; ChatterTimeline.test.jsx::ACAL1235… (mutants exécutés rouges). |
 | ACAL1240 | ÉCRAN | Serveur prouvé (mutant exécuté rouge) ; aucun lecteur apps/web de `existant`/`result.panels` : à juger sur /proposition. |
+| ACAL1296 | TEST À ÉCRIRE | écran prouvé (EtapePanneaux.test.jsx « alerte d’ombrage : … Garder la range », mutant Garder rouge), mais le nombre N est lu par regex sur le texte de shadingUi.ts::htmlProposition et aucun test du script n’épingle « retirer les N module » (fixture recopiée à la main) : cas à écrire dans shadingUi.test.ts avec rouvert(0.95, true) |
+| ACAL1297 | ÉCRAN | pastille (« De la consommation », valeur absente omise), légende à dégradé, rp9-sun-hour et data-sun-season prouvés par EtapePanneaux.test.jsx (mutant constructeur.js:35 rouge) ; seul ▶ (rp9-sun-play-day créé par roof-tool-pro11.ts::ensureSoleilPlayButtons, non épinglé) se juge sur la pile : 1440×900, calepinage 1, cliquer « Lire la journée », l’heure avance |
+| ACAL1299 | DÉFAUT | mineur : resumeRaccordement.js::casesPastille (l. 124) affiche toujours la case « Câble côté panneaux » avec un motif quand aucune longueur n’est servie, alors que la clause dit « omis » (commit c08cf316f9, aucune décision) ; écran sinon prouvé par VerdictElectrique.test.jsx « carte : … » (mutant « 52 m » rouge), persistance serveur de l’affectation automatique sans test trouvé |
+| ACAL1306 | TEST NOMMÉ | PretAEnvoyer.test.jsx (quatre groupes l. 571, ?etape=electrique l. 89, détail long l. 745) + PanneauDocuments.test.jsx l. 966 (légende Bon/À régler/Bloque le devis) + VerdictElectrique.test.jsx l. 684-693 (filtre, aucune clé) + test_pret_a_envoyer.py::test_filtre_etape_et_etape_inconnue_400 ; etape_du_code épinglé des deux côtés ; mutant PretAEnvoyer.jsx:167 rouge |
+| ACAL1310 | ÉCRAN | clauses de données prouvées (CalepinageList.test.jsx « morceaux servis », « puces … effectif », « TROIS colonnes », « points à régler … initiales », « ACAL957 … Filtres » ; test_acal_liste_forme.py ; mutant « 0 kWc » rouge) ; reste la fidélité à Liste.dc.html : capture 1440×900 de /calepinage (6 calepinages, compteurs servis) jugée par un relecteur neuf |
+| ACAL1314 | TEXTE | « ne crée aucun lien » est faux : whatsapp_preview → ventes/models.py::ShareLink.for_devis crée le lien du devis s'il manque (chemin choisi par D-ACAL-191) ; « tuiles du seul calepinage enregistré » contredit par vueClient.helpers.js::tuilesClient + D-ACAL-97 ; écran sinon prouvé par VueClient.test.jsx (mutant partiesClient.jsx:281 rouge) ; reste la capture 390×844 jugée par un relecteur neuf |
+| ACAL1316 | TEXTE | titre annulé par D-ACAL-67 = garder_depart : la phrase devient « valeur de départ gardée, à confirmer, rien d'enregistré », déjà prouvée par EtapeToit.test.jsx « Je ne la connais pas : rien n'est écrit… » (mutant EtapeToit.jsx:200 rouge) |
+| ACAL1318 | TEST À ÉCRIRE | écran prouvé (EtapePanneaux.test.jsx « D-ACAL-71 — le menu dit « En stock »… », mutant EtapePanneaux.jsx:219 rouge ; en_stock épinglé par calepinage_modules_disponibles.json) ; côté serveur tous les tests mockent stock/selectors_disponibilite.py::produits_en_stock : écrire dans test_calx109_modules_disponibles.py un GET modules-disponibles avec stock 3/0 réel |
 
 ## Détail par tâche
 
