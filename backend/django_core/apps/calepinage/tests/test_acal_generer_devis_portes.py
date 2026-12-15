@@ -202,6 +202,23 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
                 self.assertIsNone(document)
                 self.assertEqual(pied.call_args.args[0], 'c' * 64)
 
+    def test_acal968_zone_decochee_retire_le_result_racine_champ_decoche_le_garde(self):
+        """ACAL968 (clause 5) — une ZONE décochée retire le ``result`` racine
+        de la copie ; un champ au sol décoché le laisse ; le document source
+        reste intact."""
+        from apps.calepinage.services.devis import _layout_des_surfaces
+
+        doc = copy.deepcopy(DOC_TOIT_ET_SOL)
+        doc['result'] = {'count': 218, 'kwc': 120.0}
+        source = copy.deepcopy(doc)
+        champ_seul = _layout_des_surfaces(doc, ['s1'])
+        self.assertNotIn('result', champ_seul)
+        self.assertEqual(champ_seul['zones'], [])
+        zone_seule = _layout_des_surfaces(doc, ['z1'])
+        self.assertEqual(zone_seule['result'], {'count': 218, 'kwc': 120.0})
+        self.assertEqual(zone_seule['poseSurfaces'], [])
+        self.assertEqual(doc, source)
+
     def test_pan_pave_sans_kwc_lisible_pas_de_faux_409(self):
         """Soupçon 2 — pan A 10 × 585 W + pan B 6 modules sans puissance,
         ``result`` racine 9,36 kWc : la composition lit 9,36 ; la garde ne
