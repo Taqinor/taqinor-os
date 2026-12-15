@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
-import { couvertureServie, serviNb } from '@roofpro/affichageErp' // ACAL1613 — LA part « De la consommation » du constructeur
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber } from '../../../../../lib/format'
@@ -13,10 +12,10 @@ import { SurCarte } from '../emplacements'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
-import { useCibleFactures, useLectureServie } from './panneaux/lectures'
+import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
-import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, modulesServis, partServie, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
@@ -97,8 +96,6 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Toit (trois états ; le design-context de l'atelier,
   // `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre })
-  // ACAL1613 — le bloc `chiffrage` du MÊME design-context (lecture partagée, aucune requête de plus).
-  const contexte = useLectureServie('contexte', calepinageId, { servi, actif: !attendre })
   const catalogue = useResource((id) => calepinageApi.calepinages.modulesDisponibles(id), calepinageId, selectData).data
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
   const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
@@ -127,8 +124,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   return {
     leadId: facture.leadId,
     facture,
-    chiffrage: contexte.etat === 'ok' ? (contexte.donnees?.chiffrage ?? null) : null,
     cible: facture.cible,
+    couvertureDevis: facture.couvertureDevis, // ACAL1613
     motifFacture: facture.refus || facture.motif,
     refusFacture: facture.refus,
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
@@ -282,7 +279,7 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
-function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -306,24 +303,19 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
     compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
-  // Le % n'est dit qu'à côté de la taille pour laquelle il est calculé. T4-X7-002 — ce % est la part SERVIE de la conception
-  // (`chiffrage.couverture_pct` = énergie AUTOCONSOMMÉE ÷ consommation, la grandeur ET le nom de la tuile « De la consommation »
-  // des Résultats), jamais « production ÷ consommation » ; tu quand la simulation dit que la conception décrit une autre pose.
-  const partDite = servi.partDeLaConception && servi.chiffrage?.marche !== 'agricole'
-  const part = (fig) => (partDite && fig?.couverture ? `≈ ${fig.couverture} de la consommation` : null)
-  // ACAL1917 — LA part d'une carte à SA taille (kWc) : la servie (`couvertureServie`, LA fonction qui écrit « De la
-  // consommation » du constructeur : servie au seul kWc de la conception) ; servie pour une autre taille, la carte dit ce
-  // qui manque et pour quelle taille elle est calculée — jamais le pourcentage d'une autre pose, jamais une carte muette.
-  const kwcServi = serviNb(servi.chiffrage?.kwc)
-  const partDeLaTaille = (kwc) => {
-    if (!partDite || kwc == null || serviNb(servi.chiffrage?.couverture_pct) == null) return null
-    const pct = couvertureServie(servi.chiffrage, kwc)
-    return pct != null ? `≈ ${Math.round(pct)} % de la consommation`
-      : `part de la consommation non calculée pour cette taille${kwcServi != null ? ` (calculée pour ${formatKwc(kwcServi)})` : ''}`
-  }
-  // La part de la consommation de la carte « Couvrir la facture » : lue sur le constructeur tant que cette taille est
-  // posée, gardée pour cette taille et ce module quand une autre carte est choisie (jamais déduite d'une autre pose).
-  const partLue = factureChoisie && cible && figures.panneaux === cible.panneaux ? part(figures) : null
+  // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part
+  // autoconsommée, bilan horaire de la simulation rangée) : « Couvrir la facture » lit `cible_factures.couverture_pct`, une
+  // taille d'un autre kWc (module converti, « Le plus de panneaux ») `couverture/?kwc=`. Jamais lue sur la pose posée (elle
+  // ne dépend ni du clic ni du rechargement), jamais un prorata ici ; omise, la carte dit le motif servi ; en vol, rien.
+  const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
+  const lueFacture = useCouvertureALaTaille(calepinageId, convertie ? cible.kwc : null)
+  const partFacture = convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
+    : partServie(cible?.couverture, cible?.couverture?.motif)
+  // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
+  // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
+  const devis = servi.couvertureDevis
+  const mentionDevis = partFacture?.pct != null && typeof devis?.valeur === 'number' && Math.abs(devis.valeur - partFacture.pct) > 1
+    ? `le devis annonce ${formatNumber(devis.valeur, { maxDecimals: 1 })} %${devis.mention ? ` (${devis.mention})` : ''}` : null
   // ACAL1331 — lead sans position : la cible des factures arrive APRÈS le premier rendu (le calcul de la conception finit
   // plus tard). La pose de départ (« le plus de panneaux ») suit alors la facture, UNE fois ; un choix fait à la main
   // (carte « Le plus de panneaux », retrait d'un panneau → la pose n'est plus « le plus ») n'est jamais remplacé.
@@ -344,27 +336,19 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calculEnCours, cibleServie, departEditable, etat.max, lectureSeule, permise])
-  const [gardee, setGardee] = useState(null)
-  if (partLue && (gardee?.pour !== cible.panneaux || gardee.watt !== figures.watt || gardee.texte !== partLue)) {
-    setGardee({ pour: cible.panneaux, watt: figures.watt, texte: partLue })
-  }
-  // ACAL1613 / ACAL1514 / ACAL1917 — non posée (ou rouverte sur une autre pose, rien de gardé), la carte dit SA part par
-  // `partDeLaTaille` au kWc de la cible.
-  const partFacture = partLue ?? (gardee && cible && gardee.pour === cible.panneaux && gardee.watt === figures.watt
-    ? gardee.texte : null) ?? (cible ? partDeLaTaille(cible.kwc) : null)
   // ACAL2022 (T4-X2-001) — la carte dit la taille de la CONCEPTION (son nombre de panneaux et SON kWc, nommée) : jamais un nombre
   // de panneaux à côté du kWc d'un autre module ; la pose posée se dit à part (« Posé : … »).
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
   // de 710 W · 4,26 kWc »), la conception sa propre phrase complète, sous la ligne ; sans compte servi : la phrase seule.
   const ligneConversion = cible?.conception && cible.panneaux
-    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture]
+    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
       .filter(Boolean).join(' · ')
     : null
   // ACAL1749 — jamais « 0 panneaux · 0,00 kWc » : une cible sans panneau (pose au sol / sous ombrière, le pan n'en porte aucun)
   // ne dit aucune ligne de taille ; la puissance nulle est omise.
   const ligneFacture = cible?.panneaux > 0 && (cible.conception ? (ligneTaille ?? ligneConversion) : (ligneTaille ?? [
     compte(cible.panneaux), cible.kwc > 0 ? fmtKwc(cible.kwc) : null, sourceCible,
-    partFacture,
+    partFacture?.texte, mentionDevis,
   ].filter(Boolean).join(' · ')))
   const posee = factureChoisie && cible && figures.panneaux > 0 && figures.kwc
     && (figures.panneaux !== cible.panneaux || (cible.kwc != null && figures.kwc !== fmtKwc(cible.kwc)))
@@ -376,9 +360,11 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
   } : null
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
-  // ACAL1917 — sa part : celle lue sur le constructeur quand elle est posée (ou gardée), sinon `partDeLaTaille` à son kWc.
+  // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc, posée ou non.
   const kwcMax = figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax) ?? partDeLaTaille(kwcMax)]
+  const lueMax = useCouvertureALaTaille(calepinageId, kwcMax)
+  const partMax = partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, partMax?.texte]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   const motifMaxSansChiffre = ligneMax ? null
@@ -412,6 +398,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
           {cible && <span className="cal-pan-badge">Recommandé</span>}
         </span>
         {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
+        {ligneFacture && tient == null && partFacture?.motif && <span className="cal-pan-option-phrase" data-zone="part-omise">{partFacture.motif}</span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
         {/* Relecture E5 B1 — la conception se calcule : jamais « 0 panneau », la cible est dite en cours. */}
@@ -465,6 +452,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
         disabled={lectureSeule || !besoin} onClick={() => { aLaMain.current = true; if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {ligneMax && partMax?.motif && <span className="cal-pan-option-phrase" data-zone="part-omise">{partMax.motif}</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {!factureChoisie && !max && figures.panneaux > 0 && (
@@ -785,7 +773,7 @@ export default function EtapePanneaux({
     <div className="cal-pan">
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
-      <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
+      <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>
         <div data-testid="cal-panneaux-sens-pose">

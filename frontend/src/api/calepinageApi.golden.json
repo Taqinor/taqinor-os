@@ -226,6 +226,18 @@
       "verbe": "patch"
     }
   ],
+  "calepinages.couverture": [
+    {
+      "config": {
+        "params": {
+          "kwc": 3
+        }
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/couverture/",
+      "verbe": "get"
+    }
+  ],
   "calepinages.create": [
     {
       "config": null,
