@@ -1313,7 +1313,9 @@ describe('étape Panneaux — sur la carte', () => {
     const { unmount } = rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    const avant = calepinageApi.calepinages.resultat.mock.calls.length
     await tours(2)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant) // la relecture tournait bien
     unmount()
     const appels = calepinageApi.calepinages.resultat.mock.calls.length
     await tours(6)

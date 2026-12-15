@@ -261,7 +261,9 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
         calepinageApi.calepinages.resultat = vi.fn().mockResolvedValue(enCours)
         const { unmount } = renderHook(() => useSimulationEtDuree(3002, 'enregistre-b'))
         await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1))
+        const avant = calepinageApi.calepinages.resultat.mock.calls.length
         await tours(2, INTERVALLE_SIMULATION_MS)
+        expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant) // la relecture tournait bien
         unmount()
         const lues = calepinageApi.calepinages.resultat.mock.calls.length
         await tours(4, INTERVALLE_SIMULATION_MS)

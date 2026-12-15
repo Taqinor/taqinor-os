@@ -729,7 +729,8 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
   describe('Lot 24 / O-7 — en cours SANS job_id', () => {
     const enCoursSansJob = () => servieAvecSimulationAuto('exemple_perime', { en_cours: true, job_id: null, manquants: [] })
     const finie = () => ({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
-    beforeEach(() => { viderSimulationsAuto(); vi.useFakeTimers({ shouldAdvanceTime: true }) })
+    // `mockReset` : un `mockRejectedValueOnce` laissé par un test précédent ne doit pas fuir dans celui-ci (ordre d'exécution).
+    beforeEach(() => { calepinageApi.calepinages.resultat.mockReset(); viderSimulationsAuto(); vi.useFakeTimers({ shouldAdvanceTime: true }) })
     afterEach(() => { vi.useRealTimers() })
 
     it('dit « Simulation en cours », ne dit pas périmé, ne propose aucun relancement, et ne poste aucun calcul', async () => {
@@ -769,6 +770,9 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
       calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
       const { unmount } = rendre()
       await screen.findByTestId('cal236-panneau')
+      const avant = calepinageApi.calepinages.resultat.mock.calls.length
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS * 2) })
+      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(avant) // la relecture tournait bien
       unmount()
       const n = calepinageApi.calepinages.resultat.mock.calls.length
       await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS * 3) })
