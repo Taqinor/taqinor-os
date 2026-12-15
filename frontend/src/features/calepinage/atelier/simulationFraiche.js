@@ -80,14 +80,18 @@ export function kwcFrais(resultat) {
 
 /** ACAL1612 — ce que la simulation FRAÎCHE a servi sur la durée, tel quel : `projection` (années et P50 servis) et le motif
     d'omission du serveur (`production.duree_de_vie.motif_omission`, vide quand le tableau pluriannuel existe). `null` sans
-    simulation fraîche. Aucun calcul : lu par `affichageErp.ts` pour dire si la fiche porte ou non sa dégradation. */
+    simulation fraîche. Aucun calcul : lu par `affichageErp.ts` pour dire si la fiche porte ou non sa dégradation.
+    ACAL1634 — l'horizon SERVI (`production.duree_de_vie.horizon_annees`) l'accompagne quand il est un entier positif, pour
+    que l'atelier dise « Production dans N ans » comme l'écran et le PDF ; absent, la clé l'est aussi. */
 export function dureeFraiche(resultat) {
   if (p50Frais(resultat) == null) return null
   const projection = Array.isArray(resultat?.production?.projection) ? resultat.production.projection : []
+  const horizon = resultat?.production?.duree_de_vie?.horizon_annees
   return {
     projection: projection.filter((l) => nombre(l?.annee) != null && nombre(l?.p50_kwh) != null)
       .map((l) => ({ annee: l.annee, p50_kwh: l.p50_kwh })),
     motif_omission: typeof resultat?.production?.duree_de_vie?.motif_omission === 'string' ? resultat.production.duree_de_vie.motif_omission : '',
+    ...(Number.isInteger(horizon) && horizon > 0 ? { horizon_annees: horizon } : {}),
   }
 }
 

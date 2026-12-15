@@ -77,6 +77,53 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
     expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('8,52 kWc conçus')
   })
 
+  it('ACAL2021 — jamais « vendus » quand le devis accepté porte une autre puissance que la conception', () => {
+    const autre = render(
+      <IdentityRail
+        state={makeState({
+          conception: {
+            kwc: 21.6, image_url: null, calepinage: null,
+            devis: { id: 4, reference: 'DV-4', statut: 'accepte', kwc: 15.75 },
+          },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    const chip = screen.getByTestId('lw-chip-conception')
+    expect(chip).not.toHaveTextContent('vendus')
+    expect(chip).toHaveTextContent('21,60 kWc conçus · devis accepté 15,75 kWc')
+    autre.unmount()
+    const illisible = render(
+      <IdentityRail
+        state={makeState({
+          conception: {
+            kwc: 21.6, image_url: null, calepinage: null,
+            devis: { id: 4, reference: 'DV-4', statut: 'accepte', kwc: null },
+          },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    expect(screen.getByTestId('lw-chip-conception')).not.toHaveTextContent('vendus')
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('21,60 kWc conçus')
+    illisible.unmount()
+    render(
+      <IdentityRail
+        state={makeState({
+          conception: {
+            kwc: 15.75, image_url: null, calepinage: null,
+            devis: { id: 4, reference: 'DV-4', statut: 'accepte', kwc: 15.75 },
+          },
+        })}
+        onAction={vi.fn()}
+        users={[]}
+      />,
+    )
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('15,75 kWc vendus')
+  })
+
   it('R2-10 — la fiche montre le calepinage (référence, un clic) et le devis, devis ou non', () => {
     render(
       <IdentityRail

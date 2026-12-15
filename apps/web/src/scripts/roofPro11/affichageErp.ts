@@ -48,22 +48,30 @@ export function phraseSurplus(annualKwh: number, consommationKwh: number | null 
   return ` Pose très au-dessus de la consommation : ${fmt(Math.round(annualKwh))} kWh/an produits pour ${fmt(Math.round(consommationKwh as number))} kWh/an consommés.`;
 }
 
-/** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP : la fiche du module servie ne porte pas sa dégradation. */
-export const SANS_DEGRADATION = 'Dans la durée : non estimée — la fiche du module ne porte pas sa dégradation.';
+/** ACAL1612 / ACAL1634 — la fiche du module servie ne porte pas sa dégradation : LA phrase de l'écran Résultats et du PDF
+ *  (`frontend/…/LigneSurLaDuree.helpers.js::phraseSansDegradation`, `rapport/production.py::phrase_du_motif_duree`). Avec
+ *  l'horizon SERVI (`duree.horizon_annees`, entier positif), « Production dans N ans » ; sans lui, « sur la durée » —
+ *  jamais 25 ans supposés. */
+export const SANS_DEGRADATION = 'Production sur la durée : la fiche du module ne porte pas sa dégradation.';
+export function phraseSansDegradation(horizon: unknown): string {
+  return Number.isInteger(horizon) && (horizon as number) > 0
+    ? `Production dans ${horizon as number} ans : la fiche du module ne porte pas sa dégradation.`
+    : SANS_DEGRADATION;
+}
 
 /** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP, d'après ce que la simulation À JOUR a SERVI sur la durée
  *  (`chiffrage.simulation.duree`, relayé tel quel par la page hôte) : une projection servie est dite avec ses deux nombres
  *  (jamais un taux : l'atelier n'en connaît pas) ; sinon la raison servie — la fiche du module sans dégradation, ou « la simulation
  *  ne l'a pas projetée » pour un autre motif ; sans lecture de la simulation, l'atelier ne dit que ce qu'il sait. */
 export function phraseDansLaDuree(chiffrage: ChiffrageAtelier | null | undefined): string {
-  const duree = (chiffrage as { simulation?: { a_jour?: boolean; duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string } | null } | null } | null | undefined)?.simulation;
+  const duree = (chiffrage as { simulation?: { a_jour?: boolean; duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string; horizon_annees?: number | null } | null } | null } | null | undefined)?.simulation;
   const d = duree?.a_jour === true ? duree.duree : null;
   if (!d) return DUREE_NON_LUE;
   const derniere = (d.projection ?? []).filter((l) => typeof l?.annee === 'number' && typeof l?.p50_kwh === 'number').slice(-1)[0];
   if (derniere && (d.projection?.length ?? 0) >= 2 && !d.motif_omission) {
     return `Dans la durée : Année ${derniere.annee} ~${fmt(Math.round(derniere.p50_kwh as number))} kWh/an (projection de la simulation, dégradation de la fiche du module).`;
   }
-  return /fiche du module ne porte pas sa dégradation/i.test(d.motif_omission ?? '') ? SANS_DEGRADATION : DUREE_NON_PROJETEE;
+  return /fiche du module ne porte pas sa dégradation/i.test(d.motif_omission ?? '') ? phraseSansDegradation(d.horizon_annees) : DUREE_NON_PROJETEE;
 }
 export const DUREE_NON_LUE = 'Dans la durée : non estimée dans l’atelier.';
 export const DUREE_NON_PROJETEE = 'Dans la durée : non estimée — la simulation ne l’a pas projetée.';

@@ -339,9 +339,23 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // (clé `conception.devis` nulle ou absente) c'est la puissance « conçue ».
   const conceptionDevis = (conception?.devis && typeof conception.devis === 'object'
     && conception.devis.id != null) ? conception.devis : null
+  // ACAL2021 (lot 25) — le kWc affiché est celui de la CONCEPTION. Un devis
+  // accepté sert SA puissance (`devis.kwc`) : « vendus » seulement si elle est
+  // celle de la conception (au centième affiché) ; sinon le kWc reste « conçus »
+  // et la puissance vendue est dite à côté (illisible : rien n'est dit).
+  const kwcVendu = conceptionDevis?.statut === 'accepte' && 'kwc' in conceptionDevis
+    ? (Number.isFinite(Number(conceptionDevis.kwc)) && conceptionDevis.kwc !== null
+      ? Number(conceptionDevis.kwc) : null)
+    : undefined
+  const memePuissance = kwcVendu === undefined
+    || (kwcVendu !== null && Math.round(kwcVendu * 100) === Math.round(conceptionKwc * 100))
   const conceptionLibelle = !conceptionDevis
     ? 'conçus'
-    : (conceptionDevis.statut === 'accepte' ? 'vendus' : 'devisés')
+    : (conceptionDevis.statut === 'accepte'
+      ? (memePuissance ? 'vendus'
+        : (kwcVendu === null ? 'conçus'
+          : `conçus · devis accepté ${formatNumber(kwcVendu, { decimals: 2 })} kWc`))
+      : 'devisés')
 
   // ── PUB53 — lien retour vers l'annonce Meta d'origine (pur frontend : le
   // serializer crm expose déjà `meta_ad_id` en '__all__', aucun sélecteur
