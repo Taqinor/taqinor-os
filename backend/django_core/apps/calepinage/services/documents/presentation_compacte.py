@@ -64,6 +64,9 @@ _LIBELLE_MOIS = {
     12: 'Décembre',
 }
 
+#: Lot 25 — le nom des deux options d'un devis « les deux », tel que le document du devis les nomme.
+_LIBELLE_OPTION = {'sans': 'sans batterie', 'avec': 'avec batterie'}
+
 #: Sentinelle « lire ``calepinage.resultat`` en base » — distingue « non
 #: fourni » de ``None``/``{}`` (l'essai qui FORCE un calepinage non simulé).
 _LIRE = object()
@@ -212,7 +215,8 @@ def _production_du_devis_lie(calepinage):
     aucun nombre n'est écrit."""
     if not getattr(calepinage, 'devis_id', None):
         return None
-    from apps.ventes.selectors_calepinage import production_imprimee_du_devis
+    from apps.ventes.selectors_calepinage import (
+        production_imprimee_detaillee, production_imprimee_du_devis)
 
     from ..devis import _devis_lie_actif
 
@@ -222,9 +226,19 @@ def _production_du_devis_lie(calepinage):
     from ..devis_retenu import conception_du_devis_lie
 
     # T4-X5-015 — la TAILLE du devis (modules de sa conception retenue) voyage avec sa production.
-    module = (conception_du_devis_lie(calepinage, devis) or {}).get('module') or {}
-    return {'reference': devis.reference,
-            'kwh': production_imprimee_du_devis(devis), 'modules': module.get('quantite') or None}
+    conception = conception_du_devis_lie(calepinage, devis) or {}
+    module = conception.get('module') or {}
+    # Lot 25 — options aux productions divergentes : le kWh de l'option RETENUE (celle dont les modules
+    # sont imprimés), tel que le PDF du devis l'imprime ; sans option retenue, les deux, étiquetées.
+    option = conception.get('option_retenue')
+    kwh_par_option = None
+    if option in ('sans', 'avec'):
+        kwh = production_imprimee_du_devis(devis, option=option)
+    else:
+        kwh, par_option = production_imprimee_detaillee(devis)
+        kwh_par_option = par_option or None
+    return {'reference': devis.reference, 'kwh': kwh, 'kwh_par_option': kwh_par_option,
+            'modules': module.get('quantite') or None}
 
 
 def _taille(modules, kwc):
@@ -237,8 +251,13 @@ def _production_du_devis_html(production_devis, totaux):
     un autre nombre de modules, la phrase le dit : jamais la production d'une taille à côté de la
     puissance d'une autre sans les deux tailles."""
     kwh, modules = production_devis.get('kwh'), production_devis.get('modules')
-    details = [('%s kWh/an' % nombre_tel_que_servi(kwh)) if kwh is not None else '',
-               _taille(modules, None) if modules else '']
+    par_option = production_devis.get('kwh_par_option') or {}
+    if kwh is not None:
+        production = '%s kWh/an' % nombre_tel_que_servi(kwh)
+    else:  # options divergentes sans option retenue : les deux, chacune sous son nom
+        production = ' · '.join('%s : %s kWh/an' % (_LIBELLE_OPTION[opt], nombre_tel_que_servi(par_option[opt]))
+                                for opt in ('sans', 'avec') if par_option.get(opt) is not None)
+    details = [production, _taille(modules, None) if modules else '']
     details = ', '.join(d for d in details if d)
     reference = escape(str(production_devis.get('reference') or ''))
     texte = 'Production : celle du devis %s%s' % (reference, ' (%s)' % details if details else '')

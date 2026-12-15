@@ -26,6 +26,7 @@ import copy
 import json
 import pathlib
 import unittest
+from decimal import Decimal
 from html import escape
 from types import SimpleNamespace
 from unittest import mock
@@ -176,6 +177,50 @@ class MiseEnPagePage2Test(unittest.TestCase):
         self.assertNotIn('P50', html)
         self.assertIn('Production : celle du devis DEV-ACON42 (9100 kWh/an)',
                       html)
+
+    #: Un devis « les deux » aux champs PV divergents : le PDF imprime « sans · avec », deux kWh.
+    DEVIS_DIVERGENT = {'mode_installation': 'residentiel', 'prod_kwh': 6000, 'deux_options': True,
+                       'panneaux_divergents': True, 'prod_kwh_sans': 5000, 'prod_kwh_avec': 6000}
+
+    def _bloc_devis_lie(self, quote, option_retenue):
+        """Le bloc ``production_devis`` que ``_construire_presentation`` range, sur le chemin de
+        production (``_production_du_devis_lie`` → sélecteur ventes), rendu du devis doublé."""
+        from apps.calepinage.services.documents.presentation_compacte import _production_du_devis_lie
+        conception = {'option_retenue': option_retenue, 'module': {'quantite': 12}}
+        with mock.patch('apps.calepinage.services.devis._devis_lie_actif',
+                        return_value=SimpleNamespace(pk=7, reference='DEV-LOT25')), \
+                mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie',
+                           return_value=conception), \
+                mock.patch('apps.ventes.quote_engine.builder.build_quote_data', return_value=quote):
+            return _production_du_devis_lie(SimpleNamespace(devis_id=7))
+
+    def test_options_divergentes_kwh_de_l_option_retenue(self):
+        """Lot 25 (R2-14) — options aux productions divergentes : la présentation imprime le kWh de
+        l'option RETENUE (celle dont les modules sont imprimés), jamais un blanc, jamais l'autre."""
+        for option, attendu in (('sans', '5000'), ('avec', '6000')):
+            with self.subTest(option=option):
+                bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, option)
+                self.assertEqual(bloc['kwh'], Decimal(attendu))
+                html = _html_de_presentation(dict(presentation(), production_devis=bloc))
+                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, 12 module(s))' % attendu, html)
+
+    def test_options_divergentes_sans_option_retenue_les_deux_etiquetees(self):
+        bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, None)
+        self.assertIsNone(bloc['kwh'])
+        html = _html_de_presentation(dict(presentation(), production_devis=bloc))
+        self.assertIn('sans batterie : 5000 kWh/an · avec batterie : 6000 kWh/an', html)
+
+    def test_options_divergentes_sans_kwh_publie_rien_jamais_un_chiffre_invente(self):
+        # Une option dont le PDF n'imprime aucune production (valeur nulle) : rien, pas un 0.
+        quote = dict(self.DEVIS_DIVERGENT, prod_kwh_sans=0, prod_kwh_avec=0, prod_kwh=0)
+        bloc = self._bloc_devis_lie(quote, 'avec')
+        self.assertIsNone(bloc['kwh'])
+        html = _html_de_presentation(dict(presentation(), production_devis=bloc))
+        self.assertNotIn('kWh/an', html)
+
+    def test_production_unique_inchangee_avec_option_retenue(self):
+        bloc = self._bloc_devis_lie({'mode_installation': 'residentiel', 'prod_kwh': 9100}, 'avec')
+        self.assertEqual(bloc['kwh'], Decimal('9100'))
 
     def test_t4_x5_015_la_production_du_devis_dit_sa_taille_face_a_la_pose(self):
         """T4-X5-015 — page 1 « 7 module(s) — 4,97 kWc », page 2 la production d'un devis

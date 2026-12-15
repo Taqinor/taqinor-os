@@ -816,29 +816,59 @@ def liaison_dc_tracee_ouverte(jour=None):
     return ouverte(jour if jour is not None else timezone.localdate())
 
 
-def production_imprimee_du_devis(devis):
+def production_imprimee_detaillee(devis):
+    """Lot 25 — ``(unique, par_option)`` : la production que le PDF ``/proposal`` imprime pour ce devis
+    (instance), lue sur UN rendu. ``unique`` est ``quote_engine.figures.production_imprimee`` (kWh,
+    ``Decimal``, ``None`` quand le document n'en imprime pas UNE). Quand les options divergent (le
+    document imprime « sans · avec »), ``par_option`` est ``{'sans': kWh, 'avec': kWh}`` des options
+    présentées, lu par la lecture de parité du moteur (``figures_depuis_proposition``, identité
+    ``production_annuelle_kwh@<option>``) — aucune règle ici, aucun recalcul ; ``{}`` sinon (et toujours
+    en pompage / C&I, dont le document n'imprime pas ces champs PV). ``(None, {})`` sans devis ou rendu en échec.
+
+    UN APPEL = UN RENDU (mêmes réserves que ``production_imprimee_du_devis``)."""
+    from .quote_engine.builder import build_quote_data
+    from .quote_engine.figures import (
+        MODES_CI, OPTIONS, figures_depuis_proposition, identite, production_imprimee)
+
+    if devis is None:
+        return None, {}
+    try:
+        quote = build_quote_data(devis, {'pdf_mode': 'full'})
+        unique = production_imprimee(quote)
+        mode = str((quote or {}).get('mode_installation') or '').strip().lower()
+        if unique is not None or mode == 'agricole' or mode in MODES_CI:
+            return unique, {}
+        mesures = figures_depuis_proposition({'quote': quote})
+        par_option = {opt: mesures[identite('production_annuelle_kwh', opt)][0].valeur
+                      for opt in OPTIONS if mesures.get(identite('production_annuelle_kwh', opt))}
+        return None, par_option
+    except Exception:  # noqa: BLE001 — document jamais bloqué par le rendu (D-ENF22-BLE001)
+        logger.warning('production imprimée indisponible', exc_info=True)
+        return None, {}
+
+
+def production_imprimee_du_devis(devis, option=None):
     """R2-14 (D-ACAL-6) — LA production annuelle (kWh, ``Decimal``) que le PDF
     ``/proposal`` imprime pour ce devis (instance) : le MÊME rendu que
     ``chiffrage_conception._depuis_devis`` (``build_quote_data(devis,
     {'pdf_mode': 'full'})``), lu par ``quote_engine.figures.
     production_imprimee``. ``None`` sans devis, sans production imprimée
-    (pompage, options divergentes, production nulle) ou rendu en échec.
+    (pompage, production nulle) ou rendu en échec.
+
+    Options divergentes (le document imprime une production PAR option) : ``None``
+    par défaut ; avec ``option`` (``'sans'`` | ``'avec'``, lot 25) c'est la
+    production imprimée pour CETTE option (``production_imprimee_detaillee``),
+    ``None`` si le document ne la présente pas.
 
     UN APPEL = UN RENDU, qui n'est pas une lecture pure (le rendu crée le
     profil société absent, ACON87) : réservé à un DOCUMENT généré à la demande
     (présentation compacte). Jamais dans ``resultat_calepinage`` : le rendu du
     devis relit ce résultat (ombrage servi, D-RES-2710-1) — boucle — et le
     profil créé périmerait la simulation lue juste avant."""
-    from .quote_engine.builder import build_quote_data
-    from .quote_engine.figures import production_imprimee
-
-    if devis is None:
-        return None
-    try:
-        return production_imprimee(build_quote_data(devis, {'pdf_mode': 'full'}))
-    except Exception:  # noqa: BLE001 — document jamais bloqué par le rendu (D-ENF22-BLE001)
-        logger.warning('production imprimée indisponible', exc_info=True)
-        return None
+    unique, par_option = production_imprimee_detaillee(devis)
+    if unique is not None or not option:
+        return unique
+    return par_option.get(option)
 
 
 def economie_imprimee_du_devis(devis, option):
