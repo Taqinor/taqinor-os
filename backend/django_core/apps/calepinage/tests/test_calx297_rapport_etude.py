@@ -989,6 +989,33 @@ class SyntheseTest(unittest.TestCase):
         res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
         self.assertNotIn('raccordé', self.synthese(res))
 
+    def test_acal1912_kwc_compte_a_cote_du_kwc_pose(self):
+        """ACAL1912 (reprise) — panneaux hors chaîne et kWc COMPTÉ
+        (``production.total.kwc``) différent du kWc posé : « Puissance crête »
+        porte la phrase de l'écran (``PanneauxNonRaccordes``) ; kWc égaux, ou
+        aucun panneau hors chaîne ⇒ le kWc posé seul. Mutant : ne pas lire
+        ``production.total.kwc`` ⇒ rouge."""
+        from apps.calepinage.services.rapport import synthese
+        res = copy.deepcopy(resultat())
+        res['pose']['kwc'], res['pose']['total_modules'] = 8.52, 12
+        res['production']['total']['kwc'] = 6.39
+        res['production']['hors_chaine'] = {'modules': 3, 'p50_kwh': 900}
+        page = self.synthese(res)
+        attendu = ('Production comptée sur 9 des 12 panneaux posés '
+                   '(6,39 kWc sur 8,52 kWc).')
+        self.assertRegex(page, r'<th>Puissance crête</th><td>8,52 kWc<span class="detail">'
+                         + re.escape(attendu) + '</span></td>')
+        self.assertEqual(page.count('Production comptée'), 1, page)
+        anglais = synthese.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('(6.39 kWc of 8.52 kWc)', anglais)
+        self.assertNotIn('Production comptée', anglais)
+        self.assertLessEqual(page.count('<tr>'), 12)
+        res['production']['total']['kwc'] = 8.52
+        self.assertNotIn('Production comptée', self.synthese(res))
+        res['production']['total']['kwc'] = 6.39
+        res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
+        self.assertNotIn('Production comptée', self.synthese(res))
+
     def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
         from apps.calepinage.services.rapport import synthese
         res = resultat()
