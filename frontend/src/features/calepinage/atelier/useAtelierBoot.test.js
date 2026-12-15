@@ -653,6 +653,29 @@ describe('ACAL1957 — après generer-devis, le contexte relu porte la cible du 
     act(() => annoncerDevisGenere(2046))
     expect(calepinageApi.calepinages.designContext).toHaveBeenCalledTimes(1)
   })
+
+  it('chemin de l’écran : le clic RÉEL sur « Générer le devis » (BoutonDevis) fait relire le contexte au vrai useAtelierBoot', async () => {
+    const { createElement: h } = await import('react')
+    const { render, screen, cleanup } = await import('@testing-library/react')
+    const { MemoryRouter } = await import('react-router-dom')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { default: BoutonDevis } = await import('../BoutonDevis')
+    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: CTX }))
+    calepinageApi.calepinages.genererDevis = vi.fn(() => Promise.resolve({ data: { devis: 46, reference: 'DEV-2611-0046' } }))
+    const setContexte = vi.fn()
+    function Atelier() {
+      useAtelierBoot({ calepinageId: DETAIL.id, estCalepinage: true, setContexte })
+      return h(MemoryRouter, null, h(BoutonDevis, { calepinageId: DETAIL.id, detail: DETAIL }))
+    }
+    render(h(Atelier))
+    expect(calepinageApi.calepinages.designContext).not.toHaveBeenCalled() // aucune relecture avant la création
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(setContexte).toHaveBeenCalledWith(CTX))
+    expect(calepinageApi.calepinages.designContext).toHaveBeenCalledWith(DETAIL.id)
+    expect(setContexte.mock.calls.at(-1)[0].cible).toMatchObject({ source: 'devis', panneaux: CTX.cible.panneaux })
+    cleanup()
+  })
 })
 
 /* Revue ACAL1946 — l'issue de « Générer le devis » vit le temps de l'atelier : le quitter (la page se démonte, y compris

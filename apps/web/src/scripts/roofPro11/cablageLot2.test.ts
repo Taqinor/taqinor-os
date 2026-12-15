@@ -512,6 +512,15 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     expect(SOURCE_ENTREE).not.toContain('if (posed?.panels?.length) layoutEditor.hydrateLayout(');
   });
 
+  it('ACAL1620 — la réouverture relit l’accès solaire APRÈS avoir posé les obstacles et rejoué la pose : sans geste', () => {
+    // T2-F2-RESU-b-006 : `appliquerHydratation` rafraîchit l'ombrage AVANT que le pan relu pose ses obstacles et que la
+    // pose soit rejouée ; rien ne relisait ensuite `#rp9-solar-access`, qui restait « non renseigné » jusqu'à une retouche
+    // de l'obstacle. `refreshHeatmap` (shadingUi.ts, `rafraichirAccesPublie`) relit le chiffre sans rien réécrire.
+    const corps = corpsSansCommentaires('function applyDevisHydration(');
+    expect(corps).toMatch(/layoutEditor\.rejouerPoseEnregistree\(posed, true\);\s*shadingUi\.refreshHeatmap\(\);\s*return true;/);
+    expect(corps).toMatch(/close\(\);\s*shadingUi\.refreshHeatmap\(\);\s*return true;/);
+  });
+
   it('le changement de pan rejoue la pose enregistrée du pan rouvert, VIDE comprise et SANS condition sur les panneaux : jamais un re-pavage', () => {
     // ACAL1330 (lot 24) — second appelant de production : `loadArea` (roof-tool-pro11.ts, bascule d'un pan à l'autre).
     // Un pan enregistré à 0 panneau (`panels: []`) doit se rouvrir vide ; l'ancien test « a des panneaux ? » le re-pavait,

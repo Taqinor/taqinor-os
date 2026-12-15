@@ -2161,6 +2161,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
         layoutEditor.rejouerPoseEnregistree(posed, true); // ACAL1330 — la pose enregistrée est rejouée telle quelle, VIDE comprise (jamais re-pavée) ; ACAL1527 — document chargé : historique neuf
+        shadingUi.refreshHeatmap(); // ACAL1620 — obstacles relus et pose rejouée : l'accès solaire se relit, sans rien réécrire
         return true;
       }
     }
@@ -2171,6 +2172,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       imposeTarget();
       landCameraOnRoof(vertices); // W120 — cadre le contour ENTIER avant la bascule 3D
       close();
+      shadingUi.refreshHeatmap(); // ACAL1620
       return true;
     }
     if (h.center) {
