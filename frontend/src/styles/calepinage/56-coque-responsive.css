@@ -326,6 +326,7 @@
     padding: 6px 4px;
     gap: 0;
     justify-content: space-between;
+    flex-wrap: nowrap; /* une seule rangée : la feuille 51 (ACAL1904) autorise le retour à la ligne au bureau */
     white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }

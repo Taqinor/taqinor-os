@@ -10,15 +10,17 @@ const ORDRE_GRAVITE = { bloquant: 0, a_regler: 1, info: 2 }
 const rang = (g) => ORDRE_GRAVITE[g] ?? ORDRE_GRAVITE.info
 
 export default function ListeManques({ calepinageId, manque = [], refus = [] }) {
-  // ACAL2037 — un manque se dit UNE fois : deux lignes de TEXTE IDENTIQUE (p. ex. la norme manquante, portée par deux
-  // contrôles électriques) n'en font qu'une ; deux textes différents restent deux lignes.
+  // ACAL2037 — un manque se dit UNE fois : même texte ET même destination ne font qu'une ligne. Deux textes différents,
+  // ou un même texte qui mène à deux endroits, restent deux lignes : aucun geste ne disparaît.
   const vus = new Set()
   const lignes = manque
     .map((m, i) => ({ m, i }))
     .sort((a, b) => rang(a.m.gravite) - rang(b.m.gravite) || a.i - b.i)
     .filter(({ m }) => {
-      if (!m?.message || vus.has(m.message)) return !m?.message
-      vus.add(m.message)
+      if (!m?.message) return true
+      const cle = JSON.stringify([m.message, destinationManque(calepinageId, m)])
+      if (vus.has(cle)) return false
+      vus.add(cle)
       return true
     })
   // ACAL1650 — le refus 409 de la simulation nomme LE vrai blocage : ses lignes (servies) passent en tête, les autres

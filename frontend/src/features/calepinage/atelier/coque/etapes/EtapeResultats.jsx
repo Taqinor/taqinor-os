@@ -466,6 +466,16 @@ function CablagePerdLaProduction({ data }) {
   )
 }
 
+function RendementHorsPlage({ parcours }) {
+  const lignes = (parcours?.manque ?? []).filter((m) => m?.code === 'rendement_invraisemblable' && m.message)
+  if (lignes.length === 0) return null
+  return (
+    <section className="cal-res-carte flex flex-col gap-1" data-testid="acal1623-rendement" role="status">
+      {[...new Set(lignes.map((m) => m.message))].map((texte) => <p key={texte} className="m-0">{texte}</p>)}
+    </section>
+  )
+}
+
 /** ACAL1987 (D-ACAL-90 renversée : « Simulation must start by itself ») — la simulation PARTIE SEULE à l'enregistrement
     d'une pose complète (`simulation_automatique` de `GET resultat/`). En file ou en cours : « Simulation en cours… », sans
     bouton ; `GET resultat/` est relu en silence toutes les `intervalleMs` jusqu'à la fin, puis `onTermine` relit l'écran
@@ -497,16 +507,6 @@ function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
 
 /** ACAL1987 — la dernière pose enregistrée était INCOMPLÈTE : la simulation n'est pas partie, et l'écran dit ce qui
     manque (phrases servies `simulation_automatique.manquants[].motif`, jamais réécrites). Omis sans liste servie. */
-function RendementHorsPlage({ parcours }) {
-  const lignes = (parcours?.manque ?? []).filter((m) => m?.code === 'rendement_invraisemblable' && m.message)
-  if (lignes.length === 0) return null
-  return (
-    <section className="cal-res-carte flex flex-col gap-1" data-testid="acal1623-rendement" role="status">
-      {[...new Set(lignes.map((m) => m.message))].map((texte) => <p key={texte} className="m-0">{texte}</p>)}
-    </section>
-  )
-}
-
 function SimulationEnAttente({ manquants }) {
   const motifs = (manquants ?? []).map((m) => m?.motif).filter((m) => typeof m === 'string' && m)
   if (motifs.length === 0) return null
