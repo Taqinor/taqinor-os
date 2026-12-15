@@ -17,6 +17,10 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 - Restes après les tests écrits (clauses encore sans preuve par test) : ACAL913 (`applyDevisHydration`, fermeture interne de `roof-tool-pro11.ts`, non importable : à juger à l'écran ou à extraire) ; ACAL973 clause 5 (PDF = bloc rangé avec facture, à 1 kWh) ; ACAL663 (cas écran par `updateFicheTechnique` ; l'échantillon annoncé par le texte n'est importé par aucun test) ; ACAL1032 (« 1er point » de la clause 2 ; bascule de la carte à la sélection ; Ctrl + D) ; ACAL876 (« hauteur maxi d'horizon » du titre sans « ? » ; base e2e non rejouée) ; ACAL987 (e2e `calepinage-parcours.spec.js` non rejoué ici, il tourne en CI de PR) ; ACAL993 clause 3 (aucun test par HTTP avec un moteur en échec).
 - Défauts : 8, détaillés dans le tableau et la section « Pour les corrections » ; ACAL890 majeur (fichier de limite absent, la spec saute au lieu de rougir), les sept autres mineurs. ACAL1213, 1214 et 1215 portent `[ ]` au plan : le code n'est pas livré.
 - Limites de cette session : aucune pile ni navigateur (les `ÉCRAN` donnent le geste, la taille et les données, rien n'a été regardé) ; Django joué sur une base créée depuis les modèles, sans migrations (le seul rouge vu, `apps/stock/test_ciq101_produit_ci.py::TestMigration::test_aller_retour_des_etats`, existait déjà et vient de là) ; la CI n'a pas tourné sur `cloud/tests-mixte-a`.
+## Suite lot 26 (demande du 16/12 : tests à écrire restants des cinq zones)
+
+Fait, mais sur la branche **`claude/laughing-bell-2c79d3`** (partie de `origin/lot25/pli-2`), pas sur `cloud/lot26-tests` : cette session ne peut pousser que sur sa branche de travail et sur les deux branches `mixte-a`. Rapport : `docs/audits/l5-calepinage/lot26/tests.md` sur cette branche. En bref : `origin/cloud/tests-refuses` (serveur + mixte-a + refusés, 123 commits) fusionné sans conflit et rejoué vert sur pli-2 ; cinq tests neufs (ACAL2072, 1300, 1311, 1313, 1957) ; ACAL1501 déjà présent ; aucun défaut nouveau.
+
 ## Tests écrits (branche `cloud/tests-mixte-a`, partie de `origin/dev-lot25`)
 
 41 commits de test pour 34 tâches, dans des modules existants, tous verts en local (vitest ; Django sur une base créée depuis les modèles, sans migrations), chaque mutant vu rouge puis annulé. eslint propre sur les fichiers `frontend` ; `apps/web` n'a pas de configuration eslint exploitable (non passé) ; flake8 F/E9 propre sur les fichiers Python. La CI n'a pas tourné sur cette branche (aucune PR).
@@ -67,7 +71,7 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 
 ## Note à l'orchestrateur (demande de corrections reçue le 15/12)
 
-Ta première demande (corriger le code du produit sur `cloud/corrections-mixte-a`) n'a pas été exécutée : hors de la consigne de départ de cette session et de ses branches autorisées. Ton second message l'a confirmé : les corrections se font sur le poste (`lot25/defauts-mixte-a`), et aucun test n'est écrit ici pour ACAL1213, 1214, 1260, 1299, 1337. Ce qui tenait dans le périmètre est ci-dessous.
+Ta première demande (corriger le code du produit sur `cloud/corrections-mixte-a`) n'a pas été exécutée : hors de la consigne de départ de cette session et de ses branches autorisées. Ton second message l'a confirmé : les corrections se font sur le poste (`lot25/defauts-mixte-a`). Ce qui tenait dans le périmètre est ci-dessous.
 
 ## Pour les corrections (lecture seule, rien de codé)
 
