@@ -854,4 +854,54 @@ describe('ACAL1828 — observateur de thème', () => {
       document.documentElement.classList.remove('dark');
     }
   });
+
+  // ACAL1828 (correcteur) — la maquette v2 « Toit (sombre) » montre la VUE AÉRIENNE « assombrie pour la nuit » ;
+  // seule la couche de fond importée l'était : l'imagerie satellite du style restait en pleine lumière.
+  it('thème sombre : l’imagerie aérienne du style est assombrie au chargement et suit la bascule ; le calque optionnel transparent ne bouge pas', () => {
+    const observateurs: { cb: () => void }[] = [];
+    vi.stubGlobal('MutationObserver', class {
+      cb: () => void; disconnect = vi.fn();
+      constructor(cb: () => void) { this.cb = cb; observateurs.push(this); }
+      observe() { /* doublure */ }
+    });
+    try {
+      const surCarte: Record<string, () => void> = {};
+      const setPaintProperty = vi.fn();
+      const couches = [
+        { id: 'mapbox-satellite', type: 'raster' },
+        { id: 'rp9-opt-cadastre-fr', type: 'raster' },
+        { id: 'etiquettes', type: 'symbol' },
+      ];
+      const map = {
+        ...methodesCarteInertes(),
+        getLayer: (id: string) => couches.find((c) => c.id === id),
+        getStyle: () => ({ layers: couches }),
+        setPaintProperty,
+        on: (ev: string, f: () => void) => { surCarte[ev] = f; },
+        once: vi.fn(),
+        getZoom: () => 19,
+        getCenter: () => ({ lng: -7.62, lat: 33.58 }),
+        getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+      };
+      const ctx = {
+        opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: true },
+        vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58],
+      } as unknown as Ctx;
+      document.documentElement.classList.add('dark');
+      createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+      surCarte.load?.();
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-saturation', -0.15);
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-brightness-max', 0.94);
+      document.documentElement.classList.remove('dark');
+      observateurs[0].cb();
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-saturation', 0);
+      expect(setPaintProperty).toHaveBeenCalledWith('mapbox-satellite', 'raster-brightness-max', 1);
+      const touchees = setPaintProperty.mock.calls.map((c) => c[0]);
+      expect(touchees).not.toContain('rp9-opt-cadastre-fr');
+      expect(touchees).not.toContain('etiquettes');
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.classList.remove('dark');
+    }
+  });
 });

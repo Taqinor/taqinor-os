@@ -643,8 +643,18 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   function themeSombre(): boolean {
     return typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark') === true;
   }
+  /** ACAL1828 (correcteur) — l'imagerie aérienne du style (couches raster hors calques optionnels transparents)
+   *  suit le même réglage que le fond importé : la maquette v2 montre la vue aérienne « assombrie pour la nuit ». */
+  function couchesImagerie(): string[] {
+    try {
+      const couches = (map.getStyle?.()?.layers ?? []) as { id: string; type?: string }[];
+      return couches.filter((c) => c.type === 'raster' && !c.id.startsWith(OPTIONAL_LAYER_PREFIX)).map((c) => c.id);
+    } catch {
+      return []; /* style pas prêt */
+    }
+  }
   function peindreFondSelonTheme() {
-    for (const id of [UNDERLAY_PLAN_LAYER_ID, UNDERLAY_PHOTO_LAYER_ID]) {
+    for (const id of new Set([UNDERLAY_PLAN_LAYER_ID, UNDERLAY_PHOTO_LAYER_ID, ...couchesImagerie()])) {
       try {
         if (!map.getLayer?.(id)) continue;
         for (const [prop, val] of Object.entries(peintureFondSelonTheme(themeSombre()))) map.setPaintProperty(id, prop as never, val as never);
@@ -671,6 +681,8 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       peindreFondNeutreSelonTheme();
     });
     observateurTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    // Ouvert déjà en sombre : l'imagerie est assombrie dès le chargement du style (aucune bascule n'arrivera).
+    map.on?.('load', () => { if (themeSombre()) peindreFondSelonTheme(); });
     map.on?.('remove', () => {
       observateurTheme?.disconnect();
       observateurTheme = null;
