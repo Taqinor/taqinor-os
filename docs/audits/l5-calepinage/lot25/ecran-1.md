@@ -8,9 +8,9 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 
 | verdict | nombre |
 |---|---|
-| SANS RÉSERVE | 5 |
-| AVEC TEST NOMMÉ | 13 |
-| NON COCHABLE | 26 |
+| SANS RÉSERVE | 8 |
+| AVEC TEST NOMMÉ | 16 |
+| NON COCHABLE | 20 |
 | DÉFAUT | 8 |
 | POSTE | 7 |
 
@@ -48,6 +48,9 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 - Boutons Plan / 3D : 38 px de haut, sous les 44 px (vu en reprise d'ACAL1801).
 - Après rechargement (vu en jouant ACAL1921), l'en-tête passe de « 100 kW » à « 5 kW » sans explication. À vérifier : toit écrit par l'API, peut être un effet du montage.
 - Artefact du montage, pas un défaut : les comptes d'en-tête de 144 à 168 panneaux pour 6 à 24 posés viennent des toits écrits par l'API, qui gardent les surfaces de pose de l'exemple (`builder.py::_compte_du_layout`).
+- À arbitrer (ACAL1617) : ouvrir l'atelier avec `?mode=expert` met la coque en Expert, mais les cartes réservées à l'Expert qui appellent `useModeExpert()` sans argument restent masquées (graphe d'écrêtage ; d'après une recherche dans le code, aussi des blocs d'`EtapeResultats` et de `PanneauProduction`).
+- À arbitrer (ACAL1834) : étape Documents à 1440 × 900 avec 20 contrôles : « Télécharger » et la note passent sous le bas de l'écran car l'aperçu prend la hauteur de la colonne des contrôles ; la maquette montre un aperçu de 626 px de haut.
+- Générateur de devis, « Avec batterie seulement » (vu en reprise d'ACAL1205) : la cible affiche 2,84 kWc / 4 panneaux alors que les lignes en portent 6, et le conseil de recomposer revient après « Auto-remplir ». Le devis lié avertit « 16 panneaux en 1 chaîne » pour une pose de 6 (non jugé).
 
 ## Verdicts
 
@@ -71,26 +74,26 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL1809 | ecrans-a | ÉCRAN | P2 | POSTE | Exige WebKit iPhone 13. Chromium : bon bouton selon le pointeur, 44 px de haut, ouvre /releve ou /client ; compte de contrôles non comparé à la base. |
 | ACAL1826 | ecrans-a | ÉCRAN | P3 | SANS RÉSERVE | Liste contre `Liste.dc.html` à la même taille : carte 1408 × 581 rayon 22, pied, pastille et bouton doré aux mesures de la maquette ; les écarts restants viennent du contenu réel. Captures `ACAL1826-ecran.png`, `-maquette.png`. |
 | ACAL1827 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | Reprise : toit créé par le geste, cotes du toit entier 12,4 × 8,6 désormais montrées. Reste : les deux lignes d'obstacles passent sous le pied du panneau et les obstacles ne sont pas typés. |
-| ACAL1833 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | Tuile Raccordement « Conforme » non atteinte ; clauses 2 et 6 sans capture ; bloc Indice de performance 344 px de haut contre 135 dans la maquette. |
-| ACAL1834 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | État de la maquette (9 contrôles sur 10) non atteint : cartes étirées à 174–191 px contre 146 ; « Télécharger » et la carte de note hors capture. |
+| ACAL1833 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | Clauses 2 et 6 montrées en reprise. Manque la tuile Raccordement « Conforme », qui exige l'étape Électrique « fait » (non atteinte : 4 points à régler sur la démo). |
+| ACAL1834 | ecrans-a | ÉCRAN | P3 | NON COCHABLE | État de la maquette (9 sur 10) non atteint : à 14 sur 20, « Télécharger » (y = 953) et la note (y = 1041) sortent du cadre à 1440 × 900 parce que l'aperçu s'étire avec la colonne des contrôles. À arbitrer : voir constats. |
 | ACAL1835 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit tablette. En Chromium : environ 29 contrôles visibles contre ≤ 19 attendus, et aucune spec ne le mesure (à regarder au poste). |
 | ACAL1836 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone (caméra, boussole). En Chromium chaque écart mesuré est tenu. |
 | ACAL1837 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone et une 3D prête : le conseil « Glissez un doigt » n'est pas montré ; le reste est tenu en Chromium. |
 | ACAL1838 | ecrans-a | ÉCRAN | P3 | DÉFAUT | Voir « Défauts ». |
-| ACAL1840 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Reprise : « Estimation de la pose » en tuile unique vue à 1440, sans « au plus ». Manquent le 390 × 844 de cet état et la comparaison à `TelephoneClient.dc.html`. |
-| ACAL1617 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Pleine largeur en Expert tenue (1316 px, pas de débordement, Toit à 384 px). Manquent : tuiles VAN/TRI/LCOE (aucun devis lié), graphe d'écrêtage, comparaison à `Resultats.dc.html`. |
+| ACAL1840 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Reprise 2 : une seule tuile « Estimation de la pose » à 390 × 844 et à 1440, sans « au plus », à côté de `TelephoneClient.dc.html`. État incomplet : `VueClient.test.jsx` (l.581, l.672). Le libellé de la maquette est « Estimation » : à trancher (D-ACAL-88). |
+| ACAL1617 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Pleine largeur et tuiles VAN/TRI/LCOE/Retour alignées (devis lié) montrées. Le graphe d'écrêtage n'est jamais rendu : avec `?mode=expert` seul, `HistogrammeEcretage.jsx` (qui appelle `useModeExpert()` sans `forceUrl`) rend `null`. À arbitrer : voir constats. |
 | ACAL1725 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | Quatre groupes visibles, ceux sans point repliés avec leur compte ; défilement interne 0 de `cal-pret-groupes` à `.cdoc-ecran` (19 contrôles, cas plus dur que le texte). Captures `ACAL1725-*`. |
 | ACAL1906 | ecrans-a | ÉCRAN | P4 | POSTE | Exige WebKit (Safari iPhone). Tenu sous Chromium : zone de 44 px, piste de 6 px, atelier et vue client. Geste au poste dans `verdicts/verdicts-P4.md`. |
 | ACAL1908 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | `scrollTop = 99999` se relit 0 sur `main` et sur la page ; seul le tableau défile. Le texte cite `.layout-content`, qui n'existe plus. |
-| ACAL1958 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Reprise : avant simulation (340 × 52) et complet (330 × 104, mène à Documents) montrés ; les deux gabarits suivent la maquette. L'état incomplet (simulé, `complete: false`) n'est pas atteint. |
+| ACAL1958 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Reprise 2 : incomplet 340 × 52 et clic vers Documents vus ; avant simulation 340 × 52 ; complet 330 × 104 (maquette) et clic vus. Clic avant simulation : `EtapeResultats.test.jsx` (l.214). |
 | ACAL1986 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Étapes 1 à 3 montrées en clair et en sombre : un seul trait or, faites en neutre, distinctes des « à venir ». `EtapeToit.test.jsx::ACAL2003 — aux cinq étapes, un seul trait est doré : celui de l'étape courante` couvre les cinq. |
 | ACAL1427 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Reprise : 5 libellés à 14 px en colonne, clair et sombre, comparés à la maquette. `SchemaUnifilairePanel.test.jsx` (l.241). |
-| ACAL1442 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Libellés, grille 2 × 2, boutons d'obstacles et liste des pans à 44 px montrés, clair et sombre ; les totaux chiffrés (« kWh/an », « MAD/an ») affichent « — » : état chiffré non atteint. |
-| ACAL1443 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Date, Source et Calque à 44 px, « Choisir un fichier » en français ; la vue de calage avec un plan joint (les 3 champs) n'a pas été jouée. |
+| ACAL1442 | ecrans-a | ÉCRAN | P5 | SANS RÉSERVE | Reprise 2 : « 3 963 kWh/an » chiffré, sans chevauchement, clair et sombre (valeur et unité sur deux lignes : le texte n'exige pas une seule ligne). « MAD/an » reste « — » sur la démo (taille du lead ≠ pose). |
+| ACAL1443 | ecrans-a | ÉCRAN | P5 | SANS RÉSERVE | Reprise 2 : plan joint, Calque, Rotation, Sommets A/B et Distance à 44 px, clair et sombre ; « Choisir un fichier » en français. Captures `ACAL1443r2-*`. |
 | ACAL1445 | ecrans-a | ÉCRAN | P5 | AVEC TEST NOMMÉ | Bulle, boussole, Soleil, « À confirmer » et « Je ne la connais pas » montrés en clair et en sombre contre les maquettes. « Aucun panneau au Toit » : `EtapeToit.test.jsx::ACAL1945 — Guidé : la coque porte data-pose-masquee…`. |
-| ACAL1547 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Persistance après rechargement vue, mais sur un calepinage créé par l'API (1 pan) ; le texte exige un calepinage tracé à la main. |
+| ACAL1547 | ecrans-a | ÉCRAN | P5 | SANS RÉSERVE | Reprise 2 : « Aller-retour » et le point de collecte relus après rechargement, y compris sur un toit créé par le geste à l'écran. Le « n° 14 » du texte est l'exemple d'un autre calepinage ; la clause exige le module enregistré. (Un seul pan joué par le geste, le texte en cite 3.) |
 | ACAL1651 | ecrans-a | ÉCRAN | P5 | AVEC TEST NOMMÉ | Aucun POST `simuler`, aucune erreur, « Il manque… mode météo » affiché. `ToitureDesign.calepinage.test.jsx::ACAL1987 — version créée ⇒ AUCUN POST simuler…`. |
-| ACAL1205 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Le clic précoce ne compose rien et la recomposition est identique (2 s, 5 s, 15 s) ; le message « Dimensionnement en cours » est hors du cadre de la capture et « Avec batterie » seul n'a pas été joué. |
+| ACAL1205 | ecrans-a | ÉCRAN | P5 | AVEC TEST NOMMÉ | Reprise 2 : en « Les deux », « Dimensionnement en cours — réessayez dans un instant. » est dans le cadre et rien n'est composé ; recomposition identique. « Avec batterie » seul en chargement : `DevisGeneratorEditBlocs.test.jsx` (l.196-197). |
 | ACAL1211 | ecrans-a | ÉCRAN | P5 | SANS RÉSERVE | Phrase et lien visibles, ouverture dans le même onglet, la phrase disparaît une fois les factures saisies. Captures `ACAL1211-*`. |
 | ACAL1222 | ecrans-a | ÉCRAN | P5 | DÉFAUT | Voir « Défauts ». Le cas du devis 72 (4 pages) n'existe pas sur la démo : POSTE pour ce seul cas. |
 | ACAL1270 | ecrans-a | ÉCRAN | P6 | NON COCHABLE | Panneau du lead : retour à la ligne correct à 390 px, une ligne à 1024 px. Le jumeau `/installations/<id>` à 390 px, exigé par la tâche, n'a pas été joué. |
