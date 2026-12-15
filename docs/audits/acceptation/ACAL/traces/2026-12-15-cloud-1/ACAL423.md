@@ -16,3 +16,11 @@ Avis du joueur : TENU sur les deux mesures du texte (pas de défilement horizont
 - Mutant (retirer @media) : raisonné.
 
 ## Défauts : aucun prouvé.
+
+## Reprise (joueur L5 lot 25, pile 1, 390x844 tactile, /devis-design/69) : les 16 touches, « Plein ecran » en DERNIER
+Spec scripts/zze1-ACAL423r.spec.js ; mesures ACAL423r.json ; capture ACAL423-reprise-apres-plein-ecran.png (regardee). Chaque element est amene dans la vue (scrollIntoViewIfNeeded) avant le tap, delai 8 s.
+Vu : 16 boutons/puces visibles, ordre joue : Localiser, boussole, Terminer, Effacer, Ajouter un pan, Parcelle, besoin -, besoin +, 5 « Pourquoi ce chiffre ? », Generer le devis, puis Plein ecran ; « Fermer la conception 3D » sautee (ferme l'ecran, non touchee). 13 taps abouties, 0 erreur de page, ecart de defilement horizontal = 0 apres chaque tap, hauteurs 44 a 56 px (toutes >= 44).
+- Les 2 taps expirees sont « Terminer » (rp9-finish) et « Ajouter un pan » (rp9-add-area) : ils sont `disabled` sans toit dessine (normal) ; une fois amenes dans la vue (ce que la premiere passe ne faisait pas), les autres touches du bas (+/-, Pourquoi ce chiffre ?, Generer le devis) aboutissent : l'expiration de la premiere passe tenait donc au defilement, pas a la page.
+- « Localiser » navigue vers /devis-design/69?address= (soumission du formulaire), page rechargee sans glissement.
+- « Plein ecran » en dernier : le bouton devient « Quitter le plein ecran » (44 px de haut), la boussole reste, « Terminer le trace » grise en bas, carte vide (cle MapTiler non servie : attendu hors ligne) ; ecart 0.
+Avis (reprise) : TENU sur iPhone-emule Chromium : 15 touches utiles aboutissent, 2 sont desactivees par construction, plein ecran en dernier sans debordement. iPhone/WebKit reel : toujours POSTE.

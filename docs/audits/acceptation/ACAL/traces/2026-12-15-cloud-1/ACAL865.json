@@ -1,0 +1,1472 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "panneauTexte": "Étape 3 sur 5\n\nLe raccordement\nPrêt à envoyer ?\n5 points à régler\nDossier électrique\nÀ compléter\n?\nRégler\nCourant des panneaux face à l’entrée de l’onduleur\nLe courant de fonctionnement des panneaux (17,5 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)\n?\nRégler\nPuissance des panneaux face à l’onduleur\nRapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,43, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la pose : 6 panneaux — la conception du lead en compte 4 de 710 W)\n?\nRégler\nChutes de tension des câbles\n1 point\n?\nRégler\nTerre et protections\n1 point\n?\nRégler\nContrôles · 4 bons sur 10\nMatériel électrique désigné\nDésigné\n?\nTension des chaînes par grand froid\n314,3 V sous 1100,0 V à -5,0 °C\n?\nTension des chaînes par forte chaleur\n212,1 V au-dessus de 140,0 V à 70,0 °C\n?\nUne seule orientation par entrée\nAucun point relevé\n?\nCompatibilité du matériel\nVoir « Courant des panneaux face à l’entrée de l’onduleur »\n?\nOnduleur\nOnduleur réseau Huawei 10kW Triphasé\n10 kW · 2 entrées · proposé pour 6 panneaux\nOnduleur hybride Deye 10kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 10kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 15kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 20kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 5kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 80kW Triphasé (Deye) · En stock\nOnduleur réseau Huawei 100kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 10kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 150kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 15kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 20kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 25kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 50kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 5kW Monophasé (Huawei) · En stock\nComparer avec 2 autres onduleurs\nSchéma électrique\nDessiné tout seul à partir du raccordement\nVoir\nRéglages avancés\nVoir les résultats",
+  "synthese": "5 points à régler",
+  "comptes": [
+    "Prêt à envoyer ?",
+    "5 points à régler"
+  ],
+  "pret": [
+    {
+      "t": "Prêt à envoyer ? | 5 points à régler | Dossier électrique | À compléte",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Dossier électrique | À compléter | ? | Régler",
+      "x": 1081,
+      "y": 239,
+      "w": 302,
+      "h": 52
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 243,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "Courant des panneaux face à l’entrée de l’onduleur | Le courant de fon",
+      "x": 1081,
+      "y": 291,
+      "w": 302,
+      "h": 143
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 341,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "Puissance des panneaux face à l’onduleur | Rapport de puissance (kWc d",
+      "x": 1081,
+      "y": 434,
+      "w": 302,
+      "h": 212
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 518,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "Chutes de tension des câbles | 1 point | ? | Régler",
+      "x": 1081,
+      "y": 646,
+      "w": 302,
+      "h": 68
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 658,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "Terre et protections | 1 point | ? | Régler",
+      "x": 1081,
+      "y": 714,
+      "w": 302,
+      "h": 52
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 718,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "Contrôles · 4 bons sur 10 | Matériel électrique désigné | Désigné | ? ",
+      "x": 1062,
+      "y": 690,
+      "w": 340,
+      "h": 326
+    },
+    {
+      "t": "Matériel électrique désigné | Désigné | ?",
+      "x": 1063,
+      "y": 743,
+      "w": 338,
+      "h": 57
+    },
+    {
+      "t": "Tension des chaînes par grand froid | 314,3 V sous 1100,0 V à -5,0 °C ",
+      "x": 1063,
+      "y": 800,
+      "w": 338,
+      "h": 73
+    },
+    {
+      "t": "Tension des chaînes par forte chaleur | 212,1 V au-dessus de 140,0 V à",
+      "x": 1063,
+      "y": 873,
+      "w": 338,
+      "h": 73
+    },
+    {
+      "t": "Une seule orientation par entrée | Aucun point relevé | ?",
+      "x": 1063,
+      "y": 946,
+      "w": 338,
+      "h": 57
+    },
+    {
+      "t": "Compatibilité du matériel | Voir « Courant des panneaux face à l’entré",
+      "x": 1063,
+      "y": 1003,
+      "w": 338,
+      "h": 69
+    }
+  ],
+  "regler": [
+    {
+      "t": "?",
+      "x": 1271,
+      "y": 243,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 243,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1271,
+      "y": 341,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 341,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1271,
+      "y": 518,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 518,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1271,
+      "y": 658,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 658,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1271,
+      "y": 718,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Régler",
+      "x": 1315,
+      "y": 718,
+      "w": 68,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1345,
+      "y": 749,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1345,
+      "y": 814,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1345,
+      "y": 887,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1345,
+      "y": 952,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "?",
+      "x": 1345,
+      "y": 1015,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Comparer avec 2 autres onduleurs",
+      "x": 1062,
+      "y": 642,
+      "w": 203,
+      "h": 32
+    },
+    {
+      "t": "Voir",
+      "x": 1326,
+      "y": 1053,
+      "w": 60,
+      "h": 44
+    },
+    {
+      "t": "Réglages avancés",
+      "x": 1062,
+      "y": 1135,
+      "w": 340,
+      "h": 32
+    },
+    {
+      "t": "↶",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "↷",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Effacer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+ Ajouter une zone",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Plat",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "1 pan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "2 pans",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "4 pans",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "En L",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "En T",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Tracé libre",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Créer le toit",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Parcelle",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Effacer la parcelle",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Toit plat",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Toit en pente / tuiles",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "↺ Réinitialiser",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Plein sud ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Est-Ouest ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Recommandé ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "29° ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "15° ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "10° ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Plein sud ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Aligné toit ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Auto",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Portrait ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Paysage ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Mixte ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Garder ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pleine rive ✓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "~15°",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "~22°",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "~30°",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "~45°",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Sud",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Sud-Est",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Sud-Ouest",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Est",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Ouest",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Ajouter un obstacle (cheminée…)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Tout effacer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "🌳 Poser un arbre",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Tracer une haie ou un mur",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "🏢 Poser un bâtiment voisin",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Poser un poteau",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Zone interdite",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Zone réservée",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Zone préférée",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Poser une zone depuis ce gabarit",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Obstacle polygonal",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Obstacle circulaire",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Poser ce gabarit",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Tracer une allée de circulation",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "× Supprimer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "−",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Dupliquer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Poser en série",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Mesurer une hauteur par son ombre",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Effacer les ombres",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Distance",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Surface",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Angle",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Terminer la mesure",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Annuler",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Poser sur le plan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Retirer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Hiver (pire cas)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Été",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Carte d'accès solaire",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "▶ Lecture jour",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "▶ Lecture année",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Déplacer les panneaux",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "⤢ Remplir automatiquement",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "▭ Sélection multiple",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "✕ Effacer la sélection",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "↶ Annuler (Ctrl+Z)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "↷ Rétablir (Ctrl+Y)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "▦ Emplacements validés",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "✥ Placement libre",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "＋ Ajouter un panneau",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "⧉ Dupliquer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "⇄ Symétrie",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "−",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "↺ Réinitialiser la disposition optimale",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "⇔ Déplacer la rangée",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "◔ Lasso",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "−",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "−",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Couvre le besoinEstimation (module du pan, 710 Wc) : 6 panneaux · 4,26",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Densité maximale (plein sud)Estimation (module du pan, 710 Wc) : 6 pan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Est-Ouest dos à dosEstimation (module du pan, 710 Wc) : 6 panneaux · 4",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Trier par ensoleillement",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Verrouiller",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Appliquer les cotes",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pivoter le pan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Pivoter le site",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Dupliquer ce pan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Enregistrer le contour tracé",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Annuler : rétablir le pan de tracé",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Corriger le type d’une arête",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Prendre l’azimut du pan sur une arête",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Le plus de modules posés",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "La plus grande puissance crête",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "La plus grande énergie annuelle posée",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Le moins d’ombrage subi",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Le faîtage laissé libre",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Panneaux",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "kWh/an ↓",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "% du besoin",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Affiner ma consommation",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Reprendre du lead",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Recaler sur ma facture",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Réinitialiser la courbe",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Profil saisonnier : désactivé",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "+ Ajouter",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Ajouter une charge à venir",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Vue 3D",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Vue 2D — plan",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Dessus",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Sud",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "3/4",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Face aux panneaux",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Exporter 2×",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Exporter 3×",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Archiver",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Dupliquer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Marquer comme modèle",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Renommer",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Ddemo_resp",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "T6-demo mxp2j1mh1",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Effacer la sélection",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Rechercher un client…",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Ajouter une étiquette",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Électrique — synthèse",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Schéma unifilaire",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "À quoi sert « Verdict électrique »",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "À quoi sert « Schéma unifilaire »",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Remplir automatiquement",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Enregistrer pour ce calepinage",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Chercher l’allée gratuite",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Enregistrer les contraintes",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Raccourcis clavier (?)",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Générer le devis",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Voir les résultats",
+      "x": 1062,
+      "y": 814,
+      "w": 340,
+      "h": 52
+    }
+  ],
+  "details": [
+    {
+      "open": true,
+      "t": "Contrôles · 4 bons sur 10\nMatériel électrique désigné\nDésigné\n?\nTension des chaînes par grand froid\n314,3 V sous 1100,0 "
+    },
+    {
+      "open": false,
+      "t": ""
+    },
+    {
+      "open": false,
+      "t": "Poser en sériePas (m)ColonnesLignesPoser en série"
+    },
+    {
+      "open": false,
+      "t": "Ombre d'un voisin ou d'un arbreMesurer une hauteur par son ombreEffacer les ombresHeure solaire de l'imageMidi solaire ="
+    },
+    {
+      "open": true,
+      "t": "Avancé — coupures du pavageCoupure tous les N modulesLargeur de la coupure (m)Pourquoi (allée de maintenance…)"
+    },
+    {
+      "open": true,
+      "t": "Avancé — pieds du châssisPortée entre pieds (m)Source"
+    },
+    {
+      "open": true,
+      "t": "Avancé — châssis N × MRangs par châssisModules par rangJeu entre rangs (m)Source"
+    },
+    {
+      "open": false,
+      "t": "Réglages avancésMode d’édition▦ Emplacements validés✥ Placement libreEn placement libre, ces deux marges sont les vôtres"
+    },
+    {
+      "open": false,
+      "t": "Pan existant Modules déjà en placeAnnée de mise en service"
+    },
+    {
+      "open": false,
+      "t": "Comparer les posesObjectif du classement : Le plus de modules posés La plus grande puissance crête La plus grande énergi"
+    },
+    {
+      "open": false,
+      "t": "Mes factures (1 à 12 mois)\n    \n      janv.\n      \n      kWhMAD\n      \n      févr.\n      \n      kWhMAD\n      \n      mars"
+    },
+    {
+      "open": false,
+      "t": "\n        Saisie numérique des 24 heures\n        \n      "
+    }
+  ],
+  "testids": [
+    "cal-pret-a-envoyer",
+    "cal-electrique-synthese",
+    "cal-pret-ligne-verdict_electrique",
+    "cal-pret-regler-verdict_electrique",
+    "cal-pret-ligne-courant_entree",
+    "cal-pret-regler-courant_entree",
+    "cal-pret-ligne-ratio_dc_ac",
+    "cal-pret-regler-ratio_dc_ac",
+    "cal-pret-ligne-chutes_tension",
+    "cal-pret-regler-chutes_tension",
+    "cal-pret-ligne-terre_protections",
+    "cal-pret-regler-terre_protections",
+    "cal-pret-bons",
+    "cal-pret-ligne-materiel_designe",
+    "cal-pret-ligne-tension_froid",
+    "cal-pret-ligne-tension_chaud",
+    "cal-pret-ligne-orientation_mppt",
+    "cal-pret-ligne-compatibilite_equipements",
+    "cal-electrique-avances"
+  ],
+  "apresRegler": {
+    "url": "http://localhost:4174/calepinage/50?mode=guide&onglet=verdict-electrique",
+    "actif": "radix-_r_4m_",
+    "etape": "Étape 3 sur 5\n\nLe raccordement\nPrêt à envoyer ?\n5 points à régler\nDossier électrique\nÀ compléter\n?\nRégler\nCourant des panneaux face à l’entrée de l’onduleur\nLe courant de fonctionnement des panneaux ("
+  },
+  "maqTexte": "Chaîne 1\nChaîne 2\n14\nm\nOnduleur\nVilla Bennani — Casablanca\n12 panneaux · 6,96 kWc\nEnregistré à 14:39\nGuidé\nExpert\nGénérer le devis\nToit\nPanneaux\nÉlectrique\nRésultats\nDocuments\nAvancé\nChaînes\n2 × 6 panneaux\nOnduleur\n6 kW\nCâble côté panneaux\n52 m\nChaîne 1\n· entrée A\nChaîne 2\n· entrée B\nRaccorder automatiquement\nModifier une chaîne\nDéplacer l'onduleur\nÉtape 3 sur 5\nLe raccordement\nPrêt à envoyer ?\n1 point à régler\nPente du toit à confirmer\n22° est une valeur de départ\nRégler\nOnduleur\nHuawei SUN2000-6KTL\nEn stock · 2 entrées · proposé pour 12 panneaux\nComparer avec 2 autres onduleurs\nContrôles · 4 bons\nTension par temps froid\n343 V, sous la limite de 600 V de l'onduleur\n?\nPanneaux pour l'onduleur\n6,96 kWc pour 6 kW : rapport 1,16\n?\nCâbles\nPerte de 0,8 % dans les câbles, section 6 mm²\n?\nProtections\nParafoudre, sectionneur et mise à la terre prévus\nSchéma électrique\nDessiné tout seul à partir du raccordement\nVoir\nVoir les résultats"
+}
