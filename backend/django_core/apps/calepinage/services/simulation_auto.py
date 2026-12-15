@@ -256,7 +256,7 @@ def _ranger_le_travail_du_moteur(calepinage, empreinte):
                          {'hash_entree': empreinte, 'job_id': None,
                           'jeton_moteur': jeton_de_la_relance_du_moteur(calepinage)},
                          timeout=DUREE_MARQUEUR_S)
-    except Exception:  # noqa: BLE001 — l'enregistrement est fait ; l'état dit seulement « pas en cours » (D-ENF22-BLE001)
+    except Exception:  # noqa: BLE001 — enregistrement fait ; l'état dit « pas en cours » (D-ENF22-BLE001)
         logger.exception('ACAL1501 : travail du moteur non rangé (calepinage %s)',
                          calepinage.pk)
 
