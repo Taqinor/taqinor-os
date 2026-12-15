@@ -55,6 +55,17 @@ class CompatibiliteDuMaterielTest(TestCase):
         self.assertEqual(r['panneau_onduleur']['statut'], 'inconnu')
         self.assertIn('complétez la fiche', r['panneau_onduleur']['raisons'][0])
 
+    def test_acal901_fiche_vide_nomme_chaque_champ_manquant(self):
+        """ACAL901 — fiche manquante => inconnu AVEC la liste des champs manquants."""
+        r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk, self.co)
+        verdict = r['panneau_onduleur']
+        self.assertEqual(verdict['statut'], 'inconnu')
+        self.assertEqual(len(verdict['raisons']), 1)
+        raison = verdict['raisons'][0]
+        for champ in ('puissance crête (Wc)', 'Vmp (V)', 'Voc (V)', 'Isc (A)',
+                      'Imp (A)', 'coefficient de température Voc'):
+            self.assertIn(champ, raison)
+
     def test_autre_societe_ou_id_inconnu_inconnu(self):
         r = compatibilite_du_materiel(self.panneau.pk, self.onduleur_autre.pk, self.co)
         self.assertEqual(r['panneau_onduleur']['statut'], 'inconnu')
