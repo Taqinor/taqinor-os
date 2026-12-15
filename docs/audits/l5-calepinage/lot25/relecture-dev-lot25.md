@@ -1,47 +1,60 @@
-# Relecture adverse — le lot 25 réuni (dev-lot25, puis lot25/pli-2) contre origin/main
+# Relecture du lot 25 réuni — verdict final
 
-État PROVISOIRE : ce fichier est complété zone par zone. Verdict d'ensemble en dernière ligne.
+Tête jugée : `d93a29e34b` (`origin/lot25/pli-2` = `origin/dev-lot25`), comparée à `origin/main`.
+Non exécuté ici, donc non prouvé : tests Django à base (pas de Postgres), Playwright / WebKit,
+rendu réel d'un PDF ou d'un DXF. Les suites complètes vitest datent de a46b07d6b2 ; depuis, seuls
+les fichiers touchés ont été rejoués.
 
-## Zone outil de dessin du toit et jumeaux 2D / 3D / planche — tête dev-lot25 bdcd40f2b9
-## Tête relue
-origin/dev-lot25 bdcd40f2b9 contre origin/main 19b2535bc8 (base de fusion = main) · 15/12/2026 · 40 fichiers apps/web (+1906/−120). Arbre jetable wt-tout-toit (supprimé).
-## Exécuté
-- vitest apps/web ENTIER (365 fichiers, 10 805 tests) : 1er passage 194 rouges dans 7 fichiers, tous dus au poste : « Denied ID maplibre-gl.css?url » (node_modules en lien symbolique hors de l'arbre) et dist/ absent ou bâti en cours de route.
-  Relancés avec node_modules réel : 5 fichiers verts (estimatorRuntimePro10Pro11, userJourneyPro11, tunnelExecution, captureBootW112, captureBootReverseW2) ; après `astro build` propre, seo-dist + seo-pages 147/147 verts sur la tête ET sur origin/main. Bilan : suite verte.
-- `npx tsc -p tsconfig.check.json` : rc 0. Pas d'eslint configuré dans apps/web.
-- Rejeu J1 sur la tête (scripts scratchpad/j1, sorties scratchpad/tout-toit/*-tete.json) : demandes régénérées par `useAtelierBoot.js::demanderPlanSurfaceDepuis` de la tête = demandes de champ-trace-3d au bit près (4/4) ; vrai moteur Python (venv) sur la tête = réponses identiques à la mesure j1 (10/10).
-- Sonde (remise propre) : `retourCarte` restreint aux champs avec `vertices` → rectangle 0/68 hors emprise et poseSurfaces.test.ts reste 81/81 : aucun test ne fige le cas du rectangle.
-- `git show --cc` de toutes les fusions de origin/main..dev-lot25 limité à apps/web : aucune résolution de conflit à la main (fusions textuelles propres).
-## Mesure J1 sur la tête (coins de tables hors contour ; champ tracé 40 m E × 12 m N ; rectangle 20 × 10 m)
-| Cas | 2D frontend (vueDuChamp) | 3D apps/web (construireChampSolPose) | Planche PDF (_surfaces_de_pose) |
-|---|---|---|---|
-| Ancien plan tracé, 90° | 192/272 | 192/272, axe table (0,1) | 0/136 (juste) |
-| Ancien plan tracé, 135° / 270° | 152/272 / 192/272 | 152/272 / 192/272 | 0/136 |
-| Plan neuf tracé, 90° | 0/252 | 0/252 | 90/126, cotes 40 × 39,2 m au lieu de 40 × 12 |
-| Plan neuf tracé, 135° | 0/180 | 0/180 | 50/90, étendue y −12,3..14,7 |
-| Rectangle non tracé, 90° | non tourné (juste) | 68/68 hors emprise | non tourné (juste) |
-| Tout cas à 180° | 0 | 0 | 0 |
-Règles de repère : 2D tourne si `estSurfaceTracee` (kind sol + vertices ≥ 3) ; 3D `poseSurfaces.ts::retourCarte` si kind sol + azimut ≠ 180, SANS tester `vertices` ; planche et `export_dxf.py::_surfaces_de_pose` (lit `geometrie["surfaces_de_pose"]`, la sortie de `planche.py::_surfaces_de_pose`, aucune rotation) ne tournent jamais. Aucun marqueur de repère sur `engine`. Trois règles différentes.
-## Bloquants anciens
-| Origine | Verdict sur la tête | Preuve |
-|---|---|---|
-| champ-trace-3d B1 (3D tourne les anciens plans) | TOUJOURS LÀ | 3d-tete.json « ANCIEN az=90 : 192/272 » ; `retourCarte` inchangé depuis dd5d4f37b0 (git diff vide) |
-| champ-trace-3d B2 (3D tourne le rectangle non tracé) | TOUJOURS LÀ | rect3d-tete.json « 90 : 68/68 hors emprise » ; atelier ERP et page client (même `construireMaillagesPose`) |
-| champ-trace B2 / champ-trace-3d B3 (planche PDF, DXF) | TOUJOURS LÀ | planche.py sur la tête : « NOUVEAU az=90 tables=63 coins_hors_contour=90/126 etendue=(-20.0,-19.6,20.0,19.6) » ; seuls commits planche depuis : ACAL1003 (serveur-pans), sans rotation |
-| champ-trace B3 / champ-trace-3d B4 (2D relit l'ancien plan tourné) | TOUJOURS LÀ | 2d-tete.json « ANCIEN az=90 : 192/272 », pas de marqueur (`cles: []`) |
-| reprises-o B1 (contour et tables dans deux repères) | TOUJOURS LÀ pour planche/DXF ; 3D juste seulement pour un plan neuf tracé | mêmes mesures |
-| mot-cible B1 (`layoutEditor.ts` « Posés ÷ cible ») | TOUJOURS LÀ | layoutEditor.ts l. 266 libellé fixe « Posés ÷ cible » ; l. 1346 divise par `affichageErp.ts::cibleOuABesoin` = `cibleDeLAtelier(...)?.panneaux ?? ctx.neededPanels` ; même écran, `panExistant.ts::direEcartALaPose` dit « à poser » sans cible |
-## Bloquants nouveaux
-- N1 (texte contradictoire né du pli de mot-cible) : le même nombre (nombre à poser, sans cible servie) s'appelle « cible » dans l'en-tête du ratio et « à poser » dans la note d'écart, sur la fenêtre de pose de l'atelier ERP. C'est le même défaut que mot-cible B1, vu comme un tout.
-- Aucun défaut de fusion trouvé dans apps/web (pas de résolution manuelle, tsc rc 0, suite verte).
-## Facultatif
-- Un correctif existe, NON replié : origin/cloud/champ-trace-serveur 76a2546ce8 (marqueur `engine.repereTables`, planche/DXF tournés, 3D limitée au tracé marqué). Non relu ici. Il modifie `contract_samples/roof_layout_v2.schema.json` (+7) : à trancher sous D-ACAL-242 avant le pli.
-- D-ACAL-242 sur dev-lot25 : aucun golden ni liste d'exceptions touché dans apps/web ; hors zone, `contract_samples/calepinage_detail.json` (+`"signe": false`) par 601c778de2 (ACAL2056), commit présent sur de nombreuses branches cloud/* : lane ou orchestrateur non établi.
-- Tests modifiés de la zone relus : chassisPavage.test.ts (nouvelle phrase 914e6cd811), calageFondUi.test.ts (`modeClavierEffectif`, 4dd9d196c6), layoutEditorHydratePV27.test.ts (« à poser », mot-cible) : réalignements de libellés, pas d'affaiblissement.
-## Non vérifié
-- Ombrière et façade tracées (rangées toujours le long de x) ; rendu navigateur réel ; DXF mesuré par lecture seulement (pas de fichier DXF produit).
-- Devis envoyé lié à un champ recalculé ; frontend vitest/eslint hors des 2 sondes (zone d'un autre relecteur).
+## Fermé et revérifié sur cette tête ou ses ancêtres directs
+
+- Consigne « recalculez-le… » : n'est plus écrite que sur la pièce de l'atelier (`interne=True`,
+  `views/sorties.py`). Mutant (condition `interne` retirée) : 9 rouges sur 37. Lu et exécuté sur d93a29e34b.
+- Infobulle de la pastille de puissance : un devis accepté lit « Puissance conçue… ». Mutant : 1 rouge.
+- S8, section preuve du rapport : même phrase que le tableau pluriannuel, motif actuel, motif
+  rangé avant le lot et ancien motif « OMIS » compris. Mutant : 1 rouge sur 14.
+- Consigne au doigt (`chooseFromList`) : « indiquez les coins de votre toit ».
+- Champ au sol tracé avant le lot : 0 coin hors contour (planche et DXF). S2 à S7, S9, S10 fermés.
+- Règle du compteur, garde de la liste des devis, réponse en retard écartée : fermés, mutants rouges.
+- Écrans E1, E2, E5 à E13 : fermés.
+- Tests ajoutés pour les 13 verdicts refusés : 8 réparés (6 avec mutant rouge, 2 à la lecture),
+  2 partiels (ACAL993 clause 3 sans test ; ACAL1237 ne rend aucun PDF), 3 sans test
+  (ACAL508, 1639, 1641), dont aucune n'est cochée. Retrait des deux tests ACAL1227 : fondé (D-CIQ-28).
+- Rejeux : `node --test` 4598 tests, 0 rouge ; vitest des fichiers touchés 850/850 (frontend)
+  et 256/256 (apps/web) ; eslint 0 ; flake8 à 120 colonnes : rien ; 1348 tests Python sans base,
+  0 rouge du code ; `check_services_appeles.py` rc 0.
+
+## Bloquant réel restant (un seul, mineur)
+
+**Test affaibli par dd54d6f0ef** —
+`ventes/tests/test_acal_dryrun_inclinaison_20.py::test_ecriture_avalee_comptee_rendu_incomplet`.
+- Entrée : la liste à blanc d'un devis envoyé dont une écriture est avalée au rendu.
+- Attendu : le test garde le correctif cdc891d216 (`acal_dryrun_commun.Bilan.imprimer` liste
+  `changent + incomplets` : un rendu incomplet figure dans la LISTE).
+- Vu : l'assertion « devis … : rendu incomplet » est retirée, avec le commentaire « jamais dans la
+  LISTE des changements », faux d'après le code. Sonde sans base : la LISTE imprime bien la ligne.
+  Mutant (`+ incomplets` retiré) : l'ancienne assertion tomberait, la nouvelle reste vraie.
+  Plus aucun test ne garde ce correctif. Test à base : non joué de bout en bout ici.
+- Le code produit est juste ; seul le test est à reprendre. Cet outil sert la montée au
+  niveau 15 : la reprise peut partir avec elle au lot 26 si l'orchestrateur le décide.
+
+## Assumé par l'orchestrateur (D-ACAL-242) — pas des bloquants
+
+`calepinageApi.golden.json` ; `repereTables` et `signe` aux `contract_samples` ;
+`lignes[14].variante` de `ci_commercial_deux_options.json` ; une entrée de `exceptions_permanentes.yml`.
+
+## À savoir, non bloquant
+
+- Câblage (33b912f108) : le schéma électrique du PDF d'un devis déjà envoyé peut changer de
+  section. Conforme à D-ACAL-181 ; aucun prix écrit. Lu, non joué de bout en bout.
+- Le correctif du câblage dans `resultat_calepinage` n'a aucun test qui le garde (mutant vert).
+- Non cochées, parties au lot 26 : ACAL1813, ACAL1982 (téléphone, WebKit), ACAL1808 (autres
+  « cliquez » de `mapDraw.ts` : l.836, 887, 1260 à 1315).
+- Déjà sur main : `electrique.py::options_de_la_conception` met encore un calcul en file sur la liste.
+- `cloud/ci-compteur` a rebougé (33062f7dd4) et n'est plus repliée : sa suite n'est pas dans ce verdict.
 
 A REPRENDRE:
-- (provisoire) champ au sol : la 3D tourne les anciens plans et les rectangles non tracés hors du champ ; planche PDF et DXF ne tournent jamais ; 2D, 3D et planche suivent trois règles. Correctif candidat non replié dans dev-lot25 : cloud/champ-trace-serveur (en relecture).
-- (provisoire) `layoutEditor.ts` « Posés ÷ cible ».
+- Rendre au test `test_ecriture_avalee_comptee_rendu_incomplet` l'assertion qui garde la présence
+  d'un rendu incomplet dans la LISTE (ou acter son report au lot 26 avec la montée au niveau 15).
+- Hors ce point, le lot réuni est prêt sur ce qui a pu être exécuté ici.
+
+Arbitrage de l'orchestrateur (15/12/2026) : le point sur `test_ecriture_avalee_comptee_rendu_incomplet` est reporté au lot 26, avec la commande de montée au niveau 15 (ACAL2065), qui réécrit ces listes ; cette commande à blanc n'écrit rien et aucun écran ni document ne la lit. Le reste du verdict vaut PRÊTE.
