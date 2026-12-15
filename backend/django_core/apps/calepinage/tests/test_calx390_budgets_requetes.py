@@ -634,10 +634,14 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         ranger_conception(calepinage=pivot, nb=19, watt=710)
 
         def mesurer():
+            # Une instance FRAÎCHE par mesure, comme chaque requête : ``devis_retenu._lire_conception``
+            # range la conception lue SUR l'instance (ACAL2012, « lue UNE fois par instance ») ; une
+            # seconde mesure sur le même objet ne revérifierait rien et ne compterait rien.
+            ligne = Calepinage.objects.get(pk=pivot.pk)
             with mock.patch.object(selectors_conception, '_empreinte_des_entrees',
                                    wraps=selectors_conception._empreinte_des_entrees) as empreinte, \
                     CaptureQueriesContext(connection) as capture:
-                servi = resultat_servi(pivot)
+                servi = resultat_servi(ligne)
             return empreinte.call_count, _lignes_chargees(capture), servi
 
         with _sans_memoire():
