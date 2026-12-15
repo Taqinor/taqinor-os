@@ -1247,6 +1247,14 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     }
   })
 
+  it('ACAL1421 — la ligne d’origine de l’image est masquée au repos en Guidé, visible en Expert', async () => {
+    await rendreCarte()
+    const ligne = document.getElementById('rp9-image-source')
+    expect(cs(ligne).display).toBe('none')
+    document.querySelector('.cal-coque').dataset.avance = '1'
+    expect(cs(ligne).display).not.toBe('none')
+  })
+
   it('un clic hors des champs traverse la carte ; les champs, le bouton et les suggestions le reçoivent', async () => {
     const carte = await rendreCarte()
     expect(cs(carte).pointerEvents).toBe('none')
