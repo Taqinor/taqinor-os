@@ -245,6 +245,12 @@ class ACAL1238LeKitSuitLesAffleurants(SimpleTestCase):
     def test_niveau_14_le_kit_inchange(self):
         self.assertEqual(self._appliquer(self._specs(), 14)[self.KIT], '8')
 
+    def test_acal1238_kit_au_role_structure_suit_les_affleurants_jamais_0(self):
+        """ACAL1238 : un kit rangé au rôle structure_acier passe à 10, jamais 0, au niveau 15."""
+        specs = self._specs()
+        specs[1]['role_devis'] = 'structure_acier'
+        self.assertEqual(self._appliquer(specs, 15)[self.KIT], '10')
+
 
 class T4X4001PanneauxRetouchesALEcran(_Base):
     """T4-X4-001 — le vendeur passe 5 → 7 panneaux à l'écran : structure et
