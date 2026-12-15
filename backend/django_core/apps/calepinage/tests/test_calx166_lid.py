@@ -167,6 +167,9 @@ class ModulePoseToutesEtapesTest(unittest.TestCase):
         return [
             ('diodes', diodes._sous_chaines,
              self._contexte({diodes.CHAMP_SOUS_CHAINES: 3}, {diodes.CHAMP_SOUS_CHAINES: 2}), 3),
+            ('lid', lambda c: lid.appliquer(SERIE, c)[1]['entree']['techno_lue'],
+             dict(contexte_de(techno='p-type PERC', table=TABLE),
+                  fiche_module_pose={'techno_cellule': 'N-type TOPCon'}), 'N-type TOPCon'),
             ('iam', lambda c: iam._indice(c)['valeur'],
              self._contexte({antireflet: True}, {antireflet: False}), iam.INDICE_VERRE_ANTIREFLET),
             ('mismatch_ombrage', mismatch_ombrage._brins_proteges,
