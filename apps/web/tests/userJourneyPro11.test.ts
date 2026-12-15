@@ -991,6 +991,34 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     return copie(neuf().serializeLayout() as Doc);
   }
 
+  // ACAL913 (C4) — un devis relu dont AUCUN pan n'a de `moduleId`, avec un catalogue : le pan relu porte le
+  // module de départ (chemin réel `applyDevisHydration` ; mutant : `poserDepart` neutralisé ⇒ échec).
+  it('devis relu sans module + catalogue ⇒ le pan relu porte le module de départ (ACAL913)', async () => {
+    const enregistre = await enregistreAvecProduction();
+    const zones = enregistre.zones as Array<{ geometry?: { moduleId?: unknown } }>;
+    expect(zones.length).toBeGreaterThan(0);
+    zones.forEach((z) => expect(z.geometry?.moduleId).toBeUndefined()); // le document n'a aucun module
+    const module = { id: 'cs-710', produitId: 41, libelle: 'Canadian Solar 710 W', longueurMm: 2384,
+      largeurMm: 1303, epaisseurMm: 35, poidsKg: 34, pmaxWc: 710, source: 'fiche produit du stock' };
+    const modulesDisponibles = { calepinage: 1, champs_requis: [], motif_liste_vide: null,
+      modules: [{ module, selectionnable: true, champs_manquants: [], motif: null }] };
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.body.appendChild(el('button', 'rp9-shade-add'));
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      modulesDisponibles,
+      hydrate: { devis: { id: 11, geometrie: { roof_layout: copie(enregistre) }, cibleVendue: false } } as never,
+      onApiReady: () => undefined,
+    } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    await flush();
+    expect(document.getElementById('rp9-pan-module-mention')?.textContent)
+      .toBe('Canadian Solar 710 W — module de départ, à confirmer');
+  }, 180000);
+
   it('rouvert AVEC sa production enregistrée puis horizon 25° : le document baisse du facteur de la carte', async () => {
     const enregistre = await enregistreAvecProduction();
     expect(enregistre.result.annualKwh).toBeGreaterThan(0);
