@@ -341,10 +341,11 @@ def _livraison_de_trop(job):
     return MOTIF_INTERROMPU if rang > LIVRAISONS_MAX else ''
 
 
-def _publier_echec(job, calepinage, champ, motif):
+def _publier_echec(job, calepinage, champ, motif, *, sans_champ=False):
     """ACAL126 — l'échec d'une simulation, publié comme un succès : la charge
     ``{elements: [{index, repere, statut: 'failed', champ, motif}],
-    resultat: None}`` en cache, ``job.message_erreur`` gardant son texte."""
+    resultat: None}`` en cache, ``job.message_erreur`` gardant son texte.
+    ``sans_champ`` (ACAL1629) : une phrase de métier n'est pas préfixée de sa clé technique."""
     from core import cache as cache_tenant
 
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk),
@@ -355,7 +356,8 @@ def _publier_echec(job, calepinage, champ, motif):
                      timeout=DUREE_CACHE_S)
     job.result_file_key = cle_job(job.pk, calepinage.pk)
     job.save(update_fields=['result_file_key', 'updated_at'])
-    job.marquer_echec('%s : %s' % (champ, motif) if champ else (motif or ''))
+    job.marquer_echec('%s : %s' % (champ, motif) if champ and not sans_champ
+                      else (motif or ''))
 
 
 @shared_task(name='calepinage.simuler',
@@ -660,8 +662,9 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
         _publier_echec(job, calepinage, refus.champ or 'balayage', str(refus))
         return {'statut': 'failed', 'champ': refus.champ}
     except (SimulationRefusee, MeteoIndecise) as refus:  # ACAL1629
-        _publier_echec(job, calepinage, refus.champ or 'simulation',
-                       motif_refus_balayage(refus))  # ACAL1629
+        motif = motif_refus_balayage(refus)
+        _publier_echec(job, calepinage, refus.champ or 'simulation', motif,
+                       sans_champ=motif != refus.motif)  # ACAL1629 : ni « meteo.gi_w_m2 » au message
         return {'statut': 'failed', 'champ': refus.champ}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.balayer : calepinage #%s en échec',
