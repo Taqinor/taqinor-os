@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
+import { formatNumber } from '../../../../../lib/format'
 import { renderTrustedSvg } from '../../../../../lib/trustedSvg'
 import { Spinner } from '../../../../../ui'
 import { downloadBlob } from '../../../../../utils/downloadBlob'
@@ -63,7 +64,7 @@ const COTES_CABLES = [
   { cote: 'ac', libelle: 'Côté réseau (courant alternatif)' },
 ]
 const servie = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
-const nombreFr = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+const nombreFr = (v) => formatNumber(v, { maxDecimals: 2 })
 
 function Cables({ liaisons, onTracer }) {
   const lignes = COTES_CABLES.map(({ cote, libelle }) => ({
