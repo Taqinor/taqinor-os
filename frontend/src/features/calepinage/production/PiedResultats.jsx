@@ -51,7 +51,7 @@ export default function PiedResultats({ production, incertitude = null, action =
         {phrase}
         {motifDuree && (
           <span data-testid="cal-resultats-pied-motif">
-            {phrase ? ' · ' : ''}{motifDuree}
+            {motifDuree}
             {cibleMotif && id && (
               <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="underline">{cibleMotif.libelle}</Link></>
             )}

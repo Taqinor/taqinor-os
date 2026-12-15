@@ -553,28 +553,36 @@ export function IncertitudeSigma({ incertitude }) {
         <p className="mt-1 text-xs text-warning" data-testid="enf15-incertitude-refus">{incertitude.motif_refus}</p>
       )}
       {composantes.length > 0 && (
-        <table className="mt-1 w-full text-xs">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-1 font-normal">Composante</th>
-              <th className="py-1 text-right font-normal">σ</th>
-              <th className="py-1 font-normal">Source</th>
-              <th className="py-1 font-normal">Référence</th>
-            </tr>
-          </thead>
-          <tbody>
-            {composantes.map((c) => (
-              <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
-                <td className="py-1">{nomDeComposante(c.nom)}</td>
-                <td className="py-1 whitespace-nowrap text-right tabular-nums">
-                  {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
-                </td>
-                <td className="py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
-                <td className="py-1">{nonPublie(c.reference)}</td>
+        // R87 D5 — 12 px de marge de chaque côté de chaque cellule (px-3), Composante sur 2 lignes au plus (largeur
+        // minimale), Référence bornée et tronquée (texte entier au survol), défilement horizontal si la carte est étroite.
+        <div className="mt-1 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="min-w-[10rem] px-3 py-1 font-normal">Composante</th>
+                <th className="px-3 py-1 text-right font-normal">σ</th>
+                <th className="px-3 py-1 font-normal">Source</th>
+                <th className="px-3 py-1 font-normal">Référence</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {composantes.map((c) => (
+                <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
+                  <td className="min-w-[10rem] px-3 py-1">{nomDeComposante(c.nom)}</td>
+                  <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                    {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
+                  </td>
+                  <td className="px-3 py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
+                  <td className="px-3 py-1">
+                    <span className="block max-w-[14rem] truncate" title={nonPublie(c.reference)} data-testid="enf15-reference">
+                      {nonPublie(c.reference)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </details>
   )

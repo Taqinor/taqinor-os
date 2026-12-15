@@ -3,6 +3,7 @@
    restent dans production/*.test.jsx.
    Ce qui est prouvé : l'ordre et les libellés de la maquette, la règle « figure servie ou bloc omis »,
    aucun code technique à l'écran, le pied et son bouton, la carte « au plus » du résultat incomplet. */
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -1222,6 +1223,23 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       const lien = await screen.findByRole('link', { name: PROD().reference })
       expect(getComputedStyle(lien).minHeight).toBe('44px')
     } finally { style.remove() }
+  })
+
+  // R86 D4 — le pied de l'étape portait la phrase « Année basse … » (texte nu) et le motif de durée (<span>) comme DEUX
+  // éléments d'une rangée flex sans écart : deux colonnes de texte collées, illisibles par endroits. La ligne les EMPILE.
+  it('R86 D4 — la ligne du pied empile la phrase et le motif (jamais deux colonnes collées)', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    const ligne = document.createElement('span')
+    ligne.className = 'cal-res-pied-ligne'
+    ligne.append('Année basse : 11 569 kWh', Object.assign(document.createElement('span'), { textContent: ' · La fiche du module ne porte pas sa dégradation' }))
+    document.body.appendChild(ligne)
+    try {
+      const calcule = getComputedStyle(ligne)
+      expect(calcule.display).toBe('flex')
+      expect(calcule.flexDirection).toBe('column')
+    } finally { ligne.remove(); style.remove() }
   })
 
   it('devis envoyé avec simulation : les deux chiffres côte à côte, chacun nommé', async () => {

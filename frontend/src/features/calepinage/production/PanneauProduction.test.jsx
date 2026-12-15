@@ -116,8 +116,13 @@ describe('PanneauProduction (CAL236)', () => {
     const defilement = tableau.parentElement
     expect(defilement.className).toMatch(/\boverflow-x-auto\b/)
     expect(defilement.className).toMatch(/\bmin-w-0\b/)
-    // La grille des deux tableaux borne ses colonnes (`minmax(0, …)`) : un tableau large ne pousse plus sa colonne.
-    expect(defilement.closest('.grid').className).toMatch(/grid-cols-\[minmax\(0,[^\]]+\]/)
+    // Les deux tableaux sont l'un sous l'autre en pleine largeur (une seule colonne, jamais 2fr/3fr côte à côte) :
+    // un tableau large ne se comprime plus et ses en-têtes ne se chevauchent plus.
+    const grille = defilement.closest('.grid')
+    expect(grille.className).toMatch(/\bgrid-cols-1\b/)
+    expect(grille.className).not.toMatch(/grid-cols-\[/)
+    expect(grille.className).not.toMatch(/\bsm:grid-cols/)
+    expect(grille.children).toHaveLength(2)
     // Les sept grandeurs gardent leur en-tête.
     const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
     expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
@@ -1633,6 +1638,19 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       }
       cleanup()
     }
+  })
+
+  it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    const production = JSON.parse(JSON.stringify(complet.production))
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.' }
+    sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+    const pied = screen.getByTestId('cal-resultats-pied')
+    const ligne = pied.querySelector('.cal-res-pied-ligne')
+    expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
+    const motif = within(pied).getByTestId('cal-resultats-pied-motif')
+    expect(motif.textContent.trim()).toMatch(/^La fiche du module/)
+    expect(motif.textContent).not.toMatch(/^\s*·/)
   })
 
   it('ACAL1634 (revue) — le pied de l\'étape Résultats dit le motif servi et mène au même endroit', () => {

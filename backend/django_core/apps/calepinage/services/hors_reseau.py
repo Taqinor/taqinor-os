@@ -111,8 +111,12 @@ def _banque_pour_autonomie(*, consommation_journaliere_kwh=None,
                 'Le rendement aller-retour se compte en pourcentage entre 0 '
                 f'et 100 (reçu : {rendement}).', champ='rendement_ar_pct')
         utile = utile / (rendement / 100.0)
+        # Nombre servi au client : formateur français du rapport (virgule), jamais « 98.0 ».
+        from .rapport import nombre_tel_que_servi
+        affiche = int(rendement) if rendement == int(rendement) else rendement
         mentions.append(
-            f'Banque majorée du rendement aller-retour publié ({rendement} %).')
+            'Banque majorée du rendement aller-retour publié '
+            f'({nombre_tel_que_servi(affiche)} %).')
 
     if source_dod == 'hypothese':
         mentions.append(
