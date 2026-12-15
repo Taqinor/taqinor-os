@@ -175,15 +175,15 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
 
     # ── Passe-outre du directeur (vague 2, 03/12/2026) ────────────────────
     def _non_directeur(self):
-        """Mêmes droits d'écriture, SANS ``journal_activite_voir`` : il
-        n'est pas Directeur (``core.passe_outre.est_directeur``)."""
+        """Mêmes droits d'écriture, SANS ``journal_activite_voir`` ni
+        ``passe_outre_directeur`` : il n'est pas Directeur (APOD78)."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
         from django.contrib.auth import get_user_model
         role = Role.objects.create(
             company=self.company, nom='Responsable PO', permissions=[
-                c for c in DIRECTEUR_PERMISSIONS
-                if c != 'journal_activite_voir'])
+                c for c in DIRECTEUR_PERMISSIONS if c not in {
+                    'journal_activite_voir', 'passe_outre_directeur'}])
         user = get_user_model().objects.create_user(
             username='cal_api_po_resp', password='x', company=self.company,
             role=role)
