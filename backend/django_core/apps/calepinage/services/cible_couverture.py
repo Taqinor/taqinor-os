@@ -119,7 +119,8 @@ def lire_socle(servi, serie, n0):
                     "n'est pas cherchée avec elle.", 'electrique.batterie')
     charge = [p.get('charge_kwh') for p in points]
     if any(valeur is None for valeur in charge):
-        raise refus(((servi.get('autoconsommation') or {}).get('motif'))
+        bloc = servi.get('autoconsommation') or {}  # le motif servi par l'étape (``motif_absence``)
+        raise refus(bloc.get('motif_absence') or bloc.get('motif')
                     or 'Aucune consommation horaire.', 'consommation')
     nom = next((c for c in ORDRE_COLONNES_ENERGIE
                 if any(p.get(c) is not None for p in points)), None)

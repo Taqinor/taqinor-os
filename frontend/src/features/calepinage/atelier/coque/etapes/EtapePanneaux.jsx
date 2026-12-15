@@ -307,6 +307,10 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // autoconsommée, bilan horaire de la simulation rangée) : « Couvrir la facture » lit `cible_factures.couverture_pct`, une
   // taille d'un autre kWc (module converti, « Le plus de panneaux ») `couverture/?kwc=`. Jamais lue sur la pose posée (elle
   // ne dépend ni du clic ni du rechargement), jamais un prorata ici ; omise, la carte dit le motif servi ; en vol, rien.
+  // Relecture p2 (B5) — T4-X7-002 / R77 (`partDeLaConceptionDite`) ne s'applique plus aux cartes : le serveur ne sert leur
+  // part que du bilan horaire rangé (`couverture_du_socle`), `omis` avec le motif de la simulation quand celle-ci ne calcule
+  // pas la part ou que la consommation n'est pas horaire (agricole / pompage sans courbe), jamais un taux de la conception.
+  // La règle reste UNE par chiffre : `PuceResume` la garde pour la part de la pose posée (`figures.couverture`).
   const convertie = Boolean(cible && servi.cible && cible.kwc !== servi.cible.kwc)
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie ? cible.kwc : null)
   const partFacture = convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
