@@ -140,6 +140,28 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
     expect(String(etat.erreurs.autofill)).not.toMatch(/en cours de chargement/)
   })
 
+  // ACAL1212 — fini quand, le lead industriel appliqué, Auto-remplir compose les lignes de l'aperçu C&I.
+  it('ACAL1212 — lead industriel appliqué ⇒ Auto-remplir compose par etude-ci/preview (jamais le chemin résidentiel)', async () => {
+    const { poserProfilCi, profilCiVide } = await import('../../features/ventes/quote/profilCi')
+    const profilCi = poserProfilCi(poserProfilCi(profilCiVide(), 'saisieConso', 'annuel'), 'kwhAnnuel', '120000')
+    const { etat, composerDevis, etudeCiPreview, ctx, monte } = await bancAutoFill()
+    etudeCiPreview.mockResolvedValue({ data: { taille: { nb_panneaux: 40 },
+      composition: { lignes: [{ designation: 'Panneau PV', quantite: 40, produit: 1, prix_connu: true }] } } })
+    const recomposerLignes = vi.fn()
+    const base = { kwp: 0, leadAttendu: '119', modeInstallation: 'industriel', marcheCi: true, profilCi,
+      ctxProfilCi: { mode: 'industriel' }, recomposerLignes }
+    const { result, rerender } = monte(ctx(base))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(etudeCiPreview).not.toHaveBeenCalled()
+    expect(composerDevis).not.toHaveBeenCalled()
+    await act(async () => { rerender(ctx({ ...base, selectedLead: { id: 119 } })) })
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(etudeCiPreview).toHaveBeenCalledTimes(1)
+    expect(composerDevis).not.toHaveBeenCalled()
+    expect(recomposerLignes).toHaveBeenCalledTimes(1)
+    expect(String(etat.erreurs.autofill ?? '')).not.toMatch(/nombre de panneaux/)
+  })
+
   // Revue 4 — un lead `?lead=` introuvable (absent de la liste, relu en 404) ne bloque plus Auto-remplir derrière un faux
   // « Lead en cours de chargement » : la recherche terminée sans lead lève l'attente, l'écran dit « Lead introuvable ».
   it('lead introuvable ⇒ l\'attente cesse : Auto-remplir suit sa branche normale (refus faute de taille, nommé)', async () => {
