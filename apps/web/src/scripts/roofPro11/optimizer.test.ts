@@ -2179,6 +2179,33 @@ describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune p
     expect(servie.raison).not.toMatch(/suffisent|% du besoin/);
     expect(servie.titre).toBe(servie.raison);
   });
+
+  // ACAL1505 (suite à la relecture) — la carte et la note sont peintes ensemble dans #rp9-variants : une cible servie qui
+  // TIENT ne porte jamais, juste dessous, « Aucune pose ne couvre le besoin » (estimation du navigateur contre la facture).
+  // Même critère que la carte (une seule fonction). Une cible servie qui ne tient nulle part : la note le dit de la cible.
+  it('ACAL1505 : cible servie qui tient ⇒ carte de la cible, aucune note « aucune pose ne couvre » ; sans cible, inchangé', () => {
+    const avecCible = (panneaux: number) => ({ chiffrage: null, hydrate: { devis: { origineCible: 'factures', libelleOrigineCible: 'Factures du lead', cible: { panneaux } } } });
+    const peindre = (opts: Record<string, unknown>) => {
+      const { host, fin } = balayer(2_000_000, opts); // facture énorme : le navigateur juge qu'aucune pose ne couvre
+      try {
+        return {
+          raison: host.querySelector('button.rp9-variant[data-variant="couvre-besoin"] .rp9-variant-why')?.textContent ?? null,
+          note: host.querySelector('p[data-couverture-max]')?.textContent ?? null,
+        };
+      } finally { fin(); }
+    };
+    const tient = peindre(avecCible(6));
+    expect(tient.raison).toMatch(/^6 panneaux : la cible \(Factures du lead\), à \d+°, /);
+    expect(tient.note).toBeNull();
+    // Sans cible servie (ERP) : la note d'avant, inchangée, et pas de carte « Couvre le besoin ».
+    const sans = peindre({ chiffrage: null });
+    expect(sans.raison).toBeNull();
+    expect(sans.note).toMatch(/^Aucune pose ne couvre le besoin, même au maximum du toit \(\d+ panneaux\)\.$/);
+    // Cible servie qui ne tient sur aucune pose : pas de carte, la note nomme la cible et le maximum compté, sans % estimé.
+    const tropGrande = peindre(avecCible(100_000));
+    expect(tropGrande.raison).toBeNull();
+    expect(tropGrande.note).toMatch(/^Aucune pose ne tient la cible \(Factures du lead, 100\s000 panneaux\) : le toit en tient au plus \d+\.$/);
+  });
 });
 
 // ACAL1528 — une pose libre enregistrée en portrait se rouvrait en paysage : les centres libres étaient gardés, mais leur
