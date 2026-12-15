@@ -645,7 +645,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         ``0``. Lecture PURE (aucun statut, aucun layout n'est écrit) ; un
         calepinage d'une autre société est introuvable (404, get_queryset).
         """
-        return Response(detail_calepinage(self.get_object(), request))
+        return Response(selectors.detail_lu_une_fois(detail_calepinage, self.get_object(), request))
 
     # ── La conception elle-même ────────────────────────────────────────────
     @extend_schema(methods=['GET'], responses=_FORME_LAYOUT_LU)
@@ -1793,10 +1793,9 @@ def _notifier_la_note(calepinage, auteur, texte):
 
 
 def _lead_objet(calepinage, company):
-    from apps.crm.selectors import get_company_lead
+    from ..selectors import lead_lu
 
-    return get_company_lead(
-        company, getattr(calepinage, 'lead_id', None), avec_corbeille=True)
+    return lead_lu(company, getattr(calepinage, 'lead_id', None))
 
 
 def _lead_supprime(calepinage, company):

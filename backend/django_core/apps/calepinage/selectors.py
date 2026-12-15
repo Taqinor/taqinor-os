@@ -537,6 +537,47 @@ for _signal in (post_save, post_delete):
 del _signal, _modele
 
 
+# ── Lot 25 — le DÉTAIL d'un calepinage : le lead et les réglages lus une fois ──
+#: La mémoire du détail en cours : ``None`` hors de :func:`detail_lu_une_fois`.
+_DETAIL = contextvars.ContextVar('calepinage_detail_lu', default=None)
+
+
+def detail_lu_une_fois(servir, *args):
+    """``servir(*args)`` (le détail agrégé, lecture pure) dans un bloc où le lead du
+    calepinage (:func:`lead_lu`) et les réglages de la société
+    (:func:`parametres_de_societe`) ne sont lus en base qu'UNE fois : trois lectures
+    du même lead et deux des mêmes réglages sinon (``docs/query-budgets.yml``, plafond
+    de 25). Ré-entrant ; rien ne survit à l'appel ; la société est dans chaque clé."""
+    if _DETAIL.get() is not None:
+        return servir(*args)
+    jeton = _DETAIL.set({})
+    try:
+        return servir(*args)
+    finally:
+        _DETAIL.reset(jeton)
+
+
+def _lu_pour_le_detail(cle, lire, copie=True):
+    memoire = _DETAIL.get()
+    if memoire is None:
+        return lire()
+    if cle not in memoire:
+        memoire[cle] = lire()
+    return copy.deepcopy(memoire[cle]) if copie else memoire[cle]
+
+
+def lead_lu(company, lead_id):
+    """Le lead du calepinage, corbeille comprise (ACAL178), par le sélecteur du CRM ;
+    lu une fois dans :func:`detail_lu_une_fois` (la même instance, en lecture seule),
+    à chaque appel ailleurs."""
+    from apps.crm.selectors import get_company_lead
+    if company is None or not lead_id:
+        return get_company_lead(company, lead_id, avec_corbeille=True)
+    return _lu_pour_le_detail(
+        ('lead', _societe(company), str(lead_id)),
+        lambda: get_company_lead(company, lead_id, avec_corbeille=True), copie=False)
+
+
 # ── ACAL2085 — la PAGE de liste des devis : un nombre de requêtes qui ne grandit pas ──
 #: La mémoire de la page en cours : ``None`` hors de :func:`page_de_liste`.
 #: ``societe`` : ``(nom, société) -> valeur`` (lectures identiques pour toute la
@@ -1431,7 +1472,6 @@ def contexte_geographique(calepinage, *, avec_repere=False):
     from apps.crm.selectors import (
         REPERE_SOURCE_GPS,
         get_company_client,
-        get_company_lead,
         repere_toit,
     )
 
@@ -1446,8 +1486,7 @@ def contexte_geographique(calepinage, *, avec_repere=False):
 
     contexte = dict(vide)
 
-    lead = get_company_lead(
-        company, getattr(calepinage, 'lead_id', None), avec_corbeille=True)
+    lead = lead_lu(company, getattr(calepinage, 'lead_id', None))
     if lead is not None:
         contexte['adresse'] = _texte(getattr(lead, 'adresse', None))
         contexte['ville'] = _texte(getattr(lead, 'ville', None))
@@ -1518,7 +1557,8 @@ def parametres_de_societe(company):
             for section in SECTIONS_PARAMETRES
         }
     # ACAL2085 — une fois par PAGE de liste des devis (copie servie) ; ailleurs, lu à chaque appel.
-    return lu_pour_la_page(('parametres_calepinage', _societe(company)), lire)
+    cle = ('parametres_calepinage', _societe(company))
+    return _lu_pour_le_detail(cle, lambda: lu_pour_la_page(cle, lire))  # et une fois par détail (lot 25)
 
 
 def imagerie_site(company):
