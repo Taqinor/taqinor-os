@@ -49,6 +49,7 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { PHRASE_SANS_DEGRADATION } from './LigneSurLaDuree.helpers'
 import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS } from '../atelier/simulationFraiche'
 
 const servir = (variante) => {
@@ -1601,7 +1602,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     const basse = within(ligne).getByTestId('acal710-basse')
     const motif = within(ligne).getByTestId('acal710-motif')
     expect(basse.compareDocumentPosition(motif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(motif).toHaveTextContent('La fiche du module ne porte pas sa dégradation')
+    expect(motif).toHaveTextContent(PHRASE_SANS_DEGRADATION)
     const lien = within(motif).getByRole('link', { name: 'Voir la fiche du module' })
     expect(lien).toHaveAttribute('href', '/calepinage/7?onglet=fiches')
     cleanup()
@@ -1649,7 +1650,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     const ligne = pied.querySelector('.cal-res-pied-ligne')
     expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
     const motif = within(pied).getByTestId('cal-resultats-pied-motif')
-    expect(motif.textContent.trim()).toMatch(/^La fiche du module/)
+    expect(motif.textContent.trim().startsWith(PHRASE_SANS_DEGRADATION)).toBe(true)
     expect(motif.textContent).not.toMatch(/^\s*·/)
   })
 
@@ -1666,9 +1667,38 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
       const pied = screen.getByTestId('cal-resultats-pied')
       expect(pied).not.toHaveTextContent('Dans ')
-      expect(within(pied).getByTestId('cal-resultats-pied-motif')).toHaveTextContent(motif.slice(0, 30))
+      expect(within(pied).getByTestId('cal-resultats-pied-motif'))
+        .toHaveTextContent(nom === 'Voir la fiche du module' ? PHRASE_SANS_DEGRADATION : motif.slice(0, 30))
       if (nom) expect(within(pied).getByRole('link', { name: nom })).toHaveAttribute('href', href)
       else expect(within(pied).queryByRole('link')).toBeNull()
+      cleanup()
+    }
+  })
+
+  // R95 n° 3 — « sans dégradation » se lisait en deux phrases selon la date du calcul (601 : « le tableau pluriannuel est
+  // OMIS », 677 : « les années suivantes ne sont pas projetées ») et aucune n'était celle de la clause ACAL1634. Les deux
+  // écrans qui la disent (onglet Production en Expert, pied de l'étape Résultats) n'en disent plus qu'UNE, et gardent le
+  // champ à renseigner servi.
+  it('R95 n° 3 — sans dégradation : UNE phrase, celle de la clause, quel que soit le motif rangé', async () => {
+    const champs = 'Non renseigné(s) : « dégradation annuelle du module (%/an) ».'
+    const rangés = [
+      `La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l'année 1 est publiée. ${champs}`,
+      `La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. ${champs}`,
+    ]
+    const attendu = `${PHRASE_SANS_DEGRADATION} ${champs} Voir la fiche du module`
+    expect(PHRASE_SANS_DEGRADATION).toBe('Production sur la durée : la fiche du module ne porte pas sa dégradation.')
+    localStorage.setItem(CLE_EXPERT, '1')
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    for (const motif of rangés) {
+      servirDuree((p) => { p.duree_de_vie.motif_omission = motif; p.projection = projectionSur(1) })
+      sousRoute(<PanneauProduction calepinageId={7} />)
+      expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)
+      cleanup()
+      const production = JSON.parse(JSON.stringify(complet.production))
+      production.projection = production.projection.slice(0, 1)
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif }
+      sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+      expect(screen.getByTestId('cal-resultats-pied-motif').textContent).toBe(attendu)
       cleanup()
     }
   })

@@ -200,19 +200,26 @@ class ClientNasaPower:
         try:
             statut, corps = self.transport(url, self.timeout_s if timeout_s is None else timeout_s)
         except (urllib.error.URLError, TimeoutError, OSError) as erreur:
+            # R95 n° 5 (D-ACAL-228) — l'écran dit ce qui se passe en clair ; le nom de
+            # l'exception reste au journal, jamais dans le motif servi.
+            logger.info('NASA POWER injoignable : %r', erreur)
             raise NasaPowerIndisponible(
-                f'NASA POWER est injoignable ({type(erreur).__name__}) : la comparaison '
-                'météo est omise, PVGIS reste la source.')
+                'NASA POWER est injoignable ou trop lent à répondre : la '
+                'comparaison météo est omise, PVGIS reste la source.')
         if statut != 200:
+            logger.info('NASA POWER a refusé la demande : statut %s', statut)
             raise NasaPowerIndisponible(
-                f'NASA POWER a refusé la demande (HTTP {statut}) : la comparaison météo est omise.')
+                'NASA POWER a refusé la demande : la comparaison météo est omise, '
+                'PVGIS reste la source.')
         try:
             charge = json.loads(corps)
         except ValueError:
-            raise NasaPowerIndisponible(
-                'La réponse de NASA POWER est illisible (JSON invalide) : la comparaison météo est omise.')
+            charge = None
         if not isinstance(charge, dict):
-            raise NasaPowerIndisponible('La réponse de NASA POWER n\'est pas un objet JSON.')
+            logger.info('NASA POWER : réponse illisible (%s caractères)', len(corps or ''))
+            raise NasaPowerIndisponible(
+                'La réponse de NASA POWER est illisible : la comparaison météo est omise, '
+                'PVGIS reste la source.')
         self.cache.poser(cle, charge)
         return charge
 

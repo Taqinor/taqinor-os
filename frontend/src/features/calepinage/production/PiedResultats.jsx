@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
-import { libelleAnneeBasse, cibleDuMotifDuree } from './LigneSurLaDuree.helpers'
+import { libelleAnneeBasse, cibleDuMotifDuree, phraseDuMotifDuree } from './LigneSurLaDuree.helpers'
 import { lienManque } from './lienManque'
 
 /* LE PIED de l'étape Résultats (maquette Resultats.dc.html) : « Année basse (9 fois sur 10 au-dessus) :
@@ -51,7 +51,7 @@ export default function PiedResultats({ production, incertitude = null, action =
         {phrase}
         {motifDuree && (
           <span data-testid="cal-resultats-pied-motif">
-            {motifDuree}
+            {phraseDuMotifDuree(motifDuree)}
             {cibleMotif && id && (
               <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="underline">{cibleMotif.libelle}</Link></>
             )}
