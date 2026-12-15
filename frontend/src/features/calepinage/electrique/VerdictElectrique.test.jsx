@@ -706,7 +706,8 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(nbOk).toBeGreaterThan(0)
     const bons = screen.getByTestId('cal-pret-bons')
     expect(bons.open).toBe(true)
-    expect(bons.querySelector('summary')).toHaveTextContent(`Contrôles · ${nbOk} ${nbOk > 1 ? 'bons' : 'bon'}`)
+    expect(bons.querySelector('summary')).toHaveTextContent('Détail des contrôles')
+    expect(bons.querySelector('summary').textContent).not.toMatch(/\d/)
     expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')).toHaveAttribute('data-ton', 'ok')
     expect(screen.queryByRole('button', { name: 'Régler' })).toBeNull()
     // Les contrôles bons restent à l'écran (dans la section), coche verte et « ? » compris.
@@ -728,7 +729,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(regler).toHaveAttribute('data-recommande', 'oui')
     expect(within(carte).queryByTestId('cal-pret-ligne-tension_froid')).toBeNull()
     expect(within(screen.getByTestId('cal-pret-bons')).getByTestId('cal-pret-ligne-tension_froid')).toBeTruthy()
-    expect(screen.getByTestId('cal-pret-bons').querySelector('summary')).toHaveTextContent('Contrôles · 1 bon')
+    expect(screen.getByTestId('cal-pret-bons').querySelector('summary')).toHaveTextContent('Détail des contrôles')
     // La règle de la feuille : cible tactile de 44 px (la feuille réelle est chargée dans le DOM de test).
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')

@@ -2548,3 +2548,98 @@ describe('R93 — le départage ne pose jamais un module sur un obstacle (emprei
 });
 import { retraitAlignementM } from './alignementRangees';
 import { axesDepartage } from './departageGeometrie';
+
+// Critique lot 25 (k) B2 — le départage lit les obstacles par `freeGeomFrom` ; ceux-ci doivent suivre la règle du PAVAGE
+// (`anneauxObstruction` + `obstructionClearancesFor` : forme réelle, dégagement PROPRE s'il existe), pas la boîte et le
+// dégagement du type. Chemin de production : `roof-tool-pro11.ts` (priorité de pose) → `freeGeomFrom(...)?.obstacles`.
+describe('critique k B2 — le départage lit les obstacles avec la règle du pavage (forme réelle, dégagement propre)', () => {
+  const PRIORITES = ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const;
+  const ORIGINE_B2: [number, number] = [-7.6, 33.5];
+  const JEU_M = 0.1;
+  const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM: 0 });
+  const profondeur = pack.best.footprintPerPanelM2 / pack.best.rowWidthM;
+  const plan = {
+    pack: { origin: ORIGINE_B2, azimuthDeg: pack.azimuthDeg, ringENU: pack.ringENU },
+    grid: { rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, slopeLenM: profondeur, panels: pack.best.panels },
+    tiltDeg: 0, family: 'S', flush: false,
+  } as unknown as LayoutPlan;
+  const base: EntreeDepartage = {
+    ringENU: pack.ringENU, panels: pack.best.panels, azimuthDeg: pack.azimuthDeg,
+    rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, setbackM: 0,
+  };
+  const cosLat = Math.cos((ORIGINE_B2[1] * Math.PI) / 180);
+  const versLngLat = ([x, y]: [number, number]): [number, number] => [ORIGINE_B2[0] + x / (DEG2M_TEST * cosLat), ORIGINE_B2[1] + y / DEG2M_TEST];
+  const demiSelonSens = (dir: [number, number]): number => {
+    const { u, v } = axesDepartage(pack.azimuthDeg);
+    return Math.abs(dir[0] * u[0] + dir[1] * u[1]) * (pack.best.rowWidthM / 2) + Math.abs(dir[0] * v[0] + dir[1] * v[1]) * (profondeur / 2);
+  };
+  /** Pour chaque priorité qui a du mou : sa direction (ENU), sa course libre et le centre du module de tête. */
+  const chemins = PRIORITES.flatMap((id) => {
+    const libre = departagerRemplissage(base, id);
+    if (!libre.departage) return [];
+    const L = Math.hypot(libre.decalageU_m, libre.decalageV_m);
+    const { u, v } = axesDepartage(pack.azimuthDeg);
+    const dir: [number, number] = [(libre.decalageU_m * u[0] + libre.decalageV_m * v[0]) / L, (libre.decalageU_m * u[1] + libre.decalageV_m * v[1]) / L];
+    const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+    return [{ id, L, dir, tete }];
+  });
+  const course = (obstacles: Obstacle[], id: (typeof PRIORITES)[number]) => {
+    const r = departagerRemplissage({ ...base, obstacles: freeGeomFrom(plan, obstacles)?.obstacles }, id);
+    expect(r.count, id).toBe(pack.best.panels.length);
+    return { r, d: Math.hypot(r.decalageU_m, r.decalageV_m) };
+  };
+  /** Un petit carré (0,1 m) devant le module de tête, à `ecart` m de son bord dans le sens du décalage. */
+  const carreDevant = (c: (typeof chemins)[number], ecart: number, extra: Partial<Obstacle> & Record<string, unknown>): Obstacle => {
+    const r = demiSelonSens(c.dir) + ecart + 0.05;
+    const [lng, lat] = versLngLat([c.tete.cx + c.dir[0] * r, c.tete.cy + c.dir[1] * r]);
+    return { id: 'b2', centerLng: lng, centerLat: lat, lengthM: 0.1, widthM: 0.1, type: 'cheminee', ...extra } as Obstacle;
+  };
+
+  it('dégagement propre (1,0 m) PLUS GRAND que celui du type (0,5 m) : la course s’arrête au dégagement propre, jamais dedans', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= JEU_M + 0.6) continue;
+      teste += 1;
+      const { d } = course([carreDevant(c, 1.0 + JEU_M, { degagementM: 1.0 })], c.id);
+      expect(d, c.id).toBeLessThanOrEqual(JEU_M + 1e-6);
+      expect(d, c.id).toBeGreaterThan(JEU_M - 0.02);
+    }
+    expect(teste).toBeGreaterThan(0);
+  });
+
+  it('dégagement propre (0,05 m) PLUS PETIT que celui du type : le pavage posé à 0,3 m n’est pas refusé à tort', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= 0.4) continue;
+      teste += 1;
+      const { r, d } = course([carreDevant(c, 0.3, { degagementM: 0.05 })], c.id);
+      expect(r.departage, `${c.id} : ${r.motif}`).toBe(true);
+      expect(d, c.id).toBeLessThanOrEqual(0.25 + 1e-6);
+      expect(d, c.id).toBeGreaterThan(0.23);
+    }
+    expect(teste).toBeGreaterThan(0);
+  });
+
+  it('obstacle NON rectangulaire (triangle dans une boîte de 4 m) : seule sa forme réelle borne la course', () => {
+    let teste = 0;
+    for (const c of chemins) {
+      if (c.L <= JEU_M + 0.3) continue;
+      teste += 1;
+      // Le triangle (côté 0,2 m) est à 0,5 m (dégagement du type) + JEU du module de tête ; sa boîte de 4 m × 4 m, centrée
+      // 1,3 m en deçà de la pointe, mord sur le pavage : la lire ferait refuser tout décalage.
+      const r = demiSelonSens(c.dir) + 0.5 + JEU_M;
+      const pointe: [number, number] = [c.tete.cx + c.dir[0] * r, c.tete.cy + c.dir[1] * r];
+      const perp: [number, number] = [-c.dir[1], c.dir[0]];
+      const loin = (k: number, s: number): [number, number] => [pointe[0] + c.dir[0] * k + perp[0] * s, pointe[1] + c.dir[1] * k + perp[1] * s];
+      const centreBoite = versLngLat(loin(0.2 - 1.5, 0));
+      const obstacle = {
+        id: 'b2-tri', centerLng: centreBoite[0], centerLat: centreBoite[1], lengthM: 4, widthM: 4, type: 'cheminee',
+        forme: 'polygone', contour: [pointe, loin(0.2, 0.1), loin(0.2, -0.1)].map(versLngLat),
+      } as unknown as Obstacle;
+      const { d } = course([obstacle], c.id);
+      expect(d, c.id).toBeLessThanOrEqual(JEU_M + 1e-6);
+      expect(d, c.id).toBeGreaterThan(JEU_M - 0.02);
+    }
+    expect(teste).toBeGreaterThan(0);
+  });
+});

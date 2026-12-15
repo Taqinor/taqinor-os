@@ -219,6 +219,7 @@ export function monterFormesToit(deps: FormesToitDeps): {
   if (enCoque) {
     poser('libre', 'Tracé libre', () => {
       choisie = 'libre';
+      enAttente = null; // ACAL1706 — « Tracé libre » choisi après une forme : le contour tracé ne sera pas découpé
       marquer();
       const tactile = pointeurTactile(typeof window === 'undefined' ? undefined : window);
       deps.setStatus(deps.contour().length >= 3 ? MOTIF_TRACE_LIBRE.ferme : tactile ? MOTIF_TRACE_LIBRE.ouvertTactile : MOTIF_TRACE_LIBRE.ouvert);
