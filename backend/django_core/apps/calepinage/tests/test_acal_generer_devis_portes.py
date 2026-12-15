@@ -223,6 +223,43 @@ class SurfacesCocheesSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.exception.donnees['kwc_dessine'], 9.36)
 
 
+class PlancheDuDevisSansPositionsSansBaseTest(SimpleTestCase):
+    """ACAL1003 (décision du fondateur, 15/12/2026) — la page planche du PDF
+    du devis (``_planche_calepinage``) d'un pan qui compte 12 modules sans
+    positions enregistrées imprime 12 et la marche à suivre, jamais un toit
+    muet à côté du chiffre du devis."""
+
+    def test_page_planche_du_pdf_porte_le_compte_et_la_mention(self):
+        from html import escape
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors as cal_selectors
+        from apps.calepinage.services.planche import _lignes_du_bandeau
+        from apps.ventes.quote_engine.artefacts_rendu import _planche_calepinage
+
+        chemin = (Path(__file__).resolve().parents[1] / 'exemples'
+                  / 'residentiel_pan_sud_15.json')
+        document = json.loads(chemin.read_text(encoding='utf-8'))
+        calepinage = SimpleNamespace(pk=9, layout_hash='c' * 64,
+                                     version_moteur='v1', roof_layout=document,
+                                     etat_conception='complet', company=None)
+        devis = SimpleNamespace(pk=7, company=None, roof_layout=None)
+        with mock.patch.object(cal_selectors, 'calepinage_du_devis', return_value=calepinage), \
+                mock.patch.object(cal_selectors, 'conception_figee_du_devis', return_value=None), \
+                mock.patch('apps.ventes.selectors_calepinage.surfaces_chiffrees_du_devis',
+                           return_value=None), \
+                mock.patch('apps.ventes.domain.regles_calcul.toit_plat_ouvert',
+                           return_value=True):
+            svg, _empreinte = _planche_calepinage(devis)
+        mention = ("Pan « PAN-SUD » : 12 modules. Les positions des panneaux "
+                   "de ce pan ne sont pas enregistrées : aucun n'est dessiné. "
+                   "Rouvrir l'atelier et enregistrer.")
+        self.assertTrue(svg)
+        for morceau in _lignes_du_bandeau(mention):
+            self.assertIn('>%s</text>' % escape(morceau), svg)
+
+
 class ModuleSubstitueSurfaceSansBaseTest(SimpleTestCase):
     """ACAL1440 — le 409 ``module_substitue`` d'une surface de pose seule nomme la
     surface et dit de changer le module du pan ; celui d'un toit garde son texte."""

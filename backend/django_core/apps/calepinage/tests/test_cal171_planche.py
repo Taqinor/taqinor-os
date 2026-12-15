@@ -621,3 +621,168 @@ class CroisementDesDocumentsTest(SimpleTestCase):
             self._verifier('câblage %s' % pose,
                            [_boite(m['coins']) for m in plan['modules']],
                            attendues)
+
+
+# ── ACAL1003 — le compte de la lecture du devis, même sans positions ────────
+#
+# Décision du fondateur (15/12/2026) : un pan qui a le NOMBRE de panneaux mais
+# pas (toutes) leurs positions imprime le vrai nombre (lecture unique des pans,
+# ``pans_du_document``), dit que les positions ne sont pas enregistrées et la
+# marche à suivre. Jamais une position inventée, jamais « 0 module » à côté
+# d'un devis qui en compte 12.
+
+def _exemple_pan_sud():
+    """Forme A : l'exemple semé (``count`` 12 et ``origin``, sans ``panels``)."""
+    import json
+    from pathlib import Path
+
+    chemin = (Path(__file__).resolve().parents[1] / 'exemples'
+              / 'residentiel_pan_sud_15.json')
+    return json.loads(chemin.read_text(encoding='utf-8'))
+
+
+def _pan_sans_positions(forme):
+    """``LAYOUT`` dont le pan prend la forme B, C, D ou E de l'étude."""
+    import copy
+
+    document = copy.deepcopy(LAYOUT)
+    zone = document['zones'][0]
+    if forme == 'B':  # devis automatique : ``result.count`` seul
+        del zone['geometry']
+        zone['result'] = {'count': 10}
+    elif forme == 'C':  # plan par défaut : ni panneaux ni origine
+        zone['geometry'] = {'count': 12, 'azimuthDeg': 180.0, 'tiltDeg': 15.0,
+                            'family': 'surimposition', 'flush': True}
+    elif forme == 'D':  # panneaux sans origine
+        del zone['geometry']['origin']
+        zone['geometry']['panels'] = [{'cx': 1.0 + i, 'cy': 1.0}
+                                      for i in range(4)]
+    elif forme == 'E':  # trois panneaux, dont un sans centre
+        zone['geometry']['panels'] = [{'cx': 1.0, 'cy': 1.0},
+                                      {'cx': 3.5, 'cy': 1.0}, {'n': 3}]
+    return document
+
+
+def _absente(libelle, modules):
+    return ("Pan « %s » : %s. Les positions des panneaux de ce pan ne sont "
+            "pas enregistrées : aucun n'est dessiné. Rouvrir l'atelier et "
+            "enregistrer." % (libelle, modules))
+
+
+#: (forme, document, compte de la lecture du devis, mention attendue)
+CAS_SANS_POSITIONS = (
+    ('A', _exemple_pan_sud(), 12, _absente('PAN-SUD', '12 modules')),
+    ('B', _pan_sans_positions('B'), 10, _absente('Pan Sud', '10 modules')),
+    ('C', _pan_sans_positions('C'), 12, _absente('Pan Sud', '12 modules')),
+    ('D', _pan_sans_positions('D'), 4, _absente('Pan Sud', '4 modules')),
+    ('E', _pan_sans_positions('E'), 3,
+     "Pan « Pan Sud » : 3 modules. Les positions des panneaux de ce pan ne "
+     "sont pas toutes enregistrées : 2 seulement sont dessinés. Rouvrir "
+     "l'atelier et enregistrer."),
+)
+
+
+class _PivotDe:
+    """Un calepinage sans base, vérifié, qui porte ``document``."""
+
+    def __init__(self, document):
+        self.pk, self.roof_layout, self.etat_conception = 9, document, 'complet'
+        self.company = None
+
+    def __str__(self):
+        return 'Calepinage 9'
+
+
+class CompteSansPositionsTest(SimpleTestCase):
+    """ACAL1003 — le compte imprimé est celui du devis ; les positions
+    absentes sont DITES (mutant : la planche garde sa lecture par centres
+    seuls ⇒ aucune mention, échec)."""
+
+    def _imprimee(self, mention, svg):
+        from html import escape
+
+        from apps.calepinage.services.planche import _lignes_du_bandeau
+
+        for morceau in _lignes_du_bandeau(mention):
+            self.assertIn('>%s</text>' % escape(morceau), svg)
+
+    def test_la_planche_imprime_le_compte_et_la_marche_a_suivre(self):
+        from apps.calepinage.services.planche import CONTENU_POSE
+        from apps.ventes.services import pans_du_document
+
+        for forme, document, compte, mention in CAS_SANS_POSITIONS:
+            with self.subTest(forme=forme):
+                # Le compte attendu EST celui de la lecture du devis.
+                self.assertEqual(pans_du_document(document)[0]['modules'],
+                                 compte)
+                pan = geometrie_de_planche(document)['pans'][0]
+                self.assertEqual(pan['modules_au_devis'], compte)
+                self.assertEqual(pan['mention_positions'], mention)
+                for technique in ('geometry', 'panels', 'origin', 'count'):
+                    self.assertNotIn(technique, mention)
+                geometrie = geometrie_de_planche(document)
+                self._imprimee(mention, svg_de_planche(geometrie))
+                self._imprimee(mention, svg_de_planche(
+                    geometrie, contenu=CONTENU_POSE))
+
+    def test_un_pan_pose_ou_vide_ne_gagne_aucune_mention(self):
+        import copy
+
+        pose = geometrie_de_planche(LAYOUT)
+        self.assertNotIn('mention_positions', pose['pans'][0])
+        self.assertNotIn('Rouvrir', svg_de_planche(pose))
+        vide = copy.deepcopy(LAYOUT)
+        vide['zones'][0]['geometry'] = {'count': 0, 'origin': [-7.6, 33.5]}
+        vide['motifsPansVides'] = {'z1': {'message': 'Aucun module ne tient.'}}
+        pan = geometrie_de_planche(vide)['pans'][0]
+        self.assertNotIn('mention_positions', pan)
+        self.assertEqual(pan['motif_vide'], 'Aucun module ne tient.')
+        # Un motif de pan vide ne contredit pas un pan qui compte 12 modules.
+        exemple = _exemple_pan_sud()
+        exemple['motifsPansVides'] = {
+            'z1': {'message': 'Aucun module ne tient.'}}
+        self.assertIsNone(geometrie_de_planche(exemple)['pans'][0]['motif_vide'])
+
+    def test_les_jumeaux_par_la_planche_portent_la_mention(self):
+        """Présentation compacte (``planche_svg_ou_vide``) et dossier
+        réglementaire (``rendre_planche_pdf``, pièce « planche ») : même
+        compte que le devis et même mention, sans code propre."""
+        from unittest import mock
+
+        from apps.calepinage.services.documents.presentation_compacte import (
+            _totaux_de_pose,
+        )
+        from apps.calepinage.services.planche import (
+            planche_svg_ou_vide, rendre_planche_pdf,
+        )
+
+        for forme, document, compte, mention in CAS_SANS_POSITIONS:
+            with self.subTest(forme=forme):
+                pivot = _PivotDe(document)
+                self.assertEqual(_totaux_de_pose(document)['total_modules'],
+                                 compte)
+                self._imprimee(mention, planche_svg_ou_vide(pivot))
+                with mock.patch('core.pdf.render_pdf',
+                                return_value=b'%PDF') as rendu:
+                    rendre_planche_pdf(pivot, pied='pied')
+                self._imprimee(mention, rendu.call_args.kwargs['html'])
+
+    def test_plan_de_cablage_et_fixation_ne_contredisent_pas_le_compte(self):
+        from apps.calepinage.services import fixation
+        from apps.calepinage.services.documents.plan_cablage import (
+            _lignes_de_legende, _plan_de_cablage,
+        )
+
+        document = _exemple_pan_sud()
+        affectation = [{'module': 'z1#%d' % r, 'pan': 'PAN-SUD', 'chaine': 1,
+                        'onduleur': 1, 'mppt': 1, 'source': 'automatique'}
+                       for r in range(1, 13)]
+        plan = _plan_de_cablage(document, affectation)
+        self.assertEqual(plan['modules'], [])
+        self.assertIn('Affectés sans position posée (non dessinés) : '
+                      '12 modules', _lignes_de_legende(plan))
+        motif = fixation._grandeurs_du_document(document)['manquants'][
+            'modules']
+        self.assertNotIn("Aucun module n'est posé", motif)
+        self.assertIn('« PAN-SUD » : 12 modules', motif)
+        self.assertIn("Rouvrir l'atelier et enregistrer", motif)

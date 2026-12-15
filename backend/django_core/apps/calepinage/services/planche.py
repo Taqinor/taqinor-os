@@ -253,6 +253,45 @@ def _annee(valeur):
     return valeur
 
 
+def _comptes_du_devis(roof_layout):
+    """ACAL1003 — le compte de modules de chaque pan de toit, LU comme le devis.
+
+    Une seule lecture : ``pans_du_document`` (ventes, par ses services), dans
+    l'ordre des ``zones`` de la planche. Rend ``[]`` (aucune mention) quand
+    les deux lectures ne se correspondent pas pan pour pan : la planche ne
+    rapproche jamais au hasard un compte d'un autre pan.
+    """
+    zones = (roof_layout or {}).get('zones')
+    if not isinstance(zones, (list, tuple)) or not zones:
+        return []
+    from apps.ventes.services import pans_du_document
+    toits = [p for p in pans_du_document(roof_layout, face_saisie=False)
+             if p.get('kind') == 'toit']
+    return toits if len(toits) == len(_zones(roof_layout)) else []
+
+
+def _mention_de_positions(libelle, compte, dessines):
+    """ACAL1003 (décision du 15/12/2026) — le pan qui COMPTE des modules sans
+    leurs positions : le compte vrai, ce qui manque et la marche à suivre.
+
+    ``None`` quand tout est dessiné (ou que le pan ne compte rien) : un pan
+    posé n'imprime rien de plus. Aucune position n'est jamais inventée.
+    """
+    if not compte or dessines >= compte:
+        return None
+    entete = 'Pan « %s » : %d module%s.' % (libelle, compte,
+                                            's' if compte > 1 else '')
+    if not dessines:
+        etat = ("Les positions des panneaux de ce pan ne sont pas "
+                "enregistrées : aucun n'est dessiné.")
+    else:
+        etat = ("Les positions des panneaux de ce pan ne sont pas toutes "
+                "enregistrées : %d seulement %s." % (
+                    dessines, 'sont dessinés' if dessines > 1
+                    else 'est dessiné'))
+    return "%s %s Rouvrir l'atelier et enregistrer." % (entete, etat)
+
+
 def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     """``roof_layout`` -> géométrie PLANE en mètres, prête à dessiner.
 
@@ -296,6 +335,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
     # ACAL550 - la cause d'un pan sans module (ACAL555), lue telle quelle.
     motifs = (roof_layout or {}).get('motifsPansVides')
     motifs = motifs if isinstance(motifs, dict) else {}
+    # ACAL1003 — le compte du devis, pan par pan (même lecture que le devis).
+    comptes = _comptes_du_devis(roof_layout)
     for rang, zone in enumerate(_zones(roof_layout), start=1):
         points = [local(lat, lng)
                   for lat, lng in _points_geo(zone.get('vertices'), 'lnglat')]
@@ -343,6 +384,18 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
         message = motif.get('message') if isinstance(motif, dict) else None
         pan['motif_vide'] = (str(message).strip() or None) \
             if message and not modules else None
+        # ACAL1003 — un pan qui compte N modules sans (toutes) leurs positions
+        # porte N et la marche à suivre ; un pan posé ne gagne aucune clé.
+        if comptes:
+            lu = comptes[rang - 1]
+            compte = int(lu.get('modules') or 0)
+            mention = _mention_de_positions(
+                str(lu.get('libelle') or pan['libelle'] or pan['repere']),
+                compte, len(modules))
+            if mention:
+                pan['modules_au_devis'] = compte
+                pan['mention_positions'] = mention
+                pan['motif_vide'] = None
         pans.append(pan)
         obstacles.extend(_obstacles_du_pan(zone, local, rang))
 
@@ -1502,6 +1555,20 @@ def _bandeau_svg(titre, sous_titre, lignes, geometrie,
                             '</text>' % (_n(x), _n(y), NOIR, escape(ligne)))
             y += 4.4
         y += 3.0
+
+    # ACAL1003 — sur les feuilles qui DESSINENT les modules, le pan compté sans
+    # positions dit son compte et la marche à suivre (rien pour un pan posé).
+    if contenu in CONTENUS_AVEC_MODULES:
+        for pan in geometrie.get('pans') or ():
+            mention = pan.get('mention_positions')
+            if not mention:
+                continue
+            for morceau in _lignes_du_bandeau(mention):
+                morceaux.append(
+                    '<text x="%s" y="%s" font-size="3.4" fill="%s">%s</text>'
+                    % (_n(x), _n(y), ORANGE, escape(morceau)))
+                y += 4.2
+            y += 1.8
 
     # T4-V1-006 — chaque ligne se coupe à la largeur du bandeau (même règle que
     # la légende, R3-21) : « Onduleur … Monophas », « Chaîne 1 : … météo type

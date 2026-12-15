@@ -396,9 +396,22 @@ def _grandeurs_du_document(roof_layout, pieds_demandes=False):
 
     ajout, motifs_ajout = _grandeurs_ajoutees(
         roof_layout, geometrie, _pans_a_commander(geometrie), pieds_demandes)
-    if not modules:
+    # ACAL1003 — un pan qui compte des modules sans leurs positions : le motif
+    # dit le compte et la marche à suivre, jamais « aucun module ».
+    sans_positions = [
+        '« %s » : %d module%s' % (
+            pan.get('libelle') or pan.get('repere'), pan['modules_au_devis'],
+            's' if pan['modules_au_devis'] > 1 else '')
+        for pan in geometrie.get('pans') or ()
+        if pan.get('mention_positions') and not pan.get('existant')]
+    if not modules and sans_positions:
+        motif = ("Les positions des panneaux ne sont pas enregistrées (pan "
+                 + ', pan '.join(sans_positions) + ") : aucune quantité de "
+                 "fixation n'est calculée. Rouvrir l'atelier et enregistrer.")
+    elif not modules:
         motif = ("Aucun module n'est posé sur la conception : aucune "
                  "quantité de fixation n'est calculée.")
+    if not modules:
         sortie = {'valeurs': {base: None for base in BASES},
                   'manquants': {base: motif for base in BASES}}
         if geometrie.get('surfaces_de_pose'):  # ACAL578 — un champ au sol seul garde ses tables
