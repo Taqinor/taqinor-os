@@ -18,13 +18,13 @@ const ECRIRE = process.env.CAL_MESURES_ECRIRE === '1'
 // compté par `mesurerPremierEcran` : 35 contrôles au 15/12/2026. Constante figée, jamais relue sur l'écran réel ni de la base
 // (la base est un cliquet qui ne peut que descendre ; elle ne doit pas non plus rester au-dessus de la maquette).
 // Le cas hors série « le plafond est bien celui de la v2 » rend la maquette en file:// et recompte avec la même règle.
-// D-ACAL-244 : les TAILLES de texte ne sont pas un critère ; la v2 en mesure 7 (la v1, 5) : mesure écrite, jamais un motif d'échec.
-const PLAFOND_MAQUETTE = { controles: 35 }
+// Tailles de texte distinctes : la v2 en mesure 7 (la v1, 5), valeur mesurée sur la maquette v2 qui fait foi. D-ACAL-244 ne vise que
+// les tailles de FICHIERS, de fonctions et de pages : elle ne retire pas ce critère.
+const PLAFOND_MAQUETTE = { controles: 35, tailles_texte: 7 }
 const MAQUETTE_V2 = join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Main.dc.html')
 // ACAL1293 — contrôles visibles de l'étape Toit guidée SANS pendant dans la v2 : clé (libellé normalisé) -> tâche qui l'a décidé.
 const SANS_PENDANT_V2 = { 'montrer au client': 'ACAL1809' }
-// D-ACAL-244 : `tailles_texte_distinctes` reste MESURÉ (écrit dans la base, annoté) mais n'est plus comparé.
-const CLES = ['controles_visibles', 'cibles_sous_44px', 'gestes_lead_production']
+const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
 
 // Atelier mesuré sur le FOND DE REPLI (ACAL377), comme acceptation/acal6.spec.js::carteRefusee :
 // le runner n'a pas de clé MapTiler, la base est donc `carte_disponible: false`.
@@ -384,7 +384,6 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const base = JSON.parse(readFileSync(BASE, 'utf8'))
   test.skip(base.carte_disponible !== carte,
     `base mesurée avec carte_disponible=${base.carte_disponible}, cet environnement l’a à ${carte} : mesures non comparables`)
-  test.info().annotations.push({ type: 'tailles_texte_distinctes', description: `${actuel.tailles_texte_distinctes} (base ${base.tailles_texte_distinctes}) — mesure écrite, pas un critère (D-ACAL-244)` })
   for (const cle of CLES) {
     expect(actuel[cle], `${cle} : ${actuel[cle]} dépasse la base ${base[cle]}`).toBeLessThanOrEqual(base[cle])
   }
@@ -716,11 +715,11 @@ test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
 // ACAL1286/ACAL1293 — la base committée elle-même tient sous la maquette v2 (sans pile : lit le JSON). Rouge tant que la base
 // relevée sur l'ancienne coque dit 34 / 36 contrôles ; l'orchestrateur la relève (`CAL_MESURES_ECRIRE=1`) sur la pile.
-test('ACAL1286+ACAL1293: la base de mesures tient sous la maquette v2 (≤ 35 contrôles)', () => {
+test('ACAL1286+ACAL1293: la base de mesures tient sous la maquette v2 (≤ 35 contrôles, ≤ 7 tailles de texte)', () => {
   const base = lireBase()
-  test.info().annotations.push({ type: 'tailles_texte_distinctes', description: `${base.tailles_texte_distinctes} — mesure écrite, pas un critère (D-ACAL-244)` })
   expect(base.controles_visibles, 'base : contrôles visibles à l’arrivée').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
   expect(base.mode_guide?.controles_premier_ecran, 'base : contrôles du premier écran guidé').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
+  expect(base.tailles_texte_distinctes, 'base : tailles de texte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.tailles_texte)
 })
 
 // Le plafond figé est celui de la maquette v2 du dépôt, recompté par la même règle (aucune pile, aucune écriture).
@@ -744,7 +743,7 @@ test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendan
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
   await page.getByTestId('cal-etape-toit').click()
   await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
-  await page.waitForTimeout(3000)
+  await page.waitForLoadState('networkidle')
   const reels = await lirePremierEcran(page, { sansAlertes: true })
 
   const maquette = await browser.newPage({ viewport: { width: 1440, height: 900 } })

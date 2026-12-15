@@ -37,7 +37,7 @@ export default function ComparerModules({ calepinageId }) {
     let annule = false
     // ACAL2075 : seule lecture propre à l'entrée Expert ; route vue au-delà de 20 s
     // (T4-B4-002) ⇒ même règle que resultat/ : pas de toast d'expiration, délai long.
-    Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId, LECTURE_LENTE))
+    Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId, LECTURE_LENTE)) // parametres-requete:
       .then((res) => { if (!annule) setServi(res?.data ?? null) })
       .catch(() => { if (!annule) setServi(null) })
     return () => { annule = true }
