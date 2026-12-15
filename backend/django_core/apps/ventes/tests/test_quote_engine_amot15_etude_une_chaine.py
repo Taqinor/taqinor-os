@@ -122,7 +122,9 @@ class EtudeUneChaineTests(TestCase):
         ``etude_chiffrage.chiffrer_etude`` ⇒ ``_ECO`` imposée, rouge.
         (2) ``roof_layout.result.savings`` LU au rendu (sans ``annualKwh``,
         donc sans marque) — mutant : remettre ``savings`` dans la boucle du
-        builder ⇒ ``_ECO`` imposée, rouge."""
+        builder ⇒ rien n'est imposé aux options (pas de production), mais
+        ``data['etude']['economies_annuelles']`` vaut ``_ECO`` (page étude),
+        rouge sur l'``assertNotIn`` du cas (2)."""
         base = {'scenario': 'Les deux (Sans + Avec)',
                 'production_annuelle': 12000,
                 'production_source': 'calepinage'}
@@ -139,7 +141,15 @@ class EtudeUneChaineTests(TestCase):
         temoin = self._poser_layout(self._devis(_DEUX, dict(sans_eco)), plan)
         lu = self._poser_layout(self._devis(_DEUX, dict(sans_eco)),
                                 dict(plan, savings=_ECO))
-        self._assert_economie_du_moteur(self._data(lu), self._data(temoin))
+        data_lu, data_temoin = self._data(lu), self._data(temoin)
+        self._assert_economie_du_moteur(data_lu, data_temoin)
+        # Critique J2 — ce que la PAGE ÉTUDE imprime (carte
+        # ``lg_eco_annuelles``, ``legacy_etude``) : sans production, rien
+        # n'est imposé aux options, mais le mutant (``savings`` remis dans la
+        # boucle du builder) poserait ``_ECO`` dans ``data['etude']`` — un
+        # second chiffre. Seul ce bloc garde le retrait du builder.
+        self.assertNotIn('economies_annuelles', data_temoin['etude'])
+        self.assertNotIn('economies_annuelles', data_lu['etude'])
 
     def test_economie_saisie_reste_imposee_malgre_le_layout(self):
         """Une économie SAISIE (sans la marque du calepinage) reste imposée
