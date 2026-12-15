@@ -584,6 +584,23 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(max).not.toHaveTextContent('14,20')
   })
 
+  /* Lot 24 / J2 — la mémoire ne dit que le plafond DU MOMENT où il était posé : même module, mais toit agrandi (ou retraits,
+     orientation, obstacles changés) ⇒ ce qui tient a changé ; la carte dit ce que le constructeur dit tenir MAINTENANT. */
+  it('« Le plus de panneaux » ne garde pas l’ancien plafond quand le toit change (même module)', async () => {
+    monterConstructeur({ besoin: '20', panneaux: '20 × 710 W', kwc: '14,20 kWc', cover: '105 %', tiennent: '20',
+      note: '20 posés — seuls 20 tiennent en plein sud.' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc'))
+    // même module (710 W) ; le toit est agrandi : 30 tiennent, la pose reste à 12 (ce n'est plus le plafond)
+    document.getElementById('rp9-need-input').value = '12'
+    document.getElementById('rp9-need-note').setAttribute('data-tiennent', '30')
+    document.getElementById('rp9-reco-panels').textContent = '12 × 710 W'
+    document.getElementById('rp9-reco-kwc').textContent = '8,52 kWc'
+    await waitFor(() => expect(max).toHaveTextContent('30 panneaux · 21,30 kWc'), { timeout: 3000 })
+    expect(max).not.toHaveTextContent('20 panneaux')
+  })
+
   it('lead C&I : la carte dit la raison servie (cible-factures/ refus), sans renvoyer renseigner une facture saisie', async () => {
     servir()
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_refus'))

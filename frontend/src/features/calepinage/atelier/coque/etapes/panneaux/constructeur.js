@@ -198,7 +198,10 @@ export function lireConstructeur(avant = null) {
   const max = poseMax(besoin, figures)
   const module = lireModule()
   // Lot 24 — la mémoire dit la taille d'UN module : un autre module (ou une autre puissance unitaire) l'invalide.
+  // Lot 24 / J2 — elle dit aussi la taille d'UN toit : dès que ce que le constructeur dit tenir change (toit, retraits,
+  // orientation, obstacles), le plafond mémorisé n'est plus celui d'aujourd'hui ; `tiennent` inconnu : rien ne le contredit.
   const memoireValable = avant?.module?.valeur === module.valeur && avant?.figures?.watt === figures.watt
+    && (besoin?.tiennent == null || avant?.memoire?.max?.panneaux === besoin.tiennent)
   const memoire = { max: max ? figures : (memoireValable ? (avant?.memoire?.max ?? null) : null) }
   return {
     besoin, figures, max, memoire,
