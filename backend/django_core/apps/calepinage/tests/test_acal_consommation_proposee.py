@@ -463,7 +463,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertIn('facture_lead', declaration)  # rouge sur la tête : jamais posée
         self.assertEqual(declaration['facture_lead']['courbe24'], carte.data['courbe24'])
         self.assertEqual(declaration['facture_lead']['saisons'], carte.data['saisons'])
-        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
         self.assertIsNotNone(bloc)
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         self.assertTrue(any('facture du lead' in texte for texte in bloc['avertissements']))
@@ -489,7 +489,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
                                      source={'origine': 'saisie'})
         self.calepinage.roof_layout = layout
         self.calepinage.save()
-        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'layout')
 
     def test_les_kwh_declares_passent_avant_la_facture(self):
@@ -524,7 +524,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.save()
         declaration = self._declaration()
         self.assertIs(declaration['facture_lead']['kwh_declares'], True)
-        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         self.assertTrue(any('consommation déclarée sur la fiche du lead' in t for t in bloc['avertissements']))
         self.assertFalse(any('facture du lead' in t for t in bloc['avertissements']))
@@ -581,7 +581,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         layout['consumption'] = {'methode': 'appareils', 'source': {'origine': 'atelier'}}
         self.calepinage.roof_layout = layout
         self.calepinage.save()
-        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         avant = self._empreinte()
         self.lead.facture_hiver = Decimal('800')
