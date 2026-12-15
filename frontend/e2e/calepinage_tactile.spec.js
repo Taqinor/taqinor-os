@@ -519,11 +519,16 @@ for (const [nom, viewport] of [['téléphone 390×664', { width: 390, height: 66
       await carteRefusee(page.context())
       const id = await calepinageVide(page.request)
       await ouvrirAtelierGestes(page, id)
-      const coins = await coinsLibres(page)
-      for (const { x, y } of coins) {
-        await page.touchscreen.tap(x, y)
-        await expect(page.locator('#rp9-undo-point')).toBeVisible()
+      // ACAL1346 — la puce « Annuler le dernier point » n'apparaît qu'APRÈS le premier coin : des coins choisis avant
+      // le tracé peuvent tomber dessous (390 × 664 : le 3e toucher annulait le point, « Terminer » restait grisé).
+      // Les deux coins suivants sont donc cherchés dans la zone libre RELUE, puces posées.
+      const premier = (await coinsLibres(page))[0]
+      await page.touchscreen.tap(premier.x, premier.y)
+      await expect(page.locator('#rp9-undo-point')).toBeVisible()
+      const suivants = (await coinsLibres(page)).slice(0, 2)
+      for (const { x, y } of suivants) {
         await page.waitForFunction((depuis) => Date.now() - depuis >= 300, Date.now(), { polling: 50 }) // anti-double-clic (W77)
+        await page.touchscreen.tap(x, y)
       }
       await expect(page.locator('#rp9-finish')).toBeEnabled()
       for (const sel of ['#rp9-finish', '#rp9-undo-point']) {

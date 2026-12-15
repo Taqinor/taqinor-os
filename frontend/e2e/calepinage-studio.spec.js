@@ -7,7 +7,23 @@
 import { test, expect } from '@playwright/test'
 import { uniq, gotoLeads, createLead } from './helpers'
 
+// Fond de repli (ACAL377), même montage que calepinage-mesures-ecran.spec.js::carteRefusee : sans clé MapTiler
+// publiée par le serveur (runner, pile sans secret) l'atelier affiche « Carte indisponible » et ne monte ni la
+// coque à ses mesures ni le canvas ; avec une clé factice et des tuiles refusées il dessine sur son fond de repli.
+async function carteRefusee(context) {
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal402', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+}
+
 async function ouvrirAtelier(page) {
+  await carteRefusee(page.context())
   await gotoLeads(page)
   const nomLead = await createLead(page, {
     nom: uniq('ACAL402 Lead'), facture: 900, ville: 'Casablanca',
