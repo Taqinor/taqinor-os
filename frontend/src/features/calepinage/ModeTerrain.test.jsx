@@ -20,6 +20,7 @@ vi.mock('../../api/calepinageApi', async () => {
 })
 
 const { default: ModeTerrain } = await import('./ModeTerrain')
+const { vueDuChamp, planVue2D } = await import('./ModeTerrain.helpers')
 
 const monter = () => render(<MemoryRouter><ModeTerrain calepinageId={7} /></MemoryRouter>)
 
@@ -266,6 +267,52 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
     expect(await screen.findByTestId('cal-terrain-message')).toHaveTextContent(/contour tracé/)
     expect(espions.pose).not.toHaveBeenCalled()
+  })
+
+  // J1 (critique lot 25) — un contour tracé est en repère est/nord, et le moteur pose ses rangées le long de x
+  // (`SurfacePolygone`). Le contour part donc TOURNÉ selon l'azimut saisi (`versRepereRangees`, la rotation du
+  // constructeur) ; plein sud = l'identité, au bit près. Le contour ENREGISTRÉ reste l'original, au bit près.
+  const CHAMP_40_10 = {
+    ...TRACE_400, vertices: TRACE.vertices.slice(0, 4), contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+  }
+  const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
+  it.each([
+    [180, 40, 10], [90, 10, 40], [270, 10, 40], [135, 50 / Math.SQRT2, 50 / Math.SQRT2],
+  ])('champ tracé 40 m (est) × 10 m (nord), azimut %i° : rangées de %f m le long de x, %f m pour les empiler (J1)', async (az, rangee, profondeur) => {
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.change(screen.getByTestId('cal-terrain-rowAzimuthDeg'), { target: { value: String(az) } })
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const { demande } = espions.pose.mock.calls[0][0]
+    expect(etendue(demande.contour, 0)).toBeCloseTo(rangee, 9)
+    expect(etendue(demande.contour, 1)).toBeCloseTo(profondeur, 9)
+    expect(demande.surfaces[0].contour).toEqual(demande.contour)
+    expect(demande.surfaces[0].azimut_deg).toBe(az)
+    // Plein sud : EXACTEMENT la demande d'avant (le contour tracé tel quel).
+    if (az === 180) expect(demande.contour).toEqual(CHAMP_40_10.contourM)
+    // Visée est (90°) : x court vers le NORD — le coin nord-est (20, 5) a x = 5.
+    if (az === 90) expect(demande.contour[2][0]).toBeCloseTo(5, 9)
+    await screen.findByTestId('cal-terrain-modules')
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    expect(ecrite.contourM).toEqual(CHAMP_40_10.contourM)
+    expect(ecrite.vertices).toEqual(CHAMP_40_10.vertices)
+  })
+
+  it('dessin (J1) : les tables posées dans le repère des rangées reviennent dans le repère de la carte', () => {
+    const champ = { tables: [{ cx: 0, cy: 0, largeurM: 4, profondeurM: 1 }], pasInterRangeeM: null, modules: 1 }
+    const vue = vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '90' }, CHAMP_40_10.contourM)
+    // Une table de 4 m le long d'une rangée nord-sud se dessine DEBOUT ; le champ, lui, reste 40 m est × 10 m nord.
+    expect(etendue(vue.tables[0], 1)).toBeCloseTo(4 * etendue(vue.tables[0], 0), 6)
+    expect(etendue(vue.contour, 0)).toBeCloseTo(4 * etendue(vue.contour, 1), 6)
+    // Plein sud : le dessin d'avant, au bit près.
+    const sud = vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '180' }, CHAMP_40_10.contourM)
+    expect(sud).toEqual(planVue2D({ contourM: CHAMP_40_10.contourM, tables: champ.tables, compteModules: 1 }))
   })
 
   it('champ NON tracé : le calcul et l’enregistrement restent ceux du rectangle largeur × profondeur (ACAL2073)', async () => {
