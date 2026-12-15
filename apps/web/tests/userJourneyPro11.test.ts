@@ -1832,3 +1832,58 @@ describe('parcours atelier ERP pro-11 — zoom max de la carte et puce « Toit p
     expect([puce('flat').getAttribute('aria-pressed'), puce('pitched').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
   }, 60000);
 });
+
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// Paquet 2b — ACAL470 (« Production visée » règle « Panneaux nécessaires ») et ACAL1422 (la fermeture
+// du toit passe par la caméra de l'hôte). Banc : le vrai script, la fausse carte.
+// ════════════════════════════════════════════════════════════════════════════════════
+describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règle « Panneaux nécessaires »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL470 — un objectif tapé fixe le plus petit N qui l’atteint, neededAuto passe à false, la phrase le dit, un objectif énorme plafonne', async () => {
+    type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; } });
+    fakeMaps[0].fire('load', {});
+    setBill('3000');
+    traceRoof(fakeMaps[0], 30);
+    await flush();
+    const zone = () => (api!.serializeLayout() as { zones: Array<{ neededPanels: number; neededAuto: boolean }> }).zones[0];
+    expect(zone().neededAuto, 'avant toute saisie, le besoin vient de la facture').toBe(true);
+    const taper = async (x: number) => {
+      const champ = document.getElementById('rp9-cible-kwh') as HTMLInputElement;
+      champ.value = String(x);
+      champ.dispatchEvent(new window.Event('input', { bubbles: true }));
+      await flush();
+    };
+    const nombres = (s: string) => (s.match(/\d[\d\s\u00a0\u202f]*/g) ?? []).map((t) => Number(t.replace(/[^\d]/g, '')));
+    // 1 kWh/an : un seul panneau suffit ; la phrase donne sa production = le kWh par panneau de la carte.
+    await taper(1);
+    const [n1, kwhUnPanneau] = nombres(txt('rp9-need-note'));
+    expect(n1).toBe(1);
+    expect(kwhUnPanneau).toBeGreaterThan(100);
+    // 2,5 panneaux de production ⇒ 3 panneaux exactement (plus petit entier, sans marge).
+    await taper(Math.round(2.5 * kwhUnPanneau));
+    expect(zone().neededPanels).toBe(3);
+    expect(zone().neededAuto, 'la saisie fige le besoin (persistance : neededAuto false)').toBe(false);
+    expect(txt('rp9-need-note')).toMatch(/^3 panneaux donnent [\d\s\u00a0\u202f]+ kWh\/an/);
+    // Un objectif énorme : le maximum du toit, dit en toutes lettres.
+    await taper(900000000);
+    expect(txt('rp9-need-note')).toMatch(/^Le toit donne au plus [\d\s\u00a0\u202f]+ kWh\/an avec [\d\s\u00a0\u202f]+ panneaux/);
+    const [, M] = nombres(txt('rp9-need-note'));
+    expect(zone().neededPanels).toBe(M);
+    expect(M).toBeGreaterThan(3);
+  }, 300000);
+});
+
