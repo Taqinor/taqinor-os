@@ -620,3 +620,35 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     expect(demande.surfaces[0].contour).toEqual(CHAMP.contourM)
   })
 })
+
+/* Lot 25 — la réponse rendue à l'atelier porte `_repereTables: 'rangees'` EXACTEMENT quand la demande a été tournée :
+   l'enregistreur de l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. */
+describe('demanderPlanSurfaceDepuis — la réponse dit si la demande a été tournée (lot 25)', () => {
+  const CHAMP = {
+    kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
+  }
+  const reponsePour = async (surface) => {
+    const data = { total_modules: 1, plans: [{ tables: [] }] }
+    calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data })) }
+    const rendue = await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    return { data, rendue }
+  }
+
+  it.each([90, 270, 135])('azimut %i° : la réponse porte _repereTables = "rangees", le reste tel que rendu', async (az) => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, rowAzimuthDeg: az })
+    expect(rendue).toStrictEqual({ ...data, _repereTables: 'rangees' })
+  })
+
+  it.each([[180], [null], ['']])('azimut %s : la réponse est celle du moteur, telle quelle, sans clé', async (az) => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, rowAzimuthDeg: az })
+    expect(rendue).toBe(data)
+    expect('_repereTables' in rendue).toBe(false)
+  })
+
+  it('ombrière à 90° : contour tel quel, réponse telle quelle', async () => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, kind: 'ombriere', rowAzimuthDeg: 90 })
+    expect(rendue).toBe(data)
+    expect(calepinageApi.moteur.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP.contourM)
+  })
+})
