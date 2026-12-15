@@ -10,6 +10,7 @@ import { hydrateFromDevis, serializeLayout, type DevisPayload } from './prefill'
 import { rectRing } from './harnaisAtelier';
 import { createLayoutState } from '../../lib/layoutVariability';
 import { heriterDuPanDecoupe } from './tailleAuto';
+import { decouperContour } from './formesToit';
 
 // ACAL1331 + ACAL1448 (D-ACAL-76 « dimensionner », 23/11/2026) — un calepinage VIERGE de l'atelier ERP se pose, dès que son
 // toit est fermé, à la taille de la cible servie (celle du devis lié, sinon celle tirée de la facture du lead), et l'écran
@@ -136,6 +137,33 @@ describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepi
     const publics = [{ id: 'area-2', neededPanels: 0, neededAuto: true }];
     heriterDuPanDecoupe({ moduleId: 'produit-710' }, { neededPanels: 5, neededAuto: false }, publics as never, false); // site public : rien
     expect(publics).toEqual([{ id: 'area-2', neededPanels: 0, neededAuto: true }]);
+  });
+
+  // ACAL1707 — l'optimiseur VIVANT : après « 2 pans » le pan chargé garde le nombre posé (4), pas le maximum du toit.
+  it('ACAL1707 — « 2 pans » sur un toit à 4 panneaux : l’optimiseur repose 4 panneaux sur le pan chargé, pas le maximum', () => {
+    const a = fermer(12, 8, ERP('factures'));
+    try {
+      a.ctx.neededPanels = 4; // la pose tenue à 4 (cible de la facture)
+      a.ctx.neededAuto = false;
+      a.opt.liveResolveFlat();
+      expect(a.dessinee()).toBe(4);
+      const vuAvant = a.opt.etatCarte();
+      const v = decouperContour(a.ctx.vertices, 'gable', 22, []);
+      if (!v.ok) throw new Error(v.motif);
+      const pans = v.pans;
+      heriterDuPanDecoupe({ moduleId: undefined }, { neededPanels: a.ctx.neededPanels, neededAuto: a.ctx.neededAuto }, pans, true);
+      const p0 = pans[0];
+      // ce que `loadArea(pans[0])` pose sur le contexte avant le re-calcul de l'écran
+      Object.assign(a.ctx, {
+        areas: pans, activeAreaId: p0.id, activeArea: () => p0, vertices: [...p0.vertices], roofType: p0.roofType, pitchDeg: p0.pitchDeg,
+        facingAzimuthDeg: p0.facingAzimuthDeg, neededPanels: p0.neededPanels, neededAuto: p0.neededAuto, pitchedYieldCache: new Map(), pitchedLocks: {},
+        layoutPlan: null, layoutState: null, layoutOptimalCount: 0,
+      });
+      a.opt.liveResolvePitched();
+      expect(a.dessinee()).toBe(4);
+      expect(serializeLayout(a.ctx, null).zones[0].geometry!.count).toBe(4);
+      expect(vuAvant).not.toBeNull();
+    } finally { a.fin(); }
   });
 
   // Lot 11 (rejeu R1a) — lead SANS position (pin null, contour vide, aucune pose) : le boot `applyDevisHydration` sortait
