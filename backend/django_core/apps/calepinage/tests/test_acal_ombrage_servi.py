@@ -361,8 +361,8 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
         for poste in self.QUATRE_POSTES:
             self.assertEqual(etapes[poste]['motif_omission'], '', poste)
             self.assertIsNotNone(etapes[poste]['perte_pct'], poste)
-        # les deux postes sans calcul réel disent « supposé »
-        for poste in ('ohmique_dc', 'ohmique_ac', 'indisponibilite', 'lid'):
+        # ACAL1968 — chaque valeur de départ dit « supposé », salissure comprise
+        for poste in ('salissure', 'ohmique_dc', 'ohmique_ac', 'indisponibilite', 'lid'):
             self.assertTrue(etapes[poste]['entree']['supposee'], poste)
         servi = {'simule': True, 'simulation_perimee': False,
                  'calcule_le': '2026-11-23T10:00:00+01:00',
