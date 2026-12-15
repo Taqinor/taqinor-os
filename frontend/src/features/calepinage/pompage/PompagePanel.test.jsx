@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber as formatNumberBrut } from '../../../lib/format'
@@ -606,6 +606,8 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
     rendre()
     calculer()
     const ligne = await screen.findByTestId('cal-pompage-appoint')
+    // ACAL820 : la ligne est rangée SOUS « Le champ solaire ».
+    expect(within(screen.getByTestId('cal-pompage-groupe-champ_solaire')).getByTestId('cal-pompage-appoint')).toBe(ligne)
     expect(ligne).toHaveTextContent('Appoint : le variateur est alimenté par le réseau ou un groupe en plus des panneaux')
     expect(ligne).toHaveTextContent('Le champ ne passe pas au-dessus du bus : l’appoint fait tout le travail')
     expect(ligne).not.toHaveTextContent('Conforme')
