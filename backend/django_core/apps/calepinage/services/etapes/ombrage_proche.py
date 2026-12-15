@@ -62,9 +62,8 @@ CLES_MATRICE = ('shading12x24', 'matrice_12x24', 'matrice')
 
 #: Le motif publié quand aucune matrice n'accompagne le document.
 MOTIF_SANS_MATRICE = (
-    "Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche "
-    "n'est pas calculé. Un facteur 1 supposé se lirait « aucune ombre, "
-    'vérifié ».')
+    "La matrice d'ombrage (12 mois × 24 heures) manque dans le document : "
+    "l'ombrage proche n'est pas calculé.")
 
 #: Le motif publié quand l'accès solaire par module prend la main.
 MOTIF_ACCES_MODULE = (

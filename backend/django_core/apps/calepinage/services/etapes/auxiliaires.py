@@ -68,15 +68,12 @@ REFERENCE_PVSYST = (
     'auxiliaries-consumption.html)')
 
 MOTIF_SANS_PUISSANCE = (
-    "Aucune puissance d'auxiliaires saisie : les trois champs « {constante} "
-    "», « {par_kw} » et « {nuit} » sont vides, et la fiche de l'onduleur ne "
-    "publie pas de consommation de nuit exploitable. L'étape est omise — un "
-    "pourcentage ne décrit pas une énergie soutirée.")
+    "Aucune consommation d'auxiliaires n'est saisie : renseignez le terme "
+    "constant, le terme proportionnel ou la consommation de nuit.")
 
 MOTIF_SANS_ALTERNATIF = (
-    "La série ne déclare pas de puissance alternative : les auxiliaires se "
-    "retranchent après la conversion de l'onduleur, jamais sur la "
-    "puissance continue. Étape omise.")
+    "La puissance en sortie d'onduleur n'est pas connue : les auxiliaires "
+    "ne sont pas calculés.")
 
 __all__ = ['appliquer', 'LIBELLE', 'COLONNE_ALTERNATIVE', 'CLE_CONSTANTE',
            'CLE_PAR_KW', 'CLE_NUIT']

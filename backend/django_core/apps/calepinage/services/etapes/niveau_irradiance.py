@@ -79,10 +79,8 @@ REFERENCE = (
     'courbe publiée par le constructeur.')
 
 MOTIF_COURBE_ABSENTE = (
-    "Aucune courbe de rendement à éclairement partiel n'est publiée sur la "
-    'fiche de {produit} : le rendement de la fiche est celui du STC seul, et '
-    "rien ne permet de dire ce que le module rend sous faible éclairement. "
-    "L'étape est omise — aucun forfait n'est appliqué à sa place.")
+    "La fiche de {produit} ne donne pas le rendement du module sous faible "
+    "éclairement : complétez la fiche du module.")
 
 MOTIF_POINT_ILLISIBLE = (
     'La courbe de rendement à éclairement partiel de {produit} porte un '
