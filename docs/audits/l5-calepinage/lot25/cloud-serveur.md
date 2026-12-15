@@ -259,6 +259,10 @@ Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec l
   - Décisions manquantes : date de coupure ou marqueur ; un devis refusé ou expiré compte-t-il comme envoyé ; « signé » = toute signature ou la règle D-ACAL-194 ; pan plat affleurant sans inclinaison saisie : 0° ou 20°.
   - Voisins (lane) : `Ran 125 tests — FAILED (failures=3)`, les 3 dans `test_calx390_budgets_requetes`, identiques sur `dev-lot25` intact (`Ran 18 tests — FAILED (failures=3)`) ; ce module est vert sur `cloud/serveur-liste-devis` (ligne du tableau §6).
 
+## 5 ter. Relectures de l'orchestrateur du poste (`origin/cloud/relectures`)
+- `cloud/serveur-liste` (`9a39e8a493`), `cloud/serveur-liste-devis` (`2f1b5f3e0f`), `cloud/serveur-pans` (`602d8ad1e8`) : relues PRÊTES, aucun point bloquant.
+- `cloud/serveur-niveau15` (`b1bfba0fba`) : reprises bloquantes demandées, EN COURS — comparaison à blanc sur les valeurs rendues (document complet, une page, page publique), trace de retour en base dans la transaction de la montée, retour arrière à blanc par défaut, `--ids` obligatoire à l'écriture, plus de code interne dans le journal du devis, référence dans la liste imprimée, test du statut qui change entre le tri et le verrou. Le point sur ACAL2063 est levé par l'orchestrateur (déjà construite sur `main`).
+
 ## 6. Sorties de test rejouées par l'orchestrateur de cette session
 Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des migrations), une base clonée par branche, depuis `backend/django_core`. Lignes collées telles quelles.
 
@@ -273,6 +277,7 @@ Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des m
 | `cloud/ci-ete` (`f79ea712c0`) | `python manage.py test apps.ventes.tests.test_ciq118_etude_ci_preview apps.calepinage.tests.test_imports_croises_ventes --keepdb --noinput` | `Ran 68 tests in 17.846s` — `FAILED (failures=1)` : seul `test_aucune_hausse` (26 fichiers pour 25), rouge de `dev-lot25` lui-même (alerte du §5 bis), la branche n'ajoute aucun import |
 | `cloud/toit-plat` (`55d2813024`) | `python manage.py test apps.calepinage.tests.test_traduction_layout --keepdb --noinput` | `Ran 39 tests in 0.489s` — `OK` |
 | `cloud/ci-compteur` (`43e777578c`) | `python manage.py test apps.ventes.tests.test_ciq302_option_servie_ci --keepdb --noinput` | `Ran 35 tests in 6.928s` — `OK` |
+| `cloud/ci-compteur` (`43e777578c`) | `python manage.py test apps.ventes.tests.test_conception_lead --keepdb --noinput` (porte les goldens de conception) | `Ran 214 tests in 557.719s` — `OK` |
 
 Sorties rapportées par les vérificateurs (non rejouées par l'orchestrateur de cette session), sur fusion locale non poussée : `lot25/presentation-mesure` 105 tests OK ; `lot25/economie-plan-restes` `Ran 872 tests — OK` ; `lot25/rapport-formats` `Ran 1468 tests`, 6 échecs de stockage d'objets identiques sur la référence ; `lot25/pans-poses` 4 118 tests, 20 rouges identiques sur la référence.
 
