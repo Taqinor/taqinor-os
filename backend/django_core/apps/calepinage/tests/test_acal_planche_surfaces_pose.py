@@ -16,6 +16,7 @@ Run :
 import importlib
 import copy
 import math
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -416,10 +417,60 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
                 self.assertEqual(lignes[0][3], len(champ_trace(az)['poseSurfaces'][0]['engine']['tables']))
 
     def test_sans_marqueur_ancien_dessin_au_bit_pres(self):
-        """Tout document existant (aucun marqueur) : les sorties d'AVANT le lot 25."""
+        """Tout document existant (aucun marqueur) : les sorties d'AVANT le lot 25 — au bit près une fois retirée
+        la seule ligne « à recalculer » du plan (ancien champ tracé non plein sud) ; plein sud, rien à retirer."""
+        from apps.calepinage.services import planche
+
+        self.assertEqual(_empreinte_sorties(champ_trace(180, marqueur=False)), EMPREINTES_AVANT_LOT25[180])
         for az in AZIMUTS_TRACE:
-            with self.subTest(azimut=az):
+            with self.subTest(azimut=az), mock.patch.object(planche, 'est_a_recalculer', return_value=False):
                 self.assertEqual(_empreinte_sorties(champ_trace(az, marqueur=False)), EMPREINTES_AVANT_LOT25[az])
+
+    def test_plan_dit_a_recalculer_sur_un_ancien_champ(self):
+        """Le plan d'un ancien champ tracé (sans marqueur, non plein sud) le DIT, au texte de l'écran ; le dessin
+        (contour, tables, cotes) ne bouge pas et le plan est toujours rendu."""
+        from apps.calepinage.services.repere_tables import PHRASE_A_RECALCULER
+
+        def texte(svg):
+            import re
+            from html import unescape
+            return ' '.join(unescape(t) for t in re.findall(r'<text[^>]*>([^<]*)</text>', svg))
+
+        def sans_textes(svg):
+            return [ligne for ligne in svg.split('\n') if not ligne.startswith('<text')]
+
+        for az in (90, 270, 135):
+            for contenu in ('implantation', CONTENU_POSE):
+                with self.subTest(azimut=az, contenu=contenu):
+                    ancien = champ_trace(az, marqueur=False)
+                    svg = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu)
+                    self.assertIn(PHRASE_A_RECALCULER, texte(svg))
+                    from apps.calepinage.services import planche
+                    with mock.patch.object(planche, 'est_a_recalculer', return_value=False):
+                        muet = svg_de_planche(geometrie_de_planche(ancien), contenu=contenu)
+                    self.assertEqual(sans_textes(svg), sans_textes(muet))
+                    # Aucun texte d'avant n'est déplacé ni retiré : la phrase s'AJOUTE.
+                    self.assertLessEqual(set(muet.split('\n')), set(svg.split('\n')))
+        silencieux = [champ_trace(180, marqueur=False), champ_trace(90), champ_trace(180),
+                      champ_trace(90, marqueur=False, azimut_saisi=False), CHAMP_SEUL]
+        for document in silencieux:
+            svg = svg_de_planche(geometrie_de_planche(copy.deepcopy(document)))
+            self.assertNotIn('recalculez-le', texte(svg))
+
+    def test_phrase_a_recalculer_une_seule_source(self):
+        """La phrase du plan est celle de l'écran (`numerotation.ts`, lue par l'atelier et le mode terrain)."""
+        import pathlib
+        import re
+
+        from apps.calepinage.services.repere_tables import PHRASE_A_RECALCULER
+
+        racine = pathlib.Path(__file__).resolve().parents[5]
+        source = racine / 'apps' / 'web' / 'src' / 'scripts' / 'roofPro11' / 'numerotation.ts'
+        if not source.exists():  # pragma: no cover - image sans le site (backend seul)
+            self.skipTest('apps/web absent de cet environnement')
+        trouve = re.search(r"export const PHRASE_CHAMP_A_RECALCULER =\s*'([^']*)';", source.read_text(encoding='utf-8'))
+        self.assertIsNotNone(trouve)
+        self.assertEqual(trouve.group(1), PHRASE_A_RECALCULER)
 
     def test_plein_sud_ou_azimut_absent_identite_au_bit_pres(self):
         """Plein sud (180, 540, −180) ou azimut non saisi : le marqueur ne tourne rien."""
@@ -433,10 +484,14 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
 
     def test_marqueur_seule_valeur_exacte(self):
         """Une autre valeur que ``"rangees"`` ne tourne rien (le marqueur seul fait foi)."""
+        from apps.calepinage.services import planche
+
         for valeur in ('Rangees', 'carte', True, 1):
             document = champ_trace(90, marqueur=False)
             document['poseSurfaces'][0]['engine']['repereTables'] = valeur
-            self.assertEqual(_empreinte_sorties(document), EMPREINTES_AVANT_LOT25[90], valeur)
+            # Un tel champ reste « à recalculer » : hors cette seule ligne du plan, les sorties d'avant.
+            with mock.patch.object(planche, 'est_a_recalculer', return_value=False):
+                self.assertEqual(_empreinte_sorties(document), EMPREINTES_AVANT_LOT25[90], valeur)
 
 
 class RepereTablesFonctionCommuneTest(SimpleTestCase):
