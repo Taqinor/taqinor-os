@@ -151,7 +151,8 @@ describe('PanneauProduction (CAL236)', () => {
     expect(within(section).getByRole('link', { name: /Allées de l’atelier/ })).toHaveAttribute('href', '/calepinage/reglages/allees')
     expect(screen.getByTestId('cal236-panneau').contains(section)).toBe(true)
     unmount()
-    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...d, suppose: [] } })
+    d.suppose = []
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
     rendreExpert()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()

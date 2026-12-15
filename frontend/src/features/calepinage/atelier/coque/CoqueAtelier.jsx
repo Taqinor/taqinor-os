@@ -346,8 +346,8 @@ export default function CoqueAtelier({
   const sceneModifiee = !presentation && (enregistrement?.modifiee === true || ecartAuServi)
   // ACAL2079 (critique L, L2) — le brouillon n'est dit dans l'en-tête (« non enregistré : N panneaux ») que sur CE signal :
   // une pose enregistrée dont le résultat servi compte autrement (simulation antérieure, relecture pas encore revenue)
-  // n'est jamais dite « non enregistré ».
-  const poseVivante = sceneModifiee ? poseLue : null
+  // n'est jamais dite « non enregistré ». Une carte encore vide que personne n'a modifiée (scène pas encore posée) non plus.
+  const poseVivante = sceneModifiee && poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
 
