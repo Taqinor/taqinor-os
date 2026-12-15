@@ -520,7 +520,7 @@ class RenduReglesOrigineTests(TestCase):
         golden = json.loads(GOLDEN.read_text(encoding='utf-8'))['cas']
         from apps.ventes.models import DevisSignature
         from apps.ventes.quote_engine.lignes_classement import _drapeau_classe_par_role
-        ecarts, envoyes_non_reclasses, envoyes = [], [], []
+        ecarts, envoyes_non_reclasses, envoyes, sans_economie = [], [], [], []
         for nom_fx, devis in self._fixtures().items():
             for nom_opt, opts in OPTIONS.items():
                 cle = f'{nom_fx}__{nom_opt}'
@@ -531,6 +531,11 @@ class RenduReglesOrigineTests(TestCase):
                         data = _note_tva_d_origine(
                             build_quote_data, frais, opts,
                             build_quote_data(frais, dict(opts)))
+                    # ACAL1220 (D-AGNR-6, D-ACAL-181) — seul écart voulu : le une-page résidentiel
+                    # sans consommation connue omet l'économie estimée. Le drapeau est retiré ici et
+                    # ses porteurs sont comptés plus bas : tout le reste est égal au golden.
+                    if data.pop('une_page_sans_economie', False):
+                        sans_economie.append(cle)
                     if _empreinte(self, frais, data) != golden.get(cle):
                         ecarts.append(cle)
                     # D-ACAL-194 (05/12/2026) — coupure ``classe_par_role`` retirée : un
@@ -549,6 +554,9 @@ class RenduReglesOrigineTests(TestCase):
             frais.signature = DevisSignature()  # signé électroniquement avant la date
             self.assertEqual(_drapeau_classe_par_role(frais), {})
         self.assertEqual(len(golden), 18 * len(OPTIONS))
+        self.assertEqual(len(sans_economie), 13, sans_economie)
+        self.assertTrue(all(c.endswith('__onepage') for c in sans_economie), sans_economie)
+        self.assertNotIn('variante_signee__onepage', sans_economie)  # accepté avant : rien ne change
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
 
