@@ -272,6 +272,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
         : 'Vous explorez une configuration de la matrice. La ligne « Recommandé » reste le meilleur compromis pour votre facture.',
       sourceLabel: matrixResult?.yieldSource === 'pvgis' ? '(production affinée via PVGIS au GPS exact)' : '(production estimée — table par latitude)',
       rowId: matrixRowKey(r),
+      setbackM, // ACAL549 — le retrait uniforme réellement passé à `packConfig` ci-dessus
     });
   }
 
