@@ -15,7 +15,8 @@ vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     schemaUnifilaire: vi.fn(), get: vi.fn(), resultat: vi.fn(), documents: vi.fn(),
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
-  } },
+    explications: vi.fn(), pertes: vi.fn(),
+  }, parametres: { get: vi.fn() } },
 }))
 const downloadBlob = vi.fn()
 vi.mock('../../../../../utils/downloadBlob', () => ({
@@ -27,6 +28,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
+import EtapeResultats from './EtapeResultats'
 import { premierOngletEtape } from '../../parcoursGuide'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
@@ -335,5 +337,26 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     const blocs = await screen.findByTestId('csch-blocs')
     await waitFor(() => expect(blocs).toHaveTextContent('Chaîne 2 · 17 panneaux'))
     expect(screen.queryByTestId('csch-bloc-batterie')).toBeNull()
+  })
+})
+
+/* ACAL2086 — l'étape Résultats (module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes) garde sa relecture
+   « Simulation en cours… » AU-DELÀ de 60 s (13 relectures et plus à 5 s d'intervalle) puis rend le résultat. */
+describe('Étape Résultats — simulation longue (ACAL2086)', () => {
+  it('toujours « en cours » après plus de 12 relectures : la relecture continue, puis le résultat paraît', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const vide = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+    const enCours = { ...vide, simulation_automatique: { ...vide.simulation_automatique, en_cours: true, job_id: 7 } }
+    const complet = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    const lecture = calepinageApi.calepinages.resultat
+    for (let i = 0; i < 15; i += 1) lecture.mockResolvedValueOnce({ data: enCours })
+    lecture.mockResolvedValue({ data: complet })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} intervalleMs={5} /></MemoryRouter>)
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText('Simulation en cours…')).toBeNull()
+    expect(lecture.mock.calls.length).toBeGreaterThanOrEqual(16)
   })
 })
