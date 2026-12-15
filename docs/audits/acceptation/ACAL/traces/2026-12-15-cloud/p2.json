@@ -1,0 +1,27 @@
+{
+  "btns": [
+    "|",
+    "|Déconnexion",
+    "|",
+    "|VENTES",
+    "|⌘K",
+    "|",
+    "copilot-toggle|",
+    "bg-jobs-bell|",
+    "|93",
+    "lang-switcher|FR",
+    "|Clair",
+    "|Système",
+    "|Sombre",
+    "|D demo_admin",
+    "|Aperçu du PDF",
+    "|↗ T5-1320 mxp2plzl1",
+    "|Facturé 0,00 MAD · Payé 0,00 MAD · Reste à facture",
+    "|PDF",
+    "|Envoyer",
+    "|Générer facture",
+    "|"
+  ],
+  "url": "http://localhost:4175/ventes/devis/8",
+  "txt": "Aller au contenu\nDevis\nTAQINOR Démo\nERP SOLAIRE\nVENTES\nADMINISTRATEUR\nCockpit\nDevis\nConception 3D\nBons de commande\nFactures\nAvoirs\nEncaissements\nImport relevé bancaire\nRelances / Impayés\nAction requise\nListes de prix\nDossiers réglementaires\nRemises d'encaissement\nToutes les apps\nDéconnexion\nVENTES\nVentes\nDevis\n⌘K\n93\nFR\nClair\nSystème\nSombre\nD\ndemo_admin\nDEV-202612-0003\n\nClient : T5-1320 mxp2plzl1\n\nBrouillon\nCréé le 15/12/2026\nValable jusqu’au 14/01/2027\nRetour à la liste des devis\nOuvrir le calepinage (T5-1320 mxp2pmjs2)\nDÉSIGNATION\tQTÉ\tPRIX UNITAIRE HT\tREMISE\tTOTAL HT\nOnduleur réseau Huawei 5kW Monophasé\t1\t11 666,67 MAD\t—\t11 666,67 MAD\nSmart Meter\t1\t1 500,00 MAD\t—\t1 500,00 MAD\nWifi Dongle\t1\t1 000,00 MAD\t—\t1 000,00 MAD\nCALX109 Module mxovghpp6\t3\t1 000,00 MAD\t—\t3 000,00 MAD\nCâble solaire Nexans 6 mm² (au mètre)\t60\t12,00 MAD\t—\t720,00 MAD\nCâble de terre Nexans 6 mm² (au mètre)\t40\t12,00 MAD\t—\t480,00 MAD\nAccessoires\t1\t1 667,00 MAD\t—\t1 667,00 MAD\nTableau De Protection AC/DC\t1\t1 667,00 MAD\t—\t1 667,00 MAD\nInstallation\t1\t4 000,00 MAD\t—\t4 000,00 MAD\nTransport\t1\t1 500,00 MAD\t—\t1 500,00 MAD\nTotal HT\n27 166,67 MAD\nTVA\n5 433,33 MAD\nTotal TTC\n32 600,00 MAD\nAperçu du PDF\n\tRÉFÉRENCE\tCLIENT\tCRÉÉ LE\tVALIDITÉ\tTOTAL TTC\tSTATUT\tACTIONS\n\t\nDEV-202612-0003\n\t\nT5-1320 mxp2plzl1\n↗ T5-1320 mxp2plzl1\nVisite technique : chargement…\n\t15/12/2026\t14/01/2027\t32 600,00 MAD\nFacturé 0,00 MAD · Payé 0,00 MAD · Reste à facturer 32 600,00 MAD\n\t\nBrouillon\n\t\nPDF\nEnvoyer\nGénérer facture\nPassez le devis en « Accepté » po"
+}
