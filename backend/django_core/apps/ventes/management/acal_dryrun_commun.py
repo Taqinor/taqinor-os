@@ -19,7 +19,9 @@ Garanties :
 
 Lecture la plus large de « change » : toute clé de la charge utile de rendu
 (``build_quote_data``, un niveau de sous-dictionnaire déplié) qui diffère, hors
-clés internes (préfixe ``_``, ``avertissements_internes``). Un rendu TÉMOIN
+clés internes (préfixe ``_``, ``avertissements_internes``). Les drapeaux internes
+de niveau de règles (``regles_*``) ne font jamais « changer » un devis : un devis
+où seuls eux bougent est compté à part (« aucun chiffre servi ne change »). Un rendu TÉMOIN
 (même état, rendu une seconde fois) écarte les clés instables d'un rendu à
 l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
@@ -155,6 +157,17 @@ def _aplatir(data):
     return out
 
 
+#: Préfixe des drapeaux internes de niveau de règles (``regles_pose_reelle``,
+#: ``regles_*_historique``, ``regles_calcul_origine``…) : ils pilotent le rendu,
+#: ce ne sont pas des chiffres servis au client.
+PREFIXE_DRAPEAUX_REGLES = 'regles_'
+
+
+def est_drapeau_regles(figure):
+    """Vrai pour un drapeau interne ``regles_*`` de la charge utile (clé de premier niveau)."""
+    return str(figure).split('.', 1)[0].startswith(PREFIXE_DRAPEAUX_REGLES)
+
+
 def figures_qui_changent(avant, temoin, apres):
     """``({figure: (avant, après)}, {figures instables})`` — une figure instable
     (différente entre ``avant`` et ``temoin``, rendus du même état) n'est jamais
@@ -227,6 +240,7 @@ class Bilan:
         self.impossibles = []  # (devis, type d'erreur)
         self.sans_pvgis = []  # devis dont le rendu aurait eu besoin du réseau PVGIS
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
+        self.drapeaux_seuls = []  # (devis, {drapeaux regles_* qui bougent}) : aucun chiffre servi ne change
         self.instables = Counter()
 
     def trier(self, devis, concerne):
@@ -264,8 +278,12 @@ class Bilan:
                 self.impossibles.append((devis, type(erreur).__name__))
                 continue
             self.instables.update(instables)
+            drapeaux = {k for k in change if est_drapeau_regles(k)}
+            change = {k: v for k, v in change.items() if k not in drapeaux}
             if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
                 self.incomplets.append((devis, len(ecritures)))
+            elif not change and drapeaux:  # rendu et comparé : aucun chiffre servi ne bouge
+                self.drapeaux_seuls.append((devis, drapeaux))
             elif change:
                 self.changent.append((devis, change))
             else:
@@ -290,6 +308,10 @@ class Bilan:
                f'impossible sans PVGIS : {len(self.sans_pvgis)} ; '
                f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
+        drapeaux = Counter(f for _, noms in self.drapeaux_seuls for f in noms)
+        ecrire(f'seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : '
+               f'{len(self.drapeaux_seuls)}'
+               + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
         ecrire(f'  changent par statut : {par_statut}')
         ecrire(f'  changent par niveau de règles : {par_niveau}')
@@ -304,12 +326,15 @@ class Bilan:
         incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
         sans_pvgis = {d.pk for d in self.sans_pvgis}
+        drapeaux_seuls = {d.pk for d, _ in self.drapeaux_seuls}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
             noms = ', '.join(change) or ('impossible sans PVGIS' if devis.pk in sans_pvgis
                                          else 'rendu impossible' if devis.pk in impossibles
                                          else 'rendu incomplet' if devis.pk in incomplets
                                          else 'non rendu (--limit)' if devis.pk in non_rendus
+                                         else 'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)'
+                                         if devis.pk in drapeaux_seuls
                                          else 'aucune figure client')
             ecrire(f'  {_entete(devis)} : {noms}')
             for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
