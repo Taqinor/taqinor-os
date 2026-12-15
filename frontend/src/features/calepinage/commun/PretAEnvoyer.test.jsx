@@ -140,7 +140,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([dossier]))
     monter({ calepinageId: 109 })
     const ligneDossier = await screen.findByTestId('cal-pret-ligne-verdict_electrique')
-    expect(ligneDossier.textContent.match(/Bloquant : 2 points du dossier/g)).toHaveLength(1)
+    expect(ligneDossier.textContent.split('Bloquant : 2 points du dossier')).toHaveLength(2)
     expect(ligneDossier).not.toHaveTextContent('Bloquant : 2 Bloquant')
   })
 
