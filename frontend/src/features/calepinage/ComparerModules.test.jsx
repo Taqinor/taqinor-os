@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 /* ============================================================================
@@ -9,17 +9,28 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
    `calepinage_variantes_par_module.json`.
    ========================================================================== */
 
-const mocks = vi.hoisted(() => ({ modulesDisponibles: vi.fn(), variantesParModule: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  modulesDisponibles: vi.fn(), variantesParModule: vi.fn(),
+  designContext: vi.fn(), cibleFactures: vi.fn(), entreeElectrique: vi.fn(), resultat: vi.fn(), explications: vi.fn(),
+}))
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       modulesDisponibles: mocks.modulesDisponibles,
       variantesParModule: mocks.variantesParModule,
+      designContext: mocks.designContext,
+      cibleFactures: mocks.cibleFactures,
+      entreeElectrique: mocks.entreeElectrique,
+      resultat: mocks.resultat,
+      explications: mocks.explications,
     },
   },
 }))
 
 import ComparerModules from './ComparerModules'
+import EtapePanneaux from './atelier/coque/etapes/EtapePanneaux'
+import { ContexteCoque } from './atelier/coque/contexteCoque'
+import { oublierLecturesServies } from './atelier/coque/etapes/panneaux/lectures'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const DISPONIBLES = exempleContrat('calepinage', 'calepinage_modules_disponibles')
@@ -119,5 +130,53 @@ describe('ComparerModules (ACAL600)', () => {
     const motif = await screen.findByTestId('cal-comparer-modules-absent')
     expect(motif).toHaveTextContent(VIDE.motif_liste_vide)
     expect(screen.queryByTestId('cal-comparer-modules')).toBeNull()
+  })
+})
+
+/* ACAL1298 — l'étape guidée Panneaux ne montre AUCUNE clé technique : les fiches du catalogue servi portent `noct_c`,
+   `uc_w_m2k`, `bifacialite_pct` (ce que « Fiches incomplètes » affichait) ; l'écran n'en laisse rien paraître. */
+describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé technique', () => {
+  afterEach(() => {
+    cleanup()
+    document.getElementById('faux-constructeur')?.remove()
+    oublierLecturesServies()
+  })
+
+  it('ACAL1298 — ni noct_c, ni uc_w_m2k, ni bifacialite_pct, ni aucun nom en snake_case dans le texte de l’écran', async () => {
+    const fiche = { id: 'produit-1', libelle: 'Module A 580 Wc', pmaxWc: 580, longueurMm: 2278, largeurMm: 1134,
+      noct_c: 45, uc_w_m2k: 29, bifacialite_pct: 70 }
+    mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
+    mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 6.96, module_wc: 580 } } })
+    mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: fiche, selectionnable: true, motif: null }] } })
+    mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+    mocks.resultat.mockResolvedValue({ data: { simule: false } })
+    mocks.explications.mockResolvedValue({ data: { entrees: [] } })
+    const racine = document.createElement('div')
+    racine.id = 'faux-constructeur'
+    racine.innerHTML = `
+      <input id="rp9-need-input" value="12"><p id="rp9-need-note"></p>
+      <p id="rp9-reco-panels">12 × 580 W</p><p id="rp9-reco-kwc">6,96 kWc</p>
+      <p id="rp9-reco-prod">11 480 kWh/an</p><p id="rp9-reco-cover">82 %</p>
+      ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
+      <select id="rp9-pan-module-select"><option value="">Module par défaut</option><option value="produit-1">Module A 580 Wc</option></select>
+      <span id="rp9-pan-module-mention">module de départ, à confirmer</span><span id="rp9-pan-module-erreur" hidden></span>`
+    document.body.appendChild(racine)
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const noeudCarte = document.createElement('div')
+    document.body.appendChild(noeudCarte)
+    render(
+      <MemoryRouter>
+        <ContexteCoque.Provider value={{ noeuds: { surCarte: noeudCarte }, prendrePied: () => () => {} }}>
+          <EtapePanneaux calepinageId={7} />
+        </ContexteCoque.Provider>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-module')).toHaveTextContent('580 Wc · 2,28 × 1,13 m'))
+    expect(await screen.findByText('Recommandé')).toBeInTheDocument()
+    expect(screen.getByText('Sens de pose')).toBeInTheDocument()
+    const texte = document.body.textContent
+    expect(texte).not.toMatch(/noct_c|uc_w_m2k|bifacialite_pct/)
+    expect(texte).not.toMatch(/[a-z]+_[a-z0-9_]+/)
+    noeudCarte.remove()
   })
 })
