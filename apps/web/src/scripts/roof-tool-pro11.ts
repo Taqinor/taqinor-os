@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { gesteCurseurPente, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
+import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -2300,6 +2300,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   function setRoofType(t: RoofType) {
     if (roofType === t) return;
+    // D1 (ACAL574) — même garde que pente, azimut, pivot, cotes et module : un pan existant (ou verrouillé) garde son type de toit.
+    // Les puces (propriété du sélecteur de page, déjà basculées) sont remises au type du pan, sans notifier de changement.
+    gesteTypeDeToit(t, () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; }, (m) => setStatus(m),
+      () => { if (opts.roofType) opts.roofType.set(roofType); else syncRoofTypeChips(); }, appliquerTypeDeToit);
+  }
+  function appliquerTypeDeToit(t: RoofType) {
     const planLibreAvant = layoutEditor.isFreeMode() ? layoutPlan : null; // lot 22 — le placement libre du pan actif, tel que dessiné avant
     roofType = t;
     // W35 — on masque SEULEMENT les contrôles propres au plat (#rp9-flat-only) ; la pose
@@ -2465,7 +2471,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL1422 — atelier ERP : la caméra de l'hôte POSE le toit (jumpTo, re-posé à idle) dans la zone libre ; un easeTo que
     // le geste de fermeture (double-clic) coupe laissait le toit à ~8 % de la carte. Repli : l'ancien chemin (site public, tracé en cours).
     if (opts.chiffrage !== undefined && camera?.cadrerALaFermeture()) return;
-    const target = cibleFermetureToit({ anneau: vertices, centre: centroid, carte: map, erp: opts.chiffrage !== undefined }); // ACAL1422 — l'atelier ERP garde Plan et cadre à son plafond
+    const target = cibleFermetureToit({ anneau: vertices, centre: centroid, carte: map, erp: opts.chiffrage !== undefined, margesPx: camera?.margesZoneLibre() }); // ACAL1422 — l'atelier ERP garde Plan et cadre dans la zone libre mesurée par l'hôte
     if (opts.reducedMotion) map.jumpTo(target);
     else map.easeTo({ ...target, duration: 1100, essential: true });
   }

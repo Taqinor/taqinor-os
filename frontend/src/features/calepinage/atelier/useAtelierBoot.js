@@ -11,6 +11,7 @@ import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
 import { cibleAuModule } from './cibleAuModule'
+import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
 import { brouillonPertinent, consommerReprise, purgerBrouillonsOrphelins } from '../brouillon.js'
 import { brouillonLocalAProposer, lireBrouillonServeur } from '../brouillonServeur.js'
 import { lireAvecReprise } from '../delaiReseau'
@@ -92,16 +93,6 @@ export function imageryDesReglages(reglagesAtelier) {
   if (reglagesAtelier?.imagerie) return reglagesAtelier.imagerie
   const pays = reglagesAtelier?.pays ?? null
   return pays ? { pays } : undefined
-}
-
-/**
- * F6 — cadre la caméra sur TOUS les pans (le toit ≈ 40 % de la carte), sans animation. Caméra
- * seule : rien de sérialisé, aucun brouillon, la scène n'est pas marquée modifiée. Sans effet
- * si le constructeur n'expose pas `cadrerToit` (ancien build) ou pendant un tracé.
- */
-export function cadrerToitAtelier(builder, racine = typeof document !== 'undefined' ? document : null) {
-  return typeof builder?.cadrerToit === 'function'
-    ? builder.cadrerToit({ zoomMax: ZOOM_MAX_CADRAGE_ATELIER, basPx: hauteurCouverteParTiroir(racine) }) : false
 }
 
 /**
@@ -593,7 +584,10 @@ export function useAtelierBoot(ctx) {
             poserFondDuDocument(builderApi.current)
             // ACAL286 — la teinte par chaîne vient de la table servie (best-effort).
             pousserAffectationAtelier(builderApi.current, calepinageId)
-            cadrerToitAtelier(builderApi.current) // F6 — le toit remplit la carte, une fois par boot
+            // F6 — le toit remplit la carte, une fois par boot. ACAL1422 (reprise 2) — dans la zone LIBRE (marges mesurées de la
+            // coque) : `onHydrationTerminee` part au `load` de la carte, APRÈS `onApiReady` donc après le premier cadrage de la coque ;
+            // un cadrage sans marges était le dernier posé, sous le panneau de droite, et effaçait les marges retenues par la caméra.
+            cadrerDansZoneLibre(builderApi.current)
           },
         })
         // La barre de recherche d'adresse part PRÉ-REMPLIE, exactement comme en

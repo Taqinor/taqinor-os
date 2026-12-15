@@ -170,6 +170,56 @@ class MaterielDeLaConception(BaseMateriel):
         self.assertIn("L'onduleur de la conception est introuvable ou archivé", textes)
         self.assertNotIn(str(self.onduleur.pk), textes)
 
+    def test_onduleur_actif_a_fiche_non_typee_dit_la_vraie_cause(self):
+        # Critique lot 24 (constat 3, D-ACAL-228) — le moteur choisit l'onduleur par son NOM ; un
+        # onduleur ACTIF dont la fiche n'a pas son type n'est ni introuvable ni archivé. Le produit
+        # servi ne change pas (toujours non servi) : seul le diagnostic dit la vraie cause.
+        self._conception()
+        FicheTechnique.objects.filter(produit=self.onduleur).update(type_fiche='')
+        _c, materiel, _d, _doc = conception_du_calepinage(self._calepinage())
+        textes = ' | '.join(materiel['absents'])
+        self.assertIn("L'onduleur de la conception (Onduleur 10 kW) a une fiche technique dont le type "
+                      "n'est pas renseigné — dans Paramètres > Données, section « Fiches techniques », "
+                      "modifiez sa fiche et choisissez le type de fiche « Onduleur »", textes)
+        self.assertNotIn('introuvable ou archivé', textes)
+
+    def test_fiche_a_regler_nomme_le_champ_reel_module_et_onduleur(self):
+        # Reprise (critique serveur-calepinage 2, D-ACAL-228) — le champ qui pose le type lu par
+        # ``_produit_actif`` est « Type de fiche » de Paramètres > Données > « Fiches techniques »,
+        # pas un « type de fiche » de la fiche produit du Stock (qui n'en a pas). Trois causes ×
+        # deux rôles ; la référence à l'onglet Matériel électrique reste.
+        from apps.calepinage.services.equipements import _pourquoi_non_servi
+
+        roles = ((self.module_devis, 'module', 'le module', 'Module (panneau)',
+                  ' (le module posé sert en attendant)'),
+                 (self.onduleur, 'onduleur', "l'onduleur", 'Onduleur', ''))
+        for produit, role, libelle, attendu, en_attendant in roles:
+            causes = (
+                ('sans fiche', lambda: FicheTechnique.objects.filter(produit=produit).delete(),
+                 "n'a pas de fiche technique — dans Paramètres > Données, section « Fiches "
+                 "techniques », ajoutez-lui une « Nouvelle fiche » avec le type de fiche « %s »" % attendu),
+                ('sans type', lambda: FicheTechnique.objects.filter(produit=produit).update(type_fiche=''),
+                 "a une fiche technique dont le type n'est pas renseigné — dans Paramètres > Données, "
+                 "section « Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »"
+                 % attendu),
+                ('autre type', lambda: FicheTechnique.objects.filter(produit=produit).update(type_fiche='batterie'),
+                 "a une fiche technique dont le type n'est pas « %s » — dans Paramètres > Données, "
+                 "section « Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »"
+                 % (attendu, attendu)),
+            )
+            for cas, abimer, attendue in causes:
+                with self.subTest(role=role, cas=cas):
+                    FicheTechnique.objects.filter(produit=produit).delete()
+                    FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche=role)
+                    abimer()
+                    texte = _pourquoi_non_servi(self.company, produit.pk, role, role, libelle, produit.nom)
+                    self.assertIn('%s de la conception (%s) %s' % (
+                        libelle[0].upper() + libelle[1:], produit.nom, attendue), texte)
+                    self.assertIn('onglet Matériel électrique', texte)
+                    self.assertTrue(texte.endswith(en_attendant))
+                    self.assertNotIn('catalogue (Stock)', texte)
+                    self.assertNotIn('introuvable ou archivé', texte)
+
     def test_la_provenance_moteur_n_est_pas_persistee(self):
         self._conception()
         calepinage = self._calepinage()

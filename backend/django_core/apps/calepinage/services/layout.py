@@ -839,6 +839,16 @@ def moteur_simule_la_pose():
     return ouverte()
 
 
+def jeton_de_la_relance_du_moteur(calepinage):
+    """ACAL1501 (O-7) — le jeton de la relance du moteur unique en file ou en cours pour le
+    porteur de ce calepinage (son lead, sinon lui-même : la clé de ``pose_enregistree``), lu par
+    la porte ``ventes.services`` ; ``None`` sans relance vivante."""
+    from apps.ventes.services import jeton_de_la_relance
+
+    return jeton_de_la_relance(calepinage.company_id, lead_id=calepinage.lead_id,
+                               calepinage_id=calepinage.pk)
+
+
 def face_saisie_du_calepinage(calepinage):
     """ACAL921 (point C de la bascule du niveau 15) — ``rowAzimuthDeg`` d'une
     surface de pose est-il lu comme la FACE dans la simulation de CE

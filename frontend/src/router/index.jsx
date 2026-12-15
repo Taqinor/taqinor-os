@@ -25,7 +25,7 @@ import HorsLigneDemarrage from './HorsLigneDemarrage'
 import { useEntiteActive } from '../lib/entiteActive'
 import { buildModuleRoutes } from './moduleRoutes'
 // ODX6 — source unique des modules désactivés (état /auth/me/ → store).
-import { isModuleDisabled, estAutoriseEntree } from './moduleGating'
+import { isModuleDisabled, estAutoriseEntree, REPLI_ROLES } from './moduleGating'
 // ODY3 — résolution de l'atterrissage (préférence VX46 → dernier module VX11 →
 // mono-app → Menu d'accueil `/apps`), partagée avec Login.jsx.
 import { resolveLandingFromAuth } from '../lib/apps/landing'
@@ -52,6 +52,8 @@ const HomeMenu = lazy(() => import('../pages/home/HomeMenu'))
 const AppNotInstalled = lazy(() => import('../pages/home/AppNotInstalled'))
 const ToitureDesign = lazy(() => import('../pages/ventes/ToitureDesign'))
 const RoofViewerPage = lazy(() => import('../pages/ventes/RoofViewerPage'))
+// ACAL866 (a) — `/ventes/devis/:id` : la fiche d'UN devis (D-ACAL-247) — écran de détail (lot 24).
+const FicheDevisParId = lazy(() => import('../features/ventes/FicheDevisParId'))
 const AgentChat = lazy(() => import('../pages/ia/AgentChat'))
 const OcrUpload = lazy(() => import('../pages/ia/OcrUpload'))
 // XPLT10 — kiosque TV public des dashboards partagés (sans layout ERP).
@@ -675,6 +677,12 @@ const router = createBrowserRouter([
 
   // Ventes — migré vers frontend/src/features/ventes/module.config.jsx (ARC54).
   // Non-migrables (errorElement dédié, non exprimable par buildModuleRoutes) :
+  // ACAL866 (a) — D-ACAL-247 : « Voir le devis » (atelier) ouvre la fiche de CE devis : un VRAI écran de détail
+  // (en-tête, lignes, totaux, aperçu PDF, actions de la liste). Même garde que la liste des devis (rôles ventes +
+  // `ventes_voir` : un Technicien est renvoyé en /403) ; inconnu : « Ce devis est introuvable ». L'ancien lien
+  // `/ventes/devis?devis=<id>&apercu=1` reste servi par la liste. `/ventes/devis/nouveau` et
+  // `/ventes/devis/action-requise` (statiques) restent prioritaires.
+  { path: '/ventes/devis/:id', loader: moduleLoader('ventes', roleLoader(['normal', 'responsable', 'admin'], 'ventes_voir', REPLI_ROLES)), errorElement: <RouteErrorBoundary />, element: <WithLayout><FicheDevisParId /></WithLayout> },
   // QG12 — Design 3D d'un devis en LECTURE SEULE, plein écran, ouvrable dans une fenêtre.
   { path: '/ventes/devis/:id/3d', loader: authLoader, errorElement: <RouteErrorBoundary />, element: <WithLayout><RoofViewerPage /></WithLayout> },
   // PV20 — Conception 3D SUR un devis existant : même écran, mode « devis »

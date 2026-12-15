@@ -739,7 +739,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       },
       o.sourceLabel,
     );
-    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, null), ecartes, o.pack); // ACAL549 : retrait non transmis ici ; ACAL1526, ACAL1618
+    syncNeedControl(o.grid.count, o.family === 'eastwest' ? 'Est-Ouest' : 'plein sud', motifPanActif(o.pack, o.grid, placed, o.setbackM != null ? retraitApplique(undefined, o.setbackM) : null), ecartes, o.pack); // ACAL549 : le retrait UNIFORME réellement passé au pavage par l'appelant (matrix.ts) ; absent → pas de retrait cité ; ACAL1526, ACAL1618
     syncTiltControl(o.tiltDeg, o.isReco);
     if (o.isReco) paintMaxLine();
     highlightRow(o.rowId);

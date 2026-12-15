@@ -39,10 +39,10 @@
   "posee_le": "2026-09-30T10:00:00Z",
   "prochaine_touche": {
    "canal": "appel",
-   "cle": "devis",
+   "cle": "infos_devis",
    "due_at": "2026-10-01T10:00:00+00:00",
    "due_date": "2026-10-01",
-   "libelle": "Préparer et envoyer le devis (ou fixer un rappel)"
+   "libelle": "Appeler le client — compléter les informations du devis"
   },
   "rappel_convenu_le": null,
   "statut": "fait",

@@ -63,6 +63,8 @@ class _Base(TestCase):
             username=f'{self.slug}-resp', password='x',
             role_legacy='responsable', company=self.company)
         self.lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Aziz', stage=stages.CONTACTED,
             owner=self.acteur, telephone='+212661010201')
 

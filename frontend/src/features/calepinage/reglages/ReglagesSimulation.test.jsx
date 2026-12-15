@@ -769,7 +769,7 @@ describe('ACAL405 — Démarrage rapide', () => {
         LIGNE('modele_iam', 'fresnel'),
         LIGNE('thermique_par_pose', {
           pose_libre: { uc_w_m2k: 29, uv_w_m3sk: 0 }, dos_isole: { uc_w_m2k: 15, uv_w_m3sk: 0 },
-        }, { unite: 'W/m²K et W/m³sK' }),
+        }, { unite: 'W/m²K et W·s/m³K' }),
         { ...LIGNE('albedo_mensuel', 0.2), etat: 'deja_saisie' },
       ],
     }

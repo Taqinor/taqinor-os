@@ -44,7 +44,7 @@ import { type Ctx } from './context'; // ACAL27
 import { poserChoixOptimisation } from './optimizer'; // ACAL1532
 import { propositionOsm, type Batiment, type BatimentOsmServeur } from './batiment';
 import { FLOORS, FLOOR_HEIGHT_M } from './constants';
-import { phraseVerdictOmbrage } from './verdictOmbrage'; // ACAL715
+import { phraseVerdictOmbrage, textePerteOmbrage } from './verdictOmbrage'; // ACAL715, ACAL1407
 import { libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 import { buildAffectationColoring } from './scene3d'; // ACAL729
 import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
@@ -720,12 +720,13 @@ describe('ACAL715 — phraseVerdictOmbrage', () => {
     ...(c !== undefined ? { ombrage_borne_courant_pct: { valeur: c } } : {}),
     ...(i !== undefined ? { ombrage_borne_importante_pct: { valeur: i } } : {}),
   } });
-  const phrase = (moyenne: number, reglages: unknown, lowCount: number | null = null) =>
-    phraseVerdictOmbrage({ average: moyenne, lowCount }, reglages as never);
+  // ACAL1407 — le verdict lit le facteur ANNUEL qui dérate la production (`shadeAnnualFactor`), plus l'accès solaire moyen.
+  const phrase = (facteur: number, reglages: unknown, lowCount: number | null = null) =>
+    phraseVerdictOmbrage(facteur, lowCount, reglages as never);
 
   it('sans borne (ou une seule, ou inversées) : aucune étiquette', () => {
     for (const r of [null, {}, regl(), regl(5), regl(undefined, 10), regl(10, 5), regl(5, 5)]) {
-      expect(phrase(0.93, r)).toBe('Ombrage du pan : 7 % de l’énergie perdue (estimation de l’atelier, année entière).');
+      expect(phrase(0.93, r)).toBe('Ombrage du pan, perte : 7 % de la production annuelle (estimation de l’atelier).');
     }
   });
   it('bornes 5 et 10 : 7 % courante, 12 % importante, 3 % faible', () => {
@@ -734,12 +735,16 @@ describe('ACAL715 — phraseVerdictOmbrage', () => {
     expect(phrase(0.97, regl(5, 10))).toContain('lecture « faible »');
   });
   it('avec un seuil de retrait : « n modules sous le seuil de votre société » ; sans : rien à la place', () => {
-    expect(phrase(0.93, null, 2)).toBe('Ombrage du pan : 7 % de l’énergie perdue (estimation de l’atelier, année entière) — 2 modules sous le seuil de votre société.');
+    expect(phrase(0.93, null, 2)).toBe('Ombrage du pan, perte : 7 % de la production annuelle (estimation de l’atelier) — 2 modules sous le seuil de votre société.');
     expect(phrase(0.93, null, 1)).toContain('1 module sous');
     expect(phrase(0.93, null, null)).not.toContain('seuil');
   });
-  it('période mensuelle : le mois remplace « année entière »', () => {
-    expect(phraseVerdictOmbrage({ average: 0.9, lowCount: null }, null, 'décembre')).toContain('estimation de l’atelier, décembre');
+  it('ACAL1407 — perte nulle : « aucune perte », jamais « 0 % » ; perte sous 0,5 % : « moins de 1 % », jamais « 0 % »', () => {
+    expect(phrase(1, regl(5, 10))).toBe('Ombrage du pan, aucune perte sur la production annuelle (estimation de l’atelier).');
+    expect(phrase(1 - 1e-16, null)).toContain('aucune perte'); // bruit de calcul
+    expect(phrase(0.997, null)).toContain('perte : moins de 1 % de la production annuelle');
+    expect(textePerteOmbrage(0.997)).toBe('perte : moins de 1 % de la production annuelle');
+    expect(textePerteOmbrage(1)).toBeNull();
   });
 });
 
@@ -1573,7 +1578,7 @@ describe('R72 D11 — note d’ombrage : renvoi à l’hypothèse de prise de vu
 
   it('sans date ni heure à l’écran : la perte est dite, aucun renvoi à une hypothèse', () => {
     const texte = note(false);
-    expect(texte).toMatch(/−\d+ % de production annuelle/);
+    expect(texte).toMatch(/perte : (\d+|moins de 1) % de la production annuelle/);
     expect(texte).not.toContain('ci-dessus');
   });
 
@@ -1633,35 +1638,60 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
     expect(statut.textContent).not.toContain('Obstacle ajouté');
   });
 
-  // ACAL1407 (relevé 06/12 : 9,4 % d'un côté, « −6 % » de l'autre) — après « Effacer », CHAQUE lecture d'ombre relit les mêmes sources
-  // restantes : la note de la liste, le chiffre publié `data-ombre-perte` et le dérate annuel que l'estimation Avancé affiche.
-  it('ACAL1407 — après « Effacer », note, perte publiée, dérate annuel et accès disent la même ombre (cheminée gardée)', () => {
-    document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
-      + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
-    const cheminee = { id: 'ch-1', centerLng: CENTRE[0], centerLat: CENTRE[1], lengthM: 1, widthM: 1, heightM: 3, type: 'cheminee' };
-    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [cheminee], buildingId: null };
-    const panneaux = [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 }));
-    const ctx = {
-      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [cheminee], batiments: [],
-      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
-      layoutPlan: { grid: { panels: panneaux, kwc: 2.5 } }, layoutOptimalCount: 5, shadeObstructions: [], environment: [],
-      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
-      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
-    } as unknown as Ctx;
-    const ui = createShadingUi(ctx, {
-      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
-    });
-    ctx.shadeObstructions.push({ id: 's1', base: versLngLat(0, -30), tip: versLngLat(0, 10), heightM: 30, halfWidthM: 6 });
-    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+  // ACAL1407 (reprise ; relevé 06/12 : « 9,4 % » dans le verdict, « −6 % » dans la note, sur le même pan) — UNE perte d'ombrage par
+  // pan à l'écran : le verdict (mode Expert) et la note de la liste lisent la même fonction (`textePerteOmbrage`) sur le même facteur
+  // (`shadeAnnualFactor`, celui qui dérate la production affichée), avec le même arrondi, le même signe et le même libellé.
+  describe('ACAL1407 — le verdict et la note disent la même perte d’ombrage', () => {
+    const lire = (obstacles: object[], panneaux: { cx: number; cy: number }[]) => {
+      document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
+        + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+      document.body.dataset.modeExpert = '1'; // le verdict n'est montré qu'en Expert
+      const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles, buildingId: null };
+      const ctx = {
+        areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles, batiments: [],
+        roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+        layoutPlan: { grid: { panels: panneaux, kwc: 0.5 * panneaux.length } }, layoutOptimalCount: panneaux.length, shadeObstructions: [], environment: [],
+        shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+        centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+      } as unknown as Ctx;
+      try {
+        createShadingUi(ctx, {
+          map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+        }).recomputeShading();
+        const verdict = document.querySelector('#rp9-solar-access div.mt-1.text-white')?.textContent ?? '';
+        const note = document.getElementById('rp9-shade-note')?.textContent ?? '';
+        const publie = document.getElementById('rp9-solar-access')?.getAttribute('data-ombre-perte') ?? null;
+        return { verdict, note, publie, facteur: ctx.shadeAnnualFactor };
+      } finally {
+        delete document.body.dataset.modeExpert;
+      }
+    };
+    // Le chiffre (avec son unité) qui suit le mot « perte »/« perdue » ou le signe « − », tel que l'écran l'écrit.
+    const chiffre = (t: string) => t.match(/(?:−|perte : )(moins de 1|\d+(?:,\d+)?) %/)?.[1] ?? t.match(/(\d+(?:,\d+)?) % de l’énergie perdue/)?.[1] ?? null;
 
-    const note = document.getElementById('rp9-shade-note')!.textContent ?? '';
-    const bloc = document.getElementById('rp9-solar-access')!;
-    const perteAffichee = Math.round((1 - ctx.shadeAnnualFactor) * 100);
-    expect(ui.solarAccess()!.average).toBeLessThan(1); // la cheminée garde son ombre : les deux lectures sont « ombré », jamais « 0 » d'un côté
-    expect(perteAffichee).toBeGreaterThan(0);
-    expect(ctx.shadeAnnualFactor).toBeLessThanOrEqual(1);
-    expect(perteAffichee).toBeGreaterThanOrEqual(0);
-    expect(note).toContain(`−${perteAffichee} %`); // « − » = le libellé d'une PERTE positive, jamais une valeur négative
-    expect(Number(bloc.getAttribute('data-ombre-perte') ?? '0')).toBe(perteAffichee);
+    it('pan ombragé (cheminée de 3 m devant les modules) : la même perte, au même format, des deux côtés', () => {
+      const cheminee = { id: 'ch-1', centerLng: CENTRE[0], centerLat: CENTRE[1], lengthM: 1, widthM: 1, heightM: 3, type: 'cheminee' };
+      const r = lire([cheminee], [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 })));
+      expect(r.facteur).toBeLessThan(1);
+      expect(r.verdict).not.toBe('');
+      expect(chiffre(r.verdict)).not.toBeNull();
+      expect(chiffre(r.verdict)).toBe(chiffre(r.note)); // relevé 06/12 : « 9,4 » contre « 6 »
+      const attendu = `perte : ${Math.round((1 - r.facteur) * 100)} % de la production annuelle`;
+      expect(r.verdict).toContain(attendu);
+      expect(r.note).toContain(attendu);
+      expect(r.publie).toBe(String(Math.round((1 - r.facteur) * 100))); // le chiffre publié à l'écran Panneaux, le même
+      expect(r.note).not.toContain('aucune heure masquée');
+    });
+
+    it('pan non ombragé (cheminée au nord, modules au sud) : aucune perte des deux côtés, jamais un chiffre d’un côté seulement', () => {
+      const cheminee = { id: 'ch-1', centerLng: versLngLat(0, 3)[0], centerLat: versLngLat(0, 3)[1], lengthM: 0.4, widthM: 0.4, heightM: 0.5, type: 'cheminee' };
+      const r = lire([cheminee], [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: -2.5 })));
+      expect(r.facteur).toBeCloseTo(1, 9); // au bruit de calcul près (0,999…9)
+      expect(r.verdict).not.toBe('');
+      expect(chiffre(r.verdict)).toBeNull();
+      expect(chiffre(r.note)).toBeNull();
+      expect(r.verdict).toContain('aucune perte');
+      expect(r.publie).toBeNull();
+    });
   });
 });

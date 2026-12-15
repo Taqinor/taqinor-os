@@ -772,8 +772,10 @@ def production_annoncee_du_devis(devis_id, company):
 
     Relaye le résolveur du marché (``diagnostic_plan_pose_pompage`` pour
     l'agricole, ``diagnostic_base_de_production`` sinon) : rien n'est recalculé.
-    Rend ``{regles_a_jour, servie, motif}`` — ``motif`` dit pourquoi la ville
-    sert quand ``servie`` est faux — ou ``None`` (devis inconnu / d'une autre
+    Rend ``{regles_a_jour, servie, motif, signe}`` — ``motif`` dit pourquoi la
+    ville sert quand ``servie`` est faux ; ``signe`` (ACAL2056) : le devis porte
+    une ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
+    lue comme « non signé ») — ou ``None`` (devis inconnu / d'une autre
     société). Lecture pure, ne lève pas."""
     from .domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
     from .models import Devis
@@ -790,7 +792,8 @@ def production_annoncee_du_devis(devis_id, company):
             diagnostic_base_de_production as lire)
     base, motif = lire(devis)
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
-            'servie': base is not None, 'motif': motif}
+            'servie': base is not None, 'motif': motif,
+            'signe': getattr(devis, 'signature', None) is not None}
 
 
 def pose_reelle_au_niveau(niveau):

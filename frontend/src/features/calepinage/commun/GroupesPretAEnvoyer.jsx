@@ -256,7 +256,11 @@ function Ligne({ controle, onRegler }) {
 const estPoint = (c) => c.etat === 'a_regler' || c.etat === 'bloquant'
 /* ACAL901 — « Non vérifiable » (état `info`) sur la compatibilité du matériel : la fiche à compléter est nommée
    dans sa cause ; la ligne reste à l'écran, jamais rangée dans « Autres contrôles » avec les bons. */
+/* Reprise ACAL2013 — une ligne de chaîne « info » qui NOMME sa cause (matériel absent, fiche incomplète, rien posé)
+   reste aussi à l'écran ; elle renvoie à « Matériel électrique désigné », seul point compté (le compte reste servi). */
+const CHAINES = new Set(['tension_froid', 'tension_chaud', 'courant_entree'])
 const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
+  || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause))
 
 /* ACAL1725 — un groupe qui porte un point à régler reste déplié (ses points d'abord) ; un groupe SANS point se
    replie sur UNE ligne « Électrique — 4 bons » (ses contrôles restent là, un clic les ouvre) : les quinze
