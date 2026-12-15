@@ -6663,7 +6663,7 @@ decisions:
         texte: "PRÉPARER MAINTENANT la page à lire (chaque règle qui change, exemple avant/après sur un devis de forme réelle) ; Reda dira go ou no-go ensuite"
     reponse: preparer_la_page
     date: "2026-11-27"
-    source: "fondateur, questions interactives du 27/11/2026 (répondu par le fondateur, option recommandée) ; alias D-27/11-10 ; page préparée : docs/audits/l5-calepinage/niveau15-a-lire.md ; le niveau 15 reste éteint ; prérequis NON réunis (liste ACAL1000 inexistante, ACAL921 non construite, preuves en direct 1031/2029 non jouées) ; le go / no-go reste ouvert. Conséquence pour le code : aucun allumage du niveau 15 avant la réponse de Reda"
+    source: "fondateur, questions interactives du 27/11/2026 (répondu par le fondateur, option recommandée) ; alias D-27/11-10 ; page préparée : docs/audits/l5-calepinage/niveau15-a-lire.md ; le niveau 15 reste éteint ; prérequis NON réunis (liste ACAL1000 inexistante, ACAL921 non construite, preuves en direct 1031/2029 non jouées) ; le go / no-go reste ouvert. Conséquence pour le code : aucun allumage du niveau 15 avant la réponse de Reda ; REMPLACÉE sur ce point par D-ACAL-263 (15/12/2026) : le fondateur a répondu, le niveau 15 monte pour les devis envoyés et expirés (historique conservé)"
     taches: [ACAL1001]
   - id: D-ACAL-177
     question: "Le lot 10 dépasse de 7 Ko le plafond global gelé du poids des pages (4 242,0 Ko mesurés par la CI pour 4 235) : que faire ?"
