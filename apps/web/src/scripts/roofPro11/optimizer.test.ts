@@ -2158,6 +2158,27 @@ describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune p
       expect(phrase?.textContent).toMatch(/^Aucune pose ne couvre le besoin \(estimation\) : le toit donne au plus \d+ % \(\d+ panneaux\)\.$/);
     } finally { fin(); }
   });
+
+  // ACAL1505 — une cible SERVIE (« 6 cible (Factures du lead) ») et la carte « Couvre le besoin » qui disait « 9 panneaux
+  // suffisent (estimation : 111 % du besoin) » : deux cibles en panneaux sur le même écran. Avec une cible servie, la carte
+  // dit CETTE cible, nommée avec sa source, sans le pourcentage du besoin estimé par le navigateur ; sans elle, rien ne change.
+  it('ACAL1505 : cible servie ⇒ la carte « Couvre le besoin » dit la cible servie et sa source, jamais un second nombre', () => {
+    const SERVIE = { chiffrage: null, hydrate: { devis: { origineCible: 'factures', libelleOrigineCible: 'Factures du lead', cible: { panneaux: 6 } } } };
+    const carte = (opts: Record<string, unknown>) => {
+      const { host, fin } = balayer(1200, opts);
+      try {
+        const b = host.querySelector<HTMLElement>('button.rp9-variant[data-variant="couvre-besoin"]');
+        return { titre: b?.title ?? null, raison: b?.querySelector('.rp9-variant-why')?.textContent ?? null };
+      } finally { fin(); }
+    };
+    const estimee = carte({ chiffrage: null }); // ERP sans cible servie : l'estimation du navigateur, dite telle quelle
+    expect(estimee.raison).toMatch(/^(\d+) panneaux suffisent \(estimation : \d+ % du besoin\)/);
+    expect(estimee.raison).not.toMatch(/^6 panneaux/); // sinon le test ne distingue pas les deux sources
+    const servie = carte(SERVIE);
+    expect(servie.raison).toMatch(/^6 panneaux : la cible \(Factures du lead\), à \d+°, /);
+    expect(servie.raison).not.toMatch(/suffisent|% du besoin/);
+    expect(servie.titre).toBe(servie.raison);
+  });
 });
 
 // ACAL1528 — une pose libre enregistrée en portrait se rouvrait en paysage : les centres libres étaient gardés, mais leur
