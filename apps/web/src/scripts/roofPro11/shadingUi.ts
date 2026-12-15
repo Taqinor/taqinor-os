@@ -126,6 +126,9 @@ export interface ShadingUi {
    *  (au moins deux points exploitables), `maskedHours` (sur 12×24) et `annualFactor`
    *  (1 = aucun effet). */
   horizonStatus: () => { hasProfile: boolean; maskedHours: number; annualFactor: number };
+  /** ACAL378 — recalcule la matrice d'horizon à la latitude du toit (centroïde changé ou pan relu), le facteur annuel
+   *  d'ombrage proche, la note d'horizon et le panneau « Bâtiment » (appelé par `roof-tool-pro11.ts`). */
+  recomputeHorizon: () => void;
   /** CALX122 — lecture géométrique d'ombrage PAR MODULE du pan actif, alignée sur
    *  `ctx.layoutPlan.grid.panels` : nombre d'heures représentatives masquées (sur les 288
    *  = 12 mois × 24 h de la matrice déjà calculée) et le premier mois concerné — jamais un
@@ -1359,7 +1362,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     // Item 14 (T4-U1-023) — sur les panneaux POSÉS (cellules rendues), jamais toutes les cellules du pavage.
-    el.textContent = phraseOmbrageParModule(readings, ctx.activePanelCellIndex, ctx.layoutPlan?.pack?.count ?? 0)
+    el.textContent = phraseOmbrageParModule(readings, ctx.activePanelCellIndex, 0) // la capacité du pavage (grid.count) n'est PAS le nombre de posés : sans cellule posée indexée, aucune lecture
       ?? 'Ombrage par module : non calculé (aucun module posé sur ce pan).';
   }
 

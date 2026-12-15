@@ -1597,6 +1597,45 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
   const versLngLat = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
   const RING = [versLngLat(-5, -3.5), versLngLat(5, -3.5), versLngLat(5, 3.5), versLngLat(-5, 3.5)];
 
+  function ombrageParModuleAvecIndices(indices: number[]): string {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button>'
+      + '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-status"></p>'
+      + '<div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], buildingId: null };
+    const panneaux = [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 }));
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: panneaux, kwc: 2.5, count: 5 }, pack: {} }, activePanelCellIndex: indices, layoutOptimalCount: 5, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+    const heure = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+    heure.value = '12';
+    heure.dispatchEvent(new Event('input'));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    ui.handleMapClick(versLngLat(0, -12));
+    ui.handleMapClick(versLngLat(0, 4));
+    poserImageCapture(null);
+    return document.getElementById('rp9-shade-hours')!.textContent ?? '';
+  }
+
+
+  it('capacité du pavage > 0 mais aucune cellule posée indexée : « non calculé », jamais un compte inventé', () => {
+    const texte = ombrageParModuleAvecIndices([]);
+    expect(texte).toContain('non calculé');
+    expect(texte).not.toMatch(/module\(s\)/);
+  });
+
+  it('cellules posées indexées : la lecture compte les POSÉS, pas la capacité', () => {
+    const texte = ombrageParModuleAvecIndices([0, 1, 2]);
+    expect(texte).not.toContain('non calculé');
+    expect(texte).toMatch(/3 module\(s\)|sur 3 couvert/);
+  });
+
   it('une ombre tracée puis effacée : accès et lecture par module « non renseigné », plus de « Obstacle ajouté »', () => {
     document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button>'
       + '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-status"></p>'

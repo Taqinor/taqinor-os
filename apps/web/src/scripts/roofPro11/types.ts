@@ -16,7 +16,7 @@ import {
 import { type SerializeMeta, type DevisPayload, type RawContourPoint, type SerializedZoneGeometry } from './prefill';
 import { type AreaResult } from '../../lib/roofAreas';
 import { geodesicAreaM2, geodesicPerimeterM, isSimplePolygon, type LngLat } from '../../lib/roof';
-import { type ProductionSource, type SpecificDateProfile } from '../../lib/productionEngine';
+import { type PerKwcProduction, type SpecificDateProfile } from '../../lib/productionEngine';
 import { type SerializedEdge } from './edges';
 import { type CoucheElectrique } from './electrique3d';
 import { type BatimentOsmServeur } from './batiment'; // CALX132 câblage
@@ -858,7 +858,7 @@ export interface ProdConfig {
 /** Réponse JSON de /api/roof-production (forme consommée par la fenêtre). */
 export interface ProductionApiResponse {
   ok: boolean;
-  source: ProductionSource;
+  source: PerKwcProduction['source'];
   placedKwc?: number;
   annualKwh: number;
   monthlyKwh: number[];
