@@ -1,0 +1,28 @@
+{
+  "id": 58,
+  "etapes": [
+    {
+      "nom": "1-toit-neuf",
+      "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nCréer le toit\nPente et orientation\n\nTracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.\n\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+      "statut": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement."
+    },
+    {
+      "nom": "2-forme",
+      "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nCréer le toit\nPente et orientation\n\nTracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.\n\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+      "statut": "Forme « 2 pans » choisie : saisissez la longueur et la largeur puis « Créer le toit » — il sera découpé dans cette forme."
+    }
+  ],
+  "reseau": [
+    [
+      "GET",
+      200,
+      "/django/uxviews/saved-views/?ecran=calepinage:pente"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/58/layout/"
+    ]
+  ],
+  "console": []
+}

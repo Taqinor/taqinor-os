@@ -1,0 +1,85 @@
+{
+  "theme": "sombre",
+  "IDP": 54,
+  "1931like": {
+    "bulle": {
+      "texte": "Contour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.",
+      "x": 108,
+      "y": 88,
+      "w": 296,
+      "h": 93
+    },
+    "soleil": {
+      "texte": "Soleil\n20 juin · 12 h",
+      "x": 794,
+      "y": 816,
+      "w": 187,
+      "h": 56
+    },
+    "tag": {
+      "texte": "À confirmer",
+      "fond": "color(srgb 0.886275 0.709804 0.290196 / 0.416)",
+      "color": "rgb(240, 212, 138)",
+      "x": 1309,
+      "y": 637,
+      "w": 80,
+      "h": 22
+    },
+    "jne": {
+      "x": 1236,
+      "y": 726,
+      "w": 166,
+      "h": 44
+    },
+    "jneLignes": 2,
+    "boussole": {
+      "x": 1075,
+      "y": 638,
+      "w": 56,
+      "h": 56
+    },
+    "zoom": {
+      "x": 962,
+      "y": 88,
+      "w": 46,
+      "h": 89
+    },
+    "panneauxPoses": 1,
+    "texteEtape": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2. Les cotes du toit entier ne sont pas connues.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux"
+  },
+  "apresCoin": {
+    "bulle": true
+  },
+  "1943like": {
+    "bulle": {
+      "texte": "Contour tracé\n\nGlissez un coin pour le déplacer. Double-cliquez un bord pour ajouter un point.",
+      "x": 108,
+      "y": 88,
+      "w": 296,
+      "h": 93
+    },
+    "soleil": {
+      "texte": "Soleil\n20 juin · 12 h",
+      "x": 794,
+      "y": 816,
+      "w": 187,
+      "h": 56
+    },
+    "tag": null,
+    "jne": null,
+    "boussole": {
+      "x": 1075,
+      "y": 509,
+      "w": 56,
+      "h": 56
+    },
+    "zoom": {
+      "x": 962,
+      "y": 88,
+      "w": 46,
+      "h": 89
+    },
+    "panneauxPoses": 1,
+    "texteEtape": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nPente et orientation\nN\n22° · face sud\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux"
+  }
+}

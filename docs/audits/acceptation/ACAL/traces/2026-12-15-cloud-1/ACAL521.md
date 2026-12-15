@@ -10,3 +10,11 @@ Ce que j'ai joue (scripts/zze1-ACAL521.spec.js = la spec du depot avec Pixel 5 C
 - Bandeau "Carte indisponible : la cle MapTiler n'est pas configuree" : propre a ce reseau ferme, hors sujet.
 ATTENDU (texte) : douze visees -> profil enregistre avec releve {telephone, 10}, source saisie ; refus -> saisie manuelle. VU : refus conforme ; enregistrement non verifie ecran.
 Non joue : WebKit, vraie boussole, relecture API du profil et rechargement.
+
+## Reprise (joueur, pile 1, base désaturée) - 2026-12-15
+
+Avis du joueur (pas un verdict) : « douze visées » **tenu en Chromium émulé** (Pixel 5 390x664) ; **POSTE** pour le vrai iPhone/Safari et la vraie boussole ; une assertion de la spec de dépôt (pastille « Caler le fond ») échoue ici pour une raison de réseau fermé.
+Geste (`scripts/zze1-ACAL521.spec.js`, puis variante `scripts/zze1-ACAL521b.spec.js`) : capteurs simulés accordés, « Relever au téléphone », « Démarrer les capteurs », précision 10, 12 visées (caps 0 à 330 par 30), « Enregistrer le profil ».
+VU (captures `ACAL521-1-douze-visees.png`, `ACAL521-2-profil-enregistre.png`, vue) : « Visée 12 sur 8 minimum », 12 points listés, pas de défilement horizontal ; clic « Enregistrer le profil » : message « Profil d'horizon enregistré — la simulation affichée est périmée… » (plus de « Conception illisible », plus de « Erreur serveur » : le premier échec venait bien de la base saturée) ; boutons >= 44 px, champs >= 44 px ; la variante (`zze1-ACAL521b`) rejoue aussi la relecture du layout par l'API et passe (2 passed : douze visées + permission refusée).
+Échec résiduel (spec du dépôt, 1 sur 4) : `#rp9-fond-chip` « Caler le fond » absent (count 0) car il n'y a pas de fond de carte (« Carte indisponible », réseau fermé) ; l'assertion ACAL1815 de non-recouvrement de la barre du bas n'a donc pas pu être mesurée ici : à rejouer là où la carte charge (POSTE).
+Écart de forme : sur cette capture, la bannière « Carte indisponible » occupe 1/4 de l'écran de 664 px de haut et le panneau d'horizon n'en garde qu'une bande (message d'enregistrement coupé en bas) ; propre au réseau fermé.

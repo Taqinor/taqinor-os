@@ -1,0 +1,34 @@
+{
+  "avantTexte": "Production\nRecalculer\n\nCe qui manque encore :\n\nAucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.\nLe courant de fonctionnement des panneaux (17,5 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)\nRapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,43, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la pose : 6 panneaux — la conception du lead en compte 4 de 710 W)\naucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable.\nAucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.\nLa météo est au pas de 60 min (PVGIS sert une ligne par heure) et aucune interpolation infra-horaire n'est faite : entre deux heures, l'irradiance n'est jamais lissée.× 3\nL'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).\ntempératures habituelles supposées : celles du site ne sont pas connues\n\nBase pvgis · fenêtre 2020-2020\n\nPRODUCTION ANNUELLE (P50)\n3 963 kWh\nPUISSANCE INSTALLÉE\n4,26 kWc\nPRODUCTIBLE\n930,4 kWh/kWc\nPERTES TOTALES\n16,8 %\nDétails statistiques\n\nAnnée basse (variabilité météo seule, 9 années sur 10 au-dessus) : non calculée — σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.\n\nLa fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. Non renseigné(s) : « dégradation annuelle du module (%/an) », « dégradation du module la première année (%) ». Voir la fiche du module\n\nJan\nFév\nMar\nAvr\nMai\nJuin\nJuil\nAoût\nSep\nOct\nNov\nDéc\n0 kWh\n150kWh\n300kWh\n450kWh\n600kWh\nProduction (au compteur)ConsommationAutoconsommée\nVoir le tableau\nProduction, consommation et énergie autoconsommée par mois\nMOIS\tPRODUCTION (AU COMPTEUR)\tCONSOMMATION\tAUTOCONSOMMÉE\nJan\t280 kWh\t223 kWh\t93 kWh\nFév\t299 kWh\t209 kWh\t96 kWh\nMar\t323 kWh\t223 kWh\t107 kWh\nAvr\t339 kWh\t216 kWh\t110 kWh\nMai\t400 kWh\t223 kWh\t121 kWh\nJuin\t375 kWh\t288 kWh\t156 kWh\nJuil\t412 kWh\t298 kWh\t163 kWh\nAoût\t387 kWh\t298 kWh\t153 kWh\nSep\t356 kWh\t288 kWh\t137 kWh\nOct\t311 kWh\t223 kWh\t100 kWh\nNov\t252 kWh\t216 kWh\t84 kWh\nDéc\t228 kWh\t223 kWh\t86 kWh\nRéglages utilisés\nSource météo\n\nDeuxième source météo (PVGIS-ERA5) : 0,0 % de rayonnement par an par rapport à PVGIS-SARAH3\n\nMois par mois\n\nNASA POWER non comparée : NASA POWER est injoignable (URLError) : la comparaison météo est omise, PVGIS reste la source.\n\nIncertitude (σ) : non composée · portée annuelle\n\nσ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.\n\nProduction mensuelle\n\nMois\tP50\nJanvier\n\t280 kWh\nFévrier\n\t299 kWh\nMars\n\t323 kWh\nAvril\n\t339 kWh\nMai\n\t400 kWh\nJuin\n\t376 kWh\nJuillet\n\t412 kWh\nAoût\n\t388 kWh\nSeptembre\n\t356 kWh\nOctobre\n\t312 kWh\nNovembre\n\t252 kWh\nDécembre\n\t228 kWh\n\nPar pan\n\nPan\tModules\tkWc\tP50\tP75\tP90\tPR\tkWh/kWc\nZone 1\t6\t4,26\t3 963 kWh\t—\t—\t83,2 %\t930,4 kWh/kWc\nOù va l'énergie\n\nCourbe de base : courbe saisie dans l'atelier",
+  "lancerActif": true,
+  "etatSim": [],
+  "parPan": "Pan\tModules\tkWc\tP50\tP75\tP90\tPR\tkWh/kWc\nZone 1\t6\t4,26\t3 963 kWh\t—\t—\t83,2 %\t930,4 kWh/kWc",
+  "refus": [],
+  "listes": [
+    {
+      "i": "acal167-strategie",
+      "bg": "rgb(255, 255, 255)",
+      "border": "rgb(210, 217, 234)",
+      "color": "rgb(12, 19, 53)",
+      "h": 44,
+      "inputBg": "rgb(255, 255, 255)",
+      "inputBorder": "rgba(12, 19, 53, 0.14)"
+    },
+    {
+      "i": "acal167-couplage",
+      "bg": "rgb(255, 255, 255)",
+      "border": "rgb(210, 217, 234)",
+      "color": "rgb(12, 19, 53)",
+      "h": 44,
+      "inputBg": "rgb(255, 255, 255)",
+      "inputBorder": "rgba(12, 19, 53, 0.14)"
+    }
+  ],
+  "cbRole": 1,
+  "horsReseauTextes": [
+    "LABEL:Le site est hors réseau",
+    "SPAN:Ce calepinage n'est pas déclaré hors réseau : il n'y a donc aucun défaut d'alimentation à chiffrer. Le fonctionnement ho"
+  ],
+  "avant": "false",
+  "apres": "true"
+}
