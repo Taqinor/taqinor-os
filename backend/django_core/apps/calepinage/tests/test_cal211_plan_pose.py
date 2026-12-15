@@ -490,6 +490,19 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertTrue(apres.index('</svg>') < apres.index('class="feuille-pan"'))
         self.assertEqual(apres.count('<svg'), avant.count('<svg') + 1)
 
+    def test_acal590_feuilles_de_pans_pose_le_pied_a_empreinte(self):
+        """ACAL590 C10 - la feuille porte le pied calcule par l'appelant reel."""
+        from apps.calepinage.services.planche import pied_du_calepinage
+        from apps.calepinage.services.planche_pan import feuilles_de_pans
+
+        calepinage = calepinage_de_pose()
+        with patch_materiel():
+            _, pages = feuilles_de_pans(calepinage, moment=MOMENT)
+            pied = pied_du_calepinage(calepinage, moment=MOMENT)
+        self.assertIn('calepinage', pied)
+        for ligne in pied.splitlines():
+            self.assertIn(escape(ligne), pages)
+
     def test_acal590_rendre_plan_pose_pdf_place_la_page_a4_apres_les_a3(self):
         """ACAL590 - ``rendre_plan_pose_pdf`` livre au rendu le HTML avec la page A4 de pan apres les feuilles A3."""
         from apps.calepinage.services.planche import rendre_plan_pose_pdf
@@ -868,6 +881,19 @@ class FeuilleCoteeTest(SimpleTestCase):
         """ACAL591 - la feuille imprime « a 2,50 m du module le plus proche » pour la zone interdite."""
         svg = self.feuille([(4.0, 1.0), (6.0, 1.0), (6.0, 2.0), (4.0, 2.0)])
         self.assertIn('à 2,50 m du module le plus proche', texte_de_svg(svg))
+
+    def test_acal591_svgs_de_pans_transmet_les_zones_du_document(self):
+        """ACAL591 C4 - une zone du document arrive cotee sur la feuille par ``_svgs_de_pans``."""
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = layout_six_modules()
+        layout['exclusionZones'] = [{
+            'id': 'ex-1', 'label': 'Edicule',
+            'vertices': [[-7.59995, 33.50005], [-7.59992, 33.50005],
+                         [-7.59992, 33.50007], [-7.59995, 33.50007]]}]
+        texte = texte_de_svg(_svgs_de_pans(layout, [])[0])
+        self.assertRegex(texte, r'Zone interdite Edicule : \d+,\d{2} m × '
+                                r'\d+,\d{2} m — à \d+,\d{2} m du module')
 
     def test_acal591_la_feuille_dit_qu_une_zone_recouvre_un_module(self):
         """ACAL591 - la feuille imprime « recouvre un module » pour une zone sur un module."""
