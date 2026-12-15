@@ -1007,3 +1007,35 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             mutant, capture_mutant = self._page_des_devis()
         self.assertEqual(mutant, lignes_25)
         self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
+
+    def test_r_la_page_de_liste_ne_met_aucun_calcul_en_file(self):
+        """S6 (ACAL2085) — la LISTE des devis relit les taux de la conception du lead
+        (``resultat_calepinage``, R95 n° 2) sans la garde de la liste : chaque ligne conçue
+        fraîche, lead sans conception rangée, mettait un premier calcul en file
+        (``conception_ou_calcul``) ou une relance de péremption (``_perimee``). Une lecture ne
+        met JAMAIS de calcul en file : zéro ``mettre_en_file`` sur la page, mêmes lignes.
+
+        Test-du-test (mutant « relecture des taux hors ``lecture_de_liste`` ») : au moins une
+        mise en file par ligne conçue fraîche ⇒ rouge."""
+        import contextlib
+
+        from apps.calepinage.services import devis_retenu
+        from apps.ventes.conception import receivers
+
+        self._simulation_rejouee()
+        simule = self._poses_servies()
+        self._semer_page_concue(5, simule)
+        frais = self._calepinages_frais()
+        self.assertGreaterEqual(len(frais), 3)  # la relecture des taux tourne (pose servie)
+
+        def page():
+            with mock.patch.object(receivers, 'mettre_en_file', return_value='deja_en_file') as file_:
+                lignes, _capture = self._page_des_devis()
+            return lignes, file_.call_count
+
+        lignes, mises_en_file = page()
+        self.assertEqual(len(lignes), 5)
+        self.assertEqual(mises_en_file, 0)
+        with mock.patch.object(devis_retenu, 'lecture_de_liste', contextlib.nullcontext):
+            _mutant, mises_en_file_mutant = page()
+        self.assertGreaterEqual(mises_en_file_mutant, len(frais))
