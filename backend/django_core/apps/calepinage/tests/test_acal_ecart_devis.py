@@ -213,6 +213,20 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual(Decimal('50.9'),
                          Decimal(str(servi['ecart_devis']['ecart_pct'])))
 
+    def test_acal2058_titre_neuf_valeur_et_mention_borne_haute_inchangees(self):
+        """ACAL2058 : sous le titre neuf (FR et EN), la valeur et la mention « borne haute » restent."""
+        exemple = CONTRAT['exemple_ecart_devis']
+        mention = 'borne haute — 2 pertes non renseignées'
+        total = dict(exemple['production']['total'], complete=False, mention=mention)
+        incomplet = dict(exemple, production=dict(exemple['production'], total=total))
+        html = html_de_section({'resultat': incomplet})
+        self.assertIn('<th>Production la première année (kWh/an)</th><td>13\u202f000,0 '
+                      '<span class="detail mention-borne-haute">%s</span></td>' % mention, html)
+        html_en = html_de_section({'resultat': incomplet, 'langue': 'en'})
+        self.assertIn('<th>First-year production (kWh/year)</th><td>13,000.0 '
+                      '<span class="detail mention-borne-haute">', html_en)
+        self.assertIn('Production retenue par le devis', html)
+
     def test_acal1956_production_retenue_par_le_devis_les_trois_etats(self):
         # Sans devis : rien.
         sans = self._calepinage(devis=False, simule=False)
