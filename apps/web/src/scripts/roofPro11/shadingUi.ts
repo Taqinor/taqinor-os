@@ -129,6 +129,9 @@ export interface ShadingUi {
   /** ACAL378 — recalcule la matrice d'horizon à la latitude du toit (centroïde changé ou pan relu), le facteur annuel
    *  d'ombrage proche, la note d'horizon et le panneau « Bâtiment » (appelé par `roof-tool-pro11.ts`). */
   recomputeHorizon: () => void;
+  /** ACAL1501 — le rendement (PVGIS ou de l'atelier) vient d'arriver : les facteurs annuels sont repondérés par lui,
+   *  et l'écran redessiné s'ils ont changé (appelé par la fenêtre de production). */
+  suivreRendement: () => void;
   /** CALX122 — lecture géométrique d'ombrage PAR MODULE du pan actif, alignée sur
    *  `ctx.layoutPlan.grid.panels` : nombre d'heures représentatives masquées (sur les 288
    *  = 12 mois × 24 h de la matrice déjà calculée) et le premier mois concerné — jamais un
@@ -1008,7 +1011,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         poseDeLaMatrice = pose;
         lastEntryCount = ctx.vertices.length >= 3 ? activeShadeEntries().length : 0;
         ctx.shadeFactors = enregistre.matrice.map((r) => r.slice());
-        ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+        pondererOmbrage();
         return;
       }
       ctx.ombrageEnregistre = null;
@@ -1023,10 +1026,23 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     ctx.shadeFactors = calcul.factors;
-    // Facteur annuel pondéré par la vraie saisonnalité : profils PVGIS si présents,
-    // sinon le repli interne étiqueté (forme saisonnière plausible, même pondération).
-    const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    ctx.shadeAnnualFactor = annualShadeFactor(prod, ctx.shadeFactors, ctx.centroidLat); // ACAL381
+    pondererOmbrage();
+  }
+
+  /** Facteur annuel pondéré par la vraie saisonnalité : profils PVGIS si présents, sinon le repli interne
+   *  étiqueté (forme saisonnière plausible, même pondération). ACAL381 : à la latitude du toit. ACAL1501 : LE
+   *  seul calcul du facteur d'ombrage proche (pose, relecture, latitude, arrivée du rendement). */
+  function pondererOmbrage() {
+    if (ctx.shadeFactors) ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+  }
+
+  /** ACAL1501 — le rendement est arrivé (ou a changé) : les deux facteurs annuels sont repesés par lui ; s'ils
+   *  bougent, tout ce qui les lit (note, verdict, pastille, carte) est redessiné ; sinon rien (aucune boucle). */
+  function suivreRendement() {
+    const avant = [ctx.shadeAnnualFactor, ctx.horizonAnnualFactor];
+    pondererOmbrage();
+    recomputeHorizonFactors();
+    if (ctx.shadeAnnualFactor !== avant[0] || ctx.horizonAnnualFactor !== avant[1]) recomputeShading();
   }
 
   /**
@@ -1689,10 +1705,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     recomputeHorizon: () => {
       recomputeHorizonFactors();
       // ACAL381 — le facteur annuel de l'ombrage proche lit lui aussi la latitude du toit.
-      if (ctx.shadeFactors) ctx.shadeAnnualFactor = annualShadeFactor(ctx.prodPerKwc ?? fallbackPerKwc(), ctx.shadeFactors, ctx.centroidLat);
+      pondererOmbrage();
       renderHorizonNote();
       syncHeightUi(); // ACAL1405 — appelé à la fermeture du pan relu : le bâtiment de CE pan
     },
+    suivreRendement, // ACAL1501
     horizonStatus,
     syncHeightUi, // ACAL1405
     moduleShadeReadings,

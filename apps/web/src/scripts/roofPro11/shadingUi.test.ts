@@ -51,6 +51,7 @@ import { buildAffectationColoring } from './scene3d'; // ACAL729
 import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
 import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
+import { createProdWindow, type ProdWindowDeps, type ProdWindowDom } from './prodWindow'; // ACAL1501
 import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
 import { declarationSoleilPriseDeVue } from '../../lib/shadingEngine'; // ACAL496
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
@@ -1206,6 +1207,49 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(apres.shadeAnnualFactor).toBeCloseTo(facteurSession, 9);
     expect(apres.shadeAnnualFactor).toBeLessThan(1); // l'obstacle haut garde son ombre
     expect(apres.shadeAnnualFactor).toBeGreaterThan(0.5); // jamais la saturation du centroïde (≈ 0,28)
+  });
+
+  // ACAL1501 (orchestrateur 15/12/2026) — « le facteur d'ombrage suit le rendement PVGIS quand il arrive » : l'ombrage est pesé
+  // au repli (aucun rendement encore), puis la réponse de /api/roof-production arrive par la fenêtre de production, branchée
+  // comme dans `roof-tool-pro11.ts`. Rendement d'hiver (nov.–fév. ×4) : la cheminée pèse autrement que sur la forme du repli.
+  it('ACAL1501 — le rendement PVGIS arrive après l’ombrage : le facteur annuel et la perte affichée sont repondérés par lui', async () => {
+    document.body.innerHTML = '<p id="rp9-shade-note"></p><div id="rp9-prod-window"></div>';
+    const ctx = ctxPan(cheminee(0, 0.5));
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(1.5).map((p) => ({ cx: p.x, cy: p.y })) } }, layoutOptimalCount: 5, opts: {},
+      prodScope: 'year', prodMonth: 0, prodDay: null, prodToken: 0, prodPlaneKey: '', prodScaled: null, prodSpecificDate: null });
+    let dessins = 0;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => { dessins++; }, applyHeatmap: () => {},
+    });
+    ui.recomputeShading();
+    const auRepli = ctx.shadeAnnualFactor;
+    expect(auRepli).toBeCloseTo(annualShadeFactor(fallbackPerKwc(), ctx.shadeFactors, LAT), 12);
+    const r = fallbackPerKwc();
+    const k = (m: number) => ([0, 1, 10, 11].includes(m) ? 4 : 1);
+    const pvgis = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: r.monthlyKwh.reduce((s, v, m) => s + v * k(m), 0), monthlyKwh: r.monthlyKwh.map((v, m) => v * k(m)),
+      typicalDayByMonth: r.typicalDayByMonth.map((j, m) => j.map((v) => v * k(m))), dailyKwhByMonth: r.dailyKwhByMonth.map((v, m) => v * k(m)) };
+    const attendu = annualShadeFactor({ ...pvgis, source: 'pvgis' }, ctx.shadeFactors, LAT);
+    expect(Math.abs(attendu - auRepli)).toBeGreaterThan(0.005); // la scène distingue bien les deux pondérations
+    const fetchAvant = globalThis.fetch;
+    globalThis.fetch = (async () => ({ json: async () => pvgis })) as unknown as typeof fetch;
+    try {
+      const pw = createProdWindow(ctx, { prodWindowEl: document.getElementById('rp9-prod-window') } as ProdWindowDom, {
+        graphs: new Proxy({}, { get: () => () => '' }) as never, renderConsumption: () => {}, renderLayoutPanel: () => {},
+        snapshotActiveAreaResult: () => {}, renderAreasPanel: () => {}, rendementArrive: () => ui.suivreRendement(),
+      } as ProdWindowDeps);
+      const dessinsAvant = dessins;
+      pw.updateProductionWindow({ lat: LAT, lon: CENTRE[0], tiltDeg: 10, aspect: 0, mountingplace: 'free', panels: 5, target: 0 });
+      await new Promise((ok) => setTimeout(ok, 0));
+      expect(ctx.prodPerKwc?.source).toBe('pvgis');
+      expect(ctx.shadeAnnualFactor).toBeCloseTo(attendu, 9); // avant : resté au repli
+      expect(document.getElementById('rp9-shade-note')?.textContent).toContain(textePerteOmbrage(attendu)!);
+      expect(dessins).toBeGreaterThan(dessinsAvant); // la pastille et la carte sont redessinées
+      const dessinsApres = dessins;
+      ui.suivreRendement(); // même rendement : rien ne change, aucun redessin (pas de boucle)
+      expect(dessins).toBe(dessinsApres);
+    } finally {
+      globalThis.fetch = fetchAvant;
+    }
   });
 
   // ACAL2031 — figé SANS `opts.chiffrage` (site public ; l'aperçu `/preview/toiture-3d-pro-11` est retiré du build,

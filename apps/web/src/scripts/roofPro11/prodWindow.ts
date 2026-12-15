@@ -59,6 +59,8 @@ export interface ProdWindowDeps {
   renderLayoutPanel: () => void;
   snapshotActiveAreaResult: () => void;
   renderAreasPanel: () => void;
+  /** ACAL1501 — le rendement (`ctx.prodPerKwc`) vient d'arriver : l'ombrage repèse ses facteurs annuels avec lui. */
+  rendementArrive?: () => void;
 }
 
 export interface ProdWindow {
@@ -380,6 +382,7 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
         }
         ctx.prodSource = ctx.prodPerKwc.source;
         ctx.prodPlaneKey = planKey;
+        deps.rendementArrive?.(); // ACAL1501 — avant le rendu : la fenêtre lit le facteur repesé
         renderProdWindow();
       })
       .catch(() => {
@@ -453,6 +456,7 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
     ctx.prodPerKwc = perKwc;
     ctx.prodScaled = perKwc ? rescaleByPanels(perKwc, ctx.prodPanels, kwcParPanneau()) : null;
     if (perKwc) ctx.prodSource = perKwc.source;
+    deps.rendementArrive?.(); // ACAL1501 — sans effet si le rendement n'a pas changé les facteurs
     renderConsumption();
   }
 
