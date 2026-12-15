@@ -45,6 +45,7 @@ import { poserChoixOptimisation } from './optimizer'; // ACAL1532
 import { propositionOsm, type Batiment, type BatimentOsmServeur } from './batiment';
 import { FLOORS, FLOOR_HEIGHT_M } from './constants';
 import { phraseVerdictOmbrage, textePerteOmbrage } from './verdictOmbrage'; // ACAL715, ACAL1407
+import { newEnvironmentObject, withEnvHeight, withPoleDiameter } from './environment'; // ACAL1407
 import { libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 import { buildAffectationColoring } from './scene3d'; // ACAL729
 import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
@@ -1769,6 +1770,49 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
       expect(r.note).toContain(attendu);
       expect(r.publie).toBe(String(Math.round((1 - r.facteur) * 100))); // le chiffre publié à l'écran Panneaux, le même
       expect(r.note).not.toContain('aucune heure masquée');
+    });
+
+    it('ACAL1407 — ombre de 30 m tracée puis « Effacer les ombres », poteau 8 m Ø 0,3 à 6 m : la perte est celle du seul poteau, la même partout', () => {
+      const monter = (avecOmbre: boolean) => {
+        document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
+          + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+        document.body.dataset.modeExpert = '1';
+        const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], buildingId: null };
+        const panneaux = [-3, -1.5, 0, 1.5, 3].flatMap((x) => [-1.5, 1.5].map((y) => ({ cx: x, cy: y })));
+        const ctx = {
+          areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], batiments: [],
+          roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+          layoutPlan: { grid: { panels: panneaux, kwc: 0.5 * panneaux.length } }, layoutOptimalCount: panneaux.length,
+          shadeObstructions: [], environment: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+          centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+        } as unknown as Ctx;
+        const ui = createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+        const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', versLngLat(0, -9.5)), 8), 0.3);
+        if (avecOmbre) {
+          ctx.shadeObstructions.push({ id: 's1', base: versLngLat(0, -30), tip: versLngLat(0, 10), heightM: 30, halfWidthM: 6 });
+          ui.recomputeShading();
+          expect(1 - ctx.shadeAnnualFactor).toBeGreaterThan(0.02); // l'ombre de 30 m pèse (≈ 2,8 %) avant d'être effacée
+          ui.reset();
+        }
+        ctx.environment.push(poteau);
+        ui.recomputeShading();
+        const verdict = document.querySelector('#rp9-solar-access div.mt-1.text-white')?.textContent ?? '';
+        const note = document.getElementById('rp9-shade-note')?.textContent ?? '';
+        const publie = document.getElementById('rp9-solar-access')?.getAttribute('data-ombre-perte') ?? null;
+        return { verdict, note, publie, facteur: ctx.shadeAnnualFactor };
+      };
+      try {
+        const apresEffacer = monter(true);
+        const poteauSeul = monter(false);
+        expect(1 - apresEffacer.facteur).toBeLessThan(0.05); // quelques %, plus −72 %
+        expect(apresEffacer.facteur).toBeCloseTo(poteauSeul.facteur, 9); // celle du seul poteau
+        expect(chiffre(apresEffacer.note)).toBe(chiffre(apresEffacer.verdict));
+        expect(apresEffacer.note).toBe(poteauSeul.note);
+        expect(apresEffacer.publie).toBe(poteauSeul.publie);
+        if (apresEffacer.publie !== null) expect(apresEffacer.publie).toBe(String(Math.round((1 - apresEffacer.facteur) * 100))); // accès solaire du pan = même chiffre
+      } finally {
+        delete document.body.dataset.modeExpert;
+      }
     });
 
     it('pan non ombragé (cheminée au nord, modules au sud) : aucune perte des deux côtés, jamais un chiffre d’un côté seulement', () => {
