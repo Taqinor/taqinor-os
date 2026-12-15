@@ -1474,11 +1474,19 @@ def proposition_facture_du_lead(calepinage, *, dire_la_source=False):
     company = getattr(calepinage, 'company', None)
     if not lead_id or company is None:
         return None
+    from apps.ventes.selectors_calepinage import marche_du_lead
+
     try:
         lead = _lire_lead(company, lead_id)
         if lead is None:
             return None
-        classe = _classe_saisie({}, lead)
+        # R100 — le marché NON renseigné suit la règle de l'étape Panneaux et du devis
+        # (vide ⇒ résidentiel) ; un C&I reste sans classe déduite (omission d'avant).
+        try:
+            marche = marche_du_lead(lead)
+        except ValueError:  # marché inconnu du moteur : aucune classe déduite
+            marche = ''
+        classe = _classe_saisie({'classe': CLASSE_DU_TYPE_INSTALLATION.get(marche, '')}, lead)
         courbe24, _annuel, saisons, _avis, _methode = _depuis_lead(
             {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage)
     except (ProfilInvalide, LeadIntrouvable):

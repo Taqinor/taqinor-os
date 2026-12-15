@@ -674,6 +674,30 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.assertTrue(refus['autoconsommation']['motif_absence'])
         self.assertTrue(any('pas résidentiel' in avis for avis in refus['avertissements']))
 
+    def test_acal1608_marche_non_renseigne_suit_l_etape_panneaux(self):
+        """ACAL1608 (R100) — un lead dont le marché n'est PAS renseigné (``type_installation``
+        vide : le cas d'un lead créé sans ce champ) à 900 MAD/mois, rien saisi. L'étape Panneaux
+        le lit « Factures du lead » (``ventes.conception.entrees.marche_du_lead`` : vide ⇒
+        résidentiel, comme le devis) ; la simulation lit la MÊME règle et publie
+        l'autoconsommation sur la facture du lead — elle omettait en silence (classe introuvable)."""
+        self.lead.type_installation = None
+        self.lead.facture_hiver = Decimal('900')
+        self.lead.facture_ete = None
+        self.lead.ete_differente = False
+        self.lead.save()
+        carte = self._proposer({'source': 'lead', 'classe': 'residentiel'})
+        self.assertEqual(carte.status_code, 200, carte.content[:300])
+        self.assertEqual(self._declaration()['facture_lead']['classe'], 'residentiel')
+
+        servi = self._simuler_et_relire()
+        self.assertFalse(servi['simulation_perimee'], servi['motif'])
+        conso = servi['consommation']
+        self.assertIsNotNone(conso, servi['avertissements'])  # rouge : « Aucune courbe horaire »
+        self.assertEqual(conso['courbe_origine'], 'facture_lead')
+        attendu = 2 * sum(carte.data['courbe24']) * (carte.data['saisons'] or {}).get('hiver', 1.0)
+        self.assertAlmostEqual(conso['total_base_kwh'], attendu, delta=0.02)
+        self.assertIsNotNone(servi['autoconsommation']['taux_autoconsommation'])
+
 
 class LaCascadeAtteintLaFactureTest(SimpleTestCase):
     """Relecture « reprises-o », B2 — la présence des sources qui précèdent la facture du lead

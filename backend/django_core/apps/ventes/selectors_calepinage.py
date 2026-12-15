@@ -1589,6 +1589,15 @@ def conso_kwh_du_lead(lead, company):
     return conso(lead, company)
 
 
+def marche_du_lead(lead):
+    """ACAL1608 (R100) — le marché du lead tel que l'étape Panneaux et le devis le lisent
+    (``conception.entrees.marche_du_lead`` : vide ⇒ résidentiel), jamais une seconde règle.
+    ``ValueError`` pour un marché inconnu du moteur. Lecture pure."""
+    from .conception.entrees import marche_du_lead as marche
+
+    return marche(lead)
+
+
 def devis_suit_les_designations(devis):
     """Relecture D-ACAL-148 round 4 — le devis est-il NÉ sous la règle des désignations (il porte le
     marqueur privé de sa création depuis un calepinage) ? Lecture seule, lue par l'aperçu du calepinage."""
