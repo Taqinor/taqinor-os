@@ -1435,7 +1435,7 @@ class ProvenanceDesPostesTest(unittest.TestCase):
     """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun
     chemin de code ni nom de tâche."""
 
-    def _html(self, pertes):
+    def _html(self, pertes, etapes_en_plus=()):
         from apps.calepinage.services.rapport.pertes import html_de_section
 
         etapes = [
@@ -1445,7 +1445,7 @@ class ProvenanceDesPostesTest(unittest.TestCase):
              'motif_omission': '', 'source': 'saisie'},
             {'etape': 'iam', 'libelle': 'IAM', 'kwh_avant': 98.0, 'kwh_apres': 97.0,
              'motif_omission': '', 'source': 'texte',
-             'reference': 'core.calepinage.soleil (CALX146)'}]
+             'reference': 'core.calepinage.soleil (CALX146)'}, *etapes_en_plus]
         return html_de_section({'resultat': {'cascade': {'etapes': etapes, 'total_pct': 3.0},
                                              'pertes': pertes},
                                 'langue': 'fr', 'section': {'motif_si_absent': 'x'}})
@@ -1466,6 +1466,15 @@ class ProvenanceDesPostesTest(unittest.TestCase):
         self.assertIn('position du soleil', iam)
         self.assertNotIn('CALX146', iam)
         self.assertNotIn('core.calepinage', iam)
+
+    def test_acal1656_dispersion_porte_sa_source_lisible(self):
+        """ACAL1656 : la ligne Dispersion dit « matériel du calepinage », jamais le code brut de la source."""
+        html = self._html([], etapes_en_plus=[
+            {'etape': 'mismatch_fabricant', 'libelle': 'Dispersion', 'kwh_avant': 97.0,
+             'kwh_apres': 96.0, 'motif_omission': '', 'source': 'materiel'}])
+        ligne = self.ligne(html, 'mismatch_fabricant')
+        self.assertIn('matériel du calepinage', ligne)
+        self.assertNotIn('>materiel<', ligne)
 
     def test_donnee_manquante_en_intitule(self):
         from apps.calepinage.services.rapport import _motif_html
