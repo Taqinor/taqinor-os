@@ -1,0 +1,120 @@
+{
+  "cal": 61,
+  "hyb": 200,
+  "produitOpts": [
+    "Ligne batterie du devis lié",
+    "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+    "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+    "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+    "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles"
+  ],
+  "ids": [
+    "acal167-produit",
+    "acal167-strategie",
+    "acal167-couplage",
+    "acal167-packs",
+    "acal167-seuil_effacement_kw",
+    "acal167-reserve_backup_kwh",
+    "acal167-heures_charge",
+    "acal167-heures_decharge",
+    "acal167-actif",
+    "acal167-jours"
+  ],
+  "choisi": "195",
+  "message": [
+    "Déclaration enregistrée."
+  ],
+  "bandeau": [],
+  "alertes": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  ],
+  "posts": [
+    "{\"batterie\":{\"strategie\":\"decalage\",\"produit\":195,\"fenetres\":{\"charge\":[{\"heures\":[10,11,12,13],\"soc_cible_pct\":80}],\"decharge\":[{\"heures\":[18,19,20,21],\"soc_cible_pct\":null}]},\"heures_charge\":null,\"heures_decharge\":null}}"
+  ],
+  "serveur": {
+    "produit": 195,
+    "fenetres": {
+      "charge": [
+        {
+          "heures": [
+            10,
+            11,
+            12,
+            13
+          ],
+          "soc_cible_pct": 80
+        }
+      ],
+      "decharge": [
+        {
+          "heures": [
+            18,
+            19,
+            20,
+            21
+          ],
+          "soc_cible_pct": null
+        }
+      ]
+    },
+    "strategie": "decalage",
+    "heures_charge": null,
+    "heures_decharge": null
+  },
+  "boutons": [
+    "Enregistrer et relancer la simulation"
+  ],
+  "texte": [
+    "Aucun gabarit réglementaire saisi dans les réglages de la société.",
+    "Gabarit de votre société",
+    "Aucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.",
+    "PRODUCTION VISÉE (KWH/AN)",
+    "13 posés / 7 cible (Factures du lead) · 6 de plus que la cible — il reste de la place sur le toit, laissée libre.",
+    "CIBLE — PANNEAUX",
+    "CIBLE — PUISSANCE",
+    "SOURCE DE LA CIBLE",
+    "Fenêtres de charge et de décharge",
+    "Par exemple « charger de 10 h à 14 h jusqu’à 80 % ». Le début est inclus, la fin est exclue. Si vous posez des fenêtres, les deux listes d’heures ci-dessus ne sont plus envoyées.",
+    "Fenêtres de charge",
+    "Jusqu’à (% de charge visé)",
+    "Ajouter une fenêtre",
+    "Fenêtres de décharge",
+    "Jusqu’à (% de charge visé)",
+    "Ajouter une fenêtre",
+    "ALLÉE TECHNIQUE — RÉGLAGE SOCIÉTÉ",
+    "Aucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé.",
+    "Régler le défaut de la société"
+  ]
+}

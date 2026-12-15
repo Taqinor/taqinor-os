@@ -4,16 +4,16 @@ Session cloud du 15/12/2026. Code joué : `origin/dev-lot25` 2909ce1b8b, sur une
 Liste : les tâches classées `ÉCRAN` dans `verdicts-cloud-ecrans-a.md` et `verdicts-cloud-outil-toit.md`, moins celles déjà prises par `tri-demo.md` (ACAL1193, 1508, 1643, 1644). Les tâches de la zone outil-toit dont le verdict des tests est composé (« + ÉCRAN ») ne sont jouées que pour leur clause d'écran : leur reste (test à écrire, texte, défaut) demeure.
 Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le texte entier ; détail clause par clause dans `docs/audits/acceptation/ACAL/traces/2026-12-15-cloud-1/verdicts/verdicts-P<n>.md`, traces et captures dans le même dossier.
 
-## Totaux (32 jugées sur 59)
+## Totaux (40 jugées sur 59)
 
 | verdict | nombre |
 |---|---|
-| SANS RÉSERVE | 3 |
-| AVEC TEST NOMMÉ | 5 |
-| NON COCHABLE | 14 |
-| DÉFAUT | 3 |
+| SANS RÉSERVE | 4 |
+| AVEC TEST NOMMÉ | 7 |
+| NON COCHABLE | 18 |
+| DÉFAUT | 4 |
 | POSTE | 7 |
-| EN ATTENTE | 27 |
+| EN ATTENTE | 19 |
 
 ## Défauts (à part)
 
@@ -22,6 +22,7 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL384 | `calepinage-visuel.spec.js` avec `--update-snapshots` sur dev-lot25 | « chaque écran a sa capture de référence » (8 bases) | 1 base sur 8 se pose (`calepinage-liste-clair`) ; la spec attend `cal-rail-onglets`, caché en Guidé ; `cal-onglet-panneau` est en `display: contents` (boîte 0 × 0, la capture expire) ; la base atelier obtenue est un aplat magenta |
 | ACAL1301 | calepinage sans norme électrique choisie, `?onglet=schema`, 1440 × 900, clair et sombre | « le schéma occupe le centre (jamais coupé) » | le lien « Le côté réseau n'est pas encore dimensionné : choisissez la norme électrique dans les régla… » passe sous la carte Onduleur et sa fin est coupée (`SchemaUnifilairePanel.jsx::SchemaEnBlocs`, un `<text>` sans retour à la ligne) ; captures `ACAL1301-clair-schema.png`, `-sombre-schema.png` |
 | ACAL1838 | `/calepinage/<id>/client`, 1440 × 900, calepinage simulé | clause 5 : « Soleil · 21 juin · 12 h », curseur 6 h–21 h | curseur 6 h–18 h (`atelier/BuilderToit.jsx`, `rp9-sun-hour` min 6 max 18) ; date « 20 juin » (solstice 2028 calculé, non compté comme défaut : à arbitrer face à la maquette) ; capture `ACAL1838-ecran.png` |
+| ACAL1222 | dialogue PDF d'un devis résidentiel premium | le dialogue ne promet plus 3 pages à un devis qui en rend 4 (et D-AMOT-8 : le dialogue ne promet aucun nombre de pages) | sous « Inclure l'étude », le dialogue dit encore « … sinon le PDF garde ses 3 pages. » (`frontend/src/features/ventes/previewPdf.js:17` ; le test `DevisPdfDialog.noteCalcul.test.jsx:208` impose cette phrase) |
 
 ### Constats hors liste, vus en passant
 
@@ -36,6 +37,7 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 - Résultats : « 4465 kWh par an » s'affiche sans séparateur de milliers (vu en jugeant ACAL1833).
 - Onglet Batterie (vu en reprise d'ACAL970) : le refus dit « signalé en rouge » mais la liste n'a pas de contour rouge ; un même avertissement météo s'affiche 3 fois ; la déclaration serait perdue si l'on clique « Recalculer » avant « Enregistrer » (dit par le joueur, non rejoué).
 - Vue client : pilule « Simulation à jour » là où la maquette écrit « Estimation », et « de votre consommation » au lieu de « de votre facture » (vu par le joueur d'ACAL1837, non retenu par le vérificateur comme clause : à arbitrer).
+- Calepinage créé par l'API (vu en jugeant ACAL1547) : l'en-tête annonce 160 panneaux pour 16 dessinés ; deux réponses 409 à l'ouverture.
 
 ## Verdicts
 
@@ -65,22 +67,22 @@ Chaque verdict est rendu par un vérificateur neuf sur les captures, contre le t
 | ACAL1836 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone (caméra, boussole). En Chromium chaque écart mesuré est tenu. |
 | ACAL1837 | ecrans-a | ÉCRAN | P3 | POSTE | Exige WebKit iPhone et une 3D prête : le conseil « Glissez un doigt » n'est pas montré ; le reste est tenu en Chromium. |
 | ACAL1838 | ecrans-a | ÉCRAN | P3 | DÉFAUT | Voir « Défauts ». |
-| ACAL1840 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Joués : complet (une seule tuile, sans « au plus », à 1440 et 390) et sans simulation (pas de tuile). L'état incomplet avec « Estimation de la pose » n'est pas atteint (reprise en cours). |
+| ACAL1840 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Reprise : « Estimation de la pose » en tuile unique vue à 1440, sans « au plus ». Manquent le 390 × 844 de cet état et la comparaison à `TelephoneClient.dc.html`. |
 | ACAL1617 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Pleine largeur en Expert tenue (1316 px, pas de débordement, Toit à 384 px). Manquent : tuiles VAN/TRI/LCOE (aucun devis lié), graphe d'écrêtage, comparaison à `Resultats.dc.html`. |
 | ACAL1725 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | Quatre groupes visibles, ceux sans point repliés avec leur compte ; défilement interne 0 de `cal-pret-groupes` à `.cdoc-ecran` (19 contrôles, cas plus dur que le texte). Captures `ACAL1725-*`. |
 | ACAL1906 | ecrans-a | ÉCRAN | P4 | POSTE | Exige WebKit (Safari iPhone). Tenu sous Chromium : zone de 44 px, piste de 6 px, atelier et vue client. Geste au poste dans `verdicts/verdicts-P4.md`. |
 | ACAL1908 | ecrans-a | ÉCRAN | P4 | SANS RÉSERVE | `scrollTop = 99999` se relit 0 sur `main` et sur la page ; seul le tableau défile. Le texte cite `.layout-content`, qui n'existe plus. |
-| ACAL1958 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | État complet : bouton présent, mène à Documents, 330 × 104 comme la maquette v2 (le « 340 × 52 » du texte contredit la v2, qui fait foi). États incomplet et avant simulation non atteints (reprise en cours). |
+| ACAL1958 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | Reprise : avant simulation (340 × 52) et complet (330 × 104, mène à Documents) montrés ; les deux gabarits suivent la maquette. L'état incomplet (simulé, `complete: false`) n'est pas atteint. |
 | ACAL1986 | ecrans-a | ÉCRAN | P4 | AVEC TEST NOMMÉ | Étapes 1 à 3 montrées en clair et en sombre : un seul trait or, faites en neutre, distinctes des « à venir ». `EtapeToit.test.jsx::ACAL2003 — aux cinq étapes, un seul trait est doré : celui de l'étape courante` couvre les cinq. |
 | ACAL1427 | ecrans-a | ÉCRAN | P4 | NON COCHABLE | État « fiche d'onduleur incomplète » non atteint : c'est le vrai schéma qui s'affiche. État de données à fabriquer sur la démo (pas un cas POSTE). |
-| ACAL1442 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1443 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1445 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1547 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1651 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1205 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1211 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
-| ACAL1222 | ecrans-a | ÉCRAN | P5 | EN ATTENTE |  |
+| ACAL1442 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Libellés, grille 2 × 2, boutons d'obstacles et liste des pans à 44 px montrés, clair et sombre ; les totaux chiffrés (« kWh/an », « MAD/an ») affichent « — » : état chiffré non atteint. |
+| ACAL1443 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Date, Source et Calque à 44 px, « Choisir un fichier » en français ; la vue de calage avec un plan joint (les 3 champs) n'a pas été jouée. |
+| ACAL1445 | ecrans-a | ÉCRAN | P5 | AVEC TEST NOMMÉ | Bulle, boussole, Soleil, « À confirmer » et « Je ne la connais pas » montrés en clair et en sombre contre les maquettes. « Aucun panneau au Toit » : `EtapeToit.test.jsx::ACAL1945 — Guidé : la coque porte data-pose-masquee…`. |
+| ACAL1547 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Persistance après rechargement vue, mais sur un calepinage créé par l'API (1 pan) ; le texte exige un calepinage tracé à la main. |
+| ACAL1651 | ecrans-a | ÉCRAN | P5 | AVEC TEST NOMMÉ | Aucun POST `simuler`, aucune erreur, « Il manque… mode météo » affiché. `ToitureDesign.calepinage.test.jsx::ACAL1987 — version créée ⇒ AUCUN POST simuler…`. |
+| ACAL1205 | ecrans-a | ÉCRAN | P5 | NON COCHABLE | Le clic précoce ne compose rien et la recomposition est identique (2 s, 5 s, 15 s) ; le message « Dimensionnement en cours » est hors du cadre de la capture et « Avec batterie » seul n'a pas été joué. |
+| ACAL1211 | ecrans-a | ÉCRAN | P5 | SANS RÉSERVE | Phrase et lien visibles, ouverture dans le même onglet, la phrase disparaît une fois les factures saisies. Captures `ACAL1211-*`. |
+| ACAL1222 | ecrans-a | ÉCRAN | P5 | DÉFAUT | Voir « Défauts ». Le cas du devis 72 (4 pages) n'existe pas sur la démo : POSTE pour ce seul cas. |
 | ACAL1270 | ecrans-a | ÉCRAN | P6 | EN ATTENTE |  |
 | ACAL1276 | ecrans-a | ÉCRAN | P6 | EN ATTENTE |  |
 | ACAL891 | outil-toit | DÉFAUT | P6 | EN ATTENTE |  |

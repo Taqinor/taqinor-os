@@ -1,0 +1,268 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "sansHeures": "POMPAGE DIRECT\n\nNon calculé : fenêtre de demande non saisie — à remplir : Heures par jour où l’on tire l’eau\n\nAVEC LE RÉSERVOIR\n\nDébit de conception : 4,6 m³/h · Mois critique : Fév · Jours où l'eau manque : —\nproduction non calculée",
+  "refus": null,
+  "bandeau": null,
+  "avecHeures": "POMPAGE DIRECT\n\nDébit de conception : 15,0 m³/h · Mois critique : Jan · Jours où l'eau manque : —\nproduction non calculée\n\nAVEC LE RÉSERVOIR\n\nDébit de conception : 4,6 m³/h · Mois critique : Fév · Jours où l'eau manque : —\nproduction non calculée",
+  "cartes": [
+    {
+      "t": "POMPAGE DIRECT\n\nDébit de conception : 15,0 m³/h · Mois critique : Jan · Jours où l'eau man",
+      "x": 1112,
+      "y": 358,
+      "w": 240,
+      "h": 122
+    },
+    {
+      "t": "AVEC LE RÉSERVOIR\n\nDébit de conception : 4,6 m³/h · Mois critique : Fév · Jours où l'eau m",
+      "x": 1112,
+      "y": 492,
+      "w": 240,
+      "h": 122
+    }
+  ],
+  "champHeures": [
+    {
+      "t": "",
+      "x": 1112,
+      "y": -1244,
+      "w": 240,
+      "h": 44
+    }
+  ],
+  "panneauL": [
+    {
+      "t": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEff",
+      "x": 1040,
+      "y": 88,
+      "w": 384,
+      "h": 796
+    },
+    {
+      "t": "POMPAGE SOLAIRE\n\nLE PUITS\nNIVEAU STATIQUE (M)\nRABATTEMENT SPÉCIFIQUE (M PAR M³/H)\nLONGUEUR",
+      "x": 1087,
+      "y": -3425,
+      "w": 290,
+      "h": 4248
+    }
+  ],
+  "boutons": [
+    {
+      "t": "Jan",
+      "x": 1112,
+      "y": -1167,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Fév",
+      "x": 1164,
+      "y": -1167,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Mar",
+      "x": 1216,
+      "y": -1167,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Avr",
+      "x": 1268,
+      "y": -1167,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Mai",
+      "x": 1112,
+      "y": -1115,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Juin",
+      "x": 1164,
+      "y": -1115,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Juil",
+      "x": 1216,
+      "y": -1115,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Août",
+      "x": 1268,
+      "y": -1115,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Sep",
+      "x": 1112,
+      "y": -1063,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Oct",
+      "x": 1164,
+      "y": -1063,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Nov",
+      "x": 1216,
+      "y": -1063,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Déc",
+      "x": 1268,
+      "y": -1063,
+      "w": 44,
+      "h": 44
+    },
+    {
+      "t": "Pas d’appoint",
+      "x": 1112,
+      "y": -296,
+      "w": 111,
+      "h": 44
+    },
+    {
+      "t": "Réseau",
+      "x": 1231,
+      "y": -296,
+      "w": 71,
+      "h": 44
+    },
+    {
+      "t": "Groupe",
+      "x": 1112,
+      "y": -244,
+      "w": 73,
+      "h": 44
+    },
+    {
+      "t": "kW de plaque de la pompe 1",
+      "x": 1112,
+      "y": -108,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "Retirer",
+      "x": 1112,
+      "y": -56,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "kW de plaque de la pompe 2",
+      "x": 1112,
+      "y": 48,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "Retirer",
+      "x": 1112,
+      "y": 100,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "kW de plaque de la pompe 3",
+      "x": 1112,
+      "y": 204,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "Retirer",
+      "x": 1112,
+      "y": 256,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "kW de plaque de la pompe 4",
+      "x": 1112,
+      "y": 360,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "Retirer",
+      "x": 1112,
+      "y": 412,
+      "w": 240,
+      "h": 44
+    },
+    {
+      "t": "Ajouter une pompe",
+      "x": 1112,
+      "y": 464,
+      "w": 146,
+      "h": 44
+    },
+    {
+      "t": "Ensemble",
+      "x": 1112,
+      "y": 516,
+      "w": 87,
+      "h": 44
+    },
+    {
+      "t": "À tour de rôle",
+      "x": 1207,
+      "y": 516,
+      "w": 112,
+      "h": 44
+    }
+  ],
+  "pompes0": "À vérifier : mode de marche non saisi (ensemble ou à tour de rôle)",
+  "variateur": "VARIATEUR VEICHI SI23 5.5KW 380V\nVARIATEUR ASSORTI",
+  "pompesTour": "1,1 kW demandés sur 5,5 kW : conforme (réserve 4,4 kW)",
+  "pompesEns4": "4,4 kW demandés sur 5,5 kW : conforme (réserve 1,1 kW)",
+  "pompesEns6": "6,6 kW demandés sur 5,5 kW : le variateur est trop petit\n\n6.6 kW de pompes au-dessus des 5.5 kW du variateur",
+  "corpsKwVide": "{\"niveau_statique_m\":\"20\",\"hmt_saisie\":\"40\",\"besoin_m3_jour\":\"30\",\"debit_souhaite_m3h\":\"10\",\"volume_reservoir_m3\":\"30\",\"heures_demande_h\":\"2\",\"pompes_variateur\":[{\"nom\":\"P1\",\"kw\":\"1.1\"},{\"nom\":\"P2\",\"kw\":\"1.1\"},{\"nom\":\"P3\",\"kw\":\"1.1\"},{\"nom\":\"P4\",\"kw\":\"1.1\"},{\"nom\":\"P5\",\"kw\":\"1.1\"},{\"nom\":\"P6\"}],\"mode_pompes\":\"ensemble\"}",
+  "pompesKwVide": "À vérifier : kW de plaque non saisi : P6",
+  "cartesTel": [
+    {
+      "t": "Pompage directDébit de conception : 15,0 m³/h · Mois critique : Jan · Jours où l'eau manqu",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    {
+      "t": "Avec le réservoirDébit de conception : 4,6 m³/h · Mois critique : Fév · Jours où l'eau man",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    }
+  ],
+  "champTel": [
+    {
+      "t": "",
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    }
+  ]
+}

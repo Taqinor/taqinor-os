@@ -1,0 +1,102 @@
+{
+  "orig": 2,
+  "patch": 200,
+  "clair": {
+    "n": 1,
+    "box": {
+      "x": 1104,
+      "y": 141.078125,
+      "width": 256,
+      "height": 306
+    },
+    "labels": [
+      {
+        "t": "Modules",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Coffret DC",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Onduleur",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Protections AC",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Réseau",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Croquis de principe, sans valeur : votre schéma s’affichera quand les champs ci-dessous seront remplis.",
+        "fs": "14px",
+        "op": "1",
+        "h": 60
+      }
+    ],
+    "dark": "|light"
+  },
+  "sombre": {
+    "n": 1,
+    "box": {
+      "x": 1104,
+      "y": 141.078125,
+      "width": 256,
+      "height": 306
+    },
+    "labels": [
+      {
+        "t": "Modules",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Coffret DC",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Onduleur",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Protections AC",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Réseau",
+        "fs": "14px",
+        "op": "1",
+        "h": 38
+      },
+      {
+        "t": "Croquis de principe, sans valeur : votre schéma s’affichera quand les champs ci-dessous seront remplis.",
+        "fs": "14px",
+        "op": "1",
+        "h": 60
+      }
+    ],
+    "dark": "dark|dark"
+  },
+  "restaure": 200,
+  "verif": 2
+}
