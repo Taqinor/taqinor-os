@@ -411,7 +411,7 @@ describe('pro-11 — W90 : massing du toit en pente (pignons/jupe de rive)', () 
     // O7 (hygiene, 26/08/2026) — `\r?\n` : un checkout Windows (CRLF) rendait
     // cette recherche introuvable (le littéral ne portait qu'un `\n`), faisant
     // échouer ce SEUL test pour une raison sans rapport avec ce qu'il vérifie.
-    const flushIdx = scene.search(/if \(flush\) \{\r?\n {6}const n = ring\.length;/);
+    const flushIdx = scene.search(/if \(flush\) \{\r?\n(?: {6}[^\r\n]*\r?\n)*? {6}const skirtGeo = geometrieJupe\(ring, /);
     expect(flushIdx).toBeGreaterThan(0);
   });
 });
