@@ -1132,6 +1132,25 @@ describe('ACAL1727 — la position de l’étape est annoncée aux lecteurs d’
   })
 })
 
+/* ACAL1803 — les cinq traits du panneau d'étape lisent l'état du PARCOURS servi, par la VRAIE coque (le câblage
+   `etats={parcours.etats}`), aux étapes à panneau. */
+describe('ACAL1803 — les traits de progression de la coque lisent le parcours servi', () => {
+  it('ACAL1803 — étape Panneaux, Toit « fait » au parcours : traits fait / actif / à venir ×3', async () => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'en_cours' }], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const traits = await screen.findByTestId('cal-progression-etapes', {}, { timeout: DELAI_PANNEAU })
+    await waitFor(() => expect([...traits.children].map((t) => t.getAttribute('data-etat')))
+      .toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir']))
+  }, 60_000)
+})
+
 /* ACAL1300 — l'étape guidée Électrique, par la VRAIE coque : « Étape 3 sur 5 », « Le raccordement » et le bouton de pied
    « Voir les résultats → » qui ouvre l'étape suivante. */
 describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccordement » et le pied « Voir les résultats → »', () => {
