@@ -366,6 +366,16 @@ class PlagesPlafondInjectionTest(SimpleTestCase):
         self.assertEqual(str(refus.exception),
                          REFUS_PLAFOND_SANS_JUSTIFICATION)
 
+    def test_acal828_la_saisie_normalisee_garde_les_plages(self):
+        """ACAL828 — Persistance : la saisie publiée garde les plages."""
+        from apps.calepinage.services.raccordement import _saisie_publiee
+
+        plage = {'debut_h': 16, 'fin_h': 18, 'plafond_kw': 2.0}
+        saisie = _saisie_publiee({
+            'plages_plafond_injection': [plage],
+            'plafond_injection_justification': 'contrat'})
+        self.assertEqual(saisie['plages_plafond_injection'], [plage])
+
 
 class ApresBatterieTest(SimpleTestCase):
     """La production vue au compteur est celle que CALX188 a laissée."""
