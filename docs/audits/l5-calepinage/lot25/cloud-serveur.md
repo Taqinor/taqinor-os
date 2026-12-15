@@ -1,7 +1,7 @@
 # Session cloud « serveur » — calepinage, lot 25 (15/12/2026)
 
 Rôle : corrections serveur et preuves par de vrais tests Django. Cette session n'ouvre aucune PR, ne fusionne rien, ne déploie rien, ne coche aucune tâche.
-Référence de départ : `origin/dev-lot24` (la PR 1662 n'était pas fusionnée dans `main` au départ de la session).
+Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant la session : `origin/main` (19b2535bc) a le même arbre que `origin/dev-lot24` (diff vide, vérifié).
 
 ## 0. Essai de dix minutes — environnement de test
 
@@ -12,7 +12,8 @@ Référence de départ : `origin/dev-lot24` (la PR 1662 n'était pas fusionnée 
 | Dépendances Python | `requirements-dev.txt` installé dans un venv (Python 3.13) | installation sans erreur |
 | Réglages | ceux du job CI `backend-tests` (aucune clé réelle ; `max_locks_per_transaction = 2048`) | fichier d'environnement de la session |
 | Module sans base | `apps.calepinage.tests.test_acal_aire_du_pan` : 5 tests, OK | sortie : `Ran 5 tests … OK` |
-| Base de test migrée | EN COURS à l'écriture de cette section (2 421 migrations à rejouer à froid) | voir mise à jour ci-dessous |
+| Base de test migrée (comme la CI) | EN COURS : 2 421 migrations à rejouer à froid, environ 20 par minute sur un cœur (988 faites à 16 h 12 UTC) | mise à jour en fin de rapport |
+| Base de test RAPIDE | PRÊTE : tables créées depuis les modèles (`TEST.MIGRATE=False`), extensions `vector`, `btree_gist`, `pg_trgm`, `unaccent` posées à la main ; SANS les données semées par migration ni le SQL écrit dans une migration | `apps.calepinage.tests.test_calx390_budgets_requetes` sur `origin/dev-lot24` : `Ran 12 tests in 6.393s — OK` |
 | MinIO | ABSENT (pas de binaire) : un test qui exige le stockage d'objets est classé « environnement » après rejeu sur la référence | — |
 | PVGIS | hôte refusé par le réseau de la session : aucun test ne doit en dépendre | refus du proxy constaté |
 
@@ -25,8 +26,18 @@ En cours.
 ## 3. ACAL2084 — couples panneau-onduleur (`cloud/serveur-couples`)
 Constat de départ : un commit `030d490a` de `origin/lot25/presentation-mesure` ajoute déjà la commande `mesurer_verdicts_demarrage`. Vérification réelle en cours ; aucune branche `cloud/serveur-couples` n'est créée tant que la vérification ne demande pas de complément.
 
-## 4. ACAL1003 — étude (`cloud/serveur-pans`)
-En cours.
+## 4. ACAL1003 — étude puis correction (`cloud/serveur-pans`)
+**Étude : faite.** Texte complet : `cloud-serveur-etude-ACAL1003.md` (même dossier). En bref :
+- Deux lecteurs : tout ce qui COMPTE lit la lecture du devis (`pans_du_document`), tout ce qui DESSINE lit les centres des modules. Un pan qui porte un nombre sans positions donne donc « N » d'un côté et un toit vide de l'autre.
+- Cinq formes de document en cause (A à E) ; chemins de production qui les écrivent aujourd'hui : les deux modèles « Exemple » semés, le devis automatique depuis un contour (recopié dans un calepinage « rapide »), les imports, et l'éditeur qui ré-émet tel quel un pan non repavé.
+- Incohérence visible par un client : présentation compacte, dossier réglementaire, page planche du PDF du devis (un chiffre à côté d'un toit dessiné vide).
+- Règle que l'étude recommandait : refuser les livrables qui dessinent. **Remplacée par la décision du fondateur du 15/12/2026**, transmise par l'orchestrateur : la planche imprime le vrai nombre et dit que les positions ne sont pas enregistrées (« rouvrir l'atelier et enregistrer »).
+- Non vérifié par l'étude : la liste nominative des « 15 exemples » (tracée nulle part), le repavage automatique par l'éditeur, les volumes de production.
+
+**Correction : en cours** sur `cloud/serveur-pans` (depuis `origin/main`).
+
+## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
+Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés ; à blanc par défaut, écriture sur option explicite, sauvegarde pour retour arrière, rejouable sans effet. En cours, depuis `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`) fusionnée avec `origin/main`. Rien n'est exécuté contre la production.
 
 ## 5. Branches serveur jamais testées avec une base
 En cours : `lot25/pans-poses`, `lot25/pvgis-hors-ligne`, `lot25/listes-a-blanc-2`, `lot25/economie-plan-restes`, `lot25/presentation-mesure`, `lot25/rapport-formats`.
