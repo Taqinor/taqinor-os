@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
-import { CarteOnduleur, ligneCalculSansModele } from './EtapeElectrique'
+import { CarteOnduleur } from './EtapeElectrique'
+import { ligneCalculSansModele } from './entreeElectrique'
 
 const RESULTAT = {
   pose: { total_modules: 12, kwc: 6.96 },
@@ -32,5 +33,31 @@ describe('CarteOnduleur sans modèle désigné', () => {
       configs={{ configurations: [] }} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} />)
     expect(screen.getByText('Huawei SUN2000-5KTL')).toBeTruthy()
     expect(screen.queryByText(/aucun modèle n’est encore désigné/)).toBeNull()
+  })
+
+  const rendreSansModele = (resultat) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] } }}
+    configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+
+  it('modèle jamais désigné (aucune référence servie) : la phrase d’origine, sans nom de modèle', () => {
+    rendreSansModele({ electrique: { onduleurs: [{ nombre: 1, taille_kw: 5, reference: '' }] } })
+    expect(screen.getByText('Le calcul compte 1 onduleur 5 kW ; aucun modèle n’est encore désigné ici.')).toBeTruthy()
+  })
+
+  it('modèle employé par le calcul mais plus retrouvé : la phrase nomme la référence servie et ne dit plus « aucun modèle »', () => {
+    rendreSansModele({ electrique: { onduleurs: [{ nombre: 1, taille_kw: 5, reference: 'Huawei SUN2000-5KTL' }] } })
+    expect(screen.getByText('Le calcul compte 1 onduleur 5 kW (« Huawei SUN2000-5KTL ») ; ce modèle n’est plus désigné ici : choisissez-le ou recalculez.')).toBeTruthy()
+    expect(screen.queryByText(/aucun modèle/)).toBeNull()
+  })
+
+  it('plusieurs onduleurs : mêmes chiffres que l’en-tête, chaque référence nommée une fois, accord au pluriel', () => {
+    const resultat = { pose: { total_modules: 20, kwc: 11 }, electrique: { onduleurs: [
+      { nombre: 2, taille_kw: 5, reference: 'Huawei SUN2000-5KTL' },
+      { nombre: 1, taille_kw: 8, reference: 'Huawei SUN2000-8KTL' },
+      { nombre: 1, taille_kw: 8, reference: 'Huawei SUN2000-8KTL' },
+    ] } }
+    expect(sousTitrePose(resultat)).toMatch(/2 onduleurs 5 kW \+ 1 onduleur 8 kW \+ 1 onduleur 8 kW/)
+    rendreSansModele(resultat)
+    expect(screen.getByText('Le calcul compte 2 onduleurs 5 kW + 1 onduleur 8 kW + 1 onduleur 8 kW (« Huawei SUN2000-5KTL », « Huawei SUN2000-8KTL ») ; ces modèles ne sont plus désignés ici : choisissez-les ou recalculez.')).toBeTruthy()
+    expect(screen.queryByText(/aucun modèle/)).toBeNull()
   })
 })

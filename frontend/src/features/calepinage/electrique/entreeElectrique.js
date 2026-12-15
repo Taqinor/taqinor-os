@@ -3,6 +3,7 @@
    conversions de saisie. Aucune règle métier ici : le serveur est la seule
    autorité (`GET`/`POST calepinages/<pk>/entree-electrique/`, contrat
    `calepinage_entree_electrique.json`). */
+import { texteOnduleurs } from '../atelier/coque/projet'
 import { refusServeur } from '../commun/refusServeur'
 
 /**
@@ -44,3 +45,26 @@ export function corpsSansBatterie(stockee) {
     || (Array.isArray(valeur) && valeur.length === 0)
   return Object.values(reste).every(vide) ? null : { ...reste, produit: null }
 }
+
+/* Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi : l'onduleur que le CALCUL compte,
+   `electrique.onduleurs`) pendant que la carte dit « Onduleur à désigner » (le MODÈLE désigné : `entree-electrique/`, ou la
+   configuration retenue). Ce sont deux choses : tant qu'aucun modèle n'est désigné, la carte nomme ce que le calcul compte au
+   lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
+export function ligneCalculSansModele(resultat) {
+  // Même lecture et même tournure que l'en-tête : `atelier/coque/projet.js::texteOnduleurs` (une seule définition).
+  const onduleurs = resultat?.electrique?.onduleurs
+  const texte = texteOnduleurs(onduleurs)
+  if (!texte) return null
+  // Le calcul a employé un modèle (`reference`, servie avec chaque onduleur compté) que l'écran ne retrouve plus (modèle retiré,
+  // produit perdu, résultat calculé avant la désignation actuelle) : la phrase NOMME ce modèle au lieu de dire qu'aucun n'est désigné.
+  const references = [...new Set((Array.isArray(onduleurs) ? onduleurs : [])
+    .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
+    .map((o) => (typeof o.reference === 'string' ? o.reference.trim() : ''))
+    .filter(Boolean))]
+  if (references.length === 0) return `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.`
+  const noms = references.map((r) => `« ${r} »`).join(', ')
+  return references.length === 1
+    ? `Le calcul compte ${texte} (${noms}) ; ce modèle n’est plus désigné ici : choisissez-le ou recalculez.`
+    : `Le calcul compte ${texte} (${noms}) ; ces modèles ne sont plus désignés ici : choisissez-les ou recalculez.`
+}
+
