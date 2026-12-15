@@ -10,6 +10,7 @@ import {
   useAtelierBoot, imageryDesReglages, // ACAL1421
 } from './useAtelierBoot'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
+import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
 
 // ACAL1421 — le boot réel du hook, réseau et constructeur doublés (les charges servies viennent des contrats).
@@ -167,8 +168,11 @@ describe('R2-03 / R2-20', () => {
 })
 
 describe('F6 — cadrage du toit par l’atelier ERP', () => {
-  it('plafond de zoom relevé de l’atelier : 22 (le site public garde 19)', () => {
-    expect(ZOOM_MAX_CADRAGE_ATELIER).toBe(22)
+  // Avant : 22, alors que la carte de l'atelier monte à 24 (ACAL1422) — le toit était cadré à 24 à la fermeture du tracé,
+  // puis à 22 au passage d'étape. Le plafond de cadrage EST maintenant celui de la carte (une seule source), 24.
+  it('plafond de zoom de l’atelier : 24, le même que celui de la carte (le site public garde 19)', () => {
+    expect(ZOOM_MAX_CADRAGE_ATELIER).toBe(24)
+    expect(ZOOM_MAX_CADRAGE_ATELIER).toBe(ZOOM_MAX_CARTE_ATELIER)
   })
   it('H1 — tablette : le tiroir couvre le bas de la carte, les pixels couverts sont mesurés', () => {
     const boite = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) })

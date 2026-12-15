@@ -9,8 +9,15 @@ import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
 import { cadrageZoneLibre, type MargesCouvertes } from './zoneLibre';
 
-/** Le plafond de zoom de l'atelier ERP (le même que `useAtelierBoot.js::ZOOM_MAX_CADRAGE_ATELIER`). */
-export const ZOOM_MAX_FERMETURE_ATELIER = 22;
+/** ACAL1422 — le plafond de zoom de la CARTE de l'atelier ERP (`maxZoom` de `new maplibregl.Map`). 22 n'est que la valeur par
+ *  défaut de MapLibre (`defaultMaxZoom`) : à 31,6° N (Marrakech) un toit de 9 m n'y atteignait que 39,3 % de la carte, 38,8 % à
+ *  Agadir. Au-delà du `maxzoom` natif d'une source raster MapLibre sur-échantillonne la dernière tuile servie (tuiles
+ *  « overscaled »), aucune tuile n'est demandée à un niveau qui n'existe pas. 24 laisse la place à un toit de 5 m à Dakhla. */
+export const ZOOM_MAX_CARTE_ATELIER = 24;
+
+/** Le plafond de zoom du cadrage de la fermeture du contour : celui de la carte (jamais celui que l'hôte passe à `cadrerToit`,
+ *  `useAtelierBoot.js::ZOOM_MAX_CADRAGE_ATELIER` = 22 pour les cadrages d'étape). */
+export const ZOOM_MAX_FERMETURE_ATELIER = ZOOM_MAX_CARTE_ATELIER;
 
 /** ACAL1422 (reprise 2) — à la fermeture du contour, la plus grande dimension du toit occupe 80 % de la plus petite cote de
  *  la zone LIBRE (jamais plus : le toit reste entièrement dans la zone libre, quelle que soit sa forme). Marges de l'étape
@@ -19,7 +26,7 @@ export const ZOOM_MAX_FERMETURE_ATELIER = 22;
  *  d'outils posée SUR la carte, comptée dans `bas` (`cadrageZoneLibre.js:28`), mesure 84 (`bottom: 28px` + 56 de haut,
  *  `56-coque-responsive.css:107`, `50-coque-atelier.css:551`). Zone libre : 948 × 744 px (916 × 728 avec les variables).
  *  Pour qu'un toit de 9 m fasse ≥ 40 % de la largeur de la CARTE (576 px) il faut une part ≥ 0,79 de 728 px ; à 0,72 il n'en
- *  faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (celui de MapLibre) le ramène à 579. */
+ *  faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (le défaut de MapLibre) le ramenait à 579 à Casablanca et à 39,3 % à Marrakech : la carte monte maintenant à ZOOM_MAX_CARTE_ATELIER. */
 export const PART_FERMETURE_ATELIER = 0.8;
 
 export interface EntreeFermeture {

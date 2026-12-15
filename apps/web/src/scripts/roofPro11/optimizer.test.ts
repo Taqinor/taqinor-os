@@ -2399,3 +2399,152 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
     }
   });
 });
+
+// R93 (lane outil-toit-5) — le DÉPARTAGE doit tenir le retrait RÉELLEMENT appliqué : en « Pleine rive »
+// le pavage est posé à 0, mais l'écran passait le retrait SAISI (`setbacks.lateralM`). Tout panneau
+// posé à moins de ce retrait de la rive faisait alors échouer chaque décalage : « aucun mou », à tort.
+describe('R93 — le départage tient le retrait réel (Pleine rive = 0), pas le retrait saisi', () => {
+  const grandToit = rectRing(30, 26);
+  const pleineRive = packConfig(grandToit, 33.5, { ...baseOpts, setbackM: 0 });
+  const entree = (setbackM: number): EntreeDepartage => ({
+    ringENU: pleineRive.ringENU,
+    panels: pleineRive.best.panels,
+    azimuthDeg: pleineRive.azimuthDeg,
+    rowWidthM: pleineRive.best.rowWidthM,
+    footprintPerPanelM2: pleineRive.best.footprintPerPanelM2,
+    setbackM,
+  });
+
+  it('pavage posé à 0 de la rive, retrait réel 0 : le mou existe et le départage le prend (compte inchangé)', () => {
+    expect(pleineRive.best.panels.length).toBeGreaterThan(10);
+    const prises = (['faitage', 'egout', 'rive-debut', 'rive-fin'] as const)
+      .map((id) => departagerRemplissage(entree(retraitAlignementM('remove', 0.5)), id));
+    expect(prises.some((r) => r.departage)).toBe(true);
+    for (const r of prises) expect(r.count).toBe(pleineRive.best.panels.length);
+  });
+
+  it('le retrait SAISI (0,5 m) passé en pleine rive ne laisse rien bouger : c’est le défaut que le câblage évite', () => {
+    for (const id of ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const) {
+      expect(departagerRemplissage(entree(0.5), id).departage, id).toBe(false);
+    }
+  });
+
+  it('câblage de production : la priorité de pose passe `retraitAlignementM(sel.margin, setbacks.lateralM)`, jamais `setbacks.lateralM` nu', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
+    expect(bloc).toMatch(/setbackM: retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
+    expect(bloc).not.toMatch(/setbackM: setbacks\.lateralM/);
+  });
+});
+
+describe('R93 — le départage ne pose jamais un module sur un obstacle (empreinte + dégagement), marge gardée ou Pleine rive', () => {
+  const PRIORITES = ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const;
+  const DEGAGEMENT_M = 0.1;
+  const demi = 0.05;
+  const JEU_M = 0.1; // distance libre entre le module de tête et le dégagement de l'obstacle
+  const carre = (cx: number, cy: number): [number, number][] => [
+    [cx - demi, cy - demi], [cx + demi, cy - demi], [cx + demi, cy + demi], [cx - demi, cy + demi],
+  ];
+  /** Demi-étendue d'un module dans le sens `dir` (m) : de son centre à son bord de tête. */
+  const demiSelonSens = (azimuthDeg: number, largeurM: number, profondeurM: number, dir: [number, number]): number => {
+    const { u, v } = axesDepartage(azimuthDeg);
+    return Math.abs(dir[0] * u[0] + dir[1] * u[1]) * (largeurM / 2) + Math.abs(dir[0] * v[0] + dir[1] * v[1]) * (profondeurM / 2);
+  };
+  const pavages = [
+    { nom: 'marge gardée (0,5 m)', setbackM: 0.5 },
+    { nom: 'Pleine rive (0 m)', setbackM: 0 },
+  ];
+
+  for (const { nom, setbackM } of pavages) {
+    const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM });
+    const entree = (obstacles?: EntreeDepartage['obstacles']): EntreeDepartage => ({
+      ringENU: pack.ringENU,
+      panels: pack.best.panels,
+      azimuthDeg: pack.azimuthDeg,
+      rowWidthM: pack.best.rowWidthM,
+      footprintPerPanelM2: pack.best.footprintPerPanelM2,
+      setbackM,
+      ...(obstacles ? { obstacles } : {}),
+    });
+    const profondeur = pack.best.footprintPerPanelM2 / pack.best.rowWidthM;
+    /** Un obstacle posé sur le chemin du décalage libre : devant le module de tête, à `avance` m de lui, dégagement compris. */
+    const obstacleSurLeChemin = (du: number, dv: number) => {
+      const { u, v } = axesDepartage(pack.azimuthDeg); // le décalage est donné dans le repère (u, v) du départage : on le passe en ENU
+      const dx = du * u[0] + dv * v[0];
+      const dy = du * u[1] + dv * v[1];
+      const L = Math.hypot(dx, dy);
+      const dir: [number, number] = [dx / L, dy / L];
+      const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+      const reach = demiSelonSens(pack.azimuthDeg, pack.best.rowWidthM, profondeur, dir) + DEGAGEMENT_M + demi + JEU_M;
+      return { L, reach, centre: [tete.cx + dir[0] * reach, tete.cy + dir[1] * reach] as [number, number] };
+    };
+
+    it(`${nom} : un obstacle dans le mou borne le décalage (jamais un module sur lui), compte inchangé`, () => {
+      let teste = 0;
+      for (const id of PRIORITES) {
+        const libre = departagerRemplissage(entree(), id);
+        if (!libre.departage) continue;
+        const { L, reach, centre } = obstacleSurLeChemin(libre.decalageU_m, libre.decalageV_m);
+        if (L <= reach + 0.05) continue; // mou trop court pour y poser un obstacle sans toucher le pavage d'origine
+        teste += 1;
+        const obstacles = [{ ring: carre(centre[0], centre[1]), clearanceM: DEGAGEMENT_M }];
+        const res = departagerRemplissage(entree(obstacles), id);
+        expect(res.count, id).toBe(pack.best.panels.length);
+        const course = Math.hypot(res.decalageU_m, res.decalageV_m);
+        // La course s'arrête AVANT l'obstacle : au plus le jeu libre devant le module de tête (le pas d'exploration est de 1 cm).
+        expect(course, `${id} : la course s'arrête avant l'obstacle`).toBeLessThanOrEqual(JEU_M + 1e-6);
+        expect(course, `${id} : le décalage n'est pas refusé en bloc`).toBeGreaterThan(JEU_M - 0.02);
+        expect(course, id).toBeLessThan(L - 0.04);
+      }
+      expect(teste, 'au moins une priorité a un mou assez long pour le test').toBeGreaterThan(0);
+    });
+
+    it(`${nom} : un obstacle hors du chemin laisse le décalage identique à celui d'aujourd'hui`, () => {
+      const loin = [{ ring: carre(-200, -200), clearanceM: DEGAGEMENT_M }];
+      for (const id of PRIORITES) {
+        const avant = departagerRemplissage(entree(), id);
+        const apres = departagerRemplissage(entree(loin), id);
+        expect(apres.decalageU_m, id).toBeCloseTo(avant.decalageU_m, 9);
+        expect(apres.decalageV_m, id).toBeCloseTo(avant.decalageV_m, 9);
+        expect(apres.departage, id).toBe(avant.departage);
+      }
+    });
+  }
+
+  it('obstacle collé au pavage dans le sens du décalage : refus avec un motif en clair, pas « déjà collé »', () => {
+    const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM: 0 });
+    const base: EntreeDepartage = {
+      ringENU: pack.ringENU, panels: pack.best.panels, azimuthDeg: pack.azimuthDeg,
+      rowWidthM: pack.best.rowWidthM, footprintPerPanelM2: pack.best.footprintPerPanelM2, setbackM: 0,
+    };
+    let verifie = 0;
+    for (const id of PRIORITES) {
+      const libre = departagerRemplissage(base, id);
+      if (!libre.departage) continue;
+      const L = Math.hypot(libre.decalageU_m, libre.decalageV_m);
+      const axes = axesDepartage(pack.azimuthDeg);
+      const dir: [number, number] = [
+        (libre.decalageU_m * axes.u[0] + libre.decalageV_m * axes.v[0]) / L,
+        (libre.decalageU_m * axes.u[1] + libre.decalageV_m * axes.v[1]) / L,
+      ];
+      const tete = pack.best.panels.reduce((a, p) => (p.cx * dir[0] + p.cy * dir[1] > a.cx * dir[0] + a.cy * dir[1] ? p : a));
+      const reach = demiSelonSens(pack.azimuthDeg, pack.best.rowWidthM, pack.best.footprintPerPanelM2 / pack.best.rowWidthM, dir) + DEGAGEMENT_M + demi + 0.005;
+      const res = departagerRemplissage(
+        { ...base, obstacles: [{ ring: carre(tete.cx + dir[0] * reach, tete.cy + dir[1] * reach), clearanceM: DEGAGEMENT_M }] },
+        id,
+      );
+      if (res.departage) continue; // l'obstacle n'est pas assez collé pour bloquer le premier pas : autre test
+      verifie += 1;
+      expect(res.motif, id).toMatch(/obstacle/i);
+    }
+    expect(verifie).toBeGreaterThan(0);
+  });
+
+  it('câblage de production : la priorité de pose reçoit les obstacles de `freeGeomFrom(ctx.layoutPlan, ctx.obstacles)`', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
+    expect(bloc).toMatch(/obstacles: freeGeomFrom\(ctx\.layoutPlan, ctx\.obstacles \?\? \[\]\)\?\.obstacles/);
+  });
+});
+import { retraitAlignementM } from './alignementRangees';
+import { axesDepartage } from './departageGeometrie';

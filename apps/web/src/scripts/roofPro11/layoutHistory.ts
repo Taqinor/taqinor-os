@@ -147,6 +147,11 @@ export interface WorkshopSnapshot {
    *  se défait en rendant aussi ces deux-là. Absents = `ctx` qui ne les porte pas. */
   activeAreaId?: string;
   surfacesPose?: unknown[];
+  /** P2 — la face réglée à la main et le besoin VIVES du pan actif : rendus quand annuler change de pan actif (un report lancé depuis
+   *  un autre pan les laisse à ceux de la source). Absents = photo d'avant. */
+  facingManual?: boolean;
+  neededPanels?: number;
+  neededAuto?: boolean;
 }
 
 const copieListe = <T>(l: readonly T[] | undefined): T[] | undefined => (l ? (JSON.parse(JSON.stringify(l)) as T[]) : undefined);
@@ -170,6 +175,9 @@ export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
     measurements: copieListe(ctx.measurements),
     activeAreaId: ctx.activeAreaId,
     surfacesPose: copieListe(ctx.surfacesPose),
+    facingManual: ctx.facingManual,
+    neededPanels: ctx.neededPanels,
+    neededAuto: ctx.neededAuto,
   };
 }
 
@@ -183,7 +191,11 @@ export function restaurerEnvZonesMesures(ctx: Ctx, s: WorkshopSnapshot): void {
 
 /** Demande croisée — rend le pan actif (s'il existe encore dans la photo) et les surfaces de pose, EN PLACE. */
 export function restaurerPanEtSurfaces(ctx: Ctx, s: WorkshopSnapshot): void {
-  if (s.activeAreaId !== undefined && s.areas.some((a) => a.id === s.activeAreaId)) ctx.activeAreaId = s.activeAreaId;
+  if (s.activeAreaId !== undefined && s.areas.some((a) => a.id === s.activeAreaId)) {
+    // P2 — le pan actif change : ses réglages vifs (face à la main, besoin) reviennent avec lui, jamais ceux du pan quitté.
+    if (s.activeAreaId !== ctx.activeAreaId && s.facingManual !== undefined) { ctx.facingManual = s.facingManual; ctx.neededPanels = s.neededPanels ?? ctx.neededPanels; ctx.neededAuto = s.neededAuto ?? ctx.neededAuto; }
+    ctx.activeAreaId = s.activeAreaId;
+  }
   if (ctx.surfacesPose) ctx.surfacesPose.splice(0, ctx.surfacesPose.length, ...((copieListe(s.surfacesPose) ?? []) as typeof ctx.surfacesPose));
 }
 
@@ -207,6 +219,9 @@ export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
     measurements: copieListe(s.measurements),
     activeAreaId: s.activeAreaId,
     surfacesPose: copieListe(s.surfacesPose),
+    facingManual: s.facingManual,
+    neededPanels: s.neededPanels,
+    neededAuto: s.neededAuto,
   };
 }
 

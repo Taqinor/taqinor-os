@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // ACAL584 — alignement des rangées par post-traitement du pavage (fonction pure, sans DOM).
 import { describe, expect, it } from 'vitest';
-import { alignerRangees, monterAlignementRangees, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, monterAlignementRangees, retraitAlignementM, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { type FreeGeom } from '../../lib/freeLayout';
 import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
@@ -250,5 +252,129 @@ describe('alignement des rangées — suit le mode Expert', () => {
     delete document.body.dataset.modeExpert;
     await new Promise((r) => setTimeout(r, 0));
     expect(wrap.hidden).toBe(true);
+  });
+});
+
+// R93 / ACAL584 (lot 25) — « Pleine rive » : rangées plaquées à gauche, place libre à droite, et Centre / Droite /
+// Justifié ne bougeaient rien en annonçant « Rangées déjà alignées » : le sélecteur retranchait le retrait latéral
+// GARDÉ (marge conservée) même quand la marge était retirée, puis taisait le refus de place.
+describe('R93 — alignement en « Pleine rive » : la note dit la vérité', () => {
+  /** Anneau de 20 m (x de -10 à 10) ; 9 modules de 2 m jointifs à gauche (18 m) ⇒ 2 m libres à droite. */
+  function montePleineRive(retrait: () => number) {
+    document.body.innerHTML = '<div class="rp9-priorite"></div>';
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const map = carteEditeurFactice(container, { disable: () => undefined, enable: () => undefined });
+    const plan = {
+      pack: { origin: [-7.6, 33.5], ringENU: [[-10, -3], [10, -3], [10, 3], [-10, 3]], azimuthDeg: 0 },
+      grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: [{ cx: 0, cy: 0 }] },
+      tiltDeg: 0, family: 'S', flush: false,
+    } as unknown as LayoutPlan;
+    const panneaux = Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
+    const ctx = {
+      layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
+      facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
+      layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) },
+    } as unknown as Ctx;
+    const editor = createLayoutEditor(ctx, depsEditeur(map));
+    monterAlignementRangees({
+      ctx, pose: () => editor.freePanels(), retraitM: retrait,
+      ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
+      poser: (p) => editor.hydrateLayout(p, undefined, 'free'), photo: () => ctx.pushWorkshopHistory?.(),
+    });
+    const select = document.getElementById('rp9-alignement-select') as HTMLSelectElement;
+    const choisir = (v: string) => { select.value = v; select.dispatchEvent(new Event('change')); };
+    const note = () => document.getElementById('rp9-alignement-note')!.textContent ?? '';
+    return { editor, choisir, note };
+  }
+  const gauchesM = (e: { freePanels: () => { cx: number }[] }) => e.freePanels().map((p) => p.cx);
+
+  it('retrait latéral gardé de 1,2 m malgré la pleine rive : rien ne bouge, la note NE dit PAS « déjà alignées » et nomme le retrait', () => {
+    const { editor, choisir, note } = montePleineRive(() => 1.2); // l'ancien câblage : le retrait gardé, marge retirée ou non
+    const avant = gauchesM(editor);
+    choisir('centre');
+    expect(gauchesM(editor)).toEqual(avant);
+    expect(note()).not.toContain('déjà alignées');
+    expect(note()).toContain('rangée 1');
+    expect(note()).toContain('retrait latéral');
+  });
+
+  it('retrait effectif nul (pleine rive) : Centre, Droite et Justifié bougent vraiment les rangées', () => {
+    expect(retraitAlignementM('remove', 1.2)).toBe(0);
+    expect(retraitAlignementM('keep', 1.2)).toBe(1.2);
+    const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2));
+    const avant = gauchesM(editor);
+    choisir('centre');
+    const centre = gauchesM(editor);
+    expect(centre[0] - avant[0]).toBeCloseTo(1, 1); // 2 m libres à droite ⇒ 1 m de chaque côté
+    expect(note()).toBe('Rangées alignées (Centre) — 9 modules, compte inchangé. Ctrl+Z restaure.');
+    choisir('droite'); // « droite » est le sens u du pan (ici vers l'ouest) : la rangée revient plaquée de l'autre bord
+    expect(Math.abs(gauchesM(editor)[0] - avant[0])).toBeLessThan(0.01);
+    expect(gauchesM(editor)[0] - 1 - -10).toBeGreaterThanOrEqual(-1e-9); // jamais en dehors du contour : coin gauche >= -10 m
+    expect(note()).toBe('Rangées alignées (Droite) — 9 modules, compte inchangé. Ctrl+Z restaure.');
+    choisir('justifie');
+    expect(note()).toBe('Rangées alignées (Justifié) — 9 modules, compte inchangé. Ctrl+Z restaure.'); // plus de « (Justifié (jeux égaux)) »
+  });
+
+  it('une rangée qui a vraiment tout de suite sa place (déjà centrée) dit encore « déjà alignées »', () => {
+    const { choisir, note } = montePleineRive(() => 0);
+    choisir('centre');
+    choisir('centre');
+    expect(note()).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+  });
+
+  it('alignerRangees : un tronçon trop court pour ses modules entre les retraits nomme son motif (jamais muet)', () => {
+    const r = alignerRangees(geom(), rangee(9), 'centre', 0.5); // 9 × 1,13 = 10,17 m dans 10,30 − 1,00 m
+    expect(r.panels).toEqual(rangee(9));
+    expect(r.immobiles).toHaveLength(1);
+    expect(r.immobiles[0].motif).toContain('rangée 1 : ne peut pas bouger');
+    expect(r.immobiles[0].motif).toContain('retrait latéral');
+  });
+
+  it('Pleine rive, 9 × 1,13 m dans 10,30 m, rangée posée pile sur le contour (0,5 mm en dehors) : Centre donne 0,065 m de chaque côté à 1 cm, rien n’est refusé « contour »', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2 - 0.0005), 'centre', retraitAlignementM('remove', 0.5));
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+  });
+  // R93 (critique outil-toit-4) — la tolérance de 1 mm valait pour la pose ACTUELLE et pour l'axe u seulement : une rangée
+  // posée pile sur l'arête HAUTE ou BASSE du pan (pleine rive) ne bougeait pas en Centre alors que 0,13 m sont libres.
+  it('rangée pile sur l’arête HAUTE (y = 2,5, coin à y = 3), Centre ⇒ 0,065 m de chaque côté, aucune rangée immobile', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, 2.5), 'centre', 0);
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+    expect(r.panels.every((q) => q.cy === 2.5)).toBe(true); // translation en u seule
+  });
+  it('rangée pile sur l’arête BASSE (y = -2,5), Centre ⇒ 0,065 m de chaque côté', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, -2.5), 'centre', 0);
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+  });
+  it('0,5 mm au-dessus de l’arête haute (dans la tolérance) : Centre bouge ; à 2 mm (au-delà) : reste refusé « contour »', () => {
+    const proche = alignerRangees(geom(), rangee(9, W / 2, 2.5005), 'centre', 0);
+    expect(proche.immobiles).toEqual([]);
+    expect(Math.abs(bords(proche.panels).g - 0.065)).toBeLessThan(0.01);
+    expect(alignerRangees(geom(), rangee(9, W / 2, 2.502), 'centre', 0).immobiles[0]?.motif).toContain('contour');
+    const bas = alignerRangees(geom(), rangee(9, W / 2, -2.5005), 'centre', 0); // 0,5 mm sous l’arête basse
+    expect(bas.immobiles).toEqual([]);
+    expect(Math.abs(bords(bas.panels).g - 0.065)).toBeLessThan(0.01);
+    expect(alignerRangees(geom(), rangee(9, W / 2, -2.502), 'centre', 0).immobiles[0]?.motif).toContain('contour');
+  });
+  it('la tolérance ne vaut pas pour l’axe u : la rangée ne dépasse jamais le bout du tronçon', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, 2.5), 'droite', 0);
+    expect(r.panels[8].cx + W / 2).toBeLessThanOrEqual(10.3 + 1e-9);
+  });
+  it('à 2 mm en dehors du contour (au-delà de la tolérance de 1 mm), la pose actuelle reste refusée « contour »', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2 - 0.002), 'centre', 0);
+    expect(r.immobiles[0]?.motif).toContain('contour');
+  });
+  it('câblage : l’entrée passe le retrait effectif de la marge (pleine rive ⇒ 0), pas le retrait gardé', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/scripts/roof-tool-pro11.ts'), 'utf-8');
+    expect(src).toMatch(/retraitM: \(\) => retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
   });
 });
