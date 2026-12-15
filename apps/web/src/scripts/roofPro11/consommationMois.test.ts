@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { racineDepot } from './harnaisAtelier';
+import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { corpsDepuisLignes, facturesAEcrire, htmlBarres, liaisonFactures, monterGrilleFactures, MOIS_COURTS, MOTIF_LECTURE_VIDE, releireFacturesMois, type LectureFacture, type MoisPropose } from './consommationMois';
 
 const CONTRAT = JSON.parse(readFileSync(join(
@@ -334,5 +335,18 @@ describe('ACAL1610 — grille remplie depuis le document relu', () => {
     expect(second.source).toEqual(premier.source);
     expect(premier.source).toEqual({ origine: 'atelier', saisi_le: '2026-11-24T17:55:28.193Z' });
     expect((ctx as { consSource?: unknown }).consSource).toBeUndefined(); // jamais « relue » pour autant
+  });
+});
+
+// R100 F1 — dans la colonne étroite de l'atelier, la liste BTU tenait dans une case d'environ
+// 56 px (grille à 4 colonnes déclenchée par la largeur de l'ÉCRAN) : « 9 0( » au lieu de la valeur.
+describe('R100 F1 — la puissance du climatiseur se lit en entier', () => {
+  it('la liste BTU occupe toute la ligne de sa grille, jamais une colonne sur quatre', () => {
+    document.body.innerHTML = CONS_WINDOW_HTML;
+    const grille = document.getElementById('rp9-appl-ac')!;
+    const champ = document.getElementById('rp9-ac-btu')!.closest('label')!;
+    expect(grille.className).not.toMatch(/grid-cols-4/);
+    expect(champ.parentElement).toBe(grille);
+    expect(champ.className.split(/\s+/)).toContain('col-span-2');
   });
 });

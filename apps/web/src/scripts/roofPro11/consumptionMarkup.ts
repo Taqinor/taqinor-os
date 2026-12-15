@@ -133,8 +133,10 @@ export const CONS_WINDOW_HTML = `
         </button>
       </div>
       <!-- Saisie spéciale climatisation (BTU ÷ EER) — visible quand « Climatisation » choisie -->
-      <div id="rp9-appl-ac" hidden class="mt-3 grid grid-cols-2 gap-3 border border-white/10 bg-nuit-900/40 p-3 sm:grid-cols-4">
-        <label class="block text-xs text-lune-soft">
+      <!-- R100 F1 — la puissance prend toute la ligne : la fenêtre est une colonne étroite (le point
+           « sm » suit l'écran, pas la colonne), la valeur « 9 000 BTU (≈ 1 CV) » se lit en entier. -->
+      <div id="rp9-appl-ac" hidden class="mt-3 grid grid-cols-2 gap-3 border border-white/10 bg-nuit-900/40 p-3">
+        <label class="col-span-2 block text-xs text-lune-soft">
           Puissance (BTU)
           <select id="rp9-ac-btu" class="mt-1 block w-full border border-white/15 bg-white/5 px-2 py-2 text-sm text-white outline-none focus:border-brass-400"></select>
         </label>
