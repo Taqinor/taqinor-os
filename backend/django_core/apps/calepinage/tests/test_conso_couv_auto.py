@@ -185,6 +185,53 @@ class CibleDeCouvertureTest(unittest.TestCase):
                 self.assertEqual(erreur.exception.champ, champ)
                 self.assertFalse(erreur.exception.forme)
 
+    def test_acal1917_la_couverture_a_une_taille_est_celle_du_balayage(self):
+        """ACAL1917 — LA part couverte à une taille (cartes « Couvrir la facture » et « Le plus de
+        panneaux ») : production rangée ramenée au prorata des kWc, bilan COUV-AUTO. 5 kWc posés
+        produisent 2 kW à plat : 2 kWc produisent 0,8 kW et couvrent 80 % (= 4 modules sur 10)."""
+        from apps.calepinage.services.cible_couverture import couverture_du_socle
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        servi = couverture_du_socle(frais, self._serie(), mesures, 2.0)
+        self.assertEqual(servi, {'valeur': 80.0, 'unite': '%', 'etat': 'servi', 'motif': ''})
+        self.assertEqual(servi['valeur'], self._cherche(70)['couverture_pct'])
+        # Au-delà de la pose, la même règle ; jamais plus de 100 %.
+        self.assertEqual(couverture_du_socle(frais, self._serie(), mesures, 10.0)['valeur'], 100.0)
+
+    def test_acal1917_sans_socle_la_part_est_omise_avec_sa_raison(self):
+        from apps.calepinage.services.cible_couverture import (
+            MOTIF_KWC_POSE_INCONNU, MOTIF_KWC_VISE_INCONNU, couverture_du_socle)
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        cas = [((dict(frais, simule=False), self._serie(), mesures, 2.0),
+                'Aucune simulation à jour : lancez la simulation.'),
+               ((frais, self._serie(batterie_soc_pct=50.0), mesures, 2.0),
+                "La batterie déplace l'énergie : la couverture visée n'est pas cherchée avec elle."),
+               ((frais, self._serie(), {'modules': 10, 'kwc': None}, 2.0), MOTIF_KWC_POSE_INCONNU)]
+        cas += [((frais, self._serie(), mesures, kwc), MOTIF_KWC_VISE_INCONNU)
+                for kwc in (None, 0, -1.0, True, float('nan'))]
+        for arguments, motif in cas:
+            with self.subTest(arguments=arguments[2:]):
+                self.assertEqual(couverture_du_socle(*arguments),
+                                 {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
+
+    def test_acal1917_la_couverture_lit_la_simulation_stockee(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services.cible_couverture import couverture_a_la_taille
+
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()})
+        with mock.patch.object(selectors, 'resultat_servi',
+                               return_value={'simule': True, 'simulation_perimee': False}), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10, 'kwc': 5.0}):
+            self.assertEqual(couverture_a_la_taille(calepinage, 3.0)['valeur'], 100.0)
+            self.assertEqual(couverture_a_la_taille(calepinage, 1.0)['valeur'], 40.0)
+
     def test_acal835_balayer_objectif_lit_la_simulation_stockee(self):
         from types import SimpleNamespace
         from unittest import mock

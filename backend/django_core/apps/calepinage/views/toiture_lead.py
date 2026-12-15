@@ -15,7 +15,9 @@ aussi dans le document pour son pan vierge ; ce bloc le redit à l'écran.
 
 Lead lu par ``apps.crm.selectors`` (jamais ses modèles). LECTURE PURE.
 """
-from drf_spectacular.utils import extend_schema
+import math
+
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -172,7 +174,63 @@ def cible_factures_servie(self, request, pk=None):
 
     calepinage = self.get_object()
     cible, refus = cible_factures_et_refus(calepinage)
-    return Response({'cible_factures': cible, 'refus': refus, 'calcul_en_cours': attend_son_premier_calcul(calepinage)})
+    return Response({'cible_factures': avec_couverture(calepinage, cible), 'refus': refus,
+                     'calcul_en_cours': attend_son_premier_calcul(calepinage)})
 
 
 CalepinageViewSet.cible_factures_servie = cible_factures_servie
+
+
+def avec_couverture(calepinage, cible, *, lire_couverture=None):
+    """ACAL1917 (a) — ``cible_factures`` et sa ``couverture_pct`` : la part de la consommation couverte à la
+    taille des FACTURES (``cible['kwc']``, gardée quand la pose est rejouée), par LA fonction de
+    ``couverture/?kwc=`` (``services.cible_couverture.couverture_a_la_taille``). ``None`` reste ``None``."""
+    if cible is None:
+        return None
+    if lire_couverture is None:
+        from ..services.cible_couverture import couverture_a_la_taille as lire_couverture
+    return {**cible, 'couverture_pct': lire_couverture(calepinage, cible.get('kwc'))}
+
+
+#: ACAL1917 (b) — D-ACAL-228 : le refus d'un ``kwc`` absent ou illisible nomme le champ, en français.
+MOTIF_KWC_INVALIDE = 'Indiquez la puissance en kWc : un nombre supérieur à zéro (par exemple 8,12).'
+
+
+def kwc_demande(brut):
+    """Le ``kwc`` de la requête (« 8.12 » ou « 8,12 ») en nombre fini > 0, sinon ``None``."""
+    try:
+        valeur = float(str(brut).strip().replace(',', '.')) if brut is not None else None
+    except ValueError:
+        return None
+    return valeur if valeur is not None and math.isfinite(valeur) and valeur > 0 else None
+
+
+def corps_couverture(calepinage, kwc, *, lire_couverture=None):
+    """``{kwc, couverture_pct: {valeur, unite, etat}, motif}`` de ``couverture/?kwc=`` (contrat
+    ``acal1917_couverture``) : la même fonction que ``cible_factures.couverture_pct``."""
+    if lire_couverture is None:
+        from ..services.cible_couverture import couverture_a_la_taille as lire_couverture
+    lu = lire_couverture(calepinage, kwc)
+    return {'kwc': kwc, 'couverture_pct': {cle: lu[cle] for cle in ('valeur', 'unite', 'etat')},
+            'motif': lu['motif']}
+
+
+# ACAL1917 (b) — ``GET calepinages/<pk>/couverture/?kwc=<x>`` : la part couverte à une taille DONNÉE (carte
+# « Le plus de panneaux »). Calcul pur sur la série horaire déjà rangée (aucune file, aucun réseau) : servi
+# dans la réponse. Mêmes droits que ``cible-factures/`` ; société bornée par ``get_object()`` (404 sinon).
+@extend_schema(
+    parameters=[OpenApiParameter(
+        'kwc', str, OpenApiParameter.QUERY, required=True,
+        description="Puissance en kWc, supérieure à zéro (le point ou la virgule sont acceptés : 8.12 ou 8,12).")],
+    responses=forme_du_contrat('CalepinageCouverture', 'calepinage_cible_factures.json', cle='exemple_couverture'))
+@action(detail=True, methods=['get'], url_path='couverture', permission_classes=[PeutVoirCalepinage])
+def couverture_servie(self, request, pk=None):
+    """La part de la consommation couverte à ``?kwc=`` ; 400 nommé quand ``kwc`` manque ou ne se lit pas."""
+    calepinage = self.get_object()
+    kwc = kwc_demande(request.query_params.get('kwc'))
+    if kwc is None:
+        return Response({'kwc': [MOTIF_KWC_INVALIDE]}, status=400)
+    return Response(corps_couverture(calepinage, kwc))
+
+
+CalepinageViewSet.couverture_servie = couverture_servie
