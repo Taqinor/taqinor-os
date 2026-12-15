@@ -867,4 +867,18 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(await screen.findByTestId('acal995-devis-annonce'))
       .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
   })
+
+  it('ACAL995 — indisponible ⇒ « Le devis n’est pas encore chiffré : <motif servi> » comme non servi', async () => {
+    const vide = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_vide').chiffrage
+    const motif = 'le moteur du devis n’a pas pu chiffrer cette pose'
+    const indisponible = {
+      ...vide,
+      production_annuelle_kwh: { ...vide.production_annuelle_kwh, etat: 'indisponible' },
+      omissions: [{ grandeur: 'production_annuelle_kwh', motif }],
+    }
+    simule()
+    rendreAvec(indisponible)
+    expect(await screen.findByTestId('acal995-devis-annonce'))
+      .toHaveTextContent(`Le devis n’est pas encore chiffré : ${motif}`)
+  })
 })
