@@ -890,6 +890,9 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     const utilisateur = userEvent.setup()
     rendre()
     expect(await screen.findByTestId('cal-doc-bouton-plan_lestage_pdf')).toBeEnabled()
+    // les deux mots de la carte
+    expect(screen.getByTestId('cal-doc-bouton-plan_lestage_pdf')).toHaveTextContent('Télécharger')
+    expect(screen.getByTestId('cal-doc-sorties-apercu-plan_lestage_pdf')).toHaveTextContent('Aperçu')
     await utilisateur.click(await screen.findByTestId('cal-doc-sorties-apercu-plan_lestage_pdf'))
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('blob:lestage', '_blank', 'noopener'))
     expect(calepinageApi.calepinages.telechargerSortie)
