@@ -50,5 +50,32 @@
   "B": {
     "id": 57,
     "lead": 61
+  },
+  "reprise": {
+    "cal": {
+      "id": 110,
+      "lead": 114
+    },
+    "inclinaisonDepart": "30°",
+    "inclinaisonApres": "5°",
+    "pas": {
+      "retraits_0.36": [
+        "0.36",
+        "0.36",
+        "0.36"
+      ],
+      "tilt_0.36": "5°",
+      "apresRemplir_0.36": "56 panneaux · 40,32 kWc | Aucun panneau sélectionné || Modifications non enregistrées",
+      "retraits_0.3": [
+        "0.3",
+        "0.3",
+        "0.3"
+      ],
+      "tilt_0.3": "5°",
+      "apresRemplir_0.3": "56 panneaux · 40,32 kWc | Aucun panneau sélectionné || Modifications non enregistrées"
+    },
+    "nombre036": "56",
+    "apresRechargement036": "56 panneaux · 40,32 kWc | 56 panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (5). (production estimée — table par latitude) Pose très au-dessus de la consommation : 56 898 kWh/an produits pour 6 120 kWh/an consommés. || Enregistré à 16:59",
+    "tiltApresRecharg": "5°"
   }
 }

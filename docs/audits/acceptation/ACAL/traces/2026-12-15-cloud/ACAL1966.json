@@ -42,5 +42,70 @@
       "ne laisse que 0,00 m sur 1,50 m de large",
       "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
     ]
+  },
+  "reprise": {
+    "a": {
+      "cal": {
+        "id": 111,
+        "lead": 115
+      },
+      "phrases": [
+        "Retrait de rive (cm)Écart entre panneaux (cm)＋ Ajouter un panneauDupliquer, décalage (cm) ⧉ Dupliquer⇄ SymétrieAjouter / retirer−+↺ Réi",
+        "Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large",
+        "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+      ],
+      "noteBesoin": "0 posés / 2 cible — seuls 0 tiennent en Plein sud — Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large.",
+      "phrasesApresPlus": [
+        "Retrait de rive (cm)Écart entre panneaux (cm)＋ Ajouter un panneauDupliquer, décalage (cm) ⧉ Dupliquer⇄ SymétrieAjouter / retirer−+↺ Réi",
+        "Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large",
+        "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+      ],
+      "noteBesoin2": "0 posés / 3 cible — seuls 0 tiennent en Plein sud — Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large."
+    },
+    "b": {
+      "cal": {
+        "id": 112,
+        "lead": 116
+      },
+      "champs": [
+        "0.8",
+        "0.8",
+        "0.8"
+      ],
+      "phrases": [
+        "Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large",
+        "Retrait de rive (cm)Écart entre panneaux (cm)＋ Ajouter un panneauDupliquer, décalage (cm) ⧉ Dupliquer⇄ SymétrieAjouter / retirer−+↺ Réi",
+        "Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large",
+        "aucun panneau ne tient (tracé trop petit ou entièrement occupé par des obstacles)"
+      ],
+      "bulle": [
+        {
+          "t": "Aucun module : le retrait de rive (0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large. Élargissez le tracé.",
+          "x": 689,
+          "y": 690,
+          "w": 165,
+          "h": 89,
+          "vis": "visible/block",
+          "id": "rp9-status",
+          "cls": "border-t border-border px-4 py-3 text-sm text-muted-foregrou"
+        },
+        {
+          "t": "0 posés / 2 cible — seuls 0 tiennent en Plein sud — Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large.",
+          "x": 1104,
+          "y": 5157,
+          "w": 256,
+          "h": 64,
+          "vis": "visible/block",
+          "id": "rp9-need-note",
+          "cls": "mt-2 min-h-[1.5rem] text-xs text-muted-foreground"
+        }
+      ],
+      "champRect": {
+        "x": 1078,
+        "y": 498,
+        "w": 308,
+        "h": 44
+      }
+    }
   }
 }
