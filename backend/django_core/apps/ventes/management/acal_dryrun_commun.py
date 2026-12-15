@@ -327,4 +327,13 @@ class Bilan:
         if self.instables:
             ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))
+        # Un devis non évalué n'a pas été comparé : une liste vide ne prouve alors rien.
+        non_evalues = len(self.sans_pvgis) + len(self.impossibles) + len(self.incomplets) + len(self.non_rendus)
+        if not listes and non_evalues:
+            ecrire(f'LISTE NON CONCLUANTE : aucun devis listé, mais {non_evalues} devis non évalué(s) ; '
+                   'la liste n\'est pas concluante')
+            return
+        if non_evalues:
+            ecrire('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, non rendus) : '
+                   f'{non_evalues} ; la liste n\'est pas concluante pour eux')
         ecrire('LISTE VIDE' if not listes else f'LISTE NON VIDE : {len(listes)}')

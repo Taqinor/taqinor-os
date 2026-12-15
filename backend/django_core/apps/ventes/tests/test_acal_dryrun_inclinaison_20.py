@@ -123,3 +123,20 @@ class AcalDryrunInclinaison20Tests(TestCase):
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
         self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
         self.assertIn('changent : 0', out)
+
+    def test_liste_vide_jamais_dite_si_des_devis_ne_sont_pas_evalues(self):
+        """Rendu impossible ou non rendu (--limit) : la liste vide ne prouve rien,
+        le verdict le dit et compte les devis non évalués (mutant : l'ancien
+        verdict « LISTE VIDE » ⇒ rouge)."""
+        out, _ = self._jouer('--ids', str(self.b.pk))  # rendu impossible
+        self.assertFalse(out.rstrip().endswith('LISTE VIDE'))
+        self.assertTrue(out.rstrip().endswith(
+            'LISTE NON CONCLUANTE : aucun devis listé, mais 1 devis non évalué(s) ; la liste n\'est pas concluante'))
+        out, _ = self._jouer('--limit', '0')  # aucun rendu
+        self.assertTrue(out.rstrip().endswith(
+            'LISTE NON CONCLUANTE : aucun devis listé, mais 2 devis non évalué(s) ; la liste n\'est pas concluante'))
+        out, _ = self._jouer('--detail')  # liste non vide : le défaut d'évaluation est dit avant le verdict
+        self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, '
+                      'non rendus) : 1 ; la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 1', out)
+        out, _ = self._jouer('--ids', str(self.c.pk))  # aucun candidat : la liste vide est concluante
+        self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
