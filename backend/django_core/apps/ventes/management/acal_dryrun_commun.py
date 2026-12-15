@@ -349,7 +349,8 @@ class Bilan:
                                          else 'rendu impossible' if devis.pk in impossibles
                                          else 'rendu incomplet' if devis.pk in incomplets
                                          else 'non rendu (--limit)' if devis.pk in non_rendus
-                                         else 'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)'
+                                         else 'aucun chiffre servi ne change '
+                                              '(seuls des drapeaux internes regles_* bougent)'
                                          if devis.pk in drapeaux_seuls
                                          else 'aucune figure client')
             ecrire(f'  {_entete(devis)} : {noms}')

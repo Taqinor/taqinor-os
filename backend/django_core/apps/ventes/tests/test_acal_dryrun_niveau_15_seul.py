@@ -135,7 +135,8 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 1 ; rendu impossible : 0', out)
         self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 2', out)
         self.assertIn('figures qui bougent (nombre de devis) : roi_a 1\n', out)
-        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, société {self.co.pk}, envoye, niveau 12) : roi_a\n', out)
+        self.assertIn(
+            f'devis {self.a.pk} (réf. DEV-ACAL2065-A, société {self.co.pk}, envoye, niveau 12) : roi_a\n', out)
         self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, société {self.co.pk}, envoye, niveau 3) : '
                       'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)\n', out)
         self.assertNotIn('non évalué', out)

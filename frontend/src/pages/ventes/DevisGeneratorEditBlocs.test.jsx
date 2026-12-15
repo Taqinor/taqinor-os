@@ -319,7 +319,7 @@ describe('ACAL1209 — le distributeur du lead est repris tant que le commercial
     await ouvrirDepuisLead('srm_beni_mellal')
     expect(libelle()).toMatch(/ONEE/)
   })
-  // ACAL1209 — Persistance : un distributeur repris du lead (jamais « choisi ») est celui ENREGISTRÉ.
+  // ACAL1209 — le distributeur repris du lead, sans geste du commercial, part avec le devis.
   it('ACAL1209 — lead « lydec » : le devis enregistré porte distributeur « lydec »', async () => {
     const { fireEvent } = await import('@testing-library/react')
     const { exempleContrat: exemple } = await import('../../test/fixtures/contractSamples')

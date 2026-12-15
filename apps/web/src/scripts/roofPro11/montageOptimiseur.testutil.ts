@@ -22,3 +22,12 @@ export function montagePlat(vertices: number[][], opts: Record<string, unknown>,
     syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], obstructionClearances: () => [], setStatus: vi.fn() };
   return { ctx, pan, deps: deps as unknown as Parameters<typeof createOptimizer>[1] };
 }
+
+/** Dépendances simulées d'un optimiseur dont le rendu ne fait que noter le nombre de panneaux dessinés (`noter`). */
+export function depsQuiNotent(noter: (n: number) => void) {
+  return {
+    renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => noter(n), paintComparison: vi.fn(), highlightRow: vi.fn(),
+    syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800,
+    obstructionRings: vi.fn(() => []), obstructionClearances: () => [], setStatus: vi.fn(),
+  } as unknown as Parameters<typeof createOptimizer>[1];
+}
