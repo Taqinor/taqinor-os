@@ -52,7 +52,7 @@ Trois commits portent deux ou trois tâches parce qu'elles partagent un même fi
 - **ACAL938 et ACAL1410.** jsdom ne calcule pas la mise en page : la preuve porte sur la classe portée et la règle réelle de la feuille de styles, pas sur la taille peinte dans un navigateur.
 - **ACAL834.** Le PDF lui-même n'est pas rendu : le test lit le HTML réel remis au rendu. La part « texte » (D-ACAL-246) n'est pas traitée.
 - **ACAL878.** Un seul mutant joué (phrase P50), pas celui de la phrase d'écart.
-- **ACAL913.** Le second appel (l. 2137, ACAL1273) n'a pas eu son mutant.
+- **ACAL913.** Le test garde le SECOND appel de `poserDepart` (`roof-tool-pro11.ts` l. 2137 : le retirer rougit). Le premier appel (l. 2127) peut être retiré sans rouge : mutant survivant, constaté par le relecteur.
 - **ACAL1032.** La relecture des six obstacles par un clic réel n'est pas couverte.
 - **ACAL1188.** Seule C1 est traitée ; C2 attend la réunion de `cloud/tests-refuses`.
 - **ACAL588.** Seule C8 est traitée ; C3 est dans `cloud/tests-refuses`.
@@ -78,3 +78,66 @@ Trois commits portent deux ou trois tâches parce qu'elles partagent un même fi
 - Tests d'écran : vitest (`frontend`, `apps/web`) ; eslint propre sur les fichiers de `frontend` ; `apps/web` n'a pas de configuration eslint utilisable, aucun contrôle de style n'y a tourné.
 - Tests serveur à base : joués sur une base créée depuis les modèles (migrations non rejouées). flake8 propre sur les fichiers Python touchés.
 - Non joué : Playwright, rendu PDF réel, tout appel à un service réel (PVGIS refusé par le réseau).
+
+## Annexe — le script qui a produit la cascade des tests ACAL696 / ACAL703
+
+Il n'est pas rangé ailleurs dans le dépôt ; le voici pour pouvoir le rejouer (depuis `backend/django_core`, sans base). Le titre « cascade produite par le serveur » des tests vaut pour les postes et le total ; les deux verdicts de plage viennent des bandes d'essai passées à la main.
+
+```python
+"""Produit cascade (postes chiffrés + plages) par le code réel du serveur, sans base.
+Lancer : cd backend/django_core ; . env.sh ; python <ce fichier>.
+Entrées = celles du test test_calx5_simulation + réglages saisis (salissure, LID, thermique NOCT, rendement onduleur, ombrage 12x24).
+Les bandes de plages sont INJECTÉES (le fichier du dépôt ne porte que la LID) : url/citation de pure forme, voir sortie."""
+import copy, json, sys
+import django; django.setup()
+from apps.calepinage.tests import test_calx5_simulation as t
+from apps.calepinage.services.plages_usuelles import evaluer
+
+reglages = copy.deepcopy(t.REGLAGES)
+sim = reglages['simulation']
+src = {'source': 'note interne', 'reference': 'réglage d essai'}
+sim['salissure_mensuelle_pct'] = dict(valeur=[9.0] * 12, **src)
+sim['lid_par_techno'] = {'valeur': {'p-type PERC': {'pct': 2.0, 'source': 'texte', 'reference': 'Table d essai'}}, **src}
+layout = copy.deepcopy(t.LAYOUT)
+layout['shading12x24'] = [[0.95] * 24 for _ in range(12)]
+materiel = copy.deepcopy(t.MATERIEL)
+materiel['module'] = dict(t.MODULE, techno_cellule='p-type PERC', noct_c=45.0, uc_w_m2k=29.0)
+materiel['onduleur'] = dict(t.ONDULEUR, rendement_euro_pct=97.0)
+r = t._simuler(t._Calepinage(layout), materiel=materiel, reglages=reglages)
+c = r['blocs']['cascade']
+c.pop('plages', None)
+# Bandes INJECTEES (donnees de test, NON publiees : le fichier du depot ne porte que la LID) ; evaluer() est le code reel.
+BANDES = {'bandes': [{'etape': 'salissure', 'min': 1.0, 'max': 3.0, 'unite': '%', 'grandeur': 'perte_pct_etape',
+                      'source': 'texte', 'url': 'https://exemple.invalid/bande-d-essai-salissure',
+                      'date_lecture': '2026-12-15', 'citation': 'Bande d essai injectee, non publiee.'}],
+          'total': {'min': 10.0, 'max': 25.0, 'unite': '%', 'grandeur': 'perte_pct_total', 'source': 'texte',
+                    'url': 'https://exemple.invalid/bande-d-essai-total', 'date_lecture': '2026-12-15',
+                    'citation': 'Bande d essai injectee, non publiee.'}}
+c['plages'] = evaluer(c, BANDES)
+json.dump({'cascade': c}, open(sys.argv[1], 'w'), ensure_ascii=False, indent=2)
+print('PLAGES', json.dumps(c['plages'], ensure_ascii=False), file=sys.stderr)
+print('ETAPES', [(e['etape'], e.get('perte_pct'), bool(e.get('motif_omission'))) for e in c['etapes']], file=sys.stderr)
+print('POSTES', [(p['poste'], p['statut'], p['perte_pct']) for p in c['postes_lisibles']['postes']], file=sys.stderr)
+print('TOTAL', c['total_pct'], file=sys.stderr)
+```
+
+## Relecture
+
+Relecteur neuf (opus), 15/12/2026 : **PRÊTE**, aucun constat bloquant. Il a rejoué 746 tests d'écran, 217 tests de l'outil de toit et les 8 tests serveur pointés (tous verts), eslint et flake8 propres, et 8 mutants de son choix : 7 rouges, 1 survivant (ACAL913, premier appel, noté plus haut). Il confirme le défaut ACAL876 C9 et la conclusion d'ACAL1299. Non vérifié par lui : les mutants des tâches qu'il n'a pas mutées lui-même, Playwright, le rendu PDF réel, la taille peinte des cibles de 44 px. Remarque gardée : le test du lien « Saisir le lestage » (ACAL938) est rangé dans `PanneauMasseLestage.test.jsx`, le verdict citait `commun/Provenance.test.jsx`.
+
+## Demande reçue en fin de paquet, NON faite : clé `sans_bande` dans `cascade.plages` (ACAL2074)
+
+L'orchestrateur a demandé une clé additive `sans_bande: [{etape, motif}]` dans `cascade.plages`, avec l'ajout de cette clé aux deux `contract_samples` concernés et à la forme attendue de `test_calx141_contrat_cascade`, puis l'affichage du motif à l'écran des pertes.
+
+Je ne l'ai pas faite : la consigne d'origine de cette session interdit de modifier un `contract_samples`, et l'outil de contrôle de la session a refusé l'action pour cette raison. La clé ne peut pas être servie sans ces deux fichiers : la forme de `cascade.plages` est figée par le test de contrat. Rien n'a été commencé, aucun fichier n'est touché.
+
+Ce qu'il faut pour la faire (par une session qui en a le droit, ou après un accord écrit de Reda pour celle-ci) :
+- `services/plages_usuelles.py::evaluer` : rendre aussi `sans_bande`, lu de `data/plages_usuelles.json` (`etape` et `motif` seulement), sans rien recopier dans le code ; le fichier de données ne change pas ;
+- les deux échantillons qui portent `cascade.plages.motif_absence` (`calepinage_pertes_cascade.json`, `calepinage_simulation.json`) et la forme attendue de `test_calx141_contrat_cascade` ;
+- `frontend/src/features/calepinage/production/CascadePertesLignes.jsx` : le motif à la ligne de l'étape.
+
+Rappel : aucune page publiée n'a pu être relue pour l'étape `optimiseur` (sites de référence hors réseau) ; le motif du fichier le dit déjà.
+
+Point (2) de la même demande, pris en note : la relance `ventes.relancer_conception` mise en file par la lecture `GET resultat/` reste telle quelle (porte de lecture voulue et dédupliquée côté ventes). C'est écrit au rapport du paquet 1.
+
+PAQUET FINI
