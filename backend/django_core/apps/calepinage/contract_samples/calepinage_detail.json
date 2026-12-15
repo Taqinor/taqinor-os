@@ -34,7 +34,8 @@
     "devis": {
       "id": 1,
       "reference": "DEV-2609-0001",
-      "statut": "brouillon"
+      "statut": "brouillon",
+      "signe": false
     },
     "layout_present": true,
     "layout_hash": "abababababababababababababababababababababababababababababababab",

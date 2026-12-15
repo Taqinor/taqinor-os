@@ -1842,11 +1842,15 @@ def _devis_lie(calepinage, company):
 
 
 def _devis(devis):
-    """``{id, reference, statut}`` du devis lié (lu par ``_devis_lie``), ou ``None``."""
+    """``{id, reference, statut, signe}`` du devis lié (lu par ``_devis_lie``), ou ``None``.
+
+    ``signe`` (ACAL2056) : la MÊME définition que ``production_annoncee_du_devis``
+    (``ventes.selectors_calepinage.devis_est_signe``) ; le détail ne sert qu'UN devis."""
     if devis is None:
         return None
+    from apps.ventes.selectors_calepinage import devis_est_signe
     return {'id': devis.pk, 'reference': devis.reference,
-            'statut': devis.statut}
+            'statut': devis.statut, 'signe': devis_est_signe(devis)}
 
 
 def _schema_version(layout):
