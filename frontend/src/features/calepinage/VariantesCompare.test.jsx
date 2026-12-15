@@ -611,6 +611,16 @@ describe('VariantesCompare — hypothèses comparées (ACAL884)', () => {
       .toHaveTextContent(`${CONTRAT.lignes.filter((l) => !l.simulee).length} variante(s) non comparée(s)`)
   })
 
+  it('ACAL884 — plusieurs différences : une ligne chacune, dans l\'ordre servi', async () => {
+    const [d0] = CONTRAT.hypotheses.differences
+    const d1 = { cle: 'salissure_mensuelle_pct', libelle: 'Poussière', valeurs: { ...d0.valeurs } }
+    servirHypotheses({ ...CONTRAT.hypotheses, identiques: false, differences: [d0, d1] })
+    rendre()
+    const bloc = await screen.findByTestId('cal-variantes-hypotheses')
+    expect(within(bloc).getAllByRole('listitem').map((li) => li.dataset.testid))
+      .toEqual([`acal884-difference-${d0.cle}`, 'acal884-difference-salissure_mensuelle_pct'])
+  })
+
   it('null ⇒ rien', async () => {
     servirHypotheses(exempleContrat('calepinage', 'variantes_comparer', 'exemple_vide').hypotheses)
     rendre()

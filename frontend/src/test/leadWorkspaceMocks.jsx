@@ -12,7 +12,13 @@ const doublons = vi.hoisted(() => ({ current: [] }))
 export const dupMatches = doublons
 vi.mock('../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => doublons.current }))
 vi.mock('../features/crm/useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
-vi.mock('../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
+// ACAL1245 — le sélecteur de responsable est simulé, sauf si une suite pose `assigneeReel.current = true` (vrai composant).
+const assigneeReelHoist = vi.hoisted(() => ({ current: false }))
+export const assigneeReel = assigneeReelHoist
+vi.mock('../components/AssigneePicker', async (importOriginal) => {
+  const Reel = (await importOriginal()).default
+  return { default: (props) => (assigneeReelHoist.current ? <Reel {...props} /> : <div data-testid="assignee" />) }
+})
 vi.mock('../components/CustomFieldsInput', () => ({ default: () => null }))
 vi.mock('../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
 vi.mock('../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))

@@ -938,6 +938,17 @@ class CgvTousFormatsHtmlTests(SimpleTestCase):
             self.assertNotIn('ONEE', ' '.join(puces))
             self.assertIn('ONEE/SRM', cgv_imprimees({'langue_sortie': langue})['puces'][-1])
 
+    def test_acal1221_brouillon_rendu_deux_fois_meme_rendu(self):
+        """ACAL1221 Persistance — un brouillon (phrases_pdf_2611) rendu deux fois donne le même PDF."""
+        premier = _html_formats(phrases_pdf_2611=True)
+        second = _html_formats(phrases_pdf_2611=True)
+        self.assertEqual(premier, second)
+        for nom, html in second.items():
+            if nom != 'agricole':
+                with self.subTest(gabarit=nom):
+                    self.assertIn('barème national de référence', html)
+                    self.assertNotIn('ONEE/SRM', html)
+
     def test_residentiel_plus_de_ligne_paiement_composee(self):
         html = _html_formats()['residentiel']
         self.assertNotIn('à la mise en service</span>', html)

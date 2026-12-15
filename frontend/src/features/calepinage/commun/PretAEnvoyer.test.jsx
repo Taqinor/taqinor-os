@@ -873,3 +873,25 @@ describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non jo
     expect(badge.dataset.ton).toBe('ok')
   })
 })
+
+describe('PretAEnvoyer — détail tronqué à deux lignes (ACAL1306)', () => {
+  it('ACAL1306 : le détail d’une ligne rendue porte la classe dont la feuille réelle le coupe à deux lignes', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const longue = 'Une phrase de détail volontairement très longue pour dépasser largement deux lignes de la colonne. '.repeat(3)
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{ ...ligne(modeleARegler, 'ratio_dc_ac'), valeur_texte: longue }]))
+      monter({ calepinageId: 1306, groupes: true })
+      await screen.findByTestId('compte')
+      const detail = screen.getByTestId('cal-pret-ligne-ratio_dc_ac').querySelector('[data-ouvert]')
+      expect(detail).toHaveTextContent('volontairement très longue')
+      expect(detail.getAttribute('data-ouvert')).toBe('non')
+      const regle = [...style.sheet.cssRules].find((r) => r.selectorText && r.selectorText === '.cdoc-ligne-detail' && detail.matches(r.selectorText))
+      expect(regle).toBeTruthy()
+      expect(regle.style.getPropertyValue('-webkit-line-clamp')).toBe('2')
+      expect(regle.style.getPropertyValue('overflow')).toBe('hidden')
+    } finally { style.remove() }
+  })
+})

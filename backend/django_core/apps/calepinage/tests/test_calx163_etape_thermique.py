@@ -531,6 +531,48 @@ class ModulePoseTest(unittest.TestCase):
         # Juillet chaud : la perte est non nulle (9,0 kWh entrent).
         self.assertLess(etapes.energie_kwh(rendue), 9.0)
 
+    def test_acal1607_l_etape_thermique_rangee_se_relit_a_l_identique(self):
+        """ACAL1607 — Persistance : l'étape appliquée se relit identique."""
+        import copy
+
+        from apps.calepinage.services.electrique import (
+            CLE_SIMULATION, resultat_calepinage)
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            LAYOUT, MATERIEL, MODULE, REGLAGES, _Calepinage, _ClientRejoue)
+        from .test_calx70_resultat_sert_la_simulation import (
+            _Calepinage as _Pivot)
+
+        fiche_posee = dict(MODULE, pmax_wc=700.0, temp_coeff_pmax_pct_c=-0.29,
+                           noct_c=44.0, uc_w_m2k=29.0)
+        layout = copy.deepcopy(LAYOUT)
+        layout['modules'] = [{'id': 'm700', 'produitId': 22984,
+                              'pmaxWc': 700.0}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm700'
+        materiel = dict(MATERIEL, produits={'module': 1}, fiches_modules={
+            22984: {'specs': fiche_posee, 'designation': 'Module 700W'}})
+
+        blocs = simuler_calepinage(
+            _Calepinage(copy.deepcopy(layout)), client=_ClientRejoue(),
+            materiel=materiel, reglages=REGLAGES, enregistrer=False)['blocs']
+        pivot = _Pivot(copy.deepcopy(layout))
+        blocs[CLE_SIMULATION]['hash_entree'] = resultat_calepinage(
+            pivot, materiel=materiel)['hash_entree']
+        pivot.resultat = blocs
+
+        def thermique():
+            servi = resultat_calepinage(pivot, materiel=materiel)
+            self.assertTrue(servi['simule'])
+            return [etape for etape in servi['cascade']['etapes']
+                    if etape['etape'] == 'thermique'][0]
+
+        premiere, seconde = thermique(), thermique()
+        self.assertEqual(premiere['motif_omission'], '')
+        self.assertEqual(premiere['entree']['provenance'],
+                         etape_thermique.PROVENANCE_FICHE)
+        self.assertEqual(premiere, seconde)
+
     def test_etapes_eclairement_et_qualite_nomment_le_module_pose(self):
         """ACAL1910 — 13 modules d'un autre produit que le module par défaut :
         « niveau d'éclairement » et « qualité module » nomment (et lisent la

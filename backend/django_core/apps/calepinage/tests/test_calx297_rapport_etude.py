@@ -270,6 +270,14 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
         self.assertIn('<td>Décembre</td>', section)
         self.assertNotIn('<td class="valeur">12</td>', section)
 
+    def test_acal1744_origine_facture_lead_rendue_profil_de_la_facture(self):
+        """ACAL1744 — l'origine d'une courbe tirée de la facture du lead s'écrit « profil de la facture »."""
+        res = resultat()
+        res['consommation']['courbe_origine'] = 'facture_lead'
+        section = re.search(r'data-section="consommation".*?</section>', self.page(res), re.S).group(0)
+        self.assertIn('profil de la facture', section)
+        self.assertNotIn('facture_lead', section)
+
     def test_acal378_autoconsommation_et_validation_nomment_les_mois(self):
         """Les mois ne sont plus des numéros 1..12, en français et en anglais."""
         from apps.calepinage.services.rapport import autoconsommation, validation
@@ -397,6 +405,16 @@ class PompageTest(unittest.TestCase):
         return html_du_rapport(NU, resultat=resultat(), resultat_stocke=stocke,
                                site=SITE, identite=IDENTITE, styles=STYLES,
                                paginer=False)
+
+    def test_acal834_entrees_saisies_et_nom_de_la_pompe_imprimes(self):
+        """ACAL834 : le rapport imprime les entrées saisies (heures, débit, réservoir, besoin) et la pompe retenue."""
+        page = self.page(copy.deepcopy(POMPAGE_STOCKE))
+        for libelle, valeur in (('Heures de pompage par jour', '7,0'),
+                                ('Débit souhaité (m³/h)', '8,0'),
+                                ('Réservoir (m³)', '60,0'),
+                                ('Besoin (m³/jour)', '45,0')):
+            self.assertIn('%s</th><td class="valeur">%s' % (libelle, valeur), page)
+        self.assertIn('Pompe immergée OSP 30-8', page)
 
     def test_pompage_enregistre_imprime_tel_que_servi(self):
         from datetime import datetime
@@ -788,6 +806,27 @@ class HorsReseauTest(unittest.TestCase):
         self.assertIn('Décembre (mois le plus défavorable)', page)
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
+
+    def test_acal1744_tableau_mensuel_nomme_les_douze_mois(self):
+        """ACAL1744 — le tableau mensuel Hors réseau ne porte plus 1…12 : douze mois en lettres."""
+        mois = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
+                'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+        res = resultat()
+        bloc = copy.deepcopy(self.BLOC)
+        bloc['par_mois'] = [{'mois': m, 'defaillance_kwh': float(m), 'heures_defaillantes': m}
+                            for m in range(1, 13)]
+        res['hors_reseau'] = bloc
+        section = re.search(r'data-section="hors_reseau".*?</section>', self.page(res), re.S).group(0)
+        tableau = re.search(r'<table class="hors-reseau generique"><tr><th>Mois.*?</table>', section, re.S).group(0)
+        entetes = re.findall(r'<tr[^>]*><th>(.*?)</th>', tableau)[1:]
+        self.assertEqual(len(entetes), 12)
+        attendus = mois[:11] + ['Décembre' + (re.search(r'Décembre(.*)$', entetes[11]).group(1))]
+        self.assertEqual(entetes, attendus)
+        self.assertIn('mois le plus défavorable', entetes[11])
+        for nom in mois:
+            self.assertIn(nom, ''.join(entetes))
+        for entete in entetes:
+            self.assertFalse(re.match(r'\d', entete), entete)
 
     def test_acal_formats_mentions_et_jours_en_francais(self):
         """D6 — les mentions composées par le calcul (``str`` d'un flottant :
@@ -1459,7 +1498,7 @@ class ProvenanceDesPostesTest(unittest.TestCase):
     """ACAL1656 — pp. 7-9 et 19 : chaque poste dit sa provenance réelle, aucun
     chemin de code ni nom de tâche."""
 
-    def _html(self, pertes):
+    def _html(self, pertes, etapes_en_plus=()):
         from apps.calepinage.services.rapport.pertes import html_de_section
 
         etapes = [
@@ -1469,7 +1508,7 @@ class ProvenanceDesPostesTest(unittest.TestCase):
              'motif_omission': '', 'source': 'saisie'},
             {'etape': 'iam', 'libelle': 'IAM', 'kwh_avant': 98.0, 'kwh_apres': 97.0,
              'motif_omission': '', 'source': 'texte',
-             'reference': 'core.calepinage.soleil (CALX146)'}]
+             'reference': 'core.calepinage.soleil (CALX146)'}, *etapes_en_plus]
         return html_de_section({'resultat': {'cascade': {'etapes': etapes, 'total_pct': 3.0},
                                              'pertes': pertes},
                                 'langue': 'fr', 'section': {'motif_si_absent': 'x'}})
@@ -1490,6 +1529,15 @@ class ProvenanceDesPostesTest(unittest.TestCase):
         self.assertIn('position du soleil', iam)
         self.assertNotIn('CALX146', iam)
         self.assertNotIn('core.calepinage', iam)
+
+    def test_acal1656_dispersion_porte_sa_source_lisible(self):
+        """ACAL1656 : la ligne Dispersion dit « matériel du calepinage », jamais le code brut de la source."""
+        html = self._html([], etapes_en_plus=[
+            {'etape': 'mismatch_fabricant', 'libelle': 'Dispersion', 'kwh_avant': 97.0,
+             'kwh_apres': 96.0, 'motif_omission': '', 'source': 'materiel'}])
+        ligne = self.ligne(html, 'mismatch_fabricant')
+        self.assertIn('matériel du calepinage', ligne)
+        self.assertNotIn('>materiel<', ligne)
 
     def test_donnee_manquante_en_intitule(self):
         from apps.calepinage.services.rapport import _motif_html

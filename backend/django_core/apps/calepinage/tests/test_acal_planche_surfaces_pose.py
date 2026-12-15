@@ -207,6 +207,32 @@ class PoteauxDOmbriereTest(SimpleTestCase):
                 self.assertFalse(min(x1, x2) - 0.2 < r[2] and r[0] < max(x1, x2) + 0.2
                                  and min(y1, y2) - 0.2 < r[3] and r[1] < max(y1, y2) + 0.2, (r, (x1, y1, x2, y2)))
 
+    def test_acal1718_reperes_hors_du_trait_du_contour_et_disjoints(self):
+        """ACAL1718 - aucun repère Pn traversé par le trait du contour ; les 13 repères deux à deux disjoints."""
+        import re
+
+        svg = self.svg(ombriere(pasM=2.5, sectionM=0.2))
+        contour = re.search(r'<polygon points="([^"]+)"[^>]*stroke-width="0.7"', svg)
+        sommets = [tuple(float(v) for v in p.split(',')) for p in contour.group(1).split()]
+        segments = list(zip(sommets, sommets[1:] + sommets[:1]))
+        boites = []
+        for x, y, corps, ancre, numero in re.findall(
+                r'<text x="([\d.-]+)" y="([\d.-]+)" font-size="([\d.]+)"[^>]*text-anchor="(\w+)">P(\d+)</text>', svg):
+            x, y, corps = float(x), float(y), float(corps)
+            largeur = 0.6 * corps * (len(numero) + 1)
+            debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[ancre]
+            boites.append((x + debut, y - corps, x + debut + largeur, y, 'P' + numero))
+        self.assertEqual(len(boites), 13)
+        marge = 0.35  # demi-trait du contour
+        for x0, y0, x1, y1, nom in boites:
+            for (ax, ay), (bx, by) in segments:
+                self.assertFalse(
+                    min(ax, bx) - marge < x1 and x0 < max(ax, bx) + marge
+                    and min(ay, by) - marge < y1 and y0 < max(ay, by) + marge, (nom, (ax, ay, bx, by)))
+        for i, a in enumerate(boites):
+            for b in boites[i + 1:]:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+
     def test_entraxe_absent_non_decrits_sans_repere(self):
         svg = self.svg(ombriere(sectionM=0.2))
         self.assertIn('Poteaux : non décrits (entraxe des appuis non renseigné)', texte_des_lignes_svg(svg))
