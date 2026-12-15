@@ -51,12 +51,12 @@ describe('T4-X1-003 — un PDF « Devis Final » qui n’arrive pas est suivi pu
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.runOnlyPendingTimers(); vi.useRealTimers() })
 
-  async function lancer(etat) {
+  async function lancer(etat, options) {
     const { renderHook } = await import('@testing-library/react')
     ventesApi.etatPdfDevis.mockImplementation(etat)
     const dispatch = vi.fn(() => ({ unwrap: () => Promise.resolve({ demande: 'D1' }) }))
     const rendu = renderHook(() => useDevisPdf({ dispatch, devis: [], selectedIds: [], setSelectedIds: () => {} }))
-    await act(async () => { await rendu.result.current.genererUnPdf({ id: 7, reference: 'DEV-7' }) })
+    await act(async () => { await rendu.result.current.genererUnPdf({ id: 7, reference: 'DEV-7' }, options) })
     return rendu
   }
 
@@ -103,6 +103,24 @@ describe('T4-X1-003 — un PDF « Devis Final » qui n’arrive pas est suivi pu
       'DEV-7 : la vérification du PDF a échoué — le PDF est peut-être prêt.',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Réessayer' }) }))
     expect(result.current.pdfSuivi[7]).toBe(false)
+    erreur.mockRestore()
+  })
+
+  // ACAL1236 — un 502 puis « prêt » : le PDF est téléchargé, aucun toast d'échec.
+  it('ACAL1236 — un 502 puis l’état « prêt » : le PDF est téléchargé, le suivi se referme', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    ventesApi.telechargerPdfDevis = vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} }))
+    let appel = 0
+    const { result } = await lancer(() => {
+      appel += 1
+      if (appel === 1) return Promise.reject(new Error('502'))
+      return Promise.resolve({ data: { devis: 7, statut: 'pret', fichier_pdf: true, erreur: null, date: null } })
+    }, { autoOpen: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 1000) })
+    expect(ventesApi.telechargerPdfDevis).toHaveBeenCalledTimes(1)
+    expect(ventesApi.telechargerPdfDevis.mock.calls[0][0]).toBe(7)
+    expect(result.current.pdfSuivi[7]).toBe(false)
+    expect(erreur).not.toHaveBeenCalledWith(expect.stringContaining('la vérification du PDF a échoué'), expect.anything())
     erreur.mockRestore()
   })
 })
