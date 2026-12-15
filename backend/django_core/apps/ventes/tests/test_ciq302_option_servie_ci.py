@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from django.test import SimpleTestCase, TestCase
 
+from apps.ventes.tests import test_ciq120_devis_auto_ci as _t120
 from apps.ventes.utils import options as opts_mod
 
 LIGNES_DEUX_OPTIONS = [
@@ -449,3 +450,209 @@ class TestCpdfNiveauRegles3(SimpleTestCase):
             "totaux": {"ttc": 473100.0}})
         self.assertIs(mentions._textes_pointe_option_avec(data),
                       mentions.TEXTES_POINTE_SANS_OPTION_AVEC)
+
+
+# ── D-CIQ-29 + ACAL1231 (fondateur 15/12/2026) — Smart Meter Huawei ─────────
+#
+# Le moteur C&I ne compose plus de Smart Meter Huawei dans l'option « avec »
+# d'un devis à DEUX options dont les hybrides ne sont pas Huawei : la règle
+# QJR200 du noyau (``utils.options.retirer_accessoires_huawei``) l'ôtait déjà
+# du total et du PDF de ce panier, l'aperçu seul le chiffrait encore
+# (investissement « avec » = total du devis + prix du compteur). Lecture
+# prudente du « total inchangé » : la règle ne joue que là où QJR200 l'ôtait
+# déjà — un devis « avec » SEUL (mono-option, QJR300 : compteur imprimé ET
+# facturé) garde son compteur, aucun total client ne bouge.
+
+
+def _composition_comptage(marque_onduleurs, compteur, *, combinaison=None):
+    """``(composition, catalogue, onduleurs)`` du moteur PUR : un onduleur
+    50 kW de ``marque_onduleurs`` (nom et marque) et ``compteur`` seul
+    article de comptage."""
+    from apps.ventes.moteur_ci.composition import composer_ci
+    from apps.ventes.tests.test_ciq115_composition_ci import _catalogue, _entrees
+    cat = []
+    for p in _catalogue():
+        if p['role_ci'] == 'onduleur_string_tri':
+            p = dict(p, marque=marque_onduleurs,
+                     nom=p['nom'].replace('Huawei', marque_onduleurs))
+        elif p['role_ci'] in ('compteur_injection', 'controleur_injection'):
+            continue
+        cat.append(p)
+    cat.append(dict({'role_devis': '', 'role_ci': 'compteur_injection',
+                     'classement': 'declare', 'type_pose': '', 'fiche': None,
+                     'prix_connu': True, 'prix_vente_ht': Decimal('1800'),
+                     'eligible_ci': True, 'motif_exclusion': None}, **compteur))
+    ondu = next(p for p in cat if p['role_ci'] == 'onduleur_string_tri' and p['kw_ac'] == 50)
+    onduleurs = {'combinaison': combinaison if combinaison is not None else [
+        {'produit': ondu['id'], 'nom': ondu['nom'], 'kw_ac': 50, 'quantite': 1}]}
+    return (composer_ci(60, cat, onduleurs=onduleurs,
+                        entrees=_entrees(nb_points_raccordement=None), forfaits={}),
+            cat, onduleurs)
+
+
+SMART_METER_HUAWEI = {'id': 7100, 'nom': 'Smart Meter DTSU666-H', 'marque': 'Huawei'}
+
+
+class TestDCiq29ReglePure(SimpleTestCase):
+    """``moteur_ci.composition.sans_smart_meter_huawei_orphelin`` (module pur)."""
+
+    def _appliquer(self, composition, cat, onduleurs):
+        from apps.ventes.moteur_ci.composition import sans_smart_meter_huawei_orphelin
+        return sans_smart_meter_huawei_orphelin(composition, cat, onduleurs)
+
+    @staticmethod
+    def _produits(composition):
+        return [li.get('produit') for li in composition['lignes']]
+
+    def test_panier_deye_perd_le_smart_meter_huawei_et_ses_alertes(self):
+        composition, cat, onduleurs = _composition_comptage('Deye', SMART_METER_HUAWEI)
+        self.assertIn(7100, self._produits(composition))           # précondition : composé
+        apres = self._appliquer(composition, cat, onduleurs)
+        self.assertNotIn(7100, self._produits(apres))
+        # Toutes les AUTRES lignes, à l'identique et dans l'ordre.
+        self.assertEqual(apres['lignes'], [li for li in composition['lignes']
+                                           if li.get('produit') != 7100])
+        codes = {a['code'] for a in apres['alertes']}
+        # « article actuel gardé » et « un dispositif compté » seraient faux.
+        self.assertFalse(codes & {'COMPTAGE_MARQUE_A_CONFIRMER', 'CI_POINTS_RACCORDEMENT',
+                                  'COMPTAGE_CALIBRE_A_CONFIRMER'})
+        alerte = next(a for a in apres['alertes'] if a['code'] == 'COMPTAGE_HUAWEI_NON_COMPOSE')
+        self.assertTrue(alerte['interne'])
+        self.assertNotIn('prix_achat', str(apres))
+        # La composition d'entrée n'est pas modifiée (le moteur reste pur).
+        self.assertIn(7100, self._produits(composition))
+
+    def test_panier_huawei_garde_son_compteur_a_l_identique(self):
+        composition, cat, onduleurs = _composition_comptage('Huawei', SMART_METER_HUAWEI)
+        self.assertIn(7100, self._produits(composition))
+        self.assertEqual(self._appliquer(composition, cat, onduleurs), composition)
+
+    def test_panier_mixte_comme_qjr200_perd_le_compteur(self):
+        # QJR200 : le moindre onduleur non-Huawei du panier retire l'accessoire.
+        composition, cat, onduleurs = _composition_comptage('Deye', SMART_METER_HUAWEI)
+        deye = onduleurs['combinaison'][0]
+        huawei = dict(deye, produit=99999, nom='Onduleur réseau Huawei 50KTL')
+        mixte = {'combinaison': [huawei, deye]}
+        self.assertNotIn(7100, self._produits(self._appliquer(composition, cat, mixte)))
+        self.assertEqual(self._appliquer(composition, cat, {'combinaison': [huawei]}),
+                         composition)
+
+    def test_compteur_sans_marque_huawei_reste_compose(self):
+        # D-CIQ-29 vise le Smart Meter HUAWEI : un « Smart Meter C&I » sans
+        # marque (golden ``ci_*``) reste composé.
+        composition, cat, onduleurs = _composition_comptage(
+            'Deye', {'id': 7101, 'nom': 'Smart Meter C&I', 'marque': ''})
+        self.assertEqual(self._appliquer(composition, cat, onduleurs), composition)
+
+    def test_compteur_huawei_hors_regle_qjr200_reste_compose(self):
+        # Lecture prudente : un compteur Huawei que QJR200 ne retire pas (pas
+        # « Smart Meter » au nom) est facturé aujourd'hui ; l'ôter changerait
+        # le total du devis.
+        composition, cat, onduleurs = _composition_comptage(
+            'Deye', {'id': 7102, 'nom': 'Compteur DTSU666-H', 'marque': 'Huawei'})
+        self.assertEqual(self._appliquer(composition, cat, onduleurs), composition)
+
+    def test_sans_onduleur_rien_ne_bouge(self):
+        composition, cat, _ = _composition_comptage('Deye', SMART_METER_HUAWEI)
+        for onduleurs in (None, {}, {'combinaison': []}):
+            self.assertEqual(self._appliquer(composition, cat, onduleurs), composition)
+
+
+class TestDCiq29ApercuEgalDevisCree(_t120._Base):
+    """L'aperçu (``POST /ventes/etude-ci/preview/``) et le devis créé
+    (``build_devis_auto``) : même composition, même total, par option."""
+
+    URL = '/api/django/ventes/etude-ci/preview/'
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.stock.models import Produit
+        super().setUpTestData()
+        _t120._semer_batterie(cls)
+        # Le Smart Meter du jeu CIQ120, MARQUÉ Huawei (comme SMART-MET seedé).
+        cls.compteur = Produit.objects.get(company=cls.co, role_ci='compteur_injection')
+        Produit.objects.filter(pk=cls.compteur.pk).update(marque='Huawei')
+
+    def _cas(self, **kw):
+        from unittest import mock
+
+        from rest_framework.test import APIClient
+
+        from apps.ventes import tarif_ci
+        lead = self._lead(categorie_commerciale='boulangerie',
+                          jours_ouverture=list(range(1, 8)), heure_debut=7, heure_fin=21,
+                          surface_toiture_m2=Decimal('200'),
+                          conso_mensuelle_kwh=Decimal('6000'), **kw)
+        api = APIClient()
+        api.force_authenticate(self.user)
+        with mock.patch.object(tarif_ci, 'tarif_applicable', side_effect=_t120._tarif_grille):
+            reponse = api.post(self.URL, {'lead': lead.id}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data, self._auto(lead)
+
+    @staticmethod
+    def _cle(produit, quantite, prix):
+        return (produit, Decimal(str(quantite)).normalize(), Decimal(str(prix)).normalize())
+
+    def _apercu(self, composition):
+        from apps.ventes.domain.etude_ci import lignes_du_devis_ci
+        return sorted(self._cle(li['produit_id'], li['quantite'], li['prix_unitaire'])
+                      for li in lignes_du_devis_ci(composition))
+
+    def _panier(self, devis, option):
+        """Les lignes produit du panier ``option`` du devis, après QJR200
+        (``utils.options.filter_lines_for_option`` : celui du total)."""
+        from apps.ventes.utils import options
+        lignes = [li for li in options.lignes_avec_produit(devis) if li.type_ligne == 'produit']
+        if options.has_two_options(devis):
+            lignes = options.filter_lines_for_option(lignes, option, devis=devis)
+        return sorted(self._cle(li.produit_id, li.quantite, li.prix_unitaire) for li in lignes)
+
+    @staticmethod
+    def _somme(cles):
+        return sum((q * p for _id, q, p in cles), Decimal('0'))
+
+    def _option_egale(self, apercu, devis, option):
+        from apps.ventes.utils import options
+        panier = self._panier(devis, option)
+        self.assertEqual(apercu, panier)
+        # Le total du devis est celui de CE panier (HT brut, avant remise).
+        self.assertEqual(options.option_totaux(devis, option)['ht_brut'],
+                         self._somme(panier).quantize(Decimal('0.01')))
+
+    def test_deux_options_avec_deye_sans_smart_meter_apercu_egal_devis(self):
+        from apps.ventes.utils import options
+        data, devis = self._cas()
+        self.assertEqual(devis.etude_params.get('scenario'), 'Les deux (Sans + Avec)')
+        avec, sans = self._apercu(data['option_avec']['composition']), self._apercu(
+            data['composition'])
+        self.assertNotIn(self.compteur.id, {c[0] for c in avec})      # D-CIQ-29
+        self.assertIn(self.compteur.id, {c[0] for c in sans})         # Huawei : gardé
+        self._option_egale(avec, devis, options.AVEC_BATTERIE)
+        self._option_egale(sans, devis, options.SANS_BATTERIE)
+        # ACAL1231 — l'investissement « avec » de l'aperçu = ses lignes = le devis.
+        self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
+                               float(self._somme(avec)), places=2)
+        # Le compteur ne vit plus que dans l'offre réseau.
+        self.assertEqual(set(devis.lignes.filter(produit=self.compteur)
+                             .values_list('variante', flat=True)), {options.VARIANTE_SANS})
+        self.assertNotIn('prix_achat', str(data['option_avec']))
+        # Le devis sans compteur « avec » se rend (moteur de devis réel).
+        from apps.ventes.quote_engine.builder import build_quote_data
+        self.assertTrue(build_quote_data(devis)['deux_options'])
+
+    def test_offre_reseau_huawei_seule_garde_son_compteur(self):
+        data, devis = self._cas(batterie_souhaitee='sans')
+        sans = self._apercu(data['composition'])
+        self.assertIn(self.compteur.id, {c[0] for c in sans})
+        self.assertIsNone(data['option_avec'])
+        self._option_egale(sans, devis, None)
+
+    def test_option_avec_seule_garde_son_compteur_total_inchange(self):
+        # Lecture prudente : mono-option « avec », le compteur est imprimé et
+        # facturé (QJR300) ; l'ôter baisserait le total du devis.
+        data, devis = self._cas(batterie_souhaitee='avec')
+        self.assertEqual(devis.etude_params.get('scenario'), 'Avec batterie')
+        avec = self._apercu(data['option_avec']['composition'])
+        self.assertIn(self.compteur.id, {c[0] for c in avec})
+        self._option_egale(avec, devis, None)

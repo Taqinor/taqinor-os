@@ -785,6 +785,62 @@ def _comptage(catalogue, nb_ond, entrees, lignes, alertes, onduleurs=None,
             'de comptage compté, à confirmer à la visite'))
 
 
+# D-CIQ-29 + ACAL1231 (fondateur 15/12/2026) — pas de Smart Meter Huawei dans
+# un panier SANS onduleur Huawei. Le noyau (``utils.options``, QJR200) l'ôtait
+# déjà du total et du PDF de l'option « avec » d'un devis à deux options ;
+# l'aperçu seul le chiffrait encore. Même lecture que QJR200 (module pur : la
+# règle est reprise sur les dicts du catalogue, pas importée) : accessoire =
+# « smart meter » au nom ; panier Huawei = TOUS ses onduleurs Huawei.
+_ALERTES_DU_COMPTEUR = ('COMPTAGE_MARQUE_A_CONFIRMER', 'COMPTAGE_CALIBRE_A_CONFIRMER',
+                        'CI_POINTS_RACCORDEMENT')
+
+
+def _texte_huawei(article):
+    return 'huawei' in ('%s %s' % ((article or {}).get('nom') or '',
+                                   (article or {}).get('marque') or '')).lower()
+
+
+def est_smart_meter_huawei(article):
+    """True quand ``article`` (dict du catalogue) est un Smart Meter Huawei."""
+    return ('smart meter' in str((article or {}).get('nom') or '').lower()
+            and _texte_huawei(article))
+
+
+def panier_sert_huawei(catalogue, onduleurs):
+    """True quand TOUS les onduleurs de la combinaison sont Huawei (aucun
+    onduleur → False), comme ``utils.options._panier_sert_huawei``."""
+    par_id = _par_id(catalogue)
+    items = [par_id.get(item.get('produit')) or item
+             for item in (onduleurs or {}).get('combinaison') or []]
+    return bool(items) and all(_texte_huawei(p) for p in items)
+
+
+def sans_smart_meter_huawei_orphelin(composition, catalogue, onduleurs):
+    """``composition`` privée de son Smart Meter Huawei quand les onduleurs
+    du panier ne sont pas tous Huawei ; inchangée sinon (même objet). Une
+    copie : la composition reçue n'est jamais modifiée."""
+    if not (onduleurs or {}).get('combinaison') or panier_sert_huawei(catalogue, onduleurs):
+        return composition
+    par_id = _par_id(catalogue)
+    orphelins = [li for li in (composition or {}).get('lignes') or []
+                 if li.get('role') in ('compteur_injection', 'controleur_injection')
+                 and est_smart_meter_huawei(par_id.get(li.get('produit')))]
+    if not orphelins:
+        return composition
+    lignes = [li for li in composition['lignes'] if not any(li is o for o in orphelins)]
+    prix_a_renseigner, a_chiffrer_visite = postes_non_chiffres(lignes)
+    alertes = [a for a in composition.get('alertes') or []
+               if a.get('code') not in _ALERTES_DU_COMPTEUR]
+    alertes.append(_alerte(
+        'COMPTAGE_HUAWEI_NON_COMPOSE',
+        "Smart Meter Huawei non composé : les onduleurs de ce panier ne sont pas "
+        "tous Huawei (D-CIQ-29). Dispositif de comptage de la marque des "
+        "onduleurs à confirmer."))
+    return dict(composition, lignes=lignes, alertes=alertes,
+                prix_a_renseigner=prix_a_renseigner, a_chiffrer_visite=a_chiffrer_visite,
+                incomplet=bool(prix_a_renseigner or a_chiffrer_visite))
+
+
 def _est_dongle(p):
     return ((p.get('fiche') or {}).get('log_type') or '') == 'dongle'
 
