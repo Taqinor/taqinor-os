@@ -7,7 +7,7 @@ import { estAtelierPompage, formaterHeureBrouillon } from '../contexteAtelier'
 import { ecouterResultat, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
-import { cadrerDansZoneLibre } from './cadrageZoneLibre' // T4-X5-017 — sorti tel quel (partagé avec le plein écran)
+import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape' // T4-X5-017 — cadrage sorti tel quel (partagé avec le plein écran)
 import {
   CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
 } from '../parcoursGuide'
@@ -71,43 +71,6 @@ function useTiroir() {
 }
 
 const TOTAL = ETAPES.length
-
-// Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
-// l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
-const CHOIX_VUE = '.cal-barre-outils-carte [role="group"] button, [data-testid^="cal-vue-"], '
-  + '[data-testid="cal-onglet-3d"], [data-testid="cal-onglet-2d"], .maplibregl-ctrl-compass'
-// La carte et le constructeur se posent tard sur un poste chargé : la vue est reposée à ces instants après l'entrée.
-const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
-
-/** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
-function usePlanALEntreeDEtape({ builderRef, actif, cle, builderApiCoque }) {
-  const vueChoisie = useRef(false)
-  useEffect(() => {
-    const noter = (e) => { if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true }
-    document.addEventListener('click', noter, true)
-    return () => document.removeEventListener('click', noter, true)
-  }, [])
-  useEffect(() => {
-    if (!actif || !builderApiCoque) return undefined
-    let touchee = false
-    const carte = document.getElementById('rp9-map')
-    const toucher = () => { touchee = true }
-    carte?.addEventListener('pointerdown', toucher, true)
-    carte?.addEventListener('wheel', toucher, { capture: true, passive: true })
-    const poser = () => {
-      const b = builderRef.current
-      if (!b || touchee) return
-      if (!vueChoisie.current) b.appliquerVue?.('dessus')
-      cadrerDansZoneLibre(b)
-    }
-    const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))
-    return () => {
-      minuteurs.forEach((m) => window.clearTimeout(m))
-      carte?.removeEventListener('pointerdown', toucher, true)
-      carte?.removeEventListener('wheel', toucher, { capture: true })
-    }
-  }, [actif, cle, builderApiCoque, builderRef])
-}
 
 // H7 — la feuille « Avancé » ne reste jamais par-dessus ce qu'elle n'a pas ouvert. Elle se referme : sur Échap, sur un
 // changement d'adresse (lien ou onglet suivi depuis elle — CAL221 : « Comparer les variantes » laissait la feuille sur
@@ -338,7 +301,9 @@ export default function CoqueAtelier({
   }, [carteVisible])
   // H1 (tour 3) — RÈGLE DE LA COQUE : chaque étape à carte s'ouvre en « Plan », le toit cadré et centré (au-dessus
   // du tiroir au téléphone), sauf si l'utilisateur a choisi une vue dans la séance ou touche la carte entre-temps.
-  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cle: `${cleEtape}:${tiroir}`, builderApiCoque })
+  // ACAL1422 — déplier / replier le tiroir (tablette, téléphone) change la zone libre : le cadrage et la bulle de cause du
+  // glisse (ACAL551) la remesurent, sinon ils gardent l'ancienne.
+  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, builderApiCoque })
   // Suites v2 — la carte dessine ce que dessine la maquette de l'étape : cotes, contour or et coins au Toit ; chaînes et
   // onduleur à l'Électrique. En Expert et au client, aucune étape n'est déclarée : tout reste comme avant.
   useEffect(() => { builderApiCoque?.etapeAtelier?.(expert || presentation ? null : cleEtape) }, [builderApiCoque, cleEtape, expert, presentation])
