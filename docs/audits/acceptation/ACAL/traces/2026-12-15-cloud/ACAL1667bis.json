@@ -1,0 +1,69 @@
+{
+  "reprise_t3bis": {
+    "cal": {
+      "id": 158,
+      "lead": 162
+    },
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "cas": {
+      "40_ge_veille": {
+        "veille": {
+          "top": 798,
+          "bottom": 842,
+          "val": "30"
+        },
+        "demarrage": {
+          "top": 1142,
+          "bottom": 1186,
+          "val": "40"
+        },
+        "enregistrer": {
+          "top": 1346,
+          "bottom": 1378,
+          "val": ""
+        },
+        "message": {
+          "top": 1390,
+          "bottom": 1406,
+          "val": "Déclaration enregistrée."
+        },
+        "avert": [],
+        "vh": 1500
+      },
+      "20_lt_veille": {
+        "veille": {
+          "top": 798,
+          "bottom": 842,
+          "val": "30"
+        },
+        "demarrage": {
+          "top": 1142,
+          "bottom": 1186,
+          "val": "20"
+        },
+        "enregistrer": {
+          "top": 1346,
+          "bottom": 1378,
+          "val": ""
+        },
+        "message": {
+          "top": 1390,
+          "bottom": 1406,
+          "val": "Déclaration enregistrée."
+        },
+        "avert": [
+          {
+            "t": "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).",
+            "top": 1418,
+            "bottom": 1434
+          }
+        ],
+        "vh": 1500
+      }
+    }
+  }
+}

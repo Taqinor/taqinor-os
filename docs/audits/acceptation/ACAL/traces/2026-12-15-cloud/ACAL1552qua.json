@@ -1,0 +1,50 @@
+{
+  "rejeu_rerender": {
+    "pas": {
+      "retraits_0.36": [
+        "0.36",
+        "0.36",
+        "0.36"
+      ],
+      "entete_avant_0.36": "5 panneaux · 3,60 kWc | 5 panneaux. Les badges « Recommandé » montrent l'option optimale de chaque groupe. (production estimée — table par latitude) || Modifications non enregistrées",
+      "carte_texte_0.36": "REMPLISSAGE AUTOMATIQUE\n\nRemplir automatiquement\n\nOptimum prouvé (42)\n\nMéthode : dp_exact_1cm\n\nAppliquer ce plan (remplace la disposition en cours)\n\nTant que vous ne l’appliquez pas, votre disposition manuelle reste celle du calepinage.\n\nConseils du moteur\n\nélargir les allées à 1.60 m sans perdre un module (maintenance offerte)\n\n+0 module (+0 kWc)\n\nConfiance : HAUTE\n\nSouhaitez-vous des allées de maintenance de 1.60 m ? Elles ne coûtent aucun module.\n\nAppliquer : bouton « Reprendre » du panneau Allées.",
+      "carte_regime_0.36": "Optimum prouvé (42)",
+      "entete_apres_appliquer_036": "42 panneaux · 30,24 kWc | 42 panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (5). (production estimée — table par latitude) Pose très au-dessus de la consommation : 42 674 kWh/an produits pour 6 120 kWh/an consommés. || Modifications non enregistrées",
+      "apres_rechargement_036": "42 panneaux · 30,24 kWc | 42 panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (5). (production estimée — table par latitude) Pose très au-dessus de la consommation : 42 674 kWh/an produits pour 6 120 kWh/an consommés. || Enregistré à 17:39",
+      "retraits_0.3": [
+        "0.3",
+        "0.3",
+        "0.3"
+      ],
+      "entete_avant_0.3": "5 panneaux · 3,60 kWc | 5 panneaux. Les badges « Recommandé » montrent l'option optimale de chaque groupe. (production estimée — table par latitude) || Modifications non enregistrées",
+      "carte_texte_0.3": "REMPLISSAGE AUTOMATIQUE\n\nRemplir automatiquement\n\nOptimum prouvé (42)\n\nMéthode : dp_exact_1cm\n\nAppliquer ce plan (remplace la disposition en cours)\n\nTant que vous ne l’appliquez pas, votre disposition manuelle reste celle du calepinage.\n\nConseils du moteur\n\nélargir les allées à 1.70 m sans perdre un module (maintenance offerte)\n\n+0 module (+0 kWc)\n\nConfiance : HAUTE\n\nSouhaitez-vous des allées de maintenance de 1.70 m ? Elles ne coûtent aucun module.\n\nAppliquer : bouton « Reprendre » du panneau Allées.",
+      "carte_regime_0.3": "Optimum prouvé (42)",
+      "deux_boutons": {
+        "locaux": [
+          "⤢ Remplir automatiquement"
+        ],
+        "moteur": [
+          "Remplir automatiquement"
+        ]
+      },
+      "local_030": "56 panneaux · 40,32 kWc | Aucun panneau sélectionné || Modifications non enregistrées"
+    },
+    "cal": {
+      "id": 155,
+      "lead": 159
+    },
+    "inclinaison": "5°",
+    "posts": [
+      "{\"schema_version\":1,\"repere\":\"Zone 1\",\"contour\":[[-9.999948463300306,-5.99997255420857],[9.99994846338449,-5.99997255420857],[9.99994846338449,5.9999725546040565],[-9.999948463300306,5.9999725546040565]],\"surfaces\":[{\"repere\":\"z1\",\"type\":\"polygone\",\"contour\":[[-9.999948463300306,-5.99997255420857],[9.99994846338449,-5.99997255420857],[9.99994846338449,5.9999725546040565],[-9.999948463300306,5.9999725546040565]],\"trous\":[],\"rives\":{\"laterale_m\":0.36,\"extremite_m\":0.36,\"acrotere_m\":0.36,\"joint_m\":0},\"axe_rangee\":\"EST_OUEST\",\"niveau\":0,\"pente_deg\":5,\"azimut_deg\":180,\"origine\":[0,0],\"coupures\":[]}],\"kits\":[{\"code\":\"ATELIER-720\",\"libelle\":\"Module posé par l’atelier — 720 Wc\",\"module_long_m\":2.384,\"module_court_m\":1.303,\"puissance_module_wc\":720,\"inclinaison_deg\":5,\"orientation\":\"PORTRAIT\",\"modules_par_table\":1,\"faitage_m\":0}],\"parametres\":{\"kits\":[\"ATELIER-720\"],\"rives\":{\"laterale_m\":0.36,\"extremite_m\":0.36,\"acrotere_m\":0.36,\"joint_m\":0},\"axe_rangee\":\"EST_OUEST\",\"mode_pose\":\"rangees_explicites_dp\",\"degagement_defaut_m\":0.3,\"allee_m\":0.8},\"obstacles\":[],\"affectations\":{\"z1\":[]},\"zones\":[],\"engagements\":[[\"z1\",5]]}",
+      "{\"schema_version\":1,\"repere\":\"Zone 1\",\"contour\":[[-9.999948463300306,-5.99997255420857],[9.99994846338449,-5.99997255420857],[9.99994846338449,5.9999725546040565],[-9.999948463300306,5.9999725546040565]],\"surfaces\":[{\"repere\":\"z1\",\"type\":\"polygone\",\"contour\":[[-9.999948463300306,-5.99997255420857],[9.99994846338449,-5.99997255420857],[9.99994846338449,5.9999725546040565],[-9.999948463300306,5.9999725546040565]],\"trous\":[],\"rives\":{\"laterale_m\":0.3,\"extremite_m\":0.3,\"acrotere_m\":0.3,\"joint_m\":0},\"axe_rangee\":\"EST_OUEST\",\"niveau\":0,\"pente_deg\":5,\"azimut_deg\":180,\"origine\":[0,0],\"coupures\":[]}],\"kits\":[{\"code\":\"ATELIER-720\",\"libelle\":\"Module posé par l’atelier — 720 Wc\",\"module_long_m\":2.384,\"module_court_m\":1.303,\"puissance_module_wc\":720,\"inclinaison_deg\":5,\"orientation\":\"PORTRAIT\",\"modules_par_table\":1,\"faitage_m\":0}],\"parametres\":{\"kits\":[\"ATELIER-720\"],\"rives\":{\"laterale_m\":0.3,\"extremite_m\":0.3,\"acrotere_m\":0.3,\"joint_m\":0},\"axe_rangee\":\"EST_OUEST\",\"mode_pose\":\"rangees_explicites_dp\",\"degagement_defaut_m\":0.3,\"allee_m\":0.8},\"obstacles\":[],\"affectations\":{\"z1\":[]},\"zones\":[],\"engagements\":[[\"z1\",5]]}"
+    ],
+    "errs": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  }
+}

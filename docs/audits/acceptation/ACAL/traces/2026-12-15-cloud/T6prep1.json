@@ -1,0 +1,11 @@
+{
+  "boutonAvant": "Remplir les 16 réglages vides",
+  "apres": "Réglages\n/\nCalepinage\n/\nDémarrage rapide\nDémarrage rapide\n\nLes réglages encore vides peuvent recevoir une valeur publiée par un logiciel de référence, toujours affichée avec sa source.\nVous la remplacerez par vos propres mesures quand vous les aurez ; ce que vous avez déjà saisi n’est jamais écrasé.\n\nvaleur publiée, non mesurée\nRemplir\nRéglage\nValeur proposée\nSource\nÉtat\nReflets du verre\nLe soleil rasant rebondit sur la vitre du panneau\n0,05\nPVsyst\nouvrir\nCitation complète : Profil de départ — PVsyst, Array incidence loss (IAM) : « measurements on real crystalline modules indicate a value of b",
+  "mode_meteo_champ": "SELECT:select-one::/tmy/pluriannuel",
+  "mode_meteo_apres": "Mode météo (année type ou fenêtre pluriannuelle)\n\nHelioScope — TMY weather file primer\n\nUne valeur de la liste\n\nValeur\n— aucune —\nAnnée type (TMY)\nPlusieurs années réelles\nSource\n— aucune —\nRéglage société\nMesure\nSaisie\nTexte cité\nRéférence (facultatif)",
+  "fenetre_annees_champ": "INPUT:text::",
+  "fenetre_annees_apres": "Fenêtre d'années météo (années)\n\nPVGIS — seriescalc, fenêtre pluriannuelle\n\nIntervalle d’années [début, fin]\n\nValeur\nSource\n— aucune —\nRéglage société\nMesure\nSaisie\nTexte cité\nRéférence (facultatif)",
+  "message": "Réglages enregistrés.",
+  "erreurGenerale": null,
+  "erreursChamps": []
+}
