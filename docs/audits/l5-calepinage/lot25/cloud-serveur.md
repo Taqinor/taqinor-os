@@ -36,7 +36,18 @@ Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant
 Non vérifié : base migrée ; preuve en direct sur la pile ; écran non lancé.
 
 ## 2. ACAL2085 — liste des devis (`cloud/serveur-liste-devis`)
-En cours.
+**Verdict provisoire : PARTIELLE**, tête `d19e18d5fb`, poussée. Une critique adverse indépendante est en cours ; son verdict remplacera ce paragraphe. Aucune migration. (Le texte de la tâche est dans `PLAN_AUDIT_TRANSVERSE.md`.)
+- Départ : `origin/lot25/liste-devis-3` fusionnée avec `origin/dev-lot24` sans conflit (`6a23adc0`).
+- Changement : sur le chemin de liste seulement, la ligne lit la production servie au lieu de construire le résultat entier du calepinage. Le bloc léger est ouvert par `apps/ventes/serializers.py:646` (`_display`), appelé depuis `apps/ventes/views/devis.py:370` ; il est borné à l'appel et ne garde rien. Le détail d'un devis garde le calcul complet ; le moteur du PDF, `etude_chiffrage.py` et `builder.py` ne sont pas touchés.
+- Comparaison champ par champ, page de 25 devis de démonstration, référence contre branche : **25 lignes, 3 674 champs, 0 écart**. LIMITE dite par la lane : sur ce jeu, les calepinages sortent « périmés », donc aucun total de liste n'était réellement nourri par une pose servie ; pour ce cas l'égalité n'est prouvée que par un test de contrat (`test_n`). La critique en cours rejoue ce cas.
+- Requêtes : la page de démonstration passe de 142 à 94 ; dans le nouveau test `test_o`, de 82 à 56 pour 5 lignes et de 346 à 216 pour 25 lignes, soit de 13,2 à 8 par ligne conçue. **Le nombre n'est pas constant** : la tâche demande « borné ».
+- Mutant (recalculer le résultat entier par ligne) : `test_o` rouge (`AssertionError: 5 != 0`), mutant retiré.
+- Temps, données de démonstration, machine partagée — PAS la production : mesure globale non concluante (médianes 0,97 s → 0,79 s sur 5 passes, puis 0,83 s → 0,93 s sur 10) ; au profil, l'étape « production servie » passe de 0,98 s à 0,40 s. « Sous 2 s en production » n'est donc PAS prouvé ici.
+- Tests (base RAPIDE) : 365 tests sur huit modules (budgets de requêtes, source unique de composition, étude une chaîne, imports croisés, etc.) → `FAILED (failures=2)`. Les deux échecs existent sans le changement de la lane, sur l'arbre fusionné : un test qui a besoin de PVGIS (refusé par le réseau de la session) et `test_aucune_hausse` (26 imports croisés pour un plafond de 25). À qui revient ce 26e import (référence ou `liste-devis-3`) : tranché par la critique en cours. flake8 et py_compile propres.
+- Fichiers touchés hors de la liste de la tâche : `apps/calepinage/selectors_devis.py`, `apps/ventes/horaire/productible_pose.py` (pour ne pas ajouter un import croisé de plus).
+- Risque signalé par la lane, non observé : sur une erreur de publication, le chemin complet dirait « calepinage illisible » alors que le chemin léger servirait encore la pose. Rejoué par la critique.
+
+Décisions laissées à l'orchestrateur : un budget réellement constant demande une mémorisation des réglages de société bornée à la requête et un préchargement au niveau de la page (hors des fichiers de la tâche) ; lire les totaux stockés d'un devis figé reste une décision du fondateur (règle 4), non touchée.
 
 ## 3. ACAL2084 — couples panneau-onduleur
 **Verdict : DÉJÀ FAITE** par `origin/lot25/presentation-mesure` (commits `030d490a8` + libellés `63b12f5d1`). Aucune branche `cloud/serveur-couples` n'est créée : elle doublerait ces commits.
