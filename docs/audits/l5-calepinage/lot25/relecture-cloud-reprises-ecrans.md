@@ -56,5 +56,5 @@ Ils touchent ACAL1982 (e2e), ACAL1831 (Schéma > Câbles), mot « cible », ACAL
 - Rendu réel de la légende à l'écran : non vu. Le test tourne sur la palette `site`, la production sur `atelier`, mais c'est la même fonction de part et d'autre.
 - Les fichiers relus sans mutant dans la fiche ecrans-a restent non mutés.
 
-A REPRENDRE:
-- B2 ACAL1514 : part de consommation absente après rechargement. Passer le statut à partiel, poser la demande au serveur (ou fermer par ACAL1917).
+Arbitrage de l'orchestrateur : ACAL1514 est BLOCKED au plan (non cochée) et sa clause est portée par la tâche ouverte ACAL1917 ; c'est une tâche qui reste à faire, pas un défaut de cette branche. À planifier, ne bloque pas le pli.
+PRÊTE

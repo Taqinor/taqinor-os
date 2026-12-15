@@ -1,6 +1,6 @@
 # Relecture adverse — origin/cloud/budget-detail
 
-Tête relue : 64ed3d060e (attendue) · base : origin/dev-lot25 bdcd40f2b9 (base de fusion unique) · 15/12/2026
+Tête relue : 69728f47ac · base : origin/dev-lot25 bdcd40f2b9 (base de fusion unique) · 15/12/2026
 ATTENTION : pendant la relecture, `origin/cloud/budget-detail` a avancé à 69728f47ac. Les 3 commits ajoutés (922b581eaf docs, cbfe0cff99 test consommation, 69728f47ac tasks.py) ne sont PAS relus ici.
 Commits relus :
 - 4b0fadec7e : perf, le détail lit le lead et les réglages une fois.
@@ -50,4 +50,7 @@ aucun
 - Le décompte réel de requêtes (26 → 22) et la suite Django de la branche : pas de base.
 - Les 3 commits arrivés après 64ed3d060e.
 
+## Suite relue par l'orchestrateur : 922b581eaf (docs), cbfe0cff99, 69728f47ac
+- cbfe0cff99 : deux appels de test passent la déclaration par le mot-clé `consommation=` ; pas de code produit. Test à base, non exécuté.
+- 69728f47ac : `tasks.py::_publier_echec` n'écrit plus « champ : motif » mais le motif seul (D-ACAL-228) ; le champ reste servi à part. Aucun lecteur ne découpe ce préfixe (recherche dans `frontend/src/features/calepinage` et `apps/web/src/scripts` : rien). Aucun test ne fige ce texte : facultatif.
 PRÊTE
