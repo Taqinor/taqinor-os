@@ -646,5 +646,54 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(servi, attendu)
         self.assertGreaterEqual(appels, 1)  # la péremption a bien été vérifiée…
         self.assertEqual(appels, appels_avant)  # …autant de fois : le contrôle n'est pas allégé
-        self.assertGreaterEqual(avant, 2)  # mutant « sans mémo » : la ligne relue
+        # Depuis la suite du lot 25, ``_empreinte_des_entrees`` lit elle-même la ligne une fois
+        # (le mutant « relue par chaque porte » : ``test_m`` ci-dessous) ; le mémo n'ajoute rien.
+        self.assertLessEqual(apres, avant)
         self.assertLessEqual(apres, 1)
+
+    def test_m_l_empreinte_lit_la_ligne_une_fois_sans_le_bloc(self):
+        """Suite du lot 25, point 2 — hors de tout ``lignes_lues_une_fois`` (le chemin de la
+        liste des devis via ``_perimee``, ``ventes/selectors_conception.py``),
+        ``_empreinte_des_entrees`` d'une version portée par ``calepinage_id`` demande la ligne
+        UNE fois à ``calepinage_de_societe`` et la passe à ``_porteur``,
+        ``designations_du_calepinage`` et ``consommation_imposee``. Mutant « avant » (la
+        première lecture rend ``None`` : chaque porte relit comme avant) : au moins deux
+        relectures, la même empreinte."""
+        from apps.ventes import selectors_calepinage
+        from apps.ventes.selectors_conception import _empreinte_des_entrees
+
+        from .test_acal_cible_lead import ranger_conception
+
+        pivot = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=self._devis(), titre='Sans lead',
+            roof_layout=LAYOUT, layout_hash='b' * 64)
+        version = ranger_conception(calepinage=pivot, nb=19, watt=710)
+        self.assertIsNone(version.lead_id)
+        reel = selectors_calepinage.calepinage_de_societe
+
+        def empreinte(side_effect):
+            with mock.patch.object(selectors_calepinage, 'calepinage_de_societe',
+                                   side_effect=side_effect) as porte, \
+                    CaptureQueriesContext(connection) as capture:
+                try:
+                    rendu = ('empreinte', _empreinte_des_entrees(version))
+                except ValueError as erreur:  # ``_perimee`` la dit « illisible » : la même des deux côtés
+                    rendu = ('refus', str(erreur))
+            return porte.call_count, _lignes_chargees(capture), rendu
+
+        appels, lignes, rendu = empreinte(reel)
+        premiere = []
+
+        def avant(calepinage_id, company):
+            if not premiere:
+                premiere.append(calepinage_id)
+                return None
+            return reel(calepinage_id, company)
+
+        appels_avant, lignes_avant, rendu_avant = empreinte(avant)
+        self.assertEqual(rendu, rendu_avant)
+        self.assertEqual(appels, 1)
+        self.assertLessEqual(lignes, 1)
+        # La lecture écartée, puis _porteur et les désignations (le relevé, selon les règles) relisent.
+        self.assertGreaterEqual(appels_avant, 3)
+        self.assertGreaterEqual(lignes_avant, lignes + 1)
