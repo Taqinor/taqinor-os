@@ -3411,7 +3411,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       azimuthDeg: plan.pack.azimuthDeg,
       rowWidthM: plan.grid.rowWidthM,
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
-      setbackM: setbacks.lateralM,
+      setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
     };
     const res = departagerRemplissage(entree, priorite);

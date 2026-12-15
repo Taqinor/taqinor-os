@@ -81,6 +81,7 @@ import {
 import { majNoteChassis, optionChassis } from './chassisPavage'; // ACAL585
 import { phraseDensiteMax } from './phrasesRecommandation'; // ACAL1919
 import { axesDepartage, distanceAuBord } from './departageGeometrie'; // CAL83
+import { FREE_EDGE_EPS_M } from '../../lib/freeLayout'; // R93 — tolérance « pile sur la rive »
 import {
   anneauPosableParArete, // CALX95 câblage
   solveLive,
@@ -1889,8 +1890,10 @@ function pavageValide(e: EntreeDepartage, du: number, dv: number): boolean {
     for (const su of [-demiU, demiU]) {
       for (const sv of [-demiV, demiV]) {
         const coin: [number, number] = [cx + su * u[0] + sv * v[0], cy + su * u[1] + sv * v[1]];
-        if (!pointInPolygon(coin, e.ringENU)) return false;
-        if (distanceAuBord(coin, e.ringENU) < setback - 1e-9) return false;
+        // R93 — « pile sur la rive » (à 1 mm) : un coin posé exactement sur l'arête (Pleine rive) est tranché au hasard de l'arrondi par `pointInPolygon`; même tolérance que le pavage et la pose libre.
+        const bord = distanceAuBord(coin, e.ringENU);
+        if (!pointInPolygon(coin, e.ringENU) && bord > FREE_EDGE_EPS_M) return false;
+        if (bord < setback - 1e-9) return false;
       }
     }
   }

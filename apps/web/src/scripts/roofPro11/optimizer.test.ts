@@ -2399,3 +2399,41 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
     }
   });
 });
+
+// R93 (lane outil-toit-5) — le DÉPARTAGE doit tenir le retrait RÉELLEMENT appliqué : en « Pleine rive »
+// le pavage est posé à 0, mais l'écran passait le retrait SAISI (`setbacks.lateralM`). Tout panneau
+// posé à moins de ce retrait de la rive faisait alors échouer chaque décalage : « aucun mou », à tort.
+describe('R93 — le départage tient le retrait réel (Pleine rive = 0), pas le retrait saisi', () => {
+  const grandToit = rectRing(30, 26);
+  const pleineRive = packConfig(grandToit, 33.5, { ...baseOpts, setbackM: 0 });
+  const entree = (setbackM: number): EntreeDepartage => ({
+    ringENU: pleineRive.ringENU,
+    panels: pleineRive.best.panels,
+    azimuthDeg: pleineRive.azimuthDeg,
+    rowWidthM: pleineRive.best.rowWidthM,
+    footprintPerPanelM2: pleineRive.best.footprintPerPanelM2,
+    setbackM,
+  });
+
+  it('pavage posé à 0 de la rive, retrait réel 0 : le mou existe et le départage le prend (compte inchangé)', () => {
+    expect(pleineRive.best.panels.length).toBeGreaterThan(10);
+    const prises = (['faitage', 'egout', 'rive-debut', 'rive-fin'] as const)
+      .map((id) => departagerRemplissage(entree(retraitAlignementM('remove', 0.5)), id));
+    expect(prises.some((r) => r.departage)).toBe(true);
+    for (const r of prises) expect(r.count).toBe(pleineRive.best.panels.length);
+  });
+
+  it('le retrait SAISI (0,5 m) passé en pleine rive ne laisse rien bouger : c’est le défaut que le câblage évite', () => {
+    for (const id of ['faitage', 'egout', 'rive-debut', 'rive-fin'] as const) {
+      expect(departagerRemplissage(entree(0.5), id).departage, id).toBe(false);
+    }
+  });
+
+  it('câblage de production : la priorité de pose passe `retraitAlignementM(sel.margin, setbacks.lateralM)`, jamais `setbacks.lateralM` nu', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
+    expect(bloc).toMatch(/setbackM: retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
+    expect(bloc).not.toMatch(/setbackM: setbacks\.lateralM/);
+  });
+});
+import { retraitAlignementM } from './alignementRangees';
