@@ -23,6 +23,8 @@ from rest_framework.response import Response
 
 from ..permissions import PeutVoirCalepinage
 from ..serializers import forme_du_contrat
+from ..services.cible_couverture import couverture_a_la_taille
+from ..services.devis_retenu import bloc_couverture_devis
 from ..services.valeurs import nombre
 from .calepinages import CalepinageViewSet
 
@@ -186,7 +188,7 @@ def corps_cible_factures(calepinage, cible, refus, calcul_en_cours, *, lire_couv
     et ACAL1613 ``couverture_devis`` — la part que le devis LIÉ annonce, lue du devis figé
     (``services.devis_retenu.bloc_couverture_devis``), à côté de la nôtre, jamais à sa place."""
     if lire_couverture_devis is None:
-        from ..services.devis_retenu import bloc_couverture_devis as lire_couverture_devis
+        lire_couverture_devis = bloc_couverture_devis
     return {'cible_factures': avec_couverture(calepinage, cible, lire_couverture=lire_couverture),
             'refus': refus, 'calcul_en_cours': calcul_en_cours,
             'couverture_devis': lire_couverture_devis(calepinage)}
@@ -199,7 +201,7 @@ def avec_couverture(calepinage, cible, *, lire_couverture=None):
     if cible is None:
         return None
     if lire_couverture is None:
-        from ..services.cible_couverture import couverture_a_la_taille as lire_couverture
+        lire_couverture = couverture_a_la_taille
     return {**cible, 'couverture_pct': lire_couverture(calepinage, cible.get('kwc'))}
 
 
@@ -220,7 +222,7 @@ def corps_couverture(calepinage, kwc, *, lire_couverture=None):
     """``{kwc, couverture_pct: {valeur, unite, etat}, motif}`` de ``couverture/?kwc=`` (contrat
     ``acal1917_couverture``) : la même fonction que ``cible_factures.couverture_pct``."""
     if lire_couverture is None:
-        from ..services.cible_couverture import couverture_a_la_taille as lire_couverture
+        lire_couverture = couverture_a_la_taille
     lu = lire_couverture(calepinage, kwc)
     return {'kwc': kwc, 'couverture_pct': {cle: lu[cle] for cle in ('valeur', 'unite', 'etat')},
             'motif': lu['motif']}
