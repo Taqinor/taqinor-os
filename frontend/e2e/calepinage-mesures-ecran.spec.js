@@ -7,17 +7,24 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
 import { uniq, API_DJANGO, lireJson, telephoneMobileUnique } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
 const ECRIRE = process.env.CAL_MESURES_ECRIRE === '1'
-// ACAL1286/ACAL1293 — plafonds de la MAQUETTE (Main.dc.html, étape Toit en guidé) : constantes du plan, jamais lues de la base
+// ACAL1286/ACAL1293 — plafond de la MAQUETTE V2 (maquettes-v2/Main.dc.html, étape Toit en guidé ; D-ACAL-233 : la v2 fait foi),
+// compté par `mesurerPremierEcran` : 35 contrôles au 15/12/2026. Constante figée, jamais relue sur l'écran réel ni de la base
 // (la base est un cliquet qui ne peut que descendre ; elle ne doit pas non plus rester au-dessus de la maquette).
-const PLAFOND_MAQUETTE = { controles: 33, tailles_texte: 6 }
-const CLES = ['controles_visibles', 'tailles_texte_distinctes', 'cibles_sous_44px', 'gestes_lead_production']
+// Le cas hors série « le plafond est bien celui de la v2 » rend la maquette en file:// et recompte avec la même règle.
+// D-ACAL-244 : les TAILLES de texte ne sont pas un critère ; la v2 en mesure 7 (la v1, 5) : mesure écrite, jamais un motif d'échec.
+const PLAFOND_MAQUETTE = { controles: 35 }
+const MAQUETTE_V2 = join(here, '../../docs/audits/l5-calepinage/maquettes-v2/Main.dc.html')
+// ACAL1293 — contrôles visibles de l'étape Toit guidée SANS pendant dans la v2 : clé (libellé normalisé) -> tâche qui l'a décidé.
+const SANS_PENDANT_V2 = { 'montrer au client': 'ACAL1809' }
+// D-ACAL-244 : `tailles_texte_distinctes` reste MESURÉ (écrit dans la base, annoté) mais n'est plus comparé.
+const CLES = ['controles_visibles', 'cibles_sous_44px', 'gestes_lead_production']
 
 // Atelier mesuré sur le FOND DE REPLI (ACAL377), comme acceptation/acal6.spec.js::carteRefusee :
 // le runner n'a pas de clé MapTiler, la base est donc `carte_disponible: false`.
@@ -34,8 +41,9 @@ async function carteRefusee(context) {
 }
 
 // ── ACAL478 : mesure du premier écran, partagée par les deux cas ──
-async function mesurerPremierEcran(page) {
-  return page.evaluate(() => {
+// Libellé normalisé d'un contrôle (ACAL1293) : aria-label, texte, titre, placeholder ou valeur.
+async function lirePremierEcran(page, { sansAlertes = false } = {}) {
+  return page.evaluate((exclure) => {
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
     const vw = window.innerWidth
     const vh = window.innerHeight
@@ -45,8 +53,15 @@ async function mesurerPremierEcran(page) {
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
         && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
-    return [...document.querySelectorAll(SEL)].filter(visible).length
-  })
+    const nom = (el) => (el.getAttribute('aria-label') || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
+      .replace(/\s+/g, ' ').trim().toLowerCase()
+    return [...document.querySelectorAll(SEL)].filter(visible)
+      .filter((el) => !(exclure && el.closest('.cal-coque-alertes')))
+      .map(nom)
+  }, sansAlertes)
+}
+async function mesurerPremierEcran(page, options) {
+  return (await lirePremierEcran(page, options)).length
 }
 
 // La base se met à jour par FUSION : chaque cas n'écrit que sa part.
@@ -367,6 +382,7 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const base = JSON.parse(readFileSync(BASE, 'utf8'))
   test.skip(base.carte_disponible !== carte,
     `base mesurée avec carte_disponible=${base.carte_disponible}, cet environnement l’a à ${carte} : mesures non comparables`)
+  test.info().annotations.push({ type: 'tailles_texte_distinctes', description: `${actuel.tailles_texte_distinctes} (base ${base.tailles_texte_distinctes}) — mesure écrite, pas un critère (D-ACAL-244)` })
   for (const cle of CLES) {
     expect(actuel[cle], `${cle} : ${actuel[cle]} dépasse la base ${base[cle]}`).toBeLessThanOrEqual(base[cle])
   }
@@ -696,12 +712,45 @@ test('ACAL1819: liste à 390 × 664 — le nom de la première carte est dans le
 })
 
 test.describe('plafond de la maquette (sans pile, hors série)', () => {
-// ACAL1286/ACAL1293 — la base committée elle-même tient sous la maquette (sans pile : lit le JSON). Rouge tant que la base
+// ACAL1286/ACAL1293 — la base committée elle-même tient sous la maquette v2 (sans pile : lit le JSON). Rouge tant que la base
 // relevée sur l'ancienne coque dit 34 / 36 contrôles ; l'orchestrateur la relève (`CAL_MESURES_ECRIRE=1`) sur la pile.
-test('ACAL1286+ACAL1293: la base de mesures tient sous la maquette (≤ 33 contrôles, ≤ 6 tailles de texte)', () => {
+test('ACAL1286+ACAL1293: la base de mesures tient sous la maquette v2 (≤ 35 contrôles)', () => {
   const base = lireBase()
+  test.info().annotations.push({ type: 'tailles_texte_distinctes', description: `${base.tailles_texte_distinctes} — mesure écrite, pas un critère (D-ACAL-244)` })
   expect(base.controles_visibles, 'base : contrôles visibles à l’arrivée').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
   expect(base.mode_guide?.controles_premier_ecran, 'base : contrôles du premier écran guidé').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
-  expect(base.tailles_texte_distinctes, 'base : tailles de texte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.tailles_texte)
 })
+
+// Le plafond figé est celui de la maquette v2 du dépôt, recompté par la même règle (aucune pile, aucune écriture).
+test('ACAL1293: PLAFOND_MAQUETTE = contrôles de maquettes-v2/Main.dc.html à 1440 × 900', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(pathToFileURL(MAQUETTE_V2).href)
+  await page.waitForLoadState('load')
+  const mesure = await mesurerPremierEcran(page)
+  test.info().annotations.push({ type: 'maquette_v2', description: `${mesure} contrôles` })
+  expect(mesure, 'contrôles de la maquette v2').toBe(PLAFOND_MAQUETTE.controles)
+})
+})
+
+// ACAL1293 — l'étape Toit guidée n'a aucun contrôle visible sans pendant dans la v2, hors SANS_PENDANT_V2 (clé + tâche).
+// Compte sans bandeau d'alerte (`.cal-coque-alertes`). CRÉE un calepinage : à jouer sur la pile, pas hors série.
+test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendant dans la maquette v2', async ({ page, browser }) => {
+  test.setTimeout(300_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'ACAL1293')
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await page.waitForTimeout(3000)
+  const reels = await lirePremierEcran(page, { sansAlertes: true })
+
+  const maquette = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await maquette.goto(pathToFileURL(MAQUETTE_V2).href)
+  const pendants = new Set(await lirePremierEcran(maquette))
+  await maquette.close()
+
+  const sansPendant = reels.filter((nom) => !pendants.has(nom) && !(nom in SANS_PENDANT_V2))
+  expect(sansPendant, 'contrôles de l’étape Toit sans pendant dans la v2 (hors liste nommée)').toEqual([])
+  expect(reels.length, 'contrôles sans bandeau d’alerte').toBeLessThanOrEqual(PLAFOND_MAQUETTE.controles)
 })
