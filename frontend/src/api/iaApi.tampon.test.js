@@ -104,3 +104,30 @@ describe('axios — expiration d’une écriture (ACAL2047)', () => {
     expect(toastError).not.toHaveBeenCalled()
   })
 })
+
+/* ACAL1351 — une LECTURE (GET) dont la réponse expire : sans option, le toast global « délai dépassé » s'affiche ;
+   marquée `silencieuxExpiration`, l'écran dit lui-même l'attente et AUCUN toast ne s'y ajoute (rejet rendu intact). */
+describe('axios — expiration d’une lecture GET (ACAL1351)', () => {
+  const lire = async (config) => {
+    vi.resetModules()
+    const api = (await import('./axios')).default
+    const { toastError } = await import('../lib/toast')
+    const gestionnaire = api.interceptors.response.handlers.find((h) => h && h.rejected)
+    const issue = gestionnaire.rejected({ code: 'ECONNABORTED', config: { method: 'get', url: '/calepinage/calepinages/1/pret-a-envoyer/', ...config } })
+    return { issue, toastError }
+  }
+
+  it('ACAL1351 — lecture GET sans option : le toast « délai dépassé » s’affiche', async () => {
+    const { MESSAGE_DELAI_DEPASSE } = await import('../lib/apiError')
+    const { issue, toastError } = await lire({})
+    await expect(issue).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect(toastError).toHaveBeenCalledWith(MESSAGE_DELAI_DEPASSE, expect.anything())
+  })
+
+  it('ACAL1351 — lecture GET avec `silencieuxExpiration` : aucun toast, l’erreur est rendue telle quelle', async () => {
+    const { issue, toastError } = await lire({ silencieuxExpiration: true })
+    await expect(issue).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(toastError).not.toHaveBeenCalled()
+  })
+})
