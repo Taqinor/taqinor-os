@@ -42,6 +42,7 @@ import {
   GAIN_TEINTE_PANNEAU, // ACAL1408
   clePanAffectation, // ACAL1516
   materiauVerre, // ACAL1984
+  srgbVersLineaire, teinteDalleSelonTheme, creerTeintesDalle, suivreThemeDalles, OPACITE_VOILE_NUIT, // ACAL1828
 } from './scene3d';
 import { couleurAccesActive } from '../../lib/shadingEngine'; // ACAL1408
 import { buildAreasFromShape } from './zones';
@@ -617,7 +618,7 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
   it('plein soleil ⇒ teinte lisible ; panneau ombré ⇒ nettement plus sombre ; éteinte ⇒ teinte d’origine', () => {
     const acces = [1, 0.944, 0.1]; // cellule → accès solaire
     const buf = tampon(3);
-    ecrireTeintesPanneaux(buf, [0, 1, 2], (cell) => couleurAccesActive(acces[cell], 'atelier')); // rampe bleu nuit → or (ERP)
+    ecrireTeintesPanneaux(buf, [0, 1, 2], (cell) => couleurAccesActive(acces[cell], 'atelier'), true); // rampe bleu nuit → or (ERP)
     expect(buf.needsUpdate).toBe(true);
     const soleil = effective(buf.rgb[0]);
     const ombre = effective(buf.rgb[2]);
@@ -713,11 +714,32 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
   it('la teinte de chaîne (setStringColoring, même canal) est gainée de la même façon', () => {
     const buf = tampon(1);
     const bleu = lireCouleurServie(BLEU)!;
-    ecrireTeintesPanneaux(buf, [7], () => bleu);
-    expect(buf.rgb[0]).toEqual([bleu.r * GAIN_TEINTE_PANNEAU, bleu.g * GAIN_TEINTE_PANNEAU, bleu.b * GAIN_TEINTE_PANNEAU]);
+    ecrireTeintesPanneaux(buf, [7], () => bleu, true);
+    // ACAL1515 — la couleur servie (sRGB) est écrite en LINÉAIRE : ramenée en sRGB, c'est la couleur servie.
+    const servie = buf.rgb[0].map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255));
+    expect(servie).toEqual([30, 144, 255]);
     expect(Math.max(...effective(buf.rgb[0]))).toBeGreaterThan(0.3);
   });
+
+  // ACAL1515 / ACAL1408 — la rampe (D-ACAL-193) donne des couleurs sRGB (celles de la légende) ; elles étaient écrites
+  // TELLES QUELLES dans `instanceColor`, que Three.js lit comme du LINÉAIRE puis réencode en sRGB à la sortie : chaque
+  // canal remonte (0,41 → ≈ 0,67), la teinte pâlit vers le crème et 72,5 % / 80,3 % se ressemblent à l'écran.
+  it('la teinte écrite, ramenée en sRGB, est la couleur de la légende pour sa valeur ; deux valeurs distantes donnent deux teintes', () => {
+    const valeurs = [0, 0.1, 0.5, 0.725, 0.803, 1];
+    const buf = tampon(valeurs.length);
+    ecrireTeintesPanneaux(buf, valeurs.map((_, i) => i), (cell) => couleurAccesActive(valeurs[cell], 'atelier'), true);
+    const vue = buf.rgb.map((c) => c.map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255)));
+    const legende = valeurs.map((a) => { const c = couleurAccesActive(a, 'atelier'); return [c.r, c.g, c.b].map((v) => Math.round(v * 255)); });
+    expect(vue).toEqual(legende);
+    const ecart = Math.max(...vue[3].map((v, k) => Math.abs(v - vue[4][k])));
+    expect(ecart).toBeGreaterThanOrEqual(20); // 72,5 % et 80,3 % : deux teintes, pas une
+  });
 });
+
+/** Encodage linéaire → sRGB (IEC 61966-2-1), celui de la sortie du rendu (`outputColorSpace = SRGBColorSpace`). */
+function versSrgb(c: number): number {
+  return c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+}
 
 // Demande croisée (ACAL1621) — la carte d'accès et la teinte par chaîne écrivent le MÊME tampon : un maillage reconstruit
 // (ou une table de chaînes arrivée) pendant la capture de la carte de chaleur repeignait les chaînes par-dessus l'accès.
@@ -1461,5 +1483,130 @@ describe('ACAL1945 (revue) — étape Toit du Guidé : la première pose de l’
   it('buildZoneMeshes (tous les pans, optimiseur compris) filtre ses cellules par ce test', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/scripts/roofPro11/scene3d.ts'), 'utf8');
     expect(src).toContain('celluleDessinee(i, occupiedSet, plan.count, masquee)');
+  });
+});
+
+// ACAL1828 — le pan (dalle grise 0xb9bfca sous le soleil d'affichage : rendu ≈ 179,179,180) ne suivait pas le thème.
+describe('ACAL1828 — la dalle du pan suit le thème de l’atelier', () => {
+  it('clair : la teinte de base ; sombre : sous le voile de nuit (#0a0f2a, jeton --cal-papier sombre, 34 %) ; sRGB → linéaire une fois', () => {
+    expect(OPACITE_VOILE_NUIT).toBe(0.34);
+    expect(teinteDalleSelonTheme(0xb9bfca, false)).toBe(0xb9bfca);
+    const sombre = teinteDalleSelonTheme(0xb9bfca, true);
+    const attendu = (c: number, v: number) => Math.round(c * 0.66 + v * 0.34);
+    expect([sombre >> 16, (sombre >> 8) & 255, sombre & 255]).toEqual([attendu(185, 10), attendu(191, 15), attendu(202, 42)]);
+    const teintes = creerTeintesDalle();
+    const mat = new THREE.MeshStandardMaterial();
+    teintes.poser(mat, 0xb9bfca, false);
+    expect(mat.color.getHex()).toBe(0xb9bfca);
+    expect(mat.color.r).toBeCloseTo(srgbVersLineaire(0xb9 / 255), 6); // une conversion, pas zéro
+    teintes.repeindre(true);
+    expect(mat.color.getHex()).toBe(sombre);
+    expect(mat.color.r).toBeCloseTo(srgbVersLineaire((sombre >> 16) / 255), 6);
+    expect(mat.color.r).not.toBeCloseTo(srgbVersLineaire(srgbVersLineaire((sombre >> 16) / 255)), 3); // pas deux
+    teintes.oublier(mat); // couverte par la photo : la bascule ne la touche plus
+    mat.color.set(0xffffff);
+    teintes.repeindre(false);
+    expect(mat.color.getHex()).toBe(0xffffff);
+  });
+
+  it('chemin de l’écran : la dalle d’un pan voisin (appendOtherZones) prend le thème, puis suit la bascule de <html class="dark">', async () => {
+    const dom = new JSDOM('<!doctype html><html class="dark"><body></body></html>');
+    const racine = dom.window.document.documentElement;
+    const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: racine });
+    try {
+      const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+      const o: [number, number] = [-7.6, 33.5];
+      const d = 1e-4;
+      const ctx = {
+        opts: { productionAtelier: {} }, activeAreaId: 'A', obstacles: [], batiments: [], affectationColoration: null,
+        areas: [{ id: 'A', vertices: [] }, { id: 'B', roofType: 'flat', vertices: [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]] }],
+      } as unknown as Ctx;
+      const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+      try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+      const groupe = new THREE.Group();
+      scene.setCoucheElectrique(groupe);
+      expect(scene.appendOtherZones(o)).toHaveLength(1);
+      const racineScene = groupe.parent!;
+      const dalle = racineScene.children.find((m) => (m as THREE.Mesh).material && ((m as THREE.Mesh).material as THREE.Material).opacity === 0.7) as THREE.Mesh;
+      const mat = dalle.material as THREE.MeshStandardMaterial;
+      expect(mat.color.getHex()).toBe(teinteDalleSelonTheme(0x8b9099, true));
+      racine.classList.remove('dark');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(mat.color.getHex()).toBe(0x8b9099);
+      expect(map.triggerRepaint).toHaveBeenCalled();
+      scene.customLayer.onRemove?.(map as never, {} as never);
+      racine.classList.add('dark');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(mat.color.getHex()).toBe(0x8b9099); // débranché au retrait de la couche
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('hors navigateur (aucune racine) : rien n’est branché', () => {
+    expect(() => suivreThemeDalles(null, creerTeintesDalle(), () => {})()).not.toThrow();
+  });
+});
+
+// ACAL1828 (revue) — le pan ACTIF passe par `renderScene` -> `buildZoneMeshes` (et non par `buildBareZoneRing`, celui des voisins).
+describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exclusion des pans couverts par la photo', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  function monter(classe: string, mapboxToken?: string) {
+    const dom = new JSDOM(`<!doctype html><html class="${classe}"><body></body></html>`);
+    const racine = dom.window.document.documentElement;
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: racine, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    const ctx = {
+      opts: { productionAtelier: {}, mapboxToken }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    const rendre = () => scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
+    // La dalle du pan : le seul matériau de scène de rugosité 0,95 / opaque (celle d'un voisin est translucide).
+    const dalle = () => groupe.parent!.children.map((m) => (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)
+      .find((m) => m && m.roughness === 0.95 && m.opacity === 1)!;
+    return { racine, scene, rendre, dalle };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('pan actif : sombre = couleur mélangée (voile de nuit), clair = couleur d’origine, et la bascule le repeint', async () => {
+    const sombre = monter('dark');
+    sombre.rendre();
+    expect(sombre.dalle().color.getHex()).toBe(teinteDalleSelonTheme(0xb9bfca, true));
+    expect(sombre.dalle().color.getHex()).not.toBe(0xb9bfca);
+    sombre.racine.classList.remove('dark');
+    await tick();
+    expect(sombre.dalle().color.getHex()).toBe(0xb9bfca);
+    const clair = monter('');
+    clair.rendre();
+    expect(clair.dalle().color.getHex()).toBe(0xb9bfca);
+  });
+
+  it('pan couvert par la photo du toit : jamais assombri en thème sombre (rendu d’origine, puis rendu suivant, puis bascule)', async () => {
+    class FausseImage { crossOrigin = ''; onload: (() => void) | null = null; set src(_u: string) { setTimeout(() => this.onload?.(), 0); } }
+    vi.stubGlobal('Image', FausseImage);
+    const { racine, rendre, dalle } = monter('dark', 'pk.test');
+    rendre();
+    expect(dalle().color.getHex()).toBe(teinteDalleSelonTheme(0xb9bfca, true)); // photo pas encore arrivée : le pan suit le thème
+    await tick(); // l'image arrive (chemin onload)
+    expect(dalle().map).toBeTruthy();
+    expect(dalle().color.getHex()).toBe(0xffffff);
+    racine.classList.remove('dark'); await tick(); racine.classList.add('dark'); await tick(); // bascule : ne repeint pas une dalle photo
+    expect(dalle().color.getHex()).toBe(0xffffff);
+    rendre(); // nouveau rendu, même emprise : la dalle neuve prend la photo déjà chargée (chemin « roofTexKey »)
+    expect(dalle().map).toBeTruthy();
+    racine.classList.remove('dark'); await tick(); racine.classList.add('dark'); await tick();
+    expect(dalle().color.getHex()).toBe(0xffffff);
   });
 });

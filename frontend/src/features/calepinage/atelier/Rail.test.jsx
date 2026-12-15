@@ -925,7 +925,7 @@ describe('ACAL1268 — le rail d’un lead de pompage', () => {
     rendreAvec(CTX('agricole'), recherche)
     const panneau = await screen.findByTestId('cal-onglet-panneau', {}, { timeout: DELAI_PANNEAU })
     expect(zone()).not.toBeNull()
-    expect(within(panneau).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-9' })).toHaveAttribute('href', '/ventes/devis?devis=9')
+    expect(within(panneau).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-9' })).toHaveAttribute('href', '/ventes/devis/9')
   })
 
   it('un autre marché : aucune carte de renvoi', async () => {

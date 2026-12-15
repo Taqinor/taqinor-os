@@ -126,9 +126,9 @@ retiré plus un hook ajouté.
 | `cal-devis-cree` | devis : carte « Devis … créé » après la génération (ACAL866). |
 | `cal-devis-alertes` | devis : avertissements de composition lisibles sur la carte du devis créé, jamais repliés (T4-X7-008). |
 | `cal-devis-details-technicien` | devis : détails techniques repliés sous la carte (ACAL866). |
-| `cal-devis-ouvrir` | devis : bouton « Voir le devis » (`/ventes/devis?devis=<id>`, ACAL95/ACAL866). |
+| `cal-devis-ouvrir` | devis : bouton « Voir le devis » (`/ventes/devis/<id>`, la fiche du devis : D-ACAL-247, ACAL95/ACAL866). |
 | `cal-devis-revenir` | devis : « Revenir à la conception » sous la carte (ACAL866). |
-| `cal-devis-lie-lien` | devis : « Devis lié : DEV-… » en lien vers `/ventes/devis?devis=<id>`, lu sur le calepinage (ACAL1705). |
+| `cal-devis-lie-lien` | devis : « Devis lié : DEV-… » en lien vers `/ventes/devis/<id>`, lu sur le calepinage (ACAL1705). |
 | `cal-devis-confirmation-taille` | devis : question « rien ne dimensionne le devis » du 409 `confirmation_taille` (ACAL922/ACAL923). |
 | `cal-devis-existant` | devis : question « le lead a déjà un brouillon » du 409 `devis_existant` — rattacher, ou créer un autre devis (recette R2-22). |
 | `cal-generer-devis` | générer devis. |
@@ -217,6 +217,7 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-terrain` | terrain. |
 | `cal-terrain-alerte-ombrage` | terrain — alerte « Rangées trop serrées » (allée saisie sous l'entraxe calculé). |
+| `cal-terrain-calcul-rectangle` | terrain — phrase disant que le calcul porte sur le rectangle saisi (largeur × profondeur), pas sur le contour tracé. |
 | `cal-terrain-calculer` | terrain calculer. |
 | `cal-terrain-contour` | terrain contour. |
 | `cal-terrain-cote` | terrain côte à côte. |
@@ -1139,6 +1140,7 @@ retiré plus un hook ajouté.
 | `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |
 | `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
 | `cal-puce-non-raccordes` | étape Panneaux : phrase de la puce disant combien de panneaux ne sont pas raccordés à une chaîne (nombre servi, jamais inventé). |
+| `cal-puce-simulation-en-cours` | étape Panneaux : phrase de la puce disant qu’une simulation de la pose enregistrée est en cours (`simulation_automatique.en_cours` servi) ; aucune production périmée ni « à refaire » affichée tant qu’elle tourne. |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
