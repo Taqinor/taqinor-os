@@ -295,6 +295,9 @@ export interface RoofToolApi {
    *  `outilZone`, `outilMesure`, `aimantation`, `supprimer`, `dupliquer`, `pleinEcran`),
    *  TOUJOURS présentes et TOUJOURS des fonctions. */
   raccourcis: Record<import('./entreeMoteur').ActionRaccourci, () => void>;
+  /** Critique L (L4) — l'écran des raccourcis (`RaccourcisAtelier.jsx`) annonce son montage (`true`) et son
+   *  démontage (`false`) : tant qu'il est monté, Suppr en outil obstacle/zone lui appartient ; sinon la carte retire. */
+  ecranDesRaccourcis: (monte: boolean) => void;
   /** CALX3 — les identifiants de calque réellement installés sur la carte, dans
    *  l'ordre de rendu (`ORDRE_RENDU_CALQUES`). Liste vide hors carte (capture, aperçu). */
   calquesDisponibles: () => string[];

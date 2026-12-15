@@ -27,7 +27,14 @@ import {
 /** La touche qui ouvre l'aide — le « ? » usuel des outils de conception. */
 export const TOUCHE_AIDE = '?'
 
-export default function RaccourcisAtelier({ actions = {} }) {
+export default function RaccourcisAtelier({ actions = {}, annoncer = null }) {
+  // Critique L (L4) — cet écran PREND Suppr (`actions.supprimer`) : il le DIT à la carte tant qu'il est monté
+  // (`api.ecranDesRaccourcis`), qui lui cède alors le geste ; démonté (ou jamais monté), la carte retire elle-même.
+  useEffect(() => {
+    if (typeof annoncer !== 'function') return undefined
+    annoncer(true)
+    return () => annoncer(false)
+  }, [annoncer])
   const [aideOuverte, setAideOuverte] = useState(false)
   const racine = useRef(null)
   // ACAL1027 — sur un appareil sans clavier le bouton n'ouvre rien d'utile : il n'est pas rendu (la touche « ? »
