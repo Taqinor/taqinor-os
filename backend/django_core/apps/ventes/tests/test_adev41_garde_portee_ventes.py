@@ -121,6 +121,7 @@ ROUTES_EXEMPTEES = {
     'proposal-engagement': 'publique à jeton.',
     'proposal-vu-ventes': 'publique à jeton (balise de lecture, ADEV98).',
     'proposal-decliner-ventes': 'publique à jeton (déclin client, ADEV98).',
+    'proposal-visite-ventes': 'publique à jeton (demande de visite, CADV131).',
     'proposal-virement-ventes': 'publique à jeton.',
     'proposal-activate-option-ventes': 'publique à jeton.',
     'suivi-public': 'publique à jeton.',

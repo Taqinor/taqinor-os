@@ -6,6 +6,7 @@
   "date_fin": "2026-10-04",
   "results": [
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -23,6 +24,7 @@
     "lead_devis_envoye": false,
     "lead_email": "",
     "lead_est_junk": false,
+    "lead_frein_principal": "",
     "lead_langue": "fr",
     "lead_nom": "Prospect Golden Un",
     "lead_owner_nom": "golden-http-resp",
@@ -31,6 +33,7 @@
     "lead_score": null,
     "lead_segment": "",
     "lead_telephone": "+212661000001",
+    "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
     "libelle": "Premier appel",
     "message_ouvert_le": null,
@@ -83,6 +86,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -100,6 +104,7 @@
     "lead_devis_envoye": false,
     "lead_email": "",
     "lead_est_junk": false,
+    "lead_frein_principal": "",
     "lead_langue": "fr",
     "lead_nom": "Prospect Golden Deux",
     "lead_owner_nom": "golden-http-comm",
@@ -108,6 +113,7 @@
     "lead_score": null,
     "lead_segment": "",
     "lead_telephone": "+212661000002",
+    "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
     "libelle": "Appel de suite",
     "message_ouvert_le": null,
@@ -160,6 +166,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -177,6 +184,7 @@
     "lead_devis_envoye": false,
     "lead_email": "",
     "lead_est_junk": false,
+    "lead_frein_principal": "",
     "lead_langue": "fr",
     "lead_nom": "Prospect Golden Deux",
     "lead_owner_nom": "golden-http-comm",
@@ -185,6 +193,7 @@
     "lead_score": null,
     "lead_segment": "",
     "lead_telephone": "+212661000002",
+    "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
     "libelle": "Appel à reporter",
     "message_ouvert_le": null,
@@ -237,6 +246,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -254,6 +264,7 @@
     "lead_devis_envoye": true,
     "lead_email": "",
     "lead_est_junk": false,
+    "lead_frein_principal": "",
     "lead_langue": "fr",
     "lead_nom": "Prospect Golden Trois",
     "lead_owner_nom": "golden-http-comm",
@@ -262,6 +273,7 @@
     "lead_score": null,
     "lead_segment": "",
     "lead_telephone": "+212661000003",
+    "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
     "libelle": "Appel à sauter",
     "message_ouvert_le": null,
@@ -314,6 +326,7 @@
     "visite_retour_disponible": false
    },
    {
+    "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
     "canal_adapte": "",
@@ -331,6 +344,7 @@
     "lead_devis_envoye": true,
     "lead_email": "",
     "lead_est_junk": false,
+    "lead_frein_principal": "",
     "lead_langue": "fr",
     "lead_nom": "Prospect Golden Trois",
     "lead_owner_nom": "golden-http-comm",
@@ -339,6 +353,7 @@
     "lead_score": null,
     "lead_segment": "",
     "lead_telephone": "+212661000003",
+    "lead_visite_prevue_ou_faite": false,
     "lead_whatsapp": "",
     "libelle": "Appel de relance",
     "message_ouvert_le": null,

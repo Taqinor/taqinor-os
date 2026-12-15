@@ -379,6 +379,29 @@ def refus_raison_attente(raison):
             'parmi : ' + ', '.join(RAISONS_ATTENTE_VALEURS) + '.')
 
 
+#: CADV118 — les six freins (``Lead.FreinPrincipal``, ordre publié).
+FREINS_VALEURS = tuple(Lead.FreinPrincipal.values)
+
+
+def refus_frein_principal(etape, outcome, frein):
+    """CADV118 — ``(frein, refus)`` pour clore ``etape`` avec ``outcome``.
+
+    Sur l'appel de décision (``cadence_config.est_appel_de_decision``) avec
+    « joint », ``frein`` doit être l'une des six valeurs — sauf si le lead en
+    porte déjà une et que rien n'est renvoyé. Ignoré partout ailleurs
+    (``(None, None)``). Le refus NOMME le champ et LISTE les valeurs. LA règle,
+    lue aussi par l'assistant (CADV126) : jamais une copie."""
+    if outcome != 'joint' or not cadence_config.est_appel_de_decision(etape):
+        return None, None
+    valeur = '' if frein is None else str(frein).strip()
+    if valeur in FREINS_VALEURS:
+        return valeur, None
+    if not valeur and etape.lead.frein_principal:
+        return None, None
+    return None, ('« Frein principal » (frein_principal) : valeur requise '
+                  'parmi : ' + ', '.join(FREINS_VALEURS) + '.')
+
+
 #: Les cadences de protocole (``None`` = toutes, filets et réveils compris).
 _TOUTES_CADENCES = None
 #: Les trois cadences NOMMÉES du protocole (MRY4) — pas les étapes de filet
@@ -482,6 +505,8 @@ REPONSES_TOUCHE = {
         'note': 'Perdu',
         'cadences': _TOUTES_CADENCES,
         'cles': (CLE_DECIDER_SUITE,),
+        # CADV118 — « Classer le dossier » vaut aussi sur l'appel de décision.
+        'appel_decision': True,
         'message': None,
         'motif_perte_requis': True,
     },
@@ -552,9 +577,13 @@ def refus_reponse_touche(etape, cle):
     # certaines ÉTAPES (reconnues par leur CLÉ, jamais leur libellé) ou sur
     # certains CANAUX : le message nomme la réponse et dit où elle vaut.
     cles = spec.get('cles')
-    if cles is not None and cle_de(etape) not in cles:
+    if cles is not None and cle_de(etape) not in cles and not (
+            spec.get('appel_decision')
+            and cadence_config.est_appel_de_decision(etape)):
         etapes = ' ou '.join(
             f'« {_libelle_par_defaut_de_la_cle(c)} »' for c in cles)
+        if spec.get('appel_decision'):
+            etapes += ' ou sur l’appel de décision'
         return f'« {libelle} » ne vaut que sur l’étape {etapes}.'
     canaux = spec.get('canaux')
     if canaux is not None and etape.canal not in canaux:

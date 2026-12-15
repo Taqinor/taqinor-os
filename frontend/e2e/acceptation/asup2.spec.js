@@ -11,7 +11,7 @@ import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
 import {
-  connexionApi, assurerSessionPage, telephoneMobileUnique, lireJson, listeDe, setLeadsView, STAGE_LABELS,
+  cocherDevisFinal, connexionApi, assurerSessionPage, telephoneMobileUnique, lireJson, listeDe, setLeadsView, STAGE_LABELS,
 } from '../helpers.js'
 
 const etape = groupe('ASUP', ['ASUP42', 'ASUP44', 'ASUP49', 'ASUP47', 'ASUP52'])
@@ -266,6 +266,7 @@ async function devisEnvoye(r, nom, m) {
     ...T, data: { taux_tva: '20.00', remise_globale: '0', lead: lead.id, mode_installation: 'residentiel', lignes: [ligne(pan, 12, 0), ligne(ond, 1, 1)] },
   }), 'devis')
   const lien = await lireJson(await r.post(`${API}/ventes/devis/${d.id}/share-link/`, { ...T, data: { envoi: true } }), 'envoi')
+  await cocherDevisFinal(r, d.id) // CADV132 — visite faite : la signature en ligne est ouverte
   return { lead, d, lien, produits: [pan.id, ond.id] }
 }
 async function signerParLeLien(testInfo, jeton, nom) {

@@ -50,7 +50,7 @@ class AcceptationEntreprise(TestCase):
             company=self.company, reference=f'DEV-{MONTH}-C3{self.n:03d}',
             client=self.client_obj, statut=Devis.Statut.ENVOYE,
             taux_tva=Decimal('20'), created_by=self.seller,
-            mode_installation=mode)
+            mode_installation=mode, etude_params={'devis_final': True})  # CADV132 — devis final
         for i, (nom, qte) in enumerate((
                 ('Panneau Canadien Solar 710W', '10'),
                 ('Onduleur réseau Huawei 10kW Triphasé', '1'),
@@ -101,7 +101,8 @@ class AcceptationEntreprise(TestCase):
                 devis = self._devis(mode)
                 # Le refus fermé ne vaut que pour un devis qui PORTE une étude.
                 Devis.objects.filter(pk=devis.pk).update(
-                    etude_params={'etude_ci': {'statut': 'ok', 'kwc': 10}})
+                    etude_params={'etude_ci': {'statut': 'ok', 'kwc': 10},
+                                  'devis_final': True})  # CADV132
                 with patch('apps.ventes.quote_engine.ci.synthese.synthese_ci',
                            side_effect=RuntimeError('moteur C&I en panne')):
                     resp = self._post(devis, ENTREPRISE)

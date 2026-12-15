@@ -69,7 +69,7 @@ class AccepterDevisAuditTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, reference='DEV-NTPRT7-1',
             client=self.client_crm, statut=Devis.Statut.ENVOYE,
-            taux_tva=Decimal('20'))
+            taux_tva=Decimal('20'), etude_params={'devis_final': True})  # CADV132
         self.user = make_portal_user(
             self.company, 'ntprt7-devis-user', self.client_crm.id)
         self.api = APIClient()

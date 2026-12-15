@@ -63,7 +63,8 @@ class _BaseSignature(TestCase):
     def _devis(self, ref):
         return Devis.objects.create(
             company=self.company, reference=ref, client=self.client_obj,
-            statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'))
+            statut=Devis.Statut.ENVOYE, taux_tva=Decimal('20'),
+            etude_params={'devis_final': True})  # CADV132 — devis final
 
     def _lien(self, devis, *, otp_lecture=False):
         return ShareLink.objects.create(

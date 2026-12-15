@@ -1,0 +1,12 @@
+---
+/** L5 questionnaire — carte « Je ne sais pas » à côté d'une saisie : la toucher vide la saisie (rien n'est envoyé, jamais un 0). */
+import Picto from './Picto.astro';
+import { COQUE } from '../../lib/questionnaireTextes';
+interface Props { pour: string }
+const { pour } = Astro.props;
+---
+<button type="button" class="q-carte q-nsp" aria-pressed="false" data-nsp-pour={pour}>
+  <span class="q-pic"><Picto nom="question" /></span>
+  <span class="q-t"><span class="q-t1" data-i18n data-en={COQUE.nsp.en} data-ar={COQUE.nsp.ar}>{COQUE.nsp.fr}</span></span>
+  <span class="q-tick"><Picto nom="coche" /></span>
+</button>

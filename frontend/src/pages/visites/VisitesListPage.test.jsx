@@ -5,14 +5,15 @@ import { MemoryRouter } from 'react-router-dom'
 /* AERR115 — la liste des visites n'affiche que la réponse de la DERNIÈRE
    demande : « Mes visites » lent + bascule immédiate vers « Toutes » rapide. */
 
-const { getVisites, getVisitesResume, updateVisite } = vi.hoisted(() => ({
-  getVisites: vi.fn(), getVisitesResume: vi.fn(), updateVisite: vi.fn(),
+const { getVisites, getVisitesResume, updateVisite, constaterVisite } = vi.hoisted(() => ({
+  getVisites: vi.fn(), getVisitesResume: vi.fn(), updateVisite: vi.fn(), constaterVisite: vi.fn(),
 }))
 vi.mock('../../api/visitesApi', () => ({
   default: {
     getVisites: (...a) => getVisites(...a),
     getVisitesResume: (...a) => getVisitesResume(...a),
     updateVisite: (...a) => updateVisite(...a),
+    constaterVisite: (...a) => constaterVisite(...a),
   },
 }))
 
@@ -56,6 +57,30 @@ describe('VisitesListPage — AVIS331 (correction T3 : un seul mot pour « plani
     await screen.findByText('Client Planifié')
     expect(screen.getAllByText('Prévue').length).toBeGreaterThan(0)
     expect(screen.queryByText('Brouillon')).not.toBeInTheDocument()
+  })
+})
+
+describe('VisitesListPage — R2-09/R2-10 (« Visite faite » dans sa carte)', () => {
+  it('le bouton est dans la carte de SA visite, la pastille passe à « terminée » sans recharger', async () => {
+    const p = (n) => String(n).padStart(2, '0')
+    const d = new Date()
+    const aujourdhui = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    getVisites.mockResolvedValue({ data: { results: [
+      { ...visite(8, 'Client Huit'), statut: 'brouillon', date_prevue: aujourdhui },
+      { ...visite(9, 'Client Neuf'), statut: 'brouillon', date_prevue: '2099-01-01' },
+    ] } })
+    constaterVisite.mockResolvedValue({ data: { id: 8, statut: 'terminee', devis_final_propose: null } })
+    window.confirm = vi.fn(() => true)
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    const carte = (await screen.findByText('Client Huit')).closest('li')
+    const bouton = within(carte).getByRole('button', { name: /^Visite faite/ })
+    expect(carte.className).toMatch(/border/)
+    expect(within(screen.getByText('Client Neuf').closest('li')).queryByRole('button', { name: /^Visite faite/ }))
+      .not.toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(await within(carte).findByText('Visite notée faite.')).toBeInTheDocument()
+    expect(within(carte).queryByText('Prévue')).not.toBeInTheDocument()
+    expect(getVisites).toHaveBeenCalledTimes(1)
   })
 })
 
