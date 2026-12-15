@@ -116,7 +116,13 @@ function useDroitVentes(code) {
     || (role === 'responsable' && !roleNom && !(permissions || []).length)
 }
 
-export default function DevisList() {
+/* ECRAN DEVIS (fondateur 15/12/2026) — `ficheId` : la FICHE d'un devis (`/ventes/devis/:id`,
+   `features/ventes/FicheDevisParId.jsx`) rend CE composant restreint à UN devis : la ligne et SES actions
+   (mêmes gestes, mêmes gardes de rôle, mêmes dialogues, même aperçu PDF `/proposal`), sans en-tête de page,
+   filtres, pagination ni relecture de la liste. Le devis est posé dans le store par la fiche (un seul appel de
+   détail). Sans `ficheId`, la liste est strictement inchangée. */
+export default function DevisList({ ficheId = null } = {}) {
+  const fiche = ficheId != null
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Devis')
   const dispatch = useDispatch()
@@ -409,7 +415,7 @@ export default function DevisList() {
     return r
   }, [page, qServeur, statutFilter, showSuperseded, auteurs])
   // Relit la page affichée (et la synthèse de l'en-tête) après un geste.
-  const relire = () => dispatch(fetchDevis(requete))
+  const relire = () => dispatch(fiche ? rafraichirDevis(ficheId) : fetchDevis(requete))
   const nbPages = devisCount ? Math.max(1, Math.ceil(devisCount / TAILLE_PAGE_DEVIS)) : 1
   // Une page déjà servie : jamais le squelette pleine page (le champ de
   // recherche resterait démonté pendant la frappe).
@@ -592,9 +598,10 @@ export default function DevisList() {
   // (3G qui cale) peut écraser l'état d'un AUTRE écran après navigation.
   // T4-X4-005 — et à chaque changement de page / filtre (une page à la fois).
   useEffect(() => {
+    if (fiche) return undefined // la fiche lit UN devis (détail), jamais la page de liste
     const thunk = dispatch(fetchDevis(requete))
     return () => thunk?.abort?.()
-  }, [dispatch, requete])
+  }, [dispatch, requete, fiche])
 
   /* T4-X4-005 — un geste qui lit le devis COMPLET (aperçu des lignes du
      dialogue PDF, plan de toiture, étude bancable) relit d'abord la ligne
@@ -695,8 +702,10 @@ export default function DevisList() {
     setDeletingId(d.id)
     try {
       await ventesApi.deleteDevis(d.id)
-      relire()
       toast.success(`Devis ${d.reference} supprimé.`)
+      // Fiche : le devis n'existe plus, retour à la liste (pas de relecture d'un devis supprimé).
+      if (fiche) navigate('/ventes/devis', { replace: true })
+      else relire()
     } catch (err) {
       // AERR22 — le pont axios toaste déjà le refus (sauf 404) : un seul toast.
       if (err?.response?.status === 404) toast.error(frenchError(err, 'Suppression impossible.'))
@@ -899,6 +908,7 @@ export default function DevisList() {
   // le bouton « voir les versions remplacées » n'est pas activé.
   const filteredDevis = useMemo(() => {
     const q = query.trim().toLowerCase()
+    if (fiche) return devis.filter(d => d.id === ficheId)
     return devis.filter(d => {
       if (!showSuperseded && d.is_active === false) return false
       if (statutFilter !== 'tous' && effStatutOf(d) !== statutFilter) return false
@@ -908,7 +918,7 @@ export default function DevisList() {
       const client = String(d.client_nom ?? '').toLowerCase()
       return ref.includes(q) || client.includes(q)
     })
-  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds])
+  }, [devis, statutFilter, query, showSuperseded, equipeId, equipeMembreIds, fiche, ficheId])
 
   // VX79 — lien profond ?devis=<pk> pointant vers un devis introuvable parmi
   // ceux chargés (une fois le chargement terminé) : signalé par un EmptyState
@@ -1041,7 +1051,7 @@ export default function DevisList() {
   // une relecture (suppression, variante, gamme) ne démonte plus la liste.
   // T4-X4-005 — une page vide APRÈS une première page servie (filtre sans
   // résultat, page suivante) garde l'écran : en-tête, filtres, message.
-  if (loading && devis.length === 0 && !pageDejaServie) {
+  if (!fiche && loading && devis.length === 0 && !pageDejaServie) {
     return (
       <PageListeChargement pageHeader={pageHeader} showSpinner={showSpinner}
         showSkeleton={showSkeleton} libelle="Chargement des devis…">
@@ -1058,7 +1068,7 @@ export default function DevisList() {
       </PageListeChargement>
     )
   }
-  if (error && devis.length === 0 && !pageDejaServie) {
+  if (!fiche && error && devis.length === 0 && !pageDejaServie) {
     // VX67 — StateBlock unifie l'état d'erreur avec un bouton « Réessayer »
     // (relance le même thunk que le montage initial), là où l'ancien
     // EmptyState d'erreur n'offrait aucun moyen de réessayer sans recharger
@@ -1080,9 +1090,9 @@ export default function DevisList() {
   }
 
   return (
-    <div className="page" ref={pageRef}>
-      {pageHeader}
-      {error && (
+    <div className={fiche ? 'mt-4' : 'page'} ref={pageRef}>
+      {!fiche && pageHeader}
+      {!fiche && error && (
         <div className="mt-3 flex flex-wrap items-center gap-2" role="status" data-testid="devis-pas-a-jour">
           <span className="text-sm text-muted-foreground">
             Liste pas à jour — {frenchError(error, 'le serveur n’a pas répondu.')} Les lignes datent du dernier chargement réussi.
@@ -1090,7 +1100,7 @@ export default function DevisList() {
           <Button type="button" size="sm" variant="outline" onClick={relire}>Réessayer</Button>
         </div>
       )}
-      {devisSyntheseEchec && !devisSynthese && (
+      {!fiche && devisSyntheseEchec && !devisSynthese && (
         <div className="mt-3 flex flex-wrap items-center gap-2" role="status" data-testid="devis-synthese-echec">
           <span className="text-sm text-muted-foreground">
             Les totaux par statut n’ont pas pu être calculés — la liste reste à jour.
@@ -1100,7 +1110,7 @@ export default function DevisList() {
       )}
 
       {/* SPL206 — en-tête de page : synthèse, filtres, barre de lot (move only). */}
-      <DevisListChrome
+      {!fiche && <DevisListChrome
         devis={devis}
         nombreTotal={nombreTotal}
         summary={summary}
@@ -1121,7 +1131,18 @@ export default function DevisList() {
         selectedIds={selectedIds}
         setSelectedIds={setSelectedIds}
         openBatchPdfModal={openBatchPdfModal}
-      />
+      />}
+
+      {/* Fiche d'un devis : l'aperçu du PDF (même geste que « Aperçu du PDF » du menu de la ligne, mêmes droits)
+          est offert en clair, au-dessus des actions de la ligne. */}
+      {fiche && peutPdf && filteredDevis[0] && (
+        <div className="mb-3">
+          <Button type="button" variant="outline" className="min-h-11"
+            onClick={() => pdf.handlePreview(filteredDevis[0])}>
+            Aperçu du PDF
+          </Button>
+        </div>
+      )}
 
       {/* ── ARC49 — Modale de génération PDF (extraite en composant ; flux PDF
           inchangé, règle #4). MB4 — ResponsiveDialog → tiroir bas sur mobile. ── */}
@@ -1394,7 +1415,7 @@ export default function DevisList() {
 
       {/* VX79 — lien profond ?devis=<pk> ciblant un devis introuvable :
           EmptyState inline (jamais une page blanche). */}
-      {highlightMissing && (
+      {!fiche && highlightMissing && (
         <EmptyState
           icon={AlertTriangle}
           title="Devis introuvable"
@@ -1403,7 +1424,7 @@ export default function DevisList() {
         />
       )}
 
-      {devis.length === 0 && nombreTotal === 0 ? (
+      {!fiche && devis.length === 0 && nombreTotal === 0 ? (
         <EmptyState
           illustrated
           title="Aucun devis"
@@ -1411,7 +1432,7 @@ export default function DevisList() {
           action={peutCreer && <Button onClick={openNew}><Plus /> Nouveau devis</Button>}
           className="mt-4"
         />
-      ) : viewMode === 'board' ? (
+      ) : !fiche && viewMode === 'board' ? (
         /* APX15(b) — LE board Ventes : colonnes = statuts DOCUMENT (règle #4),
            montant en héros, et AUCUNE action d'état par glisser-déposer —
            accepter/refuser restent des actions explicites de la vue liste. */
@@ -1468,7 +1489,7 @@ export default function DevisList() {
       )}
 
       {/* T4-X4-005 — pages servies par le serveur (nombre total servi). */}
-      {devisCount != null && devisCount > TAILLE_PAGE_DEVIS && (
+      {!fiche && devisCount != null && devisCount > TAILLE_PAGE_DEVIS && (
         <nav className="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Pages de la liste des devis" data-testid="devis-pagination">
           <span className="text-sm text-muted-foreground">
             Page {page} sur {nbPages} · {devisCount} devis
