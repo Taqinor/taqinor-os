@@ -596,6 +596,8 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     * le site (lat/lon arrondis à 5 décimales, altitude, fuseau effectif) ;
     * la signature du fichier météo retenu ;
     * la grille horaire TOU de la société ;
+    * ce que la simulation lit de la fiche du lead (facture, classe, barème, kWh
+      déclarés), seulement quand la consommation vient de lui (critique M, B2) ;
     * :data:`VERSION_SIMULATION`.
 
     ``document`` est un PARAMÈTRE : la même fonction sert une variante
@@ -661,6 +663,12 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
         'tou_heures': heures_tarif_societe(getattr(calepinage, 'company',
                                                    None)),
     }
+    # Critique M, B2 (ACAL1608) — ce que la simulation lit de la FICHE du lead, seulement
+    # quand la consommation vient de lui : une conso saisie garde son empreinte, un
+    # calepinage sans lead ni facture aussi (clé absente).
+    facture_lead = _conso.facture_du_lead_lue(calepinage, document)
+    if facture_lead:
+        charge['facture_lead'] = facture_lead
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 

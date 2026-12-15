@@ -1484,6 +1484,18 @@ def proposition_facture_du_lead(calepinage):
     return {'courbe24': list(courbe24), 'saisons': dict(saisons or {}), 'classe': classe}
 
 
+def facture_du_lead_lue(calepinage, document):
+    """Critique M, B2 — ce que la simulation LIT de la fiche du lead (la proposition de
+    :func:`proposition_facture_du_lead` : facture été/hiver, classe, barème, kWh déclarés),
+    quand la consommation du document n'est pas imposée par une saisie
+    (:func:`_conso_imposee`) ; sinon ``None`` — une consommation saisie ne lit pas la fiche.
+    Lecture pure."""
+    conso = document.get('consumption') if isinstance(document, dict) else None
+    if _conso_imposee(conso if isinstance(conso, dict) else {}):
+        return None
+    return proposition_facture_du_lead(calepinage)
+
+
 def champ_facture_du_lead(lead, company=None):
     """ACAL1608 — le champ de la fiche du lead d'où vient la consommation supposée (critique M,
     B3 : le kWh mensuel déclaré quand il l'emporte sur la facture, règle CAD166)."""

@@ -510,6 +510,43 @@ class FactureDuLeadDansLaSimulationTest(_Base):
             {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
         self.assertEqual(suppose[0]['champ'], CHAMP_KWH_DECLARE)
 
+    def _empreinte(self):
+        from apps.calepinage.services.simulation import construire_contexte
+
+        from .test_calx5_simulation import MATERIEL, REGLAGES
+
+        self.calepinage.refresh_from_db()
+        contexte, _meta = construire_contexte(self.calepinage, materiel=MATERIEL, reglages=REGLAGES)
+        return contexte['hash_entree']
+
+    def test_la_fiche_du_lead_perime_la_simulation_qui_la_lit(self):
+        """Critique M, B2 — la simulation lit la facture du lead (rien n'est saisi) : changer la
+        facture, ou les kWh déclarés, sur la fiche périme son empreinte."""
+        avant = self._empreinte()
+        self.lead.facture_hiver = Decimal('800')
+        self.lead.save()
+        apres_facture = self._empreinte()
+        self.assertNotEqual(apres_facture, avant)  # rouge : la fiche n'entrait pas dans l'empreinte
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        self.assertNotEqual(self._empreinte(), apres_facture)
+
+    def test_une_conso_saisie_n_est_pas_perimee_par_la_fiche(self):
+        """Critique M, B2 — une consommation SAISIE dans l'atelier ne lit pas la fiche : changer la
+        facture du lead ne périme pas sa simulation."""
+        from .test_calx189_courbe_charge import layout_de_test
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['consumption'] = dict(layout_de_test(1.0)['consumption'], methode='courbe',
+                                     source={'origine': 'saisie'})
+        self.calepinage.roof_layout = layout
+        self.calepinage.save()
+        avant = self._empreinte()
+        self.lead.facture_hiver = Decimal('800')
+        self.lead.conso_mensuelle_kwh = Decimal('500')
+        self.lead.save()
+        self.assertEqual(self._empreinte(), avant)
+
     def test_lead_sans_facture_comportement_d_avant(self):
         self.lead.facture_hiver = None
         self.lead.facture_ete = None
