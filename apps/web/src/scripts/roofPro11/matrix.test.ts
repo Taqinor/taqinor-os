@@ -194,6 +194,45 @@ describe('Demande croisée — recomputeMatrix passe retraits, dégagements et d
   });
 });
 
+describe('ACAL1752 — dégagement d’obstacle et ligne badgée', () => {
+  const OBSTACLE = rectRing(5, 5, -7.6, LAT); // carré de 5 m au centre du toit 8 × 24 m
+
+  it('ACAL1752 — recomputeMatrix passe le dégagement de l’obstacle : mêmes lignes que le balayage dégagé, moins de panneaux qu’à 0', () => {
+    const ctx = { ...makeCtx(), matrixResult: null } as unknown as Ctx;
+    createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => FACTURE, obstructionRings: () => [OBSTACLE], obstructionClearances: () => [2] }).recomputeMatrix();
+    const balayer = (degagement: number) => fineGridMatrixV6(TOIT, LAT, FACTURE, [OBSTACLE], { yieldFn: () => null, obstructionClearancesM: [degagement], optimisation: null });
+    const attendu = balayer(2);
+    expect(ctx.matrixResult!.rows.map((r) => [r.label, r.placedCount])).toEqual(attendu.rows.map((r) => [r.label, r.placedCount]));
+    const somme = (rows: { placedCount: number }[]) => rows.reduce((t, r) => t + r.placedCount, 0);
+    expect(somme(ctx.matrixResult!.rows)).toBeLessThan(somme(balayer(0).rows));
+  });
+
+  it('ACAL1752 — la ligne badgée « Recommandé » est la pose de la carte recommandée (retrait 0,80 m + obstacle)', async () => {
+    const { createOptimizer } = await import('./optimizer');
+    const vertices = rectRing(10, 7, -7.6, LAT);
+    const obstacle = rectRing(1, 1, -7.6, LAT);
+    const pan = { id: 'z1', label: 'Pan A', vertices, obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, neededPanels: 0, neededAuto: true };
+    const ctx = {
+      rec: { targetAnnualKwh: 12000 }, closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts: {}, dom: {},
+      centroid: vertices[0], centroidLat: LAT, pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+      v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+      neededAuto: true, neededPanels: 0, layoutPlan: null, matrixSort: { key: 'annualKwh', dir: 'desc' }, matrixFilter: 'all',
+    } as unknown as Ctx;
+    const partage = { obstructionRings: () => [obstacle], obstructionClearances: () => [1.5], setbacksOf: () => uniformSetbacks(0.8) };
+    const deps = {
+      renderScene: () => {}, paintComparison: () => {}, highlightRow: () => {}, syncProductionWindow: () => {}, prefillLead: () => {}, syncChips: () => {},
+      renderMatrixOptimumCard: () => {}, monthlyBill: () => FACTURE, setStatus: () => {}, ...partage,
+    };
+    createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+    const reco = (ctx as unknown as { liveResult: { winner: { family: string; tiltDeg: number; layout: string; margin: string } } }).liveResult.winner;
+    createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => FACTURE, ...partage }).recomputeMatrix();
+    const badgees = Array.from(document.querySelectorAll<HTMLTableRowElement>('#rp9-compare tr')).filter((tr) => (tr.textContent ?? '').includes('✓ Recommandé'));
+    expect(badgees).toHaveLength(1);
+    const [famille, inclinaison, , pose, marge] = (badgees[0].dataset.id ?? '').split('|');
+    expect({ famille, inclinaison: Number(inclinaison), pose, marge }).toEqual({ famille: reco.family, inclinaison: Math.round(reco.tiltDeg), pose: reco.layout, marge: reco.margin });
+  });
+});
+
 describe('ACAL1514 — recomputeMatrix compte en kWc avec le module choisi', () => {
   it('un module de 600 W sur le pan actif : kWc = posés × 0,6 ; sans choix : 0,72', () => {
     const module = { id: 'produit-9', produitId: 9, libelle: 'Module test', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: null, pmaxWc: 600, source: 'test' };
