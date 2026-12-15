@@ -509,8 +509,39 @@ def _conducteurs_texte(entree):
 
 
 # ─────────────────────────────────────────────────── tableau d'équipements
-def lignes_tableau(resultat, standard=False):
+#: « typique de N » posé en tête du sous-titre d'un bloc d'onduleur replié.
+_TYPIQUE_DE = re.compile(r"^typique de (\d+)")
+
+
+def lignes_equipements(entree, blocs):
+    """ACAL1713 — les équipements que la planche DESSINE, pour la nomenclature
+    d'une planche sans norme (aucune protection retenue) : panneaux,
+    onduleur(s), coffret DC, batterie. ``(désignation, quantité)`` ; la
+    quantité n'est écrite que quand elle est connue (nombre de modules, nombre
+    d'onduleurs repliés), jamais un calibre."""
+    lignes = []
+    for bloc in blocs:
+        famille = _famille(bloc.clef)
+        if famille == "champ":
+            lignes.append((bloc.titre if entree.module.designation
+                           else "Modules %s Wc" % fr(entree.module.pmax_wc, 0),
+                           "%d u" % entree.nb_modules))
+        elif famille == "onduleur":
+            typique = _TYPIQUE_DE.match(bloc.sous_titre or "")
+            lignes.append((bloc.titre,
+                           "%d u" % (int(typique.group(1)) if typique else 1)))
+        elif famille in ("coffret_dc", "batterie"):
+            lignes.append((bloc.titre, ""))
+    return tuple(lignes)
+
+
+def lignes_tableau(resultat, standard=False, entree=None, blocs=None):
     """Le tableau d'équipements — MÊME source que le bordereau.
+
+    ``entree`` (ACAL1713) : sans aucune protection retenue (planche sans
+    norme), le tableau commence par les équipements dessinés
+    (:func:`lignes_equipements`, repère vide) au lieu de rester vide. Avec des
+    protections, ``entree`` ne change rien.
 
     Une ligne par protection retenue, puis une par câble dimensionné :
     ``(repère, désignation, calibre ou section, quantité)``.
@@ -524,6 +555,12 @@ def lignes_tableau(resultat, standard=False):
     continuait pourtant d'afficher.
     """
     lignes = []
+    if entree is not None and not resultat.protections:
+        if blocs is None:
+            blocs = blocs_du_schema(entree, resultat, standard=standard)
+        lignes.extend(("", designation, "", quantite)
+                      for designation, quantite in lignes_equipements(
+                          entree, blocs))
     for protection in resultat.protections:
         lignes.append((protection.repere, protection.designation,
                        "" if standard else protection.calibre,
@@ -1092,7 +1129,8 @@ def rendre_schema(entree, resultat, cartouche=None, positions=None,
     svg.append(_branches(places))
     svg.append(_amorces_mppt(entree, resultat, places))
     svg.append(_barrette_de_terre(places))
-    svg.append(_tableau(resultat, largeur, standard=standard))
+    svg.append(_tableau(resultat, largeur, standard=standard, entree=entree,
+                        blocs=blocs))
     svg.append(_cartouche(entree, resultat, largeur, hauteur, cartouche))
     if bandeau:
         svg.append(_bandeau_svg(bandeau, hauteur, largeur))
@@ -1269,16 +1307,19 @@ def _barrette_de_terre(places):
     return "".join(morceaux)
 
 
-def _tableau(resultat, largeur, standard=False):
+def _tableau(resultat, largeur, standard=False, entree=None, blocs=None):
     """Tableau d'équipements, à droite — même source que le bordereau.
 
     Chaque ligne est enveloppée dans un ``<g>`` portant ``data-repere`` (organe
     de protection) ou ``data-cable`` (liaison) : le garde-fou « une seule
     vérité » lit les premiers, et un câble ne se fait donc jamais compter pour
-    un organe.
+    un organe. Les équipements d'une planche sans norme (ACAL1713) portent
+    ``data-equipement`` : ils ne sont pas des organes du bordereau.
     """
-    lignes = lignes_tableau(resultat, standard=standard)
-    nb_protections = len(resultat.protections)
+    lignes = lignes_tableau(resultat, standard=standard, entree=entree,
+                            blocs=blocs)
+    nb_equipements = len(lignes) - len(lignes_tableau(resultat, standard))
+    nb_protections = nb_equipements + len(resultat.protections)
     x = largeur - _MARGE - _TABLEAU_L
     y = _MARGE + 54.0
     hauteur_ligne = 17.0
@@ -1304,8 +1345,12 @@ def _tableau(resultat, largeur, standard=False):
                            _esc(entete)))
     for rang, ligne in enumerate(lignes):
         ligne_y += hauteur_ligne
-        attribut = 'data-repere' if rang < nb_protections else 'data-cable'
-        morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
+        if rang < nb_equipements:
+            morceaux.append('<g data-equipement="%d">' % (rang + 1))
+        else:
+            attribut = ('data-repere' if rang < nb_protections
+                        else 'data-cable')
+            morceaux.append('<g %s="%s">' % (attribut, _esc(ligne[0])))
         for index, valeur in enumerate(ligne):
             if valeur == "":
                 continue
