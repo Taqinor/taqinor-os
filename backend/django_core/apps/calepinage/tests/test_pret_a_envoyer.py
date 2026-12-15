@@ -619,6 +619,20 @@ class ControlesElectriquesTest(SimpleTestCase):
                     self.assertIn('chaînes non calculées', ligne['valeur_texte'])
                     self.assertEqual((ligne['cause'], ligne['geste']), (cause, geste))
                     self.assertEqual(ligne['cible'], CIBLE_MATERIEL)
+        # Critique lot 24 (constat 2) — aucun module posé : la phrase décidée
+        # (D-ACAL-169) et le lien vers l'étape Panneaux, jamais le Schéma.
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_PANNEAUX
+        from apps.calepinage.services.sans_chaine import MOTIF_RIEN_A_RACCORDER
+
+        rien = SimpleNamespace(resultat=None, manquantes=(),
+                               alertes=('aucun module posé : il n’y a rien à chaîner',))
+        controles = self._controles(materiel={'absents': ()}, conception=rien)
+        for code in ('tension_froid', 'tension_chaud', 'courant_entree'):
+            with self.subTest(code=code, cause='rien posé'):
+                ligne = controles[code]
+                self.assertEqual((ligne['cause'], ligne['geste'], ligne['cible']),
+                                 (MOTIF_RIEN_A_RACCORDER, 'Poser les panneaux', CIBLE_PANNEAUX))
+                self.assertNotIn('rien à chaîner', ligne['cause'])
         # Aucun motif nommé par le calcul : rien n'est inventé.
         muet = self._controles(materiel={'absents': ()})['tension_froid']
         self.assertEqual((muet['cause'], muet['geste'], muet['etat']), ('', '', 'info'))

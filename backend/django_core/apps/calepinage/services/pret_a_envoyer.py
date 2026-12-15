@@ -447,7 +447,11 @@ def pourquoi_sans_chaine(conception, resolu):
     rien = [a for a in getattr(conception, 'alertes', None) or ()
             if isinstance(a, str) and a.startswith('aucun module posé')]
     if rien and getattr(conception, 'resultat', None) is None:
-        return rien[0][:1].upper() + rien[0][1:], 'Poser les panneaux', None
+        # Critique lot 24 (constat 2) — la phrase décidée (D-ACAL-169), pas le
+        # texte brut du noyau ; le lien mène à l'étape Panneaux, pas au Schéma.
+        from .sans_chaine import MOTIF_RIEN_A_RACCORDER
+
+        return MOTIF_RIEN_A_RACCORDER, 'Poser les panneaux', CIBLE_PANNEAUX
     return '', '', None
 
 
