@@ -2,8 +2,8 @@
    COQUE DE L'ATELIER DE CALEPINAGE (maquettes v2 du 23/11 : Main, Resultats ; Tablette v1).
    Bandeau 56 px · rail 76 px (tuiles 60 × 64) · centre (carte ou écran plein) · panneau 384 px.
    ACAL1801 — au bureau (≥ 1 280 px) la carte est le DÉCOR : plein écran sous le bandeau, le rail et le
-   panneau qui flottent dessus (marge 16) — cette géométrie vit dans 56-coque-responsive.css, comme
-   toutes les règles @media de la coque. Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
+   panneau qui flottent dessus (marge 16) — cette géométrie vit dans 56-coque-responsive.css, avec
+   les règles @media de CETTE feuille (les feuilles 51 à 55 gardent encore les leurs, ACAL1312 reste ouverte). Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
    Jetons uniquement (thème sombre par les jetons seuls) ; tailles de texte des
    maquettes : 12 / 14 / 16 / 20 px. Importée par atelier/coque/CoqueAtelier.jsx.
    ========================================================================== */
