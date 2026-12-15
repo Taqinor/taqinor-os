@@ -99,6 +99,47 @@ def _auteurs_requete(request):
     return [int(m) for m in morceaux]
 
 
+def _poser_poses_absentes(page, company):
+    """ACAL866 — la pose servie (``None``) des brouillons de la PAGE qu'aucun
+    calepinage actif ne porte, posée en lot dans le mémo du bloc
+    ``servi_lu_une_fois`` (ouvert par ``DevisViewSet.list``).
+
+    Sans elle, chaque brouillon de niveau 15 relisait sa conception par
+    ``calepinage.selectors.calepinage_du_devis`` (calepinage, variante,
+    devis : trois requêtes par ligne de liste). Ne pose que ce que ce
+    sélecteur rendrait lui-même : devis de la société, brouillon, niveau 15,
+    sans remplaçant (la chaîne de révision reste lue par le chemin unitaire),
+    ni lié à un calepinage actif ni porté par une de ses variantes (lecture
+    plus large que ``_variante_du_devis`` : un doute laisse le chemin
+    unitaire répondre). Lecture seule, jamais bloquante."""
+    from apps.ventes.domain.regles_calcul import (
+        REGLES_POSE_REELLE_2111, regles_au_moins)
+    from apps.ventes.horaire import productible_pose
+
+    memo = productible_pose._SERVI_MEMO.get()
+    if memo is None or company is None:
+        return
+    candidats = {devis.pk for devis in page
+                 if devis.pk and devis.company_id == company.pk
+                 and devis.statut == Devis.Statut.BROUILLON
+                 and not devis.superseded_by_id
+                 and regles_au_moins(devis, REGLES_POSE_REELLE_2111)}
+    if not candidats:
+        return
+    try:
+        from apps.calepinage.selectors import calepinages_actifs
+        actifs = calepinages_actifs(company)
+        portes = set(actifs.filter(devis__in=candidats)
+                     .values_list('devis', flat=True))
+        portes |= set(actifs.filter(variantes__devis__in=candidats)
+                      .values_list('variantes__devis', flat=True))
+    except Exception:  # noqa: BLE001 — repli : le chemin unitaire répond (D-ENF22-BLE001)
+        logger.warning('ACAL866 : poses de la page illisibles', exc_info=True)
+        return
+    for pk in candidats - portes:
+        memo.setdefault((pk, company.pk), None)
+
+
 def _resume_devis_auto(devis):
     """ALEA51 — le RETOUR du devis automatique pour la bannière de succès :
     ``total_ttc``, ``economie_an_1_ht``, ``retour_ans`` (``None`` quand
@@ -366,6 +407,23 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 self.request, 'forme', FORMES_LISTE):
             return DevisListeSerializer
         return DevisSerializer
+
+    def list(self, request, *args, **kwargs):
+        """ACAL866 — la page se sérialise dans UN bloc ``servi_lu_une_fois`` :
+        la pose servie d'un brouillon (``horaire.productible_pose``) y est lue
+        une fois par devis, et celle des brouillons SANS conception est posée
+        pour toute la page en deux requêtes (``paginate_queryset``) au lieu de
+        trois requêtes par brouillon. Mêmes valeurs servies (règle #4)."""
+        from apps.ventes.horaire.productible_pose import servi_lu_une_fois
+        with servi_lu_une_fois():
+            return super().list(request, *args, **kwargs)
+
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if self.action == 'list' and page is not None:
+            _poser_poses_absentes(
+                page, getattr(self.request.user, 'company', None))
+        return page
 
     def filter_queryset(self, queryset):
         """T4-X4-005 — recherche, statut effectif, versions remplacées et

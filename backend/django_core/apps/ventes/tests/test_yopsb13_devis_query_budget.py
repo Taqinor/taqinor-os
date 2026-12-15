@@ -460,6 +460,49 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
                 if devis.mode_installation in ('commercial', 'industriel'):
                     self.assertIn('economie_ci', data)
 
+    def _seed_residentiels(self, count, start=0):
+        """ACAL866 — brouillons RÉSIDENTIELS au niveau de règles par défaut
+        (15 : pose réelle servie par le calepinage), une ou deux options, sans
+        calepinage : le cas courant de la copie de production."""
+        for i in range(start, start + count):
+            deux = bool(i & 1)
+            self._devis_chiffre(100 + i, 'residentiel',
+                                LIGNES_DEUX if deux else LIGNES_MONO,
+                                deux=deux)
+
+    def test_brouillons_residentiels_niveau_15_requetes_constantes(self):
+        """ACAL866 — 2 puis 12 brouillons résidentiels de niveau 15 : même
+        nombre de requêtes. Avant, chaque ligne relisait sa conception
+        (``productible_pose._servi_du_brouillon`` →
+        ``calepinage.selectors.calepinage_du_devis`` : calepinage, variante,
+        devis), soit trois requêtes par brouillon. Le premier GET est à blanc
+        (mémos de processus). Les figures restent celles du document.
+
+        Test-du-test : retirer ``_poser_poses_absentes`` de
+        ``DevisViewSet.paginate_queryset`` ⇒ la page de 12 relit la conception
+        de chacun des dix brouillons ajoutés."""
+        from apps.ventes.domain.regles_calcul import (
+            REGLES_POSE_REELLE_2111, regles_au_moins)
+        self._seed_residentiels(2)
+        self._get_liste()
+        resp_2, ctx_2 = self._get_liste()
+        self.assertEqual(len(self._lignes(resp_2)), 2)
+        self._seed_residentiels(10, start=2)
+        resp_12, ctx_12 = self._get_liste()
+        lignes = self._lignes(resp_12)
+        self.assertEqual(len(lignes), 12)
+        # Le chemin mesuré est bien celui de la pose servie (niveau 15).
+        for devis in Devis.objects.filter(company=self.company):
+            self.assertTrue(regles_au_moins(devis, REGLES_POSE_REELLE_2111))
+            self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
+        self.assertEqual(
+            len(ctx_2.captured_queries), len(ctx_12.captured_queries),
+            'ACAL866 — brouillons résidentiels : le nombre de requêtes a '
+            'grandi avec le nombre de devis (conception relue par ligne ?).')
+        self.assertEqual(_ecritures(ctx_12), [])
+        for ligne in lignes[:2]:
+            self._comparer_au_document(ligne)
+
     @staticmethod
     def _saisies_pompage():
         import json
