@@ -23,6 +23,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
+import { DuSoleilAuReseau } from './CartePostesPertes'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
@@ -552,5 +553,28 @@ describe('nomsPertes — la fenêtre MPPT en clair (ACAL1652)', () => {
   it('l’étape « mppt » se lit « Plage de tension de l’onduleur », le terme servi reste en infobulle', () => {
     expect(nomDePerte('mppt', 'Fenêtre MPPT')).toEqual({ nom: 'Plage de tension de l’onduleur', technique: 'Fenêtre MPPT' })
     expect(JSON.stringify(NOMS_PERTES)).not.toContain('Réglage de la puissance')
+  })
+})
+
+/* ACAL1303 — « Voir les N étapes » (carte « Du soleil au réseau ») ouvre la cascade complète ; le même bouton la referme.
+   ACAL1305 — la barre « N étapes sur M » du résultat incomplet n'est dite que si le serveur sert LES DEUX comptes. */
+describe('Résultats — carte « Du soleil au réseau » et barre de progression (ACAL1303, ACAL1305)', () => {
+  const BORNE = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
+
+  it('ACAL1303 — clic sur « Voir les N étapes » : une ligne par étape de la cascade, bouton « Masquer les étapes », aria-expanded', () => {
+    render(<DuSoleilAuReseau cascade={BORNE.cascade} />)
+    const n = BORNE.cascade.etapes.length
+    expect(n).toBeGreaterThan(0)
+    const bouton = screen.getByRole('button', { name: `Voir les ${n} étapes` })
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('acal444-lignes')).toBeNull()
+    fireEvent.click(bouton)
+    expect(screen.getByRole('button', { name: 'Masquer les étapes' })).toHaveAttribute('aria-expanded', 'true')
+    const liste = screen.getByTestId('acal444-lignes')
+    for (const e of BORNE.cascade.etapes) {
+      expect(within(liste).getByTestId(`acal444-ligne-${e.etape}`)).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Masquer les étapes' }))
+    expect(screen.queryByTestId('acal444-lignes')).toBeNull()
   })
 })
