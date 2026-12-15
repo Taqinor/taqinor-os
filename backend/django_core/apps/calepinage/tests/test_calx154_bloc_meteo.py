@@ -427,6 +427,33 @@ class ComparaisonDeBasesTest(unittest.TestCase):
         self.assertIsNone(sans['ecart_pct'])
         self.assertTrue(sans['motif'])
 
+    def test_acal744_la_simulation_publie_le_bloc_et_la_relecture_le_sert(self):
+        """ACAL744 — `comparaison_base` posé dans `resultat['meteo']`, relu à l'identique."""
+        from apps.calepinage.services.electrique import (
+            CLE_SIMULATION, resultat_calepinage)
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue)
+        from .test_calx70_resultat_sert_la_simulation import (
+            _Calepinage as _Pivot)
+
+        blocs = simuler_calepinage(
+            _Calepinage(), client=_ClientRejoue(), materiel=MATERIEL,
+            reglages=REGLAGES, enregistrer=False)['blocs']
+        publie = blocs['meteo']['comparaison_base']
+        modele = CONTRAT['exemple']['meteo']['comparaison_base']
+        self.assertEqual(sorted(publie), sorted(modele))
+        self.assertEqual(publie['base_comparee'], 'PVGIS-ERA5')
+
+        pivot = _Pivot(copy.deepcopy(LAYOUT))
+        blocs[CLE_SIMULATION]['hash_entree'] = resultat_calepinage(
+            pivot, materiel=MATERIEL)['hash_entree']
+        pivot.resultat = blocs
+        servi = resultat_calepinage(pivot, materiel=MATERIEL)
+        self.assertTrue(servi['simule'])
+        self.assertEqual(servi['meteo']['comparaison_base'], publie)
+
 
 # ═══ ACAL746 (D-ACAL-81) — NASA POWER : seconde source météo, en comparaison seulement ═══
 # La référence est une réponse RÉELLE de l'API horaire de NASA POWER, enregistrée le
