@@ -757,8 +757,11 @@ export interface SerializedConsumption {
 export function serializeConsumption(ctx: Ctx): { consumption?: SerializedConsumption } {
   const consHandEdited = Boolean(ctx.consHandEdited);
   const appareilsSrc: Appliance[] = Array.isArray(ctx.consAppliances) ? ctx.consAppliances : [];
+  // R100 F3 — le socle du SEUL repli d'affichage (facture du lead, `consumption.ts::rebuildConsCurve`)
+  // n'est pas une saisie : sans autre geste, aucun bloc « atelier » n'est écrit.
   const consDailyTarget =
-    typeof ctx.consDailyTarget === 'number' && Number.isFinite(ctx.consDailyTarget) ? ctx.consDailyTarget : 0;
+    typeof ctx.consDailyTarget === 'number' && Number.isFinite(ctx.consDailyTarget) && !ctx.consCibleRepli
+      ? ctx.consDailyTarget : 0;
   const consSeasonal = Boolean(ctx.consSeasonal);
   // ACAL26 — un bloc RELU du document (`ctx.consSource` posée par l'hydratation) est
   // toujours réémis : rouvrir puis enregistrer sans geste ne l'efface jamais.

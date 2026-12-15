@@ -315,7 +315,11 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
   let cibleRelue: number | undefined;
 
   function rebuildConsCurve() {
-    const cible = billDailyKwh() || repliLeadDailyKwh(); // ACAL1913 — la facture du lead, jamais « 0,0 kWh »
+    const repli = repliLeadDailyKwh(); // ACAL1913 — la facture du lead, jamais « 0,0 kWh »
+    const cible = billDailyKwh() || repli;
+    // R100 F3 — un socle venu du SEUL repli d'affichage n'est pas une saisie : la sérialisation
+    // ne l'écrit pas (la simulation lit la facture du lead elle-même, ACAL1608).
+    ctx.consCibleRepli = repli > 0 && cible === repli;
     // ACAL31 — une courbe RELUE du document (aucun geste depuis l'ouverture) n'est pas
     // recomposée : rouvrir puis enregistrer la réémet telle quelle. Une facture modifiée
     // dans la session est un geste — la courbe se recompose et la saisie est signée.

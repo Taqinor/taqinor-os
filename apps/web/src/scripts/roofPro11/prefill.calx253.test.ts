@@ -32,6 +32,7 @@ import {
 import { type Ctx } from './context';
 import { panDeTest, ctxAvecConsommation, appareilDeTest, racineDepot } from './harnaisAtelier';
 import { type AreaRecord } from './types';
+import { createConsumption, type ConsumptionDom } from './consumption';
 
 const zone = panDeTest;
 
@@ -174,5 +175,32 @@ describe('CALX253 — contrat partagé roof_layout_v2.schema.json (CALX251), lu 
     for (const cle of s.$defs.consumption.required) expect(cle in bloc).toBe(true);
     expect(s.$defs.consumption.properties.methode.enum).toContain(bloc.methode);
     expect(bloc.courbe24).toHaveLength(24);
+  });
+});
+
+// R100 F3 — « Générer le devis » (et l'enregistrement simple) sérialisent le document par
+// `serializeLayout` (`prefill.ts:1199`) APRÈS le rendu de la fenêtre de consommation : son
+// `rebuildConsCurve` (`consumption.ts`) posait le socle du repli d'affichage (facture du lead
+// servie à l'atelier, ACAL1913) dans `consDailyTarget`, et la sérialisation l'écrivait comme une
+// consommation « atelier » que personne n'avait saisie (empreinte changée, simulation périmée).
+describe('R100 F3 — le repli d’affichage de la facture du lead n’est pas une saisie', () => {
+  function consommationDeLAtelier(ctx: Ctx, factureSaisie: number) {
+    return createConsumption(ctx, {} as ConsumptionDom, {
+      renderActive: () => {}, clampNeeded: (n) => n, monthlyBill: () => factureSaisie, fmt1: String,
+    });
+  }
+
+  it('facture du lead servie, rien saisi : le socle s’affiche, aucun bloc `consumption` n’est écrit', () => {
+    const ctx = makeCtx([zone('z1')], { opts: { factureMensuelleMad: 900 } } as Partial<Ctx>);
+    consommationDeLAtelier(ctx, 0).rebuildConsCurve();
+    expect(ctx.consDailyTarget).toBeGreaterThan(0); // l'affichage garde la facture du lead (ACAL1913)
+    expect(serializeConsumption(ctx)).toEqual({});
+    expect('consumption' in serializeLayout(ctx)).toBe(false);
+  });
+
+  it('une facture SAISIE dans l’atelier reste une saisie : méthode « facture », écrite', () => {
+    const ctx = makeCtx([zone('z1')], { opts: { factureMensuelleMad: 900 } } as Partial<Ctx>);
+    consommationDeLAtelier(ctx, 1200).rebuildConsCurve();
+    expect(serializeConsumption(ctx).consumption?.methode).toBe('facture');
   });
 });
