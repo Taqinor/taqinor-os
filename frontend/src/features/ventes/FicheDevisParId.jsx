@@ -7,7 +7,6 @@ import { devisInsere, devisPatched } from './store/ventesSlice'
 import { Button, Card, EmptyState, Spinner, StatusPill } from '../../ui'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { formatDate, formatMAD } from '../../lib/format'
-import { totauxCanoniques } from './remise'
 import { libelleStatutDevis } from './devisStatuts'
 import EnteteVentes from './EnteteVentes'
 import DevisList from '../../pages/ventes/DevisList'
@@ -17,33 +16,14 @@ import DevisList from '../../pages/ventes/DevisList'
 
    UN SEUL appel serveur : le détail du devis (`ventesApi.getDevisById`, le serveur ne rend que les devis de la
    société). Il est posé dans le store des devis, puis :
-   - l'en-tête, les lignes et la chaîne des totaux le LISENT tels que servis (total HT net, TVA, TTC : jamais
-     recalculés ; « Sous-total HT » et « Remise » sont dérivés des lignes servies par le noyau `totauxCanoniques`
-     et OMIS dès qu'ils ne retombent pas, au centime, sur le total HT servi) ;
+   - l'en-tête, les lignes et les totaux le LISENT tels que servis (total HT, TVA, TTC : jamais recalculés). Pas de
+     « Sous-total » ni de « Remise » en montant : le serveur ne les sert pas, et les dériver des lignes échoue dès que
+     le palier d'arrondi du devis joue (presque toujours), en multi-villas et à deux options ;
    - les ACTIONS et l'aperçu du PDF sont ceux de la liste des devis : on monte `DevisList` restreint à CE devis
      (`ficheId`) — mêmes gestes, mêmes gardes de rôle, même aperçu `/proposal` (règle #4 : seul chemin PDF
      d'un devis client). Aucune action n'est réécrite ici, aucune statut n'est changé ici.
    Jamais de prix d'achat ni de marge : aucun de ces champs n'est lu. L'ancien lien `?devis=<id>&apercu=1` de la
    liste reste servi par la liste elle-même. */
-
-const ECART_CENTIME = 0.005
-
-/* Chaîne des totaux : les trois derniers montants sont ceux du serveur ; les deux premiers sont dérivés des
-   lignes servies et omis (jamais inventés) quand ils ne bouclent pas sur le total HT servi. */
-function chaineTotaux(d) {
-  const ht = d.total_ht != null ? Number(d.total_ht) : null
-  const lignes = (d.lignes ?? []).map((l) => ({ ...l, taux_tva: l.taux_tva ?? d.taux_tva }))
-  let sousTotal = null
-  let remise = null
-  if (ht != null && Number.isFinite(ht) && lignes.length > 0) {
-    const t = totauxCanoniques(lignes, d.remise_globale ?? 0)
-    if (Math.abs(t.htBrut - t.remise - ht) < ECART_CENTIME) {
-      sousTotal = t.htBrut
-      remise = t.remise
-    }
-  }
-  return { sousTotal, remise, ht, tva: d.total_tva, ttc: d.total_ttc }
-}
 
 function LigneTotal({ libelle, valeur, fort = false, figure }) {
   if (valeur == null || valeur === '') return null
@@ -111,7 +91,6 @@ function LignesDuDevis({ lignes }) {
 
 function FicheContenu({ d }) {
   const statut = d.is_expired ? 'expire' : d.statut
-  const tot = chaineTotaux(d)
   const tiers = d.client_nom || d.lead_nom || null
   const tiersLabel = d.client_nom ? 'Client' : 'Lead'
   const calepinage = d.calepinage?.id ? d.calepinage : null
@@ -147,14 +126,9 @@ function FicheContenu({ d }) {
 
       <Card className="mt-4 p-4">
         <dl className="ml-auto grid max-w-md gap-2" aria-label="Totaux du devis">
-          <LigneTotal libelle="Sous-total HT" valeur={tot.sousTotal != null ? formatMAD(tot.sousTotal) : null} figure="sous_total_ht" />
-          {tot.remise != null && tot.remise > 0 && (
-            <LigneTotal libelle={`Remise${Number(d.remise_globale) > 0 ? ` (${Number(d.remise_globale)} %)` : ''}`}
-              valeur={`− ${formatMAD(tot.remise)}`} figure="remise" />
-          )}
-          <LigneTotal libelle="Total HT" valeur={tot.ht != null ? formatMAD(tot.ht) : null} figure="total_ht" />
-          <LigneTotal libelle="TVA" valeur={tot.tva != null ? formatMAD(tot.tva) : null} figure="total_tva" />
-          <LigneTotal libelle="Total TTC" valeur={tot.ttc != null ? formatMAD(tot.ttc) : null} figure="total_ttc" fort />
+          <LigneTotal libelle="Total HT" valeur={d.total_ht != null ? formatMAD(d.total_ht) : null} figure="total_ht" />
+          <LigneTotal libelle="TVA" valeur={d.total_tva != null ? formatMAD(d.total_tva) : null} figure="total_tva" />
+          <LigneTotal libelle="Total TTC" valeur={d.total_ttc != null ? formatMAD(d.total_ttc) : null} figure="total_ttc" fort />
         </dl>
         {d.nb_options === 2 && (
           <p className="mt-3 text-xs text-muted-foreground">

@@ -35,7 +35,7 @@ const devisServi = (extra = {}) => ({
   id: 62, reference: 'DEV-FICHE-0062', statut: 'brouillon', is_active: true, is_expired: false,
   client_nom: 'Société Exemple', lead_nom: null, taux_tva: '20.00', remise_globale: '10.00',
   date_creation: '2026-12-01T09:00:00Z', date_expiration: '2026-12-31',
-  total_ht: '2250.00', total_tva: '450.00', total_ttc: '2700.00', nb_options: 1,
+  total_ht: '2237.40', total_tva: '447.48', total_ttc: '2684.88', nb_options: 1,
   calepinage: { id: 14, titre: 'Toiture nord', reference: 'CAL-0014', a_jour: true },
   prix_achat: SECRET, marge: 1234.56,
   lignes: [
@@ -83,14 +83,13 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(screen.getByText('Onduleur hybride')).toBeTruthy()
     const totaux = screen.getByLabelText('Totaux du devis')
     const dans = (id) => totaux.querySelector(`[data-figure="${id}"]`)
-    expect(dans('sous_total_ht').textContent).toBe(formatMAD(2500))
-    expect(dans('remise').textContent).toContain(formatMAD(250))
-    expect(dans('total_ht').textContent).toBe(formatMAD(2250))
-    expect(dans('total_tva').textContent).toBe(formatMAD(450))
-    expect(dans('total_ttc').textContent).toBe(formatMAD(2700))
-    // Ordre de la chaîne : sous-total → remise → HT → TVA → TTC.
+    // Totaux NON ronds (palier d'arrondi du serveur) : montrés tels que servis, rien de dérivé des lignes.
+    expect(dans('total_ht').textContent).toBe(formatMAD(2237.4))
+    expect(dans('total_tva').textContent).toBe(formatMAD(447.48))
+    expect(dans('total_ttc').textContent).toBe(formatMAD(2684.88))
     expect([...totaux.querySelectorAll('[data-figure]')].map((n) => n.dataset.figure))
-      .toEqual(['sous_total_ht', 'remise', 'total_ht', 'total_tva', 'total_ttc'])
+      .toEqual(['total_ht', 'total_tva', 'total_ttc'])
+    expect(within(totaux).queryByText(/Sous-total|Remise/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Retour à la liste des devis' })).toHaveAttribute('href', '/ventes/devis')
     expect(screen.getByTestId('lien-calepinage')).toHaveAttribute('href', '/calepinage/14')
     expect(ventesApi.getDevisById).toHaveBeenCalledTimes(1)
@@ -110,13 +109,14 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(screen.getByRole('button', { name: 'Aperçu du PDF' })).toBeTruthy()
   })
 
-  it('omet Sous-total et Remise quand ils ne retombent pas sur le total HT servi (jamais un chiffre inventé)', async () => {
-    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ total_ht: '2000.00' }) })
+  it('n’affiche jamais de Sous-total ni de Remise dérivés : une remise globale ne change que les totaux servis', async () => {
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ remise_globale: '10.00', total_ht: '2000.00', total_tva: '400.00', total_ttc: '2400.00' }) })
     rendre()
     const totaux = await screen.findByLabelText('Totaux du devis')
     expect(totaux.querySelector('[data-figure="sous_total_ht"]')).toBeNull()
     expect(totaux.querySelector('[data-figure="remise"]')).toBeNull()
     expect(totaux.querySelector('[data-figure="total_ht"]').textContent).toBe(formatMAD(2000))
+    expect(totaux.querySelector('[data-figure="total_ttc"]').textContent).toBe(formatMAD(2400))
   })
 
   it('ne montre JAMAIS le prix d’achat ni la marge, même servis par l’API', async () => {
