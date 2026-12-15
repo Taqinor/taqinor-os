@@ -125,6 +125,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     leadId: facture.leadId,
     facture,
     cible: facture.cible,
+    couvertureDevis: facture.couvertureDevis, // ACAL1613
     motifFacture: facture.refus || facture.motif,
     refusFacture: facture.refus,
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
@@ -310,6 +311,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   const lueFacture = useCouvertureALaTaille(calepinageId, convertie ? cible.kwc : null)
   const partFacture = convertie ? partServie(lueFacture.donnees?.couverture_pct, lueFacture.donnees?.motif)
     : partServie(cible?.couverture, cible?.couverture?.motif)
+  // ACAL1613 — le devis (méthode du devis, servie) annonce un autre pourcentage que la part dite par la carte : à plus d'un
+  // point d'écart, la carte le dit à côté ; à 1 point ou moins, sans devis ou sans part dite : rien.
+  const devis = servi.couvertureDevis
+  const mentionDevis = partFacture?.pct != null && typeof devis?.valeur === 'number' && Math.abs(devis.valeur - partFacture.pct) > 1
+    ? `le devis annonce ${formatNumber(devis.valeur, { maxDecimals: 1 })} %${devis.mention ? ` (${devis.mention})` : ''}` : null
   // ACAL1331 — lead sans position : la cible des factures arrive APRÈS le premier rendu (le calcul de la conception finit
   // plus tard). La pose de départ (« le plus de panneaux ») suit alors la facture, UNE fois ; un choix fait à la main
   // (carte « Le plus de panneaux », retrait d'un panneau → la pose n'est plus « le plus ») n'est jamais remplacé.
@@ -335,14 +341,14 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
   // de 710 W · 4,26 kWc »), la conception sa propre phrase complète, sous la ligne ; sans compte servi : la phrase seule.
   const ligneConversion = cible?.conception && cible.panneaux
-    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture?.texte]
+    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
       .filter(Boolean).join(' · ')
     : null
   // ACAL1749 — jamais « 0 panneaux · 0,00 kWc » : une cible sans panneau (pose au sol / sous ombrière, le pan n'en porte aucun)
   // ne dit aucune ligne de taille ; la puissance nulle est omise.
   const ligneFacture = cible?.panneaux > 0 && (cible.conception ? (ligneTaille ?? ligneConversion) : (ligneTaille ?? [
     compte(cible.panneaux), cible.kwc > 0 ? fmtKwc(cible.kwc) : null, sourceCible,
-    partFacture?.texte,
+    partFacture?.texte, mentionDevis,
   ].filter(Boolean).join(' · ')))
   const posee = factureChoisie && cible && figures.panneaux > 0 && figures.kwc
     && (figures.panneaux !== cible.panneaux || (cible.kwc != null && figures.kwc !== fmtKwc(cible.kwc)))

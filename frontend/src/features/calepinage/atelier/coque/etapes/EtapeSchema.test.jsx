@@ -680,4 +680,20 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(facture).not.toHaveTextContent('%')
     expect(max).not.toHaveTextContent('%')
   })
+
+  // ACAL1613 — la carte recommandée (≈ 62 %) dit le pourcentage du devis (`couverture_devis`, servi au premier niveau) quand
+  // l'écart dépasse 1 point ; à 1 point ou sans devis : rien. Le nombre vient du serveur, jamais recalculé ici.
+  it.each([
+    ['écart de 6 points', 68, 'le devis annonce 68 % (méthode du devis)'],
+    ['écart de 1 point', 63, null],
+    ['aucun devis', null, null],
+  ])('ACAL1613 — « Couvrir la facture » et le pourcentage du devis : %s', async (_cas, valeur, attendu) => {
+    constructeur()
+    const servie = cibleServie('exemple')
+    servie.couverture_devis = valeur == null ? null : { ...servie.couverture_devis, valeur }
+    const { facture } = ouvrir(servie, Promise.resolve({ data: couvertureServie('exemple_couverture') }))
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
+    if (attendu) expect(facture).toHaveTextContent(`≈ 62 % de la consommation · ${attendu}`)
+    else expect(facture).not.toHaveTextContent('devis')
+  })
 })

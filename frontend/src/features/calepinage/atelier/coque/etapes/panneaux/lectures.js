@@ -127,6 +127,8 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
     actualiser,
     etat,
     cible: etat === 'ok' ? cibleFactures(taille.donnees) : null,
+    // ACAL1613 — le pourcentage que le devis annonce (`couverture_devis`, servi à côté de la cible) ou `null`.
+    couvertureDevis: etat === 'ok' ? (taille.donnees?.couverture_devis ?? null) : null,
     // T4-X9-013 — sans lead, ni motif ni refus : ce sont des phrases du moteur sur LE LEAD (« renseigner la ville… du
     // lead »), qui n'existe pas ; la production d'un tel calepinage est celle de sa simulation.
     motif: contexte.etat === 'ok' && contexte.donnees?.calepinage?.lead ? (contexte.donnees?.consommation_lead?.motif || '') : '',
