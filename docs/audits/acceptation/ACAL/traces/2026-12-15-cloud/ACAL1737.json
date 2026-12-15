@@ -69,5 +69,75 @@
       "hauteurFenetre": 720,
       "h1": "Réglages de simulation et d’électrique"
     }
+  },
+  "reprise_t4bis": {
+    "id": 172,
+    "lead": 176,
+    "etat_depart": "état préparé par le shell : CompanyProfile(pk=1).fuseau_horaire vidé (était « Africa/Casablanca », à restaurer) ; calepinage par API, toit créé à l'écran",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "toitGuide": {
+      "phrases": [],
+      "liens": [
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": false
+        },
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": false
+        }
+      ]
+    },
+    "apres3D": {
+      "phrases": [],
+      "liens": [
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": false
+        },
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": false
+        }
+      ]
+    },
+    "expert": {
+      "phrases": [
+        "12 h solaire — heure légale non calculée : fuseau du site non renseigné (Réglages simulation › Site & imagerie) · L’atelier compte en heure solaire vraie · calculé pour le 20 décembre 2028."
+      ],
+      "liens": [
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": true
+        },
+        {
+          "href": "/calepinage/reglages#site",
+          "texte": "Réglages simulation › Site & imagerie",
+          "visible": true
+        }
+      ]
+    },
+    "lienCount": 2,
+    "lienTexte": "Réglages simulation › Site & imagerie",
+    "lienHref": "/calepinage/reglages#site",
+    "apresClic": {
+      "url": "http://localhost:4175/calepinage/reglages#site",
+      "nouvelOnglet": true,
+      "sectionSite": {
+        "present": true,
+        "titre": "Site & imagerie\n\nFuseau horaire non renseigné : il se SAISIT (identifiant IANA, par exemple « Africa",
+        "top": 184.75,
+        "h": 720
+      }
+    }
   }
 }
