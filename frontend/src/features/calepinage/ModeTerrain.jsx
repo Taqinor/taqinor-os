@@ -10,7 +10,10 @@ import TracePlanPose from './TracePlanPose'
 import {
   nombre, pasMesure, tauxOccupation, contourTerrain, contourTraceM, estSurfaceTracee, KIND_SOL, SAISIE_MODULE_VIDE,
 } from './surfacePose'
-import { alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp } from './ModeTerrain.helpers'
+import {
+  alerteOmbrageMutuel, demandeMoteur, ligneEntraxeCalcule, vueDuChamp, repereDeLaDemande, champARecalculer,
+  PHRASE_A_RECALCULER,
+} from './ModeTerrain.helpers'
 
 /* ============================================================================
    CAL89 — LE MODE TERRAIN : UNE CENTRALE AU SOL DANS L'ATELIER.
@@ -210,6 +213,8 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
       'Dimensions du terrain et du module incomplètes : rien n’est '
         + 'envoyé au moteur, et surtout aucune valeur par défaut inventée.',
       latitude === null ? undefined : { sol: { latitude_deg: latitude } },
+      // Lot 25 — la réponse d'une demande TOURNÉE porte le marqueur, recopié à l'enregistrement.
+      repereDeLaDemande(s, contourTrace),
     )
   }
   const anti = reponse?.anti_ombrage ?? null
@@ -245,7 +250,9 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
       aireTerrainM2: aire,
     })
     : null
-  const vue = vueDuChamp(champ, plan, saisie, contourTrace)
+  const vue = vueDuChamp(champ, plan, saisie, contourTrace, reponse?._repereTables ?? null)
+  // Lot 25 — un ancien champ tracé, calculé sur son contour NON tourné : dessiné comme avant, et l'écran le dit.
+  const aRecalculer = champARecalculer({ tracee, saisie, reponse })
 
   return (
     <>
@@ -295,6 +302,10 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
             Champ enregistré — contour tracé, {formatNumber(surfaceTracee)} m². Largeur et profondeur ne
             s’appliquent pas à un contour tracé.
           </p>
+        )}
+
+        {aRecalculer && (
+          <p className="mt-3 text-sm text-foreground" data-testid="cal-terrain-a-recalculer">{PHRASE_A_RECALCULER}</p>
         )}
 
         <PenteRelief

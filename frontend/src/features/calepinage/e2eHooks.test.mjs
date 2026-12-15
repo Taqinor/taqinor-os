@@ -969,6 +969,7 @@ export const ALL_HOOKS = [
   // ── Lot 6 (hooks lus par les tests d'écran) ──
   'cal-horizon-enregistrer-rangee',
   'cal-terrain-contour-trace',
+  'cal-terrain-a-recalculer',
   'cal-sundiagram-graduation',
   'cal-detection-obstacle-cible',
   'cal-panneaux-disposition',
