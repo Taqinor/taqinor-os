@@ -102,6 +102,22 @@ class RetenirConceptionTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 201, reponse.data)
         self.assertEqual(_panneaux_du_devis(reponse.data['devis']), 14)
 
+    def test_acal588_plan_de_pose_du_devis_borne_a_la_societe(self):
+        """ACAL588 — None pour une AUTRE société et pour un devis absent."""
+        from apps.calepinage.selectors_chantier import plan_pose_svg_pour_devis
+
+        self._retenir(self.a)
+        reponse = self.api.post(
+            f'{url_detail(self.calepinage.pk)}generer-devis/', {},
+            format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        devis_id = reponse.data['devis']
+        plan = plan_pose_svg_pour_devis(devis_id, self.company)
+        self.assertEqual(plan['calepinage_id'], self.calepinage.pk)
+        self.assertIsNone(plan_pose_svg_pour_devis(devis_id, self.autre))
+        self.assertIsNone(plan_pose_svg_pour_devis(devis_id + 100000,
+                                                   self.company))
+
     def test_resynchroniser_chiffre_la_retenue(self):
         reponse = self.api.post(
             f'{url_detail(self.calepinage.pk)}generer-devis/', {},

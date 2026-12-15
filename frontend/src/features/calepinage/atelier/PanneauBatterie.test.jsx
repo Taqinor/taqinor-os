@@ -1359,6 +1359,28 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(liste.querySelector('option[value=""]')).not.toHaveTextContent('devis')
   })
 
+  // ACAL1668 — avec un devis lié (`candidats.batterie_du_devis` servi par `enrichir_candidats`), la ligne du devis
+  // reste le choix par défaut : l'option présélectionnée la nomme et rien n'est posté tant qu'on n'en change pas.
+  it('ACAL1668 — avec un devis lié, la ligne batterie du devis est proposée par défaut et rien n’est posté', async () => {
+    servir('exemple_vide')
+    const duDevis = { produit_id: 905, designation: 'Batterie du devis (exemple)', packs: 2 }
+    servirEntree(null, { candidats: { ...VIDE.candidats, batteries: catalogue(), batterie_du_devis: duDevis } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste).toHaveValue('')
+    expect(liste.selectedOptions[0]).toHaveTextContent('Ligne batterie du devis lié')
+    expect(Array.from(liste.querySelectorAll('option')).slice(1).map((o) => o.value)).toEqual(['905', '906'])
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    await screen.findByTestId('acal167-message')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({})
+  })
+
   it('chaque champ fait au moins 44 px (min-h-11) et s’empile sur une colonne', async () => {
     rendreExpert()
     await screen.findByTestId('acal167-declaration')

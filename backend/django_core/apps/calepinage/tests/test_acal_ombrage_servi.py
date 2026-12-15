@@ -277,6 +277,20 @@ class ProductiblePoseServiTest(BaseApiCalepinage):
                 self.calepinage, tolerance_kwc_ratio=0.02)
         self.assertEqual(sans_devis, servi)
 
+    def test_acal1008_un_calepinage_rapide_n_est_jamais_servi_au_devis(self):
+        """ACAL1008 — `productible_pose_servi` d'un calepinage `rapide` rend `None` ; `complet` reste servi."""
+        self.assertIsNotNone(self._servi())
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(etat_conception='rapide')
+        self.assertIsNone(self._servi())
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(etat_conception='complet')
+        self.assertIsNotNone(self._servi())
+        # Conception divergente du devis : le contrat « périmé » est servi à un `complet`, jamais à un `rapide`.
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(layout_hash='b' * 64)
+        Devis.objects.filter(pk=self.devis.pk).update(layout_hash='a' * 64)
+        self.assertTrue(self._servi()['perime'])
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(etat_conception='rapide')
+        self.assertIsNone(self._servi())
+
     def test_conception_changee_perime(self):
         from apps.calepinage.selectors import MOTIF_CONCEPTION_DIVERGENTE
 

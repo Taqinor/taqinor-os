@@ -105,6 +105,34 @@ class ComparatifFraicheurTest(TestCase):
         self.assertFalse(lignes[changee.pk]['simulee'])
         self.assertIsNone(lignes[changee.pk]['production']['p50_kwh'])
 
+    def test_acal1659_retenir_une_variante_du_meme_document_laisse_la_simulation_a_jour(self):
+        """ACAL1659 — retenir une variante du même document n'écrit rien et la simulation reste à jour."""
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services.variantes import retenir_variante
+
+        from apps.calepinage.services.layout import enregistrer_layout
+
+        # Le départ de la clause : une conception DÉJÀ enregistrée (une version).
+        enregistrer_layout(self.calepinage, copy.deepcopy(self.calepinage.roof_layout))
+        variante = self._variante('Même document',
+                                  copy.deepcopy(self.calepinage.roof_layout))
+        avant = Calepinage.objects.get(pk=self.calepinage.pk)
+        with patch_materiel():
+            self.assertFalse(resultat_servi(avant)['simulation_perimee'])
+        self.assertEqual(avant.versions.count(), 1)
+        retenir_variante(variante)
+        variante.refresh_from_db()
+        self.assertTrue(variante.retenue)
+        apres = Calepinage.objects.get(pk=self.calepinage.pk)
+        self.assertEqual(apres.versions.count(), 1)
+        self.assertEqual(apres.updated_at, avant.updated_at)
+        for _ in range(2):  # relire deux fois : même verdict, rien n'est écrit
+            with patch_materiel():
+                servi = resultat_servi(Calepinage.objects.get(pk=self.calepinage.pk))
+            self.assertFalse(servi['simulation_perimee'])
+            self.assertTrue(servi['simule'])
+        self.assertEqual(Calepinage.objects.get(pk=self.calepinage.pk).updated_at, avant.updated_at)
+
 
 class MotifPerimeNommeLesReglagesTest(SimpleTestCase):
     """T4-X3-012 — un réglage de la société périme aussi la simulation : le motif

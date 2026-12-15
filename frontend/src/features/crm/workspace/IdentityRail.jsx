@@ -728,7 +728,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         {showConception && (
           <Badge
             tone="success"
-            title={conceptionLibelle === 'conçus'
+            title={conceptionLibelle.startsWith('conçus')
               ? 'Puissance conçue sur le calepinage ouvert de ce lead'
               : (conceptionLibelle === 'vendus'
                 ? 'Puissance vendue : celle des lignes du devis accepté'

@@ -1811,10 +1811,17 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # après la simulation, elle laissait « Pourquoi ce chiffre ? » nommer l'ANCIENNE version
         # pendant que le chiffrage du lead lisait la nouvelle. Le bloc servi (une copie) relit la
         # conception COURANTE du calepinage (celle que la simulation lit aussi, variante comprise).
+        import contextlib
+
+        from .devis_retenu import lecture_de_liste
         from .etapes.autoconsommation import (kwc_des_pans_poses, relire_les_taux_a_la_conception,
                                               taux_de_la_conception)
 
-        relire_les_taux_a_la_conception(blocs.get('autoconsommation'), taux_de_la_conception(calepinage),
+        # S6 (ACAL2085) — la LISTE des devis lit la version rangée telle quelle : ni péremption,
+        # ni relance en file (mêmes taux : ``taux_de_la_conception`` ne lit pas ``perimee``).
+        with contextlib.nullcontext() if publication_croisee else lecture_de_liste():
+            taux = taux_de_la_conception(calepinage)
+        relire_les_taux_a_la_conception(blocs.get('autoconsommation'), taux,
                                         kwc_des_pans_poses(pose.get('pans')))
     # Lot 22 (reprise R62) — un fichier météo de moins de douze mois : LA
     # phrase des écrans (mois manquants, geste), clé servie SEULEMENT alors.

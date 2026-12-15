@@ -115,6 +115,11 @@ describe('ACAL1966 — statutSurfaceTropPetite', () => {
     expect(s).toContain('1,50 m de large');
     expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
   });
+  it('ACAL1966 — statutSurfaceTropPetite : anneau vidé par les retraits d\'arête ⇒ la pastille nomme ces retraits et la largeur réelle du pan', () => {
+    const aretes = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
+    const s = statutSurfaceTropPetite('p2', rect(6, 3), LAT, 0.5, aretes);
+    expect(s).toBe('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large. Élargissez le tracé.');
+  });
   it('contour dégénéré : la phrase générique, aucune cause inventée', () => {
     expect(statutSurfaceTropPetite('p1', [pt(0, 0), pt(1, 0)], LAT, 0.8)).toBe(STATUT_PAN_TROP_PETIT);
   });
@@ -141,6 +146,23 @@ describe('ACAL549 — entrées racine du motif', () => {
       expect(doc.motifsPansVides).toEqual({ z1: courant });
     }
     semerMotifsDepuisDocument({});
+  });
+});
+
+describe('ACAL1966 — appelant optimizer.ts::motifPanActif : largeur réelle du pan quand l\'anneau est vide', () => {
+  it('ACAL1966 — la note du pan actif dit les retraits d\'arête saisis et la largeur réelle (3,00 m), jamais « 0,00 m sur 0,00 m »', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, pan, deps } = montagePlat(rectRing(6, 3), { chiffrage: null, rendementPvgis: null }, 6);
+      (pan as unknown as { edges: unknown[] }).edges = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
+      const retraits = { lateralM: 0.5, extremityM: 0.5, parapetM: 0.5, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large.');
+      expect(note).not.toContain('0,00 m sur 0,00 m');
+    } finally { g.document = avant; }
   });
 });
 

@@ -324,6 +324,18 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertEqual(svg.count('class="fleche-chaine"'), 2)
         self.assertIn('calepinage aaaaaaaaaaaa', svg)
 
+    def test_acal1719_la_legende_du_sens_est_a_9_pt_au_moins(self):
+        """ACAL1719 - la legende « sens de numerotation » du plan de pose est a 9 pt au moins."""
+        from apps.calepinage.services.documents.plan_cablage import (
+            LEGENDE_SENS)
+
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        premiere = textwrap.wrap(LEGENDE_SENS, 46)[0]
+        corps = re.findall(r'<text [^>]*font-size="([\d.]+)"[^>]*>%s</text>'
+                           % re.escape(html.escape(premiere)), svg)
+        self.assertEqual(len(corps), 1, premiere)
+        self.assertGreaterEqual(float(corps[0]) * 72 / 25.4, 9.0)
+
     def test_lot19_aucun_numero_de_module_sous_la_fleche_de_sa_chaine(self):
         """ACAL590 (R12) - la fleche passe par les centres : chaque numero de
         module est decale hors du lisere de la fleche (mesure : aucun point
@@ -457,6 +469,50 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertNotIn('feuille-pan', avant)
         self.assertTrue(apres.index('</svg>') < apres.index('class="feuille-pan"'))
         self.assertEqual(apres.count('<svg'), avant.count('<svg') + 1)
+
+    def test_acal590_rendre_plan_pose_pdf_place_la_page_a4_apres_les_a3(self):
+        """ACAL590 - ``rendre_plan_pose_pdf`` livre au rendu le HTML avec la page A4 de pan apres les feuilles A3."""
+        from apps.calepinage.services.planche import rendre_plan_pose_pdf
+
+        with patch_materiel(), mock.patch(
+                'core.pdf.render_pdf', return_value=b'%PDF') as rendu:
+            rendre_plan_pose_pdf(calepinage_de_pose(), moment=MOMENT)
+        page = rendu.call_args.kwargs['html']
+        self.assertIn('class="feuille-pan"', page)
+        self.assertIn('@page pan{size:A4 landscape', page)
+        self.assertLess(page.index('</svg>'),
+                        page.index('class="feuille-pan"'))
+
+    def test_acal590_barre_d_echelle_et_nord_sur_la_feuille(self):
+        """ACAL590 - la feuille A4 porte le nord et une barre d'echelle metrique."""
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        self.assertRegex(svg, r'<text [^>]*font-size="4"[^>]*>N</text>')
+        self.assertRegex(svg, r'<text [^>]*>0</text><text [^>]*>\d+,\d{2} m'
+                              r'</text></g>')
+
+    def test_acal590_module_sans_emprise_figure_par_son_centre(self):
+        """ACAL590 - un module sans emprise sourcee est figure par son centre (cercle), jamais un rectangle."""
+        layout = layout_six_modules()
+        del layout['panelWatt']
+        svg = self.feuilles(layout, self.deux_chaines())[0]
+        self.assertEqual(len(re.findall(r'<circle [^>]*r="1.4"', svg)), 6)
+        self.assertEqual(modules_dessines(svg), [])
+
+    def test_acal590_modules_dessines_dans_leur_sens_pose(self):
+        """ACAL590 - portrait puis paysage inversent le rapport largeur/hauteur du module dessine."""
+        def rapport(pose):
+            layout = layout_six_modules()
+            layout['zones'][0]['geometry']['panelOrientation'] = pose
+            svg = self.feuilles(layout, self.deux_chaines())[0]
+            points = re.search(r'points="([^"]+)"', modules_dessines(svg)[0])
+            sommets = [tuple(map(float, p.split(',')))
+                       for p in points.group(1).split()]
+            xs, ys = [p[0] for p in sommets], [p[1] for p in sommets]
+            return (max(xs) - min(xs)) / (max(ys) - min(ys))
+
+        portrait, paysage = rapport('portrait'), rapport('landscape')
+        self.assertLess(portrait, 1.0)
+        self.assertGreater(paysage, 1.0)
 
 
 class BandeauDansLaPageTest(SimpleTestCase):
@@ -773,6 +829,38 @@ class FeuilleCoteeTest(SimpleTestCase):
             self.assertGreaterEqual(x, 0.0, cote)
             self.assertGreaterEqual(y, 0.0, cote)
 
+    def feuille(self, zone_points=None, sans_coins=False):
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pan = pan_de_10_sur_6('portrait')
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None,
+                        module='z1#%d' % (i + 1))
+                   for i, m in enumerate(
+                       modules_aux_marges(pan, CENTRES_AUX_MARGES))]
+        if sans_coins:
+            modules[0]['coins'] = None
+        zones = [] if zone_points is None else [
+            {'repere': 'ZONE-1', 'libelle': 'Cheminee', 'nature': '',
+             'points': zone_points}]
+        return _feuille_de_pan(pan, modules, [], [pan], '', zones)
+
+    def test_acal591_la_feuille_dit_la_distance_de_la_zone_au_module(self):
+        """ACAL591 - la feuille imprime « a 2,50 m du module le plus proche » pour la zone interdite."""
+        svg = self.feuille([(4.0, 1.0), (6.0, 1.0), (6.0, 2.0), (4.0, 2.0)])
+        self.assertIn('à 2,50 m du module le plus proche', texte_de_svg(svg))
+
+    def test_acal591_la_feuille_dit_qu_une_zone_recouvre_un_module(self):
+        """ACAL591 - la feuille imprime « recouvre un module » pour une zone sur un module."""
+        svg = self.feuille([(0.5, 1.0), (2.0, 1.0), (2.0, 2.0), (0.5, 2.0)])
+        self.assertIn('recouvre un module', texte_de_svg(svg))
+
+    def test_acal591_sans_emprise_la_feuille_le_dit_et_n_a_aucune_cote(self):
+        """ACAL591 - un module sans coins : aucune distance imprimee, et la feuille nomme le motif."""
+        svg = self.feuille(sans_coins=True)
+        self.assertIn('orientation du module non enregistrée : distances '
+                      'non calculées', texte_de_svg(svg))
+        self.assertNotIn('data-cote=', svg)
+
 
 def boites_de_textes(svg):
     """ACAL1935 — la boîte (x0, y0, x1, y1, texte) de chaque ``<text>`` du SVG : largeur ≈ 0,6 × le corps
@@ -823,6 +911,15 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def test_champ_aux_marges_ordinaires(self):
         self.verifier(self.feuille(CENTRES_AUX_MARGES))
+
+    def test_acal1935_cote_verticale_au_cadre_gauche_reste_dans_la_feuille(self):
+        """ACAL1935 — une cote verticale posée au bord gauche de la feuille garde son texte en x ≥ 0."""
+        from apps.calepinage.services.planche import _cote_verticale
+
+        trace = _cote_verticale(0.0, 1.0, 0.0, lambda p: (10.0 + p[0], 30.0 + p[1]))
+        boites = boites_de_textes(trace)
+        self.assertEqual(len(boites), 1)
+        self.assertGreaterEqual(min(b[0] for b in boites), 0.0)
 
     def test_aucune_cote_ni_lettre_sur_la_legende_ou_la_rose(self):
         """Lot 11 — un champ collé à l'est du dessin : la lettre E de la cote

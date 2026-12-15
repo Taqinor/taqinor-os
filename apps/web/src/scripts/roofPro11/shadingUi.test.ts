@@ -1445,9 +1445,70 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(heureLegaleDuMoment(0, 9, 33.57, Number.NaN, apresDecret)).toBeNull(); // sans longitude : rien d'estimé
   });
 
+
+  it('ACAL1296 — la phrase « retirer les N module(s) » que l’écran lit par regex porte le nombre de modules proposés', () => {
+    try {
+      const { bloc } = rouvert(0.95, true);
+      // Même motif que frontend/.../etapes/panneaux/constructeur.js::lireOmbre.
+      const m = /retirer les (\d+) module/.exec(bloc.textContent ?? '');
+      expect(m).not.toBeNull();
+      const n = Number(m![1]);
+      expect(n).toBeGreaterThan(0);
+      // N = le nombre de modules visés listés (« Modules visés : nº3, nº4, nº5 »).
+      const vises = /Modules visés : ([^.]*)\./.exec(bloc.textContent ?? '')![1].split(',');
+      expect(vises).toHaveLength(n);
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL1532 — sans seuil réglé : la perte annuelle publiée est celle de shadeAnnualFactor, arrondie, jamais un seuil', () => {
     try {
       const { ctx, bloc } = rouvert(null, true);
+      expect(ctx.shadeAnnualFactor).toBeLessThan(1);
+      expect(bloc.dataset.ombrePerte).toBe(String(Math.round((1 - ctx.shadeAnnualFactor) * 100)));
+      expect(bloc.dataset.ombreDe).toBe('de la cheminée');
+      expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull();
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  // ACAL1532 (chemin d'ouverture) — l'ordre réel d'un boot, SANS geste ni recomputeShading : l'UI naît vide, le document est
+  // relu (matrice enregistrée), le pan pose sa cheminée et la pose est rejouée, puis `applyDevisHydration` appelle
+  // `refreshHeatmap` (roof-tool-pro11.ts, ACAL1620). L'écran Panneaux lit alors `data-ombre-de` et, sans seuil, `data-ombre-perte`.
+  function ouvertSansGeste(seuil: number | null) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const poses = [...rangee(-3).slice(0, 2), ...rangee(1.5).slice(1, 4)];
+    const avant = ctxPan(grand);
+    avant.shadeFactors = matriceOmbrageDesSources(avant, 6, poses).factors;
+    poserChoixOptimisation(seuil == null ? null : { seuilAccesSolaire: seuil }); // le seuil est ENREGISTRÉ dans le dossier
+    const doc = serializeLayout(avant);
+    poserChoixOptimisation(null); // …et l'atelier rouvert ne le tient que de la relecture
+    const ctx = ctxPan(grand);
+    ctx.obstacles.length = 0; // le pan n'est pas encore relu
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      removePanels: () => 0,
+    });
+    appliquerHydratationAuCtx(ctx, hydrateFromDevis({ id: 9, geometrie: { roof_layout: doc }, cibleVendue: false }));
+    ctx.obstacles.push(grand);
+    Object.assign(ctx, { layoutPlan: { grid: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 } }, layoutOptimalCount: 5 });
+    const bloc = document.getElementById('rp9-solar-access')!;
+    expect(bloc.dataset.ombreDe).toBeUndefined(); // rien avant la fin du boot
+    ui.refreshHeatmap();
+    return { ctx, bloc };
+  }
+
+  it('ACAL1532 — ouverture sans geste, seuil 95 % du dossier : « retirer les N modules » et « de la cheminée » sont publiés', () => {
+    try {
+      const { bloc } = ouvertSansGeste(0.95);
+      expect(bloc.querySelector('#rp9-solar-access-apply')).not.toBeNull();
+      expect(bloc.textContent).toMatch(/retirer les \d+ module/);
+      expect(bloc.dataset.ombreDe).toBe('de la cheminée');
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('ACAL1532 — ouverture sans geste ni seuil : la perte annuelle publiée vient de shadeAnnualFactor, aucun seuil inventé', () => {
+    try {
+      const { ctx, bloc } = ouvertSansGeste(null);
       expect(ctx.shadeAnnualFactor).toBeLessThan(1);
       expect(bloc.dataset.ombrePerte).toBe(String(Math.round((1 - ctx.shadeAnnualFactor) * 100)));
       expect(bloc.dataset.ombreDe).toBe('de la cheminée');

@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /* ============================================================================
    CALX320 — le panneau « Documents » BASCULE sur l'inventaire `documents/`
@@ -51,6 +52,13 @@ vi.mock('../../../utils/downloadBlob', () => ({
 }))
 
 // ACAL1726 — pdfjs n'est pas chargé en test : la première page du PDF est une image servie par ce double.
+// ACAL878 — le registre des explications est lu UNE fois par page (promesse de module) : un test peut imposer
+// le sien ; sinon, le vrai crochet.
+const registre = vi.hoisted(() => ({ force: null }))
+vi.mock('../commun/useExplications', async (original) => {
+  const vrai = await original()
+  return { ...vrai, default: () => { const lu = vrai.default(); return registre.force ?? lu } }
+})
 vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -629,6 +637,43 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     expect(calepinageApi.calepinages.declencherDocument).toHaveBeenCalledWith(doc.endpoint)
     expect(calepinageApi.calepinages.telechargerDocument).not.toHaveBeenCalled()
     expect(screen.getByTestId('cal-doc-post-lien-ged')).toHaveAttribute('href', '/ged')
+  })
+
+  it('ACAL878 — chaque pièce du dossier composé, avec ses pages, porte son « ? » (phrase du registre)', async () => {
+    const entrees = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    registre.force = entrees
+    onTestFinished(() => { registre.force = null })
+    servirInventaire('exemple')
+    const doc = documentDe('exemple', 'dossier_fin_chantier')
+    calepinageApi.calepinages.documents.mockResolvedValue({
+      data: {
+        ...exempleContrat(APP, NOM, 'exemple'),
+        documents: [{ ...doc, disponible: true, manque: [], motif_indisponible: null }],
+      },
+    })
+    calepinageApi.calepinages.declencherDocument.mockResolvedValue({
+      data: {
+        document: 9, nom: 'Dossier de fin de chantier',
+        pieces: [
+          { code: 'plan_pose', libelle: 'Plan de pose', pages: 2 },
+          { code: 'planche', libelle: 'Planche', pages: 1 },
+        ],
+        pages_attendues: 3, signalements: [],
+      },
+    })
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-dossier_fin_chantier'))
+
+    const lignes = [...(await screen.findByTestId('cal-doc-post-pieces')).querySelectorAll('li')]
+    expect(lignes).toHaveLength(2)
+    for (const li of lignes) {
+      expect(li.querySelector('[data-grandeur="documents.pages"]')).not.toBeNull()
+    }
+    fireEvent.click(lignes[0].querySelector('[data-grandeur="documents.pages"]'))
+    expect(await screen.findByText(/Le nombre de pages de cette pièce dans le dossier composé/)).toBeInTheDocument()
   })
 
   it('Remettre appelle remettreDocument puis recharge les versions', async () => {

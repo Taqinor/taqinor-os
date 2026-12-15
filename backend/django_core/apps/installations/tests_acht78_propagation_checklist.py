@@ -171,3 +171,22 @@ class PointsDePoseCalepinageTests(TestCase):
     def test_sans_calepinage_retenu_checklist_d_aujourd_hui(self):
         self.assertEqual([i[0] for i in self._items(None)],
                          ['e0', 'e1', 'e2'])
+
+    def test_acal597_les_points_de_pose_comptent_dans_la_garde_checklist(self):
+        """ACAL597 — la garde « checklist complète » exige de cocher aussi les points cal_."""
+        from apps.installations.services import _gate_check_checklist
+
+        self._items(POINTS)
+        qs = ChantierChecklistItem.objects.filter(installation=self.chantier)
+        qs.filter(cle__in=['e0', 'e1', 'e2']).update(fait=True)
+        message = _gate_check_checklist(self.chantier)
+        self.assertIn('Système de fixation', message)
+        self.assertIn('Chaîne 2', message)
+        qs.filter(cle__startswith='cal_').update(fait=True)
+        self.assertIsNone(_gate_check_checklist(self.chantier))
+
+    def test_acal597_retenu_sans_point_checklist_d_aujourd_hui(self):
+        """ACAL597 — retenu mais aucun point : la check-list reste celle du modèle."""
+        sans_point = {'calepinage_id': 1, 'omissions': [], 'points': []}
+        self.assertEqual([i[0] for i in self._items(sans_point)],
+                         ['e0', 'e1', 'e2'])
