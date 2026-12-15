@@ -166,6 +166,18 @@ async function calepinageVide(request) {
   return cal.id
 }
 
+// ACAL1346 — sous WebKit, un `goto` est parfois interrompu par la redirection de l'application (« Navigation interrupted
+// by another navigation ») : la page d'arrivée est la bonne, le geste d'aller y a seulement été coupé. Un seul nouvel essai,
+// et seulement pour CE message : toute autre erreur de navigation reste un échec.
+async function allerSansInterruption(page, url) {
+  try {
+    await page.goto(url)
+  } catch (e) {
+    if (!/interrupted by another navigation|NS_BINDING_ABORTED|frame was detached/i.test(String(e?.message))) throw e
+    await page.goto(url)
+  }
+}
+
 // Ouvre l'atelier, attend que la carte ait démarré, amène la carte dans la fenêtre. Renvoie la liste vivante des
 // `pageerror` (un geste qui lève une exception est un échec nommé).
 async function ouvrirAtelierGestes(page, id) {
@@ -173,10 +185,10 @@ async function ouvrirAtelierGestes(page, id) {
   // Les échecs réseau d'arrière-plan (sondes de notifications pendant un redémarrage du serveur : « due to access
   // control checks » sous WebKit) ne sont pas des exceptions de geste.
   page.on('pageerror', (e) => { if (!/access control checks|Failed to fetch|Load failed|NetworkError/.test(e.message)) erreurs.push(e.message) })
-  await page.goto('/apps')
+  await allerSansInterruption(page, '/apps')
   await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
   // Coque (22/11) : ce test agit sur les contrôles du constructeur — en expert ils sont tous visibles, comme avant.
-  await page.goto(`/calepinage/${id}?mode=expert`)
+  await allerSansInterruption(page, `/calepinage/${id}?mode=expert`)
   await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
   await page.locator('#rp9-map canvas').first().scrollIntoViewIfNeeded()
