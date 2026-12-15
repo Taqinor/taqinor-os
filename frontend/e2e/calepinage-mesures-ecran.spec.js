@@ -300,7 +300,8 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const geste = async (action) => { gestes += 1; return action() }
 
   // Lead créé par l'API (le formulaire dépasse 15 s dès que la liste des leads grossit : instable en CI comme ici) ;
-  // les gestes comptés commencent APRÈS, à l'ouverture du calepinage.  await amorcerSession(page)
+  // les gestes comptés commencent APRÈS, à l'ouverture du calepinage.
+  await amorcerSession(page)
   const nomLead = uniq('ACAL385 Lead')
   await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
     timeout: 120_000,
