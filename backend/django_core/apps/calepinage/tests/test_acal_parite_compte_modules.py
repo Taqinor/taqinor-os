@@ -21,6 +21,7 @@ Run :
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import math
 import re
@@ -288,7 +289,7 @@ class LivrablesCommeLeDevisTest(BaseApiCalepinage):
             company=self.company, lead_id=self.lead.pk, titre='Toit plat EO',
             roof_layout=self.document, layout_hash='e' * 64)
 
-    def _get(self, suffixe):
+    def _get(self, suffixe, calepinage=None):
         servi = {'electrique': {'affectation': [
             {'module': 'z1#%d' % rang, 'pan': 'Pan Sud', 'chaine': 1,
              'onduleur': 1, 'mppt': 1, 'source': 'automatique'}
@@ -297,7 +298,8 @@ class LivrablesCommeLeDevisTest(BaseApiCalepinage):
                 'apps.calepinage.services.electrique.resultat_calepinage',
                 return_value=servi):
             reponse = self.api.get(
-                '%s%s/' % (url_detail(self.calepinage.pk), suffixe))
+                '%s%s/' % (url_detail((calepinage or self.calepinage).pk),
+                           suffixe))
         self.assertEqual(reponse.status_code, 200, suffixe)
         return reponse.content
 
@@ -339,3 +341,106 @@ class LivrablesCommeLeDevisTest(BaseApiCalepinage):
         self.assertEqual(len(rectangles), devis['modules'])
         for coins in rectangles:
             self.assertEqual(_pose_et_azimut(coins)[0], devis['pose'])
+
+    def test_acal1003_azimut_absent_du_pan_pose_lu_comme_le_devis(self):
+        """Défaut 1 de tests-2 (lot 26) : ``geometry.azimuthDeg`` nul ou
+        absent, orientation portée par ``facingAzimuthDeg`` ou ``aspect``.
+        Avant : planche sans azimut, DXF en 4 ``POINT``, plan de câblage
+        aux coins ``None``. Les trois livrables suivent le devis (90)."""
+        from apps.calepinage.services.export_dxf import (
+            CALQUE_CHAINES, CALQUE_MODULES,
+        )
+        from apps.calepinage.services.planche import VERT_MODULE_FOND
+
+        nul = _toit_plat_est_ouest()
+        nul['zones'][0]['geometry']['azimuthDeg'] = None
+        aspect = _toit_plat_est_ouest()
+        del aspect['zones'][0]['geometry']['azimuthDeg']
+        del aspect['zones'][0]['facingAzimuthDeg']
+        aspect['zones'][0]['aspect'] = -90.0
+        for nom, document in (('azimuthDeg nul', nul),
+                              ('aspect seul', aspect)):
+            devis, = pans_poses(document)
+            self.assertEqual((devis['modules'], devis['pose'],
+                              devis['azimut_deg']), (4, 'paysage', 90.0), nom)
+            calepinage = Calepinage.objects.create(
+                company=self.company, lead_id=self.lead.pk, titre=nom,
+                roof_layout=document, layout_hash='f' * 64)
+            for suffixe, calque in (('export.dxf', CALQUE_MODULES),
+                                    ('plan-cablage.dxf', CALQUE_MODULES),
+                                    ('plan-cablage.dxf', CALQUE_CHAINES)):
+                with self.subTest(document=nom, livrable=suffixe,
+                                  calque=calque):
+                    objets, rectangles = _modules_du_dxf(
+                        self._get(suffixe, calepinage), calque)
+                    self.assertNotIn('POINT', [o.dxftype() for o in objets])
+                    self.assertEqual(len(rectangles), devis['modules'])
+                    for coins in rectangles:
+                        self.assertEqual(_pose_et_azimut(coins),
+                                         (devis['pose'], devis['azimut_deg']))
+            with self.subTest(document=nom, livrable='planche.svg'):
+                svg = self._get('planche.svg', calepinage).decode('utf-8')
+                self.assertEqual(len(re.findall(
+                    r'<polygon points="[^"]+" fill="%s"' % VERT_MODULE_FOND,
+                    svg)), devis['modules'])
+                self.assertIn('azimut 90°', svg)
+
+
+class EmpreintesPlancheTest(SimpleTestCase):
+    """ACAL1003 — un document qui porte DÉJÀ son azimut (``geometry.
+    azimuthDeg`` ou ``facingAzimuthDeg``) sort au bit près comme avant :
+    la géométrie de planche (lue par la planche, le DXF et le plan de
+    câblage) et le SVG ont la même empreinte avec la lecture du devis
+    (``pans_poses``) et avec la lecture propre de la planche (``pans_poses``
+    neutralisé : chaque pan retombe sur la lecture d'avant ACAL1003)."""
+
+    @staticmethod
+    def _documents():
+        from .test_cal171_planche import LAYOUT
+
+        documents = {'cal171': LAYOUT, 'est-ouest': _toit_plat_est_ouest()}
+        variantes = (
+            ('est-ouest, facingAzimuthDeg seul',
+             _toit_plat_est_ouest(), lambda z: z['geometry'].pop('azimuthDeg')),
+            ('facingAzimuthDeg contraire', LAYOUT,
+             lambda z: z.update(facingAzimuthDeg=200.0)),
+            ('azimut 0', LAYOUT,
+             lambda z: z['geometry'].update(azimuthDeg=0)),
+            ('azimut en texte', LAYOUT,
+             lambda z: z['geometry'].update(azimuthDeg='180')),
+            ('pose mixte', LAYOUT,
+             lambda z: z['geometry'].update(panelOrientation='mixed')),
+        )
+        for nom, base, retouche in variantes:
+            document = copy.deepcopy(base)
+            retouche(document['zones'][0])
+            documents[nom] = document
+        vide = copy.deepcopy(LAYOUT)
+        vide['zones'].append({'id': 'z2', 'label': 'Pan vide',
+                              'facingAzimuthDeg': 90.0,
+                              'vertices': vide['zones'][0]['vertices']})
+        documents['pan non posé'] = vide
+        return documents
+
+    @staticmethod
+    def _empreintes(document, toit_plat_corrige):
+        from apps.calepinage.services.planche import (
+            geometrie_de_planche, svg_de_planche,
+        )
+
+        geometrie = geometrie_de_planche(copy.deepcopy(document),
+                                         toit_plat_corrige=toit_plat_corrige)
+        return (hashlib.sha256(repr(geometrie).encode()).hexdigest(),
+                hashlib.sha256(svg_de_planche(geometrie).encode())
+                .hexdigest())
+
+    def test_acal1003_document_a_azimut_au_bit_pres(self):
+        for nom, document in self._documents().items():
+            for toit_plat_corrige in (True, False):
+                with self.subTest(document=nom,
+                                  toit_plat_corrige=toit_plat_corrige):
+                    devis = self._empreintes(document, toit_plat_corrige)
+                    with mock.patch('apps.calepinage.services.planche.'
+                                    'pans_poses', return_value=[]):
+                        avant = self._empreintes(document, toit_plat_corrige)
+                    self.assertEqual(devis, avant)
