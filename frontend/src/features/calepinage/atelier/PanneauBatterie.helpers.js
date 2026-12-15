@@ -201,13 +201,20 @@ export function libelleDuChemin(cle) {
   return LIBELLES_SIMPLES[cle] ?? null
 }
 
-/** Les refus `{chemin: message}` du serveur → `{chemin: phrase en mots}` (les clés restent celles que les champs lisent). */
+const TECHNIQUE = /\w+\.\w+|\w+_\w+|\[\d+\]/
+const FENETRE_CITEE = /(la\s+)?fenêtre\s+«\s*(fenetres\.(?:charge|decharge)\[\d+\])\s*»/i
+const PHRASE_GENERALE = 'Ce champ est refusé par le serveur : corrigez la saisie.'
+
+/** Les refus `{chemin: message}` du serveur → `{chemin: phrase en mots}` (les clés restent celles que les champs lisent).
+ *  Un chemin cité dans la phrase (« fenetres.decharge[1] ») est dit en mots ; un chemin inconnu de la table ne sort jamais brut. */
 export function refusEnMots(parChamp, etat) {
   return Object.fromEntries(Object.entries(parChamp).map(([cle, message]) => {
     const texte = String(message)
     const libelle = libelleDuChemin(cle)
-    const reste = texte.replace(PREFIXE_TECHNIQUE, '')
-    if (!libelle) return [cle, reste]
+    let reste = texte.replace(PREFIXE_TECHNIQUE, '')
+    reste = reste.replace(FENETRE_CITEE, (_, __, chemin) => (libelleDuChemin(`batterie.${chemin}`) ?? 'la fenêtre'))
+    if (!libelle) return [cle, TECHNIQUE.test(reste) ? PHRASE_GENERALE : reste]
+    if (libelle && reste.startsWith(libelle)) return [cle, reste]
     const app = /^batterie\.appareils\[(\d+)\]\.(\w+)$/.exec(cle)
     const brut = app ? etat?.appareils?.[Number(app[1])]?.[app[2]] : (cle === 'batterie.duree_secours_h' ? etat?.duree_secours_h : undefined)
     const saisi = nombreOuNull(brut)

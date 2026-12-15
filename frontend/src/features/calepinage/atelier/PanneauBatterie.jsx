@@ -200,6 +200,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
         step={type === 'number' ? 'any' : undefined}
         invalid={Boolean(refus)}
         disabled={grise}
+        className="min-h-11"
         value={valeur}
         onChange={(e) => onChange(e.target.value)}
       />

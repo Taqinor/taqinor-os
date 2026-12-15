@@ -36,7 +36,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauBatterie from './PanneauBatterie'
-import { libelleDuChemin } from './PanneauBatterie.helpers'
+import { libelleDuChemin, refusEnMots } from './PanneauBatterie.helpers'
 
 const rendre = () => render(
   <MemoryRouter><PanneauBatterie calepinageId={1} /></MemoryRouter>,
@@ -861,7 +861,7 @@ describe('PanneauBatterie — réglages propres à la stratégie (ACAL792)', () 
     fireEvent.click(screen.getByTestId('acal792-ajouter-decharge'))
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
 
-    expect(await screen.findByTestId('acal792-decharge-0-erreur')).toHaveTextContent(motif)
+    expect(await screen.findByTestId('acal792-decharge-0-erreur')).toHaveTextContent('La 1re fenêtre de décharge recouvre une fenêtre de charge.')
   })
 
   it('« Effacement de pointe » : part et plafond effaçables postés, vides = rien', async () => {
@@ -1065,6 +1065,38 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(await screen.findByTestId('acal792-charge-1-erreur'))
       .toHaveTextContent('La 2e fenêtre de charge : recouvre une fenêtre de décharge.')
     expect(document.body.textContent).not.toMatch(/Batterie\.fenetres/)
+  })
+
+  it('ACAL1644 — refus de la forme réelle du serveur (chemin dans la phrase) : la 2e fenêtre de décharge est nommée en mots', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { 'batterie.fenetres.decharge[1]': 'La fenêtre « fenetres.decharge[1] » recouvre une fenêtre de décharge précédente.' } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-decharge'))
+    fireEvent.click(screen.getByTestId('acal792-ajouter-decharge'))
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    const refus = await screen.findByTestId('acal792-decharge-1-erreur')
+    expect(refus).toHaveTextContent('La 2e fenêtre de décharge recouvre une fenêtre de décharge précédente.')
+    expect(document.body.textContent).not.toMatch(/fenetres\.|decharge\[1\]/)
+  })
+
+  it('ACAL1644 — un chemin inconnu de la table ne s’affiche jamais brut', () => {
+    const mots = refusEnMots({ 'batterie.zone_inconnue[2].largeur_mm': 'batterie.zone_inconnue[2].largeur_mm est refusé' }, {})
+    const texte = Object.values(mots).join(' ')
+    expect(texte).not.toMatch(/zone_inconnue|largeur_mm|\[2\]/)
+    expect(texte).toMatch(/saisie|champ/i)
+  })
+
+  it('ACAL1644 — chaque champ de la déclaration (stratégie, hors réseau, appareils, fenêtres) porte la hauteur tactile de 44 px', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    const trop = [...document.querySelectorAll('[data-testid="acal167-declaration"] input:not([type="checkbox"]), [data-testid="acal167-declaration"] select')]
+      .filter((el) => !/\bmin-h-11\b/.test(el.className)).map((el) => el.id)
+    expect(trop).toEqual([])
   })
 
   it('ACAL1666 — stratégie changée : appareils, durée et fenêtres masqués ne sont plus postés, mais restent à l’écran', async () => {
