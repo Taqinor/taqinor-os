@@ -300,6 +300,8 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
   // N : les réglages vides que « Remplir » va réellement remplir (lus sur l'état servi).
   const vides = valeurs.filter((v) => etatDe(v, reglages) === 'a_appliquer')
   const nbVides = vides.length
+  // Des valeurs posées par le profil : seules elles se retirent.
+  const aPose = valeurs.some((v) => etatDe(v, reglages) === 'posee_par_profil')
   const choisies = vides.filter((v) => estCoche(v.cle)).map((v) => v.cle)
   const nbChoisies = choisies.length
   const Titre = seul ? 'h1' : 'h2'
@@ -388,18 +390,15 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         </div>
       </section>
 
-      <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
-        <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
-          <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
-          Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
-          Tout reste modifiable dans Réglages › Calepinage.
-        </span>
-        {peut && (
+      {/* ACAL1311 — « Retirer le profil » n'a pas de place dans le pied de la maquette v2 (info, « Tout saisir à la main »,
+          « Remplir… ») : il est offert à part, seulement quand le profil a posé au moins une valeur à retirer. */}
+      {peut && aPose ? (
+        <div className="flex flex-none justify-end">
           <Button
             type="button"
             variant="ghost"
             disabled={occupe || enLecture || echecLecture}
-            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground max-sm:w-full max-sm:justify-center"
+            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground"
             data-testid="acal405-retirer"
             onClick={() => agir(
               () => calepinageApi.parametres.retirerProfilDepart(),
@@ -408,7 +407,15 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
           >
             Retirer le profil
           </Button>
-        )}
+        </div>
+      ) : null}
+
+      <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
+        <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
+          <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
+          Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
+          Tout reste modifiable dans Réglages › Calepinage.
+        </span>
         <a
           href="/calepinage/reglages#calx69-section-simulation"
           className="flex h-[52px] items-center max-sm:w-full max-sm:justify-center rounded-[var(--cal-rayon-pile)] border border-[color:var(--cal-filet-fort)] bg-card px-5 text-[15px] font-semibold text-foreground no-underline hover:bg-muted"

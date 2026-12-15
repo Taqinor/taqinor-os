@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { formatNumber } from '../../../lib/format'
 import { NON_PUBLIEE, chiffresSansGrandeur, remplirPhrase } from '../commun/useExplications'
 
 /* CALX64 — le panneau monte désormais `TapisHoraire`, qui relit la série par
@@ -1580,13 +1581,6 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       'Année basse (variabilité météo, modèle de simulation et biais à long terme, 9 années sur 10 au-dessus) : 11 900 kWh')
   })
 
-  it('ACAL1657 — le pied de l’étape Résultats dit la même chose', () => {
-    const complet = exempleContrat('calepinage', 'calepinage_resultat')
-    render(<MemoryRouter><PiedResultats production={complet.production} incertitude={complet.incertitude} /></MemoryRouter>)
-    expect(screen.getByTestId('cal-resultats-pied'))
-      .toHaveTextContent('Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : 11 900 kWh')
-  })
-
   it('N lu dans la dernière année (2, 20, 25), garantie seulement à 10 ou 25 ans', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree()
@@ -1711,14 +1705,14 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     }
   })
 
-  it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
+  it('pied des résultats — le motif ne garde aucun « · » de tête', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     const production = JSON.parse(JSON.stringify(complet.production))
     production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
     const pied = screen.getByTestId('cal-resultats-pied')
     const ligne = pied.querySelector('.cal-res-pied-ligne')
-    expect(ligne.childNodes.length).toBeGreaterThan(1) // la phrase ET le motif sont servis
+    expect(ligne).toHaveTextContent(PHRASE_SANS_DEGRADATION) // le motif servi est au pied ; la phrase a rejoint la tuile de tête
     const motif = within(pied).getByTestId('cal-resultats-pied-motif')
     expect(motif.textContent.trim().startsWith(PHRASE_SANS_DEGRADATION)).toBe(true)
     expect(motif.textContent).not.toMatch(/^\s*·/)
@@ -1837,6 +1831,32 @@ describe('PanneauProduction — quantile absent hors résultat incomplet (R58 ob
   })
 })
 
+/* ACAL696 / ACAL703 — valeurs produites par le code le 15/12/2026 (script `exemple-resultat-pertes.py` : `simuler_calepinage` puis `plages_usuelles.evaluer` avec bandes injectées),
+   à remplacer par l'exemple de contrat quand son ajout sera autorisé. */
+const PLAGES_PRODUITES = JSON.parse(String.raw`{"etapes":{"salissure":{"statut":"inhabituel","min":1.0,"max":3.0,"unite":"%","url":"https://exemple.invalid/bande-d-essai-salissure","date_lecture":"2026-12-15","citation":"Bande d essai injectee, non publiee."}},"total":{"statut":"dans_la_plage","min":10.0,"max":25.0,"unite":"%","url":"https://exemple.invalid/bande-d-essai-total","date_lecture":"2026-12-15","citation":"Bande d essai injectee, non publiee."},"motif_absence":""}`)
+
+describe('PanneauProduction — phrase de plage sous « Pertes totales » (ACAL703)', () => {
+  beforeEach(() => localStorage.setItem(CLE_EXPERT, '1'))
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const servirAvecPlages = (plages) => {
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    donnees.cascade.plages = plages
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+  }
+
+  it('total « dans_la_plage » servi ⇒ « Dans la plage habituelle » ; total non servi ⇒ rien', async () => {
+    servirAvecPlages(PLAGES_PRODUITES)
+    rendre()
+    expect(await screen.findByTestId('acal703-total-plage')).toHaveTextContent('Dans la plage habituelle')
+    cleanup()
+    servirAvecPlages({ ...PLAGES_PRODUITES, total: null })
+    isolerLesLectures()
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal703-total-plage')).toBeNull()
+  })
+})
+
 /* ACAL873 — le « ? » de la famille PRODUCTION : chaque tuile, chaque mois et
    l'écart PVGIS portent leur grandeur ; la phrase du registre insère la valeur
    servie, jamais un chiffre écrit. */
@@ -1864,6 +1884,24 @@ describe('PanneauProduction — « ? » de la famille production (ACAL873)', () 
       .toHaveLength(data.production.mensuel.length)
     expect(screen.getByTestId('acal854-ecart-pvgis').querySelector('[data-grandeur="production.ecart_pvgis"]'))
       .not.toBeNull()
+  })
+
+  // C5 — la bulle OUVERTE du P90 dit la probabilité et la valeur servie ; C6 — la bulle du PR dit comment il se lit.
+  it('le « ? » du P90 ouvert dit « neuf années sur dix » et la valeur servie ; celui du PR dit son sens', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: REGISTRE } })
+    servir('exemple')
+    rendre()
+    const tuiles = await screen.findByTestId('cal236-total')
+    fireEvent.click(await waitFor(() => {
+      const b = tuiles.querySelector('[data-grandeur="production.p90_kwh"]')
+      if (!b) throw new Error('« ? » P90 absent')
+      return b
+    }))
+    const bulle = (await screen.findByText(/neuf années sur dix/)).closest('p')
+    const data = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    expect(bulle.textContent.replace(/\s/g, ' ')).toContain(`${formatNumber(data.production.total.p90_kwh)} kWh`.replace(/\s/g, ' '))
+    fireEvent.click(tuiles.querySelector('[data-grandeur="production.performance_ratio"]'))
+    expect(await screen.findByText(/énergie livrée à ce que les panneaux produiraient sans aucune perte/)).toBeInTheDocument()
   })
 
   it('valeur absente ⇒ « valeur non publiée », jamais 0', () => {
@@ -2093,6 +2131,17 @@ describe('ACAL1905 — lecture lente du résultat', () => {
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2)
   })
 
+  /* ACAL2075 — à l'ouverture d'Expert (onglet Production), `GET resultat/` expiré : le message NOMME la simulation et dit
+     quoi faire (D-ACAL-228), toujours en information et sans toast d'expiration. */
+  it('ACAL2075 — délai dépassé : le message nomme la simulation et dit de réessayer', async () => {
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' })
+    rendre()
+    const lent = await screen.findByTestId('cal-calcul-lent')
+    expect(lent).toHaveTextContent(/simulation/)
+    expect(lent).toHaveTextContent(/« Réessayer »/)
+    expect(lent.textContent).not.toMatch(/ECONNABORTED|timeout|resultat\//)
+  })
+
   it('un refus du serveur garde son message d’erreur (et le bouton « Réessayer »)', async () => {
     calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 500, data: {} } })
     rendre()
@@ -2124,10 +2173,11 @@ describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () =
     expect(mesures(null)).toEqual({ phrase: '', largeur: '340px', hauteur: '52px' })
   })
 
-  it('résultat complet, phrase de durée servie : la maquette Resultats garde son 330 × 104', () => {
-    const complet = exempleContrat('calepinage', 'calepinage_resultat').production
-    const m = mesures(complet)
-    expect(m.phrase).toMatch(/^Année basse|^Dans \d+ ans/)
+  it('résultat complet, motif de durée servi : la maquette Resultats garde son 330 × 104 (la phrase est dans la tuile de tête)', () => {
+    const production = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat').production))
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
+    const m = mesures(production)
+    expect(m.phrase).toMatch(/dégradation/)
     expect([m.largeur, m.hauteur]).toEqual(['330px', '104px'])
   })
 })

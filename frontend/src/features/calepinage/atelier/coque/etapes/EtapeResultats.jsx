@@ -5,7 +5,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
-import { Suppose } from '../../../production/BandeauProvenanceProduction'
+import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import { etatSimulation, kwcDeLaConception, partDAutreTaille } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
@@ -631,6 +631,11 @@ export default function EtapeResultats({
         <>
           <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
+          {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
+              les tuiles. Une seule à l'écran : la ligne de l'écart servi (ACAL1638) la remplace quand elle est rendue plus haut. */}
+          {!((!uniqueChiffre || !!data?.conception?.devis_lie) && typeof data?.ecart_devis?.production_devis_kwh === 'number') && (
+            <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
+          )}
           <section className="cal-res-milieu">
             <MoisParMois data={data} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
@@ -648,7 +653,7 @@ export default function EtapeResultats({
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
       <PiedEtape>
-        <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
+        <PiedResultats production={complet ? data?.production : null} action={action} />
       </PiedEtape>
       {!(complet && !expert) && detail}
     </div>

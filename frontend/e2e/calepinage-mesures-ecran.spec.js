@@ -53,8 +53,14 @@ async function lirePremierEcran(page, { sansAlertes = false } = {}) {
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
         && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
-    const nom = (el) => (el.getAttribute('aria-label') || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
-      .replace(/\s+/g, ' ').trim().toLowerCase()
+    // Le rail suffixe son nom accessible de l'état de l'étape (RailGuide : « Toit (fait) ») ; la maquette n'a que « Toit ».
+    // Seul ce vocabulaire fermé, et seulement dans le rail, est retiré : le contrôle reste compté et comparé.
+    const ETAT_RAIL = / \((à faire|en cours|fait|bloqué)\)$/
+    const nom = (el) => {
+      const lu = (el.getAttribute('aria-label') || el.innerText || el.title || el.getAttribute('placeholder') || el.value || '')
+        .replace(/\s+/g, ' ').trim().toLowerCase()
+      return el.closest('[data-testid="cal-rail-etapes"]') ? lu.replace(ETAT_RAIL, '') : lu
+    }
     return [...document.querySelectorAll(SEL)].filter(visible)
       .filter((el) => !(exclure && el.closest('.cal-coque-alertes')))
       .map(nom)
@@ -253,6 +259,37 @@ async function ouvrirAtelier(page, id, appareil) {
   await page.waitForLoadState('networkidle').catch(() => {})
 }
 
+// Atelier prêt : le bouton « Enregistrer le calepinage » actif (scène neuve ou modifiée) OU l'état seul « ✓ Enregistré … »
+// (scène propre : plus de bouton). BarreEnregistrement rend l'un OU l'autre ; « Modifications non enregistrées » (même
+// testid, sans `.cal-etat-ok`) ACCOMPAGNE le bouton depuis la coque : il n'est pas un état prêt, d'où la classe.
+async function attendreAtelierPret(page) {
+  const barre = page.getByTestId('cal-enregistrer-calepinage')
+  await expect(barre.getByRole('button', { name: /Enregistrer le calepinage/ })
+    .or(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')))
+    .toBeEnabled({ timeout: 240_000 })
+}
+
+// ACAL1286/ACAL1293 — l'état de la maquette v2 (Main.dc.html) : un toit de 12,4 × 8,6 m créé à l'étape Toit guidée, puis
+// enregistré (scène propre : D-ACAL-180 masque alors « Enregistrer »). C'est l'état où la base de l'étape Toit se mesure ;
+// ces saisies préparent la mesure et ne sont pas des gestes du chemin lead → production.
+async function poserToitDeLaMaquette(page) {
+  await page.getByTestId('cal-etape-toit').click()
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  await page.locator('#cal-toit-longueur').fill('12,4')
+  await page.locator('#cal-toit-largeur').fill('8,6')
+  await page.getByRole('button', { name: 'Créer le toit' }).click()
+  // Le toit est fermé dans la scène (même critère que l'étape Toit : `#rp9-add-area` actif) et la scène est sale :
+  // sans cela, « Enregistrer » partait avant le toit et l'atelier rouvert n'avait plus de toit.
+  await attendreToitFerme(page)
+  await expect(page.locator('[data-testid="cal-etat-enregistrement"].cal-etat-modifie')).toBeVisible({ timeout: 60_000 })
+  await page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }).click()
+  await expect(page.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toHaveText(/Enregistré/, { timeout: 180_000 })
+}
+// Le toit de la scène est fermé (critère `ferme` de l'étape Toit) : après la création, et après réouverture (toit rechargé).
+async function attendreToitFerme(page) {
+  await expect(page.locator('#rp9-add-area'), 'toit fermé dans la scène').toBeEnabled({ timeout: 60_000 })
+}
+
 // ACAL1824 — K-COUCHE-FIXE (docs/audits/l5-calepinage/T2/classes/K-COUCHE-FIXE.md) : aucune pièce fixe ou flottante ne
 // recouvre une réponse, une consigne ou une commande. `document.elementFromPoint` au centre de l'élément rend l'élément
 // lui-même ou un descendant ; un centre hors de la fenêtre (null) est lui aussi refusé : la réponse doit être EN VUE.
@@ -277,7 +314,13 @@ async function recouverts(page, css, { defiler = false } = {}) {
       const r = node.getBoundingClientRect()
       const x = r.left + r.width / 2
       const y = r.top + r.height / 2
+      // Une consigne posée sur la carte (`#rp9-etat-vide`) est en `pointer-events: none` pour laisser cliquer la carte :
+      // `elementFromPoint` la traverse toujours et rendait la carte, sans rien dire de ce qui est PEINT au-dessus.
+      // Le temps de la lecture, l'élément mesuré redevient touchable ; ce qui le recouvre vraiment reste rendu.
+      const avant = node.style.pointerEvents
+      node.style.pointerEvents = 'auto'
       const dessus = document.elementFromPoint(x, y)
+      node.style.pointerEvents = avant
       return {
         ok: Boolean(dessus) && (dessus === node || node.contains(dessus)),
         y: Math.round(y),
@@ -322,13 +365,21 @@ async function sommetsDuToitRecouverts(page) {
 test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ page }) => {
   await page.setContent('<button id="a" style="position:fixed;top:10px;left:10px;width:80px;height:40px">A</button>'
     + '<div style="position:fixed;top:0;left:0;width:200px;height:100px"></div>'
-    + '<button id="b" style="position:fixed;top:300px;left:10px;width:80px;height:40px">B</button>')
+    + '<button id="b" style="position:fixed;top:300px;left:10px;width:80px;height:40px">B</button>'
+    + '<p id="c" style="position:fixed;top:400px;left:10px;width:80px;height:40px;pointer-events:none;z-index:2">C</p>'
+    + '<div style="position:fixed;top:380px;left:0;width:200px;height:100px;z-index:1"></div>'
+    + '<p id="d" style="position:fixed;top:600px;left:10px;width:80px;height:40px;pointer-events:none">D</p>'
+    + '<div style="position:fixed;top:580px;left:0;width:200px;height:100px"></div>')
   const a = await recouverts(page, '#a')
   const b = await recouverts(page, '#b')
   expect(a.fautes).toHaveLength(1)
   expect(a.mesures).toBe(1)
   expect(b.fautes).toEqual([])
   expect(b.mesures).toBe(1)
+  // Consigne non touchable PEINTE au-dessus : pas une faute ; la même, peinte dessous : faute, et la consigne reste intouchable.
+  expect((await recouverts(page, '#c')).fautes).toEqual([])
+  expect((await recouverts(page, '#d')).fautes).toHaveLength(1)
+  expect(await page.locator('#d').evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
   expect((await recouverts(page, '#absent')).mesures).toBe(0)
 })
 
@@ -339,7 +390,9 @@ test.describe('sur la pile (dans l’ordre, indépendants)', () => {
 test.describe.configure({ mode: 'default' })
 
 test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => {
-  test.setTimeout(240_000) // le démarrage de l'atelier attend jusqu'à 240 s (voir ci-dessous) : le plafond par défaut de 60 s le coupait avant
+  // le démarrage de l'atelier attend jusqu'à 240 s (voir ci-dessous) : le plafond par défaut de 60 s le coupait avant ;
+  // + 180 s pour l'enregistrement du toit de la maquette (ACAL1286)
+  test.setTimeout(420_000)
   await carteRefusee(page.context())
   let gestes = 0
   const geste = async (action) => { gestes += 1; return action() }
@@ -363,16 +416,15 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   await geste(() => page.getByRole('button', { name: 'Créer le calepinage' }).click())
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible() // Coque (22/11) : le rail des étapes
-  // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
-    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
-    .toBeEnabled({ timeout: 240_000 })
+  await attendreAtelierPret(page)
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+  await page.waitForLoadState('networkidle').catch(() => {})
+  await poserToitDeLaMaquette(page) // ACAL1286 : la base se mesure à l'étape Toit, dans l'état de la maquette v2
   await page.waitForLoadState('networkidle').catch(() => {})
 
   const carte = false // fond de repli forcé (cf. carteRefusee)
 
-  // ── (a)(b)(c) : premier écran de l'atelier, sans scroll ──
+  // ── (a)(b)(c) : premier écran de l'atelier, sans scroll ; contrôles comptés SANS le bandeau d'alerte (ACAL1293, 15/12) ──
   const mesures = await page.evaluate(() => {
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
     const vw = window.innerWidth
@@ -383,14 +435,16 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
         && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
-    const ctrls = [...document.querySelectorAll(SEL)].filter(visible)
+    // Le bandeau d'alerte sort du COMPTE des contrôles (amendement du 15/12), jamais de la mesure des cibles tactiles.
+    const tous = [...document.querySelectorAll(SEL)].filter(visible)
+    const ctrls = tous.filter((el) => !el.closest('.cal-coque-alertes'))
     const tailles = new Set()
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.nodeValue.trim() || !n.parentElement || !visible(n.parentElement)) continue
       tailles.add(getComputedStyle(n.parentElement).fontSize)
     }
-    const petits = ctrls.filter((el) => {
+    const petits = tous.filter((el) => {
       const r = el.getBoundingClientRect()
       return Math.min(r.width, r.height) < 44
     })
@@ -413,9 +467,11 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const base = JSON.parse(readFileSync(BASE, 'utf8'))
   test.skip(base.carte_disponible !== carte,
     `base mesurée avec carte_disponible=${base.carte_disponible}, cet environnement l’a à ${carte} : mesures non comparables`)
-  for (const cle of CLES) {
-    expect(actuel[cle], `${cle} : ${actuel[cle]} dépasse la base ${base[cle]}`).toBeLessThanOrEqual(base[cle])
-  }
+  // Toutes les grandeurs relevées d'un coup (une valeur neuve de la base se lit dans la sortie, jamais dans le JSON).
+  console.log(`ACAL385 mesuré : ${JSON.stringify(actuel)}`)
+  const depassements = CLES.filter((cle) => !(actuel[cle] <= base[cle]))
+    .map((cle) => `${cle} : ${actuel[cle]} dépasse la base ${base[cle]}`)
+  expect(depassements, 'grandeurs de l’atelier au-dessus de la base').toEqual([])
 })
 
 // ACAL989 — l'action suivante et le chiffre résultat restent dans la PREMIÈRE hauteur d'écran, à 1440×900
@@ -438,10 +494,7 @@ test('ACAL989: les six éléments d’action restent dans la première hauteur d
 
     await ouvrirAtelier(page, trace, appareil)
     await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
-    // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
-    await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
-      .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
-      .toBeEnabled({ timeout: 240_000 })
+    await attendreAtelierPret(page)
     m.apres_fermeture = await mesurerVisibilite(page, 'apres_fermeture')
 
     // « Générer le devis » : on attend la RÉPONSE du serveur (devis créé ou refus qui nomme le champ ; son statut
@@ -488,26 +541,23 @@ test('ACAL989+ACAL1189: la comparaison à la base échoue en nommant élément, 
 // Seuls les « 5 étapes » viennent du squelette du complément ; tous les autres
 // seuils sont LUS dans `mode_guide` de la base (mesurés, jamais tapés ici).
 test('ACAL478: budget du mode guidé', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(900_000) // trois démarrages de l'atelier (240 s au plus chacun) + l'enregistrement du toit de la maquette
   await carteRefusee(page.context())
   await amorcerSession(page)
   // Lead + calepinage par l'API (le formulaire de lead dépasse parfois 15 s sous charge : ce n'est pas ce que
   // ce cas mesure ; le chemin par formulaire reste joué par ACAL385).
   const id = await calepinageParApi(page.request, 'ACAL478')
   await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
-  // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
-    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
-    .toBeEnabled({ timeout: 240_000 })
+  await attendreAtelierPret(page)
 
   // Le mode expert est éteint (état d'un utilisateur neuf).
   await expect(page.getByTestId('cal-mode-expert')).not.toBeChecked()
 
   // Coque (22/11) : le rail porte aussi « Avancé » (feuille, pas une étape) : on ne compte que les boutons `cal-etape-<cle>`.
   const etapes = (await clesEtapesDuRail(page)).length
-  const controles = await mesurerPremierEcran(page)
 
-  // ACAL1189 — chaque étape du rail, ouverte tour à tour : onglets visibles + contrôles du panneau ouvert.
+  // ACAL1189 — chaque étape du rail, ouverte tour à tour : onglets visibles + contrôles du panneau ouvert. Mesuré sur le
+  // calepinage NEUF (sans toit), l'état où `par_etape` a toujours été relevé : le cliquet par étape garde sa force.
   const cles = await clesEtapesDuRail(page)
   expect(cles, 'étapes du rail (budget : 5)').toHaveLength(5)
   const parEtape = {}
@@ -518,6 +568,28 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
     await attendreCalme(reseau)
     parEtape[cle] = await lireStable(() => mesurerEtapeOuverte(page))
   }
+
+  // Chemin lead -> production : AUCUNE saisie, aucun détour par `fiches`/`reglages`.
+  // Coque (22/11) : l'étape Résultats ouvre elle-même la production (plus de rail d'onglets en guidé).
+  await page.getByTestId('cal-etape-resultats').click()
+  await expect(page).toHaveURL(/onglet=production/)
+  await expect(page.getByTestId('cal-onglet-panneau')).toBeAttached()
+  for (const cle of ['fiches', 'reglages']) {
+    await expect(page.locator(`[data-testid="cal-onglet-${cle}"][aria-selected="true"]`),
+      `l'onglet ${cle} ne doit pas être requis avant un premier résultat`).toHaveCount(0)
+  }
+
+  // ACAL1286 : le premier écran se mesure dans l'état de la maquette v2 (toit 12,4 × 8,6 m posé et enregistré), atelier
+  // ROUVERT (premier écran vrai, étape Toit), sans le bandeau d'alerte (ACAL1293, 15/12).
+  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await attendreAtelierPret(page)
+  await poserToitDeLaMaquette(page)
+  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await attendreAtelierPret(page)
+  await attendreToitFerme(page)
+  await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
+  const controles = await mesurerPremierEcran(page, { sansAlertes: true })
+  console.log(`ACAL478 mesuré : ${JSON.stringify({ etapes, controles_premier_ecran: controles, par_etape: parEtape })}`)
 
   if (ECRIRE) {
     let commit = process.env.GITHUB_SHA || ''
@@ -532,16 +604,6 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
         par_etape: parEtape,
       },
     })
-  }
-
-  // Chemin lead -> production : AUCUNE saisie, aucun détour par `fiches`/`reglages`.
-  // Coque (22/11) : l'étape Résultats ouvre elle-même la production (plus de rail d'onglets en guidé).
-  await page.getByTestId('cal-etape-resultats').click()
-  await expect(page).toHaveURL(/onglet=production/)
-  await expect(page.getByTestId('cal-onglet-panneau')).toBeAttached()
-  for (const cle of ['fiches', 'reglages']) {
-    await expect(page.locator(`[data-testid="cal-onglet-${cle}"][aria-selected="true"]`),
-      `l'onglet ${cle} ne doit pas être requis avant un premier résultat`).toHaveCount(0)
   }
 
   expect(etapes, `le mode guidé compte ${etapes} étapes (budget : 5)`).toBeLessThanOrEqual(5)
@@ -709,13 +771,25 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
     await expect(page.getByTestId('releve-mesures')).toBeVisible({ timeout: 120_000 })
     const terminer = page.getByTestId('releve-terminer')
     await expect(terminer, 'le bouton « Terminer le relevé » est toujours dans le pied du relevé').toBeVisible()
-    await terminer.click()
-    await expect(page.getByTestId('releve-message')).toBeVisible({ timeout: 60_000 })
-    noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
+    // ACAL1319 / D-ACAL-68 : en ligne et sans réserve, « Terminer » enregistre puis QUITTE le relevé (aucune réponse
+    // à couvrir) ; la réponse qui reste en vue est celle du relevé gardé sur le téléphone, hors réseau.
+    await page.context().setOffline(true)
+    try {
+      await terminer.click()
+      await expect(page.getByTestId('releve-message')).toHaveText(/Relevé gardé/, { timeout: 60_000 })
+      noter('relevé après Terminer', taille, await recouverts(page, '[data-testid="releve-message"], [data-testid="releve-terminer"]'))
+    } finally {
+      await page.context().setOffline(false)
+    }
+    // ACAL1810 : au retour du réseau le relevé gardé part seul. L'attendre ici vide la file : sans cela, le rejeu tombait
+    // pendant le tour suivant et « Relevé envoyé. » remplaçait la réponse hors ligne de ce tour-là.
+    await expect(page.getByTestId('releve-message')).toHaveText(/Relevé envoyé/, { timeout: 60_000 })
 
     // Vue client : messages et commandes de la page.
     await page.goto(`/calepinage/${trace}/client`)
     await expect(page.locator('[data-testid^="client-"]').first()).toBeVisible({ timeout: 120_000 })
+    // La vue client se redessine à l'arrivée de ses données : mesurer une page au repos, pas un nœud en train d'être remplacé.
+    await page.waitForLoadState('networkidle')
     noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"], [data-testid="client-lien-raison"]', { defiler: true }))
   }
   expect(fautes, 'pièce fixe ou flottante qui recouvre une réponse, une consigne ou une commande').toEqual([])
@@ -768,15 +842,22 @@ test('ACAL1293: PLAFOND_MAQUETTE = contrôles de maquettes-v2/Main.dc.html à 14
 // ACAL1293 — l'étape Toit guidée n'a aucun contrôle visible sans pendant dans la v2, hors SANS_PENDANT_V2 (clé + tâche).
 // Compte sans bandeau d'alerte (`.cal-coque-alertes`). CRÉE un calepinage : à jouer sur la pile, pas hors série.
 test('ACAL1293: chaque contrôle visible de l’étape Toit guidée a son pendant dans la maquette v2', async ({ page, browser }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(600_000) // deux démarrages de l'atelier + l'enregistrement du toit de la maquette
   await carteRefusee(page.context())
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'ACAL1293')
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await attendreAtelierPret(page)
+  // Le même état que la maquette : toit de 12,4 × 8,6 m créé, enregistré, puis l'atelier rouvert.
+  await poserToitDeLaMaquette(page)
+  await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
+  await attendreAtelierPret(page)
+  await attendreToitFerme(page) // le toit enregistré est rechargé avant toute lecture
   await page.getByTestId('cal-etape-toit').click()
   await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
   await page.waitForLoadState('networkidle')
   const reels = await lirePremierEcran(page, { sansAlertes: true })
+  console.log(`ACAL1293 contrôles de l’étape Toit (${reels.length}) : ${JSON.stringify(reels)}`)
 
   const maquette = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await maquette.goto(pathToFileURL(MAQUETTE_V2).href)

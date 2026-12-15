@@ -347,30 +347,6 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
                       if m not in self.ACRONYMES]
             self.assertEqual(criees, [], (etape, motif))
 
-    def test_acal1655_les_motifs_servis_hors_contexte_vide_sont_du_francais_de_metier(self):
-        """ACAL1655 — les motifs d'omission servis hors contexte vide (horizon, diodes) sont sans jargon."""
-        import re
-
-        from apps.calepinage.services.etapes import diodes, ombrage_diffus
-
-        motifs = {
-            'ombrage_diffus.MOTIF_HORIZON_INCLUS': ombrage_diffus.MOTIF_HORIZON_INCLUS,
-            'diodes.MOTIF_SANS_DONNEES': diodes.MOTIF_SANS_DONNEES,
-            'diodes.MOTIF_AUCUNE_CHAINE_AFFINEE': diodes.MOTIF_AUCUNE_CHAINE_AFFINEE,
-            'diodes.MOTIF_TOUTES_EQUIPEES': diodes.MOTIF_TOUTES_EQUIPEES,
-            'diodes.RAISON_NON_AFFINEE': diodes.RAISON_NON_AFFINEE,
-            'diodes.RAISON_OMBRES_EQUIPES': diodes.RAISON_OMBRES_EQUIPES,
-            'diodes.RAISON_CHAINE_EQUIPEE': diodes.RAISON_CHAINE_EQUIPEE,
-        }
-        for nom, motif in motifs.items():
-            for interdit in ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
-                             'silence est explicite', 'fiche de le ',
-                             'TOUJOURS_OMISES', 'DÉJÀ'):
-                self.assertNotIn(interdit, motif, nom)
-            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{4,}\b', motif)
-                      if m not in self.ACRONYMES]
-            self.assertEqual(criees, [], (nom, motif))
-
     def test_les_textes_servis_des_trois_fichiers_sont_sans_phrase_relevee(self):
         """ACAL1655 — les constantes servies de ``chaine_pertes``, de
         ``ombrage_diffus`` et de ``diodes`` ne portent ni la liste fermée des
@@ -472,6 +448,30 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
         motif = etape['motif_omission']
         self.assertIn('pour être visible', motif)
         self._rien_de_releve(motif)
+
+    def test_acal1655_les_motifs_servis_hors_contexte_vide_sont_du_francais_de_metier(self):
+        """ACAL1655 — les motifs d'omission servis hors contexte vide (horizon, diodes) sont sans jargon."""
+        import re
+
+        from apps.calepinage.services.etapes import diodes, ombrage_diffus
+
+        motifs = {
+            'ombrage_diffus.MOTIF_HORIZON_INCLUS': ombrage_diffus.MOTIF_HORIZON_INCLUS,
+            'diodes.MOTIF_SANS_DONNEES': diodes.MOTIF_SANS_DONNEES,
+            'diodes.MOTIF_AUCUNE_CHAINE_AFFINEE': diodes.MOTIF_AUCUNE_CHAINE_AFFINEE,
+            'diodes.MOTIF_TOUTES_EQUIPEES': diodes.MOTIF_TOUTES_EQUIPEES,
+            'diodes.RAISON_NON_AFFINEE': diodes.RAISON_NON_AFFINEE,
+            'diodes.RAISON_OMBRES_EQUIPES': diodes.RAISON_OMBRES_EQUIPES,
+            'diodes.RAISON_CHAINE_EQUIPEE': diodes.RAISON_CHAINE_EQUIPEE,
+        }
+        for nom, motif in motifs.items():
+            for interdit in ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
+                             'silence est explicite', 'fiche de le ',
+                             'TOUJOURS_OMISES', 'DÉJÀ'):
+                self.assertNotIn(interdit, motif, nom)
+            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{4,}\b', motif)
+                      if m not in self.ACRONYMES]
+            self.assertEqual(criees, [], (nom, motif))
 
 
 class AdressesPublieesIntactesTest(unittest.TestCase):

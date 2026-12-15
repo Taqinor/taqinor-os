@@ -610,6 +610,70 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.save()
         self.assertNotIn('facture_lead', self._declaration())
 
+    def _simuler_et_relire(self):
+        """La simulation de production (``simuler_calepinage`` : matériel et réglages résolus
+        par la société, ici rendus par le cas d'essai ; météo rejouée ; résultat ÉCRIT), puis le
+        résultat SERVI relu deux fois (``GET resultat/``, « rouvrir »)."""
+        from unittest import mock
+
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
+
+        # Le fuseau SAISI du site (réglages d'imagerie) : sans lui, aucun croisement horaire.
+        reglages = dict(REGLAGES, imagerie={'fuseau': 'Africa/Casablanca'})
+        url = f'{BASE}{self.calepinage.pk}/resultat/'
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                        return_value=MATERIEL), \
+                mock.patch('apps.calepinage.services.electrique.parametres_societe',
+                           return_value=reglages):
+            simuler_calepinage(self.calepinage, client=_ClientRejoue(), forcer=True)
+            lectures = [self.api.get(url) for _ in range(2)]
+        for lecture in lectures:
+            self.assertEqual(lecture.status_code, 200, lecture.content[:300])
+        self.assertEqual(lectures[0].data, lectures[1].data)
+        return lectures[0].data
+
+    def test_acal1608_lead_a_900_rien_saisi_simulation_servie_publie_l_autoconsommation(self):
+        """ACAL1608 (D-ACAL-259) — lead résidentiel à 900 MAD/mois (été identique), rien saisi :
+        la simulation de PRODUCTION écrit puis SERT une consommation d'origine « facture_lead »
+        bâtie sur la courbe de la carte, une autoconsommation publiée, la supposition dite ; le
+        document n'est pas réécrit. Un lead agricole garde l'omission, motivée."""
+        self.lead.facture_hiver = Decimal('900')
+        self.lead.facture_ete = None
+        self.lead.ete_differente = False
+        self.lead.save()
+        carte = self._proposer({'source': 'lead'})
+        self.assertEqual(carte.status_code, 200, carte.content[:300])
+        document = copy.deepcopy(self.calepinage.roof_layout)
+        self.assertNotIn('consumption', document)
+
+        servi = self._simuler_et_relire()
+        self.assertFalse(servi['simulation_perimee'], servi['motif'])
+        conso = servi['consommation']
+        self.assertIsNotNone(conso, servi['avertissements'])
+        self.assertEqual(conso['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('facture du lead' in avis for avis in conso['avertissements']))
+        # La série du site rejouée porte deux jours de janvier : deux fois la journée de la carte,
+        # à son facteur d'hiver (même conversion, jamais un second barème).
+        attendu = 2 * sum(carte.data['courbe24']) * (carte.data['saisons'] or {}).get('hiver', 1.0)
+        self.assertAlmostEqual(conso['total_base_kwh'], attendu, delta=0.02)
+        auto = servi['autoconsommation']
+        self.assertEqual(auto['motif_absence'], '')
+        self.assertIsNotNone(auto['taux_autoconsommation'])
+        self.assertAlmostEqual(auto['energie']['consommation_kwh'], conso['total_kwh'], delta=0.05)
+        self.assertIn('consommation_facture_lead', [s['code'] for s in servi['suppose']])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout, document)  # le document n'est pas réécrit
+
+        self.lead.type_installation = 'agricole'
+        self.lead.save()
+        refus = self._simuler_et_relire()
+        self.assertIsNone(refus['consommation'])
+        self.assertIsNone(refus['autoconsommation']['taux_autoconsommation'])
+        self.assertTrue(refus['autoconsommation']['motif_absence'])
+        self.assertTrue(any('pas résidentiel' in avis for avis in refus['avertissements']))
+
 
 class LaCascadeAtteintLaFactureTest(SimpleTestCase):
     """Relecture « reprises-o », B2 — la présence des sources qui précèdent la facture du lead

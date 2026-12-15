@@ -111,6 +111,17 @@ describe('ToitureDesign — mode lead : palette d’accès solaire (F6)', () => 
     expect(statut).toHaveTextContent('Calepinage (copie) chargé. Ajustez la conception, puis « Enregistrer le calepinage ».')
     expect(document.body.textContent).not.toMatch(/Calepinage Calepinage/)
   })
+  it('ACAL967 — lecture seule, titre « Calepinage (copie) » : même règle, sans mot doublé', async () => {
+    const ctx = structuredClone(exempleContrat('calepinage', 'calepinage_design_context'))
+    ctx.calepinage.titre = 'Calepinage (copie)'
+    ctx.modifiable = false
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: ctx })
+    rendreCalepinage(ctx.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    const statut = await screen.findByText(/^Calepinage \(copie\) en lecture seule/)
+    expect(statut).toHaveTextContent('Calepinage (copie) en lecture seule — consultation de la conception.')
+    expect(document.body.textContent).not.toMatch(/Calepinage Calepinage/)
+  })
   // ACAL993 — le design-context est lu UNE fois à l'ouverture : ni au fil du temps, ni à chaque geste.
   it('ACAL993 — design-context lu une seule fois : ni au fil de 3,2 s, ni à des gestes (pointerdown) sans enregistrement', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))

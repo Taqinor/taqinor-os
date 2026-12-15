@@ -137,6 +137,18 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(document.querySelector('.cal-coque').dataset.sansToit).toBeUndefined()
   })
 
+  it('ACAL1410 — retrait à chaud : un contour fermé sans démontage retire data-sans-toit ; sa disparition le repose', async () => {
+    rendre({}, (hote) => hote.querySelector('#rp9-add-area').remove())
+    const coque = document.querySelector('.cal-coque')
+    expect(coque.dataset.sansToit).toBe('1')
+    const ajouter = document.createElement('button')
+    ajouter.id = 'rp9-add-area'
+    coque.appendChild(ajouter) // le constructeur rend « Ajouter une zone » dès qu'un contour est fermé
+    await vi.waitFor(() => expect(coque.dataset.sansToit).toBeUndefined())
+    ajouter.remove()
+    await vi.waitFor(() => expect(coque.dataset.sansToit).toBe('1'))
+  })
+
   // ACAL1945 — le moteur lit ce drapeau pour ne montrer aucun panneau posé à l'étape Toit du Guidé ; Expert : la 3D reste.
   it('ACAL1945 — Guidé : la coque porte data-pose-masquee tant que l’étape Toit est montée, et le moteur en est prévenu à l’entrée et à la sortie ; Expert : aucun drapeau', () => {
     const signaux = vi.fn()
@@ -1235,6 +1247,14 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     }
   })
 
+  it('ACAL1421 — la ligne d’origine de l’image est masquée au repos en Guidé, visible en Expert', async () => {
+    await rendreCarte()
+    const ligne = document.getElementById('rp9-image-source')
+    expect(cs(ligne).display).toBe('none')
+    document.querySelector('.cal-coque').dataset.avance = '1'
+    expect(cs(ligne).display).not.toBe('none')
+  })
+
   it('un clic hors des champs traverse la carte ; les champs, le bouton et les suggestions le reçoivent', async () => {
     const carte = await rendreCarte()
     expect(cs(carte).pointerEvents).toBe('none')
@@ -1272,6 +1292,29 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     } finally {
       roofbuilder.remove()
     }
+  })
+
+  it('ACAL1410 — Guidé sans toit : le champ est visible (display flex, jamais none), Localiser fait 44 px', async () => {
+    const carte = await rendreCarte()
+    expect(cs(carte).display).toBe('flex')
+    expect(cs(carte).display).not.toBe('none')
+    expect(cs(carte.querySelector('button[type="submit"]')).height).toBe('44px')
+    expect(cs(document.getElementById('rp9-address')).height).toBe('44px')
+  })
+
+  it('ACAL1410 — le champ disparaît dès qu’un contour est fermé (Guidé) ; en Expert la règle flottante ne s’applique pas', async () => {
+    const carte = await rendreCarte()
+    const hote = document.querySelector('.cal-coque')
+    expect(cs(carte).display).toBe('flex')
+    // Contour fermé : la coque perd data-sans-toit, la règle du Guidé masque le champ.
+    delete hote.dataset.sansToit
+    expect(cs(carte).display).toBe('none')
+    // Expert (data-avance='1') avec data-sans-toit : la règle du Guidé (bornée à data-avance='0') ne s'applique pas.
+    hote.dataset.avance = '1'
+    hote.dataset.sansToit = '1'
+    expect(cs(carte).display).not.toBe('none')
+    expect(cs(carte).position).not.toBe('absolute')
+    expect(cs(carte).minHeight).not.toBe('44px')
   })
 
   it('au repos la carte ne tient que la hauteur d’un champ ; elle ne déplie notes et date que pendant la saisie', async () => {

@@ -153,10 +153,10 @@ _ECART_KWC = 0.005
 #: Absente pour tout autre calepinage : leurs blocs restent ceux d'avant, au caractère près.
 CLE_CONSO_SIMULEE = 'consommation_de_la_conception'
 
-#: Reprise R95 n° 2 — la conception a changé de version depuis la simulation : ses taux ne se lisent
-#: pas à côté d'énergies tirées d'une autre consommation ; le bloc reste celui de la version simulée.
+#: ACAL2083 (voie (a)) — la conception a changé de version depuis la simulation : la part servie est
+#: celle de la conception du jour ; les ÉNERGIES, elles, datent de la consommation de la version simulée.
 NOTE_CONSO_D_UNE_AUTRE_VERSION = (
-    ' Énergies et taux simulés sur la consommation de la conception du lead version {simulee} ; '
+    ' Énergies simulées sur la consommation de la conception du lead version {simulee} ; '
     "la conception est aujourd'hui en version {courante} : relancer la simulation pour les accorder.")
 
 
@@ -540,29 +540,31 @@ def relire_les_taux_a_la_conception(bloc, conception, kwc_pose):
     calcul (:func:`_taux_publies`), sur la conception courante (:func:`taux_de_la_conception`) :
     les énergies, le tableau mensuel et le plafond ne bougent pas. Un bloc rangé avant
     ``taux_source``, omis (``motif_absence``) ou dont les énergies manquent est servi tel quel.
-    Reprise : un bloc simulé sur la consommation d'une AUTRE version de la conception
-    (:data:`CLE_CONSO_SIMULEE`) garde ses taux — ceux de ses énergies — et sa définition le dit
-    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`). Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
+    ACAL2083 (voie (a)) : un bloc simulé sur la consommation d'une AUTRE version de la conception
+    (:data:`CLE_CONSO_SIMULEE`) est relu de même — la part servie est celle de la conception du
+    jour — et sa définition dit que les énergies datent de la version simulée
+    (:data:`NOTE_CONSO_D_UNE_AUTRE_VERSION`) ; l'empreinte de simulation ne change pas.
+    Modifie et rend ``bloc`` (l'appelant sert une COPIE)."""
     if not isinstance(bloc, dict) or 'taux_source' not in bloc or bloc.get('motif_absence'):
         return bloc
     simulee = bloc.get(CLE_CONSO_SIMULEE) if isinstance(bloc.get(CLE_CONSO_SIMULEE), dict) else None
+    note = ''
     if simulee and conception and conception.get('version') != simulee.get('version'):
-        # Reprise R95 n° 2 — les énergies viennent de la consommation d'une AUTRE version : le bloc
-        # reste celui de la version simulée (taux et énergies d'une même consommation) et le dit.
+        # ACAL2083 (décision du lot 26, voie (a)) — les énergies viennent de la consommation d'une
+        # AUTRE version : la part servie reste celle de la conception DU JOUR (même règle ci-dessous,
+        # une seule part, celle du chiffrage) et la définition dit de quand datent les énergies.
         note = NOTE_CONSO_D_UNE_AUTRE_VERSION.format(simulee=simulee.get('version'),
                                                      courante=conception.get('version'))
-        if note not in (bloc.get('definition') or ''):
-            bloc['definition'] = (bloc.get('definition') or '') + note
-        return bloc
     energie = bloc.get('energie') if isinstance(bloc.get('energie'), dict) else {}
     if bloc['taux_source'] == TAUX_DE_LA_CONCEPTION:
         # Les taux rangés sont ceux de l'ancienne conception : ceux de la pose se relisent.
         taux_pose = _taux_des_energies(energie)
-        if taux_pose is None:
-            return bloc
     else:
         taux_pose = (bloc.get('taux_autoconsommation'), bloc.get('taux_couverture'))
-    bloc.update(_taux_publies(taux_pose, conception, kwc_pose, energie.get('apres_batterie')))
+    if taux_pose is not None:
+        bloc.update(_taux_publies(taux_pose, conception, kwc_pose, energie.get('apres_batterie')))
+    if note and note not in (bloc.get('definition') or ''):
+        bloc['definition'] = (bloc.get('definition') or '') + note
     return bloc
 
 

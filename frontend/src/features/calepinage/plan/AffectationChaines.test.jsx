@@ -482,6 +482,26 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     expect(etat).not.toHaveTextContent(/indetermine|conforme/i)
   })
 
+  it('ACAL935 : l’échantillon de contrat `exemple_a_completer` — le résumé dit le compte servi, pas « indetermine »', async () => {
+    // L'échantillon porte le compte dans `publication` (la vue le sert aussi à la racine : etat/points,
+    // absents de l'échantillon — voir le rapport) ; la racine est complétée depuis `publication`.
+    const exemple = exempleContrat('calepinage', 'calepinage_evaluation_electrique', 'exemple_a_completer')
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...exemple, etat: exemple.publication.etat, points: exemple.publication.points },
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    expect(etat).toHaveTextContent(`À compléter : ${exemple.publication.points} points`)
+    expect(etat).not.toHaveTextContent(/indetermine|conforme/i)
+  })
+
   it('ACAL1535 : verdict conforme et dossier « À compléter : 10 points » ⇒ le résumé dit « À compléter »', async () => {
     calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
       data: corps?.entree_electrique

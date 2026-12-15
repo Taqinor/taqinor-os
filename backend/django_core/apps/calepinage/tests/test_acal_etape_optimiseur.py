@@ -99,6 +99,15 @@ class PerteDesModulesEquipes(SimpleTestCase):
             SERIE, contexte_de([True, False, False, False]))
         self.assertGreater(serie['points'][0]['p_w'], 4000 * 0.995)
 
+    def test_la_cascade_applique_la_perte_de_0_20(self):
+        # Chemin réel : l'étape doit être branchée dans ``appliquer_chaine``.
+        contexte = contexte_de([True, True] + [False] * 8, acces=[1.0] * 10)
+        _, cascade = appliquer_chaine(SERIE, contexte)
+        etape = next(e for e in cascade['etapes']
+                     if e['etape'] == 'optimiseur')
+        self.assertEqual(etape['motif_omission'], '')
+        self.assertAlmostEqual(etape['entree']['perte_pct'], 0.2, 6)
+
 
 class Omissions(SimpleTestCase):
     def test_aucun_optimiseur_omis_et_non_compte(self):

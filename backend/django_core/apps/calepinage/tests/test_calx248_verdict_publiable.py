@@ -486,7 +486,10 @@ class DeclassementThermiqueTest(unittest.TestCase):
     def test_fiche_muette_non_verifiable(self):
         motif = self._motif(MATERIEL, self._tmy(50.0))
         self.assertEqual(motif['statut'], STATUT_NON_VERIFIABLE)
-        self.assertIn('déclassement thermique non modélisé', motif['libelle'])
+        self.assertEqual(
+            motif['libelle'],
+            'déclassement thermique non modélisé : la fiche ne publie ni '
+            'début ni pente de réduction')
 
     def test_air_non_connu_sans_tmy(self):
         motif = self._motif(self.REDUITE, None)

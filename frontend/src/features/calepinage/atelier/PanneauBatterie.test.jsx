@@ -449,6 +449,31 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
 
       expect(await screen.findByTestId('acal788-duree-erreur')).toHaveTextContent(motif)
     })
+
+    it('rien n’est prérempli : durée vide, appareil ajouté vide, aucune valeur postée', async () => {
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+      rendre()
+
+      await screen.findByTestId('acal167-declaration')
+      fireEvent.change(champ('strategie'), { target: { value: 'backup' } })
+      expect(document.getElementById('acal788-duree')).toHaveValue(null)
+      fireEvent.click(screen.getByTestId('acal788-ajouter'))
+      for (const cle of ['nom', 'puissance_continue_kw', 'puissance_pointe_kw', 'quantite']) {
+        const zone = document.getElementById(`acal788-0-${cle}`)
+        expect(zone.value).toBe('')
+      }
+      fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+      await screen.findByTestId('acal167-message')
+      // Aucune valeur inventée : l'appareil ajouté part avec quatre null, pas de durée.
+      expect(poste()).toEqual({
+        batterie: {
+          strategie: 'backup',
+          appareils: [{ nom: null, puissance_continue_kw: null, puissance_pointe_kw: null, quantite: null }],
+          reserve_backup_kwh: null,
+        },
+      })
+    })
   })
 
   describe('ACAL799 — les coupures : trois questions, énergie non fournie et heures tenues', () => {
@@ -538,6 +563,39 @@ describe('PanneauBatterie — le « ? » de chaque tuile (ACAL875)', () => {
     const dod = donneesSimulees().hors_reseau.banque.dod_pct
     expect(await screen.findByText(new RegExp(`profondeur de décharge publiée, ${formatNumber(dod)} %`)))
       .toBeInTheDocument()
+  })
+
+  it('ACAL875 C3 — le « ? » des jours d’autonomie dit la phrase avec la valeur servie', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const panneau = await screen.findByTestId('calx14-panneau')
+    const banque = within(panneau).getByTestId('calx14-hors-reseau-banque')
+    const bouton = within(banque).getAllByRole('button', { name: 'Pourquoi ce chiffre ?' })
+      .find((b) => b.dataset.grandeur === 'hors_reseau.jours_autonomie')
+    expect(bouton).toBeTruthy()
+    await userEvent.click(bouton)
+    const jours = donneesSimulees().hors_reseau.banque.jours_autonomie
+    expect(await screen.findByText(
+      `Batterie pleine et sans aucun soleil, la banque tiendrait ${formatNumber(jours)} jours de consommation moyenne.`,
+    )).toBeInTheDocument()
+  })
+
+  it('ACAL875 C5 — aucun « ? » de la Batterie ne calcule ni n’affiche un montant', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const panneau = await screen.findByTestId('calx14-panneau')
+    const boutons = within(panneau).getAllByRole('button', { name: 'Pourquoi ce chiffre ?' })
+    expect(boutons.length).toBeGreaterThan(0)
+    for (const b of boutons) {
+      await userEvent.click(b)
+      const bulle = await screen.findByRole('dialog')
+      expect(bulle.textContent).not.toMatch(/MAD|DH\b|dirham|€|\$/i)
+      await userEvent.keyboard('{Escape}')
+    }
+    // Le panneau lui-même n'affiche aucun montant (l'argent vient d'`apps/ventes`).
+    expect(panneau.textContent).not.toMatch(/MAD|DH\b|dirham|€/i)
   })
 })
 
@@ -883,6 +941,30 @@ describe('PanneauBatterie — réglages propres à la stratégie (ACAL792)', () 
     fireEvent.click(screen.getByTestId('acal167-enregistrer'))
     await vi.waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
     expect(poste()).toEqual({ batterie: { strategie: 'peak_shaving', part_effacable_pct: 60, plafond_effacable_kw: 5 } })
+  })
+
+  it('ACAL792 — « Effacement de pointe » : les deux libellés exacts se lisent sur les champs', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'peak_shaving' } })
+    expect(screen.getByLabelText('Part de la consommation qu’on accepte d’effacer (%)')).toBe(document.getElementById('acal792-part'))
+    expect(screen.getByLabelText('Puissance effaçable maximale (kW)')).toBe(document.getElementById('acal792-plafond'))
+  })
+
+  it('ACAL792 — l’exemple du contrat « exemple_commande_avancee » se relit en fenêtres et se reposte à l’identique', async () => {
+    const { batterie } = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_commande_avancee')
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValue({ data: { entree: { ...VIDE.entree, batterie } } })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    expect(document.getElementById('acal792-charge-0-debut')).toHaveValue(batterie.fenetres.charge[0].heures[0])
+    expect(document.getElementById('acal792-charge-0-soc')).toHaveValue(batterie.fenetres.charge[0].soc_cible_pct)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+    await screen.findByTestId('acal167-message')
+    expect(poste().batterie.strategie).toBe(batterie.strategie)
+    expect(poste().batterie.fenetres).toEqual(batterie.fenetres)
   })
 
   it('hors mode expert, aucun de ces réglages n’existe', async () => {

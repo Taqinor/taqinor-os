@@ -398,6 +398,74 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
   });
 });
 
+// ACAL2051 — chemin réel : createShadingUi.recomputeShading → renderSolarAccess → publierOmbrePourEcran publie sur
+// `#rp9-solar-access` la perte DU RETRAIT (`data-ombre-retrait`), la saison et l'heure où l'ombre pèse le plus, lues
+// dans la matrice `hourlyShadeFactors` des modules visés. Pose : 8 modules dégagés + 2 au nord-ouest d'un obstacle bas
+// (1,15 m) qui ne les masque que soleil bas, le matin en hiver ; seuil réglé 95 %.
+describe('ACAL2051 — l’avis d’ombrage publie la perte du retrait, sa saison et son heure', () => {
+  const LAT = 33.5;
+  const CENTRE: [number, number] = [-7.6, LAT];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  const COS = Math.cos((LAT * Math.PI) / 180);
+  const ll = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
+  const RING = [ll(-6, -4), ll(6, -4), ll(6, 4), ll(-6, 4)];
+  const POSES = [...[-5, -4, -3, -2, -1, 0, 1, 2].map((x) => ({ cx: x, cy: -3.5 })), { cx: -4, cy: 2.5 }, { cx: -5, cy: 2.5 }];
+  afterEach(() => { poserChoixOptimisation(null); document.body.innerHTML = ''; });
+
+  function hiverLeMatin(): Ctx {
+    const [lng, lat] = ll(-3, 0.77);
+    const obstacle = { id: 'ch-1', centerLng: lng, centerLat: lat, lengthM: 2, widthM: 2, heightM: 1.15, type: 'cheminee' };
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [obstacle], buildingId: null };
+    return {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [obstacle], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: POSES, kwc: 4 } }, layoutOptimalCount: POSES.length, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+  }
+  function ouvrir(ctx: Ctx) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      removePanels: () => 0,
+    });
+    ui.recomputeShading();
+    return { ui, bloc: document.getElementById('rp9-solar-access')! };
+  }
+
+  it('ACAL2051 — 2 modules sur 10 sous le seuil, ombrés le matin en hiver : % = Σ accès retirés ÷ Σ accès des 10, « hiver », une heure du matin', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const { ui, bloc } = ouvrir(hiverLeMatin());
+    const parModule = ui.solarAccess()!.perModule;
+    expect(parModule).toHaveLength(10);
+    expect(parModule.filter((v) => v < 0.95)).toHaveLength(2); // les deux modules au nord-ouest de l'obstacle
+    expect(bloc.textContent).toContain('retirer les 2 module');
+    const total = parModule.reduce((a, b) => a + b, 0);
+    const retire = parModule.filter((v) => v < 0.95).reduce((a, b) => a + b, 0);
+    expect(bloc.dataset.ombreRetrait).toBe(String(Math.round((retire / total) * 100)));
+    expect(bloc.dataset.ombreSaison).toBe('hiver'); // le mois le plus masqué, par la table unique mois → saison
+    const heure = Number(bloc.dataset.ombreHeure);
+    expect(Number.isInteger(heure) && heure >= 6 && heure < 12).toBe(true); // le matin, à l'horloge
+  });
+
+  it('ACAL2051 — persistance : rouvrir rend les mêmes clés ; le seuil retiré, le rendu suivant les efface (recalculées, jamais gardées)', () => {
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    const ctx = hiverLeMatin();
+    const lire = (b: HTMLElement) => ({ retrait: b.dataset.ombreRetrait, saison: b.dataset.ombreSaison, heure: b.dataset.ombreHeure });
+    const premiere = ouvrir(ctx);
+    const avant = lire(premiere.bloc);
+    expect(avant.retrait).toBeDefined();
+    expect(lire(ouvrir(ctx).bloc)).toEqual(avant); // rouvert : la même pose donne les mêmes chiffres
+    expect(ctx.layoutPlan!.grid.panels).toHaveLength(10); // rien n'est retiré ni écrit par la lecture
+    poserChoixOptimisation(null);
+    const { ui, bloc } = ouvrir(ctx);
+    bloc.dataset.ombreRetrait = '42'; bloc.dataset.ombreSaison = 'été'; bloc.dataset.ombreHeure = '15'; // reliquat d'un rendu précédent
+    ui.recomputeShading();
+    expect(lire(bloc)).toEqual({ retrait: undefined, saison: undefined, heure: undefined });
+  });
+});
+
 // ACAL726 — « la carte déjà allumée reste allumée » sur la vraie interface : le bouton de la carte de chaleur est cliqué,
 // puis la capture est prise ; après elle, la carte est toujours allumée (et teinte toujours la même chose).
 describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà allumée reste allumée', () => {

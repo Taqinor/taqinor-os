@@ -145,15 +145,23 @@ def calculer_calepinage(job_id=None, company_id=None, entree=None,
                                        user=job.user,
                                        suggestions=suggestions)
         except (entree_invalide, incoherent) as erreur:
+            # ACAL1629 (suite) — le refus d'entrée est déjà une phrase ; le garde-fou
+            # publie SA phrase précédée du repère en cause (panneau, obstacle : où
+            # regarder), jamais le code « [controle] » (D-ACAL-228).
+            motif = str(erreur)
+            if isinstance(erreur, incoherent):
+                motif = (('%s : ' % erreur.repere) if erreur.repere else '') + erreur.message
             elements.append({'index': index, 'repere': repere,
-                             'statut': 'failed', 'motif': str(erreur),
+                             'statut': 'failed', 'motif': motif,
                              'resultat': None})
             continue
-        except Exception as erreur:  # un élément ne casse pas le lot
+        except Exception:  # un élément ne casse pas le lot
             logger.exception('calepinage.calculer : élément %s en échec',
                              repere)
+            # ACAL1629 (suite) — jamais le texte brut d'une exception à l'écran.
             elements.append({'index': index, 'repere': repere,
-                             'statut': 'failed', 'motif': str(erreur),
+                             'statut': 'failed',
+                             'motif': MOTIF_CALCUL_ERREUR_INATTENDUE,
                              'resultat': None})
             continue
         reussites += 1
@@ -234,12 +242,23 @@ MOTIF_ERREUR_INATTENDUE = (
     "La simulation a échoué sur une erreur inattendue du serveur : relancez-"
     "la ; si cela se reproduit, signalez-le à l'administrateur.")
 
+#: ACAL1629 (suite) — un élément de ``calculer_calepinage`` en échec sur une erreur
+#: non prévue : la phrase, jamais ``str(erreur)`` (« 'zones' », journal du serveur seul).
+MOTIF_CALCUL_ERREUR_INATTENDUE = (
+    "Le calcul du calepinage a échoué sur une erreur inattendue du serveur : "
+    "relancez-le ; si cela se reproduit, signalez-le à l'administrateur.")
+
 
 #: ACAL1629 — le balayage Optimiser : le levier d'un dépassement de temps est
 #: la GRILLE (nombre d'orientations), pas la fenêtre météo de la simulation.
 MOTIF_BALAYAGE_TEMPS_DEPASSE = (
     'Le balayage a dépassé le temps permis : réduisez la grille (moins '
     "d'inclinaisons ou d'orientations) puis relancez-le.")
+#: ACAL1629 (suite) — l'erreur inattendue du balayage parle du BALAYAGE (l'onglet
+#: Optimiser), jamais de « la simulation ».
+MOTIF_BALAYAGE_ERREUR_INATTENDUE = (
+    "Le balayage a échoué sur une erreur inattendue du serveur : relancez-"
+    "le ; si cela se reproduit, signalez-le à l'administrateur.")
 #: ACAL1629 — table fermée champ de refus météo → phrase de métier : jamais
 #: une clé de réglage ni un nom de colonne (« gh_w_m2 ») à l'écran.
 MOTIF_BALAYAGE_METEO = (
@@ -279,7 +298,8 @@ def _pendant_un_service_meteo(erreur):
 
 def _echec_inattendu(erreur, balayage=False):
     """``(champ, motif)`` FRANÇAIS d'une exception non prévue — T4-V1-012 ;
-    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille ;
+    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille, l'erreur
+    inattendue du balayage ;
     Lot 11 : tombé pendant une demande météo, le motif nomme le service."""
     from celery.exceptions import SoftTimeLimitExceeded
 
@@ -289,7 +309,7 @@ def _echec_inattendu(erreur, balayage=False):
         if _pendant_un_service_meteo(erreur):
             return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE_SERVICE_METEO
         return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE
-    return '', MOTIF_ERREUR_INATTENDUE
+    return '', MOTIF_BALAYAGE_ERREUR_INATTENDUE if balayage else MOTIF_ERREUR_INATTENDUE
 
 
 #: Revue lot 6 (ACAL1963) — la base n'a pas pu compter la livraison : le

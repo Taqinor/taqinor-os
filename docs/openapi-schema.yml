@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5373, operations: 8243, components: 4154}
+counts: {paths: 5375, operations: 8245, components: 4155}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -579,6 +579,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/consommation/lire-facture/ -> django_calepinage_calepinages_consommation_lire_facture_retrieve
 - post /api/django/calepinage/calepinages/{id}/consommation/lire-facture/ -> django_calepinage_calepinages_consommation_lire_facture_create
 - post /api/django/calepinage/calepinages/{id}/consommation/proposer/ -> django_calepinage_calepinages_consommation_proposer_create
+- get /api/django/calepinage/calepinages/{id}/couverture/ -> django_calepinage_calepinages_couverture_retrieve
 - post /api/django/calepinage/calepinages/{id}/demarquer-modele/ -> django_calepinage_calepinages_demarquer_modele_create
 - get /api/django/calepinage/calepinages/{id}/design-context/ -> django_calepinage_calepinages_design_context_retrieve
 - get /api/django/calepinage/calepinages/{id}/detection-toit/ -> django_calepinage_calepinages_detection_toit_retrieve
@@ -4745,6 +4746,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/consommation/lire-facture/ -> v1_calepinage_calepinages_consommation_lire_facture_retrieve
 - post /api/v1/calepinage/calepinages/{id}/consommation/lire-facture/ -> v1_calepinage_calepinages_consommation_lire_facture_create
 - post /api/v1/calepinage/calepinages/{id}/consommation/proposer/ -> v1_calepinage_calepinages_consommation_proposer_create
+- get /api/v1/calepinage/calepinages/{id}/couverture/ -> v1_calepinage_calepinages_couverture_retrieve
 - post /api/v1/calepinage/calepinages/{id}/demarquer-modele/ -> v1_calepinage_calepinages_demarquer_modele_create
 - get /api/v1/calepinage/calepinages/{id}/design-context/ -> v1_calepinage_calepinages_design_context_retrieve
 - get /api/v1/calepinage/calepinages/{id}/detection-toit/ -> v1_calepinage_calepinages_detection_toit_retrieve
@@ -8386,6 +8388,7 @@ query_params:
   get /api/django/calepinage/calepinages/{id}/bom-fixation/: systeme
   get /api/django/calepinage/calepinages/{id}/chatter/historique/: ordering
   get /api/django/calepinage/calepinages/{id}/comparatif.xlsx/: ids
+  get /api/django/calepinage/calepinages/{id}/couverture/: kwc
   get /api/django/calepinage/calepinages/{id}/design-context/: devis
   get /api/django/calepinage/calepinages/{id}/diagramme-energie.svg/: langue
   get /api/django/calepinage/calepinages/{id}/diagramme-pertes.svg/: langue
@@ -9244,6 +9247,7 @@ query_params:
   get /api/v1/calepinage/calepinages/{id}/bom-fixation/: systeme
   get /api/v1/calepinage/calepinages/{id}/chatter/historique/: ordering
   get /api/v1/calepinage/calepinages/{id}/comparatif.xlsx/: ids
+  get /api/v1/calepinage/calepinages/{id}/couverture/: kwc
   get /api/v1/calepinage/calepinages/{id}/design-context/: devis
   get /api/v1/calepinage/calepinages/{id}/diagramme-energie.svg/: langue
   get /api/v1/calepinage/calepinages/{id}/diagramme-pertes.svg/: langue
@@ -10422,6 +10426,7 @@ components:
 - CalepinageConsommationProposee
 - CalepinageControleChaine
 - CalepinageControleChaineCorpsRequest
+- CalepinageCouverture
 - CalepinageCreationConflit
 - CalepinageCreationParClientRequest
 - CalepinageCreationParLeadRequest

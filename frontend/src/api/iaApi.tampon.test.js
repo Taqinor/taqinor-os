@@ -162,3 +162,30 @@ describe('calepinageApi — lectures lourdes qui expirent (ACAL1351)', () => {
     expect(temoin.toastError).toHaveBeenCalledTimes(1)
   })
 })
+
+/* ACAL2075 — les lectures de l'ouverture d'Expert (`resultat/`, lecture partagée des onglets ; `modules-disponibles/`, avec
+   `LECTURE_LENTE` comme `ComparerModules.jsx` la passe) : VRAI client sur un adaptateur qui fait expirer la lecture. Délai
+   de 60 s, aucun toast « La connexion a expiré », et le journal des problèmes reçoit l'échec avec SA route. */
+describe('calepinageApi — lectures de l’ouverture d’Expert qui expirent (ACAL2075)', () => {
+  it.each([
+    ['resultat', (c) => c.calepinages.resultat(1), '/calepinage/calepinages/1/resultat/'],
+    ['modulesDisponibles', (c, lente) => c.calepinages.modulesDisponibles(1, lente), '/calepinage/calepinages/1/modules-disponibles/'],
+  ])('ACAL2075 — %s : délai lent, aucun toast d’expiration, route nommée au journal', async (_nom, appel, route) => {
+    let vue = null
+    axios.defaults.adapter = (config) => {
+      vue = config
+      return Promise.reject(new axios.AxiosError('timeout of 60000ms exceeded', 'ECONNABORTED', config))
+    }
+    vi.resetModules()
+    const { default: calepinageApi } = await import('./calepinageApi')
+    const { LECTURE_LENTE } = await import('./calepinage/simulation')
+    const { toastError } = await import('../lib/toast')
+    const { signalerErreurRequete } = await import('../lib/journalProblemes')
+    await expect(appel(calepinageApi, LECTURE_LENTE)).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(vue.url).toMatch(new RegExp(`${route}$`))
+    expect(vue.timeout).toBe(60000)
+    expect(toastError).not.toHaveBeenCalled()
+    expect(signalerErreurRequete).toHaveBeenCalledTimes(1)
+    expect(signalerErreurRequete.mock.calls[0][0].config.url).toMatch(new RegExp(`${route}$`))
+  })
+})

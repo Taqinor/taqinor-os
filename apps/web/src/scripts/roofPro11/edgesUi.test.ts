@@ -2,7 +2,9 @@
 // CALX94 — correction MANUELLE du type d'une arête depuis l'atelier : choix du segment au
 // clic, sélecteur créé par le module, écriture dans `ctx.areas[].edges`, survie de la
 // correction à la sérialisation, et couleur 3D qui suit le type RETENU.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeMaps, loadTool, setupDom, traceRoof } from '../../../tests/estimatorRuntimePro11.harnais'; // ACAL2080
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // ACAL2080
 import { areteAuPoint, createEdgesUi, EDGE_PICK_TOL_M, type EdgeMapLike } from './edgesUi';
 import { EDGE_COLOR_BY_TYPE, EDGE_TYPE_LABELS, fusionnerAretesSaisies, type SerializedEdge } from './edges';
 import { deserializeLayout, serializeLayout } from './prefill';
@@ -47,6 +49,13 @@ function hote(): HTMLElement {
   document.body.appendChild(el);
   return el;
 }
+
+// ACAL2080 — le `ctx` du VRAI outil (scène WebGL absente en jsdom) : relevé au passage, rien d'autre ne change.
+const outilPris: { ctx: Ctx | null } = { ctx: null };
+vi.mock('./scene3d', async (orig) => {
+  const reel = await orig<typeof import('./scene3d')>();
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { outilPris.ctx = ctx; return (reel.createScene3d as (...a: unknown[]) => unknown)(ctx, ...r); } };
+});
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -539,5 +548,47 @@ describe('CALX99 — prendre l’azimut d’un pan depuis une arête cliquée', 
     expect(abonnes).toEqual(['on']);
     ui.setEdgeMode(false);
     expect(abonnes).toEqual(['on', 'off']);
+  });
+});
+
+// ACAL2080 — l'OUTIL monté (`initRoofToolPro8`, carte factice) : à l'étape Toit, la disposition restée ouverte (pose
+// libre, ou rangées : le jumeau) ne rend plus les poignées de coin inertes. Le geste est celui de la carte : appui sur
+// la pastille `rp9-pts` du coin, glissé, relâché ; le coin suit, le contour est redessiné et le document le porte.
+describe('ACAL2080 — étape Toit, pose libre ouverte : glisser un coin d’un pan fermé déplace ce coin', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; outilPris.ctx = null;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it.each([
+    ['pose libre', true],
+    ['rangées (jumeau)', false],
+  ])('ACAL2080 — %s : le coin 1 suit le pointeur, les pastilles sont redessinées, le document enregistre le coin déplacé', async (_nom, libre) => {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
+    const map = fakeMaps[0];
+    const ctx = outilPris.ctx!;
+    traceRoof(map); // 4 coins puis « Terminer » : pan fermé
+    expect(ctx.closed).toBe(true);
+    // L'instance du module que l'outil lit (rechargé à chaque test par `vi.resetModules`) : l'hôte déclare l'étape Toit.
+    const { poserEtapeAtelier } = await import('./presentationCarte');
+    poserEtapeAtelier(map as never, 'toit');
+    Object.assign(ctx, { layoutMode: true, freeMode: libre }); // la disposition restée ouverte depuis l'étape Panneaux
+    const [lng0, lat0] = ctx.vertices[1];
+    const autres = ctx.vertices.filter((_, i) => i !== 1).map((v) => [...v]);
+    const dLng = 2 / 111320; const dLat = 1 / 111320; // ~2 m vers l'est, ~1 m vers le nord : le contour reste simple
+    map.queryHits['rp9-pts'] = [{ properties: { idx: 1 } }]; // la pastille du coin 1 est sous le pointeur
+    map.fire('mousedown', { lngLat: { lng: lng0, lat: lat0 }, point: { x: 0, y: 0 }, originalEvent: {}, preventDefault() {} });
+    map.fire('mousemove', { lngLat: { lng: lng0 + dLng, lat: lat0 + dLat }, point: { x: 5, y: 5 } });
+    map.fire('mouseup', { lngLat: { lng: lng0 + dLng, lat: lat0 + dLat }, point: { x: 5, y: 5 } });
+    expect(ctx.vertices[1][0]).toBeCloseTo(lng0 + dLng, 12);
+    expect(ctx.vertices[1][1]).toBeCloseTo(lat0 + dLat, 12);
+    expect(ctx.vertices.filter((_, i) => i !== 1)).toEqual(autres);
+    const pts = map.sourceData['rp9-pts'] as { features: { geometry: { coordinates: number[] }; properties: { idx: number } }[] };
+    expect(pts.features.find((f) => f.properties.idx === 1)!.geometry.coordinates).toEqual(ctx.vertices[1]);
+    const zone = serializeLayout(ctx).zones.find((z) => z.id === ctx.activeAreaId)!;
+    expect(zone.vertices[1]).toEqual(ctx.vertices[1]);
   });
 });

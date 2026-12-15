@@ -211,40 +211,60 @@ async function ouvrirAtelierGestes(page, id) {
 
 // Trois coins à des pixels FIXES dans la zone libre de la carte (là où le canvas reçoit le clic, ni puce ni
 // contrôle) : A, B à 120 px à droite de A, C à 90 px sous B. Renvoie leurs coordonnées d'écran.
-async function coinsLibres(page) {
-  const libres = await page.evaluate(() => {
+// `depart` (coin A déjà posé) + `exclure` (boîte [haut, bas] de la paire « Annuler / Terminer », apparue au premier
+// coin) : on ne cherche plus que B (toujours 120 px à droite de A, l'échelle se lit sur cet écart) et C, hors de cette boîte.
+async function coinsLibres(page, { depart = null, exclure = null } = {}) {
+  const libres = await page.evaluate(({ depart, exclure }) => {
     const canvas = document.querySelector('#rp9-map canvas')
     const b = canvas.getBoundingClientRect()
-    // La paire « Annuler / Terminer » n'existe pas avant le premier coin (conteneur de taille nulle) mais son ancre est
-    // déjà posée : elle se déploie VERS LE HAUT depuis ce bord (deux boutons empilés au plus, 2 × 44 px + écart) — les
-    // coins ne se posent pas dans cette bande, sinon le troisième tombe sur « Annuler le dernier point ».
-    const ancre = document.querySelector('#rp9-finish')?.parentElement?.getBoundingClientRect()
-    const bande = ancre ? [ancre.bottom - 110, ancre.bottom + 8] : null
-    const ok = (x, y) => document.elementFromPoint(x, y) === canvas && !(bande && y > bande[0] && y < bande[1])
+    const ok = (x, y) => document.elementFromPoint(x, y) === canvas && !(exclure && y > exclure[0] && y < exclure[1])
+    const bas = Math.min(b.bottom, innerHeight) - 20
+    if (depart) {
+      const x = depart.x + 120
+      for (let y = Math.max(b.top, 0) + 20; y < bas; y += 10) {
+        for (let y2 = y + 60; y2 < bas; y2 += 10) if (ok(x, y) && ok(x, y2)) return [[depart.x, depart.y], [x, y], [x, y2]]
+      }
+      return null
+    }
     for (let y = Math.max(b.top, 0) + 20; y < Math.min(b.bottom, innerHeight) - 100; y += 10) {
       for (let x = b.left + 20; x < b.right - 140; x += 10) {
-        if (ok(x, y) && ok(x + 120, y) && ok(x + 120, y + 90) && ok(x + 60, y + 45) && ok(x + 60, y + 90)) return [[x, y], [x + 120, y], [x + 120, y + 90]]
+        if (ok(x, y) && ok(x + 120, y) && ok(x + 120, y + 90) && ok(x + 60, y + 45)) return [[x, y], [x + 120, y], [x + 120, y + 90]]
       }
     }
     return null
-  })
+  }, { depart, exclure })
   expect(libres, 'une zone libre de 120×90 px sur la carte').toBeTruthy()
   return libres.map(([x, y]) => ({ x, y }))
 }
 
 // Geste « clic coin » ×3, puis fermeture du contour (double-clic sur le dernier coin à la souris ; « Terminer le
-// tracé » au doigt). `poser` = (x, y) => Promise : clic souris ou tap.
-async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
-  for (const { x, y } of coins) {
-    await poser(x, y)
+// tracé » au doigt). `poser` = (x, y) => Promise : clic souris ou tap. Renvoie les coins réellement posés.
+// ACAL1346 — la paire « Annuler / Terminer » apparaît au premier coin, EN PLEIN dans la zone libre mesurée avant lui
+// (au téléphone la carte visible ne fait que 200 px) : le premier coin posé, on la mesure et B, C s'écartent d'elle.
+async function poserCoins(page, coins, poser) {
+  for (let i = 0; i < 3; i++) {
+    await poser(coins[i].x, coins[i].y)
     await expect(page.locator('#rp9-undo-point')).toBeVisible()
+    if (i === 0) {
+      const boite = await page.locator('#rp9-finish').evaluate((el) => {
+        const r = el.parentElement.getBoundingClientRect()
+        return [r.top - 52, r.bottom + 4] // la paire s'ancre par le bas : si « Terminer » passe à la ligne, elle monte de 44 + 8 px
+      })
+      coins = await coinsLibres(page, { depart: coins[0], exclure: boite })
+    }
     await page.waitForFunction((depuis) => Date.now() - depuis >= 300, Date.now(), { polling: 50 }) // anti-double-clic (W77)
   }
+  return coins
+}
+
+async function tracerContour(page, coins, poser, { doubleClic = false } = {}) {
+  coins = await poserCoins(page, coins, poser)
   await expect(page.locator('#rp9-finish')).toBeEnabled()
   if (doubleClic) await page.mouse.dblclick(coins[2].x, coins[2].y)
   else await page.locator('#rp9-finish').click()
   await expect(page.locator('#rp9-config')).toBeVisible()
   await expect(page.locator('#rp9-finish')).toBeDisabled() // contour fermé
+  return coins
 }
 
 // Enregistre et relit le contour : [[lat, lng], …] dans l'ordre des coins posés.
@@ -309,11 +329,11 @@ async function mesurerApres(page, poser, appliquer = null, options = {}, nom = '
   const erreurs = await ouvrirAtelierGestes(page, id)
   if (appliquer) await appliquer(erreurs)
   const coins = await coinsLibres(page)
-  await tracerContour(page, coins, poser, options)
+  const poses = await tracerContour(page, coins, poser, options)
   const contour = await contourEnregistre(page, id)
   const echelle = Math.abs(contour[1][1] - contour[0][1]) / 120
   console.log(`[ACAL988] mesure ${nom || 'carte'} : ${echelle.toExponential(3)} deg/px, coin A ${contour[0].map((v) => v.toFixed(5)).join(' ; ')}`)
-  return { id, erreurs, coins, contour, echelle, coinA: contour[0] }
+  return { id, erreurs, coins: poses, contour, echelle, coinA: contour[0] }
 }
 
 // « + » ou « − » : le CENTRE du bouton reçoit le clic de zoom, pas la puce « Plein écran » (T1-F1-002).
@@ -537,12 +557,7 @@ for (const [nom, viewport] of [['téléphone 390×664', { width: 390, height: 66
       await carteRefusee(page.context())
       const id = await calepinageVide(page.request)
       await ouvrirAtelierGestes(page, id)
-      const coins = await coinsLibres(page)
-      for (const { x, y } of coins) {
-        await page.touchscreen.tap(x, y)
-        await expect(page.locator('#rp9-undo-point')).toBeVisible()
-        await page.waitForFunction((depuis) => Date.now() - depuis >= 300, Date.now(), { polling: 50 }) // anti-double-clic (W77)
-      }
+      await poserCoins(page, await coinsLibres(page), (x, y) => page.touchscreen.tap(x, y))
       await expect(page.locator('#rp9-finish')).toBeEnabled()
       for (const sel of ['#rp9-finish', '#rp9-undo-point']) {
         const m = await page.locator(sel).evaluate((el) => {

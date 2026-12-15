@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import { tailleDifferente, texteKwc } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille
@@ -97,6 +97,8 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
   const [publie, setPublie] = useState({ id: null, data: null })
   useEffect(() => ecouterResultat(calepinageId, (d) => setPublie({ id: calepinageId, data: d })), [calepinageId])
   const data = publie.id === calepinageId && publie.data ? publie.data : lu
+  // ACAL995 — la ligne « devis annonce » est UNE seule à l'écran : quand l'étape Résultats la porte (essentiel), ce bandeau la tait.
+  const annonceDansEtape = useSyncExternalStore(abonnerAnnonce, () => annonceMontee(calepinageId))
 
   const p50 = data?.production?.total?.p50_kwh
   const aSimulation = p50 !== null && p50 !== undefined
@@ -140,7 +142,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
       <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
       {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
           disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
-      {!(enLecture && !data) && (
+      {!(enLecture && !data) && !annonceDansEtape && (
         <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
           kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
           motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
@@ -183,12 +185,45 @@ function phraseDuDevis(conception, devisLie) {
   return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '' }) {
+/* ACAL995 — l'étape Résultats (Guidé comme Expert, niveau essentiel) monte `AnnonceDuDevis` : tant qu'elle est montée pour un
+   calepinage, le bandeau de la colonne « Avancé » ne redit pas la même ligne (jamais deux sur le même écran). */
+const annoncesMontees = new Map()
+const abonnesAnnonce = new Set()
+const abonnerAnnonce = (rappel) => { abonnesAnnonce.add(rappel); return () => abonnesAnnonce.delete(rappel) }
+const annonceMontee = (id) => (annoncesMontees.get(id) || 0) > 0
+function inscrireAnnonce(id) {
+  annoncesMontees.set(id, (annoncesMontees.get(id) || 0) + 1)
+  abonnesAnnonce.forEach((rappel) => rappel())
+  return () => {
+    annoncesMontees.set(id, (annoncesMontees.get(id) || 1) - 1)
+    abonnesAnnonce.forEach((rappel) => rappel())
+  }
+}
+
+/** La MÊME ligne que celle du bandeau (même composant, même phrase), montée à l'étape Résultats : `data` = le résultat servi
+    de l'étape, `contexte` = le design-context de l'atelier (`chiffrage`, `calepinage.devis_lie`, `variante`). */
+export function AnnonceDuDevis({ calepinageId, data, contexte }) {
+  useEffect(() => inscrireAnnonce(calepinageId), [calepinageId])
+  const total = data?.production?.total
+  const p50 = total?.p50_kwh
+  const aSimulation = p50 !== null && p50 !== undefined
+  const variante = Boolean(contexte?.variante)
+  return (
+    <DevisAnnonce chiffrage={contexte?.chiffrage} p50={aSimulation ? p50 : null} classe="block cal-res-sourdine"
+      borneHaute={aSimulation ? mentionBorneHaute(total) : null}
+      devisLie={Boolean(contexte?.calepinage?.devis_lie || contexte?.calepinage?.devis || contexte?.variante?.devis)}
+      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+      motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
+      nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+  )
+}
+
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', classe = 'block' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
     const motif = chiffrage.omissions?.find((o) => o.grandeur === 'production_annuelle_kwh')?.motif
-    return <span className="block" data-testid="acal995-devis-annonce">{`Le devis n’est pas encore chiffré : ${motif || 'motif non publié'}`}</span>
+    return <span className={classe} data-testid="acal995-devis-annonce">{`Le devis n’est pas encore chiffré : ${motif || 'motif non publié'}`}</span>
   }
   if (prod.etat !== 'servi' || !ORIGINE_ANNONCE[prod.source] || !prod.valeur) return null
   // ACAL1274 — pose réelle : la ligne ne se tait que si le devis imprime la simulation à l'affichage près.
@@ -205,11 +240,11 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
     const motif = typeof motifEcart === 'string' ? motifEcart : ''
     return (
       <>
-        <span className="block" data-testid="acal995-devis-annonce">
+        <span className={classe} data-testid="acal995-devis-annonce">
           {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
         </span>
         {motif && (
-          <span className="block" data-testid="acal995-ecart-motif">
+          <span className={classe} data-testid="acal995-ecart-motif">
             {nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motif}` : `Devis lié : ${motif}`}
           </span>
         )}
@@ -223,13 +258,17 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // autre taille (barre de l'atelier, pas encore enregistrée) ne lise jamais ce chiffre comme le sien.
   const taille = typeof kwcPose === 'number' ? texteKwc(kwcPose) : null
   const surLaPose = taille ? `sur cette pose (${taille} enregistrés)` : 'sur cette pose'
-  const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}`
-    : `Moteur du devis ${surLaPose} — aucun devis lié à ce calepinage`)
+  // ACAL1930 — sans devis lié, la ligne est au CONDITIONNEL (« Le futur devis annoncerait ») ; ce que disait l'ancien libellé
+  // (taille de la pose enregistrée, « aucun devis lié à CE calepinage ») est dit en fin de ligne.
+  const sansDevis = !annonce && !suite
+  const sujet = annonce ?? (suite ? `Conception du lead ${surLaPose}` : 'Le futur devis annoncerait')
+  const finSansDevis = sansDevis ? ` ${taille ? `Pose enregistrée : ${taille} ; ` : ''}${taille ? 'aucun' : 'Aucun'} devis lié à ce calepinage.` : null
   return (
-    <span className="block" data-testid="acal995-devis-annonce">
+    <span className={classe} data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
       {ecart !== null && ` (${ecartEstNul(ecart) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecart)}`}${borneHaute ? ` — ${borneHaute}` : ''})`}
       {suite && ` ${suite}`}
+      {finSansDevis && `.${finSansDevis}`}
     </span>
   )
 }

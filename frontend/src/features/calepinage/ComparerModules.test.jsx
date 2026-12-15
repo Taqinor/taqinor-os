@@ -77,6 +77,19 @@ describe('ComparerModules (ACAL600)', () => {
       .toHaveBeenCalledWith(5, expect.objectContaining({ silencieuxExpiration: true, timeout: 60000 })))
   })
 
+  it('ACAL2075 — modules-disponibles expiré : une phrase dans le panneau dit quoi faire, « Réessayer » relit (plus d’échec muet)', async () => {
+    mocks.modulesDisponibles.mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' })
+    rendre()
+    const phrase = await screen.findByTestId('cal-comparer-modules-lent')
+    expect(phrase).toHaveTextContent(/modules/)
+    expect(phrase).toHaveTextContent(/« Réessayer »/)
+    expect(phrase.textContent).not.toMatch(/ECONNABORTED|timeout|modules-disponibles/)
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-comparer-modules')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-comparer-modules-lent')).toBeNull()
+    expect(mocks.modulesDisponibles).toHaveBeenCalledTimes(2)
+  })
+
   it('2 modules cochés ⇒ un appel variantesParModule, puis navigation', async () => {
     rendre()
     fireEvent.click(await screen.findByTestId('cal-comparer-modules'))

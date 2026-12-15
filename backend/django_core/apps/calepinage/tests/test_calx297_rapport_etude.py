@@ -416,6 +416,12 @@ class PompageTest(unittest.TestCase):
             self.assertIn('%s</th><td class="valeur">%s' % (libelle, valeur), page)
         self.assertIn('Pompe immergée OSP 30-8', page)
 
+    def test_acal834_hmt_saisie_imprimee_sous_son_libelle(self):
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['entrees']['hmt_saisie'] = 55.5
+        page = self.page(stocke)
+        self.assertIn('HMT saisie (m)</th><td class="valeur">55,5', page)
+
     def test_pompage_enregistre_imprime_tel_que_servi(self):
         from datetime import datetime
         from core.dates import TZ_METIER
@@ -1651,6 +1657,19 @@ class EndpointRapportEnBaseTest(BaseApiCalepinage):
             'rapport-etude.pdf"'))
         self.assertEqual(rendu.call_args.kwargs['company'], self.company)
         self.assertIn('data-section="pertes"', rendu.call_args.kwargs['html'])
+
+    def test_acal834_post_pompage_puis_pdf_imprime_la_section(self):
+        """ACAL834 : POST ``pompage/`` (vue réelle) puis ``rapport-etude.pdf/`` :
+        le HTML remis au rendu porte la section lue sur le stocké."""
+        reponse = self.api.post(
+            f'{url_detail(self.calepinage.pk)}pompage/',
+            {'hmt_saisie': 61.5, 'debit_souhaite_m3h': 4.0}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+        self.assertTrue(reponse.json()['enregistre'], reponse.json())
+        _reponse, rendu = self._get(self.calepinage)
+        page = rendu.call_args.kwargs['html']
+        self.assertIn('data-section="pompage"', page)
+        self.assertIn('HMT saisie (m)</th><td class="valeur">61,5', page)
 
     def test_la_langue_demandee_est_servie(self):
         _reponse, rendu = self._get(self.calepinage, suite='?langue=en')

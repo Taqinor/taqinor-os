@@ -163,14 +163,32 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   const titres = {
     '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre', '.cal-coque .cal-rail-etape'],
     '58-telephone.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
+    '55-etape-documents.css': ['.cdoc-titre'], // « Documents du projet », « Prêt à envoyer ? » (maquette v2 Documents.dc.html : Archivo)
   }
   for (const [f, selecteurs] of Object.entries(titres)) {
     const regs = feuille(f)
     for (const s of selecteurs) {
       const familles = regs.filter((r) => r.sel === s).map((r) => declarations(r.corps)['font-family']).filter(Boolean)
-      assert.deepEqual(familles, ['var(--cal-police-titre)'], `${f} › ${s}`)
+      assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-titre)'], `${f} › ${s}`)
     }
   }
+})
+
+/* ACAL1941 (garde de classe) — une feuille du calepinage qui lit `var(--cal-police-X)` doit lire un jeton DÉFINI quelque
+   part (`--cal-police-titres`, au pluriel, ne l'était nulle part : le repli `--font-display` mettait Noto en tête). */
+test('ACAL1941 : aucune feuille du calepinage ne lit un jeton --cal-police-* qui n’est défini nulle part', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const sources = readdirSync(dossier).filter((f) => f.endsWith('.css')).sort()
+    .map((f) => [f, readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')])
+  const definis = new Set()
+  for (const [, src] of sources) for (const m of src.matchAll(/(--cal-police-[a-z0-9-]+)\s*:/g)) definis.add(m[1])
+  assert.ok(definis.has('--cal-police-titre'), [...definis].join(', '))
+  const inconnus = []
+  for (const [f, src] of sources) {
+    for (const m of src.matchAll(/var\(\s*(--cal-police-[a-z0-9-]+)/g)) if (!definis.has(m[1])) inconnus.push(`${f} › ${m[1]}`)
+  }
+  assert.deepEqual(inconnus, [], `jetons de police lus mais définis nulle part : ${inconnus.join(' | ')}`)
 })
 
 /* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais
@@ -573,4 +591,58 @@ test('ACAL1907 : « Localiser » mesure 44 px et ne s’étire pas à la hauteur
   assert.equal(base.flex, 'none')
   const r = regles(feuille('calepinage/56-coque-responsive.css')).find((x) => /#rp9-search > button\[type='submit'\]$/.test(x.sel))
   assert.equal(declarations(r.corps)['align-self'], 'center')
+})
+
+/* ACAL1986 — la barre de progression du panneau d'étape : l'or (`--cal-action`) marque l'étape COURANTE seule ; les étapes
+   faites sont d'un neutre SOUTENU, les à-venir plus clairs, en clair comme en sombre. Les VALEURS des jetons sont lues
+   (un nom de jeton ne dit rien de sa couleur). Mutants : `--cal-progression-faite` = l'or ; = la valeur d'« à venir ». */
+const composantes = (v) => {
+  const n = String(v).replace(/rgba?\(|\)/g, '').replace(/[,/]/g, ' ').trim().split(/\s+/).map(Number)
+  return { r: n[0], g: n[1], b: n[2], a: n.length > 3 ? n[3] : 1 }
+}
+const luminance = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const neutre = ({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b) < 16
+test('ACAL1986 : « fait » = neutre soutenu, « à venir » plus clair, jamais l’or ; clair et sombre', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const [fC, avC, orC] = [clair['--cal-progression-faite'], clair['--cal-progression-a-venir'], clair['--cal-action']].map(composantes)
+  assert.ok(neutre(fC), `fait (clair) doit être un neutre : ${JSON.stringify(fC)}`)
+  assert.notDeepEqual(fC, orC, 'fait (clair) ≠ l’or')
+  assert.ok(luminance(fC) < luminance(avC), 'clair : le fait est plus soutenu (plus sombre) que l’à-venir')
+  const [fS, avS] = [sombre['--cal-progression-faite'], sombre['--cal-progression-a-venir']].map(composantes)
+  assert.ok(neutre(fS), `fait (sombre) doit être un blanc translucide neutre : ${JSON.stringify(fS)}`)
+  assert.ok(fS.a > avS.a, 'sombre : le fait est plus opaque que l’à-venir')
+  assert.ok(fS.a < 1 && !(fS.r === 226 && fS.g === 181), 'sombre : pas l’or')
+  // Les règles de la barre : l'actif porte l'or, le fait le jeton « fait », les autres « à venir ».
+  const sheet = regles(feuille('calepinage/50-coque-atelier.css'))
+  const bg = (sel) => valeursFeuille(sheet.map((r) => `${r.sel}{${r.corps}}`).join('\n'), sel).background
+  assert.equal(bg('.cal-coque .cal-progression-etapes > span'), 'var(--cal-progression-a-venir)')
+  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='fait']"), 'var(--cal-progression-faite)')
+  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='actif']"), 'var(--cal-action)')
+})
+
+/* ACAL1804 — « sombre rgba(12,19,53,.82) » : le fond des pièces posées sur la carte (`--cal-flottante-dense`) vaut
+   blanc 90 % en clair, bleu nuit 82 % en sombre ; et les quatre familles de pièces (carte flottante, pile de zoom,
+   barre d'outils Toit, pilule/pastille Panneaux et Électrique) le lisent. Mutant : le jeton sombre = blanc 90 %. */
+test('ACAL1804 : --cal-flottante-dense = blanc 90 % en clair, bleu nuit 82 % en sombre ; les pièces de la carte le lisent', () => {
+  assert.equal(normaliser(blocDe(RACINES)['--cal-flottante-dense']), normaliser('rgba(255,255,255,0.9)'))
+  assert.equal(normaliser(blocDe(RACINES.map((r) => `.dark ${r}`))['--cal-flottante-dense']), normaliser('rgba(12,19,53,0.82)'))
+  const lit = (f, sel) => valeursFeuille(feuille(`calepinage/${f}`), sel).background
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .cal-carte-flottante'), 'var(--cal-flottante-dense)')
+  assert.equal(lit('50-coque-atelier.css', '.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group'), 'var(--cal-flottante-dense)')
+})
+
+/* ACAL1801 — « sur Résultats et Documents le fond est --cal-papier et les pièces sont opaques » : le bandeau et le rail
+   ne deviennent translucides (`--cal-flottante`) QUE sous `data-cadre='carte'` ; les cadres pleins (Résultats, Documents)
+   gardent le fond opaque de base. (Que Documents soit en cadre plein : Rail.test.jsx, ACAL1801.) Mutant : dégater la règle. */
+test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est réservé au cadre « carte » ; la coque pose le papier', () => {
+  const hors = []
+  for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
+    for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
+      if (declarations(corps).background !== 'var(--cal-flottante)') continue
+      if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
+    }
+  }
+  assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
+  assert.equal(valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.rp9-host.cal-coque').background, 'var(--cal-papier)')
 })

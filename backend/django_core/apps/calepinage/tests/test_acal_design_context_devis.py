@@ -9,7 +9,9 @@ bloc ``devis`` du contexte ventes. Aucun mock : APIClient réel, base réelle.
 from __future__ import annotations
 
 import json
+import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
@@ -195,6 +197,68 @@ class ConceptionRetenueTest(_DevisDeuxOptions):
         lu = self._lire(devis)
         self.assertEqual((lu['production_annuelle_kwh'], lu['production_origine']),
                          (95425.0, 'etude_ci'))
+
+    def test_acal1613_couverture_lue_du_devis_fige(self):
+        # NON JOUÉ ICI (base PostgreSQL) — 10 panneaux 715 W = 7,15 kWc, le bloc horaire de cette puissance.
+        devis = self._devis([('PAN', 10, ''), ('ONDR', 1, '')], etude_params={
+            'etude_horaire': _bloc_horaire(kwc=7.15, sans=0.4234)})
+        self.assertEqual(self._lire(devis)['couverture_pct'], 42)
+        ci = self._devis([('PAN', 35, ''), ('ONDR', 1, '')], mode='commercial', etude_params={
+            'etude_ci': {'bilan': {'taux_couverture': 0.7281, 'taux_autoconso': 0.9}}})
+        self.assertEqual(self._lire(ci)['couverture_pct'], _contrat_retenue()['exemple']['couverture_pct'])
+
+
+def _bloc_horaire(kwc=8.0, sans=0.4234, avec=0.6151):
+    """ACAL1613 — un bloc ``etude_horaire`` LISIBLE par le moteur du devis (12 mois, économies > 0)."""
+    mois = [{'economie_sans_mad': 100, 'economie_avec_mad': 150} for _ in range(12)]
+    return {'kwc': kwc, 'mois': mois, 'annuel': {
+        'production_kwh': 12000, 'consommation_kwh': 9000, 'economie_sans_mad': 1200,
+        'economie_avec_mad': 1800, 'couverture_sans': sans, 'couverture_avec': avec}}
+
+
+class CouvertureAnnonceeDuDevisTest(unittest.TestCase):
+    """ACAL1613 — la part couverte que le devis IMPRIME, lue dans son étude rangée (sélecteur ventes, sans base)."""
+
+    @staticmethod
+    def _lire(mode, etude, option='sans', divergent=False, kwc=8.0):
+        from apps.ventes.selectors_calepinage import couverture_annoncee_du_devis
+
+        return couverture_annoncee_du_devis(SimpleNamespace(mode_installation=mode), etude, option, divergent, kwc)
+
+    def test_residentiel_la_part_de_l_option_telle_qu_imprimee(self):
+        etude = {'etude_horaire': _bloc_horaire()}
+        self.assertEqual((self._lire('residentiel', etude, 'sans'), self._lire('residentiel', etude, 'avec')),
+                         (42, 62))
+        # avec ≥ sans (invariant du moteur du devis) ; plancher 1 %, entier comme sur le PDF.
+        self.assertEqual(self._lire('residentiel', {'etude_horaire': _bloc_horaire(sans=0.5, avec=0.3)}, 'avec'), 50)
+        self.assertEqual(self._lire('residentiel', {'etude_horaire': _bloc_horaire(sans=0.004)}), 1)
+        self.assertEqual(self._lire('residentiel', {'etude_horaire': _bloc_horaire()}, kwc=8.1), 42)  # à 2 % près
+
+    def test_residentiel_aucune_part_lisible_sans_recalcul_vaut_none(self):
+        bloc = _bloc_horaire()
+        for etude, option, divergent, kwc in (
+                ({}, 'sans', False, 8.0),
+                ({'etude_horaire': bloc}, 'sans', False, 10.0),  # bloc d'une autre puissance
+                ({'etude_horaire': bloc}, 'sans', False, None),  # puissance de l'option inconnue
+                ({'etude_horaire': _bloc_horaire(sans=None)}, 'sans', False, 8.0),
+                ({'etude_horaire': _bloc_horaire(sans=1.4)}, 'sans', False, 8.0),
+                ({'etude_horaire': dict(bloc, mois=bloc['mois'][:11])}, 'sans', False, 8.0),
+                ({'etude_horaire': bloc}, 'sans', True, 8.0)):  # deux options à comptes différents
+            with self.subTest(etude=sorted(etude), option=option, divergent=divergent, kwc=kwc):
+                self.assertIsNone(self._lire('residentiel', etude, option, divergent, kwc))
+
+    def test_c_i_le_bilan_au_dixieme_et_agricole_rien(self):
+        etude = {'etude_ci': {'taille': {'retenue_kwc': 25.0},
+                              'bilan': {'taux_couverture': 0.7281, 'taux_autoconso': 0.9},
+                              'option_avec': {'kwc': 34.3, 'bilan': {'taux_couverture': 0.85,
+                                                                     'taux_autoconso': 0.95}}}}
+        self.assertEqual(self._lire('commercial', etude, 'sans', kwc=25.025),
+                         _contrat_retenue()['exemple']['couverture_pct'])
+        self.assertEqual(self._lire('industriel', etude, 'avec', kwc=34.32), 85.0)
+        self.assertIsNone(self._lire('commercial', etude, 'sans', kwc=40.0))  # étude d'une autre puissance
+        self.assertIsNone(self._lire('commercial', {'etude_ci': {'bilan': {'taux_couverture': 0.7}}}))
+        self.assertIsNone(self._lire('commercial', {}))
+        self.assertIsNone(self._lire('agricole', etude))
 
 
 class CibleOptionRetenueTest(_DevisDeuxOptions):

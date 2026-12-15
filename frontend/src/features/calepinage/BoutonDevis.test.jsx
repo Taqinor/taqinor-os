@@ -945,6 +945,22 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).not.toHaveTextContent(/conforme/i)
   })
 
+  it('ACAL935 : sur l’échantillon de contrat (seules les manquantes vidées), le cadre lit `etat` et `points` servis', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    const { etat, points } = evaluation.electrique
+    expect(etat).toBe('a_completer')
+    // Sans liste de manquantes, seul `etat` / `points` peut dire l'état (pas le repli sur la liste).
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({
+      data: { devis: 711, reference: 'DEV-2612-0711', electrique: { ...evaluation.electrique, manquantes: [] } },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent(`À compléter : ${points} point`)
+    expect(carte).not.toHaveTextContent(/indéterminé|indetermine/i)
+  })
+
   it('ACAL935 / R42 : « Devis … créé » dit « À compléter : N points » EN CLAIR, même sans liste de manquantes', async () => {
     const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
       'exemple_evaluation')

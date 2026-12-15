@@ -19,9 +19,16 @@ Garanties :
 
 Lecture la plus large de « change » : toute clé de la charge utile de rendu
 (``build_quote_data``, un niveau de sous-dictionnaire déplié) qui diffère, hors
-clés internes (préfixe ``_``, ``avertissements_internes``). Les drapeaux internes
-de niveau de règles (``regles_*``) ne font jamais « changer » un devis : un devis
-où seuls eux bougent est compté à part (« aucun chiffre servi ne change »). Un rendu TÉMOIN
+clés internes (préfixe ``_``, ``avertissements_internes``). Un comparateur qui
+compare ce que le client LIT (``Bilan(rendu_lu=True)`` : texte rendu, valeurs
+servies) ne compte jamais un drapeau interne ``regles_*`` en soi (N1) : s'il
+modifie une valeur rendue, le devis change par cette valeur ; s'il bouge seul,
+le devis est rangé à part, « même rendu » (compté, identifiants imprimés).
+Sans ``rendu_lu``, un drapeau qui bouge fait « changer » le devis (la charge
+utile seule ne dit pas ce qu'il change au rendu). Un comparateur peut rendre
+plusieurs sorties (document complet, une page, page publique) : chaque figure
+porte alors les sorties où elle change, et chaque sortie est comptée. Un rendu
+TÉMOIN
 (même état, rendu une seconde fois) écarte les clés instables d'un rendu à
 l'autre (horodatage, jeton) : elles sont nommées à part, jamais listées comme
 un changement.
@@ -184,6 +191,14 @@ def est_drapeau_regles(figure):
     return str(figure).split('.', 1)[0].startswith(PREFIXE_DRAPEAUX_REGLES)
 
 
+def _nom_figure(figure, sorties, toutes):
+    """``« roi_a »`` si la figure change dans toutes les sorties comparées,
+    sinon ``« roi_a [seulement : une page] »``."""
+    if not toutes or not sorties or set(sorties) >= set(toutes):
+        return figure
+    return f'{figure} [seulement : {", ".join(s for s in toutes if s in sorties)}]'
+
+
 def figures_qui_changent(avant, temoin, apres):
     """``({figure: (avant, après)}, {figures instables})`` — une figure instable
     (différente entre ``avant`` et ``temoin``, rendus du même état) n'est jamais
@@ -235,17 +250,38 @@ def _cle(devis):
     return (devis.statut, devis.regles_calcul)
 
 
+def _entete_sans_montant(devis):
+    """Identifiant interne, référence (relue à l'écran par le fondateur), statut et
+    ancien niveau seulement (D-ACAL-243 : ni montant, ni société, ni nom de client)."""
+    return f'devis {devis.pk} (réf. {devis.reference}, {devis.statut}, niveau {devis.regles_calcul})'
+
+
 def _entete(devis):
     return (f'devis {devis.pk} (réf. {devis.reference}, société {devis.company_id}, '
             f'{devis.statut}, niveau {devis.regles_calcul})')
 
 
+#: N1 : devis dont seuls des drapeaux internes bougent (rien de lu ne change).
+LIBELLE_MEME_RENDU = ('même rendu (seuls des drapeaux internes regles_* bougent, aucun texte ni chiffre lu '
+                      'par le client ne change)')
+
+
 class Bilan:
     """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
 
-    def __init__(self, titre, libelle_hors_tache='hors de la tâche'):
+    def __init__(self, titre, libelle_hors_tache='hors de la tâche', libelle_hors_statut=None,
+                 rendu_lu=False, sorties=None):
         self.titre = titre
+        #: Le comparateur compare ce que le client lit (N1) : un drapeau ``regles_*``
+        #: ne compte jamais en soi ; seul, il range le devis « même rendu ».
+        self.rendu_lu = bool(rendu_lu)
+        #: Libellés des sorties rendues par le comparateur (``None`` : une seule).
+        self.sorties = tuple(sorties) if sorties else None
+        self.sorties_change = {}  # pk -> {figure: {sorties où elle change}}
         self.libelle_hors_tache = libelle_hors_tache
+        #: ``None`` : aucun filtre de statut (groupe jamais imprimé).
+        self.libelle_hors_statut = libelle_hors_statut
+        self.hors_statut = []  # concernés, non signés, mais d'un statut non visé
         self.perimetre = 0
         self.hors_tache = 0
         self.signes = []
@@ -256,22 +292,26 @@ class Bilan:
         self.impossibles = []  # (devis, type d'erreur)
         self.sans_pvgis = []  # devis dont le rendu aurait eu besoin du réseau PVGIS
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
-        self.drapeaux_seuls = []  # (devis, {drapeaux regles_* qui bougent}) : aucun chiffre servi ne change
+        self.meme_rendu = []  # (devis, {drapeaux regles_* qui bougent}) : rien de lu ne change (N1)
         self.instables = Counter()
 
-    def trier(self, devis, concerne):
-        """Range un devis du périmètre : hors tâche, signé (intouché) ou candidat."""
+    def trier(self, devis, concerne, statut_vise=True):
+        """Range un devis du périmètre : hors tâche, signé (intouché), d'un
+        statut non visé (jamais candidat) ou candidat."""
         self.perimetre += 1
         if not concerne:
             self.hors_tache += 1
         elif devis.signe_electroniquement:
             self.signes.append(devis)
+        elif not statut_vise:
+            self.hors_statut.append(devis)
         else:
             self.candidats.append(devis)
 
     def comparer(self, comparateur, limit=None, reseau=False):
         """Rend chaque candidat (au plus ``limit``) par ``comparateur(devis)`` →
-        ``({figure: (avant, après)}, instables)`` ; une erreur compte à part.
+        ``({figure: (avant, après)}, instables[, {figure: {sorties}}])`` ; une
+        erreur compte à part.
         Sauf ``reseau``, le rendu tourne sans réseau PVGIS : un devis qui en
         aurait eu besoin est compté « impossible sans PVGIS », jamais comparé."""
         from apps.parametres.pvgis_profils import sans_reseau
@@ -283,7 +323,7 @@ class Bilan:
             with contextlib.ExitStack() as pile:
                 refus = [] if reseau else pile.enter_context(sans_reseau())
                 try:
-                    change, instables = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
+                    resultat = rendre_sans_ecrire(lambda d=devis: comparateur(d), ecritures)
                 except Exception as exc:  # noqa: BLE001 — devis illisible compté à part (D-ENF22-BLE001)
                     logger.warning('%s : rendu impossible pour le devis %s', self.titre, devis.pk, exc_info=True)
                     erreur = exc
@@ -293,27 +333,39 @@ class Bilan:
             if erreur is not None:
                 self.impossibles.append((devis, type(erreur).__name__))
                 continue
+            change, instables = resultat[0], resultat[1]
             self.instables.update(instables)
-            drapeaux = {k for k in change if est_drapeau_regles(k)}
+            # N1 : ce que le client lit est comparé ; un drapeau regles_* n'est jamais une figure.
+            drapeaux = {k for k in change if est_drapeau_regles(k)} if self.rendu_lu else set()
             change = {k: v for k, v in change.items() if k not in drapeaux}
             if ecritures:  # le moteur a avalé une écriture refusée : rendu non fiable, compté à part
                 self.incomplets.append((devis, len(ecritures)))
-            elif not change and drapeaux:  # rendu et comparé : aucun chiffre servi ne bouge
-                self.drapeaux_seuls.append((devis, drapeaux))
+            elif not change and drapeaux:  # seuls des drapeaux bougent : rien de lu ne change
+                self.meme_rendu.append((devis, sorted(drapeaux)))
             elif change:
                 self.changent.append((devis, change))
+                if len(resultat) > 2:
+                    self.sorties_change[devis.pk] = {k: resultat[2].get(k, set()) for k in change}
             else:
                 self.identiques.append(devis)
 
-    def imprimer(self, ecrire, etat, detail=False, liste=None):
+    def imprimer(self, ecrire, etat, detail=False, liste=None, montants=True, pied=()):
         """``liste`` : devis à lister (par défaut ceux dont une figure change, puis
         ceux au rendu incomplet : leur chiffre n'est pas fiable, le fondateur doit
-        les voir) ; chacun porte les figures qui changent (ou son motif)."""
+        les voir) ; chacun porte les figures qui changent (ou son motif).
+        ``montants=False`` (D-ACAL-243) : par devis, identifiant interne, référence,
+        statut, ancien niveau et NOMS des figures seulement — ni valeur avant /
+        après, ni écart, ni société, ni nom de client.
+        ``pied`` : lignes écrites juste avant le verdict final sur la LISTE."""
+        entete = _entete if montants else _entete_sans_montant
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
         ecrire(f'périmètre : {self.perimetre} devis ; {self.libelle_hors_tache} : {self.hors_tache}')
-        for libelle, groupe in (('signés électroniquement, jamais candidats (intouchés)', self.signes),
-                                ('candidats non signés', self.candidats)):
+        groupes = [('signés électroniquement, jamais candidats (intouchés)', self.signes)]
+        if self.libelle_hors_statut:
+            groupes.append((self.libelle_hors_statut, self.hors_statut))
+        groupes.append(('candidats non signés', self.candidats))
+        for libelle, groupe in groupes:
             par_statut, par_niveau = _repartition([_cle(d) for d in groupe])
             ecrire(f'{libelle} : {len(groupe)}')
             ecrire(f'  par statut : {par_statut}')
@@ -324,10 +376,15 @@ class Bilan:
                f'impossible sans PVGIS : {len(self.sans_pvgis)} ; '
                f'rendu incomplet (écriture avalée) : {len(self.incomplets)}'
                + (f' ; non rendus (--limit) : {len(self.non_rendus)}' if self.non_rendus else ''))
-        drapeaux = Counter(f for _, noms in self.drapeaux_seuls for f in noms)
-        ecrire(f'seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : '
-               f'{len(self.drapeaux_seuls)}'
-               + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
+        if self.sorties:
+            def _par_sortie(s):
+                return sum(1 for d, _ in self.changent
+                           if any(s in v for v in self.sorties_change.get(d.pk, {}).values()))
+            ecrire('changent par sortie : ' + ', '.join(f'{s} {_par_sortie(s)}' for s in self.sorties))
+        if self.rendu_lu:
+            drapeaux = Counter(f for _, noms in self.meme_rendu for f in noms)
+            ecrire(f'{LIBELLE_MEME_RENDU} : {len(self.meme_rendu)}'
+                   + (' (' + ', '.join(f'{f} {n}' for f, n in sorted(drapeaux.items())) + ')' if drapeaux else ''))
         par_statut, par_niveau = _repartition([_cle(d) for d, _ in self.changent])
         ecrire(f'  changent par statut : {par_statut}')
         ecrire(f'  changent par niveau de règles : {par_niveau}')
@@ -342,36 +399,43 @@ class Bilan:
         incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
         sans_pvgis = {d.pk for d in self.sans_pvgis}
-        drapeaux_seuls = {d.pk for d, _ in self.drapeaux_seuls}
+        meme_rendu = {d.pk: noms for d, noms in self.meme_rendu}
         ecrire('LISTE (identifiant interne, puis les figures qui changent) :')
         for devis, change in listes:
-            noms = ', '.join(change) or ('impossible sans PVGIS' if devis.pk in sans_pvgis
-                                         else 'rendu impossible' if devis.pk in impossibles
-                                         else 'rendu incomplet' if devis.pk in incomplets
-                                         else 'non rendu (--limit)' if devis.pk in non_rendus
-                                         else 'aucun chiffre servi ne change '
-                                              '(seuls des drapeaux internes regles_* bougent)'
-                                         if devis.pk in drapeaux_seuls
-                                         else 'aucune figure client')
-            ecrire(f'  {_entete(devis)} : {noms}')
-            for figure, (avant, apres) in change.items():  # toujours : avant, après, écart en %
+            sorties = self.sorties_change.get(devis.pk, {})
+            noms = ', '.join(_nom_figure(f, sorties.get(f), self.sorties) for f in change) or (
+                'impossible sans PVGIS' if devis.pk in sans_pvgis
+                else 'rendu impossible' if devis.pk in impossibles
+                else 'rendu incomplet' if devis.pk in incomplets
+                else 'non rendu (--limit)' if devis.pk in non_rendus
+                else 'même rendu (drapeaux internes seuls : ' + ', '.join(meme_rendu[devis.pk]) + ')'
+                if devis.pk in meme_rendu
+                else 'aucune figure client')
+            ecrire(f'  {entete(devis)} : {noms}')
+            for figure, (avant, apres) in (change.items() if montants else ()):  # avant, après, écart en %
                 ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}'
                        f'{ecart_pourcentage(avant, apres)}')
         ecrire(f'impossible sans PVGIS (donnée absente du cache ; --reseau pour l\'autoriser) : {len(self.sans_pvgis)}')
         for devis in self.sans_pvgis:
-            ecrire(f'  {_entete(devis)}')
+            ecrire(f'  {entete(devis)}')
         ecrire(f'rendu impossible : {len(self.impossibles)}')
         for devis, erreur in self.impossibles:
-            ecrire(f'  {_entete(devis)} : {erreur}')
+            ecrire(f'  {entete(devis)} : {erreur}')
         ecrire(f'rendu incomplet (le moteur a tenté une écriture, refusée puis avalée ; ni identique ni changé) : '
                f'{len(self.incomplets)}')
         for devis, nombre in self.incomplets:
-            ecrire(f'  {_entete(devis)} : {nombre} écriture(s) tentée(s)')
+            ecrire(f'  {entete(devis)} : {nombre} écriture(s) tentée(s)')
+        if self.rendu_lu:
+            ecrire(f'{LIBELLE_MEME_RENDU}, identifiants : {len(self.meme_rendu)}')
+            for devis, noms in self.meme_rendu:
+                ecrire(f'  {entete(devis)} : {", ".join(noms)}')
         if self.instables:
             ecrire('figures instables d\'un rendu à l\'autre, écartées (nombre de devis) : '
                    + ', '.join(f'{f} {n}' for f, n in self.instables.most_common()))
         # Un devis non évalué n'a pas été comparé : une liste vide ne prouve alors rien.
         non_evalues = len(self.sans_pvgis) + len(self.impossibles) + len(self.incomplets) + len(self.non_rendus)
+        for ligne in pied:
+            ecrire(ligne)
         if not listes and non_evalues:
             ecrire(f'LISTE NON CONCLUANTE : aucun devis listé, mais {non_evalues} devis non évalué(s) ; '
                    'la liste n\'est pas concluante')

@@ -7,8 +7,10 @@ import calepinageApi from '../../api/calepinageApi'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { errorMessageFrom, toastError } from '../../lib/toast'
 
-/** Texte unique d'une lecture de résultat qui dépasse son délai (reconnu par EtatEcranAtelier). */
-export const MESSAGE_CALCUL_LENT = 'Calcul en cours… le serveur met plus de temps que prévu à répondre.'
+/** Texte unique d'une lecture de résultat qui dépasse son délai (reconnu par EtatEcranAtelier, toujours rendu avec
+    « Réessayer »). ACAL2075 (D-ACAL-228) : il nomme la simulation et dit quoi faire. */
+export const MESSAGE_CALCUL_LENT = 'Calcul en cours… la lecture de la simulation prend plus de temps que prévu. '
+  + 'Patientez un instant, puis cliquez sur « Réessayer ».'
 export const MESSAGE_RESULTAT_INDISPONIBLE = 'Résultats indisponibles.'
 
 /** Vrai pour un délai dépassé (axios `ECONNABORTED` / `ETIMEDOUT`) : aucune réponse HTTP n'est arrivée. */

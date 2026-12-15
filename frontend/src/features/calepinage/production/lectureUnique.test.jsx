@@ -20,6 +20,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction from './PanneauProduction'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
+import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -42,5 +43,18 @@ describe('Lecture unique de resultat/ à l’entrée en Expert (ACAL2075)', () =
     await screen.findByTestId('calx65-bandeau')
     await waitFor(() => expect(screen.getByTestId('cal143-panneau')).toBeInTheDocument())
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+})
+
+/* ACAL1651 — l'enregistrement ne lance plus de calcul : il LIT l'état servi. Un refus de cette lecture (409 servi, réseau
+   coupé) est rangé, jamais levé : aucune erreur n'atteint l'appelant (la page d'enregistrement), rien n'est retenu. */
+describe('Lecture de l’état servi après un enregistrement — un refus est rangé, pas levé (ACAL1651)', () => {
+  it('« resultat/ » refusé en 409 ⇒ la promesse se résout, aucun job retenu, aucun POST simuler', async () => {
+    viderSimulationsAuto()
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce({ response: { status: 409 } })
+    await suivreSimulationDuServeur(7)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+    expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    expect(reprendreSimulationAuto(7)).toBeNull()
   })
 })

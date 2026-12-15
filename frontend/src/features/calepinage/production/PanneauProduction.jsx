@@ -610,7 +610,6 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {expert && <Suppose suppose={data?.suppose} calepinageId={id} />}
       <CartePostesPertes cascade={data?.cascade} />
       {expert && <CarteFluxEnergie calepinageId={id} data={data} />}
-      <ChargesAjoutees consommation={data?.consommation} />
       <LigneValeursPubliees simulation={data?.simulation} onVoirSources={() => setSourcesOuvertes(true)} />
     </Card>
     {/* CALX64 — le tapis jour × heure de la série persistée (CALX193). La
@@ -624,6 +623,8 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       geometriePresente={geometriePresente}
       perime={perime} cascade={data?.cascade}
       motifConsommation={data?.autoconsommation?.motif_absence} />
+    {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
+    <ChargesAjoutees consommation={data?.consommation} />
     </>
   )
 }

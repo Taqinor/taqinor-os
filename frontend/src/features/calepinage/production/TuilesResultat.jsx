@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { lecturesSurLaDuree } from './lecturesSurLaDuree'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
@@ -63,6 +64,7 @@ function MiniBarres({ data }) {
 }
 
 function Heros({ total, data, nom }) {
+  const { basse, derniere } = lecturesSurLaDuree(data?.production, data?.incertitude)
   if (!nombre(total?.p50_kwh)) {
     return <TuileNonServie tuile="heros" label={nom ?? 'Production la première année'} motif="Production non disponible." />
   }
@@ -78,6 +80,18 @@ function Heros({ total, data, nom }) {
         <MiniBarres data={data} />
       </span>
       {parKwc && <span className="cal-res-tuile-note">{parKwc}</span>}
+      {(basse || derniere) && (
+        <div className="cal-res-heros-pastilles" data-testid="cal-resultats-heros-pastilles">
+          {basse && (
+            <span className="cal-res-pastille" title={basse.libelle} data-testid="cal-resultats-heros-basse">
+              <span className="cal-res-pastille-point" aria-hidden="true" />Année basse {basse.kwh}
+            </span>
+          )}
+          {derniere && (
+            <span className="cal-res-pastille" data-testid="cal-resultats-heros-derniere">Dans {derniere.annees} ans {derniere.kwh}</span>
+          )}
+        </div>
+      )}
     </div>
   )
 }
