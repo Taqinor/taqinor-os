@@ -813,6 +813,33 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(pans).toHaveTextContent('Pan sud : 12,4 × 4,3 m')
   })
 
+  /* D-ACAL-228 — un toit dont AUCUN pan n'est un rectangle : une phrase dit ce qui manque et pourquoi, jamais un bloc vide. */
+  it('un toit sans aucun pan rectangulaire dit pourquoi aucune cote n’est reprise ; un toit rectangulaire ou sans pan ne le dit pas', async () => {
+    const trapeze = (() => {
+      const repere = creerRepere({ origine_lnglat: [-7.6, 33.5], ordre: 'lnglat' })
+      return [[0, 0], [12, 0], [10, 6], [2, 6]].map(([x, y]) => metresVersLngLat(repere, { x, y }))
+    })()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [
+      { ...ZONE, id: 'z1', label: 'Pan nord', vertices: trapeze }, { ...ZONE, id: 'z2', label: 'Pan sud', vertices: trapeze },
+    ] }, empreinte_document: 'emp-1' } })
+    rendre()
+    const phrase = await screen.findByTestId('releve-cotes-aucun-rectangle')
+    expect(phrase).toHaveTextContent('Aucune cote reprise du toit dessiné')
+    expect(phrase).toHaveTextContent('les cotes ne sont données que pour les pans rectangulaires')
+    expect(screen.getByTestId('releve-longueur')).toHaveValue('')
+    expect(screen.queryByTestId('releve-cotes-pans')).toBeNull()
+    cleanup()
+    avecToit(rectangle())
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
+    expect(screen.queryByTestId('releve-cotes-aucun-rectangle')).toBeNull()
+    cleanup()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'emp-1' } })
+    rendre()
+    await screen.findByTestId('releve-projet')
+    expect(screen.queryByTestId('releve-cotes-aucun-rectangle')).toBeNull()
+  })
+
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {
     api.releve.mockResolvedValue({ data: { releves: [{ ...RELEVE_COURANT, chaines: [
       { nom: 'Longueur', total_mesure: null, tolerance_m: null, cotes: [{ nom: 'Longueur', valeur: 13.1 }] },

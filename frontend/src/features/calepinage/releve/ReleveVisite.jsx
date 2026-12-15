@@ -237,6 +237,9 @@ export default function ReleveVisite() {
   // ACAL1836 (preuves R89) — TOUS les pans du toit, jamais le seul pan par défaut : deux pans 12,4 × 4,3 font un toit 12,4 × 8,6.
   const cotesToit = useMemo(() => cotesDuToit(zonesDuDocument(doc.document)), [doc.document])
   const pansNommes = cotesToit?.pans?.length > 1 ? cotesToit.pans : []
+  // D-ACAL-228 — un toit dessiné dont AUCUN pan n'est un rectangle n'a aucune cote à reprendre : on le DIT, jamais un bloc vide.
+  const toitSansPanRectangle = cotesToit === null
+    && zonesDuDocument(doc.document).some((z) => Array.isArray(z?.vertices) && z.vertices.length > 0)
   const repriseDuToit = (nom) => (releve[`saisie${nom}`] === undefined && mesureDesChaines(releve.chaines, nom) === ''
     ? cotesToit?.[nom] ?? null : null)
   const valeurChamp = (nom) => releve[`saisie${nom}`] ?? versVirgule(mesureDesChaines(releve.chaines, nom) || repriseDuToit(nom) || '')
@@ -523,6 +526,11 @@ export default function ReleveVisite() {
                   ))}
                 </ul>
               </div>
+            )}
+            {toitSansPanRectangle && (
+              <p className="cal-tel-aide" data-testid="releve-cotes-aucun-rectangle">
+                Aucune cote reprise du toit dessiné : les cotes ne sont données que pour les pans rectangulaires, et aucun pan dessiné n’est un rectangle. Mesurez sur place.
+              </p>
             )}
 
             <div className="cal-tel-cartes">
