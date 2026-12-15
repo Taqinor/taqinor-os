@@ -41,6 +41,8 @@ from apps.calepinage.services.electrique import (
 from apps.calepinage.services.mesures import (
     MOTIF_NON_PAVE, mesures_du_document,
 )
+from apps.ventes.services import pans_du_document
+from core.calepinage.pans_poses import pans_poses
 
 from .test_calx5_simulation import MATERIEL, REGLAGES, _Calepinage
 
@@ -170,3 +172,56 @@ class PariteCompteModulesTest(SimpleTestCase):
         avec_fiche['modules'] = [{'id': 'm710', 'pmaxWc': 710}]
         avec_fiche['zones'][0]['geometry']['moduleId'] = 'm710'
         self.assertEqual(mesures_du_document(avec_fiche)['kwc'], 21.3)
+
+
+#: ACAL1002 — un document qui porte toit pavé, pan non pavé, pose est-ouest
+#: et surface de pose : chaque lecture du devis a son pan posé.
+MIXTE = copy.deepcopy(QA_CAL_RT)
+MIXTE['zones'].append(
+    {'id': 'zEO', 'label': 'zEO', 'roofType': 'flat',
+     'geometry': {'family': 'eastwest', 'azimuthDeg': 90.0, 'tiltDeg': 10.0,
+                  'panelOrientation': 'landscape',
+                  'panels': [{'cx': 0, 'cy': 0, 'face': 'E'},
+                             {'cx': 1, 'cy': 0, 'face': 'W'}]}})
+MIXTE['poseSurfaces'] = copy.deepcopy(SOL_340['poseSurfaces'])
+
+
+class PansPosesTest(SimpleTestCase):
+    """ACAL1002 — ``pans_poses`` (noyau) rend, pan par pan, ce que la
+    lecture du devis ``pans_du_document`` compte et oriente, surfaces de
+    pose comprises (déplacement sans changement de résultat)."""
+
+    def test_pans_poses_egale_pans_du_document(self):
+        for nom, document in (('QA-CAL-RT', QA_CAL_RT), ('sol 340', SOL_340),
+                              ('mixte', MIXTE)):
+            for toit_plat_corrige in (False, True):
+                for face_saisie in (False, True):
+                    with self.subTest(document=nom,
+                                      toit_plat_corrige=toit_plat_corrige,
+                                      face_saisie=face_saisie):
+                        devis = [
+                            (p['cle'], p['modules'], p['inclinaison_deg'],
+                             p['azimut_deg'])
+                            for p in pans_du_document(
+                                document, toit_plat_corrige=toit_plat_corrige,
+                                face_saisie=face_saisie)
+                            if p['modules'] > 0]
+                        noyau = [
+                            (p['cle'], p['modules'], p['inclinaison_deg'],
+                             p['azimut_deg'])
+                            for p in pans_poses(
+                                document, toit_plat_corrige=toit_plat_corrige,
+                                face_saisie=face_saisie)]
+                        self.assertEqual(noyau, devis)
+
+    def test_nature_pose_et_est_ouest(self):
+        lus = {p['cle']: p for p in pans_poses(MIXTE, face_saisie=True)}
+        self.assertEqual(sorted(lus), ['champ-1', 'zA', 'zEO'])  # zB non pavé
+        self.assertEqual(lus['champ-1']['nature'], 'surface')
+        self.assertEqual(lus['champ-1']['modules'], 340)
+        self.assertEqual((lus['zEO']['nature'], lus['zEO']['pose'],
+                          lus['zEO']['est_ouest'], lus['zEO']['modules']),
+                         ('toit', 'paysage', True, 2))
+        # Une pose non déclarée n'est jamais devinée.
+        self.assertEqual((lus['zA']['pose'], lus['zA']['est_ouest']),
+                         (None, False))
