@@ -199,3 +199,17 @@ test('SPL291 — test-du-test : une URL mutée ou une clé retirée rougit', () 
   assert.notEqual(mute, src)
   assert.equal(extraireCles(mute).length, NOMBRE_CLES_EXTRAITES - 1)
 })
+
+/* ACAL767 — l'option `suppressErrorToast` d'`exportCsv` est COPIÉE dans la config axios : c'est ce maillon qui coupe le
+   toast (l'intercepteur lit `config.suppressErrorToast`). Le golden ci-dessus n'appelle `exportCsv` que sans `options`. */
+test('ACAL767 — exportCsv copie { suppressErrorToast: true } dans la config axios, et seulement alors', async () => {
+  APPELS.length = 0
+  await calepinageApi.calepinages.exportCsv(7, 'horaire', null, { suppressErrorToast: true })
+  assert.equal(APPELS.length, 1)
+  assert.equal(APPELS[0].config.suppressErrorToast, true)
+
+  APPELS.length = 0
+  await calepinageApi.calepinages.exportCsv(7, 'horaire', null)
+  assert.equal(APPELS.length, 1)
+  assert.ok(!('suppressErrorToast' in APPELS[0].config), 'sans option, la clé ne doit pas être portée')
+})
