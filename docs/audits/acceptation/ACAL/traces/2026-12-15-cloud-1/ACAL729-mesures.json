@@ -1,0 +1,52 @@
+{
+  "id": "42",
+  "survols": [
+    {
+      "i": 0,
+      "p": {
+        "x": 568.5099999735348,
+        "y": 675.8162392882474
+      },
+      "txt": [
+        "Accès solaire 100 % (année entière) · chaîne 1 · Ombrage : 1,1 heure(s) sur 288 masquée(s) par une obstruction, dès février.",
+        "Accès solaire minimal (%)",
+        "Pose affleurante sur pente — rangées jointives : pas de 2,45 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 15°.",
+        "Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.",
+        "Accès solaire",
+        "Carte d'accès solaire",
+        "Accès solaire (année entière)",
+        "Ombrage du pan, aucune perte sur la production annuelle (estimation de l’atelier).",
+        "Part de l’irradiation qui atteint réellement chaque module : position du soleil calculée heure par heure (astronomie standard), occultation par lancer de rayon sur les obstructions renseignées, pondér",
+        "Ne comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.",
+        "Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 mois × 24 h) : 6 module(s) sur 6 couvert(s) par une obstruction, de 1,1 à 6,1 heure(s), dès janvier. Aucune production n’es",
+        "Affectation des chaînes"
+      ]
+    },
+    {
+      "i": 3,
+      "p": {
+        "x": 665.3724998742907,
+        "y": 675.8162405784215
+      },
+      "txt": [
+        "Accès solaire 99 % (année entière) · chaîne 1 · Ombrage : 3,2 heure(s) sur 288 masquée(s) par une obstruction, dès février.",
+        "Accès solaire minimal (%)",
+        "Pose affleurante sur pente — rangées jointives : pas de 2,45 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 15°.",
+        "Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.",
+        "Accès solaire",
+        "Carte d'accès solaire",
+        "Accès solaire (année entière)",
+        "Ombrage du pan, aucune perte sur la production annuelle (estimation de l’atelier).",
+        "Part de l’irradiation qui atteint réellement chaque module : position du soleil calculée heure par heure (astronomie standard), occultation par lancer de rayon sur les obstructions renseignées, pondér",
+        "Ne comptent que les obstructions RENSEIGNÉES (obstacles de toiture à hauteur saisie, objets d’environnement, ombres tracées) — l’horizon lointain n’est pas modélisé.",
+        "Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 mois × 24 h) : 6 module(s) sur 6 couvert(s) par une obstruction, de 1,1 à 6,1 heure(s), dès janvier. Aucune production n’es",
+        "Affectation des chaînes"
+      ]
+    }
+  ],
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

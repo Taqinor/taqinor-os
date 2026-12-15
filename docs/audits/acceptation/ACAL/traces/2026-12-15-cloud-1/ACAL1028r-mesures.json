@@ -1,0 +1,41 @@
+{
+  "rep": [
+    {
+      "u": "http://localhost:4173/assets/SchemaUnifilairePanel-BIS5tyjc.js",
+      "s": 200,
+      "b": "import{r as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{Ba as t,Pi as n}from\"./icons-BeNpQ21E.js\";import{m as r,n as i,u as a}from\"./react-vendor-BlUO5lKG.js\";import{t as o}from\"./calepinageApi-B2cMx72q.js\";import{B as s,I as c,P as l}from\"./toast-Btqmn1uH.js\";import{t as u}from\"./useResource-CfreyV9_.js\";import{t as d}from\"./trustedSvg-DySrujvK.js\";import{Y as f}from\"./ui-UPfL8E2h.js\";import{t as p}from\"./Button-Bkkw4QyN.js\";import{C as m,T as h,b as g,v as _}from\"./datatable-Cx7TbbGE.js\";import{t as v}from\"./Input-CPpluYy8.js\";import{i as y,n as b,r as x}from\"./onglets-BZY0JEFE.js\";import{Yt as S}from\"./radix-ui-C0fFmWhK.js\";import{i as C,r as w}from\"./exportImage-fXaySGQu.js\";import{n as ee,t as T}from\"./motifRefusBlob-D2oPP7by.js\";import{l as E}from\"./format-BgBP7o3C.js\";import{a as te,i as D,n as O,r as ne}from\"./roof-tool-CTSgWR2G.js\";import\"./delaiReseau-4SjGVZFn.js\";var k=e(t(),1),A=S();function j({calepinageId:e=null,cle:t=null,titre:n=null}){let{id:o}=r(),{pathname:s}=a(),c=e??o??null,l=t?y(t):x(s);if(!c||!l)return null;let u=new URLSearchParams;u.set(b,l.cle);let d=`/calepinage/${c}?${u.toString()}`;return(0,A.jsxs)(`nav`,{\"aria-label\":`Fil d’Ariane`,\"data-testid\":`cal-retour-atelier`,className:`mb-4 flex flex-wrap items-center gap-2 text-sm`,children:[(0,A.jsx)(i,{to:d,\"data-testid\":`cal-retour-atelier-lien`,className:`font-semibold text-primary-text underline`,children:n?`← Calepinage ${n}`:`← Calepinage`}),(0,A.jsx)(`span`,{\"aria-hidden\":`true`,className:`text"
+    },
+    {
+      "u": "django/uxviews/saved-views/?ecran=calepinage:equipements-electriques",
+      "s": 200,
+      "b": "{\"count\":0,\"next\":null,\"previous\":null,\"results\":[]}"
+    },
+    {
+      "u": "django/calepinage/calepinages/58/entree-electrique/",
+      "s": 200,
+      "b": "{\"calepinage\":58,\"entree\":{\"module_produit\":null,\"onduleur_produit\":null,\"optimiseur_produit\":null,\"temperature_min_c\":null,\"temperature_max_c\":null,\"dc_m\":null,\"ac_m\":null,\"cheminement\":null,\"phases\":null,\"zone_keraunique\":null,\"inclure_prise_terre\":null,\"plafond_kwc_par_onduleur\":null,\"nombre_onduleurs\":null,\"longueur_chaine_forcee\":null,\"protections\":null,\"terre\":null,\"exigence_marche\":null,\"affectation_manuelle\":null,\"polystring\":null,\"transformateur\":{\"declare\":false,\"perte_a_vide_kw\":null,\"perte_en_charge_kw_nominale\":null,\"puissance_nominale_kw\":null},\"regime\":null,\"batterie\":null,\"hors_reseau\":null},\"materiel\":{\"module\":{\"produit_id\":31,\"designation\":\"Panneau Canadian Solar 710W\",\"provenance\":\"moteur\",\"fiche_complete\":true,\"champs_manquants\":[]},\"onduleur\":{\"produit_id\":24,\"designation\":\"Onduleur réseau Huawei 100kW Triphasé\",\"provenance\":\"moteur\",\"fiche_complete\":true,\"champs_manquants\":[],\"hybride\":false},\"optimiseur\":null,\"modules_par_pan\":[{\"pan\":\"Pan Sud\",\"module_id\":null,\"designation\":\"Panneau Canadian Solar 710W\",\"produit_id\":31,\"fiche_resolue\":true,\"fiche_complete\":true},{\"pan\":\"Champ au sol\",\"module_id\":null,\"designation\":\"\",\"produit_id\":null,\"fiche_resolue\":false,\"fiche_complete\":false},{\"pan\":\"Ombrière parking\",\"module_id\":null,\"designation\":\"\",\"produit_id\":null,\"fiche_resolue\":false,\"fiche_complete\":false}]},\"absents\":[\"optimiseur\"],\"avertissements\":[],\"candidats\":{\"modules\":[{\"id\":31,\"libelle\":\"Panneau Canadian Solar 710W\",\"marque\":\"Canadian Solar\",\"favor"
+    },
+    {
+      "u": "django/uxviews/saved-views/?ecran=calepinage:schema",
+      "s": 200,
+      "b": "{\"count\":0,\"next\":null,\"previous\":null,\"results\":[]}"
+    },
+    {
+      "u": "django/calepinage/calepinages/58/schema-unifilaire/",
+      "s": 200,
+      "b": "{\"calepinage\":58,\"svg\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 1122 794\\\" width=\\\"1122\\\" height=\\\"794\\\" font-family=\\\"Helvetica, Arial, sans-serif\\\"><rect x=\\\"0\\\" y=\\\"0\\\" width=\\\"1122\\\" height=\\\"794\\\" fill=\\\"#ffffff\\\"/><text x=\\\"28\\\" y=\\\"42\\\" font-size=\\\"17\\\" font-weight=\\\"700\\\" fill=\\\"#1f3a5f\\\">Schéma unifilaire — installation photovoltaïque</text><text x=\\\"28\\\" y=\\\"60\\\" font-size=\\\"10\\\" fill=\\\"#888888\\\">Brouillon — dossier technique</text><g data-bloc=\\\"champ\\\"><rect x=\\\"28\\\" y=\\\"82\\\" width=\\\"132\\\" height=\\\"68\\\" rx=\\\"6\\\" fill=\\\"#fff7e6\\\" stroke=\\\"#1f3a5f\\\" stroke-width=\\\"2\\\"/><text x=\\\"94\\\" y=\\\"104\\\" text-anchor=\\\"middle\\\" font-size=\\\"12\\\" font-weight=\\\"600\\\" fill=\\\"#1f3a5f\\\">Panneau Canadian</text><text x=\\\"94\\\" y=\\\"117\\\" text-anchor=\\\"middle\\\" font-size=\\\"12\\\" font-weight=\\\"600\\\" fill=\\\"#1f3a5f\\\">Solar 710W</text><text x=\\\"94\\\" y=\\\"133\\\" text-anchor=\\\"middle\\\" font-size=\\\"9\\\" fill=\\\"#555555\\\">157 modules · 710 Wc</text><text x=\\\"94\\\" y=\\\"146\\\" text-anchor=\\\"middle\\\" font-size=\\\"9\\\" fill=\\\"#555555\\\">7 chaînes de 13 / 20 modules</text></g><g data-bloc=\\\"coffret_dc\\\"><rect x=\\\"194\\\" y=\\\"82\\\" width=\\\"132\\\" height=\\\"68\\\" rx=\\\"6\\\" fill=\\\"#eef6ff\\\" stroke=\\\"#1f3a5f\\\" stroke-width=\\\"2\\\"/><text x=\\\"260\\\" y=\\\"104\\\" text-anchor=\\\"middle\\\" font-size=\\\"12\\\" font-weight=\\\"600\\\" fill=\\\"#1f3a5f\\\">Coffret DC</text><text x=\\\"260\\\" y=\\\"120\\\" text-anchor=\\\"middle\\\" font-size=\\\"9\\\" fill=\\\"#555555\\\">7 chaîne(s) raccordée(s)</text></g><g data-bloc=\\\"onduleur\\\"><rect x=\\\"360\\\" y"
+    }
+  ],
+  "cal": 58,
+  "tabs": [
+    "Équipements électriques",
+    "Cheminement & câbles",
+    "Raccordement réseau",
+    "Verdict électrique",
+    "Matériel électrique",
+    "Saisies électriques",
+    "Décisions électriques",
+    "Contrôle rapide d’une chaîne",
+    "Schéma unifilaire"
+  ]
+}

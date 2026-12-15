@@ -1,0 +1,85 @@
+{
+  "nProduits": 9,
+  "noms": [
+    "Micro-onduleur 800W",
+    "Onduleur hybride 5kW",
+    "Panneau Canadian Solar 710W",
+    "Panneau Jinko 710W",
+    "AFFICHEUR VARIATEUR SI22",
+    "Accessoires",
+    "Batterie 5 kWh",
+    "Batterie Deye BOS-B Pro haute tension — 16 kWh",
+    "Batterie Dyness 10 kWh"
+  ],
+  "devis": 26,
+  "lead": 112,
+  "btnsPdf": 1,
+  "ligne": "\tRÉFÉRENCE\tCLIENT\tCRÉÉ LE\tVALIDITÉ\tTOTAL TTC\tSTATUT\tACTIONS",
+  "dialogue": "Générer le PDF — DEV-202612-0008\nFormat\nDevis premium — options, analyse, garanties\nDevis une page (liste produits uniquement, sans graphiques)\nÉconomies mensuelles (graphique de la facture mois par mois, avant / après)\nInclure l'étude (une page d'étude en plus)\nLa page d’étude n’est ajoutée que si le devis porte une étude chiffrée (production, consommation, économies) ; sinon le PDF garde ses 3 pages.\nCalepinage\nAutomatique (page ajoutée si ce devis porte un calepinage)\nInclure la planche cotée\nAucun calepinage lié à ce devis.\nNe pas inclure\nDevis Final (ajoute modalités de paiement)\nAnnuler\nGénérer",
+  "premium": 1,
+  "troisPages": 1,
+  "corpsEtat": "{\"devis\":26,\"statut\":\"pret\",\"fichier_pdf\":true,\"erreur\":null,\"date\":null}",
+  "nouvellesPages": [],
+  "pdfs": [
+    {
+      "url": "django/ventes/devis/26/telecharger-pdf/?demande=f45b3090d28148b3bdca9dc2381d49fc",
+      "st": 200,
+      "octets": 441672,
+      "pages": 3
+    }
+  ],
+  "reseau": [
+    [
+      35394,
+      "",
+      "POST",
+      202,
+      "application/json",
+      "/django/ventes/devis/26/generer-pdf/"
+    ],
+    [
+      37487,
+      "BODY",
+      "GET",
+      200,
+      "application/json",
+      "/django/ventes/devis/26/etat-pdf/?demande=f45b3090d28148b3bdca9dc2381d49fc"
+    ],
+    [
+      37690,
+      "",
+      "GET",
+      200,
+      "application/json",
+      "/django/ventes/devis/26/"
+    ],
+    [
+      37720,
+      "",
+      "GET",
+      200,
+      "application/pdf",
+      "/django/ventes/devis/26/telecharger-pdf/?demande=f45b3090d28148b3bdca9dc2381d49fc"
+    ],
+    [
+      "DL",
+      "TAQINOR-Demo_Devis_E1-1222-mxp4cyir1_DEV-202612-0008.pdf"
+    ]
+  ],
+  "tous": [
+    "POST /api/django/ventes/devis/26/generer-pdf/",
+    "GET /api/django/ventes/devis/26/etat-pdf/?demande=f45b3090d28148b3bdca9dc2381d49fc",
+    "GET /api/django/ventes/devis/26/",
+    "GET /api/django/ventes/devis/26/telecharger-pdf/?demande=f45b3090d28148b3bdca9dc2381d49fc",
+    "GET /api/django/core/jobs-status/",
+    "GET /api/django/notifications/attention-summary/",
+    "GET /api/django/notifications/attention-summary/",
+    "GET /api/django/notifications/notifications/unread-count/"
+  ],
+  "toasts": [
+    "Devis",
+    "",
+    ""
+  ],
+  "dialogueApres": 0
+}

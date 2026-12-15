@@ -1,12 +1,12 @@
 {
   "sans": {
-    "phrase": 0,
+    "phrase": 1,
     "ancienne": 0,
-    "texte": null,
-    "lienHref": null,
-    "urlApresClic": "http://localhost:4174/ventes/devis/nouveau?lead=96",
+    "texte": "Graphique masqué — exemple sans saisie réelle. Renseignez la Facture Hiver/Été (MAD/mois) de la fiche du lead (ou le détail mensuel ci-dessus) pour voir vos économies mensuelles réelles.",
+    "lienHref": "/crm/leads/100",
+    "urlApresClic": "http://localhost:4174/crm/leads/100",
     "nouvelOnglet": false,
-    "champ": 1
+    "champ": 0
   },
   "avec": {
     "phrase": 0,
