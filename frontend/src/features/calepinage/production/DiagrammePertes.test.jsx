@@ -57,6 +57,21 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('DiagrammePertes (CAL143)', () => {
+  it('ACAL437 — pendant le chargement : squelette sous role=status « Chargement… », puis le contenu le remplace', async () => {
+    let servir_
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((ok) => { servir_ = ok }))
+    rendre()
+    const etat = screen.getByRole('status', { name: 'Chargement…' })
+    expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+    expect(screen.queryByTestId('cal143-cascade')).toBeNull()
+
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    delete donnees.cascade
+    servir_({ data: donnees })
+    await screen.findByTestId('cal143-cascade')
+    expect(screen.queryByRole('status', { name: 'Chargement…' })).toBeNull()
+  })
+
   it('affiche chaque poste du contrat, avec sa source', async () => {
     servirSansCascade()
     rendre()
