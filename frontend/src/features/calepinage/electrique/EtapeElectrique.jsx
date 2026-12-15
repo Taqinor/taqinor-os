@@ -5,6 +5,7 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
+import { texteOnduleurs } from '../atelier/coque/projet'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import OutilPosePompage from '../commun/OutilPosePompage'
@@ -106,11 +107,8 @@ function ligneOnduleur(retenue, resultat) {
    configuration retenue). Ce sont deux choses : tant qu'aucun modèle n'est désigné, la carte nomme ce que le calcul compte au
    lieu de se taire, avec les mêmes chiffres que l'en-tête (`texteOnduleurs`). Rien de servi : aucune ligne. */
 export function ligneCalculSansModele(resultat) {
-  // Même lecture et même tournure que l'en-tête (`atelier/coque/projet.js::texteOnduleurs`, non exporté : hors du périmètre de ce lot).
-  const texte = (Array.isArray(resultat?.electrique?.onduleurs) ? resultat.electrique.onduleurs : [])
-    .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
-    .map((o) => `${o.nombre} onduleur${o.nombre > 1 ? 's' : ''} ${formatNumber(o.taille_kw, { locale: 'fr' })} kW`)
-    .join(' + ')
+  // Même lecture et même tournure que l'en-tête : `atelier/coque/projet.js::texteOnduleurs` (une seule définition).
+  const texte = texteOnduleurs(resultat?.electrique?.onduleurs)
   return texte ? `Le calcul compte ${texte} ; aucun modèle n’est encore désigné ici.` : null
 }
 
