@@ -7,6 +7,8 @@ import { manqueClair } from './nomsPertes'
    `champ`, ou l'écran des réglages. Partagé par « Ce qui manque encore »
    et l'état « résultat incomplet ». */
 export function lienManque(calepinageId, cible) {
+  // Critique O (A3) — la facture du lead se renseigne sur SA fiche (`suppositions.py::cible_fiche_du_lead`).
+  if (cible?.lead) return `/crm/leads/${encodeURIComponent(cible.lead)}`
   const onglet = cible?.onglet || ''
   const champ = cible?.champ || ''
   if (onglet === 'reglages') {

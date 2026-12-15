@@ -46,6 +46,7 @@ import { roofObstacleShadeEntries, type Obstacle } from '../../lib/obstacles';
 import { hourlyHorizonFactors, maskedHourCount, type HorizonProfile } from '../../lib/horizonEngine';
 import { environmentShadeEntries, type EnvironmentObject } from './environment';
 import { fallbackPerKwc, type PerKwcProduction } from '../../lib/productionEngine';
+import { seasonForDate, SEASON_INLINE } from '../../lib/dayProfiles'; // ACAL2051 — UNE table mois → saison (celle du serveur)
 import { pointInPolygon, type LngLat } from '../../lib/roof';
 import { DEG2M, DEG2RAD, FLOORS, FLOOR_HEIGHT_M, GOLD } from './constants';
 import {
@@ -400,6 +401,30 @@ export function moduleShadeReadingsForPanels(
   if (!hasSource) return null;
   return panels.map((p) => moduleShadeReading(latitudeDeg, obstructions, p.cx, p.cy));
 }
+
+/**
+ * ACAL2051 — le moment (mois 0–11, heure 0–23 de la matrice) où l'ombre des modules RETIRÉS pèse le plus : la cellule où
+ * l'énergie du jour-type dont ils sont privés (`typicalDayByMonth[m][h] × (1 − facteur)`, sommée sur ces modules) est la
+ * plus grande. Les matrices sont celles de `hourlyShadeFactors` ; la production du jour-type est celle du contexte. `null`
+ * quand aucune cellule n'est masquée (rien à dire). PURE.
+ */
+export function momentOmbreLePlusLourd(
+  matrices: readonly number[][][],
+  typicalDayByMonth: readonly (readonly number[])[],
+): { monthIndex: number; hour: number } | null {
+  let meilleur: { monthIndex: number; hour: number } | null = null;
+  let max = 0;
+  for (let m = 0; m < 12; m++) {
+    for (let h = 0; h < 24; h++) {
+      const prive = matrices.reduce((a, mat) => a + (1 - (mat[m]?.[h] ?? 1)), 0) * (typicalDayByMonth[m]?.[h] ?? 0);
+      if (prive > max + 1e-12) { max = prive; meilleur = { monthIndex: m, hour: h }; }
+    }
+  }
+  return meilleur;
+}
+
+/** ACAL2051 — la saison (mot de phrase) du mois 0–11, lue dans la table UNIQUE de `dayProfiles` (jamais une seconde). */
+export const saisonDuMois = (monthIndex: number): string => SEASON_INLINE[seasonForDate(new Date(Date.UTC(2026, monthIndex, 15)))].fr;
 
 /** ACAL500 — heures masquées lisibles : au dixième (une part d'heure compte), « moins de 0,1 » plutôt qu'un faux 0. */
 const heuresLisibles = (h: number): string =>
@@ -1263,6 +1288,28 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (de) el.dataset.ombreDe = de; else delete el.dataset.ombreDe;
     const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
     if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
+    publierPerteDuRetrait(el, s);
+  }
+
+  /** ACAL2051 — avec un seuil réglé et des modules à retirer : la part de production qu'ils portent (`data-ombre-retrait`,
+   *  % entier ≥ 1 : Σ accès des retirés ÷ Σ accès de tous, sur la même période que la proposition), et la saison / l'heure (`data-ombre-saison`,
+   *  `data-ombre-heure`) où leur ombre pèse le plus, lues dans `hourlyShadeFactors`. Rien si une de ces sources manque. */
+  function publierPerteDuRetrait(el: HTMLElement, s: SolarAccessSummary | null) {
+    delete el.dataset.ombreRetrait; delete el.dataset.ombreSaison; delete el.dataset.ombreHeure;
+    const seuil = seuilRetrait();
+    const points = pointsPosesDuPan(ctx);
+    if (!s || seuil == null || ctx.centroidLat < 0 || points.length !== s.perModule.length) return; // saisons du serveur = hémisphère nord
+    const visee = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil); // les MÊMES modules que le bouton « Retirer »
+    if (!visee || visee.lostProductionShare == null) return;
+    const pct = Math.round(visee.lostProductionShare * 100);
+    if (pct < 1) return;
+    el.dataset.ombreRetrait = String(pct);
+    const prod = ctx.prodPerKwc ?? fallbackPerKwc();
+    const entrees = activeShadeEntries();
+    const moment = momentOmbreLePlusLourd(visee.indices.map((i) => hourlyShadeFactors(ctx.centroidLat, entrees, points[i].x, points[i].y)), prod.typicalDayByMonth);
+    if (!moment) return;
+    el.dataset.ombreSaison = saisonDuMois(moment.monthIndex);
+    el.dataset.ombreHeure = String(moment.hour);
   }
 
   /** CAL97 — publie le chiffre (et sa méthode) à côté de la carte, ou dit clairement

@@ -747,6 +747,19 @@ class UneCouleurParChaine(unittest.TestCase):
         # Côté réseau : toujours le trait neutre.
         self.assertGreater(sum(1 for t in traits if t["stroke"] == "#1f3a5f"), 5)
 
+    def test_quatre_puis_six_chaines_restent_distinctes_en_noir_et_blanc(self):
+        entree = _triphase_deux_pans()
+        resultat = concevoir(entree)
+        plus = (("Chaîne 5", "rgb(1, 2, 3)"), ("Chaîne 6", "rgb(4, 5, 6)"))
+        for nombre in (4, 6):
+            couleurs = (self.COULEURS + plus)[:nombre]
+            traits = self._traits(rendre_schema(entree, resultat, couleurs_chaines=couleurs))
+            styles = []
+            for _libelle, couleur in couleurs:
+                t = [x for x in traits if x["stroke"] == couleur][0]
+                styles.append((t["stroke-width"], t.get("stroke-dasharray")))
+            self.assertEqual(len(set(styles)), nombre, styles)
+
     def test_sans_couleur_la_planche_d_avant_octet_pour_octet(self):
         entree = _mono_reseau()
         resultat = concevoir(entree)

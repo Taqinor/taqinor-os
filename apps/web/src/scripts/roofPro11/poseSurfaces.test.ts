@@ -19,6 +19,7 @@ import {
   monterAtelierPose,
   engineDepuisReponseMoteur,
   normaliserSurfacePose,
+  origineContour,
   pasInterRangeeAffiche,
   prochainRang,
   PLAFOND_APPUIS_DESSINES,
@@ -38,6 +39,10 @@ import { JSDOM } from 'jsdom'; // ACAL918
 import { vi } from 'vitest'; // ACAL918
 import { type AreaRecord } from './types';
 import { type AreaResult } from '../../lib/roofAreas';
+import * as THREE from 'three'; // J1 (lot 25)
+import { versRepereRangees } from './numerotation'; // J1 (lot 25) — la rotation de la demande, aucune copie
+
+const DEG = Math.PI / 180;
 
 /** Un rectangle d'environ `largeurM` × `hauteurM` autour de Casablanca (anneau OUVERT,
  *  même convention que `ctx.vertices`). */
@@ -361,6 +366,105 @@ describe('CALX124 — l’ombre portée de l’ombrière apparaît dans la scèn
     expect(construireMaillagesPose([], ORIGINE_SCENE, false)).toEqual([]);
     expect(construireMaillagesPose(undefined, ORIGINE_SCENE, false)).toEqual([]);
   });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// J1 (lot 25) — un champ au sol TRACÉ part au moteur tourné dans le repère des rangées
+// (`ModeTerrain.helpers.js::contourVersRangees`, `useAtelierBoot.js::demanderPlanSurfaceDepuis`) : ses tables
+// enregistrées sont dans ce repère. La 3D doit les ramener dans le repère est/nord du contour.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Le point (x, y) est-il dans le polygone (bords compris, à 1 mm près) ? */
+function dansContour([x, y]: readonly number[], poly: readonly (readonly number[])[]): boolean {
+  let dedans = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    const surBord = Math.abs((xj - xi) * (y - yi) - (yj - yi) * (x - xi)) / Math.hypot(xj - xi, yj - yi) < 1e-3
+      && x >= Math.min(xi, xj) - 1e-3 && x <= Math.max(xi, xj) + 1e-3 && y >= Math.min(yi, yj) - 1e-3 && y <= Math.max(yi, yj) + 1e-3;
+    if (surBord) return true;
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+
+/** Les quatre coins (x, y) au sol d'une table 3D, dans le repère de la scène. */
+function coinsTable(m: THREE.Mesh): number[][] {
+  m.updateMatrixWorld(true);
+  const p = (m.geometry as THREE.BoxGeometry).parameters;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+    const v = new THREE.Vector3((sx * p.width) / 2, (sy * p.height) / 2, 0).applyMatrix4(m.matrixWorld);
+    return [v.x, v.y];
+  });
+}
+
+/** Des tables (1,5 × 1 m) posées par le « moteur » DANS un contour de son repère : vers chaque coin, aux 6/10. */
+function tablesDans(contour: readonly (readonly number[])[]) {
+  return contour.map(([x, y]) => ({ x0: 0.6 * x - 0.75, x1: 0.6 * x + 0.75, y0: 0.6 * y - 0.5, y1: 0.6 * y + 0.5 }));
+}
+
+describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables dans le repère de son contour', () => {
+  const v = creerChampSol({ id: 'sol-1', vertices: rectangle(40, 10), inclinaisonDeg: 20 });
+  if (!v.ok) throw new Error('la saisie aurait dû être acceptée');
+  const origine = origineContour(v.surface.vertices!)!;
+  const contourCarte = v.surface.contourM!;
+
+  for (const az of [180, 90, 270, 135]) {
+    it(`azimut ${az}° : chaque coin de chaque table retombe dans le contour tracé, rangées perpendiculaires à la visée`, () => {
+      // Le contour tel que la demande l'envoie (plein sud : tel quel ; sinon `versRepereRangees`, la rotation de l'envoi).
+      const contourMoteur = az === 180 ? contourCarte : contourCarte.map(([x, y]) => versRepereRangees(x, y, az));
+      const surface: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine: { modules: 8, tables: tablesDans(contourMoteur) } };
+      const tables = construireMaillagesPose([surface], origine, false).filter((m) => m.name.includes('-table-'));
+      expect(tables).toHaveLength(4);
+      const visee = [Math.sin(az * DEG), Math.cos(az * DEG)];
+      for (const t of tables) {
+        for (const coin of coinsTable(t)) expect(dansContour(coin, contourCarte)).toBe(true);
+        // Le long côté de la table (son axe x) court le long de la rangée : perpendiculaire à la visée.
+        const axe = new THREE.Vector3(1, 0, 0).applyQuaternion(t.quaternion);
+        expect(axe.x * visee[0] + axe.y * visee[1]).toBeCloseTo(0, 9);
+      }
+    });
+  }
+
+  for (const az of [180, null]) {
+    it(`plein sud (${az ?? 'non saisi'}) : position et rotation des tables au bit près, celles du placement`, () => {
+      const surface: SurfacePose = { ...v.surface, engine: PLAN_MOTEUR };
+      if (az === null) delete surface.rowAzimuthDeg;
+      else surface.rowAzimuthDeg = az;
+      const rendu = construireChampSolPose(surface, origine, false);
+      const tables = rendu.maillages.filter((m) => m.name.includes('-table-'));
+      rendu.placement!.tables.forEach((p, i) => {
+        expect(tables[i].position.toArray()).toEqual([p.cx, p.cy, p.z]);
+        expect(tables[i].rotation.toArray()).toEqual([p.inclinaisonRad, 0, 0, 'XYZ']);
+      });
+    });
+  }
+});
+
+describe('J1 (lot 25) — l’ombrière tracée : contour envoyé tel quel, tables dans le repère du contour', () => {
+  for (const az of [180, 90, 270, 135]) {
+    it(`écoulement et rangées à ${az}° : tables dans le contour, couverture posée SUR le contour tracé`, () => {
+      const v = ombriere({
+        vertices: rectangle(20, 10), hauteurLibreM: 3, inclinaisonDeg: 0, sensEcoulementDeg: az, azimutRangeeDeg: az,
+      });
+      const origine = origineContour(v.surface.vertices!)!;
+      const contour = v.surface.contourM!;
+      // `demanderPlanSurfaceDepuis` envoie le contour d'une ombrière TEL QUEL : le moteur pose dans le repère du contour.
+      const surface: SurfacePose = { ...v.surface, engine: { modules: 8, tables: tablesDans(contour) } };
+      const maillages = construireMaillagesPose([surface], origine, false);
+      for (const t of maillages.filter((m) => m.name.includes('-table-'))) {
+        for (const coin of coinsTable(t)) expect(dansContour(coin, contour)).toBe(true);
+      }
+      // La couverture (sans pente ici) recouvre EXACTEMENT le contour tracé : aucun sommet tourné ailleurs.
+      const couverture = maillages.find((m) => m.name.endsWith('-couverture'))!;
+      couverture.updateMatrixWorld(true);
+      const pos = couverture.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(couverture.matrixWorld);
+        expect(contour.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 1e-6)).toBe(true);
+      }
+    });
+  }
 });
 
 describe('CALX124 — aucune charge, aucune structure n’est calculée', () => {

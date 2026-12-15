@@ -9,6 +9,7 @@
 import { RefreshCw, Zap } from 'lucide-react'
 import { Button, Card, CardContent, Label, Segmented } from '../../../ui'
 import { formatNumber } from '../../../lib/format'
+import { texteBlocagePompage } from '../../../features/ventes/etudePompagePreviewPur'
 import { roleLabel, comptePanneauxOption, kwcPanneauxOption } from '../../../features/ventes/solar'
 import { phraseAvantAutoRemplirAvec } from '../../../features/ventes/quote/forfaitsPanneau'
 import BandeauDeriveLead from '../../../features/ventes/quote/BandeauDeriveLead'
@@ -21,7 +22,7 @@ export default function CarteParametresTechniques({
   kwcCible, onKwcCibleChange, nbPanneaux, onNbPanneauxChange, panelW, dispatchSizing, kwp,
   panneauxLignes, produits, structureProduitId, structureType, sizingInfo, modeInstallation,
   showSans, deuxValeursDim, showAvec, sizingServeurMessage, dayUsage, errors,
-  pompageManquants, autoFillLoading, marcheCi, fHiver, recalculerDimensionnement,
+  pompageManquants, pompageImpossibles = [], autoFillLoading, marcheCi, fHiver, recalculerDimensionnement,
   avecQuantitesFigees, handleAutoFill, compositionErreur, editDevis, leadValeursModifiees,
   setLeadValeursModifiees, clear, setRechargeEdit, onduleursIncomplets, pompageAutoFilled,
   apercuPompage, lines, nbSaisiPourLesDeux = false, panneauDefaut = null,
@@ -249,7 +250,7 @@ export default function CarteParametresTechniques({
               hauteur et le cas de pompe ; le message NOMME ce qui manque. */}
           {pompageManquants.length > 0 && (
             <span className="text-xs text-warning" data-testid="pompage-manquants">
-              Auto-remplir indisponible — à renseigner : {pompageManquants.join(', ')}.
+              Auto-remplir indisponible — {texteBlocagePompage(pompageManquants, pompageImpossibles)}
             </span>
           )}
           {errors.autofillKwc && <span className="text-xs text-warning">{errors.autofillKwc}</span>}

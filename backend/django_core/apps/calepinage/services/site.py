@@ -455,8 +455,12 @@ def _fuseau_du_profil(company):
         return None
     from apps.parametres.models_company import CompanyProfile
 
-    fuseau = (CompanyProfile.objects.filter(company=company)
-              .values_list('fuseau_horaire', flat=True).first())
+    from ..selectors import lu_pour_la_page
+
+    # ACAL2085 — une fois par PAGE de liste des devis ; ailleurs, lu à chaque appel.
+    fuseau = lu_pour_la_page(('fuseau_du_profil', str(company.pk)), lambda: (
+        CompanyProfile.objects.filter(company=company)
+        .values_list('fuseau_horaire', flat=True).first()))
     fuseau = str(fuseau or '').strip()
     return fuseau or None
 

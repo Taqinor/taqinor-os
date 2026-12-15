@@ -131,6 +131,7 @@ retiré plus un hook ajouté.
 | `cal-devis-lie-lien` | devis : « Devis lié : DEV-… » en lien vers `/ventes/devis/<id>`, lu sur le calepinage (ACAL1705). |
 | `cal-devis-confirmation-taille` | devis : question « rien ne dimensionne le devis » du 409 `confirmation_taille` (ACAL922/ACAL923). |
 | `cal-devis-existant` | devis : question « le lead a déjà un brouillon » du 409 `devis_existant` — rattacher, ou créer un autre devis (recette R2-22). |
+| `cal-devis-signe` | devis : phrase « Ce devis est signé : il garde la production standard de la ville » — devis signé resté aux anciennes règles, phrase lue telle que le serveur la sert (D-ACAL-223, lot 25). |
 | `cal-generer-devis` | générer devis. |
 | `cal-resynchroniser-devis` | resynchroniser devis. |
 
@@ -217,7 +218,6 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-terrain` | terrain. |
 | `cal-terrain-alerte-ombrage` | terrain — alerte « Rangées trop serrées » (allée saisie sous l'entraxe calculé). |
-| `cal-terrain-calcul-rectangle` | terrain — phrase disant que le calcul porte sur le rectangle saisi (largeur × profondeur), pas sur le contour tracé. |
 | `cal-terrain-calculer` | terrain calculer. |
 | `cal-terrain-contour` | terrain contour. |
 | `cal-terrain-cote` | terrain côte à côte. |

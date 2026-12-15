@@ -521,6 +521,10 @@
 .csch-trait { flex: none; width: 28px; height: 3px; border-radius: 2px; background: var(--cal-texte-1); }
 .csch-trait-pointille { height: 0; background: none; border-top: 2px dashed var(--cal-texte-3); }
 .csch-mm2 { flex: none; width: 28px; font-size: 0.75rem; font-weight: 600; }
+/* ACAL1831 — sections et longueurs de câble servies (ou dites non calculées) */
+.csch-cables-valeur { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.csch-cables-vide { margin: 0; line-height: 20px; color: var(--cal-texte-2); }
+.csch-lien { padding: 0; border: 0; background: none; color: var(--cal-lien); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .csch-cartouche {
   margin: 0;
   display: grid;

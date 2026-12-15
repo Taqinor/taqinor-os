@@ -80,6 +80,7 @@ from .validation import (
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .refus_simulation import SimulationRefusee
+from .comparaison import CLE_EMPREINTE_POSE, empreinte_pose_du_porteur
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -88,8 +89,8 @@ __all__ = [
     'SOURCE_ENTREE_CHAINE', 'SimulationRefusee', 'VERSION_SIMULATION',
     'construire_contexte', 'empreinte_simulation', 'fichier_meteo_depose',
     'lire_compagnon_meteo', 'lire_piece_meteo',
-    'recalculer_simulations_societe', 'simuler_calepinage',
-    'verifier_simulable',
+    'rafraichir_empreinte_pose', 'recalculer_simulations_societe',
+    'simuler_calepinage', 'verifier_simulable',
 ]
 
 logger = logging.getLogger(__name__)
@@ -434,17 +435,23 @@ def _section_de_l_entree(donnees, nom):
     return dict(section) if isinstance(section, dict) else {}
 
 
-def _declaration_consommation(document):
+def _declaration_consommation(document, facture_lead=None):
     """La déclaration de consommation du document (CALX255), ou ``{}``.
 
     ``layout`` y entre toujours : c'est par lui que ``courbe_charge`` atteint
     ``consumption.courbe24``. Les autres entrées admises (import d'intervalle,
     profil mensuel, kWh annuel, profil type, charges) sont reprises telles
     quelles quand le document les porte — aucune n'est fabriquée.
+    ACAL1608 — ``facture_lead`` (la proposition de la carte pour la facture du
+    lead) n'y entre que par le SERVEUR : dernière source de la cascade, une
+    consommation saisie l'emporte toujours.
     """
     document = document if isinstance(document, dict) else {}
     brute = document.get('consumption')
     declaration = dict(brute) if isinstance(brute, dict) else {}
+    declaration.pop('facture_lead', None)
+    if facture_lead:
+        declaration['facture_lead'] = facture_lead
     declaration['layout'] = document
     return declaration
 
@@ -514,6 +521,10 @@ def lire_piece_meteo(calepinage):
     # en UNE requête — ``GET resultat/`` relit cette signature à chaque appel
     # (budget CALX390).
     en_corbeille = ids_dans_corbeille('records.attachment', company=company)
+    if not (getattr(calepinage, 'meteo_retirees', None) or []):
+        groupee = _piece_meteo_de_la_page(calepinage, company, en_corbeille)
+        if groupee is not _HORS_PAGE:
+            return groupee
     return (Attachment.objects
             .filter(company=company,
                     content_type=ContentType.objects.get_for_model(
@@ -524,6 +535,50 @@ def lire_piece_meteo(calepinage):
             .exclude(pk__in=getattr(calepinage, 'meteo_retirees', None) or [])
             .order_by('-id')
             .first())
+
+
+#: ACAL2085 — « pas de page de liste ouverte » (``None`` est une réponse : aucune pièce).
+_HORS_PAGE = object()
+
+
+def _piece_meteo_de_la_page(calepinage, company, en_corbeille):
+    """ACAL2085 — sous la page de liste des devis (``selectors.page_de_liste``), la
+    pièce météo de :func:`lire_piece_meteo` lue pour TOUS les calepinages de la page
+    en UNE requête (mêmes filtres : société, type, ``meteo/``, hors corbeille ; la
+    plus récente d'abord), servie en copie. Appelée seulement sans ``meteo_retirees``.
+    Hors page : ``_HORS_PAGE`` (la requête d'aujourd'hui, à la ligne)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+
+    from ..selectors import lignes_rangees_de_la_page, memoire_de_la_page
+
+    page = memoire_de_la_page()
+    if page is None or getattr(company, 'pk', None) is None:
+        return _HORS_PAGE
+    modele = type(calepinage)
+    societe = str(company.pk)
+    cle = (societe, modele._meta.label_lower, str(calepinage.pk))
+    if cle not in page['meteo']:
+        pks = {str(calepinage.pk)} | {
+            str(ligne.pk) for ligne in lignes_rangees_de_la_page(company)
+            if type(ligne) is modele and ligne.pk is not None}
+        pks = sorted(pk for pk in pks
+                     if (societe, modele._meta.label_lower, pk) not in page['meteo'])
+        for pk in pks:
+            page['meteo'][(societe, modele._meta.label_lower, pk)] = None
+        for piece in (Attachment.objects
+                      .filter(company=company,
+                              content_type=ContentType.objects.get_for_model(modele),
+                              object_id__in=[int(pk) for pk in pks],
+                              file_key__startswith='meteo/')
+                      .exclude(pk__in=en_corbeille)
+                      .order_by('-id')):
+            cle_piece = (societe, modele._meta.label_lower, str(piece.object_id))
+            if page['meteo'].get(cle_piece) is None:
+                page['meteo'][cle_piece] = piece
+    piece = page['meteo'].get(cle)
+    return copy.copy(piece) if piece is not None else None
 
 
 #: ACAL146 — le suffixe de l'objet COMPAGNON d'un fichier météo déposé :
@@ -590,6 +645,8 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     * le site (lat/lon arrondis à 5 décimales, altitude, fuseau effectif) ;
     * la signature du fichier météo retenu ;
     * la grille horaire TOU de la société ;
+    * ce que la simulation lit de la fiche du lead (facture, classe, barème, kWh
+      déclarés), seulement quand la consommation vient de lui (critique M, B2) ;
     * :data:`VERSION_SIMULATION`.
 
     ``document`` est un PARAMÈTRE : la même fonction sert une variante
@@ -655,6 +712,12 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
         'tou_heures': heures_tarif_societe(getattr(calepinage, 'company',
                                                    None)),
     }
+    # Critique M, B2 (ACAL1608) — ce que la simulation lit de la FICHE du lead, seulement
+    # quand la consommation vient de lui : une conso saisie garde son empreinte, un
+    # calepinage sans lead ni facture aussi (clé absente).
+    facture_lead = _conso.facture_du_lead_lue(calepinage, document)
+    if facture_lead:
+        charge['facture_lead'] = facture_lead
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 
@@ -781,7 +844,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'postes_saisis': postes_du_calepinage(calepinage),
         # ── les déclarations aval ───────────────────────────────────────
         'consommation': _declaration_consommation(_conso.document_avec_conso_de_la_conception(
-            calepinage, document)),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            calepinage, document),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            facture_lead=_conso.proposition_facture_du_lead(calepinage)),  # ACAL1608 — repli : la facture du lead
         'batterie': _declaration_batterie(calepinage, donnees,
                                           materiel_resolu, company),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond
@@ -1466,6 +1530,41 @@ def _ecrire_les_blocs(calepinage, variante, blocs):
         _annoncer_simulation(calepinage)
 
 
+def rafraichir_empreinte_pose(calepinage, variante=None):
+    """ACAL2070 (reprise) — sur « déjà calculé », renomme la pose simulée.
+
+    Une retouche qui change ``layout_hash`` SANS changer l'entrée de la
+    simulation (ensoleillement recalculé, horodatage volatil, obstacle hors
+    toit) laisse le résultat servable : la simulation répond « déjà calculé ».
+    Sans ce rafraîchissement, la liste (``lecture_liste.production_annuelle``)
+    ne servirait plus jamais son P50. Écrit la SEULE clé
+    :data:`~.comparaison.CLE_EMPREINTE_POSE`, sous le même verrou que
+    :func:`_ecrire_les_blocs` (calepinage OU variante) mais SANS avancer
+    ``updated_at`` (reprise 2 : la date, le tri et le filtre de la liste ne
+    bougent pas pour une tenue de compte) : ni autre bloc, ni date de calcul,
+    ni version moteur, ni annonce de simulation. Un résultat rangé SANS la clé
+    (avant ACAL2070) reste tel quel. Rend ``True`` quand la clé est réécrite ;
+    rien n'est écrit (aucune requête) quand elle nomme déjà la pose courante."""
+    porteur = variante if variante is not None else calepinage
+    courante = empreinte_pose_du_porteur(porteur)
+    resultat = getattr(porteur, 'resultat', None)
+    rangee = (resultat.get(CLE_EMPREINTE_POSE)
+              if isinstance(resultat, dict) else None)
+    if not courante or not isinstance(rangee, str) or not rangee \
+            or rangee == courante:
+        return False
+
+    from .resultat import ecrire_cle_sans_date
+
+    def _renommer(fraiche):
+        # Relue sous verrou : seule une clé encore rangée est renommée.
+        if isinstance(fraiche, str) and fraiche and fraiche != courante:
+            return courante
+        return None
+
+    return ecrire_cle_sans_date(porteur, CLE_EMPREINTE_POSE, _renommer)
+
+
 @au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
@@ -1518,6 +1617,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     porteur = variante if variante is not None else calepinage
     entete = _simulation_enregistree(porteur)
     if not forcer and empreinte_deja_calculee(porteur, empreinte):
+        if enregistrer:
+            rafraichir_empreinte_pose(calepinage, variante)
         return {
             'deja_calcule': True,
             'calcule_le': entete.get('calcule_le'),
@@ -1725,6 +1826,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
     }
+    # ACAL2070 — la pose simulée est nommée dans le résultat rangé : la liste
+    # des calepinages ne sert plus le P50 d'une pose modifiée depuis.
+    blocs[CLE_EMPREINTE_POSE] = empreinte_pose_du_porteur(porteur)
     _franchir(progression, 'enregistrement')
     if enregistrer:
         _ecrire_les_blocs(calepinage, variante, blocs)

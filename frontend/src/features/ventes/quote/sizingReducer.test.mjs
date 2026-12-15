@@ -272,6 +272,16 @@ test('LEAD_APPLIQUE (ACAL1260) : « Électricité au forage » de la fiche chois
     type: 'LEAD_APPLIQUE', lead: { ...lead, pompe_actuelle_phases: 'mono' } }).pompeAlim, 'mono')
 })
 
+test('LEAD_APPLIQUE (ACAL1260) : la tension seule (380 V / 230 V) déduit l\'alimentation ; ambiguë ⇒ rien ; phases prioritaires', () => {
+  const base = { type_installation: 'agricole' }
+  const alim = (extra) => sizingReducer(ETAT_INITIAL, { type: 'LEAD_APPLIQUE', lead: { ...base, ...extra } }).pompeAlim
+  assert.equal(alim({ pompe_actuelle_tension_v: 380 }), 'tri')
+  assert.equal(alim({ pompe_actuelle_tension_v: '400.00' }), 'tri')
+  assert.equal(alim({ pompe_actuelle_tension_v: 230 }), 'mono')
+  assert.equal(alim({ pompe_actuelle_tension_v: 12 }), ETAT_INITIAL.pompeAlim)
+  assert.equal(alim({ pompe_actuelle_tension_v: 380, pompe_actuelle_phases: 'mono' }), 'mono')
+})
+
 test('LEAD_APPLIQUE : la taille souhaitée est PRIORITAIRE sur la facture', () => {
   const s = sizingReducer(ETAT_INITIAL, {
     type: 'LEAD_APPLIQUE',

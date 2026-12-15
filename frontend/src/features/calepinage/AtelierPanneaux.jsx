@@ -364,7 +364,7 @@ export default function AtelierPanneaux({
 
       {/* CAL101 — l'aide-mémoire des raccourcis, à portée de « ? ». */}
       <div className="mt-4">
-        <RaccourcisAtelier actions={builderApi?.raccourcis ?? {}} />
+        <RaccourcisAtelier actions={builderApi?.raccourcis ?? {}} annoncer={builderApi?.ecranDesRaccourcis ?? null} />
       </div>
 
       <div className="mt-5 flex flex-wrap items-start gap-4" data-testid="cal-atelier-actions">

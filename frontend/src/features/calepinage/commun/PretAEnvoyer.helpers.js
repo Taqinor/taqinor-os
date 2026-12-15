@@ -61,6 +61,25 @@ export function phraseDesBons(bons, total) {
   return `${bons} ${contr(bons)} sur ${total} ${bons > 1 ? 'sont bons' : 'est bon'}.`
 }
 
+/* Critique O (K1) — un contrôle servi « Non calculé : … » ou « Non évalué(e) : … » (état `info` :
+   `pret_a_envoyer.py::_non_calcule`, `_sans_chaine`, `ratio_dc_ac`) n'a PAS été joué : rien ne dit qu'il est bon. */
+const NON_JOUE = /^Non (calculée?s?|évaluée?s?)(?![\p{L}])/u
+export const estNonJoue = (c) => c?.etat === 'info' && NON_JOUE.test(String(c?.valeur_texte ?? '').trim())
+
+/** LA formule de l'état de « Prêt à envoyer ? », lue par chaque carte (courte, par étape, simple) : d'abord les points
+    à régler (bloquants + à régler, `nARegler` quand le serveur le sert), sinon les contrôles non joués ; « Prêt à envoyer »
+    (ton `ok`) seulement quand il n'y a ni l'un ni l'autre. `mot` : le nom du point dans la carte. */
+export function etatPret(controles, nARegler = null, mot = 'point') {
+  const liste = Array.isArray(controles) ? controles : []
+  const n = nARegler ?? liste.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant').length
+  if (n > 0) return { ton: 'a_regler', texte: `${n} ${mot}${n > 1 ? 's' : ''} à régler`, pret: false }
+  const k = liste.filter(estNonJoue).length
+  if (k > 0) {
+    return { ton: 'non_calcule', texte: `${k} contrôle${k > 1 ? 's' : ''} non calculé${k > 1 ? 's' : ''}`, pret: false }
+  }
+  return { ton: 'ok', texte: 'Prêt à envoyer', pret: true }
+}
+
 /* H3 (tour 3) — lent n'est pas échoué : le délai dépassé du client (axios `ECONNABORTED`, 20 s) se dit
    à part d'un refus du serveur. */
 export const MESSAGE_ECHEC = 'Le contrôle « Prêt à envoyer ? » n’a pas pu être lu.'

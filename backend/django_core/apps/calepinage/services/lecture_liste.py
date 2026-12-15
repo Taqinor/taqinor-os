@@ -13,7 +13,10 @@ annuelle déjà enregistrée, effectifs par statut.
   aucune requête de plus par ligne. La péremption exacte (empreinte complète)
   coûterait la conception entière de chaque ligne : la liste ne retient que le
   signe qu'elle voit — un nombre de modules poses par la simulation qui n'est plus
-  celui du document ⇒ ``None``. L'écran de résultats reste l'arbitre de la fraîcheur.
+  celui du document ⇒ ``None``. ACAL2070 — et la pose simulée NOMMÉE par le résultat
+  (``comparaison.CLE_EMPREINTE_POSE``, lue EN SQL) qui n'est plus le ``layout_hash`` du
+  document ⇒ ``None`` (l'écran dit « à refaire ») : jamais le P50 d'une pose modifiée
+  depuis. L'écran de résultats reste l'arbitre de la fraîcheur.
 * ``compteurs_statut`` — les calepinages visibles, comptés par statut DÉRIVÉ en UNE
   requête groupée (même annotation que le filtre ``?statut=``).
 * ``points_a_regler`` (ACAL1333) — le DERNIER verdict « Prêt à envoyer ? » rangé par
@@ -26,6 +29,7 @@ from django.db.models import Count
 from django.db.models.fields.json import KeyTextTransform
 
 from .approbation import annoter_statut_derive
+from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
 from .valeurs import nombre
 
 #: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
@@ -41,12 +45,13 @@ _ATTR_P50 = '_liste_p50_texte'
 _ATTR_MODULES_SIMULES = '_liste_modules_simules_texte'
 _ATTR_KWC_SIMULE = '_liste_kwc_simule_texte'
 _ATTR_KWC_PRODUCTION = '_liste_kwc_production_texte'
+_ATTR_EMPREINTE_POSE = '_liste_empreinte_pose_simulee'
 
 
 def annoter(queryset):
     """Extrait en SQL le P50 et le kWc enregistrés (``production.total``), le nombre de
-    modules et le kWc simulés (bloc ``pose`` = ``chaines.bloc_pose``) sans charger
-    ``resultat`` : zéro requête par ligne."""
+    modules et le kWc simulés (bloc ``pose`` = ``chaines.bloc_pose``) et (ACAL2070)
+    l'empreinte de la pose simulée, sans charger ``resultat`` : zéro requête par ligne."""
     production = KeyTextTransform('production', 'resultat')
     total = KeyTextTransform('total', production)
     pose = KeyTextTransform('pose', 'resultat')
@@ -54,7 +59,8 @@ def annoter(queryset):
         **{_ATTR_P50: KeyTextTransform('p50_kwh', total),
            _ATTR_KWC_PRODUCTION: KeyTextTransform('kwc', total),
            _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
-           _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose)})
+           _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose),
+           _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat')})
 
 
 def _positif(texte):
@@ -108,11 +114,16 @@ def kwc_pose(calepinage):
 def production_annuelle(calepinage):
     """P50 enregistré (kWh/an, entier) ; ``None`` sans simulation lisible, quand le
     nombre de modules simulés n'est plus celui du document ou (ACAL1309) quand elle a
-    été faite à un autre kWc que celui de la carte : jamais un P50 sous un autre kWc."""
+    été faite à un autre kWc que celui de la carte : jamais un P50 sous un autre kWc.
+    ACAL2070 — ``None`` aussi quand la pose simulée nommée par le résultat n'est plus
+    celle du document (``layout_hash``) : jamais le P50 d'une pose modifiée depuis."""
     if not hasattr(calepinage, _ATTR_P50):
         return None  # ligne non annotée (détail, écriture) : la liste est seule à le servir
     p50 = _positif(getattr(calepinage, _ATTR_P50))
     if p50 is None or _autre_toit(calepinage):
+        return None
+    if pose_simulee_perimee(getattr(calepinage, _ATTR_EMPREINTE_POSE, None),
+                            getattr(calepinage, 'layout_hash', None)):
         return None
     simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
     if simule is not None and carte is not None and round(simule, 2) != carte:

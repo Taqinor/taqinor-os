@@ -93,6 +93,32 @@ def _hash_de_simulation(resultat):
     return valeur if isinstance(valeur, str) else ''
 
 
+#: ACAL2070 — clé du ``resultat`` où la simulation range l'empreinte de la POSE
+#: qu'elle a simulée (``layout_hash`` du porteur au moment du calcul). Clé
+#: additive du DOCUMENT rangé, hors en-tête ``simulation`` (forme figée par
+#: ``calepinage_simulation.json``) ; ``GET resultat/`` ne la sert pas.
+CLE_EMPREINTE_POSE = 'empreinte_pose_simulee'
+
+
+def empreinte_pose_du_porteur(porteur):
+    """L'empreinte de la pose que ``porteur`` (calepinage ou variante) porte
+    MAINTENANT : son ``layout_hash`` enregistré, ``''`` s'il n'en a pas."""
+    valeur = getattr(porteur, 'layout_hash', None)
+    return valeur if isinstance(valeur, str) else ''
+
+
+def pose_simulee_perimee(empreinte_rangee, empreinte_courante):
+    """ACAL2070 — vrai quand le résultat NOMME la pose qu'il a simulée et que
+    ce n'est plus celle du document. Sans empreinte rangée (résultat d'avant
+    ACAL2070) : ``False`` — un doute ne rougit pas, les autres gardes de
+    l'appelant restent seules juges. Comparaison de deux textes : aucune
+    lecture de la base, aucun calcul (la liste l'appelle par ligne)."""
+    if not isinstance(empreinte_rangee, str) or not empreinte_rangee:
+        return False
+    courante = empreinte_courante if isinstance(empreinte_courante, str) else ''
+    return empreinte_rangee != courante
+
+
 def simulation_perimee_du_calepinage(calepinage):
     """ACAL111 — LE verdict de péremption d'un calepinage : celui que sert
     ``selectors.resultat_servi`` (``simulation_perimee``), jamais un second

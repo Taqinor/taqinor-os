@@ -1375,6 +1375,27 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
+  it('ACAL1709 (critique M, B1) — brouillon à relever sans ligne changée : l’aperçu le dit, la confirmation appelle sync-devis, l’écran recharge', async () => {
+    // Phrases servies par `ventes/domain/resynchronisation.py` (MESSAGE_REGLES_A_RELEVER / MESSAGE_REGLES_RELEVEES).
+    const A_RELEVER = 'Aucune ligne ne change, mais ce brouillon passera aux règles de calcul courantes et ses études seront refaites.'
+    const RELEVEES = 'Aucune ligne n’a changé : le brouillon est passé aux règles de calcul courantes et ses études ont été refaites.'
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...INCHANGE, inchange: false, avertissements: [A_RELEVER] } })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [RELEVEES] } })
+    const onRecharger = vi.fn()
+    rendre({ onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const carte = await screen.findByTestId('cal-devis-resync-apercu')
+    expect(carte).toHaveTextContent(A_RELEVER)
+    expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull()
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+
+    await userEvent.click(within(carte).getByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(await screen.findByTestId('cal-devis-avertissements')).toHaveTextContent(RELEVEES)
+    await userEvent.click(screen.getByTestId('cal-devis-j-ai-lu'))
+    await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(1))
+  })
+
   it('devis accepté : le 409 du serveur (révisable) dès l’aperçu, aucune confirmation, aucun sync-devis', async () => {
     calepinageApi.calepinages.apercuResync.mockRejectedValue({
       response: { status: 409, data: { detail: 'Devis accepté : révisez-le.', revision_possible: true } },

@@ -1588,3 +1588,42 @@ describe('T4-X5-017 — plein écran de la carte (useAtelierVues)', () => {
     await waitFor(() => expect(cadrerToit).toHaveBeenCalledTimes(2))
   })
 })
+
+// ACAL1982 — téléphone 390 × 664 (mesures WebKit de la pile, R97) : les chiffres (y 132-208), la pastille « Imagerie satellite
+// indisponible » (y 208-251), la légende du soleil (y 356-428) et son lecteur (y 436-492) sont posés SUR la carte (y 120-600,
+// tiroir réduit dès y 504) : le toit se cadre entre eux, jamais dessous. Au bureau (rail vertical), rien de nouveau n'est compté.
+describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte', () => {
+  const poser = (html, boites) => {
+    document.body.innerHTML = html
+    for (const [sel, [x, y, r, b]] of Object.entries(boites)) {
+      document.querySelector(sel).getBoundingClientRect = () => ({ left: x, top: y, right: r, bottom: b, width: r - x, height: b - y, x, y })
+    }
+  }
+  const DOM = `<div class="cal-coque"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
+    <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><div class="cal-pan-legende"></div>
+    <div class="cal-pan-lecteur"></div></div></div><div class="cal-coque-statut"></div>
+    <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+  const PIECES = {
+    '#rp9-map': [0, 120, 390, 600], '#rp9-studio-inspecteur': [0, 504, 390, 600], '.cal-pan-puce': [12, 132, 378, 208],
+    '.cal-coque-statut': [12, 208, 322, 251], '.cal-pan-legende': [12, 372, 322, 428], '.cal-pan-lecteur': [12, 436, 378, 492],
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('téléphone : le haut compte les chiffres et la pastille, le bas la légende et le lecteur (+ 8 px d’écart)', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document)).toEqual({ haut: 251 - 120 + 8, bas: 600 - 372 + 8, gauche: 0, droite: 0 })
+  })
+
+  it('pastille masquée (boîte vide) : elle ne compte plus', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, { ...PIECES, '.cal-coque-statut': [0, 0, 0, 0], '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document).haut).toBe(208 - 120 + 8)
+  })
+
+  it('bureau (rail vertical) : les pièces posées sur la carte ne changent pas les marges', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 120, 72, 600] })
+    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 96, gauche: 72, droite: 0 })
+  })
+})

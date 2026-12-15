@@ -49,7 +49,13 @@ import { BandeauBorneHaute, EcartPvgis } from './BandeauProvenanceProduction'
 import { suivreSimulationDuServeur, viderSimulationsAuto } from './simulationAuto'
 import { OPTIONS_TELECHARGEMENT } from '../documents/telechargement'
 import { libelleSource } from './DiagrammePertes.helpers'
-import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS } from '../atelier/simulationFraiche'
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource } from '../atelier/simulationFraiche'
+
+/* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
+   d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
+let versionDeTest = 0
+const isolerLesLectures = () => { versionDeTest += 1; for (let i = 1; i <= 12; i += 1) declarerSource(i, `test-${versionDeTest}`) }
+
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -65,7 +71,7 @@ const rendre = () => render(
   <MemoryRouter><PanneauProduction calepinageId={1} /></MemoryRouter>,
 )
 
-beforeEach(() => { vi.clearAllMocks(); permission.gerer = true })
+beforeEach(() => { vi.clearAllMocks(); permission.gerer = true; isolerLesLectures() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('PanneauProduction (CAL236)', () => {
@@ -126,6 +132,44 @@ describe('PanneauProduction (CAL236)', () => {
     // Les sept grandeurs gardent leur en-tête.
     const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
     expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
+  })
+
+  it('ACAL1630 — Expert › Production montre « Ce qui est supposé » sous la production, un lien par champ ; aucune supposition ⇒ aucune section', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    const rendreExpert = () => render(<MemoryRouter initialEntries={['/calepinage/1?mode=expert']}><Routes>
+      <Route path="/calepinage/:id" element={<PanneauProduction calepinageId={1} />} />
+    </Routes></MemoryRouter>)
+    const { unmount } = rendreExpert()
+    const section = await screen.findByTestId('acal980-suppose')
+    expect(section).toHaveTextContent('Ce qui est supposé')
+    expect(within(section).getByRole('link', { name: /Allées de l’atelier/ })).toHaveAttribute('href', '/calepinage/reglages/allees')
+    expect(screen.getByTestId('cal236-panneau').contains(section)).toBe(true)
+    unmount()
+    d.suppose = []
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendreExpert()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  // Critique O (A2) — en guidé, l'onglet Production s'ouvre dans la feuille « Avancé », posée PAR-DESSUS l'écran Résultats
+  // qui montre déjà le bloc unique « Ce que ce résultat suppose » : la feuille n'en ajoute pas un second.
+  it('ACAL1630 — guidé (feuille « Avancé ») : aucun second bloc « Ce qui est supposé », même avec des suppositions servies', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+    expect(screen.queryByText('Ce qui est supposé')).toBeNull()
   })
 
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
@@ -769,6 +813,20 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
       await waitFor(() => expect(screen.queryByTestId('calx48-simulation-en-cours')).toBeNull())
       expect(screen.getByTestId('calx48-lancer-bouton')).not.toBeDisabled()
       expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+    })
+
+    /* Lot 25 — le calepinage a disparu (404) pendant la relecture : l'onglet le dit en clair au lieu de rester sur
+       « Simulation en cours » (ni numéro ni nom technique). */
+    it('relecture arrêtée sur un 404 : l\'onglet dit que la simulation n\'est plus suivie', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue(enCoursSansJob())
+      await suivreSimulationDuServeur(1)
+      rendre()
+      await screen.findByTestId('cal236-panneau')
+      expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_EN_COURS)
+      calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      await waitFor(() => expect(screen.getByTestId('calx48-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+      expect(screen.getByTestId('calx48-simulation-en-cours')).not.toHaveTextContent(/en cours/i)
     })
 
     it('au démontage, la relecture s\'arrête', async () => {

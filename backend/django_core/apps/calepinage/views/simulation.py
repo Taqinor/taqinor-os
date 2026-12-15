@@ -36,7 +36,8 @@ from ..services.pertes import CATALOGUE, CLES_SOCIETE_PAR_POSTE, PertesInvalides
 from ..services.pertes import enregistrer_pertes as persister_pertes
 from ..services.simulation import (
     DETAIL_DEJA_CALCULE, SimulationRefusee, construire_contexte,
-    empreinte_deja_calculee, fichier_meteo_depose, verifier_simulable,
+    empreinte_deja_calculee, fichier_meteo_depose, rafraichir_empreinte_pose,
+    verifier_simulable,
 )
 from ..services.simulation import CLE_SIMULATION as CLE_ENTETE_SIMULATION
 from .calepinages import CalepinageViewSet
@@ -311,6 +312,9 @@ def simuler(self, request, pk=None):
     # Lot 22 (reprise R62) — LA garde du service : un résultat rangé comme
     # une année sur un fichier météo court se recalcule à la relance.
     if not forcer and empreinte_deja_calculee(porteur, meta['hash_entree']):
+        # ACAL2070 (reprise) — la pose a pu changer sans toucher l'entrée :
+        # la clé qui nomme la pose simulée suit, pour que la liste la serve.
+        rafraichir_empreinte_pose(calepinage, variante)
         return Response({
             CLE_DEJA_CALCULE: True,
             'calcule_le': entete.get('calcule_le'),

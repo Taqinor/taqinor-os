@@ -95,6 +95,25 @@ export function contourTerrain(largeurM, profondeurM) {
 }
 
 export const KIND_SOL = 'sol'
+
+/**
+ * ACAL2073 — un champ au sol TRACÉ sur la carte : le marqueur persisté est `vertices` (contrat poseSurface : « présent
+ * quand le terrain a été tracé sur la carte ») ; un rectangle largeur × profondeur n'en écrit jamais.
+ */
+export function estSurfaceTracee(surface) {
+  return Boolean(surface) && surface.kind === KIND_SOL && Array.isArray(surface.vertices) && surface.vertices.length >= 3
+}
+
+/**
+ * ACAL2073 — le contour MÉTRIQUE d'un champ tracé (`contourM`, le repère du moteur), ou `null` : pas tracé, ou moins
+ * de trois sommets lisibles. Jamais un rectangle de remplacement.
+ */
+export function contourTraceM(surface) {
+  if (!estSurfaceTracee(surface) || !Array.isArray(surface.contourM)) return null
+  const contour = surface.contourM.map((p) => [Number(p?.[0]), Number(p?.[1])])
+  if (contour.length < 3 || !contour.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return null
+  return contour
+}
 export const KIND_OMBRIERE = 'ombriere'
 
 /**
@@ -151,10 +170,14 @@ function blocMoteur(reponse, aire) {
  * (`kind: 'sol'`) ou une ombrière (`kind: 'ombriere'`). Aucune clé de
  * structure, de charge ni de prix : le contrat n'en déclare aucune.
  */
-export function documentSurfacePose(saisie, reponse, kind) {
+export function documentSurfacePose(saisie, reponse, kind, surfaceEnregistree = null) {
   const defauts = PAR_DEFAUT[kind] ?? PAR_DEFAUT[KIND_SOL]
-  const contour = contourTerrain(saisie.largeurM, saisie.profondeurM)
-  const aire = contour ? nombre(saisie.largeurM) * nombre(saisie.profondeurM) : null
+  // ACAL2073 (« Garder le contour », 15/12/2026) — un champ au sol TRACÉ garde son contour, ses sommets et sa vraie
+  // surface : le plan a été posé DANS ce contour (`demandeMoteur`), jamais dans le rectangle largeur × profondeur.
+  const trace = kind === KIND_SOL ? contourTraceM(surfaceEnregistree) : null
+  const aireTracee = trace ? nombre(surfaceEnregistree.areaM2) : null
+  const contour = trace ?? contourTerrain(saisie.largeurM, saisie.profondeurM)
+  const aire = trace ? aireTracee : (contour ? nombre(saisie.largeurM) * nombre(saisie.profondeurM) : null)
   const module = {
     moduleLongM: nombre(saisie.moduleLongM),
     moduleCourtM: nombre(saisie.moduleCourtM),
@@ -185,6 +208,7 @@ export function documentSurfacePose(saisie, reponse, kind) {
     label: saisie.label || defauts.label,
     contourM: contour ?? [],
     areaM2: aire,
+    ...(trace ? { vertices: surfaceEnregistree.vertices } : {}),
     terrainSlopeDeg: nombre(saisie.penteTerrainDeg),
     rowAzimuthDeg: nombre(saisie.rowAzimuthDeg),
     tiltDeg: nombre(saisie.tiltDeg),

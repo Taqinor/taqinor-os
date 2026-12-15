@@ -153,9 +153,11 @@ export default function useSurfacePose({
       setMessage('Aucun plan du moteur : il n’y a rien à enregistrer.')
       return
     }
-    // ACAL25 — la surface est remplacée PAR id : les autres surfaces restent.
+    // ACAL25 — la surface est remplacée PAR id : les autres surfaces restent. ACAL2073 — la surface enregistrée sous
+    // ce repère est passée : un champ TRACÉ garde son contour (`contourM`, `vertices`, `areaM2`), jamais un rectangle.
+    const enregistree = surfaces.find((s) => s.id === repereCourant) ?? null
     const valeur = remplacerSurface(
-      doc.document?.poseSurfaces, documentSurfacePose(saisie, reponse, kind),
+      doc.document?.poseSurfaces, documentSurfacePose(saisie, reponse, kind, enregistree),
     )
     await ecrire(valeur, libelles.enregistre, 'enregistrez de nouveau', libelles.nonEnregistre)
   }

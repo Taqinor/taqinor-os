@@ -22,6 +22,16 @@ def produits_des_pans(document, materiel):
     return produits
 
 
+def pans_de_toit_du_devis(document):
+    """ACAL1003 — les pans de TOIT lus comme le devis (compte compris), sans
+    lire la face saisie du devis : la planche s'en sert pour imprimer le compte
+    d'un pan dont les positions ne sont pas enregistrées."""
+    from apps.ventes.services import pans_du_document
+
+    return [pan for pan in pans_du_document(document, face_saisie=False)
+            if pan.get('kind') == 'toit']
+
+
 def produits_sans_fiche(company, document, materiel, fiches):
     """ACAL358 — un produit désigné sans fiche résolue (introuvable ou d'une
     autre société) : son pan est chaîné avec le défaut, et l'alerte le dit."""

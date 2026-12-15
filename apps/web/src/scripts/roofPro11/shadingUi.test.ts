@@ -31,6 +31,8 @@ import {
   teteInfoBulleModule, // ACAL729
   libelleLigneOmbre, // ACAL497
   createShadingUi, // ACAL504
+  momentOmbreLePlusLourd, // ACAL2051
+  saisonDuMois, // ACAL2051
 } from './shadingUi';
 import {
   deserializeShadeObstructions,
@@ -1325,7 +1327,7 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     const poses = [...rangee(-3).slice(0, 2), ...rangee(1.5).slice(1, 4)];
     Object.assign(ctx, { layoutPlan: { grid: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 } }, layoutOptimalCount: 5 });
     ui.recomputeShading();
-    return { ctx, bloc: document.getElementById('rp9-solar-access')! };
+    return { ctx, ui, bloc: document.getElementById('rp9-solar-access')! };
   }
 
   it('ACAL1532 — seuil 95 % du dossier : la proposition de retrait et le nom « de la cheminée » sont publiés à l’ouverture', () => {
@@ -1335,6 +1337,48 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       expect(bloc.dataset.ombreDe).toBe('de la cheminée');
       expect(bloc.dataset.ombrePerte).toBeUndefined(); // un seuil est réglé : l'alerte parle de panneaux, pas de perte
     } finally { poserChoixOptimisation(null); }
+  });
+
+  // ACAL2051 — avec un seuil : la part de production que portent les modules retirés (Σ accès retirés ÷ Σ accès de tous),
+  // la saison et l'heure où leur ombre pèse le plus (matrice `hourlyShadeFactors`) sont publiées, jamais estimées.
+  it('ACAL2051 — seuil réglé : data-ombre-retrait = Σ accès des modules sous le seuil ÷ Σ accès de tous ; saison et heure publiées', () => {
+    try {
+      const { ui, bloc } = rouvert(0.95, true);
+      const parModule = ui.solarAccess()!.perModule; // la lecture que l'écran propose de retirer
+      const total = parModule.reduce((a, b) => a + b, 0);
+      const retire = parModule.filter((v) => v < 0.95).reduce((a, b) => a + b, 0);
+      expect(retire).toBeGreaterThan(0);
+      expect(bloc.dataset.ombreRetrait).toBe(String(Math.round((retire / total) * 100)));
+      expect(['hiver', 'mi-saison', 'été']).toContain(bloc.dataset.ombreSaison);
+      const heure = Number(bloc.dataset.ombreHeure);
+      expect(Number.isInteger(heure) && heure >= 6 && heure <= 18).toBe(true); // le jour : jamais une cellule de nuit
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('ACAL2051 — sans seuil réglé : aucune clé de perte du retrait (rien d’estimé)', () => {
+    try {
+      const { bloc } = rouvert(null, true);
+      expect(bloc.dataset.ombreRetrait).toBeUndefined();
+      expect(bloc.dataset.ombreSaison).toBeUndefined();
+      expect(bloc.dataset.ombreHeure).toBeUndefined();
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('ACAL2051 — momentOmbreLePlusLourd : la cellule où l’énergie privée est la plus grande ; aucune cellule masquée ⇒ null', () => {
+    const libre = Array.from({ length: 12 }, () => new Array<number>(24).fill(1));
+    const jour = Array.from({ length: 12 }, () => new Array<number>(24).fill(1));
+    const prod = Array.from({ length: 12 }, () => new Array<number>(24).fill(1));
+    expect(momentOmbreLePlusLourd([libre], prod)).toBeNull();
+    const m1 = jour.map((r) => [...r]); m1[0][8] = 0.5; m1[11][10] = 0.5; // janvier 8 h et décembre 10 h masqués à moitié
+    prod[11][10] = 3; // …mais décembre 10 h porte plus de production
+    expect(momentOmbreLePlusLourd([m1], prod)).toEqual({ monthIndex: 11, hour: 10 });
+    expect(momentOmbreLePlusLourd([m1], Array.from({ length: 12 }, () => new Array<number>(24).fill(0)))).toBeNull(); // pas de production : rien
+  });
+
+  it('ACAL2051 — saisonDuMois : la table du serveur (hiver déc.–fév., été juin–août, mi-saison sinon)', () => {
+    expect([0, 1, 11].map(saisonDuMois)).toEqual(['hiver', 'hiver', 'hiver']);
+    expect([5, 6, 7].map(saisonDuMois)).toEqual(['été', 'été', 'été']);
+    expect([2, 3, 4, 8, 9, 10].map(saisonDuMois)).toEqual(Array(6).fill('mi-saison'));
   });
 
   it('ACAL1532 — sans seuil réglé : la perte annuelle publiée est celle de shadeAnnualFactor, arrondie, jamais un seuil', () => {

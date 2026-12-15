@@ -143,14 +143,19 @@ def ligne_panneau_dominante(lignes, devis=None):
                key=lambda li: float(getattr(li, 'quantite', 0) or 0))
 
 
-def _lignes_du_kwc(devis):
+def _lignes_du_kwc(devis, *, lignes_prechargees=False):
     """``(lignes, lignes_kwc)`` : les lignes produit non optionnelles d'un devis et, parmi elles, le panier
     de l'option dont le kWc fait foi (QJR410) — LA sélection de :func:`puissance_kwc_du_devis`, lue aussi
-    par :func:`panneaux_composes_du_devis` (jamais une seconde règle de répartition)."""
-    lignes = [li for li in devis.lignes.select_related(
+    par :func:`panneaux_composes_du_devis` (jamais une seconde règle de répartition).
+    ACAL2085 — ``lignes_prechargees`` (page de liste) : les lignes PRÉCHARGÉES par la vue
+    (mêmes lignes, même ordre ``Meta.ordering``), jamais relues ; sans préchargement, la requête."""
+    prechargees = (lignes_prechargees
+                   and 'lignes' in (getattr(devis, '_prefetched_objects_cache', None) or {}))
+    source = devis.lignes.all() if prechargees else devis.lignes.select_related(
         'produit', 'produit__fiche_technique').all()
-        if getattr(li, 'type_ligne', 'produit') == 'produit'
-        and not getattr(li, 'optionnelle', False)]
+    lignes = [li for li in source
+              if getattr(li, 'type_ligne', 'produit') == 'produit'
+              and not getattr(li, 'optionnelle', False)]
     # ── QJR410 (c) / S8-F7 — LE kWc D'UN DEVIS EST CELUI D'**UNE** OPTION ────
     # Cette dérivation sommait les lignes panneau des DEUX variantes : sur un
     # devis à deux options aux champs PV divergents (22 panneaux « sans »,
@@ -182,7 +187,7 @@ def _lignes_du_kwc(devis):
     return lignes, lignes_kwc
 
 
-def puissance_kwc_du_devis(devis, *, avertissements=None):
+def puissance_kwc_du_devis(devis, *, avertissements=None, lignes_prechargees=False):
     """QJR63 — LE kWc D'UN DEVIS. Une règle, un propriétaire, deux sources.
 
     CE QUI ÉTAIT FAUX. ``etude_params['puissance_kwc']`` avait QUATRE
@@ -238,7 +243,8 @@ def puissance_kwc_du_devis(devis, *, avertissements=None):
     from apps.ventes.quote_engine.builder import panneaux_et_watt_lu
     from apps.ventes.quote_engine.lignes_classement import kwc_des_lignes
 
-    lignes, lignes_kwc = _lignes_du_kwc(devis)
+    lignes, lignes_kwc = (_lignes_du_kwc(devis, lignes_prechargees=True) if lignes_prechargees
+                          else _lignes_du_kwc(devis))
     nb_lu, watt_lu = panneaux_et_watt_lu(lignes_kwc)
     # AGNR70 — niveau 12 : Σ quantité × watt lu de chaque ligne (AGNR69).
     auto = kwc_des_lignes(lignes_kwc, nb_lu, watt_lu, devis)

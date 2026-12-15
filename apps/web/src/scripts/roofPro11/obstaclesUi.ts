@@ -298,16 +298,32 @@ export interface ObstaclesUi {
 /** Critique lot 25 (k) C1 — Suppr en outil obstacle ou zone sans rien à retirer : la vraie raison, jamais « pas disponible ». */
 export const MOTIF_SUPPR_SANS_SELECTION = 'Suppr : aucun obstacle sélectionné — cliquez d’abord sur l’obstacle à retirer.';
 
+/** Critique L (L4) — Suppr au clavier en outil obstacle ou zone, sur un hôte ERP (`onApiReady`). */
+export interface SupprClavierCarte {
+  /** Un écran qui PREND Suppr est monté : signal EXPLICITE de cet écran (`RaccourcisAtelier.jsx` →
+   *  `api.ecranDesRaccourcis(true)`), jamais déduit de la seule présence de `onApiReady`. */
+  ecranMonte: () => boolean;
+  /** Quelque chose à retirer : obstacle sélectionné ou sélection de pose. */
+  aRetirer: () => boolean;
+  /** Le retrait de la carte — le MÊME geste que `raccourcis.supprimer`. */
+  retirer: () => void;
+}
+
 /** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »).
- *  Critique lot 25 (k) C1 — `ecranSupprime` (hôte qui monte l'écran des raccourcis, `RaccourcisAtelier.jsx`) : Suppr
- *  appartient à l'ÉCRAN, qui retire l'obstacle sélectionné (`raccourcis.supprimer`). Quand l'écran a quelque chose à
- *  retirer, le plan DÉCLINE (`null`, aucune phrase) ; sinon il dit pourquoi rien ne part. Sans écran (page publique),
- *  aucun geste Suppr : le plan dit, comme avant, qu'il n'est pas disponible dans ce mode. */
-export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>, ecranSupprime?: () => boolean) {
-  if (!ecranSupprime) return { sortir: ui.quitterOutil };
+ *  Critique lot 25 (k) C1 + critique L (L4) — `suppr` (hôte ERP) : rien à retirer → la vraie raison ; un écran monté
+ *  qui prend Suppr → le plan DÉCLINE (`null`, aucune phrase : l'écran retire) ; aucun écran (mode lead de
+ *  `ToitureDesign`, coque sans contexte) → la carte retire elle-même, UNE fois. Sans `suppr` (page publique), aucun
+ *  geste Suppr : le plan dit, comme avant, qu'il n'est pas disponible dans ce mode. */
+export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>, suppr?: SupprClavierCarte) {
+  if (!suppr) return { sortir: ui.quitterOutil };
   return {
     sortir: ui.quitterOutil,
-    supprimer: () => (ecranSupprime() ? null : { ok: false as const, motif: MOTIF_SUPPR_SANS_SELECTION }),
+    supprimer: () => {
+      if (!suppr.aRetirer()) return { ok: false as const, motif: MOTIF_SUPPR_SANS_SELECTION };
+      if (suppr.ecranMonte()) return null;
+      suppr.retirer();
+      return { ok: true as const, texte: 'Sélection supprimée (Ctrl+Z pour annuler).' };
+    },
   };
 }
 
