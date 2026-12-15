@@ -319,7 +319,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
       const avancer = async (ms) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
       const appels = () => calepinageApi.calepinages.resultat.mock.calls.length
 
-      it.each([401, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
+      it.each([400, 403, 404])('une réponse %i arrête la relecture (plus aucune requête, même après 5 minutes)', async (status) => {
         const { useSimulationEtDuree, INTERVALLE_SIMULATION_MS } = await import('./simulationFraiche')
         vi.useFakeTimers()
         try {
@@ -332,6 +332,26 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
           await avancer(5 * 60 * 1000)
           expect(appels()).toBe(2)
           expect(result.current.p50).toBeNull()
+        } finally { vi.useRealTimers() }
+      })
+
+      /* Lot 25 — une session expirée (401) ne se rejoue pas à l'identique mais ne ferme rien : l'écran reste ouvert, on se
+         reconnecte EN PLACE (modale) et la relecture reprend d'elle-même, espacée (5 s, 10, 20, plafond 60 s). */
+      it('un 401 (session expirée) n’arrête pas la relecture : elle reprend après la reconnexion', async () => {
+        const { useSimulationEtDuree } = await import('./simulationFraiche')
+        vi.useFakeTimers()
+        try {
+          calepinageApi.calepinages.resultat = vi.fn().mockResolvedValueOnce(enCours)
+            .mockRejectedValueOnce(erreurHttp(401)).mockRejectedValueOnce(erreurHttp(401)).mockResolvedValue(fait)
+          const { result } = renderHook(() => useSimulationEtDuree(3042, 'enregistre-g'))
+          await avancer(0)
+          await avancer(5000) // 401
+          await avancer(10000) // 401 encore (la modale de reconnexion est ouverte)
+          expect(appels()).toBe(3)
+          expect(result.current.p50).toBeNull()
+          await avancer(20000) // reconnecté : la relecture est repartie d'elle-même
+          expect(appels()).toBe(4)
+          expect(result.current.p50).toBe(27197)
         } finally { vi.useRealTimers() }
       })
 
