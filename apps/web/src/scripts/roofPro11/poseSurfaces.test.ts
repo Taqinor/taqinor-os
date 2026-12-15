@@ -894,6 +894,18 @@ describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
     } finally { m.restaurer(); }
   });
 
+  // ACAL2030 — le sélecteur « Genre » mesurait 28 px, rayon 4, hors du cadre du Guidé : il portait des classes Tailwind
+  // (`rounded px-2 py-1`) que l'atelier ERP ne compile pas, alors que tous les autres sélecteurs du panneau portent `rp9-input`
+  // (44 px, rayon du langage v2, `roofbuilder.css`).
+  it('ACAL2030 — le sélecteur « Genre » porte la classe des autres sélecteurs du panneau (rp9-input : 44 px, rayon v2), plus les classes de 28 px', () => {
+    const m = monter();
+    try {
+      const genre = (globalThis as unknown as { document: Document }).document.querySelector('[data-pose-genre]')!;
+      expect(genre.classList.contains('rp9-input')).toBe(true);
+      for (const nu of ['rounded', 'px-2', 'py-1']) expect(genre.classList.contains(nu)).toBe(false);
+    } finally { m.restaurer(); }
+  });
+
   // T4-X9-012 — la barre du projet comptait la surface (45 panneaux), le tableau du site non (37) jusqu'au rechargement :
   // la page hôte ne redessinait pas le tableau. Le panneau le redemande (`rendreSite`) aux mêmes instants que la barre change.
   it('T4-X9-012 — le tableau du site est redessiné à l’enregistrement de la surface ET à l’arrivée du plan du moteur', async () => {

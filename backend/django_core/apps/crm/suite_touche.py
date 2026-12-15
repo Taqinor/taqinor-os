@@ -163,6 +163,11 @@ ETAPE_APPEL_TRIMESTRIEL = 'etape_appel_trimestriel'
 # « Pièces reçues ? » d'abord (``cadence_filet.pieces_ci_dues``), jamais le devis.
 ETAPE_PIECES_RECUES = 'etape_pieces_recues'
 ETAPE_PIECES_RECUES_SAUF_SUIVI = 'etape_pieces_recues_sauf_suivi'
+# Fondateur, 15/12/2026 — client joint mais fiche incomplète pour chiffrer :
+# « Appeler le client — compléter les informations du devis » d'abord
+# (``cadence_filet.infos_devis_dues``), jamais l'étape devis.
+ETAPE_INFOS_DEVIS = 'etape_infos_devis'
+ETAPE_INFOS_DEVIS_SAUF_SUIVI = 'etape_infos_devis_sauf_suivi'
 # Décision fondateur du 16/11/2026 — le DERNIER réveil sans réponse sur un lead
 # HORS Froid : un suivi de devis pas allé au bout reprend, sinon le dossier part
 # au Froid et rien n'est posé (``cadence_filet.cloturer_reveils_sans_reponse``) ;
@@ -187,6 +192,7 @@ CODES = frozenset({
     LEAD_PERDU, VISITE_ABANDONNEE, ETAPE_RAPPEL_CONVENU_A_LA_DATE,
     ETAPE_PLANIFIER_DEMAIN, ETAPE_APPEL_AVANT_FROID, ETAPE_APPEL_TRIMESTRIEL,
     ETAPE_PIECES_RECUES, ETAPE_PIECES_RECUES_SAUF_SUIVI,
+    ETAPE_INFOS_DEVIS, ETAPE_INFOS_DEVIS_SAUF_SUIVI,
     FROID_APRES_REVEILS_SAUF_SUIVI,
 })
 
@@ -248,6 +254,9 @@ TYPE_GENERIQUE = 'generique'
 #: 16/11/2026 — « Relancer le client pour ses pièces » : l'étape du moteur de
 #: clé ``pieces_recues`` (CADV29), née du type générique. Même nom que sa clé.
 TYPE_PIECES_RECUES = 'pieces_recues'
+#: 15/12/2026 — « Appeler le client — compléter les informations du devis » :
+#: l'étape du moteur de clé ``infos_devis``. Même nom que sa clé.
+TYPE_INFOS_DEVIS = 'infos_devis'
 
 #: COCKPIT-CONTRÔLE (30/09/2026) — les types de la table, DANS L'ORDRE DE LA
 #: TABLE (miroir de ``parcours_suivi.json`` ``etapes[].id`` : le serveur ne
@@ -257,8 +266,8 @@ TYPE_PIECES_RECUES = 'pieces_recues'
 TYPES_ORDONNES = (
     TYPE_CONTACT_APPEL, TYPE_CONTACT_MESSAGE, TYPE_DEVIS,
     TYPE_APPEL_APRES_REPONSE, TYPE_MESSAGE_CRENEAU, TYPE_DERNIER_APPEL,
-    TYPE_RAPPEL_CONVENU, TYPE_PIECES_RECUES, TYPE_DECIDER_SUITE,
-    TYPE_SUIVI_APPEL,
+    TYPE_RAPPEL_CONVENU, TYPE_PIECES_RECUES, TYPE_INFOS_DEVIS,
+    TYPE_DECIDER_SUITE, TYPE_SUIVI_APPEL,
     TYPE_SUIVI_MESSAGE, TYPE_QUESTION_PRIX, TYPE_PLANIFIER, TYPE_CONFIRMATION,
     TYPE_DEBRIEF, TYPE_DEVIS_MODIFIE, TYPE_REVEIL_APPEL, TYPE_REVEIL_MESSAGE,
     TYPE_GENERIQUE,
@@ -269,7 +278,7 @@ _TYPES_PAR_CLE = frozenset({
     TYPE_DEVIS, TYPE_APPEL_APRES_REPONSE, TYPE_MESSAGE_CRENEAU,
     TYPE_DERNIER_APPEL, TYPE_RAPPEL_CONVENU, TYPE_DECIDER_SUITE,
     TYPE_PLANIFIER, TYPE_CONFIRMATION, TYPE_DEBRIEF, TYPE_DEVIS_MODIFIE,
-    TYPE_PIECES_RECUES,
+    TYPE_PIECES_RECUES, TYPE_INFOS_DEVIS,
 })
 
 #: Cadence de protocole → (type de l'APPEL, type du MESSAGE). La deuxième
@@ -340,6 +349,9 @@ REPONSES_PAR_TYPE = {
     # geste SANS envoi propre : aucune clé servie pour elle.
     TYPE_PIECES_RECUES: (
         'sans_issue', 'rappel', 'visite_acceptee', 'refuse',
+        'ne_plus_contacter'),
+    TYPE_INFOS_DEVIS: (
+        'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
         'ne_plus_contacter'),
     TYPE_DECIDER_SUITE: (
         'perdu', 'rappel', 'sans_issue'),
@@ -894,6 +906,7 @@ class LecteurParcage:
         self._exiges = {}
         self._cycles = {}
         self._pieces = {}
+        self._infos = {}
         self._historique = {}
 
     def historique(self, lead):
@@ -929,6 +942,23 @@ class LecteurParcage:
             self._pieces.update(etat_pieces_ci(
                 {t.lead_id for t in (self.touches or ())} | {lead.pk}))
         return self._pieces[lead.pk]
+
+    def infos(self, lead):
+        """``(appels d'information déjà posés, ce qui manque pour chiffrer)`` —
+        les passages en lot (``cadence_filet.passes_infos_devis``)."""
+        from .cadence_filet import infos_devis_manquantes, passes_infos_devis
+
+        if lead.pk is None:
+            # Contrôles purs : le cas général, la fiche permet de chiffrer.
+            return 0, []
+        if lead.pk not in self._infos:
+            passes = passes_infos_devis(
+                {t.lead_id for t in (self.touches or ())} | {lead.pk})
+            self._infos.update({i: [n, None] for i, n in passes.items()})
+        ligne = self._infos[lead.pk]
+        if ligne[1] is None:
+            ligne[1] = infos_devis_manquantes(lead, self.pieces(lead)[0])
+        return ligne[0], ligne[1]
 
     def cycles(self, lead):
         """``cycles_standby(lead)``, en lot."""
@@ -1083,6 +1113,34 @@ def _pieces_avant_devis(etape, codes, lecteur):
     return [_PIECES_A_LA_PLACE_DU_DEVIS.get(code, code) for code in codes]
 
 
+#: 15/12/2026 — ce que devient la promesse du devis quand l'appel d'information
+#: passe avant.
+_INFOS_A_LA_PLACE_DU_DEVIS = {
+    ETAPE_DEVIS_DEMAIN: ETAPE_INFOS_DEVIS,
+    ETAPE_DEVIS_DEMAIN_SAUF_SUIVI: ETAPE_INFOS_DEVIS_SAUF_SUIVI,
+}
+
+
+def _infos_avant_devis(etape, cle, codes, lecteur):
+    """Fondateur, 15/12/2026 — la promesse dit ce que le moteur fera
+    (``cadence_filet.infos_devis_dues``) : fiche incomplète, le devis promis
+    devient l'appel d'information. Un pompage au point d'eau inconnu garde sa
+    visite (AGR530)."""
+    from .cadence_config import cle_de
+    from .cadence_filet import infos_devis_dues
+    from .devis_auto import releve_eau_manquant
+
+    lead = getattr(etape, 'lead', None)
+    if lead is None or not _INFOS_A_LA_PLACE_DU_DEVIS.keys() & set(codes):
+        return codes
+    issue = 'non_joint' if cle == 'non_joint' else ''
+    if not infos_devis_dues(cle_de(etape), issue, *lecteur.infos(lead)):
+        return codes
+    if releve_eau_manquant(lead) and not getattr(lead, 'visite_effectuee', False):
+        return codes
+    return [_INFOS_A_LA_PLACE_DU_DEVIS.get(code, code) for code in codes]
+
+
 def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
                      lecteur=None):
     """``{cle_de_reponse: [codes d'effet]}`` pour chaque réponse que le
@@ -1154,8 +1212,10 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
         if cle in conditions and (DERNIERE_FROID_REVEILS in codes
                                   or ETAPE_APPEL_TRIMESTRIEL in codes):
             codes = [ETAPE_APPEL_AVANT_FROID]
-        promesses[cle] = _decider_si_jamais_repondu(
-            etape, cle, _pieces_avant_devis(etape, codes, lecteur), lecteur)
+        promesses[cle] = _infos_avant_devis(
+            etape, cle, _decider_si_jamais_repondu(
+                etape, cle, _pieces_avant_devis(etape, codes, lecteur), lecteur),
+            lecteur)
     return promesses
 
 

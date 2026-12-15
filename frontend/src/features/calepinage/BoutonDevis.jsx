@@ -667,7 +667,7 @@ function BoutonDevisCalepinage({
       {refusRevision.successeur && (
         <>
           {' '}
-          <Link to={`/ventes/devis?devis=${refusRevision.successeur.id}`} className="underline">
+          <Link to={`/ventes/devis/${refusRevision.successeur.id}`} className="underline">
             {`Ouvrir ${refusRevision.successeur.reference}`}
           </Link>
         </>
@@ -761,7 +761,7 @@ function BoutonDevisCalepinage({
         <p className="text-xs text-muted-foreground">
           Devis lié :{' '}
           {devisLie.id ? (
-            <Link to={`/ventes/devis?devis=${devisLie.id}`} data-testid="cal-devis-lie-lien"
+            <Link to={`/ventes/devis/${devisLie.id}`} data-testid="cal-devis-lie-lien"
               className="inline-flex min-h-11 items-center font-semibold text-primary-text underline">
               {devisLie.reference}
             </Link>
@@ -928,7 +928,7 @@ function BoutonDevisCalepinage({
             </ul>
           )}
           {retour.rattache && (
-            <Link to={`/ventes/devis?devis=${retour.rattache}`}
+            <Link to={`/ventes/devis/${retour.rattache}`}
               className="mt-2 inline-flex min-h-[44px] items-center text-sm text-foreground underline">
               Voir le devis
             </Link>
@@ -995,7 +995,7 @@ function BoutonDevisCalepinage({
             >
               Créer un autre devis
             </button>
-            <Link to={`/ventes/devis?devis=${devisExistant.devis}`}
+            <Link to={`/ventes/devis/${devisExistant.devis}`}
               className="inline-flex min-h-[44px] items-center px-4 py-2 text-sm text-foreground underline">
               Ouvrir le devis existant
             </Link>

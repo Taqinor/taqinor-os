@@ -194,8 +194,8 @@ describe('ACAL554 — appliquer les réglages d’un pan à d’autres pans', ()
     ({ ...panVierge([], [[0, 0], [0.0001, 0], [0.0001, 0.0001]]), id, label: `Pan ${id}`, ...o }) as ReturnType<typeof panVierge>;
   it('copie moduleId et CLES_JEU sauf neededAuto, garde la géométrie, efface la pose, liste les pans réglés à la main', () => {
     const a = pan('A', { moduleId: 'M550', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 200, facingManual: true, neededAuto: false });
-    const b = pan('B', { facingAzimuthDeg: 90, neededAuto: true, result: { panels: 3 }, renderPlan: {} });
-    const c = pan('C', { moduleId: 'AUTRE', label: 'Pan C' });
+    const b = pan('B', { roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 90, neededAuto: true, result: { panels: 3 }, renderPlan: {} });
+    const c = pan('C', { roofType: 'pitched', pitchDeg: 30, moduleId: 'AUTRE', label: 'Pan C' });
     const sommetsB = b.vertices;
     expect(pansReglesAMain([b, c]).map((x) => x.id)).toEqual(['C']);
     const ecrases = appliquerReglagesAuxPans(a, [b, c]);
@@ -204,6 +204,8 @@ describe('ACAL554 — appliquer les réglages d’un pan à d’autres pans', ()
       expect(x.moduleId).toBe('M550');
       expect(x.facingAzimuthDeg).toBe(200);
       expect(x.facingManual).toBe(true);
+      expect(x.roofType).toBe('flat'); // ACAL554 — le type de toit de la source est copié (départ « A en toit plat »)
+      expect(x.pitchDeg).toBe(0); // et la pente avec lui
       expect(x.result).toBeNull();
       expect(x.renderPlan).toBeNull();
     }

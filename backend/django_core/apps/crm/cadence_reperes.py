@@ -350,7 +350,12 @@ CLE_RAPPEL_FDA = 'rappel_fda'
 #: ``est_etape_de_filet`` et ``_q_filet`` (donc ``q_etape_moteur``).
 #: ACRM45 (jumeau) — la clé stable de l'étape « validité à renouveler ».
 CLE_VALIDITE_A_RENOUVELER = 'validite_a_renouveler'
-CLES_ETAPES_MOTEUR = (CLE_PIECES_RECUES, CLE_RAPPEL_FDA, CLE_VALIDITE_A_RENOUVELER)
+#: Fondateur, 15/12/2026 — « Appeler le client — compléter les informations du
+#: devis » : client joint, mais sa fiche ne permet pas encore de chiffrer
+#: (``cadence_filet.infos_devis_dues``). Hors gabarit, retrouvée par sa CLÉ.
+CLE_INFOS_DEVIS = 'infos_devis'
+CLES_ETAPES_MOTEUR = (CLE_PIECES_RECUES, CLE_RAPPEL_FDA, CLE_VALIDITE_A_RENOUVELER,
+                      CLE_INFOS_DEVIS)
 #: Liste froide (fondateur, 17/11/2026) — l'appel qu'une commerciale PREND
 #: elle-même sur un dossier au Froid (``liste_froide.py``). Retrouvé par sa
 #: CLÉ stable, mais volontairement HORS de ``CLES_ETAPES_MOTEUR`` : ce n'est

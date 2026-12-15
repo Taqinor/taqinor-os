@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { gesteCurseurPente, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
+import { gesteCurseurPente, gesteTypeDeToit, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -957,6 +957,39 @@ describe('ACAL520 — motifPanVerrouille', () => {
   });
 });
 
+// D1 (ACAL574) — le choix « Toit plat / Toit en pente » est le huitième geste : même garde que pente, azimut, pivot, cotes, module.
+describe('D1 (ACAL574) — le type de toit d’un pan existant est refusé comme les autres gestes', () => {
+  // `setRoofType` (roof-tool-pro11.ts, abonné au sélecteur de puces) EST `gesteTypeDeToit` : on exécute ce vrai chemin.
+  const monter = (pan: { verrouille?: boolean; existant?: boolean; label?: string } | undefined) => {
+    const dites: string[] = []; const appliques: string[] = []; const remis = vi.fn();
+    return { dites, appliques, remis, choisir: (t: string) => gesteTypeDeToit(t, () => ({ pan, index: 1 }), (m) => dites.push(m), remis, (v) => appliques.push(v)) };
+  };
+  it('pan existant : rien d’appliqué, la phrase du pan existant est dite, les puces sont remises', () => {
+    const g = monter({ existant: true, label: 'Pan 2' });
+    expect(g.choisir('flat')).toBe(false);
+    expect(g.appliques).toEqual([]);
+    expect(g.dites).toEqual([motifPanExistant({ existant: true }, 1)]);
+    expect(g.remis).toHaveBeenCalledTimes(1);
+  });
+  it('pan verrouillé : sa phrase d’abord ; pan libre ou absent : le type est appliqué, rien n’est dit', () => {
+    const v = monter({ verrouille: true, existant: true, label: 'Pan 2' });
+    v.choisir('flat'); expect(v.dites).toEqual([motifPanVerrouille({ verrouille: true, label: 'Pan 2' }, 1)]); expect(v.appliques).toEqual([]);
+    for (const pan of [{ label: 'Pan 2' }, undefined]) {
+      const g = monter(pan);
+      expect(g.choisir('pitched')).toBe(true);
+      expect(g.appliques).toEqual(['pitched']); expect(g.dites).toEqual([]); expect(g.remis).not.toHaveBeenCalled();
+    }
+  });
+  it('garde de câblage : setRoofType passe par gesteTypeDeToit avant toute écriture', () => {
+    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const debut = source.indexOf('function setRoofType(');
+    const corps = source.slice(debut, source.indexOf('function appliquerTypeDeToit(', debut));
+    expect(corps).toContain('gesteTypeDeToit(');
+    expect(corps).toContain('appliquerTypeDeToit)'); // l'écriture n'est atteinte que par la garde
+    expect(corps).not.toContain('roofType = t');
+  });
+});
+
 // D-ACAL-196 — « Inclinaison fine » (toit plat) passe par le même refus de pan verrouillé que les autres gestes de pente.
 describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan verrouillé', () => {
   // `onTilt` (roof-tool-pro11.ts) EST le gestionnaire rendu par `gesteCurseurPente` : on exécute ce vrai chemin (pan actif lu,
@@ -1234,7 +1267,7 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
     try {
       const resultat = (n: number) => ({ placedCount: n }) as unknown as AreaRecord['result'];
       const areas = [
-        { ...panDeTest('area-1', { label: 'Zone 1', moduleId: 'jinko-710', pitchDeg: 10 }) },
+        { ...panDeTest('area-1', { label: 'Zone 1', moduleId: 'jinko-710', pitchDeg: 10, roofType: 'flat' }) },
         { ...panDeTest('area-copie-1', { label: 'Zone 2', moduleId: 'canadien-600', result: resultat(12) }) },
         { ...panDeTest('area-copie-2', { label: 'Zone 3', moduleId: 'canadien-600', result: resultat(12) }) },
       ];
@@ -1245,7 +1278,9 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
       appliquerReglagesAuxPans(ctx.areas[0], [ctx.areas[1], ctx.areas[2]]);
       for (const a of [ctx.areas[1], ctx.areas[2]]) a.result = resultat(7); // re-pavage à l'activation du pan
       expect(ctx.areas.map((a) => a.moduleId)).toEqual(['jinko-710', 'jinko-710', 'jinko-710']);
+      expect(ctx.areas.map((a) => a.roofType)).toEqual(['flat', 'flat', 'flat']); // ACAL554 — le type de toit est copié
       expect(editor.undo()).toBe(true);
+      expect(ctx.areas.map((a) => a.roofType)).toEqual(['flat', 'pitched', 'pitched']); // … et rendu par ↶
       expect(ctx.areas.map((a) => a.moduleId)).toEqual(['jinko-710', 'canadien-600', 'canadien-600']);
       expect(ctx.areas.map((a) => (a.result as { placedCount: number } | null)?.placedCount ?? null)).toEqual([null, 12, 12]);
       expect(ctx.areas.map((a) => a.label)).toEqual(['Zone 1', 'Zone 2', 'Zone 3']);
@@ -1315,6 +1350,75 @@ describe('ACAL554 / ACAL1527 — le report passe par « Voir » et reste annulab
       frais.setLayoutMode(true); // rien d'hydraté sur cet éditeur : historique propre
       expect(frais.undo()).toBe(false);
       expect(m.undoBtn.disabled).toBe(true);
+    } finally { m.remettre(); }
+  });
+});
+
+// D2 (ACAL554 / ACAL1527) — la ligne du pan ACTIF dans le tableau suit les curseurs (valeurs VIVES), et annuler un report rend
+// le pan actif d'avant avec son enregistrement d'accord avec ses curseurs.
+describe('D2 (ACAL554) — pente et face du pan actif : tableau et annulation d’accord avec les curseurs', () => {
+  it('le tableau par pan lit la pente et la face VIVES du pan actif (pas son enregistrement, resynchronisé au changement de pan)', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)], pitchDeg: 22, facingAzimuthDeg: 180 }), panDeTest('area-2', { vertices: [...rectRing(6, 5)], pitchDeg: 30, facingAzimuthDeg: 90 })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      Object.assign(ctx, { pitchDeg: 17, facingAzimuthDeg: 216 }); // les curseurs de Zone 1 ont bougé ; son enregistrement dit encore 22° / 180°
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const cellules = (id: string) => [...document.querySelectorAll(`[data-pan-stat="${id}"] td`)].map((td) => td.textContent?.trim());
+      expect(cellules('area-1')).toEqual(expect.arrayContaining(['216°', '17°']));
+      expect(cellules('area-1')).not.toContain('22°');
+      expect(cellules('area-2')).toEqual(expect.arrayContaining(['90°', '30°'])); // un pan non actif se lit sur son enregistrement
+    } finally { g.document = avant; }
+  });
+
+  it('Appliquer puis Confirmer depuis un AUTRE pan actif, puis ↶ : le pan actif d’avant revient, son enregistrement dit ses curseurs', async () => {
+    const m = await (async () => {
+      const { createLayoutEditor } = await import('./layoutEditor');
+      const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+      const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div><button id="rp9-layout-undo"></button><button id="rp9-layout-redo"></button><p id="rp9-layout-note"></p></body>').window;
+      const g = globalThis as unknown as { document?: Document; window?: unknown; Event?: unknown };
+      const avant = { d: g.document, w: g.window, e: g.Event };
+      Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+      const { ctx } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+      const areas = ctx.areas as AreaRecord[];
+      areas[0] = panDeTest('z1', { vertices: rectRing(10, 7) as LngLat[], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180 });
+      for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { vertices: rectRing(10, 7) as LngLat[], roofType: 'pitched', pitchDeg: 30, facingAzimuthDeg: 90 }));
+      Object.assign(ctx, { activeArea: () => areas.find((a) => a.id === ctx.activeAreaId), dom: { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') },
+        layoutMode: false, layoutSel: null, pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false });
+      const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+      return { fen, ctx, areas, editeur, remettre: () => Object.assign(g, { document: avant.d, window: avant.w, Event: avant.e }) };
+    })();
+    try {
+      const { ctx, areas } = m;
+      let zones: ReturnType<typeof createZones> | null = null;
+      // « Voir » (roof-tool-pro11.ts::selectArea) : fige le pan quitté, charge le pan choisi dans l'état d'édition.
+      const voir = (id: string) => {
+        zones?.snapshotActiveAreaGeometry();
+        const a = areas.find((x) => x.id === id)!;
+        Object.assign(ctx, { activeAreaId: id, vertices: a.vertices, obstacles: a.obstacles, roofType: a.roofType, pitchDeg: a.pitchDeg, facingAzimuthDeg: a.facingAzimuthDeg });
+      };
+      zones = createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: voir });
+      voir('z2');
+      Object.assign(ctx, { pitchDeg: 12, facingAzimuthDeg: 250 }); // curseurs de Zone 2 bougés ; son enregistrement dit encore 30° / 90°
+      const bouton = m.fen.document.createElement('button');
+      bouton.dataset.areaReport = 'z1';
+      m.fen.document.getElementById('l')!.appendChild(bouton);
+      bouton.dispatchEvent(new m.fen.MouseEvent('click', { bubbles: true }));
+      const boite = m.fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click(); ok.click(); // Appliquer, puis Confirmer
+      expect(ctx.activeAreaId).toBe('z1'); // la source est ré-activée à la fin
+      expect(areas.map((a) => a.pitchDeg)).toEqual([22, 22, 22]);
+      expect(m.editeur.undo()).toBe(true);
+      expect(ctx.activeAreaId).toBe('z2'); // le pan actif d'AVANT le report
+      expect([ctx.pitchDeg, ctx.facingAzimuthDeg]).toEqual([12, 250]); // ses curseurs
+      expect([areas[1].pitchDeg, areas[1].facingAzimuthDeg]).toEqual([12, 250]); // et son enregistrement d'accord avec eux
+      expect(areas.map((a) => a.roofType)).toEqual(['flat', 'pitched', 'pitched']); // le type de toit des cibles est rendu
+      expect(areas[2].pitchDeg).toBe(30); // une cible non active retrouve sa pente
     } finally { m.remettre(); }
   });
 });

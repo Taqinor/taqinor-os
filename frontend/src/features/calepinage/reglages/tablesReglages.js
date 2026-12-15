@@ -33,7 +33,7 @@ export const SPECS_TABLES = {
     familles: { pose_libre: 'Pose libre', dos_isole: 'Dos isolé' },
     champs: [
       { k: 'uc_w_m2k', label: 'Uc (W/m²K)', nombre: true },
-      { k: 'uv_w_m3sk', label: 'Uv (W/m³sK)', nombre: true },
+      { k: 'uv_w_m3sk', label: 'Uv (W·s/m³K)', nombre: true },
       ...SOURCE_REF_CHOIX,
     ],
   },

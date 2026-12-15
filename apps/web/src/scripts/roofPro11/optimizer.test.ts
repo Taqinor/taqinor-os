@@ -1066,6 +1066,71 @@ describe('ACAL1902 — un retrait saisi retire des panneaux (pose et balayage)',
   });
 });
 
+// ACAL1504 (lot 24, critique) — le CHEMIN D'ÉCRAN de la note sans besoin : `liveResolveFlat` → `motifPanActif` (`|| grid.count === 0`)
+// → `syncNeedControl` (`noteSansBesoin`) → `#rp9-need-note`. `motifPanVide.test.ts` ne teste que `noteSansBesoin` seule.
+describe('ACAL1504 — la note sans besoin dit la cause quand 0 module tient (chemin de l’écran)', () => {
+  const noteSansBesoin = (l: number, w: number, retraitM: number, devisMode: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const { ctx, deps } = montagePlat(rectRing(l, w), { chiffrage: null, rendementPvgis: null }, 0); // AUCUN besoin (facture non saisie)
+      Object.assign(ctx, { devisMode });
+      const retraits = { lateralM: retraitM, extremityM: retraitM, parapetM: retraitM, jointM: 0 };
+      const opt = createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]);
+      opt.liveResolveFlat();
+      return document.getElementById('rp9-need-note')!.textContent ?? '';
+    } finally { g.document = avant; }
+  };
+
+  it('mode lead, plat 3 × 1,5 m, retraits 0,80 m : la note NOMME le retrait, jamais « Indiquez votre facture »', () => {
+    const note = noteSansBesoin(3, 1.5, 0.8, false);
+    expect(note).toMatch(/^Aucun module : le retrait de rive \(0,80 m de chaque côté\) ne laisse/);
+    expect(note).not.toContain('Indiquez votre facture');
+  });
+
+  it('mode devis sans cible, même pan : la cause est dite aussi, à la place de « on pose ce qui tient (0) »', () => {
+    const note = noteSansBesoin(3, 1.5, 0.8, true);
+    expect(note).toMatch(/^Aucun module : le retrait de rive/);
+    expect(note).not.toContain('on pose ce qui tient');
+  });
+
+  it('jumeau : un toit qui tient des modules garde la consigne « Indiquez votre facture… »', () => {
+    expect(noteSansBesoin(10, 7, 0.5, false)).toContain('Indiquez votre facture');
+  });
+
+  // ACAL549 (lot 24, tâche 4) — l'autre chemin : `renderConfig`, appelé par `matrix.ts::renderMatrixRow` (clic sur une ligne de la
+  // matrice). Il passait `retraitM = null` à `motifPanActif` : un pan vidé par le retrait uniforme disait « les obstacles et zones
+  // couvrent… » (faux : il n'y a aucun obstacle), jamais le retrait qui a vidé le pan.
+  const noteRenderConfig = (setbackM: number | undefined) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const ring = rectRing(3, 1.5);
+      const { ctx, deps } = montagePlat(ring, { chiffrage: null, rendementPvgis: null }, 0);
+      Object.assign(ctx, { devisMode: false });
+      const pack = packConfig(ring, ctx.centroidLat, { family: 'south', tiltDeg: 13, setbackM: setbackM ?? 0 });
+      createOptimizer(ctx, deps).renderConfig({
+        pack, grid: pack.landscape, family: 'south', tiltDeg: 13, azimuthDeg: 180, isReco: false, title: 't', why: 'w', rowId: null,
+        ...(setbackM === undefined ? {} : { setbackM }),
+      });
+      return { note: document.getElementById('rp9-need-note')?.textContent ?? '', vide: pack.landscape.count === 0 };
+    } finally { g.document = avant; }
+  };
+
+  it('renderConfig (ligne de la matrice) : un pan vidé par le retrait uniforme de 0,80 m NOMME le retrait, pas « les obstacles et zones »', () => {
+    const { note, vide } = noteRenderConfig(0.8);
+    expect(vide).toBe(true);
+    expect(note).toMatch(/^Aucun module : le retrait de rive \(0,80 m de chaque côté\) ne laisse/);
+    expect(note).not.toContain('obstacles');
+  });
+
+  it('renderConfig sans retrait transmis : aucun retrait n’est inventé dans la cause', () => {
+    expect(noteRenderConfig(undefined).note).not.toMatch(/retrait de rive \(/);
+  });
+});
+
 // ACAL1514 (raccords) — la note écrit la capacité du toit (`data-tiennent`, lue par constructeur.js::lireBesoin) et le
 // tableau « Comparer les poses » refait par l'affinage PVGIS (`buildMatrix`) garde le kWc du module posé (jamais 720 W).
 describe('ACAL1514 — data-tiennent de la note et kWc du balayage affiné', () => {

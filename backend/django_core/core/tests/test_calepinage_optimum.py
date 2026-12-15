@@ -13,6 +13,7 @@ import unittest
 from core.calepinage.exceptions import EntreeInvalide
 from core.calepinage.moteur import compter_plan
 from core.calepinage.obstacles import appliquer_regles
+from core.calepinage.perf import optimiser_economique
 from core.calepinage.optimum import (
     borne_superieure_kit,
     calculer,
@@ -26,9 +27,11 @@ from core.calepinage.surfaces.rectangle import SurfaceRectangle
 from core.calepinage.types import (
     KIT_AO_PAYSAGE,
     KIT_AO_PORTRAIT,
+    Kit,
     MethodePreuve,
     ModePose,
     Obstacle,
+    OrientationModule,
     Parametres,
     Preuve,
     Provenance,
@@ -330,6 +333,62 @@ class SerialisationDuPlanImpose(unittest.TestCase):
         un = self._entree(((0.35, "AO_PORTRAIT"),))
         autre = self._entree(((0.36, "AO_PORTRAIT"),))
         self.assertNotEqual(un.hash_entree, autre.hash_entree)
+
+
+class RemplirUnToitPlatVilla(unittest.TestCase):
+    """ACAL1552 (décision du 15/12 : « garder 42, corriger le texte ») — « Remplir
+    automatiquement » sur un toit plat de 20 × 12 m, module 2,384 × 1,303 m PORTRAIT
+    à 5° (1 module par table), allée fixe de 0,60 m (la politique par défaut quand le
+    calepinage n'en saisit pas), retraits de 0,50 m, ne pose pas 60 : il pose 42. Ce
+    n'est pas un arrêt trop tôt du moteur mais le vrai maximum de ces contraintes.
+
+    La fonction jouée est celle que le bouton atteint : ``POST /calepinage/moteur/
+    calculer/`` -> ``moteur_service.calepiner`` -> ``MoteurCalepinage.calculer`` ->
+    ``perf.optimiser_economique`` (mode ``RANGEES_EXPLICITES_DP``).
+    """
+
+    KIT = Kit(code="VILLA_1", libelle="Module 2,384 × 1,303 portrait à 5°",
+              module_long_m=2.384, module_court_m=1.303,
+              puissance_module_wc=710.0, inclinaison_deg=5.0,
+              orientation=OrientationModule.PORTRAIT, modules_par_table=1,
+              faitage_m=0.0)
+
+    def _remplir(self, retrait_m, allee_m=None):
+        """``allee_m=None`` : aucune allée saisie, comme l'atelier (clé absente) — le
+        défaut du moteur s'applique, et c'est lui que ce test fige."""
+        rives = Rives(laterale_m=retrait_m, extremite_m=retrait_m)
+        surface = SurfaceRectangle(repere="R", longueur_m=20.0, largeur_m=12.0,
+                                   rives=rives)
+        saisie = {} if allee_m is None else {"allee_m": allee_m}
+        parametres = Parametres(kits=(self.KIT,), rives=rives, **saisie)
+        return optimiser_economique(surface, parametres)
+
+    def test_le_remplissage_pose_42_et_c_est_prouve(self):
+        resultat = self._remplir(retrait_m=0.50)  # allée par défaut du moteur : 0,60 m
+        self.assertEqual(resultat.modules, 42)
+        self.assertTrue(resultat.optimal)
+        self.assertEqual(len(resultat.rangees), 3)  # 3 rangées de 14
+        self.assertEqual(Parametres(kits=(self.KIT,)).allee_m, 0.60)  # la raison : l'allée fixe par défaut
+
+    def test_42_vient_de_l_allee_fixe_et_des_retraits_pas_du_moteur(self):
+        profondeur = self.KIT.emprise_transversale_m  # 2,384 × cos 5° = 2,375 m
+        self.assertAlmostEqual(profondeur, 2.375, places=3)
+        # Les 4 rangées d'un pavage à 60 exigent 4 × 2,375 + 3 × 0,60 = 11,30 m ;
+        # 12 - 2 × 0,50 = 11,00 m seulement : une rangée de moins, 3 × 14 = 42.
+        self.assertGreater(4 * profondeur + 3 * 0.60, 12.0 - 2 * 0.50)
+        # 15 modules par rangée exigent 15 × 1,303 = 19,545 m ; 20 - 2 × 0,50 = 19,00 m : 14.
+        self.assertGreater(15 * 1.303, 20.0 - 2 * 0.50)
+        # Une allée plus étroite (0,41 m, le vide de l'ombre de solstice) rouvre la 4e rangée : 56.
+        self.assertEqual(self._remplir(retrait_m=0.50, allee_m=0.41).modules, 56)
+        # Des retraits de 0,20 m (allée toujours 0,60 m) rouvrent aussi les 15 par rangée : 60.
+        self.assertEqual(self._remplir(retrait_m=0.20).modules, 60)
+
+    def test_le_dp_a_pas_de_1_cm_donne_aussi_42(self):
+        rives = Rives(laterale_m=0.50, extremite_m=0.50)
+        surface = SurfaceRectangle(repere="R", longueur_m=20.0, largeur_m=12.0,
+                                   rives=rives)
+        parametres = Parametres(kits=(self.KIT,), rives=rives, allee_m=0.60)
+        self.assertEqual(optimiser(surface, parametres).modules, 42)
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -373,6 +373,15 @@ def moteur_simule_la_pose():
     return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
 
 
+def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
+    """ACAL1501 (O-7) — le jeton de LA relance du moteur en file ou en cours pour ce porteur
+    (marqueur ADEV139 de ``conception/receivers``), ``None`` sinon ou une fois la tâche finie,
+    réussie ou en échec : le calepinage dit « Simulation en cours » par cette lecture."""
+    from apps.ventes.conception.receivers import jeton_de_la_relance as lire
+
+    return lire(company_id, lead_id=lead_id, calepinage_id=calepinage_id)
+
+
 # ═════════════════════════════════════════════════════════════════════════
 # RÉ-EXPORTS — QJR76 : gammes → ``domain/gammes.py``
 # ═════════════════════════════════════════════════════════════════════════

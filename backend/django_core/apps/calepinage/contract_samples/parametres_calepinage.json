@@ -346,7 +346,7 @@
         {
           "cle": "thermique_par_pose",
           "libelle": "Coefficients Uc/Uv par type de pose",
-          "unite": "W/m²K et W/m³sK",
+          "unite": "W/m²K et W·s/m³K",
           "reference": "PVsyst — Array thermal losses (Faiman)",
           "type": "table"
         },
@@ -1155,7 +1155,7 @@
         {
           "cle": "thermique_par_pose",
           "libelle": "Coefficients Uc/Uv par type de pose",
-          "unite": "W/m²K et W/m³sK",
+          "unite": "W/m²K et W·s/m³K",
           "reference": "PVsyst — Array thermal losses (Faiman)",
           "type": "table"
         },
