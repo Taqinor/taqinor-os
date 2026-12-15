@@ -105,6 +105,8 @@ function servir({
   calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: cible } })
   calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: CATALOGUE } })
   calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel } })
+  // Lot 24 — `vi.clearAllMocks` ne vide PAS la file des `...Once` : un `mockRejectedValueOnce` non consommé fuirait dans le test suivant.
+  calepinageApi.calepinages.resultat.mockReset()
   calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
   calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: REGISTRE } })
 }
