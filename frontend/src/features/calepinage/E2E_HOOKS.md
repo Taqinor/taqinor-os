@@ -1075,6 +1075,8 @@ retiré plus un hook ajouté.
 | `cal-res-regle-pertes` | étape Résultats : réglette de « Pertes au total » (bande habituelle servie et repère ; absente sans bande servie). |
 | `cal-res-regle-pvgis` | étape Résultats : réglette de « Écart avec PVGIS » (zéro et segment de l’écart servi). |
 | `cal-res-mois-choisi` | étape Résultats : pastille du mois choisi de « Mois par mois » (production et consommation servies de ce mois). |
+| `cal-res-journee-type` | étape Résultats : vue « Journée type » de « Mois par mois » (moyenne heure par heure de la série horaire servie ; absente sans série lisible ou sur une simulation périmée). |
+| `cal-res-journee-heure` | étape Résultats : barre d’une heure de la journée type (préfixe, suffixé de l’heure ; `data-kw` = puissance moyenne servie). |
 | `cal-avant-simulation` | étape Résultats avant simulation : racine (`data-etat` = `jamais` ou `perime`). |
 | `cal-avant-titre` | étape Résultats avant simulation : titre. |
 | `cal-avant-phrase` | étape Résultats avant simulation : phrase d’explication. |
