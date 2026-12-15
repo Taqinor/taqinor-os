@@ -73,10 +73,10 @@ const ECRANS = [
   { nom: 'liste', carte: false, chemin: () => '/calepinage',
     pret: (page) => expect(page.locator('.header-title')).toBeVisible() },
   { nom: 'atelier-rail-toit', carte: true, chemin: (id) => `/calepinage/${id}`,
-    pret: (page) => expect(page.getByTestId('cal-rail-onglets')).toBeVisible() },
-  { nom: 'production', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=production`,
+    pret: (page) => expect(page.getByTestId('cal-rail-etapes')).toBeVisible() },
+  { nom: 'production', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=production&mode=expert`,
     pret: (page) => expect(page.getByTestId('cal-onglet-panneau')).toBeVisible() },
-  { nom: 'documents', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=documents`,
+  { nom: 'documents', carte: true, panneau: true, chemin: (id) => `/calepinage/${id}?onglet=documents&mode=expert`,
     pret: (page) => expect(page.getByTestId('cal-onglet-panneau')).toBeVisible() },
 ]
 
