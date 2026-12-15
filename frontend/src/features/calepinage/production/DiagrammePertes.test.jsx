@@ -701,4 +701,41 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       cleanup()
     }
   })
+
+  it('ACAL1305 — le chiffre « au plus » et sa phrase sont dans la MÊME carte (la carte sombre), pas deux blocs voisins', () => {
+    rendreIncomplet(BORNE.cascade.a_renseigner)
+    const carte = screen.getByTestId('acal700-valeur').closest('.cal-resinc-plafond')
+    expect(carte).not.toBeNull()
+    expect(screen.getByTestId('acal700-plafond').closest('.cal-resinc-plafond')).toBe(carte)
+    expect(screen.getByTestId('acal700-etiquette').closest('.cal-resinc-plafond')).toBe(carte)
+    // « Ce qui est déjà sûr » est une AUTRE carte : ni le chiffre ni la phrase n'y glissent.
+    expect(within(screen.getByTestId('acal700-sur')).queryByTestId('acal700-plafond')).toBeNull()
+  })
+
+  it('ACAL1305 (D-ACAL-233) — « Ce qui est déjà sûr » s\u2019affiche toujours ; une valeur non servie y est dite « à renseigner », jamais inventée', () => {
+    // Rien de servi pour la pose, l'électrique ni les ombres : le bloc est là, sans panneaux ni puissance inventés.
+    const production = { ...BORNE.production, total: { ...BORNE.production.total, kwc: null } }
+    render(
+      <MemoryRouter>
+        <ResultatIncomplet calepinageId={1} data={{ production, cascade: BORNE.cascade }} />
+      </MemoryRouter>,
+    )
+    const sur = screen.getByTestId('acal700-sur')
+    expect(within(sur).getByText('Ce qui est déjà sûr')).toBeInTheDocument()
+    expect(within(sur).getByText('Ombres proches').parentElement).toHaveTextContent('à renseigner')
+    expect(within(sur).queryByText('Panneaux')).toBeNull()
+    expect(within(sur).queryByText('Puissance')).toBeNull()
+    expect(within(sur).queryByText('Raccordement')).toBeNull()
+    expect(sur.textContent).not.toMatch(/undefined|NaN|null/)
+    cleanup()
+    // Les faits servis, eux, s'y lisent : la pose servie donne Panneaux et Puissance.
+    render(
+      <MemoryRouter>
+        <ResultatIncomplet calepinageId={1} data={{ production: BORNE.production, cascade: BORNE.cascade, pose: { total_modules: 16, kwc: 8.64 } }} />
+      </MemoryRouter>,
+    )
+    const surServi = screen.getByTestId('acal700-sur')
+    expect(within(surServi).getByText('Panneaux').parentElement).toHaveTextContent('16')
+    expect(within(surServi).getByText('Puissance').parentElement).toHaveTextContent(/8,64/)
+  })
 })
