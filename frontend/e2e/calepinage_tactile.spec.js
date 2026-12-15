@@ -11,6 +11,9 @@
 // parité avec le PV34 de `layoutEditor.ts`) + la boîte de tolérance ajoutée à
 // `obstacleAtPoint` (doigt ⊃ trait fin).
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
@@ -139,6 +142,7 @@ test('CAL107 : tracer un toit, poser un obstacle et déplacer un panneau au DOIG
 // position du premier coin (déplacement) se lisent dans `roof_layout.outline` ([lat, lng]).
 // ════════════════════════════════════════════════════════════════════════════
 const CAL = `${API_DJANGO}/calepinage`
+const SCHEMA_LAYOUT = join(dirname(fileURLToPath(import.meta.url)), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
 const T120 = { timeout: 120_000 }
 
 async function carteRefusee(context) {
@@ -156,13 +160,22 @@ async function carteRefusee(context) {
 }
 
 // Calepinage jetable, SANS toit (la carte est vide : on y trace), créé par l'API (plus fiable que le formulaire).
-async function calepinageVide(request) {
+// `layout` = le toit posé PAR L'API (document d'exemple du contrat roof_layout_v2, comme calepinage-mesures-ecran.spec.js) :
+// l'étape Panneaux a alors un toit à montrer.
+async function calepinageVide(request, { layout = false } = {}) {
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T120,
     data: { nom: uniq('ACAL988'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
   }), 'lead')
   const cal = await lireJson(await request.post(`${CAL}/calepinages/`, { ...T120, data: { lead: lead.id, titre: uniq('ACAL988') } }), 'calepinage')
   await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T120), 'design-context (amorce)')
+  if (layout) {
+    const lu = await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/layout/`, T120), 'layout')
+    const document = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple
+    await lireJson(await request.post(`${CAL}/calepinages/${cal.id}/layout/`, {
+      ...T120, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
+    }), 'écriture du layout')
+  }
   return cal.id
 }
 
@@ -571,6 +584,89 @@ test.describe('ACAL1813 — voile des deux doigts (téléphone 390×664)', () =>
     const c = await centreCarte(page)
     await doigts(page, [{ de: { x: c.x, y: c.y + 40 }, vers: { x: c.x, y: c.y - 40 } }], 4)
     await expect.poll(() => voile.evaluate((el) => getComputedStyle(el).opacity), { message: 'un doigt qui glisse sur la carte montre le voile' }).toBe('1')
+  })
+})
+
+// ACAL1982 — téléphone 390 × 844, étape Panneaux : les pastilles (chiffres, état de la carte), la légende et le lecteur du
+// soleil sont posés SUR la carte ; ils ne doivent pas recouvrir la zone utile du toit. Mesure de RECOUVREMENT par
+// `boundingBox` des éléments (jamais une lecture de CSS) : la zone utile est la carte moins ce qui la couvre déjà
+// (bandeau du haut, tiroir du bas, barre d'outils) ; chaque pièce doit y rester hors de la bande centrale, les pièces ne
+// doivent pas se chevaucher, et la bande centrale libre doit garder au moins le tiers de la zone utile (seuil de ce test,
+// à recaler sur la première lecture en navigateur : la relecture B2 chiffrait ~105 px sur 480 en jsdom).
+test.describe('ACAL1982 — pièces posées sur la carte au téléphone (390×844)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('Panneaux : pastilles et légende ne recouvrent pas la zone utile de la carte', async ({ page }) => {
+    test.setTimeout(600_000)
+    await carteRefusee(page.context())
+    const id = await calepinageVide(page.request, { layout: true })
+    await allerSansInterruption(page, '/apps')
+    await expect(page.getByRole('heading', { name: 'Mes applications' })).toBeVisible({ timeout: 30_000 })
+    await allerSansInterruption(page, `/calepinage/${id}`)
+    await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+    await expect(page.getByTestId('cal-rail-etapes')).toBeVisible()
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
+    await page.getByTestId('cal-etape-panneaux').click()
+    await expect(page.getByTestId('cal-etape-panneaux')).toHaveAttribute('aria-current', 'step')
+    await expect(page.getByTestId('cal-carte-soleil')).toBeVisible({ timeout: 60_000 })
+
+    const boite = async (loc) => ((await loc.count()) && (await loc.first().isVisible()) ? loc.first().boundingBox() : null)
+    const lire = async () => {
+      const carte = await page.locator('#rp9-map').boundingBox()
+      expect(carte, 'la carte est affichée').toBeTruthy()
+      const pieces = {}
+      const noter = async (nom, loc) => { const b = await boite(loc); if (b && b.width > 0 && b.height > 0) pieces[nom] = b }
+      await noter('chiffres', page.getByTestId('cal-sur-carte-resume'))
+      await noter('état de la carte', page.locator('.cal-coque-statut'))
+      await noter('légende', page.locator('[data-testid="cal-carte-soleil"] .cal-pan-legende'))
+      await noter('lecteur du soleil', page.locator('[data-testid="cal-carte-soleil"] .cal-pan-lecteur'))
+      // Ce qui couvre déjà la carte (hors pièces mesurées) : bandeau du haut, tiroir du bas, barre d'outils.
+      const hautB = await boite(page.getByTestId('cal-barre-projet'))
+      const tiroir = await boite(page.locator('#rp9-studio-inspecteur[data-tiroir="1"]'))
+      const barre = await boite(page.getByTestId('cal-barre-outils-carte'))
+      const haut = Math.max(carte.y, hautB ? hautB.y + hautB.height : carte.y)
+      const bas = Math.min(carte.y + carte.height, tiroir ? tiroir.y : Infinity, barre ? barre.y : Infinity)
+      return { carte, pieces, haut, bas }
+    }
+    // Les re-cadrages d'entrée d'étape durent jusqu'à ~8 s : on mesure quand les boîtes ne bougent plus.
+    let derniere = ''
+    let identiques = 0
+    let m
+    await expect.poll(async () => {
+      m = await lire()
+      const cette = JSON.stringify(m)
+      identiques = cette === derniere ? identiques + 1 : 0
+      derniere = cette
+      return identiques
+    }, { intervals: [500], timeout: 30_000, message: 'les pièces de la carte cessent de bouger' }).toBeGreaterThanOrEqual(3)
+
+    const noms = Object.keys(m.pieces)
+    expect(noms.length, 'au moins une pièce posée sur la carte est mesurée (une garde qui ne mesure rien ne prouve rien)').toBeGreaterThanOrEqual(1)
+    const utile = m.bas - m.haut
+    expect(utile, 'zone utile de la carte (carte moins bandeau, tiroir et barre)').toBeGreaterThan(150)
+    const milieu = (m.haut + m.bas) / 2
+    const fautes = []
+    let finHaut = m.haut
+    let debutBas = m.bas
+    for (const nom of noms) {
+      const b = m.pieces[nom]
+      const centre = b.y + b.height / 2
+      if (centre < milieu) finHaut = Math.max(finHaut, b.y + b.height)
+      else debutBas = Math.min(debutBas, b.y)
+      if (b.y + b.height > m.bas + 1 || b.y < m.haut - 1) fautes.push(`« ${nom} » déborde la zone utile (y ${Math.round(b.y)}-${Math.round(b.y + b.height)} pour ${Math.round(m.haut)}-${Math.round(m.bas)})`)
+    }
+    for (let i = 0; i < noms.length; i += 1) {
+      for (let j = i + 1; j < noms.length; j += 1) {
+        const a = m.pieces[noms[i]]
+        const b = m.pieces[noms[j]]
+        const dx = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+        const dy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+        if (dx > 1 && dy > 1) fautes.push(`« ${noms[i]} » et « ${noms[j]} » se chevauchent (${Math.round(dx)} × ${Math.round(dy)} px)`)
+      }
+    }
+    const libre = debutBas - finHaut
+    if (libre < utile / 3) fautes.push(`bande centrale libre de ${Math.round(libre)} px sur ${Math.round(utile)} px de zone utile (moins du tiers) : le toit n'a pas la place`)
+    expect(fautes, `pièces posées sur la carte à 390 × 844 (${noms.join(', ')})`).toEqual([])
   })
 })
 
