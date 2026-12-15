@@ -4,7 +4,8 @@ import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Ctx } from './context';
-import { createOptimizer } from './optimizer';
+import { clampNeeded, createOptimizer } from './optimizer';
+import { cibleDepuisCarte, phraseCible } from './cibleProduction';
 import { hydrateFromDevis, serializeLayout, type DevisPayload } from './prefill';
 import { rectRing } from './harnaisAtelier';
 import { createLayoutState } from '../../lib/layoutVariability';
@@ -188,5 +189,40 @@ describe('ACAL1919 — un seul nombre de panneaux par carte de recommandation', 
     const { phraseDensiteMax } = await import('./phrasesRecommandation');
     const p = phraseDensiteMax({ fitCount: 8, placedCount: 8, tiltDeg: 15, layoutLabel: 'paysage' });
     expect(p).toBe('La plus dense en plein sud : 8 panneaux tiennent à 15°, paysage.');
+  });
+});
+
+// ACAL1903 (C3 + C4) — le sens de la pose une fois « + » au bout est celui que la phrase « au plus N » annonce ; cas du module 710 W.
+describe('ACAL1903 — sens de la pose après « + » = sens annoncé', () => {
+  it.each([[undefined], [710]])('ACAL1903 — plat 12 × 8 m, cible 5, module %s W : après « + », sens et compte posés = ceux annoncés', (wc) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-prod"></dd><p id="rp9-need-note"></p></body>').window.document;
+    try {
+      const vertices = rectRing(12, 8);
+      const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
+      const m = wc ? { id: 'produit-7', produitId: 7, libelle: `Module ${wc} W`, longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: wc, source: 'fiche' } : null;
+      const catalogue = m ? { calepinage: 1, modules: [{ module: m, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } : undefined;
+      const pan = { id: 'area-1', vertices, obstacles: [], roofType: 'flat', ...(m ? { moduleId: 'produit-7' } : {}) };
+      const ctx = { opts: { chiffrage: null, ...(catalogue ? { modulesDisponibles: catalogue } : {}) }, centroidLat: cLat, centroid: [cLng, cLat], neededPanels: 5, neededAuto: false, batiments: [], environment: [],
+        shadeObstructions: [], obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices, roofType: 'flat', closed: true,
+        pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+        v4YieldCache: new Map(), overhangM: 0, documentRelu: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, useRecommended: true } as unknown as Ctx;
+      let dessinee = -1;
+      const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
+        syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800,
+        obstructionRings: vi.fn(() => []), obstructionClearances: () => [], setStatus: vi.fn() };
+      const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+      opt.liveResolveFlat();
+      const max = opt.etatCarte()!.maxSens!;
+      expect(max?.sens).toBeTruthy();
+      const r = cibleDepuisCarte(1e6, opt.etatCarte(), clampNeeded)!;
+      ctx.neededPanels = clampNeeded(Number.MAX_SAFE_INTEGER); // « + » jusqu'au bout
+      opt.liveResolveFlat();
+      expect(dessinee).toBe(max.n);
+      expect(r.panneaux).toBe(dessinee);
+      expect((ctx.liveResult as unknown as { winner: { layout: string } }).winner.layout).toBe(max.sens);
+      expect(phraseCible(r)).toContain(max.sens === 'portrait' ? 'en portrait' : 'en paysage');
+    } finally { g.document = avant; }
   });
 });
