@@ -206,7 +206,7 @@ import { type ModeClavier } from './roofPro11/clavier'; // CALX128 câblage
 import { createShadingUi } from './roofPro11/shadingUi'; import { ajouterLegendeAuPng } from './roofPro11/legendeAcces'; // ACAL1621
 import { createMapDraw } from './roofPro11/mapDraw';
 import { createEdgesUi } from './roofPro11/edgesUi'; // CALX94 câblage
-import { monterFormesToit, propagerPenteDecoupe } from './roofPro11/formesToit'; // ACAL410, ACAL1735
+import { confirmerPenteDuPan, idsDeLaDecoupe, monterFormesToit } from './roofPro11/formesToit'; // ACAL410, ACAL1735
 import { creerBarreSelection } from './roofPro11/barreSelection'; // ACAL411
 import { creerAnnulerAtelier } from './roofPro11/annulerAtelier'; // ACAL412
 import { appliquerHypotheses, etatHypotheses, sourcePenteClic, type EtatHypotheses } from './roofPro11/hypotheses'; // ACAL417
@@ -1197,7 +1197,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     ancre: addAreaBtn, contour: () => (closed ? vertices : []), pente: () => pitchDeg, existants: () => areas,
     obstacles: () => obstacles.length, setStatus: (m) => setStatus(m),
     appliquer: (pans) => { heriterDuPanDecoupe(activeArea(), { neededPanels, neededAuto }, pans, opts.chiffrage !== undefined); // ACAL1448 — taille et module du pan découpé
-      idsDecoupe = new Set(pans.length > 1 ? pans.map((p) => p.id) : []);
+      idsDecoupe = idsDeLaDecoupe(pans);
       areas.splice(Math.max(0, areas.findIndex((a) => a.id === activeAreaId)), 1, ...pans);
       poserRetraitsSurPansDecoupes(ctx, pans); // ACAL1504 — le pan remplacé emportait la table de la société posée à sa fermeture
       activeAreaId = pans[0].id;
@@ -3719,7 +3719,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     else if (facingManual) facingNoteEl.textContent = 'Face réglée à la main (votre choix est tenu pour cette zone).';
     else facingNoteEl.textContent = etatHypotheses(h).noteFace;
   }
-  const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
+  const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
   const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
   const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé ou existant : refus nommé, rien d'écrit

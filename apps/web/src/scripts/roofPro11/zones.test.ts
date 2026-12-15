@@ -45,7 +45,7 @@ import {
 import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChangement, type SerializedLayout } from './prefill';
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
-import { decouperContour, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
+import { confirmerPenteDuPan, decouperContour, idsDeLaDecoupe, monterFormesToit, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
 import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
@@ -2261,6 +2261,34 @@ describe('ACAL1735 — confirmer la pente d’un pan la confirme pour la même d
     const pans = [p('area-2', 30), p('area-3', 22)];
     expect(propagerPenteDecoupe(pans, new Set(['area-2', 'area-3']), 'area-2', 22, 30, { mode: 'degres', degres: 30 })).toEqual(['area-3']);
     expect(pans[1].pitchDeg).toBe(30);
+  });
+});
+
+// ACAL1735 — le chemin de l'écran : « 2 pans » (`appliquer` → `idsDeLaDecoupe`) puis « Confirmer » (`confirmerPente` → `confirmerPenteDuPan`),
+// sur les vrais pans de `decouperContour` ; et le moteur n'a pas d'autre chemin que ces deux appels.
+describe('ACAL1735 — « 2 pans » puis « Confirmer » : les deux pans portent la provenance de la pente', () => {
+  it('un seul « Confirmer » sur le pan actif écrit pitchSource sur les deux pans de la découpe', () => {
+    const v = decouperContour(rectRing(9, 12), 'gable', 22, []);
+    if (!v.ok) throw new Error(v.motif);
+    const pans = v.pans as unknown as Parameters<typeof confirmerPenteDuPan>[0];
+    expect(pans).toHaveLength(2);
+    for (const pan of pans) expect(pan.pitchSource).toBeUndefined(); // la découpe ne confirme rien
+    const ids = idsDeLaDecoupe(pans);
+    const source = { mode: 'degres', degres: 22 };
+    expect(confirmerPenteDuPan(pans, ids, pans[0].id, 22, 22, source)).toEqual([pans[1].id]);
+    expect(pans[0].pitchSource).toEqual(source);
+    expect(pans[1].pitchSource).toEqual(source);
+  });
+  it('une forme à un seul pan : aucune découpe à suivre ; pan actif inconnu : rien d’écrit', () => {
+    const seul = [{ id: 'area-1', roofType: 'pitched', pitchDeg: 22 }];
+    expect([...idsDeLaDecoupe(seul)]).toEqual([]);
+    expect(confirmerPenteDuPan(seul, idsDeLaDecoupe(seul), 'area-9', 22, 22, { mode: 'degres', degres: 22 })).toEqual([]);
+    expect((seul[0] as { pitchSource?: unknown }).pitchSource).toBeUndefined();
+  });
+  it('le moteur : `appliquer` remplit idsDecoupe par idsDeLaDecoupe, `confirmerPente` passe par confirmerPenteDuPan', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    expect(src).toMatch(/idsDecoupe = idsDeLaDecoupe\(pans\);/);
+    expect(src).toMatch(/const confirmerPente = \(avantDeg: number = pitchDeg\) => \{ confirmerPenteDuPan\(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg,/);
   });
 });
 
