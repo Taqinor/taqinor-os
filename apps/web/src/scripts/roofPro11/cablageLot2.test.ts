@@ -471,9 +471,21 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     });
   }
 
-  it('l’hydratation referme le tracé en « plan rejoué » PUIS repose la pose : jamais un re-pavage après', () => {
-    const debut = SOURCE_ENTREE.indexOf('close(Boolean(posed?.panels?.length));');
+  it('l’hydratation referme le tracé en « plan rejoué » PUIS rejoue la pose enregistrée : jamais un re-pavage après', () => {
+    // ACAL1330 (lot 24) — l'appelant de production est `applyDevisHydration` (chargement d'un document enregistré,
+    // `roof-tool-pro11.ts`) : il referme le tracé (`close(...)`), PUIS appelle `rejouerPoseEnregistree` — y compris pour un
+    // document enregistré SANS panneau (`panels: []`), qui se rouvre vide au lieu d'être re-pavé.
+    const debut = SOURCE_ENTREE.indexOf('close(Array.isArray(posed?.panels));');
     expect(debut).toBeGreaterThan(0);
-    expect(SOURCE_ENTREE.indexOf('layoutEditor.hydrateLayout(posed.panels', debut)).toBeGreaterThan(debut);
+    const appel = SOURCE_ENTREE.indexOf('layoutEditor.rejouerPoseEnregistree(posed, true)', debut);
+    expect(appel).toBeGreaterThan(debut);
+    // Aucun chargement ne court-circuite le rejeu par un test « a des panneaux » (le cas vide serait re-pavé).
+    expect(SOURCE_ENTREE).not.toContain('if (posed?.panels?.length) layoutEditor.hydrateLayout(');
+    // Un seul appelant de production, et il est dans `applyDevisHydration`.
+    const debutFonction = SOURCE_ENTREE.indexOf('function applyDevisHydration(');
+    const finFonction = SOURCE_ENTREE.indexOf('\n  function ', debutFonction + 10);
+    expect(debutFonction).toBeGreaterThan(0);
+    expect(appel).toBeGreaterThan(debutFonction);
+    expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
   });
 });
