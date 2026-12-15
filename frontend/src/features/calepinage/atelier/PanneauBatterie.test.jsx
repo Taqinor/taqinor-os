@@ -1165,6 +1165,64 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({})
   })
 
+  // ACAL1668 (persistance) — la batterie enregistrée sans relance rend la simulation périmée (elle entre dans
+  // l'empreinte) : la liste ne dépend plus d'une simulation fraîche, elle vient du catalogue servi par
+  // `GET entree-electrique/` (`candidats.batteries`), la route que le formulaire lit déjà.
+  const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple')
+  const catalogue = () => [...EXEMPLE.candidats.batteries, { ...EXEMPLE.candidats.batteries[0], id: 906, libelle: 'Batterie 10 kWh (exemple)' }]
+  const servirEntree = (batterie, extra = {}) => calepinageApi.calepinages.entreeElectrique.mockResolvedValue({
+    data: { ...VIDE, entree: { ...VIDE.entree, batterie }, candidats: { ...VIDE.candidats, batteries: catalogue() }, ...extra },
+  })
+
+  it.each(['exemple_perime', 'exemple_vide'])('ACAL1668 — simulation %s : la batterie enregistrée est relue et reste modifiable', async (variante) => {
+    servir(variante)
+    servirEntree({ produit: 905 })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste).toHaveValue('905')
+    expect(Array.from(liste.querySelectorAll('option')).slice(1).map((o) => o.value)).toEqual(['905', '906'])
+    fireEvent.change(liste, { target: { value: '906' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    await screen.findByTestId('acal167-message')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1]).toEqual({ batterie: { produit: 906 } })
+  })
+
+  it('ACAL1668 — une batterie enregistrée hors du catalogue servi reste affichée par sa désignation', async () => {
+    servir('exemple_perime')
+    servirEntree({ produit: 777 }, {
+      candidats: { batteries: [] },
+      materiel: { ...VIDE.materiel, batterie: { produit_id: 777, designation: 'Batterie retirée du catalogue', provenance: 'explicite' } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste).toHaveValue('777')
+    expect(liste.selectedOptions[0]).toHaveTextContent('Batterie retirée du catalogue')
+  })
+
+  it('ACAL1668 — sans devis lié, l’option vide ne parle pas d’une ligne de devis', async () => {
+    servir('exemple_vide')
+    servirEntree(null)
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration', {}, { timeout: 8000 })
+    const liste = await waitFor(() => {
+      const el = document.getElementById('acal167-produit')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(liste.querySelector('option[value=""]')).not.toHaveTextContent('devis')
+  })
+
   it('chaque champ fait au moins 44 px (min-h-11) et s’empile sur une colonne', async () => {
     rendreExpert()
     await screen.findByTestId('acal167-declaration')

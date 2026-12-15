@@ -125,6 +125,7 @@ function BandeauNonSimule({ avertissements }) {
 
 function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, stock = null }) {
   const [entree, setEntree] = useState(null)
+  const [servi, setServi] = useState(null) // ACAL1668 — la réponse entière : `candidats`, `materiel`
   const [etat, setEtat] = useState(null)
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
@@ -137,6 +138,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
     .then((res) => {
       const lue = res?.data?.entree ?? {}
       setEntree(lue)
+      setServi(res?.data ?? {})
       setAvertissements(avertissementsDeclaration(res)) // ACAL1667 — l'avertissement servi se relit à la réouverture
       setEtat(garderMasques(depuisEntree(lue), garder)) // ACAL1666 — les champs masqués survivent à la relecture
     })
@@ -175,6 +177,20 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
   }
 
   const erreur = (cle) => erreurs[`batterie.${cle}`]
+  // ACAL1668 — la liste du comparateur quand la simulation est fraîche ; sinon le catalogue servi par la MÊME
+  // lecture (`GET entree-electrique/`, `candidats.batteries`) : choisir ne demande pas de simulation. La batterie
+  // ENREGISTRÉE reste toujours proposée (sa désignation résolue par le serveur), même absente des deux listes.
+  const catalogue = servi?.candidats?.batteries
+  const produits = stock?.length > 0
+    ? stock.map((s) => [String(s.produit), `${s.libelle} — ${formatNumber(s.capacite_utile_kwh)} kWh utiles`])
+    : (catalogue ?? []).map((c) => [String(c.id), c.marque ? `${c.libelle} (${c.marque})` : c.libelle])
+  const enregistre = entree?.batterie?.produit == null ? '' : String(entree.batterie.produit)
+  if (enregistre && !produits.some(([v]) => v === enregistre)) {
+    const resolue = servi?.materiel?.batterie
+    produits.push([enregistre, String(resolue?.produit_id) === enregistre && resolue.designation
+      ? resolue.designation : `Batterie enregistrée (produit n° ${enregistre})`])
+  }
+  const sansChoix = servi?.candidats?.batterie_du_devis ? 'Ligne batterie du devis lié' : '— aucune batterie choisie —'
   const champ = (cle, libelle, valeur, onChange, type = 'text', refus = erreur(cle), grise = false) => (
     <div key={cle} className="flex flex-col gap-1">
       <Label htmlFor={`acal167-${cle}`}>{libelle}</Label>
@@ -223,9 +239,12 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
         ? <p role="alert" className="text-sm text-destructive" data-testid="acal167-bandeau">{erreurs.declaration}</p>
         : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        {stock?.length > 0 && liste('produit', 'Batterie du stock', etat.produit,
-          stock.map((s) => [String(s.produit), `${s.libelle} — ${formatNumber(s.capacite_utile_kwh)} kWh utiles`]),
-          erreur('produit'), 'Ligne batterie du devis lié')}
+        {produits.length > 0 && liste('produit', 'Batterie du stock', etat.produit, produits, erreur('produit'), sansChoix)}
+        {produits.length === 0 && Array.isArray(catalogue) && (
+          <p className="text-xs text-muted-foreground" data-testid="acal1668-catalogue-vide">
+            Aucune batterie dans le catalogue de la société : seul le nombre de packs se déclare ici.
+          </p>
+        )}
         {liste('strategie', 'Stratégie', etat.strategie, STRATEGIES.map((v) => [v, libelleStrategie(v)]), erreur('strategie'))}
         {liste('couplage', 'Couplage', etat.couplage, [['ac', 'AC'], ['dc', 'DC']], erreur('couplage'))}
         {CHAMPS_BATTERIE.map((c) => champ(
