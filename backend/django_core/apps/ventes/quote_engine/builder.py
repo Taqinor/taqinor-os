@@ -1436,8 +1436,11 @@ def build_quote_data(devis, pdf_options=None) -> dict:
         from apps.ventes.domain.scenario import figure_production_du_devis
         _du_calepinage = (_stored.get("production_source")
                           == PRODUCTION_CALEPINAGE)
-        for _cle, _brut in (("production_annuelle", _res.get("annualKwh")),
-                            ("economies_annuelles", _res.get("savings"))):
+        # Lot 24 (fondateur 15/12/2026) — l'ÉCONOMIE du layout
+        # (``result.savings``) n'entre plus dans le document : seule
+        # l'économie du calcul heure par heure est imprimée. Seule la
+        # production est encore complétée (puis écartée par D-ACAL-6).
+        for _cle, _brut in (("production_annuelle", _res.get("annualKwh")),):
             if not _brut:
                 continue
             if not _stored.get(_cle):

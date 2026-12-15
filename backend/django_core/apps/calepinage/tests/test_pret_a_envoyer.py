@@ -204,7 +204,7 @@ class ControlesElectriquesTest(SimpleTestCase):
     """ACAL858 — l'état d'ACAL934 et les lignes servies, LUS."""
 
     def _controles(self, *, motifs=(), etat='pret', points=0, verdicts=(),
-                   ratio=None, troncons=None, materiel=None):
+                   ratio=None, troncons=None, materiel=None, conception=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controles_electriques,
         )
@@ -213,7 +213,7 @@ class ControlesElectriquesTest(SimpleTestCase):
                        'etat': etat, 'points': points}
         resultat = {'electrique': {'verdicts': list(verdicts)},
                     'ratio_dc_ac': ratio}
-        with mock.patch(PUBLIABLE, return_value=(publication, None, materiel)), \
+        with mock.patch(PUBLIABLE, return_value=(publication, conception, materiel)), \
                 mock.patch(SERVI, return_value=resultat), \
                 mock.patch(TRONCONS, return_value=troncons or {}):
             controles = controles_electriques(_Calepinage())
@@ -590,6 +590,56 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(self._controles(verdicts=[dans])['tension_chaud']['etat'], 'ok')
         self.assertEqual(self._controles()['tension_chaud']['valeur_texte'],
                          'Non évaluée : chaînes non calculées')
+
+    def test_sans_chaine_les_trois_lignes_disent_la_cause(self):
+        """ACAL2013 (D-ACAL-228) — aucune chaîne servie parce que l'onduleur de la
+        conception est perdu, ou que sa fiche est incomplète : les lignes froid,
+        chaud et courant disaient seulement « chaînes non calculées ». Elles
+        NOMMENT maintenant la cause servie par le calcul et le geste qui la lève
+        (mutant : ne plus passer ``pourquoi`` ⇒ ``cause`` vide, échec).
+
+        Reprise (critique serveur-calepinage 2) : UN problème, UN point — la
+        ligne « Matériel électrique désigné » porte le point et son lien ; les
+        trois lignes restent « info » et y renvoient."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.pret_a_envoyer import (
+            CIBLE_MATERIEL, GESTE_RENVOI_MATERIEL)
+
+        perdu = ("L'onduleur de la conception est introuvable ou archivé dans le catalogue — "
+                 "désignez-le dans l'onglet Matériel électrique")
+        incomplete = SimpleNamespace(resultat=None, alertes=(),
+                                     manquantes=('onduleur : tension DC maximale (Vmax)',))
+        cas = (({'absents': (perdu,)}, None, perdu),
+               ({'absents': ()}, incomplete,
+                'Fiche technique incomplète — onduleur : tension DC maximale (Vmax)'))
+        for materiel, conception, cause in cas:
+            controles = self._controles(materiel=materiel, conception=conception)
+            for code in ('tension_froid', 'tension_chaud', 'courant_entree'):
+                with self.subTest(code=code, cause=cause):
+                    ligne = controles[code]
+                    self.assertEqual(ligne['etat'], 'info')
+                    self.assertIn('chaînes non calculées', ligne['valeur_texte'])
+                    self.assertEqual((ligne['cause'], ligne['geste']),
+                                     (cause, GESTE_RENVOI_MATERIEL))
+                    self.assertEqual(ligne['cible'], CIBLE_MATERIEL)
+        # Critique lot 24 (constat 2) — aucun module posé : la phrase décidée
+        # (D-ACAL-169) et le lien vers l'étape Panneaux, jamais le Schéma.
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_PANNEAUX
+        from apps.calepinage.services.sans_chaine import MOTIF_RIEN_A_RACCORDER
+
+        rien = SimpleNamespace(resultat=None, manquantes=(),
+                               alertes=('aucun module posé : il n’y a rien à chaîner',))
+        controles = self._controles(materiel={'absents': ()}, conception=rien)
+        for code in ('tension_froid', 'tension_chaud', 'courant_entree'):
+            with self.subTest(code=code, cause='rien posé'):
+                ligne = controles[code]
+                self.assertEqual((ligne['cause'], ligne['geste'], ligne['cible']),
+                                 (MOTIF_RIEN_A_RACCORDER, 'Poser les panneaux', CIBLE_PANNEAUX))
+                self.assertNotIn('rien à chaîner', ligne['cause'])
+        # Aucun motif nommé par le calcul : rien n'est inventé.
+        muet = self._controles(materiel={'absents': ()})['tension_froid']
+        self.assertEqual((muet['cause'], muet['geste'], muet['etat']), ('', '', 'info'))
 
     def test_chutes_et_terre_lues(self):
         troncons = {'verdicts': [{'conforme': False, 'bloquant': False,
@@ -1130,8 +1180,9 @@ class UnSeulChiffreTest(SimpleTestCase):
         return controle, lecture
 
     @staticmethod
-    def _lu(motif='', *, servie=False, regles=True):
-        return {'regles_a_jour': regles, 'servie': servie, 'motif': motif}
+    def _lu(motif='', *, servie=False, regles=True, signe=False):
+        return {'regles_a_jour': regles, 'servie': servie, 'motif': motif,
+                'signe': signe}
 
     def test_base_servie_ok_et_lecture_bornee_societe(self):
         controle, lecture = self._controle(self._lu(servie=True))
@@ -1194,6 +1245,33 @@ class UnSeulChiffreTest(SimpleTestCase):
             self.assertEqual(controle['valeur_texte'],
                              'Le devis retombera sur le standard de la ville')
             self.assertIn('21/11', controle['cause'])
+
+    def test_acal2056_devis_signe_info_sans_geste_non_signe_garde_le_geste(self):
+        """ACAL2056 (D-ACAL-223) — signé ⇒ ``info``, la phrase décidée, aucun
+        geste ; le même devis non signé garde « Resynchroniser le devis ».
+        Mutant : ne pas lire ``signe`` ⇒ ``a_regler`` avec geste ⇒ rouge."""
+        from datetime import datetime
+
+        recent = _DevisPose(date_creation=datetime(2026, 11, 22))
+        phrase = ('Ce devis est signé : il garde la production standard de la '
+                  'ville, il ne sera pas modifié.')
+        cas_signes = (self._lu('base de la ville', regles=False, signe=True),
+                      self._lu('lignes du devis différentes du calepinage',
+                               signe=True),
+                      self._lu('Conception modifiée depuis le devis : '
+                               'resynchronisez le devis.', signe=True))
+        for lu in cas_signes:
+            controle, _ = self._controle(lu, devis=recent)
+            self.assertEqual(controle['etat'], 'info', lu)
+            self.assertEqual(controle['geste'], '', lu)
+            self.assertEqual(controle['valeur_texte'], phrase, lu)
+        for lu in cas_signes:
+            controle, _ = self._controle(dict(lu, signe=False), devis=recent)
+            self.assertEqual(controle['etat'], 'a_regler', lu)
+            self.assertEqual(controle['geste'], 'Resynchroniser le devis', lu)
+        # Signé et servi : la pose est imprimée, la ligne reste verte.
+        controle, _ = self._controle(self._lu(servie=True, signe=True))
+        self.assertEqual(controle['etat'], 'ok')
 
     def test_info_sans_verdict_ni_geste(self):
         from datetime import datetime
@@ -1468,14 +1546,14 @@ class UnPointParProblemeTest(SimpleTestCase):
     _pose_saine = CompatibiliteTest._pose_saine
     _servi = staticmethod(CompatibiliteTest._servi)
 
-    def _lu(self, verdicts, servi, *, devis_id=None):
+    def _lu(self, verdicts, servi, *, devis_id=None, absents=()):
         from apps.calepinage.services.pret_a_envoyer import (
             PRODUCTEURS_ELECTRIQUE, agreger)
 
         calepinage = _Calepinage()
         calepinage.devis_id = devis_id
         publication = {'publiable': True, 'motifs': [], 'etat': 'pret', 'points': 0}
-        materiel = {'absents': (), 'produits': {'module': 11, 'onduleur': 12}}
+        materiel = {'absents': tuple(absents), 'produits': {'module': 11, 'onduleur': 12}}
         resultat = {'electrique': {'verdicts': list(verdicts)}, 'ratio_dc_ac': None}
         with mock.patch(PUBLIABLE, return_value=(publication, None, materiel)), \
                 mock.patch(SERVI, return_value=resultat), \
@@ -1503,6 +1581,32 @@ class UnPointParProblemeTest(SimpleTestCase):
                 self.assertEqual(controles[ligne_de_detail]['etat'], 'a_regler')
                 self.assertEqual(
                     controles['compatibilite_equipements']['etat'], 'info')
+
+    def test_onduleur_non_designe_compte_un_point_pas_quatre(self):
+        """Reprise ACAL2013 (critique serveur-calepinage 2) — onduleur non
+        désigné, aucune chaîne servie : « Matériel électrique désigné » porte UN
+        point ; froid, chaud et courant restent « info » et y renvoient (avant :
+        +4 au compte pour un seul geste)."""
+        from apps.calepinage.services.pret_a_envoyer import GESTE_RENVOI_MATERIEL
+
+        servi = self._servi('compatible')
+        sain, _ = self._lu(self._pose_saine(), servi)
+        compte, controles = self._lu((), servi, absents=('onduleur non désigné',))
+        self.assertEqual(controles['materiel_designe']['etat'], 'a_regler')
+        sans_chaine = ('tension_froid', 'tension_chaud', 'courant_entree')
+        for code in sans_chaine:
+            with self.subTest(code=code):
+                self.assertEqual(controles[code]['etat'], 'info')
+                self.assertEqual(controles[code]['geste'], GESTE_RENVOI_MATERIEL)
+        _, sains = self._lu(self._pose_saine(), servi)
+
+        def points(lignes):
+            return {code for code, c in lignes.items()
+                    if c['etat'] in ('a_regler', 'bloquant')}
+
+        # Le seul point de plus est « Matériel électrique désigné ».
+        self.assertEqual(points(controles) - points(sains), {'materiel_designe'})
+        self.assertEqual(compte - sain, len(points(controles)) - len(points(sains)))
 
     def test_pose_saine_refusee_au_devis_compte_un_point(self):
         servi = self._servi('compatible')

@@ -19,7 +19,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { directPerduParHeure, moisDuJour, phraseDirectPerdu, svgCourbeDirectPerdu } from './courbeDirectPerdu'; // ACAL717
 import { modeExpertActif } from './orientationOmbre'; // ACAL717
 import { dateImageCapturee, motifSaisieImageCapture } from './imageCapture'; // ACAL496 / ACAL509
-import { phraseVerdictOmbrage } from './verdictOmbrage'; // ACAL715
+import { pertePctOmbrageArrondie, phraseVerdictOmbrage, textePerteOmbrage } from './verdictOmbrage'; // ACAL715, ACAL1407
 import { choixOptimisationCourant, poserChoixOptimisation } from './optimizer'; // ACAL548 (usage dans les fonctions seulement : import circulaire sûr)
 import { identifiantsModulesParCellule } from './libellesAffectation'; // ACAL729
 import { clePanAffectation } from './scene3d'; // ACAL1947 — la clé de pan de la coloration par chaîne (ACAL1516)
@@ -1242,7 +1242,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   function publierOmbrePourEcran(el: HTMLElement, s: SolarAccessSummary | null) {
     const de = s ? designationDeLOmbre(obstaclesQuiOmbrent(s), ctx.shadeObstructions?.length ?? 0, ctx.environment) : null;
     if (de) el.dataset.ombreDe = de; else delete el.dataset.ombreDe;
-    const perte = s && seuilRetrait() == null && ctx.shadeFactors ? Math.round((1 - ctx.shadeAnnualFactor) * 100) : 0;
+    const perte = s && seuilRetrait() == null && ctx.shadeFactors ? pertePctOmbrageArrondie(ctx.shadeAnnualFactor) : 0; // ACAL1407 — le même arrondi
     if (perte >= 1) el.dataset.ombrePerte = String(perte); else delete el.dataset.ombrePerte;
   }
 
@@ -1282,7 +1282,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       `du plus ombragé <span class="fig">${esc(pct(s.min))}</span> au plus dégagé <span class="fig">${esc(pct(s.max))}</span>` +
       (s.lowCount && seuil != null ? `, dont ${s.lowCount} sous le seuil ${origineSeuil === 'dossier' ? 'de ce dossier' : 'de votre société'} (${esc(pct(seuil))})` : '') +
       '.</div>' +
-      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(s, ctx.opts?.reglagesAtelier, periode))}</div>` : '') + // ACAL715
+      // ACAL715 ; ACAL1407 — la perte ANNUELLE du facteur qui dérate la production, la même que la note de la liste
+      (modeExpertActif() ? `<div class="mt-1 text-white">${esc(phraseVerdictOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1, s.lowCount, ctx.opts?.reglagesAtelier))}</div>` : '') +
       `<div class="mt-1 opacity-80">${esc(s.method.description)}</div>` +
       `<ul class="mt-1 list-disc pl-4 opacity-80">${s.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` +
       proposalHtml;
@@ -1445,15 +1446,15 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       // ombres tracées : une cheminée à hauteur saisie ou un arbre voisin comptent autant.
       if (!hasShadeSources()) {
         noteEl.textContent = '';
-      } else if (!lastEntryCount) {
-        noteEl.textContent = 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.';
       } else {
-        const lossPct = Math.round((1 - ctx.shadeAnnualFactor) * 100);
+        // ACAL1407 — LE libellé partagé avec le verdict ; « aucune heure masquée » seulement quand la perte est nulle.
+        const perte = textePerteOmbrage(ctx.shadeFactors ? ctx.shadeAnnualFactor : 1);
         // R72 D11 — « affichée ci-dessus » seulement si la date ET l'heure de prise de vue sont réellement à l'écran (saisies, valides).
         const renvoiHypothese = imagerySun().ok ? ' Hypothèse de prise de vue affichée ci-dessus — pas une mesure.' : '';
-        noteEl.textContent =
-          lossPct > 0
-            ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement) : −${lossPct} % de production annuelle (heures masquées ramenées à la part diffuse ~25 %).${renvoiHypothese}`
+        noteEl.textContent = perte
+          ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), ${perte} (heures masquées ramenées à la part diffuse ~25 %).${renvoiHypothese}`
+          : !lastEntryCount
+            ? 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.'
             : 'Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.';
       }
     }

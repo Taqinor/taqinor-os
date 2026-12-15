@@ -22,6 +22,7 @@ par devis à deux options et ``test_query_count_does_not_grow_with_row_count``
 échoue.
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -55,6 +56,13 @@ LIGNES_DEUX = LIGNES_MONO + [
     ('Batterie 50 kWh', '1', '50000', 'batterie')]
 LIGNES_POMPAGE = [('Pompe immergée 4 kW', '1', '20000', 'pompe'),
                   ('Panneau mono 550W', '10', '1000', 'panneau')]
+# Lot 24 — une pose servie au contrat ACAL996 pour les 71 kWc de LIGNES_MONO
+# (même forme que ``test_acal_ombrage_etude_devis._SERVI_POSE``).
+SERVI_POSE = {
+    'perime': False, 'motif': '', 'kwc_simule': 71.0,
+    'kwh_kwc_annuel': 1388.4, 'pertes_et_ombrage_inclus': True,
+    'kwh_kwc_mensuel': [75.2, 85.6, 115.3, 130.4, 148.9, 155.1, 160.2, 149.6,
+                        122.8, 101.5, 77.4, 66.4]}
 
 
 def _api(user):
@@ -488,3 +496,58 @@ class DevisListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
             carte = ligne['comparaison_options']
             self.assertIsNotNone(carte['sans']['ttc'])
             self.assertIsNotNone(carte['avec']['ttc'])
+
+    def test_liste_mono_option_ne_relit_pas_la_pose(self):
+        """Lot 24 (liste des devis) — à UNE option, le chemin de liste
+        (``display_totals`` → ``_totaux_seuls``) ne relit plus la pose du
+        calepinage (``productible_pose_servi`` → ``resultat_servi`` →
+        ``resultat_calepinage``) : aucun total n'en dépend. À DEUX options il
+        la relit (la carte A/B sert le ROI de ce même passage). Les figures
+        de liste restent celles du document au centime : devis avec pose, à
+        deux options, sans calepinage.
+
+        Test-du-test : rendre ``avec_pose=True`` à l'appel de
+        ``_productible_canonique`` (``etude_chiffrage.chiffrer_etude``) ⇒ le
+        devis mono avec pose est lu pendant la liste."""
+        from apps.ventes.quote_engine.builder import display_totals
+        pose = self._devis_chiffre(41, 'residentiel', LIGNES_MONO)
+        deux = self._devis_chiffre(42, 'residentiel', LIGNES_DEUX, deux=True)
+        nu = self._devis_chiffre(43, 'residentiel', LIGNES_MONO)
+        avec_calepinage = {pose.pk, deux.pk}
+        lus = []
+
+        def _servi(devis_id, *_args, **_kwargs):
+            lus.append(devis_id)
+            return dict(SERVI_POSE) if devis_id in avec_calepinage else None
+
+        with mock.patch('apps.calepinage.selectors_devis.'
+                        'productible_pose_servi', side_effect=_servi):
+            resp, _ctx = self._get_liste()
+            lus_en_liste = list(lus)
+            lignes = {r['id']: r for r in self._lignes(resp)}
+            for devis in (pose, nu):
+                donnees = {}
+                display_totals(Devis.objects.get(pk=devis.pk), donnees=donnees)
+                self.assertTrue(donnees, 'moteur en échec : repli léger')
+            lus_en_liste += lus[len(lus_en_liste):]
+            del lus[:]
+            documents = {devis.pk: self._comparer_au_document(lignes[devis.pk])
+                         for devis in (pose, deux, nu)}
+        # (b) la liste ne relit pas la pose d'un devis à une option…
+        self.assertNotIn(pose.pk, lus_en_liste)
+        self.assertNotIn(nu.pk, lus_en_liste)
+        # … mais la relit à deux options (la carte A/B en sert le ROI).
+        self.assertIn(deux.pk, lus_en_liste)
+        # (c) le document complet la relit.
+        self.assertIn(pose.pk, lus)
+        # (a) parité : ``_comparer_au_document`` ci-dessus, plus les totaux
+        # posés à la main (HT × 1,20, multiples de 100).
+        self.assertEqual(lignes[pose.pk]['total_affiche'], 144000.0)
+        self.assertEqual(lignes[nu.pk]['total_affiche'], 144000.0)
+        carte = lignes[deux.pk]['comparaison_options']
+        self.assertEqual((carte['sans']['ttc'], carte['avec']['ttc']),
+                         (144000.0, 216000.0))
+        # La pose change bien le document (sinon ce test ne prouve rien) :
+        # mêmes lignes, production différente avec et sans calepinage.
+        self.assertNotEqual(documents[pose.pk]['prod_kwh'],
+                            documents[nu.pk]['prod_kwh'])

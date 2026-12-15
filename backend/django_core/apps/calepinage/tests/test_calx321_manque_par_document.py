@@ -100,11 +100,30 @@ class FauxResultatCoute:
     # ACAL219 - une conception REELLEMENT lisible : les huit autres cartes
     # lisent le resultat SERVI, qui se calcule sur le document.
     roof_layout = LAYOUT_SIMULABLE
-    resultat = {'prix_achat': 100}
+    # ACAL942 - une simulation DÉPOSÉE (empreinte) : la base est acquise.
+    resultat = {'prix_achat': 100, 'simulation': {'hash_entree': 'f' * 64}}
     company = None
     layout_hash = 'b' * 64
     version_moteur = 'calepinage-1.0.0'
     titre = 'Calepinage 3'
+
+    def __str__(self):
+        return self.titre
+
+
+class FauxEnregistreSansCalcul:
+    """ACAL942 - l'état réel après « Enregistrer » : conception ET un
+    résultat stocké NON VIDE (l'entrée électrique) mais AUCUNE simulation
+    déposée (pas d'empreinte ``simulation.hash_entree``)."""
+
+    pk = 5
+    devis_id = None
+    roof_layout = LAYOUT_SIMULABLE
+    resultat = {'entree_electrique': {'module_produit': 1}}
+    company = None
+    layout_hash = 'd' * 64
+    version_moteur = 'calepinage-1.0.0'
+    titre = 'Calepinage 5'
 
     def __str__(self):
         return self.titre
@@ -213,6 +232,23 @@ class InventaireEtatIntermediaireTest(SansBaseMixin, unittest.TestCase):
             self.assertEqual(servie['motif_indisponible'],
                              attendue['motif_indisponible'])
             self.assertEqual(servie['manque'], attendue['manque'])
+
+    def test_resultat_non_vide_sans_simulation_dit_il_manque_le_calcul(self):
+        """ACAL942 - un résultat stocké NON VIDE mais jamais simulé (état
+        après « Enregistrer ») : CHAQUE carte est indisponible, porte
+        « Conception enregistrée — il manque le calcul » et nomme
+        ``resultat`` — aucune ne se dit prête (as-built, export, aperçu),
+        aucune ne donne un autre motif (câblage, ombrage)."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT)
+        servi = inventaire_des_documents(FauxEnregistreSansCalcul())
+        self.assertEqual(len(servi['documents']), len(CODES_NEUF))
+        for document in servi['documents']:
+            self.assertFalse(document['disponible'], document['code'])
+            self.assertEqual(document['motif_indisponible'],
+                             MOTIF_SANS_SIMULATION_DOCUMENT, document['code'])
+            self.assertEqual(document['manque'][0]['champ'], 'resultat',
+                             document['code'])
 
     def test_langue_et_empreintes_publiees_meme_sans_resultat(self):
         """``layout_hash``/``version_moteur``/``langue`` ne dépendent QUE de
@@ -413,6 +449,19 @@ class EndpointDocumentsEnBaseTest(BaseApiCalepinage):
         for document in reponse.data['documents']:
             self.assertFalse(document['disponible'])
             self.assertEqual(document['manque'][0]['champ'], 'roof_layout')
+
+    def test_route_resultat_non_simule_dit_il_manque_le_calcul(self):
+        """ACAL942 - le chemin de l'écran (``views/documents.py``) :
+        résultat stocké non vide, jamais simulé ⇒ les neuf cartes disent
+        « il manque le calcul »."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT)
+        reponse = self.api.get(f'{url_detail(self.calepinage.pk)}documents/')
+        self.assertEqual(reponse.status_code, 200)
+        for document in reponse.data['documents']:
+            self.assertFalse(document['disponible'], document['code'])
+            self.assertEqual(document['motif_indisponible'],
+                             MOTIF_SANS_SIMULATION_DOCUMENT, document['code'])
 
     def test_une_autre_societe_est_introuvable(self):
         reponse = self.api.get(f'{url_detail(self.etranger.pk)}documents/')

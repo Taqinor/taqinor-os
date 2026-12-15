@@ -14,7 +14,7 @@ import { fineGridMatrixV6 } from '../../lib/estimatorBrainV6';
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
-import { uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
+import { PERIMETER_SETBACK_M, uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
 
 const LAT = 33.59;
 const FACTURE = 5000;
@@ -291,6 +291,20 @@ describe('lot 17 — la pastille d’orientation pressée suit la ligne cliquée
     expect(pressees()).toEqual(['aligned']);
     m.renderMatrixRow({ ...ligne, azimuthAxis: 'span' });
     expect(pressees()).toEqual([]);
+  });
+});
+
+// ACAL549 (lot 24) — `renderMatrixRow` pave avec un retrait UNIFORME (garde : le retrait par défaut, retirée : 0) ; il doit le
+// transmettre à `renderConfig`, sinon la cause d'un pan vidé par ce retrait ne peut pas le nommer.
+describe('ACAL549 — renderMatrixRow transmet le retrait uniforme réellement posé', () => {
+  it('ligne « marge gardée » : le retrait par défaut ; ligne « marge retirée » : 0', () => {
+    const ctx = makeCtx();
+    const recus: (number | undefined)[] = [];
+    const m = createMatrix(ctx, { renderConfig: (o) => { recus.push(o.setbackM); }, monthlyBill: () => FACTURE, obstructionRings: () => [] });
+    const ligne = ctx.matrixResult!.rows[0];
+    m.renderMatrixRow({ ...ligne, margin: 'keep' });
+    m.renderMatrixRow({ ...ligne, margin: 'remove' });
+    expect(recus).toEqual([PERIMETER_SETBACK_M, 0]);
   });
 });
 

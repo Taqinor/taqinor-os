@@ -452,8 +452,13 @@ MOTIF_REFUS_SANS_PHRASE = 'le motif du refus n\'a pas été transmis, relancez �
 
 #: Lot 22 (simulation 534) — la relance a fini sans que la simulation RANGÉE soit à jour, et sans
 #: refus nommé de la pose ni du moteur : dit tel quel, jamais « terminé » sur une simulation périmée.
-MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'est pas à jour après le recalcul du moteur : "
-                          "la simulation affichée reste celle d'avant.")
+#: ACAL1666 (R86) — la phrase dit ce qui ne va pas ET le geste ; champ ``simulation`` (hors des champs
+#: que l'écran propose de « Réessayer ») : relancer tel quel referait la même simulation périmée.
+MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'a pas pu être mise à jour : le matériel retenu par le "
+                          "moteur n'est pas celui que lit le calepinage, la simulation affichée reste celle "
+                          "d'avant. Désignez le module et l'onduleur à l'étape Électrique, puis relancez "
+                          "la simulation.")
+CHAMP_POSE_NON_SIMULEE = 'simulation'
 #: Lot 22 (simulation 534, R1) — la relance a fini sans qu'AUCUNE simulation soit rangée, sans
 #: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
 MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
@@ -523,7 +528,8 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     refus_moteur = getattr(getattr(relance, 'resultat', None), 'refus', None)
     if isinstance(refus_moteur, dict) and refus_moteur.get('message'):
         return refus_moteur.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % refus_moteur['message']
-    return ('', MOTIF_POSE_NON_SIMULEE) if simulee else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE)
+    return ((CHAMP_POSE_NON_SIMULEE, MOTIF_POSE_NON_SIMULEE) if simulee
+            else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE))
 
 
 @shared_task(name='calepinage.relancer_moteur')

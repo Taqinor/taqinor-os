@@ -57,7 +57,7 @@
           "reference": "PVsyst, U-value (thermal losses) : « for fully insulated backside » : Uc = 15 W/m²K, Uv = 0"
         }
       },
-      "unite": "W/m²K et W/m³sK",
+      "unite": "W/m²K et W·s/m³K",
       "source": "texte",
       "reference": "Profil de départ — PVsyst, U-value (thermal losses) : deux lignes nommées par les cas chiffrés de la page (pose libre, dos isolé) ; la semi-intégration n'y a pas de valeur (« between these 2 limits »), relu le 20/11/2026 ; aucune correspondance vers les types de pose du document n'est supposée",
       "url": "https://www.pvsyst.com/help/project-design/array-and-system-losses/array-thermal-losses/u-value-measurement.html",

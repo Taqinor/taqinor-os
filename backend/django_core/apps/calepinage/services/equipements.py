@@ -208,6 +208,44 @@ def _produit_actif(company, identifiant, type_fiche):
     return identifiant if produits_par_type_fiche_qs(company, type_fiche).filter(pk=identifiant).exists() else None
 
 
+#: Critique lot 24 (constat 3) — le libellé dit du type de fiche attendu (choix de ``FicheTechnique.TypeFiche``).
+_TYPE_DIT = {'module': 'Module (panneau)', 'onduleur': 'Onduleur'}
+
+
+def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation):
+    """Critique lot 24 (constat 3, D-ACAL-228) — POURQUOI le produit retenu par la conception
+    n'est pas servi, dit en clair. Le moteur choisit l'onduleur par son NOM
+    (``ventes/domain/resolution_catalogue.py::vivier``) ; ``_produit_actif`` exige en plus une
+    fiche du bon type, vide par défaut : un produit ACTIF à fiche non typée n'est ni
+    « introuvable » ni « archivé ». Seul le diagnostic change, jamais le produit servi."""
+    from apps.stock.selectors import get_produit_scoped
+
+    sujet = '%s de la conception%s' % (libelle[0].upper() + libelle[1:],
+                                       ' (%s)' % designation if designation else '')
+    en_attendant = ' (le module posé sert en attendant)' if role == 'module' else ''
+    produit = (get_produit_scoped(company, identifiant)
+               if company is not None and isinstance(identifiant, int) and not isinstance(identifiant, bool)
+               else None)
+    if produit is not None and not getattr(produit, 'is_archived', False):
+        # Reprise (critique serveur-calepinage 2) — le champ RÉEL qui pose le type lu par
+        # ``_produit_actif`` (``FicheTechnique.type_fiche``) : « Type de fiche » de Paramètres >
+        # Données, section « Fiches techniques » (libellés « Module (panneau) », « Onduleur »).
+        # La fiche produit du Stock n'a pas de tel champ : elle le déduit du « Rôle de devis ».
+        attendu = _TYPE_DIT.get(type_fiche, type_fiche)
+        autre = ', ou désignez-en un autre dans l’onglet Matériel électrique'
+        if getattr(produit, 'fiche_technique', None) is None:
+            return ("%s n'a pas de fiche technique — dans Paramètres > Données, section « Fiches "
+                    "techniques », ajoutez-lui une « Nouvelle fiche » avec le type de fiche « %s »%s%s"
+                    % (sujet, attendu, autre, en_attendant))
+        lu = type_fiche_produit(produit)
+        return ("%s a une fiche technique dont le type %s — dans Paramètres > Données, section "
+                "« Fiches techniques », modifiez sa fiche et choisissez le type de fiche « %s »%s%s" % (
+                    sujet, "n'est pas renseigné" if not lu else "n'est pas « %s »" % attendu,
+                    attendu, autre, en_attendant))
+    return ("%s est introuvable ou archivé dans le catalogue — désignez-le dans l'onglet "
+            "Matériel électrique%s" % (sujet, en_attendant))
+
+
 def _designation_gardee(valeurs, role, identifiant):
     """Revue E6 m1 — la désignation que la conception a GARDÉE pour ce produit (``module``,
     ou la ligne ``onduleurs`` qui le porte), ``''`` sans elle : jamais l'identifiant."""
@@ -245,11 +283,7 @@ def materiel_de_la_conception(calepinage):
             continue
         if _produit_actif(company, identifiant, type_fiche) is None:
             designation = _designation_gardee(valeurs, role, identifiant)
-            avertissements.append(
-                "%s de la conception%s est introuvable ou archivé dans le catalogue — "
-                "désignez-le dans l'onglet Matériel électrique%s" % (
-                    libelle[0].upper() + libelle[1:], ' (%s)' % designation if designation else '',
-                    ' (le module posé sert en attendant)' if role == 'module' else ''))
+            avertissements.append(_pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation))
             continue
         produits[role] = identifiant
     chaines = (valeurs.get('chaines') or {}).get('valeur') or {}

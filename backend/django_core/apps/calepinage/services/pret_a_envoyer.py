@@ -422,7 +422,65 @@ LIGNE_DU_VERDICT = {
     'vmp_hot_over_mppt_min': 'Tension des chaînes par forte chaleur'}
 
 
-def _courant_entree(verdicts):
+#: ACAL2013 — le texte d'une ligne de chaîne quand AUCUNE chaîne n'est servie.
+NON_EVALUEE_SANS_CHAINE = 'Non évaluée : chaînes non calculées'
+#: Reprise ACAL2013 — le geste d'une ligne de chaîne dont la cause se règle
+#: à la ligne « Matériel électrique désigné » (le seul point compté).
+GESTE_RENVOI_MATERIEL = 'Se règle à la ligne « Matériel électrique désigné »'
+
+
+def pourquoi_sans_chaine(conception, resolu):
+    """ACAL2013 (D-ACAL-228) — POURQUOI aucune chaîne n'est servie, en clair :
+    ``(cause, geste, cible)`` lus sur ce que le calcul a DÉJÀ dit, jamais deviné.
+
+    Les verdicts de chaîne manquent seulement quand ``concevoir_par_pan`` n'a
+    rien chaîné (``electrique._verdicts_electriques`` : ``resultat`` absent) :
+    matériel non désigné ou perdu (``resoudre_materiel`` → ``absents``), fiche
+    incomplète (``Conception.manquantes``) ou aucun module posé. Une longueur de
+    la conception refusée ou non imposée ne l'explique jamais : le noyau retombe
+    alors sur sa propre découpe (``core/electrique/chaines.py``, ``choix``).
+    ``('', '', None)`` quand rien n'est nommé."""
+    absents = list((resolu or {}).get('absents') or ())
+    if absents:
+        return ' ; '.join(absents), 'Choisir le module et l’onduleur', CIBLE_MATERIEL
+    manquantes = list(getattr(conception, 'manquantes', None) or ())
+    if manquantes:
+        return ('Fiche technique incomplète — %s' % ' ; '.join(manquantes),
+                'Compléter la fiche technique', CIBLE_MATERIEL)
+    rien = [a for a in getattr(conception, 'alertes', None) or ()
+            if isinstance(a, str) and a.startswith('aucun module posé')]
+    if rien and getattr(conception, 'resultat', None) is None:
+        # Critique lot 24 (constat 2) — la phrase décidée (D-ACAL-169), pas le
+        # texte brut du noyau ; le lien mène à l'étape Panneaux, pas au Schéma.
+        from .sans_chaine import MOTIF_RIEN_A_RACCORDER
+
+        return MOTIF_RIEN_A_RACCORDER, 'Poser les panneaux', CIBLE_PANNEAUX
+    return '', '', None
+
+
+def _sans_chaine(code, libelle, pourquoi):
+    """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
+    la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
+
+    Critique serveur-calepinage 2 (reprise ACAL2013) — UN problème, UN point :
+    matériel absent ou fiche incomplète, c'est la ligne « Matériel électrique
+    désigné » qui est « à régler » avec son lien vers l'onglet Matériel
+    électrique (``controles_electriques`` : ``absents`` ⇒ « Non désigné »,
+    ``Conception.manquantes`` ⇒ motif ``FICHE_INCOMPLETE`` ⇒ « Fiche
+    incomplète »). Les trois lignes de chaîne restent « info » : elles gardent la
+    cause et RENVOIENT à cette ligne, sans compter trois points de plus."""
+    cause, geste, cible = pourquoi or ('', '', None)
+    if cause and cible == CIBLE_MATERIEL:
+        geste = GESTE_RENVOI_MATERIEL
+    autres = {'cause': cause, 'geste': geste}
+    if cible is not None:
+        autres['cible'] = cible
+    etat = 'info'
+    texte = 'Non évalué : chaînes non calculées' if code == 'courant_entree' else NON_EVALUEE_SANS_CHAINE
+    return _elec(code, libelle, etat, texte, **autres)
+
+
+def _courant_entree(verdicts, pourquoi=None):
     """R5C-N3 — le courant des panneaux face à l'entrée de l'onduleur (verdict servi
     ``courant_par_entree_mppt``) : jusqu'ici absent des contrôles, « Contrôles · 7 bons » se taisait alors que
     le plan disait « à revoir ». Même rangement que la chaleur : non conforme ⇒ bloquant si le verdict l'est
@@ -431,7 +489,7 @@ def _courant_entree(verdicts):
     libelle = LIGNE_DU_VERDICT['courant_par_entree_mppt']
     ligne = next((v for v in verdicts if v.get('code') == 'courant_par_entree_mppt'), None)
     if ligne is None:
-        return _elec('courant_entree', libelle, 'info', 'Non évalué : chaînes non calculées')
+        return _sans_chaine('courant_entree', libelle, pourquoi)
     if ligne.get('conforme') is None:
         return _non_calcule('courant_entree', libelle, ligne,
                             'Non calculé : courant admissible manquant sur la fiche de l’onduleur')
@@ -445,15 +503,14 @@ def _courant_entree(verdicts):
     return controle
 
 
-def _tension_froid(verdicts):
+def _tension_froid(verdicts, pourquoi=None):
     from core.electrique.types import fr
 
     libelle = LIGNE_DU_VERDICT['voc_cold_under_vmax']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'voc_cold_under_vmax'), None)
     if ligne is None:
-        return _elec('tension_froid', libelle, 'info',
-                     'Non évaluée : chaînes non calculées')
+        return _sans_chaine('tension_froid', libelle, pourquoi)
     if ligne.get('conforme') is None:
         etat = 'info'
     elif ligne.get('conforme'):
@@ -479,7 +536,7 @@ CAUSE_TENSION_CHAUD = ('La chaîne est trop courte : quand les panneaux chauffen
                        'production de ces heures est perdue.')
 
 
-def _tension_chaud(verdicts):
+def _tension_chaud(verdicts, pourquoi=None):
     """T4-U4-012 — le jumeau de :func:`_tension_froid`, à la température chaude.
 
     Lit le verdict servi ``vmp_hot_over_mppt_min`` (``electrique._verdicts_electriques``) :
@@ -494,8 +551,7 @@ def _tension_chaud(verdicts):
     ligne = next((v for v in verdicts
                   if v.get('code') == 'vmp_hot_over_mppt_min'), None)
     if ligne is None:
-        return _elec('tension_chaud', libelle, 'info',
-                     'Non évaluée : chaînes non calculées')
+        return _sans_chaine('tension_chaud', libelle, pourquoi)
     if ligne.get('conforme') is None:
         return _non_calcule('tension_chaud', libelle, ligne,
                             'Non calculé : bas de la plage MPPT manquant sur la fiche '
@@ -664,7 +720,7 @@ def controles_electriques(calepinage):
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .troncons import troncons_du_calepinage
 
-    publication, _conception, resolu = _rapport(calepinage)
+    publication, conception, resolu = _rapport(calepinage)
     motifs = publication['motifs']
     resultat = _resultat(calepinage)
     verdicts = ((resultat.get('electrique') or {}).get('verdicts')) or ()
@@ -698,9 +754,11 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
+    pourquoi = pourquoi_sans_chaine(conception, resolu)  # ACAL2013 : la cause, pas un « non calculé » muet
     detail = [
         materiel,
-        _tension_froid(verdicts), _tension_chaud(verdicts), _courant_entree(verdicts),
+        _tension_froid(verdicts, pourquoi), _tension_chaud(verdicts, pourquoi),
+        _courant_entree(verdicts, pourquoi),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
         (_ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
@@ -1067,6 +1125,10 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
 )
 
 
+#: ACAL2056 — la phrase décidée (D-ACAL-223) d'un devis signé électroniquement.
+SIGNE_GARDE_LA_VILLE = ('Ce devis est signé : il garde la production standard '
+                        'de la ville, il ne sera pas modifié.')
+
 #: ACAL1709 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
 NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
 
@@ -1099,6 +1161,12 @@ def controle_un_seul_chiffre(calepinage):
     if lu is None:
         return _controle('un_seul_chiffre', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PRODUCTION)
+    # ACAL2056 (D-ACAL-223) — un devis SIGNÉ n'est jamais resynchronisé : ce que
+    # le client a signé ne change pas, la ligne informe sans geste.
+    signe = _controle('un_seul_chiffre', libelle, 'info', SIGNE_GARDE_LA_VILLE,
+                      cible=CIBLE_PRODUCTION)
+    if not lu['regles_a_jour'] and lu.get('signe'):
+        return signe
     if not lu['regles_a_jour'] and _cree_apres_le_niveau(devis):
         # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
         # imprimer la pose : jamais « info » sans geste.
@@ -1120,6 +1188,8 @@ def controle_un_seul_chiffre(calepinage):
     etat, geste, cible = next(
         ((e, g, c) for mot, e, g, c in _MOTIFS_UN_SEUL_CHIFFRE if mot in motif),
         ('a_regler', 'Relancer la simulation', CIBLE_PRODUCTION))
+    if geste == 'Resynchroniser le devis' and lu.get('signe'):
+        return signe
     pertes = re.search(r'(\d+) pertes?', motif)
     if pertes and geste.startswith('Renseigner'):
         geste = 'Renseigner les %s pertes manquantes' % pertes.group(1)
