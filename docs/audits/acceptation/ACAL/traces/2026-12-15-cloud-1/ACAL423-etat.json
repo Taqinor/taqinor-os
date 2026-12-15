@@ -1,0 +1,98 @@
+[
+  {
+    "t": "Fermer la conception 3D",
+    "dis": null,
+    "y": 76,
+    "couvertPar": null
+  },
+  {
+    "t": "Localiser",
+    "dis": null,
+    "y": 512,
+    "couvertPar": null
+  },
+  {
+    "t": "rp9-compass",
+    "dis": null,
+    "y": 589,
+    "couvertPar": null
+  },
+  {
+    "t": "Plein écran",
+    "dis": null,
+    "y": 649,
+    "couvertPar": null
+  },
+  {
+    "t": "rp9-finish",
+    "dis": true,
+    "y": 966,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "rp9-clear",
+    "dis": null,
+    "y": 1067,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "rp9-add-area",
+    "dis": true,
+    "y": 1067,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "rp9-parcelle",
+    "dis": null,
+    "y": 1123,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "rp9-need-minus",
+    "dis": null,
+    "y": 1402,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "rp9-need-plus",
+    "dis": null,
+    "y": 1402,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Pourquoi ce chiffre ?",
+    "dis": null,
+    "y": 1601,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Pourquoi ce chiffre ?",
+    "dis": null,
+    "y": 1601,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Pourquoi ce chiffre ?",
+    "dis": null,
+    "y": 1670,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Pourquoi ce chiffre ?",
+    "dis": null,
+    "y": 1670,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Pourquoi ce chiffre ?",
+    "dis": null,
+    "y": 1772,
+    "couvertPar": "rp9-map"
+  },
+  {
+    "t": "Générer le devis",
+    "dis": null,
+    "y": 2016,
+    "couvertPar": "rp9-map"
+  }
+]

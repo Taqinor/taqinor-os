@@ -1,0 +1,78 @@
+Calepinages
+K2 — Maquettes mxp0mshp2 — Casablanca
+12 panneaux · 8,64 kWc · 1 onduleur 10 kW
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Montrer au client
+Générer le devis
+
+Carte indisponible (clé MapTiler manquante côté serveur).
+
+Carte indisponible : la clé MapTiler n’est pas configurée sur le serveur ERP. Rien n’a été modifié.
+Réessayer
+
+En savoir plus
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+3 à régler
+Résultats
+à faire
+1 à régler
+Documents
+à faire
+Avancé
+
+Étape 4 sur 5
+
+Les résultats
+
+Production de la conception : 7 813 kWh par an, calculée pour la conception du lead : 4,97 kWc (7 panneaux de 710 W) — votre pose en compte 8,64 kWc (12 panneaux).
+
+La production de votre pose sera celle de sa simulation.
+
+Onduleur désigné à la main « Onduleur hybride Deye 10kW Monophasé » : il sert l'option avec batterie ; l'option sans batterie garde l'onduleur choisi par le moteur.
+
+Production pas encore calculée
+
+Le calcul estime ce que vos panneaux produiront chaque année, mois par mois, à partir de leur pose et du soleil du site.
+
+Lancer la simulation
+Pour un résultat complet
+1
+À compléter : le verdict électrique?
+Terminez l’étape Électrique : le raccordement y est vérifié.
+Renseigner
+2
+À compléter : le tracé des câbles?
+Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite.
+Renseigner
+3
+Choisir la norme électrique de votre société?
+Sans elle, les câbles et les protections ne sont pas calculés.
+Renseigner
+Ce qui est déjà sûr
+Panneaux
+12
+Puissance
+8,64
+kWc
+Ombres proches
+à renseigner
+
+Les années basses (9 fois sur 10 au-dessus) et l'indice de performance s'affichent dès que le résultat est complet.
+
+Ce qui est supposé
+
+Allée technique
+allée technique de 0,60 m (valeur du moteur : rien n'est réglé)
+À renseigner : panneau Allées de l'atelier (largeur de l'allée technique)
+Détail des pertes et réglages
+Préparer les documents

@@ -1,0 +1,77 @@
+{
+  "ecran": "Presentation",
+  "taille": "1440x900",
+  "tactile": false,
+  "theme": "clair",
+  "v1_disponible": false,
+  "url_reelle": "/calepinage/3/client",
+  "banc": {
+    "calepinage": 3,
+    "variante": "complet",
+    "materiel": {
+      "ok": true,
+      "module": "Panneau Canadian Solar 710W",
+      "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+    },
+    "simulation": {
+      "etat": "non_lancee",
+      "raison": "le serveur a refusé la simulation (HTTP 409)"
+    }
+  },
+  "etat_atteint": false,
+  "raison_non_atteint": "le banc n'a pas de simulation terminée : le serveur a refusé la simulation (HTTP 409)",
+  "libelles_attendus": 13,
+  "libelles_trouves": [
+    "Retour à l'atelier",
+    "Envoyer le lien",
+    "panneaux",
+    "Soleil",
+    "Hiver",
+    "Été"
+  ],
+  "libelles_manquants": [],
+  "libelles_non_evalues": [
+    "Votre toit produirait",
+    "kWh par an",
+    "Estimation",
+    "de votre facture",
+    "Estimation pour une année moyenne à",
+    "Les montants figurent dans le devis",
+    "Glissez pour tourner autour"
+  ],
+  "acceptes_absents": [],
+  "controles_visibles": {
+    "maquette": 5,
+    "reel": 6
+  },
+  "debordement_horizontal_reel": false,
+  "boites": {
+    "titre": {
+      "maquette": null,
+      "reel": null
+    },
+    "contenu": {
+      "maquette": null,
+      "reel": {
+        "x": 0,
+        "y": 0,
+        "l": 1440,
+        "h": 900
+      }
+    },
+    "premier_bouton": {
+      "maquette": {
+        "x": 1063,
+        "y": 28,
+        "l": 173,
+        "h": 48
+      },
+      "reel": {
+        "x": 43,
+        "y": 809,
+        "l": 50,
+        "h": 50
+      }
+    }
+  }
+}

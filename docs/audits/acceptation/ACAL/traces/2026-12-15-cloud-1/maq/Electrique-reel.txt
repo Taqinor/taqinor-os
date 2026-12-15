@@ -1,0 +1,114 @@
+Calepinages
+K2 — Maquettes mxp0mshp2 — Casablanca
+12 panneaux · 8,64 kWc · 1 onduleur 10 kW
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Montrer au client
+Générer le devis
+
+Carte indisponible (clé MapTiler manquante côté serveur).
+
+Carte indisponible : la clé MapTiler n’est pas configurée sur le serveur ERP. Rien n’a été modifié.
+Réessayer
+
+En savoir plus
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+3 à régler
+Résultats
+à faire
+1 à régler
+Documents
+à faire
+Avancé
+Plein écran
+Chaînes
+2 × 6 panneaux
+Onduleur
+10 kW
+Câble côté panneaux
+aucun cheminement tracé sur ce plan
+Longueur inconnue de la simulation : la perte de ce câble y est supposée, ou non comptée
+Raccorder automatiquement
+Modifier une chaîne
+
+Chargement…
+
+Étape 3 sur 5
+
+Le raccordement
+Prêt à envoyer ?
+3 points à régler
+Dossier électrique
+À compléter
+?
+Régler
+Chutes de tension des câbles
+1 point
+?
+Régler
+Terre et protections
+1 point
+?
+Régler
+Contrôles · 7 bons sur 10
+Matériel électrique désigné
+Désigné
+?
+Tension des chaînes par grand froid
+307,9 V sous 600,0 V à 0,0 °C
+?
+Tension des chaînes par forte chaleur
+210,8 V au-dessus de 150,0 V à 70,0 °C
+?
+Courant des panneaux face à l’entrée de l’onduleur
+17,6 A sous 26,0 A
+?
+Une seule orientation par entrée
+Aucun point relevé
+?
+Puissance des panneaux face à l’onduleur
+Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,85 pour 1,35 au plus (règle du devis) (jugé pour la pose : 12 panneaux — la conception du lead en compte 7 de 710 W)
+?
+Compatibilité du matériel
+Compatible
+?
+Onduleur
+Onduleur hybride Deye 10kW Monophasé
+10 kW · 2 entrées · proposé pour 12 panneaux
+Onduleur hybride Deye 10kW Monophasé (Deye) · En stock
+Onduleur hybride Deye 10kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 15kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 20kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 5kW Monophasé (Deye) · En stock
+Onduleur hybride Deye 80kW Triphasé (Deye) · En stock
+Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock
+Comparer avec 2 autres onduleurs
+Schéma électrique
+Dessiné tout seul à partir du raccordement
+Voir
+Batterie
+Aucune
+Aucune
+Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye) · En stock
+Batterie Dyness 10 kWh (Dyness) · En stock
+Batterie Dyness 5 kWh (Dyness) · En stock
+Batterie Dyness PowerBrick SC 16 kWh (Dyness) · En stock
+Réglages avancés
+Voir les résultats
+Erreur serveur. Réessayez ou contactez le support si le problème persiste.

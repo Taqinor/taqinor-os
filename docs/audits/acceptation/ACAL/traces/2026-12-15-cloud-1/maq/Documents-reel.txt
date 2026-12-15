@@ -1,0 +1,123 @@
+Calepinages
+K2 — Maquettes mxp0mshp2 — Casablanca
+12 panneaux · 8,64 kWc · 1 onduleur 10 kW
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Montrer au client
+Générer le devis
+
+Carte indisponible (clé MapTiler manquante côté serveur).
+
+Carte indisponible : la clé MapTiler n’est pas configurée sur le serveur ERP. Rien n’a été modifié.
+Réessayer
+
+En savoir plus
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+3 à régler
+Résultats
+à faire
+1 à régler
+Documents
+à faire
+Avancé
+
+Étape 5 sur 5
+
+Les documents
+Prêt à envoyer ?
+13 contrôles sur 19 sont bons.
+6 points à régler
+Toit
+Pentes et faces confirmées
+1 hypothèse(s) à confirmer
+?
+Régler dans Toit
+Autres contrôles — 4 bons · 1 pour information
+Panneaux
+Puissance annoncée cohérente avec les modules
+le document annonce 14,40 kWc, la fiche des modules donne 8,64 kWc
+?
+Autres contrôles — 1 bon · 1 pour information
+Électrique
+Dossier électrique
+À compléter
+?
+Régler dans Électrique
+Chutes de tension des câbles
+1 point
+?
+Régler dans Électrique
+Terre et protections
+1 point
+?
+Régler dans Électrique
+Autres contrôles — 7 bons
+Résultats
+Simulation à jour
+Jamais lancée
+?
+Régler dans Résultats
+Autres contrôles — 1 bon · 4 pour information
+Les points à régler n’empêchent pas le devis : ils restent signalés tant qu’ils ne sont pas réglés.
+Bon
+À régler
+Bloque le devis
+
+Le devis portera :
+
+module Panneau Canadian Solar 710W · onduleur Onduleur hybride Deye 10kW Monophasé
+
+Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride.
+
+Générer le devis
+Documents du projet
+Faits à partir de la version enregistrée à 18:09.
+Plan de pose pour l’équipe
+Aperçu de la première page
+Aperçu
+Télécharger
+Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.
+Plan de pose pour l’équipe
+
+Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.
+
+Prêt · PDF
+Schéma électrique
+
+Des panneaux au compteur, en un seul schéma. PDF.
+
+Il manque : Résultat de calcul enregistré (simulation)
+Plan de câblage
+
+Conception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.
+
+Note de calcul
+
+Tension par temps froid, câbles, protections : chaque chiffre avec sa règle. PDF.
+
+Pas encore prête
+
+Conception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.
+
+Rapport d’étude
+
+Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.
+
+Il manque : Résultat de calcul enregistré (simulation)
+
+Conception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.
+
+Plan au format DXF
+
+Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.
+
+Prêt · DXF

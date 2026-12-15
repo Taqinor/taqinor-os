@@ -1,0 +1,30 @@
+{
+  "c": {
+    "id": 6,
+    "lead": 10
+  },
+  "clair-production": {
+    "distinct": [
+      "0,0,0,0"
+    ],
+    "dark": ""
+  },
+  "clair-documents": {
+    "distinct": [
+      "0,0,0,0"
+    ],
+    "dark": ""
+  },
+  "sombre-production": {
+    "distinct": [
+      "0,0,0,0"
+    ],
+    "dark": "dark"
+  },
+  "sombre-documents": {
+    "distinct": [
+      "0,0,0,0"
+    ],
+    "dark": "dark"
+  }
+}

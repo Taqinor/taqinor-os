@@ -1,0 +1,71 @@
+Calepinages
+K2 — Maquettes mxp0mshp2 — Casablanca
+12 panneaux · 8,64 kWc · 1 onduleur 10 kW
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Montrer au client
+Générer le devis
+
+Carte indisponible (clé MapTiler manquante côté serveur).
+
+Carte indisponible : la clé MapTiler n’est pas configurée sur le serveur ERP. Rien n’a été modifié.
+Réessayer
+
+En savoir plus
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+3 à régler
+Résultats
+à faire
+1 à régler
+Documents
+à faire
+Avancé
+Plein écran
+Ensoleillement de chaque panneau
+6 h
+12 h
+18 h
+Hiver
+Été
+
+Chargement…
+
+Étape 2 sur 5
+
+Les panneaux
+Panneau
+Aucun panneau choisi sur ce toit
+Module par défaut · 720 Wc · 2,38 × 1,3 m
+
+L’étude électrique utilise : Panneau Canadian Solar 710W.
+
+Choisissez le panneau de ce toit dans la liste.
+
+Combien de panneaux ?
+Couvrir la facture
+Recommandé
+7 panneaux
+4,97 kWc
+Factures du lead
+≈ 78 % de la consommation
+Le plus de panneaux
+Ce chiffre se connaît dès que cette carte est choisie.
+Sens de pose
+Portrait
+Paysage
+Au mieux
+Personnaliser la disposition
+Retirer un panneau
+
+Aucun panneau posé à retirer.
+
+Raccorder les panneaux

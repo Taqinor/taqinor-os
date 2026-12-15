@@ -1,0 +1,214 @@
+{
+  "quatrieDesactive": true,
+  "nbLignes": 3,
+  "mesures": {
+    "out": [
+      {
+        "t": "LEGEND",
+        "h": 20,
+        "w": 219,
+        "fs": 14,
+        "txt": "Fenêtres de charge et de décharge"
+      },
+      {
+        "t": "P",
+        "h": 64,
+        "w": 274,
+        "fs": 12,
+        "txt": "Par exemple « charger de 10 h à 14 h jus"
+      },
+      {
+        "t": "P",
+        "h": 20,
+        "w": 274,
+        "fs": 14,
+        "txt": "Fenêtres de charge"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "De (heure, 0 à 23)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-0-debut"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "À (heure exclue, 1 à 24)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-0-fin"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "Jusqu’à (% de charge visé)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-0-soc"
+      },
+      {
+        "t": "BUTTON",
+        "h": 44,
+        "w": 274,
+        "fs": 12,
+        "txt": "Retirer"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "De (heure, 0 à 23)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-1-debut"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "À (heure exclue, 1 à 24)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-1-fin"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "Jusqu’à (% de charge visé)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-1-soc"
+      },
+      {
+        "t": "BUTTON",
+        "h": 44,
+        "w": 274,
+        "fs": 12,
+        "txt": "Retirer"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "De (heure, 0 à 23)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-2-debut"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "À (heure exclue, 1 à 24)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-2-fin"
+      },
+      {
+        "t": "LABEL",
+        "h": 14,
+        "w": 274,
+        "fs": 14,
+        "txt": "Jusqu’à (% de charge visé)"
+      },
+      {
+        "t": "INPUT",
+        "h": 44,
+        "w": 274,
+        "fs": 16,
+        "txt": "acal792-charge-2-soc"
+      },
+      {
+        "t": "BUTTON",
+        "h": 44,
+        "w": 274,
+        "fs": 12,
+        "txt": "Retirer"
+      },
+      {
+        "t": "BUTTON",
+        "h": 44,
+        "w": 130,
+        "fs": 12,
+        "txt": "Ajouter une fenêtre"
+      },
+      {
+        "t": "P",
+        "h": 20,
+        "w": 274,
+        "fs": 14,
+        "txt": "Fenêtres de décharge"
+      },
+      {
+        "t": "BUTTON",
+        "h": 44,
+        "w": 130,
+        "fs": 12,
+        "txt": "Ajouter une fenêtre"
+      }
+    ],
+    "scrollW": 390,
+    "innerW": 390
+  },
+  "alertes": [
+    "Cette fenêtre recouvre une fenêtre de charge précédente (heures [12, 13]) : une heure ne suit qu’une seule consigne."
+  ],
+  "bandeau": [
+    "Déclaration non enregistrée : à corriger — La 2e fenêtre de charge."
+  ],
+  "message": [],
+  "posts": [
+    {
+      "m": "POST",
+      "url": "/django/calepinage/calepinages/19/entree-electrique/",
+      "body": "{\"batterie\":{\"strategie\":\"decalage\",\"fenetres\":{\"charge\":[{\"heures\":[10,11,12,13],\"soc_cible_pct\":80},{\"heures\":[12,13,14,15],\"soc_cible_pct\":70},{\"heures\":[20,21],\"soc_cible_pct\":90}],\"decharge\":[]},\"heures_charge\":null,\"heures_decharge\":null}}"
+    }
+  ],
+  "pointe": "Part effaçable\nPart de la consommation qu’on accepte d’effacer (%)\nPuissance effaçable maximale (kW)\n\nVide = aucune borne."
+}

@@ -1,0 +1,80 @@
+Calepinages
+K2 — Maquettes mxp0mshp2 — Casablanca
+12 panneaux · 8,64 kWc · 1 onduleur 10 kW
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Montrer au client
+Générer le devis
+
+Carte indisponible (clé MapTiler manquante côté serveur).
+
+Carte indisponible : la clé MapTiler n’est pas configurée sur le serveur ERP. Rien n’a été modifié.
+Réessayer
+
+En savoir plus
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+3 à régler
+Résultats
+à faire
+1 à régler
+Documents
+à faire
+Avancé
+Schéma électrique
+Des panneaux jusqu’au réseau · sans échelle
+Schéma détaillé
+Raccordement
+Côté panneaux · courant continu
+Côté réseau · courant alternatif
+Le côté réseau n'est pas encore dimensionné : choisissez la norme électrique dans les réglages, puis lancez la simulation.
+entrée 1
+entrée 2
+Chaîne 1 · 6 panneaux
+6 × 710 Wc
+Chaîne 2 · 6 panneaux
+6 × 710 Wc
+Onduleur
+10 kW
+Onduleur hybride Deye
+10kW Monophasé
+2 entrées : 1 et 2
+continu → alternatif
+Coffret côté réseau
+à calculer
+Compteur
+à calculer
+Réseau du
+distributeur
+à calculer
+Terre : onduleur et structure
+
+Dessiné tout seul à partir du raccordement : 2 chaînes de 6 panneaux.
+
+Étape 3 sur 5
+
+Le schéma électrique
+Légende
+Chaîne 1 · entrée 1
+Chaîne 2 · entrée 2
+Liaison à la terre
+Cartouche
+Projet
+K2 — Maquettes mxp0mshp2 — Casablanca
+Date
+15/12/2026
+Version
+Enregistrée à 18:09
+Auteur
+demo_admin
+Le schéma se redessine quand le raccordement change. Cliquez sur un élément pour voir d’où vient sa valeur.
+Télécharger (PDF)
+DXF
