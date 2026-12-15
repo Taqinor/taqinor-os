@@ -929,3 +929,31 @@ describe('R72 D9 / D10 — haie dessinée comme une ligne, champs libellés', ()
     expect(de('[data-env-width="env-4"]')).toContain('Largeur (m)');
   });
 });
+
+// ACAL962 (clause 6) — le pays du site atteint le panneau d'allée : réglé ⇒ le refus le NOMME, sinon il dit qu'il n'est pas réglé.
+describe('ACAL962 — le pays réglé atteint le refus d’allée affiché', () => {
+  function reglageAffiche(opts: Record<string, unknown>): string {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], opts } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    return document.getElementById('rp9-allee-reglage')?.textContent ?? '';
+  }
+  const PAYS_MA = 'aucune largeur d’allée n’est réglée pour le pays « ma »';
+
+  it('pays porté par reglagesAtelier seul (sans imagery) ⇒ la phrase nomme « ma »', () => {
+    const t = reglageAffiche({ reglagesAtelier: { pays: 'ma', degagements: {} } });
+    expect(t).toContain(PAYS_MA);
+    expect(t).not.toContain('pays du site');
+  });
+  it('pays porté par imagery seul ⇒ la même phrase', () => {
+    const t = reglageAffiche({ imagery: { pays: 'ma' }, reglagesAtelier: { degagements: {} } });
+    expect(t).toContain(PAYS_MA);
+    expect(t).not.toContain('pays du site');
+  });
+  it('aucun pays réglé ⇒ « le pays du site n’est pas réglé »', () => {
+    const t = reglageAffiche({ reglagesAtelier: { degagements: {} } });
+    expect(t).toContain('le pays du site n’est pas réglé');
+    expect(t).not.toContain('« ma »');
+  });
+});
