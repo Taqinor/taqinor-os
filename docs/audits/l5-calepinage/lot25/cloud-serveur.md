@@ -62,7 +62,7 @@ Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamai
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
-**Verdict : FAIT**, commit `7cc2047c34`, poussé. Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
+**Verdict : FAIT**, tête `d8d67c7c6e`, poussée (montée : `7cc2047c34` ; correctif de 5.2 fusionné : `90b030c438` ; garde-fou : `d8d67c7c6e`). Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
 
 Ce qui existait déjà : la commande à blanc `acal_dryrun_niveau_15_seul` (elle prenait tout devis sous 15, sans filtre de statut, et n'écrivait jamais) ; le garde-fou `--confirmer-production` ; la ligne d'historique du devis à chaque changement de niveau. Les brouillons jamais envoyés montent déjà au niveau 15 à leur resynchronisation : la commande ne les monte pas.
 
@@ -72,6 +72,8 @@ Ce qui a été ajouté, dans la même commande (pas de doublon) :
 - `--appliquer` exige `--company` et `--sauvegarde`, plus `--confirmer-production` en production. Par devis : l'ancien niveau est rangé dans la sauvegarde AVANT l'écriture, puis une transaction relit le devis sous verrou, écrit le seul niveau et ajoute une ligne à l'historique du devis. Aucun rendu, aucun PDF, aucun envoi, aucun changement de statut.
 - `--retour-arriere --sauvegarde <fichier>` ne ramène un devis que s'il est toujours au niveau 15, au même statut et non signé.
 - Rejouable : un second passage n'écrit rien ; un passage interrompu se reprend.
+- `--dry-run` combiné à `--appliquer` ou à `--retour-arriere` est refusé en clair et n'écrit rien (`d8d67c7c6e`, test rouge d'abord, mutant → rouge).
+- État final : `Ran 83 tests — OK` sur les trois modules à blanc + `tests_pvgis_profils` (base RAPIDE, reclonée).
 
 Lignes de commande :
 - à blanc : `python manage.py acal_dryrun_niveau_15_seul --company <ID>`
@@ -85,7 +87,7 @@ Ce que la montée modifie : sur le devis, la seule colonne du niveau de règles 
 Tests (base RAPIDE), module existant `test_acal_dryrun_niveau_15_seul` :
 - rouge d'abord : `FAILED (failures=2, errors=8)` sur 15 tests ; puis `Ran 15 tests — OK` (rien écrit par défaut ; seuls envoyé et expiré montent ; accepté, refusé, brouillon inchangés ; refus clair ; autre société jamais touchée ; sauvegarde puis retour = état d'origine ; second passage = 0 écriture ; aucun statut changé ; reprise après interruption ; retour refusé sur un devis changé depuis).
 - mutants joués puis retirés : filtre de statut retiré → 4 échecs dont `test_seuls_envoye_et_expire_montent` ; écrire sans `--appliquer` → `test_defaut_n_ecrit_rien` rouge.
-- les trois modules `test_acal_dryrun_*` + `apps.parametres.tests_pvgis_profils` : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il vient de la branche de départ (voir 5.2, correctif en cours).
+- avant le correctif de 5.2 : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il venait de la branche de départ ; corrigé en 5.2, vert depuis.
 - flake8 et py_compile propres.
 
 Choix pris par défaut, à confirmer par l'orchestrateur :
@@ -109,7 +111,7 @@ Chaque branche est testée sur une fusion LOCALE avec `origin/dev-lot24` (non po
 - `lint-imports` : 22 contrats respectés. flake8 et py_compile propres. Aucune migration.
 - Non vérifié : base migrée ; le PDF compact lui-même n'a pas été généré (preuve arrêtée au bloc et à son HTML).
 
-### 5.2 `lot25/pvgis-hors-ligne` et `lot25/listes-a-blanc-2` — À REPRENDRE (correctif en cours)
+### 5.2 `lot25/pvgis-hors-ligne` et `lot25/listes-a-blanc-2` — À REPRENDRE, CORRIGÉ sur `cloud/correctif-pvgis-hors-ligne`
 Détail : `cloud-serveur-verif-listes-a-blanc.md` (même dossier). Base RAPIDE, fusion locale avec `origin/dev-lot24`.
 - `pvgis-hors-ligne` CONTIENT `listes-a-blanc-2` (un commit de plus) : n'intégrer que `pvgis-hors-ligne`. `listes-a-blanc-2` seule appelle PVGIS par le réseau, écrit un drapeau de panne dans Redis et compte le devis « identique » sans le dire ; `pvgis-hors-ligne` corrige ce point (aucun appel réseau, « impossible sans PVGIS » affiché).
 - Prouvé : les trois commandes à blanc n'écrivent RIEN (somme de contrôle de 730 tables et compteurs d'écriture identiques avant et après ; aucune tâche, aucun stockage, aucun envoi, aucun fichier) ; filtre par société ; `tests_pvgis_profils.py` bien découvert (52 tests OK) ; flake8, py_compile, `manage.py help`.
@@ -119,7 +121,15 @@ Détail : `cloud-serveur-verif-listes-a-blanc.md` (même dossier). Base RAPIDE, 
   2. Au niveau 15, cinq candidats sur cinq « changent » parce que seuls des drapeaux internes `regles_*` bougent : la liste est gonflée de faux changements.
   3. `--dry-run` est refusé par une erreur en anglais (les commandes jumelles l'acceptent) ; `--ids a,b` donne une trace brute ; une `--company` inexistante répond « LISTE VIDE ».
 - **Décision laissée à l'orchestrateur** : la liste imprime chaque figure numérique « avant -> après », montants compris. ACAL2061 demande l'avant / après ; ACAL2071 dit « sans montant ». Non tranché, rien changé.
-- Correctif : branche `cloud/correctif-pvgis-hors-ligne` (partie de `lot25/pvgis-hors-ligne`), en cours ; il sera fusionné dans `cloud/serveur-niveau15`, dont la commande d'écriture s'appuie sur ce verdict.
+- **Correctif poussé** : `cloud/correctif-pvgis-hors-ligne` (partie de `lot25/pvgis-hors-ligne`, fusionnée avec `origin/main`), tête `4d1cf990b9`. Un commit par point, test rouge d'abord dans les modules existants, seul `acal_dryrun_commun.py` change côté code :
+  - `cdc891d216` — les devis au rendu incomplet sont listés ; l'assertion du test rouge n'a PAS été touchée, elle est verte ;
+  - `f2cecfc646` — plus jamais « LISTE VIDE » avec des devis non évalués : « LISTE NON CONCLUANTE : aucun devis listé, mais N devis non évalué(s) » (mutant → rouge) ;
+  - `42aad4f472` — les drapeaux `regles_*` ne comptent plus comme un changement ; un devis où eux seuls bougent est compté à part : « aucun chiffre servi ne change » (mutant → rouge) ;
+  - `328f98b963` — `--dry-run` accepté ;
+  - `4d1cf990b9` — `--ids` non numérique et `--company` inconnue refusés en français clair, champ nommé. Conséquence : `--company 0` est refusé au lieu de vouloir dire « toutes les sociétés ».
+  - Sortie : les trois modules à blanc + `apps.parametres.tests_pvgis_profils` → `Ran 72 tests — OK` (base RAPIDE). flake8, py_compile propres. Aucune migration.
+- Ce correctif est fusionné dans `cloud/serveur-niveau15` (`90b030c438`, un conflit court dans le fichier de test, résolu en gardant les deux ajouts) : **intégrer `cloud/serveur-niveau15` suffit, il contient `pvgis-hors-ligne` et son correctif.**
+- Figures monétaires encore imprimées avant → après (point non tranché ci-dessus), jugées sur leur nom : `cashflow_avec`, `cashflow_sans`, `eco_s_monthly`, `eco_a_monthly`, `eco_a_ann`, et toute clé `totaux_all.*` qui bouge. `acal_dryrun_pdf_lot10` n'imprime que des noms de documents.
 
 ### 5.3 Autres branches
 En cours : `lot25/pans-poses`, `lot25/economie-plan-restes`, `lot25/rapport-formats`.
