@@ -1,55 +1,53 @@
 # Relecture adverse — lot25/reprises-o
-Tête relue : d89fefe713 · base : origin/dev-lot25 2909ce1b8b · 2026-12-15
-(la branche a avancé depuis : 4b7c05e731 « critique O, K1 » n'est pas relu)
-Tâches visées : critique M B1/B2/B3, critique K A1/A2/B2, critique L L1-L4, J1 (champ-trace), ACAL2051, ACAL2073, décision du 15/12
-reprises-l (0bd2332425) n'est PAS un ancêtre : 123dad718a (L2) et 0bd2332425 (L4) manquent. J'ai donc relu toute la branche contre dev-lot25 (57 fichiers, +1968/−261).
-
+Tête relue : 1075d1fdfc · base : origin/dev-lot25 bdcd40f2b9 · 15/12/2026 (relecture précédente à d89fefe713)
+Suite relue : 4b7c05e731 (K1), 03bfb2335f (A2), b57d2c9f43 (tests M1/M2), 1075d1fdfc (A3) ; 13 fichiers, +197/−25.
+La branche est déjà repliée : 1075d1fdfc est un ancêtre de dev-lot25. La critique O est introuvable dans les docs
+(documents-2, dev-lot25) : K1, A2 et A3 sont jugés sur les messages de commit.
 ## Exécuté
-- py_compile sur les 11 fichiers Python modifiés : OK. flake8/ruff absents du venv.
-- vitest frontend, 13 fichiers de test touchés en un appel : 12 fichiers, 804 tests verts. vitest apps/web, 6 fichiers : 449 tests verts.
-- eslint sur les 26 js/jsx/mjs touchés : 0 sortie. apps/web n'a pas de config eslint.
-- 5 mutants, tous tués : J1 rotation identité (7 rouges) ; ACAL2073 enregistrement sans tracé (7) ; ACAL2073 demande rectangle (6) ;
-  A1 kwcFrais sans pose.kwc (1) ; ACAL2051 phrase sans % (3) ; ACAL2051 part perdue faussée (1).
-- Sonde Python sans base (settings dev) pour M-B2, et sonde vitest jetable pour le repère J1 (supprimée ensuite).
-- Tests Django avec base NON lancés (pas de Postgres).
-
-## Verdicts par point
-- M-B1 ok : resynchronisation.py::resynchroniser_conception et apercu_resynchro.py renvoient inchange=False et le message quand le brouillon est relevé ; BoutonDevis recharge.
-- M-B2 partiel : voir B2. M-B3 ok sur le fond (kwh déclarés prioritaires), texte partiellement faux : voir B3.
-- K-A1 ok (mutant tué), K-A2 ok, K-B2 ok (repris de la critique L, non rejoué). L1 ok (tests EtapePanneaux verts).
-- L2 non-fait ici et L4 non-fait ici (seulement sur reprises-l). L3 (ACAL2075) non-fait.
-- J1 : rangées bien orientées dans le moteur, mais régression sur le dessin (voir B1). ACAL2073 ok. ACAL2051 ok. Décision du 15/12 ok à la lecture.
-
+- vitest : PretAEnvoyer, PanneauProduction, BandeauProvenanceProduction, EtapeResultats + dossier commun →
+  `Test Files 6 passed`, `Tests 388 passed (388)`. eslint sur les 6 fichiers source changés : code 0.
+- Python sans base : `manage.py test …test_calx257_kwh_publie.SupposeTest` → `Ran 9 tests … OK`.
+- Mutants, tous TUÉS :
+  M1 K1, `etatPret` avec `k = 0` → 3 rouges (PretAEnvoyer.test.jsx) ;
+  M2 A2, `<Suppose>` sans `expert &&` → 1 rouge ;
+  M3 A3, ligne `cible?.lead` retirée de `lienManque` → 1 rouge ;
+  M4 A3, toujours « À renseigner » → 4 rouges ;
+  M5 A3, cible de l'onduleur remise à `None` (suppositions.py) → FAIL `test_onduleur_choisi_dans_l_atelier…`.
+- `git diff d89fefe713 origin/lot25/reprises-o` sur surfacePose.js, useAtelierBoot.js, poseSurfaces.ts, planche.py,
+  export_dxf.py, consommation.py, simulation.py, ChargesAjoutees.jsx → 0 ligne : la suite ne touche aucun de B1 à B3.
+- Non lancé : test_acal_consommation_proposee (il lui faut une base).
+## Verdicts sur les bloquants précédents
+- B1 (repère du contour contre repère des tables) : partiel. Non corrigé sur la branche.
+  La 3D est corrigée dans dev-lot25, HORS branche (7be9882f56 `volumesTables(…, retour)`, et dd5d4f37b0 pour l'ombrière).
+  À dev-lot25, `planche.py::_surfaces_de_pose` et `export_dxf.py::_surfaces_de_pose` mettent toujours `contourM` et
+  `engine.tables` dans le même repère, sans rotation : aucun terme d'azimut ni de rotation dans ces deux fonctions.
+- B2 (empreinte de simulation et facture du lead) : non-fait. `consommation.py::facture_du_lead_lue` rend toujours None
+  quand `_conso_imposee` est vrai (dev-lot25, l.1494). La sonde de la relecture précédente reste valable : code inchangé.
+- B3 (libellé « facture du lead » alors que ce sont les kWh déclarés) : non-fait.
+  `suppositions.py::supposition_conso_du_lead` garde « consommation tirée de la facture du lead ».
+  `ChargesAjoutees.jsx` l.29 garde `facture_lead: 'facture du lead'`. 1075d1fdfc n'ajoute que la cible (lien vers la fiche).
+- B4 (L2/L4 absents) : ok dans dev-lot25. 123dad718a, 0bd2332425 et af204a5fdf y sont tous les trois. Sur la branche seule,
+  ils restent absents.
+- Suite : K1 ok (formule `etatPret` unique pour la liste courte, les groupes et la carte simple). A2 ok. A3 ok.
+  `/crm/leads/:id` existe (`crm/module.config.jsx` l.146). La cible de l'onduleur est égale à `CIBLE_MATERIEL` (assertée).
+- Compte : ok 4 (K1, A2, A3, B4 dans dev-lot25) · partiel 1 (B1) · non-fait 2 (B2, B3) · régression 0 · faux 0.
 ## Bloquant
-- B1 (régression J1, jumeaux oubliés). surfacePose.js::documentSurfacePose enregistre contourM dans le repère de la CARTE et engine.tables dans le repère des RANGÉES (tourné).
-  Même chose pour useAtelierBoot.js::demanderPlanSurfaceDepuis → poseSurfaces.ts::demanderPlan.
-  Trois lecteurs dessinent les deux dans le même repère, sans rotation : planche.py::_surfaces_de_pose (plan PDF), export_dxf.py::_surfaces_de_pose et poseSurfaces.ts::construireChampSolPose/volumesTables (3D).
-  Seule la vue 2D de ModeTerrain inverse la rotation.
-  Preuve, champ 40×10 à l'azimut 90° : emprise de la demande [0,-40,10,0], contourM enregistré [0,0,40,10]. Pour tout azimut ≠ 180°, les tables sortent du champ sur le plan remis au client.
-- B2 (M-B2 partiel). consommation.py::facture_du_lead_lue renvoie None dès que _conso_imposee(document.consumption) est vrai.
-  Or construire_contexte passe toujours facture_lead à la cascade, et courbe_charge::_courbe_de_base l'utilise dès que la conso n'a pas de courbe24.
-  Sonde : consumption {methode:'appareils', source atelier} → imposee True ET origine facture_lead.
-  La facture ou les kWh du lead pèsent donc dans le P50 sans entrer dans simulation.py::empreinte_simulation : une facture modifiée laisse la simulation « à jour ».
-  Le front écrit cette forme (consommationSerialisee.ts::courbeDeBase renvoie undefined quand jour=0 et qu'il y a des appareils).
-  L'avis « proposées pour la facture du lead (… rien n'a été saisi dans l'atelier) » devient faux dans ce cas.
-  À corriger : l'empreinte doit suivre la vraie source de la cascade.
-- B3 (mineur, texte faux). Quand les kWh déclarés du lead sont utilisés (CAD166), suppositions.py::supposition_conso_du_lead garde « consommation tirée de la facture du lead ».
-  ChargesAjoutees.jsx (origine facture_lead → « facture du lead ») fait de même, alors que le champ affiché est CHAMP_KWH_DECLARE. BandeauProvenanceProduction se contredit.
-- B4 (repli). Si cette branche est repliée sans reprises-l, L2 et L4 restent ouverts (123dad718a, 0bd2332425).
-
+- B1. `planche.py::_surfaces_de_pose` et `export_dxf.py::_surfaces_de_pose` (dev-lot25 bdcd40f2b9).
+  Ce qui est faux : sur un champ au sol tracé dont l'azimut n'est pas 180°, les tables sortent du contour sur le plan
+  remis au client et dans le DXF. La 3D, elle, est corrigée.
+  Preuve : le code n'a aucune rotation. Le contourM est enregistré dans le repère de la carte et les tables dans celui
+  des rangées (sonde de la relecture précédente : champ 40×10 à 90°, emprise de la demande [0,-40,10,0], contour [0,0,40,10]).
+- B2. Inchangé : la facture ou les kWh du lead pèsent dans le P50 sans entrer dans `empreinte_simulation`.
+- B3 (mineur). Inchangé : le libellé « facture du lead » est affiché quand ce sont les kWh déclarés.
 ## Facultatif
-- ACAL2051 : l'heure « vers <h> h » est l'heure de la matrice d'ombrage (solaire ou UTC ?), pas forcément l'heure locale. Non vérifié.
-- empreinte_simulation : requêtes en plus à chaque calcul d'empreinte (facture du lead). proposition_facture_du_lead n'attrape que deux exceptions.
-- Le hook E2E cal-terrain-calcul-rectangle a été retiré (doc et test d'inventaire mis à jour). Aucun usage restant n'a été vu, mais je n'ai pas cherché hors du frontend.
-
+- K1 : le rail (`lecturePretAEnvoyer.js` l.38) compte toujours seulement `a_regler`/`bloquant`. Je n'ai pas vérifié
+  qu'il affiche « prêt » sur un contrôle non calculé.
+- A3 : `cible.champ: 'facture'` est ignoré par `lienManque`. Le lien ouvre la fiche du lead, sans aller jusqu'au champ.
+- Reste de la précédente : l'heure « vers <h> h » d'ACAL2051 (solaire ou locale ?) n'est pas vérifiée.
 ## Non vérifié
-- 4b7c05e731 (nouvelle tête, critique O K1, PretAEnvoyer).
-- Tests Django avec base : test_acal_resync_parite, test_acal_consommation_proposee, test_calx257.
-- Source de la critique « J1 » introuvable dans docs/audits. J'ai jugé J1 sur ce que disent ses commits.
-- Rendu réel du PDF/DXF : B1 est établi par lecture et par sonde de coordonnées, pas par un PDF généré.
-
+- Rendu réel du PDF et du DXF (B1 est établi par lecture du code, pas par un fichier généré).
+- Tests Django avec base : test_acal_consommation_proposee (assertion de la cible ajoutée par 1075d1fdfc), test_acal_resync_parite.
 A REPRENDRE:
-- B1 repère des tables / contour des champs au sol (planche, DXF, 3D)
-- B2 empreinte de simulation qui ignore la facture du lead quand la conso est « imposée » sans courbe
-- B3 libellé « facture du lead » quand ce sont les kWh déclarés
-- B4 L2/L4 : à replier avec reprises-l
+- B1 planche PDF et DXF : ramener les tables d'un champ au sol tracé dans le repère du contour (même rotation que 7be9882f56)
+- B2 empreinte de simulation : suivre la vraie source de la cascade (facture du lead quand la conso « imposée » n'a pas de courbe)
+- B3 libellé « kWh déclarés » au lieu de « facture du lead » quand c'est CHAMP_KWH_DECLARE qui sert
