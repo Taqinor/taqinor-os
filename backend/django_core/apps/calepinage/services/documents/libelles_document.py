@@ -155,6 +155,11 @@ LIBELLES = {
     # ── ACAL756 — lignes de la section « Synthèse » ───────────────────────
     'syn_kwc': {'fr': 'Puissance crête', 'en': 'Peak power'},
     'syn_modules': {'fr': 'Modules posés', 'en': 'Modules installed'},
+    # ACAL1912 (reprise) — la phrase de l'écran (``EtapeResultats.jsx::
+    # PanneauxNonRaccordes``) : le kWc COMPTÉ à côté du kWc posé.
+    'syn_production_comptee': {
+        'fr': 'Production comptée sur %s des %s panneaux posés (%s kWc sur %s kWc).',
+        'en': 'Yield counted on %s of the %s modules installed (%s kWc of %s kWc).'},
     'syn_onduleurs': {'fr': 'Onduleurs', 'en': 'Inverters'},
     'syn_p50': {'fr': 'Production annuelle P50',
                 'en': 'Annual yield P50'},
