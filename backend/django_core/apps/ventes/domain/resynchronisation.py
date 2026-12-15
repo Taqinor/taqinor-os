@@ -1575,20 +1575,34 @@ def _relever_regles_du_brouillon(devis):
     été reçu par le client à son niveau, il le garde."""
     from apps.ventes.domain.regles_calcul import (
         REGLES_COURANTES, REGLES_POSE_REELLE_2111, regles_au_moins)
+    from django.db import transaction
+
     from apps.ventes.models import Devis, DevisActivity
-    if (getattr(devis, 'pk', None) is None
-            or devis.statut != Devis.Statut.BROUILLON
-            or getattr(devis, 'date_envoi', None) is not None
-            or regles_au_moins(devis, REGLES_POSE_REELLE_2111)):
+
+    def _a_relever(d):
+        return (d.statut == Devis.Statut.BROUILLON
+                and getattr(d, 'date_envoi', None) is None
+                and not regles_au_moins(d, REGLES_POSE_REELLE_2111))
+
+    if getattr(devis, 'pk', None) is None or not _a_relever(devis):
         return
-    ancien = devis.regles_calcul
+    # Statut, envoi et niveau RELUS sous verrou : un envoi concurrent entre la
+    # lecture et l'écriture ne relève pas un devis que le client a reçu.
+    with transaction.atomic():
+        verrou = (Devis.objects.select_for_update()
+                  .filter(pk=devis.pk, company_id=devis.company_id).first())
+        if verrou is None or not _a_relever(verrou):
+            return
+        ancien = verrou.regles_calcul
+        verrou.regles_calcul = REGLES_COURANTES
+        verrou.save(update_fields=['regles_calcul'])
+        DevisActivity.objects.create(
+            company=verrou.company, devis=verrou, kind=DevisActivity.Kind.MODIFICATION,
+            field='regles_calcul', field_label='Règles de calcul',
+            old_value=str(ancien), new_value=str(REGLES_COURANTES),
+            body='Règles courantes appliquées à la resynchronisation du brouillon.')
+    # Les études qui suivent lisent CETTE instance : elle porte le niveau écrit.
     devis.regles_calcul = REGLES_COURANTES
-    devis.save(update_fields=['regles_calcul'])
-    DevisActivity.objects.create(
-        company=devis.company, devis=devis, kind=DevisActivity.Kind.MODIFICATION,
-        field='regles_calcul', field_label='Règles de calcul',
-        old_value=str(ancien), new_value=str(REGLES_COURANTES),
-        body='Règles courantes appliquées à la resynchronisation du brouillon.')
 
 
 def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
