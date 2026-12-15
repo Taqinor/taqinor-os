@@ -21,11 +21,15 @@ Run :
 from __future__ import annotations
 
 import copy
+import io
+import math
+import re
 from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
 
+from apps.calepinage.models import Calepinage
 from apps.calepinage.serializers import peremption_du_calepinage
 from apps.calepinage.services import (
     asbuilt, comparaison_projets, diff_versions, export_projet, journal,
@@ -44,6 +48,7 @@ from apps.calepinage.services.mesures import (
 from apps.ventes.services import pans_du_document
 from core.calepinage.pans_poses import pans_poses
 
+from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx5_simulation import MATERIEL, REGLAGES, _Calepinage
 
 STYLES = {'nom_affiche': 'Soleil Atlas', 'logo_url': '',
@@ -225,3 +230,112 @@ class PansPosesTest(SimpleTestCase):
         # Une pose non déclarée n'est jamais devinée.
         self.assertEqual((lus['zA']['pose'], lus['zA']['est_ouest']),
                          (None, False))
+
+
+#: ACAL1003 — le toit plat est-ouest (forme du golden ACAL382 :
+#: ``ci_toit_plat_est_ouest_chassis``, tables à 10° vers l'est) AVEC ses
+#: positions, posé en paysage, sur le contour de la planche de CAL171.
+def _toit_plat_est_ouest():
+    from .test_cal171_planche import LAYOUT
+
+    document = copy.deepcopy(LAYOUT)
+    zone = document['zones'][0]
+    zone.update({'roofType': 'flat', 'pitchDeg': 10.0,
+                 'facingAzimuthDeg': 90.0})
+    zone['geometry'] = {
+        'family': 'eastwest', 'azimuthDeg': 90.0, 'tiltDeg': 10.0,
+        'count': 4, 'panelOrientation': 'landscape',
+        'origin': [-7.6, 33.5],
+        'panels': [{'cx': 1.0 + 2.5 * i, 'cy': 1.0, 'face': 'EW'[i % 2]}
+                   for i in range(4)]}
+    return document
+
+
+def _pose_et_azimut(coins):
+    """La pose d'un rectangle de module (le côté le long de la rangée, le
+    premier, est le grand en paysage : ``planche.coins_du_module``) et, en
+    mètres, l'azimut que ce côté porte (u = (-cos az, sin az))."""
+    (x0, y0), (x1, y1), (x2, y2) = coins[:3]
+    rangee = math.hypot(x1 - x0, y1 - y0)
+    pente = math.hypot(x2 - x1, y2 - y1)
+    pose = 'paysage' if rangee > pente else 'portrait'
+    azimut = math.degrees(math.atan2((y1 - y0) / rangee,
+                                     -(x1 - x0) / rangee)) % 360.0
+    return pose, round(azimut, 6)
+
+
+def _modules_du_dxf(octets, calque):
+    """Les objets du ``calque`` d'un DXF servi et les rectangles (coins en
+    mètres) de ses polylignes."""
+    import ezdxf
+
+    dessin = ezdxf.read(io.StringIO(octets.decode('utf-8')))
+    objets = [e for e in dessin.modelspace() if e.dxf.layer == calque]
+    return objets, [[tuple(p[:2]) for p in e.get_points('xy')]
+                    for e in objets if e.dxftype() == 'LWPOLYLINE']
+
+
+class LivrablesCommeLeDevisTest(BaseApiCalepinage):
+    """ACAL1003 — la planche A3, le DXF et le plan de câblage du MÊME
+    calepinage dessinent, par les routes de production, le nombre de
+    modules, la pose et l'orientation du devis (``pans_poses``, la lecture
+    du devis ; mutant : la planche garde sa lecture de la pose ⇒ échec)."""
+
+    def setUp(self):
+        super().setUp()
+        self.document = _toit_plat_est_ouest()
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Toit plat EO',
+            roof_layout=self.document, layout_hash='e' * 64)
+
+    def _get(self, suffixe):
+        servi = {'electrique': {'affectation': [
+            {'module': 'z1#%d' % rang, 'pan': 'Pan Sud', 'chaine': 1,
+             'onduleur': 1, 'mppt': 1, 'source': 'automatique'}
+            for rang in range(1, 5)]}}
+        with mock.patch(
+                'apps.calepinage.services.electrique.resultat_calepinage',
+                return_value=servi):
+            reponse = self.api.get(
+                '%s%s/' % (url_detail(self.calepinage.pk), suffixe))
+        self.assertEqual(reponse.status_code, 200, suffixe)
+        return reponse.content
+
+    def test_acal1003_planche_dxf_plan_cablage_meme_compte_pose_orientation(
+            self):
+        from apps.calepinage.services.export_dxf import (
+            CALQUE_CHAINES, CALQUE_MODULES,
+        )
+        from apps.calepinage.services.planche import VERT_MODULE_FOND
+
+        devis, = pans_poses(self.document)
+        self.assertEqual((devis['modules'], devis['pose'], devis['azimut_deg'],
+                          devis['est_ouest']), (4, 'paysage', 90.0, True))
+        # Les deux DXF (pose, câblage) : un rectangle par module du devis,
+        # posé et orienté comme le devis — jamais un point ni une croix. Le
+        # plan de câblage dessine SES modules (``_modules_du_plan``) sur le
+        # calque des chaînes.
+        for suffixe, calque in (('export.dxf', CALQUE_MODULES),
+                                ('plan-cablage.dxf', CALQUE_MODULES),
+                                ('plan-cablage.dxf', CALQUE_CHAINES)):
+            with self.subTest(livrable=suffixe, calque=calque):
+                objets, rectangles = _modules_du_dxf(self._get(suffixe),
+                                                     calque)
+                if calque == CALQUE_MODULES:
+                    self.assertEqual(len(objets), devis['modules'])
+                self.assertEqual(len(rectangles), devis['modules'])
+                for coins in rectangles:
+                    self.assertEqual(_pose_et_azimut(coins),
+                                     (devis['pose'], devis['azimut_deg']))
+        # La planche A3 : le même compte de modules, rectangles en paysage
+        # (repère de la feuille : seule la pose y est comparée).
+        svg = self._get('planche.svg').decode('utf-8')
+        rectangles = [
+            [tuple(float(c) for c in point.split(','))
+             for point in points.split()]
+            for points in re.findall(
+                r'<polygon points="([^"]+)" fill="%s"' % VERT_MODULE_FOND,
+                svg)]
+        self.assertEqual(len(rectangles), devis['modules'])
+        for coins in rectangles:
+            self.assertEqual(_pose_et_azimut(coins)[0], devis['pose'])
