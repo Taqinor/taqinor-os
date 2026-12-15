@@ -375,6 +375,17 @@ class LeadTests(_Base):
         self.assertNotIn('facture_ete', [a['champ_lead'] for a in sans['alertes']])
         self.assertEqual(avec['bilan']['par_mois'], sans['bilan']['par_mois'])
 
+    def test_acal1227_relire_meme_alerte_facture_ete(self):
+        """ACAL1227 Persistance — relire l'aperçu du même corps sert la même alerte facture_ete."""
+        commun = dict(facture_hiver=Decimal('5000'), categorie_commerciale='hotel',
+                      tension_raccordement='bt', contrat_electricite='bt_patente')
+        corps = self._corps_lead(self._lead(facture_ete=Decimal('7000'), ete_differente=True, **commun))
+        premier = self.post(corps)
+        second = self.post(corps)
+        alerte = next(a for a in premier['alertes'] if a['champ_lead'] == 'facture_ete')
+        self.assertEqual(alerte['message'], MESSAGE_FACTURE_ETE_NON_LUE)
+        self.assertEqual(second['alertes'], premier['alertes'])
+
     def test_lead_kwh_seulement_meme_taille_aperçu_et_moteur(self):
         lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), categorie_commerciale='bureau')
         corps = self._corps_lead(lead)
