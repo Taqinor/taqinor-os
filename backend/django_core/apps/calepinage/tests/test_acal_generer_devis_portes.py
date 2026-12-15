@@ -446,6 +446,36 @@ class KwcComposeSansCleSansBaseTest(SimpleTestCase):
         self.assertEqual(refus.exception.donnees['kwc_compose'], 8.8)
 
 
+class KwcComposeDevisReelTest(BaseApiCalepinage):
+    """ACAL1417 — chaîne réelle : devis en base à lignes panneau, aucun double de
+    ``puissance_kwc_du_devis``."""
+
+    def test_acal1417_question_de_taille_lit_le_kwc_des_lignes_du_devis_reel(self):
+        """ACAL1417 — devis réel sans `puissance_kwc` : le 409 dit « 32,40 kWc » et le TTC, `kwc` est un nombre."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis as service
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.services import MOTIF_FACTURE_ABSENTE
+
+        client = Client.objects.create(company=self.company, nom='Bâtiment Atlas 1417')
+        devis = Devis.objects.create(company=self.company, client=client, lead=self.lead,
+                                     reference='DEV-202612-1417', etude_params={})
+        LigneDevis.objects.create(devis=devis, designation='Panneau photovoltaïque 720 Wc',
+                                  quantite=Decimal('45'), prix_unitaire=Decimal('1000'))
+        cible = {'panneaux': None, 'kwc': None, 'source': 'factures', 'refus': 'Aucune facture.',
+                 'motif_code': MOTIF_FACTURE_ABSENTE}
+        with mock.patch.object(service, '_cible_du_calepinage', return_value=cible):
+            with self.assertRaises(service.DevisRefuse) as question:
+                service._garde_taille(Devis.objects.get(pk=devis.pk),
+                                      SimpleNamespace(lead_id=self.lead.pk, company=self.company), False)
+        donnees = question.exception.donnees
+        self.assertEqual(donnees['kwc'], 32.4)
+        self.assertIn('32,40 kWc', donnees['detail'])
+        self.assertIn('MAD TTC', donnees['detail'])
+
+
 class RecetteR2SansBaseTest(SimpleTestCase):
     """Recette R2 du 22/11/2026 — R2-17 (pose au-delà de 2 × la cible des
     factures : la question ACAL922), R2-22 (brouillon libre né avant le
