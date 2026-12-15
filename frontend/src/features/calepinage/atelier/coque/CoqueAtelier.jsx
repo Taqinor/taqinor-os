@@ -211,11 +211,15 @@ function boutonDevisVisible() {
   return bouton && !bouton.closest('[hidden]') ? bouton : null
 }
 
-/** Met le focus sur le vrai bouton de devis dès qu'il est monté (étape Documents). */
-function focaliserBoutonDevis(essais = 30) {
+/** ACAL2078 — le bouton du haut, cliqué hors de l'étape Documents : on attend que le vrai bouton y soit monté et ACTIF, puis on le
+    clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé, on lui
+    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. */
+function cliquerBoutonDevisQuandPret(etat, essais = 30) {
   const bouton = boutonDevisVisible()
-  if (bouton) { bouton.focus(); return }
-  if (essais > 0) window.setTimeout(() => focaliserBoutonDevis(essais - 1), 100)
+  if (bouton && !bouton.disabled) { etat.minuterie = null; bouton.click(); return }
+  if (essais > 0) { etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1), 100); return }
+  etat.minuterie = null
+  bouton?.focus()
 }
 
 /* ACAL1292 — les réglages de tracé (puces du constructeur, masquées en Guidé) : chaque bouton CLIQUE le contrôle d'origine et en
@@ -361,13 +365,22 @@ export default function CoqueAtelier({
   // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
   const devisEnCours = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
+  const lancementDevis = useRef({ minuterie: null })
   const onDevis = () => {
     if (devisEnCours) return
     const bouton = boutonDevisVisible()
-    if (bouton && !bouton.disabled) { bouton.click(); return }
+    if (bouton && !bouton.disabled) {
+      // Le bouton est déjà là : ce clic lance LA génération — un lancement encore en attente (clic précédent) est annulé, sinon il la doublerait.
+      window.clearTimeout(lancementDevis.current.minuterie)
+      lancementDevis.current.minuterie = null
+      bouton.click()
+      return
+    }
+    if (lancementDevis.current.minuterie) return // un lancement attend déjà le bouton : deux clics, une génération
     if (cleEtape !== 'documents') allerA('documents')
-    focaliserBoutonDevis()
+    cliquerBoutonDevisQuandPret(lancementDevis.current)
   }
+  useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
 
   const Ecran = ecran?.composant ?? null
   const ecranMonte = Ecran && (
