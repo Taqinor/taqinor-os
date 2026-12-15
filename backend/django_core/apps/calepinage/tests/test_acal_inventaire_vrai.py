@@ -23,6 +23,12 @@ from .acal_livrables_helpers import (
 )
 
 
+#: ACAL942 - une simulation DEPOSEE (son empreinte) : sans elle, chaque carte
+#: dit « il manque le calcul » ; ces essais portent sur le motif PROPRE a une
+#: carte une fois la base acquise.
+_SIMULATION_DEPOSEE = {'simulation': {'hash_entree': 'f' * 64}}
+
+
 class SansBase:
     def setUp(self):
         super().setUp()
@@ -53,7 +59,8 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         # Conception + une entree (donc un resultat stocke) mais aucun
         # materiel designe : rien n'est chaine.
         pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
-                              resultat={'entree_electrique': {}})
+                              resultat=dict(_SIMULATION_DEPOSEE,
+                                            entree_electrique={}))
         with patch_materiel() as materiel:
             materiel.return_value = {
                 'module': {}, 'onduleur': {}, 'optimiseur': None,
@@ -99,7 +106,8 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         for zone, valeurs in zip(layout['zones'], valeurs_par_pan):
             if valeurs is not None:
                 zone['geometry']['solarAccess'] = {'values': valeurs}
-        pivot = PivotSansBase(layout, resultat={'entree_electrique': {}})
+        pivot = PivotSansBase(layout, resultat=dict(_SIMULATION_DEPOSEE,
+                                                    entree_electrique={}))
         return _par_code(pivot)['rapport_ombrage']
 
     def test_un_pan_a_acces_solaire_rend_le_rapport_ombrage_disponible(self):
@@ -333,8 +341,11 @@ class PompageSansSimulationInventaireTest(SansBase, SimpleTestCase):
                          "ni schéma unifilaire ni plan de câblage à produire.")
 
     def test_hors_pompage_le_manque_du_chainage_reste_nomme(self):
+        # ACAL942 - la base (simulation deposee) acquise, le manque PROPRE a
+        # la carte est le chainage.
         pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
-                              resultat={'entree_electrique': {}})
+                              resultat=dict(_SIMULATION_DEPOSEE,
+                                            entree_electrique={}))
         with patch_materiel() as materiel, mock.patch(
                 'apps.calepinage.services.rapport.est_pompage',
                 return_value=False):

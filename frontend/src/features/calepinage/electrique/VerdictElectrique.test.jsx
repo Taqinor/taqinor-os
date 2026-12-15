@@ -1003,7 +1003,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const contexte = (marche, devis = null) => ({ calepinage: { lead: 5 }, chiffrage: { marche }, cible: { devis_agricole: devis } })
     rendreEtape({ contexte: contexte('agricole', { id: 42, reference: 'DEV-AGR-42' }) })
     const ecran = screen.getByTestId('cal-etape-electrique-ecran')
-    expect(within(ecran).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' })).toHaveAttribute('href', '/ventes/devis?devis=42')
+    expect(within(ecran).getByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' })).toHaveAttribute('href', '/ventes/devis/42')
     expect(ecran).toHaveTextContent('ni onduleur ni batterie')
     for (const absent of ['cal-elec-onduleur', 'cal-elec-schema-voir', 'cal-electrique-avances']) {
       expect(screen.queryByTestId(absent)).toBeNull()

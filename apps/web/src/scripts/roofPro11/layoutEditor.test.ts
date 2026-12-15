@@ -25,7 +25,8 @@ import { createLayoutState } from '../../lib/layoutVariability';
 import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
-import { natureSilhouette, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure } from './silhouetteGlisse'; // ACAL551
+import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
+import { margesCarte, retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
@@ -418,6 +419,43 @@ describe('R74-O3 — la note « reposés à l’identique » suit la pose couran
   });
 });
 
+// ACAL1330 — un calepinage rangé à 0 panneau se rouvre VIDE (D-ACAL-75, « rejouer ») : jamais avec
+// l'occupation par défaut du gagnant (5 ici) sous un « Enregistré » qui dirait autre chose.
+describe('ACAL1330 — une pose enregistrée vide se rejoue vide', () => {
+  function monterVide() {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutState: null, layoutOptimalCount: 5 });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+    return { editor, ctx, note };
+  }
+
+  it('panels: [] → 0 case occupée, gardée au rendu suivant, et la note le dit', () => {
+    const { editor, ctx, note } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [], origin: [-7.6, 33.5], mode: 'lattice' }, true)).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+    expect(note()).toContain('aucun panneau posé');
+    editor.renderLayoutPanel();
+    expect(occupiedCount(ctx.layoutState!)).toBe(0);
+  });
+
+  it('aucune géométrie enregistrée → rien de rejoué (le gagnant reste)', () => {
+    const { editor } = monterVide();
+    expect(editor.rejouerPoseEnregistree(undefined)).toBe(false);
+    expect(editor.rejouerPoseEnregistree({ mode: 'lattice' })).toBe(false);
+  });
+
+  it('pose non vide → même chemin que hydrateLayout', () => {
+    const { editor, ctx } = monterVide();
+    expect(editor.rejouerPoseEnregistree({ panels: [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }], origin: [-7.6, 33.5] })).toBe(true);
+    expect(occupiedCount(ctx.layoutState!)).toBe(2);
+  });
+});
+
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
 describe('ACAL411 — barre de sélection : aligner, répartir, pivoter', () => {
   function monterBarre(panels: FreePanel[]) {
@@ -784,6 +822,104 @@ describe('ACAL551 — silhouette du glissé', () => {
 
   it('texteDeMesure garde la cause en toutes lettres', () => {
     expect(texteDeMesure(verdict(['obstacle'], true))).toBe('Rive : 20 cm · Voisin : — — il tomberait sur un obstacle (ou son dégagement)');
+  });
+
+  // ACAL551 (relevé 06/12 : fenêtre de 900 px, cause écrite à y ≈ 1592) — pendant le glissé, la cause du refus s'écrit DANS la vue,
+  // près du curseur, jamais dans la note du panneau d'édition, plus bas que l'écran.
+  it('ACAL551 — placerBulleCause garde la bulle dans la zone visible (bas, droite, bulle plus grande que la zone)', () => {
+    const zone = { x0: 0, y0: 0, x1: 1440, y1: 900 };
+    const bulle = { w: 320, h: 44 };
+    const bas = placerBulleCause({ x: 700, y: 890 }, bulle, zone);
+    expect(bas.top + bulle.h).toBeLessThanOrEqual(zone.y1);
+    expect(bas.top).toBeGreaterThanOrEqual(zone.y0);
+    expect(bas.top + bulle.h).toBeLessThanOrEqual(890); // retournée AU-DESSUS du curseur, qu'elle ne couvre pas
+    const droite = placerBulleCause({ x: 1430, y: 100 }, bulle, zone);
+    expect(droite.left + bulle.w).toBeLessThanOrEqual(zone.x1);
+    expect(droite.left).toBeGreaterThanOrEqual(zone.x0);
+    const libre = placerBulleCause({ x: 200, y: 200 }, bulle, zone);
+    expect(libre.left).toBeGreaterThan(200); // place disponible : à droite et sous le curseur
+    expect(libre.top).toBeGreaterThan(200);
+    const trop = placerBulleCause({ x: 5, y: 5 }, { w: 2000, h: 2000 }, zone);
+    expect(trop).toEqual({ left: 8, top: 8 }); // jamais au-delà du bord haut-gauche
+  });
+
+  it('ACAL551 — zoneVisibleDe retranche ce qui dépasse la fenêtre (carte de 1 600 px dans une fenêtre de 900)', () => {
+    expect(zoneVisibleDe({ left: 0, top: 0, width: 1200, height: 1600 }, { w: 1440, h: 900 })).toEqual({ x0: 0, y0: 0, x1: 1200, y1: 900 });
+    expect(zoneVisibleDe({ left: 100, top: -300, width: 1200, height: 1600 }, { w: 1000, h: 900 })).toEqual({ x0: 0, y0: 300, x1: 900, y1: 1200 });
+  });
+
+  it('ACAL551 — afficherCauseGlisse écrit la cause dans la vue, dans la fenêtre, et l’efface au relâchement', () => {
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    hote.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1200, height: 1600, right: 1200, bottom: 1600, x: 0, y: 0, toJSON: () => ({}) });
+    const carte = { getContainer: () => hote };
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+    afficherCauseGlisse(carte, 'Ici : il tomberait sur un obstacle (ou son dégagement).', { x: 600, y: 890 });
+    const bulle = hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    expect(bulle.textContent).toContain('il tomberait sur un obstacle');
+    expect(parseFloat(bulle.style.top)).toBeLessThan(890);
+    expect(parseFloat(bulle.style.top) + (bulle.offsetHeight || 44)).toBeLessThanOrEqual(900);
+    expect(bulle.getAttribute('aria-live')).toBe('polite');
+    afficherCauseGlisse(carte, null);
+    expect(hote.querySelector<HTMLElement>('#rp9-glisse-cause')!.hidden).toBe(true);
+    expect(() => afficherCauseGlisse({}, 'x', { x: 1, y: 1 })).not.toThrow();
+    expect(() => afficherCauseGlisse(null, null)).not.toThrow();
+    hote.remove(); // aucune bulle orpheline dans le document : un seul `#rp9-glisse-cause` à la fois (comme en page)
+  });
+
+  // ACAL551 (reprise) — la bulle était bornée à la FENÊTRE : sur une carte de 970 px dont le panneau de droite commence à
+  // x = 554, elle se posait sous ce panneau. Elle se borne à la zone LIBRE, avec les marges mesurées par l'hôte (les mêmes
+  // que le cadrage du toit, ACAL1422).
+  it('ACAL551 (reprise) — carte de 970 px, panneau de droite à x = 554 : la bulle tient entière dans la zone libre', () => {
+    const rect = { left: 0, top: 0, width: 970, height: 790 };
+    const marges = { haut: 88, gauche: 60, droite: 970 - 554, bas: 0 };
+    const zone = zoneLibreDe(rect, { w: 1440, h: 900 }, marges);
+    expect(zone).toEqual({ x0: 60, y0: 88, x1: 554, y1: 790 });
+    const curseur = { x: (60 + 554) / 2, y: (88 + 790) / 2 }; // au milieu de la zone libre
+    const bulle = { w: 320, h: 44 };
+    const { left, top } = placerBulleCause(curseur, bulle, zone);
+    expect(left).toBeGreaterThanOrEqual(60);
+    expect(left + bulle.w).toBeLessThanOrEqual(554); // jamais sous le panneau de droite
+    expect(top).toBeGreaterThanOrEqual(88);
+    expect(top + bulle.h).toBeLessThanOrEqual(790);
+    // Sans marges (plein écran, site public) : la zone visible, inchangée.
+    expect(zoneLibreDe(rect, { w: 1440, h: 900 })).toEqual(zoneVisibleDe(rect, { w: 1440, h: 900 }));
+  });
+
+  it('ACAL551 (reprise) — afficherCauseGlisse lit les marges retenues pour la carte, passe au-dessus des pièces de la carte et part avec elle', () => {
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    hote.getBoundingClientRect = () => ({ left: 0, top: 0, width: 970, height: 790, right: 970, bottom: 790, x: 0, y: 0, toJSON: () => ({}) });
+    const surRetrait: (() => void)[] = [];
+    const carte = { getContainer: () => hote, once: (type: string, f: () => void) => { if (type === 'remove') surRetrait.push(f); } };
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+    retenirMargesCarte(carte, { haut: 88, gauche: 60, droite: 416, bas: 0 });
+    afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 307, y: 439 });
+    const bulle = hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    const largeur = bulle.offsetWidth || Math.min(352, bulle.textContent!.length * 7 + 20);
+    expect(parseFloat(bulle.style.left)).toBeGreaterThanOrEqual(60);
+    expect(parseFloat(bulle.style.left) + largeur).toBeLessThanOrEqual(554);
+    // Au-dessus du calque des pièces de la carte (+10) et du statut (+11), sous les menus (≥ 1000) et dialogues (1300).
+    expect(bulle.style.zIndex).toBe(Z_CAUSE_GLISSE);
+    const niveau = Number(/\+\s*(\d+)\)$/.exec(Z_CAUSE_GLISSE)?.[1]);
+    expect(niveau).toBeGreaterThan(11);
+    expect(niveau).toBeLessThan(1000);
+    // La carte démontée (`map.remove()` émet « remove ») : la bulle part avec elle.
+    expect(surRetrait).toHaveLength(1);
+    surRetrait.forEach((f) => f());
+    expect(hote.querySelector('#rp9-glisse-cause')).toBeNull();
+    hote.remove();
+  });
+
+  it('ACAL551 (reprise) — un cadrage sans marges (plein écran) fait oublier les marges de la carte : la bulle revient à la zone visible', () => {
+    const carte = {};
+    retenirMargesCarte(carte, { haut: 88, gauche: 60, droite: 416, bas: 0 });
+    expect(margesCarte(carte)).toEqual({ haut: 88, gauche: 60, droite: 416, bas: 0 });
+    retenirMargesCarte(carte, undefined);
+    expect(margesCarte(carte)).toBeUndefined();
+    expect(margesCarte(null)).toBeUndefined();
   });
 });
 

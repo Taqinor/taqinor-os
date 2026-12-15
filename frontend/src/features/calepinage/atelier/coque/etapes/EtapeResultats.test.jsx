@@ -37,6 +37,7 @@ import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
+import { poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -1208,7 +1209,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     await screen.findByRole('link', { name: PROD().reference })
     const zone = document.querySelector('[data-zone="production-devis"]')
     expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
-    expect(screen.getByRole('link', { name: PROD().reference })).toHaveAttribute('href', `/ventes/devis?devis=${PROD().devis}`)
+    expect(screen.getByRole('link', { name: PROD().reference })).toHaveAttribute('href', `/ventes/devis/${PROD().devis}`)
     expect(zone).toHaveTextContent('Simulez la pose pour la comparer à ce chiffre.')
     expect(screen.getByRole('button', { name: 'Lancer la simulation' })).toBeInTheDocument()
   })
@@ -1385,7 +1386,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
       return el
     })
     expect(ligne).toHaveTextContent('Le devis lié DEV-202611-0161 ne porte pas votre pose : « Resynchroniser le devis »')
-    expect(within(ligne).getByRole('link', { name: 'DEV-202611-0161' })).toHaveAttribute('href', '/ventes/devis?devis=2892')
+    expect(within(ligne).getByRole('link', { name: 'DEV-202611-0161' })).toHaveAttribute('href', '/ventes/devis/2892')
     unmount()
     servir({ ...JAMAIS(), conception: { ...sans(), devis_lie: { ...lie, a_jour: true } } })
     rendre()
@@ -1655,7 +1656,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     rendre({ contexte: { ...contexte, cible: { ...contexte.cible, devis_agricole: { id: 42, reference: 'DEV-AGR-42' } } } })
     // Avec le devis agricole servi : le lien ouvre CE devis, jamais un formulaire vierge.
     expect(await screen.findByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' }))
-      .toHaveAttribute('href', '/ventes/devis?devis=42')
+      .toHaveAttribute('href', '/ventes/devis/42')
     expect(document.body.textContent).not.toMatch(/kWh par an|autoconsommation/i)
   })
 
@@ -2093,5 +2094,82 @@ describe('Étape Résultats — pose à l’écran pas encore enregistrée (R40 
     await screen.findByTestId('acal700-sur')
     expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
     expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toBeNull()
+  })
+})
+
+/* Lot 23 / O-2 (rejeu R85) — la coque PUBLIE que la scène diffère du document enregistré (« Modifications non
+   enregistrées ») : les lecteurs de la simulation (Total du constructeur, résumé, bande Panneaux) n'y disent plus le
+   chiffre simulé d'une autre pose. Enregistrée ou démontée : plus publiée. */
+describe('O-2 — la coque publie la scène modifiée aux lecteurs de la simulation', () => {
+  it('modifiée → publiée ; enregistrée → retirée ; coque démontée → retirée', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const coque = (modifiee) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null, modifiee }} />
+      </MemoryRouter>
+    )
+    const { rerender, unmount } = render(coque(true))
+    await waitFor(() => expect(poseModifiee(1)).toBe(true))
+    rerender(coque(false))
+    await waitFor(() => expect(poseModifiee(1)).toBe(false))
+    rerender(coque(true))
+    await waitFor(() => expect(poseModifiee(1)).toBe(true))
+    unmount()
+    expect(poseModifiee(1)).toBe(false)
+  })
+})
+
+/* Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau (seuil d'accès solaire 98) ; au rechargement le constructeur
+   pose de lui-même 5 panneaux d'après les factures, la scène est prise pour référence, et la barre disait « ✓ Enregistré à
+   14:17 ». « Enregistré » ne se dit que si la pose à l'écran est celle que le serveur a relue après l'enregistrement. */
+describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enregistrée', () => {
+  const monter = (detail, panneauxEcran) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: panneauxEcran }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('document servi sans panneau, 5 panneaux à l’écran : « Modifications non enregistrées », jamais « ✓ Enregistré »', async () => {
+    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 0 }, 5)
+    await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Modifications non enregistrées'))
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
+    expect(screen.getByRole('button', { name: 'Enregistrer le calepinage' })).toBeInTheDocument()
+  })
+
+  it('la pose à l’écran est celle du document servi : « ✓ Enregistré »', async () => {
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    monter(detail, detail.layout_nb_panneaux)
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Enregistré'))
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Modifications non enregistrées')
+  })
+
+  it('tant que le serveur n’a pas relu l’enregistrement : jamais « ✓ Enregistré » sur la seule fin de la requête', async () => {
+    const detail = exempleContrat('calepinage', 'calepinage_detail', 'exemple')
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockReturnValue(new Promise(() => {})) // relecture jamais revenue
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: detail.layout_nb_panneaux }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee: false, hydratee: true }} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 50) })
+    expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
   })
 })

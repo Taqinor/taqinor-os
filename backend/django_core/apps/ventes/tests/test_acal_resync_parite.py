@@ -192,6 +192,67 @@ class ResyncParite(TestCase):
         for cle in ('production_annuelle', 'production_source', 'economies_annuelles'):
             self.assertNotIn(cle, devis.etude_params or {}, cle)
 
+    def test_acal2054_brouillon_ancien_niveau_releve_avant_les_etudes(self):
+        """ACAL2054 / ACAL1709 — « Resynchroniser le devis » (voie du MODULE,
+        celle de l'écran) sur un brouillon resté sous le niveau 15 le porte au
+        niveau courant AVANT les études, écrit en base, tracé ; « Un seul
+        chiffre » lit alors ``regles_a_jour`` vrai. Un ENVOYÉ garde son niveau.
+        Mutant : retirer l'écriture ⇒ rouge."""
+        from unittest import mock
+
+        from apps.ventes.domain import etudes
+        from apps.ventes.domain.regles_calcul import (
+            REGLES_COURANTES, REGLES_POSE_REELLE_2111)
+        from apps.ventes.domain.resynchronisation import (
+            resynchroniser_conception)
+        from apps.ventes.models import DevisActivity
+        from apps.ventes.selectors_calepinage import (
+            production_annoncee_du_devis)
+
+        ancien = REGLES_POSE_REELLE_2111 - 1
+        brouillon, envoye = self._devis(), self._devis()
+        Devis.objects.filter(pk__in=(brouillon.pk, envoye.pk)).update(
+            regles_calcul=ancien)
+        Devis.objects.filter(pk=envoye.pk).update(statut='envoye')
+        vu = []
+        origine = etudes.rafraichir_etudes_du_devis
+
+        def _espion(devis, *a, **k):
+            vu.append(Devis.objects.get(pk=devis.pk).regles_calcul)
+            return origine(devis, *a, **k)
+
+        with mock.patch.object(etudes, 'rafraichir_etudes_du_devis', _espion):
+            r = self._sync_module(brouillon, 16)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertFalse(r.data['inchange'])
+        self.assertEqual(vu[:1], [REGLES_COURANTES])
+        brouillon.refresh_from_db()
+        self.assertEqual(brouillon.regles_calcul, REGLES_COURANTES)
+        self.assertTrue(DevisActivity.objects.filter(
+            devis=brouillon, field='regles_calcul',
+            old_value=str(ancien), new_value=str(REGLES_COURANTES)).exists())
+        self.assertTrue(production_annoncee_du_devis(
+            brouillon.pk, self.company)['regles_a_jour'])
+
+        envoye.refresh_from_db()
+        resynchroniser_conception(envoye, _layout(16), self.user, emettre=False)
+        envoye.refresh_from_db()
+        self.assertEqual(envoye.regles_calcul, ancien)
+
+        # Reprise (critique) — envoyé puis REPASSÉ en brouillon (``date_envoi``
+        # posée) : le client a reçu ce rendu, le niveau reste. Mutant : ne pas
+        # lire ``date_envoi`` ⇒ rouge.
+        from django.utils import timezone
+        repasse = self._devis()
+        Devis.objects.filter(pk=repasse.pk).update(
+            regles_calcul=ancien, date_envoi=timezone.now())
+        repasse.refresh_from_db()
+        self.assertEqual(self._sync_module(repasse, 16).status_code, 200)
+        repasse.refresh_from_db()
+        self.assertEqual(repasse.regles_calcul, ancien)
+        self.assertFalse(DevisActivity.objects.filter(
+            devis=repasse, field='regles_calcul').exists())
+
     def test_resync_inchange_ne_rafraichit_rien(self):
         devis = self._devis()
         self.assertEqual(self._sync_module(devis, 16).status_code, 200)

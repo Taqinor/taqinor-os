@@ -92,6 +92,20 @@ def arrondi_affichage(valeur, ndigits=None):
     return arrondi if isinstance(valeur, Decimal) else float(arrondi)
 
 
+def entier_annuel(valeur):
+    """Lot 23 (economie-arrondi) — L'ENTIER imprimé d'une production annuelle
+    (kWh) ou d'une économie annuelle (MAD) : ``round()`` Python, au pair le
+    plus proche, le mode du bloc horaire du moteur (``pricing``,
+    ``prod_kwh`` / ``eco_sans`` / ``eco_avec``). Jamais ``int()``, qui
+    TRONQUE : 17 340,6 → 17 341 (``int`` : 17 340), 17 340,4 → 17 340.
+
+    LA fonction partagée par la synchronisation du calepinage
+    (``domain/etude_schema.cles_etude_du_layout``), la reprise de l'étude au
+    rendu (``etude_chiffrage``) et le bloc horaire : un seul mode, un seul
+    chiffre par valeur. Une entrée non numérique lève comme ``float()``."""
+    return int(round(float(valeur)))
+
+
 def reinitialiser_regles(*_args, task=None, **_kwargs):
     """Retire les deux drapeaux au DÉBUT d'une requête ou d'une tâche Celery
     (``ventes/receivers.py``). ``poser_regles_origine`` pose sans retirer — le

@@ -370,7 +370,7 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     expect(ligneDe('Fenêtre d’années météo')).toHaveTextContent('de 2005 à 2023')
     expect(ligneDe('Perte des premières heures de soleil')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
     expect(ligneDe('Échauffement selon la pose'))
-      .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W/m³sK · Pose libre : Uc 29 W/m²K, Uv 0 W/m³sK')
+      .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W·s/m³K · Pose libre : Uc 29 W/m²K, Uv 0 W·s/m³K')
     expect(ligneDe('Qualité des panneaux à la sortie d’usine')).toHaveTextContent('Un quart de l’écart, comme PVsyst')
     expect(ligneDe('Taille minimale des panneaux face à l’onduleur')).toBeTruthy()
     const lignes = screen.getAllByTestId('acal52-reglage')

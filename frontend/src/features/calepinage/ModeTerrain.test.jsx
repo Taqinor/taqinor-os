@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { espions, REPONSE_POSE } from '../../test/fixtures/calepinageApiMock'
+import { espions, REPONSE_POSE, EMPRISE_REPONSE_POSE } from '../../test/fixtures/calepinageApiMock'
 import { SAISIE_SOL } from '../../test/fixtures/saisiesSurfacePose'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
@@ -158,6 +158,46 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     const mention = await screen.findByTestId('cal-terrain-contour-trace')
     expect(mention).toHaveTextContent('Champ enregistré — contour tracé, 183 m²')
     expect(mention).toHaveTextContent('ne s’appliquent pas')
+  })
+
+  it('champ tracé + « Calculer » en largeur × profondeur : le taux est celui du RECTANGLE saisi, et l’écran le dit (ACAL1425)', async () => {
+    // Le moteur pose dans 20 × 10 = 200 m² ; le contour tracé fait 400 m² : diviser par 400 serait un taux faux.
+    espions.layout.mockResolvedValue({
+      data: { roof_layout: { zones: [{ id: 'PAN-A' }], poseSurfaces: [{ ...TRACE, id: 'TERRAIN', areaM2: 400, engine: undefined }] }, empreinte_document: 'E0' },
+    })
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    for (const [cle, valeur] of Object.entries(SAISIE_SOL)) {
+      const champ = screen.queryByTestId(`cal-terrain-${cle}`)
+      if (champ) fireEvent.change(champ, { target: { value: valeur } })
+    }
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    const taux = await screen.findByTestId('cal-terrain-taux')
+    const format = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    await waitFor(() => expect(taux).toHaveTextContent(`${format.format((EMPRISE_REPONSE_POSE / 200) * 100)} %`))
+    expect(taux).not.toHaveTextContent(`${format.format((EMPRISE_REPONSE_POSE / 400) * 100)} %`)
+    expect(screen.getByTestId('cal-terrain-calcul-rectangle')).toHaveTextContent('rectangle saisi')
+    expect(screen.getByTestId('cal-terrain-calcul-rectangle')).toHaveTextContent('pas sur le contour tracé')
+  })
+
+  it('champ tracé rechargé (sans largeur × profondeur) : le taux se calcule sur la surface tracée (ACAL1425)', async () => {
+    espions.layout.mockResolvedValue({
+      data: {
+        roof_layout: {
+          zones: [{ id: 'PAN-A' }],
+          poseSurfaces: [{ ...TRACE, areaM2: 400, engine: { modules: 50, tables: REPONSE_POSE.plans[0].tables } }],
+        },
+        empreinte_document: 'E0',
+      },
+    })
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    const attendu = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      .format((EMPRISE_REPONSE_POSE / 400) * 100)
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-taux')).toHaveTextContent(`${attendu} %`))
+    expect(screen.getByTestId('cal-terrain-taux')).not.toHaveTextContent('non calculable')
+    // Le plan vient du contour tracé : aucune mention « rectangle saisi ».
+    expect(screen.queryByTestId('cal-terrain-calcul-rectangle')).toBeNull()
   })
 
   it('un champ saisi au rectangle ne porte pas la mention du contour tracé', async () => {

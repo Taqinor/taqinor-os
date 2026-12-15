@@ -23,6 +23,16 @@ export function refuserGestePente(pan: PanGestePente | null | undefined, index: 
   return true;
 }
 
+/** D1 (ACAL574) — le choix « Toit plat / Toit en pente » est un geste de plus sur le pan actif : sur un pan verrouillé ou EXISTANT il
+ *  est refusé par la MÊME garde (`refuserGestePente`, même phrase), les puces sont remises (`remettre`) et rien n'est écrit ;
+ *  sinon `appliquer(t)`. Rend `true` si le type a été appliqué. */
+export function gesteTypeDeToit<T>(t: T, panActif: () => { pan: PanGestePente | null | undefined; index: number }, dire: (m: string) => void, remettre: () => void, appliquer: (t: T) => void): boolean {
+  const { pan, index } = panActif();
+  if (refuserGestePente(pan, index, dire, remettre)) return false;
+  appliquer(t);
+  return true;
+}
+
 /** D-ACAL-196 — mémoire d'un curseur numérique : `lire()` rend la valeur finie et la retient comme « dernière valeur
  *  acceptée » (ou `null` si elle n'est pas finie) ; `remettre()` rétablit, quand le geste est refusé (pan verrouillé), la valeur
  *  que le moteur a affichée en dernier (`poserValeurCurseur`), à défaut la dernière acceptée : une seule source, le libellé. */
