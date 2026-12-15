@@ -1118,6 +1118,10 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
 )
 
 
+#: ACAL2056 — la phrase décidée (D-ACAL-223) d'un devis signé électroniquement.
+SIGNE_GARDE_LA_VILLE = ('Ce devis est signé : il garde la production standard '
+                        'de la ville, il ne sera pas modifié.')
+
 #: ACAL1709 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
 NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
 
@@ -1150,6 +1154,12 @@ def controle_un_seul_chiffre(calepinage):
     if lu is None:
         return _controle('un_seul_chiffre', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PRODUCTION)
+    # ACAL2056 (D-ACAL-223) — un devis SIGNÉ n'est jamais resynchronisé : ce que
+    # le client a signé ne change pas, la ligne informe sans geste.
+    signe = _controle('un_seul_chiffre', libelle, 'info', SIGNE_GARDE_LA_VILLE,
+                      cible=CIBLE_PRODUCTION)
+    if not lu['regles_a_jour'] and lu.get('signe'):
+        return signe
     if not lu['regles_a_jour'] and _cree_apres_le_niveau(devis):
         # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
         # imprimer la pose : jamais « info » sans geste.
@@ -1171,6 +1181,8 @@ def controle_un_seul_chiffre(calepinage):
     etat, geste, cible = next(
         ((e, g, c) for mot, e, g, c in _MOTIFS_UN_SEUL_CHIFFRE if mot in motif),
         ('a_regler', 'Relancer la simulation', CIBLE_PRODUCTION))
+    if geste == 'Resynchroniser le devis' and lu.get('signe'):
+        return signe
     pertes = re.search(r'(\d+) pertes?', motif)
     if pertes and geste.startswith('Renseigner'):
         geste = 'Renseigner les %s pertes manquantes' % pertes.group(1)

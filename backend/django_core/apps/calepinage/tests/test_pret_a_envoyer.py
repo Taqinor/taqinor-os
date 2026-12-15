@@ -1176,8 +1176,9 @@ class UnSeulChiffreTest(SimpleTestCase):
         return controle, lecture
 
     @staticmethod
-    def _lu(motif='', *, servie=False, regles=True):
-        return {'regles_a_jour': regles, 'servie': servie, 'motif': motif}
+    def _lu(motif='', *, servie=False, regles=True, signe=False):
+        return {'regles_a_jour': regles, 'servie': servie, 'motif': motif,
+                'signe': signe}
 
     def test_base_servie_ok_et_lecture_bornee_societe(self):
         controle, lecture = self._controle(self._lu(servie=True))
@@ -1240,6 +1241,33 @@ class UnSeulChiffreTest(SimpleTestCase):
             self.assertEqual(controle['valeur_texte'],
                              'Le devis retombera sur le standard de la ville')
             self.assertIn('21/11', controle['cause'])
+
+    def test_acal2056_devis_signe_info_sans_geste_non_signe_garde_le_geste(self):
+        """ACAL2056 (D-ACAL-223) — signé ⇒ ``info``, la phrase décidée, aucun
+        geste ; le même devis non signé garde « Resynchroniser le devis ».
+        Mutant : ne pas lire ``signe`` ⇒ ``a_regler`` avec geste ⇒ rouge."""
+        from datetime import datetime
+
+        recent = _DevisPose(date_creation=datetime(2026, 11, 22))
+        phrase = ('Ce devis est signé : il garde la production standard de la '
+                  'ville, il ne sera pas modifié.')
+        cas_signes = (self._lu('base de la ville', regles=False, signe=True),
+                      self._lu('lignes du devis différentes du calepinage',
+                               signe=True),
+                      self._lu('Conception modifiée depuis le devis : '
+                               'resynchronisez le devis.', signe=True))
+        for lu in cas_signes:
+            controle, _ = self._controle(lu, devis=recent)
+            self.assertEqual(controle['etat'], 'info', lu)
+            self.assertEqual(controle['geste'], '', lu)
+            self.assertEqual(controle['valeur_texte'], phrase, lu)
+        for lu in cas_signes:
+            controle, _ = self._controle(dict(lu, signe=False), devis=recent)
+            self.assertEqual(controle['etat'], 'a_regler', lu)
+            self.assertEqual(controle['geste'], 'Resynchroniser le devis', lu)
+        # Signé et servi : la pose est imprimée, la ligne reste verte.
+        controle, _ = self._controle(self._lu(servie=True, signe=True))
+        self.assertEqual(controle['etat'], 'ok')
 
     def test_info_sans_verdict_ni_geste(self):
         from datetime import datetime
