@@ -50,6 +50,24 @@ const MENTION_PVGIS = `Estimation rapide (PVGIS PVcalc, pertes forfaitaires ${PV
 const MENTION_ATELIER = "Estimation rapide de l'atelier"
 const pvgisARepondu = (source) => /PVGIS/.test(source || '') && !/indisponible|table/i.test(source || '')
 
+/** Une ligne du tableau d'incertitude : composante, σ, source, référence (« non publié » quand le serveur n'en sert pas). */
+function LigneIncertitude({ c }) {
+  return (
+    <tr className="border-t border-border/60" data-testid="enf15-composante">
+      <td className="min-w-[10rem] px-3 py-1">{nomDeComposante(c.nom)}</td>
+      <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+        {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
+      </td>
+      <td className="px-3 py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
+      <td className="px-3 py-1">
+        <span className="block max-w-[14rem] truncate" title={nonPublie(c.reference)} data-testid="enf15-reference">
+          {nonPublie(c.reference)}
+        </span>
+      </td>
+    </tr>
+  )
+}
+
 function useSourceCarte() {
   const lire = () => document.getElementById('rp9-reco-why')?.dataset?.sourceProd ?? ''
   const [source, setSource] = useState(lire)
@@ -566,20 +584,7 @@ export function IncertitudeSigma({ incertitude }) {
               </tr>
             </thead>
             <tbody>
-              {composantes.map((c) => (
-                <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
-                  <td className="min-w-[10rem] px-3 py-1">{nomDeComposante(c.nom)}</td>
-                  <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-                    {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
-                  </td>
-                  <td className="px-3 py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
-                  <td className="px-3 py-1">
-                    <span className="block max-w-[14rem] truncate" title={nonPublie(c.reference)} data-testid="enf15-reference">
-                      {nonPublie(c.reference)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {composantes.map((c) => <LigneIncertitude key={c.nom} c={c} />)}
             </tbody>
           </table>
         </div>
