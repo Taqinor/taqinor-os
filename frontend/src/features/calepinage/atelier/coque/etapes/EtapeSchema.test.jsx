@@ -532,3 +532,37 @@ describe('Étape Résultats guidée — les deux suppositions dans le bloc uniqu
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()
   })
 })
+
+/* ACAL1638 (D-ACAL-203 : dès qu'un devis est lié, la ligne dit ce que le document imprime) — module voisin :
+   `EtapeResultats.test.jsx` dépasse 2 000 lignes. L'écart avec l'étude technique n'est dit que sur un résultat complet :
+   un plafond « au plus » n'est pas un chiffre à comparer ; la ligne, elle, reste. Écart servi : `exemple_ecart_devis`. */
+describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devis est lié (ACAL1638)', () => {
+  const ouvrir = async (d, id) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+    return screen.findByTestId('acal1638-devis-annonce')
+  }
+  const ecart = () => contrat('calepinage_resultat', 'exemple_ecart_devis').ecart_devis
+
+  it('résultat complet ⇒ le chiffre imprimé par le devis et l’écart servi avec l’étude technique', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.ecart_devis = ecart()
+    const ligne = await ouvrir(d, 23)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+  })
+
+  it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
+    const borne = contrat('calepinage_simulation', 'exemple_borne_haute')
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.production = borne.production
+    d.simulation = borne.simulation
+    d.cascade = borne.cascade
+    d.ecart_devis = ecart()
+    const ligne = await ouvrir(d, 24)
+    await screen.findByTestId('acal700-incomplet')
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
