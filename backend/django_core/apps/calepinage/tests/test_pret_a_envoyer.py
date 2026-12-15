@@ -204,7 +204,7 @@ class ControlesElectriquesTest(SimpleTestCase):
     """ACAL858 — l'état d'ACAL934 et les lignes servies, LUS."""
 
     def _controles(self, *, motifs=(), etat='pret', points=0, verdicts=(),
-                   ratio=None, troncons=None, materiel=None):
+                   ratio=None, troncons=None, materiel=None, conception=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controles_electriques,
         )
@@ -213,7 +213,7 @@ class ControlesElectriquesTest(SimpleTestCase):
                        'etat': etat, 'points': points}
         resultat = {'electrique': {'verdicts': list(verdicts)},
                     'ratio_dc_ac': ratio}
-        with mock.patch(PUBLIABLE, return_value=(publication, None, materiel)), \
+        with mock.patch(PUBLIABLE, return_value=(publication, conception, materiel)), \
                 mock.patch(SERVI, return_value=resultat), \
                 mock.patch(TRONCONS, return_value=troncons or {}):
             controles = controles_electriques(_Calepinage())
@@ -590,6 +590,37 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(self._controles(verdicts=[dans])['tension_chaud']['etat'], 'ok')
         self.assertEqual(self._controles()['tension_chaud']['valeur_texte'],
                          'Non évaluée : chaînes non calculées')
+
+    def test_sans_chaine_les_trois_lignes_disent_la_cause(self):
+        """ACAL2013 (D-ACAL-228) — aucune chaîne servie parce que l'onduleur de la
+        conception est perdu, ou que sa fiche est incomplète : les lignes froid,
+        chaud et courant disaient seulement « chaînes non calculées ». Elles
+        NOMMENT maintenant la cause servie par le calcul et le geste qui la lève
+        (mutant : ne plus passer ``pourquoi`` ⇒ ``cause`` vide, échec)."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+
+        perdu = ("L'onduleur de la conception est introuvable ou archivé dans le catalogue — "
+                 "désignez-le dans l'onglet Matériel électrique")
+        incomplete = SimpleNamespace(resultat=None, alertes=(),
+                                     manquantes=('onduleur : tension DC maximale (Vmax)',))
+        cas = (({'absents': (perdu,)}, None, perdu, 'Choisir le module et l’onduleur'),
+               ({'absents': ()}, incomplete,
+                'Fiche technique incomplète — onduleur : tension DC maximale (Vmax)',
+                'Compléter la fiche technique'))
+        for materiel, conception, cause, geste in cas:
+            controles = self._controles(materiel=materiel, conception=conception)
+            for code in ('tension_froid', 'tension_chaud', 'courant_entree'):
+                with self.subTest(code=code, cause=cause):
+                    ligne = controles[code]
+                    self.assertEqual(ligne['etat'], 'info')  # jamais vert
+                    self.assertIn('chaînes non calculées', ligne['valeur_texte'])
+                    self.assertEqual((ligne['cause'], ligne['geste']), (cause, geste))
+                    self.assertEqual(ligne['cible'], CIBLE_MATERIEL)
+        # Aucun motif nommé par le calcul : rien n'est inventé.
+        muet = self._controles(materiel={'absents': ()})['tension_froid']
+        self.assertEqual((muet['cause'], muet['geste']), ('', ''))
 
     def test_chutes_et_terre_lues(self):
         troncons = {'verdicts': [{'conforme': False, 'bloquant': False,
