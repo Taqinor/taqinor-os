@@ -41,6 +41,15 @@ def builder_qui_veut_pvgis(devis, opts):
     return faux_builder(devis, opts)
 
 
+def builder_drapeaux_seuls(devis, opts):
+    """Au niveau 15, seuls les drapeaux internes ``regles_*`` bougent ; aucun chiffre servi."""
+    from apps.ventes.domain.regles_calcul import regles_au_moins
+    au_15 = regles_au_moins(devis, 15)
+    return {'prod_kwh': 1000, 'regles_pose_reelle': True if au_15 else None,
+            'regles_0411_historique': not au_15,
+            'roi_a': 6.5 if devis.reference.endswith('-A') and au_15 else 7.0}
+
+
 class AcalDryrunNiveau15SeulTests(TestCase):
     def setUp(self):
         self.co = make_company('acal2065')
@@ -117,3 +126,18 @@ class AcalDryrunNiveau15SeulTests(TestCase):
             out, _ = self._jouer('--reseau', builder=builder_qui_veut_pvgis)
             self.assertTrue(urlopen.called)
             self.assertIn('impossible sans PVGIS : 0', out)
+
+    def test_drapeaux_regles_seuls_comptes_a_part(self):
+        """Les drapeaux internes ``regles_*`` ne font jamais « changer » un devis :
+        un devis où seuls eux bougent est compté à part, en clair, ni changé ni non
+        évalué (mutant : drapeaux comptés comme figures ⇒ rouge)."""
+        out, _ = self._jouer(builder=builder_drapeaux_seuls)
+        self.assertIn('rendus comparés : 3 ; identiques : 0 ; changent : 1 ; rendu impossible : 0', out)
+        self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 2', out)
+        self.assertIn('figures qui bougent (nombre de devis) : roi_a 1\n', out)
+        self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2065-A, société {self.co.pk}, envoye, niveau 12) : roi_a\n', out)
+        self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, société {self.co.pk}, envoye, niveau 3) : '
+                      'aucun chiffre servi ne change (seuls des drapeaux internes regles_* bougent)\n', out)
+        self.assertNotIn('non évalué', out)
+        self.assertNotIn('NON CONCLUANTE', out)
+        self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
