@@ -19,7 +19,7 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 - Limites de cette session : aucune pile ni navigateur (les `ÉCRAN` donnent le geste, la taille et les données, rien n'a été regardé) ; Django joué sur une base créée depuis les modèles, sans migrations (le seul rouge vu, `apps/stock/test_ciq101_produit_ci.py::TestMigration::test_aller_retour_des_etats`, existait déjà et vient de là) ; la CI n'a pas tourné sur `cloud/tests-mixte-a`.
 ## Suite lot 26 (demande du 16/12 : tests à écrire restants des cinq zones)
 
-Fait, mais sur la branche **`claude/laughing-bell-2c79d3`** (partie de `origin/lot25/pli-2`), pas sur `cloud/lot26-tests` : cette session ne peut pousser que sur sa branche de travail et sur les deux branches `mixte-a`. Rapport : `docs/audits/l5-calepinage/lot26/tests.md` sur cette branche. En bref : `origin/cloud/tests-refuses` (serveur + mixte-a + refusés, 123 commits) fusionné sans conflit et rejoué vert sur pli-2 ; cinq tests neufs (ACAL2072, 1300, 1311, 1313, 1957) ; ACAL1501 déjà présent ; aucun défaut nouveau.
+Fait, sur la branche **`cloud/lot26-tests`** (partie de `origin/lot25/pli-2` ; poussée après l'accord de Reda, même contenu que `claude/laughing-bell-2c79d3`). Rapport : `docs/audits/l5-calepinage/lot26/tests.md` sur cette branche. En bref : `origin/cloud/tests-refuses` (serveur + mixte-a + refusés, 123 commits) fusionné sans conflit et rejoué vert sur pli-2 ; cinq tests neufs (ACAL2072, 1300, 1311, 1313, 1957) ; ACAL1501 déjà présent ; aucun défaut nouveau.
 
 ## Tests écrits (branche `cloud/tests-mixte-a`, partie de `origin/dev-lot25`)
 
