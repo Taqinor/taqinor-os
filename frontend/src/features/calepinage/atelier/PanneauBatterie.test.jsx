@@ -539,6 +539,39 @@ describe('PanneauBatterie — le « ? » de chaque tuile (ACAL875)', () => {
     expect(await screen.findByText(new RegExp(`profondeur de décharge publiée, ${formatNumber(dod)} %`)))
       .toBeInTheDocument()
   })
+
+  it('ACAL875 C3 — le « ? » des jours d’autonomie dit la phrase avec la valeur servie', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const panneau = await screen.findByTestId('calx14-panneau')
+    const banque = within(panneau).getByTestId('calx14-hors-reseau-banque')
+    const bouton = within(banque).getAllByRole('button', { name: 'Pourquoi ce chiffre ?' })
+      .find((b) => b.dataset.grandeur === 'hors_reseau.jours_autonomie')
+    expect(bouton).toBeTruthy()
+    await userEvent.click(bouton)
+    const jours = donneesSimulees().hors_reseau.banque.jours_autonomie
+    expect(await screen.findByText(
+      `Batterie pleine et sans aucun soleil, la banque tiendrait ${formatNumber(jours)} jours de consommation moyenne.`,
+    )).toBeInTheDocument()
+  })
+
+  it('ACAL875 C5 — aucun « ? » de la Batterie ne calcule ni n’affiche un montant', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const panneau = await screen.findByTestId('calx14-panneau')
+    const boutons = within(panneau).getAllByRole('button', { name: 'Pourquoi ce chiffre ?' })
+    expect(boutons.length).toBeGreaterThan(0)
+    for (const b of boutons) {
+      await userEvent.click(b)
+      const bulle = await screen.findByRole('dialog')
+      expect(bulle.textContent).not.toMatch(/MAD|DH\b|dirham|€|\$/i)
+      await userEvent.keyboard('{Escape}')
+    }
+    // Le panneau lui-même n'affiche aucun montant (l'argent vient d'`apps/ventes`).
+    expect(panneau.textContent).not.toMatch(/MAD|DH\b|dirham|€/i)
+  })
 })
 
 describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
