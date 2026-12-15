@@ -404,6 +404,23 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
         `Réserve déduite : ${formatNumber(energie)} kWh pour 2 appareils pendant ${SECOURS.duree_secours_h} h`)
     })
 
+    it('la réserve affichée est celle SERVIE par le serveur, jamais recalculée à l’écran', async () => {
+      const calcule = SECOURS.appareils.reduce(
+        (somme, a) => somme + a.puissance_continue_kw * a.quantite, 0) * SECOURS.duree_secours_h
+      const servie = calcule + 1.42
+      const donnees = donneesSimulees()
+      donnees.batterie.total.reserve_secours = {
+        energie_kwh: servie, duree_h: SECOURS.duree_secours_h, detail: SECOURS.appareils,
+      }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: { ...VIDE.entree, batterie: SECOURS } } })
+      rendre()
+      const reserve = await screen.findByTestId('acal788-reserve')
+      expect(reserve).toHaveTextContent(`Réserve déduite : ${formatNumber(servie)} kWh`)
+      expect(formatNumber(servie)).not.toBe(formatNumber(calcule))
+      expect(reserve).not.toHaveTextContent(`${formatNumber(calcule)} kWh`)
+    })
+
     it('un seul appareil : « 1 appareil » au singulier', async () => {
       const un = { ...SECOURS, appareils: SECOURS.appareils.slice(0, 1) }
       const donnees = donneesSimulees()
