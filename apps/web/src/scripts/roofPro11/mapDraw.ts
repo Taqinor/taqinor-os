@@ -15,7 +15,7 @@ import {
   availableOptionalLayers, FOND_SANS_IMAGERIE_CLAIR, FOND_SANS_IMAGERIE_SOMBRE, getOptionalLayer, imageryDisclosure, optionalLayerSourceSpec, resolveImageryProvider,
 } from '../../lib/roofConfig';
 import { $ } from './dom';
-import { consigneFermeture } from './etatVide';
+import { consigneFermeture, consigneOuverture } from './etatVide';
 import {
   lireCoordonneesCollees, libelleCoordonnees, libelleEchange, proposerEchange,
   type CoordonneesCollees,
@@ -643,8 +643,18 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
   function themeSombre(): boolean {
     return typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark') === true;
   }
+  /** ACAL1828 (correcteur) — l'imagerie aérienne du style (couches raster hors calques optionnels transparents)
+   *  suit le même réglage que le fond importé : la maquette v2 montre la vue aérienne « assombrie pour la nuit ». */
+  function couchesImagerie(): string[] {
+    try {
+      const couches = (map.getStyle?.()?.layers ?? []) as { id: string; type?: string }[];
+      return couches.filter((c) => c.type === 'raster' && !c.id.startsWith(OPTIONAL_LAYER_PREFIX)).map((c) => c.id);
+    } catch {
+      return []; /* style pas prêt */
+    }
+  }
   function peindreFondSelonTheme() {
-    for (const id of [UNDERLAY_PLAN_LAYER_ID, UNDERLAY_PHOTO_LAYER_ID]) {
+    for (const id of new Set([UNDERLAY_PLAN_LAYER_ID, UNDERLAY_PHOTO_LAYER_ID, ...couchesImagerie()])) {
       try {
         if (!map.getLayer?.(id)) continue;
         for (const [prop, val] of Object.entries(peintureFondSelonTheme(themeSombre()))) map.setPaintProperty(id, prop as never, val as never);
@@ -671,6 +681,8 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       peindreFondNeutreSelonTheme();
     });
     observateurTheme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    // Ouvert déjà en sombre : l'imagerie est assombrie dès le chargement du style (aucune bascule n'arrivera).
+    map.on?.('load', () => { if (themeSombre()) peindreFondSelonTheme(); });
     map.on?.('remove', () => {
       observateurTheme?.disconnect();
       observateurTheme = null;
@@ -1407,7 +1419,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (ctx.closed || ctx.vertices.length === 0) return;
     ctx.vertices.pop();
     redrawTrace();
-    if (ctx.vertices.length === 0) setStatus(t.clickCornersToClose);
+    if (ctx.vertices.length === 0) setStatus(consigneOuverture(t.clickCornersToClose));
     else if (ctx.vertices.length >= 3) setStatus(consigneFermeture(t.doubleClickToClose));
     else setStatus(t.lastPointUndone(ctx.vertices.length));
   }
@@ -1615,7 +1627,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     else map.flyTo({ ...target, essential: true });
     // R72 D5 — la consigne de tracé n'est vraie que sans toit : un toit déjà dessiné n'est pas redemandé.
     const toitDessine = ctx.closed || ctx.vertices.length > 0 || (ctx.areas ?? []).some((a) => a.vertices.length >= 3);
-    setStatus(toitDessine ? 'Carte recentrée sur l’adresse — votre toit dessiné n’a pas bougé.' : t.clickCornersToClose);
+    setStatus(toitDessine ? 'Carte recentrée sur l’adresse — votre toit dessiné n’a pas bougé.' : consigneOuverture(t.clickCornersToClose));
   }
 
   /** Ferme la liste de suggestions et réinitialise l'état combobox/aria. */

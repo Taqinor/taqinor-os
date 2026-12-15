@@ -594,6 +594,25 @@ describe('Étape Toit — sur la carte', () => {
     window.matchMedia = ancien
   })
 
+  // ACAL1808 (reprise B2) — la bulle « Nouveau pan » lit le pointeur : au doigt, le geste réel et ce qui annule vraiment.
+  describe.each([
+    ['au doigt', true, 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Ajouter un pan ».'],
+    ['à la souris', false, 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.'],
+  ])('bulle « Nouveau pan » %s', (_nom, tactile, attendu) => {
+    it('dit le geste de ce pointeur', async () => {
+      const ancien = window.matchMedia
+      window.matchMedia = () => ({ matches: tactile, addEventListener() {}, removeEventListener() {} })
+      try {
+        rendre({}, (hote) => { scriptZones(hote) })
+        fireEvent.click(within(within(surCarte).getByRole('toolbar')).getByRole('button', { name: 'Ajouter un pan' }))
+        await waitFor(() => expect(within(surCarte).getByText('Nouveau pan')).toBeInTheDocument())
+        const texte = within(surCarte).getByText('Nouveau pan').parentElement.textContent
+        expect(texte).toContain(attendu)
+        if (tactile) expect(texte).not.toMatch(/cliqu|double-cli|Échap/i)
+      } finally { window.matchMedia = ancien }
+    })
+  })
+
   it('sans contour, pas de puce', () => {
     rendre()
     document.querySelectorAll('[data-pan-stat]').forEach((n) => n.remove())

@@ -20,8 +20,11 @@ vi.mock('../../api/calepinageApi', async () => {
 })
 
 const { default: ModeTerrain } = await import('./ModeTerrain')
-const { vueDuChamp, planVue2D } = await import('./ModeTerrain.helpers')
+const { vueDuChamp, planVue2D, demandeMoteur, contourVersRangees } = await import('./ModeTerrain.helpers')
+const { documentSurfacePose } = await import('./surfacePose')
+const { construireChampPose } = await import('@roofpro/scene3d')
 
+const enPoints = (sommets) => sommets.map((p) => p.join(',')).join(' ')
 const monter = () => render(<MemoryRouter><ModeTerrain calepinageId={7} /></MemoryRouter>)
 
 beforeEach(() => {
@@ -160,6 +163,27 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     const mention = await screen.findByTestId('cal-terrain-contour-trace')
     expect(mention).toHaveTextContent('Champ enregistré — contour tracé, 183 m²')
     expect(mention).toHaveTextContent('ne s’appliquent pas')
+  })
+
+  it('ACAL1425 — le champ tracé s’affiche avec ses 50 modules, et l’onglet ne réécrit pas le contour (ni au montage, ni au relief)', async () => {
+    const vertices = JSON.parse(JSON.stringify(TRACE.vertices))
+    espions.layout.mockResolvedValue({
+      data: {
+        roof_layout: { zones: [{ id: 'PAN-A' }], poseSurfaces: [{ ...TRACE, engine: { modules: 50, tables: REPONSE_POSE.plans[0].tables } }] },
+        empreinte_document: 'E0',
+      },
+    })
+    penteTerrain.mockResolvedValue({ data: {} })
+    monter()
+    const mention = await screen.findByTestId('cal-terrain-contour-trace')
+    expect(mention).toHaveTextContent('183 m²')
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('50'))
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-relief-lire')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-terrain-relief-lire'))
+    await waitFor(() => expect(penteTerrain).toHaveBeenCalled())
+    expect(espions.enregistrerLayoutCalepinage).not.toHaveBeenCalled()
+    expect(espions.enregistrerSectionLayout).not.toHaveBeenCalled()
+    expect(TRACE.vertices).toEqual(vertices)
   })
 
   // ACAL2073 — décision du 15/12/2026 « Garder le contour » : sur un champ TRACÉ, le calcul se fait DANS le contour
@@ -302,17 +326,152 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
     expect(ecrite.contourM).toEqual(CHAMP_40_10.contourM)
     expect(ecrite.vertices).toEqual(CHAMP_40_10.vertices)
+    // Lot 25 — le marqueur dit que les tables sont dans le repère des rangées : écrit SEULEMENT si la demande a tourné.
+    if (az === 180) expect('repereTables' in ecrite.engine).toBe(false)
+    else expect(ecrite.engine.repereTables).toBe('rangees')
   })
 
-  it('dessin (J1) : les tables posées dans le repère des rangées reviennent dans le repère de la carte', () => {
+  it('azimut non saisi (lot 25) : contour tel quel, AUCUN marqueur, aucune clé vide', async () => {
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.change(screen.getByTestId('cal-terrain-rowAzimuthDeg'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    expect(espions.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP_40_10.contourM)
+    await screen.findByTestId('cal-terrain-modules')
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    expect(Object.keys(ecrite.engine)).not.toContain('repereTables')
+  })
+
+  // Lot 25 — plein sud : la demande, le document enregistré et le dessin sont ceux d'AVANT, au bit près (les valeurs
+  // attendues sont produites sans aucune rotation : rectangle de convenance au contour remplacé, réponse non marquée).
+  it('plein sud (180°), champ tracé 40 × 10 m : demande, document et dessin identiques au bit près à avant (lot 25)', async () => {
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const saisie = { ...SAISIE_SOL, label: CHAMP_40_10.label }
+    const sansRotation = demandeMoteur(saisie)
+    expect(espions.pose.mock.calls[0][0].demande).toStrictEqual({
+      ...sansRotation, contour: CHAMP_40_10.contourM,
+      surfaces: [{ ...sansRotation.surfaces[0], contour: CHAMP_40_10.contourM }],
+    })
+    await screen.findByTestId('cal-terrain-modules')
+    const champ = construireChampPose(REPONSE_POSE.plans[0], { tiltDeg: 25, penteTerrainDeg: 3, aireTerrainM2: 400 })
+    const avant = planVue2D({ contourM: CHAMP_40_10.contourM, tables: champ.tables, compteModules: champ.modules })
+    expect(screen.getByTestId('cal-terrain-contour').getAttribute('points')).toBe(enPoints(avant.contour))
+    expect(screen.getAllByTestId('cal-terrain-table').map((t) => t.getAttribute('points'))).toEqual(avant.tables.map(enPoints))
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    const document = documentSurfacePose(saisie, REPONSE_POSE, 'sol', CHAMP_40_10)
+    expect(ecrite).toStrictEqual(document)
+    expect(JSON.stringify(ecrite)).toBe(JSON.stringify(document))
+  })
+
+  // Lot 25 — un champ ENREGISTRÉ avant le lot : tables posées dans le contour NON tourné, aucun marqueur.
+  const ANCIEN_90 = documentSurfacePose({ ...SAISIE_SOL, rowAzimuthDeg: '90' }, REPONSE_POSE, 'sol', CHAMP_40_10)
+  it('ancien champ tracé à 90° sans marqueur : dessin d’avant, phrase « à recalculer », réenregistré tel quel (lot 25)', async () => {
+    expect('repereTables' in ANCIEN_90.engine).toBe(false)
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([ANCIEN_90]))
+    monter()
+    const phrase = await screen.findByTestId('cal-terrain-a-recalculer')
+    expect(phrase).toHaveTextContent('Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : '
+      + 'recalculez-le pour que les tables suivent le tracé.')
+    // Le dessin d'avant le lot 25 : contour et tables tels quels, aucun retour vers la carte.
+    const champ = construireChampPose({ tables: ANCIEN_90.engine.tables }, { tiltDeg: 25, penteTerrainDeg: 3, aireTerrainM2: 400 })
+    const avant = planVue2D({ contourM: CHAMP_40_10.contourM, tables: champ.tables })
+    expect(screen.getByTestId('cal-terrain-contour').getAttribute('points')).toBe(enPoints(avant.contour))
+    expect(screen.getAllByTestId('cal-terrain-table').map((t) => t.getAttribute('points'))).toEqual(avant.tables.map(enPoints))
+    // Rouvrir puis réenregistrer sans recalculer : la MÊME surface, toujours sans marqueur.
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-enregistrer')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(espions.enregistrerSectionLayout.mock.calls[0][1].valeur).toStrictEqual([ANCIEN_90])
+    // « Recalculer » : la phrase disparaît, l'enregistrement pose le marqueur.
+    espions.enregistrerSectionLayout.mockClear()
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByTestId('cal-terrain-a-recalculer')).toBeNull())
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(espions.enregistrerSectionLayout.mock.calls[0][1].valeur[0].engine.repereTables).toBe('rangees')
+  })
+
+  it('champ marqué rouvert puis réenregistré : le marqueur est gardé, aucune phrase (lot 25)', async () => {
+    const marque = { ...ANCIEN_90, engine: { ...ANCIEN_90.engine, repereTables: 'rangees' } }
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([marque]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-enregistrer')).not.toBeDisabled())
+    expect(screen.queryByTestId('cal-terrain-a-recalculer')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(espions.enregistrerSectionLayout.mock.calls[0][1].valeur).toStrictEqual([marque])
+  })
+
+  // Lot 25 — azimuts 90/270/135 : le moteur pose ses tables DANS le contour tourné (repère des rangées) ; à l'écran,
+  // chaque coin de table dessiné tombe dans le contour dessiné.
+  const dansConvexe = (poly, [x, y]) => {
+    const signes = poly.map((a, i) => {
+      const b = poly[(i + 1) % poly.length]
+      return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+    })
+    return signes.every((v) => v >= -1e-6) || signes.every((v) => v <= 1e-6)
+  }
+  const tablesDans = (contour) => {
+    const xs = contour.map((p) => p[0])
+    const ys = contour.map((p) => p[1])
+    const tables = []
+    for (let x = Math.min(...xs); x + 4 <= Math.max(...xs); x += 5) {
+      for (let y = Math.min(...ys); y + 2 <= Math.max(...ys); y += 3) {
+        const t = { x0: x, y0: y, x1: x + 4, y1: y + 2 }
+        if ([[t.x0, t.y0], [t.x1, t.y0], [t.x1, t.y1], [t.x0, t.y1]].every((p) => dansConvexe(contour, p))) tables.push(t)
+      }
+    }
+    return tables
+  }
+  const points = (el) => el.getAttribute('points').split(' ').map((c) => c.split(',').map(Number))
+  it.each([90, 270, 135])('azimut %i° avec marqueur : chaque coin de table dessiné tombe dans le contour dessiné (lot 25)', async (az) => {
+    const tables = tablesDans(contourVersRangees(CHAMP_40_10.contourM, { rowAzimuthDeg: String(az) }))
+    expect(tables.length).toBeGreaterThan(3)
+    espions.pose.mockResolvedValue({ data: { ...REPONSE_POSE, plans: [{ ...REPONSE_POSE.plans[0], modules: tables.length * 2, tables }] } })
+    espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.change(screen.getByTestId('cal-terrain-rowAzimuthDeg'), { target: { value: String(az) } })
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    const dessinees = await screen.findAllByTestId('cal-terrain-table')
+    expect(dessinees).toHaveLength(tables.length)
+    const contour = points(screen.getByTestId('cal-terrain-contour'))
+    for (const t of dessinees) for (const coin of points(t)) expect(dansConvexe(contour, coin)).toBe(true)
+    expect(screen.queryByTestId('cal-terrain-a-recalculer')).toBeNull()
+  })
+
+  it('dessin (J1) : les tables d’un plan MARQUÉ reviennent dans le repère de la carte ; sans marqueur, rien ne tourne', () => {
     const champ = { tables: [{ cx: 0, cy: 0, largeurM: 4, profondeurM: 1 }], pasInterRangeeM: null, modules: 1 }
-    const vue = vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '90' }, CHAMP_40_10.contourM)
+    const vue = vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '90' }, CHAMP_40_10.contourM, 'rangees')
     // Une table de 4 m le long d'une rangée nord-sud se dessine DEBOUT ; le champ, lui, reste 40 m est × 10 m nord.
     expect(etendue(vue.tables[0], 1)).toBeCloseTo(4 * etendue(vue.tables[0], 0), 6)
     expect(etendue(vue.contour, 0)).toBeCloseTo(4 * etendue(vue.contour, 1), 6)
-    // Plein sud : le dessin d'avant, au bit près.
-    const sud = vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '180' }, CHAMP_40_10.contourM)
-    expect(sud).toEqual(planVue2D({ contourM: CHAMP_40_10.contourM, tables: champ.tables, compteModules: 1 }))
+    const avant = planVue2D({ contourM: CHAMP_40_10.contourM, tables: champ.tables, compteModules: 1 })
+    // Sans marqueur (ancien champ) : le dessin d'avant le lot 25, au bit près.
+    expect(vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '90' }, CHAMP_40_10.contourM)).toStrictEqual(avant)
+    // Plein sud, marqué ou non : le dessin d'avant, au bit près.
+    for (const repere of [null, 'rangees']) {
+      expect(vueDuChamp(champ, { rangees: [] }, { rowAzimuthDeg: '180' }, CHAMP_40_10.contourM, repere)).toStrictEqual(avant)
+    }
   })
 
   it('champ NON tracé : le calcul et l’enregistrement restent ceux du rectangle largeur × profondeur (ACAL2073)', async () => {

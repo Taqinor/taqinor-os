@@ -205,7 +205,9 @@ const poserPanneaux = (etat, n) => ({
  * `RECALCUL_DEMANDE` la referme.
  */
 // ACAL1260 — alimentation déduite d'une tension de plaque (V) ; '' si ambiguë.
-function tensionPlaque(v) {
+// Seule règle tension → phases : aussi lue par `entreesPompageLead.js`
+// (`plaque.phases` quand le lead ne sert que la tension).
+export function tensionPlaque(v) {
   const n = Number(v)
   if (!(n > 0)) return ''
   if (n >= 360 && n <= 440) return 'tri'

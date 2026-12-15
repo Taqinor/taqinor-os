@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   aireAnneauM2,
+  champARecalculer,
+  PHRASE_CHAMP_A_RECALCULER,
   construireChampSolPose,
   construireFacadePose,
   construireMaillagesPose,
@@ -32,7 +34,11 @@ import { azimutNormaleArete } from './snap';
 // surfaces de pose qui l'alimentent.
 import { computePanStats, computeSiteStats, htmlTableSite } from './panStats';
 import { type ModuleDocument } from './moduleSelect';
-import { panDeTest, racineDepot } from './harnaisAtelier';
+import { panDeTest, racineDepot, ctxDeBase } from './harnaisAtelier';
+import { serialiserDocumentAtelier } from './hydratation'; // ACAL1412
+import { uniformSetbacks } from '../../lib/roofPro2'; // ACAL1412
+import { emptyCurve } from '../../lib/applianceConsumption'; // ACAL1412
+import { type Ctx } from './context'; // ACAL1412
 import { readFileSync } from 'node:fs'; // ACAL918
 import { join } from 'node:path'; // ACAL918
 import { JSDOM } from 'jsdom'; // ACAL918
@@ -410,10 +416,11 @@ describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables da
   const contourCarte = v.surface.contourM!;
 
   for (const az of [180, 90, 270, 135]) {
-    it(`azimut ${az}° : chaque coin de chaque table retombe dans le contour tracé, rangées perpendiculaires à la visée`, () => {
+    it(`azimut ${az}° AVEC le marqueur repereTables : chaque coin de chaque table retombe dans le contour tracé, rangées perpendiculaires à la visée`, () => {
       // Le contour tel que la demande l'envoie (plein sud : tel quel ; sinon `versRepereRangees`, la rotation de l'envoi).
       const contourMoteur = az === 180 ? contourCarte : contourCarte.map(([x, y]) => versRepereRangees(x, y, az));
-      const surface: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine: { modules: 8, tables: tablesDans(contourMoteur) } };
+      const engine = { modules: 8, tables: tablesDans(contourMoteur), ...(az === 180 ? {} : { repereTables: 'rangees' as const }) };
+      const surface: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine };
       const tables = construireMaillagesPose([surface], origine, false).filter((m) => m.name.includes('-table-'));
       expect(tables).toHaveLength(4);
       const visee = [Math.sin(az * DEG), Math.cos(az * DEG)];
@@ -439,6 +446,49 @@ describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables da
       });
     });
   }
+
+  /** Position, quaternion et rotation de chaque table rendue — la comparaison « au bit près ». */
+  const empreinteTables = (s: SurfacePose) =>
+    construireMaillagesPose([s], origine, false)
+      .filter((m) => m.name.includes('-table-'))
+      .map((m) => ({ p: m.position.toArray(), q: m.quaternion.toArray(), r: m.rotation.toArray() }));
+
+  for (const az of [90, 270, 135]) {
+    it(`azimut ${az}° SANS marqueur (document d’avant le lot 25) : aucune rotation, tables identiques à celles du plein sud`, () => {
+      const tables = tablesDans(contourCarte);
+      const sansMarqueur: SurfacePose = { ...v.surface, rowAzimuthDeg: az, engine: { modules: 8, tables } };
+      const pleinSud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: { modules: 8, tables } };
+      const rendu = empreinteTables(sansMarqueur);
+      expect(rendu).toHaveLength(4);
+      expect(rendu).toEqual(empreinteTables(pleinSud));
+      // Le chemin d'avant : position `t.cx + offX, t.cy + offY`, `rotation.x` seul.
+      const placement = construireChampSolPose(sansMarqueur, origine, false).placement!;
+      rendu.forEach((m, i) => {
+        const t = placement.tables[i];
+        expect(m.p).toEqual([t.cx, t.cy, t.z]); // offX = offY = 0 : la scène a l'origine du contour
+        expect(m.r).toEqual([t.inclinaisonRad, 0, 0, 'XYZ']);
+      });
+    });
+  }
+
+  for (const az of [180, -180, 540, null]) {
+    it(`plein sud (${az ?? 'non saisi'}) : avec ou sans marqueur, tables identiques au bit près`, () => {
+      const base: SurfacePose = { ...v.surface, engine: PLAN_MOTEUR };
+      if (az === null) delete base.rowAzimuthDeg;
+      else base.rowAzimuthDeg = az;
+      const marque: SurfacePose = { ...base, engine: { ...PLAN_MOTEUR, repereTables: 'rangees' } };
+      expect(empreinteTables(marque)).toEqual(empreinteTables(base));
+      const sud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: PLAN_MOTEUR };
+      expect(empreinteTables(base)).toEqual(empreinteTables(sud));
+    });
+  }
+
+  it('le marqueur ne vaut que pour la valeur « rangees » : toute autre valeur est lue comme absente', () => {
+    const tables = tablesDans(contourCarte);
+    const autre = { ...v.surface, rowAzimuthDeg: 90, engine: { modules: 8, tables, repereTables: 'carte' } } as unknown as SurfacePose;
+    const sud: SurfacePose = { ...v.surface, rowAzimuthDeg: 180, engine: { modules: 8, tables } };
+    expect(empreinteTables(autre)).toEqual(empreinteTables(sud));
+  });
 });
 
 describe('J1 (lot 25) — l’ombrière tracée : contour envoyé tel quel, tables dans le repère du contour', () => {
@@ -1054,6 +1104,98 @@ describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
     expect(engineDepuisReponseMoteur({ plans: [{}] }, 100).modules).toBeNull();
     expect(engineDepuisReponseMoteur(undefined, null).rowPitchM).toBeNull();
   });
+
+  // Lot 25 — la réponse rendue par `useAtelierBoot.js::demanderPlanSurfaceDepuis` porte `_repereTables: 'rangees'`
+  // exactement quand la demande a été tournée ; `engine` le recopie, et RIEN d'autre ne change.
+  it('lot 25 — engineDepuisReponseMoteur écrit repereTables seulement sur _repereTables === « rangees », sinon aucune clé', () => {
+    const avant = engineDepuisReponseMoteur(REPONSE, 660);
+    expect(Object.keys(avant)).toEqual(['modules', 'rowPitchM', 'tables', 'groundCoverageRatio', 'versionMoteur', 'hashEntree']);
+    expect('repereTables' in avant).toBe(false);
+    const tourne = engineDepuisReponseMoteur({ ...(REPONSE as object), _repereTables: 'rangees' }, 660);
+    expect(tourne.repereTables).toBe('rangees');
+    const { repereTables: _m, ...reste } = tourne;
+    expect(reste).toStrictEqual(avant);
+    for (const autre of ['carte', true, null, undefined, 'Rangees']) {
+      const e = engineDepuisReponseMoteur({ ...(REPONSE as object), _repereTables: autre }, 660);
+      expect(e).toStrictEqual(avant);
+      expect(JSON.stringify(e)).toBe(JSON.stringify(avant));
+    }
+  });
+
+  it('lot 25 — le marqueur fait l’aller-retour du document ; un document sans marqueur ressort identique', async () => {
+    const m = monter(async () => ({ ...(REPONSE as object), _repereTables: 'rangees' }));
+    try {
+      m.pose.enregistrerContour('sol');
+      await m.pose.attendrePlan();
+      const s = m.pose.surfaces()[0];
+      expect(s.engine?.repereTables).toBe('rangees');
+      const doc = JSON.parse(JSON.stringify(emettreSurfacesPose([s])));
+      expect(doc.poseSurfaces[0].engine.repereTables).toBe('rangees');
+      expect(lireSurfacesPose(doc)[0].engine?.repereTables).toBe('rangees');
+      expect(emettreSurfacesPose(lireSurfacesPose(doc))).toStrictEqual(doc);
+    } finally { m.restaurer(); }
+    const sans = monter(async () => REPONSE);
+    try {
+      sans.pose.enregistrerContour('sol');
+      await sans.pose.attendrePlan();
+      const doc = JSON.parse(JSON.stringify(emettreSurfacesPose(sans.pose.surfaces())));
+      expect('repereTables' in doc.poseSurfaces[0].engine).toBe(false);
+      expect(emettreSurfacesPose(lireSurfacesPose(doc))).toStrictEqual(doc);
+      expect(JSON.stringify(emettreSurfacesPose(lireSurfacesPose(doc)))).toBe(JSON.stringify(doc));
+    } finally { sans.restaurer(); }
+  });
+
+  // Lot 25 — un champ au sol tracé, enregistré AVANT le lot avec un azimut ≠ sud, a des tables calculées sur le contour
+  // non tourné et rien ne le disait : l'atelier le dit en une phrase, sans changer le dessin.
+  const ancien = (): SurfacePose => {
+    const v = creerChampSol({ id: 'sol-1', vertices: rectangle(40, 10), inclinaisonDeg: 20 });
+    if (!v.ok) throw new Error('la saisie aurait dû être acceptée');
+    return { ...v.surface, rowAzimuthDeg: 90, engine: { modules: 24, tables: [{ x0: 0, x1: 6, y0: 0, y1: 2 }] } };
+  };
+
+  it('lot 25 — champARecalculer : sol tracé, azimut ≠ 180, tables présentes, marqueur absent — et rien d’autre', () => {
+    const a = ancien();
+    expect(champARecalculer(a)).toBe(true);
+    expect(champARecalculer({ ...a, rowAzimuthDeg: 135 })).toBe(true);
+    expect(champARecalculer({ ...a, engine: { ...a.engine, repereTables: 'rangees' } })).toBe(false);
+    for (const az of [180, -180, 540]) expect(champARecalculer({ ...a, rowAzimuthDeg: az })).toBe(false);
+    expect(champARecalculer({ ...a, rowAzimuthDeg: null })).toBe(false);
+    const sansAz = { ...a };
+    delete sansAz.rowAzimuthDeg;
+    expect(champARecalculer(sansAz)).toBe(false);
+    expect(champARecalculer({ ...a, engine: { modules: 0, tables: [] } })).toBe(false);
+    expect(champARecalculer({ ...a, engine: undefined })).toBe(false);
+    const rectangleSaisi = { ...a };
+    delete rectangleSaisi.vertices;
+    expect(champARecalculer(rectangleSaisi)).toBe(false);
+    expect(champARecalculer({ ...a, vertices: a.vertices!.slice(0, 2) })).toBe(false);
+    expect(champARecalculer({ ...a, kind: 'ombriere' })).toBe(false);
+    expect(champARecalculer(null)).toBe(false);
+  });
+
+  it('lot 25 — la liste de l’atelier dit en une phrase qu’un ancien champ est à recalculer ; le dessin ne change pas', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="zones"></div></body>').window.document;
+    try {
+      const a = ancien();
+      const marque: SurfacePose = { ...ancien(), id: 'sol-2', engine: { ...a.engine, repereTables: 'rangees' } };
+      const sud: SurfacePose = { ...ancien(), id: 'sol-3', rowAzimuthDeg: 180 };
+      const ctx = {
+        vertices: [], areas: [], activeArea: () => undefined, dom: { areasWindowEl: g.document!.getElementById('zones') },
+        opts: {}, surfacesPose: [a, marque, sud],
+      } as unknown as Parameters<typeof monterAtelierPose>[0];
+      const dessinAvant = JSON.stringify(construireMaillagesPose([a], origineContour(a.vertices!)!, false).map((m) => [m.name, m.position.toArray(), m.quaternion.toArray()]));
+      monterAtelierPose(ctx, { setStatus: vi.fn() });
+      const phrase = (id: string) => g.document!.querySelector(`[data-pose-ligne-surface="${id}"] [data-pose-a-recalculer]`)?.textContent ?? null;
+      expect(phrase('sol-1')).toBe(PHRASE_CHAMP_A_RECALCULER);
+      expect(PHRASE_CHAMP_A_RECALCULER).toContain('recalculez-le');
+      expect(phrase('sol-2')).toBeNull();
+      expect(phrase('sol-3')).toBeNull();
+      expect(JSON.stringify(construireMaillagesPose([a], origineContour(a.vertices!)!, false).map((m) => [m.name, m.position.toArray(), m.quaternion.toArray()]))).toBe(dessinAvant);
+      expect(a.engine?.repereTables).toBeUndefined(); // l'afficher ne pose pas le marqueur
+    } finally { g.document = avant; }
+  });
 });
 
 // ACAL1412 — le pan qui a servi à tracer le champ au sol restait À CÔTÉ de la surface : le devis chiffrait le
@@ -1109,6 +1251,24 @@ describe('ACAL1412 — « Enregistrer le contour tracé » remplace le pan de tr
       const dit = String(m.statut.mock.calls.at(-1)?.[0]);
       expect(dit).toBe(`${m.areas[1].label} : pan rétabli, la surface tracée est retirée.`);
       expect(dit).not.toMatch(/ rétabli :/);
+    } finally { m.restaurer(); }
+  });
+
+  // Persistance — le document sérialisé APRÈS « Enregistrer le contour tracé » n'a plus le pan de tracé : rouvert,
+  // il porte Zone 1 et la seule surface de pose, jamais « Zone 1 + Zone 2 + Champ au sol ».
+  it('le document sérialisé après l’enregistrement du contour ne porte plus le pan de tracé', () => {
+    const m = monter();
+    try {
+      m.pose.enregistrerContour('sol');
+      const ctxDoc = { ...ctxDeBase(m.areas, 'z1'), surfacesPose: m.ctx.surfacesPose, shadeObstructions: [], environment: [],
+        shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+        consCurve: emptyCurve(), consHandEdited: false, consAppliances: [], consDailyTarget: 0, consSeasonal: false,
+        consSummerFactor: 1.3, consWinterFactor: 0.9 } as unknown as Ctx;
+      const doc = serialiserDocumentAtelier(ctxDoc, null,
+        { devisOrigin: null, solarAccess: null, setbacks: uniformSetbacks(), horizonProfile: null, modules: null, coucheElectrique: null });
+      expect((doc.zones as Array<{ id: string }>).map((z) => z.id)).toEqual(['z1']);
+      const surfaces = (doc as unknown as { poseSurfaces?: Array<{ id: string }> }).poseSurfaces ?? [];
+      expect(surfaces.map((s) => s.id)).toEqual(['sol-1']);
     } finally { m.restaurer(); }
   });
 

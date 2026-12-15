@@ -41,6 +41,13 @@ describe('HistogrammeEcretageVue (ACAL737)', () => {
     expect(screen.getByText(/rendement de conversion n'est pas retiré/)).toBeInTheDocument()
   })
 
+  it('ACAL737 — l\'exemple du contrat rend les barres (une par classe) et la ligne verticale de la borne', async () => {
+    render(<HistogrammeEcretageVue etape={etape(ecretage())} />)
+    const g = screen.getByTestId('acal737-histogramme')
+    await waitFor(() => expect(g.querySelectorAll('.recharts-bar-rectangle path')).toHaveLength(4))
+    expect(g.querySelector('.recharts-reference-line')).not.toBeNull()
+  })
+
   it('distribution null : le motif servi remplace le graphe ; étape omise : « Écrêtage non calculé »', () => {
     const entree = { ...ecretage(), distribution: null, motif_distribution: 'Aucune production à répartir.' }
     render(<HistogrammeEcretageVue etape={etape(entree)} />)

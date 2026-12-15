@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
+import { formatNumber } from '../../../../../lib/format'
 import { renderTrustedSvg } from '../../../../../lib/trustedSvg'
 import { Spinner } from '../../../../../ui'
 import { downloadBlob } from '../../../../../utils/downloadBlob'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../../../documents/telechargement'
 import { phraseRaccordement } from '../../../electrique/resumeRaccordement'
+import { lienManque } from '../../../production/lienManque'
 import { MotifsSchema, PlancheSchema, SchemaEnBlocs } from '../../../SchemaUnifilairePanel'
 import {
   lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
@@ -63,9 +65,9 @@ const COTES_CABLES = [
   { cote: 'ac', libelle: 'Côté réseau (courant alternatif)' },
 ]
 const servie = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
-const nombreFr = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+const nombreFr = (v) => formatNumber(v, { maxDecimals: 2 })
 
-function Cables({ liaisons, onTracer }) {
+function Cables({ liaisons, normeAbsente, calepinageId, onTracer }) {
   const lignes = COTES_CABLES.map(({ cote, libelle }) => ({
     cote, libelle, section: servie(liaisons?.[cote]?.section_mm2), longueur: servie(liaisons?.[cote]?.longueur_m),
   }))
@@ -73,7 +75,14 @@ function Cables({ liaisons, onTracer }) {
   return (
     <section className="cel-section" data-testid="csch-cables">
       <h2>Câbles</h2>
-      {aucune ? (
+      {normeAbsente ? (
+        /* Sans norme choisie le serveur masque les calibres (`calibres_masques`) quoi qu'on trace : cette cause passe avant
+           « aucun cheminement », que tracer ne réglerait pas. Le champ est celui des réglages (`lienManque`, ancre `norme`). */
+        <p className="csch-cables-vide">
+          Sections et longueurs de câble : non calculées : norme électrique non choisie.{' '}
+          <Link className="csch-lien" to={lienManque(calepinageId, { onglet: 'reglages', champ: 'norme' })}>Choisir la norme électrique</Link>
+        </p>
+      ) : aucune ? (
         <p className="csch-cables-vide">
           Sections et longueurs de câble : non calculées. Elles se déduisent des liaisons tracées dans
           « Cheminement & câbles » (étape Électrique).{' '}
@@ -210,7 +219,7 @@ export default function EtapeSchema({ calepinageId: id }) {
       </PlancheSchema>
       <DansPanneau>
         {legende.length > 0 && <Legende lignes={legende} />}
-        {doc && <Cables liaisons={doc.liaisons} onTracer={() => ouvrirOnglet('cheminement-cables')} />}
+        {doc && <Cables liaisons={doc.liaisons} normeAbsente={doc.calibres_masques === true} calepinageId={id} onTracer={() => ouvrirOnglet('cheminement-cables')} />}
         {cartouche.length > 0 && <Cartouche lignes={cartouche} />}
         <section className="csch-info">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"

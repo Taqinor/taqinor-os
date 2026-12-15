@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
-import { couvertureServie } from '@roofpro/affichageErp' // ACAL1613 — LA part « De la consommation » du constructeur
+import { couvertureServie, serviNb } from '@roofpro/affichageErp' // ACAL1613 — LA part « De la consommation » du constructeur
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber } from '../../../../../lib/format'
@@ -345,6 +345,10 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const pctServi = cible && servi.partDeLaConception ? couvertureServie(servi.chiffrage, cible.kwc) : null
   const partFacture = partLue ?? (gardee && cible && gardee.pour === cible.panneaux && gardee.watt === figures.watt
     ? gardee.texte : null) ?? (pctServi != null ? `≈ ${Math.round(pctServi)} % de la consommation` : null)
+    // ACAL1514 / ACAL1917 — rouverte sur une autre pose (« Le plus de panneaux » enregistrée), la part servie est celle d'une
+    // AUTRE taille et rien n'est gardé : la carte le dit en mots, jamais un pourcentage d'une autre pose ni une carte muette.
+    ?? (cible && servi.partDeLaConception && serviNb(servi.chiffrage?.couverture_pct) != null
+      ? 'part de la consommation à recalculer' : null)
   // ACAL2022 (T4-X2-001) — la carte dit la taille de la CONCEPTION (son nombre de panneaux et SON kWc, nommée) : jamais un nombre
   // de panneaux à côté du kWc d'un autre module ; la pose posée se dit à part (« Posé : … »).
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
@@ -661,16 +665,38 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
 }
 
 /** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`),
-    aux arrêts de la rampe de la maquette. */
-const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => {
+    aux arrêts de la rampe de la maquette, rééchelonné de l'accès `bas` à l'accès `haut` (0–1) : la couleur sous chaque
+    bout est celle que porte sur la carte le panneau de cet accès. */
+const degrade = (bas = 0, haut = 1) => `linear-gradient(90deg, ${[bas, ...[0.3, 0.5, 0.72].filter((a) => a > bas && a < haut), haut].map((a, i, arrets) => {
   const c = couleurAccesActive(a)
-  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(a * 100)}%`
+  const position = haut > bas ? (a - bas) / (haut - bas) : i / (arrets.length - 1)
+  return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(position * 100)}%`
 }).join(', ')})`
+
+/** ACAL1829 — l'accès solaire le plus faible et le plus fort des panneaux POSÉS (0–1), lus sur l'accès par module déjà
+    calculé et enregistré (`zones[].geometry.solarAccess.values`, aligné sur `geometry.panels`, sur l'année) ; une liste
+    non alignée sur la pose est ignorée. */
+function accesServisPose(builderApi) {
+  let layout = null
+  try { layout = builderApi?.serializeLayout?.() ?? null } catch { layout = null }
+  const valeurs = (Array.isArray(layout?.zones) ? layout.zones : []).flatMap(({ geometry } = {}) => {
+    const acces = geometry?.solarAccess?.values
+    return Array.isArray(geometry?.panels) && Array.isArray(acces) && acces.length === geometry.panels.length ? acces : []
+  }).filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1)
+  return valeurs.length ? { min: Math.min(...valeurs), max: Math.max(...valeurs) } : null
+}
+
+/** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
+const borneAcces = (a) => (Math.round(a * 100) >= 100 ? 'plein soleil 100 %' : `accès solaire ${Math.round(a * 100)} %`)
 
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-function LegendeSoleil({ carte, g }) {
+function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
+  // Bornes chiffrées seulement quand l'accès par module est servi et qu'un panneau n'est pas en plein soleil ; sinon les mots
+  // et la rampe entière.
+  const servis = active ? accesServisPose(builderApi) : null
+  const chiffree = servis != null && servis.min < 1
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
       <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -678,8 +704,13 @@ function LegendeSoleil({ carte, g }) {
         disabled={!carte} onClick={g.carteSoleil}>
         Ensoleillement de chaque panneau
       </button>
-      {active && <div className="cal-pan-degrade" style={{ background: degrade() }} />}
-      {active && <div className="cal-pan-legende-bornes"><span>Ombragé</span><span>Plein soleil</span></div>}
+      {active && <div className="cal-pan-degrade" style={{ background: chiffree ? degrade(servis.min, servis.max) : degrade() }} />}
+      {active && (
+        <div className="cal-pan-legende-bornes">
+          <span>{chiffree ? borneAcces(servis.min) : 'Ombragé'}</span>
+          <span>{chiffree ? borneAcces(servis.max) : 'Plein soleil'}</span>
+        </div>
+      )}
     </CarteFlottante>
   )
 }
@@ -780,7 +811,7 @@ export default function EtapePanneaux({
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
-          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
+          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </div>
       </SurCarte>

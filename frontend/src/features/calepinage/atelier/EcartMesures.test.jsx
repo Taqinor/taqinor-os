@@ -60,6 +60,20 @@ describe('EcartMesures (ACAL847)', () => {
     expect(screen.getByTestId('acal847-eau')).toHaveTextContent('simulé : non enregistré')
   })
 
+  it('ACAL847 — les volumes d’eau mesurés servis s’affichent, mois par mois', async () => {
+    const m3 = Array(12).fill(null)
+    m3[1] = 12.5
+    calepinageApi.calepinages.ecartMesures.mockResolvedValue({
+      data: { ...contrat().exemple, eau: { ...contrat().exemple.eau, m3_mesures: m3 } },
+    })
+    rendre()
+    expect(screen.getByText(/ne sont pas enregistrées/)).toBeTruthy()
+    saisirTout(contrat().corps.kwh)
+    fireEvent.click(screen.getByTestId('acal847-comparer'))
+    expect(await screen.findByTestId('acal847-ligne-1')).toBeTruthy()
+    expect(screen.getByTestId('acal847-eau')).toHaveTextContent('Mesurée : Février 12,5 m³')
+  })
+
   it('lane E8/E9 — hors pompage le serveur sert `eau: null` : aucune section « Eau »', async () => {
     calepinageApi.calepinages.ecartMesures.mockResolvedValue({
       data: { ...contrat().exemple, eau: null },

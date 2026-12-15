@@ -82,6 +82,30 @@ describe('ACAL1421 — `imagery` passé à initRoofToolPro8', () => {
     }
   })
 
+  // Le boot d'un CALEPINAGE (poursuivreBootCalepinage) passe aussi le pays réglé par la société à la carte.
+  it('boot d’un calepinage : le pays réglé par la société part en `imagery`', async () => {
+    initRoofToolPro8.mockClear()
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: { ...CTX, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    try {
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+      const pays = exempleContrat('calepinage', 'parametres_calepinage').imagerie.pays
+      expect(initRoofToolPro8.mock.calls[0][0].imagery).toEqual({ pays })
+    } finally {
+      window.__taqinorRoofBooted = false
+    }
+  })
+
   it('société muette (réglages illisibles ou sans pays) : AUCUN contexte, le fond satellite historique ne change pas', () => {
     expect(imageryDesReglages(null)).toBeUndefined()
     expect(imageryDesReglages({ pays: null })).toBeUndefined()
@@ -681,6 +705,7 @@ describe('Revue ACAL1946 — quitter l’atelier oublie l’issue du devis', () 
 describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut (J1)', () => {
   const CHAMP = {
     kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    vertices: [[-7.6, 33.5], [-7.5996, 33.5], [-7.5996, 33.5001], [-7.6, 33.5001]],
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
@@ -703,5 +728,45 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     const demande = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 })
     expect(demande.contour).toEqual(CHAMP.contourM)
     expect(demande.surfaces[0].contour).toEqual(CHAMP.contourM)
+  })
+})
+
+/* Lot 25 — la réponse rendue à l'atelier porte `_repereTables: 'rangees'` EXACTEMENT quand la demande a été tournée :
+   l'enregistreur de l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. */
+describe('demanderPlanSurfaceDepuis — la réponse dit si la demande a été tournée (lot 25)', () => {
+  const CHAMP = {
+    kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    vertices: [[-7.6, 33.5], [-7.5996, 33.5], [-7.5996, 33.5001], [-7.6, 33.5001]],
+    moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
+  }
+  const reponsePour = async (surface) => {
+    const data = { total_modules: 1, plans: [{ tables: [] }] }
+    calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data })) }
+    const rendue = await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    return { data, rendue }
+  }
+
+  it.each([90, 270, 135])('azimut %i° : la réponse porte _repereTables = "rangees", le reste tel que rendu', async (az) => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, rowAzimuthDeg: az })
+    expect(rendue).toStrictEqual({ ...data, _repereTables: 'rangees' })
+  })
+
+  it.each([[180], [null], ['']])('azimut %s : la réponse est celle du moteur, telle quelle, sans clé', async (az) => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, rowAzimuthDeg: az })
+    expect(rendue).toBe(data)
+    expect('_repereTables' in rendue).toBe(false)
+  })
+
+  it('champ au sol NON tracé (sans vertices) à 90° : contour tel quel, réponse sans clé — la règle du mode terrain', async () => {
+    const { vertices: _v, ...rectangle } = CHAMP
+    const { data, rendue } = await reponsePour({ ...rectangle, rowAzimuthDeg: 90 })
+    expect(rendue).toBe(data)
+    expect(calepinageApi.moteur.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP.contourM)
+  })
+
+  it('ombrière à 90° : contour tel quel, réponse telle quelle', async () => {
+    const { data, rendue } = await reponsePour({ ...CHAMP, kind: 'ombriere', rowAzimuthDeg: 90 })
+    expect(rendue).toBe(data)
+    expect(calepinageApi.moteur.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP.contourM)
   })
 })

@@ -348,6 +348,22 @@ describe('CALX62 — déposer une série météo de la société', () => {
     expect(screen.getByTestId('acal764-negatifs')).toHaveTextContent('la plus petite : −4,5 W/m²')
   })
 
+  it('ACAL764 — décalage nul : « non calculé » et son motif ; extraterrestre : « n heures au-dessus … la plus forte »', async () => {
+    const q = CONTRAT_METEO.exemple.qualite
+    await deposerAvec({
+      ...CONTRAT_METEO.exemple,
+      qualite: {
+        ...q,
+        decalage: null,
+        extraterrestre: { heures_au_dessus: 4, plus_forte_w_m2: 1450, reference_w_m2: 1361.2 },
+        motifs: { decalage: 'aucun jour complet' },
+      },
+    })
+    expect(screen.getByTestId('acal764-decalage')).toHaveTextContent('non calculé — aucun jour complet')
+    expect(screen.getByTestId('acal764-extraterrestre').textContent).toContain(
+      `${formatNumber(4)} heures au-dessus de l’irradiance extraterrestre (la plus forte : ${formatNumber(1450)} W/m²)`)
+  })
+
   it('un refus qui nomme une COLONNE du CSV s’affiche sous le fichier, avec sa ligne', async () => {
     const utilisateur = userEvent.setup()
     deposerMeteoFichier.mockRejectedValue({

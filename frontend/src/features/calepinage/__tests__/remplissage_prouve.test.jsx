@@ -263,6 +263,37 @@ describe('ACAL450 — les conseils du moteur se lisent en phrases', () => {
     expect(lignes[1]).not.toHaveTextContent('Reprendre')
   })
 
+  it('ACAL450 — les deux autres codes (ARBITRER_<repère>, ORIENTATION_ALTERNATIVE) se lisent aussi', async () => {
+    calculer.mockResolvedValue({ data: { ...RESULTAT, suggestions: [
+      {
+        code: 'ARBITRER_B2', titre: 'Arbitrer le repère B2',
+        gain_modules: 2, gain_kwc: 1.44, confiance: 'BASSE',
+        question_a_poser: 'Le repère B2 peut-il être libéré ?',
+        action: { type: 'aucune' },
+      },
+      {
+        code: 'ORIENTATION_ALTERNATIVE', titre: 'Poser en paysage',
+        gain_modules: 4, gain_kwc: 2.88, confiance: 'HAUTE',
+        question_a_poser: 'Le paysage est-il acceptable ?',
+        action: { type: 'aucune' },
+      },
+    ] } })
+    rendre()
+    fireEvent.click(screen.getByTestId('cal-remplissage-lancer'))
+    await screen.findByTestId('acal450-conseils')
+    const lignes = screen.getAllByTestId('acal450-conseil')
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0]).toHaveTextContent('Arbitrer le repère B2')
+    expect(lignes[0]).toHaveTextContent('+2 modules (+1,44 kWc)')
+    expect(lignes[0]).toHaveTextContent('BASSE')
+    expect(lignes[0]).toHaveTextContent('Le repère B2 peut-il être libéré ?')
+    expect(lignes[1]).toHaveTextContent('Poser en paysage')
+    expect(lignes[1]).toHaveTextContent('+4 modules (+2,88 kWc)')
+    expect(lignes[1]).toHaveTextContent('HAUTE')
+    expect(lignes[1]).toHaveTextContent('Le paysage est-il acceptable ?')
+    expect(lignes[0]).not.toHaveTextContent('Reprendre')
+  })
+
   it('aucune suggestion, aucune carte', async () => {
     calculer.mockResolvedValue({ data: { ...RESULTAT, suggestions: [] } })
     rendre()

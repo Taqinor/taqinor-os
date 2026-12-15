@@ -378,3 +378,13 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     expect(src).toMatch(/retraitM: \(\) => retraitAlignementM\(sel\.margin, setbacks\.lateralM\)/);
   });
 });
+
+describe('ACAL584 — revalidation de la position cible', () => {
+  it('ACAL584 — une cible qui tombe sur un obstacle ⇒ rangée en place, note « ne peut pas bouger — obstacle »', () => {
+    const obs = [{ ring: [[2.4, -0.5], [3.2, -0.5], [3.2, 0.5], [2.4, 0.5]] as [number, number][], clearanceM: 0 }];
+    const p = [{ cx: 0.565, cy: 0 }, { cx: 1.695, cy: 0 }, { cx: 3.945, cy: 0 }];
+    const r = alignerRangees(geom(obs), p, 'justifie');
+    expect(r.immobiles).toEqual([{ rangee: 1, motif: 'rangée 1 : ne peut pas bouger — obstacle' }]);
+    expect(r.panels).toEqual(p);
+  });
+});

@@ -1,6 +1,6 @@
 // ENF22 — helpers extraits de ModeTerrain.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
-import { nombre, contourTerrain, documentSurfacePose, KIND_OMBRIERE, KIND_SOL } from './surfacePose'
-import { versRepereRangees } from '@roofpro/numerotation'
+import { nombre, contourTerrain, documentSurfacePose, KIND_OMBRIERE, KIND_SOL, REPERE_RANGEES } from './surfacePose'
+import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from '@roofpro/numerotation'
 
 /** Axe des rangées DÉRIVÉ par le serveur (ERR-QAH-CALEPINAGE-SOL-AXE-NORD-SUD). */
 export const AXE_AUTO = 'AUTO'
@@ -78,6 +78,27 @@ function versCarteDepuisRangees(saisie) {
   const az = azimutDeRotation(saisie)
   return az === null ? null : ([x, y]) => versRepereRangees(x, y, -az)
 }
+
+/**
+ * Lot 25 — le marqueur que mérite la réponse à la demande `demandeMoteur(saisie, { contourM })` : `REPERE_RANGEES` si,
+ * et seulement si, le contour est parti TOURNÉ (contour tracé + azimut saisi ≠ plein sud), sinon `null`.
+ */
+export function repereDeLaDemande(saisie, contourM) {
+  return contourM && azimutDeRotation(saisie) !== null ? REPERE_RANGEES : null
+}
+
+/**
+ * Lot 25 — « à recalculer » : un champ au sol TRACÉ, azimut saisi ≠ plein sud, dont le plan affiché a des tables mais
+ * pas le marqueur — calculé avant que son contour parte tourné : ses tables sont dans le contour tel quel.
+ */
+export function champARecalculer({ tracee, saisie, reponse }) {
+  const tables = (reponse?.plans ?? [])[0]?.tables ?? []
+  return Boolean(tracee) && azimutDeRotation(saisie) !== null && tables.length > 0
+    && reponse?._repereTables !== REPERE_RANGEES
+}
+
+/** Lot 25 — la phrase dite à l'écran pour un champ « à recalculer » : celle de l'atelier et du plan PDF, une seule source. */
+export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
 
 /**
  * CAL89 — la DEMANDE envoyée au moteur (contrat `pose.json`, clé `demande`).
@@ -324,13 +345,17 @@ export function planVue2D({
  * compte du `champ` rendu par le service, les rangées du plan du moteur. Pas de
  * champ posé ⇒ rien à dessiner (`null`), jamais un champ supposé.
  */
-export function vueDuChamp(champ, plan, saisie, contourM = null) {
+export function vueDuChamp(champ, plan, saisie, contourM = null, repereTables = null) {
   if (!champ) return null
+  // ACAL2073 — un champ tracé se dessine dans SON contour, celui où le moteur a posé les tables. J1 / lot 25 — si (et
+  // seulement si) le plan est MARQUÉ (`repereTables`, calcul neuf tourné ou surface relue marquée), ses tables sont
+  // dans le repère des rangées : le contour y est tourné, puis tout le dessin revient dans le repère de la carte
+  // (`versCarte`). Sans marqueur (ancien champ, plein sud, rectangle) : rien ne tourne, le dessin d'avant le lot 25.
+  const contour = contourM ?? contourTerrain(saisie.largeurM, saisie.profondeurM)
+  const versCarte = repereTables === REPERE_RANGEES ? versCarteDepuisRangees(saisie) : null
   return planVue2D({
-    // ACAL2073 — un champ tracé se dessine dans SON contour, celui où le moteur a posé les tables ; J1 — tourné comme
-    // la demande, puis tout le dessin revient dans le repère de la carte (`versCarte`).
-    contourM: contourM ? contourVersRangees(contourM, saisie) : contourTerrain(saisie.largeurM, saisie.profondeurM),
-    versCarte: contourM ? versCarteDepuisRangees(saisie) : null,
+    contourM: versCarte && contour ? contourVersRangees(contour, saisie) : contour,
+    versCarte,
     tables: champ.tables,
     rangees: plan?.rangees ?? [],
     pasM: champ.pasInterRangeeM,

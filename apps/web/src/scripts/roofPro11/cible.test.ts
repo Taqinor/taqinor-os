@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { besoinAutoRelu, repartirCibleVendue, neededAutoApresConservation, type PanCible } from './cible';
 import { hydrateFromDevis } from './prefill';
+import { cibleDepuisCarte, phraseCible } from './cibleProduction';
 
 const pan = (id: string, neededPanels: number, neededAuto: boolean, count?: number): PanCible => ({
   id,
@@ -59,5 +60,14 @@ describe('ACAL367 — besoinAutoRelu', () => {
     expect(besoinAutoRelu(null, 'z1', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'absent', 0)).toBe(0);
     expect(besoinAutoRelu(doc, 'z2', 0)).toBe(0);
+  });
+});
+
+describe('ACAL1618 — la phrase dit le sens de la pose', () => {
+  it('ACAL1618 — objectif au-delà du toit : borné au maximum des deux sens, et la phrase dit « en paysage »', () => {
+    const r = cibleDepuisCarte(1e6, { kwhParPanneau: 1000, tiennent: 7, maxSens: { n: 10, sens: 'landscape', kwhAn: 10766 } }, (n) => n);
+    expect(r).toMatchObject({ panneaux: 10, plafonne: true, sens: 'landscape', maxKwhAn: 10766 });
+    expect(phraseCible(r!)).toContain('avec 10 panneaux en paysage');
+    expect(phraseCible({ panneaux: 10, plafonne: true, maxKwhAn: 10766, sens: 'portrait' })).toContain('avec 10 panneaux en portrait');
   });
 });

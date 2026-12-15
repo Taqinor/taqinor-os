@@ -180,9 +180,10 @@ def _profil_mensuel(*, facture_hiver, facture_ete=None, ete_differente=False,
 
 
 def _lire_lead(company, lead_id):
-    """Le lead, par le SÉLECTEUR du CRM — jamais par ses modèles."""
-    from apps.crm.selectors import get_company_lead
-    return get_company_lead(company, lead_id, avec_corbeille=True)
+    """Le lead, par le SÉLECTEUR du CRM — jamais par ses modèles (lu une fois par
+    détail : ``selectors.lead_lu``)."""
+    from ..selectors import lead_lu
+    return lead_lu(company, lead_id)
 
 
 MOTIF_SANS_FACTURE_LEAD = (

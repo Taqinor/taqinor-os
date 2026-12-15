@@ -58,6 +58,15 @@ export function consigneFermeture(texteSouris: string): string {
     : texteSouris;
 }
 
+/** ACAL1808 (reprise B2) — la consigne d'OUVERTURE (aucun coin posé : adresse choisie, retour à 0 coin). Au doigt, le geste
+ *  réel : un toucher pose un coin, toucher le premier coin ferme (dès 3 coins, `clicSurLePremierCoin`), « Terminer le tracé »
+ *  reste le secours. À la souris, le texte reçu, tel quel. */
+export function consigneOuverture(texteSouris: string): string {
+  return pointeurTactile(typeof window === 'undefined' ? undefined : window)
+    ? 'Touchez les coins de votre toit, puis touchez le premier coin (ou « Terminer le tracé ») pour fermer et lancer le calcul.'
+    : texteSouris;
+}
+
 /** Le texte de la carte pour l'état du tracé, ou null quand elle doit disparaître. */
 export function texteEtatVide(sommets: number, ferme: boolean, tactile = false): string | null {
   if (ferme) return null;

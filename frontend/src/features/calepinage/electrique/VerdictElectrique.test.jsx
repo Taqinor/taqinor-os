@@ -1834,3 +1834,26 @@ describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
     expect(provenanceLiaisonDc(null)).toBeNull()
   })
 })
+
+/* ACAL737 — l'histogramme d'écrêtage est monté dans le verdict électrique (expert, simulé). */
+describe('ACAL737 — histogramme d’écrêtage monté dans VerdictElectrique', () => {
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+
+  it('ACAL737 — expert, résultat simulé avec l’exemple du contrat : la carte « acal737-carte » est atteignable', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const r = exempleContrat('calepinage', 'calepinage_resultat')
+    r.simule = true
+    r.simulation_perimee = false
+    r.cascade = {
+      etapes: [{
+        etape: 'ecretage', motif_omission: '',
+        entree: exempleContrat('calepinage', 'calepinage_pertes_cascade', 'exemple_entrees_onduleur').ecretage,
+      }],
+    }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: r })
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+    render(<MemoryRouter><VerdictElectrique calepinageId={7} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal737-carte')).toHaveTextContent('9,5 %')
+  })
+})

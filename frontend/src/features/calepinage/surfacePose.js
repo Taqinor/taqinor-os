@@ -149,6 +149,14 @@ export function entreeMoteurChangee(cle) {
   return CLES_ENTREE_MOTEUR.includes(cle)
 }
 
+/**
+ * Lot 25 — le marqueur `engine.repereTables` (contrat arrêté) : « les tables de cette surface sont dans le repère des
+ * rangées », c.-à-d. `contourM` tourné par `versRepereRangees(·, ·, rowAzimuthDeg)`. Écrit SEULEMENT quand la demande
+ * envoyée au moteur a réellement été tournée ; la réponse le porte alors sous la clé d'écran `_repereTables` (posée par
+ * l'appelant du moteur, relue d'une surface par `reponseDepuisSurface`). Absent : aucune rotation, comme avant le lot.
+ */
+export const REPERE_RANGEES = 'rangees'
+
 /** Le bloc `engine` : tout ce que le moteur a rendu, recopié sans calcul. */
 function blocMoteur(reponse, aire) {
   const plan = (reponse?.plans ?? [])[0] ?? null
@@ -162,6 +170,8 @@ function blocMoteur(reponse, aire) {
     groundCoverageRatio: tauxOccupation(tables, aire),
     versionMoteur: reponse?.version_moteur ?? null,
     hashEntree: reponse?.hash_entree ?? null,
+    // Lot 25 — jamais une clé vide : un document sans marqueur reste octet-identique à celui d'avant.
+    ...(reponse?._repereTables === REPERE_RANGEES ? { repereTables: REPERE_RANGEES } : {}),
   }
 }
 
@@ -275,6 +285,8 @@ export function reponseDepuisSurface(surface) {
     version_moteur: engine.versionMoteur ?? null,
     hash_entree: engine.hashEntree ?? null,
     _pasRecharge: engine.rowPitchM ?? null,
+    // Lot 25 — le marqueur relu repart avec le plan : réenregistrer sans recalculer le garde, son absence aussi.
+    ...(engine.repereTables === REPERE_RANGEES ? { _repereTables: REPERE_RANGEES } : {}),
   }
 }
 

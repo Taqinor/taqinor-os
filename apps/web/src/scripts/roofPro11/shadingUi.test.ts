@@ -10,7 +10,7 @@ import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue,
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
 import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
-import { choisirPaletteAcces, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
+import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
   filtrerEmplacementsSousSeuil,
@@ -33,6 +33,7 @@ import {
   createShadingUi, // ACAL504
   momentOmbreLePlusLourd, // ACAL2051
   saisonDuMois, // ACAL2051
+  heureLegaleDuMoment, // ACAL2051 (correction : heure légale, pas solaire)
 } from './shadingUi';
 import {
   deserializeShadeObstructions,
@@ -47,12 +48,15 @@ import { poserChoixOptimisation } from './optimizer'; // ACAL1532
 import { propositionOsm, type Batiment, type BatimentOsmServeur } from './batiment';
 import { FLOORS, FLOOR_HEIGHT_M } from './constants';
 import { phraseVerdictOmbrage, textePerteOmbrage } from './verdictOmbrage'; // ACAL715, ACAL1407
+import { newEnvironmentObject, withEnvHeight, withPoleDiameter } from './environment'; // ACAL1407
 import { libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 import { buildAffectationColoring } from './scene3d'; // ACAL729
 import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
 import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
+import { createProdWindow, type ProdWindowDeps, type ProdWindowDom } from './prodWindow'; // ACAL1501
 import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
+import { declarationSoleilPriseDeVue } from '../../lib/shadingEngine'; // ACAL496
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
 
 describe('CAL60 — effectiveBuildingHeightM', () => {
@@ -807,6 +811,64 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
   });
+
+  // ACAL726 — la vraie carte (ici `applyHeatmap`) est ÉTEINTE après la capture : le dernier appel est `null`. Mutant : `setHeatmap(on)` → `setHeatmap(true)`.
+  it('ACAL726 — après la capture, la carte de chaleur est remise éteinte (applyHeatmap(null)), à chaque capture', async () => {
+    document.body.innerHTML = '';
+    const ctx = {
+      areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 1, widthM: 1, heightM: 1 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } },
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: unknown[] = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+    expect(await ui.avecCarteDAcces(async () => 'png')).toBe('png');
+    expect(typeof teintes[0]).toBe('function'); // allumée pendant la capture
+    expect(teintes.at(-1)).toBeNull(); // éteinte ensuite
+    teintes.length = 0;
+    expect(await ui.avecCarteDAcces(async () => 'png2')).toBe('png2');
+    expect(typeof teintes[0]).toBe('function');
+    expect(teintes.at(-1)).toBeNull();
+  });
+});
+
+// ACAL1515 — la teinte de CHAQUE module est la couleur de la légende pour SA valeur d'accès : ce que `setHeatmap(true)`
+// passe à `applyHeatmap` rend, pour une cellule à l'ombre et une cellule au soleil, la couleur de leur propre accès.
+describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la légende pour sa valeur', () => {
+  it('le module à accès faible et le module à accès fort reçoivent chacun la couleur de leur valeur', async () => {
+    document.body.innerHTML = '';
+    const LAT = 33.5;
+    const ctx = {
+      areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      // Cheminée 3 × 3 m, 5 m de haut, 3 m au sud du premier module (cf. CAL95 ci-dessus).
+      obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      centroid: [-7.6, LAT], centroidLat: LAT, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], kwc: 1 } },
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: Array<((i: number) => { r: number; g: number; b: number }) | null> = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f as never) });
+    await ui.avecCarteDAcces(async () => 'png');
+    const fn = teintes[0];
+    expect(typeof fn).toBe('function');
+    // Les valeurs d'accès sont celles du calcul, jamais un nombre choisi à la main.
+    const acces = heatmapAccessValues(LAT, [{
+      x: 0, y: -3, effHeightM: 5, halfWidthM: Math.hypot(3, 3) / 2,
+      footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
+    }], fallbackPerKwc(), [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], null);
+    expect(acces[0]).toBeLessThan(acces[1]);
+    const ombre = fn!(0);
+    const soleil = fn!(1);
+    expect([ombre.r, ombre.g, ombre.b]).not.toEqual([soleil.r, soleil.g, soleil.b]);
+    expect(soleil).toEqual(couleurAccesActive(acces[1]));
+    expect(ombre.r).toBeCloseTo(couleurAccesActive(acces[0]).r, 0);
+    expect(ombre.g).toBeCloseTo(couleurAccesActive(acces[0]).g, 0);
+    expect(ombre.b).toBeCloseTo(couleurAccesActive(acces[0]).b, 0);
+  });
 });
 
 // ACAL1621 — l'image déposée porte son bandeau de légende : mêmes couleurs et mêmes mots que la légende de l'écran.
@@ -892,6 +954,7 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const t = ui.moduleShadeTooltip(0);
     expect(t).toContain('chaîne 2');
     expect(t).toContain('non renseigné');
+    expect(t).not.toContain('Accès solaire'); // ACAL729 — sans source d'ombrage, aucun chiffre d'accès inventé
   });
 
   // R3 (visuel lot 7) — le module porte n = 2236 au document : la ligne servie est `z1#2236`, pas `z1#1`.
@@ -1185,6 +1248,49 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(apres.shadeAnnualFactor).toBeGreaterThan(0.5); // jamais la saturation du centroïde (≈ 0,28)
   });
 
+  // ACAL1501 (orchestrateur 15/12/2026) — « le facteur d'ombrage suit le rendement PVGIS quand il arrive » : l'ombrage est pesé
+  // au repli (aucun rendement encore), puis la réponse de /api/roof-production arrive par la fenêtre de production, branchée
+  // comme dans `roof-tool-pro11.ts`. Rendement d'hiver (nov.–fév. ×4) : la cheminée pèse autrement que sur la forme du repli.
+  it('ACAL1501 — le rendement PVGIS arrive après l’ombrage : le facteur annuel et la perte affichée sont repondérés par lui', async () => {
+    document.body.innerHTML = '<p id="rp9-shade-note"></p><div id="rp9-prod-window"></div>';
+    const ctx = ctxPan(cheminee(0, 0.5));
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(1.5).map((p) => ({ cx: p.x, cy: p.y })) } }, layoutOptimalCount: 5, opts: {},
+      prodScope: 'year', prodMonth: 0, prodDay: null, prodToken: 0, prodPlaneKey: '', prodScaled: null, prodSpecificDate: null });
+    let dessins = 0;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => { dessins++; }, applyHeatmap: () => {},
+    });
+    ui.recomputeShading();
+    const auRepli = ctx.shadeAnnualFactor;
+    expect(auRepli).toBeCloseTo(annualShadeFactor(fallbackPerKwc(), ctx.shadeFactors, LAT), 12);
+    const r = fallbackPerKwc();
+    const k = (m: number) => ([0, 1, 10, 11].includes(m) ? 4 : 1);
+    const pvgis = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: r.monthlyKwh.reduce((s, v, m) => s + v * k(m), 0), monthlyKwh: r.monthlyKwh.map((v, m) => v * k(m)),
+      typicalDayByMonth: r.typicalDayByMonth.map((j, m) => j.map((v) => v * k(m))), dailyKwhByMonth: r.dailyKwhByMonth.map((v, m) => v * k(m)) };
+    const attendu = annualShadeFactor({ ...pvgis, source: 'pvgis' }, ctx.shadeFactors, LAT);
+    expect(Math.abs(attendu - auRepli)).toBeGreaterThan(0.005); // la scène distingue bien les deux pondérations
+    const fetchAvant = globalThis.fetch;
+    globalThis.fetch = (async () => ({ json: async () => pvgis })) as unknown as typeof fetch;
+    try {
+      const pw = createProdWindow(ctx, { prodWindowEl: document.getElementById('rp9-prod-window') } as ProdWindowDom, {
+        graphs: new Proxy({}, { get: () => () => '' }) as never, renderConsumption: () => {}, renderLayoutPanel: () => {},
+        snapshotActiveAreaResult: () => {}, renderAreasPanel: () => {}, rendementArrive: () => ui.suivreRendement(),
+      } as ProdWindowDeps);
+      const dessinsAvant = dessins;
+      pw.updateProductionWindow({ lat: LAT, lon: CENTRE[0], tiltDeg: 10, aspect: 0, mountingplace: 'free', panels: 5, target: 0 });
+      await new Promise((ok) => setTimeout(ok, 0));
+      expect(ctx.prodPerKwc?.source).toBe('pvgis');
+      expect(ctx.shadeAnnualFactor).toBeCloseTo(attendu, 9); // avant : resté au repli
+      expect(document.getElementById('rp9-shade-note')?.textContent).toContain(textePerteOmbrage(attendu)!);
+      expect(dessins).toBeGreaterThan(dessinsAvant); // la pastille et la carte sont redessinées
+      const dessinsApres = dessins;
+      ui.suivreRendement(); // même rendement : rien ne change, aucun redessin (pas de boucle)
+      expect(dessins).toBe(dessinsApres);
+    } finally {
+      globalThis.fetch = fetchAvant;
+    }
+  });
+
   // ACAL2031 — figé SANS `opts.chiffrage` (site public ; l'aperçu `/preview/toiture-3d-pro-11` est retiré du build,
   // ACAL332) : la moyenne sur les panneaux POSÉS (D-ACAL-83) n'est pas réservée à l'ERP.
   it('sans chiffrage : l’ombrage recalculé est la moyenne des panneaux posés, pas la grille du pan', () => {
@@ -1286,6 +1392,23 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     } finally { poserChoixOptimisation(null); }
   });
 
+  // ACAL2051 (correction) — la matrice d'ombrage est en heure SOLAIRE ; l'heure publiée est une heure d'HORLOGE, qui dépend de
+  // la longitude du site : le même toit déplacé de 30° vers l'est voit la même ombre 2 h plus tôt à l'horloge.
+  it('ACAL2051 — l’heure publiée suit la longitude du site (heure légale, pas l’index solaire de la matrice)', () => {
+    try {
+      const { ctx, ui, bloc } = rouvert(0.95, true);
+      const ouest = Number(bloc.dataset.ombreHeure);
+      const decale = (p: [number, number]): [number, number] => [p[0] + 30, p[1]];
+      const zone = ctx.areas[0] as unknown as { vertices: [number, number][] };
+      zone.vertices = zone.vertices.map(decale);
+      Object.assign(ctx, { vertices: zone.vertices, centroid: decale(ctx.centroid as [number, number]) });
+      for (const o of ctx.obstacles as unknown as { centerLng: number }[]) o.centerLng += 30;
+      ui.recomputeShading();
+      expect(bloc.dataset.ombreSaison).toBeDefined(); // la même ombre, la même saison
+      expect(ouest - Number(bloc.dataset.ombreHeure)).toBe(2);
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL2051 — sans seuil réglé : aucune clé de perte du retrait (rien d’estimé)', () => {
     try {
       const { bloc } = rouvert(null, true);
@@ -1310,6 +1433,16 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect([0, 1, 11].map(saisonDuMois)).toEqual(['hiver', 'hiver', 'hiver']);
     expect([5, 6, 7].map(saisonDuMois)).toEqual(['été', 'été', 'été']);
     expect([2, 3, 4, 8, 9, 10].map(saisonDuMois)).toEqual(Array(6).fill('mi-saison'));
+  });
+
+  it('ACAL2051 — heureLegaleDuMoment : milieu de la cellule solaire, longitude, équation du temps et heure civile du Maroc', () => {
+    // Casablanca (7,59° O), mi-janvier : midi solaire ≈ 12 h 40 en UTC+0 (30 min de longitude + 9 min d'équation du temps).
+    const apresDecret = new Date(Date.UTC(2026, 11, 15)); // heure GMT définitive (decalageMarocH = 0)
+    expect(heureLegaleDuMoment(0, 9, 33.57, -7.59, apresDecret)).toBe(10); // cellule 9 h–10 h solaire ≈ 10 h 10 à l'horloge
+    expect(heureLegaleDuMoment(0, 12, 33.57, -7.59, apresDecret)).toBe(13);
+    // Avant le décret, hors ramadan (UTC+1) : une heure de plus.
+    expect(heureLegaleDuMoment(0, 9, 33.57, -7.59, new Date(Date.UTC(2026, 5, 1)))).toBe(11);
+    expect(heureLegaleDuMoment(0, 9, 33.57, Number.NaN, apresDecret)).toBeNull(); // sans longitude : rien d'estimé
   });
 
   it('ACAL1532 — sans seuil réglé : la perte annuelle publiée est celle de shadeAnnualFactor, arrondie, jamais un seuil', () => {
@@ -1531,6 +1664,33 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(bloc.dataset.ombreDe).toBeUndefined();
     expect(bloc.dataset.ombrePerte).toBeUndefined();
   });
+
+  // ACAL1620 (C3, persistance) — ouvrir un document n'écrit rien : le rafraîchissement de l'accès ne recalcule ni ne modifie.
+  it('ACAL1620 — rien n’est réécrit à l’ouverture : shadeFactors et le document sont identiques avant et après le rafraîchissement', () => {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const avant = ctxPan(grand);
+    avant.shadeFactors = matriceOmbrageDesSources(avant, 6, rangee(4)).factors;
+    const doc = serializeLayout(avant);
+    delete (doc as { shadeObstructions?: unknown }).shadeObstructions;
+    const ctx = ctxPan(grand);
+    ctx.obstacles.length = 0;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    appliquerHydratationAuCtx(ctx, hydrateFromDevis({ id: 9, geometrie: { roof_layout: doc }, cibleVendue: false }));
+    ctx.obstacles.push(grand);
+    Object.assign(ctx, { layoutPlan: { grid: { panels: rangee(4).map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 }, pack: { azimuthDeg: 180, origin: [0, 0] }, tiltDeg: 20, family: 'flat', flush: false }, layoutOptimalCount: 5 });
+
+    const facteurs = ctx.shadeFactors;
+    const copieFacteurs = JSON.parse(JSON.stringify(facteurs ?? null));
+    const docAvant = JSON.parse(JSON.stringify(serializeLayout(ctx)));
+    ui.refreshHeatmap();
+    expect(document.getElementById('rp9-solar-access')!.textContent).not.toContain('non renseigné'); // le rafraîchissement a bien tourné
+    expect(ctx.shadeFactors).toBe(facteurs);
+    expect(JSON.parse(JSON.stringify(ctx.shadeFactors ?? null))).toEqual(copieFacteurs);
+    expect(JSON.parse(JSON.stringify(serializeLayout(ctx)))).toEqual(docAvant);
+  });
 });
 
 // R72 D1 — le refus d'une ombre nomme le champ réellement manquant, un à la fois.
@@ -1588,6 +1748,43 @@ describe('R72 D1 — refus d’une ombre : le champ qui manque est nommé', () =
     noterSaisieRefusee('hier', 'page du fournisseur');
     expect(cliquer()).toContain('Date de la photo illisible');
     poserImageCapture(null);
+  });
+});
+
+// ACAL496 — C2 : l'écran joue le soleil de la prise de vue (date + heure solaire), jamais un 45° fixe.
+describe('ACAL496 — hauteur déduite et ligne « soleil à X° » jouées par l’écran', () => {
+  const LAT = 33.5005;
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  it('ACAL496 — date 21/03 + 10,5 h : hauteur = ombre × tan(élévation du soleil) et la ligne le dit', () => {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: RING, closed: true, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], centroid: [-7.5995, LAT], centroidLat: LAT, activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statuts: string[] = [];
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: (m) => statuts.push(m), recalcDisplays: () => {}, applyHeatmap: () => {} });
+    poserImageCapture({ date: '2025-03-21', source: 'page du fournisseur' });
+    const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+    h.value = '10.5';
+    h.dispatchEvent(new Event('input'));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const pied: [number, number] = [-7.5995, 33.5003];
+    ui.handleMapClick(pied);
+    ui.handleMapClick([pied[0], pied[1] + 10 / M_PAR_DEG]);
+    poserImageCapture(null);
+    const elev = sunDirection(LAT, 80, 10.5).elevationDeg;
+    expect(Math.abs(elev - 45)).toBeGreaterThan(3);
+    expect(ctx.shadeObstructions).toHaveLength(1);
+    expect(ctx.shadeObstructions[0].heightM).toBeCloseTo(10 * Math.tan((elev * Math.PI) / 180), 1);
+    // La hauteur stockée est relue par `recomputeHeights` : c'est le message publié qui porte la valeur calculée au clic.
+    const attendue = (10 * Math.tan((elev * Math.PI) / 180)).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    expect(statuts[statuts.length - 1]).toContain(`hauteur estimée ~${attendue} m`);
+    const ligne = declarationSoleilPriseDeVue(LAT, '2025-03-21', 10.5);
+    expect(ligne.ok).toBe(true);
+    expect(statuts[statuts.length - 1]).toContain(ligne.ok ? ligne.ligne : '');
+    expect(statuts[statuts.length - 1]).toMatch(/soleil à \d+,\d° le 21\/03 à 10,5 h solaire/);
   });
 });
 
@@ -1764,6 +1961,49 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
       expect(r.note).toContain(attendu);
       expect(r.publie).toBe(String(Math.round((1 - r.facteur) * 100))); // le chiffre publié à l'écran Panneaux, le même
       expect(r.note).not.toContain('aucune heure masquée');
+    });
+
+    it('ACAL1407 — ombre de 30 m tracée puis « Effacer les ombres », poteau 8 m Ø 0,3 à 6 m : la perte est celle du seul poteau, la même partout', () => {
+      const monter = (avecOmbre: boolean) => {
+        document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button><div id="rp9-shade-list"></div>'
+          + '<p id="rp9-shade-note"></p><p id="rp9-status"></p><div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+        document.body.dataset.modeExpert = '1';
+        const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], buildingId: null };
+        const panneaux = [-3, -1.5, 0, 1.5, 3].flatMap((x) => [-1.5, 1.5].map((y) => ({ cx: x, cy: y })));
+        const ctx = {
+          areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], batiments: [],
+          roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+          layoutPlan: { grid: { panels: panneaux, kwc: 0.5 * panneaux.length } }, layoutOptimalCount: panneaux.length,
+          shadeObstructions: [], environment: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+          centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+        } as unknown as Ctx;
+        const ui = createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+        const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', versLngLat(0, -9.5)), 8), 0.3);
+        if (avecOmbre) {
+          ctx.shadeObstructions.push({ id: 's1', base: versLngLat(0, -30), tip: versLngLat(0, 10), heightM: 30, halfWidthM: 6 });
+          ui.recomputeShading();
+          expect(1 - ctx.shadeAnnualFactor).toBeGreaterThan(0.02); // l'ombre de 30 m pèse (≈ 2,8 %) avant d'être effacée
+          ui.reset();
+        }
+        ctx.environment!.push(poteau);
+        ui.recomputeShading();
+        const verdict = document.querySelector('#rp9-solar-access div.mt-1.text-white')?.textContent ?? '';
+        const note = document.getElementById('rp9-shade-note')?.textContent ?? '';
+        const publie = document.getElementById('rp9-solar-access')?.getAttribute('data-ombre-perte') ?? null;
+        return { verdict, note, publie, facteur: ctx.shadeAnnualFactor };
+      };
+      try {
+        const apresEffacer = monter(true);
+        const poteauSeul = monter(false);
+        expect(1 - apresEffacer.facteur).toBeLessThan(0.05); // quelques %, plus −72 %
+        expect(apresEffacer.facteur).toBeCloseTo(poteauSeul.facteur, 9); // celle du seul poteau
+        expect(chiffre(apresEffacer.note)).toBe(chiffre(apresEffacer.verdict));
+        expect(apresEffacer.note).toBe(poteauSeul.note);
+        expect(apresEffacer.publie).toBe(poteauSeul.publie);
+        if (apresEffacer.publie !== null) expect(apresEffacer.publie).toBe(String(Math.round((1 - apresEffacer.facteur) * 100))); // accès solaire du pan = même chiffre
+      } finally {
+        delete document.body.dataset.modeExpert;
+      }
     });
 
     it('pan non ombragé (cheminée au nord, modules au sud) : aucune perte des deux côtés, jamais un chiffre d’un côté seulement', () => {

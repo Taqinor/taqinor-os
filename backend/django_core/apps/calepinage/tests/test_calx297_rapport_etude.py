@@ -1005,6 +1005,23 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_acal756_chaque_ligne_lit_sa_grandeur_servie(self):
+        """ACAL756 — chaque ligne de la synthèse lit SA grandeur (valeurs de
+        l'exemple du contrat) : une ligne qui lirait la grandeur voisine
+        (autoconsommation <- couverture, PR <- P90, onduleur taille <->
+        nombre) rougit."""
+        page = self.synthese(resultat())
+        for ligne in (
+            '<tr><th>Onduleurs</th><td>ONDULEUR-ESSAI-1 \u00d7 1 (10,0 kW)</td></tr>',
+            '<tr><th>Modules posés</th><td>12</td></tr>',
+            '<tr><th>Ratio de performance (PR)</th><td>0,799</td></tr>',
+            '<tr><th>Pertes totales</th><td>20,1 %</td></tr>',
+            '<tr><th>Autoconsommation</th><td>62,0 %</td></tr>',
+            '<tr><th>Couverture des besoins</th><td>71,0 %</td></tr>',
+        ):
+            with self.subTest(ligne=ligne):
+                self.assertIn(ligne, page)
+
     def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
         """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
         la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas
@@ -1418,6 +1435,23 @@ class PertesNonRenseigneesEnMotsTest(unittest.TestCase):
         total = avec_motifs_lisibles(stocke)['production']['total']
         self._sans_code(total['p75_kwh_motif'])
         self.assertNotIn('electrique_societe.', total['performance_ratio_motif'])
+        self.assertEqual(stocke, avant)
+
+    def test_ecran_socle_manquant_en_libelles_stocke_intact(self):
+        """ACAL1928 — la liste ``socle_manquant`` SERVIE à l'écran (onglet
+        Pertes, Production incomplète) nomme les postes en mots, autant que
+        de codes (N de la mention = sa longueur) ; le stocké garde les codes."""
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        stocke = {'production': {'total': {
+            'complete': False,
+            'socle_manquant': ['salissure', 'mismatch_fabricant', 'lid']}}}
+        avant = copy.deepcopy(stocke)
+        servis = avec_motifs_lisibles(stocke)['production']['total']['socle_manquant']
+        self.assertEqual(servis, ['Salissure', 'Dispersion de fabrication (mismatch)',
+                                  'LID (première exposition)'])
+        for poste in servis:
+            self.assertNotIn('_', poste)
         self.assertEqual(stocke, avant)
 
 

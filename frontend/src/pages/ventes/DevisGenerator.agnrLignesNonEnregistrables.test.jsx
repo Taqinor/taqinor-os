@@ -26,7 +26,7 @@ const enregistrer = async () => {
 const SMART = CATALOGUE.find((p) => /Smart Meter/.test(p.nom))
 
 describe('AGNR31 — lignes que l’enregistrement ne gardera pas', () => {
-  it('(a) pompage : la seule pompe est « prix à renseigner » ⇒ bloqué, nommée, aucun envoi', async () => {
+  it('ACAL1326 — (a) pompage : la seule pompe est « prix à renseigner » ⇒ bloqué, nommée, aucun envoi', async () => {
     // Le devis agricole SANS sa ligne pompe ; la pompe est un placeholder.
     const devis = { ...DEVIS_AGRICOLE_POMPE, lignes: DEVIS_AGRICOLE_POMPE.lignes.filter((l) => !/Pompe/.test(l.designation)) }
     const vue = await monter(`/ventes/devis/nouveau?edit=${devis.id}`, { devis })
@@ -50,6 +50,9 @@ describe('AGNR31 — lignes que l’enregistrement ne gardera pas', () => {
     expect(screen.getByTestId('erreur-enregistrement').textContent)
       .toBe('Enregistrement bloqué : 1 ligne « prix à renseigner » (Pompe OSP 30-5) — '
         + 'saisissez son prix dans Stock ou supprimez la ligne.')
+    // ACAL1326 — le refus est ANNONCÉ : un [role=alert] de la page le porte.
+    expect(screen.getAllByRole('alert').some((a) => (a.textContent || '')
+      .includes('Enregistrement bloqué : 1 ligne « prix à renseigner »'))).toBe(true)
     await waitFor(() => expect(defile.mock.contexts.map((el) => el.dataset?.testid))
       .toContain('erreur-enregistrement'))
     defile.mockRestore()

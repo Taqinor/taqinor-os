@@ -17,6 +17,7 @@ import { serializeLayout, deserializeLayout } from './prefill';
 import {
   MODULE_PAR_DEFAUT_ATELIER,
   affectationDesPans,
+  lireModulesDisponibles,
   type ModulesDisponibles,
 } from './moduleSelect';
 import { type Ctx } from './context';
@@ -418,6 +419,36 @@ describe('CALX109 câblage — l’optimiseur passe les cotes du pan ACTIF', () 
     expect(source).toContain('const cotesDuModuleDuPanActif = (): Panel2Module | undefined => {');
     // Deux lignes d'appel : `solveLive` (plat) et `solveLivePitched` (pente).
     expect(source.split('module: cotesDuModuleDuPanActif(), // CALX109').length - 1).toBe(2); // ACAL1523 : le rendu du gagnant porte un 3e appel (// ACAL1523), hors solveurs
+  });
+});
+
+// ACAL1732 — le panneau choisi vaut pour TOUT le toit (hors pan existant), et la phrase est celle de la commerciale.
+describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => {
+  it('deux pans : le panneau choisi est écrit sur les deux, re-pavés, et relu au document', () => {
+    const areas = [
+      zone('area-1', { renderPlan: planDeRendu(10, 7.2) }),
+      zone('area-2', { renderPlan: planDeRendu(4, 2.88) }),
+      zone('area-3', { renderPlan: planDeRendu(2, 1.44), moduleId: 'produit-2', existant: true } as Partial<AreaRecord>),
+    ];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const selectArea = vi.fn();
+    const setStatus = vi.fn();
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus, selectArea });
+
+    expect(zones.choisirModuleDuPanActif('produit-1')).toBe(true);
+
+    expect(areas.map((a) => a.moduleId)).toEqual(['produit-1', 'produit-1', 'produit-2']); // le pan existant ne bouge pas
+    expect(selectArea.mock.calls.map((c) => c[0])).toEqual(['area-2', 'area-1']); // l'autre pan re-pavé, retour au pan actif
+    const phrase = String(setStatus.mock.calls.at(-1)?.[0]);
+    expect(phrase).toContain('les panneaux sont reposés à la taille du nouveau modèle');
+    expect(phrase).not.toMatch(/zone|repav|cotes/i);
+    const catalogue = lireModulesDisponibles(reponseCatalogue()).choisissables;
+    const doc = serializeLayout(ctx, 12000, { modules: affectationDesPans(catalogue, ctx.areas) });
+    expect(doc.zones.map((z) => z.geometry?.moduleId)).toEqual(['produit-1', 'produit-1', 'produit-2']);
+    expect(deserializeLayout(doc).map((p) => p.moduleId)).toEqual(['produit-1', 'produit-1', 'produit-2']);
+
+    expect(zones.choisirModuleDuPanActif('')).toBe(true); // le module par défaut, lui aussi, vaut pour tout le toit
+    expect(areas.map((a) => a.moduleId)).toEqual([undefined, undefined, 'produit-2']);
   });
 });
 

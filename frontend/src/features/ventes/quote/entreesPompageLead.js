@@ -17,6 +17,8 @@
 // déclaré » ; sinon débit × heures de la pompe actuelle ⇒ « Pompe actuelle » ;
 // sinon le débit souhaité seul (mode laissé vide, parité AGQ41).
 
+import { tensionPlaque } from './sizingReducer.js'
+
 // colonne du lead → état d'écran du générateur (texte tel que tapé)
 const ECRAN_PAR_COLONNE = {
   pompe_hmt_m: 'pompeHmt',
@@ -110,7 +112,6 @@ const SAISIE_PAR_COLONNE = {
   pompe_actuelle_phases: 'plaque.phases',
 }
 const PHASES_ECRAN = { 1: 'mono', 3: 'tri' }
-const KW_PAR_CV = 0.7355
 
 // Rejeu live AGQ41 (24/10) — le débit du forage du lead (`debit_forage_m3h`)
 // alimente « Débit d'exploitation du forage » (`source.debit_exploitation_m3h`) ;
@@ -198,19 +199,17 @@ export function entreesPompageDuLead(lead) {
       provenance: provenance(e),
     })
   }
-  // ACAL1260 — CV seul (aucune plaque kW) : le champ « Plaque : puissance (kW) »
-  // reçoit le kW tiré des CV du lead (CV × 0,7355, même table que le serveur), et
-  // la provenance le DIT : ce n'est pas une valeur relevée sur la plaque.
-  const cvLead = Number(ecran.pompeCv)
-  if (!saisie['plaque.kw'] && saisie.mode_pompe !== 'neuve' && cvLead > 0) {
-    const kw = Math.round(cvLead * KW_PAR_CV * 100) / 100
-    saisie['plaque.kw'] = String(kw)
-    provenances.push({
-      colonne: 'pompe_actuelle_kw',
-      libelle: 'Plaque : puissance (kW), tirée des CV du lead',
-      valeur: String(kw),
-      provenance: { origine: 'lead', detail: 'derive', date: null },
-    })
+  // ACAL1260 — CV seul (aucune plaque kW) : RIEN n'est écrit dans
+  // « Plaque : puissance (kW) ». Les CV partent dans le corps (`plaque.cv`) ;
+  // le serveur en dérive le kW (`pompe.kw_derive`, affiché sous le champ par
+  // PanneauAgricole) et garde l'alerte « kW de plaque à relever ». Aucune
+  // conversion CV → kW ici : un seul calcul, celui du serveur.
+  // ACAL1260 — tension seule relevée sur la plaque : `plaque.phases` (la clé
+  // que lit le serveur) suit la même règle que l'alimentation du générateur
+  // (`tensionPlaque`) ; ambiguë ⇒ rien ; des phases relevées priment.
+  if (!saisie['plaque.phases']) {
+    const phases = tensionPlaque(saisie['plaque.tension_v'])
+    if (phases) saisie['plaque.phases'] = phases
   }
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {

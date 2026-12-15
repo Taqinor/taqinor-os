@@ -31,7 +31,9 @@ class FakeMap {
   jumpToCalls: unknown[] = [];
   doubleClickZoom = { disable() {}, enable() {} };
   dragPan = { disable() {}, enable() {} };
-  constructor() {
+  constructor(opts: Record<string, unknown> = {}) {
+    this.options = opts;
+    if (carteAtelier) Object.assign(this, methodesAtelier(this));
     fakeMaps.push(this);
   }
   on(ev: string, h: (e: unknown) => void) {
@@ -67,6 +69,35 @@ class FakeMap {
   unproject() { return { lng: 0, lat: 0 }; }
   remove() {}
   setStyle() {}
+  options: Record<string, unknown>; // ACAL2068 — les options passées au constructeur (maxZoom…)
+}
+
+// ACAL2081 — l'atelier ERP lit pitch/zoom/couches au `load` et à la fermeture : ces méthodes ne sont ajoutées qu'à ce banc
+// (les parcours historiques de ce fichier gardent la FakeMap minimale).
+let carteAtelier = false;
+function methodesAtelier(self: FakeMap) {
+  return {
+  getPitch() { return 0; },
+  getZoom() { return 18; },
+  getLayoutProperty() { return undefined; },
+  setLayoutProperty() { return self; },
+  setPaintProperty() { return self; },
+  setFilter() { return self; },
+  setBearing() { return self; },
+  setPitch() { return self; },
+  getCenter() { return { lng: -7.62, lat: 33.59 }; },
+  getBounds() { return { getWest: () => -7.7, getEast: () => -7.5, getSouth: () => 33.5, getNorth: () => 33.7 }; },
+  getStyle() { return { layers: [], sources: {} }; },
+  setMaxZoom() { return self; },
+  once() { return self; },
+  isMoving() { return false; },
+  off() { return self; },
+  resize() { return self; },
+  isStyleLoaded() { return true; },
+  getMaxZoom() { return 24; },
+  fitBounds() { return self; },
+  cameraForBounds() { return { center: { lng: -7.62, lat: 33.59 }, zoom: 19 }; },
+  };
 }
 
 vi.mock('maplibre-gl', () => {
@@ -1014,6 +1045,77 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(sortie.result.annualKwh).toBeGreaterThan(0);
   }, 120000);
 
+  // ACAL1405 / ACAL1406 — le chemin de RÉOUVERTURE (`appliquerHydratation`) relit les champs montés AVANT le
+  // document : date de la photo, bâtiment, liste d'environnement. Boot réel, document du contrat modifié.
+  async function exempleContrat(): Promise<Record<string, unknown>> {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
+    return (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+  }
+  const valeur = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value;
+
+  it('ACAL1405 — rouvert : date de la photo, source, hauteur, provenance et note du bâtiment sont relues, sans écriture', async () => {
+    const exemple = await exempleContrat();
+    const doc = {
+      ...exemple,
+      imageCapture: { date: '2026-06-21', source: 'page du fournisseur' },
+      buildings: [{ id: 'bat-1', hauteurM: 6, source: 'mesurée au télémètre' }],
+    };
+    const enCours = rouvrir(doc, 15);
+    const haut = document.createElement('input'); haut.id = 'rp9-shade-height';
+    const note = document.createElement('p'); note.id = 'rp9-shade-height-note';
+    document.body.append(haut, note);
+    const api = await enCours;
+    expect(valeur('rp9-image-date')).toBe('2026-06-21');
+    expect(valeur('rp9-image-date-source')).toBe('page du fournisseur');
+    expect(valeur('rp9-shade-height')).toBe('6,0');
+    expect(valeur('rp11-bat-source')).toBe('mesurée au télémètre');
+    expect(note.textContent).toBe('Hauteur saisie : 6,0 m (mesurée au télémètre).');
+    const relu = api().serializeLayout() as Doc;
+    expect(relu.imageCapture).toEqual({ date: '2026-06-21', source: 'page du fournisseur' }); // aucune écriture au chargement
+    expect(relu.buildings).toMatchObject([{ id: 'bat-1', hauteurM: 6, source: 'mesurée au télémètre' }]);
+  }, 120000);
+
+  it('ACAL1406 — rouvert : la liste montre les trois objets, « Supposer coupé » enregistré, accès solaire du pan égal à avant, document intact', async () => {
+    const E = await import('../src/scripts/roofPro11/environment');
+    // Toit tracé de 16 m autour de (-7,62 ; 33,59) : poteau et arbre à l'est, haie au sud-est, tout près du pan.
+    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61988, 33.59]), 8), 0.3);
+    const arbre = E.withSupposeCoupe(E.withFutureHeight(E.withCrownDiameter(E.withEnvHeight(E.newEnvironmentObject('env-2', 'arbre', [-7.61984, 33.59006]), 8), 4), 12, 10).objet, true);
+    const haie = E.withEpaisseurLigne(E.withEnvHeight(E.newLigneEnvironment('env-3', [[-7.61992, 33.58994], [-7.6198, 33.58994]]), 3), 0.5);
+    const environment = [poteau, arbre, haie];
+    // Référence : les MÊMES objets posés en séance, l'accès solaire du pan (matrice d'ombrage) est enregistré.
+    const heureDe = () => { const h = document.createElement('input'); h.id = 'rp9-shade-hour'; h.value = '10.5'; document.body.appendChild(h); return h; };
+    const refEnCours = boot();
+    const heureRef = heureDe();
+    const ref = await refEnCours;
+    setBill('3000');
+    traceRoof(fakeMaps[0]);
+    ref().appliquerSection('environment', copie(environment));
+    heureRef.dispatchEvent(new Event('input'));
+    const avant = copie(ref().serializeLayout() as Doc) as Doc & { shading12x24?: number[][] | null };
+    expect(avant.shading12x24?.flat().some((f) => f < 1)).toBe(true); // la référence est réellement ombrée
+    // Le document enregistré, SANS sa matrice : seule la relecture de l'environnement peut la reproduire.
+    const { shading12x24: _m, result: _r, ...base } = avant;
+    const enCours = rouvrir({ ...base, environment: copie(environment) }, 17);
+    heureDe();
+    const liste = document.createElement('ul'); liste.id = 'rp9-env-list';
+    document.body.appendChild(liste);
+    const api = await enCours;
+    await flush();
+    expect(document.querySelectorAll('[data-env-row]')).toHaveLength(3);
+    const champ = (sel: string) => document.querySelector<HTMLInputElement>(sel);
+    expect(champ('[data-env-height="env-1"]')?.value).toBe('8,0');
+    expect(champ('[data-env-pole="env-1"]')?.value).toBe('0,3');
+    expect(champ('[data-env-hfut="env-2"]')?.value).toBe('12,0');
+    expect(champ('[data-env-coupe="env-2"]')?.checked).toBe(true);
+    expect(champ('[data-env-epaisseur="env-3"]')?.value).toBe('0,5');
+    const relu = api().serializeLayout() as Doc & { shading12x24?: number[][] | null; environment?: Array<Record<string, unknown>> };
+    expect(relu.shading12x24).toEqual(avant.shading12x24); // accès solaire du pan = celui d'avant l'enregistrement
+    expect(relu.environment?.map((o) => o.id)).toEqual(['env-1', 'env-2', 'env-3']);
+    expect(relu.environment?.[1]).toMatchObject({ supposeCoupe: true, dansAns: 10, hauteurFutureM: 12 }); // aucune écriture au chargement
+  }, 120000);
+
   // ACAL366 — une section « zones » (onglet Pente, panneau Relevé) est posée sur le pan VIVANT :
   // « Enregistrer » garde 35° (jamais l'ancienne pente sous un jeton neuf), puis rouvrir la relit.
   it('section « zones » (pente 35°, azimut relevé) appliquée au pan vivant puis gardée par serializeLayout', async () => {
@@ -1399,6 +1501,59 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const apres = (api().serializeLayout() as Doc).shadeObstructions;
     expect(apres).toEqual(avant);
   }, 120000);
+
+  // ACAL434 — la barre du soleil de l'atelier pilote ctx.sunHour / ctx.sunDay (lus dans `scene`),
+  // le script crée la date, et rouvrir replace le curseur sur l'instant relu.
+  it('ACAL434 — heure et saison déplacent l\'instant du soleil, la date créée suit, rouvrir replace le curseur', async () => {
+    const monterBarre = () => {
+      const barre = document.createElement('div');
+      barre.id = 'rp9-sun-controls';
+      const heure = document.createElement('input');
+      heure.id = 'rp9-sun-hour'; heure.type = 'range'; heure.min = '6'; heure.max = '18'; heure.value = '12';
+      const lu = document.createElement('span');
+      lu.id = 'rp9-sun-hour-value';
+      const rangee = document.createElement('div');
+      for (const saison of ['winter', 'summer']) {
+        const b = document.createElement('button');
+        b.dataset.sunSeason = saison;
+        rangee.appendChild(b);
+      }
+      barre.append(heure, lu, rangee);
+      document.body.appendChild(barre);
+      return { barre, heure, lu, rangee };
+    };
+    const enCours = boot(); // setupDom() a déjà tourné (partie synchrone) : on monte la barre du soleil
+    const { barre, heure, lu, rangee } = monterBarre();
+    const api = await enCours;
+    traceRoof(fakeMaps[0]);
+    const scene = () => (api().serializeLayout() as { scene: { sunHour: number; sunDay: number } }).scene;
+    const date = () => (document.getElementById('rp9-sun-date') as HTMLInputElement | null)?.value;
+    const hiver = scene().sunDay;
+    expect(scene().sunHour).toBe(12);
+    expect(date()).toMatch(/^\d{4}-\d{2}-\d{2}$/); // créée par le script dans la barre
+    expect(barre.contains(document.getElementById('rp9-sun-date'))).toBe(true);
+    const dateHiver = date();
+
+    heure.value = '16';
+    heure.dispatchEvent(new Event('input'));
+    expect(scene().sunHour).toBe(16);
+    expect(lu.textContent).toBe('16 h');
+
+    (rangee.querySelector('[data-sun-season="summer"]') as HTMLButtonElement).click();
+    expect(scene().sunDay).toBe(172);
+    expect(scene().sunDay).not.toBe(hiver);
+    expect(date()).not.toBe(dateHiver);
+    expect(date()).toBe('2028-06-20'); // jour 172 de l'année de référence (bissextile) de la scène
+
+    const doc = copie(api().serializeLayout() as Doc);
+    const reouvert = rouvrir(doc, 21);
+    const barre2 = monterBarre();
+    const a = await reouvert;
+    expect(a().serializeLayout()).toMatchObject({ scene: { sunDay: 172, sunHour: 16 } });
+    // le curseur reprend l'instant relu (et non son 12 h de départ)
+    expect(barre2.heure.value).toBe('16');
+    expect(barre2.lu.textContent).toBe('16 h');
+  }, 120000);
 });
 
 // ACAL421 — « Conception automatique » : le contour posé sur un atelier SANS pan tracé occupe
@@ -1561,6 +1716,29 @@ describe('parcours utilisateur pro-11 — tuiles « Forme du toit » de la coque
     expect(appliques).toEqual([2]);
   });
 
+  it('ACAL1706 — « 2 pans » cliqué avant tout contour : retenu, cochée à la création, appliqué en deux pans face sud et face nord', async () => {
+    const { monterFormesToit } = await import('../src/scripts/roofPro11/formesToit');
+    document.body.innerHTML = '<div class="rp9-host cal-coque"><div><button id="rp9-add-area"></button></div></div>';
+    let ferme = false;
+    const large: [number, number][] = [[-7.62, 33.59], [-7.6198, 33.59], [-7.6198, 33.5901], [-7.62, 33.5901]]; // plus large que haut : faîtage est-ouest
+    const recus: { facingAzimuthDeg?: number }[][] = [];
+    const f = monterFormesToit({
+      ancre: document.getElementById('rp9-add-area'), contour: () => (ferme ? large : []), pente: () => 30, existants: () => [{ id: 'area-1' }],
+      obstacles: () => 0, appliquer: (pans) => void recus.push(pans as { facingAzimuthDeg?: number }[]), setStatus: () => {},
+    });
+    const tuiles = () => Array.from(document.querySelectorAll<HTMLButtonElement>('#rp9-formes-toit button'));
+    const cochees = () => tuiles().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+    f.rafraichir();
+    tuiles().find((b) => b.dataset.forme === 'gable')!.click(); // avant tout contour
+    expect(recus).toHaveLength(0);
+    ferme = true; // « Créer le toit » : le contour se ferme, l'écran se rafraîchit
+    f.rafraichir();
+    expect(recus).toHaveLength(1);
+    expect(recus[0]).toHaveLength(2);
+    expect(recus[0].map((p) => p.facingAzimuthDeg).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([0, 180]);
+    expect(cochees()).toEqual(['2 pans']);
+  });
+
   it('toit rouvert : la tuile suit la géométrie des pans quand elle est sans ambiguïté, sinon aucune', async () => {
     const { formeDuToit, decouperContour } = await import('../src/scripts/roofPro11/formesToit');
     const decoupe = (forme: 'gable' | 'hip') => {
@@ -1605,4 +1783,216 @@ describe('parcours utilisateur pro-11 — tuiles « Forme du toit » de la coque
     expect(tuiles().some((b) => b.hasAttribute('aria-pressed') || b.hasAttribute('aria-disabled'))).toBe(false);
     expect(document.getElementById('rp9-formes-toit')?.dataset.testid).toBeUndefined();
   });
+});
+
+// ACAL2068 / ACAL2081 — l'atelier ERP (`opts.chiffrage` défini) : la carte est créée avec un zoom max relevé, et les
+// puces « Forme du toit » (`[data-rooftype]`, sans sélecteur de page) changent la forme d'un pan fermé.
+describe('parcours atelier ERP pro-11 — zoom max de la carte et puce « Toit plat »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    carteAtelier = true;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL2068 — atelier ERP : la carte reçoit maxZoom 24 (> 22, le défaut de MapLibre)', async () => {
+    const { ZOOM_MAX_CARTE_ATELIER } = await import('../src/scripts/roofPro11/vueFermetureToit');
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, chiffrage: null } as never);
+    expect(fakeMaps[0].options.maxZoom).toBe(ZOOM_MAX_CARTE_ATELIER);
+    expect(fakeMaps[0].options.maxZoom as number).toBeGreaterThan(22);
+  });
+
+  it('ACAL2068 — page publique (sans chiffrage) : la carte garde le zoom max par défaut, aucun maxZoom passé', async () => {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true } as never);
+    expect('maxZoom' in fakeMaps[0].options).toBe(false);
+  });
+
+  it('ACAL2081 — atelier ERP : sur un pan fermé en pente, un clic sur « Plat » rend le pan plat et allume la puce', async () => {
+    const init = await loadTool();
+    let api: import('../src/scripts/roofPro11/types').RoofToolApi | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, chiffrage: null, onApiReady: (a: unknown) => { api = a; } } as never);
+    fakeMaps[0].fire('load', {});
+    setBill('1500');
+    const puce = (t: string) => document.querySelector<HTMLButtonElement>(`[data-rooftype="${t}"]`)!;
+    const types = () => (api!.serializeLayout() as { zones: Array<{ roofType: string }> }).zones.map((z) => z.roofType);
+    puce('pitched').click();
+    traceRoof(fakeMaps[0], 16);
+    expect(types()).toEqual(['pitched']);
+    expect(puce('pitched').getAttribute('aria-pressed')).toBe('true');
+    puce('flat').click();
+    expect(types()).toEqual(['flat']);
+    expect([puce('flat').getAttribute('aria-pressed'), puce('pitched').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+  }, 60000);
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// Paquet 2b — ACAL470 (« Production visée » règle « Panneaux nécessaires ») et ACAL1422 (la fermeture
+// du toit passe par la caméra de l'hôte). Banc : le vrai script, la fausse carte.
+// ════════════════════════════════════════════════════════════════════════════════════
+describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règle « Panneaux nécessaires »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL470 — un objectif tapé fixe le plus petit N qui l’atteint, neededAuto passe à false, la phrase le dit, un objectif énorme plafonne', async () => {
+    type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; } });
+    fakeMaps[0].fire('load', {});
+    setBill('3000');
+    traceRoof(fakeMaps[0], 30);
+    await flush();
+    const zone = () => (api!.serializeLayout() as { zones: Array<{ neededPanels: number; neededAuto: boolean }> }).zones[0];
+    expect(zone().neededAuto, 'avant toute saisie, le besoin vient de la facture').toBe(true);
+    const taper = async (x: number) => {
+      const champ = document.getElementById('rp9-cible-kwh') as HTMLInputElement;
+      champ.value = String(x);
+      champ.dispatchEvent(new window.Event('input', { bubbles: true }));
+      await flush();
+    };
+    const nombres = (s: string) => (s.match(/\d[\d\s\u00a0\u202f]*/g) ?? []).map((t) => Number(t.replace(/[^\d]/g, '')));
+    // 1 kWh/an : un seul panneau suffit ; la phrase donne sa production = le kWh par panneau de la carte.
+    await taper(1);
+    const [n1, kwhUnPanneau] = nombres(txt('rp9-need-note'));
+    expect(n1).toBe(1);
+    expect(kwhUnPanneau).toBeGreaterThan(100);
+    // 2,5 panneaux de production ⇒ 3 panneaux exactement (plus petit entier, sans marge).
+    await taper(Math.round(2.5 * kwhUnPanneau));
+    expect(zone().neededPanels).toBe(3);
+    expect(zone().neededAuto, 'la saisie fige le besoin (persistance : neededAuto false)').toBe(false);
+    expect(txt('rp9-need-note')).toMatch(/^3 panneaux donnent [\d\s\u00a0\u202f]+ kWh\/an/);
+    // Un objectif énorme : le maximum du toit, dit en toutes lettres.
+    await taper(900000000);
+    expect(txt('rp9-need-note')).toMatch(/^Le toit donne au plus [\d\s\u00a0\u202f]+ kWh\/an avec [\d\s\u00a0\u202f]+ panneaux/);
+    const [, M] = nombres(txt('rp9-need-note'));
+    expect(zone().neededPanels).toBe(M);
+    expect(M).toBeGreaterThan(3);
+  }, 300000);
+});
+
+describe('parcours pro-11 — ACAL1422 : la fermeture du toit passe par la caméra de l’hôte (atelier)', () => {
+  type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+  let apiCourante: Api | null = null;
+  let inactifs: Array<() => void> = [];
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    inactifs = [];
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    carteAtelier = true; // ACAL2081 — méthodes d'atelier de la FakeMap ; `once('idle')` est RETENU plus bas (la caméra re-pose le toit à idle)
+    // Carte de 1 440 × 900 px.
+    const carte = document.getElementById('rp9-map')!;
+    Object.defineProperty(carte, 'clientWidth', { value: 1440, configurable: true });
+    Object.defineProperty(carte, 'clientHeight', { value: 900, configurable: true });
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  async function bootAtelier() {
+    vi.resetModules();
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), chiffrage: null,
+      onApiReady: (a) => { apiCourante = a; },
+    } as Parameters<typeof init>[0]);
+    (fakeMaps[0] as unknown as { once: (ev: string, h: () => void) => unknown }).once = function (ev, h) { if (ev === 'idle') inactifs.push(h); return this; };
+    fakeMaps[0].fire('load', {});
+    // L'hôte mesure ses pièces flottantes (barre 88, rail 108, inspecteur 416, bas 84) et cadre une fois.
+    apiCourante!.cadrerToit({ margesPx: { haut: 88, gauche: 108, droite: 416, bas: 84 } } as never);
+  }
+  // Toit 9 × 7 m : quatre coins posés (le dernier par `dernierCoin`), puis la fermeture par `fermer`.
+  function coins9x7(): [number, number][] {
+    const lat0 = 33.59, lng0 = -7.62;
+    const dLat = 7 / 111320, dLng = 9 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    return [[lng0, lat0], [lng0 + dLng, lat0], [lng0 + dLng, lat0 + dLat], [lng0, lat0 + dLat]];
+  }
+  const poser = (cs: [number, number][]) => {
+    vi.useFakeTimers();
+    for (const [lng, lat] of cs) {
+      fakeMaps[0].fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+  };
+  type Pose = { zoom?: number; pitch?: number };
+  const largeurPx = (zoom: number) => {
+    // 9 m au sol, 33,59° N : mètres par pixel d'une carte à 512 px de tuile.
+    const mParPx = (40075016.686 * Math.cos((33.59 * Math.PI) / 180)) / (512 * 2 ** zoom);
+    return 9 / mParPx;
+  };
+
+  async function fermerPar(geste: 'dblclick' | 'bouton') {
+    await bootAtelier();
+    const cs = coins9x7();
+    if (geste === 'bouton') {
+      poser(cs);
+      (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    } else {
+      poser(cs.slice(0, 3));
+      const [lng, lat] = cs[3];
+      const evt = { lngLat: { lng, lat }, point: { x: 200, y: 200 }, preventDefault() {} };
+      vi.useFakeTimers();
+      fakeMaps[0].fire('click', evt);
+      fakeMaps[0].fire('click', evt);
+      fakeMaps[0].fire('dblclick', evt);
+      vi.advanceTimersByTime(241);
+      vi.useRealTimers();
+    }
+    await flush();
+    const poses = fakeMaps[0].jumpToCalls as Pose[];
+    return { dernier: poses.at(-1)!, nb: poses.length };
+  }
+
+  it.each(['dblclick', 'bouton'] as const)('ACAL1422 — fermeture par %s : toit cadré par la caméra de l’hôte (≥ 40 pour cent de la largeur, Plan gardé, re-posé à idle)', async (geste) => {
+    const { dernier, nb } = await fermerPar(geste);
+    expect(dernier.pitch ?? 0, 'la carte reste en Plan').toBe(0);
+    expect(largeurPx(dernier.zoom!) / 1440, 'toit 9 m ≥ 40 % de la largeur').toBeGreaterThanOrEqual(0.4);
+    // Le chemin de la caméra de l'hôte ré-écoute `idle` et re-pose le toit à l'identique ; le repli, lui, ne le fait pas.
+    expect(inactifs.length, 'la caméra de l’hôte attend `idle`').toBeGreaterThan(0);
+    const avant = nb;
+    inactifs.splice(0).forEach((h) => h());
+    const poses = fakeMaps[0].jumpToCalls as Pose[];
+    expect(poses.length, 'à `idle`, le toit est re-posé').toBeGreaterThan(avant);
+    expect(poses.at(-1)!.zoom).toBe(dernier.zoom);
+  }, 300000);
+
+  // ACAL2080 — la disposition (rangées ou pose libre) ouverte à l'étape Panneaux reste active au retour au Toit : le coin glisse quand même.
+  it('ACAL2080 — étape Toit, disposition restée ouverte depuis Panneaux : glisser un coin le déplace', async () => {
+    await bootAtelier();
+    const cs = coins9x7();
+    poser(cs);
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    await flush();
+    const etape = (e: string) => (apiCourante as unknown as { etapeAtelier: (e: string) => void }).etapeAtelier(e);
+    etape('panneaux');
+    (document.getElementById('rp9-layout-toggle') as HTMLButtonElement).click(); // « Personnaliser la disposition »
+    etape('toit');
+    fakeMaps[0].queryHits['rp9-pts'] = [{ properties: { idx: 2 } }];
+    const d = 1 / 111320; // 1 m au nord
+    const ev = (dy: number) => ({ lngLat: { lng: cs[2][0], lat: cs[2][1] + dy }, point: { x: 300, y: 300 }, originalEvent: {} });
+    for (const [nom, dy] of [['mousedown', 0], ['mousemove', d], ['mouseup', d]] as const) fakeMaps[0].fire(nom, ev(dy));
+    const z = (apiCourante!.serializeLayout() as { zones: Array<{ vertices: [number, number][] }> }).zones[0];
+    expect(z.vertices[2][1], 'le coin suit le pointeur').toBeCloseTo(cs[2][1] + d, 9);
+  }, 300000);
 });

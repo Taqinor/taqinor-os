@@ -174,3 +174,48 @@ describe('ACAL1808 — au doigt, quatre touchers puis « toucher le premier coin
     expect(ctx.vertices).toHaveLength(4);
   });
 });
+
+/* ACAL1808 (reprise B2) — la consigne d'OUVERTURE (aucun coin posé) lit le pointeur : après le choix d'une adresse
+   (`flyToCenter`) et quand « Annuler le dernier point » revient à 0 coin (`undoLastPoint`). Au doigt, elle nomme le geste
+   réel : un toucher pose un coin, toucher le premier coin ferme (dès 3 coins), « Terminer le tracé » reste le secours. */
+describe('ACAL1808 — la consigne d’ouverture du tracé lit le pointeur (adresse choisie, retour à 0 coin)', () => {
+  const SOURIS = 'Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul.';
+  function monterCarte(tactile: boolean, vertices: [number, number][]) {
+    const doc = monter(tactile);
+    doc.body.insertAdjacentHTML('beforeend',
+      '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form><button id="rp9-undo-point" type="button"></button>');
+    const map = {
+      getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(),
+      getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+    };
+    const ctx = { opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: false }, vertices, obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    const setStatus = vi.fn();
+    const draw = createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() });
+    return { doc, draw, setStatus };
+  }
+  async function choisirUneAdresse(tactile: boolean) {
+    const { doc, draw, setStatus } = monterCarte(tactile, []);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+    await draw.geocode('33.5731, -7.5898');
+    await new Promise((r) => setTimeout(r, 0));
+    setStatus.mockClear();
+    doc.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new (doc.defaultView as unknown as { Event: typeof Event }).Event('mousedown', { cancelable: true }));
+    return String(setStatus.mock.calls.at(-1)![0]);
+  }
+  function annulerJusquAZero(tactile: boolean) {
+    const { draw, setStatus } = monterCarte(tactile, [[-7.62, 33.58]]);
+    draw.undoLastPoint();
+    return String(setStatus.mock.calls.at(-1)![0]);
+  }
+  const verifierDoigt = (t: string) => {
+    expect(t).not.toMatch(/cliqu|double-cli/i);
+    expect(t).toContain('Touchez les coins');
+    expect(t).toContain('touchez le premier coin');
+    expect(t).toContain('Terminer le tracé');
+  };
+
+  it('adresse choisie, au doigt : le geste réel, ni clic ni double-clic', async () => verifierDoigt(await choisirUneAdresse(true)));
+  it('adresse choisie, à la souris : le texte d’aujourd’hui, tel quel', async () => expect(await choisirUneAdresse(false)).toBe(SOURIS));
+  it('retour à 0 coin, au doigt : le geste réel, ni clic ni double-clic', () => verifierDoigt(annulerJusquAZero(true)));
+  it('retour à 0 coin, à la souris : le texte d’aujourd’hui, tel quel', () => expect(annulerJusquAZero(false)).toBe(SOURIS));
+});

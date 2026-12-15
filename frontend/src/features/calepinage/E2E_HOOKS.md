@@ -1075,6 +1075,8 @@ retiré plus un hook ajouté.
 | `cal-res-regle-pertes` | étape Résultats : réglette de « Pertes au total » (bande habituelle servie et repère ; absente sans bande servie). |
 | `cal-res-regle-pvgis` | étape Résultats : réglette de « Écart avec PVGIS » (zéro et segment de l’écart servi). |
 | `cal-res-mois-choisi` | étape Résultats : pastille du mois choisi de « Mois par mois » (production et consommation servies de ce mois). |
+| `cal-res-journee-type` | étape Résultats : vue « Journée type » de « Mois par mois » (moyenne heure par heure de la série horaire servie ; absente sans série lisible ou sur une simulation périmée). |
+| `cal-res-journee-heure` | étape Résultats : barre d’une heure de la journée type (préfixe, suffixé de l’heure ; `data-kw` = puissance moyenne servie). |
 | `cal-avant-simulation` | étape Résultats avant simulation : racine (`data-etat` = `jamais` ou `perime`). |
 | `cal-avant-titre` | étape Résultats avant simulation : titre. |
 | `cal-avant-phrase` | étape Résultats avant simulation : phrase d’explication. |
@@ -1130,6 +1132,7 @@ retiré plus un hook ajouté.
 | `cal-conflit-lecture-seule` | 409 : le devis lié est figé (motif du serveur). |
 | `cal-horizon-enregistrer-rangee` | rangée du bouton « Enregistrer l'horizon » et de sa phrase d'état (horizon). |
 | `cal-terrain-contour-trace` | terrain — mention « Champ enregistré — contour tracé, N m² » (surface lue sur le contour persisté, ACAL1425). |
+| `cal-terrain-a-recalculer` | terrain — phrase « Ce champ a été calculé avant que son tracé soit orienté selon ses rangées… » (champ tracé sans `engine.repereTables`, lot 25). |
 | `cal-sundiagram-graduation` | diagramme solaire — une graduation d'élévation (0°, 30°, 60°, 90°). |
 | `cal-detection-obstacle-cible` | détection du toit : zone tactile 44 px de la case d'un obstacle proposé. |
 | `cal-panneaux-disposition` | étape Panneaux — bloc repliable « Disposition » (réglages de pose). |
@@ -1143,6 +1146,8 @@ retiré plus un hook ajouté.
 | `cal-puce-simulation-en-cours` | étape Panneaux : phrase de la puce disant qu’une simulation de la pose enregistrée est en cours (`simulation_automatique.en_cours` servi) ; aucune production périmée ni « à refaire » affichée tant qu’elle tourne. |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
+| `cal-res-suppose` | étape Résultats, mode Guidé : bloc unique « Ce que ce résultat suppose » (pertes appliquées, replis servis avec le lien vers leur champ, détail à déplier). |
+| `cal-res-suppose-bloc` | étape Résultats, mode Expert : bloc « Ce que ce résultat suppose » limité aux pertes ; absent si aucune n'est servie. |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |
@@ -1161,3 +1166,14 @@ retiré plus un hook ajouté.
 | `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
 | `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
 | `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |
+
+## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)
+
+Une tâche d'écran qui se dit construite « d'après la maquette » n'est cochée qu'avec sa PAIRE : la maquette v2, qui fait
+foi (`docs/audits/l5-calepinage/maquettes-v2/`, rendue en `file://` à sa taille native), et l'écran réel dans le même état
+et la même fenêtre, rangés sous `test-results/maquettes/<Nom>-v2.png` et `<Nom>-reel.png`, réunis sur
+`<Nom>-planche.png` (`paires.json` : taille, écran, libellés trouvés ou manquants ; le tout écrit par
+`e2e/calepinage-maquettes.spec.js`, qui n'écrit `<Nom>-v1.png` et `<Nom>-trio.png` que pour mémoire).
+Le rapport d'une lane qui construit d'après une maquette DOIT citer ces paires et le verdict d'un relecteur neuf
+(FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT / NON COMPARÉ). Sans paire ni verdict, la tâche est « code livré, preuve en direct
+due à l'acceptation », jamais cochée. Source de la règle : `docs/claude-memory/maquettes-comparer-avant-de-dire-construit.md`.

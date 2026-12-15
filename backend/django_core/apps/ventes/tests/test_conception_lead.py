@@ -1283,6 +1283,37 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual((resultat.etat, resultat.refus['code']), ('refus', 'refus_moteur'))
         self.assertTrue(resultat.refus['message'])
 
+    def test_acal1216_apercu_sans_facture_ni_conso_aucune_economie(self):
+        """ACAL1216 / D-AGNR-6 — l'aperçu (``conception/<lead>/`` et ``conception/apercu/``,
+        servis par ce moteur) d'un lead résidentiel SANS facture ni consommation ne sert
+        AUCUNE économie : sans composition, refus nommant ``facture_hiver`` (« renseignez la
+        facture… ») ; composition imposée, économies et payback ``None`` (jamais un 0 ni un
+        exemple) ; avec la facture d'hiver, l'économie redevient un nombre. Mutant « économie
+        d'exemple quand la facture manque » : rouge."""
+        from apps.stock.models import Produit
+        from apps.ventes.domain.taille import _REFUS_DIMENSIONNEMENT, MOTIF_FACTURE_ABSENTE
+
+        company, lead = self._residentiel()
+        refus = self._calculer(company, lead).refus
+        self.assertEqual((refus['code'], refus['champ'], refus['message']),
+                         ('refus_moteur', 'facture_hiver', _REFUS_DIMENSIONNEMENT[MOTIF_FACTURE_ABSENTE][0]))
+        self.assertIn('renseignez la facture', refus['message'])
+
+        panneau = Produit.objects.get(company=company, nom='Panneau Jinko 550W')
+        imposes = {'nb_panneaux': 10, 'panneau_produit_id': panneau.pk}
+        resultat = self._calculer(company, lead, imposes=imposes)
+        self.assertEqual(resultat.etat, 'complet', resultat.refus)
+        for option, valeurs in resultat.valeurs.items():
+            self.assertEqual((valeurs['economies_annuelles']['valeur'], valeurs['payback']['valeur'],
+                              valeurs['consommation_annuelle']['valeur']), (None, None, None), option)
+
+        type(lead).objects.filter(pk=lead.pk).update(facture_hiver=Decimal('1800'))
+        lead.refresh_from_db()
+        avec = self._calculer(company, lead, imposes=imposes)
+        self.assertEqual(avec.etat, 'complet', avec.refus)
+        self.assertTrue(all(isinstance(v['economies_annuelles']['valeur'], (int, float)) and
+                            v['economies_annuelles']['valeur'] > 0 for v in avec.valeurs.values()))
+
     def test_e6d_refus_ci_nomme_l_heure_de_fin_quand_le_debut_est_saisi(self):
         """Écart 5 de l'acceptation du 25/11 — lead commercial sans activité, jours saisis :
         sans aucune heure, le refus nomme ``heure_debut`` ; heure de début saisie et fin

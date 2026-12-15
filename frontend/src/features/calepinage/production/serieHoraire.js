@@ -83,3 +83,44 @@ export function limiteOnduleur(cascade) {
   if (etape?.entree?.borne_kw != null && Number.isFinite(kw)) return { kw, motif: '' }
   return { kw: null, motif: etape?.motif_omission || "la limite de l'onduleur n'est pas servie." }
 }
+
+/** Un nombre, ou `null` — jamais `0` par défaut. */
+export function nombre(valeur) {
+  if (valeur === null || valeur === undefined || valeur === '') return null
+  const lu = Number(valeur)
+  return Number.isFinite(lu) ? lu : null
+}
+
+/**
+ * La journée TYPE de chaque mois : la moyenne, heure par heure, des valeurs
+ * publiées de ce mois. Une heure sans aucune mesure reste `null`.
+ */
+export function journeesTypes(points, cle) {
+  const parMois = new Map()
+  for (const point of points) {
+    const mois = nombre(point.mois)
+    const heure = nombre(point.heure)
+    if (mois === null || heure === null) continue
+    const valeur = nombre(point[cle])
+    if (valeur === null) continue
+    if (!parMois.has(mois)) {
+      parMois.set(mois, Array.from({ length: 24 }, () => ({ somme: 0, n: 0 })))
+    }
+    const case24 = parMois.get(mois)[heure]
+    if (!case24) continue
+    case24.somme += valeur
+    case24.n += 1
+  }
+  return [...parMois.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([mois, heures]) => {
+      const moyennes = heures.map(
+        (c) => (c.n ? c.somme / c.n : null))
+      const connues = moyennes.filter((v) => v !== null)
+      return {
+        mois,
+        heures: moyennes,
+        pic: connues.length ? Math.max(...connues) : null,
+      }
+    })
+}

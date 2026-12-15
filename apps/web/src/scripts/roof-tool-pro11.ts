@@ -1279,6 +1279,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       renderLayoutPanel: () => renderLayoutPanel(),
       snapshotActiveAreaResult,
       renderAreasPanel,
+      // ACAL1501 — wrapper paresseux : `shadingUi` est construit plus bas ; appelé seulement à l'arrivée d'un rendement.
+      rendementArrive: () => shadingUi.suivreRendement(),
     },
   );
   const updateProductionWindow = prodWindow.updateProductionWindow;

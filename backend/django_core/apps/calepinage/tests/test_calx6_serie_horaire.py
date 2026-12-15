@@ -198,6 +198,19 @@ class RefusQuiNommeLeChampTest(SimpleTestCase):
         self.assertEqual(reponse.status_code, 409)
         self.assertIn('shading12x24', reponse.data)
 
+    def test_acal754_ombrage_modules_absent_le_refus_nomme_acces_modules(self):
+        """ACAL754 — sans accès solaire par module, le refus est un 409 (état
+        du calepinage, pas une entrée mal formée) et nomme ``acces_modules``.
+        Mutant : retirer ``'acces_modules'`` de ``CHAMPS_D_ETAT`` ⇒ 400."""
+        reponse = _appeler(
+            _Calepinage(resultat=_resultat_simule(),
+                        roof_layout={'zones': [{'id': 'P1',
+                                                'geometry': {}}]}),
+            quoi='ombrage_modules')
+
+        self.assertEqual(reponse.status_code, 409)
+        self.assertIn('acces_modules', reponse.data)
+
     def test_export_inconnu_refuse_en_listant_les_exports(self):
         reponse = _appeler(_Calepinage(resultat=_resultat_simule()),
                            quoi='trimestriel')
