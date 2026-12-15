@@ -451,7 +451,7 @@ def _safe_pose_surfaces(brut):
     """ACAL261 — ``poseSurfaces[]`` (champ au sol, ombrière, façade) :
     ``{id, kind, vertices|contourM, tiltDeg, rowAzimuthDeg, moduleLongM,
     moduleCourtM, moduleWc, engine{modules, rowPitchM, tables[{x0, x1, y0,
-    y1}]}}`` — géométrie seule."""
+    y1}], repereTables}}`` — géométrie seule."""
     if not isinstance(brut, list):
         return []
     surfaces = []
@@ -484,6 +484,11 @@ def _safe_pose_surfaces(brut):
                     tables.append(bornes)
             if tables:
                 engine['tables'] = tables
+            # Lot 25 (D-ACAL-264) — le repère des tables : la 3D client ne
+            # tourne que sur le marqueur, recopié s'il vaut EXACTEMENT
+            # « rangees » (toute autre valeur est tue).
+            if engine and moteur.get('repereTables') == 'rangees':
+                engine['repereTables'] = 'rangees'
             if engine:
                 surface['engine'] = engine
         surfaces.append(surface)
