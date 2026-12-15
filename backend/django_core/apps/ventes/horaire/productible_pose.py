@@ -149,6 +149,15 @@ def productible_de_liste():
     return productible_seul()
 
 
+def lignes_de_la_page():
+    """Lot 25 / ACAL2085 — le bloc de la LISTE des devis (``DevisViewSet.list``) : la ligne de
+    chaque calepinage y est lue une fois pour la page (``apps.calepinage.selectors.lignes_lues_une_fois``,
+    vidée par tout enregistrement, rien ne survit à la requête). Porte unique de la vue vers le
+    calepinage : la vue n'importe pas ``apps.calepinage`` (cliquet ACAL1009)."""
+    from apps.calepinage.selectors import lignes_lues_une_fois
+    return lignes_lues_une_fois()
+
+
 def _servi_du_brouillon(devis):
     from apps.calepinage.selectors_devis import productible_pose_servi
 
