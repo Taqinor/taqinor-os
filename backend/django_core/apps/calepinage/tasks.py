@@ -146,8 +146,11 @@ def calculer_calepinage(job_id=None, company_id=None, entree=None,
                                        suggestions=suggestions)
         except (entree_invalide, incoherent) as erreur:
             # ACAL1629 (suite) — le refus d'entrée est déjà une phrase ; le garde-fou
-            # publie SA phrase (``message``), jamais « [controle] repère : » (D-ACAL-228).
-            motif = erreur.message if isinstance(erreur, incoherent) else str(erreur)
+            # publie SA phrase précédée du repère en cause (panneau, obstacle : où
+            # regarder), jamais le code « [controle] » (D-ACAL-228).
+            motif = str(erreur)
+            if isinstance(erreur, incoherent):
+                motif = (('%s : ' % erreur.repere) if erreur.repere else '') + erreur.message
             elements.append({'index': index, 'repere': repere,
                              'statut': 'failed', 'motif': motif,
                              'resultat': None})

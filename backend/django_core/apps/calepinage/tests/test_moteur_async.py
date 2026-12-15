@@ -266,11 +266,13 @@ class CalculerEchecPublieSansBaseTest(SimpleTestCase):
 
         phrase = 'Le pas entre rangées est plus court que la longueur du module.'
         _, element, message = self._publier(CalepinageIncoherent('echelle', 'K-12', phrase))
-        self.assertEqual(element['motif'], phrase)
-        self.assertEqual(message, 'PAN-A : ' + phrase)
+        # Le repère (panneau, obstacle) dit OÙ regarder : il reste ; seul le code du garde-fou part.
+        self.assertEqual(element['motif'], 'K-12 : ' + phrase)
+        self.assertEqual(message, 'PAN-A : K-12 : ' + phrase)
         for texte in (element['motif'], message):
             self.assertNotIn('[echelle]', texte)
-            self.assertNotIn('K-12', texte)
+        _, sans_repere, _ = self._publier(CalepinageIncoherent('echelle', None, phrase))
+        self.assertEqual(sans_repere['motif'], phrase)
 
     def test_refus_d_entree_garde_sa_phrase(self):
         from apps.calepinage.moteur_service import erreurs_moteur_calepinage
