@@ -435,6 +435,30 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
+/** Valeur CSS « bottom » en px : nombres, px, + et var(--cal-tiroir) (280 px au téléphone). */
+const enPx = (v) => Number(Function(`return (${v.replace(/^calc/, '').replace(/var\(--cal-tiroir\)/g, '280').replace(/px/g, '')})`)())
+
+test('ACAL1272 : tablette et téléphone, la pastille d’état ne recouvre aucune part de « Terminer le tracé » / « Annuler le dernier point »', () => {
+  const HAUT_BOUTON = 44 // .rp9-btn : cible de 44 px (rejeu : 139 × 44 et 181 × 44)
+  const toutes = feuille('calepinage/56-coque-responsive.css')
+  const bandes = (entete, selStatut) => {
+    const bloc = blocMedia(toutes, entete)
+    const rangee = bloc.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel) && declarations(r.corps).bottom).pop()
+    const statut = bloc.filter((r) => selStatut.test(r.sel) && declarations(r.corps).bottom && declarations(r.corps).bottom !== 'auto').pop()
+    assert.ok(rangee && statut, `rangée et pastille de ${entete}`)
+    const b = enPx(declarations(rangee.corps).bottom)
+    const s = enPx(declarations(statut.corps).bottom)
+    return { rangee: [b, b + HAUT_BOUTON], statut: [s, s + 1] } // la pastille occupe au moins sa ligne : [bas, bas + 1[
+  }
+  const disjointes = (a, b) => a[1] <= b[0] || b[1] <= a[0]
+  const tab = bandes('@media (min-width: 640px) and (max-width: 1023px)', /cal-coque-statut$/)
+  assert.ok(disjointes(tab.rangee, tab.statut), `tablette : rangée ${tab.rangee} / pastille ${tab.statut} se chevauchent`)
+  // la pastille est au-dessus de la rangée entière (pas dedans, pas dessous : une seule bande de haut sur la carte).
+  assert.ok(tab.statut[0] >= tab.rangee[1], 'tablette : la pastille commence au-dessus du haut des boutons')
+  const tel = bandes('@media (max-width: 639px)', /data-expert='0'\]\[data-cadre='carte'\]|data-cadre='carte'\]:not\(\[data-presentation='1'\]\) \.cal-coque-statut$/)
+  assert.ok(disjointes(tel.rangee, tel.statut), `téléphone : rangée ${tel.rangee} / pastille ${tel.statut} se chevauchent`)
+})
+
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
