@@ -1225,3 +1225,102 @@ class PiedsDeChassisTest(SimpleTestCase):
         for zone in calepinage.roof_layout['zones']:
             zone['porteeEntrePieds'] = dict(self.PORTEE)
         self.assertIn('Pieds de châssis : ', texte_de_svg(plan_de_pose_svg(calepinage)))
+
+
+def layout_en_grille(nombre, colonnes, pas_x=2.5, pas_y=2.0):
+    """ACAL1719 - un pan (``z1``) de ``nombre`` modules en paysage, ``colonnes`` par rangee."""
+    layout = copy.deepcopy(LAYOUT)
+    layout['zones'][0]['obstacles'] = []
+    layout['zones'][0]['geometry']['panels'] = [
+        {'cx': 1.0 + pas_x * (k % colonnes), 'cy': 1.0 + pas_y * (k // colonnes)} for k in range(nombre)]
+    return layout
+
+
+def chaines_de(nombre, par_chaine):
+    cles = ['z1#%d' % (k + 1) for k in range(nombre)]
+    return affectation(*[(c + 1, cles[c * par_chaine:(c + 1) * par_chaine]) for c in range(nombre // par_chaine)])
+
+
+def le_trait_croise_la_boite(a, b, boite, marge):
+    """Vrai si le segment ``a``-``b``, epaissi de ``marge``, entre dans ``boite`` (x0, y0, x1, y1)."""
+    for i in range(401):
+        x, y = a[0] + (b[0] - a[0]) * i / 400.0, a[1] + (b[1] - a[1]) * i / 400.0
+        if boite[0] - marge < x < boite[2] + marge and boite[1] - marge < y < boite[3] + marge:
+            return True
+    return False
+
+
+class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
+    """ACAL1719 - sur le plan de pose, le numero de chaque module reste lisible : une fleche de chaine
+    qui croise la boite d'un numero passe DESSOUS (le numero est dessine apres elle, sur un fond)."""
+
+    DEMI_LISERE = 0.4 * 6 / 2.0  # le liseré blanc de la flèche : 6 traits de pan de large
+    # (modules, par chaine, colonnes) : 5 chaines de 6 (le cas rejoue), une chaine de 3 et une de 9.
+    CAS = ((30, 6, 3), (30, 6, 10), (15, 3, 5), (18, 9, 6), (18, 9, 3))
+
+    def svg(self, nombre, par_chaine, colonnes):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        feuilles = _svgs_de_pans(layout_en_grille(nombre, colonnes), chaines_de(nombre, par_chaine), pied='x')
+        self.assertEqual(len(feuilles), 1)
+        return feuilles[0]
+
+    def fleches_et_numeros(self, svg):
+        """``([(rang dans le SVG, trace)], [(rang, boite, fond avant, numero)])``, dans l'ordre de dessin."""
+        traces = [(m.start(), [tuple(map(float, p.split(','))) for p in m.group(1).split()])
+                  for m in re.finditer(r'<g class="fleche-chaine"[^>]*><polyline points="([^"]+)"', svg)]
+        numeros = []
+        for m in re.finditer(r'(<rect class="fond-numero" x="([^"]+)" y="([^"]+)" width="([^"]+)" '
+                             r'height="([^"]+)"[^>]*/>)?<text x="([^"]+)" y="([^"]+)" font-size="3" '
+                             r'font-weight="bold" text-anchor="middle" fill="[^"]+">(\d+)</text>', svg):
+            x, y, texte = float(m.group(6)), float(m.group(7)), m.group(8)
+            demi_l = 0.6 * 3.0 * len(texte) / 2.0
+            fond = None
+            if m.group(1):
+                fx, fy, fl, fh = (float(m.group(i)) for i in (2, 3, 4, 5))
+                fond = (fx, fy, fx + fl, fy + fh)
+            numeros.append((m.start(), (x - demi_l, y - 3.0, x + demi_l, y), fond, texte))
+        return traces, numeros
+
+    def test_acal1719_aucun_numero_cache_par_une_fleche_de_chaine(self):
+        for nombre, par_chaine, colonnes in self.CAS:
+            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes):
+                traces, numeros = self.fleches_et_numeros(self.svg(nombre, par_chaine, colonnes))
+                self.assertEqual(len(traces), nombre // par_chaine)
+                self.assertEqual(len(numeros), nombre)
+                croises = 0
+                for rang_texte, boite, fond, texte in numeros:
+                    for rang_fleche, trace in traces:
+                        if not any(le_trait_croise_la_boite(a, b, boite, self.DEMI_LISERE)
+                                   for a, b in zip(trace, trace[1:])):
+                            continue
+                        croises += 1
+                        # le trait passe sur la boite : le numero est dessine apres lui, sur son fond.
+                        self.assertGreater(rang_texte, rang_fleche, 'le numero %s est sous la fleche' % texte)
+                        self.assertIsNotNone(fond, 'le numero %s n\'a pas de fond' % texte)
+                        self.assertTrue(fond[0] <= boite[0] and fond[1] <= boite[1]
+                                        and fond[2] >= boite[2] and fond[3] >= boite[3],
+                                        'le fond du numero %s ne couvre pas sa boite' % texte)
+                # le cas rejoue : des fleches croisent bien des numeros (le test n'est pas vide).
+                if (nombre, par_chaine, colonnes) in ((30, 6, 3), (15, 3, 5), (18, 9, 6)):
+                    self.assertGreater(croises, 0)
+
+    def test_acal1719_les_numeros_sont_tous_apres_toutes_les_fleches(self):
+        for nombre, par_chaine, colonnes in self.CAS:
+            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes):
+                traces, numeros = self.fleches_et_numeros(self.svg(nombre, par_chaine, colonnes))
+                self.assertGreater(min(rang for rang, _b, _f, _t in numeros), max(rang for rang, _t in traces))
+
+    def test_acal1719_le_plan_de_cablage_garde_sa_fleche(self):
+        """Le plan de cablage n'est pas touche : fleche foncee sur liseré clair par chaine, aucun fond de numero."""
+        from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage, _svg_de_plan_cablage
+
+        plan = _plan_de_cablage(layout_en_grille(30, 3), chaines_de(30, 6))
+        svg = _svg_de_plan_cablage(plan)
+        groupes = re.findall(r'<g class="fleche-chaine".*?</g>', svg, flags=re.S)
+        self.assertEqual(len(groupes), 5)
+        for groupe in groupes:
+            self.assertEqual(re.findall(r'<polyline[^>]*stroke="([^"]+)"[^>]*stroke-width="([^"]+)"', groupe),
+                             [('#ffffff', '2.4'), ('#111111', '1.2')])
+            self.assertEqual(groupe.count('<polygon'), 1)
+        self.assertNotIn('fond-numero', svg)

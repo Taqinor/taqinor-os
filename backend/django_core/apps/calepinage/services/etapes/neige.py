@@ -52,10 +52,8 @@ def appliquer(serie, contexte):
     if not saisie:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            'Aucune valeur mensuelle de neige saisie (avec sa source) pour '
-            "cette société : l'étape figure dans la cascade pour être VUE, "
-            'et reste omise tant que les mois ne sont pas renseignés (0 % '
-            'par défaut ferait croire à un calcul).',
+            'Les pertes mensuelles dues à la neige ne sont pas saisies : '
+            'renseignez les douze mois, avec leur source.',
             champ=champ)
 
     valeurs, mode, motif = salissure.valeurs_mensuelles(

@@ -629,3 +629,29 @@ class AnneeMoyenneHeuresTest(SimpleTestCase):
         for mois_s, mois_2 in zip(somme['par_mois'], deux['par_mois']):
             self.assertEqual(mois_2['heures_defaillantes'],
                              round(mois_s['heures_defaillantes'] / 2, 3))
+
+
+#: ACAL1655 — les sigles admis dans un motif servi (jamais une majuscule
+#: d'insistance) : un mot de trois lettres ou plus tout en majuscules qui n'est
+#: pas dans cette liste fait échouer le test.
+SIGLES_ADMIS = {'PVGIS', 'MPPT', 'LID', 'STC', 'IAM', 'NOCT', 'PVC', 'MAD', 'TVA', 'KWH'}
+
+
+def _insistances(texte):
+    import re
+    return [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte) if m not in SIGLES_ADMIS]
+
+
+class MotifSansCourbeAcal1655Test(SimpleTestCase):
+    """ACAL1655 (F5) — sans consommation, la carte dit quoi faire."""
+
+    def test_acal1655_sans_consommation_une_phrase_courte_qui_dit_quoi_faire(self):
+        serie = serie_de_test(heures=48)
+        _suite, resultat = bloc.bloc_autoconsommation(serie, {})
+        motif = resultat['motif_absence']
+        self.assertEqual(
+            motif,
+            "L'autoconsommation n'est pas calculée : saisissez la "
+            "consommation, ou relancez la simulation si elle l'est déjà.")
+        self.assertEqual(_insistances(motif), [], motif)
+        self.assertLessEqual(len(motif), 130, motif)

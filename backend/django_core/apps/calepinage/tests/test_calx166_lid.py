@@ -64,7 +64,7 @@ class OmissionTest(unittest.TestCase):
         table = dict(TABLE, **{'HJT': {'pct': 0.6}})
         contexte = contexte_de(techno='HJT', table=table)
         _, etape = lid.appliquer(SERIE, contexte)
-        self.assertIn('REFUSÉE', etape['motif_omission'])
+        self.assertIn('refusée', etape['motif_omission'])
         self.assertIn('« HJT »', etape['motif_omission'])
         self.assertIn('source', etape['motif_omission'])
 
@@ -267,7 +267,7 @@ class LigneInconnueTest(unittest.TestCase):
     def test_une_ligne_inconnue_sans_source_est_refusee(self):
         table = {'inconnue': {'pct': 1.5}}
         _, etape = lid.appliquer(SERIE, contexte_de(techno='', table=table))
-        self.assertIn('REFUSÉE', etape['motif_omission'])
+        self.assertIn('refusée', etape['motif_omission'])
 
 
 class DansLaChaineTest(unittest.TestCase):

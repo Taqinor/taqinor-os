@@ -151,7 +151,7 @@ class OmissionsNommeesTest(unittest.TestCase):
         continue_ = {'pas_minutes': 60, 'colonne_energie': 'p_dc_kw',
                      'points': [{'p_dc_kw': 1.0}]}
         serie, etape = auxiliaires.appliquer(continue_, contexte())
-        self.assertIn('alternative', etape['motif_omission'])
+        self.assertIn("sortie d'onduleur", etape['motif_omission'])
         self.assertEqual(etapes.energie_kwh(serie), 1.0)
 
 
@@ -180,3 +180,27 @@ def _ligne(cascade, nom):
         if etape['etape'] == nom:
             return etape
     raise AssertionError('étape « %s » absente de la cascade' % nom)
+
+
+#: ACAL1655 — les sigles admis dans un motif servi (jamais une majuscule
+#: d'insistance) : un mot de trois lettres ou plus tout en majuscules qui n'est
+#: pas dans cette liste fait échouer le test.
+SIGLES_ADMIS = {'PVGIS', 'MPPT', 'LID', 'STC', 'IAM', 'NOCT', 'PVC', 'MAD', 'TVA', 'KWH'}
+
+
+def _insistances(texte):
+    import re
+    return [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte) if m not in SIGLES_ADMIS]
+
+
+class MotifServiAcal1655Test(unittest.TestCase):
+    """ACAL1655 — sans puissance d'auxiliaires, le motif servi tient en une phrase."""
+
+    def test_acal1655_motif_sans_puissance_court_et_sans_cle_de_code(self):
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+        _, etape = auxiliaires.appliquer(SERIE, {})
+        servi = motif_lisible(etape['motif_omission'])
+        self.assertEqual(_insistances(servi), [], servi)
+        self.assertLessEqual(len(servi), 300, servi)
+        self.assertIn('renseignez le terme constant', servi)
+        self.assertNotIn('auxiliaires_w_', servi)

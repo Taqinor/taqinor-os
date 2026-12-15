@@ -1,4 +1,5 @@
 import { formatNumber } from '../../../lib/format'
+import { Checkbox } from '../../../ui'
 import { Champ } from './SecoursBatterie'
 
 /* ============================================================================
@@ -29,8 +30,8 @@ export default function GroupeAppoint({ groupe, erreurs = {}, onChange }) {
   return (
     <div className="flex flex-col gap-2" data-testid="acal803-saisie">
       <label className="flex min-h-11 items-center gap-2 text-sm" htmlFor="acal803-actif">
-        <input id="acal803-actif" type="checkbox" className="size-5" checked={groupe.actif}
-          onChange={(e) => onChange({ ...groupe, actif: e.target.checked })} />
+        <Checkbox id="acal803-actif" checked={groupe.actif}
+          onCheckedChange={(v) => onChange({ ...groupe, actif: v === true })} />
         Il y a un groupe sur le site
       </label>
       {erreurs['hors_reseau.groupe']

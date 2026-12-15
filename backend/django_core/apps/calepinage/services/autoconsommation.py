@@ -45,10 +45,8 @@ __all__ = ['BilanInvalide', 'MOTIF_SANS_COURBE', 'bilan_autoconsommation',
            'plafond_injection']
 
 MOTIF_SANS_COURBE = (
-    "Aucune courbe horaire (consommation ou production) n'est disponible : "
-    "le taux d'autoconsommation et la couverture ne sont PAS publiés. Ils se "
-    'calculent heure par heure — un ratio forfaitaire serait un chiffre '
-    'inventé.')
+    "L'autoconsommation n'est pas calculée : saisissez la consommation, ou "
+    "relancez la simulation si elle l'est déjà.")
 
 
 class BilanInvalide(ValueError):

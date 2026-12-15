@@ -233,7 +233,7 @@ class CourbeIllisibleTest(unittest.TestCase):
         self.assertIn('croissante', etape['motif_omission'])
 
     def test_une_courbe_vide_se_lit_comme_une_courbe_absente(self):
-        self.assertIn('Aucune courbe',
+        self.assertIn('ne donne pas le rendement',
                       cascade(contexte_avec([]))['motif_omission'])
 
 
@@ -256,6 +256,32 @@ class LectureDeLaFicheTest(unittest.TestCase):
     def test_le_champ_lu_est_celui_que_calx60_publie(self):
         self.assertEqual(niveau_irradiance.CHAMP_COURBE,
                          'rendement_par_irradiance')
+
+
+#: ACAL1655 — les sigles admis dans un motif servi (jamais une majuscule
+#: d'insistance) : un mot de trois lettres ou plus tout en majuscules qui n'est
+#: pas dans cette liste fait échouer le test.
+SIGLES_ADMIS = {'PVGIS', 'MPPT', 'LID', 'STC', 'IAM', 'NOCT', 'PVC', 'MAD', 'TVA', 'KWH'}
+
+
+def _insistances(texte):
+    import re
+    return [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte) if m not in SIGLES_ADMIS]
+
+
+class MotifServiAcal1655Test(unittest.TestCase):
+    """ACAL1655 — sans courbe publiée, le motif servi dit quoi compléter."""
+
+    def test_acal1655_motif_sans_courbe_court_et_dit_ou_completer(self):
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+        etape = cascade(contexte_avec(None))
+        servi = motif_lisible(etape['motif_omission'])
+        self.assertEqual(_insistances(servi), [], servi)
+        self.assertLessEqual(len(servi), 200, servi)
+        self.assertIn('complétez la fiche du module', servi)
+        self.assertIn('Module PV 550 Wc', servi)
+        self.assertIn('fiche_module.rendement_par_irradiance',
+                      etape['motif_omission'])
 
 
 if __name__ == '__main__':

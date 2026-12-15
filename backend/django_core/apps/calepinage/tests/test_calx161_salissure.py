@@ -385,5 +385,31 @@ class InclinaisonEtNettoyageTest(unittest.TestCase):
                          '')
 
 
+#: ACAL1655 — les sigles admis dans un motif servi (jamais une majuscule
+#: d'insistance) : un mot de trois lettres ou plus tout en majuscules qui n'est
+#: pas dans cette liste fait échouer le test.
+SIGLES_ADMIS = {'PVGIS', 'MPPT', 'LID', 'STC', 'IAM', 'NOCT', 'PVC', 'MAD', 'TVA', 'KWH'}
+
+
+def _insistances(texte):
+    import re
+    return [m for m in re.findall(r'\b[A-ZÀ-Ý]{3,}\b', texte) if m not in SIGLES_ADMIS]
+
+
+class MotifNeigeServiAcal1655Test(unittest.TestCase):
+    """ACAL1655 — sans mois de neige, le motif SERVI est une phrase courte."""
+
+    def test_acal1655_motif_neige_sans_mois_servi_en_une_phrase_courte(self):
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+        _, etape = neige.appliquer({}, {})
+        servi = motif_lisible(etape['motif_omission'])
+        self.assertEqual(_insistances(servi), [], servi)
+        self.assertLessEqual(len(servi), 220, servi)
+        self.assertIn('renseignez les douze mois', servi)
+        self.assertNotIn('cascade', servi)
+        # le champ nommé reste le même : le lien « Renseigner » le relit
+        self.assertIn('neige_mensuelle_pct', etape['motif_omission'])
+
+
 if __name__ == '__main__':
     unittest.main()

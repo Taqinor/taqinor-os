@@ -191,13 +191,12 @@ class DoubleMasquageTest(SimpleTestCase):
 
     def test_le_modele_de_terrain_de_pvgis_omet_l_etape(self):
         etape = self._omise_pour('dem_pvgis')
-        self.assertIn('modèle de terrain', etape['motif_omission'])
+        self.assertIn('déjà retiré', etape['motif_omission'])
 
     def test_notre_profil_envoye_en_userhorizon_omet_l_etape(self):
         for origine in ('profil_mesure', 'saisie'):
             etape = self._omise_pour(origine)
-            self.assertIn('userhorizon', etape['motif_omission'], origine)
-            self.assertIn('21/09/2026', etape['motif_omission'], origine)
+            self.assertIn('déjà été appliqué', etape['motif_omission'], origine)
 
     def test_sans_masque_amont_l_etape_s_applique(self):
         _rendue, etape = etape_horizon.appliquer(
@@ -217,7 +216,7 @@ class EntreeManquanteTest(SimpleTestCase):
         _rendue, etape = etape_horizon.appliquer(
             self.serie, contexte_de(None))
         self.assertIn('horizon.points', etape['motif_omission'])
-        self.assertIn('dégagé', etape['motif_omission'])
+        self.assertIn("Aucun profil d'horizon", etape['motif_omission'])
 
     def test_le_profil_se_lit_aussi_dans_le_repere_de_pvgis(self):
         depuis_le_sud = {

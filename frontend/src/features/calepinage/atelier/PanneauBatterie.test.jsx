@@ -1166,6 +1166,38 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(document.body.textContent).not.toMatch(/fenetres\.|decharge\[1\]/)
   })
 
+  it('ACAL1644 — décalage sans fenêtre de décharge : le bandeau nomme « Fenêtres de décharge », la phrase du serveur est lue sous le champ, chaque fenêtre a son titre', async () => {
+    const phrase = 'Ajoutez au moins une fenêtre de décharge (les heures où la batterie rend son énergie).'
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { 'batterie.fenetres.decharge': phrase } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    expect(screen.getAllByTestId('acal792-fenetre-titre').map((t) => t.textContent)).toEqual(['Fenêtre 1', 'Fenêtre 2'])
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Fenêtres de décharge')
+    expect(screen.getByTestId('acal167-bandeau').textContent).not.toMatch(/un champ est refusé/)
+    expect(screen.getByText(new RegExp(phrase.replace(/[()]/g, '\\$&')))).toBeInTheDocument()
+  })
+
+  it('ACAL1644 — la case « groupe sur le site » a la même cible tactile de 44 px que « hors réseau » (même élément, même règle de la feuille)', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.click(document.getElementById('acal167-actif'))
+    const horsReseau = document.getElementById('acal167-actif')
+    const groupe = document.getElementById('acal803-actif')
+    expect(groupe.tagName).toBe(horsReseau.tagName)
+    expect(groupe).toHaveAttribute('role', 'checkbox')
+    expect(groupe.className).not.toContain('size-5')
+    // la feuille réelle : tout <button> reçoit les 44 px au toucher, donc les deux cases aussi
+    const css = readFileSync(join(import.meta.dirname, '../../../styles/deploy/01-base.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = /@media \(pointer: coarse\)[\s\S]*?@layer base \{\s*([^{]*?)\{\s*min-height: 44px/.exec(css)
+    expect(regle?.[1]).toMatch(/\bbutton\b/)
+  })
+
   it('ACAL1644 — l’état de charge visé d’une fenêtre (chemin dans la phrase) est dit en mots sous la fenêtre', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: { status: 400, data: { 'batterie.fenetres.charge[0].soc_cible_pct': MESSAGES_SERVEUR.soc } },
@@ -1478,6 +1510,5 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     ids.forEach((id) => expect(document.getElementById(id).className).toContain('min-h-11'))
     expect(screen.getByTestId('acal788-appareil').className).toContain('grid-cols-1')
     expect(screen.getByTestId('acal788-appareil').className).not.toMatch(/sm:grid-cols/)
-    expect(document.getElementById('acal803-actif').className).toContain('size-5')
   })
 })

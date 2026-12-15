@@ -71,25 +71,20 @@ HAUTEUR_ALBEDO_NUL_DEG = 20.0
 #: retrait : ``{origine: motif publié}``.
 ORIGINES_DEJA_RETRANCHEES = {
     'dem_pvgis': (
-        "L'horizon vient du modèle de terrain de PVGIS, qui l'a DÉJÀ "
-        "retranché de l'irradiance rendue : le retrancher ici le compterait "
-        'deux fois.'),
+        "L'horizon est déjà retiré de l'irradiance reçue de PVGIS : le "
+        'retirer ici le compterait deux fois.'),
     'profil_mesure': (
-        "Notre profil d'horizon est parti dans « userhorizon » et PVGIS l'a "
-        "appliqué à la série rendue (mesuré le 21/09/2026 : 793,86 W/m² sans "
-        'profil contre 105,23 W/m² avec un mur de 40°) : le masquer une '
-        'seconde fois ici le compterait deux fois.'),
+        "Le profil d'horizon a déjà été appliqué par PVGIS à l'irradiance "
+        'reçue : le retirer ici le compterait deux fois.'),
     'saisie': (
-        "Le profil d'horizon SAISI est parti dans « userhorizon » et PVGIS "
-        "l'a appliqué à la série rendue (mesuré le 21/09/2026) : le masquer "
-        'une seconde fois ici le compterait deux fois.'),
+        "Le profil d'horizon saisi a déjà été appliqué par PVGIS à "
+        "l'irradiance reçue : le retirer ici le compterait deux fois."),
 }
 
 #: Le motif publié quand aucun profil n'est joint au document.
 MOTIF_SANS_PROFIL = (
-    "Aucun profil d'horizon n'accompagne ce document : le masque lointain "
-    "n'est pas calculé. Un horizon plat de repli se lirait « site "
-    'parfaitement dégagé, vérifié ».')
+    "Aucun profil d'horizon n'est joint au document : le masque lointain "
+    "n'est pas calculé.")
 
 #: Le motif publié quand la série ne dit pas à quelle base de temps ses
 #: heures se rapportent — sans elle, la position du soleil serait décalée.

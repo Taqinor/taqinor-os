@@ -446,7 +446,7 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
                 'valeur': 'aucune', 'source': 'décision société'}}}
         _serie, etape = qualite_module.appliquer(self.SERIE, contexte)
         motif = etape['motif_omission']
-        self.assertIn('pour être visible', motif)
+        self.assertIn('l\'étape est sans effet', motif)
         self._rien_de_releve(motif)
 
     def test_acal1655_les_motifs_servis_hors_contexte_vide_sont_du_francais_de_metier(self):
