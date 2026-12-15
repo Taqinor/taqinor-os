@@ -54,6 +54,12 @@ class OrdreTest(unittest.TestCase):
                         'la conversion DC/AC.')
         self.assertLess(rang['onduleur'], rang['ecretage'])
 
+    def test_acal723_optimiseur_entre_diodes_et_ohmique_dc(self):
+        """ACAL723 — `optimiseur` se range entre `diodes` et `ohmique_dc`."""
+        rang = {nom: i for i, nom in enumerate(ORDRE_ETAPES)}
+        self.assertEqual(rang['optimiseur'], rang['diodes'] + 1)
+        self.assertEqual(rang['ohmique_dc'], rang['optimiseur'] + 1)
+
     def test_le_bifacial_entre_en_gain_juste_apres_l_auto_ombrage(self):
         rang = {nom: i for i, nom in enumerate(ORDRE_ETAPES)}
         self.assertEqual(rang['bifacial'], rang['inter_rangees'] + 1)
