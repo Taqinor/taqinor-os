@@ -338,6 +338,37 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
     expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
   });
+  // R93 (critique outil-toit-4) — la tolérance de 1 mm valait pour la pose ACTUELLE et pour l'axe u seulement : une rangée
+  // posée pile sur l'arête HAUTE ou BASSE du pan (pleine rive) ne bougeait pas en Centre alors que 0,13 m sont libres.
+  it('rangée pile sur l’arête HAUTE (y = 2,5, coin à y = 3), Centre ⇒ 0,065 m de chaque côté, aucune rangée immobile', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, 2.5), 'centre', 0);
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+    expect(r.panels.every((q) => q.cy === 2.5)).toBe(true); // translation en u seule
+  });
+  it('rangée pile sur l’arête BASSE (y = -2,5), Centre ⇒ 0,065 m de chaque côté', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, -2.5), 'centre', 0);
+    expect(r.immobiles).toEqual([]);
+    const b = bords(r.panels);
+    expect(Math.abs(b.g - 0.065)).toBeLessThan(0.01);
+    expect(Math.abs(b.d - 0.065)).toBeLessThan(0.01);
+  });
+  it('0,5 mm au-dessus de l’arête haute (dans la tolérance) : Centre bouge ; à 2 mm (au-delà) : reste refusé « contour »', () => {
+    const proche = alignerRangees(geom(), rangee(9, W / 2, 2.5005), 'centre', 0);
+    expect(proche.immobiles).toEqual([]);
+    expect(Math.abs(bords(proche.panels).g - 0.065)).toBeLessThan(0.01);
+    expect(alignerRangees(geom(), rangee(9, W / 2, 2.502), 'centre', 0).immobiles[0]?.motif).toContain('contour');
+    const bas = alignerRangees(geom(), rangee(9, W / 2, -2.5005), 'centre', 0); // 0,5 mm sous l’arête basse
+    expect(bas.immobiles).toEqual([]);
+    expect(Math.abs(bords(bas.panels).g - 0.065)).toBeLessThan(0.01);
+    expect(alignerRangees(geom(), rangee(9, W / 2, -2.502), 'centre', 0).immobiles[0]?.motif).toContain('contour');
+  });
+  it('la tolérance ne vaut pas pour l’axe u : la rangée ne dépasse jamais le bout du tronçon', () => {
+    const r = alignerRangees(geom(), rangee(9, W / 2, 2.5), 'droite', 0);
+    expect(r.panels[8].cx + W / 2).toBeLessThanOrEqual(10.3 + 1e-9);
+  });
   it('à 2 mm en dehors du contour (au-delà de la tolérance de 1 mm), la pose actuelle reste refusée « contour »', () => {
     const r = alignerRangees(geom(), rangee(9, W / 2 - 0.002), 'centre', 0);
     expect(r.immobiles[0]?.motif).toContain('contour');

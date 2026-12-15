@@ -55,16 +55,20 @@ export const retraitAlignementM = (margin: 'keep' | 'remove', lateralM: number):
  *  tranche au hasard de l'arrondi — d'où le faux « ne peut pas bouger — contour » sur une rangée qui ne dépasse pas. */
 function violationsDures(
   g: FreeGeom, ringUV: readonly Vec2[], c: readonly Vec2[], autres: readonly (readonly Vec2[])[], extra: readonly (readonly Vec2[])[],
-  tolerant: boolean,
+  tolerant: boolean | 'v',
 ): FreeViolation[] {
   const v = hardViolationsFor(g, ringUV, c, autres, extra);
   if (!tolerant || !v.includes('outline')) return v;
   const gx = c.reduce((a, p) => a + p[0], 0) / c.length;
   const gy = c.reduce((a, p) => a + p[1], 0) / c.length;
-  const serre = c.map(([x, y]): Vec2 => {
-    const d = Math.hypot(x - gx, y - gy) || 1;
-    return [x + ((gx - x) / d) * FREE_EDGE_EPS_M, y + ((gy - y) / d) * FREE_EDGE_EPS_M];
-  });
+  // 'v' : la rangée qu'on DÉPLACE le long de u garde sa tolérance de 1 mm sur l'axe v seulement (arête haute/basse du pan,
+  // qu'elle longe sans la quitter) ; en u, la course reste stricte : jamais un module au-delà du bout du tronçon.
+  const serre = tolerant === 'v'
+    ? c.map(([x, y]): Vec2 => [x, y + Math.sign(gy - y) * FREE_EDGE_EPS_M])
+    : c.map(([x, y]): Vec2 => {
+      const d = Math.hypot(x - gx, y - gy) || 1;
+      return [x + ((gx - x) / d) * FREE_EDGE_EPS_M, y + ((gy - y) / d) * FREE_EDGE_EPS_M];
+    });
   return panelOutsideOutline(serre, ringUV) ? v : v.filter((x) => x !== 'outline');
 }
 
@@ -113,7 +117,7 @@ export function alignerRangees<T extends Pose>(
     const pose = (du: number): FreeViolation[] => {
       for (const i of idx) {
         const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
-        const v = violationsDures(g, ringUV, c, autres, [], du === 0); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement ne sort jamais du contour
+        const v = violationsDures(g, ringUV, c, autres, [], du === 0 ? true : 'v'); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement aussi, sur l'axe v seulement (arête haute/basse) — jamais hors du contour en u
         if (v.length) return v;
       }
       return [];
