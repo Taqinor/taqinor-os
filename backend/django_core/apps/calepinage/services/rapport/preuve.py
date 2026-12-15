@@ -45,6 +45,7 @@ from __future__ import annotations
 
 from html import escape
 
+from ..etapes.vieillissement import phrase_du_motif_duree
 from .champs_lisibles import motif_lisible
 from ..note_calcul import (
     CLES_MARGES, CLES_VERDICT, LIBELLE_MARGE, LIBELLE_VERDICT,
@@ -133,8 +134,11 @@ def html_de_section(contexte):
                              verdict.get('motifs_non_engageable')))
 
     # ACAL1656 — le rapport remis au client : aucun chemin ni code interne.
-    avertissements = [motif_lisible(a) for a in resultat.get('avertissements') or ()
-                      if str(a).strip()]
+    # Reprise d'ACAL1634 : « sans dégradation » se dit de la même phrase qu'au tableau pluriannuel.
+    duree = (resultat.get('production') or {}).get('duree_de_vie') or {}
+    avertissements = [
+        motif_lisible(phrase_du_motif_duree(a, duree.get('horizon_annees')))
+        for a in resultat.get('avertissements') or () if str(a).strip()]
     if avertissements:
         blocs.append('<p class="grandeur">Avertissements du moteur</p>'
                      '<ul>%s</ul>' % ''.join(
