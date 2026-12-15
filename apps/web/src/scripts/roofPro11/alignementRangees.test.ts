@@ -260,7 +260,7 @@ describe('alignement des rangées — suit le mode Expert', () => {
 // GARDÉ (marge conservée) même quand la marge était retirée, puis taisait le refus de place.
 describe('R93 — alignement en « Pleine rive » : la note dit la vérité', () => {
   /** Anneau de 20 m (x de -10 à 10) ; 9 modules de 2 m jointifs à gauche (18 m) ⇒ 2 m libres à droite. */
-  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[]) {
+  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[], obstacles: unknown[] = []) {
     document.body.innerHTML = '<div class="rp9-priorite"></div>';
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -272,7 +272,7 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     } as unknown as LayoutPlan;
     const panneaux = posees ?? Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
     const ctx = {
-      layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
+      layoutMode: true, closed: true, vertices: [], obstacles, areas: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
       layoutOptimalCount: 0, freeMode: true, freeState: { panels: panneaux.map((p) => ({ ...p })) },
     } as unknown as Ctx;
@@ -333,6 +333,25 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
       expect(gauchesM(editor), mode).not.toEqual(avant);
       expect(note(), mode).not.toContain('déjà alignées');
       expect(note(), mode).toContain('Rangées alignées');
+    }
+  });
+
+  // ACAL2072 (relecture lot 26, D1) — un obstacle dans un trou plus étroit qu'un module, entre un bloc de 4 et un bloc de 3
+  // de la même rangée (2 mm de jeu de chaque côté), 1,398 m libres à gauche et 3,398 m à droite : Centre et Droite ne
+  // bougeaient le tronçon que de 1,5 à 3 mm et la note disait « Rangées déjà alignées » ; c'est l'obstacle qui la retient.
+  it('ACAL2072 — Pleine rive, obstacle entre deux blocs d’une rangée : Centre et Droite nomment l’obstacle, jamais « déjà alignées »', () => {
+    const obstacle = { id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.6, widthM: 0.6, type: 'other', degagementM: 0.3 };
+    const bord = 0.6 + 0.002; // demi-largeur de l'obstacle + dégagement, et 2 mm de jeu
+    const posees = [
+      ...Array.from({ length: 4 }, (_, k) => ({ cx: -bord - 1 - 2 * k, cy: 0 })),
+      ...Array.from({ length: 3 }, (_, k) => ({ cx: bord + 1 + 2 * k, cy: 0 })),
+    ];
+    for (const mode of ['centre', 'droite']) {
+      const { choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), posees.map((p) => ({ ...p })), [obstacle]);
+      choisir(mode);
+      expect(note(), mode).not.toContain('déjà alignées');
+      expect(note(), mode).toContain('rangée 1');
+      expect(note(), mode).toContain('obstacle');
     }
   });
 
