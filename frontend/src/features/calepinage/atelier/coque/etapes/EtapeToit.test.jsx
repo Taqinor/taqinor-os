@@ -1663,4 +1663,10 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     expect(r).toMatch(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)
     expect(parseInt(r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)[1], 10)).toBeGreaterThanOrEqual(144)
   })
+
+  it('ACAL1519 — deux colonnes du total des zones tiennent dans les 254 px d’une colonne de 272 px', () => {
+    const r = corps('.cal-coque #rp9-areas-window dl')
+    const min = parseFloat(r.match(/minmax\(\s*([\d.]+)rem/)[1]) * 16
+    expect(2 * min + 24).toBeLessThanOrEqual(254) // 24 px : l'écart de colonnes `gap-x-6` d'InspecteurBuilder
+  })
 })

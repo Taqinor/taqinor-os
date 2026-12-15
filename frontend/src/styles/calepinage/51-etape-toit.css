@@ -293,7 +293,7 @@
 .cal-coque div:has(> #rp9-obstacle) { gap: 10px; }
 .cal-coque #rp9-env-panel > div:first-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cal-coque #rp9-env-panel .rp9-btn { min-height: 44px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.cal-coque #rp9-areas-window dl { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+.cal-coque #rp9-areas-window dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); } /* ACAL1519 : même 7 rem qu'InspecteurBuilder, deux chiffres par ligne dans 254 px */
 .cal-coque #rp9-areas-window dl > div { min-width: 0; overflow-wrap: anywhere; }
 .cal-coque #rp9-areas-list [data-area-row] > .ml-auto { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cal-coque #rp9-areas-list [data-area-row] button { min-height: 44px; min-width: 44px; }
