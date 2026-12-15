@@ -236,4 +236,13 @@ describe('ACAL1528 — Ctrl+V sur le chemin de l’écran (touche → écouteur 
     expect(note).toContain('rien n’a été collé');
     expect(e.defaultPrevented).toBe(true);
   });
+
+  it('rien en mémoire : la touche reste au navigateur, mais l’atelier le dit', () => {
+    const { editor } = atelierPose([{ cx: 0, cy: 0 }]);
+    editor.setSelection([]);
+    const e = frappe('v', { ctrlKey: true });
+    expect(editor.freePanels()).toHaveLength(1);
+    expect(noteLayout().toLowerCase()).toContain('rien à coller');
+    expect(e.defaultPrevented).toBe(false);
+  });
 });

@@ -980,7 +980,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!freeActive() || !g) return false;
     const enu = dernierPointSurvol ? screenToENU(dernierPointSurvol) : null;
     const copies = collerAuPoint(g, enu);
-    if (!copies) return false;
+    if (!copies) {
+      // Lot 25 — Ctrl + V sans rien en mémoire n'était pas muet par choix mais par oubli : on le dit, une fois.
+      if (layoutNoteEl) layoutNoteEl.textContent = 'Rien à coller — copiez d’abord des panneaux (Ctrl + C).';
+      return false;
+    }
     collageJoue = true;
     return poserCopies(copies, [], 'Collage refusé', 'collé', `Collé — ${fmt(copies.length)} panneaux`);
   }
