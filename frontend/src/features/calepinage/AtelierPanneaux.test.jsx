@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { feuilleAuDoigt } from './__tests__/feuilleAuDoigt'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -330,6 +330,26 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
     const bouton = screen.getByTestId('cal-generer-devis')
     expect(bouton.classList.contains('cal-bouton-or')).toBe(true)
     expect(bouton.classList.contains('cal-bouton-or-grand')).toBe(true)
+  }, 30_000)
+
+  it('ACAL867 — dans la coque : le bouton est porté dans l’emplacement ouvert par l’écran de l’étape (portail), une seule fois', async () => {
+    const emplacement = document.createElement('div')
+    emplacement.setAttribute('data-testid', 'cal-etape-documents-devis')
+    document.body.appendChild(emplacement)
+    try {
+      render(
+        <MemoryRouter initialEntries={['/?onglet=documents']}>
+          <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={CTX} dansCoque portailDevis={emplacement} />
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(emplacement.querySelector('[data-testid="cal-generer-devis"]')).not.toBeNull(), { timeout: 15_000 })
+      expect(screen.getAllByTestId('cal-generer-devis')).toHaveLength(1)
+      expect(within(emplacement).getAllByTestId('cal-generer-devis')).toHaveLength(1)
+      expect(dansActions()).toBeNull()
+    } finally {
+      cleanup()
+      emplacement.remove()
+    }
   }, 30_000)
 
   it('hors de l’étape Documents, ou en mode expert : le bouton reste dans cal-atelier-actions', async () => {
