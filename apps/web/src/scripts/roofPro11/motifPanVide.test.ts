@@ -115,6 +115,10 @@ describe('ACAL1966 — statutSurfaceTropPetite', () => {
     expect(s).toContain('1,50 m de large');
     expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
   });
+  it('retraits d\'arête qui vident l\'anneau : la pastille nomme ces retraits et la largeur réelle du pan', () => {
+    const s = statutSurfaceTropPetite('p1', rect(6, 3), LAT, 0.5, [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }]);
+    expect(s).toBe('Aucun module : les retraits saisis sur 2 arêtes (1,60 m et 1,60 m) ne laissent aucune surface posable sur ce pan de 3,00 m de large. Élargissez le tracé.');
+  });
   it('ACAL1966 — statutSurfaceTropPetite : anneau vidé par les retraits d\'arête ⇒ la pastille nomme ces retraits et la largeur réelle du pan', () => {
     const aretes = [{ index: 0, retraitM: 1.6 }, { index: 2, retraitM: 1.6 }];
     const s = statutSurfaceTropPetite('p2', rect(6, 3), LAT, 0.5, aretes);

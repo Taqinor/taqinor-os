@@ -110,3 +110,23 @@ C'est la même famille que la cause de la barre sombre. poserOmbreDesMurs ne les
 - La vue client (jumeau de 1813) : vérifiée par lecture seulement.
 
 Remarque facultative : le mode « Gauche » répond « c'est déjà le pavage d'origine ». C'est voulu, mais cela peut surprendre.
+
+## Fusion de `origin/dev-lot26` (c95b309f8a)
+
+Fusionnée dans `cloud/lot26-outil-toit`. Un conflit, `apps/web/src/scripts/roofPro11/motifPanVide.test.ts` : les deux côtés sont gardés (deux tests côte à côte, même attendu). Après fusion : outil de toit 62 fichiers, 2 118 tests verts ; `themeAtelier.test.mjs` et `langageVisuel.test.mjs` 43 verts.
+
+## Liste finale, tâche par tâche
+
+- ACAL2072 — corrigée : 910a22588a, test `apps/web/src/scripts/roofPro11/alignementRangees.test.ts` (cas ACAL2072 par `monterAlignementRangees`). Réserve : pas de test contre une fausse alerte.
+- ACAL2068 — déjà faite avec test nommé : `apps/web/src/scripts/roofPro11/cadrageToit.test.ts` (boucle « ≥ 40 % », cas 30° et 34° N ajoutés, 5540fa733d).
+- ACAL1966 — déjà faite avec test nommé : `apps/web/src/scripts/roofPro11/motifPanVide.test.ts` (`statutSurfaceTropPetite` et note de `motifPanActif`, 94e472d627).
+- ACAL1719 — déjà faite avec test nommé : `test_calx310_plan_cablage.py::test_la_fleche_n_a_pas_la_couleur_des_modules_plus_et_moins` et `test_cal211_plan_pose.py::FeuilleDePanTest::test_la_fleche_du_plan_de_pose_est_foncee_et_la_legende_lisible` (fdac7bfb11). PDF non vu.
+- ACAL2069 — déjà faite avec test nommé : `apps/web/src/scripts/roofPro11/scene3d.test.ts::ACAL2069 — vue 3D comme vue Plan…` (68fbe3b6cc) et les tests « ombre-murs » existants. Preuve faible (drapeaux d'ombre) : écran dû.
+- ACAL1907 — déjà faite avec test nommé pour (a), (b), (c) : `frontend/src/features/calepinage/themeAtelier.test.mjs` (deux cas ACAL1907, 139642af51). Preuve faible (règles de style). Point (d) « barre sombre » : ni cause ni test, écran dû.
+- ACAL1982 — déjà faite avec test nommé : `themeAtelier.test.mjs` (deux cas ACAL1982) et `EtapeToit.test.jsx` (cas ACAL1982). Preuve faible : écran dû à 390 × 664.
+- ACAL1813 — déjà faite avec test nommé : `themeAtelier.test.mjs` (cas ACAL1813). Preuve faible ; cas e2e présent dans `calepinage_tactile.spec.js`, non joué.
+- ACAL1815 — déjà faite avec test nommé : `frontend/src/features/calepinage/HorizonPanel.test.jsx` et `EtapeResultats.test.jsx` (cas ACAL1815). Preuve faible ; la règle de la pastille « Caler le fond » n'a aucun test ; e2e non joué.
+
+Aucune tâche bloquée.
+
+PAQUET FINI
