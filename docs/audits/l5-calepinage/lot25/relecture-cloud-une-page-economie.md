@@ -30,5 +30,5 @@ Fichier : `ventes/tests/test_conception_lead.py` seul (+31). TEST SEUL, aucun co
 - Le test ajouté passe-t-il (base requise) ; mutant non rejoué.
 - Rendu PDF une page réel (WeasyPrint) d'un brouillon niveau 14 sans facture : déduit du code, non rendu.
 
-A REPRENDRE:
-- B1 appliquer D-ACAL-45 au format une page pour les brouillons de niveau 14 sans consommation (ACAL1220 : réutiliser `ancrage_reel_absent`, envoyés inchangés), ou confirmer que cette branche ne portait que ACAL1216.
+Arbitrage de l'orchestrateur : le commit ne porte que ACAL1216 (test seul, « aucun code produit modifié »). B1 décrit donc une tâche NON FAITE ailleurs (ACAL1220 / D-ACAL-45 au format une page), pas un défaut de cette branche : il reste à planifier, il ne bloque pas ce pli.
+PRÊTE
