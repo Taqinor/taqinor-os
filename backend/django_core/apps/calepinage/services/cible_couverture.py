@@ -9,6 +9,8 @@ modules est celle de la série stockée × N ÷ N0 (``MENTION_HYPOTHESE``).
 """
 from __future__ import annotations
 
+import math
+
 from . import autoconsommation as _bilan
 from .balayage import BalayageInvalide
 from .etapes import FACTEURS_KW, ORDRE_COLONNES_ENERGIE
@@ -44,6 +46,54 @@ def plus_petit_nombre_pour_couverture(charge, production, n0, cible_pct):
             bas = milieu + 1
     return {'nombre_modules': bas, 'atteint': True, 'maximum': maximum,
             'couverture_pct': _couverture_pct(charge, production, bas, n0)}
+
+
+#: ACAL1917 — les états servis (vocabulaire du chiffrage : ``servi`` / ``omis``).
+ETAT_SERVI, ETAT_OMIS = 'servi', 'omis'
+MOTIF_KWC_POSE_INCONNU = ("La puissance de la pose est inconnue : choisissez le "
+                          "module des pans pour calculer la part couverte.")
+MOTIF_KWC_VISE_INCONNU = "Cette taille n'a pas de puissance en kWc : la part couverte ne se calcule pas."
+
+
+def couverture_du_socle(servi, serie, mesures, kwc):
+    """ACAL1917 — LA part de la consommation couverte à ``kwc`` (COUV-AUTO, par
+    :func:`_couverture_pct`) : la production stockée ramenée de la pose
+    (``mesures['kwc']``) à ``kwc`` au prorata des kWc (``MENTION_HYPOTHESE``).
+    ``{valeur, unite, etat, motif}`` : ``servi`` (en %, ``motif`` vide) ou
+    ``omis`` (``valeur`` nulle, ``motif`` = le refus nommé de :func:`lire_socle`).
+    Pur : une passe sur la série rangée, aucune lecture."""
+    try:
+        charge, production = lire_socle(servi, serie, (mesures or {}).get('modules'))
+    except BalayageInvalide as refus:
+        return _omis(str(refus))
+    if not _positif(kwc):
+        return _omis(MOTIF_KWC_VISE_INCONNU)
+    kwc_pose = (mesures or {}).get('kwc')
+    if not _positif(kwc_pose):
+        return _omis(MOTIF_KWC_POSE_INCONNU)
+    return {'valeur': _couverture_pct(charge, production, float(kwc), float(kwc_pose)),
+            'unite': '%', 'etat': ETAT_SERVI, 'motif': ''}
+
+
+def _positif(valeur):
+    return (isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+            and math.isfinite(valeur) and valeur > 0)
+
+
+def _omis(motif):
+    return {'valeur': None, 'unite': '%', 'etat': ETAT_OMIS, 'motif': motif}
+
+
+def couverture_a_la_taille(calepinage, kwc):
+    """ACAL1917 — :func:`couverture_du_socle` sur la simulation STOCKÉE du
+    calepinage (le socle que lit ``balayage.valider_objectif``) : la carte
+    « Couvrir la facture » (``cible-factures/``) et ``couverture/?kwc=`` ne
+    lisent que cette fonction."""
+    from .. import selectors
+
+    servi = selectors.resultat_servi(calepinage)
+    serie = (getattr(calepinage, 'resultat', None) or {}).get('serie_horaire')
+    return couverture_du_socle(servi, serie, selectors.mesures_du_calepinage(calepinage), kwc)
 
 
 def lire_socle(servi, serie, n0):
