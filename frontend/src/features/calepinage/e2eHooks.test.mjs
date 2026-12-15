@@ -713,6 +713,7 @@ export const ALL_HOOKS = [
   'cal-comparer-module',
   'cal-comparer-modules',
   'cal-comparer-modules-absent',
+  'cal-comparer-modules-lent',
   'cal-comparer-modules-boite',
   'cal-comparer-modules-valider',
   'cal-comparer-refus',

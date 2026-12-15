@@ -845,6 +845,7 @@ retiré plus un hook ajouté.
 | `cal-comparer-module` | « Comparer d’autres modules » : case d’un module (`-<id>`, ACAL600). |
 | `cal-comparer-modules` | bouton « Comparer d’autres modules » (étape Panneaux, expert). |
 | `cal-comparer-modules-absent` | pourquoi le bouton est absent (motif servi). |
+| `cal-comparer-modules-lent` | la liste des panneaux n’a pas répondu à temps : phrase et « Réessayer » (ACAL2075) |
 | `cal-comparer-modules-boite` | boîte de choix des modules. |
 | `cal-comparer-modules-valider` | créer les variantes et comparer. |
 | `cal-comparer-refus` | refus serveur (sous le module nommé : `-<id>`). |
