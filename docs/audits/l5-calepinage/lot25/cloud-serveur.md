@@ -23,8 +23,17 @@ En cours.
 ## 2. ACAL2085 — liste des devis (`cloud/serveur-liste-devis`)
 En cours.
 
-## 3. ACAL2084 — couples panneau-onduleur (`cloud/serveur-couples`)
-Constat de départ : un commit `030d490a` de `origin/lot25/presentation-mesure` ajoute déjà la commande `mesurer_verdicts_demarrage`. Vérification réelle en cours ; aucune branche `cloud/serveur-couples` n'est créée tant que la vérification ne demande pas de complément.
+## 3. ACAL2084 — couples panneau-onduleur
+**Verdict : DÉJÀ FAITE** par `origin/lot25/presentation-mesure` (commits `030d490a8` + libellés `63b12f5d1`). Aucune branche `cloud/serveur-couples` n'est créée : elle doublerait ces commits.
+Preuves jouées dans cette session (base RAPIDE, fusion locale de la branche avec `origin/dev-lot24`, non poussée) :
+- La commande `mesurer_verdicts_demarrage` appelle le vrai `compatibilites.py::verdict_panneau_onduleur` ; sa variante redonne le verdict d'avant `5b0b705c4`, sans réimplémentation.
+- Elle n'écrit rien : compteurs d'écriture de `pg_stat_user_tables` identiques avant et après deux exécutions (insertions, mises à jour, suppressions inchangées ; les lectures augmentent, donc les statistiques étaient bien relevées).
+- Filtrée par société (essai à deux sociétés : aucune ne voit les produits de l'autre) ; société inconnue refusée en clair ; aucun prix dans la sortie.
+- Sur le catalogue de démonstration (`seed_catalogue`) plus un onduleur fictif : 30 couples listés, 2 changent de verdict (compatible → incompatible).
+- Trois mutants appliqués puis retirés (dont « ignorer la borne basse ») : chacun fait rougir `test_comptes_sur_un_petit_jeu`.
+- `test_pvcompat_verdicts` entier vert, classes avec base comprises.
+Restes facultatifs (pas des défauts) : la ligne de la variante se lit « nouveau -> ancien », à l'inverse de l'ordre du texte de la tâche ; aucun test du produit ne couvre le choix de la société dans `handle` ; le test « aucun prix » est faible.
+Non vérifié : rejeu sur la base migrée ; sortie sur le catalogue réel (jamais la production ici).
 
 ## 4. ACAL1003 — étude puis correction (`cloud/serveur-pans`)
 **Étude : faite.** Texte complet : `cloud-serveur-etude-ACAL1003.md` (même dossier). En bref :
@@ -40,4 +49,14 @@ Constat de départ : un commit `030d490a` de `origin/lot25/presentation-mesure` 
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés ; à blanc par défaut, écriture sur option explicite, sauvegarde pour retour arrière, rejouable sans effet. En cours, depuis `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`) fusionnée avec `origin/main`. Rien n'est exécuté contre la production.
 
 ## 5. Branches serveur jamais testées avec une base
-En cours : `lot25/pans-poses`, `lot25/pvgis-hors-ligne`, `lot25/listes-a-blanc-2`, `lot25/economie-plan-restes`, `lot25/presentation-mesure`, `lot25/rapport-formats`.
+Chaque branche est testée sur une fusion LOCALE avec `origin/dev-lot24` (non poussée), parce qu'elles ont une centaine de commits de retard.
+
+### 5.1 `lot25/presentation-mesure` — A REPRENDRE : AUCUN
+- 105 tests verts sur la base RAPIDE : `test_pvcompat_verdicts`, `test_calx315_presentation_compacte`, `test_acal_figure_production_provenance`, `test_acal_verdict_unique` (classes avec base comprises).
+- Présentation compacte (ACAL2066) conforme : les deux défauts bloquants de `critique-lot25-b` sont corrigés ; retirer chaque correctif fait rougir les tests (4 puis 1 échec).
+- Preuve sur un devis automatique de démonstration à deux options : la présentation imprime désormais la production de l'option retenue, celle du PDF ; une fois le devis accepté sur l'autre option, elle imprime la production de l'option achetée, là où la référence imprimait encore le nombre de modules de l'option non achetée. Aucune production déjà imprimée ne change.
+- `lint-imports` : 22 contrats respectés. flake8 et py_compile propres. Aucune migration.
+- Non vérifié : base migrée ; le PDF compact lui-même n'a pas été généré (preuve arrêtée au bloc et à son HTML).
+
+### 5.2 Autres branches
+En cours : `lot25/pans-poses`, `lot25/pvgis-hors-ligne`, `lot25/listes-a-blanc-2`, `lot25/economie-plan-restes`, `lot25/rapport-formats`.
