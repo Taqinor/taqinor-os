@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { espions, REPONSE_POSE, EMPRISE_REPONSE_POSE } from '../../test/fixtures/calepinageApiMock'
 import { SAISIE_SOL } from '../../test/fixtures/saisiesSurfacePose'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { creerChampSol, emettreSurfacesPose } from '@roofpro/poseSurfaces'
 
 /* ENF15 — l'onglet « Terrain » (CALX1) est MONTÉ. Le détail (pas mesuré, dessin du
    champ, enregistrement) vit dans `__tests__/mode_terrain.test.jsx` ; ici, l'onglet
@@ -211,6 +212,33 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
     await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
     expect(espions.enregistrerSectionLayout.mock.calls[0][1].valeur).toEqual(ecrite)
+  })
+
+  it('champ tel que le TRACEUR de la carte l’écrit (`creerChampSol` → `emettreSurfacesPose`) : calculé et enregistré dans son contour (ACAL2073)', async () => {
+    // Le traceur écrit TOUJOURS `vertices` (lng/lat) ET `contourM` (mètres ENU centrés sur le centroïde) : le cas normal.
+    const verdict = creerChampSol({
+      id: 'TERRAIN',
+      vertices: [[-7.5900, 33.5700], [-7.5895, 33.5700], [-7.5895, 33.5697], [-7.5897, 33.5695], [-7.5900, 33.5697]],
+    })
+    expect(verdict.ok).toBe(true)
+    const [tracee] = emettreSurfacesPose([verdict.surface]).poseSurfaces
+    expect(tracee.contourM.length).toBe(5)
+    espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
+    espions.layout.mockResolvedValue(documentAvec([tracee]))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    expect(espions.pose.mock.calls[0][0].demande.contour).toEqual(tracee.contourM)
+    expect(screen.queryByTestId('cal-terrain-message')?.textContent ?? '').not.toMatch(/contour tracé/)
+    await screen.findByTestId('cal-terrain-modules')
+    fireEvent.click(screen.getByTestId('cal-terrain-enregistrer'))
+    await waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    const [ecrite] = espions.enregistrerSectionLayout.mock.calls[0][1].valeur
+    expect(ecrite.contourM).toEqual(tracee.contourM)
+    expect(ecrite.vertices).toEqual(tracee.vertices)
+    expect(ecrite.areaM2).toBe(tracee.areaM2)
   })
 
   it('champ tracé rechargé : « Utiliser cette pente » puis « Enregistrer » garde le contour tracé (ACAL1425, ACAL2073)', async () => {
