@@ -48,6 +48,7 @@ import math
 import textwrap
 from html import escape
 from .libelle_materiel import libelle_onduleur_imprime
+from .repere_tables import coins_de_table, retour_carte
 from .valeurs import nombre as _nombre, pente_du_pan
 
 __all__ = [
@@ -419,9 +420,10 @@ def _points_metres(brut):
 
 def _surfaces_de_pose(roof_layout):
     """Les surfaces de pose DESSINABLES : ``[{cle, kind, libelle, contour,
-    tables, modules, etendue}]`` — contour et tables dans le repère LOCAL du
-    moteur (mètres), ``modules`` = ``engine.modules`` RECOPIÉ (jamais
-    recompté), ``None`` quand le moteur ne l'a pas publié. Une surface sans
+    tables, coins_tables, modules, etendue}]`` — contour et tables dans le
+    repère LOCAL (mètres) ; ``coins_tables`` = les tables ramenées dans le
+    repère du contour (lot 25, :mod:`.repere_tables`), ``modules`` =
+    ``engine.modules`` RECOPIÉ (jamais recompté), ``None`` quand le moteur ne l'a pas publié. Une surface sans
     contour ni table n'a rien à dessiner : elle n'est pas rendue."""
     brutes = (roof_layout or {}).get('poseSurfaces')
     surfaces = []
@@ -445,10 +447,19 @@ def _surfaces_de_pose(roof_layout):
                            max(x0, x1), max(y0, y1)))
         if len(contour) < 3 and not tables:
             continue
-        xs = [p[0] for p in contour] + [t[0] for t in tables] \
-            + [t[2] for t in tables]
-        ys = [p[1] for p in contour] + [t[1] for t in tables] \
-            + [t[3] for t in tables]
+        # Lot 25 (D-ACAL-264) — tables posées dans le repère des RANGÉES
+        # (marqueur ``engine.repereTables``) : chaque coin revient dans le
+        # repère du contour. ``None`` = identité, le calcul d'avant.
+        vers_carte = retour_carte(surface)
+        coins_tables = [coins_de_table(t, vers_carte) for t in tables]
+        if vers_carte is None:
+            xs = [p[0] for p in contour] + [t[0] for t in tables] \
+                + [t[2] for t in tables]
+            ys = [p[1] for p in contour] + [t[1] for t in tables] \
+                + [t[3] for t in tables]
+        else:
+            points = contour + [c for coins in coins_tables for c in coins]
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
         modules = _nombre(moteur.get('modules'))
         kind = surface.get('kind')
         appuis = surface.get('appuis') if isinstance(surface.get('appuis'), dict) else {}
@@ -461,7 +472,11 @@ def _surfaces_de_pose(roof_layout):
             'libelle': str(surface.get('label') or surface.get('id')
                            or 'Surface %d' % rang),
             'contour': contour if len(contour) >= 3 else [],
+            # ``tables`` : les rectangles du MOTEUR, inchangés (les comptes) ;
+            # ``coins_tables`` : leurs quatre coins dans le repère du contour
+            # (ce que les dessins tracent).
             'tables': tables,
+            'coins_tables': coins_tables,
             'modules': int(modules) if modules is not None else None,
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
@@ -1266,9 +1281,9 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                   remplissage=GRIS_PAN, trait=TRAIT_CONTOUR),
     ]
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
-        for x0, y0, x1, y1 in surface['tables']:
+        for coins in surface['coins_tables']:
             morceaux.append(_polygone(
-                ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), vers_feuille,
+                coins, vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
