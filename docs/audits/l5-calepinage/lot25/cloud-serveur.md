@@ -48,7 +48,11 @@ Verdict de la critique (base RAPIDE) :
 - Requêtes : 8 par ligne conçue (réglages du calepinage ×2, société, profil, barème, pièce jointe météo, calepinage, devis) ; cinq sont identiques pour toute la société et la ligne de devis est relue alors qu'elle est préchargée. Le compte reste linéaire.
 - Temps : médiane de la page de 25 lignes 0,58 s sur la branche contre 0,76 s sur la référence (10 passes alternées, matériel simulé, machine partagée). La cible « sous 2 s » était déjà tenue par la référence sur ces données : ce n'est pas une mesure de la production.
 
-Reprise lancée sur les trois points (même refus sur le chemin léger que sur le complet, import par une porte déjà comptée sans relever le plafond, cause du second test rouge) ; résultat plus bas dès qu'il est poussé.
+Reprise après les deux critiques (celle de cette session et celle de l'orchestrateur), tête `e680565571`, `origin/main` fusionnée sans conflit (`8bb8b24705`) :
+- FAIT `04f777085b` — l'import en trop passe par une porte déjà comptée (`productible_pose.lignes_de_la_page`) ; le plafond et les listes d'exceptions ne bougent pas. `test_imports_croises_ventes` : `Ran 5 tests — OK`.
+- FAIT `e680565571` — le chemin léger est désormais la projection du résultat complet, toutes ses étapes tournant à l'identique sauf cinq lectures croisées ; le détail est inchangé, aucune exception n'est avalée. Nouveau test à cas semés (`test_p`) rouge d'abord puis vert ; mutant → rouge. Script des cas de bord de la critique : 0 écart sur 11 cas, dont celui qui en avait 7.
+- **RESTE NON GARANTI** : une panne dans une des cinq lectures croisées sautées fait encore différer sept champs `comparaison_options.roi.*` entre la liste et le détail.
+- **PAS FAIT par cette lane** (arrêtée faute de contexte) : la cause du test rouge `test_l_empreinte_de_la_conception_ne_relit_plus_la_ligne` ; le budget de requêtes CONSTANT entre 5 et 25 lignes conçues demandé par l'orchestrateur ; le rejeu des 365 tests. Une lane neuve reprend ces points (« Reprise 2 », à venir).
 
 Rapport initial de la lane :
 - Départ : `origin/lot25/liste-devis-3` fusionnée avec `origin/dev-lot24` sans conflit (`6a23adc0`).
@@ -177,12 +181,17 @@ Détail : `cloud-serveur-verif-economie-rapport.md`. Base RAPIDE, fusion locale 
 - Non vérifié : base migrée ; la capture de la page 15 demandée par la tâche des formats ; aucun test ne donne un nombre à point à `motif_quantiles`.
 - Remarques hors branche (déjà là avant) : pour un devis C&I, le brief « témoignage » sert encore une économie rangée que le PDF retire ; ACAL1666 reste ouverte quand aucun onduleur n'est désigné.
 
-### 5.5 `lot25/pans-poses` — À REPRENDRE (2 points, correctif en cours sur `cloud/correctif-pans-poses`)
+### 5.5 `lot25/pans-poses` — À REPRENDRE (2 points), CORRIGÉ sur `cloud/correctif-pans-poses`
 Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec la référence.
 - Aucun rouge dû à la branche : ses tests → 27 OK ; 186 modules lecteurs de la géométrie, de la planche, du DXF, du plan de câblage → 4 118 tests, 20 rouges, les 20 mêmes sur la référence avec la même base (18 par absence de stockage d'objets, 2 déjà rouges sur la référence locale et corrigés depuis dans `main`).
 - Avant / après du déplacement vers `core/calepinage/pans_poses.py` : 269 documents (goldens, fixtures, exemples), 5 366 comparaisons, **0 écart**. Aucun chiffre de devis ne change. `lint-imports` : 22 contrats tenus, `core` reste une couche de base.
 - À reprendre 1 : `pans_poses(document)` appelé sans son argument de face tourne de 90° l'azimut d'une surface posée au sol par rapport à la lecture du devis, contre sa propre promesse. Aucun appelant en production aujourd'hui, mais ACAL1003 fera lire cette fonction à la planche.
 - À reprendre 2 : la garde « une seule lecture de layout » (`test_qjr165_lecteur_layout.py:322-336`) ne surveille plus les fonctions déplacées : elle doit aussi lire le nouveau fichier.
+- **Correctif poussé** : `cloud/correctif-pans-poses` (partie de `lot25/pans-poses`, fusionnée avec `origin/main` sans conflit), tête `fd898f9de1`, aucune migration.
+  - `c7794ef564` — l'argument de face devient OBLIGATOIRE dans `pans_poses` et `lire_pans` (le noyau `core` ne peut pas importer une app pour résoudre le niveau lui-même) ; le seul appelant de production, `geometrie.py:574`, le passait déjà. Test rouge d'abord, test de parité avec la lecture du devis aux deux niveaux de lecture sur trois documents dont une surface au sol ; mutant (défaut remis) → rouge. La lecture du devis n'est pas touchée.
+  - `fd898f9de1` — la garde lit aussi `core/calepinage/pans_poses.py` et y attend exactement les deux fonctions déplacées ; mutant (une seconde lecture ajoutée) → rouge, retiré.
+  - Rejeu large par la lane : 2 110 tests, `FAILED (errors=8)` — huit erreurs de stockage d'objets ; rejouées par l'orchestrateur de cette session sur la référence : les 8 mêmes erreurs, « Could not connect to the endpoint URL … :9000 » (environnement).
+  - Non vérifié : la comparaison sur les 5 366 cas n'a pas été rejouée après le correctif (seule la signature du noyau change).
 
 ## 6. Sorties de test rejouées par l'orchestrateur de cette session
 Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des migrations), une base clonée par branche, depuis `backend/django_core`. Lignes collées telles quelles.
@@ -194,12 +203,12 @@ Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des m
 | `cloud/correctif-pvgis-hors-ligne` (`4d1cf990b9`) | même commande | `Ran 72 tests in 1.502s` — `OK` |
 | `cloud/serveur-pans` | à venir (reprise en cours) | — |
 | `cloud/serveur-liste-devis` | à venir (reprise en cours) | — |
-| `cloud/correctif-pans-poses` | à venir (en cours) | — |
+| `cloud/correctif-pans-poses` (`fd898f9de1`) | `python manage.py test apps.calepinage.tests.test_acal_parite_compte_modules apps.ventes.tests.test_qjr165_lecteur_layout apps.calepinage.tests.test_imports_croises_ventes --keepdb --noinput` | `Ran 27 tests in 4.102s` — `OK` |
 
 Sorties rapportées par les vérificateurs (non rejouées par l'orchestrateur de cette session), sur fusion locale non poussée : `lot25/presentation-mesure` 105 tests OK ; `lot25/economie-plan-restes` `Ran 872 tests — OK` ; `lot25/rapport-formats` `Ran 1468 tests`, 6 échecs de stockage d'objets identiques sur la référence ; `lot25/pans-poses` 4 118 tests, 20 rouges identiques sur la référence.
 
 ## 7. Ce qui n'est PAS vérifié, pour toute la session
-- **Base migrée comme la CI** : jamais prête. Le rejeu à froid des 2 421 migrations avance à quelques migrations par minute sur cette machine (un seul cœur, calcul côté Python). Aucune sortie de ce rapport ne vient d'une base migrée : la CI reste le juge pour tout ce qui dépend d'une donnée semée par migration ou d'un SQL écrit dans une migration.
+- **Base migrée comme la CI** : jamais prête. Le rejeu à froid des 2 421 migrations avançait à quelques migrations par minute sur cette machine (un seul cœur, calcul côté Python) ; il a été arrêté par sa limite de temps à 1 518 migrations. Incident de cette session : le script d'attente a alors marqué cette base incomplète comme prête pendant quelques minutes ; le marqueur et le modèle ont été retirés, et la seule base clonée dans l'intervalle était une base de l'orchestrateur de cette session, dont les deux commandes ont été rejouées sur une base rapide propre (ce sont les sorties citées ici). Aucune sortie de ce rapport ne vient d'une base migrée : la CI reste le juge pour tout ce qui dépend d'une donnée semée par migration ou d'un SQL écrit dans une migration.
 - Stockage d'objets (MinIO) absent : les tests de dépôt de fichiers ne prouvent rien ici.
 - PVGIS refusé par le réseau de la session.
 - Aucun écran lancé, aucune preuve en direct sur une pile, rien contre la production ni contre une copie de la production.
