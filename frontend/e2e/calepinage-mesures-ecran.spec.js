@@ -303,10 +303,11 @@ test('ACAL1824: la garde K-COUCHE-FIXE nomme l’élément recouvert', async ({ 
   expect((await recouverts(page, '#absent')).mesures).toBe(0)
 })
 
-// Tout ce qui suit joue sur la pile : en série, un test rouge fait sauter les suivants. Les plafonds de la maquette
-// (sans pile) sont dans un groupe à part, en fin de fichier, pour qu'un plafond rouge n'éteigne aucune autre garde.
-test.describe('sur la pile (série)', () => {
-test.describe.configure({ mode: 'serial' })
+// Tout ce qui suit joue sur la pile, dans l'ordre et dans le même worker, mais SANS série : chaque cas crée ses propres
+// lead et calepinage (aucun état partagé), donc un cas rouge n'en fait sauter aucun autre (en `serial`, l'échec d'ACAL385
+// éteignait les 9 suivants chaque nuit). Les plafonds de la maquette (sans pile) restent dans un groupe à part, en fin de fichier.
+test.describe('sur la pile (dans l’ordre, indépendants)', () => {
+test.describe.configure({ mode: 'default' })
 
 test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => {
   test.setTimeout(240_000) // le démarrage de l'atelier attend jusqu'à 240 s (voir ci-dessous) : le plafond par défaut de 60 s le coupait avant
@@ -315,7 +316,8 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   const geste = async (action) => { gestes += 1; return action() }
 
   // Lead créé par l'API (le formulaire dépasse 15 s dès que la liste des leads grossit : instable en CI comme ici) ;
-  // les gestes comptés commencent APRÈS, à l'ouverture du calepinage.  await amorcerSession(page)
+  // les gestes comptés commencent APRÈS, à l'ouverture du calepinage.
+  await amorcerSession(page)
   const nomLead = uniq('ACAL385 Lead')
   await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
     timeout: 120_000,
