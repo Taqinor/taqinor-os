@@ -86,7 +86,7 @@ export default function BuilderCarte({
                 n'atteint jamais la carte, donc ne pose jamais de point de tracé. */}
             <button id="rp9-compass" type="button" className="rp9-compass" aria-label="Remettre le nord en haut"
               title="Remettre le nord en haut" onClick={() => mapWrapRef?.current?.querySelector('.maplibregl-ctrl-compass')?.click()}>
-              <span id="rp9-compass-arrow" className="rp9-compass-arrow"><span>N</span><span>S</span></span>
+              <span id="rp9-compass-arrow" className="rp9-compass-arrow" aria-hidden="true"><span>N</span><span>S</span></span>
             </button>
             {/* VT13 — la photo RÉELLE du toit (visite terrain validée + calée)
                 se drape en calque de FOND du contour, dans le même repère.
