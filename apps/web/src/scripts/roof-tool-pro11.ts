@@ -142,7 +142,7 @@ import {
   panVierge,
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
-import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
+import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
@@ -3476,7 +3476,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   ensurePrioriteRemplissage();
   monterAlignementRangees({ // ACAL584 — « Alignement des rangées » sous la priorité de pose
-    ctx, pose: pavagePose, retraitM: () => setbacks.lateralM, ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
+    ctx, pose: pavagePose, retraitM: () => retraitAlignementM(sel.margin, setbacks.lateralM), ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'),
     poser: (p) => layoutEditor.hydrateLayout(p, undefined, 'free'), photo: () => ctx.pushWorkshopHistory?.(),
   });
 

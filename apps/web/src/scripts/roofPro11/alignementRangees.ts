@@ -8,7 +8,9 @@
  * « Gauche » repose le pavage relevé avant l'alignement (D7, R68), en un geste annulable.
  */
 import {
+  FREE_EDGE_EPS_M,
   hardViolationsFor,
+  panelOutsideOutline,
   panelCornersFor,
   panelCornersUV,
   toENU,
@@ -38,6 +40,33 @@ const MOTIF: Record<FreeViolation, string> = {
   outline: 'contour', overlap: 'autre panneau', obstacle: 'obstacle', setback: 'retrait', gap: 'écart',
 };
 const PAS_M = 0.05;
+
+/** Nom court d'un mode pour une phrase (« Justifié », pas « Justifié (jeux égaux) » : pas de parenthèse dans la parenthèse). */
+const nomCourt = (mode: ModeAlignement): string =>
+  (MODES_ALIGNEMENT.find((m) => m.id === mode)?.label ?? mode).replace(/\s*\(.*\)\s*$/, '');
+const mm = (m: number): string => `${(Math.round(m * 100) / 100).toFixed(2).replace('.', ',')} m`;
+
+/** R93 — le retrait latéral QUE LE PAVAGE a réellement appliqué : « Pleine rive » le met à zéro, sinon c'est le retrait saisi.
+ *  Le sélecteur retranchait le retrait saisi même marge retirée : les rangées plaquées à gauche ne pouvaient plus bouger. */
+export const retraitAlignementM = (margin: 'keep' | 'remove', lateralM: number): number => (margin === 'remove' ? 0 : lateralM);
+
+/** R93 — les contraintes DURES, avec la tolérance « pile sur la rive » (1 mm, `FREE_EDGE_EPS_M`) que le pavage et la pose libre
+ *  accordent déjà : une rangée plaquée au bord (pleine rive) a un coin EXACTEMENT sur l'arête, que `panelOutsideOutline` (strict)
+ *  tranche au hasard de l'arrondi — d'où le faux « ne peut pas bouger — contour » sur une rangée qui ne dépasse pas. */
+function violationsDures(
+  g: FreeGeom, ringUV: readonly Vec2[], c: readonly Vec2[], autres: readonly (readonly Vec2[])[], extra: readonly (readonly Vec2[])[],
+  tolerant: boolean,
+): FreeViolation[] {
+  const v = hardViolationsFor(g, ringUV, c, autres, extra);
+  if (!tolerant || !v.includes('outline')) return v;
+  const gx = c.reduce((a, p) => a + p[0], 0) / c.length;
+  const gy = c.reduce((a, p) => a + p[1], 0) / c.length;
+  const serre = c.map(([x, y]): Vec2 => {
+    const d = Math.hypot(x - gx, y - gy) || 1;
+    return [x + ((gx - x) / d) * FREE_EDGE_EPS_M, y + ((gy - y) / d) * FREE_EDGE_EPS_M];
+  });
+  return panelOutsideOutline(serre, ringUV) ? v : v.filter((x) => x !== 'outline');
+}
 
 /** Rangées (v voisins à une demi-profondeur près), coupées en tronçons au premier vide d'un module. */
 function troncons(g: FreeGeom, uv: readonly Vec2[]): { rangee: number; idx: number[] }[] {
@@ -84,7 +113,7 @@ export function alignerRangees<T extends Pose>(
     const pose = (du: number): FreeViolation[] => {
       for (const i of idx) {
         const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
-        const v = hardViolationsFor(g, ringUV, c, autres, []);
+        const v = violationsDures(g, ringUV, c, autres, [], du === 0); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement ne sort jamais du contour
         if (v.length) return v;
       }
       return [];
@@ -113,20 +142,31 @@ export function alignerRangees<T extends Pose>(
     const n = idx.length;
     let cible: number[] | null = null; // centres u visés, dans l'ordre croissant de u
     const tri = [...idx].sort((a, b) => uv[a][0] - uv[b][0]);
-    if (R - L < n * g.widthM) cible = null;
-    else if (mode === 'centre') cible = tri.map((i) => uv[i][0] + (L + (R - L - (droite - gauche)) / 2 - gauche));
+    if (R - L < n * g.widthM) {
+      // Rangée qui remplit déjà tout le tronçon (à 5 mm près) : elle est alignée, rien à dire.
+      if (n * g.widthM - (R - L) <= 0.005) continue;
+      // Jamais muet : sans motif la note disait « déjà alignées » alors que rien ne pouvait bouger.
+      immobiles.push({
+        rangee,
+        motif: `rangée ${rangee} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
+      });
+      continue;
+    } else if (mode === 'centre') cible = tri.map((i) => uv[i][0] + (L + (R - L - (droite - gauche)) / 2 - gauche));
     else if (mode === 'droite') cible = tri.map((i) => uv[i][0] + (R - droite));
     else if (n > 1) {
       const jeu = (R - L - n * g.widthM) / (n - 1);
       cible = tri.map((_, k) => L + g.widthM / 2 + k * (g.widthM + jeu));
     }
-    if (!cible) continue;
+    if (!cible) {
+      immobiles.push({ rangee, motif: `rangée ${rangee} : un seul module, rien à justifier` });
+      continue;
+    }
     const poses = tri.map((i, k) => ({ i, u: cible![k] }));
     const ctrl: Vec2[][] = [];
     let motif: FreeViolation | null = null;
     for (const { i, u } of poses) {
       const c = panelCornersUV(g, u, uv[i][1], panels[i].angleDeg ?? 0);
-      const v = hardViolationsFor(g, ringUV, c, autres, ctrl);
+      const v = violationsDures(g, ringUV, c, autres, ctrl, true);
       if (v.length) {
         motif = v[0];
         break;
@@ -284,7 +324,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     }
     if (mode !== 'gauche' && avant === 'gauche') etat.origine = poses.map((p) => ({ ...p }));
     const origine = etat.origine;
-    const libelle = MODES_ALIGNEMENT.find((m) => m.id === mode)?.label;
+    const libelle = nomCourt(mode);
     let cible: { cx: number; cy: number; face?: 'E' | 'W' }[];
     let refus = '';
     if (mode === 'gauche') {
@@ -306,7 +346,10 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     if (memesPositions(cible, poses)) {
       note.textContent = mode === 'gauche'
         ? 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.'
-        : `Rangées déjà alignées (${libelle}) : rien n’a bougé.${refus ? ` ${refus}.` : ''}`;
+        : refus
+          // Des rangées n'ont PAS pu bouger : « déjà alignées » serait faux, la note dit ce qui les retient.
+          ? `Rien n’a bougé (${libelle}) : ${refus}.`
+          : `Rangées déjà alignées (${libelle}) : rien n’a bougé.`;
       return;
     }
     d.photo();
