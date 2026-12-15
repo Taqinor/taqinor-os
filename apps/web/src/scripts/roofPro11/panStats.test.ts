@@ -2,7 +2,7 @@
 // colonnes sont calculées ; ce test prouve que la somme des lignes == le total.
 import { describe, expect, it, vi } from 'vitest';
 import { computePanStats, computeSiteStats, hasMultipleBuildings, htmlTableSite, PANEL_FOOTPRINT_M2 } from './panStats';
-import { ctxDeBase, panDeTest, rectRing } from './harnaisAtelier'; // ACAL1420
+import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL1420
 import { JSDOM } from 'jsdom'; // ACAL1420
 import { createZones } from './zones'; // ACAL1420
 import { type Ctx } from './context'; // ACAL1420
@@ -203,5 +203,33 @@ describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissa
     const texte = texteChiffresVariante({ count: 8, kwc: 5.76, annualKwh: 1 }, pose, sansPuissance, (n) => String(n), (n) => String(n), true);
     expect(texte).toContain('8 panneaux · — ');
     expect(texte).not.toContain('5.76');
+  });
+});
+
+// ACAL853 (cas « deux pans ») — le Total « Zones » = somme des pans : la zone ACTIVE avec le kWh PEINT sur sa carte
+// (kWh par panneau × posés), les autres sur leur pose enregistrée. Le solveur dit 9 000 pour le pan actif, la carte 700/panneau.
+describe('ACAL853 — deux pans : le Total reprend le kWh de la carte du pan actif', () => {
+  function totalProduction(carte: { kwhParPanneau: number } | null) {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="prod-total"></dd></div></body>').window.document;
+    try {
+      const autre = { panels: 5, kwc: 2.7, annualKwh: 4000, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' }), panDeTest('area-2', { result: autre })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        liveResult: { winner: { placedCount: 10, kwc: 5.4, annualKwh: 9000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalProdEl: document.getElementById('prod-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn(), ...(carte ? { etatCarte: () => carte } : {}) } as unknown as Parameters<typeof createZones>[1]).renderAreasPanel();
+      return (document.getElementById('prod-total')?.textContent ?? '').replace(/[\s  ]/g, '');
+    } finally { g.document = avant; }
+  }
+
+  it('ACAL853 — carte à 700 kWh/panneau : Total = 10 × 700 + 4 000 = 11 000 kWh/an (et non 9 000 + 4 000)', () => {
+    expect(totalProduction({ kwhParPanneau: 700 })).toContain('11000kWh/an');
+  });
+
+  it('ACAL853 — carte pas encore peinte : le calcul d’avant (9 000 + 4 000 = 13 000 kWh/an)', () => {
+    expect(totalProduction(null)).toContain('13000kWh/an');
   });
 });
