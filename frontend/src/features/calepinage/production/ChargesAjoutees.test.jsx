@@ -24,4 +24,18 @@ describe('ChargesAjoutees (ACAL781)', () => {
     expect(detail).toHaveTextContent('prévue')
     expect(detail).toHaveTextContent('plafonnée par la borne')
   })
+
+  it('ACAL1608 — rien saisi, courbe lue sur la conception du lead : « facture du lead, lue sur sa conception » ; une saisie garde son libellé', () => {
+    const c = conso()
+    c.charges = []
+    c.courbe_origine = 'facture_lead'
+    c.avertissements = ["Courbe de base : les 24 valeurs horaires lues sur la conception du lead (version 4), tirée de la facture du lead : rien n'a été saisi dans l'atelier, modulées mois par mois par la répartition de la consommation de la conception du lead."]
+    render(<ChargesAjoutees consommation={c} />)
+    const ligne = screen.getByTestId('calx-courbe-origine')
+    expect(ligne).toHaveTextContent('Courbe de base : facture du lead, lue sur sa conception')
+    expect(ligne).not.toHaveTextContent("saisie dans l'atelier")
+    cleanup()
+    render(<ChargesAjoutees consommation={{ ...c, courbe_origine: 'layout', avertissements: [] }} />)
+    expect(screen.getByTestId('calx-courbe-origine')).toHaveTextContent("Courbe de base : courbe saisie dans l'atelier")
+  })
 })

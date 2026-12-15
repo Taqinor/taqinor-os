@@ -11,7 +11,7 @@ d'exceptions modifié. Non touchés (pris ailleurs) : ACAL1608, F1, F2, F3, ACAL
 | ACAL1706 / F7 | 340cc9bd | Les cotes tapées à « Créer le toit » (Longueur, Largeur) sont rangées dans le document (`cotesToit`, avec l'empreinte du tracé) et reviennent à la réouverture ; elles ne reviennent pas si le tracé a été modifié depuis. | `apps/web/tests/userJourneyPro11.test.ts` « ACAL1706 … » | `expected null to deeply equal { longueur: '12,4', largeur: '8,6' }` | rouge |
 | ACAL1719 / F6 | 33d71d5f | Plan de pose : les numéros de module sont dessinés après toutes les flèches, sur un fond ; le retour en diagonale ne les cache plus. Le plan de câblage garde sa flèche. | `test_cal211_plan_pose.py::NumerosLisiblesSousLesFlechesTest` | 9 échecs, dont « le numero 11 est sous la fleche » | rouge |
 | ACAL1644 | 19f21739 | La case « Il y a un groupe sur le site » passe par le composant commun de case à cocher (cible de 44 px, comme « hors réseau »). | `atelier/PanneauBatterie.test.jsx` | oui | rouge |
-| ACAL1655 | fe04b9d2 | Motifs des étapes (neige, ombrage proche, horizon, niveau d'irradiance, auxiliaires, qualité de module, LID) : une phrase courte, sans majuscule d'insistance ni mot de développeur. | `test_calx161_salissure.py`, `test_calx162_niveau_irradiance.py`, `test_calx175_auxiliaires.py`, `test_calx156_etape_horizon.py`, `test_calx157_etape_ombrage.py`, `test_calx166_lid.py` | 6 échecs | rouge |
+| ACAL1655 | fe04b9d2 | Motifs des étapes (neige, ombrage proche, horizon, niveau d'irradiance, auxiliaires, qualité de module, LID) : une phrase courte, sans majuscule d'insistance ni mot de développeur. | `test_calx161_salissure.py`, `test_calx162_niveau_irradiance.py`, `test_calx175_auxiliaires.py`, `test_calx156_etape_horizon.py`, `test_calx157_etape_ombrage.py`, `test_calx166_lid.py` | 6 échecs à la lane, 10 à 11 chez le juge | rouge |
 | F5 | 98f39dbc | Carte sans consommation : « L'autoconsommation n'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l'est déjà. » | `test_calx190_autoconsommation.py` | oui | rouge |
 | F4 | 03e2b834 | Refus des fenêtres de décharge : « Ajoutez au moins une fenêtre de décharge (les heures où la batterie rend son énergie). » ; le bandeau nomme « Fenêtres de décharge » ; chaque fenêtre porte son titre « Fenêtre N » (D-ACAL-228). | `test_acal_batterie_declaration.py`, `atelier/PanneauBatterie.test.jsx` | oui | rouge |
 
@@ -74,6 +74,10 @@ d'exceptions modifié. Non touchés (pris ailleurs) : ACAL1608, F1, F2, F3, ACAL
 - `frontend`, `src/features/calepinage` et `src/pages/ventes` : 274 fichiers, 4 552 tests verts.
 - `apps/web`, `src/scripts/roofPro11` et `tests/userJourneyPro11.test.ts` : 62 fichiers, 2 142 tests verts.
 - `apps/web/tests` en entier : 18 échecs dans `seo-dist.test.ts` et `seo-pages.test.ts` (tests du site public construit, sans lien avec les fichiers touchés ; non comparés à la base).
+
+## Relecture
+
+**Juge neuf (opus), sur 75d47d06 : PRÊTE, aucun point bloquant.** Il a revu rouge sans correctif chacun des tests nommés, jugé légitimes les assertions réalignées, vérifié que `cotesToit` passe par le serveur sans rendre la simulation périmée (clé hors de l'empreinte, schéma ouvert) et que le plan de câblage est inchangé ; 463 tests serveur, 86 d'écran et 2 142 de l'outil du toit verts. Facultatif, laissé en l'état : un fond de numéro pourrait cacher une cote dans un cas de repli ; un message voisin dit encore « fenêtres de decharge » sans accent ; un nom de test (`calx141`) ne correspond plus à son assertion.
 
 ## Limites
 

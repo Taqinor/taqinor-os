@@ -378,6 +378,60 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         etranger = Calepinage.objects.create(company=self.autre, lead_id=self.lead.pk, titre='Autre')
         self.assertEqual(self.api.get(f'{url_detail(etranger.pk)}apercu-devis/').status_code, 404)
 
+    def test_r100_onduleur_apercu_dit_l_onduleur_de_la_conception_que_le_devis_ne_porte_pas(self):
+        """R100-ONDULEUR — aucun onduleur saisi à l'étape Électrique, conception du lead complète (6 panneaux,
+        un onduleur 3 kW), pose de 10 panneaux : l'étape Électrique et le schéma disent l'onduleur de la
+        conception, le devis choisit le sien d'après la pose. ``apercu-devis/`` le DIT : les deux onduleurs,
+        les deux comptes, le geste. Rien sans conception, rien quand les deux coïncident ; ce que le devis
+        retient ne change pas (la génération porte l'onduleur annoncé par l'aperçu)."""
+        from apps.stock.models import FicheTechnique, Produit
+        from apps.ventes.models import Devis
+
+        from .test_acal_cible_lead import ranger_conception
+
+        def onduleur_avec_fiche(nom, kw):
+            produit = Produit.objects.filter(company=self.company, nom=nom).first() or Produit.objects.create(
+                company=self.company, nom=nom, sku=f'R100-{kw}-{self.company.pk}', prix_vente=Decimal('9000'),
+                prix_achat=Decimal('1'), quantite_stock=5)
+            FicheTechnique.objects.create(company=self.company, produit=produit, type_fiche='onduleur',
+                                          ond_ac_kw=float(kw), ond_phases=1)
+            return produit
+
+        def apercu():
+            reponse = self.api.get(f'{self.base}apercu-devis/')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            return reponse.data
+
+        self._nouvelle_pose(panneaux=10)
+        petit = onduleur_avec_fiche('Onduleur réseau Essai 3kW Monophasé', 3)
+        self.assertEqual(_materiel(apercu()), [])  # sans conception du lead : rien à dire
+        ranger_conception(lead=self.lead, nb=6, onduleur={'produit': petit.pk, 'designation': petit.nom,
+                                                          'quantite': 1})
+        donnees = apercu()
+        self.assertEqual([o['onduleur'] for o in donnees['options']], ['Onduleur réseau Huawei 5kW Monophasé'])
+        ecarts = _materiel(donnees)
+        self.assertEqual([e['champ'] for e in ecarts], ['onduleur_produit'], donnees)
+        message = ecarts[0]['message']
+        for attendu in ('« Onduleur réseau Essai 3kW Monophasé »', '« Onduleur réseau Huawei 5kW Monophasé »',
+                        'la pose compte 10 panneaux, la conception en prévoyait 6', 'étape Électrique'):
+            self.assertIn(attendu, message)
+        genere = self.api.post(f'{self.base}generer-devis/', {'creer_autre_devis': True, 'confirmer_taille': True},
+                               format='json')
+        self.assertEqual(genere.status_code, 201, genere.data)
+        lignes = [li.designation for li in Devis.objects.get(pk=genere.data['devis']).lignes.all()]
+        self.assertIn('Onduleur réseau Huawei 5kW Monophasé', lignes)
+        self.assertNotIn(petit.nom, lignes)
+        # Les deux coïncident : la conception range l'onduleur que le devis porte ⇒ aucune phrase.
+        Devis.objects.filter(pk=genere.data['devis']).update(is_active=False)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+        self._nouvelle_pose(panneaux=9)
+        meme = onduleur_avec_fiche('Onduleur réseau Huawei 5kW Monophasé', 5)
+        ranger_conception(lead=self.lead, nb=9, onduleur={'produit': meme.pk, 'designation': meme.nom,
+                                                          'quantite': 1})
+        donnees = apercu()
+        self.assertEqual([o['onduleur'] for o in donnees['options']], [meme.nom])
+        self.assertEqual(_materiel(donnees), [])
+
     def _nouvelle_pose(self, panneaux=10):
         """Le devis du setUp mis de côté et une AUTRE pose : « Générer » composerait un devis neuf."""
         from apps.ventes.models import Devis

@@ -1,0 +1,46 @@
+{
+  "sha": "b353fe5d64a481d80d25e3268803925a7df0c09c",
+  "date": "2026-12-15",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL579",
+    "ACAL866",
+    "ACAL1405",
+    "ACAL1422",
+    "ACAL1514",
+    "ACAL1613",
+    "ACAL1618"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L27.1",
+      "taches": [
+        "ACAL579",
+        "ACAL866",
+        "ACAL1405",
+        "ACAL1422",
+        "ACAL1514",
+        "ACAL1613",
+        "ACAL1618"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/l5-calepinage/lot26/verdicts-2.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}
