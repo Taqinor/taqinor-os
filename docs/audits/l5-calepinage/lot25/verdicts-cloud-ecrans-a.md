@@ -18,9 +18,48 @@ Session cloud du 15/12/2026. Code jugé : `origin/main` 19b2535bc. Textes : `ori
 - Mutants : « EXÉCUTÉ » = joué dans un arbre privé sur 19b2535bc puis annulé ; sinon « raisonné ».
 - Les specs Playwright `calepinage-maquettes`, `-studio`, `-mesures-ecran`, `-visuel`, `-atelier-telephone` ne tournent pas dans la CI par fusion (`ci.yml`) : elles ne valent jamais `TEST NOMMÉ` ici.
 
+## Synthèse des défauts (18), par gravité
+
+Le détail de chaque défaut est dans sa ligne du tableau des verdicts et dans la section « Défauts » plus bas. Aucun n'affiche un chiffre faux à un client.
+
+| id | gravité | en une phrase |
+|---|---|---|
+| ACAL1264 | S3 | Non livré : une HMT négative, nulle ou vide donne le même « à renseigner » ; aucun message « HMT impossible » sous le champ (`features/ventes/etudePompagePreviewPur.js::manquantsPompage`). |
+| ACAL1613 | S3 | Clause 2 non livrée : la carte recommandée n'écrit jamais « le devis annonce N % (méthode du devis) » quand l'écart dépasse 1 point (`EtapePanneaux.jsx::CombienDePanneaux`). |
+| ACAL1668 | S3 | La liste des batteries du stock ne paraît que si une simulation fraîche existe : après « Enregistrer » sans relancer, ou sur un calepinage jamais simulé, la batterie choisie n'est ni affichée ni modifiable (`PanneauBatterie.jsx` l.626 et l.226). Établi par lecture, non rejoué sur pile. |
+| ACAL1287 | S3 (raisonné) | `e2e/acceptation/acal.spec.js::parcoursConsommation` clique « Enregistrer le calepinage » sur une scène propre, où le bouton n'est plus rendu : la spec doit expirer. |
+| ACAL1514 | S4 | La part de consommation de « Couvrir la facture » disparaît au rechargement quand la pose enregistrée n'est pas la cible (test honnête rouge sans mutant, exécuté). |
+| ACAL1284 | S4 | Flèches haut/bas du rail non faites (`commun/RailGuide.jsx`, `atelier/Rail.jsx`). |
+| ACAL1311 | S4 | Aucun lien vers `/calepinage/reglages/demarrage-rapide` dans `ReglagesSimulation.jsx`. |
+| ACAL1312 | S4 | Des `@media` restent dans `50-coque-atelier.css` (l.74, 238, 603, 759), contre « toutes dans 56 ». |
+| ACAL1315 | S4 | La règle « citer sa paire » n'est pas dans `E2E_HOOKS.md`. |
+| ACAL1348 | S4 (raisonné) | À 390 × 844, Enregistrer et Générer sont sur la même rangée : le « strictement plus haut » de la clause n'est pas tenu (l'ordre de lecture l'est). |
+| ACAL1439 | S4 | Une erreur réseau ne garde pas son toast : `delaiReseau.js::genererSansDoublon` pose toujours `suppressErrorToast` (voulu par ACAL1946, sans décision écrite : à trancher par le texte). |
+| ACAL1518 | S4 | La quantité est la dernière colonne d'une table qui défile de côté, pas la première (`atelier/Fixation.jsx` l.304-307). |
+| ACAL1733 | S4 | La phrase affichée ne porte pas le mot « estimation » (`contexteAtelier.js::libelleCibleEstimee`). |
+| ACAL1829 | S4 | Bornes chiffrées de la légende d'ensoleillement non livrées (`EtapePanneaux.jsx::LegendeSoleil`). |
+| ACAL1832 | S4 | Bascule « Année / Journée type » absente, alors que la série horaire est servie par l'export. |
+| ACAL1930 | S4 | Sans devis lié, le libellé n'est pas celui de la tâche (le point grave, « Le devis annonce » sans devis, est corrigé et testé). |
+| ACAL1941 | S4 | Les boutons d'étape du rail sont en Archivo ; la maquette v2 (D-ACAL-233) les veut en Hanken Grotesk : défaut ou texte à corriger. |
+| ACAL1212 | S4 | « Auto-remplir » reste actif pendant le chargement du lead (un clic ne compose rien et le dit) ; la lettre du texte demande un bouton inactif. |
+
+## Constats hors liste, vus en passant
+
+- `frontend/e2e/calepinage-mesures-ecran.spec.js` l.303 : `await amorcerSession(page)` est avalé dans une ligne de commentaire ; le test ACAL1286+1293 exige ≤ 33 contrôles alors que la base committée en porte 34 et 36 (raisonné).
+- `calepinage-visuel.spec.js-snapshots` n'existe pas sur `main` : la spec visuelle d'ACAL384 n'a aucune image de référence.
+- Tests qui dépendent de l'ordre : `PanneauDocuments.test.jsx::ACAL1931 : inventaire … illisible` et `ToitureDesign.calepinage.test.jsx::ACAL1905 — délai dépassé mais écriture faite…` échouent lancés seuls (`-t`), passent dans le fichier entier.
+- `apps/web/src/scripts/roofPro11/affichageErp.ts::texteSimulation` recalcule l'écart avec le signe inverse de l'ERP (relève d'ACAL1612).
+- `mode_guide.par_etape.documents` de `calepinage-mesures-ecran.baseline.json` vaut encore 38 contrôles, au-dessus du plafond de 22 visé par ACAL1193.
+
+## Contre-vérification par l'orchestrateur de la session
+
+3 verdicts `TEST NOMMÉ` sur 14 relus test en main (ACAL893, ACAL1434, ACAL1232) : les trois tiennent. Pour ACAL1232, la clause passe par trois tests (clic → `onAction('refresh')` ; `LeadWorkspace` → `draft.refreshServer()` ; `useLeadDraft.refreshServer.test.jsx`) : la V2 visible dans l'onglet n'est pas lue dans un seul test.
+
 ## Tests écrits (branche `cloud/tests-ecrans-a`, partie de `origin/dev-lot25`)
 
-Chaque test : rouge vu par mutant d'une ligne, puis vert ; fichier entier vert ; eslint 0 erreur.
+32 commits, 31 tests pour 28 tâches. Chaque test : rouge vu par mutant d'une ligne, puis vert. Passage final sur la tête de la branche : les 24 fichiers vitest touchés, 819 tests verts ; eslint 0 erreur sur les 25 fichiers ; `calepinageApi.golden.test.mjs` 16 verts et 1 rouge déjà présent sur `dev-lot25` (voir sous le tableau). La CI de la branche n'a pas tourné (aucune PR, par consigne).
+
+Une tâche au verdict `TEST À ÉCRIRE` dont le test figure ici devient cochable « avec test nommé » une fois la branche verte en CI, sauf limite écrite dans sa ligne. Tests NON écrits : ACAL1263 (clause Persistance), ACAL437 (cas DiagrammePertes), ACAL1905 clause (a), ACAL1613 et ACAL1514 (défauts du produit).
 
 | id | test (`chemin::nom`) | commit | mutant exécuté ⇒ rouge |
 |---|---|---|---|
@@ -36,6 +75,26 @@ Chaque test : rouge vu par mutant d'une ligne, puis vert ; fichier entier vert ;
 | ACAL1351 | `frontend/src/api/iaApi.tampon.test.js::axios — expiration d'une lecture GET (ACAL1351)` (2 cas) | b503da6e08 | `axios.js` l.216 : `if (false && originalRequest.silencieuxExpiration)` ⇒ « expected "vi.fn()" to not be called at all, but actually been called 1 times » |
 | ACAL1351 | `frontend/src/api/iaApi.tampon.test.js::calepinageApi — lectures lourdes qui expirent (ACAL1351)` (pretAEnvoyer, designContext) | e8f2291514 | `simulation.js` l.78 : `...LECTURE_LENTE` retiré ⇒ « expected 20000 to be 60000 » ; `calepinageApi.js` l.209 : `silencieuxExpiration` retiré ⇒ « expected "vi.fn()" to not be called… » |
 | ACAL1425 | `frontend/src/features/calepinage/ModeTerrain.test.jsx::ACAL1425 — le champ tracé s'affiche avec ses 50 modules, et l'onglet ne réécrit pas le contour (ni au montage, ni au relief)` | e666d9c4ab | `ModeTerrain.jsx` : `{plan.modules ?? '—'}` → `{0}` ⇒ « Expected element to have text content: 50 / Received: 0 » ; écriture de section ajoutée dans `PenteRelief.lire` ⇒ « expected "vi.fn()" to not be called at all, but actually been called 1 times » |
+| ACAL1931 | `frontend/src/features/calepinage/documents/PanneauDocuments.test.jsx::ACAL1931 — l’en-tête dit la version enregistrée la plus récente après un nouvel enregistrement` | 5a1f7dab16 | `documents/ColonneDocuments.jsx` l.83 : `const heure = …` → `const [heure] = useState(() => …)` ⇒ « Unable to find an element with the text: /version enregistrée à 12:40\./ ». Limite : le relais de l'heure par `CoqueAtelier` (`derniereVersionLe`) n'est pas joué. |
+| ACAL1983 | `frontend/src/features/calepinage/commun/PretAEnvoyer.test.jsx::PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983) > ACAL1983 — le clic sur « Compléter la fiche du module » ouvre ?onglet=materiel-electrique` | 939958439e | `commun/GroupesPretAEnvoyer.jsx` l.248 : `onClick={() => onRegler(cible)}` → `onClick={() => {}}` ⇒ « Expected element to have text content: /calepinage/209?onglet=materiel-electrique » |
+| ACAL807 | `frontend/src/features/calepinage/pompage/PompagePanel.test.jsx::ACAL807 — l’alerte diametre_tubage porte « La pompe ne passe pas dans le tubage » sous le champ du diamètre` | bfb06b2024 | `PompagePanel.jsx` : entrée `diametre_tubage` de `PHRASE_ALERTE` supprimée ⇒ rouge sur `toHaveTextContent` |
+| ACAL902 | `frontend/src/pages/aide/LexiquePage.test.jsx::ACAL902 — Voc : le froid augmente la tension…` | 4e5fbb1d38 | `LexiquePage.jsx` l.66 : « le froid l'augmente, » retiré ⇒ « expected 'Tension d'un module ou d'une chaîne…' to match /le froid l.augmente/ » |
+| ACAL571 | `frontend/src/pages/parametres/DonneesSection.test.jsx::ACAL571 — la source de serrage part quand elle est remplie ; un min/max vidé ne part jamais` | 8df0b48302 | `DonneesSection.jsx` l.498 : envoi de `serrage_source` supprimé ⇒ « expected { produit: 3, … } to have property "serrage_source" » |
+| ACAL1282 | `frontend/src/features/calepinage/module.config.test.jsx::ACAL1282 — la route /calepinage/:id est montée dans la coque plein écran…` | 80143e8b51 | `module.config.jsx` l.231 : `plein: true` retiré ⇒ « expected [Function WithLayout] to be [Function WithAtelier] » |
+| ACAL1816 | `frontend/src/pages/ventes/ToitureDesign.cibleServie.test.jsx::ACAL1816 — après « Enregistrer le profil » : « Enregistré à hh:mm », aucune modification en suspens, aucun brouillon` | aec29f6099 | `rebaserScene` : `setEnregistreLe` retiré ⇒ « Unable to find an element with the text: /Enregistré à \d{2}:\d{2}/ » ; `hashSceneReferenceRef.current = hacherScene()` retiré ⇒ « expected <p class="cal-etat-modifie" …> to be null ». Limites : le mutant `setSceneModifiee(false)` retiré reste vert (ligne sans effet observable) ; « un rechargement ne propose aucun bandeau de brouillon » n'est contrôlé que par l'absence de clé de brouillon, sans remontage. |
+| ACAL1236 | `frontend/src/pages/ventes/DevisListEnvoiPdf.test.jsx::ACAL1236 — un 502 puis l'état « prêt » : le PDF est téléchargé, le suivi se referme` | 7e4dc4b9c8 | `useDevisPdf.js` l.388 : replanification du `catch` → `void 0` ⇒ « expected "vi.fn()" to be called 1 times, but got 0 times » |
+| ACAL1236 | `…/DevisListEnvoiPdf.test.jsx::ACAL1236 — 4 manqués, une réponse, 4 manqués : aucun arrêt …` | c002306d7e | `useDevisPdf.js` l.329 : `manquesDeSuite = 0` → `void 0` ⇒ « expected "Mock" to not be called with arguments: [ StringContaining{…}, Anything ] » |
+| ACAL1263 | `frontend/src/pages/ventes/DevisGeneratorEditionLead.test.jsx::ACAL1263 — ouvert sur un lead de pompage, le générateur n'a aucune ligne onduleur, batterie ni Smart Meter` | 98932b4187 | `useGabaritMarche.js` : marché forcé à `"residentiel"` ⇒ « expected 0 to be greater than 0 ». NON écrit : la clause Persistance (relire un devis agricole enregistré) — le banc n'aboutit pas à l'enregistrement ; reste à jouer à l'écran. |
+| ACAL1271 | `frontend/src/features/crm/workspace/IdentityRail.test.jsx::ACAL1271 — refus du serveur : le motif est dit, précédé du nom du geste` | 61caadb52b | `IdentityRail.jsx` : `toast.error` du `catch` de `ouvrirModuleCalepinage` retiré ⇒ « expected "vi.fn()" to be called with arguments: [ 'Module Calepinage : Refusé.' ] ». L'essai sur un vrai iPhone reste un geste d'écran. |
+| ACAL1726 | `frontend/src/features/calepinage/BoutonDevis.test.jsx::ACAL1726 — « Générer le devis » porte la flèche « → » quand il est l’action de l’étape…` | 442e9627ae | `BoutonDevis.jsx` l.805 (l.753 sur main) : `{pictoFleche}` → `{null}` ⇒ « expected null not to be null » |
+| ACAL1727 | `frontend/src/features/calepinage/atelier/Rail.test.jsx::ACAL1727 — ?onglet=%s annonce …` (production, documents ; vraie `CoqueAtelier`) | 9f6a59f563 | `CoqueAtelier.jsx` l.412 (l.406 sur main) : `pleine && rang…` → `false && pleine && rang…` ⇒ « Unable to find an element by: [data-testid="cal-plein-etape-tete"] ». Ne couvre que l'annonce lue (`sr-only`), pas la clause contredite par D-ACAL-179. |
+| ACAL1905 | `frontend/src/features/calepinage/BoutonDevis.test.jsx::ACAL1905 — délai dépassé, le serveur porte mon document : la réponse rendue porte la NOUVELLE empreinte, une seule écriture` (+ cas « document d'un autre : l'erreur d'origine est relancée ») | 5e4230dc7c | `delaiReseau.js` l.61 : `{ empreinte_document: relue }` → `{}` ⇒ « expected { data: {}, headers: {} } to deeply equal { …(2) } » (lancé seul avec `-t`). Ne couvre pas la clause (a) « Résultats ne dit plus La connexion a expiré sur une réponse lente ». |
+| ACAL1326 | `frontend/src/pages/ventes/DevisGenerator.agnrLignesNonEnregistrables.test.jsx::ACAL1326 — (a) pompage : la seule pompe est « prix à renseigner » ⇒ bloqué, nommée, aucun envoi` (assertion de page : un `[role=alert]` contient « Enregistrement bloqué : 1 ligne « prix à renseigner » ») | 87aa47c81f | `DevisGenerator.jsx` l.2096 : `errorLines={errors.lines}` retiré ⇒ « expected false to be true » |
+| ACAL1661 | `frontend/src/pages/ventes/ToitureDesign.test.jsx::ACAL1661 — ouverture puis onglets Batterie, Documents, Résultats sans geste ⇒ « Enregistré à HH:MM » inchangé, rien écrit` | a2817fd4db | `frontend/src/ui/suivreGestes.js` : les deux lignes `closest('[role="tab"]')` et `closest(NAVIGATION_INTRA_PAGE)` retirées ⇒ rouge sur `/^Enregistré à \d{2}:\d{2}$/`. Retirer la seule ligne `[role="tab"]` reste vert (l'autre l'absorbe : redondance du produit). |
+| ACAL1229 | `frontend/src/api/ventesApi.acceptation.test.js::ACAL1229 — R5A-N1 : reviserDevis attend jusqu'à 120 s…` (assertion durcie en `toBe(120000)`) | b19c5bc321 | `ventesApi.js::reviserDevis` : `timeout: 120000` → `60000` ⇒ « expected 60000 to be 120000 » |
+| ACAL1204 | `frontend/src/pages/ventes/DevisGeneratorPaybackMoteur.test.jsx::ACAL1204 — onduleur seul…` et `::ACAL1204 — avec une ligne panneau > 0…` | 43d9089873 | `generator/hooks/useApercuEtude.js::chiffre` : `panneaux > 0 &&` retiré ⇒ « expected '…' to contain 'à chiffrer : ajoutez les panneaux' » |
+| ACAL1209 | `frontend/src/pages/ventes/DevisGeneratorEditBlocs.test.jsx::ACAL1209 — lead « lydec » : le devis enregistré porte distributeur « lydec »` | 28cddbaa2c | `features/ventes/quote/etatDevis.js::entreesDeEtat` : `} else if (etat.distributeur && etat.distributeur !== 'onee') {` → `} else if (false) {` ⇒ « expected undefined to be 'lydec' ». Limite : la branche « consommation + barème » n'est pas couverte ; « aucun total ne change » reste raisonné. |
+| ACAL1212 | `frontend/src/pages/ventes/DevisGeneratorEditBlocs.test.jsx::ACAL1212 — lead industriel appliqué ⇒ Auto-remplir compose par etude-ci/preview…` | 217352ed91 | `generator/hooks/useCompositionEcran.js` : `if (!marcheCi) return` → `return` ⇒ « expected "vi.fn()" to be called 1 times, but got 0 times ». Le défaut « bouton actif pendant le chargement » reste un défaut. |
 
 **Rouge déjà présent sur `origin/dev-lot25`, hors de ces tests** : `node --test frontend/src/api/calepinageApi.golden.test.mjs` ⇒ « not ok 13 - SPL291 — chaque clé figée appelle le MÊME verbe/URL/corps/config » (15 verts, 1 rouge, vérifié sur le fichier d'origine de `dev-lot25`) : `moteur.resultat` porte la config `{silencieuxExpiration:true}`, le golden la tient à null. Golden non touché (interdit par la mission).
 
