@@ -105,6 +105,9 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertIn(f'devis {self.b.pk} (réf. DEV-ACAL2065-B, société {self.co.pk}, envoye, niveau 3) : '
                       'rendu impossible\n', out)
         self.assertNotIn(f'devis {self.c.pk} ', out)
+        self.assertIn('seuls des drapeaux internes regles_* bougent, aucun chiffre servi ne change : 0\n', out)
+        self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, non rendus) : 1 ; '
+                      'la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 3', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
 
     def test_ids_et_limit(self):
