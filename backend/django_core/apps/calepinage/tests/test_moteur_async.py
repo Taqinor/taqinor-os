@@ -19,10 +19,11 @@ Run :
 """
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from core.models import BackgroundJob
 
+from . import test_calx5_simulation as calx5
 from .test_api_liste import BaseApiCalepinage
 from .test_api_moteur import DOCUMENT, URL, CoutFactice
 
@@ -223,3 +224,27 @@ class LivraisonSansBaseTest(SimpleTestCase):
         filtre = objets.filter.call_args.kwargs
         self.assertEqual(filtre['cle__startswith'], tasks.PREFIXE_COMPTEUR_LIVRAISONS)
         self.assertEqual(filtre['company_id'], 3)
+
+
+class PoseServieKwcTest(BaseApiCalepinage):
+    """ACAL2018 — la pose servie au moteur porte le kWc de la fiche du module posé."""
+
+    def test_acal2018_pose_servie_porte_le_kwc_de_la_fiche_du_module(self):
+        """ACAL2018 — ``pose_servie`` rend ``kwc`` = modules posés × Pmax de la fiche déclarée / 1000."""
+        import copy
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import pose_servie
+
+        from .acal_livrables_helpers import patch_materiel
+
+        layout = copy.deepcopy(calx5.LAYOUT)
+        layout['modules'] = [{'id': 'm710', 'pmaxWc': 710}]
+        layout['zones'][0]['geometry']['moduleId'] = 'm710'
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2018',
+                                               roof_layout=layout, layout_hash='e' * 64)
+        with patch_materiel():
+            pose = pose_servie(self.company, calepinage.pk)
+        self.assertEqual(pose['nb_panneaux'], 12)
+        self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
+
