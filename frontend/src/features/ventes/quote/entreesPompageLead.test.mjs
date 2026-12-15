@@ -150,3 +150,19 @@ test('ACAL1260 — tension seule : les phases de plaque suivent la règle de l\'
   ]))
   assert.equal(releve.saisie['plaque.phases'], 'mono')
 })
+
+test('ACAL1260 — corps envoyé (7,5 CV, 380 V, pompe existante) : CV et phases partent, aucun kW de plaque', () => {
+  const res = entreesPompageDuLead(lead([
+    entree('pompe_actuelle_cv', 7.5), entree('pompe_actuelle_tension_v', 380),
+    entree('mode_pompe', 'existante'), entree('pompe_hmt_m', 60),
+    entree('pompe_actuelle_debit_m3h', 12), entree('pompage_heures_jour', 8),
+  ]))
+  const saisie = appliquerSaisiePompageLead(
+    res.saisie, () => true, {}, poserSaisie)(POMPAGE_SAISIE_VIDE)
+  const corps = construireCorpsPompage(etatPompageEcran(saisie, res.ecran))
+  assert.notEqual(corps, null)
+  assert.equal(corps.plaque.kw, null)
+  assert.equal(corps.plaque.cv, 7.5)
+  assert.equal(corps.plaque.tension_v, 380)
+  assert.equal(corps.plaque.phases, 'tri')
+})
