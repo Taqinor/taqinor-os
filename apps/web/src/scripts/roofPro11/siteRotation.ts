@@ -48,7 +48,9 @@ function tournerCouple(c: unknown, ordre: string, f: (p: LngLat) => LngLat): unk
 }
 
 /** Tourne le site de `angleDeg` (sens horaire, SAISI : aucune valeur par défaut). Un refus nomme la
- *  cause : angle illisible, clé non tournable, pan portant des panneaux posés. */
+ *  cause : angle illisible, clé non tournable, pan portant une pose faite À LA MAIN (D-ACAL-250 : la
+ *  géométrie `poseManuelle` ou `mode: 'free'`, ou `poseManuelle` vivante donnée par l'atelier ; une
+ *  pose automatique ne bloque pas, elle se recalcule). */
 export function pivoterSite(site: Obj, angleDeg: number): VerdictSite {
   if (!Number.isFinite(angleDeg)) return { ok: false, motif: 'Rotation du site refusée — saisissez un angle en degrés.' };
   for (const cle of CLES_REFUSEES) {
@@ -57,9 +59,8 @@ export function pivoterSite(site: Obj, angleDeg: number): VerdictSite {
   const zones = (Array.isArray(site?.zones) ? site.zones : []).filter(estObj);
   for (const [i, z] of zones.entries()) {
     const g = estObj(z.geometry) ? z.geometry : estObj(z.geometrieEnregistree) ? z.geometrieEnregistree : {};
-    const r = estObj(z.result) ? z.result : {};
-    const posés = Number(g.count) > 0 || Number(r.panels) > 0 || (Array.isArray(g.panels) && g.panels.length > 0);
-    if (posés) {
+    const aLaMain = typeof z.poseManuelle === 'boolean' ? z.poseManuelle : g.poseManuelle === true || g.mode === 'free';
+    if (aLaMain) {
       const nom = typeof z.label === 'string' && z.label ? z.label : `Pan ${i + 1}`;
       return { ok: false, motif: `${nom} : des panneaux sont posés — retirez la pose avant de pivoter le site.` };
     }

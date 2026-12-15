@@ -18,6 +18,7 @@ import { referenceContourRing } from './prefill'; // ACAL71 — le validateur de
 import { economieAffichee, facteurDerateAnnuel, poseDessineeDuPanActif } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
+import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
 import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { peindrePhraseTailles } from './tailleConception'; // T4-X9-007
@@ -864,7 +865,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const verdict = pivoterSite({
       zones: ctx.areas.map((a) => ({
         label: a.label, vertices: a.vertices, obstacles: a.obstacles, facingAzimuthDeg: a.facingAzimuthDeg,
-        geometry: a.geometrieEnregistree, result: a.result,
+        geometry: a.geometrieEnregistree,
+        // D-ACAL-250 — le pan actif dit sa pose VIVANTE (même règle que `prefill.ts` › `poseManuelle`) ; les autres, leur géométrie.
+        ...(a === ctx.activeArea() ? { poseManuelle: !!(ctx.freeMode && ctx.freeState?.panels.length) || hasManualEdits(ctx.layoutState, ctx.layoutOptimalCount) } : {}),
       })),
       environment: ctx.environment ?? [], exclusionZones: ctx.exclusionZones ?? [], measurements: ctx.measurements ?? [],
     }, angleDeg);
@@ -880,6 +883,11 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       a.obstacles = tournees[i].obstacles;
       a.facingAzimuthDeg = tournees[i].facingAzimuthDeg;
       if (tournees[i].geometry) a.geometrieEnregistree = tournees[i].geometry;
+      // D-ACAL-250 — la pose AUTOMATIQUE d'un autre pan est périmée par le pivot : effacée, re-pavée à son activation
+      // (comme `jeuReglages.ts::appliquerReglagesAuxPans`) ; le pan actif se recalcule ci-dessous.
+      if (a !== ctx.activeArea() && (Number(a.result?.panels) > 0 || Number(a.geometrieEnregistree?.count) > 0)) {
+        a.result = null; a.renderPlan = null; a.geometrieEnregistree = undefined;
+      }
     });
     for (const k of ['environment', 'exclusionZones', 'measurements'] as const) {
       (ctx[k] as unknown[] | undefined)?.splice(0, Infinity, ...(verdict.site[k] as unknown[]));
