@@ -214,9 +214,12 @@ def _entete(devis):
 class Bilan:
     """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
 
-    def __init__(self, titre, libelle_hors_tache='hors de la tâche'):
+    def __init__(self, titre, libelle_hors_tache='hors de la tâche', libelle_hors_statut=None):
         self.titre = titre
         self.libelle_hors_tache = libelle_hors_tache
+        #: ``None`` : aucun filtre de statut (groupe jamais imprimé).
+        self.libelle_hors_statut = libelle_hors_statut
+        self.hors_statut = []  # concernés, non signés, mais d'un statut non visé
         self.perimetre = 0
         self.hors_tache = 0
         self.signes = []
@@ -229,13 +232,16 @@ class Bilan:
         self.incomplets = []  # (devis, nombre d'écritures tentées et avalées)
         self.instables = Counter()
 
-    def trier(self, devis, concerne):
-        """Range un devis du périmètre : hors tâche, signé (intouché) ou candidat."""
+    def trier(self, devis, concerne, statut_vise=True):
+        """Range un devis du périmètre : hors tâche, signé (intouché), d'un
+        statut non visé (jamais candidat) ou candidat."""
         self.perimetre += 1
         if not concerne:
             self.hors_tache += 1
         elif devis.signe_electroniquement:
             self.signes.append(devis)
+        elif not statut_vise:
+            self.hors_statut.append(devis)
         else:
             self.candidats.append(devis)
 
@@ -277,8 +283,11 @@ class Bilan:
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
         ecrire(f'périmètre : {self.perimetre} devis ; {self.libelle_hors_tache} : {self.hors_tache}')
-        for libelle, groupe in (('signés électroniquement, jamais candidats (intouchés)', self.signes),
-                                ('candidats non signés', self.candidats)):
+        groupes = [('signés électroniquement, jamais candidats (intouchés)', self.signes)]
+        if self.libelle_hors_statut:
+            groupes.append((self.libelle_hors_statut, self.hors_statut))
+        groupes.append(('candidats non signés', self.candidats))
+        for libelle, groupe in groupes:
             par_statut, par_niveau = _repartition([_cle(d) for d in groupe])
             ecrire(f'{libelle} : {len(groupe)}')
             ecrire(f'  par statut : {par_statut}')

@@ -117,3 +117,190 @@ class AcalDryrunNiveau15SeulTests(TestCase):
             out, _ = self._jouer('--reseau', builder=builder_qui_veut_pvgis)
             self.assertTrue(urlopen.called)
             self.assertIn('impossible sans PVGIS : 0', out)
+
+
+class AcalNiveau15AppliquerTests(TestCase):
+    """Décision du fondateur du 15/12/2026 : ``--appliquer`` monte au niveau 15
+    les devis ENVOYÉS et EXPIRÉS seulement ; acceptés et refusés jamais ;
+    brouillons hors de cette commande. Sauvegarde JSON et ``--retour-arriere``.
+    Mutants : retirer le filtre de statut ⇒ ``test_seuls_envoye_et_expire_montent``
+    rouge ; écrire sans ``--appliquer`` ⇒ ``test_defaut_n_ecrit_rien`` rouge."""
+
+    def setUp(self):
+        import tempfile
+        self.co, self.autre = make_company('acal2065w'), make_company('acal2065x')
+        user, client = make_user(self.co), make_client(self.co)
+        self.dev = {}
+        for nom, statut in (('E', 'envoye'), ('X', 'expire'), ('A', 'accepte'), ('R', 'refuse'),
+                            ('B', 'brouillon')):
+            devis = make_devis(self.co, user, client, f'DEV-ACAL2065W-{nom}')
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, regles_calcul=12)
+            self.dev[nom] = devis
+        self.dev['S'] = make_devis(self.co, user, client, 'DEV-ACAL2065W-S')  # envoyé, signé
+        Devis.objects.filter(pk=self.dev['S'].pk).update(regles_calcul=13)
+        DevisSignature.objects.create(company=self.co, devis=self.dev['S'], signataire_nom='Signataire',
+                                      consentement_explicite=True, signed_at=timezone.now())
+        self.etranger = make_devis(self.autre, make_user(self.autre), make_client(self.autre),
+                                   'DEV-ACAL2065X-E')
+        Devis.objects.filter(pk=self.etranger.pk).update(regles_calcul=11)
+        self.dossier = tempfile.mkdtemp()
+        self.sauvegarde = f'{self.dossier}/sauvegarde.json'
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.dossier, ignore_errors=True)
+
+    def _devis(self):
+        return {d['id']: d for d in Devis.objects.order_by('pk').values()}
+
+    def _activites(self):
+        from apps.ventes.models import DevisActivity
+        return list(DevisActivity.objects.order_by('pk').values('devis_id', 'field', 'old_value', 'new_value'))
+
+    def _jouer(self, *args, company=None):
+        buf = StringIO()
+        with mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu, \
+                mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis') as recalcul:
+            call_command('acal_dryrun_niveau_15_seul', '--company', str(company or self.co.pk),
+                         *args, stdout=buf)
+        if '--appliquer' in args or '--retour-arriere' in args:
+            self.assertFalse(rendu.called)  # aucun rendu, aucun PDF
+        self.assertFalse(recalcul.called)
+        return buf.getvalue()
+
+    def _appliquer(self, *args):
+        return self._jouer('--appliquer', '--sauvegarde', self.sauvegarde, *args)
+
+    def test_defaut_n_ecrit_rien(self):
+        import os
+        avant, journal = self._devis(), self._activites()
+        out = self._jouer('--sauvegarde', self.sauvegarde)
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))
+        self.assertIn('statuts visés : envoye, expire', out)
+        self.assertIn('statut non visé, jamais candidats : 3\n  par statut : accepte 1, brouillon 1, refuse 1', out)
+        self.assertIn('candidats non signés : 2\n  par statut : envoye 1, expire 1', out)
+
+    def test_seuls_envoye_et_expire_montent(self):
+        avant = self._devis()
+        out = self._appliquer()
+        apres = self._devis()
+        for nom in 'EX':
+            pk = self.dev[nom].pk
+            self.assertEqual(apres[pk]['regles_calcul'], 15)
+            self.assertEqual({k: v for k, v in apres[pk].items() if k != 'regles_calcul'},
+                             {k: v for k, v in avant[pk].items() if k != 'regles_calcul'})
+        for nom in 'ARBS':
+            self.assertEqual(apres[self.dev[nom].pk], avant[self.dev[nom].pk])  # intouchés, champ par champ
+        self.assertIn('devis montés au niveau 15 : 2', out)
+        self.assertEqual(sorted((a['devis_id'], a['field'], a['old_value'], a['new_value']) for a in self._activites()),
+                         sorted((self.dev[n].pk, 'regles_calcul', '12', '15') for n in 'EX'))
+
+    def test_accepte_refuse_et_brouillon_refuses_clairement(self):
+        from django.core.management.base import CommandError
+        avant = self._devis()
+        for statuts, attendu in (('envoye,accepte', '« Accepté » et « Refusé » ne montent jamais'),
+                                 ('refuse', '« Accepté » et « Refusé » ne montent jamais'),
+                                 ('brouillon', 'brouillons ne sont pas montés'),
+                                 ('inconnu', 'statut inconnu')):
+            for mode in ((), ('--appliquer', '--sauvegarde', self.sauvegarde)):
+                with self.assertRaisesMessage(CommandError, attendu):
+                    self._jouer('--statuts', statuts, *mode)
+        self.assertEqual(self._devis(), avant)
+
+    def test_autre_societe_jamais_touchee(self):
+        avant = self._devis()[self.etranger.pk]
+        self._appliquer()
+        self.assertEqual(self._devis()[self.etranger.pk], avant)
+        self._jouer('--appliquer', '--sauvegarde', self.sauvegarde + '.x', '--ids', str(self.etranger.pk))
+        self.assertEqual(self._devis()[self.etranger.pk], avant)  # --ids ne franchit pas la société
+
+    def test_ecrire_exige_societe_et_sauvegarde(self):
+        from django.core.management.base import CommandError
+        avant = self._devis()
+        with self.assertRaisesMessage(CommandError, 'Option --sauvegarde'):
+            self._jouer('--appliquer')
+        with self.assertRaisesMessage(CommandError, 'Option --company'):
+            call_command('acal_dryrun_niveau_15_seul', '--appliquer', '--sauvegarde', self.sauvegarde,
+                         stdout=StringIO())
+        with mock.patch('core.checks.environnement_de_production', return_value=True):
+            with self.assertRaisesMessage(CommandError, '--confirmer-production'):
+                self._appliquer()
+            with self.assertRaisesMessage(CommandError, '--confirmer-production'):
+                self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertEqual(self._devis(), avant)
+
+    def test_sauvegarde_puis_retour_arriere_etat_identique(self):
+        import json
+        avant, journal = self._devis(), self._activites()
+        self._appliquer()
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            contenu = json.load(fichier)
+        self.assertEqual(contenu['format'], 'acal2065-niveau-15/1')
+        self.assertEqual(contenu['societe'], self.co.pk)
+        self.assertEqual({int(pk): (e['regles_calcul'], e['statut']) for pk, e in contenu['devis'].items()},
+                         {self.dev['E'].pk: (12, 'envoye'), self.dev['X'].pk: (12, 'expire')})
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn('devis revenus à leur niveau d\'avant : 2', out)
+        self.assertEqual(self._devis(), avant)  # champ par champ, toutes sociétés
+        self.assertEqual(len(self._activites()), len(journal) + 4)  # montée + retour, journalisés
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn('devis revenus à leur niveau d\'avant : 0', out)  # rejouable sans effet
+        self.assertEqual(self._devis(), avant)
+
+    def test_retour_arriere_ne_touche_pas_un_devis_change_depuis(self):
+        self._appliquer()
+        Devis.objects.filter(pk=self.dev['E'].pk).update(statut='accepte')
+        Devis.objects.filter(pk=self.dev['X'].pk).update(regles_calcul=16)
+        avant = self._devis()
+        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertIn('devis revenus à leur niveau d\'avant : 0', out)
+        self.assertEqual(self._devis(), avant)
+
+    def test_second_passage_aucune_ecriture(self):
+        import os
+        self._appliquer()
+        avant, journal = self._devis(), self._activites()
+        horodatage = os.stat(self.sauvegarde).st_mtime_ns
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            contenu = fichier.read()
+        out = self._appliquer()
+        self.assertIn('devis montés au niveau 15 : 0', out)
+        self.assertEqual(self._devis(), avant)
+        self.assertEqual(self._activites(), journal)
+        self.assertEqual(os.stat(self.sauvegarde).st_mtime_ns, horodatage)
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            self.assertEqual(fichier.read(), contenu)
+
+    def test_passage_interrompu_se_reprend_sans_perdre_l_ancien_niveau(self):
+        import json
+        from apps.ventes.management.commands import acal_dryrun_niveau_15_seul as commande
+        vraie = commande.monter_un_devis
+        appels = []
+
+        def coupe(*args, **kwargs):
+            appels.append(1)
+            if len(appels) == 2:
+                raise KeyboardInterrupt('coupure')
+            return vraie(*args, **kwargs)
+        with mock.patch.object(commande, 'monter_un_devis', side_effect=coupe):
+            with self.assertRaises(KeyboardInterrupt):
+                self._appliquer()
+        self.assertEqual(sorted(d['regles_calcul'] for d in Devis.objects.filter(
+            pk__in=[self.dev['E'].pk, self.dev['X'].pk]).values()), [12, 15])
+        out = self._appliquer()
+        self.assertIn('devis montés au niveau 15 : 1', out)
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            contenu = json.load(fichier)
+        self.assertEqual({e['regles_calcul'] for e in contenu['devis'].values()}, {12})
+        self.assertEqual(len(contenu['devis']), 2)
+
+    def test_aucun_statut_ne_change(self):
+        from django.core import mail
+        statuts = dict(Devis.objects.values_list('pk', 'statut'))
+        self._appliquer()
+        self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
+        self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
+        self.assertEqual(mail.outbox, [])  # aucun envoi au client
