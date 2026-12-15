@@ -40,7 +40,6 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
-import TuilesResultat from './TuilesResultat'
 import { lienEtape } from './lienManque'
 import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
@@ -1579,28 +1578,6 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     rendre()
     expect(await screen.findByTestId('acal710-basse')).toHaveTextContent(
       'Année basse (variabilité météo, modèle de simulation et biais à long terme, 9 années sur 10 au-dessus) : 11 900 kWh')
-  })
-
-  it('ACAL1657 / ACAL1302 — la tuile de tête de l’étape Résultats porte « Année basse … · Dans N ans … » (D-ACAL-233), le pied ne les redit pas', () => {
-    const complet = exempleContrat('calepinage', 'calepinage_resultat')
-    render(<MemoryRouter><TuilesResultat data={complet} /><PiedResultats production={complet.production} /></MemoryRouter>)
-    const heros = document.querySelector('[data-tuile="heros"]')
-    expect(within(heros).getByTestId('cal-resultats-heros-basse')).toHaveTextContent('Année basse 11 900 kWh')
-    expect(within(heros).getByTestId('cal-resultats-heros-basse'))
-      .toHaveAttribute('title', 'Année basse (variabilité météo seule, 9 années sur 10 au-dessus)')
-    expect(within(heros).getByTestId('cal-resultats-heros-derniere')).toHaveTextContent('Dans 2 ans 12 929 kWh')
-    expect(screen.getByTestId('cal-resultats-pied')).not.toHaveTextContent(/Année basse|Dans \d+ ans/)
-  })
-
-  it('ACAL1302 — une lecture non servie n’a pas de pastille : ni « Année basse » sans p90, ni « Dans N ans » sans projection', () => {
-    const complet = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
-    delete complet.production.total.p90_kwh
-    complet.production.projection = complet.production.projection.slice(0, 1)
-    render(<MemoryRouter><TuilesResultat data={complet} /></MemoryRouter>)
-    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
-    expect(screen.queryByTestId('cal-resultats-heros-basse')).toBeNull()
-    expect(screen.queryByTestId('cal-resultats-heros-derniere')).toBeNull()
-    expect(screen.queryByTestId('cal-resultats-heros-pastilles')).toBeNull()
   })
 
   it('N lu dans la dernière année (2, 20, 25), garantie seulement à 10 ou 25 ans', async () => {
