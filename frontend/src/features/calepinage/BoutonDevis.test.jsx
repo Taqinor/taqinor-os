@@ -29,7 +29,7 @@ import calepinageApi from '../../api/calepinageApi'
 import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
-  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION,
+  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE,
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
@@ -1399,5 +1399,19 @@ describe('ACAL935 — le refus d’une surface sans module : aucun nom de code �
     const bloc = await refuserAvec('un_champ_interne.0.truc')
     expect(bloc).toHaveTextContent('Point à corriger')
     expect(bloc.textContent).not.toMatch(/un_champ_interne/)
+  })
+})
+
+describe('ACAL2056 (D-ACAL-223) — un devis signé n’offre plus « Resynchroniser le devis »', () => {
+  it('devis lié signé : la phrase décidée, aucun bouton ; non signé : le bouton reste', async () => {
+    const signe = { ...DETAIL, devis: { ...DETAIL.devis, signe: true } }
+    const { unmount } = rendre({ detail: signe })
+    expect(await screen.findByTestId('cal-devis-signe')).toHaveTextContent(MESSAGE_DEVIS_SIGNE)
+    expect(MESSAGE_DEVIS_SIGNE).toBe('Ce devis est signé : il garde la production standard de la ville, il ne sera pas modifié.')
+    expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+    unmount()
+    rendre({ detail: { ...DETAIL, devis: { ...DETAIL.devis, signe: false } } })
+    expect(await screen.findByTestId('cal-resynchroniser-devis')).toBeTruthy()
+    expect(screen.queryByTestId('cal-devis-signe')).toBeNull()
   })
 })

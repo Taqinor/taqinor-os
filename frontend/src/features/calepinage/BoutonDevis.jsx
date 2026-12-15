@@ -139,6 +139,12 @@ function surfacesNonChiffrees(detail) {
   return surfaces.filter((s) => s.chiffree === false).map((s) => s.cle)
 }
 
+/* ACAL2056 (D-ACAL-223) — un devis SIGNÉ électroniquement n'est pas resynchronisé : aucun geste n'est offert, l'écran
+   dit la phrase décidée, MOT POUR MOT (la même que la ligne « Un seul chiffre de production » du serveur,
+   `pret_a_envoyer.py::SIGNE_GARDE_LA_VILLE`). Le fait vient du serveur (`detail.devis.signe`), jamais deviné ici. */
+export const MESSAGE_DEVIS_SIGNE = 'Ce devis est signé : il garde la production standard de la ville, '
+  + 'il ne sera pas modifié.'
+
 /* Recette R2-23 — l'enregistrement a RÉUSSI mais la resynchronisation du devis lié est
    refusée : `enregistrerAvant` rend `{ enregistre: true, devisModifie: false, motif }`
    (au lieu de `false`), `motif` = le texte du SERVEUR mot pour mot ; l'écran dit alors la
@@ -726,7 +732,9 @@ function BoutonDevisCalepinage({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
-      {devisLie ? (
+      {devisLie?.signe === true ? (
+        <p className="text-sm text-foreground" role="status" data-testid="cal-devis-signe">{MESSAGE_DEVIS_SIGNE}</p>
+      ) : devisLie ? (
         <button
           type="button"
           onClick={() => apercevoir()}
