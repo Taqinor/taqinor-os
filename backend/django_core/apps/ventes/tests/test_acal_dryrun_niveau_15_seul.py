@@ -282,6 +282,10 @@ class AcalNiveau15AppliquerTests(TestCase):
     def _appliquer(self, *args):
         return self._jouer('--appliquer', '--sauvegarde', self.sauvegarde, *args)
 
+    def _ramener(self, *args):
+        """B2 : le retour arrière est à blanc par défaut ; il n'écrit qu'avec --appliquer."""
+        return self._jouer('--retour-arriere', '--appliquer', '--sauvegarde', self.sauvegarde, *args)
+
     def test_defaut_n_ecrit_rien(self):
         import os
         avant, journal = self._devis(), self._activites()
@@ -339,7 +343,7 @@ class AcalNiveau15AppliquerTests(TestCase):
             with self.assertRaisesMessage(CommandError, '--confirmer-production'):
                 self._appliquer()
             with self.assertRaisesMessage(CommandError, '--confirmer-production'):
-                self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+                self._ramener()
         self.assertEqual(self._devis(), avant)
 
     def test_sauvegarde_puis_retour_arriere_etat_identique(self):
@@ -352,20 +356,99 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertEqual(contenu['societe'], self.co.pk)
         self.assertEqual({int(pk): (e['regles_calcul'], e['statut']) for pk, e in contenu['devis'].items()},
                          {self.dev['E'].pk: (12, 'envoye'), self.dev['X'].pk: (12, 'expire')})
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn('devis revenus à leur niveau d\'avant : 2', out)
         self.assertEqual(self._devis(), avant)  # champ par champ, toutes sociétés
         self.assertEqual(len(self._activites()), len(journal) + 4)  # montée + retour, journalisés
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn('devis revenus à leur niveau d\'avant : 0', out)  # rejouable sans effet
         self.assertEqual(self._devis(), avant)
+
+    def test_retour_arriere_a_blanc_par_defaut(self):
+        """B2 (F4) : ``--retour-arriere`` seul est À BLANC : il dit qui reviendrait
+        et à quel niveau, sans rien écrire (ni devis, ni chatter, ni fichier) ;
+        il n'écrit qu'avec ``--appliquer`` (mutant : écrire à blanc ⇒ rouge)."""
+        import os
+        self._appliquer()
+        avant, journal = self._devis(), self._activites()
+        horodatage = os.stat(self.sauvegarde).st_mtime_ns
+        for args in (('--retour-arriere',), ('--retour-arriere', '--sauvegarde', self.sauvegarde),
+                     ('--dry-run', '--retour-arriere')):
+            out = self._jouer(*args)
+            self.assertTrue(out.startswith('ACAL2065 — RETOUR ARRIÈRE, À BLANC'), out)
+            self.assertIn(f'  devis {self.dev["E"].pk} : niveau 15 -> 12\n', out)
+            self.assertIn("devis qui reviendraient à leur niveau d'avant : 2\n", out)
+            self.assertNotIn('devis revenus', out)
+            self.assertEqual(self._devis(), avant)
+            self.assertEqual(self._activites(), journal)
+            self.assertEqual(os.stat(self.sauvegarde).st_mtime_ns, horodatage)
+        out = self._ramener()
+        self.assertIn("devis revenus à leur niveau d'avant : 2", out)
+
+    def test_retour_arriere_relu_en_base_sans_le_fichier(self):
+        """B2 (arbitrage de l'orchestrateur : commande, pas de migration) : l'ancien
+        niveau est écrit EN BASE dans la même transaction que la montée (ligne de
+        chatter : ancienne valeur) ; le retour arrière le relit sans le fichier.
+        Seule la DERNIÈRE ligne de cette commande pour le devis compte : une
+        ligne d'une autre origine (même champ) est ignorée, un devis déjà revenu
+        ne revient pas deux fois, une autre société n'est jamais lue
+        (mutant : relire le fichier au lieu de la base ⇒ rouge)."""
+        import os
+        from apps.ventes.models import DevisActivity
+        avant = self._devis()
+        self._appliquer()
+        os.remove(self.sauvegarde)  # le conteneur redéployé a perdu le fichier
+        e, x = self.dev['E'].pk, self.dev['X'].pk
+        DevisActivity.objects.create(  # même champ, autre origine (resynchronisation) : jamais lue
+            company=self.co, devis_id=e, kind=DevisActivity.Kind.MODIFICATION, field='regles_calcul',
+            field_label='Règles de calcul', old_value='7', new_value='15',
+            body='Règles courantes appliquées à la resynchronisation du brouillon.')
+        DevisActivity.objects.create(  # une autre société qui recopierait le texte : jamais lue
+            company=self.autre, devis_id=x, kind=DevisActivity.Kind.MODIFICATION, field='regles_calcul',
+            field_label='Règles de calcul', old_value='3', new_value='15',
+            body=DevisActivity.objects.filter(devis_id=x).first().body)
+        out = self._jouer('--retour-arriere', '--appliquer')
+        self.assertIn("devis revenus à leur niveau d'avant : 2", out)
+        self.assertIn(f'  devis {e} : niveau 15 -> 12\n', out)
+        self.assertEqual(self._devis(), avant)  # champ par champ, toutes sociétés
+        journal = self._activites()
+        out = self._jouer('--retour-arriere', '--appliquer')  # déjà revenus : rien à écrire
+        self.assertIn("devis revenus à leur niveau d'avant : 0", out)
+        self.assertIn('déjà revenus à leur niveau d\'avant (rien à faire) : 2', out)
+        self.assertEqual(self._activites(), journal)
+        self.assertFalse(os.path.exists(self.sauvegarde))  # le retour n'a pas recréé de fichier
+
+    def test_fichier_jamais_ecrase_et_ecart_avec_la_base_refuse(self):
+        """B2 : le fichier JSON reste une copie en plus : une nouvelle montée après
+        un retour garde l'ancienne entrée (``precedentes``) ; s'il ne dit pas le
+        même ancien niveau que la base, le devis n'est pas touché et l'écart est
+        dit (mutant : entrée remplacée ⇒ rouge)."""
+        import json
+        self._appliquer()
+        self._ramener()
+        self._appliquer()
+        with open(self.sauvegarde, encoding='utf-8') as fichier:
+            contenu = json.load(fichier)
+        entree = contenu['devis'][str(self.dev['E'].pk)]
+        self.assertEqual(entree['regles_calcul'], 12)
+        self.assertIsNone(entree['retour_le'])
+        self.assertEqual(len(entree['precedentes']), 1)
+        self.assertTrue(entree['precedentes'][0]['retour_le'])
+        entree['regles_calcul'] = 9  # le fichier ne dit plus ce que dit la base
+        with open(self.sauvegarde, 'w', encoding='utf-8') as fichier:
+            json.dump(contenu, fichier)
+        avant = self._devis()[self.dev['E'].pk]
+        out = self._ramener()
+        self.assertIn(f'  devis {self.dev["E"].pk} : le fichier de sauvegarde dit niveau 9, le journal du devis '
+                      'dit niveau 12 : non touché', out)
+        self.assertEqual(self._devis()[self.dev['E'].pk], avant)
 
     def test_retour_arriere_ne_touche_pas_un_devis_change_depuis(self):
         self._appliquer()
         Devis.objects.filter(pk=self.dev['E'].pk).update(statut='accepte')
         Devis.objects.filter(pk=self.dev['X'].pk).update(regles_calcul=16)
         avant = self._devis()
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn('devis revenus à leur niveau d\'avant : 0', out)
         self.assertEqual(self._devis(), avant)
 
@@ -377,7 +460,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         Devis.objects.filter(pk=self.dev['E'].pk).update(statut='expire')
         Devis.objects.filter(pk=self.dev['X'].pk).update(statut='envoye')
         avant = self._devis()
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn('devis revenus à leur niveau d\'avant : 2', out)
         self.assertIn(f'  devis {self.dev["E"].pk} : niveau 15 -> 12', out)
         apres = self._devis()
@@ -394,7 +477,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         for statut, libelle in (('accepte', 'accepté'), ('refuse', 'refusé'), ('brouillon', 'brouillon')):
             Devis.objects.filter(pk=self.dev['E'].pk).update(statut=statut)
             avant = self._devis()
-            out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+            out = self._ramener()
             self.assertIn(f'  devis {self.dev["E"].pk} : statut « {libelle} » depuis la montée (envoye -> '
                           f'{statut}) : seuls envoyé et expiré reviennent, non touché', out)
             self.assertEqual(self._devis()[self.dev['E'].pk], avant[self.dev['E'].pk])
@@ -402,7 +485,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         Devis.objects.filter(pk=self.dev['E'].pk).update(statut='envoye')  # signé depuis : jamais ramené
         DevisSignature.objects.create(company=self.co, devis=self.dev['E'], signataire_nom='Signataire',
                                       consentement_explicite=True, signed_at=timezone.now())
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn(f'  devis {self.dev["E"].pk} : signé électroniquement depuis la montée, intouché', out)
         self.assertEqual(self._devis()[self.dev['E'].pk]['regles_calcul'], 15)
 
@@ -424,7 +507,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertTrue(lignes[0].startswith('ACAL2065 — ÉCRITURE'))
         self.assertEqual(lignes[1], annonce)
         Devis.objects.filter(pk=self.dev['X'].pk).update(regles_calcul=16)  # X ne reviendra pas
-        lignes = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde).splitlines()
+        lignes = self._ramener().splitlines()
         self.assertTrue(lignes[0].startswith('ACAL2065 — RETOUR ARRIÈRE'))
         self.assertEqual(lignes[1], annonce)
         lignes = self._appliquer().splitlines()
@@ -501,7 +584,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         statuts = dict(Devis.objects.values_list('pk', 'statut'))
         self._appliquer()
         self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
-        self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self._ramener()
         self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
         self.assertEqual(mail.outbox, [])  # aucun envoi au client
 
@@ -512,7 +595,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         import re
         from apps.ventes.models import DevisActivity
         self._appliquer()
-        self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        self._ramener()
         textes = list(DevisActivity.objects.filter(company=self.co).values_list('body', flat=True))
         self.assertEqual(len(textes), 4)  # montée + retour de E et X
         for texte in textes:
@@ -537,7 +620,7 @@ class AcalNiveau15AppliquerTests(TestCase):
         self._appliquer()
         monte, journal = self._devis(), self._activites()
         with self.assertRaisesMessage(CommandError, '--dry-run et --retour-arriere'):
-            self._jouer('--dry-run', '--retour-arriere', '--sauvegarde', self.sauvegarde)
+            self._jouer('--dry-run', '--retour-arriere', '--appliquer', '--sauvegarde', self.sauvegarde)
         self.assertEqual(self._devis(), monte)
         self.assertEqual(self._activites(), journal)
 
@@ -589,13 +672,13 @@ class AcalNiveau15AppliquerTests(TestCase):
         buf = StringIO()
         with self._echec_pour(x), self.assertRaisesMessage(CommandError, '1 devis en échec'):
             call_command('acal_dryrun_niveau_15_seul', '--company', str(self.co.pk), '--retour-arriere',
-                         '--sauvegarde', self.sauvegarde, stdout=buf)
+                         '--appliquer', '--sauvegarde', self.sauvegarde, stdout=buf)
         out = buf.getvalue()
         niveaux = dict(Devis.objects.filter(pk__in=[e, x, y]).values_list('pk', 'regles_calcul'))
         self.assertEqual(niveaux, {e: 12, x: 15, y: 12})
         self.assertIn(f'  devis {x} : ÉCHEC, rien n\'a été écrit pour ce devis (RuntimeError)', out)
         self.assertIn(f'devis en échec : 1 (identifiants internes : {x})', out)
-        out = self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        out = self._ramener()
         self.assertIn("devis revenus à leur niveau d'avant : 1", out)
         self.assertEqual(Devis.objects.get(pk=x).regles_calcul, 12)
 
@@ -648,7 +731,7 @@ class AcalNiveau15RenduReelTests(TestCase):
             self.assertEqual(Devis.objects.get(pk=self.devis.pk).regles_calcul, 15)
             monte = self._rendre()
             self.assertIs(monte.get('regles_pose_reelle'), True)  # niveau 15 lu par le moteur
-            self._commande('--retour-arriere')
+            self._commande('--retour-arriere', '--appliquer')
             self.assertEqual(Devis.objects.get(pk=self.devis.pk).regles_calcul, 12)
             ramene = self._rendre()
         self.assertEqual(sorted(ramene), sorted(origine))
@@ -736,7 +819,7 @@ class AcalNiveau15EmpreinteTests(TestCase):
     def test_page_lue_au_15_retour_arriere_refus_puis_relue_acceptee(self):
         self._commande('--appliquer')
         lue_15 = self._lire()['empreinte_contenu']
-        self._commande('--retour-arriere')
+        self._commande('--retour-arriere', '--appliquer')
         self.assertEqual(self._niveau(), 12)
         self._refus_existant_rien_ecrit(self._signer(lue_15))
         resp = self._signer(self._lire()['empreinte_contenu'])

@@ -27,30 +27,45 @@ LECTURE SEULE (voir ``apps.ventes.management.acal_dryrun_commun``).
 ``--appliquer`` (``--company`` et ``--sauvegarde`` obligatoires ; en
 production ``--confirmer-production`` aussi, D-ACAL-42) : pour chaque
 candidat, son ancien niveau et son statut sont d'abord rangés dans le fichier
-de sauvegarde JSON (jamais réécrits par une valeur déjà montée ; un fichier
-déjà présent est annoncé en clair au début — devis déjà montés, première
-montée, société — et refusé s'il est d'une autre société ou d'un autre
-format), puis, dans
-UNE transaction par devis, le niveau est relu sous verrou et posé à 15 par
-``update()`` (seule la colonne ``regles_calcul`` change : ni ``lock_version``,
-ni ``updated_at``, ni statut), avec une ligne de chatter ``DevisActivity``
-(convention de ``domain.resynchronisation``). Aucun rendu, aucun PDF, aucun
-envoi, aucune notification. Un second passage n'écrit rien ; un passage
+de sauvegarde JSON, copie en plus jamais écrasée (une entrée n'est jamais
+réécrite ; celle d'un devis revenu puis remonté est gardée sous
+``precedentes`` ; un fichier déjà présent est annoncé en clair au début —
+devis déjà montés, première montée, société — et refusé s'il est d'une autre
+société ou d'un autre format), puis, dans UNE transaction par devis, le
+niveau est relu sous verrou et posé à 15 par ``update()`` (seule la colonne
+``regles_calcul`` change : ni ``lock_version``, ni ``updated_at``, ni
+statut), avec, DANS LA MÊME TRANSACTION, une ligne de chatter
+``DevisActivity`` (convention de ``domain.resynchronisation``) dont
+l'ancienne valeur est l'ancien niveau : c'est la trace de retour EN BASE
+(B2, arbitrage de l'orchestrateur : une commande, aucune migration). Aucun
+rendu, aucun PDF, aucun envoi, aucune notification. Un second passage n'écrit rien ; un passage
 interrompu se reprend avec le même fichier. Un devis en échec (erreur pendant
 sa transaction) est annulé seul, nommé, et le lot continue ; la commande se
 termine alors en erreur (code non nul) et la relancer le reprend. De même au
 retour arrière.
 
-``--retour-arriere`` (mêmes gardes) : chaque devis noté dans la sauvegarde,
-toujours au niveau 15, toujours envoyé ou expiré (la tâche quotidienne fait
-passer un envoyé à expiré : envoyé <-> expiré reste ramenable ; accepté, refusé
-ou brouillon jamais) et toujours non signé, revient à son niveau noté (chatter
-compris) ; sinon il n'est pas touché et la raison est dite. L'entrée est marquée ``retour_le`` : un second retour n'écrit rien.
+``--retour-arriere`` (``--company`` obligatoire) : À BLANC par défaut, il
+dit quels devis reviendraient et à quel niveau, sans rien écrire ; il
+n'écrit qu'avec ``--appliquer`` (en production ``--confirmer-production``
+aussi). L'ancien niveau est RELU EN BASE, sans le fichier : pour chaque devis
+de la société, la DERNIÈRE ligne de chatter écrite par cette commande (même
+société, même devis, champ des règles, sans auteur, texte exact de la montée
+ou du retour ; toute autre ligne est ignorée) ; si c'est une montée, son
+ancienne valeur est le niveau d'avant ; si c'est un retour, le devis est déjà
+revenu et n'est pas touché. Un devis toujours au niveau 15, toujours envoyé
+ou expiré (la tâche quotidienne fait passer un envoyé à expiré : envoyé <->
+expiré reste ramenable ; accepté, refusé ou brouillon jamais) et toujours non
+signé revient à ce niveau, chatter compris ; sinon il n'est pas touché et la
+raison est dite. ``--sauvegarde`` y est facultatif : s'il est donné, le
+fichier doit dire le même ancien niveau que la base (sinon le devis n'est pas
+touché), et son entrée est marquée ``retour_le``.
 
     python manage.py acal_dryrun_niveau_15_seul [--company ID] [--ids 1,2] [--limit N] [--reseau] [--statuts envoye,expire]
     python manage.py acal_dryrun_niveau_15_seul --company ID --appliquer --sauvegarde CHEMIN.json [--confirmer-production]
-    python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere --sauvegarde CHEMIN.json [--confirmer-production]
+    python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere [--ids 1,2] [--sauvegarde CHEMIN.json]
+    python manage.py acal_dryrun_niveau_15_seul --company ID --retour-arriere --appliquer [--sauvegarde CHEMIN.json] [--confirmer-production]
 """
+import contextlib
 import json
 import logging
 import os
@@ -171,7 +186,7 @@ class Sauvegarde:
     écriture du fichier passe par un fichier temporaire du même dossier puis
     ``os.replace`` (jamais un fichier à moitié écrit)."""
 
-    def __init__(self, chemin, societe, creer):
+    def __init__(self, chemin, societe, creer, pour_retour=False):
         self.chemin = chemin
         self.reprise = os.path.exists(chemin)
         if self.reprise:
@@ -190,9 +205,12 @@ class Sauvegarde:
         elif creer:
             self.contenu = {'format': FORMAT_SAUVEGARDE, 'niveau_cible': niveau_cible(),
                             'societe': societe, 'devis': {}}
+        elif pour_retour:
+            raise CommandError(f'Option --sauvegarde : le fichier {chemin} n\'existe pas. Le retour arrière '
+                               'relit les anciens niveaux en base : retirez --sauvegarde pour revenir sans '
+                               'lui.' + RIEN_ECRIT)
         else:
-            raise CommandError(f'Option --sauvegarde : le fichier {chemin} n\'existe pas ; '
-                               'aucun retour arrière possible sans lui.' + RIEN_ECRIT)
+            raise CommandError(f'Option --sauvegarde : le fichier {chemin} n\'existe pas.' + RIEN_ECRIT)
 
     @property
     def entrees(self):
@@ -220,14 +238,17 @@ class Sauvegarde:
 
     def noter(self, devis):
         """Range l'ancien niveau AVANT l'écriture. Une entrée existante (passage
-        interrompu) n'est jamais réécrite ; seule une entrée déjà revenue en
-        arrière est remplacée (le devis est alors de nouveau sous 15)."""
+        interrompu) n'est jamais réécrite ; celle d'un devis déjà revenu en
+        arrière (de nouveau sous 15) est gardée sous ``precedentes`` de la
+        nouvelle : le fichier n'est jamais écrasé (B2)."""
         entree = self.entrees.get(str(devis.pk))
         if entree is not None and not entree.get('retour_le'):
             return
-        self.entrees[str(devis.pk)] = {
-            'regles_calcul': devis.regles_calcul, 'statut': devis.statut,
-            'note_le': timezone.now().isoformat(), 'monte_le': None, 'retour_le': None}
+        nouvelle = {'regles_calcul': devis.regles_calcul, 'statut': devis.statut,
+                    'note_le': timezone.now().isoformat(), 'monte_le': None, 'retour_le': None}
+        if entree is not None:
+            nouvelle['precedentes'] = entree.pop('precedentes', []) + [entree]
+        self.entrees[str(devis.pk)] = nouvelle
         self.ecrire()
 
     def marquer(self, pk, cle):
@@ -286,31 +307,97 @@ def monter_un_devis(devis, statuts, cible):
         return verrou['regles_calcul']
 
 
-def ramener_un_devis(pk, societe, entree, cible):
-    """Une transaction : ramène le devis à son niveau noté s'il est toujours au
-    niveau ``cible``, au statut noté et non signé. Rend la raison d'un refus,
-    ou ``None`` quand il est revenu."""
+#: États de la dernière trace de cette commande dans le journal d'un devis (B2).
+MONTE, REVENU, ILLISIBLE = 'monte', 'revenu', 'illisible'
+
+
+def traces_en_base(societe, cible, ids=None):
+    """B2 — ``{pk: (état, ancien niveau)}`` relu EN BASE : pour chaque devis de
+    ``societe``, la DERNIÈRE ligne de chatter écrite par cette commande. Une
+    ligne n'est lue que si TOUT concorde : même société (ligne et devis),
+    modification du champ des règles, sans auteur (aucune ligne d'utilisateur),
+    texte exact de la montée vers ``cible`` ou du retour. ``MONTE`` porte
+    l'ancien niveau (ancienne valeur, entier sous ``cible``, nouvelle valeur
+    ``cible``) ; ``REVENU`` : déjà revenu ; ``ILLISIBLE`` : jamais utilisé."""
+    from apps.ventes.models import DevisActivity
+    montee = texte_montee(cible)
+    qs = DevisActivity.objects.filter(
+        company_id=societe, devis__company_id=societe, kind=DevisActivity.Kind.MODIFICATION,
+        field='regles_calcul', user__isnull=True, body__in=(montee, TEXTE_RETOUR))
+    if ids is not None:
+        qs = qs.filter(devis_id__in=ids)
+    dernieres = {}
+    for ligne in qs.order_by('devis_id', 'pk').values('devis_id', 'body', 'old_value', 'new_value'):
+        dernieres[ligne['devis_id']] = ligne
+    traces = {}
+    for pk, ligne in dernieres.items():
+        ancien = str(ligne['old_value'] or '')
+        if ligne['body'] == TEXTE_RETOUR:
+            traces[pk] = (REVENU, None)
+        elif ancien.isascii() and ancien.isdigit() and int(ancien) < cible and ligne['new_value'] == str(cible):
+            traces[pk] = (MONTE, int(ancien))
+        else:
+            traces[pk] = (ILLISIBLE, None)
+    return traces
+
+
+def ramener_un_devis(pk, societe, cible, entree=None, ecrire=True):
+    """Une transaction : relit le devis (sous verrou quand on écrit) puis sa
+    dernière trace EN BASE, et le ramène à son niveau d'avant s'il est
+    toujours au niveau ``cible``, envoyé ou expiré, non signé et, si le
+    fichier ``entree`` est donné, si le fichier dit le même ancien niveau.
+    Rend ``(raison du refus, None)`` ou ``(None, ancien niveau)`` ; à blanc
+    (``ecrire=False``) rien n'est écrit."""
     from apps.ventes.models import Devis
     with transaction.atomic():
-        ligne = (Devis.objects.select_for_update().filter(pk=pk, company_id=societe)
-                 .values('regles_calcul', 'statut').first())
+        qs = Devis.objects.filter(pk=pk, company_id=societe)
+        ligne = (qs.select_for_update() if ecrire else qs).values('regles_calcul', 'statut').first()
         if ligne is None:
-            return 'introuvable dans cette société'
-        if ligne['regles_calcul'] == entree['regles_calcul']:
-            return "déjà à son niveau d'avant (jamais monté), non touché"
+            return 'introuvable dans cette société, non touché', None
+        etat, ancien = traces_en_base(societe, cible, [pk]).get(pk, (None, None))
+        if etat is None:
+            return "aucune montée par cette commande dans le journal du devis, non touché", None
+        if etat == REVENU:
+            return "déjà revenu à son niveau d'avant, non touché", None
+        if etat == ILLISIBLE:
+            return "la trace de la montée dans le journal du devis est illisible, non touché", None
+        if entree is not None and entree.get('regles_calcul') != ancien:
+            return (f'le fichier de sauvegarde dit niveau {entree.get("regles_calcul")}, le journal du devis '
+                    f'dit niveau {ancien} : non touché'), None
+        if ligne['regles_calcul'] == ancien:
+            return "déjà à son niveau d'avant, non touché", None
         if ligne['regles_calcul'] != cible:
-            return f'niveau changé depuis la montée ({ligne["regles_calcul"]}), non touché'
+            return f'niveau changé depuis la montée ({ligne["regles_calcul"]}), non touché', None
         # R1 : la tâche quotidienne (recouvrement) fait passer un envoyé à expiré ;
         # envoyé <-> expiré reste ramenable, tout autre statut jamais.
         if ligne['statut'] not in STATUTS_VISES:
             libelle = LIBELLES_STATUT.get(ligne['statut'], ligne['statut'])
-            return (f'statut « {libelle} » depuis la montée ({entree["statut"]} -> {ligne["statut"]}) : '
-                    'seuls envoyé et expiré reviennent, non touché')
+            avant = entree['statut'] if entree is not None else 'envoye ou expire'
+            return (f'statut « {libelle} » depuis la montée ({avant} -> {ligne["statut"]}) : '
+                    'seuls envoyé et expiré reviennent, non touché'), None
         if Devis.objects.filter(pk=pk, signature__isnull=False).exists():
-            return 'signé électroniquement depuis la montée, intouché'
-        Devis.objects.filter(pk=pk).update(regles_calcul=entree['regles_calcul'])
-        _journaliser(Devis(pk=pk, company_id=societe), cible, entree['regles_calcul'], TEXTE_RETOUR)
-        return None
+            return 'signé électroniquement depuis la montée, intouché', None
+        if ecrire:
+            Devis.objects.filter(pk=pk).update(regles_calcul=ancien)
+            _journaliser(Devis(pk=pk, company_id=societe), cible, ancien, TEXTE_RETOUR)
+        return None, ancien
+
+
+def exiger_societe(opts):
+    if not opts.get('company'):
+        raise CommandError('Option --company : obligatoire pour écrire ou revenir en arrière '
+                           '(une seule société à la fois).' + RIEN_ECRIT)
+
+
+def lire_ids(opts):
+    """Les identifiants de ``--ids`` (validés par ``devis_du_perimetre``), ou ``None``."""
+    valeurs = [x for x in str(opts.get('ids') or '').replace(' ', '').split(',') if x]
+    for x in valeurs:
+        if not (x.isascii() and x.isdigit()):
+            raise CommandError(f"identifiants de devis (--ids) : « {x} » n'est pas un nombre ; "
+                               'donnez des identifiants internes séparés par des virgules (ex. 12,34).'
+                               + RIEN_ECRIT)
+    return [int(x) for x in valeurs] or None
 
 
 def signaler_echecs(ecrire, echecs):
@@ -326,7 +413,8 @@ def signaler_echecs(ecrire, echecs):
 class Command(BaseCommand):
     help = ("ACAL2065 — devis envoyés et expirés, non signés, sous le niveau de règles 15 : À BLANC par "
             "défaut (liste et figures client qui changeraient) ; --appliquer les monte au niveau 15 "
-            "(niveau seul, sans recalcul d'étude) avec sauvegarde ; --retour-arriere les ramène.")
+            "(niveau seul, sans recalcul d'étude) avec sauvegarde ; --retour-arriere dit qui reviendrait "
+            "(à blanc) et, avec --appliquer, les ramène au niveau relu en base.")
 
     def add_arguments(self, parser):
         ajouter_options(parser)
@@ -335,23 +423,28 @@ class Command(BaseCommand):
         parser.set_defaults(dry_run=None)
         parser.add_argument('--statuts', default=','.join(STATUTS_VISES),
                             help='statuts visés, parmi envoye et expire (accepte, refuse et brouillon refusés)')
-        mode = parser.add_mutually_exclusive_group()
-        mode.add_argument('--appliquer', action='store_true',
-                          help='écrit la montée au niveau 15 (sans cette option : à blanc, rien n\'est écrit)')
-        mode.add_argument('--retour-arriere', action='store_true',
-                          help='ramène les devis de la sauvegarde à leur niveau d\'avant')
+        parser.add_argument('--appliquer', action='store_true',
+                            help='écrit (montée au niveau 15, ou retour arrière avec --retour-arriere) ; '
+                                 'sans cette option : à blanc, rien n\'est écrit')
+        parser.add_argument('--retour-arriere', action='store_true',
+                            help='ramène les devis montés à leur niveau d\'avant, relu en base ; à blanc '
+                                 'sauf avec --appliquer')
         parser.add_argument('--sauvegarde', default=None,
-                            help='fichier JSON des anciennes valeurs (obligatoire pour écrire)')
+                            help='fichier JSON des anciennes valeurs (obligatoire pour monter ; copie en '
+                                 'plus, facultative au retour)')
         parser.add_argument('--confirmer-production', action='store_true',
                             help='requis pour écrire sur un environnement de production (D-ACAL-42)')
 
     def handle(self, *args, **opts):
-        ecriture = '--appliquer' if opts.get('appliquer') else '--retour-arriere' if opts.get('retour_arriere') else None
+        ecriture = (('--retour-arriere --appliquer' if opts.get('retour_arriere') else '--appliquer')
+                    if opts.get('appliquer') else None)
         if opts.get('dry_run') and ecriture:
             raise CommandError(f'Options --dry-run et {ecriture} incompatibles : --dry-run demande de ne rien '
                                f'écrire, {ecriture} écrit. Rien n\'a été écrit ; retirez l\'une des deux.')
         statuts = lire_statuts(opts.get('statuts'))
-        if opts.get('appliquer') or opts.get('retour_arriere'):
+        if opts.get('retour_arriere'):
+            return self._retour_arriere(opts, ecrire_en_base=bool(opts.get('appliquer')))
+        if opts.get('appliquer'):
             return self._ecrire(statuts, opts)
         cible = niveau_cible()
         bilan = Bilan(f'ACAL2065 — montée au niveau {cible} seul, sans recalcul d\'étude',
@@ -372,16 +465,12 @@ class Command(BaseCommand):
         from core import checks
         if not opts.get('sauvegarde'):
             raise CommandError('Option --sauvegarde : donnez le chemin du fichier où ranger les anciennes '
-                               'valeurs (obligatoire pour écrire ou revenir en arrière).' + RIEN_ECRIT)
-        if not opts.get('company'):
-            raise CommandError('Option --company : obligatoire pour écrire ou revenir en arrière '
-                               '(une seule société à la fois).' + RIEN_ECRIT)
+                               'valeurs (obligatoire pour monter).' + RIEN_ECRIT)
+        exiger_societe(opts)
         if checks.environnement_de_production() and not opts.get('confirmer_production'):
             raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
                                + RIEN_ECRIT)
         societe, cible = opts['company'], niveau_cible()
-        if opts.get('retour_arriere'):
-            return self._retour_arriere(Sauvegarde(opts['sauvegarde'], societe, creer=False), societe, cible)
         bilan = Bilan('tri', libelle_hors_statut='hors statut')
         for devis in devis_du_perimetre(opts).iterator():
             bilan.trier(devis, concerne=devis.regles_calcul < cible, statut_vise=devis.statut in statuts)
@@ -417,26 +506,53 @@ class Command(BaseCommand):
         ecrire(f'devis montés au niveau {cible} : {montes}')
         signaler_echecs(ecrire, echecs)
 
-    def _retour_arriere(self, sauvegarde, societe, cible):
+    def _retour_arriere(self, opts, ecrire_en_base):
+        """B2 : anciens niveaux relus EN BASE (``traces_en_base``) ; à blanc sauf
+        ``--appliquer`` ; le fichier, s'il est donné, n'est qu'une copie contrôlée."""
+        from core import checks
+        exiger_societe(opts)
+        if ecrire_en_base and checks.environnement_de_production() and not opts.get('confirmer_production'):
+            raise CommandError('Environnement de production : ajoutez --confirmer-production pour écrire.'
+                               + RIEN_ECRIT)
+        societe, cible = opts['company'], niveau_cible()
+        ids = lire_ids(opts)
+        sauvegarde = (Sauvegarde(opts['sauvegarde'], societe, creer=False, pour_retour=True)
+                      if opts.get('sauvegarde') else None)
         ecrire = self.stdout.write
-        ecrire(f'ACAL2065 — RETOUR ARRIÈRE depuis {sauvegarde.chemin} (société {societe})')
-        ecrire(sauvegarde.annonce())
-        revenus, echecs = 0, []
-        for pk, entree in sorted(sauvegarde.entrees.items(), key=lambda e: int(e[0])):
-            if entree.get('retour_le'):
-                continue
-            try:
-                refus = ramener_un_devis(int(pk), societe, entree, cible)
-            except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le retour ; sa transaction est annulée
-                logger.warning('ACAL2065 : retour arrière impossible pour le devis %s', pk, exc_info=True)
-                echecs.append(int(pk))
-                ecrire(f'  devis {pk} : ÉCHEC, rien n\'a été écrit pour ce devis ({type(exc).__name__})')
-                continue
-            if refus:
-                ecrire(f'  devis {pk} : {refus}')
-                continue
-            sauvegarde.marquer(pk, 'retour_le')
-            revenus += 1
-            ecrire(f'  devis {pk} : niveau {cible} -> {entree["regles_calcul"]}')
-        ecrire(f'devis revenus à leur niveau d\'avant : {revenus}')
-        signaler_echecs(ecrire, echecs)
+        mode = 'ÉCRITURE' if ecrire_en_base else "À BLANC (rien n'est écrit ; --appliquer pour écrire)"
+        ecrire(f'ACAL2065 — RETOUR ARRIÈRE, {mode} : anciens niveaux relus en base, dans le journal de chaque '
+               f'devis (société {societe})')
+        if sauvegarde is not None:
+            ecrire(sauvegarde.annonce())
+        traces = traces_en_base(societe, cible, ids)
+        deja = sorted(pk for pk, (etat, _) in traces.items() if etat == REVENU)
+        a_voir = sorted({pk for pk, (etat, _) in traces.items() if etat != REVENU} | (set(ids or ()) - set(traces)))
+        revenus, echecs = [], []
+        with (contextlib.nullcontext() if ecrire_en_base else lecture_seule()):
+            for pk in a_voir:
+                entree = sauvegarde.entrees.get(str(pk)) if sauvegarde is not None else None
+                if entree is not None and entree.get('retour_le'):
+                    entree = None  # entrée d'une montée déjà revenue : la base fait foi
+                try:
+                    refus, ancien = ramener_un_devis(pk, societe, cible, entree, ecrire=ecrire_en_base)
+                except Exception as exc:  # noqa: BLE001 — un devis en échec n'arrête pas le retour ; sa transaction est annulée
+                    logger.warning('ACAL2065 : retour arrière impossible pour le devis %s', pk, exc_info=True)
+                    echecs.append(pk)
+                    ecrire(f'  devis {pk} : ÉCHEC, rien n\'a été écrit pour ce devis ({type(exc).__name__})')
+                    continue
+                if refus:
+                    ecrire(f'  devis {pk} : {refus}')
+                    continue
+                if ecrire_en_base and entree is not None:
+                    sauvegarde.marquer(pk, 'retour_le')
+                revenus.append(pk)
+                ecrire(f'  devis {pk} : niveau {cible} -> {ancien}')
+        ecrire(f'déjà revenus à leur niveau d\'avant (rien à faire) : {len(deja)}')
+        if ecrire_en_base:
+            ecrire(f'devis revenus à leur niveau d\'avant : {len(revenus)}')
+            signaler_echecs(ecrire, echecs)
+            return
+        ecrire(f'devis qui reviendraient à leur niveau d\'avant : {len(revenus)}')
+        if revenus:
+            ecrire('pour écrire ce retour : --retour-arriere --appliquer --ids '
+                   + ','.join(str(pk) for pk in revenus))
