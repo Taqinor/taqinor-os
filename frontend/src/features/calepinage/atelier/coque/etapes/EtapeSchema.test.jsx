@@ -10,13 +10,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
+import { formatNumber } from '../../../../../lib/format'
 
 vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     schemaUnifilaire: vi.fn(), get: vi.fn(), resultat: vi.fn(), documents: vi.fn(),
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
-  } },
+    explications: vi.fn(), pertes: vi.fn(),
+  }, parametres: { get: vi.fn() } },
 }))
+vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+vi.mock('../../../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 const downloadBlob = vi.fn()
 vi.mock('../../../../../utils/downloadBlob', () => ({
   downloadBlob: (...args) => downloadBlob(...args),
@@ -27,6 +31,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
+import EtapeResultats from './EtapeResultats'
 import { premierOngletEtape } from '../../parcoursGuide'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
@@ -371,5 +376,91 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     await screen.findByTestId('csch-ecran')
     await within(panneau).findByTestId('cal-schema-cartouche')
     expect(within(panneau).queryByTestId('csch-cables')).toBeNull()
+  })
+})
+
+/* ACAL2086 — l'étape Résultats (module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes) garde sa relecture
+   « Simulation en cours… » AU-DELÀ de 60 s (13 relectures et plus à 5 s d'intervalle) puis rend le résultat. */
+describe('Étape Résultats — simulation longue (ACAL2086)', () => {
+  it('toujours « en cours » après plus de 12 relectures : la relecture continue, puis le résultat paraît', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const vide = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+    const enCours = { ...vide, simulation_automatique: { ...vide.simulation_automatique, en_cours: true, job_id: 7 } }
+    const complet = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    const lecture = calepinageApi.calepinages.resultat
+    for (let i = 0; i < 15; i += 1) lecture.mockResolvedValueOnce({ data: enCours })
+    lecture.mockResolvedValue({ data: complet })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} intervalleMs={5} /></MemoryRouter>)
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText('Simulation en cours…')).toBeNull()
+    expect(lecture.mock.calls.length).toBeGreaterThanOrEqual(16)
+  })
+})
+
+/* ACAL1956 — au chemin livré `conception`, le devis envoyé est nommé par un lien dont l'adresse est celle du devis
+   (module voisin : `EtapeResultats.test.jsx` dépasse 2 000 lignes). */
+describe('Étape Résultats — lien vers le devis envoyé (ACAL1956)', () => {
+  it('devis envoyé différent : le lien nomme le devis et mène à sa page', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))
+    const bloc = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))
+    const ligne = exempleContrat('ventes', 'conception_lead', 'exemple').ecart_devis[0]
+    bloc.devis_envoye.ecart_devis = [ligne, { ...ligne, valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...servi, conception: bloc } })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    const lien = await screen.findByRole('link', { name: bloc.devis_envoye.reference })
+    expect(lien).toHaveAttribute('href', `/ventes/devis/${bloc.devis_envoye.devis}`)
+  })
+})
+
+/* ACAL2015 (D-ACAL-86 « un seul chiffre par valeur, le plus réaliste ») — module voisin : `EtapeResultats.test.jsx` dépasse
+   2 000 lignes. Brouillon lié (et sans devis) à la taille de la pose, simulation à jour : la production de la conception n'est
+   pas redite à côté de la simulation ; un devis lié garde, nommée, sa ligne « Le devis annonce » (ACAL1638, D-ACAL-203 :
+   elle dit ce que le document imprime). Les phrases sans chiffre (désignations, devis lié
+   qui ne porte pas la pose) restent. */
+describe('Étape Résultats — une seule production annuelle, brouillon lié ou sans devis (ACAL2015)', () => {
+  const resultat = ({ devisLie = true } = {}) => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    const conception = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))
+    d.conception = { ...conception, devis_envoye: null, ...(devisLie ? {} : { devis_lie: null }) }
+    if (devisLie) {
+      d.ecart_devis = { devis: 412, reference: 'DEV-202610-0042', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }
+    }
+    return d
+  }
+  // Les productions annuelles SERVIES dont le chiffre est rendu dans le corps de l'écran.
+  const productionsRendues = (d) => {
+    const texte = document.body.textContent
+    const servies = [d.production.total.p50_kwh, d.conception.production_annuelle_kwh, d.ecart_devis?.production_devis_kwh]
+    return servies.filter((n) => typeof n === 'number'
+      && new RegExp(`(?<![\\d\\s])\\s?${formatNumber(n, { decimals: 0 }).replace(/\s/g, '\\s')}\\s?kWh`).test(texte))
+  }
+  const ouvrir = async (d) => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-tuiles')
+  }
+
+  it.each([['brouillon lié', true], ['sans devis', false]])('%s, même taille : la production de la conception n’est pas redite ; un devis lié garde sa ligne « Le devis annonce »', async (_nom, devisLie) => {
+    const d = resultat({ devisLie })
+    expect(d.conception.puissance_kwc).toBe(d.pose.kwc)
+    await ouvrir(d)
+    // ACAL1638 / D-ACAL-203 — devis lié : la simulation ET, nommé, ce que le devis imprime ; sans devis : la simulation seule.
+    expect(productionsRendues(d)).toEqual(devisLie
+      ? [d.production.total.p50_kwh, d.ecart_devis.production_devis_kwh] : [d.production.total.p50_kwh])
+    if (devisLie) expect(document.body).toHaveTextContent(/Le devis annonce/)
+    else expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
+    // Les phrases de la conception sans chiffre restent dites.
+    expect(document.body).toHaveTextContent(d.conception.designations[0])
+    if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 })

@@ -422,6 +422,14 @@ describe('ACAL1421 — ligne « Image : … » et pays de recherche', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('ACAL1754 — le fournisseur CHOISI par la société nomme la ligne « Image : »', () => {
+    const ctx = { opts: { maptilerKey: 'K', mapboxToken: 'T', imagery: { pays: 'ma', fournisseur_imagerie: 'mapbox' }, reducedMotion: true }, vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+    const map = { getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(), getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
+    createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+    expect(document.getElementById('rp9-image-source')?.textContent).toMatch(/^Image : Mapbox Satellite/);
+  });
+
   it('sans `imagery` (avant ACAL1421 côté ERP) : aucune ligne, repli MA dit', () => {
     monter(undefined);
     expect(document.getElementById('rp9-image-source')).toBeNull();

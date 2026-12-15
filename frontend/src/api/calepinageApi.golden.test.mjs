@@ -199,3 +199,17 @@ test('SPL291 — test-du-test : une URL mutée ou une clé retirée rougit', () 
   assert.notEqual(mute, src)
   assert.equal(extraireCles(mute).length, NOMBRE_CLES_EXTRAITES - 1)
 })
+
+/* ── ACAL2047 : la clé servie est celle que le serveur lit ────────────────── */
+test("ACAL2047 — depuisModele pose l'en-tête `Idempotency-Key` (et le drapeau d'expiration) ; sans option, aucune config", async () => {
+  APPELS.length = 0
+  await calepinageApi.calepinages.depuisModele({ client_id: 3 }, { idempotencyKey: 'cle-2047', silencieuxExpiration: true })
+  const [avec] = APPELS
+  assert.equal(avec.url, '/calepinage/calepinages/depuis-modele/')
+  assert.equal(avec.config.headers['Idempotency-Key'], 'cle-2047')
+  assert.equal(avec.config.silencieuxExpiration, true)
+
+  APPELS.length = 0
+  await calepinageApi.calepinages.depuisModele({ client_id: 3 })
+  assert.equal(APPELS[0].config, undefined)
+})

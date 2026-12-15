@@ -1406,7 +1406,7 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
   // Aucun DOM ici : un « canvas » factice (toute méthode est un no-op) suffit aux textures de verre de la scène.
   const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
   afterEach(() => { vi.unstubAllGlobals(); });
-  function monter(atelier: boolean, avecColoration = true) {
+  function monter(atelier: boolean, avecColoration = true, readOnly = false) {
     vi.stubGlobal('document', { createElement: () => faux() });
     const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 4);
@@ -1417,7 +1417,7 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
       activePanelMesh: mesh, activePanelCellIndex: [0, 1, 2, 3], obstacles: [], batiments: [],
       affectationColoration: avecColoration ? buildAffectationColoring(lignes, 'chaine') : null,
     } as unknown as Ctx;
-    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512, readOnly });
     try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* le moteur de rendu n'existe pas hors navigateur : la racine, elle, est montée */ }
     const couche = creerCoucheElectrique(ctx as never);
     scene.setCoucheElectrique(couche.groupe);
@@ -1426,6 +1426,21 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
   const etiquettes = (couche: ReturnType<typeof monter>['couche']) => (couche.groupe.parent?.children ?? [])
     .filter((o) => o.children.some((e) => typeof e.userData.texte === 'string' && String(e.userData.texte).startsWith('Chaîne')));
   const teinte = (mesh: THREE.InstancedMesh) => Array.from((mesh.instanceColor as THREE.InstancedBufferAttribute).array.slice(0, 3));
+
+  // ACAL2088 / ACAL1515 — la teinte sRGB de la légende est linéarisée DANS L'ATELIER seulement : la page du client
+  // (`readOnly`) garde sa teinte d'avant, brute.
+  it('carte d’accès : la teinte est linéarisée dans l’atelier, brute sur la page en lecture seule', () => {
+    const gris = { r: 0.5, g: 0.5, b: 0.5 };
+    const ecrite = (readOnly: boolean) => {
+      const { scene, mesh } = monter(true, false, readOnly);
+      scene.setSolarAccessHeatmap(() => gris);
+      return teinte(mesh)[0];
+    };
+    const atelier = ecrite(false);
+    const client = ecrite(true);
+    expect(client / atelier).toBeCloseTo(0.5 / srgbVersLineaire(0.5), 3);
+    expect(client).toBeGreaterThan(atelier * 2);
+  });
 
   it('case cochée : « Chaîne 1 » et la teinte ; case décochée : ni l’un ni l’autre ; recochée : les deux reviennent', () => {
     const { scene, couche, mesh } = monter(true);

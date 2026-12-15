@@ -247,6 +247,16 @@ class DxfPlanNumeroPanChaineTest(unittest.TestCase):
             sorted((a['N'], a['PAN'], a['CHAINE']) for a in attributs),
             [('7', 'Pan Sud', '2'), ('9', 'Pan Sud', '')])
 
+    def test_les_blocs_des_modules_du_plan_portent_le_nom_module_pose(self):
+        # ACAL1721 (D-ACAL-234) — le bloc du plan est « MODULE_POSE » : le
+        # bloc « MODULE » reste celui du plan de câblage.
+        document = relire_dxf(exporter_dxf(self._objet()))
+        noms = {e.dxf.name for e in document.modelspace()
+                if e.dxftype() == 'INSERT' and e.dxf.layer == 'NUMEROS'}
+        self.assertEqual(len(noms), 1)
+        self.assertTrue(all(nom.startswith('MODULE_POSE') for nom in noms),
+                        noms)
+
     def test_sans_affectation_la_chaine_est_vide_jamais_devinee(self):
         attributs = self._inserts(exporter_dxf(calepinage()))
         self.assertEqual(len(attributs), 2)

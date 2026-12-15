@@ -10,7 +10,7 @@ import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue,
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
 import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
-import { choisirPaletteAcces, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
+import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
   filtrerEmplacementsSousSeuil,
@@ -806,6 +806,42 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(captures).toBe(1);
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
+  });
+});
+
+// ACAL1515 — la teinte de CHAQUE module est la couleur de la légende pour SA valeur d'accès : ce que `setHeatmap(true)`
+// passe à `applyHeatmap` rend, pour une cellule à l'ombre et une cellule au soleil, la couleur de leur propre accès.
+describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la légende pour sa valeur', () => {
+  it('le module à accès faible et le module à accès fort reçoivent chacun la couleur de leur valeur', async () => {
+    document.body.innerHTML = '';
+    const LAT = 33.5;
+    const ctx = {
+      areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      // Cheminée 3 × 3 m, 5 m de haut, 3 m au sud du premier module (cf. CAL95 ci-dessus).
+      obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],
+      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      centroid: [-7.6, LAT], centroidLat: LAT, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], kwc: 1 } },
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const teintes: Array<((i: number) => { r: number; g: number; b: number }) | null> = [];
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f as never) });
+    await ui.avecCarteDAcces(async () => 'png');
+    const fn = teintes[0];
+    expect(typeof fn).toBe('function');
+    // Les valeurs d'accès sont celles du calcul, jamais un nombre choisi à la main.
+    const acces = heatmapAccessValues(LAT, [{
+      x: 0, y: -3, effHeightM: 5, halfWidthM: Math.hypot(3, 3) / 2,
+      footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
+    }], fallbackPerKwc(), [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], null);
+    expect(acces[0]).toBeLessThan(acces[1]);
+    const ombre = fn!(0);
+    const soleil = fn!(1);
+    expect([ombre.r, ombre.g, ombre.b]).not.toEqual([soleil.r, soleil.g, soleil.b]);
+    expect(soleil).toEqual(couleurAccesActive(acces[1]));
+    expect(ombre.r).toBeCloseTo(couleurAccesActive(acces[0]).r, 0);
+    expect(ombre.g).toBeCloseTo(couleurAccesActive(acces[0]).g, 0);
+    expect(ombre.b).toBeCloseTo(couleurAccesActive(acces[0]).b, 0);
   });
 });
 

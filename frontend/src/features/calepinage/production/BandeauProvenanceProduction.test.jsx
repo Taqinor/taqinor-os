@@ -165,6 +165,22 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
     expect(within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem')).toHaveLength(1)
   })
 
+  it('ACAL2037 — le N de la mention est la longueur de la liste affichée (mention servie, et repli du décompte)', () => {
+    const nombreAnnonce = () => Number(screen.getByTestId('acal52-mention').textContent.match(/(\d+) pertes?/)[1])
+    const tailleListe = () => within(screen.getByTestId('acal52-socle-manquant')).getAllByRole('listitem').length
+    const servie = { ...borneHaute.production.total, mention: 'borne haute — 1 perte non renseignée',
+      socle_manquant: ['qualite_module'] }
+    const { unmount } = render(<MemoryRouter><BandeauBorneHaute total={servie} /></MemoryRouter>)
+    expect(nombreAnnonce()).toBe(tailleListe())
+    unmount()
+
+    // Sans mention servie, l'écran compte lui-même : toujours la liste qu'il montre.
+    const sansMention = { ...servie, mention: '', socle_manquant: ['qualite_module', 'lid'] }
+    render(<MemoryRouter><BandeauBorneHaute total={sansMention} /></MemoryRouter>)
+    expect(tailleListe()).toBe(2)
+    expect(nombreAnnonce()).toBe(tailleListe())
+  })
+
   it('complet ou jamais simulé : aucun bandeau', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').production.total
     const vide = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide').production.total

@@ -34,7 +34,11 @@ import { azimutNormaleArete } from './snap';
 // surfaces de pose qui l'alimentent.
 import { computePanStats, computeSiteStats, htmlTableSite } from './panStats';
 import { type ModuleDocument } from './moduleSelect';
-import { panDeTest, racineDepot } from './harnaisAtelier';
+import { panDeTest, racineDepot, ctxDeBase } from './harnaisAtelier';
+import { serialiserDocumentAtelier } from './hydratation'; // ACAL1412
+import { uniformSetbacks } from '../../lib/roofPro2'; // ACAL1412
+import { emptyCurve } from '../../lib/applianceConsumption'; // ACAL1412
+import { type Ctx } from './context'; // ACAL1412
 import { readFileSync } from 'node:fs'; // ACAL918
 import { join } from 'node:path'; // ACAL918
 import { JSDOM } from 'jsdom'; // ACAL918
@@ -1247,6 +1251,24 @@ describe('ACAL1412 — « Enregistrer le contour tracé » remplace le pan de tr
       const dit = String(m.statut.mock.calls.at(-1)?.[0]);
       expect(dit).toBe(`${m.areas[1].label} : pan rétabli, la surface tracée est retirée.`);
       expect(dit).not.toMatch(/ rétabli :/);
+    } finally { m.restaurer(); }
+  });
+
+  // Persistance — le document sérialisé APRÈS « Enregistrer le contour tracé » n'a plus le pan de tracé : rouvert,
+  // il porte Zone 1 et la seule surface de pose, jamais « Zone 1 + Zone 2 + Champ au sol ».
+  it('le document sérialisé après l’enregistrement du contour ne porte plus le pan de tracé', () => {
+    const m = monter();
+    try {
+      m.pose.enregistrerContour('sol');
+      const ctxDoc = { ...ctxDeBase(m.areas, 'z1'), surfacesPose: m.ctx.surfacesPose, shadeObstructions: [], environment: [],
+        shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+        consCurve: emptyCurve(), consHandEdited: false, consAppliances: [], consDailyTarget: 0, consSeasonal: false,
+        consSummerFactor: 1.3, consWinterFactor: 0.9 } as unknown as Ctx;
+      const doc = serialiserDocumentAtelier(ctxDoc, null,
+        { devisOrigin: null, solarAccess: null, setbacks: uniformSetbacks(), horizonProfile: null, modules: null, coucheElectrique: null });
+      expect((doc.zones as Array<{ id: string }>).map((z) => z.id)).toEqual(['z1']);
+      const surfaces = (doc as unknown as { poseSurfaces?: Array<{ id: string }> }).poseSurfaces ?? [];
+      expect(surfaces.map((s) => s.id)).toEqual(['sol-1']);
     } finally { m.restaurer(); }
   });
 

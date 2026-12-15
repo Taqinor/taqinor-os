@@ -163,3 +163,35 @@ describe('ACAL1513 — le tableau Site ne force aucune largeur minimale', () => 
     } finally { g.document = avant; }
   });
 });
+
+// ACAL1404 — la réouverture d'un pan « existant » : la case reste cochée ET décochable, l'année et les cotes
+// sont relues du pan, la liste des pans montre sa ligne (étiquette « Existant <année> »).
+describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () => {
+  it('case cochée et décochable, année et cotes relues, ligne du pan dans la liste', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="rp9-areas-list"></ul></div></body>').window.document;
+    try {
+      const pan = zone('area-1', { vertices: rectRing(9, 7), roofType: 'flat', existant: true, anneeMiseEnService: 2019 });
+      const ctx = { ...ctxDeBase([pan]), closed: true, activeArea: () => pan,
+        liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 },
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+      const caseEl = document.getElementById('rp9-pan-existant') as HTMLInputElement;
+      expect(caseEl.checked).toBe(true);
+      expect(caseEl.disabled).toBe(false);
+      expect((document.getElementById('rp9-pan-annee') as HTMLInputElement).value).toBe('2019');
+      expect((document.getElementById('rp9-pan-largeur') as HTMLInputElement).value).not.toBe('');
+      expect((document.getElementById('rp9-pan-longueur') as HTMLInputElement).value).not.toBe('');
+      expect(document.querySelectorAll('[data-area-row]')).toHaveLength(1);
+      expect(document.querySelector('[data-area-row="area-1"]')?.textContent).toContain('2019');
+      // décochable : le pan redevient neuf, octet pour octet
+      caseEl.checked = false;
+      caseEl.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect('existant' in pan).toBe(false);
+      expect('anneeMiseEnService' in pan).toBe(false);
+      expect((document.getElementById('rp9-pan-existant') as HTMLInputElement).checked).toBe(false);
+    } finally { g.document = avant; }
+  });
+});
