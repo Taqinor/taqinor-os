@@ -336,7 +336,7 @@ describe('PanneauMasseLestage (ACAL938) — taille des liens vers les réglages 
   })
   const hauteurMin = (el) => {
     if (el.classList.contains('min-h-11')) return 11 * variable('spacing')
-    const m = [...el.classList].map((c) => c.match(/^min-h-\[(\d+)px\]$/)).find(Boolean)
+    const m = [...el.classList].map((c) => /^min-h-\[(\d+)px\]$/.exec(c)).find(Boolean)
     return m ? Number(m[1]) : 0
   }
   const policePx = (el) => {
