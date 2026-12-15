@@ -118,6 +118,26 @@ class RetenirConceptionTest(BaseApiCalepinage):
         self.assertIsNone(plan_pose_svg_pour_devis(devis_id + 100000,
                                                    self.company))
 
+    def test_acal588_plan_de_pose_du_devis_n_ecrit_rien(self):
+        """ACAL588 C8 - la lecture du plan de pose ne passe aucun INSERT/UPDATE/DELETE."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.calepinage.selectors_chantier import plan_pose_svg_pour_devis
+
+        self._retenir(self.a)
+        reponse = self.api.post(
+            f'{url_detail(self.calepinage.pk)}generer-devis/', {},
+            format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        with CaptureQueriesContext(connection) as requetes:
+            plan = plan_pose_svg_pour_devis(reponse.data['devis'], self.company)
+        self.assertEqual(plan['calepinage_id'], self.calepinage.pk)
+        self.assertTrue(requetes.captured_queries)
+        ecritures = [r['sql'] for r in requetes.captured_queries
+                     if r['sql'].lstrip().upper().startswith(
+                         ('INSERT', 'UPDATE', 'DELETE'))]
+        self.assertEqual(ecritures, [])
+
     def test_resynchroniser_chiffre_la_retenue(self):
         reponse = self.api.post(
             f'{url_detail(self.calepinage.pk)}generer-devis/', {},
