@@ -969,6 +969,26 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_acal1912_panneaux_non_raccordes_dits_dans_la_synthese(self):
+        """ACAL1912 — 4 panneaux sans onduleur (``hors_chaine.modules`` servi) :
+        la synthèse dit, une fois, la phrase SERVIE sous « Modules posés » (pas
+        seulement la page des avertissements du moteur) ; aucun panneau hors
+        chaîne ⇒ rien. Mutant : ne pas lire ``hors_chaine`` ⇒ rouge."""
+        from html import escape
+
+        from apps.calepinage.services.agregation_electrique import (
+            phrase_non_raccordes)
+        res = copy.deepcopy(resultat())
+        res['production']['hors_chaine'] = {'modules': 4, 'p50_kwh': 1200}
+        page = self.synthese(res)
+        attendu = escape(phrase_non_raccordes(4))
+        self.assertEqual(page.count(attendu), 1, page)
+        self.assertRegex(page, r'<th>Modules posés</th><td>[^<]*<span class="detail">'
+                         + re.escape(attendu))
+        self.assertLessEqual(page.count('<tr>'), 12)
+        res['production']['hors_chaine'] = {'modules': 0, 'p50_kwh': None}
+        self.assertNotIn('raccordé', self.synthese(res))
+
     def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
         from apps.calepinage.services.rapport import synthese
         res = resultat()

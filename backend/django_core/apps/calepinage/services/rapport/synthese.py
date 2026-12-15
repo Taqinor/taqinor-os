@@ -275,6 +275,21 @@ def _lignes_pompage(contexte, pose, pertes):
     ]
 
 
+def _modules_poses(resultat, pose, langue='fr'):
+    """ACAL1912 — les modules posés, et sous eux la phrase SERVIE des panneaux
+    raccordés à aucun onduleur (``non_raccordes_servis`` : la même phrase que
+    l'écran et les avertissements, jamais une seconde) quand il y en a."""
+    from ..agregation_electrique import non_raccordes_servis
+
+    texte = _valeur(pose.get('total_modules'), langue=langue,
+                    code='syn_modules')
+    servis = non_raccordes_servis(resultat.get('production'))
+    if not servis:
+        return texte
+    phrase = escape(servis['phrase'])
+    return '%s<span class="detail">%s</span>' % (texte, phrase)
+
+
 def html_de_section(contexte):
     """Le corps de la section ``synthese`` : au plus 12 lignes, une page."""
     langue = contexte.get('langue') or 'fr'
@@ -290,9 +305,7 @@ def html_de_section(contexte):
     lignes = [
         _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
                                   langue=langue), langue),
-        _ligne('syn_modules', _valeur(pose.get('total_modules'),
-                                      langue=langue, code='syn_modules'),
-               langue),
+        _ligne('syn_modules', _modules_poses(resultat, pose, langue), langue),
         _ligne('syn_onduleurs', _onduleurs(resultat, langue), langue),
         _ligne('syn_p50', _p50(total, langue=langue), langue),
         _ligne('syn_p90', _quantile(total, 'p90_kwh', ' kWh', langue),
