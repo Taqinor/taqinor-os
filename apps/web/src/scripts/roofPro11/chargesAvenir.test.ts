@@ -74,6 +74,25 @@ describe('ACAL780 — panneau des charges à venir', () => {
     expect((enregistrerAtelier(rouvert).consumption as { charges?: ChargeAvenir[] }).charges).toEqual([clim]);
   });
 
+  it('ACAL1645 — 12 000 BTU, EER 10, 6 h/j : la LIGNE relue au rechargement dit « Climatisation » et ses paramètres', () => {
+    const doc = documentRiche() as unknown as { consumption: Record<string, unknown> };
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc as unknown as SerializedLayout }, cibleVendue: false }).c;
+    const hote = monter(c);
+    const choix = hote.querySelector<HTMLSelectElement>('[data-cons-charge-type]')!;
+    choix.value = 'clim';
+    choix.dispatchEvent(new Event('change', { bubbles: true }));
+    saisir(hote, { btu: '12000', eer: '10', heures_fonctionnement: '12-18' });
+    const ecrit = enregistrerAtelier(c).consumption as { charges?: ChargeAvenir[] };
+    expect(ecrit.charges).toEqual([{ type: 'clim', btu: 12000, eer: 10, puissance_kw: 1.2, heures_fonctionnement: [12, 13, 14, 15, 16, 17] }]);
+    const rouvert = ouvrirAtelier({
+      id: 9, geometrie: { roof_layout: { ...doc, consumption: ecrit } as unknown as SerializedLayout }, cibleVendue: false,
+    }).c;
+    // la ligne de la liste, pas le menu : « Climatisation » est aussi le libellé d'une option du <select>
+    const ligne = monter(rouvert).querySelector('[data-cons-charge="0"]');
+    expect(ligne?.querySelector('span.font-semibold')?.textContent).toBe('Climatisation');
+    expect(ligne?.textContent).toContain('12000 BTU/h · EER 10 · de 12 h à 18 h · 6 h par jour');
+  });
+
   it('ACAL1645 — le résumé lit les heures sans ambiguïté : « 6 » = de 6 h à 7 h, 1 h par jour ; le calcul ne change pas', () => {
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
     const hote = monter(c);

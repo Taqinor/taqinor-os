@@ -524,7 +524,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         self.lead.save()
         declaration = self._declaration()
         self.assertIs(declaration['facture_lead']['kwh_declares'], True)
-        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         self.assertTrue(any('consommation déclarée sur la fiche du lead' in t for t in bloc['avertissements']))
         self.assertFalse(any('facture du lead' in t for t in bloc['avertissements']))
@@ -532,6 +532,22 @@ class FactureDuLeadDansLaSimulationTest(_Base):
             {'courbe_origine': 'facture_lead', 'total_base_kwh': 6000.0}, self.calepinage)
         self.assertIn('consommation déclarée sur la fiche du lead', suppose[0]['libelle'])
         self.assertNotIn('facture', suppose[0]['libelle'])
+
+        # Relecture lot 25 B1 — le PDF (« Origine de la courbe ») dit la phrase de l'écran, en
+        # toute langue (``ar`` servi en français) ; la facture proposée garde son libellé.
+        from apps.calepinage.services.rapport.consommation import _origine, _totaux
+
+        for langue, attendu in (('fr', 'consommation déclarée sur la fiche du lead'),
+                                ('en', 'consumption declared on the lead record'),
+                                ('ar', 'consommation déclarée sur la fiche du lead')):
+            with self.subTest(langue=langue):
+                self.assertEqual(_origine(bloc, langue), attendu)
+        tableau = _totaux(bloc, 'fr')
+        self.assertIn('consommation déclarée sur la fiche du lead', tableau)
+        self.assertNotIn('profil de la facture', tableau)
+        facture = dict(bloc, avertissements=[t for t in bloc['avertissements']
+                                             if 'consommation déclarée sur la fiche du lead' not in t])
+        self.assertEqual(_origine(facture, 'fr'), 'profil de la facture')
 
     def _empreinte(self):
         from apps.calepinage.services.simulation import construire_contexte
@@ -581,7 +597,7 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         layout['consumption'] = {'methode': 'appareils', 'source': {'origine': 'atelier'}}
         self.calepinage.roof_layout = layout
         self.calepinage.save()
-        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        bloc = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'facture_lead')
         avant = self._empreinte()
         self.lead.facture_hiver = Decimal('800')

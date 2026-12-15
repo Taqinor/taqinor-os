@@ -81,7 +81,7 @@ from .valeurs import nombre as _nombre
 __all__ = [
     'ORIGINE_MIXTE', 'COTE_DC', 'COTE_AC', 'COTE_TERRE',
     'troncons_du_calepinage', 'troncons_de_la_conception',
-    'metre_de_cable',
+    'metre_de_cable', 'norme_des_troncons',
 ]
 
 #: Le vocabulaire d'origine PUBLIÉ est celui du DOCUMENT (CALX202,
@@ -1045,6 +1045,31 @@ def troncons_de_la_conception(conception, document, norme, branches_ac=()):
                              branches_ac))
 
 
+def norme_des_troncons(parametres, norme=None):
+    """ACAL635/636 — LA norme que les tronçons lisent, pour TOUS les appelants.
+
+    Le verdict de ``norme_applicable`` (``norme`` s'il est déjà calculé sur ces
+    mêmes ``parametres``), complété des coefficients publiés et du câblage
+    société (ρ à chaud, facteur de regroupement). ``GET troncons/``, le
+    résultat du calepinage et le schéma électrique passent par ICI : une même
+    conception ne reçoit jamais 6 mm² d'un côté et 10 mm² de l'autre. Lecture
+    pure des réglages déjà lus — aucune requête.
+    """
+    from .norme import coefficients_publies, norme_applicable
+
+    if norme is None:
+        norme = norme_applicable(parametres)
+    if not norme.get('applicable'):
+        return norme
+    # ACAL313 — les coefficients de section/chute sont LUS sur LA fonction du
+    # registre (saisi société avec référence > noyau) : aucune constante de
+    # norme recopiée ici.
+    coefficients, _refus = coefficients_publies(
+        (parametres or {}).get('norme_electrique') or {})
+    return dict(norme, coefficients=coefficients,
+                cablage=_cablage_societe(parametres))
+
+
 def troncons_du_calepinage(calepinage, *, layout=None):
     """CALX224-226 — le métré et la chute, tronçon par tronçon, de CE
     calepinage.
@@ -1059,18 +1084,8 @@ def troncons_du_calepinage(calepinage, *, layout=None):
     jamais ceux du document enregistré mêlés au verdict de la variante.
     """
     from .electrique import conception_du_calepinage, parametres_societe
-    from .norme import coefficients_publies, norme_applicable
 
-    parametres = parametres_societe(calepinage)
-    norme = norme_applicable(parametres)
-    if norme.get('applicable'):
-        # ACAL313 — les coefficients de section/chute sont LUS sur LA
-        # fonction du registre (saisi société avec référence > noyau) :
-        # aucune constante de norme recopiée ici.
-        coefficients, _refus = coefficients_publies(
-            parametres.get('norme_electrique') or {})
-        norme = dict(norme, coefficients=coefficients,
-                     cablage=_cablage_societe(parametres))  # ACAL635/636
+    norme = norme_des_troncons(parametres_societe(calepinage))
     conception, materiel, _donnees, document = conception_du_calepinage(
         calepinage, layout=layout)
     return troncons_de_la_conception(

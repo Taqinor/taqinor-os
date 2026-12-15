@@ -909,6 +909,15 @@ class ObstacleHorsPanTest(SimpleTestCase):
                   'centerLat': 33.57005, 'centerLng': -7.58995}
         self.assertEqual(self._controle(dedans, disque)['etat'], 'ok')
 
+    def test_acal863_disque_qui_depasse_a_regler_sans_chiffre(self):
+        """ACAL863 : un disque dont le pourtour sort du pan est « a_regler », sans aucun chiffre."""
+        disque = {'type': 'antenne', 'forme': 'cercle', 'rayonM': 2.0,
+                  'centerLat': 33.57009, 'centerLng': -7.58995}
+        controle = self._controle(disque)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertTrue(controle['valeur_texte'].endswith('dépasse du pan A'))
+        self.assertNotRegex(controle['valeur_texte'], r'\d')
+
     def test_contour_absent_info(self):
         dedans = {'type': 'ventilation', 'centerLat': 33.57005,
                   'centerLng': -7.58995, 'lengthM': 2.0, 'widthM': 2.0}
@@ -1938,6 +1947,48 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         # Relire le même document : aucune réécriture (même date de lecture).
         self.assertEqual(self.api.get(url).status_code, 200)
         self.assertEqual(Calepinage.objects.get(pk=calepinage.pk).dernier_verdict, verdict)
+
+    def test_acal1709_devis_cree_apres_le_21_11_ligne_a_regler_par_la_route(self):
+        """ACAL1709 — chemin de production : la VUE ``pret-a-envoyer/`` sur un
+        devis RÉEL en base, resté aux règles d'avant le niveau 15 (sélecteur
+        ventes réel, rien de remplacé). Créé après le 21/11 ⇒ la ligne « Un seul
+        chiffre de production » est ``a_regler`` avec « Resynchroniser le
+        devis » (jamais une ligne grise sans geste) ; créé le 21/11 ⇒ ``info``.
+        Rien n'est écrit sur le devis."""
+        from datetime import datetime, timezone as tz
+
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
+        from apps.ventes.models import Devis
+
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a,
+            reference='DEV-QA-ACAL1709', statut='brouillon',
+            regles_calcul=REGLES_POSE_REELLE_2111 - 1)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis,
+            titre='QA-ACAL1709')
+        url = f'{url_detail(calepinage.pk)}pret-a-envoyer/'
+
+        def _ligne(cree_le):
+            Devis.objects.filter(pk=devis.pk).update(date_creation=cree_le)
+            avant = Devis.objects.filter(pk=devis.pk).values().get()
+            reponse = self.api.get(url)
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            self.assertEqual(Devis.objects.filter(pk=devis.pk).values().get(), avant)
+            lignes = [c for c in reponse.data['controles']
+                      if c['code'] == 'un_seul_chiffre']
+            self.assertEqual(len(lignes), 1, reponse.data['controles'])
+            return lignes[0]
+
+        recent = _ligne(datetime(2026, 11, 22, 12, 0, tzinfo=tz.utc))
+        self.assertEqual(recent['etat'], 'a_regler', recent)
+        self.assertEqual(recent['geste'], 'Resynchroniser le devis')
+        self.assertEqual(recent['cible']['etape'], 'documents')
+        self.assertIn('21/11', recent['cause'])
+        ancien = _ligne(datetime(2026, 11, 21, 12, 0, tzinfo=tz.utc))
+        self.assertEqual(ancien['etat'], 'info', ancien)
+        self.assertEqual(ancien['geste'], '')
 
 
 EST_POMPAGE = 'apps.calepinage.services.rapport.est_pompage'

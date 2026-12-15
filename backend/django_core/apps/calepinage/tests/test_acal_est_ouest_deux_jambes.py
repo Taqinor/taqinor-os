@@ -205,3 +205,12 @@ class ResumeDevisEstOuestTest(SimpleTestCase):
                                 'modules': 20, 'geometry': zone['geometry']})
         self.assertEqual([(j['face'], j['modules'], j['azimut_face_deg'], j['inclinaison_deg'])
                           for j in jambes], [('E', 12, 90.0, 15.0), ('W', 8, 270.0, 15.0)])
+
+    def test_acal911_kwc_par_face_dans_les_pans_du_devis(self):
+        from apps.ventes.services import extract_roof_config
+
+        zone = self._zone()
+        zone['geometry']['kwc'] = 10.0
+        cfg = extract_roof_config(_layout(zone))
+        self.assertEqual([p['kwc'] for p in cfg['pans']], [6.0, 4.0])
+        self.assertEqual(cfg['kwc'], 10.0)

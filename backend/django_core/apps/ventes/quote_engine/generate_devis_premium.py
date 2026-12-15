@@ -3513,7 +3513,8 @@ def generate_premium_pdf(data: dict, out_path) -> str:
 def _economies_sans_ancrage(data: dict) -> bool:
     # ACAL1033 (D-ACAL-45) — ``ECONOMIES_SANS_ANCRAGE``, lu par le seul format « une page ».
     from .residential.renderer import ancrage_reel_absent as _ancrage_absent
-    return bool(data.get("regles_pose_reelle")) and _ancrage_absent(data)
+    # ACAL1220 (D-AGNR-6) — aussi au drapeau ``ci.onepage.CLE_SANS_ECONOMIE`` (avant le niveau 15).
+    return bool(data.get("regles_pose_reelle") or data.get("une_page_sans_economie")) and _ancrage_absent(data)
 
 
 def apply_quote_data(data: dict) -> None:

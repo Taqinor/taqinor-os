@@ -478,6 +478,11 @@ class SchemaPdfTest(SimpleTestCase):
         self.assertIn('@page{size:A3 landscape', html)
         self.assertIn('data-schema="electrique"', html)
         self.assertIn('Deye SUN-10K-SG05LP3', html)
+        # ACAL1508 (R97) — les deux coffrets et leurs protections, et la terre, sont dans le PDF.
+        for libelle in ('Coffret côté panneaux', 'Sectionneur DC', 'Parafoudre DC',
+                        'Coffret côté réseau', 'Disjoncteur AC', 'Parafoudre AC',
+                        'Terre : coffrets, onduleur et structure'):
+            self.assertIn(libelle, html)
         self.assertIn('Client : Mme &lt;Alami&gt;', html)
         self.assertIn('Référence : Villa 1', html)
         self.assertNotIn('plan de câblage', html.lower())

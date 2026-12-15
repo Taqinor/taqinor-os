@@ -368,6 +368,29 @@ class ARenseignerTest(SimpleTestCase):
         self.assertEqual(bloc['etapes_comptees'], 0)
         self.assertEqual(bloc['etapes_a_compter'], 3)
 
+    def test_acal699_la_ligne_porte_libelle_unite_et_ou_lire_du_registre(self):
+        """ACAL699 — chaque ligne porte libellé, unité, référence du registre et cible de fiche."""
+        from apps.calepinage.services import a_renseigner as ar
+        from apps.calepinage.services.etapes import etape_omise
+        from apps.calepinage.services.parametres_cles import registre
+
+        etapes = []
+        for nom, champ in (('lid', 'fiche_module.techno_cellule'),
+                           ('salissure', 'simulation.salissure_mensuelle_pct')):
+            etape = etape_omise(nom, 'Absent.', champ=champ)
+            etape['etape'] = nom
+            etapes.append(etape)
+        bloc = ar.construire({'etapes': etapes}, ['lid', 'salissure'])
+        lignes = {ligne['etape']: ligne for ligne in bloc['lignes']}
+        libelle, unite, reference = registre('simulation')['salissure_mensuelle_pct']
+        sal = lignes['salissure']
+        self.assertEqual((sal['libelle_champ'], sal['unite']), (libelle, unite))
+        self.assertTrue(sal['ou_trouver'].startswith('Où lire la valeur : ' + reference))
+        lid = lignes['lid']
+        self.assertEqual(lid['ou_trouver'], 'Fiche technique du panneau : champ « techno_cellule »,'
+                         ' à lire sur la fiche du fabricant')
+        self.assertEqual(lid['cible'], {'onglet': 'fiches', 'champ': 'techno_cellule'})
+
     def test_resultat_complet_aucune_ligne(self):
         from apps.calepinage.services import a_renseigner as ar
 

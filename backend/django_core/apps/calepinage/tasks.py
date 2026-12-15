@@ -344,7 +344,8 @@ def _livraison_de_trop(job):
 def _publier_echec(job, calepinage, champ, motif):
     """ACAL126 — l'échec d'une simulation, publié comme un succès : la charge
     ``{elements: [{index, repere, statut: 'failed', champ, motif}],
-    resultat: None}`` en cache, ``job.message_erreur`` gardant son texte."""
+    resultat: None}`` en cache, ``job.message_erreur`` gardant son texte,
+    jamais préfixé de la clé technique (ACAL1629)."""
     from core import cache as cache_tenant
 
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk),
@@ -662,8 +663,8 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
         _publier_echec(job, calepinage, refus.champ or 'balayage', str(refus))
         return {'statut': 'failed', 'champ': refus.champ}
     except (SimulationRefusee, MeteoIndecise) as refus:  # ACAL1629
-        _publier_echec(job, calepinage, refus.champ or 'simulation',
-                       motif_refus_balayage(refus))  # ACAL1629
+        motif = motif_refus_balayage(refus)
+        _publier_echec(job, calepinage, refus.champ or 'simulation', motif)
         return {'statut': 'failed', 'champ': refus.champ}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.balayer : calepinage #%s en échec',

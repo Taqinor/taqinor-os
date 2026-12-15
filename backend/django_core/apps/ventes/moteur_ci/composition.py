@@ -785,6 +785,75 @@ def _comptage(catalogue, nb_ond, entrees, lignes, alertes, onduleurs=None,
             'de comptage compté, à confirmer à la visite'))
 
 
+# D-CIQ-29 + ACAL1231 (fondateur 15/12/2026) — pas de Smart Meter dans un
+# panier dont les onduleurs ne sont pas tous Huawei. Le noyau (QJR200,
+# ``utils.options.retirer_accessoires_huawei``) l'ôtait déjà du total et du PDF
+# de l'option « avec » d'un devis à deux options ; l'aperçu seul le chiffrait
+# encore. AUCUNE seconde définition : le prédicat (« Smart Meter ») et la
+# lecture du panier (« tous ses onduleurs Huawei ») sont CEUX du noyau
+# (``utils.options._is_smart_meter`` / ``_panier_sert_huawei``), INJECTÉS par
+# l'appelant (``domain.etude_ci_batterie``) : ce module reste pur. Seuls les
+# adaptateurs de texte sont ici, et ils lisent ce que le devis écrira
+# (``etude_ci.lignes_du_devis_ci`` : désignation client + nom et marque de
+# l'article), comme ``utils.options.texte_classement`` / ``texte_marque``.
+_ALERTES_DU_COMPTEUR = ('COMPTAGE_MARQUE_A_CONFIRMER', 'COMPTAGE_CALIBRE_A_CONFIRMER',
+                        'CI_POINTS_RACCORDEMENT')
+_ROLES_COMPTEUR = ('compteur_injection', 'controleur_injection')
+
+
+def _va_au_devis(ligne):
+    """La ligne deviendra-t-elle une ligne du devis (``lignes_du_devis_ci``) ?
+    Un article TARIFÉ, hors « à chiffrer après visite » (le prix unitaire de
+    l'onduleur n'est posé qu'après, par ``etude_ci._completer_prix``)."""
+    return bool(ligne.get('produit') and ligne.get('prix_connu')
+                and not ligne.get('a_chiffrer_visite'))
+
+
+def sans_smart_meter_huawei_orphelin(composition, catalogue, onduleurs, *,
+                                     est_smart_meter, panier_sert_huawei):
+    """``composition`` privée de ses Smart Meter quand les onduleurs de ses
+    lignes ne sont pas tous Huawei (règle QJR200) ; inchangée sinon (même
+    objet). Une copie : la composition reçue n'est jamais modifiée.
+
+    ``est_smart_meter(texte)`` et ``panier_sert_huawei(lignes, classement,
+    marque)`` : les prédicats du noyau (``utils.options``), jamais une copie."""
+    if not (onduleurs or {}).get('combinaison'):
+        return composition
+    par_id = _par_id(catalogue)
+
+    def _article(li):
+        return par_id.get(li.get('produit')) or {}
+
+    def classement(li):   # ``utils.options.texte_classement`` de la ligne du devis
+        return '%s %s' % (nom_client(li.get('designation') or ''),
+                          _article(li).get('nom') or '')
+
+    def marque(li):       # ``utils.options.texte_marque`` de la ligne du devis
+        return '%s %s %s' % (nom_client(li.get('designation') or ''),
+                             _article(li).get('marque') or '',
+                             _article(li).get('nom') or '')
+
+    panier = [li for li in (composition or {}).get('lignes') or [] if _va_au_devis(li)]
+    if panier_sert_huawei(panier, classement, marque):
+        return composition
+    orphelins = [li for li in panier if est_smart_meter(classement(li))]
+    if not orphelins:
+        return composition
+    lignes = [li for li in composition['lignes'] if not any(li is o for o in orphelins)]
+    prix_a_renseigner, a_chiffrer_visite = postes_non_chiffres(lignes)
+    alertes = list(composition.get('alertes') or [])
+    if any(li.get('role') in _ROLES_COMPTEUR for li in orphelins):
+        alertes = [a for a in alertes if a.get('code') not in _ALERTES_DU_COMPTEUR]
+    alertes.append(_alerte(
+        'COMPTAGE_HUAWEI_NON_COMPOSE',
+        "Smart Meter non composé : les onduleurs de ce panier ne sont pas "
+        "tous Huawei. Dispositif de comptage de la marque des "
+        "onduleurs à confirmer."))
+    return dict(composition, lignes=lignes, alertes=alertes,
+                prix_a_renseigner=prix_a_renseigner, a_chiffrer_visite=a_chiffrer_visite,
+                incomplet=bool(prix_a_renseigner or a_chiffrer_visite))
+
+
 def _est_dongle(p):
     return ((p.get('fiche') or {}).get('log_type') or '') == 'dongle'
 

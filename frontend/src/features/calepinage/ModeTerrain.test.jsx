@@ -331,6 +331,24 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     else expect(ecrite.engine.repereTables).toBe('rangees')
   })
 
+  // Lot 25 (critique finale) — l'azimut change PENDANT le calcul : la réponse en retard (tables et marqueur de 90°)
+  // n'est pas gardée sous l'azimut 270° ; rien à enregistrer tant que le plan n'est pas recalculé.
+  it('azimut changé pendant le calcul : la réponse en retard est écartée, le plan est à recalculer', async () => {
+    espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))
+    let rendre
+    espions.pose.mockReturnValue(new Promise((resolve) => { rendre = resolve }))
+    monter()
+    await screen.findByTestId('cal-terrain-contour-trace')
+    saisirSol()
+    fireEvent.change(screen.getByTestId('cal-terrain-rowAzimuthDeg'), { target: { value: '90' } })
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByTestId('cal-terrain-rowAzimuthDeg'), { target: { value: '270' } })
+    rendre({ data: REPONSE_POSE })
+    expect(await screen.findByText(/Une entrée du moteur a changé/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-terrain-modules')).toBeNull()
+  })
+
   it('azimut non saisi (lot 25) : contour tel quel, AUCUN marqueur, aucune clé vide', async () => {
     espions.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
     espions.layout.mockResolvedValue(documentAvec([CHAMP_40_10]))

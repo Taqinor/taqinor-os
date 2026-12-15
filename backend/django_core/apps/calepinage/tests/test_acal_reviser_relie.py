@@ -745,6 +745,44 @@ class SuitLeDevisEnvoyeTest(BaseApiCalepinage):
         self.c.refresh_from_db()
         self.assertEqual(self.c.devis_id, self.d2.pk)
 
+    def _notes(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Activity
+
+        return list(Activity.objects.filter(
+            content_type=ContentType.objects.get_for_model(Calepinage),
+            object_id=self.c.pk, kind=Activity.Kind.NOTE).values_list('body', flat=True))
+
+    def test_acal1955_le_journal_dit_d_ou_il_vient_et_ou_il_va(self):
+        """ACAL1955 : l'envoi du second devis journalise le brouillon quitté et le devis envoyé."""
+        self.assertEqual(self._notes(), [])
+        self._envoyer(self.d2)
+        notes = self._notes()
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn(self.d1.reference, notes[0])
+        self.assertIn(self.d2.reference, notes[0])
+        self.assertLess(notes[0].index(self.d2.reference), notes[0].index(self.d1.reference))
+
+    def test_acal1955_appliquer_rejoue_est_idempotent(self):
+        """ACAL1955 : `--appliquer` rejoué une seconde fois ne re-lie rien et n'écrit aucune nouvelle note."""
+        import io
+
+        from django.core.management import call_command
+
+        Devis.objects.filter(pk=self.d2.pk).update(statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
+        call_command('relier_calepinages_devis_envoye', '--appliquer', stdout=io.StringIO())
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.devis_id, self.d2.pk)
+        notes = self._notes()
+        self.assertEqual(len(notes), 1, notes)
+        sortie = io.StringIO()
+        call_command('relier_calepinages_devis_envoye', '--appliquer', stdout=sortie)
+        self.assertIn('0 calepinage(s) traité(s).', sortie.getvalue())
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.devis_id, self.d2.pk)
+        self.assertEqual(self._notes(), notes)
+
 
 class RelieLisibleMalgreLesClesPriveesTest(SimpleTestCase):
     """Lot 20 — un devis REMPLACÉ dont la conception figée est son

@@ -134,6 +134,27 @@ export function propagerPenteDecoupe(
   return touches;
 }
 
+/** ACAL1735 — les pans de la dernière découpe (vide si la forme n'a donné qu'un pan) : appelé par `appliquer` du moteur. */
+export function idsDeLaDecoupe(pans: ReadonlyArray<{ id: string }>): Set<string> {
+  return new Set(pans.length > 1 ? pans.map((p) => p.id) : []);
+}
+
+/** ACAL1735 — « Confirmer » la pente : le pan actif porte la provenance, puis les pans de la même découpe la reçoivent
+ *  (appelé par `confirmerPente` du moteur : un seul chemin, celui de l'écran). */
+export function confirmerPenteDuPan(
+  pans: Array<{ id: string; roofType: string; pitchDeg: number; pitchSource?: Record<string, unknown> }>,
+  idsDecoupe: ReadonlySet<string>,
+  idActif: string,
+  avantDeg: number,
+  apresDeg: number,
+  source: Record<string, unknown>,
+): string[] {
+  const actif = pans.find((p) => p.id === idActif);
+  if (!actif) return [];
+  actif.pitchSource = source;
+  return propagerPenteDecoupe(pans, idsDecoupe, idActif, avantDeg, apresDeg, source);
+}
+
 export interface FormesToitDeps {
   /** Le bouton « + Ajouter une zone » : les puces se posent juste après. */
   ancre: HTMLElement | null;

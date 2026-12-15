@@ -35,6 +35,29 @@ def drapeau_pdf_lot10_rendu(devis, data):
     return {"pdf_lot10_neuf": True}
 
 
+#: ACAL1220 — drapeau de rendu : la vignette d'économie du une-page résidentiel omise.
+CLE_SANS_ECONOMIE = "une_page_sans_economie"
+
+
+def drapeau_une_page_sans_economie(devis, data):
+    """ACAL1220 (D-AGNR-6, D-ACAL-45) — ``{CLE_SANS_ECONOMIE: True}`` pour un une-page résidentiel
+    d'avant le niveau 15 sans consommation connue (``residential.renderer.ancrage_reel_absent``, la
+    condition du premium) : ``generate_devis_premium._economies_sans_ancrage`` omet alors la vignette.
+    Sans coupure datée (D-ACAL-181) ; un devis accepté ou signé garde son rendu (D-ACAL-194). ``{}``
+    ailleurs : charge utile et empreinte inchangées. Le niveau 15 a déjà sa règle (ACAL1033)."""
+    from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
+    from apps.ventes.selectors import is_devis_accepte
+    from apps.ventes.selectors_calepinage import devis_est_signe
+    from ..residential.renderer import ancrage_reel_absent
+    d = data if isinstance(data, dict) else {}
+    marche = str(d.get("mode_installation") or getattr(devis, "mode_installation", None) or "").strip().lower()
+    if (devis is None or d.get("pdf_mode") != "onepage" or marche not in ("", "residentiel")
+            or regles_au_moins(devis, REGLES_POSE_REELLE_2111) or not ancrage_reel_absent(d)
+            or is_devis_accepte(devis) or devis_est_signe(devis)):
+        return {}
+    return {CLE_SANS_ECONOMIE: True}
+
+
 def pdf_historique_lot10(etude, neuf=False):
     """Rendre le texte d'AVANT le lot 10 ? Vrai pour un devis marqué par la
     migration 0164 et pour une étude vide (la migration n'y écrit rien : un

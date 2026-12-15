@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import ChatterTimeline, { parseMarketingTouch } from './ChatterTimeline'
 
@@ -189,6 +189,27 @@ describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
       const meta = document.querySelector('.chatter-meta').textContent
       expect(meta).toContain('30/10/2026')
     } finally {
+      if (avant === undefined) delete process.env.TZ
+      else process.env.TZ = avant
+    }
+  })
+
+  it('ACAL1233 — une date nue du jour reste une date : jamais « il y a … h », sans heure inventée', () => {
+    const avant = process.env.TZ
+    process.env.TZ = 'Europe/Paris'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 22, 7, 0))
+    try {
+      render(
+        <ChatterTimeline
+          entries={[{ id: 1, kind: 'devis_accepte', body: 'Devis accepté', user_nom: null, created_at: '2026-11-22' }]}
+        />,
+      )
+      const meta = document.querySelector('.chatter-meta').textContent
+      expect(meta).toContain('22/11/2026')
+      expect(meta).not.toContain('il y a')
+    } finally {
+      vi.useRealTimers()
       if (avant === undefined) delete process.env.TZ
       else process.env.TZ = avant
     }

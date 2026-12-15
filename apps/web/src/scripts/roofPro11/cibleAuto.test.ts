@@ -11,6 +11,7 @@ import { rectRing } from './harnaisAtelier';
 import { createLayoutState } from '../../lib/layoutVariability';
 import { heriterDuPanDecoupe } from './tailleAuto';
 import { decouperContour } from './formesToit';
+import { depsQuiNotent } from './montageOptimiseur.testutil';
 
 // ACAL1331 + ACAL1448 (D-ACAL-76 « dimensionner », 23/11/2026) — un calepinage VIERGE de l'atelier ERP se pose, dès que son
 // toit est fermé, à la taille de la cible servie (celle du devis lié, sinon celle tirée de la facture du lead), et l'écran
@@ -237,10 +238,7 @@ describe('ACAL1903 — sens de la pose après « + » = sens annoncé', () => {
         pinned: new Set(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
         v4YieldCache: new Map(), overhangM: 0, documentRelu: null, shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, useRecommended: true } as unknown as Ctx;
       let dessinee = -1;
-      const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
-        syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800,
-        obstructionRings: vi.fn(() => []), obstructionClearances: () => [], setStatus: vi.fn() };
-      const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+      const opt = createOptimizer(ctx, depsQuiNotent((n) => { dessinee = n; }));
       opt.liveResolveFlat();
       const max = opt.etatCarte()!.maxSens!;
       expect(max?.sens).toBeTruthy();

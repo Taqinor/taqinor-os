@@ -31,7 +31,7 @@ import ComparerModules from './ComparerModules'
 import EtapePanneaux from './atelier/coque/etapes/EtapePanneaux'
 import { ContexteCoque } from './atelier/coque/contexteCoque'
 import { oublierLecturesServies } from './atelier/coque/etapes/panneaux/lectures'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 
 const DISPONIBLES = exempleContrat('calepinage', 'calepinage_modules_disponibles')
@@ -156,7 +156,7 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
     mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 6.96, module_wc: 580 } } })
     mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: fiche, selectionnable: true, motif: null }] } })
     mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-    mocks.resultat.mockResolvedValue({ data: { simule: false } })
+    mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
     mocks.explications.mockResolvedValue({ data: { entrees: [] } })
     const racine = document.createElement('div')
     racine.id = 'faux-constructeur'
@@ -195,7 +195,7 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi } = {}) {
   mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710 } } })
   mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
   mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-  mocks.resultat.mockResolvedValue({ data: { simule: false } })
+  mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
   mocks.explications.mockResolvedValue({ data: { entrees: [] } })
   const racine = document.createElement('div')
   racine.id = 'faux-constructeur'

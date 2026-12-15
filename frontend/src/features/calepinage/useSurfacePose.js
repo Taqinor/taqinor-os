@@ -10,7 +10,7 @@
    diverger (C-ACAL-034) : ce hook est la seule. Seuls changent, par écran, le
    genre de surface, le repère par défaut, le placeur chargé et les libellés.
    ========================================================================== */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import useDocumentCalepinage, { ecrireSection } from './useDocumentCalepinage'
@@ -85,8 +85,13 @@ export default function useSurfacePose({
   const repereCourant = saisie.repere || repereDefaut
   const dejaEnregistree = surfaces.some((s) => s.id === repereCourant)
 
+  // Lot 25 — la saisie qui entre au moteur porte un numéro : une réponse partie avec un numéro périmé (entrée changée
+  // PENDANT le calcul) est écartée, jamais enregistrée sous une saisie qui n'est plus la sienne (tables et marqueur
+  // d'un azimut, azimut d'un autre).
+  const saisieMoteur = useRef(0)
   const majChamp = (cle, brut) => {
     setSaisie((s) => ({ ...s, [cle]: brut }))
+    if (entreeMoteurChangee(cle)) saisieMoteur.current += 1
     // ACAL25 — le plan calculé ne vaut que pour la saisie qui l'a produit : dès
     // qu'une entrée du moteur change, il est invalidé (jamais un document mixte
     // contour 80 m / plan moteur 40 m).
@@ -99,6 +104,7 @@ export default function useSurfacePose({
   // Une surface déjà enregistrée est rééditée (liste) ; « Nouvelle » en ouvre
   // une autre, sous un repère libre.
   const choisirSurface = (surface) => {
+    saisieMoteur.current += 1
     setSaisie((s) => ({ ...s, ...saisieDepuisSurface(surface) }))
     setReponse(reponseDepuisSurface(surface))
     setMessage(null)
@@ -107,6 +113,7 @@ export default function useSurfacePose({
     setSaisie((s) => ({
       ...s, repere: repereLibre(doc.document?.poseSurfaces, kind), label: '',
     }))
+    saisieMoteur.current += 1
     setReponse(null)
     setMessage(null)
   }
@@ -120,9 +127,15 @@ export default function useSurfacePose({
     }
     setMessage(null)
     setEnCours(true)
+    const numero = saisieMoteur.current
     Promise.resolve(calepinageApi.moteur.pose({ demande, ...extra }))
       .then((res) => {
         setEnCours(false)
+        if (saisieMoteur.current !== numero) {
+          setReponse(null)
+          setMessage('Une entrée du moteur a changé : recalculez le plan avant d’enregistrer.')
+          return
+        }
         const data = res?.data ?? null
         setReponse(data && repereTables ? { ...data, _repereTables: repereTables } : data)
         setMessage(motifChampVide(res?.data, kind)) // T4-U4-019 — les mots du genre de surface

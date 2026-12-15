@@ -23,6 +23,13 @@ async function ouvrirAtelier(page) {
   await expect(page.locator('#rp9-studio-scene')).toBeAttached()
 }
 
+// Sans clé de carte (pile locale, CI), l'atelier affiche un bandeau d'alerte : la coque en publie la hauteur (+ écart)
+// dans `--cal-alertes-h` et rail et panneau descendent d'autant ; 0 quand il n'y a aucune alerte.
+async function decalageAlertes(page) {
+  const px = await page.getByTestId('cal-coque').evaluate((el) => getComputedStyle(el).getPropertyValue('--cal-alertes-h'))
+  return Math.round(parseFloat(px) || 0)
+}
+
 test('ACAL402: à 1 440 × 900 la page ne défile plus, carte et bouton d’enregistrement restent visibles', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await ouvrirAtelier(page)
@@ -40,9 +47,10 @@ test('ACAL402: à 1 440 × 900 la page ne défile plus, carte et bouton d’enre
   expect([Math.round(barre.x), Math.round(barre.y), Math.round(barre.width)]).toEqual([16, 16, 1408])
   const rail = await page.getByTestId('cal-rail-etapes').boundingBox()
   expect(Math.round(rail.width)).toBe(76)
+  const dec = await decalageAlertes(page)
   const panneau = await page.locator('#rp9-studio-inspecteur').boundingBox()
   expect(Math.round(panneau.width)).toBe(384)
-  expect([Math.round(panneau.x), Math.round(panneau.y)]).toEqual([1040, 88])
+  expect([Math.round(panneau.x), Math.round(panneau.y)]).toEqual([1040, 88 + dec])
   // ACAL1801 — la carte est le décor : 1 440 × 900, sous les pièces.
   const decor = await page.locator('#rp9-map').boundingBox()
   expect([Math.round(decor.width), Math.round(decor.height)]).toEqual([1440, 900])
@@ -63,13 +71,14 @@ test('Coque : à 1 180 × 820 (tablette) le panneau d’étape flotte à droite,
 
   const barre = await page.getByTestId('cal-barre-projet').boundingBox()
   expect([barre.x, barre.y, barre.width, barre.height].map(Math.round)).toEqual([16, 16, 1148, 60])
+  const dec = await decalageAlertes(page)
   const rail = await page.getByTestId('cal-rail-etapes').boundingBox()
-  expect([rail.x, rail.y, rail.width].map(Math.round)).toEqual([16, 92, 68])
+  expect([rail.x, rail.y, rail.width].map(Math.round)).toEqual([16, 92 + dec, 68])
   const panneau = page.locator('#rp9-studio-inspecteur')
   await expect(panneau).not.toHaveAttribute('data-tiroir', '1')
   await expect(page.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })).toHaveCount(0)
   const boite = await panneau.boundingBox()
-  expect([boite.x, boite.y, boite.width, boite.height].map(Math.round)).toEqual([820, 92, 344, 712])
+  expect([boite.x, boite.y, boite.width, boite.height].map(Math.round)).toEqual([820, 92 + dec, 344, 712 - dec])
   // La carte est le décor : toute la fenêtre, sous les pièces.
   const decor = await page.locator('#rp9-map').boundingBox()
   expect([decor.width, decor.height].map(Math.round)).toEqual([1180, 820])

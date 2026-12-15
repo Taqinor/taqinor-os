@@ -369,6 +369,79 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             self.assertEqual(base_de_production(self.devis), avant)
         vivant.assert_not_called()
 
+    def _materiel_complet(self):
+        """``patch_materiel`` avec la tolérance de puissance du module : sans elle « qualité module » reste omise
+        et la cascade incomplète (la même fiche au calcul et à la lecture : empreinte de simulation)."""
+        from apps.calepinage.tests.acal_livrables_helpers import _PARAMETRES_REELS, _Patches
+        from apps.calepinage.tests.test_calx5_simulation import REGLAGES
+
+        def reglages(calepinage):  # les réglages réels (profil posé) + le mode météo du cas, jamais écrasés
+            reel = dict(_PARAMETRES_REELS(calepinage) or {})
+            reel['simulation'] = {**(reel.get('simulation') or {}), **copy.deepcopy(REGLAGES['simulation'])}
+            return reel
+        from apps.calepinage.tests.test_acal_ombrage_servi import DemarrageRapideResultatCompletTest as Demarrage
+        return _Patches(
+            mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                       return_value=Demarrage.MATERIEL_TOLERANCE),
+            mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=reglages))
+
+    def _simulation_complete(self):
+        """Pose le profil de départ de la société puis re-simule le calepinage lié : la cascade est COMPLÈTE
+        (aucune perte omise), donc le devis imprime la production de la pose réelle (chaîne réelle, météo rejouée)."""
+        from apps.calepinage.services.profil_depart import appliquer_profil
+        appliquer_profil(self.company, user=self.user)
+        # Le catalogue de modules du document (710 W, comme la fiche simulée) : sans lui le kWc du document est
+        # inconnu et la simulation est tenue pour ne pas couvrir les surfaces.
+        layout = copy.deepcopy(self.calepinage.roof_layout)
+        layout['modules'] = [{'id': 'm710', 'libelle': 'Module d essai', 'source': 'fiche',
+                              'longueurMm': 2384, 'largeurMm': 1303, 'pmaxWc': 710}]
+        for zone in layout['zones']:
+            zone['geometry']['moduleId'] = 'm710'
+        self.calepinage.roof_layout = layout
+        self.calepinage.save(update_fields=['roof_layout'])
+        with self._materiel_complet():
+            simuler_calepinage(self.calepinage, client=_ClientParOrientation(),
+                               materiel=self._materiel_tolerance(), enregistrer=True)
+
+    def _materiel_tolerance(self):
+        from apps.calepinage.tests.test_acal_ombrage_servi import DemarrageRapideResultatCompletTest as Demarrage
+        return Demarrage.MATERIEL_TOLERANCE
+
+    def test_acal1237_base_non_nulle_avant_envoi_identique_apres_envoi_et_resimulation(self, *_m):
+        """ACAL1237 — sans consommation, niveau 15 : la production que le PDF imprime est la pose réelle (non
+        nulle) avant l'envoi, la même après l'envoi, après une re-simulation et à chaque rendu (mutant : ne pas
+        ranger ⇒ le PDF retombe sur la ville)."""
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.horaire.productible_pose import base_de_production
+        from apps.ventes.quote_engine.etude_chiffrage import _productible_canonique
+
+        def imprimee():  # le résolveur de production de ``chiffrer_etude`` (rendu du PDF)
+            return _productible_canonique(self.devis, 'Casablanca', None, False)
+
+        self._niveau(15, etude_params={})
+        self._simulation_complete()
+        with self._materiel_complet():
+            avant = base_de_production(self.devis)
+            self.assertIsNotNone(avant)  # sinon l'égalité plus bas passe à vide (None == None)
+            self.assertGreater(avant['kwh_kwc_annuel'], 0)
+            kwh_avant, _co, base_pose = imprimee()
+            self.assertEqual(base_pose, avant)
+            self.assertEqual(kwh_avant, avant['kwh_kwc_annuel'])  # la pose, pas le productible de la ville
+            geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, Devis.Statut.ENVOYE)
+        layout = copy.deepcopy(self.calepinage.roof_layout)
+        layout['zones'][0]['geometry']['count'] = 3
+        self.calepinage.roof_layout = layout
+        self.calepinage.save(update_fields=['roof_layout'])
+        with self._materiel_complet():
+            simuler_calepinage(self.calepinage, client=_ClientParOrientation(),
+                               materiel=self._materiel_tolerance(), enregistrer=True)
+            rendus = [imprimee() for _ in range(2)]
+        for kwh, _co, base_pose in rendus:
+            self.assertEqual(base_pose, avant)
+            self.assertEqual(kwh, kwh_avant)
+
 
 _SERVI_POSE = {
     'perime': False, 'motif': '', 'kwc_simule': 71.0,
@@ -437,6 +510,52 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         (base, motif), _lu = self._diag(self._devis(lignes=SimpleNamespace(all=lambda: meme)),
                                         servi=servi, kwc=2.84)
         self.assertEqual((base['kwh_kwc_annuel'], motif), (353.6, ''))
+
+    def test_acal999_les_lecteurs_publics_passent_la_base_au_moteur(self):
+        """ACAL999 — « les lecteurs publics passent la base » : chacun la transmet au moteur horaire."""
+        from apps.ventes.public import payload_batterie as pb
+        from apps.ventes.public import payload_horaire as ph
+        base = {'kwh_kwc_annuel': 1388.4, 'kwh_kwc_mensuel': [100.0] * 12,
+                'pertes_incluses': True, 'source': 'calepinage_enregistre'}
+        devis = self._devis()
+        profil = (71.0, [500.0] * 12, 'Ville', 33.0, -7.0, None, None)
+        cible = 'apps.ventes.horaire.'
+        with contextlib.ExitStack() as pile:
+            def patch(chemin, **kw):
+                return pile.enter_context(mock.patch(chemin, **kw))
+            patch(cible + 'productible_pose.base_de_production', return_value=base)
+            patch(cible + 'ombrage.perte_ombrage_du_devis', return_value=0.0)
+            patch(cible + 'ombrage.facteur_production_saison', return_value=1.0)
+            patch(cible + 'batterie_lignes.banque_batterie_du_devis', return_value={
+                'capacite_utile_pack_kwh': 5.0, 'nb_packs': 1})
+            for module in (ph, pb):
+                patch(module.__name__ + '._profil_horaire_pour_devis', return_value=profil,
+                      create=True)
+                patch(module.__name__ + '.angle_de_l_etude', return_value=None, create=True)
+                patch(module.__name__ + '._jour_reference_publique', return_value=None,
+                      create=True)
+            patch(ph.__name__ + '._localisation_pour_moteur_horaire',
+                  return_value=('Ville', 33.0, -7.0))
+            patch(ph.__name__ + '._dimensionnement_option_depuis_items',
+                  return_value={'nb_panneaux': 10, 'puissance_kwc': 7.0})
+            patch(pb.__name__ + '._paliers_curseur_batterie', return_value=8)
+            jours = patch(cible + 'public.jours_types_publics', return_value={'jours': 1})
+            annuelle = patch(cible + 'public.production_annuelle_pour_kwc', return_value=1.0)
+            saison = patch(cible + 'public.production_journaliere_par_saison',
+                           return_value={'x': 1})
+            couverture = patch(cible + 'public.couverture_batterie_publique',
+                               return_value={'c': 1})
+            ph._jours_types_publique(devis)
+            ph._dimensionnement_options_publique(devis, {'sans_items': [], 'avec_ok': False})
+            ph._production_par_option_publique(
+                devis, {}, {'divergent': True, 'sans': {'puissance_kwc': 7.0},
+                            'avec': {'puissance_kwc': 8.0}})
+            pb._couverture_batterie_publique(devis, {'avec_ok': True}, True, None)
+        for nom, faux in (('jours_types', jours), ('production_annuelle', annuelle),
+                          ('production_par_saison', saison), ('couverture_batterie', couverture)):
+            self.assertTrue(faux.called, '%s : le lecteur n\'a pas atteint le moteur' % nom)
+            for appel in faux.call_args_list:
+                self.assertEqual(appel.kwargs['base_production'], base, nom)
 
     def test_incomplet_ville(self):
         servi = dict(_SERVI_POSE, perime=True, pertes_et_ombrage_inclus=False,

@@ -99,7 +99,7 @@ export const CAPTURE_STRINGS_FR: CaptureStrings = {
   clickCornersToClose: 'Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul.',
   searchingAddress: 'Recherche de l’adresse…',
   addressNotFound: 'Adresse introuvable. Précisez la ville ou déplacez la carte à la main.',
-  chooseFromList: 'Choisissez votre adresse dans la liste, puis cliquez les coins de votre toit.',
+  chooseFromList: 'Choisissez votre adresse dans la liste, puis indiquez les coins de votre toit.',
   searchUnavailable: 'Recherche indisponible. Déplacez la carte à la main pour trouver votre toit.',
 };
 

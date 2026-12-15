@@ -553,6 +553,19 @@ describe('Raccordement — limitation de l’injection (ACAL1188)', () => {
     expect(screen.getByTestId('calx244-detail-limitation_injection')).toHaveTextContent('déclarez le dispositif')
   })
 
+  it('ACAL1188 — le champ « Dispositif qui limite l’injection » suit « Plafond d’injection », dans le pli des limites', async () => {
+    servir(micro(null, 'alerte', DETAIL_ALERTE))
+
+    rendre()
+    await screen.findByTestId('calx244-formulaire')
+
+    const champDispositif = screen.getByLabelText('Dispositif qui limite l’injection')
+    expect(champDispositif.id).toBe('calx244-champ-dispositif_limitation_injection')
+    const champPlafond = document.getElementById('calx244-champ-plafond_injection_kw')
+    expect(champPlafond.compareDocumentPosition(champDispositif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('acal830-limites')).toContainElement(champDispositif)
+  })
+
   it('l’erreur du serveur s’affiche sous le champ dispositif', async () => {
     servir(micro(null, 'alerte', DETAIL_ALERTE))
     calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({

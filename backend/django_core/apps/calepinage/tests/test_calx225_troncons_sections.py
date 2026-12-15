@@ -435,3 +435,54 @@ class FacteurDeRegroupementTest(SimpleTestCase):
     def test_reglage_vide_facteur_un(self):
         self.assertNotIn('facteur_iz', service._cablage_societe(
             reglages_cablage()))
+
+
+class MemeCablagePourTousTest(SimpleTestCase):
+    """ACAL635/636 (lot 25) — le schéma électrique et le résultat du calepinage
+    publient le tronçon de ``GET troncons/`` : même câblage société, même
+    section, même chute, même règle citée."""
+
+    REGLAGES = reglages_cablage(temperature_service_cable_c=70,
+                                alpha_cuivre_par_c=0.00393,
+                                facteur_regroupement=0.8)
+
+    def _servi(self):
+        return par_id(service.troncons_du_calepinage(object()))['ch1']
+
+    @staticmethod
+    def _cles(troncon):
+        return {cle: troncon[cle] for cle in
+                ('section_mm2', 'chute_pct', 'regle_source')}
+
+    @patch('apps.calepinage.services.electrique.parametres_societe')
+    @patch('apps.calepinage.services.electrique.conception_du_calepinage')
+    def test_le_schema_lit_la_section_de_troncons(self, conception, reglages):
+        from apps.calepinage.services.sld import _norme_du_calepinage
+
+        conception.return_value = (conception_reelle(), {}, {},
+                                   DOCUMENT_EXEMPLE)
+        reglages.return_value = self.REGLAGES
+        schema = par_id(service.troncons_de_la_conception(
+            conception_reelle(), DOCUMENT_EXEMPLE,
+            _norme_du_calepinage(object())))['ch1']
+        self.assertIn('résistivité à 70 °C', schema['regle_source'])
+        self.assertEqual(self._cles(schema), self._cles(self._servi()))
+
+    @patch('apps.calepinage.services.electrique.parametres_societe')
+    @patch('apps.calepinage.services.electrique.conception_du_calepinage')
+    def test_le_resultat_lit_la_section_de_troncons(self, conception,
+                                                    reglages):
+        # ``resultat_calepinage`` passe ``norme_des_troncons(reglages, norme)``
+        # où ``norme`` est le verdict publié sur les MÊMES réglages.
+        conception.return_value = (conception_reelle(), {}, {},
+                                   DOCUMENT_EXEMPLE)
+        reglages.return_value = self.REGLAGES
+        publie = par_id(service.troncons_de_la_conception(
+            conception_reelle(), DOCUMENT_EXEMPLE,
+            service.norme_des_troncons(
+                self.REGLAGES, norme_applicable(self.REGLAGES))))['ch1']
+        self.assertEqual(self._cles(publie), self._cles(self._servi()))
+
+    def test_sans_norme_le_verdict_reste_celui_de_la_norme(self):
+        sans = norme_applicable({})
+        self.assertEqual(service.norme_des_troncons({}, sans), sans)

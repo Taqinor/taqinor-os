@@ -574,6 +574,11 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 27197 }, projection: [{ annee: 1, p50_kwh: 27197, x: 1 }, { annee: 25, p50_kwh: 22000 }], duree_de_vie: { motif_omission: '' } } }
     expect(dureeFraiche(frais)).toEqual({ projection: [{ annee: 1, p50_kwh: 27197 }, { annee: 25, p50_kwh: 22000 }], motif_omission: '' })
     expect(dureeFraiche({ ...frais, simulation_perimee: true })).toBeNull()
+    // ACAL1634 — l'horizon servi est relayé (entier positif) ; absent ou nul, la clé l'est aussi.
+    const avecHorizon = { ...frais, production: { ...frais.production, duree_de_vie: { motif_omission: '', horizon_annees: 30 } } }
+    expect(dureeFraiche(avecHorizon).horizon_annees).toBe(30)
+    const horizonNul = { ...frais, production: { ...frais.production, duree_de_vie: { motif_omission: '', horizon_annees: null } } }
+    expect(dureeFraiche(horizonNul)).not.toHaveProperty('horizon_annees')
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
 
@@ -647,6 +652,29 @@ describe('ACAL1957 — après generer-devis, le contexte relu porte la cible du 
     unmount()
     act(() => annoncerDevisGenere(2046))
     expect(calepinageApi.calepinages.designContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('chemin de l’écran : le clic RÉEL sur « Générer le devis » (BoutonDevis) fait relire le contexte au vrai useAtelierBoot', async () => {
+    const { createElement: h } = await import('react')
+    const { render, screen, cleanup } = await import('@testing-library/react')
+    const { MemoryRouter } = await import('react-router-dom')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { default: BoutonDevis } = await import('../BoutonDevis')
+    const DETAIL = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: CTX }))
+    calepinageApi.calepinages.genererDevis = vi.fn(() => Promise.resolve({ data: { devis: 46, reference: 'DEV-2611-0046' } }))
+    const setContexte = vi.fn()
+    function Atelier() {
+      useAtelierBoot({ calepinageId: DETAIL.id, estCalepinage: true, setContexte })
+      return h(MemoryRouter, null, h(BoutonDevis, { calepinageId: DETAIL.id, detail: DETAIL }))
+    }
+    render(h(Atelier))
+    expect(calepinageApi.calepinages.designContext).not.toHaveBeenCalled() // aucune relecture avant la création
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(setContexte).toHaveBeenCalledWith(CTX))
+    expect(calepinageApi.calepinages.designContext).toHaveBeenCalledWith(DETAIL.id)
+    expect(setContexte.mock.calls.at(-1)[0].cible).toMatchObject({ source: 'devis', panneaux: CTX.cible.panneaux })
+    cleanup()
   })
 })
 

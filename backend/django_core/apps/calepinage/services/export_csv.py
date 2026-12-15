@@ -63,11 +63,10 @@ __all__ = ['EXPORTS', 'PAS_DISPONIBLES', 'COLONNES_HORAIRE',
 
 NON_CALCULEE = 'non calculée'
 NON_PUBLIEE = 'non publiée'
-#: ACAL1929 (décision de l'orchestrateur, option b) — la perte envoyée au
-#: service météo n'est stockée NULLE PART (ni dans la simulation ni dans son
-#: empreinte) : quand elle manque, l'en-tête le DIT avec ce motif, vrai, au lieu
-#: d'une cellule vide. Idem pour les postes de pertes : aucun n'est lu d'une
-#: simulation périmée ou absente.
+#: ACAL1929 — la perte envoyée au service météo est conservée avec la simulation
+#: (``validation.pertes_totales.pvgis_pct``) et publiée ; ce motif ne sert que si
+#: la simulation est absente, périmée ou sans comparaison PVcalc. Idem pour les
+#: postes de pertes : aucun n'est lu d'une simulation périmée ou absente.
 MOTIF_PERTE_NON_CONSERVEE = (
     "non publiée : la perte envoyée au service météo n'est pas conservée "
     'avec la simulation')
@@ -169,6 +168,7 @@ def document_exportable(calepinage, avec_points=True):
     tronquee, motif_troncature = _serie_tronquee(stocke.get('serie_horaire'))
     production = servi.get('production')
     pertes = servi.get('pertes')
+    pertes_totales = (servi.get('validation') or {}).get('pertes_totales') or {}
     return {
         'production': production if isinstance(production, dict) else {},
         'pertes': pertes if isinstance(pertes, list) else [],
@@ -184,6 +184,8 @@ def document_exportable(calepinage, avec_points=True):
         # ACAL754 — l'accès solaire annuel PAR MODULE, tel que persisté.
         'acces_modules': acces_des_modules(layout),
         'version_moteur': getattr(calepinage, 'version_moteur', '') or None,
+        # ACAL1929 — la perte envoyée à PVGIS, conservée avec la simulation.
+        'perte_envoyee_pct': None if perimee else pertes_totales.get('pvgis_pct'),
         'simulation_perimee': perimee,
         'motif_perimee': (servi.get('motif') or '') if perimee else '',
         'empreinte_layout': getattr(calepinage, 'layout_hash', '') or '',
@@ -226,7 +228,9 @@ def _lignes_de_provenance(document, *, colonnes_retenues=None):
         ['Version du moteur',
          (document or {}).get('version_moteur') or 'non publiée'],
         ['Pertes passées à PVGIS (%)',
-         _decimal(base.get('loss_passee_pct'), 3) or MOTIF_PERTE_NON_CONSERVEE],
+         _decimal(base.get('loss_passee_pct'), 3)
+         or _decimal((document or {}).get('perte_envoyee_pct'), 3)
+         or MOTIF_PERTE_NON_CONSERVEE],
         ['Détail des pertes', detail],
         # ACAL217 — les DEUX empreintes qui permettent de rejouer le fichier :
         # le document de pose, puis les entrées de la simulation.

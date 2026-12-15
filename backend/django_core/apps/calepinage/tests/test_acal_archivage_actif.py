@@ -31,7 +31,7 @@ from apps.calepinage.services.verrou import VerrouilleRefuse
 from apps.trash.services import purger_expires
 from apps.ventes.models import Devis
 
-from .test_api_liste import URL, BaseApiCalepinage
+from .test_api_liste import URL, BaseApiCalepinage, url_detail
 
 DOCUMENT = {'version': 2, 'pin': {'lat': 33.57, 'lng': -7.59},
             'zones': [{'id': 'z1', 'label': 'Pan Sud',
@@ -360,6 +360,25 @@ class ExemplesDeBibliothequeTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual([m['exemple'] for m in reponse.data],
                          [True, True, True])
+
+    def test_acal895_exemple_jamais_accepte_d_un_corps_de_requete(self):
+        reponse = self.api.post(
+            URL, {'client': self.client_a.pk, 'titre': 'Essai',
+                  'exemple': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        cree = Calepinage.objects.get(pk=reponse.data['id'])
+        self.assertFalse(cree.exemple)
+        self.assertIn(cree.pk, {c.pk for c in
+                                selectors.liste_calepinages(self.company)})
+        reponse = self.api.patch(url_detail(cree.pk), {'exemple': True},
+                                 format='json')
+        # Le PATCH est refusé en NOMMANT le champ en lecture seule.
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('exemple', reponse.data)
+        cree.refresh_from_db()
+        self.assertFalse(cree.exemple)
+        self.assertIn(cree.pk, {c.pk for c in
+                                selectors.liste_calepinages(self.company)})
 
     def test_creer_depuis_un_exemple_donne_une_copie_non_exemple(self):
         self._semer('--apply')
