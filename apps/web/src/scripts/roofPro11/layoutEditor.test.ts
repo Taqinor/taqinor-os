@@ -1176,7 +1176,7 @@ describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posé
   };
   it('ERP : « Posés ÷ cible » et puissance « x,xx kWc » ; site public : « Couverture besoin » d’avant', () => {
     const erp = rendre({ chiffrage: null });
-    expect(erp.dt).toBe('Posés ÷ cible');
+    expect(erp.dt).toBe('Posés ÷ à poser'); // aucune cible servie ici (réaligné : le mot « cible » ne se dit que si une cible est servie)
     expect(erp.cover).toBe('50 %');
     expect(erp.kwc).toMatch(/^\d+,\d{2} kWc$/);
     const pub = rendre({});
@@ -1191,6 +1191,15 @@ describe('R2-09 / R2-05 — fenêtre de pose : kWc au format français, « Posé
     expect(rendre({ chiffrage: null }).cover).toBe('50 %');
     expect(rendre(servie(4, 550)).cover).toBe('50 %'); // aucun compte servi pour ce module : le nombre à poser, comme avant
     expect(rendre({ hydrate: servie(4).hydrate }).cover).toBe('50 %'); // site public : jamais lu
+  });
+
+  // Même règle que « N posés / M cible » : « cible » seulement si une cible est servie, sinon « à poser ».
+  it('le libellé du ratio dit « cible » seulement avec une cible servie ; sinon « Posés ÷ à poser »', () => {
+    const servie = { chiffrage: null, hydrate: { devis: { origineCible: 'factures', libelleOrigineCible: 'Factures du lead', cible: { panneaux: 4, panel_watt: 720 } } } };
+    expect(rendre(servie).dt).toBe('Posés ÷ cible');
+    const sans = rendre({ chiffrage: null }).dt;
+    expect(sans).not.toMatch(/cible/);
+    expect(sans).toBe('Posés ÷ à poser');
   });
 
   // ACAL1520 — la puissance du bandeau suit le module DÉSIGNÉ du pan (comme la pastille), pas le 720 Wc par défaut.
