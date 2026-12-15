@@ -1008,6 +1008,29 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(within(alerte).queryByRole('button')).toBeNull()
   })
 
+  // ACAL2051 — la perte du RETRAIT publiée par le script ; saison + heure seulement si les deux existent ; jamais « coûte peu ».
+  it.each([
+    ['les trois champs', { ombreRetrait: '12', ombreSaison: 'hiver', ombreHeure: '9' }, 'Les retirer fait perdre environ 12 % de la production, surtout en hiver vers 9 h.'],
+    ['la perte seule', { ombreRetrait: '12' }, 'Les retirer fait perdre environ 12 % de la production.'],
+    ['la saison sans l’heure', { ombreRetrait: '12', ombreSaison: 'hiver' }, 'Les retirer fait perdre environ 12 % de la production.'],
+  ])('ACAL2051 alerte d’ombrage : %s', (_cas, data, phrase) => {
+    monterConstructeur({ ombre: 2 })
+    Object.assign(document.getElementById('rp9-solar-access').dataset, data)
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent(phrase)
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/coûte peu/i)
+  })
+
+  it('ACAL2051 alerte d’ombrage : aucun champ ⇒ le texte actuel reste, sans phrase de perte ni « coûte peu »', () => {
+    monterConstructeur({ ombre: 2 })
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/fait perdre|coûte peu/i)
+  })
+
   // ACAL1728 (reprise d'ACAL869) — l'étape guidée n'offrait ni l'alignement des rangées ni Annuler / Rétablir dans son panneau.
   it('ACAL1728 — « Personnaliser la disposition » : alignement des rangées, Annuler et Rétablir renvoyés aux vrais contrôles', () => {
     const { racine, espion } = monterConstructeur()

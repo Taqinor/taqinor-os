@@ -555,7 +555,7 @@ function AvisOmbresNonComptees({ manque }) {
 function AlerteOmbre({ ombre, g }) {
   const [garde, setGarde] = useState(false)
   if (!ombre || garde) return null
-  const { n, origine, de, perte } = ombre
+  const { n, origine, de, perte, perteRetrait, saison, heure } = ombre
   // ACAL1532 — sans seuil réglé : pas de proposition, mais la perte SERVIE (`shadeAnnualFactor`) est dite, avec son obstacle.
   if (!n) {
     return (
@@ -576,6 +576,9 @@ function AlerteOmbre({ ombre, g }) {
       <p className="cal-pan-alerte-texte">
         {`${n === 1 ? 'Il reçoit' : 'Ils reçoivent'} moins de soleil que le seuil réglé ${
           origine === 'dossier' ? 'pour ce dossier' : 'par votre société'}.`}
+        {/* ACAL2051 — la perte du retrait SERVIE (jamais estimée) ; la saison et l'heure seulement si les DEUX existent. */}
+        {perteRetrait ? ` ${n === 1 ? 'Le retirer fait perdre' : 'Les retirer fait perdre'} environ ${perteRetrait} % de la production${
+          saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
         <BoutonMarine onClick={g.retirerOmbre}>
