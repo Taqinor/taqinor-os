@@ -207,6 +207,13 @@ Détail : `cloud-serveur-verif-pans-poses.md`. Base RAPIDE, fusion locale avec l
   - Rejeu large par la lane : 2 110 tests, `FAILED (errors=8)` — huit erreurs de stockage d'objets ; rejouées par l'orchestrateur de cette session sur la référence : les 8 mêmes erreurs, « Could not connect to the endpoint URL … :9000 » (environnement).
   - Non vérifié : la comparaison sur les 5 366 cas n'a pas été rejouée après le correctif (seule la signature du noyau change).
 
+## 5 bis. Quatre sujets ajoutés par l'orchestrateur (décisions du fondateur du 15/12/2026), depuis `origin/dev-lot25`
+Lanes lancées, en cours ; chaque section sera remplie à leur retour. `origin/dev-lot25` n'ajoute aucune migration par rapport à `main` (vérifié), la base rapide reste donc valable.
+- `cloud/ci-ete` — ACAL1230 (D-CIQ-28) : facture d'été appliquée par la même table que le résidentiel dans l'étude commerciale / industrielle ; été supposé égal à l'hiver, dit dans les suppositions. Nouveaux devis seulement. EN COURS.
+- `cloud/ci-compteur` — ACAL1231 (D-CIQ-29) : plus de compteur Huawei dans un panier sans onduleur Huawei ; total inchangé, aperçu égal au devis. EN COURS.
+- `cloud/une-page-economie` — ACAL1220 et ACAL1216 (D-AGNR-6) : format une page et aperçu sans économie estimée quand ni facture ni consommation n'est connue. Arrêt prévu si un golden bouge. EN COURS.
+- `cloud/toit-plat` — ACAL1250 (D-ACAL-62) : pan « Toit plat » à pente non nulle calculé comme un toit plat, sauf calepinages liés à un devis accepté ou signé. Commande à blanc d'abord. EN COURS.
+
 ## 6. Sorties de test rejouées par l'orchestrateur de cette session
 Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des migrations), une base clonée par branche, depuis `backend/django_core`. Lignes collées telles quelles.
 
