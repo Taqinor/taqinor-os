@@ -1034,11 +1034,14 @@ export function ecrireTeintesPanneaux(
   col: { setXYZ(i: number, x: number, y: number, z: number): unknown; needsUpdate: boolean },
   idxMap: readonly number[],
   colorFor: ((cellIndex: number) => Rgb01 | null) | null,
+  lineariser = false,
 ): void {
   const g = GAIN_TEINTE_PANNEAU;
+  // ACAL1515 — conversion réservée à l'atelier (`lineariser`) ; la page du client (lecture seule) garde sa teinte d'avant.
+  const f = lineariser ? srgbVersLineaire : (v: number) => v;
   for (let i = 0; i < idxMap.length; i++) {
     const c = colorFor ? colorFor(idxMap[i]) : null;
-    if (c) col.setXYZ(i, srgbVersLineaire(c.r) * g, srgbVersLineaire(c.g) * g, srgbVersLineaire(c.b) * g);
+    if (c) col.setXYZ(i, f(c.r) * g, f(c.g) * g, f(c.b) * g);
     else col.setXYZ(i, 1, 1, 1);
   }
   col.needsUpdate = true;
@@ -2736,7 +2739,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
   // Demande croisée (ACAL1621) — un canal, deux sources (canalTeinte.ts) : la carte d'accès allumée passe avant les chaînes.
   const canal = creerCanalTeinte((c) => {
-    if (ctx.activePanelMesh?.instanceColor) ecrireTeintesPanneaux(ctx.activePanelMesh.instanceColor as THREE.InstancedBufferAttribute, ctx.activePanelCellIndex, c); // ACAL1408
+    if (ctx.activePanelMesh?.instanceColor) ecrireTeintesPanneaux(ctx.activePanelMesh.instanceColor as THREE.InstancedBufferAttribute, ctx.activePanelCellIndex, c, !readOnly); // ACAL1408 / ACAL1515 (atelier seulement)
     poserEtiquettesChaines(c != null && c === derniereChaines); // ACAL1944 — les étiquettes suivent la teinte des chaînes
     map3dRepaint();
   });
