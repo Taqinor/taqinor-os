@@ -85,7 +85,7 @@ Ce que la montée modifie : sur le devis, la seule colonne du niveau de règles 
 Tests (base RAPIDE), module existant `test_acal_dryrun_niveau_15_seul` :
 - rouge d'abord : `FAILED (failures=2, errors=8)` sur 15 tests ; puis `Ran 15 tests — OK` (rien écrit par défaut ; seuls envoyé et expiré montent ; accepté, refusé, brouillon inchangés ; refus clair ; autre société jamais touchée ; sauvegarde puis retour = état d'origine ; second passage = 0 écriture ; aucun statut changé ; reprise après interruption ; retour refusé sur un devis changé depuis).
 - mutants joués puis retirés : filtre de statut retiré → 4 échecs dont `test_seuls_envoye_et_expire_montent` ; écrire sans `--appliquer` → `test_defaut_n_ecrit_rien` rouge.
-- les trois modules `test_acal_dryrun_*` + `apps.parametres.tests_pvgis_profils` : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il vient de la branche de départ ou de la base rapide — tranché en 5.3.
+- les trois modules `test_acal_dryrun_*` + `apps.parametres.tests_pvgis_profils` : `Ran 78 tests — FAILED (failures=1)`. L'échec, `test_acal_dryrun_inclinaison_20.test_ecriture_avalee_comptee_rendu_incomplet`, est rouge AVANT le commit de la lane (rejoué sur `5221ef70a0`) : il vient de la branche de départ (voir 5.2, correctif en cours).
 - flake8 et py_compile propres.
 
 Choix pris par défaut, à confirmer par l'orchestrateur :
@@ -109,5 +109,17 @@ Chaque branche est testée sur une fusion LOCALE avec `origin/dev-lot24` (non po
 - `lint-imports` : 22 contrats respectés. flake8 et py_compile propres. Aucune migration.
 - Non vérifié : base migrée ; le PDF compact lui-même n'a pas été généré (preuve arrêtée au bloc et à son HTML).
 
-### 5.2 Autres branches
-En cours : `lot25/pans-poses`, `lot25/pvgis-hors-ligne`, `lot25/listes-a-blanc-2`, `lot25/economie-plan-restes`, `lot25/rapport-formats`.
+### 5.2 `lot25/pvgis-hors-ligne` et `lot25/listes-a-blanc-2` — À REPRENDRE (correctif en cours)
+Détail : `cloud-serveur-verif-listes-a-blanc.md` (même dossier). Base RAPIDE, fusion locale avec `origin/dev-lot24`.
+- `pvgis-hors-ligne` CONTIENT `listes-a-blanc-2` (un commit de plus) : n'intégrer que `pvgis-hors-ligne`. `listes-a-blanc-2` seule appelle PVGIS par le réseau, écrit un drapeau de panne dans Redis et compte le devis « identique » sans le dire ; `pvgis-hors-ligne` corrige ce point (aucun appel réseau, « impossible sans PVGIS » affiché).
+- Prouvé : les trois commandes à blanc n'écrivent RIEN (somme de contrôle de 730 tables et compteurs d'écriture identiques avant et après ; aucune tâche, aucun stockage, aucun envoi, aucun fichier) ; filtre par société ; `tests_pvgis_profils.py` bien découvert (52 tests OK) ; flake8, py_compile, `manage.py help`.
+- **Un test ROUGE causé par la branche** : `test_acal_dryrun_inclinaison_20.py:124` attend une ligne « rendu incomplet » dans la liste, que le moteur n'imprime pas (le fichier n'existe pas sur la référence).
+- Défauts de justesse :
+  1. « LISTE VIDE » est imprimé alors que tous les candidats sont non évalués (rendu incomplet, impossible sans PVGIS). Or D-ACAL-243 dit d'appliquer si la liste est vide : on appliquerait sur des devis jamais évalués.
+  2. Au niveau 15, cinq candidats sur cinq « changent » parce que seuls des drapeaux internes `regles_*` bougent : la liste est gonflée de faux changements.
+  3. `--dry-run` est refusé par une erreur en anglais (les commandes jumelles l'acceptent) ; `--ids a,b` donne une trace brute ; une `--company` inexistante répond « LISTE VIDE ».
+- **Décision laissée à l'orchestrateur** : la liste imprime chaque figure numérique « avant -> après », montants compris. ACAL2061 demande l'avant / après ; ACAL2071 dit « sans montant ». Non tranché, rien changé.
+- Correctif : branche `cloud/correctif-pvgis-hors-ligne` (partie de `lot25/pvgis-hors-ligne`), en cours ; il sera fusionné dans `cloud/serveur-niveau15`, dont la commande d'écriture s'appuie sur ce verdict.
+
+### 5.3 Autres branches
+En cours : `lot25/pans-poses`, `lot25/economie-plan-restes`, `lot25/rapport-formats`.
