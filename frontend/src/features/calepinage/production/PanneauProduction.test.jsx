@@ -134,6 +134,24 @@ describe('PanneauProduction (CAL236)', () => {
     expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
   })
 
+  it('ACAL1630 — Expert › Production montre « Ce qui est supposé » sous la production, un lien par champ ; aucune supposition ⇒ aucune section', async () => {
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    d.suppose = [
+      { code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier', cible: { onglet: 'reglages', champ: 'allees' } },
+    ]
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    const { unmount } = rendre()
+    const section = await screen.findByTestId('acal980-suppose')
+    expect(section).toHaveTextContent('Ce qui est supposé')
+    expect(within(section).getByRole('link', { name: /Allées de l’atelier/ })).toHaveAttribute('href', '/calepinage/reglages/allees')
+    expect(screen.getByTestId('cal236-panneau').contains(section)).toBe(true)
+    unmount()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...d, suppose: [] } })
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
     servir('exemple_vide')
     rendre()

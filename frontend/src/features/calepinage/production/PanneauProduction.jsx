@@ -14,7 +14,7 @@ import {
 } from './suiviSimulation'
 import { premierOngletEtape } from '../atelier/parcoursGuide' // ACAL1639 — l'onglet qui ouvre une étape
 import { lienManque } from './lienManque'
-import { EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo } from './BandeauProvenanceProduction'
+import { EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo, Suppose } from './BandeauProvenanceProduction'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import TapisHoraire from './TapisHoraire'
 import GraphiqueMensuel from './GraphiqueMensuel'
@@ -604,6 +604,8 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
           <TableauParPan parPan={production?.par_pan} total={production?.total} />
         </div>
       </div>
+      {/* ACAL1630 — les replis cachés du moteur (`suppose[]`), sous la production, un lien par champ ; vide ⇒ rien. */}
+      <Suppose suppose={data?.suppose} calepinageId={id} />
       <CartePostesPertes cascade={data?.cascade} />
       {expert && <CarteFluxEnergie calepinageId={id} data={data} />}
       <ChargesAjoutees consommation={data?.consommation} />
