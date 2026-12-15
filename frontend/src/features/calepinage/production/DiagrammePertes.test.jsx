@@ -666,6 +666,19 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(screen.queryByTestId('acal444-lignes')).toBeNull()
   })
 
+  it('ACAL1303 — cascade ouverte : aucune clé technique (lid, ohmique_dc, qualite_module) ni code de tâche (CALX) à l\u2019écran', () => {
+    const cascade = exempleContrat('calepinage', 'calepinage_pertes_cascade', 'exemple').cascade
+    expect(cascade.etapes.map((e) => e.etape)).toContain('ohmique_dc')
+    render(<DuSoleilAuReseau cascade={cascade} />)
+    fireEvent.click(screen.getByRole('button', { name: `Voir les ${cascade.etapes.length} étapes` }))
+    const liste = screen.getByTestId('acal444-lignes')
+    for (const e of cascade.etapes) expect(within(liste).getByTestId(`acal444-ligne-${e.etape}`)).toBeInTheDocument()
+    const texte = document.body.textContent
+    // Les lignes se touchent dans le texte brut (« …compter.ohmique_dc0,8 % ») : pas de \b, une borne de lettres.
+    expect(texte).not.toMatch(/ohmique_dc|qualite_module|(^|[^a-zà-ÿ_])lid([^a-zà-ÿ_]|$)/i)
+    expect(texte).not.toMatch(/CALX/)
+  })
+
   const rendreIncomplet = (aRenseigner) => render(
     <MemoryRouter>
       <ResultatIncomplet calepinageId={1} data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />

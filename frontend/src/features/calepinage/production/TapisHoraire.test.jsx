@@ -477,3 +477,23 @@ describe('ACAL1832 — « Mois par mois » : bascule Année / Journée type', ()
     expect(screen.queryByRole('group', { name: 'Période' })).toBeNull()
   })
 })
+
+/* ACAL1303 — « Mois par mois » trace les douze valeurs SERVIES, chacune à son mois (jamais décalée d'un rang). */
+describe('« Mois par mois » — lu sur les valeurs servies (ACAL1303)', () => {
+  const donneesServies = () => reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
+
+  it('ACAL1303 — chaque barre de production a la hauteur de la valeur servie de SON mois', () => {
+    const data = donneesServies()
+    const servis = data.production.mensuel.map((m) => m.p50_kwh)
+    expect(servis).toHaveLength(12)
+    expect(new Set(servis).size).toBeGreaterThan(8)
+    render(<MemoryRouter><MoisParMois data={data} calepinageId={null} /></MemoryRouter>)
+    const paires = [...screen.getByTestId('cal-resultats-mois').querySelectorAll('.cal-res-mois-paire')]
+    expect(paires).toHaveLength(12)
+    const hauteurs = paires.map((p) => parseFloat(p.querySelector('.cal-res-barre').style.height))
+    // Même échelle pour les douze : hauteur / valeur servie est la même constante pour tous les mois.
+    const echelle = hauteurs[0] / servis[0]
+    expect(echelle).toBeGreaterThan(0)
+    hauteurs.forEach((hauteur, i) => { expect(hauteur / servis[i]).toBeCloseTo(echelle, 6) })
+  })
+})
