@@ -145,15 +145,20 @@ def calculer_calepinage(job_id=None, company_id=None, entree=None,
                                        user=job.user,
                                        suggestions=suggestions)
         except (entree_invalide, incoherent) as erreur:
+            # ACAL1629 (suite) — le refus d'entrée est déjà une phrase ; le garde-fou
+            # publie SA phrase (``message``), jamais « [controle] repère : » (D-ACAL-228).
+            motif = erreur.message if isinstance(erreur, incoherent) else str(erreur)
             elements.append({'index': index, 'repere': repere,
-                             'statut': 'failed', 'motif': str(erreur),
+                             'statut': 'failed', 'motif': motif,
                              'resultat': None})
             continue
-        except Exception as erreur:  # un élément ne casse pas le lot
+        except Exception:  # un élément ne casse pas le lot
             logger.exception('calepinage.calculer : élément %s en échec',
                              repere)
+            # ACAL1629 (suite) — jamais le texte brut d'une exception à l'écran.
             elements.append({'index': index, 'repere': repere,
-                             'statut': 'failed', 'motif': str(erreur),
+                             'statut': 'failed',
+                             'motif': MOTIF_CALCUL_ERREUR_INATTENDUE,
                              'resultat': None})
             continue
         reussites += 1
@@ -233,6 +238,12 @@ _ATTENTES_SERVICE_METEO = frozenset({
 MOTIF_ERREUR_INATTENDUE = (
     "La simulation a échoué sur une erreur inattendue du serveur : relancez-"
     "la ; si cela se reproduit, signalez-le à l'administrateur.")
+
+#: ACAL1629 (suite) — un élément de ``calculer_calepinage`` en échec sur une erreur
+#: non prévue : la phrase, jamais ``str(erreur)`` (« 'zones' », journal du serveur seul).
+MOTIF_CALCUL_ERREUR_INATTENDUE = (
+    "Le calcul du calepinage a échoué sur une erreur inattendue du serveur : "
+    "relancez-le ; si cela se reproduit, signalez-le à l'administrateur.")
 
 
 #: ACAL1629 — le balayage Optimiser : le levier d'un dépassement de temps est
