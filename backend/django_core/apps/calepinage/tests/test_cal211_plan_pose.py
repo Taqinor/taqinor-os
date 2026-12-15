@@ -912,6 +912,15 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_champ_aux_marges_ordinaires(self):
         self.verifier(self.feuille(CENTRES_AUX_MARGES))
 
+    def test_acal1935_cote_verticale_au_cadre_gauche_reste_dans_la_feuille(self):
+        """ACAL1935 — une cote verticale posée au bord gauche de la feuille garde son texte en x ≥ 0."""
+        from apps.calepinage.services.planche import _cote_verticale
+
+        trace = _cote_verticale(0.0, 1.0, 0.0, lambda p: (10.0 + p[0], 30.0 + p[1]))
+        boites = boites_de_textes(trace)
+        self.assertEqual(len(boites), 1)
+        self.assertGreaterEqual(min(b[0] for b in boites), 0.0)
+
     def test_aucune_cote_ni_lettre_sur_la_legende_ou_la_rose(self):
         """Lot 11 — un champ collé à l'est du dessin : la lettre E de la cote
         ne passe pas dans la colonne de légende (x ≥ 214) où elle recouvrait
