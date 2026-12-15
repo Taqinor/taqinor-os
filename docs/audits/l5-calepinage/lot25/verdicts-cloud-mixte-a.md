@@ -4,8 +4,8 @@ Code jugé : `origin/main` 19b2535bc. Textes : `origin/lot25/documents-2`. Zone 
 
 ## Totaux (52 jugées sur 61)
 
-- TEST NOMMÉ : 11
-- TEST À ÉCRIRE : 21
+- TEST NOMMÉ : 10
+- TEST À ÉCRIRE : 22
 - ÉCRAN : 9
 - DÉFAUT : 7
 - TEXTE : 4
@@ -23,7 +23,7 @@ En cours de jugement : ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACA
 | ACAL874 | TEST À ÉCRIRE | voir section |
 | ACAL875 | TEST À ÉCRIRE | voir section |
 | ACAL876 | TEST NOMMÉ | voir section |
-| ACAL877 | TEST NOMMÉ | voir section |
+| ACAL877 | TEST À ÉCRIRE | Huit « ? » et phrase du débit à la HMT prouvés (PompagePanel.test.jsx « ACAL877 », mutants exécutés rouges) ; reste : ouvrir la bulle du cas « pompe sans courbe » et lire sa phrase (présence du « ? » seule affirmée). |
 | ACAL878 | TEST À ÉCRIRE | voir section |
 | ACAL884 | TEST À ÉCRIRE | serveur prouvé (test_prod2_comparaison_variantes.py::HypothesesComparees, servi == échantillon) et écran prouvé pour identiques/null/non simulées (VariantesCompare.test.jsx ACAL884), mais « une ligne par différence, dans l'ordre servi » non jouée : mutant slice(0,1).reverse() reste vert |
 | ACAL890 | DÉFAUT | frontend/e2e/calepinage-perf.limite.json absent d'origin/main (fini quand non atteint) et calepinage-perf.spec.js:176 saute le cas au lieu de rougir sans fichier, contre la clause « rouge tant que le fichier de limite n'existe pas » (majeur) |
@@ -142,15 +142,10 @@ En cours de jugement : ACAL962, ACAL968, ACAL973, ACAL980, ACAL987, ACAL993, ACA
 - Non vérifié : clause 7 (`frontend/e2e/calepinage-mesures-ecran.baseline.json` : `controles_visibles` 34, `controles_premier_ecran` 36) relevée par l'e2e navigateur, non exécutée ici (pas de navigateur) ; « hauteur maxi d'horizon » citée dans le titre n'a pas de « ? » (`HorizonPanel.jsx` sans `Pourquoi`), mais elle n'est ni dans le Given/Then ni dans « fini quand ».
 - Ligne : `| ACAL876 | TEST NOMMÉ | Coupe prouvée par OngletCoupeRangees.test.jsx « ACAL876 » (mutant pas rouge), cartes Recommandation/Total/pose par ToitureDesign.golden.test.jsx (mutant couverture : 3 goldens rouges) ; base premier écran e2e non rejouée |`
 
-### ACAL877 — TEST NOMMÉ
-- Clauses : 1) sur l'`exemple` de `calepinage_pompage.json`, chaque grandeur du panneau Pompage porte un « ? » ; 2) « débit à la HMT » dit « débit lu sur la courbe de la pompe à la hauteur manométrique servie » avec la valeur servie ; 3) pompe sans courbe ⇒ la phrase dit pourquoi le volume est omis ; 4) aucune valeur calculée à l'écran, aucun nombre écrit dans les phrases.
-- Serveur : entrées `pompage.*` de `data/explications.json` (`pompage.debit_hmt` : « Débit lu sur la courbe de la pompe à la hauteur manométrique servie : {debit} m³/h. », `valeurs.debit = pompe.debit_hmt_m3h` ; `pompage.volumes_omis` : « … sans courbe, aucun volume d'eau n'est calculé … ») — `test_explications.py::GardeDuRegistreTest::test_le_registre_livre_est_sain` (chemins résolus dans les contract_samples, aucun chiffre écrit), exécuté `Ran 12 tests … OK`. Forme de `calepinage_pompage.json` épinglée par `apps/calepinage/tests/test_cal223_contrats.py` (l.120, non exécuté : base).
-- Écran : `frontend/src/features/calepinage/pompage/PompagePanel.test.jsx::ACAL877 — le « ? » des grandeurs du pompage > chaque grandeur a son « ? » ; le débit à la HMT cite la valeur servie` (8 `[data-grandeur="pompage.…"]`, clic ⇒ `findByText(remplirPhrase(…, RESULTAT))` contenant « Débit lu sur la courbe » et la valeur de l'échantillon) et `> pompe sans courbe : la phrase dit pourquoi les volumes sont omis` (`exemple_vide` : `cal-pompage-volumes-absents` porte `pompage.volumes_omis`, plus de `pompage.m3_mensuels`). Exécuté : `Tests 44 passed (44)`.
-- Clé servie ↔ clé lue : `pompe.debit_hmt_m3h`, `hmt.hmt_m`, `pompe.nom`, `variateur.nom`, `besoin.autonomie_jours` présents dans `calepinage_pompage.json::exemple` (lecture python : 8.2 / 62.4 / str / str / 1.3), lus par l'écran sur `exempleContrat('calepinage','calepinage_pompage')` ; résolus côté serveur par la garde. Concordance OK.
-- Mutant écran (EXÉCUTÉ) : `PompagePanel.jsx:683` retrait du « ? » `pompage.debit_hmt` → `× chaque grandeur a son « ? » … AssertionError: debit_hmt: expected null not to be null`. Restauré. Second (EXÉCUTÉ) : `PompagePanel.jsx:267` retrait de `pompage.volumes_omis` → `× pompe sans courbe … AssertionError: expected null not to be null`. Restauré.
-- Mutant serveur : chemin cassé ⇒ garde rouge (EXÉCUTÉ sous ACAL873, même garde).
-- Réserve : le cas « pompe sans courbe » prouve la présence du « ? » portant la clé d'omission, pas l'ouverture de sa bulle (le texte vient du registre, garde serveur).
-- Ligne : `| ACAL877 | TEST NOMMÉ | PompagePanel.test.jsx « ACAL877 » : 8 « ? », phrase du débit à la HMT avec la valeur servie, « ? » d'omission sur exemple_vide ; deux mutants rouges |`
+### ACAL877 — TEST À ÉCRIRE
+- Contre-vérification de l'orchestrateur : verdict du vérificateur (TEST NOMMÉ) abaissé. Clauses 1, 2 et 4 prouvées par `frontend/src/features/calepinage/pompage/PompagePanel.test.jsx::ACAL877 — le « ? » des grandeurs du pompage > chaque grandeur a son « ? » ; le débit à la HMT cite la valeur servie` (8 `[data-grandeur="pompage.…"]` non nuls ; clic ⇒ `expect(phrase).toContain('Débit lu sur la courbe')`, `toContain('8,2 m³/h')`, `findByText(phrase)`), mutants exécutés rouges (`PompagePanel.jsx:683`, `:267`).
+- Clause 3 (« pompe sans courbe ⇒ la phrase dit pourquoi le volume est omis ») SANS assertion : le cas `> pompe sans courbe : la phrase dit pourquoi les volumes sont omis` affirme seulement la présence du « ? » `pompage.volumes_omis` ; la bulle n'est jamais ouverte et aucune ligne ne lit la phrase. Côté serveur, `test_explications.py::GardeDuRegistreTest::test_le_registre_livre_est_sain` contrôle la santé du registre, pas ce que dit l'entrée.
+- Pour TEST À ÉCRIRE : dans ce même cas, cliquer le « ? » `pompage.volumes_omis` et attendre la phrase du registre (`remplirPhrase`), qui doit dire « sans courbe » et « aucun volume ». Mutant : vider la phrase rendue par la bulle pour cette clé.
 
 ### ACAL878 — TEST À ÉCRIRE
 - Clauses : 1) sur l'`exemple` de `variantes_comparer.json`, chaque colonne de chiffres du comparatif (modules, kWc, écarts, P50) porte un « ? » ; 2) « P50 » dit « production de l'année moyenne pour CETTE variante », « écart » dit « différence avec la variante retenue » ; 3) Documents : statut du dossier, avancement, pages par pièce portent un « ? » ; 4) « avancement » dit « pièces fournies sur pièces exigées » avec les valeurs servies ; 5) aucune phrase ne porte un nombre écrit.
