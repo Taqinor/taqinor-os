@@ -272,8 +272,9 @@ class Bilan:
                 self.identiques.append(devis)
 
     def imprimer(self, ecrire, etat, detail=False, liste=None):
-        """``liste`` : devis à lister (par défaut ceux dont une figure change) ;
-        chacun porte les figures qui changent (ou « aucune figure client »)."""
+        """``liste`` : devis à lister (par défaut ceux dont une figure change, puis
+        ceux au rendu incomplet : leur chiffre n'est pas fiable, le fondateur doit
+        les voir) ; chacun porte les figures qui changent (ou son motif)."""
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
         ecrire(f'périmètre : {self.perimetre} devis ; {self.libelle_hors_tache} : {self.hors_tache}')
@@ -296,7 +297,9 @@ class Bilan:
         ecrire('  figures qui bougent (nombre de devis) : '
                + (', '.join(f'{f} {n}' for f, n in figures.most_common()) or '-'))
         changes = {d.pk: change for d, change in self.changent}
-        listes = list(self.changent) if liste is None else [(d, changes.get(d.pk, {})) for d in liste]
+        if liste is None:
+            liste = [d for d, _ in self.changent] + [d for d, _ in self.incomplets]
+        listes = [(d, changes.get(d.pk, {})) for d in liste]
         impossibles = {d.pk for d, _ in self.impossibles}
         incomplets = {d.pk for d, _ in self.incomplets}
         non_rendus = {d.pk for d in self.non_rendus}
