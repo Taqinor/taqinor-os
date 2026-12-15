@@ -452,13 +452,14 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   /** Libellé du dégagement courant (m), affiché sous le sélecteur. CALX104 — un obstacle
    *  posé depuis un gabarit porte SON dégagement, qui prime sur celui de son type : on dit
    *  alors lequel s'applique ET d'où il vient (la source saisie par la société). */
-  const clearanceLabel = (obs: Obstacle): string => {
+  const clearanceLabel = (obs: Obstacle): { mesure: string; note: string | null } => {
     const o = obs as ObstacleEtendu;
-    const base = `Dégagement autour : ${fmt1(degagementObstacle(o))} m`;
+    const mesure = `Dégagement autour : ${fmt1(degagementObstacle(o))} m`;
     // ACAL499 — type neuf : la source du chiffre (société ou recul de base).
     const motif = motifDegagementType(o.type);
-    if (o.degagementM == null) return motif ? `${base} (${motif})` : base;
-    return `${base} (gabarit de votre société — ${o.sourceDegagement ?? 'source non renseignée'})`;
+    if (o.degagementM == null) return { mesure, note: motif ? `(${motif})` : null };
+    // ACAL1441 — la source passe en note à part : la mesure reste sur une ligne.
+    return { mesure, note: `(gabarit de votre société — ${o.sourceDegagement ?? 'source non renseignée'})` };
   };
 
   // CAL72 — SÉLECTEUR « provenance ». Même pattern que le sélecteur de type (PV61) : créé
@@ -1504,7 +1505,16 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     // PV61 — le sélecteur reflète le type courant (défaut « autre ») et la ligne de
     // dimensions annonce le dégagement que ce type impose au calepinage.
     if (obsTypeEl && document.activeElement !== obsTypeEl) obsTypeEl.value = o.type ?? 'autre';
-    if (obsDimsEl) obsDimsEl.textContent = `${dimsLabel(o)} · ${clearanceLabel(o)}`;
+    if (obsDimsEl) {
+      const { mesure, note } = clearanceLabel(o);
+      obsDimsEl.textContent = `${dimsLabel(o)} · ${mesure}`;
+      if (note) {
+        const noteEl = document.createElement('span');
+        noteEl.className = 'rp9-obs-dims-note';
+        noteEl.textContent = note;
+        obsDimsEl.appendChild(noteEl);
+      }
+    }
     // CAL66 — hauteur saisie (vide = obstacle plan, jamais un 0 inventé).
     if (obsHeightEl && document.activeElement !== obsHeightEl) obsHeightEl.value = o.heightM != null ? fmt1(o.heightM) : '';
     // CAL72 — provenance courante.

@@ -1669,4 +1669,8 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     const min = parseFloat(r.match(/minmax\(\s*([\d.]+)rem/)[1]) * 16
     expect(2 * min + 24).toBeLessThanOrEqual(254) // 24 px : l'écart de colonnes `gap-x-6` d'InspecteurBuilder
   })
+
+  it('ACAL1441 — la parenthèse de dégagement est une note à part, sur sa ligne sous la mesure', () => {
+    expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note')).toMatch(/display:\s*block/)
+  })
 })
