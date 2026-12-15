@@ -1,0 +1,159 @@
+{
+  "etat": "Simulation à jour · 20:44",
+  "Clair": {
+    "n": 1,
+    "txt": "TOTAL — TOUTES LES ZONES\n\nChaque zone est dimensionnée puis ajustable ; les totaux additionnent toutes les zones.\n\n6 × 710 W\nPANNEAUX\n4,26 kWc\nPUISSANCE\n3 963 kWh/an\n· simulation\nPRODUCTION ESTIMÉE\n—\nÉCONOMIES ESTIMÉES\n\nProduction et économie calculées pour la conception du lead : 2,84 kWc — votre pose en compte 4,26 kWc.\n\nZone 1\n6 panneaux · 4,26 kWc\nVerrouiller\n● active\n\n« + Ajouter une zone » fige la zone tracée et démarre un nouveau tracé sur la même facture. La 3D et les graphes détaillés affichent la zone sélectionnée (« Voir ») ; les totaux ci-dessus restent la somme de toutes les zones. Chiffres indicatifs, pas un devis.\n\nZone 1\nLargeur (m)\nLongueur (m)\nAppliquer les cotes\nRotation (°)\nPivoter le pan\nRotation du site (°)\nPivoter le site\nPan existant\nDécalage de la copie (m)\nDupliquer ce pan\nModule du pan\nModule par défaut de l'atelier (2,384 × 1,303 m, 720 Wc)\nPanneau Jinko 710W\n",
+    "mes": [
+      [
+        "4,26 kWc",
+        467,
+        -228,
+        288,
+        19,
+        false
+      ],
+      [
+        "3 963 kWh/an",
+        778,
+        -231,
+        136,
+        24,
+        false
+      ],
+      [
+        "Production et économie calculées pour la",
+        155,
+        -156,
+        1222,
+        20,
+        false
+      ],
+      [
+        "6 panneaux · 4,26 kWc",
+        223,
+        -89,
+        122,
+        16,
+        false
+      ],
+      [
+        "kWc",
+        575,
+        997,
+        170,
+        25,
+        false
+      ],
+      [
+        "Total du site : 6 modules · 4,26 kWc",
+        155,
+        1074,
+        1222,
+        16,
+        false
+      ],
+      [
+        "Modules · kWc · aire",
+        746,
+        1094,
+        631,
+        25,
+        false
+      ],
+      [
+        "4,26 kWc",
+        754,
+        1139,
+        615,
+        16,
+        false
+      ],
+      [
+        "4,26 kWc",
+        754,
+        1196,
+        615,
+        16,
+        false
+      ]
+    ]
+  },
+  "Sombre": {
+    "n": 1,
+    "txt": "TOTAL — TOUTES LES ZONES\n\nChaque zone est dimensionnée puis ajustable ; les totaux additionnent toutes les zones.\n\n6 × 710 W\nPANNEAUX\n4,26 kWc\nPUISSANCE\n3 963 kWh/an\n· simulation\nPRODUCTION ESTIMÉE\n—\nÉCONOMIES ESTIMÉES\n\nProduction et économie calculées pour la conception du lead : 2,84 kWc — votre pose en compte 4,26 kWc.\n\nZone 1\n6 panneaux · 4,26 kWc\nVerrouiller\n● active\n\n« + Ajouter une zone » fige la zone tracée et démarre un nouveau tracé sur la même facture. La 3D et les graphes détaillés affichent la zone sélectionnée (« Voir ») ; les totaux ci-dessus restent la somme de toutes les zones. Chiffres indicatifs, pas un devis.\n\nZone 1\nLargeur (m)\nLongueur (m)\nAppliquer les cotes\nRotation (°)\nPivoter le pan\nRotation du site (°)\nPivoter le site\nPan existant\nDécalage de la copie (m)\nDupliquer ce pan\nModule du pan\nModule par défaut de l'atelier (2,384 × 1,303 m, 720 Wc)\nPanneau Jinko 710W\n",
+    "mes": [
+      [
+        "4,26 kWc",
+        467,
+        -228,
+        288,
+        19,
+        false
+      ],
+      [
+        "3 963 kWh/an",
+        778,
+        -231,
+        136,
+        24,
+        false
+      ],
+      [
+        "Production et économie calculées pour la",
+        155,
+        -156,
+        1222,
+        20,
+        false
+      ],
+      [
+        "6 panneaux · 4,26 kWc",
+        223,
+        -89,
+        122,
+        16,
+        false
+      ],
+      [
+        "kWc",
+        575,
+        997,
+        170,
+        25,
+        false
+      ],
+      [
+        "Total du site : 6 modules · 4,26 kWc",
+        155,
+        1074,
+        1222,
+        16,
+        false
+      ],
+      [
+        "Modules · kWc · aire",
+        746,
+        1094,
+        631,
+        25,
+        false
+      ],
+      [
+        "4,26 kWc",
+        754,
+        1139,
+        615,
+        16,
+        false
+      ],
+      [
+        "4,26 kWc",
+        754,
+        1196,
+        615,
+        16,
+        false
+      ]
+    ]
+  }
+}

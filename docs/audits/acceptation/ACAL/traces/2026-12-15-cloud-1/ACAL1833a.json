@@ -1,0 +1,17 @@
+{
+  "avant": {
+    "v": "nf_c_15_100",
+    "opts": [
+      "Aucune — calculs dépendant d’une norme omis",
+      "NF C 15-100 / UTE C 15-712-1 / IEC 62548 (jeu français)"
+    ],
+    "vals": [
+      "",
+      "nf_c_15_100"
+    ],
+    "ref": "NF C 15-100 (démo)"
+  },
+  "msg": "Norme électrique enregistrée.",
+  "err": null,
+  "verdict": "Verdict électrique\n\nCe que le serveur a prononcé sur la conception enregistrée, motif par motif. Rien n’est recalculé ici.\n\nDossier électrique :\nBloquant : 1 point du dossier\n\nCe qui l’empêche :\n\nBloquant prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher\nChaînes et entrées MPPT\nAffectation des chaînes\nÀ surveiller\nAutre contrôle électrique\n\npan « Zone 1 » : aucune répartition en chaînes d'une ou deux longueurs (4 à 20 modules par chaîne, chaînes égales sur une même entrée) ne câble ses 6 modules sur ses 2 entrées MPPT sans dépasser le courant d'une entrée — la partition égale est gardée, ses verdicts suivent\n\nrépartition du champ (entrées MPPT et modules)\n\nÀ surveiller\nCourant d’entrée dépassé, production écrêtée\n\nentrée MPPT 1 : Imp 17,5 A > courant d'entrée admissible 13,5 A : ce panneau ne convient pas à cet onduleur — ÉCRÊTAGE permanent, prendre un onduleur à entrées plus larges\n\nfiche constructeur onduleur\n\nRaccordement réseau\nRaccordement réseau\nNon calculé\nPuissance souscrite\n\nLa puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.\n\nNon calculé\nRégime du branchement\n\nLe nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.\n\nNon calculé\nTension nominale du réseau\n\nLa tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne so"
+}
