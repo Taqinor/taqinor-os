@@ -606,7 +606,9 @@ export default function EtapeResultats({
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
             p50={complet ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
-      {!uniqueChiffre && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
+          (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
+      {(!uniqueChiffre || !!data?.conception?.devis_lie) && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
       <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
