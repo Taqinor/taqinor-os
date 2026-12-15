@@ -326,6 +326,24 @@ class DureeDeVieTest(unittest.TestCase):
         self.assertTrue(omis['motif_omission'])
         self.assertIsNone(omis['garantie']['pct_a_10_ans'])
 
+    def test_sans_degradation_le_bloc_servi_porte_motif_et_horizon(self):
+        """ACAL1634 — ``production.duree_de_vie`` est la clé que l'écran lit
+        (``LigneSurLaDuree.jsx``) : une fiche sans dégradation y sert le motif
+        « la fiche du module ne porte pas sa dégradation » ET l'horizon, pour
+        que la ligne dise « Production dans 25 ans : … ». Mutant : taire
+        l'horizon quand un motif est servi ⇒ échec."""
+        bloc = self._bloc(contexte_de(fiche={}, horizon=25, modele='lineaire'))
+        self.assertIn('fiche du module ne porte pas sa dégradation',
+                      bloc['motif_omission'])
+        self.assertEqual((bloc['horizon_annees'], bloc['source_horizon']),
+                         (25, 'reglage'))
+        self.assertEqual(
+            vieillissement.phrase_du_motif_duree(bloc['motif_omission'],
+                                                 bloc['horizon_annees'])
+            .split(' Non renseigné')[0],
+            'Production dans 25 ans : la fiche du module ne porte pas sa '
+            'dégradation.')
+
 
 class AgeDesPansExistantsTest(unittest.TestCase):
     """ACAL842 — un pan posé il y a 5 ans vieillit de f(âge + N) / f(1)."""
