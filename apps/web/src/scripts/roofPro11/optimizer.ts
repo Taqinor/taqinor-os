@@ -113,7 +113,7 @@ import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
-import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
+import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
@@ -171,7 +171,7 @@ function variantRowKey(r: MatrixEvalV6): string {
  */
 export function pickVariantCards(result: MatrixV6Result | null | undefined, cible: CibleAtelier | null = null): VariantCard[] {
   // ACAL1505 — une cible SERVIE (ERP) est LE nombre de « Couvre le besoin » : jamais un second, estimé contre la facture.
-  const couvre = (r: MatrixEvalV6): number | null => (cible ? (Math.max(r.fitCount ?? 0, r.placedCount) >= cible.panneaux ? cible.panneaux : null) : panneauxQuiCouvrent(r));
+  const couvre = (r: MatrixEvalV6): number | null => panneauxDeCouverture(r, cible); // le critère partagé avec la note du maximum
   const rows = result?.rows;
   if (!Array.isArray(rows) || rows.length === 0) return [];
   /** Meilleure ligne d'un sous-ensemble selon un score, départage par énergie annuelle. */
@@ -1278,8 +1278,12 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       btn.addEventListener('click', () => applyVariant(c));
       host.appendChild(btn);
     }
-    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? derniereCarte?.pct : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation
-    if (max) host.insertAdjacentHTML('beforeend', `<p class="rp9-variant-why" role="note" data-couverture-max>${max}</p>`);
+    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? derniereCarte?.pct : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined, cibleServie()); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation ; ACAL1505 : la cible servie, même critère que la carte
+    if (max) { // ACAL1505 — la phrase peut porter la source de la cible (texte servi) : posée en texte, jamais en HTML
+      const p = document.createElement('p');
+      p.className = 'rp9-variant-why'; p.setAttribute('role', 'note'); p.dataset.couvertureMax = ''; p.textContent = max;
+      host.appendChild(p);
+    }
   }
 
   /**
