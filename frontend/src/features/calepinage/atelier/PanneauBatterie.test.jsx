@@ -559,6 +559,35 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
     expect(calepinageApi.calepinages.exportCsv).not.toHaveBeenCalled()
   })
 
+  it('ACAL447 — valeurs servies telles quelles, heure vide = trou (jamais 0), première année, mois au choix', async () => {
+    const [a, b] = socs()
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({
+      data: csv([
+        `2021;3;8;10;${fr(b)}`, `2020;3;8;10;${fr(a)}`, '2020;3;8;11;', `2020;4;9;10;${fr(b)}`,
+      ]),
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+
+    const bloc = await screen.findByTestId('acal447-semaine')
+    const titre = await within(bloc).findByTestId('acal447-titre')
+    // première année de la série, pas la plus récente
+    expect(titre).toHaveTextContent('du 8 au 14 mars 2020 (')
+    const ligne = (rang) => Array.from(bloc.querySelectorAll('tr'))
+      .find((tr) => tr.textContent.includes(rang))?.textContent
+    // valeur servie, sans lissage ; heure sans valeur : « non calculé », jamais 0
+    expect(ligne('8/3 10 h')).toContain(`${a} %`)
+    expect(ligne('8/3 11 h')).toContain('non calculé')
+    expect(ligne('8/3 11 h')).not.toMatch(/\d %/)
+    // heure absente de la série : même trou
+    expect(ligne('8/3 12 h')).toContain('non calculé')
+
+    // mois au choix : avril
+    fireEvent.change(within(bloc).getByTestId('acal447-mois'), { target: { value: '4' } })
+    expect(await within(bloc).findByTestId('acal447-titre')).toHaveTextContent('du 8 au 14 avril 2020 (')
+    expect(ligne('9/4 10 h')).toContain(`${b} %`)
+  })
+
   it('série agrégée au jour : le motif nomme la cause, aucune courbe', async () => {
     calepinageApi.calepinages.exportCsv.mockResolvedValue({ data: csv(['2020;3;8;;55,0']) })
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
