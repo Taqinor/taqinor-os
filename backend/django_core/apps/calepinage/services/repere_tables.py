@@ -26,8 +26,14 @@ from .valeurs import nombre
 #: La seule valeur du marqueur (contrat arrêté, ne pas renommer).
 REPERE_RANGEES = 'rangees'
 
+#: La phrase dite pour un ancien champ « à recalculer » (:func:`est_a_recalculer`) : le texte de l'écran, mot pour
+#: mot (``apps/web/src/scripts/roofPro11/numerotation.ts::PHRASE_CHAMP_A_RECALCULER`` — égalité tenue par
+#: ``test_acal_planche_surfaces_pose``). Le plan la porte en clair ; elle n'empêche jamais un document.
+PHRASE_A_RECALCULER = ('Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : '
+                       'recalculez-le pour que les tables suivent le tracé.')
 
-def vers_repere_rangees(x, y, azimut_deg):
+
+def _vers_repere_rangees(x, y, azimut_deg):
     """Jumeau Python de ``numerotation.ts::versRepereRangees`` : (est, nord)
     → repère des rangées (x le long des rangées, perpendiculaires à la visée).
     Le retour vers la carte est la même rotation d'azimut OPPOSÉ."""
@@ -61,7 +67,7 @@ def retour_carte(surface):
         return None
 
     def vers_carte(point):
-        return vers_repere_rangees(point[0], point[1], -az)
+        return _vers_repere_rangees(point[0], point[1], -az)
 
     return vers_carte
 

@@ -1,6 +1,6 @@
 // ENF22 — helpers extraits de ModeTerrain.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
 import { nombre, contourTerrain, documentSurfacePose, KIND_OMBRIERE, KIND_SOL, REPERE_RANGEES } from './surfacePose'
-import { versRepereRangees } from '@roofpro/numerotation'
+import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from '@roofpro/numerotation'
 
 /** Axe des rangées DÉRIVÉ par le serveur (ERR-QAH-CALEPINAGE-SOL-AXE-NORD-SUD). */
 export const AXE_AUTO = 'AUTO'
@@ -97,9 +97,8 @@ export function champARecalculer({ tracee, saisie, reponse }) {
     && reponse?._repereTables !== REPERE_RANGEES
 }
 
-/** Lot 25 — la phrase dite à l'écran pour un champ « à recalculer ». */
-export const PHRASE_A_RECALCULER = 'Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : '
-  + 'recalculez-le pour que les tables suivent le tracé.'
+/** Lot 25 — la phrase dite à l'écran pour un champ « à recalculer » : celle de l'atelier et du plan PDF, une seule source. */
+export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
 
 /**
  * CAL89 — la DEMANDE envoyée au moteur (contrat `pose.json`, clé `demande`).

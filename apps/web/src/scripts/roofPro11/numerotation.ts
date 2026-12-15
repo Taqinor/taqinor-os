@@ -170,6 +170,14 @@ export function versRepereRangees(cx: number, cy: number, azimutDeg: number): [n
   return [cx * ca + cy * sa, -cx * sa + cy * ca];
 }
 
+/**
+ * Lot 25 (D-ACAL-264) — la phrase dite pour un ancien champ au sol tracé « à recalculer » : UNE source pour l'atelier
+ * (`poseSurfaces.ts`), le mode terrain de l'ERP (`ModeTerrain.helpers.js`) et le plan PDF du serveur
+ * (`apps/calepinage/services/repere_tables.py::PHRASE_A_RECALCULER`, tenue égale à celle-ci par un test serveur).
+ */
+export const PHRASE_CHAMP_A_RECALCULER =
+  'Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : recalculez-le pour que les tables suivent le tracé.';
+
 /** Nom de rangée : A…Z puis AA, AB… (une ÉTIQUETTE, jamais un rang calculé). */
 export function nomRangee(index: number): string {
   if (!Number.isInteger(index) || index < 0) return '';

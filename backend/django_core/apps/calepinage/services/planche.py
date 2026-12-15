@@ -48,7 +48,8 @@ import math
 import textwrap
 from html import escape
 from .libelle_materiel import libelle_onduleur_imprime
-from .repere_tables import coins_de_table, retour_carte
+from .repere_tables import (
+    PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
 
 __all__ = [
@@ -550,6 +551,9 @@ def _surfaces_de_pose(roof_layout):
             # (ce que les dessins tracent).
             'tables': tables,
             'coins_tables': coins_tables,
+            # Ancien champ tracé dont les tables précèdent le lot 25 : le plan
+            # le DIT (une ligne), sans rien changer au dessin.
+            'a_recalculer': est_a_recalculer(surface),
             'modules': int(modules) if modules is not None else None,
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
@@ -1375,6 +1379,9 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
+    if surface.get('a_recalculer'):
+        # APRÈS les lignes d'avant : aucune ne change de place.
+        lignes.append(PHRASE_A_RECALCULER)
     morceaux.extend(_bandeau_svg(titre, TITRE_FEUILLE_SURFACE, lignes, {},
                                  contenu))
     morceaux.append(_pied_svg(pied))

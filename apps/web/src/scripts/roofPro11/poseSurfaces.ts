@@ -35,7 +35,7 @@ import { azimutNormaleArete, distanceEntreM } from './snap';
 import type { Ctx } from './context';
 import type { AreaRecord } from './types'; // ACAL1412
 import { affectationDesPans, cotesPourPan, estRefus, lireModulesDisponibles } from './moduleSelect'; // ACAL918
-import { versRepereRangees } from './numerotation'; // J1 (lot 25) — la rotation de la demande, réutilisée
+import { PHRASE_CHAMP_A_RECALCULER, versRepereRangees } from './numerotation'; // J1 (lot 25) — la rotation de la demande, réutilisée
 // CALX124 — la géométrie de placement de CAL89/CAL91 existe et est testée depuis des
 // mois sans qu'aucun fichier applicatif ne l'importe : c'est ICI qu'elle est branchée.
 // On la RÉUTILISE telle quelle — il n'y a pas une seconde formule de placement.
@@ -187,9 +187,8 @@ function azimutTourne(az: unknown): az is number {
   return estSaisi(az) && ((az % 360) + 360) % 360 !== 180;
 }
 
-/** Lot 25 — la phrase que l'atelier affiche sous un ancien champ (voir `champARecalculer`). */
-export const PHRASE_CHAMP_A_RECALCULER =
-  'Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : recalculez-le pour que les tables suivent le tracé.';
+/** Lot 25 — la phrase que l'atelier affiche sous un ancien champ (voir `champARecalculer`) : une seule source. */
+export { PHRASE_CHAMP_A_RECALCULER };
 
 /**
  * Lot 25 — un champ au sol TRACÉ enregistré avant le marqueur `engine.repereTables` avec un azimut ≠ sud : ses tables
