@@ -256,7 +256,8 @@ def _annee(valeur):
 def _comptes_du_devis(roof_layout):
     """ACAL1003 — le compte de modules de chaque pan de toit, LU comme le devis.
 
-    Une seule lecture : ``pans_du_document`` (ventes, par ses services), dans
+    Une seule lecture : ``pans_du_document`` (ventes, par ses services, via
+    ``modules_pans.pans_de_toit_du_devis`` — planche n'importe pas ventes), dans
     l'ordre des ``zones`` de la planche. Rend ``[]`` (aucune mention) quand
     les deux lectures ne se correspondent pas pan pour pan : la planche ne
     rapproche jamais au hasard un compte d'un autre pan.
@@ -264,9 +265,8 @@ def _comptes_du_devis(roof_layout):
     zones = (roof_layout or {}).get('zones')
     if not isinstance(zones, (list, tuple)) or not zones:
         return []
-    from apps.ventes.services import pans_du_document
-    toits = [p for p in pans_du_document(roof_layout, face_saisie=False)
-             if p.get('kind') == 'toit']
+    from .modules_pans import pans_de_toit_du_devis
+    toits = pans_de_toit_du_devis(roof_layout)
     return toits if len(toits) == len(_zones(roof_layout)) else []
 
 
