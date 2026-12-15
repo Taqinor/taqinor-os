@@ -59,6 +59,14 @@ MESSAGE_ANNONCE_REPRIS_HYBRIDE = ('L’onduleur ' + MOT_ONDULEUR_REPRIS + ' « %
                                   'Pour un autre onduleur, changez-le à l’étape Électrique avant de générer '
                                   'le devis.')
 LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
+#: R100-ONDULEUR — aucun onduleur saisi à l'étape Électrique : l'étape Électrique, l'en-tête et le schéma disent
+#: l'onduleur de la CONCEPTION DU LEAD (``electrique.resoudre_materiel``, provenance « moteur »), la composition du
+#: devis choisit le sien d'après la pose (inchangé). Quand ce n'est pas le même, l'aperçu le dit et dit le geste.
+MESSAGE_ECART_CONCEPTION = ('L’onduleur de la conception du lead (« %s ») n’est pas celui que le devis portera '
+                            '(« %s ») : %sle devis choisit son onduleur d’après la pose. Pour lui imposer celui de '
+                            'la conception, désignez-le à l’étape Électrique.')
+#: Les deux comptes, dits SEULEMENT quand ils sont lus tous les deux et diffèrent (jamais un nombre supposé).
+MESSAGE_COMPTES_CONCEPTION = 'la pose compte %d panneaux, la conception en prévoyait %d, et '
 
 
 def _materiel_par_option(specs):
@@ -76,7 +84,7 @@ def _materiel_par_option(specs):
     return options
 
 
-def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sous_la_regle=False):
+def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sous_la_regle=False, layout=None):
     """Une phrase par produit désigné à l'étape Électrique qu'une option ne portera pas.
     ``decision_onduleur`` (D-ACAL-148) : la décision de la composition pour l'onduleur désigné
     (``journal['onduleur_designe']``) — chiffré, seule l'option qui le porte est jugée ; en
@@ -85,7 +93,8 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
 
     Relecture, point 4 — pour l'onduleur, chaque issue dit SA vérité, la même phrase que la
     génération : la phrase de la décision (repli, ou passage « avec batterie » D-ACAL-159) telle
-    quelle ; imposé et posé, rien ; imposé mais pas posé, :data:`RAISON_IMPOSE_NON_POSE`."""
+    quelle ; imposé et posé, rien ; imposé mais pas posé, :data:`RAISON_IMPOSE_NON_POSE`. R100-ONDULEUR — rien
+    de saisi ni de repris, hors brouillon : :func:`_ecart_onduleur_de_la_conception` (``layout`` = la pose composée)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .devis_retenu import conception_du_calepinage
@@ -130,7 +139,34 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     if repris not in (None, ''):
         phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped, decision_onduleur,
                                       brouillon=brouillon, sous_la_regle=sous_la_regle))
+    if entree.get('onduleur_produit') in (None, '') and repris in (None, '') and not brouillon:
+        phrases.extend(_ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped))
     return phrases
+
+
+def _ecart_onduleur_de_la_conception(calepinage, options, layout, get_produit_scoped):
+    """R100-ONDULEUR — rien n'est désigné : l'onduleur de la conception du lead (celui que l'étape Électrique et
+    le schéma servent, ``equipements.materiel_de_la_conception``) contre celui que la composition pose, jugé sur
+    l'option que la conception retient (ou le devis à une option). Aucune phrase sans conception complète, ni
+    quand les deux coïncident. Les comptes (pose du ``layout`` composé, ``nb_panneaux`` de la conception) ne sont
+    dits que lus tous les deux et différents."""
+    from .devis_retenu import conception_du_calepinage
+    from .equipements import _panneaux_de_la_conception, _panneaux_poses, materiel_de_la_conception
+
+    onduleur = (materiel_de_la_conception(calepinage).get('produits') or {}).get('onduleur')
+    if onduleur in (None, ''):
+        return []
+    retenue = (conception_du_calepinage(calepinage) or {}).get('option_retenue') or None
+    autres = [o for o in options if o['option'] in (None, retenue) and str(o['onduleur_produit']) != str(onduleur)]
+    if not autres:
+        return []
+    produit = get_produit_scoped(calepinage.company, onduleur)
+    nom = getattr(produit, 'nom', None) or 'produit inconnu'
+    porte = ' / '.join(sorted({o['onduleur'] or 'aucun' for o in autres}))
+    poses, prevus = _panneaux_poses(calepinage, layout), _panneaux_de_la_conception(calepinage)
+    comptes = (MESSAGE_COMPTES_CONCEPTION % (poses, prevus)
+               if isinstance(poses, int) and isinstance(prevus, int) and poses != prevus else '')
+    return [{'champ': 'onduleur_produit', 'message': MESSAGE_ECART_CONCEPTION % (nom, porte, comptes)}]
 
 
 def _raison_repris(calepinage, decision, *, brouillon, sous_la_regle):
@@ -339,7 +375,7 @@ def _apercu_complet(calepinage, surfaces):
     options = _materiel_par_option(specs)
     sous_la_regle = source == 'brouillon_existant' and _suit_les_designations(retenu)
     ecarts = (_ecarts(calepinage, options, journal.get('onduleur_designe'), brouillon=source == 'brouillon_existant',
-                      sous_la_regle=sous_la_regle)
+                      sous_la_regle=sous_la_regle, layout=layout)
               + ([libre] if libre else []) + _ecart_batterie(journal.get('batterie_designee'))
               + [{'champ': 'geometry.tiltDeg', 'message': m} for m in journal.get('suppositions_toit') or ()])
     for option in options:
