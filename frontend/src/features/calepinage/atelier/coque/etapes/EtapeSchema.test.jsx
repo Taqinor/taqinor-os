@@ -16,7 +16,7 @@ vi.mock('../../../../../api/calepinageApi', () => ({
   default: { calepinages: {
     schemaUnifilaire: vi.fn(), get: vi.fn(), resultat: vi.fn(), documents: vi.fn(),
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
-    explications: vi.fn(), pertes: vi.fn(),
+    explications: vi.fn(), pertes: vi.fn(), parcours: vi.fn(),
   }, parametres: { get: vi.fn() } },
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -32,7 +32,12 @@ import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
 import EtapeResultats from './EtapeResultats'
+import CoqueAtelier from '../CoqueAtelier'
 import { premierOngletEtape } from '../../parcoursGuide'
+
+/* D-ACAL-177 : la coque charge ses panneaux par UN module ; sa première transformation sous vitest dépasse le délai
+   d'un `findBy` — on la paie ici, une fois. */
+await import('../../panneauxAtelier')
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
 
@@ -573,5 +578,29 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     const ligne = await ouvrir(d, 24)
     await screen.findByTestId('acal700-incomplet')
     expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
+
+/* ACAL1301 — atteignable : « Voir » de la carte Électrique écrit `?onglet=schema` ; la VRAIE coque monte alors l'écran
+   Schéma (schéma en blocs au centre, légende et cartouche à droite), pas l'étape Électrique ni un autre panneau. */
+describe('Coque guidée — l\u2019adresse ?onglet=schema monte l\u2019écran Schéma (ACAL1301)', () => {
+  it('schéma en blocs servi, légende et cartouche dans le panneau de la coque', async () => {
+    servir()
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=schema']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const blocs = await screen.findByTestId('csch-blocs')
+    expect(blocs).toHaveTextContent('Onduleur')
+    expect(await screen.findByTestId('cal-schema-legende')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zoomer' })).toBeTruthy()
   })
 })
