@@ -2216,6 +2216,37 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
     await new Promise((r) => { setTimeout(r, 50) })
     expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
   })
+
+  /* ACAL2079 (critique L, L2) — le résultat servi compte 12 panneaux, le document enregistré et la scène en portent 14, et
+     rien n'est modifié : l'en-tête dit la pose servie, JAMAIS « non enregistré » d'une pose enregistrée. La mention ne
+     paraît que sur le signal « modifié » de la coque. */
+  const monterEnTete = (modifiee) => {
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: detail })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          enregistreLe={detail.versions.derniere_le} ecranProps={{ builderApi }}
+          enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: detail.versions.derniere_le, modifiee, hydratee: true }} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('ACAL2079 — pose enregistrée, servie 12, scène 14 non modifiée : l’en-tête ne dit jamais « non enregistré »', async () => {
+    monterEnTete(false)
+    await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Enregistré'))
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux/))
+    expect(screen.getByTestId('cal-projet-sous-titre')).not.toHaveTextContent('non enregistré')
+  })
+
+  it('ACAL2079 — la même scène MODIFIÉE : le brouillon est dit à part, « non enregistré : 14 panneaux »', async () => {
+    monterEnTete(true)
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent('non enregistré : 14 panneaux'))
+    expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux/)
+  })
 })
 
 /* ACAL2076 / ACAL2077 (R87 D8, D9) — la mise en page de l'étape Résultats, lue sur la feuille de style RÉELLE (54-etape-resultats.css) :
