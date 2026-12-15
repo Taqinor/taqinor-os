@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
+import { cotesDuToit } from './releveTelephone'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* Écran neuf « Relevé de visite » au téléphone (maquette Telephone) : structure, ordre et
@@ -751,6 +752,43 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     await waitFor(() => expect(api.layout).toHaveBeenCalledTimes(2))
     expect(screen.getByTestId('releve-longueur')).toHaveValue('')
     expect(screen.queryByTestId('releve-cotes-reprises')).toBeNull()
+  })
+
+  /* ACAL1836 (preuves R89) — un toit 12,4 × 8,6 fait de DEUX pans 12,4 × 4,3 : la largeur reprise était celle d'UN pan
+     (4,3) à côté du contour entier. Les cotes se lisent sur TOUS les pans, et chaque pan est nommé avec les siennes. */
+  const pan = (x0, y0, x1, y1) => {
+    const repere = creerRepere({ origine_lnglat: [-7.6, 33.5], ordre: 'lnglat' })
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => metresVersLngLat(repere, { x, y }))
+  }
+  const DEUX_PANS = [
+    { id: 'n', label: 'Pan nord', vertices: pan(0, 4.3, 12.4, 8.6) },
+    { id: 's', label: 'Pan sud', vertices: pan(0, 0, 12.4, 4.3) },
+  ]
+
+  it('la fonction pure : un toit à deux pans donne les cotes du toit ENTIER et celles de chaque pan nommé', () => {
+    expect(cotesDuToit(DEUX_PANS)).toEqual({
+      Longueur: 12.4, Largeur: 8.6,
+      pans: [{ nom: 'Pan nord', Longueur: 12.4, Largeur: 4.3 }, { nom: 'Pan sud', Longueur: 12.4, Largeur: 4.3 }],
+    })
+    // Un toit en L (deux pans qui ne forment pas un rectangle) : aucune cote d'ensemble inventée, chaque pan garde les siennes.
+    const enL = cotesDuToit([{ id: 'a', vertices: pan(0, 0, 12.4, 4.3) }, { id: 'b', vertices: pan(0, 4.3, 5, 8.6) }])
+    expect(enL).toEqual({
+      Longueur: null, Largeur: null,
+      pans: [{ nom: 'Pan 1', Longueur: 12.4, Largeur: 4.3 }, { nom: 'Pan 2', Longueur: 5, Largeur: 4.3 }],
+    })
+    // Un seul pan rectangle : inchangé (ses cotes sont celles du toit).
+    expect(cotesDuToit([{ id: 'z1', label: 'Pan sud', vertices: rectangle() }])).toMatchObject({ Longueur: 12.4, Largeur: 8.6 })
+  })
+
+  it('l’écran : un toit à deux pans reprend 12,4 × 8,6 et nomme les cotes de chaque pan', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
+    expect(screen.getByTestId('releve-largeur')).toHaveValue('8,6')
+    expect(screen.getByTestId('releve-cote-largeur')).toHaveTextContent('8,6')
+    const pans = screen.getByTestId('releve-cotes-pans')
+    expect(pans).toHaveTextContent('Pan nord : 12,4 × 4,3 m')
+    expect(pans).toHaveTextContent('Pan sud : 12,4 × 4,3 m')
   })
 
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {

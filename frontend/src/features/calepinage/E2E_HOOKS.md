@@ -126,7 +126,7 @@ retiré plus un hook ajouté.
 | `cal-devis-cree` | devis : carte « Devis … créé » après la génération (ACAL866). |
 | `cal-devis-alertes` | devis : avertissements de composition lisibles sur la carte du devis créé, jamais repliés (T4-X7-008). |
 | `cal-devis-details-technicien` | devis : détails techniques repliés sous la carte (ACAL866). |
-| `cal-devis-ouvrir` | devis : bouton « Voir le devis » (`/ventes/devis?devis=<id>`, ACAL95/ACAL866). |
+| `cal-devis-ouvrir` | devis : bouton « Voir le devis » (`/ventes/devis/<id>`, la fiche du devis : D-ACAL-247, ACAL95/ACAL866). |
 | `cal-devis-revenir` | devis : « Revenir à la conception » sous la carte (ACAL866). |
 | `cal-devis-lie-lien` | devis : « Devis lié : DEV-… » en lien vers `/ventes/devis?devis=<id>`, lu sur le calepinage (ACAL1705). |
 | `cal-devis-confirmation-taille` | devis : question « rien ne dimensionne le devis » du 409 `confirmation_taille` (ACAL922/ACAL923). |
