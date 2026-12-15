@@ -424,6 +424,9 @@ LIGNE_DU_VERDICT = {
 
 #: ACAL2013 — le texte d'une ligne de chaîne quand AUCUNE chaîne n'est servie.
 NON_EVALUEE_SANS_CHAINE = 'Non évaluée : chaînes non calculées'
+#: Reprise ACAL2013 — le geste d'une ligne de chaîne dont la cause se règle
+#: à la ligne « Matériel électrique désigné » (le seul point compté).
+GESTE_RENVOI_MATERIEL = 'Se règle à la ligne « Matériel électrique désigné »'
 
 
 def pourquoi_sans_chaine(conception, resolu):
@@ -459,16 +462,20 @@ def _sans_chaine(code, libelle, pourquoi):
     """La ligne d'un verdict de chaîne absent : le texte reste celui d'aujourd'hui,
     la CAUSE et le geste qui la lèvent sont dits quand le calcul les nomme.
 
-    Critique lot 24 (ACAL2013) — matériel absent ou fiche incomplète : la ligne
-    est « à régler » (même règle que le ratio non calculé faute de fiche,
-    relecture E6), sinon l'écran ne montre ni la ligne ni son « Régler » vers
-    l'onglet Matériel électrique (le bouton n'existe que pour un point à régler).
-    Rien de nommé : « info » comme avant."""
+    Critique serveur-calepinage 2 (reprise ACAL2013) — UN problème, UN point :
+    matériel absent ou fiche incomplète, c'est la ligne « Matériel électrique
+    désigné » qui est « à régler » avec son lien vers l'onglet Matériel
+    électrique (``controles_electriques`` : ``absents`` ⇒ « Non désigné »,
+    ``Conception.manquantes`` ⇒ motif ``FICHE_INCOMPLETE`` ⇒ « Fiche
+    incomplète »). Les trois lignes de chaîne restent « info » : elles gardent la
+    cause et RENVOIENT à cette ligne, sans compter trois points de plus."""
     cause, geste, cible = pourquoi or ('', '', None)
+    if cause and cible == CIBLE_MATERIEL:
+        geste = GESTE_RENVOI_MATERIEL
     autres = {'cause': cause, 'geste': geste}
     if cible is not None:
         autres['cible'] = cible
-    etat = 'a_regler' if cause and cible == CIBLE_MATERIEL else 'info'
+    etat = 'info'
     texte = 'Non évalué : chaînes non calculées' if code == 'courant_entree' else NON_EVALUEE_SANS_CHAINE
     return _elec(code, libelle, etat, texte, **autres)
 
