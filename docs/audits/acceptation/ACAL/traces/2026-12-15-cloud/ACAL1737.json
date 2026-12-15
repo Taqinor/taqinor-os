@@ -139,5 +139,52 @@
         "h": 720
       }
     }
+  },
+  "reprise_t7": {
+    "id": "161",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "avance": 1,
+    "phrases": [
+      "12 h solaire — heure légale non calculée : fuseau du site non renseigné (Réglages simulation › Site & imagerie) · L’atelier compte en heure solaire vraie · calculé pour le 20 décembre 2028."
+    ],
+    "phraseCount": 1,
+    "phraseTexte": "12 h solaire — heure légale non calculée : fuseau du site non renseigné (Réglages simulation › Site & imagerie) · L’atelier compte en heure solaire vraie · calculé pour le 20 décembre 2028.",
+    "lien": {
+      "href": "/calepinage/reglages#site",
+      "target": "",
+      "texte": "Réglages simulation › Site & imagerie",
+      "parent": "12 h solaire — heure légale non calculée : fuseau du site non renseigné (Réglages simulation › Site & imagerie) · L’atelier compte en heure solaire vraie · calculé pour le 20 décembre 2028."
+    },
+    "liensHref": 1,
+    "cibles": [
+      {
+        "href": "/calepinage/reglages#site",
+        "target": "_blank",
+        "ctx": "Allée non tracée : le pays du site n’est pas réglé. Réglez-le dans Rég"
+      },
+      {
+        "href": "/calepinage/reglages#site",
+        "target": "",
+        "ctx": "12 h solaire — heure légale non calculée : fuseau du site non renseign"
+      }
+    ],
+    "liensBornes": 1,
+    "apres": {
+      "url0": "http://localhost:4175/calepinage/161?onglet=plan",
+      "url": "http://localhost:4175/calepinage/reglages#site",
+      "hash": "#site",
+      "nouvelOnglet": false,
+      "section": {
+        "present": true,
+        "titre": "Site & imagerie\n\nFuseau horaire non renseigné : il se SAISIT (identifiant IANA, par exemple « Africa",
+        "top": 282,
+        "h": 900
+      }
+    }
   }
 }

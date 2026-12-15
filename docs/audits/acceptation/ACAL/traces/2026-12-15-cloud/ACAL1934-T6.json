@@ -1,0 +1,54 @@
+{
+  "reprise_t7": {
+    "id": "161",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "bouton": 0,
+    "pc": {
+      "complet": true,
+      "chaleur": [
+        "Chaleur des panneaux\nPannes et arrêts\nCe qui est déjà sûr\nPanneaux",
+        "Chaleur des panneaux\naucune ligne « Plein sud » dans la table société des coefficients par type de pose.\nRenseigner\n3"
+      ],
+      "rapide": [
+        "Démarrage rapide\nAucune valeur publiée n’existe pour ces réglages : le démarrage rapide ne peut pas les remplir, saisissez vos mesures.\nSaisir mes mesures\nAnnées basses\nÀ renseigner\n9 fois sur 10 au-dessus. S'affiche dès que le résultat est complet.\nSaisir mes mesures"
+      ],
+      "vides": [],
+      "south": [],
+      "aucuneValeur": [
+        "Aucune valeur pour votre société"
+      ]
+    },
+    "nChaleur": 1,
+    "nRapide": 1,
+    "thermique": [
+      {
+        "motif": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque.",
+        "perte": null
+      }
+    ],
+    "lignes": [
+      {
+        "etape": "niveau_irradiance",
+        "cle": "rendement_par_irradiance",
+        "nature": "fiche_panneau"
+      },
+      {
+        "etape": "thermique",
+        "cle": "thermique_par_pose",
+        "nature": "reglage_societe",
+        "motif": "aucune ligne « Plein sud » dans la table société des coefficients par type de pose."
+      },
+      {
+        "etape": "indisponibilite",
+        "cle": "indisponibilite_fenetres",
+        "nature": "reglage_societe"
+      }
+    ],
+    "demarrageTestid": 1,
+    "demarrageTexte": "Aucune valeur publiée n’existe pour ces réglages : le démarrage rapide ne peut pas les remplir, saisissez vos mesures."
+  }
+}

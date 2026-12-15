@@ -1,0 +1,36 @@
+{
+  "reprise_t6ter": {
+    "id": "161",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "avant": {
+      "zone": true,
+      "top": 1129.4375,
+      "bas": 1185.4375,
+      "h": 900,
+      "vue": false,
+      "ouvert": false,
+      "scrolls": []
+    },
+    "nBtn": 1,
+    "phraseCompte": "pertes pas encore comptées, dans le détail du calcul",
+    "apres": {
+      "zone": true,
+      "top": 477.4375,
+      "bas": 5830.53125,
+      "h": 900,
+      "vue": true,
+      "ouvert": true,
+      "scrolls": [
+        {
+          "tag": "DIV",
+          "cls": "cal-coque-plein",
+          "top": 652
+        }
+      ]
+    }
+  }
+}

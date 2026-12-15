@@ -1,0 +1,145 @@
+{
+  "reprise_t7": {
+    "id": "161",
+    "posts": [
+      {
+        "url": "/django/calepinage/calepinages/161/brouillon/",
+        "len": 6231
+      },
+      {
+        "url": "/django/calepinage/calepinages/161/layout/",
+        "len": 6132
+      }
+    ],
+    "avant": {
+      "bifacial": {
+        "omise": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "iam": {
+        "omise": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "thermique": {
+        "omise": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "lid": {
+        "omise": null,
+        "source": "texte",
+        "perte_pct": 1,
+        "entree": "{\"pct\":1,\"mention\":\"\",\"supposee\":false,\"techno_lue\":\"N-type TOPCon (Tiger Neo)\",\"ligne_retenue\":\"topcon\",\"source_du_reglage\":\"texte\",\"source_de_la_ligne\":\"texte\",\"reference_de_la_ligne\":\"Valeur supposée de départ (D-ACAL-82) — Garantie de première année de 1 % des fiches TOPCon (Trina Vertex S+ i-TOPCon) ; médiane PVEL/Kiwa 2026 de 0,4 % (https://taiyangnews.info/technology/kiw"
+      },
+      "mismatch_ombrage": {
+        "omise": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) ».",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "diodes": {
+        "omise": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "ohmique_dc": {
+        "omise": null,
+        "source": "texte",
+        "perte_pct": 1.5,
+        "entree": "{\"pct\":1.5,\"mode\":\"valeur_de_conception\",\"mention\":\"supposé — valeur de départ du réglage « ohmique_dc_conception_pct », remplacée dès que le calcul réel est possible\",\"supposee\":true,\"champ_du_reglage\":\"simulation.ohmique_dc_conception_pct\",\"source_du_reglage\":\"texte\",\"motif_du_calcul_reel\":\"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calc"
+      },
+      "mppt": {
+        "omise": "La série ne porte pas de température de cellule heure par heure : sans elle, la tension de la chaîne ne se calcule pour aucune heure et l'étape est omise. Elle est écrite par l'étape « thermique » quand celle-ci s'applique. Champ manquant : « température de cellule de la série horaire ».",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "onduleur": {
+        "omise": null,
+        "source": "fiche",
+        "perte_pct": 3,
+        "entree": "{\"champ\":\"fiche_onduleur.rendement_euro_pct\",\"motif\":\"Aucune courbe de rendement n'est publiée sur la fiche : le rendement européen est une valeur unique, une moyenne pondérée de la norme, appliquée à plat à chaque heure. Elle ne distingue pas une heure à pleine charge d'une heure à 10 % de charge.\",\"modele\":\"rendement européen appliqué à plat\",\"rendement_pct\":97}"
+      }
+    },
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "selCount": 1,
+    "options": [
+      "Module par défaut de l'atelier (2,384 × 1,303 m, 720 Wc)",
+      "Panneau Jinko 710W",
+      "CALX109 Module mxovghpp6",
+      "Panneau Canadian 700W (T7 1959)",
+      "Panneau Canadian Solar 710W"
+    ],
+    "moduleAvant": "Panneau Jinko 710W",
+    "moduleApres": "Panneau Canadian 700W (T7 1959)",
+    "entete": "Calepinages\nT6-demo mxozrfdf2 — Casablanca\n14 panneaux · 9,80 kWc · 1 onduleur 10 kW\n\nModifications non enregistrées\n\nEnregistrer le calepinage\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le de",
+    "bouton": 0,
+    "apres": {
+      "bifacial": {
+        "omise": "La fiche du module ne déclare aucune bifacialité (« bifacialité du module (%) ») : ce module est monofacial, il n'a pas de face arrière à compter. Rien ne manque — l'étape est simplement sans objet ici.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "iam": {
+        "omise": "les composantes directe/diffuse de l'irradiance ne sont pas disponibles pour cette réponse PVGIS : aucune part diffuse n'est supposée",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "thermique": {
+        "omise": "La fiche du panneau ne porte ni NOCT ni coefficient d'échange Uc : la perte thermique ne peut pas être calculée. Table société : aucune ligne « Plein sud » dans la table société des coefficients par type de pose. Une donnée manque.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "lid": {
+        "omise": null,
+        "source": "texte",
+        "perte_pct": 1.5,
+        "entree": "{\"pct\":1.5,\"mention\":\"\",\"supposee\":false,\"techno_lue\":\"PERC mono\",\"ligne_retenue\":\"perc\",\"source_du_reglage\":\"texte\",\"source_de_la_ligne\":\"texte\",\"reference_de_la_ligne\":\"Valeur supposée de départ (D-ACAL-82) — PVsyst, LID loss : fourchette « typically ranges from 1% to 3% », défaut suggéré de 2 % ; médiane PVEL/Kiwa 2026 de 0,6 % pour le PERC (https://taiyangnews.info/technolo"
+      },
+      "mismatch_ombrage": {
+        "omise": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre). Champ manquant : « accès solaire de chaque module (ombrage) ».",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "diodes": {
+        "omise": "Les diodes se calculent par sous-chaînes : il faut le nombre de sous-chaînes de la fiche du module et l'accès solaire par bande du document. L'un des deux manque : aucun forfait n'est appliqué à leur place.",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "ohmique_dc": {
+        "omise": null,
+        "source": "texte",
+        "perte_pct": 1.5,
+        "entree": "{\"pct\":1.5,\"mode\":\"valeur_de_conception\",\"mention\":\"supposé — valeur de départ du réglage « ohmique_dc_conception_pct », remplacée dès que le calcul réel est possible\",\"supposee\":true,\"champ_du_reglage\":\"simulation.ohmique_dc_conception_pct\",\"source_du_reglage\":\"texte\",\"motif_du_calcul_reel\":\"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calc"
+      },
+      "mppt": {
+        "omise": "La série ne porte pas de température de cellule heure par heure : sans elle, la tension de la chaîne ne se calcule pour aucune heure et l'étape est omise. Elle est écrite par l'étape « thermique » quand celle-ci s'applique. Champ manquant : « température de cellule de la série horaire ».",
+        "source": null,
+        "perte_pct": null,
+        "entree": null
+      },
+      "onduleur": {
+        "omise": null,
+        "source": "fiche",
+        "perte_pct": 3,
+        "entree": "{\"champ\":\"fiche_onduleur.rendement_euro_pct\",\"motif\":\"Aucune courbe de rendement n'est publiée sur la fiche : le rendement européen est une valeur unique, une moyenne pondérée de la norme, appliquée à plat à chaque heure. Elle ne distingue pas une heure à pleine charge d'une heure à 10 % de charge.\",\"modele\":\"rendement européen appliqué à plat\",\"rendement_pct\":97}"
+      }
+    },
+    "docModules": "[{\"id\":\"produit-200\",\"pmaxWc\":700,\"source\":\"fiche produit\",\"libelle\":\"Panneau Canadian 700W (T7 1959)\",\"poidsKg\":37.5,\"largeurMm\":1303,\"produitId\":200,\"longueurMm\":2384,\"epaisseurMm\":33}]"
+  }
+}
