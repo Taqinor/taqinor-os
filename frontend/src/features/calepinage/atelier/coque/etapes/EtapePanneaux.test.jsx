@@ -1213,6 +1213,59 @@ describe('étape Panneaux — sur la carte', () => {
     }
   })
 
+  /* Lot 24 / O-7 (reprise 2) — la relecture n'a pas de plafond de 60 s (une simulation dure ~2 min), survit à un échec
+     réseau sans vider la bande, et ne laisse aucun minuteur après le démontage. */
+  const avecMinuteursSimules = async (corps) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try { await corps() } finally { vi.useRealTimers() }
+  }
+  const tours = async (n) => {
+    for (let i = 0; i < n; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+  }
+
+  it('O-7 — toujours « en cours » après 60 s : la relecture continue, la bande dit toujours « Simulation en cours »', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    await tours(13) // 65 s : au-delà des anciens 12 × 5 s
+    const appels = calepinageApi.calepinages.resultat.mock.calls.length
+    await tours(3)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(appels + 3)
+    expect(puce).toHaveTextContent('Simulation en cours')
+  }))
+
+  it('O-7 — un échec réseau puis un succès : la bande garde son état, puis l’état final est lu', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockRejectedValueOnce(new Error('réseau'))
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+    await tours(1)
+    expect(puce).toHaveTextContent('Simulation en cours') // l'échec ne vide rien
+    await tours(4)
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
+  }))
+
+  it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    const { unmount } = rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    await tours(2)
+    unmount()
+    const appels = calepinageApi.calepinages.resultat.mock.calls.length
+    await tours(6)
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(appels)
+  }))
+
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
     servir({ resultat: { simule: true, simulation_perimee: false,
       production: { total: { p50_kwh: 52695, complete: false } }, pose: { total_modules: 36 } } })

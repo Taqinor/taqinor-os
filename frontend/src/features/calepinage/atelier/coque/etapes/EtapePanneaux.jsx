@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { INTERVALLE_SIMULATION_MS, RELECTURES_SIMULATION, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { INTERVALLE_SIMULATION_MS, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -91,17 +91,27 @@ function sansPuissanceNulle(figures, site = null) {
 const selectData = { select: (r) => r?.data ?? null }
 const sansParenthese = (t) => (t ?? '').replace(/\s*\([^)]*\)\s*$/, '')
 
-/** Lot 23 / O-7 — tant que le serveur dit la simulation en file ou en cours, `relire` est appelé toutes les
-    `INTERVALLE_SIMULATION_MS`, au plus `RELECTURES_SIMULATION` fois par `source` (calepinage + enregistrement). */
-function useRelectureTantQueSimulation(enCours, resultat, relire, source) {
-  const compte = useRef({ source, n: 0 })
+/** Lot 24 / O-7 — tant que le serveur dit la simulation en file ou en cours, `relire` est appelé toutes les
+    `INTERVALLE_SIMULATION_MS`, SANS plafond (une simulation dure environ 2 minutes ; elle s'arrête quand le serveur ne
+    dit plus « en cours », ou au démontage). Un échec réseau n'arrête rien : le tour suivant réessaie, ce qui est
+    affiché reste. Le tour suivant est planifié quand la relecture est finie (jamais deux en vol). */
+function useRelectureTantQueSimulation(enCours, relire, source) {
+  const relireRef = useRef(relire)
+  useEffect(() => { relireRef.current = relire })
   useEffect(() => {
     if (!enCours) return undefined
-    if (compte.current.source !== source) compte.current = { source, n: 0 }
-    if (compte.current.n >= RELECTURES_SIMULATION) return undefined
-    const minuteur = window.setTimeout(() => { compte.current.n += 1; relire() }, INTERVALLE_SIMULATION_MS)
-    return () => window.clearTimeout(minuteur)
-  }, [enCours, resultat, relire, source])
+    let vivant = true
+    let minuteur = null
+    const tour = () => {
+      minuteur = window.setTimeout(async () => {
+        minuteur = null
+        try { await relireRef.current() } catch { /* réessaie au tour suivant */ }
+        if (vivant) tour()
+      }, INTERVALLE_SIMULATION_MS)
+    }
+    tour()
+    return () => { vivant = false; if (minuteur != null) window.clearTimeout(minuteur) }
+  }, [enCours, source])
 }
 
 /** Les lectures servies de l'écran, par l'outil commun `useResource` (une lecture chacune ; résultat relu à
@@ -118,9 +128,9 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     selectData)
   const resultat = lectureResultat.data
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
-  // « à refaire ») et relit `resultat/` d'elle-même, un nombre borné de fois (les bornes de `simulationFraiche`).
+  // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
-  useRelectureTantQueSimulation(simulationEnCours, resultat, lectureResultat.refetch, `${calepinageId ?? ''}|${enregistreLe ?? ''}`)
+  useRelectureTantQueSimulation(simulationEnCours, lectureResultat.refetch, `${calepinageId ?? ''}|${enregistreLe ?? ''}`)
   return {
     leadId: facture.leadId,
     facture,
