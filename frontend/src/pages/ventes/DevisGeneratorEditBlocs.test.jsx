@@ -177,6 +177,17 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
     expect(erreur.textContent).not.toMatch(/en cours de chargement/)
     expect(erreur.textContent).toMatch(/Aucune taille/)
   })
+  // ACAL1212 — « tant que le lead n'est pas appliqué, le bouton est inactif » et il dit pourquoi.
+  it('ACAL1212 — lead en cours de chargement ⇒ Auto-remplir inactif, avec le motif lisible', async () => {
+    crmApi.getLead.mockReturnValue(new Promise(() => {}))
+    renderGeneratorPage(DevisGenerator, {
+      crmApi, stockApi, produits: [PANNEAU, ONDULEUR], store: makeStoreDirecteur(), leads: [LEAD],
+      route: '/ventes/devis/nouveau?lead=999',
+    })
+    const bouton = (await screen.findAllByTestId('btn-auto-remplir'))[0]
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.getAttribute('title') || bouton.textContent).toMatch(/lead.*en cours de chargement/i)
+  })
   it('clic pendant l\'attente puis recherche terminée sans lead ⇒ « en cours » est remplacé par « aucun lead appliqué »', async () => {
     const { etat, ctx, monte } = await bancAutoFill()
     const { result, rerender } = monte(ctx({ kwp: 0, leadAttendu: '999' }))

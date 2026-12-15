@@ -21,7 +21,7 @@ export default function CarteParametresTechniques({
   kwcCible, onKwcCibleChange, nbPanneaux, onNbPanneauxChange, panelW, dispatchSizing, kwp,
   panneauxLignes, produits, structureProduitId, structureType, sizingInfo, modeInstallation,
   showSans, deuxValeursDim, showAvec, sizingServeurMessage, dayUsage, errors,
-  pompageManquants, autoFillLoading, marcheCi, fHiver, recalculerDimensionnement,
+  pompageManquants, leadEnChargement = false, autoFillLoading, marcheCi, fHiver, recalculerDimensionnement,
   avecQuantitesFigees, handleAutoFill, compositionErreur, editDevis, leadValeursModifiees,
   setLeadValeursModifiees, clear, setRechargeEdit, onduleursIncomplets, pompageAutoFilled,
   apercuPompage, lines, nbSaisiPourLesDeux = false, panneauDefaut = null,
@@ -273,7 +273,8 @@ export default function CarteParametresTechniques({
           )}
           <Button type="button" className="bg-brass-400 text-nuit hover:bg-brass-500"
                   data-testid="btn-auto-remplir"
-                  disabled={pompageManquants.length > 0}
+                  disabled={pompageManquants.length > 0 || leadEnChargement}
+                  title={leadEnChargement ? 'Lead en cours de chargement — Auto-remplir sera disponible dès qu\'il est appliqué.' : undefined}
                   loading={autoFillLoading} onClick={() => avecQuantitesFigees(handleAutoFill)}>
             <Zap /> Auto-remplir depuis le stock
           </Button>

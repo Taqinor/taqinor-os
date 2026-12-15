@@ -1498,7 +1498,7 @@ export default function DevisGenerator({
 
   // SPL48 — composition, Auto-remplir et recalcul du dimensionnement (déplacés tels quels dans le hook).
   const {
-    handleAutoFill, appliquerTailleDimensionnement, recalculerDimensionnement, panneauDefaut,
+    handleAutoFill, appliquerTailleDimensionnement, recalculerDimensionnement, panneauDefaut, attendLead,
   } = useCompositionEcran({
     produits, setErrors, dispatchSizing, panelW, scenario, modeInstallation, structureType,
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
@@ -2003,7 +2003,7 @@ export default function DevisGenerator({
           sizingInfo={sizingInfo} modeInstallation={modeInstallation} showSans={showSans}
           deuxValeursDim={deuxValeursDim} showAvec={showAvec} nbSaisiPourLesDeux={causeNbPanneauxPourComposition(sizing)}
           sizingServeurMessage={sizingServeurMessage} dayUsage={dayUsage}
-          errors={errors} pompageManquants={pompageManquants} autoFillLoading={autoFillLoading}
+          errors={errors} pompageManquants={pompageManquants} leadEnChargement={attendLead} autoFillLoading={autoFillLoading}
           marcheCi={marcheCi} fHiver={fHiver}
           recalculerDimensionnement={recalculerDimensionnement}
           avecQuantitesFigees={avecQuantitesFigees} handleAutoFill={handleAutoFill}
