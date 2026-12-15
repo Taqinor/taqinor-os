@@ -14,6 +14,14 @@ Session cloud « preuves par test », 15/12/2026. Code jugé sur `origin/main` 1
 
 Un verdict composé porte le verdict le plus défavorable de ses clauses ; le détail clause par clause est plus bas.
 
+## Tests écrits (branche `cloud/tests-outil-toit`, partie de `origin/dev-lot25`)
+
+Chaque test a été relancé vert par l'orchestrateur après reprise du commit ; le mutant a été exécuté par l'auteur.
+
+| Tâche | Test | Commit | Mutant vu rouge |
+|---|---|---|---|
+| ACAL1903 | `apps/web/src/scripts/roofPro11/cibleAuto.test.ts::ACAL1903 — 12 × 8 m, cible 5, module … W` (défaut et 710 W) : compte posé = compte annoncé, sens posé = sens annoncé, phrase « en portrait » | 6520ef7ab5 | `cibleProduction.ts::maxDuSolveur`, sens portrait/paysage inversé : `expected 'portrait' to be 'landscape'` (2 tests rouges) |
+
 ## Défauts (à part)
 
 | Tâche | Gravité / verdict | Défaut |
@@ -21,7 +29,7 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 | ACAL1902 | DÉFAUT | Pose vivante et tableau suivent les retraits saisis (test vert, mutant rouge) mais un clic sur une ligne repave à 0,50 m (`matrix.ts::renderMatrixRow` l. 252) : à 2 m la ligne dit 0–1 panneau, la pose en dessine 5–7 (sonde exécutée). |
 | ACAL2067 | DÉFAUT | Non livré : `tsc --noEmit -p tsconfig.json` signale toujours `mapDraw.ts(598,86) TS2345` (`opacityPropFor` rend `string`) ; mineur, hors de la porte CI (`tsconfig.check.json` = `src/lib` seul). |
 | ACAL1752 | DÉFAUT | recomputeMatrix passe bien retraits/débord (testé, mutants rouges), mais le clic sur une ligne (`matrix.ts::renderMatrixRow`) pave sans retraits saisis, dégagements ni débord (12 au tableau, 28 rendus) ; dégagement d'obstacle et « badgée = carte reco » sans test. |
-| ACAL2051 | DÉFAUT | Non fait : ni pourcentage de perte par module, ni saison/heure dans l'alerte d'ombre ; ShadeRemovalProposal et AlerteOmbre inchangés sur dev-lot25. |
+| ACAL2051 | DÉFAUT | Sur lot25/groupe-a3 (absent de dev-lot25) : pourcentage, saison et heure testés (5 mutants rouges), jamais « coûte peu ». Mais l'heure dite (« vers 9 h ») est une heure solaire (sunDirection sans longitude), présentée comme une heure d'horloge, soit ≈ 1 h 30 d'écart au Maroc. |
 | ACAL2074 | DÉFAUT (+ TEXTE) | Non fait : `pages_lues` vide pour l'optimiseur, motif servi seulement en global, aucun écran ne l'affiche ; l'Emplacement cité (optimizer.ts) est faux. |
 | ACAL2080 | DÉFAUT (+ TEXTE) | Non fait : aucun commit, cause non établie ; le glisser vit dans obstaclesUi.ts::tryBeginVertexMove (garde layoutMode, poignées 3D), pas dans redrawTrace cité. |
 
@@ -49,7 +57,7 @@ Un verdict composé porte le verdict le plus défavorable de ses clauses ; le d�
 | ACAL1984 | ÉCRAN | Cause écrite et verre sans vernis en ERP prouvés par modèle (scene3d.test.ts::ACAL1408 « couleur rendue… pas noire », mutant clearcoat l. 1016 rouge) ; la teinte réelle des 11 panneaux (Panneaux puis Électrique) reste à voir sur GPU, calepinage 2030, 1440 × 900. |
 | ACAL2032 | TEST NOMMÉ | optimizer.test.ts::ACAL2032 (toit rétréci, module plus large, obstacle : `fautes` vides + phrase « gardés / déplacés / retiré ») et ACAL1528 (relu = enregistré) ; mutant panExistant.ts:75 exécuté, rouge sur 3 tests. |
 | ACAL2042 | ÉCRAN | Ordre des calques au-dessus de la 3D, trait 2 px or et coins aux jetons clair/sombre prouvés (zones.test.ts « contour du toit en or plein… », mutant cotesAretes.ts:153 rouge) ; fidélité aux maquettes Main / ToitSombre à voir en direct, calepinage 1927, 1440 × 900. |
-| ACAL2051 | DÉFAUT | Non fait : ni pourcentage de perte par module, ni saison/heure dans l'alerte d'ombre ; ShadeRemovalProposal et AlerteOmbre inchangés sur dev-lot25. |
+| ACAL2051 | DÉFAUT | Sur lot25/groupe-a3 (absent de dev-lot25) : pourcentage, saison et heure testés (5 mutants rouges), jamais « coûte peu ». Mais l'heure dite (« vers 9 h ») est une heure solaire (sunDirection sans longitude), présentée comme une heure d'horloge, soit ≈ 1 h 30 d'écart au Maroc. |
 | ACAL2067 | DÉFAUT | Non livré : `tsc --noEmit -p tsconfig.json` signale toujours `mapDraw.ts(598,86) TS2345` (`opacityPropFor` rend `string`) ; mineur, hors de la porte CI (`tsconfig.check.json` = `src/lib` seul). |
 | ACAL2068 | TEST À ÉCRIRE | Plafond 24 et 40 % au sud testés (mutant l.20 rouge) ; le passage de maxZoom à la carte (roof-tool-pro11.ts:1328) n'est vu que par un test qui lit le source. |
 | ACAL2069 | TEST À ÉCRIRE (+ ÉCRAN) | Pan actif testé (mutant l.1903 rouge) ; le jumeau zone nue (scene3d.ts:2311) sans test ; pixels à voir à l'écran (254/671, 2 thèmes, Plan + 3D). |
@@ -222,11 +230,13 @@ Totaux : TEST NOMMÉ 2 · TEST À ÉCRIRE 4 · ÉCRAN 2 · TEXTE 1 · DÉFAUT 0.
 - Reste : C5 à l'œil. Geste : Chrome, 1440 × 900, calepinage 1927 (plat 12,4 × 8,1 m), étape Toit, vue Plan, outil Sélection ; capture en thème clair puis sombre, à côté de `docs/audits/l5-calepinage/maquettes-v2/Main.dc.html` et `ToitSombre.dc.html` : trait or plein 2 px visible par-dessus la dalle, 4 poignées rondes (fond surface, filet or) ; noter les sommets du document avant / après (identiques).
 
 ### ACAL2051 — DÉFAUT
-- Clauses : C1 l'alerte « n panneaux à l'ombre » porte un pourcentage de perte tiré de l'accès solaire par module ; C2 une saison et une heure lues dans la matrice d'ombrage ; C3 jamais « coûte peu ».
-- Code : NON FAIT sur la branche. `apps/web/src/lib/shadingEngine.ts::ShadeRemovalProposal` (l.663) n'a aucun champ de part de production ; la lecture par module n'a aucun champ d'heure ; aucune nouvelle clé `data-ombre` ; la phrase de `frontend/src/features/calepinage/atelier/coque/etapes/EtapePanneaux.jsx::AlerteOmbre` est inchangée. `git log origin/main..HEAD` : aucun commit ne touche shadingEngine/EtapePanneaux hors le pli 494c855c88 (sans lien).
-- Preuve : C3 seule tenue par défaut (« coûte peu » : 0 occurrence dans le code). C1 et C2 : rien.
-- Mutant : sans objet (rien à muter).
-- Reste : toute la tâche. Décision citée D-ACAL-214 (perte réelle chiffrée) confirme l'attente. Gravité : gênant (l'alerte ne chiffre pas la perte que le client voit).
+- Jugé sur origin/lot25/groupe-a3 (2344e4c94a) ; absent de dev-lot25 2909ce1b8b. Copie : /tmp/claude-0/s/534931659987/scratchpad/wt/p9b (HEAD 910e71edff, qui contient 68d2d36ff5 « données » et 2344e4c94a « écran »).
+- Clauses : C1 l'alerte « n panneaux à l'ombre » porte un pourcentage tiré de l'accès solaire par module ; C2 une saison lue dans la matrice d'ombrage ; C3 une heure lue dans la matrice d'ombrage ; C4 jamais « coûte peu » ; C5 rien d'estimé : aucune clé ni phrase si une source manque.
+- Code : `apps/web/src/lib/shadingEngine.ts::proposeShadedRemoval` (`lostProductionShare` = Σ accès des retirés ÷ Σ accès de tous) ; `apps/web/src/scripts/roofPro11/shadingUi.ts::publierPerteDuRetrait` (`data-ombre-retrait/-saison/-heure`, mêmes arguments que le bouton « Retirer », l.1283 et l.1318), `momentOmbreLePlusLourd`, `saisonDuMois` (table unique de `dayProfiles`) ; `frontend/.../etapes/panneaux/constructeur.js::lireOmbre` ; `frontend/.../etapes/EtapePanneaux.jsx::AlerteOmbre` : « Les retirer fait perdre environ X % de la production, surtout en {saison} vers {heure} h. ».
+- Preuve : `shadingEngine.test.ts::ACAL2051 — la part de production perdue…` (C1) ; `shadingUi.test.ts::ACAL2051 — seuil réglé : data-ombre-retrait = …` (C1, C2, C3), `…sans seuil réglé : aucune clé…` (C5), `…momentOmbreLePlusLourd…`, `…saisonDuMois…` ; `constructeur.test.js` (5 cas, C5) ; `EtapePanneaux.test.jsx::ACAL2051 alerte d'ombrage : %s` (3 cas + « aucun champ ») avec `not.toMatch(/coûte peu/i)` (C4). Exécuté : web 5 passed, frontend 9 passed.
+- Mutants EXÉCUTÉS (tous ROUGES, puis restaurés, `git status --short` = `?? apps/web/node_modules` seul) : M1 `retire / total` → `indices.length / perModule.length` (shadingEngine.ts) ; M2 appel `publierPerteDuRetrait(el, s);` commenté (shadingUi.ts) ; M3 pondération `* (typicalDayByMonth[m]?.[h] ?? 0)` → `* 1` ; M4 `const retrait = null` (constructeur.js, 3 cas rouges) ; M5 suffixe saison/heure retiré (EtapePanneaux.jsx, « les trois champs » rouge).
+- DÉFAUT (gênant) : l'heure dite au client est une heure SOLAIRE, présentée comme une heure d'horloge. `hourlyShadeFactors` → `partMasqueeDeLHeure` → `courseDuSoleil` → `apps/web/src/lib/roofPro2.ts::sunDirection(lat, jour, h)` : `hourAngle = (hour - 12) * 15°`, sans longitude ni fuseau. L'index h est donc l'heure solaire [h ; h+1[. La phrase écrit « vers 9 h », sans « solaire ». Au Maroc (UTC+1, longitude ≈ −7°), midi solaire tombe vers 13 h 30 à l'horloge : « 9 h » se lit à ≈ 1 h 30 près, et l'index est le début de l'heure, pas son milieu. Ailleurs, le code écrit « h solaire » (shadingEngine.ts l.70). Correction attendue : écrire « vers 9 h solaire » (ou convertir en heure légale), et un test qui fige le mot.
+- Reste : ÉCRAN : 1440 × 900, étape Panneaux, un dossier avec seuil d'ombre réglé et des modules sous le seuil : lire la phrase de perte (pourcentage, saison, heure) et la comparer à l'ombre visible au même moment.
 
 ### ACAL2067 — DÉFAUT
 - Clauses : C1 `tsc --noEmit` ne signale plus `mapDraw.ts(598,86)` ; C2 type seul, aucun changement de comportement.
@@ -281,7 +291,7 @@ Totaux : TEST NOMMÉ 2 · TEST À ÉCRIRE 4 · ÉCRAN 2 · TEXTE 1 · DÉFAUT 0.
 |---|---|---|
 | ACAL1752 | DÉFAUT | Clic sur une ligne du tableau (renderMatrixRow) pave sans retraits/débord/dégagements (12 au tableau, 28 rendus). |
 | ACAL1753 | TEST À ÉCRIRE | Ordre retraits → recalc testé sur l'aide ; cas table rive 0,80 / plat 3 × 1,5 ⇒ 0 sans test bout à bout. |
-| ACAL2051 | DÉFAUT | Non fait. |
+| ACAL2051 | DÉFAUT | Sur lot25/groupe-a3 : tout testé, mais l'heure dite est solaire, non signalée (≈ 1 h 30 d'écart au Maroc). |
 | ACAL2068 | TEST À ÉCRIRE | maxZoom passé à la carte vu seulement par lecture du source. |
 | ACAL2069 | TEST À ÉCRIRE | Jumeau zone nue sans test ; pixels à l'écran. |
 | ACAL2072 | TEST À ÉCRIRE | Câblage et persistance sans test de comportement. |
