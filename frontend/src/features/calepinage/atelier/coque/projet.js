@@ -33,7 +33,7 @@ export function sousTitreProjet({ devisId, devisLabel, contexte }) {
    (`pompage`, lu par l'appelant sur `estAtelierPompage`) : un devis de pompage n'a ni onduleur ni batterie
    (invariant `DOC_POMPAGE_SANS_ONDULEUR_BATTERIE`), l'en-tête ne contredit pas la carte « sans onduleur ni batterie ». */
 
-function texteOnduleurs(onduleurs) {
+export function texteOnduleurs(onduleurs) {
   const lignes = (Array.isArray(onduleurs) ? onduleurs : [])
     .filter((o) => Number(o?.nombre) > 0 && Number(o?.taille_kw) > 0)
     .map((o) => `${o.nombre} onduleur${o.nombre > 1 ? 's' : ''} ${formatNumber(o.taille_kw, { locale: 'fr' })} kW`)
