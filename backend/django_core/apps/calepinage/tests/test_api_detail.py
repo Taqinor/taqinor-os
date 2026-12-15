@@ -76,6 +76,17 @@ class DetailContratTest(BaseApiCalepinage):
             affirmer_non_servies(self, detail, EN_ATTENTE)
             self.assertEqual(set(detail), attendues)
 
+    def test_acal1006_le_detail_sert_etat_conception_rapide_et_son_motif(self):
+        """ACAL1006 — le détail servi d'un calepinage `rapide` rend `etat_conception: rapide` et le motif."""
+        from apps.calepinage.serializers import MOTIF_ETAT_RAPIDE
+        Calepinage.objects.filter(pk=self.neuf.pk).update(etat_conception='rapide')
+        detail = self._detail(self.neuf)
+        self.assertEqual(detail['etat_conception'], 'rapide')
+        self.assertEqual(detail['etat_conception_motif'], MOTIF_ETAT_RAPIDE)
+        complet = self._detail(self.rempli)
+        self.assertEqual(complet['etat_conception'], 'complet')
+        self.assertIsNone(complet['etat_conception_motif'])
+
     def test_sous_blocs_conformes_au_contrat(self):
         detail = self._detail(self.rempli)
         affirmer_non_servies(self, detail, EN_ATTENTE)

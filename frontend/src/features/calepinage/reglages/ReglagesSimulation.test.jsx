@@ -1139,6 +1139,20 @@ describe('ACAL405 — Démarrage rapide', () => {
     })
   })
 
+  it('ACAL1311 — la page DemarrageRapidePage porte le fil d’Ariane « Réglages / Calepinage / Démarrage rapide »', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    servirReglages({})
+    const { MemoryRouter } = await import('react-router-dom')
+    const { default: DemarrageRapidePage } = await import('../DemarrageRapidePage')
+    render(<MemoryRouter><DemarrageRapidePage /></MemoryRouter>)
+    const fil = await screen.findByRole('navigation', { name: 'Fil d’Ariane' })
+    expect(within(fil).getByRole('link', { name: 'Réglages' })).toHaveAttribute('href', '/calepinage/reglages')
+    expect(within(fil).getByRole('link', { name: 'Calepinage' })).toHaveAttribute('href', '/calepinage')
+    expect(within(fil).getByText('Démarrage rapide')).toHaveAttribute('aria-current', 'page')
+    // Le tableau du composant est bien monté sous ce fil.
+    expect(await screen.findByTestId('acal405-appliquer')).toBeInTheDocument()
+  })
+
   it('le clic appelle POST puis relit les réglages', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })

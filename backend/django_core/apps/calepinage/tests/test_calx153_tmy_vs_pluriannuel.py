@@ -237,6 +237,34 @@ class AnneeTypeTransposeeTest(unittest.TestCase):
         # l'heure, sans l'instant publié, l'écart montait à 12,5 %).
         self.assertLess(abs(ouest - est) / ((ouest + est) / 2.0), 0.08)
 
+    def test_acal1715_le_resultat_ecrit_porte_le_mode_tmy_et_la_transposition(
+            self):
+        """ACAL1715 — le résultat écrit porte `meteo.mode = tmy`."""
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import (
+            MATERIEL, REGLAGES, _Calepinage, _ClientRejoue)
+
+        pvgis = ClientPvgis(
+            TransportEnregistre(charger('tmy_casablanca.json')),
+            cache=_Cache(), dormir=lambda _s: None)
+        client = _ClientRejoue()
+        client.tmy = pvgis.tmy
+        calepinage = _Calepinage()
+        simuler_calepinage(
+            calepinage, client=client, materiel=MATERIEL, enregistrer=True,
+            reglages=dict(REGLAGES, simulation={
+                'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+                'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+                'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+            }))
+
+        meteo = calepinage.resultat['meteo']
+        self.assertEqual(meteo['mode'], 'tmy')
+        self.assertEqual(meteo['annees'], [])
+        self.assertEqual(meteo['transposition']['modele'], 'perez')
+        self.assertEqual(meteo['transposition']['albedo']['source'], 'note')
+
 
 class IrradianceHorizontaleRefuseeTest(unittest.TestCase):
     """Le TMY sert du GLOBAL HORIZONTAL : la chaîne refuse d'y démarrer."""

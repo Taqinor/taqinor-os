@@ -772,6 +772,24 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
     expect(selectionnes).toEqual(['obs-2']);
   });
 
+  it('ACAL1291 — le texte réel des lignes « Objets du site » est celui que `lireObstacles` de l’écran découpe en nom · cotes · hauteur', () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    const objetsSite = monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
+    ui.apresRedessin(objetsSite.redessiner);
+    ui.addObstacle({ id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.8, widthM: 0.8, heightM: 1.2, type: 'cheminee' });
+    // Même motif que frontend/src/features/calepinage/atelier/coque/etapes/EtapeToit.helpers.js::lireObstacles
+    // (texte normalisé, découpe sur ' · ', « hauteur » retiré) — l'import inter-paquets apps/web ↔ frontend n'existe pas.
+    const lire = (b: Element) => {
+      const [nom = '', cotes = '', hauteur = ''] = (b.textContent ?? '').replace(/\s+/g, ' ').trim().split(' · ');
+      return { nom, cotes, hauteur: hauteur.replace(/^hauteur\s*/, '') };
+    };
+    const lignes = Array.from(document.querySelectorAll('#rp9-objets-site [data-objet]')).map(lire);
+    expect(lignes).toEqual([{ nom: 'Cheminée', cotes: '0,8 × 0,8 m', hauteur: '1,2 m' }]);
+  });
+
   it('ACAL1901 : le dernier obstacle retiré, la liste est masquée ET vidée (aucune ligne périmée à compter)', () => {
     document.body.innerHTML = '<div id="rp9-env-panel"></div><div><button id="rp9-obstacle"></button></div>';
     const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
@@ -949,5 +967,33 @@ describe('R72 D9 / D10 — haie dessinée comme une ligne, champs libellés', ()
     expect(de('[data-env-crown="env-2"]')).toContain('Ø houppier (m)');
     expect(de('[data-env-length="env-4"]')).toContain('Longueur (m)');
     expect(de('[data-env-width="env-4"]')).toContain('Largeur (m)');
+  });
+});
+
+// ACAL962 (clause 6) — le pays du site atteint le panneau d'allée : réglé ⇒ le refus le NOMME, sinon il dit qu'il n'est pas réglé.
+describe('ACAL962 — le pays réglé atteint le refus d’allée affiché', () => {
+  function reglageAffiche(opts: Record<string, unknown>): string {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], opts } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    return document.getElementById('rp9-allee-reglage')?.textContent ?? '';
+  }
+  const PAYS_MA = 'aucune largeur d’allée n’est réglée pour le pays « ma »';
+
+  it('pays porté par reglagesAtelier seul (sans imagery) ⇒ la phrase nomme « ma »', () => {
+    const t = reglageAffiche({ reglagesAtelier: { pays: 'ma', degagements: {} } });
+    expect(t).toContain(PAYS_MA);
+    expect(t).not.toContain('pays du site');
+  });
+  it('pays porté par imagery seul ⇒ la même phrase', () => {
+    const t = reglageAffiche({ imagery: { pays: 'ma' }, reglagesAtelier: { degagements: {} } });
+    expect(t).toContain(PAYS_MA);
+    expect(t).not.toContain('pays du site');
+  });
+  it('aucun pays réglé ⇒ « le pays du site n’est pas réglé »', () => {
+    const t = reglageAffiche({ reglagesAtelier: { degagements: {} } });
+    expect(t).toContain('le pays du site n’est pas réglé');
+    expect(t).not.toContain('« ma »');
   });
 });

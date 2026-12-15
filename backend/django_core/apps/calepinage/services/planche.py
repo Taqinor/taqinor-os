@@ -1287,7 +1287,7 @@ def svg_de_planche(geometrie, *, titre='', sous_titre='', bandeau=(), pied='',
             pied=pied, contenu=contenu, interne=interne))
     for surface in surfaces:
         feuilles.append(_corps_feuille_surface(
-            surface, titre=titre, pied=pied, contenu=contenu))
+            surface, titre=titre, pied=pied, contenu=contenu, interne=interne))
     if len(feuilles) == 1:
         return _svg_a3(feuilles[0])
     return _svg_empile(feuilles)
@@ -1337,7 +1337,7 @@ def _svg_empile(feuilles):
 
 
 def _corps_feuille_surface(surface, *, titre='', pied='',
-                           contenu=CONTENU_IMPLANTATION):
+                           contenu=CONTENU_IMPLANTATION, interne=False):
     """ACAL260 — la feuille DÉDIÉE d'une surface de pose : son contour, ses
     tables posées par le moteur (sauf plan de toiture), cotée, à l'échelle,
     dans le repère local du moteur — jamais projetée sur le toit."""
@@ -1379,7 +1379,7 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
-    if surface.get('a_recalculer'):
+    if interne and surface.get('a_recalculer'):  # consigne de l'atelier, jamais sur le PDF client
         # APRÈS les lignes d'avant : aucune ne change de place.
         lignes.append(PHRASE_A_RECALCULER)
     morceaux.extend(_bandeau_svg(titre, TITRE_FEUILLE_SURFACE, lignes, {},

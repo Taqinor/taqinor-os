@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -1100,4 +1100,27 @@ describe('ACAL1727 — la position de l’étape est annoncée aux lecteurs d’
     expect(within(tete).getByText(position)).toBeInTheDocument()
     expect(within(tete).getByRole('heading', { level: 2, name: titre })).toBeInTheDocument()
   })
+})
+
+/* ACAL1300 — l'étape guidée Électrique, par la VRAIE coque : « Étape 3 sur 5 », « Le raccordement » et le bouton de pied
+   « Voir les résultats → » qui ouvre l'étape suivante. */
+describe('ACAL1300 — l’étape Électrique : « Étape 3 sur 5 · Le raccordement » et le pied « Voir les résultats → »', () => {
+  it('ACAL1300 — ?onglet=verdict-electrique montre la position, le titre et le bouton ; un clic ouvre les résultats', async () => {
+    try { window.localStorage.clear() } catch { /* ignoré */ }
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=verdict-electrique`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} /><TemoinUrl /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Étape 3 sur 5', {}, { timeout: DELAI_PANNEAU })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Le raccordement' })).toBeInTheDocument()
+    const pied = await screen.findByTestId('cal-action-etape-suivante', {}, { timeout: DELAI_PANNEAU })
+    expect(pied).toHaveTextContent('Voir les résultats')
+    fireEvent.click(pied)
+    await waitFor(() => expect(screen.getByTestId('temoin-url').textContent).toMatch(/onglet=(production|pertes|postes-pertes|series)/))
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats'))
+  }, 60_000)
 })

@@ -213,6 +213,20 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual(Decimal('50.9'),
                          Decimal(str(servi['ecart_devis']['ecart_pct'])))
 
+    def test_acal2058_titre_neuf_valeur_et_mention_borne_haute_inchangees(self):
+        """ACAL2058 : sous le titre neuf (FR et EN), la valeur et la mention « borne haute » restent."""
+        exemple = CONTRAT['exemple_ecart_devis']
+        mention = 'borne haute — 2 pertes non renseignées'
+        total = dict(exemple['production']['total'], complete=False, mention=mention)
+        incomplet = dict(exemple, production=dict(exemple['production'], total=total))
+        html = html_de_section({'resultat': incomplet})
+        self.assertIn('<th>Production la première année (kWh/an)</th><td>13\u202f000,0 '
+                      '<span class="detail mention-borne-haute">%s</span></td>' % mention, html)
+        html_en = html_de_section({'resultat': incomplet, 'langue': 'en'})
+        self.assertIn('<th>First-year production (kWh/year)</th><td>13,000.0 '
+                      '<span class="detail mention-borne-haute">', html_en)
+        self.assertIn('Production retenue par le devis', html)
+
     def test_acal1956_production_retenue_par_le_devis_les_trois_etats(self):
         # Sans devis : rien.
         sans = self._calepinage(devis=False, simule=False)
@@ -282,6 +296,32 @@ class EcartDevisSansRenduTest(SimpleTestCase):
         """Pompage : aucune production au devis ⇒ aucun écart, jamais un 0."""
         self.assertIsNone(self._ecart(None))
         self.assertEqual(html_de_section({'resultat': {'ecart_devis': None}}).count('production-ecart-devis'), 0)
+
+    def test_acal2058_la_ligne_de_la_pose_porte_le_titre_de_l_ecran_fr_et_en(self):
+        """ACAL2058 (D-ACAL-219, D-ACAL-269) — devis et simulation différents : la ligne du P50 de l'étude
+        s'intitule comme l'écran Résultats, unité comprise, en français ET en anglais ; la valeur, la mention
+        « borne haute », la ligne d'écart et le titre de la production du devis remis ne bougent pas. Sans base :
+        l'exemple du contrat, lu tel quel."""
+        exemple = CONTRAT['exemple_ecart_devis']
+        incomplet = copy.deepcopy(exemple)
+        incomplet['production']['total'].update(complete=False, mention='borne haute — 2 pertes non renseignées')
+        attendus = {
+            'fr': ('Production la première année (kWh/an)', '13 000,0', '+3,2 %',
+                   'Production retenue par le devis DEV-202610-0042, déjà remise au client (kWh/an)'),
+            'en': ('First-year production (kWh/year)', '13,000.0', '+3.2 %',
+                   'Yield used by quote DEV-202610-0042, already given to the client (kWh/year)')}
+        for langue, (titre, p50, ecart, titre_devis) in attendus.items():
+            with self.subTest(langue=langue):
+                html = html_de_section({'resultat': exemple, 'langue': langue})
+                self.assertIn('<tr><th>%s</th><td>%s</td></tr>' % (titre, p50), html)
+                self.assertIn('<th>%s</th>' % titre_devis, html)
+                self.assertIn(ecart, html)
+                for ancien in ('Production simulée de la pose', 'le chiffre le plus réaliste',
+                               'Simulated yield of the layout', 'most realistic'):
+                    self.assertNotIn(ancien, html)
+                html = html_de_section({'resultat': incomplet, 'langue': langue})
+                self.assertIn('<tr><th>%s</th><td>%s <span class="detail mention-borne-haute">borne haute — 2 pertes'
+                              ' non renseignées</span></td></tr>' % (titre, p50), html)
 
 
 class EcartDevisMotifTest(SimpleTestCase):
@@ -384,6 +424,7 @@ class PariteLead1742Test(BaseMateriel):
                     'unite': None, 'source': 'moteur'}
         option = dict(_valeurs(35, watt=710, module=self.module_devis.nom, module_produit=self.module_devis.pk,
                                onduleur=hybride, longueur=12), verdicts=verdicts)
+        self.option_sans = option
         ConceptionLead.ranger(
             lead=self.lead, etat='complet', refus=None, marche='residentiel', option_retenue='sans',
             valeurs={'sans': option, 'avec': option}, blocs={}, entrees_utilisees={}, suppositions=[],
@@ -421,6 +462,24 @@ class PariteLead1742Test(BaseMateriel):
                 self.assertEqual(lu, (35, self.hybride.pk, 'moteur', 12))
                 self.assertNotIn('contre 16', texte)
                 self.assertNotIn('1,50', texte)
+
+    def test_acal2017_l_onduleur_lu_est_celui_de_l_option_sans_pas_de_l_avec_ni_du_devis(self):
+        """ACAL2017 — la fabrique 1742 sert l'onduleur de l'option « sans », pas celui d'« avec » ni du devis."""
+        from apps.ventes.models import ConceptionLead
+
+        autre = {'produit': self.onduleur.pk, 'designation': self.onduleur.nom, 'quantite': 1}
+        avec = dict(_valeurs(35, watt=710, module=self.module_devis.nom, module_produit=self.module_devis.pk,
+                             onduleur=autre, longueur=12), verdicts=self.option_sans['verdicts'])
+        ConceptionLead.ranger(
+            lead=self.lead, etat='complet', refus=None, marche='residentiel', option_retenue='sans',
+            valeurs={'sans': self.option_sans, 'avec': avec}, blocs={}, entrees_utilisees={}, suppositions=[],
+            empreinte='d' * 64, empreinte_pose='', niveau_regles=14, version_moteur='moteur-unique-1',
+            declencheur={'raison': 'remplissage', 'champs': [], 'origine': 'remplissage'})
+        self.assertNotEqual(self.onduleur.pk, self.hybride.pk)
+        lu, _ratio, texte = self._lu(self._devis(self.module_devis, self.onduleur))
+        self.assertEqual(lu, (35, self.hybride.pk, 'moteur', 12))
+        self.assertNotIn('contre 16', texte)
+        self.assertNotIn('1,50', texte)
 
     def test_lead_1742_ratio_juge_pour_la_pose_reelle_ok(self):
         for cas, devis in self._cas().items():

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, dupMatches, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -334,5 +334,22 @@ describe('LW37 — rafale J/K + suggestions + icônes (migré VX224/VX249/VX45)'
     renderCreate()
     const nav = document.querySelector('.lw-secnav')
     expect(nav.querySelectorAll('svg.lw-secnav-icon').length).toBeGreaterThan(0)
+  })
+})
+
+describe('ACAL1245 — responsable servi dans le sélecteur de la fiche', () => {
+  it('ACAL1245 — liste des utilisateurs vide, responsable servi : « #lf-owner » montre son nom, jamais « Non assigné »', async () => {
+    assigneeReel.current = true
+    const servi = { ...LEAD_A, id: 119, owner: 70, owner_nom: 'Responsable Servi', owner_avatar: null }
+    crmApi.getLead.mockResolvedValue({ data: servi })
+    renderEdit({ lead: servi })
+    await settled()
+    const bouton = await waitFor(() => {
+      const b = document.querySelector('#lf-owner button')
+      expect(b).toHaveTextContent('Responsable Servi')
+      return b
+    })
+    expect(bouton).not.toHaveTextContent('Non assigné')
+    assigneeReel.current = false
   })
 })

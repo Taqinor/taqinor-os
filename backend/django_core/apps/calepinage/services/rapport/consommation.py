@@ -54,7 +54,14 @@ def _texte(valeur):
     return escape(str(valeur))
 
 
-def _origine(origine, langue):
+def _origine(bloc, langue):
+    """L'origine de la courbe en mots ; les kWh DÉCLARÉS de la fiche (relecture lot 25 B1) :
+    la phrase de l'écran, jamais « profil de la facture »."""
+    from ..courbe_charge import kwh_declares_servis
+
+    if kwh_declares_servis(bloc):
+        return libelle('cons_origine_kwh_declares', langue)
+    origine = bloc.get('courbe_origine')
     code = 'cons_origine_%s' % origine
     if code in LIBELLES:
         return libelle(code, langue)
@@ -66,7 +73,7 @@ def _totaux(bloc, langue='fr', partielle=False):
     total = 'cons_periode' if partielle else 'cons_annuelle'
     lignes = [
         (libelle('cons_origine', langue),
-         _texte(_origine(bloc.get('courbe_origine'), langue))),
+         _texte(_origine(bloc, langue))),
         (libelle(total, langue), _n(bloc.get('total_kwh'), langue)),
         (libelle('cons_base', langue), _n(bloc.get('total_base_kwh'), langue)),
         (libelle('cons_charges', langue),

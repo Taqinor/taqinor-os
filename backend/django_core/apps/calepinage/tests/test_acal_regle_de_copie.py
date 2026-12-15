@@ -84,6 +84,23 @@ class RegleDeCopieTest(BaseApiCalepinage):
         # Lot 2 critique #14 — pas de version de moteur sans résultat.
         self.assertEqual(copie.version_moteur, '')
 
+    def test_acal1253_relire_la_copie_en_base_donne_le_meme_onduleur(self):
+        """ACAL1253 — dupliquer (onduleur de la conception) puis relire la copie en base ⇒ même onduleur."""
+        from unittest import mock
+
+        conception = OnduleurDeLOriginalTest.CONCEPTION
+        source = self.source
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        side_effect=lambda c: conception if c.pk == source.pk else None), \
+                mock.patch('apps.calepinage.services.equipements._produit_actif',
+                           side_effect=lambda company, identifiant, type_fiche: identifiant), \
+                mock.patch('apps.calepinage.services.equipements._panneaux_poses', return_value=24):
+            copie = dupliquer(source, user=self.user, lead_id=self.lead_2.pk)
+        relue = Calepinage.objects.get(pk=copie.pk)
+        self.assertEqual(relue.resultat['entree_electrique']['onduleur_produit'], 42)
+        self.assertEqual(relue.resultat['onduleur_repris'],
+                         {'calepinage': source.pk, 'onduleur_produit': 42})
+
     def test_dupliquer_ne_copie_pas_la_retenue(self):
         copie = dupliquer(self.source, user=self.user, lead_id=self.lead_2.pk)
         variantes = CalepinageVariante.objects.filter(calepinage=copie)

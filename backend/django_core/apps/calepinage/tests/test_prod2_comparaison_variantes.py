@@ -272,6 +272,20 @@ class ConceptionCouranteTest(unittest.TestCase):
             pk=pk, nom=nom, retenue=retenue, roof_layout=None,
             resultat={'total_modules': modules, 'kwc': kwc})
 
+    def test_acal595_comparer_sert_le_module_de_chaque_ligne(self):
+        """ACAL595 — comparer/ sert module {id,…}, {mixte}, null selon les pans."""
+        fabrique = ModuleDeLaVarianteTest._variante
+        un = self._variante(11, 'A', 14, 10.08)
+        un.roof_layout = fabrique('B', 'B').roof_layout
+        deux = self._variante(12, 'B', 14, 10.08)
+        deux.roof_layout = fabrique('B', 'C').roof_layout
+        servi = self._comparer([un, deux])
+        par_nom = {ligne['nom']: ligne for ligne in servi['lignes']}
+        self.assertEqual(par_nom['A']['module']['id'], 'produit-2')
+        self.assertEqual(par_nom['A']['module']['pmax_wc'], 430.0)
+        self.assertEqual(par_nom['B']['module'], {'mixte': True})
+        self.assertIsNone(par_nom['Conception courante']['module'])
+
     def test_une_variante_plus_la_courante_donne_deux_lignes(self):
         servi = self._comparer([self._variante(11, 'B', 14, 10.08)])
         lignes = servi['lignes']

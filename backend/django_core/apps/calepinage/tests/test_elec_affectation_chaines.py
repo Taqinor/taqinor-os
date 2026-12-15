@@ -149,6 +149,40 @@ class AffectationTest(SimpleTestCase):
         _bloc, sans = bloc_electrique(conception)
         self.assertFalse(any('aucun onduleur' in texte for texte in sans))
 
+    def test_acal1912_phrase_non_raccordes_servie_une_fois_en_tete_apres_simulation(self):
+        """ACAL1912 — simulation publiée, 4 panneaux non raccordés : la phrase est servie UNE fois, en tête."""
+        from unittest import mock
+
+        from apps.calepinage.services import agregation_electrique, chaines
+        from apps.calepinage.services.agregation_electrique import phrase_non_raccordes
+
+        from .test_calx5_simulation import MATERIEL as MATERIEL_SIMULE, REGLAGES, _Calepinage as _Pose, _simuler
+
+        original = agregation_electrique.affectation_du_calepinage
+        affectation_brute = chaines.affectation
+
+        def table_en_reserve(conception, **kwargs):
+            table = [dict(ligne) for ligne in affectation_brute(conception, **kwargs)]
+            for ligne in table[-4:]:
+                ligne.update(chaine=None, mppt=None, onduleur=None)
+            return table
+
+        def quatre_en_reserve(conception, entree_electrique=None):
+            rendu = original(conception, entree_electrique)
+            table = [dict(ligne) for ligne in rendu['affectation']]
+            for ligne in table[-4:]:
+                ligne.update(chaine=None, mppt=None, onduleur=None)
+            return dict(rendu, affectation=tuple(table))
+
+        with mock.patch.object(agregation_electrique, 'affectation_du_calepinage', side_effect=quatre_en_reserve), \
+                mock.patch.object(chaines, 'affectation', side_effect=table_en_reserve):
+            blocs = _simuler()['blocs']
+            servi = resultat_calepinage(_Pose(resultat=blocs), materiel=MATERIEL_SIMULE, reglages=REGLAGES)
+        phrase = phrase_non_raccordes(4)
+        self.assertFalse(servi['simulation_perimee'], servi['motif'])
+        self.assertEqual(servi['avertissements'].count(phrase), 1)
+        self.assertLessEqual(servi['avertissements'].index(phrase), 1)
+
     def test_le_ratio_dc_ac_ne_compte_que_les_panneaux_raccordes(self):
         """ACAL1912 / ACAL1602 (rejeu R60, O6) — 4 panneaux décâblés à la main :
         le ratio DC/AC, bloc ET verdict, se calcule sur les modules RACCORDÉS

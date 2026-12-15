@@ -284,6 +284,27 @@ describe('PanneauMasseLestage (CALX362) — rien de calculable', () => {
     expect(screen.getByTestId('calx362-lien-reglages-vide')).toHaveAttribute('href', '/calepinage/reglages#lestage')
   })
 
+  it('ACAL938 — le lien de la zone « Aller aux réglages de lestage » garde son ancre', async () => {
+    // Le lien n'existe que si le serveur sert un `motif` de zone : l'échantillon le sert vide, on le renseigne.
+    const sansManquant = structuredClone(reponseContrat('calepinage', 'calepinage_masse_lestage', 'exemple_zone'))
+    sansManquant.data.lestage.zone.motif = 'Zone non confirmée par la carte de la société.'
+    calepinageApi.calepinages.masseLestage.mockResolvedValue(sansManquant)
+    rendre()
+    await screen.findByTestId('calx17-panneau')
+    expect(screen.getByTestId('calx362-lien-reglages-zone')).toHaveAttribute('href', '/calepinage/reglages#lestage')
+    cleanup()
+
+    const reponse = structuredClone(reponseContrat('calepinage', 'calepinage_masse_lestage', 'exemple_zone'))
+    reponse.data.lestage.zone.motif = 'Zone non confirmée par la carte de la société.'
+    reponse.data.lestage.manquants = [...echantillon('exemple_vide').lestage.manquants]
+    calepinageApi.calepinages.masseLestage.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('calx17-panneau')
+    const lien = screen.getByTestId('calx362-lien-reglages-zone')
+    expect(lien).toHaveAttribute('href', `/calepinage/reglages#lestage-${reponse.data.lestage.manquants[0]}`)
+    expect(lien).toHaveClass('min-h-11')
+  })
+
   it('n’affiche PAS le lien quand des résultats sont calculés', async () => {
     servir('exemple')
     rendre()
