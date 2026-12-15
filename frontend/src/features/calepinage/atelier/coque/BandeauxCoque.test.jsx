@@ -6,6 +6,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { BandeauAlertes } from './BandeauxCoque'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
+import { readFileSync } from 'node:fs'
+import { MemoryRouter } from 'react-router-dom'
+import CoqueAtelier from './CoqueAtelier'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -85,5 +88,49 @@ describe('BandeauAlertes — « module absent du catalogue » au ton « À régl
     fireEvent.click(screen.getByRole('button', { name: /réessayer/i }))
     expect(relances).toHaveLength(1)
     expect(t.surEtape).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL2076 (R87 D8) — la VRAIE coque montée (Expert, `?onglet=production`), sous les VRAIES feuilles de style du panneau
+   (50-coque-atelier.css : le corps du panneau est une colonne flex ; 54-etape-resultats.css : la règle d'ordre). jsdom ne
+   dispose rien : l'ordre visuel est recalculé comme le ferait un conteneur flex (propriété `order`, puis ordre du DOM). */
+describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat paraissent avant les groupes Toit et Pose', () => {
+  const FEUILLES = ['50-coque-atelier.css', '54-etape-resultats.css']
+  const styles = []
+  afterEach(() => { styles.splice(0).forEach((s) => s.remove()); try { window.localStorage.clear() } catch { /* ignoré */ } })
+
+  function monterCoque(recherche) {
+    for (const nom of FEUILLES) {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      styles.push(style)
+    }
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+        <CoqueAtelier calepinageId={null} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          groupes={{ toit: <p>Groupe Toit</p>, pose: <p>Groupe Pose</p> }}
+          avance={<div role="tablist">{['Production', 'Pertes', 'Économie'].map((n) => <button key={n} type="button" role="tab">{n}</button>)}</div>} />
+      </MemoryRouter>)
+    const corps = document.querySelector('.cal-panneau-etape-corps')
+    const visibles = [...corps.children]
+      .map((e, i) => ({ e, i, o: Number(getComputedStyle(e).order) || 0 }))
+      .filter(({ e }) => !e.hidden && getComputedStyle(e).display !== 'none')
+      .sort((a, b) => a.o - b.o || a.i - b.i)
+      .map(({ e }) => (e.querySelector('[role="tablist"]') ? 'onglets' : e.getAttribute('data-groupe')))
+    return { corps, visibles }
+  }
+
+  it('ACAL2076 — Expert à l’étape Résultats : onglets, puis Toit, puis Pose, dans la colonne flex du panneau', () => {
+    const { corps, visibles } = monterCoque('?mode=expert&onglet=production')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats')
+    expect(getComputedStyle(corps).display).toBe('flex')
+    expect(visibles).toEqual(['onglets', 'toit', 'pose'])
+  })
+
+  it('ACAL2076 — jumeau : Expert à l’étape Toit, l’ordre reste Toit, Pose, onglets', () => {
+    const { visibles } = monterCoque('?mode=expert&onglet=pente')
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'toit')
+    expect(visibles).toEqual(['toit', 'pose', 'onglets'])
   })
 })
