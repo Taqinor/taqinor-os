@@ -586,6 +586,48 @@ def lu_pour_la_page(cle, lire):
     return copy.deepcopy(page['societe'][cle])
 
 
+#: ACAL2085 — « pas de page de liste ouverte » (``None`` est une réponse : aucune pièce).
+HORS_PAGE = object()
+
+
+def piece_meteo_de_la_page(calepinage, company, en_corbeille):
+    """ACAL2085 — sous la page de liste des devis (``selectors.page_de_liste``), la
+    pièce météo de ``services.simulation.lire_piece_meteo`` lue pour TOUS les calepinages de la page
+    en UNE requête (mêmes filtres : société, type, ``meteo/``, hors corbeille ; la
+    plus récente d'abord), servie en copie. Appelée seulement sans ``meteo_retirees``.
+    Hors page : ``HORS_PAGE`` (la requête d'aujourd'hui, à la ligne)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+
+    page = memoire_de_la_page()
+    if page is None or getattr(company, 'pk', None) is None:
+        return HORS_PAGE
+    modele = type(calepinage)
+    societe = str(company.pk)
+    cle = (societe, modele._meta.label_lower, str(calepinage.pk))
+    if cle not in page['meteo']:
+        pks = {str(calepinage.pk)} | {
+            str(ligne.pk) for ligne in lignes_rangees_de_la_page(company)
+            if type(ligne) is modele and ligne.pk is not None}
+        pks = sorted(pk for pk in pks
+                     if (societe, modele._meta.label_lower, pk) not in page['meteo'])
+        for pk in pks:
+            page['meteo'][(societe, modele._meta.label_lower, pk)] = None
+        for piece in (Attachment.objects
+                      .filter(company=company,
+                              content_type=ContentType.objects.get_for_model(modele),
+                              object_id__in=[int(pk) for pk in pks],
+                              file_key__startswith='meteo/')
+                      .exclude(pk__in=en_corbeille)
+                      .order_by('-id')):
+            cle_piece = (societe, modele._meta.label_lower, str(piece.object_id))
+            if page['meteo'].get(cle_piece) is None:
+                page['meteo'][cle_piece] = piece
+    piece = page['meteo'].get(cle)
+    return copy.copy(piece) if piece is not None else None
+
+
 def devis_de_la_page(devis, company):
     """ACAL2085 — déclare les devis (déjà chargés) de la page de liste : leur
     calepinage est ensuite cherché en UNE requête, et le devis n'est pas relu

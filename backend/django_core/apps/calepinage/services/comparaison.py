@@ -107,6 +107,41 @@ def empreinte_pose_du_porteur(porteur):
     return valeur if isinstance(valeur, str) else ''
 
 
+def rafraichir_empreinte_pose(calepinage, variante=None):
+    """ACAL2070 (reprise) — sur « déjà calculé », renomme la pose simulée.
+
+    Une retouche qui change ``layout_hash`` SANS changer l'entrée de la
+    simulation (ensoleillement recalculé, horodatage volatil, obstacle hors
+    toit) laisse le résultat servable : la simulation répond « déjà calculé ».
+    Sans ce rafraîchissement, la liste (``lecture_liste.production_annuelle``)
+    ne servirait plus jamais son P50. Écrit la SEULE clé
+    :data:`~.comparaison.CLE_EMPREINTE_POSE`, sous le même verrou que
+    :func:`_ecrire_les_blocs` (calepinage OU variante) mais SANS avancer
+    ``updated_at`` (reprise 2 : la date, le tri et le filtre de la liste ne
+    bougent pas pour une tenue de compte) : ni autre bloc, ni date de calcul,
+    ni version moteur, ni annonce de simulation. Un résultat rangé SANS la clé
+    (avant ACAL2070) reste tel quel. Rend ``True`` quand la clé est réécrite ;
+    rien n'est écrit (aucune requête) quand elle nomme déjà la pose courante."""
+    porteur = variante if variante is not None else calepinage
+    courante = empreinte_pose_du_porteur(porteur)
+    resultat = getattr(porteur, 'resultat', None)
+    rangee = (resultat.get(CLE_EMPREINTE_POSE)
+              if isinstance(resultat, dict) else None)
+    if not courante or not isinstance(rangee, str) or not rangee \
+            or rangee == courante:
+        return False
+
+    from .resultat import ecrire_cle_sans_date
+
+    def _renommer(fraiche):
+        # Relue sous verrou : seule une clé encore rangée est renommée.
+        if isinstance(fraiche, str) and fraiche and fraiche != courante:
+            return courante
+        return None
+
+    return ecrire_cle_sans_date(porteur, CLE_EMPREINTE_POSE, _renommer)
+
+
 def pose_simulee_perimee(empreinte_rangee, empreinte_courante):
     """ACAL2070 — vrai quand le résultat NOMME la pose qu'il a simulée et que
     ce n'est plus celle du document. Sans empreinte rangée (résultat d'avant
