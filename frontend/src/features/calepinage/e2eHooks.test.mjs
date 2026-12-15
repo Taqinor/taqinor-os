@@ -988,6 +988,8 @@ export const ALL_HOOKS = [
   'cal-res-mois-sans-conso',
   'cal-res-devis-sans-ecart',
   'cal-res-suppose-pertes',
+  'cal-res-suppose-bloc',
+  'cal-res-suppose',
   'cal-resultats-pied-motif',
   'cal-terrain--aide',
   'cal-pret-plus',

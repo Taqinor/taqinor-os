@@ -285,8 +285,14 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
+    // Le vrai bouton reste introuvable pour la barre pendant les deux clics : le cas visé, quelle que soit la vitesse du poste.
+    const chercher = document.querySelector.bind(document)
+    const lecture = vi.spyOn(document, 'querySelector')
+      .mockImplementation((sel) => (String(sel).includes('cal-generer-devis"') ? null : chercher(sel)))
     fireEvent.click(haut)
-    fireEvent.click(haut) // bouton du bloc pas encore prêt (cas visé) ou déjà prêt : ce second clic n'en lance pas un autre
+    fireEvent.click(haut) // ce second clic attend avec le premier, il n'en lance pas un autre
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+    lecture.mockRestore()
     expect(await screen.findByTestId('cal-devis-cree', {}, { timeout: 15_000 })).toHaveTextContent('DEV-2611-0043')
     await new Promise((r) => { setTimeout(r, 4000) }) // au-delà de toute l'attente du bouton (30 × 100 ms)
     expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1)
