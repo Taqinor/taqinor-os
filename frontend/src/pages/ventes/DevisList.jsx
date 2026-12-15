@@ -424,7 +424,9 @@ export default function DevisList({ ficheId = null } = {}) {
   const pageDejaServie = devisCount != null
   // WIR21 — vues sauvegardées côté serveur (remplace le localStorage FG11 :
   // vues EQUIPE désormais visibles par l'équipe, cf. ViewsManagerPopover).
-  const { createView: createDevisView } = useServerSavedViews(DL_ECRAN)
+  // En mode fiche, ni le sélecteur de vues ni « enregistrer la vue » n'existent : `null` (garde `!ecran` du crochet)
+  // n'envoie aucune requête de vues à l'ouverture d'un devis.
+  const { createView: createDevisView } = useServerSavedViews(fiche ? null : DL_ECRAN)
   const saveCurrentDevisView = () => {
     const name = window.prompt('Nom de la vue enregistrée :')
     const trimmed = (name || '').trim()

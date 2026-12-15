@@ -24,6 +24,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
 
 import ventesApi from '../../api/ventesApi'
+import uxviewsApi from '../../api/uxviewsApi'
 import ventesReducer, { fetchDevis } from './store/ventesSlice'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { formatMAD } from '../../lib/format'
@@ -105,6 +106,9 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(within(ligne.closest('tr')).getByRole('button', { name: /Plus d'actions/ })).toBeTruthy()
     expect(within(section).getAllByRole('row').length).toBe(2) // en-tête + ce devis
     expect(fetchDevis).not.toHaveBeenCalled()
+    // Ni vues sauvegardées ni migration de vues : aucune requête de vues à l'ouverture d'un devis.
+    expect(uxviewsApi.listSavedViews).not.toHaveBeenCalled()
+    expect(uxviewsApi.createSavedView).not.toHaveBeenCalled()
     expect(store.getState().ventes.devis.map((d) => d.id)).toEqual([62])
     expect(screen.getByRole('button', { name: 'Aperçu du PDF' })).toBeTruthy()
   })
