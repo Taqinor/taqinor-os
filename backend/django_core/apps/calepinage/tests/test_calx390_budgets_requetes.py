@@ -1009,17 +1009,15 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
 
     def test_r_la_page_de_liste_ne_met_aucun_calcul_en_file(self):
-        """S6 (ACAL2085) — la LISTE des devis relit les taux de la conception du lead
-        (``resultat_calepinage``, R95 n° 2) sans la garde de la liste : chaque ligne conçue
+        """S6 (ACAL2085) — la LISTE des devis relisait les taux de la conception du lead
+        (``resultat_calepinage``, R95 n° 2), qu'aucune de ses clés ne porte : chaque ligne conçue
         fraîche, lead sans conception rangée, mettait un premier calcul en file
         (``conception_ou_calcul``) ou une relance de péremption (``_perimee``). Une lecture ne
         met JAMAIS de calcul en file : zéro ``mettre_en_file`` sur la page, mêmes lignes.
 
-        Test-du-test (mutant « relecture des taux hors ``lecture_de_liste`` ») : au moins une
+        Test-du-test (mutant « la liste exécute les ``LECTURES_CROISEES`` ») : au moins une
         mise en file par ligne conçue fraîche ⇒ rouge."""
-        import contextlib
-
-        from apps.calepinage.services import devis_retenu
+        from apps.calepinage.services import electrique
         from apps.ventes.conception import receivers
 
         self._simulation_rejouee()
@@ -1036,6 +1034,6 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         lignes, mises_en_file = page()
         self.assertEqual(len(lignes), 5)
         self.assertEqual(mises_en_file, 0)
-        with mock.patch.object(devis_retenu, 'lecture_de_liste', contextlib.nullcontext):
+        with mock.patch.object(electrique, 'production_servie_seule', electrique.resultat_calepinage):
             _mutant, mises_en_file_mutant = page()
         self.assertGreaterEqual(mises_en_file_mutant, len(frais))
