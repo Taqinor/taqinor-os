@@ -1610,3 +1610,59 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     expect(dalle().color.getHex()).toBe(0xffffff);
   });
 });
+
+// ACAL2042 — bande sombre le long du bord du toit (étape Toit, vue Plan, thème clair) : fausse ombre portée du maillage
+// « bâtiment » (sommet à wallH) sur la dalle (posée à +0,02 m). Ce test lit les RÉGLAGES de la scène que `renderScene`
+// construit (castShadow / receiveShadow / hauteur du volume qui porte l'ombre) : il ne compte AUCUN pixel, une scène
+// Three.js ne se rend pas hors navigateur. Le rendu réel est à voir à l'écran (cf. message du commit).
+describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dalle (chemin renderScene)', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  const obstacle = { id: 'o1', centerLng: o[0] + d / 2, centerLat: o[1] + d / 2, widthM: 1, lengthM: 1, heightM: 1.2 };
+  function rendre(obstacles: unknown[] = []) {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      obstacles, batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
+    const meshes = groupe.parent!.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh === true);
+    const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
+    const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
+    const hauteur = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.z - m.geometry.boundingBox!.min.z; };
+    return { ctx, batiment, dalle, hauteur };
+  }
+
+  it('le bâtiment ne projette pas lui-même ; un volume invisible, plus court que le mur, porte l’ombre des murs', () => {
+    const { batiment, dalle, hauteur } = rendre();
+    expect(batiment.castShadow).toBe(false); // plus d’auto-ombre à 0 cm sur son dessus
+    expect(batiment.receiveShadow).toBe(true); // il reçoit toujours l’ombre d’un voisin plus haut
+    const casseur = batiment.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh;
+    expect(casseur.castShadow).toBe(true); // l’ombre des murs au sol et sur les voisins reste portée
+    expect(casseur.receiveShadow).toBe(false);
+    expect((casseur.material as THREE.MeshBasicMaterial).colorWrite).toBe(false); // invisible à l’écran : seule la carte d’ombre le voit
+    expect(hauteur(batiment) - hauteur(casseur)).toBeCloseTo(0.1, 6);
+    // la dalle reçoit toujours l’ombre, mais le sommet du volume projetant est sous elle de plus que l’écart de 2 cm
+    expect(dalle.receiveShadow).toBe(true);
+    expect(dalle.castShadow).toBe(false);
+    expect(dalle.position.z - hauteur(casseur)).toBeGreaterThan(0.02 + 0.05);
+  });
+
+  it('un obstacle posé sur le toit projette toujours une ombre (et reçoit celle des autres)', () => {
+    const { ctx } = rendre([obstacle]);
+    const boite = ctx.obstacleMeshes.get('o1') as THREE.Mesh;
+    expect([boite.castShadow, boite.receiveShadow]).toEqual([true, true]);
+  });
+});
