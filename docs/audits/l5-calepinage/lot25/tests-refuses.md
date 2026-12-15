@@ -59,3 +59,9 @@ Tests seulement : aucun code du produit, golden, `contract_samples` ni liste d'e
 - ACAL1744, origine : section du rapport rendue, pas le PDF entier.
 - ACAL993 : attente réelle de 3,2 s (une horloge simulée posée après le démarrage ne capte pas l'intervalle).
 - Base locale créée sans rejouer les migrations ; PVGIS doublé.
+
+## Rejeu de la branche réunie
+
+- 62 modules Python de la branche rejoués un par un sur `dev-lot25` 3117c1741b : 61 verts.
+- 1 non concluant ici : `apps.stock.test_ciq101_produit_ci::TestMigration::test_aller_retour_des_etats` (test existant, qui rejoue une migration) échoue avec `NodeNotFoundError` parce que la base locale est créée sans migrations ; à lire en CI.
+- Frontend : les fichiers touchés ici et les deux fichiers de l'outil de toit résolus à la réunion sont verts (`vitest`) ; les autres fichiers frontend de `cloud/tests-mixte-a` n'ont pas été rejoués.
