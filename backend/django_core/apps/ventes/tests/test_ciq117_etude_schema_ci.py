@@ -129,9 +129,11 @@ class LayoutParMarcheTest(SimpleTestCase):
                          {})
 
     def test_residentiel_inchange(self):
+        # Lot 24 (fondateur 15/12/2026) — ``savings`` du layout n'est plus
+        # recopiée : le PDF n'imprime que l'économie du calcul horaire.
         self.assertEqual(
             es.cles_etude_du_layout('residentiel', self.RESULTAT),
-            {'production_annuelle': 180000, 'economies_annuelles': 240005,
+            {'production_annuelle': 180000,
              'production_source': 'calepinage'})  # ACAL101 — provenance
         self.assertEqual(es.cles_etude_du_layout('agricole', {'annualKwh': 5}),
                          {'production_annuelle': 5,
@@ -151,15 +153,16 @@ class LayoutParMarcheTest(SimpleTestCase):
             return pipeline.ecrire_etude_params(devis, intention, ())
 
     def test_lot23_economie_synchronisee_arrondie_jamais_tronquee(self):
-        """Lot 23 (economie-arrondi) — l'économie du layout est ARRONDIE par
-        la fonction du bloc horaire (``round()`` au pair), plus tronquée.
-        Mutant : ``int(resultat['savings'])`` ⇒ 17 340,6 donne 17 340, rouge."""
+        """Lot 23 (economie-arrondi) — l'entier annuel est ARRONDI par la
+        fonction du bloc horaire (``round()`` au pair), plus tronqué.
+        Lot 24 (fondateur 15/12/2026) — l'économie du layout n'est plus
+        recopiée du tout (mutant : la recopier ⇒ rouge) ; la production
+        garde l'arrondi."""
         from apps.ventes.quote_engine.montants import entier_annuel
-        for brut, imprime in ((17340.6, 17341), (17340.4, 17340)):
+        for brut in (17340.6, 17340.4):
             cles = es.cles_etude_du_layout(
                 'residentiel', {'annualKwh': 8843.66, 'savings': brut})
-            self.assertEqual(cles['economies_annuelles'], imprime)
-            self.assertIs(type(cles['economies_annuelles']), int)
+            self.assertNotIn('economies_annuelles', cles)
             self.assertEqual(cles['production_annuelle'], 8844)
             # Le MÊME mode que le bloc horaire du moteur (``pricing``).
             self.assertEqual(entier_annuel(brut), round(brut))
@@ -169,7 +172,8 @@ class LayoutParMarcheTest(SimpleTestCase):
 
     def test_lot23_pipeline_ecrit_l_economie_arrondie(self):
         """La synchronisation (``pipeline.ecrire_etude_params``) écrit l'entier
-        arrondi que le PDF imprimera."""
+        arrondi de la production. Lot 24 (fondateur 15/12/2026) — et plus
+        aucune économie du layout : le PDF ne l'imprime plus."""
         from apps.ventes.domain import pipeline
         devis = SimpleNamespace(pk=None, etude_params={},
                                 mode_installation='residentiel')
@@ -182,7 +186,7 @@ class LayoutParMarcheTest(SimpleTestCase):
                 mock.patch.object(pipeline, '_scenario_de',
                                   return_value='Sans batterie'):
             bloc = pipeline.ecrire_etude_params(devis, intention, ())
-        self.assertEqual(bloc['economies_annuelles'], 17341)
+        self.assertNotIn('economies_annuelles', bloc)
         self.assertEqual(bloc['production_annuelle'], 8844)
 
     def test_pipeline_industriel_n_ecrit_pas_economies(self):
@@ -192,7 +196,8 @@ class LayoutParMarcheTest(SimpleTestCase):
 
     def test_pipeline_residentiel_ecrit_comme_avant(self):
         bloc = self._ecrire('residentiel')
-        self.assertEqual(bloc['economies_annuelles'], 240005)
+        # Lot 24 (fondateur 15/12/2026) — plus d'économie du layout rangée.
+        self.assertNotIn('economies_annuelles', bloc)
         self.assertEqual(bloc['production_annuelle'], 180000)
 
     #: ACAL912 — zone 42 modules + champ au sol 176 ; ``result`` racine = le

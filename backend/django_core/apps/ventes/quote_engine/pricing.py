@@ -1798,6 +1798,8 @@ def calculate_savings_roi(
         _batt_part = max(0.0, (autoconso_avec - autoconso_sans_eff)) / autoconso_avec
     # AMOT15 — une économie SAISIE entre dans LA chaîne de calcul : mêmes
     # cashflows, mêmes paybacks par croisement, aucune copie après coup.
+    # Lot 24 (fondateur 15/12/2026) — jamais l'économie du PLAN DE TOIT :
+    # l'appelant (``etude_chiffrage.chiffrer_etude``) la retire avant.
     try:
         _eco_imposee = float(economie_imposee or 0)
     except (TypeError, ValueError):

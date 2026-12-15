@@ -165,7 +165,8 @@ class GoldenDevisMono(_BaseResync):
         devis.refresh_from_db()
         etude = devis.etude_params or {}
         self.assertEqual(etude['production_annuelle'], 14000)
-        self.assertEqual(etude['economies_annuelles'], 12000)
+        # Lot 24 (fondateur 15/12/2026) — plus d'économie du layout rangée.
+        self.assertNotIn('economies_annuelles', etude)
         self.assertEqual(etude['puissance_kwc'], 8.8)
         self.assertEqual(etude['scenario'], 'Sans batterie')
         self.assertEqual(devis.layout_hash, layout_hash(corps))
