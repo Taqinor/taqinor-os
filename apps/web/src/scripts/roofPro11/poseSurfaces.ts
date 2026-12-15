@@ -1074,6 +1074,10 @@ export function construireOmbrierePose(
   couverture.quaternion
     .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -azRad)
     .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tiltRad));
+  // J1 (lot 25) — le sens d'écoulement oriente la PENTE, pas le contour : la couverture tournait de -azimut autour de
+  // son centre et quittait le contour tracé (où reposent poteaux et tables). La rotation inverse, appliquée d'abord,
+  // garde le contour à sa place et la même pente. Écoulement nul ou non saisi : rien ne change.
+  if (azRad !== 0) couverture.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), azRad));
   couverture.castShadow = true;
   couverture.receiveShadow = true;
   maillages.push(couverture);

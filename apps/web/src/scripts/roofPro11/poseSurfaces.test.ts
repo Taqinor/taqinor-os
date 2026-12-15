@@ -441,6 +441,32 @@ describe('J1 (lot 25) — la 3D d’un champ au sol tracé ramène ses tables da
   }
 });
 
+describe('J1 (lot 25) — l’ombrière tracée : contour envoyé tel quel, tables dans le repère du contour', () => {
+  for (const az of [180, 90, 270, 135]) {
+    it(`écoulement et rangées à ${az}° : tables dans le contour, couverture posée SUR le contour tracé`, () => {
+      const v = ombriere({
+        vertices: rectangle(20, 10), hauteurLibreM: 3, inclinaisonDeg: 0, sensEcoulementDeg: az, azimutRangeeDeg: az,
+      });
+      const origine = origineContour(v.surface.vertices!)!;
+      const contour = v.surface.contourM!;
+      // `demanderPlanSurfaceDepuis` envoie le contour d'une ombrière TEL QUEL : le moteur pose dans le repère du contour.
+      const surface: SurfacePose = { ...v.surface, engine: { modules: 8, tables: tablesDans(contour) } };
+      const maillages = construireMaillagesPose([surface], origine, false);
+      for (const t of maillages.filter((m) => m.name.includes('-table-'))) {
+        for (const coin of coinsTable(t)) expect(dansContour(coin, contour)).toBe(true);
+      }
+      // La couverture (sans pente ici) recouvre EXACTEMENT le contour tracé : aucun sommet tourné ailleurs.
+      const couverture = maillages.find((m) => m.name.endsWith('-couverture'))!;
+      couverture.updateMatrixWorld(true);
+      const pos = couverture.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(couverture.matrixWorld);
+        expect(contour.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 1e-6)).toBe(true);
+      }
+    });
+  }
+});
+
 describe('CALX124 — aucune charge, aucune structure n’est calculée', () => {
   it('le document ne porte QUE les deux mesures d’appui du contrat', () => {
     const v = ombriere({ hauteurLibreM: 3, pasAppuiM: 6, sectionAppuiM: 0.2 });
