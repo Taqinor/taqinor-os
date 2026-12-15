@@ -8,7 +8,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { cibleFermetureToit, PART_FERMETURE_ATELIER } from './vueFermetureToit'; // ACAL1422
+import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
 const R = 6378137;
@@ -243,7 +243,7 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
   it('option ERP : le zoom cible dépasse 19 pour un toit de 9 × 7 m et la vue reste Plan', () => {
     const cible = cibleFermetureToit({ ...entree, erp: true });
     expect(cible.zoom).toBeGreaterThan(20.5); // 9 m ≈ 42 % de 790 px
-    expect(cible.zoom).toBeLessThanOrEqual(22);
+    expect(cible.zoom).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
     expect(cible.pitch).toBe(0); // Plan reste Plan
   });
 
@@ -357,21 +357,39 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       }
     });
 
-    it('à 31,6° N (Marrakech) le plafond de zoom 22 de MapLibre borne un toit de 9 m à ~39 % : « dans la zone libre » passe avant le seuil', () => {
-      const t = apresFermeture(rect(-8.0, 31.63, 9, 7), reelles);
-      expect(t.zoom).toBe(22); // la part demande plus, la caméra ne peut pas plus
-      expect((t.x1 - t.x0) / W).toBeGreaterThan(0.38);
-      expect(t.x0).toBeGreaterThanOrEqual(t.libre.x0);
-      expect(t.x1).toBeLessThanOrEqual(t.libre.x1);
+    // ACAL1422 — le plafond de zoom 22 n'est que la valeur par défaut de MapLibre : l'atelier relève celui de la carte
+    // (`ZOOM_MAX_CARTE_ATELIER`), donc la clause « ≥ 40 % de la largeur de la carte » tient à toute latitude marocaine, pour un
+    // toit de 9 m comme pour un toit de 5 m. L'hôte (`cadrageZoneLibre.js`) passe encore `zoomMax: 22` à `cadrerToit` : la
+    // fermeture ne doit pas en hériter (le test le rejoue, `apresFermeture` appelle `cadrerToit({ zoomMax: 22 })`).
+    it('≥ 40 % de la carte à Tanger, Casablanca, Marrakech, Agadir et Dakhla, toit de 9 m comme toit de 5 m, entier dans la zone libre', () => {
+      const villes: Array<[string, number, number]> = [['Tanger', -5.81, 35.77], ['Casablanca', -7.62, 33.59], ['Marrakech', -8.0, 31.63], ['Agadir', -9.6, 30.42], ['Dakhla', -15.93, 23.68]];
+      for (const [ville, lng, lat] of villes) {
+        for (const [w, h] of [[9, 7], [5, 4]]) {
+          const t = apresFermeture(rect(lng, lat, w, h), reelles);
+          const ctx = `${ville}, toit ${w} × ${h} m`;
+          expect((t.x1 - t.x0) / W, ctx).toBeGreaterThanOrEqual(0.4);
+          expect(t.zoom, ctx).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
+          expect(t.x0, ctx).toBeGreaterThanOrEqual(t.libre.x0 - 0.5);
+          expect(t.x1, ctx).toBeLessThanOrEqual(t.libre.x1 + 0.5);
+          expect(t.y0, ctx).toBeGreaterThanOrEqual(t.libre.y0 - 0.5);
+          expect(t.y1, ctx).toBeLessThanOrEqual(t.libre.y1 + 0.5);
+        }
+      }
     });
 
-    it('sans cadrage préalable de l’hôte : toute la carte, au plafond 22 de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {
+    it('le zoom de la fermeture dépasse 22 quand la taille du toit l’exige (Marrakech 9 m), sans jamais dépasser le plafond de la carte', () => {
+      const t = apresFermeture(rect(-8.0, 31.63, 9, 7), reelles);
+      expect(t.zoom).toBeGreaterThan(22);
+      expect(t.zoom).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
+    });
+
+    it('sans cadrage préalable de l’hôte : toute la carte, au plafond de la carte de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {
       const { map } = creerCarte();
       const api = apiCamera(map as never, sources(), true);
       expect(api.cadrerALaFermeture()).toBe(true);
       const { zoom } = map.jumpTo.mock.calls[0][0];
       expect(zoom).toBeGreaterThan(20.5);
-      expect(zoom).toBeLessThanOrEqual(22);
+      expect(zoom).toBeLessThanOrEqual(ZOOM_MAX_CARTE_ATELIER);
     });
 
     it('re-posé au prochain idle (animation coupée par le geste) ; rien pendant un tracé', () => {
