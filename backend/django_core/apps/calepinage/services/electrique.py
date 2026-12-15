@@ -1685,7 +1685,8 @@ def _avertissements_hors_reseau(declaration):
 
 
 def resultat_calepinage(calepinage, *, entree=None, layout=None,
-                        materiel=None, reglages=None, porteur_simulation=None):
+                        materiel=None, reglages=None, porteur_simulation=None,
+                        publication_croisee=True):
     """Le ``resultat`` publié du calepinage — forme du contrat CAL244.
 
     ``porteur_simulation`` (ACAL112, lot 2 critique #17) : l'objet dont le
@@ -1702,6 +1703,14 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     péremption. Tant qu'aucune simulation n'a jamais tourné, leurs clés sont
     PRÉSENTES et valent ``null`` (jamais ``0`` — un « 0 kWh » se lirait « cette
     toiture ne produit rien »), et l'avertissement le dit.
+
+    ``publication_croisee`` (ACAL2085) : faux, les étapes de
+    :data:`LECTURES_CROISEES` (celles qui relisent d'AUTRES lignes : devis,
+    production devis, conception du lead, file de simulation) ne sont pas
+    exécutées et leurs clés valent ``None``/absentes. Seul appelant :
+    :func:`production_servie_seule` (la LISTE des devis). Toutes les autres
+    étapes tournent : une donnée qui fait lever la publication complète fait
+    lever ce chemin aussi.
     """
     from .chaines import (
         AffectationInvalide, bloc_electrique, bloc_pose,
@@ -1867,7 +1876,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         getattr(calepinage, 'company', None))
 
     # CAL170 — quelle longueur de chaîne a été retenue, et d'où elle vient.
-    reconciliation = _longueur_chaine_retenue(conception, _suppositions.reference_de_longueur(calepinage))
+    reconciliation = _longueur_chaine_retenue(conception, _suppositions.reference_de_longueur(calepinage)
+                                              if publication_croisee else None)
     reconciliation = dict(reconciliation, plafond_modules=_plafond_modules(
         donnees.get('plafond_kwc_par_onduleur'),
         pose.get('puissance_module_wc')))
@@ -2005,9 +2015,11 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;
         # ACAL1915 — ``ecart_devis_motif`` dit alors la garde en cause.
-        **cles_ecart_devis(calepinage, p50 if simule else None),
-        'production_devis': bloc_production_devis(calepinage),  # ACAL1956 — le chiffre du devis envoyé
-        'conception': bloc_conception(calepinage),  # ACAL2015 — LE chiffre de la conception (+ devis reçu nommé)
+        **(cles_ecart_devis(calepinage, p50 if simule else None) if publication_croisee else {}),
+        # ACAL1956 — le chiffre du devis envoyé
+        'production_devis': bloc_production_devis(calepinage) if publication_croisee else None,
+        # ACAL2015 — LE chiffre de la conception (+ devis reçu nommé)
+        'conception': bloc_conception(calepinage) if publication_croisee else None,
         # ACAL48 — l'en-tête de la simulation STOCKÉE (empreinte, version de
         # simulation, réglages figés, date, durée), servi même périmé : il dit
         # avec quoi le calcul a été fait. Jamais simulé ⇒ l'empreinte
@@ -2015,7 +2027,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         CLE_SIMULATION: _entete_servie(calepinage, empreinte),
         # ACAL1987 — la simulation PARTIE SEULE : en file/en cours, ou ce qui
         # manque à la dernière pose enregistrée (« Il manque … »).
-        'simulation_automatique': _simulation_auto.etat_simulation_automatique(calepinage, empreinte),
+        'simulation_automatique': (_simulation_auto.etat_simulation_automatique(calepinage, empreinte)
+                                   if publication_croisee else None),
         # ACAL1623 (revue lot 6) — la phrase des panneaux non raccordés sur SA clé.
         'panneaux_non_raccordes': _agregation_electrique.non_raccordes_servis(blocs['production']),
         'avertissements': _avertissements_uniques(messages),  # ACAL1540
@@ -2035,45 +2048,30 @@ CLES_PRODUCTION_SERVIE = ('calepinage', 'variante', 'simule', 'calcule_le',
                           'simulation_perimee', 'motif')
 
 
+#: ACAL2085 — les étapes de :func:`resultat_calepinage` que le chemin de la
+#: LISTE des devis (``publication_croisee=False``) n'exécute pas : chacune
+#: relit d'AUTRES lignes (devis lié, production du devis, conception du lead,
+#: file de simulation) et aucune clé du productible n'en dépend. Ce que ce
+#: chemin NE garantit PAS : une donnée ou une panne propre à ces seules
+#: étapes (conception du lead illisible, devis lié incohérent…) fait refuser
+#: le DÉTAIL (« calepinage illisible ») et pas la liste. Toutes les autres
+#: étapes tournent, à l'identique.
+LECTURES_CROISEES = ('reference_de_longueur', 'cles_ecart_devis',
+                     'bloc_production_devis', 'bloc_conception',
+                     'etat_simulation_automatique')
+
+
 def production_servie_seule(calepinage, *, layout=None,
                             porteur_simulation=None):
     """ACAL2085 — :func:`resultat_calepinage` réduit à
-    :data:`CLES_PRODUCTION_SERVIE`, MÊMES valeurs : même conception (mêmes
-    refus, ``TemperaturesInvalides`` compris), mêmes réglages société, même
-    empreinte de simulation, même verdict de fraîcheur
-    (:func:`_simulation_servie`), même ``simule``. Le reste de la publication
-    (verdicts, câbles, bordereau, terre, bloc ``conception``…) n'est pas
-    calculé : aucune de ces clés n'entre dans un productible. Lecture PURE,
-    servie à la liste des devis seule (``selectors_devis.productible_seul``)."""
-    from .chaines import bloc_pose
-    from .simulation import empreinte_simulation
-
-    conception, materiel, donnees, document = conception_du_calepinage(
-        calepinage, layout=layout)
-    reglages = parametres_societe(calepinage)
-    empreinte = empreinte_simulation(
-        calepinage, document=document, donnees=donnees, materiel=materiel,
-        reglages=reglages)
-    pose = bloc_pose(conception)
-    porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
-    blocs, perimee, motif, calcule_le = _simulation_servie(
-        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
-    return {'calepinage': getattr(calepinage, 'pk', None), 'variante': None,
-            'simule': _production_simulee(blocs['production']),
-            'calcule_le': calcule_le, 'production': blocs['production'],
-            'cascade': blocs['cascade'], 'meteo': blocs['meteo'],
-            'simulation_perimee': perimee, 'motif': motif}
-
-
-def _production_simulee(production_servie):
-    """CALX70 — « simulé » : la production servie publie une énergie (P50
-    annuel, ou énergie d'une période partielle, R62) qui est un NOMBRE."""
-    total_servi = (production_servie.get('total')
-                   if isinstance(production_servie, dict) else None)
-    if not isinstance(total_servi, dict):
-        return False
-    return (_est_un_nombre(total_servi.get('p50_kwh'))
-            or _est_un_nombre(total_servi.get('periode_kwh')))
+    :data:`CLES_PRODUCTION_SERVIE`, MÊMES valeurs et MÊMES refus : c'est la
+    publication elle-même (toutes ses étapes, une donnée qui la fait lever
+    fait lever celle-ci), sans les seules :data:`LECTURES_CROISEES`. Servie à
+    la liste des devis seule (``selectors_devis.productible_seul``)."""
+    servi = resultat_calepinage(calepinage, layout=layout,
+                                porteur_simulation=porteur_simulation,
+                                publication_croisee=False)
+    return {cle: servi.get(cle) for cle in CLES_PRODUCTION_SERVIE}
 
 
 def _defauts_simulation(pose):
