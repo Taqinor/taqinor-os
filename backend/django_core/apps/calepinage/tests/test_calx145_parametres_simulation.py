@@ -456,6 +456,18 @@ class ProfilDepartFichierTest(SimpleTestCase):
                          {c for s, c in servi if s == 'lestage'})
         self.assertFalse(any(s == 'lestage' for s, _c in proposees))
 
+    def test_acal1968_valeurs_de_depart_de_la_decision_d_acal_82(self):
+        """ACAL1968 : le profil de départ porte les valeurs acceptées par D-ACAL-82 (pertes de départ)."""
+        from apps.calepinage.services.profil_depart import charger_profil
+
+        par_cle = {v['cle']: v['valeur'] for v in charger_profil()['valeurs']}
+        self.assertEqual(par_cle['salissure_mensuelle_pct'], 3)
+        self.assertEqual(par_cle['indisponibilite_forfait_pct'], 2)
+        self.assertEqual(par_cle['ohmique_dc_conception_pct'], 1.5)
+        self.assertEqual(par_cle['ohmique_ac_conception_pct'], 1)
+        self.assertEqual({t: ligne['pct'] for t, ligne in par_cle['lid_par_techno'].items()},
+                         {'perc': 1.5, 'inconnue': 1.5, 'topcon': 1, 'hjt': 1})
+
     def test_acal404_chaque_ligne_lisible_sourcee_et_comptee_une_fois(self):
         # ACAL404 — la valeur passe la validation de TYPE du registre, la
         # date de lecture n'est pas future, la référence et l'URL existent ;
