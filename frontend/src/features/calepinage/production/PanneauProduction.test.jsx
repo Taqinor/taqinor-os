@@ -1903,29 +1903,6 @@ describe('ACAL986 — chaque lien « aller aux réglages » vise un champ monté
     })
   })
 
-  it('ACAL1619 — la ligne chaleur « thermique_par_pose » mène à son champ monté', async () => {
-    const ids = await idsMontesDesReglages()
-    const borneHaute = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
-    const donnees = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
-    donnees.data.production = borneHaute.production
-    donnees.data.simulation = borneHaute.simulation
-    donnees.data.cascade = {
-      ...borneHaute.cascade,
-      a_renseigner: {
-        ...borneHaute.cascade.a_renseigner,
-        etapes_comptees: 1,
-        etapes_a_compter: 1,
-        lignes: [{ etape: 'thermique', nature: 'reglage_societe', section: 'simulation', cle: 'thermique_par_pose', cible: { onglet: 'reglages', champ: 'thermique_par_pose' } }],
-      },
-    }
-    calepinageApi.calepinages.resultat.mockResolvedValue(donnees)
-    render(<MemoryRouter><PanneauProduction calepinageId={1} parcours={{ etapes: [], manque: [] }} /></MemoryRouter>)
-    const bloc = await screen.findByTestId('acal700-incomplet')
-    const [lien] = within(bloc).getAllByTestId('acal700-renseigner')
-    expect(lien.getAttribute('href')).toBe('/calepinage/reglages#calx69-thermique_par_pose')
-    exiger(ids, 'calx69-thermique_par_pose', 'Pertes thermiques selon la pose', 'Résultat incomplet')
-  })
-
   it('norme électrique et lestage : la cible servie existe sur la page d’arrivée', async () => {
     const ids = await idsMontesDesReglages()
     exiger(ids, 'norme', 'Choisir la norme', 'Provenance')

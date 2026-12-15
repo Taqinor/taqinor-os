@@ -1536,3 +1536,16 @@ describe('ACAL748 — choix d\'une surface pour l\'albédo', () => {
     expect(envoye.reference).toContain(surface.url)
   })
 })
+
+describe('ACAL1619 — la ligne chaleur de « à renseigner » ouvre son champ monté', () => {
+  it('cible servie {reglages, thermique_par_pose} : le lien vise l’ancre calx69-thermique_par_pose, montée sur cet écran', async () => {
+    const { lienManque } = await import('../production/lienManque')
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    const { container } = rendre()
+    // La cible telle que le serveur la sert (clé nue du registre, `a_renseigner.py`).
+    const lien = lienManque(1, { onglet: 'reglages', champ: 'thermique_par_pose' })
+    expect(lien).toBe('/calepinage/reglages#calx69-thermique_par_pose')
+    const ancre = lien.split('#')[1]
+    await waitFor(() => expect(container.querySelector(`[id="${ancre}"]`)).not.toBeNull())
+  })
+})
