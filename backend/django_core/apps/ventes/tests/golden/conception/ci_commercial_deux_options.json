@@ -6028,7 +6028,7 @@
    "taux_tva": "20.00",
    "tva_base_legale": "",
    "type_ligne": "produit",
-   "variante": ""
+   "variante": "sans"
   },
   {
    "designation": "Logger",

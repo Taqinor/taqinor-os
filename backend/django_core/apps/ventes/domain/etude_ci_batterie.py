@@ -600,6 +600,8 @@ def _dimensionner(catalogue, bat, batteries, evaluation, *, phase, ps_kva, compo
         MAX_HYBRIDES_PARALLELE, dimensionner_option_avec,
     )
     from apps.ventes.moteur_ci.composition import sans_smart_meter_huawei_orphelin
+    # D-CIQ-29 — LA règle QJR200 du noyau, injectée dans le moteur pur.
+    from apps.ventes.utils.options import _is_smart_meter, _panier_sert_huawei
 
     def composer_avec(kwc, onduleurs):
         composition = composer(kwc, onduleurs, bat.get('elements'))
@@ -611,7 +613,8 @@ def _dimensionner(catalogue, bat, batteries, evaluation, *, phase, ps_kva, compo
         return sans_smart_meter_huawei_orphelin(
             composition,
             list(catalogue.get('elements') or []) + list(bat.get('elements') or []),
-            onduleurs)
+            onduleurs, est_smart_meter=_is_smart_meter,
+            panier_sert_huawei=_panier_sert_huawei)
     from apps.ventes.moteur_ci.onduleurs import combiner_impose, combiner_onduleurs
     from apps.ventes.moteur_ci.taille import inclinaison_pose
     # R1 (P2, arbitrage coordinatrice 28/10/2026) — la règle (1)→(3) vaut
