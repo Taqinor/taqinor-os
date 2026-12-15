@@ -1622,13 +1622,15 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
   const obstacle = { id: 'o1', centerLng: o[0] + d / 2, centerLat: o[1] + d / 2, widthM: 1, lengthM: 1, heightM: 1.2 };
-  function rendre(obstacles: unknown[] = []) {
+  function rendre(obstacles: unknown[] = [], avecZoneNue = false) {
     const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
     const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
     const zone = { id: 'A', roofType: 'flat', vertices: sommets };
+    // ACAL2069 — une 2e zone, NON active et sans plan de rendu (0 panneau) : `buildBareZoneRing` dessine son volume nu.
+    const nue = { id: 'B', roofType: 'flat', vertices: sommets.map(([x, y]): [number, number] => [x + 3 * d, y]) };
     const ctx = {
-      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone], activeArea: () => zone, vertices: sommets,
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: avecZoneNue ? [zone, nue] : [zone], activeArea: () => zone, vertices: sommets,
       obstacles, batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
     } as unknown as Ctx;
     const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
@@ -1642,7 +1644,7 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     const batiment = meshes.find((m) => m.geometry.type === 'ExtrudeGeometry')!;
     const dalle = meshes.find((m) => m.geometry.type === 'ShapeGeometry')!;
     const hauteur = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.max.z - m.geometry.boundingBox!.min.z; };
-    return { ctx, batiment, dalle, hauteur };
+    return { ctx, batiment, dalle, hauteur, batiments: meshes.filter((m) => m.geometry.type === 'ExtrudeGeometry') };
   }
 
   it('le bâtiment ne projette pas lui-même ; un volume invisible, plus court que le mur, porte l’ombre des murs', () => {
@@ -1658,6 +1660,17 @@ describe('ACAL2042 — le bâtiment ne projette plus de fausse ombre sur sa dall
     expect(dalle.receiveShadow).toBe(true);
     expect(dalle.castShadow).toBe(false);
     expect(dalle.position.z - hauteur(casseur)).toBeGreaterThan(0.02 + 0.05);
+  });
+
+  it('ACAL2069 — une zone nue non active (0 panneau) a le même volume : le bâtiment ne projette pas, un enfant « ombre-murs » porte l’ombre', () => {
+    const { batiments } = rendre([], true);
+    expect(batiments).toHaveLength(2); // le pan actif et la zone nue
+    for (const b of batiments) {
+      expect(b.castShadow).toBe(false);
+      const casseur = b.children.find((c) => c.name === 'ombre-murs') as THREE.Mesh | undefined;
+      expect(casseur?.castShadow).toBe(true);
+      expect((casseur?.material as THREE.MeshBasicMaterial | undefined)?.colorWrite).toBe(false);
+    }
   });
 
   it('un obstacle posé sur le toit projette toujours une ombre (et reçoit celle des autres)', () => {
