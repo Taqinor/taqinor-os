@@ -460,3 +460,63 @@ describe('suite pro-11 — ACAL1422 : « Créer le toit » 12,4 × 8,6 en atelie
     expect(inactifs.length, 'la caméra de l’hôte attend `idle`').toBeGreaterThan(0);
   }, 300000);
 });
+
+// ── Boot neuf (module rechargé) avec ou sans document rouvert — recopié de userJourneyPro11.test.ts.
+type Doc = Record<string, unknown> & { result: { annualKwh: number }; zones: Array<{ vertices: [number, number][] }> };
+async function bootSuite(hydrate?: Record<string, unknown>): Promise<() => Api> {
+  setupDom();
+  fakeMaps.length = 0;
+  vi.resetModules();
+  document.body.appendChild(el('button', 'rp9-shade-add'));
+  const init = await loadTool();
+  let api: Api | null = null;
+  init({
+    maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+    ...(hydrate ? { hydrate: hydrate as never } : {}),
+    onApiReady: (a) => { api = a; },
+  });
+  fakeMaps[0].fire('load', {});
+  return () => api!;
+}
+const rouvrirSuite = (doc: unknown, id: number) =>
+  bootSuite({ devis: { id, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } });
+async function exempleContrat(): Promise<Record<string, unknown>> {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
+  return (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+}
+
+describe('suite pro-11 — ACAL1405 : la mesure d’une ombre après réouverture n’exige plus de retaper la date', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1405 — rouvert avec date et source de la photo : armer une ombre et cliquer ne redemande pas la date', async () => {
+    const exemple = await exempleContrat();
+    const doc = { ...exemple, imageCapture: { date: '2026-06-21', source: 'page du fournisseur' } };
+    const enCours = rouvrirSuite(doc, 15);
+    const heure = document.createElement('input'); heure.id = 'rp9-shade-hour';
+    const valeurHeure = document.createElement('p'); valeurHeure.id = 'rp9-shade-hour-value';
+    document.body.append(heure, valeurHeure);
+    const api = await enCours;
+    expect((document.getElementById('rp9-image-date') as HTMLInputElement).value).toBe('2026-06-21');
+    heure.value = '10';
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const [[lng, lat]] = [(api().serializeLayout() as Doc).zones[0].vertices[0]];
+    fakeMaps[0].fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    const statut = txt('rp9-status');
+    expect(statut, 'la mesure démarre : le pied de l’ombre est posé').toContain('Pied posé');
+    expect(statut).not.toContain('Renseignez la date de la photo');
+    expect(statut).not.toContain('Renseignez l’heure');
+  }, 120000);
+});
