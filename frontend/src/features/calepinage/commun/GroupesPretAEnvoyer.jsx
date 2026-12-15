@@ -273,16 +273,23 @@ const compteDe = (controles) => {
   return [bons > 0 && `${bons} ${bons > 1 ? 'bons' : 'bon'}`, infos > 0 && `${infos} pour information`].filter(Boolean).join(' · ')
 }
 
+/* ACAL1193 — un pli FERMÉ ne monte pas ses lignes : leurs « ? » et « Régler » n'étaient pas vus mais restaient
+   des commandes dans la page (Chromium leur garde une boîte : la mesure de l'étape en comptait 21 sur 45).
+   Un clic sur le titre les monte toutes ; le titre garde le compte servi. */
 function Repliable({ titre, controles, onRegler, className = '', ...props }) {
+  const [ouvert, setOuvert] = useState(false)
   return (
-    <details className={`cdoc-groupe-replie ${className}`} {...props}>
+    <details className={`cdoc-groupe-replie ${className}`} {...props}
+      onToggle={(e) => setOuvert(e.currentTarget.open)}>
       <summary>
         <ChevronRight size={16} className="cdoc-chevron" aria-hidden="true" />
         <h3 className="cdoc-groupe-titre">{`${titre} — ${compteDe(controles)}`}</h3>
       </summary>
-      <ul className="cdoc-lignes">
-        {controles.map((c) => <Ligne key={c.code} controle={c} onRegler={onRegler} />)}
-      </ul>
+      {ouvert && (
+        <ul className="cdoc-lignes">
+          {controles.map((c) => <Ligne key={c.code} controle={c} onRegler={onRegler} />)}
+        </ul>
+      )}
     </details>
   )
 }

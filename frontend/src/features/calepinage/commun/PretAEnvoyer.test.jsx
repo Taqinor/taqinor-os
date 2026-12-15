@@ -557,9 +557,9 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(toit).not.toHaveAttribute('open')
     expect(within(toit).getByText('Toit — 4 bons')).toBeTruthy()
     expect(screen.getByTestId('cal-pret-groupe-panneaux')).toHaveTextContent('Panneaux — 2 bons')
-    expect(codesAffiches(toit)).toHaveLength(4)
     await userEvent.click(within(toit).getByText('Toit — 4 bons'))
     expect(toit).toHaveAttribute('open')
+    expect(codesAffiches(toit)).toHaveLength(4)
   })
 
   it('les groupes qui portent un point à régler restent dépliés, en tête, avec leurs six points ; aucune hauteur fixe', async () => {
@@ -576,10 +576,30 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     // plus de dix contrôles : un groupe déplié ne montre que ses points, le reste suit sur une ligne repliée
     const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')
     expect(reste).not.toHaveAttribute('open')
+    await userEvent.click(within(reste).getByText('Autres contrôles — 2 bons'))
     expect(codesAffiches(reste)).toEqual(['tension_froid', 'orientation_mppt'])
     expect(within(screen.getByTestId('cal-pret-groupe-resultats')).getByText('Autres contrôles — 1 bon')).toBeTruthy()
     expect(groupes.style.height).toBe('')
     expect(groupes.style.maxHeight).toBe('')
+  })
+
+  // ACAL1193 — la mesure de l'étape Documents (spec `mesurerEtapeOuverte`, Chromium) comptait les « ? » des plis
+  // FERMÉS (21 sur 45 relevés sur la pile) : un pli fermé ne monte aucune commande ; un clic sur son titre les
+  // montre toutes (rien d'introuvable, un geste de plus).
+  it('ACAL1193 — un pli fermé ne monte aucune commande ; un clic sur son titre montre ses contrôles et leurs « ? »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
+    monter({ calepinageId: 304, groupes: true })
+    const toit = await screen.findByTestId('cal-pret-groupe-toit')
+    const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')
+    for (const pli of [toit, reste]) {
+      expect(pli).not.toHaveAttribute('open')
+      expect(pli.querySelectorAll('button, a[href], input, select, textarea')).toHaveLength(0)
+    }
+    await userEvent.click(within(toit).getByText('Toit — 4 bons'))
+    expect(toit).toHaveAttribute('open')
+    expect(codesAffiches(toit)).toEqual(['visite_validee', 'approbation_a_jour', 'pentes_confirmees', 'obstacle_hors_pan'])
+    await userEvent.click(within(reste).getByText('Autres contrôles — 2 bons'))
+    expect(codesAffiches(reste)).toEqual(['tension_froid', 'orientation_mppt'])
   })
 
   it('ACAL901 — « Non vérifiable » (compatibilité du matériel) reste déplié, hors « Autres contrôles », avec la fiche nommée', async () => {

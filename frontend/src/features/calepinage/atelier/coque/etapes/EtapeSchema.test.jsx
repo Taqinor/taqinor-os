@@ -336,4 +336,40 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     await waitFor(() => expect(blocs).toHaveTextContent('Chaîne 2 · 17 panneaux'))
     expect(screen.queryByTestId('csch-bloc-batterie')).toBeNull()
   })
+
+  // ACAL1831 — sections et longueurs de câble (mm² · m) : `schema_electrique.liaisons` les sert par côté (null quand aucun
+  // cheminement n'est tracé, `core/electrique/schema_electrique.py::_liaison`). Servies : écrites ; absentes : dit en clair.
+  it('ACAL1831 — liaisons non servies : le panneau dit que sections et longueurs ne sont pas calculées et ouvre « Cheminement & câbles »', async () => {
+    servir()
+    const { panneau } = rendre()
+    const cables = await within(panneau).findByTestId('csch-cables')
+    expect(cables).toHaveTextContent('Sections et longueurs de câble : non calculées')
+    expect(cables).toHaveTextContent('Cheminement & câbles')
+    expect(cables.textContent).not.toMatch(/\d\s*mm²|\d\s*m\b/)
+    fireEvent.click(within(cables).getByRole('button', { name: /Tracer les liaisons/ }))
+    expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet')).toBe('cheminement-cables')
+  })
+
+  it('ACAL1831 — liaisons servies : section et longueur écrites par côté, la part absente dite « non calculée »', async () => {
+    servir()
+    const s = sld()
+    s.schema_electrique.liaisons = { dc: { section_mm2: 6, longueur_m: 18.5 }, ac: { section_mm2: 10, longueur_m: null } }
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: s })
+    const { panneau } = rendre()
+    const cables = await within(panneau).findByTestId('csch-cables')
+    const lignes = [...cables.querySelectorAll('li')].map((li) => li.textContent)
+    expect(lignes).toEqual([
+      'Côté panneaux (courant continu)6 mm² · 18,5 m',
+      'Côté réseau (courant alternatif)10 mm² · longueur non calculée',
+    ])
+    expect(cables).not.toHaveTextContent('Sections et longueurs de câble : non calculées')
+  })
+
+  it('ACAL1831 — ANCIEN chemin (sans document) : aucune ligne de câbles inventée', async () => {
+    servir({ document: false })
+    const { panneau } = rendre()
+    await screen.findByTestId('csch-ecran')
+    await within(panneau).findByTestId('cal-schema-cartouche')
+    expect(within(panneau).queryByTestId('csch-cables')).toBeNull()
+  })
 })
