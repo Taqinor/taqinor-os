@@ -203,9 +203,21 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
   const ligneEntraxe = ligneEntraxeCalcule(anti)
 
   const pas = plan ? (pasMesure(plan.rangees) ?? reponse?._pasRecharge ?? null) : null
-  const aire = contourTerrain(saisie.largeurM, saisie.profondeurM)
+  // ACAL1425 — un champ enregistré depuis le contour TRACÉ sur la carte (pas un rectangle
+  // largeur × profondeur) : sa surface est lue sur la surface persistée, jamais redemandée.
+  const surfaceCourante = (pose.surfaces || []).find((s) => s.id === pose.repereCourant) ?? null
+  // Le marqueur PERSISTÉ du tracé : `vertices` (contrat poseSurface : « présent quand le terrain a été tracé sur la
+  // carte ») — un rectangle largeur × profondeur n'en écrit jamais ; le nombre de coins ne dit rien.
+  const contourTrace = surfaceCourante && Array.isArray(surfaceCourante.vertices)
+    && surfaceCourante.vertices.length >= 3
+    && Number.isFinite(Number(surfaceCourante.areaM2))
+    ? Math.round(Number(surfaceCourante.areaM2)) : null
+  // La surface TRACÉE sert au taux d'occupation (valeur non arrondie) ; largeur × profondeur n'est que le repli.
+  const aireTracee = contourTrace !== null ? Number(surfaceCourante.areaM2) : null
+
+  const aire = aireTracee ?? (contourTerrain(saisie.largeurM, saisie.profondeurM)
     ? nombre(saisie.largeurM) * nombre(saisie.profondeurM)
-    : null
+    : null)
   const taux = plan ? tauxOccupation(plan.tables, aire) : null
   // ACAL610 — kWc du champ : celui du moteur ; sinon modules posés × puissance saisie ÷ 1 000 ; sinon inconnu.
   const puissanceWc = nombre(saisie.puissanceWc)
@@ -225,15 +237,6 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
     })
     : null
   const vue = vueDuChamp(champ, plan, saisie)
-  // ACAL1425 — un champ enregistré depuis le contour TRACÉ sur la carte (pas un rectangle
-  // largeur × profondeur) : sa surface est lue sur la surface persistée, jamais redemandée.
-  const surfaceCourante = (pose.surfaces || []).find((s) => s.id === pose.repereCourant) ?? null
-  // Le marqueur PERSISTÉ du tracé : `vertices` (contrat poseSurface : « présent quand le terrain a été tracé sur la
-  // carte ») — un rectangle largeur × profondeur n'en écrit jamais ; le nombre de coins ne dit rien.
-  const contourTrace = surfaceCourante && Array.isArray(surfaceCourante.vertices)
-    && surfaceCourante.vertices.length >= 3
-    && Number.isFinite(Number(surfaceCourante.areaM2))
-    ? Math.round(Number(surfaceCourante.areaM2)) : null
 
   return (
     <>
