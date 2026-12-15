@@ -15,7 +15,7 @@ Trois échecs et une erreur, tous déjà rouges sur bdcd40f2b9 sans mes commits 
 - Après pli des deux correctifs : les trois modules concernés, 91 tests verts.
 
 ## Passage complet (`apps.calepinage`, `apps.ventes`, `core`, `apps.parametres`, 24 886 tests, en série sur trois bases)
-Lancé sur 922b581eaf (avant les deux correctifs ci-dessus). Pas terminé à l'heure de ce rapport (plus de 33 minutes, trois processus) : aucun verdict, donc rien de prouvé par lui. Le résultat sera ajouté ici dès qu'il tombe.
+Lancé sur 922b581eaf, ARRÊTÉ par moi après environ 75 minutes sans verdict (la branche de travail a changé sous lui pour le lot 26) : il ne prouve rien. Le verdict d'ensemble revient à la CI.
 
 ## Rouges vus sur mon ancienne tête de dev-lot25, non corrigés (à revérifier sur 3117c1741b)
 - `node --test` : `calepinageApi.golden.test.mjs` (`moteur.resultat` passe maintenant `config:{silencieuxExpiration:true}`) et `e2eHooks.test.mjs` (`cal-devis-signe` de `BoutonDevis.jsx` absent du contrat). Golden et contrat non modifiés.
