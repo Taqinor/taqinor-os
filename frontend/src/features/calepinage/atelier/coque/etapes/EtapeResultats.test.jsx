@@ -1726,7 +1726,7 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     const sansContexte = container.innerHTML
     unmount()
     servir(COMPLET())
-    const { container: autre } = rendre({ contexte: CONTEXTE('residentiel') })
+    const { container: autre } = rendre({ contexte: { ...CONTEXTE('residentiel'), chiffrage: null } }) // ACAL995 : un chiffrage servi ajoute sa ligne « devis annoncerait »
     await screen.findByTestId('cal-resultats-tuiles')
     expect(autre.innerHTML).toBe(sansContexte)
     expect(document.querySelector('[data-zone="pompage-outil-pose"]')).toBeNull()
