@@ -3,7 +3,7 @@
 État au 15/12/2026. Branche `cloud/preuves-demo`. Aucune tâche cochée, aucune PR, aucune fusion, aucun déploiement, jamais la production.
 Les verdicts sont ceux de vérificateurs neufs (opus) qui ont rouvert les captures ; je propose, l'orchestrateur coche.
 
-**En bref.** 53 tâches jugées (hors lot T8, § 3 bis) : 15 prouvées « sans réserve », 2 « avec test nommé », 35 « non » (clause manquante ou défaut d'écran nommé pour chacune), 1 non jouable ici. Les six specs sont jouées sur la pile migrée ; trois sont corrigées (studio, tactile, visuelle), les huit images de référence sont produites et regardées une par une.
+**En bref.** 62 tâches jugées : 15 prouvées « sans réserve », 2 « avec test nommé », 44 « non » (clause manquante ou défaut d'écran nommé pour chacune), 1 non jouable ici. Les six specs sont jouées sur la pile migrée ; trois sont corrigées (studio, tactile, visuelle), les huit images de référence sont produites et regardées une par une.
 
 ## 1. La pile montée ici
 
@@ -109,7 +109,19 @@ Commit joué pour toutes : `d194537e6` (+ specs). Traces : `docs/audits/acceptat
 | ACAL2058 | titre absent des deux PDF de la trace | T5 |
 | ACAL1933 | non jouable ici (PVcalc brut) : au poste | T6 |
 
-Le lot T8 (ACAL450, 1532, 1620, 1629, 1638, 1815, 1982, 2034, 2035) est ajouté au § 3 bis.
+### 3 bis. Lot T8 (9 tâches, toutes « non ») — fichier `verdicts/verdicts-T8.md`
+
+| tâche | pourquoi « non » |
+|---|---|
+| ACAL1982 | **défaut d'écran** à 390 × 664 : la légende mord sur la rangée basse des panneaux (`56-coque-responsive.css:541-549` resserre sans déplacer) ; la note « Imagerie satellite indisponible » cache le « + » du zoom |
+| ACAL2035 | **défaut d'écran** : « porte le même chiffre » et « Écart au devis non calculé » affichés ensemble (`devis_retenu.py:451-462` sans garde, `EtapeResultats.jsx:292-306` avec) ; le rapport PDF ne nomme ni la production du devis ni l'écart (`rapport/production.py:329-360` rend une chaîne vide). « Réviser le devis » est bon (version 2 créée, devis envoyé intact). /proposal non joué |
+| ACAL1638 | comportement VOULU ici : un devis neuf imprime une production recalculée, la ligne « Le devis annonce » cède la place au motif (garde ACAL1274). À jouer au poste sur un devis aux règles anciennes |
+| ACAL1815 | faute de script : la puce « Caler le fond » a un id `#rp9-fond-chip`, pas de `data-testid` ; clause non jugée. Chromium, pas WebKit |
+| ACAL1620 | texte « moyenne du pan … » vu ; infobulle non vue par faute de geste (elle exige le mode Déplacer) |
+| ACAL1532 | non vue : le rejeu a lu « sans seuil » avec un seuil de 95 déjà enregistré (artefact) ; l'état reste atteignable (pose tenue puis seuil) |
+| ACAL2034 | trois états rejoués et relus, mais les pertes 6 % / 11 % ne sont pas sur les captures ouvertes ; « 4 modules sur 4 couverts » avec un obstacle éloigné reste à trancher |
+| ACAL1629 | phrase d'avant-lancement vue (1 clause sur 3) ; refus météo non joué ; délai dépassé porté par un test lu, non exécuté |
+| ACAL450 | non jouée |
 
 ## 4. Défauts d'écran (geste, attendu, vu)
 
@@ -136,6 +148,9 @@ Le lot T8 (ACAL450, 1532, 1620, 1629, 1638, 1815, 1982, 2034, 2035) est ajouté 
 | 19 | refus rouge de l'allée (pays non réglé) | lien vers Site & imagerie | pas de lien | `obstaclesUi.ts:1094` |
 | 20 | relancer une simulation | point « simulation périmée » retiré | reste listé juste après la relance (à confirmer) | ACAL1634, 1646 |
 
+| 21 | Résultats guidé avec un devis lié | une seule affirmation sur l'écart | « porte le même chiffre » et « Écart au devis non calculé » ensemble | `devis_retenu.py:451-462` |
+| 22 | étape Panneaux à 390 × 664 | légende hors des panneaux | légende sur la rangée basse, note d'état sur le « + » | `56-coque-responsive.css:541-549` |
+
 À confirmer, peut-être des artefacts du faux PVGIS : « Annual yield P50 0.0 kWh » et « Total losses 100 % » dans le rapport anglais ; « 14 pertes » et « 1 perte non renseignée » sur la même page.
 
 ## 5. Ce que seule la pile du poste peut prouver
@@ -152,6 +167,7 @@ Le lot T8 (ACAL450, 1532, 1620, 1629, 1638, 1815, 1982, 2034, 2035) est ajouté 
 ## 6. Limites de ce rapport
 
 - Aucune preuve de tâche n'a été rejouée sur la base migrée (base rapide seulement).
+- Rejouables ici avec un geste corrigé, non refaits : ACAL1815, 1620, 1532, 1629 (refus météo), 450, 2052 (même lead), 1320 (capture de la phrase).
 - Restes non joués faute de budget : reprises finales de ACAL1657, 1631, 1652, 1552, captures cadrées de 1633.
 - Plusieurs états ont été préparés par le shell (dits dans chaque trace) ; laissés sur le calepinage 161 de démonstration : batterie Dyness × 2, groupe, charge voiture électrique, pente 20°, un obstacle ; réglages société `modele_degradation=lineaire`, `annees_exploitation=25`.
 - Spec tactile souris / doigt et base des mesures d'écran : non corrigées, raisons au § 2.
