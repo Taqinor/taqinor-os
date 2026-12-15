@@ -488,6 +488,23 @@ class ContexteConceptionTest(BaseApiCalepinage):
         self.assertEqual({sans_lead[c]['etat'] for c in ('kwc', 'production_annuelle_kwh')}, {'non_servi'})
         self.assertEqual(sans_lead['omissions'], CONTRAT['exemple_vide']['chiffrage']['omissions'])
 
+    def test_acal993_moteur_en_panne_indisponible_jamais_500(self):
+        """ACAL993 C3 — le moteur de conception lève : la vue rend 200,
+        ``chiffrage`` indisponible avec son motif, les autres clés servies.
+        Mutant : ``except Exception`` → ``except ImportError`` ⇒ rouge."""
+        from apps.ventes.domain.chiffrage_conception import MOTIF_ECHEC
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead_lie.pk, titre='ACAL993 panne',
+            roof_layout=LAYOUT, layout_hash='c' * 64)
+        with mock.patch('apps.ventes.conception.service.conception_ou_calcul',
+                        side_effect=RuntimeError('panne')):
+            contexte = self._contexte(calepinage)
+        chiffrage = contexte['chiffrage']
+        self.assertEqual(chiffrage['production_annuelle_kwh']['etat'], 'indisponible')
+        self.assertIn(MOTIF_ECHEC, str(chiffrage))
+        self.assertLessEqual(set(EXEMPLE_SERVI) - {'chiffrage'}, set(contexte))
+
     def test_r2_15_toiture_declaree_du_lead_servie(self):
         """R2-15 / R2-01 — le lead en tuiles, 25°, sud-ouest, ombrage partiel :
         ``toiture_lead`` le redit ; ``mode_pose`` est celui du DOCUMENT (CIQ112) ;
