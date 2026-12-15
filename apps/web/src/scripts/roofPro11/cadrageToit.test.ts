@@ -8,7 +8,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { cibleFermetureToit } from './vueFermetureToit'; // ACAL1422
+import { cibleFermetureToit, PART_FERMETURE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
 const R = 6378137;
@@ -253,12 +253,12 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     const libre = cibleFermetureToit({ ...entree, erp: true, margesPx: marges });
     // La zone libre (446 × 702 px) est plus étroite que la carte (970 × 790) : le toit se cadre à un zoom plus faible…
     expect(libre.zoom).toBeLessThan(pleine.zoom - 0.5);
-    // … et tient dans la zone libre : 9 m = 72 % de ses 446 px (cote la plus courte), jamais sous le panneau.
+    // … et tient dans la zone libre : 9 m = PART_FERMETURE_ATELIER de ses 446 px (cote la plus courte), jamais sous le panneau.
     const [minLng, minLat, maxLng, maxLat] = [Math.min(...anneau.map((p) => p[0])), Math.min(...anneau.map((p) => p[1])), Math.max(...anneau.map((p) => p[0])), Math.max(...anneau.map((p) => p[1]))];
     const mParPx = (2 * Math.PI * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / (512 * 2 ** libre.zoom);
     const largeurPx = ((maxLng - minLng) * (Math.PI / 180) * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / mParPx;
-    expect(largeurPx).toBeLessThanOrEqual(0.72 * 446 + 1);
-    expect(largeurPx).toBeGreaterThan(0.7 * 446);
+    expect(largeurPx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * 446 + 1);
+    expect(largeurPx).toBeGreaterThan((PART_FERMETURE_ATELIER - 0.02) * 446);
     // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
     expect(libre.center[0]).toBeGreaterThan((minLng + maxLng) / 2);
     expect(libre.center[1]).toBeGreaterThan((minLat + maxLat) / 2 - 1e-9); // 88 px couverts en haut : la caméra vise un peu au nord
@@ -286,38 +286,72 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       expect(api.cadrerALaFermeture()).toBe(true);
       expect(map.jumpTo).toHaveBeenCalledTimes(1);
       const pose = map.jumpTo.mock.calls[0][0];
-      expect(pose.zoom).toBeGreaterThan(hote.zoom); // 72 % de la zone libre au lieu de 42 %
+      expect(pose.zoom).toBeGreaterThan(hote.zoom); // PART_FERMETURE_ATELIER de la zone libre au lieu de 42 %
       // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
       const centreToit = toit.reduce((s, p) => s + p[0], 0) / toit.length;
       expect(pose.center[0]).toBeGreaterThan(centreToit);
     });
 
-    // ACAL1422 (reprise) — le chemin RÉEL de l'écran : l'hôte (`cadrageZoneLibre.js::cadrerDansZoneLibre`) cadre l'étape avec
-    // les marges qu'il MESURE (rail 108, panneau de droite 416, bandeau 88), puis `go3DView` appelle `cadrerALaFermeture`.
-    // Seuil de la tâche : le toit « remplit la carte (≥ 40 % de sa largeur) », mesuré contre la largeur de la CARTE ENTIÈRE
-    // (1440 px, la plus sévère : la zone libre n'en fait que 916), et le toit entier reste dans la zone libre, centré.
-    it('écran 1440 × 900, rail 108 / panneau 416 / bandeau 88 : le toit occupe ≥ 40 % de la carte et reste centré dans la zone libre', () => {
-      const [W, H] = [1440, 900];
+    // ACAL1422 (reprise 2) — le chemin RÉEL de l'écran à l'étape Toit, 1440 × 900 : l'hôte (`cadrageZoneLibre.js::
+    // cadrerDansZoneLibre`) cadre l'étape avec les marges qu'il MESURE, puis `go3DView` appelle `cadrerALaFermeture`.
+    // Marges lues dans le CSS de la coque (bureau ≥ 1 280 px, `56-coque-responsive.css:25-32`) : bandeau 88 (16 + 56 + 16),
+    // rail 108 (16 + 76 + 16), panneau 416 (16 + 384 + 16), et la barre d'outils posée SUR la carte, comptée dans `bas` par
+    // `cadrageZoneLibre.js:28` : 56 de haut à `bottom: 28px` (`56-coque-responsive.css:107`, qui l'emporte sur les 20 px de
+    // `51-etape-toit.css:361`) = 84. Zone libre : 916 × 728 px.
+    const [W, H] = [1440, 900];
+    const reelles = { haut: 88, gauche: 108, droite: 416, bas: 84 };
+    /** Le toit (boîte écran) après `cadrerALaFermeture`, pour une carte W × H et les marges `m` déjà cadrées par l'hôte. */
+    const apresFermeture = (anneau: LngLat[], m: typeof reelles) => {
       const { map } = creerCarte({ W, H });
-      const api = apiCamera(map as never, sources(), true);
-      api.cadrerToit({ zoomMax: 22, basPx: 0, margesPx: marges });
+      const api = apiCamera(map as never, sources([anneau]), true);
+      api.cadrerToit({ zoomMax: 22, basPx: m.bas, margesPx: m });
       map.jumpTo.mockClear();
       expect(api.cadrerALaFermeture()).toBe(true);
       const pose = map.jumpTo.mock.calls[0][0] as { center: LngLat; zoom: number };
       const cos = Math.cos((pose.center[1] * Math.PI) / 180);
       const mParPx = (2 * Math.PI * R * cos) / (512 * 2 ** pose.zoom);
-      const ecran = ([lng, lat]: LngLat) => [W / 2 + ((lng - pose.center[0]) * DEG2M * cos) / mParPx, H / 2 - ((lat - pose.center[1]) * DEG2M) / mParPx];
-      const pts = toit.map(ecran);
+      const pts = anneau.map(([lng, lat]) => [W / 2 + ((lng - pose.center[0]) * DEG2M * cos) / mParPx, H / 2 - ((lat - pose.center[1]) * DEG2M) / mParPx]);
       const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
       const [y0, y1] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
-      const libre = { x0: marges.gauche, y0: marges.haut, x1: W - marges.droite, y1: H - marges.bas };
-      expect((x1 - x0) / W).toBeGreaterThanOrEqual(0.4);
-      expect(x0).toBeGreaterThanOrEqual(libre.x0);
-      expect(x1).toBeLessThanOrEqual(libre.x1);
-      expect(y0).toBeGreaterThanOrEqual(libre.y0);
-      expect(y1).toBeLessThanOrEqual(libre.y1);
-      expect((x0 + x1) / 2).toBeCloseTo((libre.x0 + libre.x1) / 2, 0);
-      expect((y0 + y1) / 2).toBeCloseTo((libre.y0 + libre.y1) / 2, 0);
+      return { zoom: pose.zoom, x0, x1, y0, y1, libre: { x0: m.gauche, y0: m.haut, x1: W - m.droite, y1: H - m.bas } };
+    };
+
+    it('écran 1440 × 900, marges réelles de l’étape Toit (88 / 108 / 416 / 84) : un toit de 9 × 7 m occupe ≥ 40 % de la carte, entier et centré dans la zone libre', () => {
+      const t = apresFermeture(rect(-7.62, 33.59, 9, 7), reelles);
+      expect((t.x1 - t.x0) / W).toBeGreaterThanOrEqual(0.4); // 579 px des 576 requis (plafond de zoom 22 de MapLibre)
+      expect(t.x0).toBeGreaterThanOrEqual(t.libre.x0);
+      expect(t.x1).toBeLessThanOrEqual(t.libre.x1);
+      expect(t.y0).toBeGreaterThanOrEqual(t.libre.y0);
+      expect(t.y1).toBeLessThanOrEqual(t.libre.y1);
+      expect((t.x0 + t.x1) / 2).toBeCloseTo((t.libre.x0 + t.libre.x1) / 2, 0);
+      expect((t.y0 + t.y1) / 2).toBeCloseTo((t.libre.y0 + t.libre.y1) / 2, 0);
+    });
+
+    it('la barre d’outils de 76 px (lecture du CSS d’avant) tient aussi le seuil de 40 %', () => {
+      const t = apresFermeture(rect(-7.62, 33.59, 9, 7), { ...reelles, bas: 76 });
+      expect((t.x1 - t.x0) / W).toBeGreaterThanOrEqual(0.4);
+    });
+
+    it('le toit reste ENTIÈREMENT dans la zone libre, marges comprises : grand toit 20 × 12 m, toits très allongés, toit étroit', () => {
+      const cas: Array<[string, number, number]> = [['20 × 12', 20, 12], ['40 × 4 (allongé en largeur)', 40, 4], ['4 × 40 (allongé en hauteur)', 4, 40], ['60 × 8', 60, 8], ['9 × 7', 9, 7]];
+      for (const [nom, w, h] of cas) {
+        const t = apresFermeture(rect(-7.62, 33.59, w, h), reelles);
+        const ctx = `toit ${nom} m`;
+        expect(t.x0, ctx).toBeGreaterThanOrEqual(t.libre.x0 - 0.5);
+        expect(t.x1, ctx).toBeLessThanOrEqual(t.libre.x1 + 0.5);
+        expect(t.y0, ctx).toBeGreaterThanOrEqual(t.libre.y0 - 0.5);
+        expect(t.y1, ctx).toBeLessThanOrEqual(t.libre.y1 + 0.5);
+        // La plus grande dimension prend PART_FERMETURE_ATELIER de la plus petite cote de la zone libre (728 px), pas davantage.
+        expect(Math.max(t.x1 - t.x0, t.y1 - t.y0), ctx).toBeLessThanOrEqual(PART_FERMETURE_ATELIER * 728 + 1);
+      }
+    });
+
+    it('à 31,6° N (Marrakech) le plafond de zoom 22 de MapLibre borne un toit de 9 m à ~39 % : « dans la zone libre » passe avant le seuil', () => {
+      const t = apresFermeture(rect(-8.0, 31.63, 9, 7), reelles);
+      expect(t.zoom).toBe(22); // la part demande plus, la caméra ne peut pas plus
+      expect((t.x1 - t.x0) / W).toBeGreaterThan(0.38);
+      expect(t.x0).toBeGreaterThanOrEqual(t.libre.x0);
+      expect(t.x1).toBeLessThanOrEqual(t.libre.x1);
     });
 
     it('sans cadrage préalable de l’hôte : toute la carte, au plafond 22 de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {

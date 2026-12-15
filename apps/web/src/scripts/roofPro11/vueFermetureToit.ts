@@ -12,10 +12,13 @@ import { cadrageZoneLibre, type MargesCouvertes } from './zoneLibre';
 /** Le plafond de zoom de l'atelier ERP (le même que `useAtelierBoot.js::ZOOM_MAX_CADRAGE_ATELIER`). */
 export const ZOOM_MAX_FERMETURE_ATELIER = 22;
 
-/** ACAL1422 (reprise) — à la fermeture du contour, la plus grande dimension du toit occupe 72 % de la plus petite cote de
- *  la zone LIBRE (la part déjà donnée au volume de la maison dans l'atelier, `cadrageToit.ts`). À 0,42 (le cadrage d'une
- *  étape) le toit ne prenait que 341 px des 916 × 812 px libres d'un écran 1440 × 900 : 24 % de la carte. */
-export const PART_FERMETURE_ATELIER = 0.72;
+/** ACAL1422 (reprise 2) — à la fermeture du contour, la plus grande dimension du toit occupe 80 % de la plus petite cote de
+ *  la zone LIBRE (jamais plus : le toit reste entièrement dans la zone libre, quelle que soit sa forme). Les marges RÉELLES
+ *  de l'étape Toit à 1440 × 900 sont 88 (bandeau) / 108 (rail) / 416 (panneau) / 84 (barre d'outils posée sur la carte :
+ *  `bottom: 28px` + 56 de haut, `56-coque-responsive.css:107`, `50-coque-atelier.css:551`) : la zone libre fait 916 × 728 px.
+ *  Pour qu'un toit de 9 m fasse ≥ 40 % de la largeur de la CARTE (576 px) il faut une part ≥ 0,79 de ses 728 px ; à 0,72 il
+ *  n'en faisait que 524 (36,4 %). À 0,80 le cadrage demande 582 px : le plafond de zoom 22 (celui de MapLibre) le ramène à 579. */
+export const PART_FERMETURE_ATELIER = 0.8;
 
 export interface EntreeFermeture {
   anneau: readonly LngLat[];
