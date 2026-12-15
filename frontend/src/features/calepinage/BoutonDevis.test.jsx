@@ -298,6 +298,19 @@ describe('BoutonDevis (CAL38)', () => {
     await waitFor(() => expect(nombreErreursEmises()).toBe(avant + 1))
   })
 
+  it('ACAL1439 (jumeau) — resynchronisation refusée par une réponse SERVIE : dite dans l’encadré, aucun toast', async () => {
+    finDeCoupure()
+    const avant = nombreErreursEmises()
+    const DETAIL_409 = 'Ce devis est déjà parti chez le client : créez une révision pour le modifier.'
+    calepinageApi.calepinages.syncDevis.mockRejectedValue({
+      response: { status: 409, data: { detail: DETAIL_409, revision_possible: true } },
+    })
+    rendre()
+    await resynchroniserEtConfirmer()
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(DETAIL_409)
+    expect(nombreErreursEmises()).toBe(avant)
+  })
+
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
     const MESSAGE = 'Le catalogue ne porte aucun panneau avec un prix : '
       + 'complétez-le avant de chiffrer.'
