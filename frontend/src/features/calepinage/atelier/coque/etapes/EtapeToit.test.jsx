@@ -1697,14 +1697,15 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     expect(reserve(aCote)).toEqual([328, droite]) // posée à 16 + 296 + 16 px, après la bulle
   })
 
-  it('ACAL1904 (rejeu) — site sans toit : la bande se pose SOUS la carte d’adresse, la bulle « 2 · … » se tait', () => {
+  it('ACAL1904 (rejeu) — site sans toit : la bande garde sa place (16 px), la carte d’adresse et la bulle « 2 · … » se retirent le temps de la bande', () => {
     const bureau = bloc('@media (min-width: 640px)')
-    const sous = regle(bureau, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume")
-    // carte d'adresse : 12 px du haut de la scène, 44 px de haut ; + 12 d'écart ; + 16 de débord du calque
-    expect(sous).toMatch(/top:\s*calc\(16px \+ 12px \+ 44px \+ 12px\)/)
+    // la place de la maquette (ACAL1804) n'est pas déplacée pour le site sans toit
+    expect(bureau).not.toMatch(/data-sans-toit='1'\][^{}]*\.cal-sur-carte-resume\s*\{[^}]*\btop:/)
+    expect(regle(bureau, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(.cal-sur-carte-resume) #rp9-search"))
+      .toMatch(/display:\s*none/)
     expect(regle(bureau, ".rp9-host.cal-coque[data-avance='0'][data-sans-toit='1']:has(.cal-sur-carte-resume) #rp9-etat-vide"))
       .toMatch(/display:\s*none\s*!important/)
-    // tablette : la pile (descendue de 74 px) est à droite de la bande
+    // tablette : la bande s'arrête avant la pile (descendue de 74 px)
     const tab = bloc('@media (min-width: 640px) and (max-width: 1023px)')
     expect(regle(tab, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume"))
       .toMatch(/right:\s*90px/)
