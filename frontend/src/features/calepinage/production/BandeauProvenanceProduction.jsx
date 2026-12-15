@@ -201,7 +201,8 @@ function inscrireAnnonce(id) {
 }
 
 /** La MÊME ligne que celle du bandeau (même composant, même phrase), montée à l'étape Résultats : `data` = le résultat servi
-    de l'étape, `contexte` = le design-context de l'atelier (`chiffrage`, `calepinage.devis_lie`, `variante`). */
+    de l'étape, `contexte` = le design-context de l'atelier (`chiffrage`, `calepinage.devis_lie`, `variante`). Sans la ligne du
+    motif (`ecart_devis_motif`) : l'étape la dit déjà, UNE fois, par `EtapeResultats::DevisSansEcart` (relecture p2, B3). */
 export function AnnonceDuDevis({ calepinageId, data, contexte }) {
   useEffect(() => inscrireAnnonce(calepinageId), [calepinageId])
   const total = data?.production?.total
@@ -212,9 +213,7 @@ export function AnnonceDuDevis({ calepinageId, data, contexte }) {
     <DevisAnnonce chiffrage={contexte?.chiffrage} p50={aSimulation ? p50 : null} classe="block cal-res-sourdine"
       borneHaute={aSimulation ? mentionBorneHaute(total) : null}
       devisLie={Boolean(contexte?.calepinage?.devis_lie || contexte?.calepinage?.devis || contexte?.variante?.devis)}
-      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
-      motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
-      nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+      kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
   )
 }
 

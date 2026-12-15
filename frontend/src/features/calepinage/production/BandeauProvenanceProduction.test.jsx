@@ -990,4 +990,19 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     await waitFor(() => expect(screen.getAllByTestId('acal995-devis-annonce')).toHaveLength(1))
     expect(screen.getByTestId('acal995-devis-annonce').closest('[data-zone="etape-resultats"]')).toBeNull()
   })
+
+  // Relecture p2 (B3) — devis lié d'une autre taille que la pose (ou taille de pose inconnue), écart nul et motif servi :
+  // l'étape disait deux fois « Le devis lié … : <motif> » (la ligne de l'annonce ET `DevisSansEcart`). Une seule ligne.
+  it.each([['autre taille', 5.68], ['taille de la pose inconnue', null]])('R77 — %s, motif servi : la phrase du motif une seule fois dans l’étape', async (_cas, kwc) => {
+    const MOTIF = 'Écart au devis non calculé : resynchronisez le devis.'
+    servirSansDevis()
+    const r = await calepinageApi.calepinages.resultat()
+    Object.assign(r.data, { ecart_devis_motif: MOTIF, devis_lie_reference: 'DEV-1' })
+    r.data.pose.kwc = kwc
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={{ chiffrage: ville, calepinage: { devis_lie: { reference: 'DEV-1' } } }} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })).toHaveTextContent('Conception du lead (71,00 kWc)')
+    const lignes = screen.getAllByText(`Le devis lié DEV-1 : ${MOTIF}`)
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0].closest('[data-zone="etape-resultats"]')).not.toBeNull()
+  })
 })

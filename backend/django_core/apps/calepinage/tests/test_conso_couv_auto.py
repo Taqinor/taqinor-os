@@ -217,6 +217,30 @@ class CibleDeCouvertureTest(unittest.TestCase):
                 self.assertEqual(couverture_du_socle(*arguments),
                                  {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
 
+    def test_acal1917_part_non_calculee_ou_sans_conso_horaire_la_carte_est_omise(self):
+        """Relecture p2 (B5) — la part d'une carte n'est servie que du bilan horaire rangé
+        (``charge_kwh`` sur chaque point, écrit par la seule autoconsommation calculée). Part non
+        calculée par la simulation, ou consommation non horaire (agricole / pompage sans courbe) :
+        ``omis`` avec le motif de la simulation, même si le bloc relit des taux de la conception
+        (T4-X7-002 ne sert jamais une carte)."""
+        from apps.calepinage.services.cible_couverture import couverture_du_socle
+
+        frais = {'simule': True, 'simulation_perimee': False}
+        mesures = {'modules': 10, 'kwc': 5.0}
+        sans_charge = {'pas_minutes': 60, 'tronquee': False, 'points': [{'p_ac_kw': 2.0} for _ in range(24)]}
+        non_calculee = {'taux_couverture': None, 'motif_absence': 'Motif servi par la simulation.'}
+        cas = [(dict(frais, autoconsommation=non_calculee), sans_charge, 'Motif servi par la simulation.'),
+               (dict(frais, autoconsommation=non_calculee), self._serie(charge_kwh=None),
+                'Motif servi par la simulation.'),
+               (frais, sans_charge, 'Aucune consommation horaire.'),
+               (dict(frais, autoconsommation={'taux_couverture': 0.63, 'motif_absence': ''}), sans_charge,
+                'Aucune consommation horaire.')]
+        for servi, serie, motif in cas:
+            for kwc in (2.0, 5.0, 8.0):
+                with self.subTest(autoconsommation=servi.get('autoconsommation'), kwc=kwc):
+                    self.assertEqual(couverture_du_socle(servi, serie, mesures, kwc),
+                                     {'valeur': None, 'unite': '%', 'etat': 'omis', 'motif': motif})
+
     def test_acal1917_la_couverture_lit_la_simulation_stockee(self):
         from types import SimpleNamespace
         from unittest import mock
