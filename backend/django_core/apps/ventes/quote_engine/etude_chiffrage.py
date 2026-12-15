@@ -360,9 +360,15 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # (``scenario.figure_production_du_devis`` la lit pour les deux). Une
     # économie sans cette marque (étude saisie) garde son chemin. Retirée d'une
     # COPIE (``_etude_rendue``) : le bloc stocké n'est jamais muté (règle #4).
+    # Critique J1 — la marque est lue là où elle est d'ORIGINE, le bloc RANGÉ
+    # ``devis.etude_params`` : jamais sur ``devis_etude_override``, copie sur
+    # laquelle le builder pose LUI-MÊME la marque quand il complète la
+    # production depuis ``result.annualKwh`` (``builder.build_quote_data``) —
+    # cette marque-là ne dit rien de l'économie, qui reste alors une saisie.
     from apps.ventes.domain.etude_schema import (
         PRODUCTION_CALEPINAGE as _ECO_DU_PLAN)
-    if (devis_etude_override or {}).get("production_source") == _ECO_DU_PLAN:
+    if (getattr(devis, "etude_params", None) or {}).get(
+            "production_source") == _ECO_DU_PLAN:
         etude.pop("economies_annuelles", None)
     # ── QJR625 — UNE ÉTUDE I/C CALCULÉE POUR UN AUTRE KWC N'EST PAS IMPRIMÉE ─
     # Les chiffres saisis d'une étude I/C décrivent le kWc de sa base

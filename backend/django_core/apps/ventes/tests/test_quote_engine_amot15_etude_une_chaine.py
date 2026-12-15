@@ -155,6 +155,28 @@ class EtudeUneChaineTests(TestCase):
         self.assertEqual(data['eco_a_ann'], _ECO)
         self.assertEqual(data['savings_model'], 'etude')
 
+    def test_economie_saisie_sans_production_reste_imposee(self):
+        """Lot 24 (critique J1) — une économie SAISIE, sur un devis SANS
+        production stockée dont le plan porte ``annualKwh`` : le builder
+        complète la production depuis le plan et pose LUI-MÊME la marque
+        ``production_source = 'calepinage'`` sur sa COPIE (``builder.py``).
+        Cette marque-là ne dit rien de l'économie : elle reste imposée.
+        Mutant : relire la marque sur ``devis_etude_override`` (la copie
+        enrichie) dans ``etude_chiffrage.chiffrer_etude`` ⇒ économie retirée,
+        ``eco_s_ann`` ≠ ``_ECO``, rouge."""
+        devis = self._devis(_DEUX, {
+            'scenario': 'Les deux (Sans + Avec)', 'economies_annuelles': _ECO})
+        self.assertNotIn('production_annuelle', devis.etude_params)
+        self.assertNotIn('production_source', devis.etude_params)
+        self._poser_layout(devis, {'panels': 14, 'kwc': 9.94,
+                                   'annualKwh': 12000})
+        data = self._data(devis)
+        self.assertEqual(data['nb_options'], 2)
+        self.assertEqual(data['eco_s_ann'], _ECO)
+        self.assertEqual(data['eco_a_ann'], _ECO)
+        self.assertEqual(data['savings_model'], 'etude')
+        self.assertEqual(data['etude']['economies_annuelles'], _ECO)
+
     def test_hypothese_kwh_kwc_du_moteur(self):
         data = self._data(self._devis(_DEUX[:2], {
             'scenario': 'Sans batterie', 'production_annuelle': 10890,
