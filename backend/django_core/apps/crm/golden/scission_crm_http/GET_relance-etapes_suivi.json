@@ -51,7 +51,7 @@
      ],
      "joint": [
       "contact_arretee",
-      "etape_devis_demain"
+      "etape_infos_devis"
      ],
      "ne_plus_contacter": [
       "ne_plus_contacter"
@@ -131,7 +131,7 @@
      ],
      "joint": [
       "contact_arretee",
-      "etape_devis_demain"
+      "etape_infos_devis"
      ],
      "ne_plus_contacter": [
       "ne_plus_contacter"
@@ -211,7 +211,7 @@
      ],
      "joint": [
       "contact_arretee",
-      "etape_devis_demain"
+      "etape_infos_devis"
      ],
      "ne_plus_contacter": [
       "ne_plus_contacter"
@@ -291,7 +291,7 @@
      ],
      "joint": [
       "contact_arretee",
-      "etape_devis_demain"
+      "etape_infos_devis"
      ],
      "ne_plus_contacter": [
       "ne_plus_contacter"
@@ -371,7 +371,7 @@
      ],
      "joint": [
       "contact_arretee",
-      "etape_devis_demain"
+      "etape_infos_devis"
      ],
      "ne_plus_contacter": [
       "ne_plus_contacter"

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Guide — Le suivi commercial&nbsp;: étapes, réponses et suites</title>
 <meta name="generator" content="scripts/generer_guide_suivi.py">
-<meta name="table-version" content="1.7">
-<meta name="table-sha256" content="97ad7f658a3f39493d89f72964ca22608d7997bf37d94798f6ac33700cebfc6d">
+<meta name="table-version" content="1.8">
+<meta name="table-sha256" content="cf2a026ee30a7b4e81fec4e59249b9604a780a4223f78e1ad3b7bbcf093f7df8">
 <!-- Fichier GÉNÉRÉ : ne pas modifier à la main. Relancer `python scripts/generer_guide_suivi.py` après tout changement de la table du parcours. -->
 <style>
 @page { size: A4; margin: 18mm; @bottom-center { content: "TAQINOR OS — Guide interne · page " counter(page) "/" counter(pages); font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 8pt; color: #888; } }
@@ -65,7 +65,7 @@ td.membre { padding-left: 6mm; }
 <header>
 <h1>Le suivi commercial : étapes, réponses et suites</h1>
 <p class="sous-titre">Guide interne équipe commerciale · TAQINOR</p>
-<p class="version">Version 1.7 · 17/11/2026</p>
+<p class="version">Version 1.8 · 15/12/2026</p>
 <p class="lede">Pour chaque étape du suivi : la question qui t’est posée, les réponses possibles, et ce que chaque réponse déclenche ensuite.</p>
 </header>
 <h2>1. Le parcours en un regard</h2>
@@ -260,7 +260,7 @@ td.membre { padding-left: 6mm; }
 </div>
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
-<tr><td><strong>Client joint</strong></td><td>La prise de contact s’arrête. Le dossier passe <span class="ecran">«&nbsp;Contacté&nbsp;»</span>. Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> — pour demain, et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint</strong></td><td>La prise de contact s’arrête. Le dossier passe <span class="ecran">«&nbsp;Contacté&nbsp;»</span>. Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> — pour demain, et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>La fenêtre de planification s’ouvre. Date saisie&nbsp;: la visite est créée, <span class="ecran">«&nbsp;Confirmer la visite (veille)&nbsp;»</span> et <span class="ecran">«&nbsp;Débrief visite&nbsp;»</span> sont posées. Date pas encore fixée&nbsp;: l’étape <span class="ecran">«&nbsp;Planifier la visite technique convenue&nbsp;»</span> est posée pour aujourd’hui. Dans les deux cas la prise de contact s’arrête et le dossier passe <span class="ecran">«&nbsp;Contacté&nbsp;»</span>.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">5 réponses :</span></td></tr>
 <tr><td class="membre"><strong>Pas de réponse</strong></td><td>La touche suivante du protocole est programmée. Après la dernière touche&nbsp;: le dossier part au Froid (étiquette <span class="ecran">«&nbsp;Injoignable&nbsp;»</span> — ou <span class="ecran">«&nbsp;Deuxième affaire sans réponse&nbsp;»</span> quand c’est un client déjà signé qui revient)&nbsp;; ses réveils J30 / J60 ne sont programmés que s’il a déjà été joint ou chiffré (facture déclarée d’au moins 2 000 MAD&nbsp;: un seul appel J30&nbsp;; sinon&nbsp;: la seule liste saisonnière). S’il manque des appels tracés (5, ou le nombre d’appels du protocole s’il en compte moins&nbsp;; au moins une touche pour un client déjà signé)&nbsp;: pas de Froid, l’écran dit le compte (<span class="ecran">«&nbsp;3 appels sur 5 tracés&nbsp;»</span>) et la suite est un autre appel, jamais le devis. Client commercial ou industriel&nbsp;: pas de Froid, le dossier se met en attente et <span class="ecran">«&nbsp;Appel trimestriel&nbsp;»</span> est posé dans trois mois (le quatrième passage part au Froid, sans réveil).</td></tr>
@@ -286,7 +286,7 @@ td.membre { padding-left: 6mm; }
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
 <tr><td><strong>Le client a répondu</strong></td><td>La prise de contact s’arrête. Le dossier passe <span class="ecran">«&nbsp;Contacté&nbsp;»</span>. Étape suivante&nbsp;: <span class="ecran">«&nbsp;Appeler le client — il a répondu au message&nbsp;»</span>, au prochain créneau d’appel.</td></tr>
-<tr><td><strong>Client joint au téléphone</strong></td><td>Appel passé au lieu du message, et le client a décroché&nbsp;: même suite qu’un appel abouti — <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint au téléphone</strong></td><td>Appel passé au lieu du message, et le client a décroché&nbsp;: même suite qu’un appel abouti — <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Comme sur un appel&nbsp;: planification, ou étape <span class="ecran">«&nbsp;Planifier la visite technique convenue&nbsp;»</span> si la date n’est pas fixée.</td></tr>
 <tr><td><strong>Pas de réponse</strong></td><td>La touche suivante du protocole est programmée. Après la dernière (<span class="ecran">«&nbsp;Je classe&nbsp;?&nbsp;»</span>)&nbsp;: le dossier part au Froid&nbsp;; ses réveils ne sont programmés que s’il a déjà été joint ou chiffré (facture déclarée d’au moins 2 000 MAD&nbsp;: un seul appel J30). S’il manque des appels tracés&nbsp;: pas de Froid, l’écran dit le compte et la suite est un autre appel.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Plus tard…</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">3 réponses :</span></td></tr>
@@ -322,7 +322,7 @@ td.membre { padding-left: 6mm; }
 </div>
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
-<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span> si la date n’est pas fixée.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">4 réponses :</span></td></tr>
 <tr><td class="membre"><strong>Pas de réponse</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Message — proposer un créneau pour l’appel&nbsp;»</span>, aujourd’hui.</td></tr>
@@ -358,7 +358,7 @@ td.membre { padding-left: 6mm; }
 </div>
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
-<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span> si la date n’est pas fixée.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">4 réponses :</span></td></tr>
 <tr><td class="membre"><strong>Pas de réponse</strong></td><td>On chiffre quand même&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain (<span class="ecran">«&nbsp;Pas de réponse&nbsp;»</span> reste dans l’historique). Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
@@ -378,7 +378,7 @@ td.membre { padding-left: 6mm; }
 </div>
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
-<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant. Pompage au point d’eau inconnu (HMT/niveau ou débit manquants)&nbsp;: <span class="ecran">«&nbsp;Planifier la visite — relevé du point d’eau&nbsp;»</span> à la place du devis. Client commercial ou industriel sans pièce reçue&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span> si la date n’est pas fixée.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">4 réponses :</span></td></tr>
 <tr><td class="membre"><strong>Pas de réponse</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Rappeler — dernier essai avant de chiffrer&nbsp;»</span>, demain.</td></tr>
@@ -410,6 +410,27 @@ td.membre { padding-left: 6mm; }
 </div>
 <div class="fiche">
 <div class="fiche-tete">
+<h4>Appeler le client — compléter les informations du devis</h4>
+<p class="question"><span class="q">Question posée</span> — Résultat de l’appel&nbsp;?</p>
+<p class="aide">Le client a été joint, mais sa fiche ne permet pas encore de chiffrer. La note de l’étape dit ce qui manque&nbsp;: posez ces questions, saisissez les réponses sur la fiche, puis répondez <span class="ecran">«&nbsp;Client joint&nbsp;»</span>.</p>
+</div>
+<table>
+<tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
+<tr><td><strong>Client joint</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span>, pour demain et possible dès maintenant&nbsp;; s’il manque encore une information, la note de l’étape devis le dit. Cet appel n’est posé qu’une fois par dossier.</td></tr>
+<tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span> si la date n’est pas fixée.</td></tr>
+<tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">4 réponses :</span></td></tr>
+<tr><td class="membre"><strong>Pas de réponse</strong></td><td>Étape suivante&nbsp;: <span class="ecran">«&nbsp;Rappeler — dernier essai avant de chiffrer&nbsp;»</span>, demain.</td></tr>
+<tr><td class="membre"><strong>Répondeur</strong></td><td>Comme <span class="ecran">«&nbsp;Pas de réponse&nbsp;»</span>&nbsp;; la note <span class="ecran">«&nbsp;Répondeur&nbsp;»</span> est gardée.</td></tr>
+<tr><td class="membre"><strong>Occupé</strong></td><td>Comme <span class="ecran">«&nbsp;Pas de réponse&nbsp;»</span>&nbsp;; la note <span class="ecran">«&nbsp;Occupé&nbsp;»</span> est gardée.</td></tr>
+<tr><td class="membre"><strong>Numéro invalide</strong></td><td>Comme <span class="ecran">«&nbsp;Pas de réponse&nbsp;»</span>, avec la note <span class="ecran">«&nbsp;Numéro invalide&nbsp;»</span>. Case cochée&nbsp;: le lead passe Perdu (motif junk) et tout s’arrête.</td></tr>
+<tr><td><strong>À rappeler le…</strong><span class="pastille">date à saisir</span></td><td>L’étape reste ouverte, déplacée à la nouvelle date.</td></tr>
+<tr><td><strong>Client refuse</strong><span class="pastille">motif de refus, facultatif</span></td><td>Toutes les relances s’arrêtent&nbsp;; étape <span class="ecran">«&nbsp;Décider la suite&nbsp;»</span>.</td></tr>
+<tr class="groupe"><td colspan="2"><strong>Autre réponse</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, aucune n’est choisie d’avance</span> <span class="note">1 réponse :</span></td></tr>
+<tr><td class="membre"><strong>Ne plus me contacter</strong><span class="pastille">autre réponse</span><span class="pastille">case à cocher : « Le client me l’a demandé lui-même »</span></td><td>Tout s’arrête définitivement.<br><span class="note">Avertissement à l’écran&nbsp;: Opposition légale&nbsp;: ce client ne pourra plus jamais être relancé. À choisir seulement s’il l’a demandé.</span></td></tr>
+</table>
+</div>
+<div class="fiche">
+<div class="fiche-tete">
 <h4><span class="badge">Tâche : possible dès maintenant</span>Décider la suite</h4>
 <p class="question"><span class="q">Question posée</span> — Que décidez-vous pour ce dossier&nbsp;?</p>
 </div>
@@ -417,7 +438,7 @@ td.membre { padding-left: 6mm; }
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
 <tr><td><strong>Perdu — clore le dossier</strong><span class="pastille">motif à choisir</span></td><td>Le lead passe Perdu avec le motif choisi&nbsp;: toutes ses relances s’arrêtent, il sort des files. Il reste rouvrable depuis sa fiche.</td></tr>
 <tr><td><strong>Relancer plus tard — le…</strong><span class="pastille">date à saisir</span></td><td>L’étape reste ouverte, déplacée à la date choisie&nbsp;: la décision se reprend ce jour-là.</td></tr>
-<tr><td><strong>Le client revient — reprendre</strong></td><td>Si un suivi de proposition n’était pas allé au bout, il reprend&nbsp;; sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Le client revient — reprendre</strong></td><td>Si un suivi de proposition n’était pas allé au bout, il reprend&nbsp;; sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 </table>
 </div>
 </section>
@@ -574,7 +595,7 @@ td.membre { padding-left: 6mm; }
 </div>
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
-<tr><td><strong>Client joint</strong></td><td>Le dossier sort du Froid, les réveils restants sont annulés. Un suivi de proposition pas allé au bout reprend&nbsp;; sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint</strong></td><td>Le dossier sort du Froid, les réveils restants sont annulés. Un suivi de proposition pas allé au bout reprend&nbsp;; sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Le dossier sort du Froid&nbsp;; planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span>.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Pas joint</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">4 réponses :</span></td></tr>
 <tr><td class="membre"><strong>Pas de réponse</strong></td><td>Le dossier reste au Froid&nbsp;; le réveil suivant garde sa date. Après le dernier réveil&nbsp;: plus aucune relance.</td></tr>
@@ -599,7 +620,7 @@ td.membre { padding-left: 6mm; }
 <table>
 <tr><th>Ta réponse</th><th>Ce qui se passe ensuite</th></tr>
 <tr><td><strong>Le client a répondu</strong></td><td>Le dossier sort du Froid, les réveils restants sont annulés. Un suivi de proposition pas allé au bout reprend&nbsp;; sinon <span class="ecran">«&nbsp;Appeler le client — il a répondu au message&nbsp;»</span> est posée.</td></tr>
-<tr><td><strong>Client joint au téléphone</strong></td><td>Client eu au téléphone&nbsp;: le dossier sort du Froid&nbsp;; un suivi pas allé au bout reprend, sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours).</td></tr>
+<tr><td><strong>Client joint au téléphone</strong></td><td>Client eu au téléphone&nbsp;: le dossier sort du Froid&nbsp;; un suivi pas allé au bout reprend, sinon <span class="ecran">«&nbsp;Préparer et envoyer le devis&nbsp;»</span> est posée pour demain. Client commercial ou industriel sans pièce reçue, sans suivi de devis à reprendre&nbsp;: <span class="ecran">«&nbsp;Relancer le client pour ses pièces&nbsp;»</span> à la place du devis (dans trois jours). Fiche incomplète pour chiffrer (facture ou consommation, ville… selon la règle du devis automatique)&nbsp;: <span class="ecran">«&nbsp;Appeler le client — compléter les informations du devis&nbsp;»</span> à la place du devis, une seule fois.</td></tr>
 <tr><td><strong>Visite acceptée</strong><span class="pastille">ouvre la planification</span><span class="pastille">absente si une visite est déjà prévue</span></td><td>Le dossier sort du Froid&nbsp;; planification, ou étape <span class="ecran">«&nbsp;Planifier la visite&nbsp;»</span>.</td></tr>
 <tr><td><strong>Pas de réponse</strong></td><td>Le dossier reste au Froid. Après le dernier réveil&nbsp;: plus aucune relance.</td></tr>
 <tr class="groupe"><td colspan="2"><strong>Plus tard…</strong><span class="pastille">une seule pastille à l’écran&nbsp;: ses réponses s’ouvrent dessous, la première est déjà choisie</span> <span class="note">3 réponses :</span></td></tr>
@@ -683,6 +704,6 @@ td.membre { padding-left: 6mm; }
 <tr><td>Dossier FDA (agricole, pompe au butane)</td><td>Fiche du lead → <span class="ecran">«&nbsp;Tâches du playbook&nbsp;»</span>&nbsp;: la tâche du dossier FDA, et son bouton <span class="ecran">«&nbsp;Proposer le texte&nbsp;»</span></td></tr>
 </table>
 </section>
-<p class="pied">Version 1.7 — 17/11/2026 — généré depuis la table du parcours ; chaque réponse est rejouée par la garde de parcours (hors cas « dernière touche ») à chaque mise à jour de l’ERP.</p>
+<p class="pied">Version 1.8 — 15/12/2026 — généré depuis la table du parcours ; chaque réponse est rejouée par la garde de parcours (hors cas « dernière touche ») à chaque mise à jour de l’ERP.</p>
 </body>
 </html>

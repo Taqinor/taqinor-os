@@ -103,6 +103,8 @@ class LesTroisCheminsProduisentLaMemeRepriseTests(_Base):
     def test_lever_l_opposition_sans_historique_trace_la_reprise(self):
         """ERR-ACVI52 — lead sans historique : le repli trace aussi la reprise."""
         lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Sans historique', owner=self.acteur,
             telephone='+212661999052', ne_plus_contacter=True)
         resp = self._api().patch(
@@ -322,7 +324,9 @@ class LesNoOpDeliberesTests(_Base):
         gabarit de réveil désactivé retombe sur le gabarit livré.)"""
         from apps.crm.cadence_config import CLE_DEVIS
         from apps.crm.cadence_filet import assurer_prochaine_etape_apres_succes
-        lead = self._lead_perdu(perdu=False)
+        # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+        lead = self._lead_perdu(perdu=False, conso_mensuelle_kwh=450,
+                                ville='Casablanca')
         etape = assurer_prochaine_etape_apres_succes(lead, self.acteur)
         self.assertIsNotNone(etape)
         self.assertEqual(etape.cle, CLE_DEVIS)

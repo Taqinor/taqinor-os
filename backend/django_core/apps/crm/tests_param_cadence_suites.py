@@ -103,6 +103,8 @@ class PalierDesactivePromesseEtEffetTests(TestCase):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
         self.lead = Lead.objects.create(
+            # 15/12/2026 — fiche qui permet de chiffrer (sinon : appel d'information).
+            conso_mensuelle_kwh=450, ville='Casablanca',
             company=self.company, nom='Idrissi', stage=stages.CONTACTED,
             owner=self.acteur, telephone='+212661000852')
 
