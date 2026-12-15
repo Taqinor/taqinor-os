@@ -1138,9 +1138,10 @@ class EteDeLaFicheDciq28(_Base):
         for cle in avant:
             self.assertEqual(apres[cle], avant[cle], cle)
 
-    def test_brouillon_range_avant_l_ete_garde_ses_chiffres(self):
-        # Étude rangée sur un brouillon, PUIS l'été saisi sur la fiche : l'étude
-        # rangée décide (aucun chiffre ne bouge), ACAL1227 dit l'été non lu.
+    def test_brouillon_range_avant_l_ete_prend_l_ete_au_recalcul(self):
+        # D-CIQ-28 (fondateur) : la facture d'été sert aux NOUVEAUX devis ; un
+        # BROUILLON recalculé la lit, même si son étude était déjà rangée (sur
+        # l'hiver seul, ou par le code d'avant). C'est le STATUT qui décide.
         lead = self._lead_ci()
         devis = self._devis(lead)
         etude_ci.rafraichir_etude_ci_devis(devis)
@@ -1149,11 +1150,51 @@ class EteDeLaFicheDciq28(_Base):
         Lead.objects.filter(pk=lead.pk).update(facture_ete=Decimal('7000'), ete_differente=True)
         etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
         apres = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
-        for cle in ('bilan', 'economie_ci', 'hypotheses', 'taille', 'composition', 'production',
-                    'profil_charge', 'feuille_consommation_retenue', 'empreinte'):
-            self.assertEqual(apres[cle], rangee[cle], cle)
-        alerte = next(a for a in apres['alertes'] if a['code'] == 'facture_ete_non_lue')
+        avant_mois = [m['consommation_kwh'] for m in rangee['bilan']['par_mois']]
+        apres_mois = [m['consommation_kwh'] for m in apres['bilan']['par_mois']]
+        self.assertEqual({i for i, (a, b) in enumerate(zip(avant_mois, apres_mois)) if a != b},
+                         set(MOIS_ETE_FACTURE))
+        self.assertTrue(all(apres_mois[i] > avant_mois[i] for i in MOIS_ETE_FACTURE))
+        self.assertIn(etude_ci.SOURCE_ETE_LUE, json.dumps(apres['hypotheses'], ensure_ascii=False))
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in apres['alertes']])
+
+    def test_brouillon_range_avec_l_ete_puis_envoye_ne_bouge_plus(self):
+        # Un brouillon rangé sous D-CIQ-28 puis ENVOYÉ garde son étude (chiffres,
+        # alertes, hypothèses) au recalcul forcé, y compris quand l'été déclaré égale l'hiver
+        # (aucune alerte « Facture d'été non prise en compte » à tort).
+        for i, ete in enumerate((Decimal('7000'), Decimal('5000')), 7):
+            devis = self._devis(self._lead_ci(facture_ete=ete, ete_differente=True),
+                                ref='DEV-ACAL1230-%02d' % i)
+            etude_ci.rafraichir_etude_ci_devis(devis)
+            rangee = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+            self.assertNotIn('facture_ete_non_lue', [a['code'] for a in rangee['alertes']], ete)
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+            etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=devis.pk), force=True)
+            apres = Devis.objects.get(pk=devis.pk).etude_params['etude_ci']
+            # Seule l'hypothèse ``base_production`` d'ACAL1195 (servie aux
+            # brouillons seulement, sans lien avec l'été) peut partir à l'envoi.
+            for bloc in (rangee, apres):
+                bloc['hypotheses'] = [h for h in bloc['hypotheses']
+                                      if h.get('cle') != 'base_production']
+            self.assertEqual(apres, rangee, ete)
+
+    def test_envoye_revise_la_v_plus_1_brouillon_prend_l_ete(self):
+        # Révision d'un envoyé rangé sur l'hiver : la V+1 est un nouveau
+        # brouillon ⇒ elle lit l'été ; la V1 envoyée ne bouge pas.
+        from apps.ventes.domain.revision import reviser_devis
+        v1 = self._devis(self._lead_ci(facture_ete=Decimal('7000'), ete_differente=True),
+                         statut='envoye', ref='DEV-ACAL1230-09')
+        etude_ci.rafraichir_etude_ci_devis(v1)
+        rangee_v1 = Devis.objects.get(pk=v1.pk).etude_params['etude_ci']
+        alerte = next(a for a in rangee_v1['alertes'] if a['code'] == 'facture_ete_non_lue')
         self.assertEqual(alerte['message'], MESSAGE_FACTURE_ETE_NON_LUE)
+        v2 = reviser_devis(Devis.objects.get(pk=v1.pk))
+        self.assertEqual(v2.statut, 'brouillon')
+        etude_ci.rafraichir_etude_ci_devis(Devis.objects.get(pk=v2.pk), force=True)
+        bloc_v2 = Devis.objects.get(pk=v2.pk).etude_params['etude_ci']
+        self.assertNotEqual(bloc_v2['bilan'], rangee_v1['bilan'])
+        self.assertNotIn('facture_ete_non_lue', [a['code'] for a in bloc_v2['alertes']])
+        self.assertEqual(Devis.objects.get(pk=v1.pk).etude_params['etude_ci'], rangee_v1)
 
     def test_devis_envoye_sans_etude_rangee_reste_sur_l_hiver(self):
         hiver = self._devis(self._lead_ci(), statut='envoye', ref='DEV-ACAL1230-02')

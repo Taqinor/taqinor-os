@@ -498,7 +498,7 @@ SOURCE_ETE_LUE = "facture d'été de la fiche sur les mois d'été (règle rési
 
 def _trace_ete(rangee):
     """Vrai quand l'étude RANGÉE a été calculée sous la règle D-CIQ-28 : été
-    appliqué (``SOURCE_ETE_LUE``) ou supposé égal à l'hiver (alerte dite)."""
+    lu (``SOURCE_ETE_LUE``, même égal à l'hiver) ou supposé égal à l'hiver (alerte dite)."""
     from apps.ventes.domain.suppositions_ci import CODE_ETE_SUPPOSE
     return any(isinstance(h, dict) and h.get('cle') == 'consommation'
                and SOURCE_ETE_LUE in str(h.get('source') or '')
@@ -508,19 +508,16 @@ def _trace_ete(rangee):
 
 
 def ete_de_la_fiche_lu(devis):
-    """ACAL1230 — nouveaux devis seulement. L'étude RANGÉE décide (même règle
-    que ``inclinaison_etudes``) : rangée sous D-CIQ-28 ⇒ lue, rangée avant ⇒
-    jamais (ses chiffres restent). Sans étude rangée : lue sans devis (aperçu,
-    création) ou sur un brouillon jamais envoyé ; un devis envoyé, accepté,
-    refusé ou expiré garde la règle d'avant."""
-    if devis is None:
+    """ACAL1230 (D-CIQ-28 : nouveaux devis) — le STATUT décide. Sans devis
+    (aperçu, création) ou BROUILLON (V+1 d'une révision comprise) : lue, même
+    si l'étude était déjà rangée. Envoyé, accepté, refusé, expiré : son étude
+    rangée garde sa règle (trace D-CIQ-28 ⇒ lue ; rangée avant, ou aucune
+    étude ⇒ règle d'avant) : ses chiffres ne bougent pas."""
+    if devis is None or getattr(devis, 'statut', None) in (None, '', 'brouillon'):
         return True
     params = getattr(devis, 'etude_params', None)
     rangee = params.get(CLE_ETUDE_CI) if isinstance(params, dict) else None
-    if isinstance(rangee, dict) and rangee:
-        return _trace_ete(rangee)
-    return (getattr(devis, 'date_envoi', None) is None
-            and getattr(devis, 'statut', None) in (None, '', 'brouillon'))
+    return isinstance(rangee, dict) and _trace_ete(rangee)
 
 
 def _serie_hiver_ete(res, hiver):
@@ -590,8 +587,9 @@ def _consommation(res, tarif, alertes, hypotheses):
         if all(v is not None for v in convertis):
             source = 'factures MAD converties au tarif C&I (%s)' % (
                 tarif.get('mention') or tarif.get('origine'))
-            if len(montants) != 12 and len(set(serie)) > 1:
-                source += ' ; ' + SOURCE_ETE_LUE
+            if len(montants) != 12 and res.ete_lu and res.valeur('_ete_differente_lead') \
+                    and (_num(res.valeur('_facture_ete_lead')) or 0) > 0:
+                source += ' ; ' + SOURCE_ETE_LUE  # même égal à l'hiver : la trace reste
             hypotheses.append({
                 'cle': 'consommation', 'valeur': None, 'statut': 'estimation',
                 'source': source})
