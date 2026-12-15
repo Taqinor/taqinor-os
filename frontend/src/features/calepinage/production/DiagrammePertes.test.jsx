@@ -9,11 +9,13 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
-    calepinages: { resultat: vi.fn(), simuler: vi.fn() },
+    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn() },
     moteur: { resultat: vi.fn() },
   },
 }))
@@ -404,6 +406,31 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     expect(screen.getByTestId('calx48-perime')).toHaveTextContent(
       'simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026',
     )
+  })
+
+  it('ACAL873 — chaque étape de la cascade (hors Total) porte son « ? » qui dit la phrase du registre', async () => {
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesAvecCascadeDetaillee() })
+    rendre()
+
+    const table = within(await screen.findByTestId('calx48-cascade-detaillee')).getByRole('table')
+    const lignes = [...table.querySelectorAll('tbody tr')]
+    // Les lignes de départ et d'arrivée (« Irradiance incidente », « Électricité produite ») n'ont pas de rang.
+    const total = lignes.filter((tr) => tr.querySelector('td[data-label="Rang"]')?.textContent.trim() === '—')
+    expect(total.length).toBeGreaterThan(0)
+    const etapes = lignes.filter((tr) => !total.includes(tr))
+    expect(etapes.length).toBeGreaterThan(1)
+    for (const tr of etapes) {
+      expect(tr.querySelector('[data-grandeur="pertes.etape"]')).not.toBeNull()
+    }
+    // L'étape omise (spectral) porte aussi le sien, à côté de son motif servi.
+    const spectrale = within(table).getByText('Correction spectrale').closest('tr')
+    const bouton = spectrale.querySelector('[data-grandeur="pertes.etape"]')
+    expect(bouton).not.toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText(registre.find((e) => e.cle === 'pertes.etape').phrase)).toBeInTheDocument()
   })
 })
 
