@@ -292,6 +292,24 @@ describe('BoutonDevis (CAL38)', () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
+  it('ACAL1239 — pose pas encore simulée (409 « simulation_en_cours ») : la phrase servie en clair, le bouton reste là pour réessayer', async () => {
+    const PHRASE = 'La simulation de la pose est en cours : réessayez dans une minute.'
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({
+      response: { status: 409, data: { detail: PHRASE, code: 'simulation_en_cours', champ: 'calepinage' } },
+    })
+
+    const vue = rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+
+    await waitFor(() => expect(vue.container).toHaveTextContent(PHRASE))
+    expect(vue.container).not.toHaveTextContent(/409|simulation_en_cours/)
+    const bouton = screen.getByTestId('cal-generer-devis')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(bouton)
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
   it('devis lié : resynchronise, et le 409 offre la révision sans rien inventer', async () => {
     const DETAIL_409 = 'Ce devis est déjà parti chez le client : créez une '
       + 'révision pour le modifier.'
