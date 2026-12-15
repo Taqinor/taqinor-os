@@ -7,6 +7,7 @@ import { urlFichierCalepinage } from '../../../lib/calage/fichierCalepinage'
 import { refusServeur } from '../commun/refusServeur'
 import { formatNumber } from '../../../lib/format'
 import { demandeMoteur, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers' // ACAL918
+import { estSurfaceTracee } from '../surfacePose'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { choisirPaletteAcces } from '@rooflib/shadingEngine'
 import { lireModulesDisponibles, moduleDeDepart } from '@roofpro/moduleSelect'
@@ -122,7 +123,9 @@ export function demanderPlanSurfaceDepuis(ctx) {
     // il part TOURNÉ selon son azimut, comme dans le mode terrain (plein sud : au bit près). Les autres genres gardent le
     // rectangle de convenance, remplacé par le tracé.
     const contourValide = Array.isArray(surface.contourM) && surface.contourM.length >= 3
-    const sol = contourValide && surface.kind === 'sol'
+    // Seul un champ TRACÉ (`vertices`, la règle du mode terrain) est en repère est/nord : un rectangle largeur × profondeur
+    // saisi au formulaire est déjà dans le repère des rangées et part tel quel, comme dans le mode terrain.
+    const sol = contourValide && estSurfaceTracee(surface)
     const saisie = {
       repere: surface.id, largeurM: 1, profondeurM: 1, rowAzimuthDeg: surface.rowAzimuthDeg, tiltDeg: surface.tiltDeg,
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,

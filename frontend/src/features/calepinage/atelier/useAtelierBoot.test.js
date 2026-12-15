@@ -596,6 +596,7 @@ describe('Revue ACAL1946 — quitter l’atelier oublie l’issue du devis', () 
 describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut (J1)', () => {
   const CHAMP = {
     kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    vertices: [[-7.6, 33.5], [-7.5996, 33.5], [-7.5996, 33.5001], [-7.6, 33.5001]],
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
@@ -626,6 +627,7 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
 describe('demanderPlanSurfaceDepuis — la réponse dit si la demande a été tournée (lot 25)', () => {
   const CHAMP = {
     kind: 'sol', id: 'sol-1', contourM: [[-20, -5], [20, -5], [20, 5], [-20, 5]],
+    vertices: [[-7.6, 33.5], [-7.5996, 33.5], [-7.5996, 33.5001], [-7.6, 33.5001]],
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const reponsePour = async (surface) => {
@@ -644,6 +646,13 @@ describe('demanderPlanSurfaceDepuis — la réponse dit si la demande a été to
     const { data, rendue } = await reponsePour({ ...CHAMP, rowAzimuthDeg: az })
     expect(rendue).toBe(data)
     expect('_repereTables' in rendue).toBe(false)
+  })
+
+  it('champ au sol NON tracé (sans vertices) à 90° : contour tel quel, réponse sans clé — la règle du mode terrain', async () => {
+    const { vertices: _v, ...rectangle } = CHAMP
+    const { data, rendue } = await reponsePour({ ...rectangle, rowAzimuthDeg: 90 })
+    expect(rendue).toBe(data)
+    expect(calepinageApi.moteur.pose.mock.calls[0][0].demande.contour).toEqual(CHAMP.contourM)
   })
 
   it('ombrière à 90° : contour tel quel, réponse telle quelle', async () => {
