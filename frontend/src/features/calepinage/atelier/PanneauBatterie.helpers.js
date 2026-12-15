@@ -171,6 +171,8 @@ const LIBELLES_APPAREIL = {
 const LIBELLES_SIMPLES = {
   'batterie.duree_secours_h': 'Durée de coupure à tenir',
   'batterie.appareils': 'Les appareils à tenir',
+  'batterie.fenetres.charge': 'Fenêtres de charge',
+  'batterie.fenetres.decharge': 'Fenêtres de décharge',
   'batterie.part_effacable_pct': 'Part effaçable',
   'batterie.plafond_effacable_kw': 'Puissance effaçable maximale',
   'hors_reseau.jours_autonomie': 'Jours d’autonomie',

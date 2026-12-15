@@ -277,9 +277,8 @@ def _serie(valeurs, *, champ):
 def _heures(valeurs, *, champ):
     if not valeurs:
         raise StrategieInvalide(
-            'Les heures sont obligatoires pour la stratégie de décalage : '
-            'aucune heure n’est devinée (aucun tarif n’est connu de ce '
-            'module).', champ=champ)
+            'Indiquez au moins une heure (de 0 à 23) : le décalage horaire '
+            'n’en devine aucune.', champ=champ)
     heures = set()
     for valeur in valeurs:
         nombre = _nombre(valeur)
@@ -296,6 +295,13 @@ def _heures(valeurs, *, champ):
 FENETRES_MAX = 3
 
 
+#: ACAL1644 — ce que fait la batterie pendant une fenêtre, dit en clair.
+_SENS_FENETRE = {
+    'charge': ('charge', 'les heures où la batterie se remplit'),
+    'decharge': ('décharge', 'les heures où la batterie rend son énergie'),
+}
+
+
 def _fenetres_saisies(liste, *, sorte):
     """Les fenêtres d'une sorte (``charge`` | ``decharge``), vérifiées.
 
@@ -305,10 +311,9 @@ def _fenetres_saisies(liste, *, sorte):
     """
     champ = f'fenetres.{sorte}'
     if not isinstance(liste, (list, tuple)) or not liste:
+        nom, sens = _SENS_FENETRE[sorte]
         raise StrategieInvalide(
-            f'Les fenêtres de {sorte} sont obligatoires pour la stratégie de '
-            'décalage : aucune heure n’est devinée (aucun tarif n’est connu '
-            'de ce module).', champ=champ)
+            f'Ajoutez au moins une fenêtre de {nom} ({sens}).', champ=champ)
     if len(liste) > FENETRES_MAX:
         raise StrategieInvalide(
             f'Au plus {FENETRES_MAX} fenêtres de {sorte} sont admises '

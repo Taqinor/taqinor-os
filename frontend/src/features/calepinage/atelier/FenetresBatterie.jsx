@@ -30,6 +30,7 @@ function FenetreLigne({ sorte, rang, fenetre, refus, refusFin, onChange, onRetir
   const modifier = (cle, valeur) => onChange({ ...fenetre, [cle]: valeur })
   return (
     <div className="flex flex-col gap-1" data-testid={`acal792-fenetre-${sorte}`}>
+      <p className="text-xs font-medium text-muted-foreground" data-testid="acal792-fenetre-titre">Fenêtre {rang + 1}</p>
       <div className="grid grid-cols-1 items-end gap-3">
         {fenetre.brut
           ? <p className="text-sm">Heures enregistrées : {fenetre.brut.join(', ')}</p>
