@@ -1,0 +1,59 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "mesures": {
+    "rect": {
+      "y": 177,
+      "h": 720,
+      "bottom": 896
+    },
+    "chain": [
+      {
+        "tag": "DIV",
+        "cls": "cdoc-groupes",
+        "tid": "cal-pret-groupes",
+        "sh": 720,
+        "ch": 720,
+        "diff": 0,
+        "oy": "visible",
+        "h": "",
+        "mh": ""
+      },
+      {
+        "tag": "SECTION",
+        "cls": "cdoc-pret",
+        "tid": "cal-pret-a-envoyer",
+        "sh": 918,
+        "ch": 918,
+        "diff": 0,
+        "oy": "visible",
+        "h": "",
+        "mh": ""
+      },
+      {
+        "tag": "DIV",
+        "cls": "cdoc-colonne",
+        "tid": "cal-docs-controles",
+        "sh": 918,
+        "ch": 918,
+        "diff": 0,
+        "oy": "visible",
+        "h": "",
+        "mh": ""
+      }
+    ],
+    "groupes": [
+      "cal-pret-groupe-electrique||Électrique|y177 h490",
+      "DETAILS|false|Autres contrôles — 4 bons|y630 h36",
+      "cal-pret-groupe-resultats||Résultats|y676 h118",
+      "DETAILS|false|Autres contrôles — 2 bons · 3 pour information|y758 h36",
+      "cal-pret-groupe-toit|false|Toit — 5 bons · 1 pour information|y804 h41",
+      "cal-pret-groupe-panneaux|false|Panneaux — 2 bons · 1 pour information|y855 h41"
+    ],
+    "vh": 900,
+    "texte": "Électrique\nDossier électrique\nÀ compléter\n?\nRégler dans Électrique\nCourant des panneaux face à l’entrée de l’onduleur\nLe courant de fonctionnement des panneaux (17,5 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)\nTout voir\n?\nRégler dans Électrique\nPuissance des panneaux face à l’onduleur\nRapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,43, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la pose : 6 panneaux — la conception du lead en compte 4 de 710 W)\nTout voir\n?\nRégler dans Électrique\nChutes de tension des câbles\n1 point\n?\nRégler dans Électrique\nTerre et protections\n1 point\n?\nRégler dans Électrique\nCompatibilité du matériel\nVoir « Courant des panneaux face à l’entrée de l’onduleur »\n?\nAutres contrôles — 4 bons\nRésultats\nOmbrage proche chiffré\nOmis\n?\nRégler dans Résultats\nAutres contrôles — 2 bons · 3 pour information\nToit — 5 bons · 1 pour information\nPanneaux — 2 bons · 1 pour information"
+  },
+  "entete": "Prêt à envoyer ?\n13 contrôles sur 19 sont bons.\n6 points à régler\nÉlectrique\nDossier électrique\nÀ compléter\n?\nRégler dans Électrique\nCourant des panneaux face à l’entrée de l’onduleur\nLe courant de fonctionnement des panneaux (17,5 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A)\nTout voir\n?\nRégler dans Électrique\nPuissance des panneaux face à l’onduleur\nRapport de puissance (kWc des p"
+}

@@ -1,0 +1,27 @@
+{
+ "texteBat": "Estimation rapide de l'atelier — Simulation : P50 3 963 kWh/an, chaîne de pertes du 15/12/2026 — voir la Production\nConception du lead (2,84 kWc) : 4 465 kWh/an — production standard de la ville\n\nCALQUES\nTracé client\nObstacles\nZones (interdites / réservées / préférées)\nMesures\nÉlectrique\nVue 3D\nVue 2D — plan\nVUE\nDessus\nSud\n3/4\nFace aux panneaux\nIMAGE HD\nExporter 2×\nExporter 3×\n\n6 panneaux · 4,26 kWc · P50 3 963 kWh/an (simulation)\n\nCALEPINAGE\n\nComparer les variantes\nPhotos du site\nRelevé de visite\nMontrer au client\nDémarrage rapide des réglages\nComparer d’autres modules\n4 panneaux de 710 W\nCIBLE — PANNEAUX\n2,84 kWc\nCIBLE — PUISSANCE\nFactures du lead\nSOURCE DE LA CIBLE\nBrouillon\nSTATUT\nArchiver\nDupliquer\nMarquer comme modèle\nRÉFÉRENCE\nCAL-2612-0031\nNOM\nT6-demo mxp2cdyz2\nRenommer\nSTATUT\nBrouillon\nRESPONSABLE\nD\ndemo_admin\ndemo_admin\nCRÉÉ PAR\ndemo_admin\nCRÉÉ LE\n15/12/2026 18:56\nMODIFIÉ LE\n15/12/2026 19:15\nLEAD\nT6-demo mxp2cc281\nT6-demo mxp2cc281\nCLIENT\n—\nRechercher un client…\nDEVIS\n—\nCONCEPTION ENREGISTRÉE\nOui\nEMPREINTE DE LA CONCEPTION\n8b9e2bed6814\nVERSION DU FORMAT DE LA CONCEPTION\n2\nVERSION DU CALCUL\n3.1.0\nCONCEPTION À JOUR\n—\nPANNEAUX POSÉS\n6\nVERSIONS\n3 · courante #18 · 15/12/2026 18:58\nVARIANTES\n—\nAPERÇU\n—\nCONTEXTE GÉOGRAPHIQUE\nCasablanca\nCONTRAINTES DE SITE\n—\nCHAMPS PERSONNALISÉS\n—\nSURFACES CHIFFRABLES\nZone 1 — 6 modules\nVOUS POUVEZ\nmodifier, archiver\n\nÉTIQUETTES\n\nAucune étiquette\nAjouter une étiquette\n\nLexique des termes du solaire\n\nProduction\nPertes\nPostes de pertes\nSéries\nBatterie\nÉconomie\nComparer les variantes\nOptimiser\nConsommation mesurée\nLivré et prévu\nBatterie\nDéclarer la batterie\n\nAucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié.\n\nBatterie ",
+ "msgs": [
+  "au dernier enregistrement · sans batterie",
+  "Par défaut votre consommation suit une courbe type calée sur votre facture. Affinez-la pour voir l'autoconsommation, les économies (toujours plafonnées à la facture) et la batterie recommandée bouger en direct. Un appareil déjà compris ne fait que redessiner la répartition (total inchangé) ; un appareil en plus (clim ou voiture neuve) augmente le total, donc le nombre de panneaux et la batterie.",
+  "Batterie",
+  "Batterie",
+  "Déclarer la batterie",
+  "Aucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié.",
+  "Batterie du stock",
+  "Ligne batterie du devis lié",
+  "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+  "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+  "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+  "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles",
+  "La batterie « Batterie Dyness 10 kWh » ne convient pas à l'onduleur désigné : cet onduleur ne prend aucune batterie (plage batterie déclarée « aucune »).",
+  "Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la proposition faite au client. Champ manquant : « batterie : choisissez-la sur le calepinage (liste Batterie de l’étape Électrique) ou, à défaut, ajoutez le produit batterie au devis lié, puis relancez la simulation »."
+ ],
+ "parPan": "Pan\tModules\tkWc\tP50\tP75\tP90\tPR\tkWh/kWc\nZone 1\t6\t4,26\t3 963 kWh\t—\t—\t83,2 %\t930,4 kWh/kWc",
+ "prod": [
+  "Par défaut votre consommation suit une courbe type calée sur votre facture. Affinez-la pour voir l'autoconsommation, les économies (toujours plafonnées à la facture) et la batterie recommandée bouger en direct. Un appareil déjà compris ne fait que redessiner la répartition (total inchangé) ; un appareil en plus (clim ou voiture neuve) augmente le total, donc le nombre de panneaux et la batterie.",
+  "PRODUCTION ANNUELLE (P50)\n3 963 kWh",
+  "Production (au compteur)ConsommationAutoconsommée",
+  "Production, consommation et énergie autoconsommée par mois",
+  "MOIS\tPRODUCTION (AU COMPTEUR)\tCONSOMMATION\tAUTOCONSOMMÉE"
+ ]
+}

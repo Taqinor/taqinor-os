@@ -1,0 +1,51 @@
+{
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "texteCarte": [
+    "Onduleur",
+    "Chaîne 1 · entrée 1",
+    "Onduleur",
+    "Onduleur réseau Huawei 10kW Triphasé",
+    "Onduleur hybride Deye 10kW Monophasé (Deye) · En stock",
+    "Onduleur hybride Deye 10kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 15kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 20kW Triphasé (Deye) · En stock",
+    "Onduleur hybride Deye 5kW Monophasé (Deye) · En stock",
+    "Onduleur hybride Deye 80kW Triphasé (Deye) · En stock",
+    "Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock",
+    "Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"
+  ],
+  "canvas": [
+    [
+      0,
+      0,
+      1440,
+      900
+    ]
+  ],
+  "etiq": [
+    [
+      "Onduleur",
+      300,
+      89,
+      56,
+      18
+    ],
+    [
+      "Onduleur",
+      1062,
+      546,
+      340,
+      20
+    ]
+  ]
+}

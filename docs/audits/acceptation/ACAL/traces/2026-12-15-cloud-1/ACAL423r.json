@@ -1,0 +1,137 @@
+{
+  "n": 16,
+  "ordre": [
+    "Fermer la conception 3D",
+    "Localiser",
+    "rp9-compass",
+    "rp9-finish",
+    "rp9-clear",
+    "rp9-add-area",
+    "rp9-parcelle",
+    "rp9-need-minus",
+    "rp9-need-plus",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Générer le devis",
+    "Plein écran"
+  ],
+  "res": [
+    {
+      "t": "Fermer la conception 3D",
+      "dis": false,
+      "saute": true
+    },
+    {
+      "t": "Localiser",
+      "dis": false,
+      "h": 48,
+      "ok": true,
+      "nav": "http://localhost:4173/devis-design/69?address=",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-compass",
+      "dis": false,
+      "h": 48,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "rp9-finish",
+      "dis": true,
+      "h": 44,
+      "ok": false,
+      "err": "locator.tap: Timeout 8000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-clear",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "rp9-add-area",
+      "dis": true,
+      "h": 44,
+      "ok": false,
+      "err": "locator.tap: Timeout 8000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-parcelle",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "rp9-need-minus",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "rp9-need-plus",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Générer le devis",
+      "dis": false,
+      "h": 56,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Plein écran",
+      "dis": false,
+      "h": 44,
+      "ok": true,
+      "ecart": 0
+    }
+  ],
+  "err": []
+}

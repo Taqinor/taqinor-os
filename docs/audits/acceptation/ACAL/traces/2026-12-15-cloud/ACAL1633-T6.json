@@ -1,0 +1,217 @@
+{
+  "reprise_t6ter": {
+    "id": "161",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "urlA": "http://localhost:4175/calepinage/161?onglet=production",
+    "nTablesA": 9,
+    "a": [
+      {
+        "tete": [
+          "Pan",
+          "Mod.",
+          "kWc",
+          "Az.",
+          "Pente",
+          "m²",
+          "Occ."
+        ],
+        "lignes": 1,
+        "avant": " Numéroter les modules\nPréfixe \nPremier numéro \nSens \n— à ch"
+      },
+      {
+        "tete": [
+          "SURFACE",
+          "MODULES · KWC · AIRE"
+        ],
+        "lignes": 2,
+        "avant": " Numéroter les modules\nPréfixe \nPremier numéro \nSens \n— à ch"
+      },
+      {
+        "tete": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "lignes": 228,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "lignes": 25,
+        "avant": "Pourquoi ce chiffre ?"
+      },
+      {
+        "tete": [
+          "MOIS",
+          "PRODUCTION (P50)"
+        ],
+        "lignes": 12,
+        "avant": "Voir le tableau"
+      },
+      {
+        "tete": [
+          "",
+          "",
+          ""
+        ],
+        "lignes": 19,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "Mois",
+          "Irradiation horizontale",
+          "Irradiation du plan",
+          "Température",
+          "Production",
+          "PR"
+        ],
+        "lignes": 12,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "Pan",
+          "Modules",
+          "kWc",
+          "P50",
+          "P75",
+          "P90",
+          "PR",
+          "kWh/kWc"
+        ],
+        "lignes": 1,
+        "avant": "Par pan"
+      },
+      {
+        "tete": [
+          "HEURE",
+          "PRODUCTION"
+        ],
+        "lignes": 24,
+        "avant": "Voir le tableau"
+      }
+    ],
+    "err2": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "entetePressed": [
+      {
+        "t": "Guidé",
+        "pressed": "false"
+      },
+      {
+        "t": "Expert",
+        "pressed": "true"
+      }
+    ],
+    "urlB": "http://localhost:4175/calepinage/161?mode=expert&onglet=production",
+    "b": [
+      {
+        "tete": [
+          "Pan",
+          "Mod.",
+          "kWc",
+          "Az.",
+          "Pente",
+          "m²",
+          "Occ."
+        ],
+        "lignes": 1,
+        "avant": " Numéroter les modules\nPréfixe \nPremier numéro \nSens \n— à ch"
+      },
+      {
+        "tete": [
+          "SURFACE",
+          "MODULES · KWC · AIRE"
+        ],
+        "lignes": 2,
+        "avant": " Numéroter les modules\nPréfixe \nPremier numéro \nSens \n— à ch"
+      },
+      {
+        "tete": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "lignes": 228,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "lignes": 25,
+        "avant": "PRODUCTION ANNUELLE (P50)\n19 561 kWh\nborne haute — 1 perte n"
+      },
+      {
+        "tete": [
+          "MOIS",
+          "PRODUCTION (P50)"
+        ],
+        "lignes": 12,
+        "avant": "Voir le tableau"
+      },
+      {
+        "tete": [
+          "",
+          "",
+          ""
+        ],
+        "lignes": 19,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "Mois",
+          "P50"
+        ],
+        "lignes": 12,
+        "avant": ""
+      },
+      {
+        "tete": [
+          "Pan",
+          "Modules",
+          "kWc",
+          "P50",
+          "P75",
+          "P90",
+          "PR",
+          "kWh/kWc"
+        ],
+        "lignes": 1,
+        "avant": "Par pan"
+      },
+      {
+        "tete": [
+          "HEURE",
+          "PRODUCTION"
+        ],
+        "lignes": 24,
+        "avant": "Voir le tableau"
+      }
+    ]
+  }
+}

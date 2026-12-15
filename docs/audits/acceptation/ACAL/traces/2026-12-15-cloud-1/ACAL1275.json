@@ -1,0 +1,70 @@
+{
+  "c": {
+    "id": 48,
+    "lead": 79
+  },
+  "btnVisible": true,
+  "reponses": [
+    {
+      "m": "POST",
+      "u": "/calepinage/calepinages/48/layout/",
+      "s": 200,
+      "b": "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630035932446997,\"lng\":-7.999936697968362},\"outline\":[[31.63,-8],[31.63,-7.999873395936723],[31.630071864894,-7.999873395936723],[31.630071864894,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.999873395936723,31.63],[-7.999873395936723,31.630071864894],[-8,31.630071864894]],\"obstacles\":[],\"roofType\":\"pitched\",\"pitchDeg\":22,\"pitchSource\":{\"mode\":\"degres\",\"degres\":22},\"facingAzimuthDeg\":180,\"facingManual\":false,\"needed"
+    },
+    {
+      "m": "POST",
+      "u": "/calepinage/calepinages/48/generer-devis/",
+      "s": 409,
+      "b": "{\"detail\":\"Aucune facture ni taille souhaitée sur le lead : le devis remplit le toit (4,26 kWc, 37 400,00 MAD TTC). Confirmez, ou renseignez la facture du lead.\",\"code\":\"confirmation_taille\",\"champ\":\"confirmer_taille\",\"total_ttc\":\"37400.00\",\"kwc\":4.26,\"refus\":\"Aucune facture d'électricité sur la fiche du lead : les panneaux posés ne disent pas la taille dont il a besoin. Renseignez la facture d'électricité d'hiver (ou la taille souhaitée en kWc) sur la fiche du lead.\",\"motif\":\"facture_absente\"}"
+    }
+  ],
+  "aucunChangementApresGenerer": false,
+  "questionVisible": true,
+  "question": "Aucune facture ni taille souhaitée sur le lead : le devis remplit le toit (4,26 kWc, 37 400,00 MAD TTC). Confirmez, ou renseignez la facture du lead.\n\nConfirmer et générer\nRenseigner la facture du lead",
+  "boite": {
+    "x": 32,
+    "y": 406.46875,
+    "width": 326,
+    "height": 214
+  },
+  "debordH": {
+    "sw": 390,
+    "cw": 390
+  },
+  "btnConfirmer": {
+    "x": 45,
+    "y": 511.46875,
+    "width": 168.1875,
+    "height": 44
+  },
+  "tid_cal-devis-refus": null,
+  "tid_cal-devis-bloquants": null,
+  "tid_cal-devis-confirmation-taille": "Aucune facture ni taille souhaitée sur le lead : le devis remplit le toit (4,26 kWc, 37 400,00 MAD TTC). Confirmez, ou renseignez la facture du lead.\n\nConfirmer et générer\nRenseigner la facture du lead",
+  "boutonsEnreg": [
+    {
+      "t": "Enregistrer le contour tracé",
+      "a": null,
+      "vis": false,
+      "id": null
+    },
+    {
+      "t": "Enregistrer pour ce calepinage",
+      "a": null,
+      "vis": false,
+      "id": "cal-allees-enregistrer-calepinage"
+    },
+    {
+      "t": "Enregistrer les contraintes",
+      "a": null,
+      "vis": false,
+      "id": "ciq138-enregistrer"
+    }
+  ],
+  "texteGen": "se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.\nPlan de pose pour l’équipe\n\nPlace de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.\n\nPrêt · PDF\nSchéma électrique\n\nDes panneaux au compteur, en un seul schéma. PDF.\n\nIl manque : Résultat de calcul enregistré (simulation)\nPlan de câblage\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nNote de calcul\n\nTension par temps froid, câbles, protections : chaque chiffre avec sa règle. PDF.\n\nPas encore prête\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nRapport d’étude\n\nProduction mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.\n\nIl manque : Résultat de calcul enregistré (simulation)\n\nConception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats.\n\nPlan au format DXF\n\nPour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.\n\nPrêt · DXF\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.",
+  "enrVisible": false,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+}

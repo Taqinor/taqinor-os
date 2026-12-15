@@ -1,0 +1,132 @@
+{
+  "lead": 44,
+  "devis_auto": {
+    "pret": true,
+    "manquants": [],
+    "message": null,
+    "manquants_detail": [],
+    "requis": [
+      [
+        "facture_hiver",
+        "conso_mensuelle_kwh"
+      ],
+      [
+        "ville",
+        "gps_lat"
+      ]
+    ],
+    "visite_point_eau_avant_devis": null,
+    "source_conso": null,
+    "visite_avant_devis": null,
+    "catalogue_ci": null,
+    "mode_pompe": null
+  },
+  "btnEnabled": true,
+  "tel": {
+    "iw": 390,
+    "ecart": 0,
+    "flexWrap": "wrap",
+    "bar": {
+      "x": 13,
+      "y": 820,
+      "w": 365,
+      "h": 96,
+      "r": 378
+    },
+    "enfants": [
+      {
+        "t": "Édition complète",
+        "tag": "BUTTON",
+        "x": 13,
+        "y": 820,
+        "w": 178,
+        "h": 44,
+        "r": 191
+      },
+      {
+        "t": "Envoyer au client",
+        "tag": "BUTTON",
+        "x": 199,
+        "y": 820,
+        "w": 179,
+        "h": 44,
+        "r": 378
+      },
+      {
+        "t": "Télécharger le PDF",
+        "tag": "BUTTON",
+        "x": 13,
+        "y": 872,
+        "w": 365,
+        "h": 44,
+        "r": 378
+      }
+    ],
+    "ref": [
+      {
+        "t": "DEV-202612-0001",
+        "ws": "nowrap",
+        "x": 132,
+        "y": 53,
+        "w": 125,
+        "h": 23,
+        "r": 257,
+        "lh": 18.72
+      }
+    ]
+  },
+  "bureau1024": {
+    "iw": 1024,
+    "ecart": 0,
+    "flexWrap": "nowrap",
+    "bar": {
+      "x": 17,
+      "y": 533,
+      "w": 443,
+      "h": 44,
+      "r": 460
+    },
+    "enfants": [
+      {
+        "t": "Édition complète",
+        "tag": "BUTTON",
+        "x": 17,
+        "y": 533,
+        "w": 139,
+        "h": 44,
+        "r": 156
+      },
+      {
+        "t": "Envoyer au client",
+        "tag": "BUTTON",
+        "x": 164,
+        "y": 533,
+        "w": 139,
+        "h": 44,
+        "r": 303
+      },
+      {
+        "t": "Télécharger le PDF",
+        "tag": "BUTTON",
+        "x": 311,
+        "y": 533,
+        "w": 149,
+        "h": 44,
+        "r": 460
+      }
+    ],
+    "ref": [
+      {
+        "t": "DEV-202612-0001",
+        "ws": "nowrap",
+        "x": 377,
+        "y": 25,
+        "w": 125,
+        "h": 23,
+        "r": 502,
+        "lh": 18.72
+      }
+    ]
+  },
+  "errs": []
+}

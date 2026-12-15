@@ -1,0 +1,417 @@
+{
+  "c": {
+    "id": 21,
+    "lead": 25
+  },
+  "theme": "clair",
+  "etapes": {
+    "toit": {
+      "carte": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(238, 241, 248)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "bandeau": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "rayon": "16px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "rail": {
+        "x": 16,
+        "y": 88,
+        "w": 76,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "panneau": {
+        "x": 1040,
+        "y": 88,
+        "w": 384,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.22) 0px 18px 48px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "none"
+      },
+      "outils": {
+        "x": 350,
+        "y": 816,
+        "w": 431,
+        "h": 56,
+        "rayon": "18px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.24) 0px 16px 40px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "zoom": {
+        "x": 962,
+        "y": 88,
+        "w": 46,
+        "h": 89,
+        "rayon": "14px 14px 0px 0px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "pilule": {
+        "x": 420,
+        "y": 88,
+        "w": 349,
+        "h": 62,
+        "rayon": "16px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "bulle": {
+        "x": 108,
+        "y": 88,
+        "w": 296,
+        "h": 93,
+        "rayon": "16px",
+        "fond": "rgba(12, 19, 53, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(14px)"
+      },
+      "host": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(245, 244, 240)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "fondCoque": {
+        "fond": "rgb(245, 244, 240)",
+        "cadre": "carte"
+      }
+    },
+    "panneaux": {
+      "carte": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(238, 241, 248)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "bandeau": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "rayon": "16px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "rail": {
+        "x": 16,
+        "y": 88,
+        "w": 76,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "panneau": {
+        "x": 1040,
+        "y": 88,
+        "w": 384,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.22) 0px 18px 48px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "none"
+      },
+      "outils": null,
+      "zoom": {
+        "x": 962,
+        "y": 88,
+        "w": 46,
+        "h": 89,
+        "rayon": "14px 14px 0px 0px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "pilule": {
+        "x": 108,
+        "y": 88,
+        "w": 661,
+        "h": 62,
+        "rayon": "16px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "bulle": null,
+      "host": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(245, 244, 240)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "fondCoque": {
+        "fond": "rgb(245, 244, 240)",
+        "cadre": "carte"
+      }
+    },
+    "electrique": {
+      "carte": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(238, 241, 248)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "bandeau": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "rayon": "16px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "rail": {
+        "x": 16,
+        "y": 88,
+        "w": 76,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgba(255, 255, 255, 0.86)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(18px) saturate(1.3)"
+      },
+      "panneau": {
+        "x": 1040,
+        "y": 88,
+        "w": 384,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.22) 0px 18px 48px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "none"
+      },
+      "outils": null,
+      "zoom": {
+        "x": 962,
+        "y": 88,
+        "w": 46,
+        "h": 89,
+        "rayon": "14px 14px 0px 0px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "pilule": null,
+      "bulle": null,
+      "host": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(245, 244, 240)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "fondCoque": {
+        "fond": "rgb(245, 244, 240)",
+        "cadre": "carte"
+      }
+    },
+    "resultats": {
+      "carte": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "0px",
+        "fond": "rgb(238, 241, 248)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "bandeau": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "rayon": "16px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "flou": "none"
+      },
+      "rail": {
+        "x": 16,
+        "y": 88,
+        "w": 76,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "flou": "none"
+      },
+      "panneau": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.22) 0px 18px 48px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "none"
+      },
+      "outils": null,
+      "zoom": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "14px 14px 0px 0px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "pilule": null,
+      "bulle": null,
+      "host": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(245, 244, 240)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "fondCoque": {
+        "fond": "rgb(245, 244, 240)",
+        "cadre": "plein"
+      }
+    },
+    "documents": {
+      "carte": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "0px",
+        "fond": "rgb(238, 241, 248)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "bandeau": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "rayon": "16px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "flou": "none"
+      },
+      "rail": {
+        "x": 16,
+        "y": 88,
+        "w": 76,
+        "h": 796,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px",
+        "flou": "none"
+      },
+      "panneau": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "20px",
+        "fond": "rgb(255, 255, 255)",
+        "ombre": "rgba(12, 19, 53, 0.22) 0px 18px 48px 0px, rgba(12, 19, 53, 0.08) 0px 2px 6px 0px",
+        "flou": "none"
+      },
+      "outils": null,
+      "zoom": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "rayon": "14px 14px 0px 0px",
+        "fond": "rgba(255, 255, 255, 0.9)",
+        "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px",
+        "flou": "blur(16px)"
+      },
+      "pilule": null,
+      "bulle": null,
+      "host": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "rayon": "0px",
+        "fond": "rgb(245, 244, 240)",
+        "ombre": "none",
+        "flou": "none"
+      },
+      "fondCoque": {
+        "fond": "rgb(245, 244, 240)",
+        "cadre": "plein"
+      }
+    }
+  },
+  "schema": {
+    "texte": "Calepinages\nE1x1801clair mxp20ooq2 — Marrakech\n11 panneaux · 7,81 kWc · 1 onduleur 10 kW\nEnregistré à 18:47\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nà faire\n1 à régler\nDocuments\nà faire\nAvancé\nSchéma électrique\nDes panneaux jusqu’au réseau · sans échelle\nSchéma détaillé\nRaccordement\nCôté panneaux · courant continu\nCôté réseau · courant alternatif\nLe côté réseau n'est pas encore dimensionné : choisissez la norme électrique dans les réglages, puis lancez la simulation.\nentrée 1\nChaîne 1 · 11 panneaux\n11 × 710 Wc\nOnduleur\n10 kW\nOnduleur réseau Huawei\n10kW Triphasé\n2 entrées : 1 et 2\ncontinu → alternatif\nCoffret côté réseau\nà calculer\nCompteur\nà calculer\nRéseau du\ndistributeur\nà calculer\nTerre : onduleur et structure\n\nDessiné tout seul à partir du raccordement : 1 chaîne de 11 panneaux.\n\nÉtape 3 sur 5\n\nLe schéma électrique\nLégende\nChaîne 1 · entrée 1\nLiaison à la terre\nCartouche\nProjet\nE1x1801clair mxp20ooq2 — Marrakech\nDate\n15/12/2026\nVersion\nEnregistrée à 18:47\nAuteur\ndemo_resp\nLe schéma se redessine quand le raccordement change. Cliquez sur un élément pour voir d’où vient sa valeur.\nTélécharger (PDF)\nDXF\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\nLa pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa plac",
+    "svg": [
+      {
+        "w": 868,
+        "h": 637,
+        "x": 132,
+        "y": 168
+      }
+    ],
+    "pdfDxf": [
+      "Télécharger (PDF)",
+      "DXF"
+    ]
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+}

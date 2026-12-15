@@ -1,0 +1,18 @@
+{
+ "id": "193",
+ "req": [],
+ "err": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "avant": null,
+ "avantDevisMot": "Simulation à jour · 19:51 Mode expert Guidé Expert Montrer au client Générer le devis Toit fait Panneaux fait Électrique en cours 4 à régler Résultats en cours 1 à régler Documents en cours Avancé Étape 4 sur 5 Les résultats Production la première année 5 268 kWh 1 855 kWh par ",
+ "apresClic": "Calepinages\nT8-ombre mxp44nxk2 — Casablanca\n4 panneaux · 2,84 kWc · 1 onduleur 5 kW\nEnregistré à 19:51\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nen cours\n1 à régler\nDocuments\nen cours\nAvancé\n\nÉtape 5 sur 5\n\nLes documents\nPrêt à envoyer ?\n15 contrôles sur 20 sont bons.\n5 points à régler\nÉlectrique\nDossier électrique\n",
+ "err2": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "apres": null,
+ "apresDevis": null,
+ "tout": "Calepinages T8-ombre mxp44nxk2 — Casablanca 4 panneaux · 2,84 kWc · 1 onduleur 5 kW Simulation à jour · 19:51 Mode expert Guidé Expert Montrer au client Resynchroniser le devis Toit fait Panneaux fait Électrique en cours 4 à régler Résultats en cours 1 à régler Documents fait Avancé Étape 4 sur 5 Les résultats Production de la conception : 5 268 kWh par an Le devis lié DEV-202612-0011 : Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis. Production la première année 5 268 kWh 1 855 kWh par kWc · année moyenne (P50) De la consommation 49 % Pourquoi ce chiffre ? Pertes au total 17,1 % Mois par mois Juillet 548 kWh produits 490 kWh consommés 0 200 400 600 J F M A M J J A S O N D Valeurs mensuelles Mois Production Consommation Jan 373 kWh 490 kWh Fév 397 kWh 507 kWh Mar 429 kWh 490 kWh Avr 451 kWh 490 kWh Mai 531 kWh 490 kWh Juin 499 kWh 490 kWh Juil 548 kWh 490 kWh Août 515 kWh 490 kWh Sep 473 kWh 490 kWh Oct 414 kWh 490 kWh Nov 335 kWh 490 kWh Déc 303 kWh 490 kWh Du soleil au réseau Voir les 26 étapes Soleil reçu par les panneaux 100 % Ombres proches non compté — Poussière + 1 étape non comptée − 3,0 % Chaleur − 6,2 % Câbles et onduleur + 1 étape non comptée − 4,1 % Autres pertes + 7 étapes non comptées − 3,7 % Électricité produite 82,9 % 13 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, façon de calculer les reflets, réflexion du sol, perte des premières heures de soleil, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, câbles entre les panneaux et l’onduleur, arrêts de l’installation, panneaux double face : écart de la face arrière). Voir les sources Ce que ce résultat suppose Poussière et salissure : 3,0 % Vieillissement initial : 1,0 % Écarts entre panneaux : 2,0 % Ce qui est supposé Allée technique allée technique de 0,60 m (valeur du moteur : rien n'est réglé) À renseigner : panneau Allées de l'atelier (largeur de l'allée technique) Détail des pertes et réglages La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. Non renseigné(s) : « dégradation annuelle du module (%/an) », « dégradation du module la première année (%) ». Voir la fiche du module Préparer les documents"
+}

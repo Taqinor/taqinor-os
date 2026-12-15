@@ -1,0 +1,190 @@
+{
+ "texte": "T6-demo mxp2cdyz2\nCasablanca · pan sud\nLa vue 3D se prépare…\n12 h\nHiver\nÉté\n3 963\nSimulation à jour\nkWh la première année\n6\npanneaux\n48 %\nde votre consommation\nProduction la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis.\nRetour à l’atelier\nEnvoyer le lien\n\nAucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.",
+ "url": "/calepinage/31/client?depuis=releve",
+ "cartes": [
+  {
+   "t": "T6-demo mxp2cdyz2 Casablanca · pan sud",
+   "x": 16,
+   "y": 16,
+   "l": 220,
+   "h": 54,
+   "r": "16px",
+   "fond": "rgba(255, 255, 255, 0.86)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.16) 0px 10px 34px 0px, rgba(12, 19, 53, 0.08) 0px 1px 3px 0px"
+  },
+  {
+   "t": "La vue 3D se prépare…",
+   "x": 112,
+   "y": 302,
+   "l": 166,
+   "h": 44,
+   "r": "999px",
+   "fond": "oklch(0.204 0.0672 270.57 / 0.82)",
+   "fs": "12px",
+   "fw": "400",
+   "ombre": ""
+  },
+  {
+   "t": "12 h Hiver Été 3 963 Simulation à jour kWh la prem",
+   "x": 0,
+   "y": 360,
+   "l": 390,
+   "h": 362,
+   "r": "26px",
+   "fond": "rgb(245, 244, 240)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "color(srgb 0.0470588 0.0745098 0.207843 / 0.198431) 0px -12px 30px 0px"
+  },
+  {
+   "t": "12 h Hiver Été",
+   "x": 16,
+   "y": 376,
+   "l": 358,
+   "h": 75,
+   "r": "18px",
+   "fond": "rgb(255, 255, 255)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.07) 0px 8px 24px 0px, rgba(12, 19, 53, 0.06) 0px 1px 2px 0px"
+  },
+  {
+   "t": "3 963 Simulation à jour kWh la première année 6 pa",
+   "x": 16,
+   "y": 463,
+   "l": 358,
+   "h": 181,
+   "r": "22px",
+   "fond": "oklch(0.204 0.0672 270.57)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "color(srgb 0.0470022 0.074459 0.207795 / 0.3) 0px 16px 36px 0px, color(srgb 1 1 1 / 0.09) "
+  },
+  {
+   "t": "Retour à l’atelier",
+   "x": 16,
+   "y": 734,
+   "l": 167,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "15px",
+   "fw": "600",
+   "ombre": ""
+  },
+  {
+   "t": "Envoyer le lien",
+   "x": 191,
+   "y": 734,
+   "l": 183,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgb(226, 181, 74)",
+   "fs": "16px",
+   "fw": "700",
+   "ombre": ""
+  }
+ ],
+ "boutons": [
+  {
+   "t": "Faire passer la journée",
+   "tag": "BUTTON",
+   "x": 24,
+   "y": 389,
+   "l": 48,
+   "h": 48,
+   "r": "14px",
+   "fond": "rgb(12, 19, 53)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": "rgba(12, 19, 53, 0.28) 0px 6px 14px 0px"
+  },
+  {
+   "t": "Heure du soleil",
+   "tag": "INPUT",
+   "x": 84,
+   "y": 392,
+   "l": 164,
+   "h": 44,
+   "r": "3px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "16px",
+   "fw": "400",
+   "ombre": ""
+  },
+  {
+   "t": "Hiver",
+   "tag": "BUTTON",
+   "x": 263,
+   "y": 391,
+   "l": 56,
+   "h": 44,
+   "r": "10px",
+   "fond": "rgb(255, 255, 255)",
+   "fs": "14px",
+   "fw": "600",
+   "ombre": "rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"
+  },
+  {
+   "t": "Été",
+   "tag": "BUTTON",
+   "x": 319,
+   "y": 391,
+   "l": 44,
+   "h": 44,
+   "r": "10px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "14px",
+   "fw": "500",
+   "ombre": ""
+  },
+  {
+   "t": "Retour à l’atelier",
+   "tag": "A",
+   "x": 16,
+   "y": 734,
+   "l": 167,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "15px",
+   "fw": "600",
+   "ombre": ""
+  },
+  {
+   "t": "Envoyer le lien",
+   "tag": "BUTTON",
+   "x": 191,
+   "y": 734,
+   "l": 183,
+   "h": 54,
+   "r": "15px",
+   "fond": "rgb(226, 181, 74)",
+   "fs": "16px",
+   "fw": "700",
+   "ombre": ""
+  }
+ ],
+ "aria": [
+  "Heure du soleil"
+ ],
+ "data": [],
+ "canvas": [],
+ "gros": [
+  {
+   "t": "3 963",
+   "x": 36,
+   "y": 479,
+   "l": 114,
+   "h": 46,
+   "r": "0px",
+   "fond": "rgba(0, 0, 0, 0)",
+   "fs": "46px",
+   "fw": "700",
+   "ombre": ""
+  }
+ ],
+ "errs": []
+}

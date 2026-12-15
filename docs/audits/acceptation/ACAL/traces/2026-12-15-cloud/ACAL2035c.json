@@ -1,0 +1,21 @@
+{
+ "id": "193",
+ "err": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "unDeMoins": 1,
+ "entete": "Calepinages T8-ombre mxp44nxk2 — Casablanca 3 panneaux · 2,13 kWc · 1 onduleur 5 kW Simulation à jour · 19:57 Mode expert Guid",
+ "guide": " Électrique en cours 3 à régler Résultats fait Documents fait Avancé Étape 4 sur 5 Les résultats Production de la conception : 4 465 kWh par an, calculée pour la conception du lead : 2,84 kWc (4 panneaux de 710 W) — votre pose en compte 2,13 kWc (3 panneaux). La production simulée de votre pose est ci-dessous. Devis DEV-202612-0011 envoyé le 15/12/2026 : 5 268 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Réviser le devis Le devis lié DEV-202612-0011 : Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose. Production la premièr",
+ "reviser": 2,
+ "docs": {
+  "reviser": null,
+  "retenue": null,
+  "simulee": null,
+  "seul": null
+ },
+ "boutons": [
+  "cal-generer-devis-haut|Resynchroniser le devis",
+  "cal-resynchroniser-devis|Resynchroniser le devis"
+ ]
+}

@@ -1,0 +1,66 @@
+{
+  "theme": "sombre",
+  "id": 67,
+  "imgInput": 1,
+  "echelle": "L’ÉCHELLE — DEUX POINTS DE RÉFÉRENCE ET LA DISTANCE RÉELLE ENTRE EUX\nSOMMET DE RÉFÉRENCE A\nSOMMET DE RÉFÉRENCE B\nDISTANCE RÉELLE A→B (M)\n\nÉchelle : non calculée — aucune échelle n’est estimée à votre place",
+  "mesures": [
+    {
+      "lib": "Choisir un fichier",
+      "labW": 132,
+      "coupe": false
+    },
+    {
+      "lib": "CALQUE D’ENVELOPPE | — choisir un calque — | TOIT — 1 tracé(s), 4 sommet(s)",
+      "labW": 240,
+      "coupe": false
+    },
+    {
+      "lib": "Entité 1 — 4 sommet(s), aire 106.64 (m²), emprise 12.40 × 8.60",
+      "inpW": 13,
+      "inpH": 13,
+      "labW": 240,
+      "coupe": false
+    },
+    {
+      "lib": "Choisir un fichier",
+      "labW": 132,
+      "coupe": false
+    },
+    {
+      "lib": "ROTATION (°)",
+      "inpW": 51,
+      "inpH": 44,
+      "labW": 51,
+      "coupe": false
+    },
+    {
+      "lib": "SOMMET DE RÉFÉRENCE A",
+      "inpW": 72,
+      "inpH": 44,
+      "labW": 72,
+      "coupe": false
+    },
+    {
+      "lib": "SOMMET DE RÉFÉRENCE B",
+      "inpW": 72,
+      "inpH": 44,
+      "labW": 72,
+      "coupe": false
+    },
+    {
+      "lib": "DISTANCE RÉELLE A→B (M)",
+      "inpW": 72,
+      "inpH": 44,
+      "labW": 72,
+      "coupe": false
+    }
+  ],
+  "fond": [
+    "fond",
+    "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour ",
+    "FOND DE L’ATELIER",
+    "fond de l’atelier",
+    "fond de l’atelier : calez-la avec l’outil deux points, puis enregistrez le calepinag",
+    "fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n"
+  ]
+}

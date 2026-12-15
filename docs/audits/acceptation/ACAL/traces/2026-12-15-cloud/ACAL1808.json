@@ -1,0 +1,309 @@
+{
+  "id": 97,
+  "pas": {
+    "ouverture": {
+      "consignes": [
+        "1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin",
+        "Plein écran"
+      ],
+      "status": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "avantTracer": {
+      "consignes": [
+        "1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin",
+        "Plein écran"
+      ],
+      "status": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "apresTraceLibre": {
+      "consignes": [
+        "1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin",
+        "Plein écran"
+      ],
+      "status": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "coin1": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Coin 1 placé — continuez à tracer le contour."
+      ],
+      "status": "Coin 1 placé — continuez à tracer le contour.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 104.5625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "coin2": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Coin 2 placé — continuez à tracer le contour."
+      ],
+      "status": "Coin 2 placé — continuez à tracer le contour.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 104.5625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "coin3": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Terminer le tracé",
+        "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul."
+      ],
+      "status": "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul.",
+      "carte": {
+        "x": 0,
+        "y": 254,
+        "w": 390,
+        "h": 526
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 177.90625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "coin4": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Terminer le tracé",
+        "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul."
+      ],
+      "status": "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul.",
+      "carte": {
+        "x": 0,
+        "y": 254,
+        "w": 390,
+        "h": 526
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 177.90625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "premierCoin": {
+      "consignes": [
+        "2 · Touchez la carte pour poser chaque coin, puis « Terminer le tracé »",
+        "Plein écran",
+        "Terminer le tracé",
+        "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul."
+      ],
+      "status": "Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul.",
+      "carte": {
+        "x": 0,
+        "y": 254,
+        "w": 390,
+        "h": 526
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 177.90625,
+        "y": 544,
+        "w": 180.875,
+        "h": 44,
+        "vis": true
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "premierCoinPrecis": {
+      "consignes": [
+        "Plein écran",
+        "Glissez un coin pour le déplacer. Touchez deux fois un bord pour ajouter un point."
+      ],
+      "status": "Calcul prêt. Comparez les configurations et faites pivoter la 3D.",
+      "carte": {
+        "x": 0,
+        "y": 259.1875,
+        "w": 390,
+        "h": 520.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    },
+    "apresEnregistrer": {
+      "consignes": [
+        "Plein écran",
+        "Glissez un coin pour le déplacer. Touchez deux fois un bord pour ajouter un point."
+      ],
+      "status": "Calcul prêt. Comparez les configurations et faites pivoter la 3D.",
+      "carte": {
+        "x": 0,
+        "y": 211.1875,
+        "w": 390,
+        "h": 568.8125
+      },
+      "plein": false,
+      "classes": "carte",
+      "undo": {
+        "dis": false,
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "vis": false
+      },
+      "scrollY": 0,
+      "vh": 844,
+      "scrollH": 844
+    }
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "libreCount": 0,
+  "boite": {
+    "x": 0,
+    "y": 211.1875,
+    "width": 390,
+    "height": 568.8125
+  },
+  "pts": [
+    {
+      "x": 90,
+      "y": 440
+    },
+    {
+      "x": 250,
+      "y": 440
+    },
+    {
+      "x": 250,
+      "y": 510
+    },
+    {
+      "x": 90,
+      "y": 510
+    }
+  ],
+  "doc": {
+    "zones": 1,
+    "outline": 4,
+    "sommets": 4
+  },
+  "rouvert": "32 panneaux · 23,04 kWc"
+}

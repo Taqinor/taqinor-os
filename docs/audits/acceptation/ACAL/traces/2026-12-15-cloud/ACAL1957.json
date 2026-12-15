@@ -1,0 +1,344 @@
+{
+  "id": 131,
+  "req": [
+    {
+      "s": 403,
+      "m": "GET",
+      "u": "/maps/hybrid/style.json?key=cle-factice-t1",
+      "c": "{\"message\":\"Invalid key\"}"
+    },
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/131/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/entree-electrique/",
+      "c": ""
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/layout/",
+      "c": ""
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/roof-image/",
+      "c": ""
+    },
+    {
+      "s": 200,
+      "m": "DELETE",
+      "u": "/api/django/calepinage/calepinages/131/brouillon/",
+      "c": ""
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/generer-devis/",
+      "c": "{\"devis\":6,\"reference\":\"DEV-202612-0001\",\"statut\":\"brouillon\",\"layout_hash\":\"669289cae7fea00146d376ec4060539fb28c22526e308a8d4e922622ea149acc\",\"deduplique\":false,\"avertissements\":[\"Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche.\",\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\",\"L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphas"
+    },
+    {
+      "s": 403,
+      "m": "GET",
+      "u": "/maps/hybrid/style.json?key=cle-factice-t1",
+      "c": "{\"message\":\"Invalid key\"}"
+    },
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/131/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    }
+  ],
+  "bannieres": {
+    "ouverture": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresOnduleur": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresGenerer": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphasé ») n’est pas chiffré : le nombre d’onduleurs n’est ni accepté à l’étape Électrique ni établi par le schéma du calepinage ; le devis garde l’onduleur de la conception du lead.",
+        "Devis DEV-202612-0001 créé | À compléter : 4 points | À lire avant d’envoyer ce devis : | Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche. | Pose affleurante : aucun kit de fixation tarifé au ca",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresRecharge": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    }
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "selects": [
+    "rp9-snap-angle-pas|2",
+    "rp9-grille-axe|1",
+    "cel-onduleur-choix|15",
+    "rp9-priorite-remplissage|6",
+    "rp9-alignement-select|4",
+    "rp9-zone-gabarit|0",
+    "rp9-obs-gabarit|1",
+    "rp9-obs-provenance|7",
+    "rp9-obs-type|12",
+    "rp9-repere-type|4",
+    "rp9-heatmap-month|13",
+    "rp9-pan-module-select|4",
+    "|3",
+    "rp9-edge-type|6",
+    "rp11-numerotation-sens|3",
+    "rp9-matrix-filter|1",
+    "|4",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "rp9-appl-kind|18",
+    "rp9-ac-btu|4",
+    "rp9-ev-kw|5",
+    "|3",
+    "ciq138-assureur|4"
+  ],
+  "boutonAvant": "Générer le devis",
+  "apresPremierClic": {
+    "url": "http://localhost:4173/calepinage/131?onglet=documents",
+    "reqAvant": 3
+  },
+  "boutonBas": "Générer le devis",
+  "url": "http://localhost:4173/calepinage/131?onglet=documents",
+  "boutonApres": [
+    "Resynchroniser le devis",
+    "Générer le devis"
+  ],
+  "ctxCible": "{\"panneaux\":null,\"kwc\":null,\"panel_watt\":null,\"scenario\":null,\"batterie\":false,\"avertissements\":[],\"source\":\"factures\",\"refus\":\"Calcul de la conception du lead en cours.\",\"option\":null,\"version\":null,\"raison\":null,\"calcul_en_cours\":true,\"devis_agricole\":null}",
+  "ctxDevis": "null",
+  "boutonRecharge": [
+    "Resynchroniser le devis",
+    "Resynchroniser le devis"
+  ],
+  "reprise_t4bis": {
+    "id": 170,
+    "lead": 174,
+    "etat_depart": "lead + calepinage vide par API ; toit 14x8 « Créer le toit », « Le plus de panneaux » puis retrait au clic (cal-panneaux-retirer-un) jusqu'à 30 ; onduleur choisi dans la liste « Onduleur » à l'écran",
+    "req": [
+      {
+        "s": 201,
+        "m": "POST",
+        "u": "/api/django/calepinage/calepinages/170/generer-devis/",
+        "c": "{\"devis\":7,\"reference\":\"DEV-202612-0002\",\"statut\":\"brouillon\",\"layout_hash\":\"a2fa3845f02c4041e5dc6e849d35dc1e68398d4e45c4a44c474eb511f5a4ea95\",\"deduplique\":false,\"avertissements\":[\"Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche.\",\"L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphasé ») n’est pas chiffré : le nombre d’onduleurs n’est ni accepté à l’étape Électrique ni établi par le schéma du calepinage ; le devis garde l’onduleur de la conception du lead.\"],\"marques_manquantes\":[],\"electrique\":{\"verdict\":\"indetermine\",\"manquantes\":[\"module : tension au point de"
+      }
+    ],
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "nMax": 30,
+    "nPose": 30,
+    "entete": "30 panneaux · 21,60 kWc",
+    "options": [
+      "Onduleur hybride Deye 10kW Monophasé (Deye) · En stock",
+      "Onduleur hybride Deye 10kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 15kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 20kW Triphasé (Deye) · En stock",
+      "Onduleur hybride Deye 5kW Monophasé (Deye) · En stock",
+      "Onduleur hybride Deye 80kW Triphasé (Deye) · En stock",
+      "Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock",
+      "Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock"
+    ],
+    "ondChoisi": "Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock",
+    "avant": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Modifications non enregistrées",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead"
+      ],
+      "videDansPage": false
+    },
+    "boutonTestid": "cal-generer-devis-haut",
+    "boutonLibelle": "Générer le devis",
+    "boutonBasTestid": "cal-generer-devis",
+    "boutonBasLibelle": "Générer le devis",
+    "basActif": true,
+    "apres": {
+      "cible": null,
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Enregistré à 18:03",
+        "Devis DEV-202612-0002 créé | À compléter : 4 points | À lire avant d’envoyer ce devis : | Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche. | L’onduleur désigné à l’étape Électrique (« Onduleur r"
+      ],
+      "videDansPage": false
+    },
+    "boutonsApres": "Resynchroniser le devis\n\nDevis lié : DEV-202612-0002\n\nDevis DEV-202612-0002 créé\n\nÀ compléter : 4 points\n\nÀ lire avant d’envoyer ce devis :\n\nRaccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche.\nL’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphasé ») n’est pas chiffré : le nombre d’onduleurs n’est ni accepté à l’étape Électrique ni établi par le schéma du calepinage ; le devis garde l’onduleur de la conception du lead.\nVoir le devis\nRevenir à la conception\nDétails pour le technicien",
+    "carteDevisCree": [
+      "Devis DEV-202612-0002 créé"
+    ],
+    "apresPanneaux": {
+      "cible": null,
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Enregistré à 18:03",
+        "Conception recalculée : Recalculé le 15/12 à 18 h 04 : matériel désigné à l'atelier : matériel du moteur / Onduleur réseau Huawei 20kW Triphasé",
+        "Au mieux · portrait retenu",
+        "Devis DEV-202612-0002 crééÀ compléter : 4 pointsÀ lire avant d’envoyer ce devis :Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche.L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei",
+        "À compléter : 4 points"
+      ],
+      "videDansPage": false
+    },
+    "ctxCible": {
+      "panneaux": 7,
+      "kwc": 4.97,
+      "panel_watt": 710,
+      "scenario": null,
+      "batterie": false,
+      "avertissements": [],
+      "source": "factures",
+      "refus": null,
+      "option": "sans",
+      "version": 3,
+      "raison": "Recalculé le 15/12 à 18 h 04 : matériel désigné à l'atelier : matériel du moteur / Onduleur réseau Huawei 20kW Triphasé",
+      "calcul_en_cours": false,
+      "devis_agricole": null
+    },
+    "ctxAvert": [],
+    "ctxClesRacine": [
+      "revision_possible",
+      "calepinage",
+      "geometrie",
+      "cible",
+      "carte",
+      "modifiable",
+      "raison_lecture_seule",
+      "avertissements",
+      "natures_zones",
+      "variante",
+      "consommation_lead",
+      "toiture_lead",
+      "prefill_lead",
+      "chiffrage"
+    ],
+    "devisId": {
+      "id": 7,
+      "reference": "DEV-202612-0002",
+      "statut": "brouillon"
+    },
+    "calKeys": [
+      "devis"
+    ],
+    "devis": {
+      "lignes": [
+        {
+          "d": "Onduleur réseau Huawei 20kW Triphasé",
+          "q": "1.00"
+        },
+        {
+          "d": "Smart Meter",
+          "q": "1.00"
+        },
+        {
+          "d": "Wifi Dongle",
+          "q": "1.00"
+        },
+        {
+          "d": "CALX109 Module mxovghpp6",
+          "q": "30.00"
+        },
+        {
+          "d": "Structures acier",
+          "q": "30.00"
+        },
+        {
+          "d": "Socles",
+          "q": "60.00"
+        },
+        {
+          "d": "Câble solaire Nexans 6 mm² (au mètre)",
+          "q": "240.00"
+        },
+        {
+          "d": "Câble de terre Nexans 6 mm² (au mètre)",
+          "q": "85.00"
+        },
+        {
+          "d": "Accessoires",
+          "q": "1.00"
+        },
+        {
+          "d": "Tableau De Protection AC/DC",
+          "q": "1.00"
+        },
+        {
+          "d": "Installation",
+          "q": "1.00"
+        },
+        {
+          "d": "Transport",
+          "q": "1.00"
+        }
+      ]
+    },
+    "apresRecharge": {
+      "cible": null,
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "statuts": [
+        "Enregistré à 18:03",
+        "Au mieux · portrait retenu"
+      ],
+      "videDansPage": false
+    }
+  }
+}

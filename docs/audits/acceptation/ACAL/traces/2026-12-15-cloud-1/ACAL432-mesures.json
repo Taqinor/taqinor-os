@@ -1,0 +1,43 @@
+{
+  "notes": [],
+  "c": {
+    "id": 18,
+    "lead": 22
+  },
+  "presetsAvant": {
+    "approbation_exigee": false
+  },
+  "put": 200,
+  "putCorps": "{\"imagerie\":{},\"degagements\":{},\"zones_types\":{},\"gabarits_disposition\":{},\"presets\":{\"approbation_exigee\":true},\"favoris_materiel\":{},\"norme_electrique\":{},\"lestage\":{},\"simulation\":{},\"electrique_so",
+  "clair-fiche": "Archiver\nDupliquer\nMarquer comme modèle\nRÉFÉRENCE\nCAL-2612-0018\nNOM\nE1c432 mxp1c4en2\nRenommer\nSTATUT\nBrouillon\nRESPONSABLE\nD\ndemo_admin\ndemo_admin\nCRÉÉ PAR\ndemo_admin\nCRÉÉ LE\n15/12/2026 18:28\nMODIFIÉ LE\n15/12/2026 18:28\nLEAD\nE1c432 mxp1c2wu1\nE1c432 mxp1c2wu1\nCLIENT\n—\nRechercher un client…\nDEVIS\n—\nCONCEPTION ENREGISTRÉE\nOui\nEMPREINTE DE LA CONCEPTION\n193c1d7733ce\nVERSION DU FORMAT DE LA CONCEPTION\n2\nVERSION DU CALCUL\n—\nCONCEPTION À JOUR\n—\nPANNEAUX POSÉS\n150\nVERSIONS\n1 · courante #7 · 15/12/2026 18:28\nVARIANTES\n—\nAPERÇU\n—\nCONTEXTE GÉOGRAPHIQUE\nMarrakech\nCONTRAINTES DE SITE\n—\nCHAMPS PERSONNALISÉS\n—\nSURFACES CHIFFRABLES\nPan Sud — 6 modules\nChamp au sol — 96 modules\nOmbrière parking — 48 modules\n",
+  "clair-refus": {
+    "n": 1,
+    "texte": [
+      "Approbation\n\nApprobation à jour exigée avant de générer ou resynchroniser le devis"
+    ]
+  },
+  "clair-err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "sombre-fiche": "Archiver\nDupliquer\nMarquer comme modèle\nRÉFÉRENCE\nCAL-2612-0018\nNOM\nE1c432 mxp1c4en2\nRenommer\nSTATUT\nBrouillon\nRESPONSABLE\nD\ndemo_admin\ndemo_admin\nCRÉÉ PAR\ndemo_admin\nCRÉÉ LE\n15/12/2026 18:28\nMODIFIÉ LE\n15/12/2026 18:28\nLEAD\nE1c432 mxp1c2wu1\nE1c432 mxp1c2wu1\nCLIENT\n—\nRechercher un client…\nDEVIS\n—\nCONCEPTION ENREGISTRÉE\nOui\nEMPREINTE DE LA CONCEPTION\n6df5aa0a5785\nVERSION DU FORMAT DE LA CONCEPTION\n2\nVERSION DU CALCUL\n—\nCONCEPTION À JOUR\n—\nPANNEAUX POSÉS\n150\nVERSIONS\n2 · courante #8 · 15/12/2026 18:28\nVARIANTES\n—\nAPERÇU\nVoir l’aperçu\nCONTEXTE GÉOGRAPHIQUE\nMarrakech\nCONTRAINTES DE SITE\n—\nCHAMPS PERSONNALISÉS\n—\nSURFACES CHIFFRABLES\nZone 1 — 6 modules\nChamp au sol — 96 modules\nOmbrière parking — ",
+  "sombre-refus": {
+    "n": 1,
+    "texte": [
+      "Approbation\n\nApprobation à jour exigée avant de générer ou resynchroniser le devis"
+    ]
+  },
+  "sombre-err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "restaure": 200
+}

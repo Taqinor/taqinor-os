@@ -1,0 +1,60 @@
+{
+  "id": 92,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "apresChoix": "produit-32",
+  "moduleEnregistre": "produit-32",
+  "zoneCles": [],
+  "avantArchivage": {
+    "panneauTexte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nPose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.\n\nPENTE\n~15°\n~22°\n~30°\n~45°\nPENTE FINE\n22°\nPente en % \nPortée (m) \nHauteur faîtage (m) \n\nFACE DU PAN\nSud\nSud-Est\nSud-Ouest\nEst\nOuest\n\nFace : Sud par défaut — à confirmer\n\nSENS DE LA PENTE\nSud · 180°\n\nInclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangé",
+    "messageDansPanneau": false,
+    "messageDansCoque": [],
+    "rp9": "Zone 1 : module « Panneau Jinko 710W » — le calepinage est repavé à ses cotes."
+  },
+  "shell": "\narchive 32 True\n",
+  "err2": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "guideToit": {
+    "panneauTexte": "Étape 3 sur 5\n\nLe raccordement\nPrêt à envoyer ?\n4 points à régler\nDossier électrique\nÀ compléter\n?\nRégler\nMatériel électrique désigné\nNon désigné\n?\nRégler\nChutes de tension des câbles\n1 point\n?\nRégler\nTerre et protections\n1 point\n?\nRégler\nContrôles · 1 bon sur 10\nUne seule orientation par entrée\nAucun point relevé\n?\nTension des chaînes par grand froid\nNon évaluée : chaînes non calculées\n?\nTension des chaînes par forte chaleur\nNon évaluée : chaînes non calculées\n?\nCourant des panneaux face à l’entrée de l’onduleur\nNon évalué : chaînes non calculées\n?\nPuissance des panneaux face à l’onduleur\nNon calculé : conception non calculée\n?\nCompatibilité du matériel\nNon vérifiable : matériel non désigné\n?\nOnduleur\nOnduleur à désigner\n— à désigner —\nOnduleur hybride Deye 10kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 10kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 15kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 20kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 5kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 80kW Triphasé (Deye) · En stock\nOnduleur réseau Huawei 100kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 10kW Triphasé (Huawei) · En stock\nOnduleur rése",
+    "messageDansPanneau": false,
+    "messageDansCoque": [
+      "Zone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste."
+    ],
+    "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce)."
+  },
+  "guidePanneaux": {
+    "panneauTexte": "Étape 2 sur 5\n\nLes panneaux\nPanneau\nAucun panneau choisi sur ce toit\nModule par défaut · 720 Wc · 2,38 × 1,3 m\n\nL’étude électrique utilise : Panneau Jinko 710W.\n\nChoisissez le panneau de ce toit dans la liste.\n\nModule posé : Panneau Jinko 710W.\n\nZone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.\n\nCombien de panneaux ?\nCouvrir la facture\ncalcul en cours\n\nCalcul en cours — cette page se met à jour toute seule. Actualiser\n\nLe plus de panneaux\nCe chiffre se connaît dès que cette carte est choisie.\n\nPose actuelle : 13 panneaux · 9,23 kWc\n\nSens de pose\nPortrait\nPaysage\nAu mieux\n\nAu mieux · portrait retenu\n\nPersonnaliser la disposition\nRetirer un panneau\nRaccorder les panneaux",
+    "messageDansPanneau": true,
+    "messageDansCoque": [
+      "Zone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste."
+    ],
+    "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce)."
+  },
+  "guideElec": {
+    "panneauTexte": "Étape 3 sur 5\n\nLe raccordement\nPrêt à envoyer ?\n4 points à régler\nDossier électrique\nÀ compléter\n?\nRégler\nMatériel électrique désigné\nNon désigné\n?\nRégler\nChutes de tension des câbles\n1 point\n?\nRégler\nTerre et protections\n1 point\n?\nRégler\nContrôles · 1 bon sur 10\nUne seule orientation par entrée\nAucun point relevé\n?\nTension des chaînes par grand froid\nNon évaluée : chaînes non calculées\n?\nTension des chaînes par forte chaleur\nNon évaluée : chaînes non calculées\n?\nCourant des panneaux face à l’entrée de l’onduleur\nNon évalué : chaînes non calculées\n?\nPuissance des panneaux face à l’onduleur\nNon calculé : conception non calculée\n?\nCompatibilité du matériel\nNon vérifiable : matériel non désigné\n?\nOnduleur\nOnduleur à désigner\n— à désigner —\nOnduleur hybride Deye 10kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 10kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 15kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 20kW Triphasé (Deye) · En stock\nOnduleur hybride Deye 5kW Monophasé (Deye) · En stock\nOnduleur hybride Deye 80kW Triphasé (Deye) · En stock\nOnduleur réseau Huawei 100kW Triphasé (Huawei) · En stock\nOnduleur réseau Huawei 10kW Triphasé (Huawei) · En stock\nOnduleur rése",
+    "messageDansPanneau": false,
+    "messageDansCoque": [
+      "Zone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste."
+    ],
+    "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce)."
+  },
+  "expertElec": {
+    "panneauTexte": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nPose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.\n\nPENTE\n~15°\n~22°\n~30°\n~45°\nPENTE FINE\n22°\nPente en % \nPortée (m) \nHauteur faîtage (m) \n\nFACE DU PAN\nSud\nSud-Est\nSud-Ouest\nEst\nOuest\n\nFace : Sud par défaut — à confirmer\n\nSENS DE LA PENTE\nSud · 180°\n\nInclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangé",
+    "messageDansPanneau": true,
+    "messageDansCoque": [
+      "Zone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.",
+      "Zone 1 : le module « Panneau Jinko 710W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste."
+    ],
+    "rp9": "Fond non affiché : le fichier du fond n’est pas accessible (aucune URL fournie pour cette pièce)."
+  },
+  "restauration": "\nrestaure 32 False\n"
+}

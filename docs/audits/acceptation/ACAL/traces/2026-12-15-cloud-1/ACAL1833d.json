@@ -1,0 +1,25 @@
+{
+  "annees": 1,
+  "anneesbox": {
+    "x": 691,
+    "y": 435.125,
+    "width": 86.703125,
+    "height": 19.5
+  },
+  "ip": 1,
+  "ipbox": {
+    "x": 273,
+    "y": 560.84375,
+    "width": 132.578125,
+    "height": 19.5
+  },
+  "voir": 1,
+  "voirbox": {
+    "x": 1202.03125,
+    "y": 197,
+    "width": 176.96875,
+    "height": 52
+  },
+  "sur": "Ce qui est déjà sûr\nPanneaux\n6\nPuissance\n4,26\nkWc\nOmbres proches\nà renseigner",
+  "raccord": 0
+}

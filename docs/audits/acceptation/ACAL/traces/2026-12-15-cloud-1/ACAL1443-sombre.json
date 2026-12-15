@@ -1,0 +1,113 @@
+{
+  "theme": "sombre",
+  "photo": [
+    {
+      "t": "Date de la photo",
+      "tag": "INPUT",
+      "id": "rp9-image-date",
+      "cls": "rp9-image-capture-input",
+      "x": 184,
+      "y": 190,
+      "w": 713,
+      "h": 44,
+      "bord": "1px solid rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "ph": ""
+    },
+    {
+      "t": "Source de cette date",
+      "tag": "INPUT",
+      "id": "rp9-image-date-source",
+      "cls": "rp9-image-capture-input",
+      "x": 184,
+      "y": 256,
+      "w": 713,
+      "h": 44,
+      "bord": "1px solid rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "ph": ""
+    },
+    {
+      "t": "Adresse",
+      "tag": "INPUT",
+      "id": "rp9-address",
+      "cls": "w-full border border-border bg-muted px-3 py-3 text-base text-foreground outline-none focus:border-brass-400",
+      "x": 184,
+      "y": 104,
+      "w": 713,
+      "h": 44,
+      "bord": "1px solid rgba(255, 255, 255, 0.16)",
+      "fond": "rgb(18, 26, 63)",
+      "ph": "Adresse du client"
+    }
+  ],
+  "fichiers": [
+    {
+      "id": "",
+      "w": 0,
+      "h": 0,
+      "visible": false,
+      "lang": "fr",
+      "texteVoisin": "Importer une courbe CSV\n        "
+    },
+    {
+      "id": "cal-calage-fichier",
+      "w": 1,
+      "h": 1,
+      "visible": true,
+      "lang": "fr",
+      "texteVoisin": "Choisir un fichier\nAucun fichier choisi"
+    },
+    {
+      "id": "cal-calage-fond-fichier",
+      "w": 1,
+      "h": 1,
+      "visible": true,
+      "lang": "fr",
+      "texteVoisin": "Choisir un fichier\nAucun fichier choisi"
+    }
+  ],
+  "boutonsFichier": [
+    [
+      "LABEL",
+      "Choisir un fichier",
+      132,
+      44
+    ],
+    [
+      "LABEL",
+      "Choisir un fichier",
+      132,
+      44
+    ]
+  ],
+  "importTexte": "DÉPOSER UN PLAN (DXF OU PDF VECTORIEL)\n\nChoisir un fichier\nAucun fichier choisi\nAnalyser le plan",
+  "titres": [
+    ""
+  ],
+  "champsApres": [
+    {
+      "tag": "INPUT",
+      "type": "file",
+      "testid": "cal-calage-fichier",
+      "cls": "peer sr-only",
+      "h": 1,
+      "w": 1,
+      "bord": "0px rgb(243, 245, 251)",
+      "fond": "rgba(0, 0, 0, 0)",
+      "color": "rgb(243, 245, 251)"
+    },
+    {
+      "tag": "SELECT",
+      "type": "select-one",
+      "testid": "cal-calage-calque",
+      "cls": "mt-1 w-full min-h-11 border border-border bg-muted px-3 py-2 text-base text-fore",
+      "h": 44,
+      "w": 240,
+      "bord": "1px oklch(0.33 0.03 270)",
+      "fond": "oklch(0.24 0.03 269)",
+      "color": "rgb(231, 236, 246)"
+    }
+  ],
+  "importTexteApres": "DÉPOSER UN PLAN (DXF OU PDF VECTORIEL)\n\nChoisir un fichier\nplan-demo.dxf\nAnalyser le plan\n\nFormat : dxf — unité déclarée par le fichier : m\n\nLe fichier déclare son unité, pas son échelle d'impression : la calibration reste le seul chemin qui pose l'échelle du plan.\n\nCALQUE D’ENVELOPPE\n— choisir un calque —\nTOIT — 1 tracé(s), 4 sommet(s)\nProposer ce contour"
+}

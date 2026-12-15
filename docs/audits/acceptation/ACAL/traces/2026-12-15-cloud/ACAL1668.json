@@ -1,0 +1,161 @@
+{
+  "reprise_t7": {
+    "id": "161",
+    "e": {
+      "nProd": 1,
+      "selecteurs": {
+        "produit": 1,
+        "packs": 1,
+        "nombre_packs": 0
+      },
+      "optionsStock": [
+        "Ligne batterie du devis lié",
+        "Batterie Deye BOS-B Pro haute tension — 16 kWh — 14,472 kWh utiles",
+        "Batterie Dyness 10 kWh — 9,22 kWh utiles",
+        "Batterie Dyness 5 kWh — 4,6 kWh utiles",
+        "Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles"
+      ],
+      "packsCount": 1,
+      "packsValeur": "2",
+      "postsAutoconso": [
+        {
+          "m": "POST",
+          "url": "/django/calepinage/calepinages/161/entree-electrique/",
+          "body": "{\"batterie\":{\"produit\":34,\"couplage\":\"ac\",\"appareils\":null,\"strategie\":\"autoconso\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2,\"packs\":2},\"hors_reseau\":{\"actif\":true,\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8},\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"jours_autonomie\":2}}"
+        },
+        {
+          "m": "POST",
+          "url": "/django/calepinage/calepinages/161/simuler/",
+          "body": "{\"forcer\":true}"
+        }
+      ],
+      "tableau": "Groupe\tPacks\tCapacité utile\tStratégie\tÉnergie restituée\tDoD\nBatterie Dyness 10 kWh\t2\t18,44 kWh\tAutoconsommation\t2 764 kWh\t90 %",
+      "produitApresRelance": "34",
+      "rechargement": {
+        "produit": "34",
+        "packs": "2",
+        "tableau": "Groupe\tPacks\tCapacité utile\tStratégie\tÉnergie restituée\tDoD\nBatterie Dyness 10 kWh\t2\t18,44 kWh\tAutoconsommation\t2 764 kWh\t90 %"
+      },
+      "ajouterCount": 1,
+      "reserveSecours": [
+        "Réserve de secours déduite de 2 appareil(s) secouru(s) : 4.6 kWh pour 4.0 h de coupure (puissance continue 1.15 kW, pointe au démarrage 1.6 kW)."
+      ],
+      "postsPointe": [
+        {
+          "m": "POST",
+          "url": "/django/calepinage/calepinages/161/entree-electrique/",
+          "body": "{\"batterie\":{\"packs\":2,\"produit\":34,\"couplage\":\"ac\",\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2},\"hors_reseau\":{\"actif\":true,\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8},\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"jours_autonomie\":2}}"
+        },
+        {
+          "m": "POST",
+          "url": "/django/calepinage/calepinages/161/simuler/",
+          "body": "{\"forcer\":true}"
+        }
+      ],
+      "reservePointe": [],
+      "strategieRetenue": "STRATÉGIE RETENUE",
+      "pointeCorps": [
+        " utiles | Batterie Dyness 10 kWh — 9,22 kWh utiles | Batterie Dyness 5 kWh — 4,6 kWh utiles | Batterie Dyness PowerBrick SC 16 kWh — 15,28 kWh utiles | Stratégie | — non choisi — | Autoconsommation | Effacement de pointe | Secours (backup) | Décalage horaire | Plafond d’injection | Heures du tarif | Couplage | — non choisi — | AC | DC | Nombre de packs | Seuil d’effacement (kW) | Réserve de secours (kWh) | Heures de ",
+        "ociété non saisi (Part de nuits au plancher à partir de laquelle la batterie est dite trop petite, Part de jours pleine en dessous de laquelle la batterie est dite trop grande). | STRATÉGIE RETENUE | Effacement de pointe | CAPACITÉ UTILE | 18,44 kWh | ÉNERGIE STOCKÉE | 27 kWh | ÉNERGIE RESTITUÉE | 9 kWh | TAUX D'AUTONOMIE | 52,9 % | HEURES SANS IMPORT RÉSEAU | 3 864 h | Taux d'autonomie = 1 − énergie importée du rése",
+        "| 3 098 kWh | EXPORTÉE | 20 207 kWh | IMPORTÉE DU RÉSEAU | 2 758 kWh | PERTES DE LA BATTERIE | 0 kWh | Groupe\tPacks\tCapacité utile\tStratégie\tÉnergie restituée\tDoD | Batterie Dyness 10 kWh\t2\t18,44 kWh\tEffacement de pointe\t9 kWh\t90 % | Détails de la batterie | Comparer des capacités du stock | État de charge de la batterie | Janvier | Février | Mars | Avril | Mai | Juin | Juillet | Août | Septembre | Octobre | Novembre"
+      ],
+      "phraseCount": 1,
+      "phrase": [
+        "Le groupe a tourné 0 h dans l’année (0 kWh fournis) — le groupe ne démarre jamais : seuil de démarrage sous la veille (démarrage à 20 %, veille à 30 %) — la batterie cesse de se décharger à la veille, son état de charge n'atteint donc jamais le démarrage"
+      ],
+      "zeroH": [
+        "Bacs lestés inclinés — pas entre rangées 3,82 m, calé sur une élévation solaire de 26,2° (soleil de 10 h au solstice d’hiver à la latitude du site, 33,57°). Inclinaison appliquée : 22°. Auto-ombrage entre rangées : première occurrence vers janvier, 7 h (soleil à 6°) — 18 heure(s) concernée(s) dans l’année. Augmentez le pas pour repousser ce moment.",
+        "",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "8/3 0 h",
+        "8/3 10 h",
+        "8/3 20 h",
+        "9/3 0 h",
+        "9/3 10 h",
+        "9/3 20 h",
+        "10/3 0 h",
+        "10/3 10 h",
+        "10/3 20 h",
+        "11/3 0 h",
+        "11/3 10 h",
+        "11/3 20 h",
+        "12/3 0 h",
+        "12/3 10 h",
+        "12/3 20 h",
+        "13/3 0 h",
+        "13/3 10 h",
+        "13/3 20 h",
+        "14/3 0 h",
+        "14/3 10 h",
+        "14/3 20 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "Le groupe a tourné 0 h dans l’année (0 kWh fournis) — le groupe ne démarre jamais : seuil de démarrage sous la veille (démarrage à 20 %, veille à 30 %) — la batterie cesse de se décharger à la veille, son état de charge n'atteint donc jamais le démarrage",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h",
+        "0 h"
+      ]
+    },
+    "posts": [
+      {
+        "m": "POST",
+        "url": "/django/calepinage/calepinages/161/entree-electrique/",
+        "body": "{\"batterie\":{\"packs\":2,\"produit\":34,\"couplage\":\"ac\",\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2},\"hors_reseau\":{\"actif\":true,\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8},\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"jours_autonomie\":2}}"
+      },
+      {
+        "m": "POST",
+        "url": "/django/calepinage/calepinages/161/simuler/",
+        "body": "{\"forcer\":true}"
+      },
+      {
+        "m": "POST",
+        "url": "/django/calepinage/calepinages/161/entree-electrique/",
+        "body": "{\"batterie\":{\"packs\":2,\"produit\":34,\"couplage\":\"ac\",\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2},\"hors_reseau\":{\"actif\":true,\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8},\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"jours_autonomie\":2}}"
+      },
+      {
+        "m": "POST",
+        "url": "/django/calepinage/calepinages/161/simuler/",
+        "body": "{\"forcer\":true}"
+      }
+    ],
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "err2": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  }
+}

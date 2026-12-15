@@ -1,0 +1,219 @@
+{
+  "id": 61,
+  "etapes": [
+    {
+      "nom": "1-toit-neuf",
+      "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nCréer le toit\nPente et orientation\n\nTracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.\n\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+      "statut": "Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement."
+    },
+    {
+      "nom": "2-forme",
+      "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\nCréer le toit\nPente et orientation\n\nTracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.\n\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+      "statut": "Forme « 2 pans » choisie : saisissez la longueur et la largeur puis « Créer le toit » — il sera découpé dans cette forme."
+    },
+    {
+      "nom": "3-toit-cree",
+      "texte": "Étape 1 sur 5\n\nLe toit\nForme\nDimensions\nLongueur\nm\nLargeur\nm\n\nPan sélectionné — le toit en compte 2.\n\nLongueur du pan\nm\nLargeur du pan\nm\nPente et orientation\nN\n22° · face sud\nÀ confirmer\n\nValeur de départ, pas une mesure : confirmez-la ou mesurez-la.\n\nConfirmer\nJe ne la connais pas\nModifier la pente\nObstacles\n+ Ajouter\nPlat\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nPoser les panneaux",
+      "statut": "Toit créé : 12 × 8 m."
+    },
+    {
+      "nom": "4-panneaux",
+      "texte": "Étape 2 sur 5\n\nLes panneaux\nPanneau\nPanneau Canadian Solar 710W\n710 Wc · 2,38 × 1,3 m\n\nPanneau Canadian Solar 710W — module de départ, à confirmer\n\nCombien de panneaux ?\nCouvrir la facture\nRecommandé\n6 panneaux\n4,26 kWc\nFactures du lead\n≈ 79 % de la consommation\n\nPosé d’après les factures du lead : 6 panneaux · 4,26 kWc — ajustez si besoin.\n\nLe plus de panneaux\nCe chiffre se connaît dès que cette carte est choisie.\nSens de pose\nPortrait\nPaysage\nAu mieux\n\nAu mieux · portrait retenu\n\nPersonnaliser la disposition\nRetirer un panneau\nRaccorder les panneaux",
+      "statut": "Toit créé : 12 × 8 m."
+    },
+    {
+      "nom": "5-panneaux-poses",
+      "texte": "Étape 2 sur 5\n\nLes panneaux\nPanneau\nPanneau Canadian Solar 710W\n710 Wc · 2,38 × 1,3 m\n\nPanneau Canadian Solar 710W — module de départ, à confirmer\n\nCombien de panneaux ?\nCouvrir la facture\nRecommandé\n6 panneaux\n4,26 kWc\nFactures du lead\n≈ 79 % de la consommation\n\nPosé d’après les factures du lead : 6 panneaux · 4,26 kWc — ajustez si besoin.\n\nLe plus de panneaux\nCe chiffre se connaît dès que cette carte est choisie.\nSens de pose\nPortrait\nPaysage\nAu mieux\n\nAu mieux · portrait retenu\n\nPersonnaliser la disposition\nRetirer un panneau\nRaccorder les panneaux",
+      "statut": "Toit créé : 12 × 8 m."
+    },
+    {
+      "nom": "7-resultats",
+      "texte": "Étape 4 sur 5Les résultats↶↷Effacer+ Ajouter une zonePlat1 pan2 pans4 pansEn LEn TTracé libreCréer le toitParcelleEffacer la parcelleSurface : ~48 m²Type de toitToit platToit en pente / tuiles↺ RéinitialiserOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.OrientationPlein sud ✓Est-Ouest ✓InclinaisonRecommandé ✓29° ✓15° ✓10° ✓Inclinaison fine30°AzimutPlein sud ✓Aligné toit ✓PanneauxAutoPortrait ✓Paysage ✓Mixte ✓Marge de riveGarder ✓Pleine rive ✓Débord (m)Accès solaire minimal (%)Priorité de poseAucune (ordre du pavage)Coller au faîtage",
+      "statut": "Toit créé : 12 × 8 m."
+    }
+  ],
+  "reseau": [
+    [
+      "POST",
+      200,
+      "/django/calepinage/calepinages/61/layout/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "POST",
+      201,
+      "/django/calepinage/calepinages/61/roof-image/"
+    ],
+    [
+      "DELETE",
+      200,
+      "/django/calepinage/calepinages/61/brouillon/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/design-context/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/parcours/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/apercu-devis/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/uxviews/saved-views/?ecran=calepinage:production"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/design-context/"
+    ]
+  ],
+  "console": [],
+  "nInputs": 2,
+  "autoBtn": 0,
+  "etatEnreg": "Enregistré à 19:35",
+  "reseauEnreg": [
+    [
+      "POST",
+      200,
+      "/django/calepinage/calepinages/61/layout/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "POST",
+      201,
+      "/django/calepinage/calepinages/61/roof-image/"
+    ],
+    [
+      "DELETE",
+      200,
+      "/django/calepinage/calepinages/61/brouillon/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/design-context/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/resultat/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/parcours/"
+    ],
+    [
+      "GET",
+      200,
+      "/django/calepinage/calepinages/61/apercu-devis/"
+    ]
+  ],
+  "consoleEnreg": [],
+  "pied": "Préparer les documents",
+  "btn": [
+    [
+      "Préparer les documents",
+      340,
+      52
+    ]
+  ],
+  "simuler": [],
+  "err4": []
+}

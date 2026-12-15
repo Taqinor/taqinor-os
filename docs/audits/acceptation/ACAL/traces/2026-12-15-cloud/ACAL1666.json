@@ -1,0 +1,117 @@
+{
+  "cal": {
+    "id": 108,
+    "lead": 112
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "t1668": {
+    "avantSimu": {
+      "champs": [
+        "Stratégie",
+        "Couplage",
+        "Nombre de packs",
+        "Seuil d’effacement (kW)",
+        "Réserve de secours (kWh)",
+        "Heures de charge (0-23, séparées par des virgules)",
+        "Heures de décharge (0-23, séparées par des virgules)",
+        "Le site est hors réseau",
+        "Jours d’autonomie"
+      ],
+      "selects": [
+        {
+          "id": "acal167-strategie",
+          "opts": [
+            "— non choisi —",
+            "Autoconsommation",
+            "Effacement de pointe",
+            "Secours (backup)",
+            "Décalage horaire",
+            "Plafond d’injection",
+            "Heures du tarif"
+          ]
+        },
+        {
+          "id": "acal167-couplage",
+          "opts": [
+            "— non choisi —",
+            "AC",
+            "DC"
+          ]
+        }
+      ],
+      "bandeau": "L'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).",
+      "panneau": "Batterie\nL'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).\nDéclarer la batterie\n\nAucune stratégie n’est choisie à votre place : sans elle, le bloc batterie est omis et le dit. Le produit et le nombre de packs reprennent la ligne batterie du devis lié.\n\nStratégie\n— non choisi —\nAutoconsommation\nEffacement de pointe\nSecours (backup)\nDécalage horaire\nPlafond d’injection\nHeures du tarif\nCouplage\n— non choisi —\nAC\nDC\nNombre de packs\n"
+    },
+    "apresSimu": {
+      "stock": 0,
+      "comparer": 0
+    }
+  },
+  "corpsSecours": "{\"batterie\":{\"strategie\":\"backup\",\"appareils\":[{\"nom\":\"Frigo\",\"puissance_continue_kw\":0.15,\"puissance_pointe_kw\":0.6,\"quantite\":1},{\"nom\":\"Lumières\",\"puissance_continue_kw\":0.2,\"puissance_pointe_kw\":0.2,\"quantite\":5}],\"duree_secours_h\":4,\"reserve_backup_kwh\":null}}",
+  "msgSecours": "Déclaration enregistrée.",
+  "reserveTexte1": "Réserve déduite : non calculée. Enregistrez puis relancez la simulation.",
+  "apresChangement": {
+    "secoursVisible": 0,
+    "pointeVisible": 1
+  },
+  "corpsPointe": "{\"batterie\":{\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2}}",
+  "msgPointe": "Déclaration enregistrée.",
+  "erreursApresPointe": [
+    "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  ],
+  "getApresPointe": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n  <title>Page not found at /api/calepinage/calepinages/108/entree-electrique/</title>\n  <meta name=\"robots\" content=\"NONE,NOARCHIVE\">\n  <style>\n    html * { padding:0; margin:0; }\n    body * { padding:10px 20px; }\n    body * * { padding:0; }\n    body { font-family: sans-serif; background:#eee; color:#000; }\n    body > :where(header, main, footer) { border-bottom:1px solid #ddd; }\n    h1 { font-weight:normal; margin-bottom:.4em; }\n    h1 small { font-size:60%; color:#666; font-weight:normal; }\n    table { border:none; border-collapse: collapse; width:100%; }\n    td, th { vertical-align:top; padding:2px 3px; }\n    th { width:12em; text-align:right; color:#666; padding-right:.5em; }\n    #info { background:#f6f6f6; }\n    #info ol { margin: 0.5em 4em; }\n    #info ol li { font-family: monospace; }\n    #summary { background: #ffc; }\n    #explanation { background:#eee; border-bottom: 0px none; }\n    pre.exception_value { font-family: sans-serif; color: #575757; font-size: 1.5em; margin: 10px 0 10px 0; }\n  </style>\n</head>\n<body>\n  <header id=\"summary\">\n    <h1>Page not found <small>(404)</small></h1>\n    \n    <table class=\"meta\">\n      <tr>\n        <th scope=\"row\">Request Method:</th>\n        <td>GET</td>\n      </tr>\n      <tr>\n        <th scope=\"row\">Request URL:</th>\n        <td>http://127.0.0.1:8001/api/calepinage/calepinages/108/entree-electrique/</td>\n      </tr>\n      \n    </table>\n  </header>\n\n  <main id=\"info\">\n    \n      <p>\n      Using the URLconf defined in <code>erp_agentique.urls</code>,\n      Django tried these URL patterns, in this order:\n      </p>\n      <ol>\n        \n          <li>\n            \n              <code>\n                api/django/admin/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/token/\n                [name='token_obtain_pair']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/token/refresh/\n                [name='token_refresh']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/token/verify/\n                [name='token_verify']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/schema/\n                [name='schema']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/docs/\n                [name='swagger-ui']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/redoc/\n                [name='redoc']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/sav/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/public/v1/openapi.json\n                [name='public-openapi-v1']\n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/public/v1/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/public/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/installations/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/documents/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/visites/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/stock/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/django/public/portail/\n                \n              </code>\n            \n          </li>\n        \n          <li>\n            \n              <code>\n                api/v1/\n                \n              </code>\n            \n          </li>\n        \n      </ol>\n      <p>\n        \n          The current path, <code>api/calepinage/calepinages/108/entree-electrique/</code>,\n        \n        didn’t match any of these.\n      </p>\n    \n  </main>\n\n  <footer id=\"explanation\">\n    <p>\n      You’re seeing this error because you have <code>DEBUG = True</code> in\n      your Django settings file. Change that to <code>False</code>, and Django\n      will display a standard 404 page.\n    </p>\n  </footer>\n</body>\n</html>\n",
+  "retourSecours": [
+    "Frigo",
+    "0.15",
+    "0.6",
+    "1",
+    "Lumières",
+    "0.2",
+    "0.2",
+    "5"
+  ],
+  "t1667": {
+    "corps": "{\"batterie\":{\"appareils\":null,\"strategie\":\"peak_shaving\",\"duree_secours_h\":null,\"reserve_backup_kwh\":null,\"seuil_effacement_kw\":1.2},\"hors_reseau\":{\"actif\":true,\"jours_autonomie\":2,\"seuils\":{\"veille_pct\":30,\"entretien_pct\":20,\"arret_pct\":10},\"groupe\":{\"actif\":true,\"puissance_kw\":5,\"soc_demarrage_pct\":20,\"soc_arret_pct\":80,\"heures_max_par_jour\":8}}}",
+    "message": "Déclaration enregistrée.",
+    "avert": [
+      "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %)."
+    ],
+    "alertes": [
+      "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+    ],
+    "controle40": {
+      "message": "Déclaration enregistrée.",
+      "avert": [],
+      "alertes": [
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresReload": {
+      "avert": [
+        "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %)."
+      ],
+      "demarrage": "20",
+      "veille": "30"
+    }
+  },
+  "t1932": {
+    "bouton": "Lancer la simulation",
+    "apres": "haut au plus bas : veille, recharge d’entretien, arrêt. Sans seuil, la batterie se décharge jusqu’à vide.\n\nMise en veille (% de la capacité utile)\nRecharge d’entretien (% de la capacité utile)\nArrêt complet (% de la capacité utile)\nIl y a un groupe sur le site\nPuissance du groupe (kW)\nDémarre à (% de charge)\nS’arrête à (% de charge)\nHeures de marche maximum par jour\nEnregistrer\nEnregistrer et relancer la simulation\nLe groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).\nLancer la simulation\n\nCe qui manque encore :\n\nChoisissez le mode météo : année type ou plusieurs années.\nChoisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans.\nAucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation.\n\nLa simulation ne peut pas démarrer :\n\nChoisissez le mode météo : année type ou plusieurs années. Ouvrir ce réglage\nChoisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. Ouvrir ce réglage\nAucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation. Ouvrir le matériel électrique",
+    "phrase": [
+      "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).",
+      "Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %)."
+    ],
+    "simule": 0
+  }
+}

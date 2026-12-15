@@ -1,0 +1,50 @@
+{
+  "err50": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "m50": {
+    "pied": {
+      "y": 762,
+      "w": 1260,
+      "h": 104
+    },
+    "bs": [
+      {
+        "t": "Préparer les documents",
+        "x": 1066,
+        "y": 762,
+        "w": 330,
+        "h": 104,
+        "dis": false
+      }
+    ],
+    "vh": 900
+  },
+  "apres50": "documents",
+  "err51": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "m51": {
+    "pied": {
+      "y": 762,
+      "w": 1260,
+      "h": 104
+    },
+    "bs": [
+      {
+        "t": "Préparer les documents",
+        "x": 1066,
+        "y": 762,
+        "w": 330,
+        "h": 104,
+        "dis": false
+      }
+    ],
+    "vh": 900
+  },
+  "apres51": "documents"
+}

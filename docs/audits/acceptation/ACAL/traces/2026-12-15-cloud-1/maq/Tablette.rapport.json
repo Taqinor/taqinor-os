@@ -1,0 +1,170 @@
+{
+  "ecran": "Tablette",
+  "taille": "1180x820",
+  "tactile": true,
+  "theme": "clair",
+  "v1_disponible": true,
+  "url_reelle": "/calepinage/3?onglet=fiches",
+  "banc": {
+    "calepinage": 3,
+    "variante": "complet",
+    "materiel": {
+      "ok": true,
+      "module": "Panneau Canadian Solar 710W",
+      "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+    },
+    "simulation": {
+      "etat": "non_lancee",
+      "raison": "le serveur a refusé la simulation (HTTP 409)"
+    }
+  },
+  "etat_atteint": false,
+  "raison_non_atteint": "le banc n'a pas de simulation terminée : le serveur a refusé la simulation (HTTP 409)",
+  "libelles_attendus": 29,
+  "libelles_trouves": [
+    "Calepinages",
+    "Guidé",
+    "Expert",
+    "Générer le devis",
+    "Étapes",
+    "Panneaux",
+    "Ensoleillement de chaque panneau",
+    "Lire la journée",
+    "Saison",
+    "Hiver",
+    "Été",
+    "Étape 2 sur 5",
+    "Les panneaux",
+    "Panneau",
+    "Combien de panneaux ?",
+    "Couvrir la facture",
+    "Recommandé",
+    "Le plus de panneaux",
+    "Raccorder les panneaux"
+  ],
+  "libelles_manquants": [],
+  "libelles_non_evalues": [
+    "Puissance",
+    "Production · estimation",
+    "De la facture",
+    "Zoomer",
+    "Dézoomer",
+    "Ombragé",
+    "Plein soleil",
+    "Soleil",
+    "Replier le panneau de l'étape",
+    "dépasse la consommation"
+  ],
+  "acceptes_absents": [
+    {
+      "libelle": "En stock",
+      "raison": "Accepté (D-ACAL-70, BRIEF-M4) : « En stock » n’est pas affiché tant que le stock n’est pas servi par le catalogue.",
+      "present": false
+    },
+    {
+      "libelle": "Retirer ces 2 panneaux",
+      "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre.",
+      "present": false
+    },
+    {
+      "libelle": "Garder",
+      "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre.",
+      "present": false
+    },
+    {
+      "libelle": "les retirer coûte peu de production",
+      "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre.",
+      "present": false
+    }
+  ],
+  "controles_visibles": {
+    "maquette": 22,
+    "reel": 30
+  },
+  "debordement_horizontal_reel": false,
+  "boites": {
+    "bandeau": {
+      "maquette": {
+        "x": 16,
+        "y": 16,
+        "l": 1148,
+        "h": 60
+      },
+      "reel": {
+        "x": 16,
+        "y": 16,
+        "l": 1148,
+        "h": 60
+      }
+    },
+    "rail": {
+      "maquette": {
+        "x": 16,
+        "y": 92,
+        "l": 68,
+        "h": 712
+      },
+      "reel": {
+        "x": 16,
+        "y": 160,
+        "l": 68,
+        "h": 644
+      }
+    },
+    "carte": {
+      "maquette": null,
+      "reel": {
+        "x": 100,
+        "y": 160,
+        "l": 704,
+        "h": 644
+      }
+    },
+    "outils_carte": {
+      "maquette": {
+        "x": 350,
+        "y": 736,
+        "l": 402,
+        "h": 60
+      },
+      "reel": null
+    },
+    "panneau": {
+      "maquette": {
+        "x": 820,
+        "y": 92,
+        "l": 344,
+        "h": 712
+      },
+      "reel": {
+        "x": 820,
+        "y": 160,
+        "l": 344,
+        "h": 644
+      }
+    },
+    "bouton_pied_panneau": {
+      "maquette": {
+        "x": 840,
+        "y": 730,
+        "l": 304,
+        "h": 56
+      },
+      "reel": {
+        "x": 840,
+        "y": 734,
+        "l": 304,
+        "h": 52
+      }
+    },
+    "bouton_devis": {
+      "maquette": {
+        "x": 1010,
+        "y": 22,
+        "l": 145,
+        "h": 48
+      },
+      "reel": null
+    }
+  }
+}

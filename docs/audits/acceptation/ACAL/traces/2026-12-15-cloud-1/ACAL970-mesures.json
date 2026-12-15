@@ -1,0 +1,31 @@
+{
+  "avantTexte": "Production\nL'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).\nLancer la simulation\n\nCe qui manque encore :\n\nAucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.\nLe courant de fonctionnement des panneaux (35,2 A) dépasse ce qu’une entrée de cet onduleur accepte (30,0 A)\naucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a PAS de chute calculable.\nAucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.\nLa production n'est pas encore calculée : lancez la simulation à l'étape Résultats pour connaître ce que l'installation produira.\nL'ombre sur chaque panneau n'est pas encore calculée : l'écart d'ombre entre les chaînes n'est pas connu. Lancez le calcul des ombres du toit pour le connaître (un panneau non calculé n'est pas un panneau sans ombre).\ntempératures habituelles supposées : celles du site ne sont pas connues\n\nBase non calculée\n\nProduction non calculée\n\nAucune valeur de production n'a encore été calculée.\n\nProduction mensuelle\n\nProduction mensuelle non calculée.\n\nPar pan\n\nPan\tModules\tkWc\tP50\tP75\tP90\tPR\tkWh/kWc\nPan Sud\t120\t85,20\t—\t—\t—\t—\t—\nPan Est\t30\t21,30\t—\t—\t—\t—\t—\nOù va l'énergie",
+  "lancerActif": true,
+  "parPan": "Pan\tModules\tkWc\tP50\tP75\tP90\tPR\tkWh/kWc\nPan Sud\t120\t85,20\t—\t—\t—\t—\t—\nPan Est\t30\t21,30\t—\t—\t—\t—\t—",
+  "refus": [
+    "La simulation ne peut pas démarrer :\n\nChoisissez le mode météo : année type ou plusieurs années. Ouvrir ce réglage\nChoisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. Ouvrir ce réglage"
+  ],
+  "listes": [
+    {
+      "i": "acal167-strategie",
+      "bg": "rgb(255, 255, 255)",
+      "border": "rgb(210, 217, 234)",
+      "color": "rgb(12, 19, 53)",
+      "h": 44,
+      "inputBg": "rgb(255, 255, 255)",
+      "inputBorder": "rgba(12, 19, 53, 0.14)"
+    },
+    {
+      "i": "acal167-couplage",
+      "bg": "rgb(255, 255, 255)",
+      "border": "rgb(210, 217, 234)",
+      "color": "rgb(12, 19, 53)",
+      "h": 44,
+      "inputBg": "rgb(255, 255, 255)",
+      "inputBorder": "rgba(12, 19, 53, 0.14)"
+    }
+  ],
+  "cbRole": 1,
+  "avant": "false",
+  "apres": "true"
+}

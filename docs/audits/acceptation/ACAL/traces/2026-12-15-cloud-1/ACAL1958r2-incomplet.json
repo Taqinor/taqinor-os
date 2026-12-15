@@ -1,0 +1,11 @@
+{
+  "texte": "Calepinages\nT6-demo mxp2cdyz2 — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 10 kW\nSimulation à jour · 20:22\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis\nToit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n5 à régler\nRésultats\nen cours\n1 à régler\nDocuments\nen cours\nAvancé\n\nÉtape 4 sur 5\n\nLes résultats\n\nProduction de la conception : 4 465 kWh par an, calculée pour la conception du lead : 2,84 kWc (4 panneaux de 710 W) — votre pose en compte 4,26 kWc (6 panneaux).\n\nLa production de votre pose sera celle de sa simulation.\n\nOnduleur désigné à la main « Onduleur réseau Huawei 10kW Triphasé » : il sert l'option sans batterie ; l'option avec batterie garde l'onduleur choisi par le moteur.\n\nProduction la première année · au plus\n\nPlafond\n\n4 044\nkWh\n\nC'est un plafond : 12 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.\n\nÉtapes du calcul\n10 étapes sur 22\nLumière faible\nÉcarts entre panneaux\nCe qui est déjà sûr\nPanneaux\n6\nPuissance\n4,26\nkWc\nOmbres proches\nà renseigner\n—\nIndice de performance\nÀ renseigner\nS'affiche dès que le résultat est complet.\nRemplir le réglage vide\nPour un résultat complet\n2 à renseigner\n1\nLumière faible\nAbsent de la fiche du panneau\nRenseigner\n2\nÉcarts entre panneaux\nAucune valeur pour votre société\nRenseigner\net 10 autres\npertes pas encore comptées, dans le détail du calcul\nVoir les étapes\nDémarrage rapide\nRemplir le réglage vide avec des valeurs publiées, chacune avec sa source. Vous pourrez les remplacer par vos mesures.\nVoir les valeurs\nAnnées basses\nÀ renseigner\n9 fois sur 10 au-dessus. S'affiche dès que le résultat est complet.\nRemplir le réglage vide\n\nCe qui est supposé\n\nAllée technique\nallée technique de 0,60 m (valeur du moteur : rien n'est réglé)\nÀ renseigner : panneau Allées de l'atelier (largeur de l'allée technique)\nDétail des pertes et réglages\nPréparer les documents",
+  "btn": [
+    [
+      "Préparer les documents",
+      340,
+      52,
+      false
+    ]
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "base": {
+    "id": 71,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansScene": {
+    "id": 72,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansPoseSurfaces": {
+    "id": 73,
+    "entete": "60 panneaux · 43,20 kWc"
+  },
+  "sansChoix": {
+    "id": 74,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansOptim": {
+    "id": 75,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansModules": {
+    "id": 76,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansElec": {
+    "id": 77,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "sansJeu": {
+    "id": 78,
+    "entete": "204 panneaux · 146,88 kWc"
+  },
+  "tout": {
+    "id": 79,
+    "entete": "60 panneaux · 43,20 kWc"
+  }
+}

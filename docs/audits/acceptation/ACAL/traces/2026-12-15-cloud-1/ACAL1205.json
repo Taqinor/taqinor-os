@@ -1,0 +1,96 @@
+{
+  "essais": [
+    {
+      "tour": "tot",
+      "lead": 102,
+      "delai": 2105,
+      "avant": {
+        "n": 0,
+        "qtePan": [],
+        "total": "Total TTC"
+      },
+      "apres": {
+        "n": 15,
+        "qtePan": [
+          "Panneaux|0|0"
+        ],
+        "total": "Total TTC"
+      },
+      "alertes": [
+        "Nouveau devis solaire",
+        "Modifications non enregistrées",
+        "Brouillon enregistré à 19:42",
+        "",
+        ""
+      ],
+      "en_cours": 1
+    },
+    {
+      "tour": "tot-puis-reclic",
+      "apres": {
+        "n": 17,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|4|1400",
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      }
+    },
+    {
+      "tour": "apres5s",
+      "lead": 103,
+      "delai": 5204,
+      "avant": {
+        "n": 15,
+        "qtePan": [
+          "Panneaux|0|0"
+        ],
+        "total": "Total TTC"
+      },
+      "apres": {
+        "n": 17,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|4|1400",
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      },
+      "alertes": [
+        "Nouveau devis solaire",
+        "Modifications non enregistrées",
+        "Brouillon enregistré à 19:43",
+        "",
+        ""
+      ],
+      "en_cours": 0
+    },
+    {
+      "tour": "apres-chargement",
+      "lead": 104,
+      "delai": 15097,
+      "avant": {
+        "n": 15,
+        "qtePan": [
+          "Panneaux|0|0"
+        ],
+        "total": "Total TTC"
+      },
+      "apres": {
+        "n": 17,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|4|1400",
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      },
+      "alertes": [
+        "Nouveau devis solaire",
+        "Modifications non enregistrées",
+        "Brouillon enregistré à 19:43",
+        "",
+        ""
+      ],
+      "en_cours": 0
+    }
+  ]
+}

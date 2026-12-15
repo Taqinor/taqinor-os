@@ -1,0 +1,146 @@
+{
+  "n": 16,
+  "res": [
+    {
+      "t": "Fermer la conception 3D",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "saute": true
+    },
+    {
+      "t": "Localiser",
+      "h": 48,
+      "w": 309,
+      "chip": false,
+      "ok": true,
+      "nav": "http://localhost:4173/devis-design/19?address=",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-compass",
+      "h": 48,
+      "w": 48,
+      "chip": false,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "Plein écran",
+      "h": 44,
+      "w": 100,
+      "chip": true,
+      "ok": true,
+      "ecart": 0
+    },
+    {
+      "t": "rp9-finish",
+      "h": 44,
+      "w": 139,
+      "chip": true,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-clear",
+      "h": 44,
+      "w": 75,
+      "chip": true,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-add-area",
+      "h": 44,
+      "w": 149,
+      "chip": true,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-parcelle",
+      "h": 44,
+      "w": 81,
+      "chip": true,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-need-minus",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "rp9-need-plus",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Pourquoi ce chiffre ?",
+      "h": 44,
+      "w": 44,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    },
+    {
+      "t": "Générer le devis",
+      "h": 56,
+      "w": 293,
+      "chip": false,
+      "ok": false,
+      "err": "locator.tap: Timeout 4000ms exceeded.",
+      "ecart": 0
+    }
+  ],
+  "err": []
+}

@@ -1,0 +1,15 @@
+{
+ "id": "193",
+ "err": [
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "boutons": [
+  "acal469-lancer|Lancer",
+  "cal-remplissage-lancer|Remplir automatiquement"
+ ],
+ "texte": " 3 modules VOUS POUVEZ modifier, archiver ÉTIQUETTES Aucune étiquette Ajouter une étiquette Lexique des termes du solaire Production Pertes Postes de pertes Séries Batterie Économie Comparer les variantes Optimiser Consommation mesurée Livré et prévu Balayage d’un pan à orientation libre (champ au sol, ombrière, toit plat à châssis). Rien n’est enregistré avant « Enregistrer le calepinage ». L’optimisation demande une année type ou une série horaire : si la météo de la société est réglée sur plusieurs années, passez la fenêtre météo à un an (Réglages simulation) avant de lancer. Pan n° Optimiser pour le mois de Toute l’année janvier février mars avril mai juin juillet août septembre octobre novembre décembre Inclinaison (°) min max pas Azimut (°, 180 = Sud) min max pas Lancer REMPLISSAGE AUTOMATIQUE Remplir automatiquement ALLÉES ET PASSAGES DE MAINTENANCE — ALLÉE TECHNIQUE — RÉGLAGE SOCIÉTÉ Aucune allée technique n’est réglée pour votre société : le moteur applique son allée par défaut — comportement d’aujourd’hui, inchangé. POUR CE CALEPINAGE LARGEUR D’ALLÉE DE CE CALEPINAGE (M) Enregistrer pour ce calepinage Chercher l’allée gratuite Régler le défaut de la société CONTRAINTES DU SITE Propres à ce projet (assureur, sécurité incendie) : vides par défaut, jamais imposées. Toute valeur exige sa source. ASSUREUR Aucun FM Global APSAD Autre DÉGAGEMENT — LANTERNEAU (M) DÉGAGEMENT — EXUTOIRE DE FUMÉE (M) DÉGAGEMENT — JOINT DE DILATATION (M) DÉGAGEMENT — RIVE (M) ",
+ "meteo": [
+  "\n\nL’optimisation demande une année type ou une série horaire : si la météo de la société est réglée sur plusieurs années, passez la fenêtre météo à un an (Réglages simulation) avant de lancer."
+ ]
+}

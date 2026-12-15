@@ -1,0 +1,51 @@
+{
+  "moteur": "chromium",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "atelier": {
+    "x": 71,
+    "y": 634,
+    "w": 178,
+    "h": 44,
+    "pointer": false,
+    "hover": false,
+    "haut": "INPUT.cal-pan-heure (=curseur)",
+    "milieu": "INPUT.cal-pan-heure (=curseur)",
+    "bas": "INPUT.cal-pan-heure (=curseur)",
+    "cs": {
+      "height": "44px",
+      "margin": "-19px 0px",
+      "padding": "19px 0px",
+      "clip": "content-box"
+    }
+  },
+  "client": {
+    "x": 84,
+    "y": 392,
+    "w": 165,
+    "h": 44,
+    "pointer": false,
+    "hover": false,
+    "haut": "INPUT.cal-pan-heure (=curseur)",
+    "milieu": "INPUT.cal-pan-heure (=curseur)",
+    "bas": "INPUT.cal-pan-heure (=curseur)",
+    "cs": {
+      "height": "44px",
+      "margin": "-19px 0px",
+      "padding": "19px 0px",
+      "clip": "content-box"
+    }
+  },
+  "clientSel": [
+    "cal-client-soleil DIV 75",
+    "cal-client-soleil-lecture BUTTON 48",
+    "cal-client-soleil-curseur DIV 18",
+    "cal-client-soleil-quand SPAN 18",
+    "cal-client-soleil-piste DIV 32",
+    "cal-pan-heure INPUT 44"
+  ]
+}

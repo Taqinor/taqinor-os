@@ -1,0 +1,12 @@
+{
+  "copie80_hybride_inadapte": {
+    "id": 191,
+    "ouverture": "Le devis portera :\n\nmodule Panneau Canadian Solar 710W · onduleur Onduleur réseau Huawei 5kW Monophasé\n\nL’onduleur repris de l’original « Onduleur hybride Deye 80kW Triphasé » n’est pas celui que le devis portera (« Onduleur réseau Huawei 5kW Monophasé ») : la règle de composition du devis ne pose aucune batterie avec lui (en stock, tarifée, compatible). La conception affiche l’onduleur repris de l’original, le devis portera un autre onduleur.\n\nGénérer le devis",
+    "reouverture": "Le devis portera :\n\nmodule Panneau Canadian Solar 710W · onduleur Onduleur réseau Huawei 5kW Monophasé\n\nL’onduleur repris de l’original « Onduleur hybride Deye 80kW Triphasé » n’est pas celui que le devis portera (« Onduleur réseau Huawei 5kW Monophasé ») : la règle de composition du devis ne pose aucune batterie avec lui (en stock, tarifée, compatible). La conception affiche l’onduleur repris de l’original, le devis portera un autre onduleur.\n\nGénérer le devis"
+  },
+  "copie5kW_hybride_convient": {
+    "id": 189,
+    "ouverture": "Resynchroniser le devis\n\nDevis lié : DEV-202612-0010",
+    "reouverture": "Resynchroniser le devis\n\nDevis lié : DEV-202612-0010"
+  }
+}

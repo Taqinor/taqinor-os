@@ -1,0 +1,117 @@
+{
+  "id": 68,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avant": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Enregistré à 16:31 Mode expert Guidé Expert Montrer au clien"
+  },
+  "apres2pans": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Modifications non enregistrées Enregistrer le calepinage M",
+    "devisActif": true
+  },
+  "rouvert": {
+    "header": "pinages T1-1707 mxox4u2v2 — Marrakech 4 panneaux · 2,88 kWc Enregistré à 16:31 Mode expert Guidé Expert Montrer au clien",
+    "pose": "nnaît dès que cette carte est choisie. Pose actuelle : 4 panneaux · 2,88 kWc Sens de pose Portrait Paysage Au mieux Au mieux · portrait retenu Personnaliser la disposition Reti",
+    "pct": [],
+    "recommande": null
+  },
+  "reprise_t4bis": {
+    "id": 168,
+    "lead": 172,
+    "etat_depart": "lead+calepinage créés par API (GPS Casablanca, facture 900/900) ; toit « Créer le toit » 12x8, carte « Couvrir la facture » : par l'écran",
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "carteAvantClic": "Couvrir la facture\nRecommandé\n7 panneaux de 720 W\n5,04 kWc\nCe panneau de 720 W n’est pas celui de la conception du lead ; le nombre de panneaux reste 7. D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.",
+    "carteApresClic": "Couvrir la facture\nRecommandé\n7 panneaux de 720 W\n5,04 kWc\nCe panneau de 720 W n’est pas celui de la conception du lead ; le nombre de panneaux reste 7. D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.",
+    "entete1": [
+      "7 panneaux · 5,04 kWc",
+      "7 panneaux de 720 W",
+      "7 panneaux de 710 W, 4,97 kWc."
+    ],
+    "pct1": [],
+    "avant": {
+      "header": [
+        "7 panneaux · 5,04 kWc"
+      ],
+      "pct": []
+    },
+    "apres2pans": {
+      "header": [
+        "7 panneaux · 5,04 kWc"
+      ],
+      "pct": []
+    },
+    "panneauxApres2pans": {
+      "carte": "Couvrir la facture\nRecommandé\n7 panneaux de 720 W\n5,04 kWc\nCe panneau de 720 W n’est pas celui de la conception du lead ; le nombre de panneaux reste 7. D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.",
+      "pose": null,
+      "pct": []
+    },
+    "rouvert": {
+      "entete": [
+        "7 panneaux · 5,04 kWc",
+        "7 panneaux de 720 W",
+        "7 panneaux de 710 W, 4,97 kWc."
+      ],
+      "carte": "Couvrir la facture\nRecommandé\n7 panneaux de 720 W\n5,04 kWc\nCe panneau de 720 W n’est pas celui de la conception du lead ; le nombre de panneaux reste 7. D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.",
+      "pose": null,
+      "pct": []
+    },
+    "designContext": {
+      "cible": {
+        "panneaux": 7,
+        "kwc": 4.97,
+        "panel_watt": 710,
+        "scenario": null,
+        "batterie": true,
+        "avertissements": [],
+        "source": "factures",
+        "refus": null,
+        "option": "avec",
+        "version": 2,
+        "raison": "Recalculé le 15/12 à 18 h 01 : pose enregistrée sur le calepinage",
+        "calcul_en_cours": false,
+        "devis_agricole": null
+      },
+      "conceptionClesRacine": [
+        "revision_possible",
+        "calepinage",
+        "geometrie",
+        "cible",
+        "carte",
+        "modifiable",
+        "raison_lecture_seule",
+        "avertissements",
+        "natures_zones",
+        "variante",
+        "consommation_lead",
+        "toiture_lead",
+        "prefill_lead",
+        "chiffrage"
+      ],
+      "conception": "null"
+    },
+    "docEnregistre": {
+      "panneaux": [
+        7,
+        null
+      ],
+      "zones": 2,
+      "result": {
+        "kwc": 5.04,
+        "panels": 7,
+        "savings": null,
+        "annualKwh": 7647.713026364618
+      }
+    },
+    "bandeauApresCalcul": null
+  }
+}

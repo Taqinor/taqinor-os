@@ -1,0 +1,8 @@
+{
+  "avant": "SELECT:pluriannuel:=— aucune —/tmy=Année type (TMY)/pluriannuel=Plusieurs années réelles",
+  "ligneAvant": "Mode météo (année type ou fenêtre pluriannuelle)\n\nHelioScope — TMY weather file primer\n\nUne valeur de la liste\n\nValeur\n— aucune —\nAnnée type (TMY)\nPlusieurs années réelles\nSource\n— aucune —\nRéglage société\nMesure\nSaisie\nTexte cité\nRéférence (facultatif)",
+  "ligneApres": "Mode météo (année type ou fenêtre pluriannuelle)\n\nHelioScope — TMY weather file primer\n\nUne valeur de la liste\n\nValeur\n— aucune —\nAnnée type (TMY)\nPlusieurs années réelles\nSource\n— aucune —\nRéglage société\nMesure\nSaisie\nTexte cité\nRéférence (facultatif)",
+  "message": "Réglages enregistrés.",
+  "erreursChamps": [],
+  "relu": ""
+}

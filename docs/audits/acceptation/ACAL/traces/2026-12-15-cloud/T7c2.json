@@ -1,0 +1,18 @@
+{
+  "id": "161",
+  "e": {
+    "bouton": 1,
+    "ignoreeCount": 1,
+    "ignoree": [
+      "Voiture électrique : ignorée — déjà comprise dans les factures, pour ne pas être comptée deux fois (décochez la case pour l'ajouter)"
+    ],
+    "sectionCharges": "Voiture électrique : ignorée — déjà comprise dans les factures, pour ne pas être comptée deux fois (décochez la case pour l'ajouter)",
+    "codeVehicule": null,
+    "perimee": 1
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "161",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "details": "Détails statistiques\nP75 (ANNUEL)\nnon calculée\nP90 (ANNUEL)\nnon calculée\nP95 (ANNUEL)\nnon calculée\nVARIABILITÉ ANNUELLE (Σ)\nnon calculée\nRATIO DE PERFORMANCE (PR)\n82,3 %\n\nP75, P90, P95 non calculés : σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.",
+  "ligne": [
+    "Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : non calculée — σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.\n"
+  ],
+  "tilt": "22°",
+  "bouton": "Recalculer",
+  "apres22": [
+    "La météo est au pas de 60 min (PVGIS sert une ligne par heure) et aucune interpolation infra-horaire n'est faite : entre deux heures, l'irradiance n'est jamais lissée.× 3",
+    "Base pvgis · fenêtre 2020-2020",
+    "Deuxième source météo (PVGIS-ERA5) : 0,0 % de rayonnement par an par rapport à PVGIS-SARAH3"
+  ]
+}

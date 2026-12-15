@@ -1,0 +1,23 @@
+{
+  "id": "161",
+  "etat": "état préparé par le shell : FicheTechnique pk=86 (Jinko 710W) degradation_annuelle_pct=0.45, degradation_annee1_pct=1.0 (valeurs d'origine : NULL)",
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "avantRelance": [
+    " groupe. (production estimée — table par latitude) Pose très au-dessus de la consommation : 19 392 kWh/an produits pour 6 120 kWh/an consommés. | + gain bifacial (estimation prudente, ~+5 %) : ~970 kWh/an — non compté dans le chiffre ci-dessus. | Année 1 : —. Dans la durée : non estimée dans l’atelier. | Rendement max par panneau : ~30° plein sud. Énergie totale max sur CE toit : ~25° (un toit limité gagne à être plus plat pour loger plus de panneaux). | Couvre le besoin | Estimation (module du pan, 710 Wc) : 6 panneaux · 4,26 "
+  ],
+  "bouton": "Relancer la simulation",
+  "apresRelance": [
+    " groupe. (production estimée — table par latitude) Pose très au-dessus de la consommation : 19 392 kWh/an produits pour 6 120 kWh/an consommés. | + gain bifacial (estimation prudente, ~+5 %) : ~970 kWh/an — non compté dans le chiffre ci-dessus. | Année 1 : —. Dans la durée : non estimée dans l’atelier. | Rendement max par panneau : ~30° plein sud. Énergie totale max sur CE toit : ~25° (un toit limité gagne à être plus plat pour loger plus de panneaux). | Couvre le besoin | Estimation (module du pan, 710 Wc) : 6 panneaux · 4,26 ",
+    "dule ne donne pas son NOCT ; le froid vient du fichier météo du site | Base pvgis · fenêtre 2020-2020 | PRODUCTION ANNUELLE (P50) | 23 324 kWh | PUISSANCE INSTALLÉE | 12,78 kWc | PRODUCTIBLE | 1 825,0 kWh/kWc | PERTES TOTALES | 18,4 % | Détails statistiques | Année basse (variabilité météo seule, 9 années sur 10 au-dessus) : non calculée — σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de r"
+  ],
+  "toit": [
+    "imée — table par latitude) Pose très au-dessus de la consommation : 19 392 kWh/an produits pour 6 120 kWh/an consommés. | + gain bifacial (estimation prudente, ~+5 %) : ~970 kWh/an — non compté dans le chiffre ci-dessus. | Année 1 ~23 324 kWh/an (simulation). Dans la durée : non estimée — la simulation ne l’a pas projetée. | Rendement max par panneau : ~30° plein sud. Énergie totale max sur CE toit : ~25° (un toit limité gagne à être plus plat pour loger plus de panneaux). | Couvre le besoin | Estimation (module du pan, 710 Wc)"
+  ]
+}
