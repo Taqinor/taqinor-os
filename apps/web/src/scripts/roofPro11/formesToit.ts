@@ -29,7 +29,7 @@ export const FORMES_TOIT: ReadonlyArray<{ forme: RoofShapePreset; libelle: strin
 export const MOTIF_TRACE_LIBRE = {
   ouvert: 'Tracé libre : cliquez sur la carte pour poser chaque coin du toit, puis « Terminer le tracé ».',
   /** ACAL1808 — la même consigne au doigt (aucun mot de souris). */
-  ouvertTactile: 'Tracé libre : touchez la carte pour poser chaque coin du toit, puis « Terminer le tracé ».',
+  ouvertTactile: 'Tracé libre : touchez la carte pour poser chaque coin du toit, puis touchez le premier coin pour fermer.', // ACAL1808
   ferme: 'Tracé libre : le contour reste tel que tracé — glissez un coin pour le déplacer.',
 } as const;
 
