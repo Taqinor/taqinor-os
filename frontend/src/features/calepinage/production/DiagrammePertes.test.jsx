@@ -23,6 +23,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
+import CartePostesPertes from './CartePostesPertes'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
@@ -543,6 +544,51 @@ describe('DiagrammePertes — pastille inhabituel (ACAL703)', () => {
     const plage = { statut: 'dans_la_plage', ...BANDE }
     expect(construireCascadeDetaillee(etapes, null, { etapes: { a: plage } })[1].plage).toEqual(plage)
     expect(construireCascadeDetaillee(etapes, null, null)[1].plage).toBeNull()
+  })
+})
+
+/* ACAL696 / ACAL703 — la carte « Du soleil au réseau » (onglet Production) : postes bâtis dans le test (aucun exemple du contrat n'a de poste compté). */
+describe('CartePostesPertes — valeurs et pastille (ACAL696, ACAL703)', () => {
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const cascadeAvecPostes = (plages = null) => {
+    const c = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').cascade
+    c.postes_lisibles = {
+      depart_kwh: 16800, arrivee_kwh: 13400, arrivee_pct: 79.9, total_pct: 20.1, motif_absence: '',
+      postes: [{ poste: 'chaleur', libelle: 'Chaleur', perte_kwh: 900, perte_pct: 5.4, statut: 'compte', etapes: [] }],
+    }
+    c.total_pct = 20.1
+    if (plages) c.plages = plages
+    return c
+  }
+  const BANDE = { min: 1, max: 3, unite: '%', url: 'https://exemple.test/source', date_lecture: '2026-11-01' }
+
+  it('ACAL696 — « 100 % » en tête, « − 5,4 % » sur le poste, « 79,9 % » en pied (arrivee_pct servi)', () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    render(<CartePostesPertes cascade={cascadeAvecPostes()} />)
+    expect(screen.getByTestId('acal696-soleil')).toHaveTextContent(/100\s?%/)
+    expect(screen.getByTestId('acal696-poste-chaleur')).toHaveTextContent(/−\s5,4\s?%/)
+    expect(screen.getByTestId('acal696-arrivee')).toHaveTextContent(/79,9\s?%/)
+  })
+
+  it('ACAL703 — onglet Production : la pastille « inhabituel » est dans les lignes dépliées (expert)', () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const c = cascadeAvecPostes()
+    const id = c.etapes[0].etape
+    c.plages = { etapes: { [id]: { statut: 'inhabituel', ...BANDE } }, total: null, motif_absence: '' }
+    render(<CartePostesPertes cascade={c} />)
+    fireEvent.click(screen.getByTestId('acal696-voir-etapes'))
+    expect(screen.getByTestId(`acal703-pastille-${id}`)).toHaveTextContent('inhabituel')
+  })
+
+  it('ACAL703 — en guidé, aucune pastille même avec une bande « inhabituel » servie (onglet Pertes)', async () => {
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const id = donnees.cascade.etapes[0].etape
+    donnees.cascade.plages = { etapes: { [id]: { statut: 'inhabituel', ...BANDE } }, total: null, motif_absence: '' }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    rendre()
+    await screen.findByTestId('calx48-cascade-detaillee')
+    expect(screen.queryAllByTestId(/^acal703-pastille-/)).toHaveLength(0)
   })
 })
 
