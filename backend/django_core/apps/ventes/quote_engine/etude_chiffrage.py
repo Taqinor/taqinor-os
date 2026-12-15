@@ -333,21 +333,12 @@ def _roi_principal(base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs)
     return roi
 
 
-def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_differee,
-                   avec_items, avec_ok, avertissements_internes, deux_options,
-                   devis, devis_etude_override, has_batterie, mode,
-                   option_servie, opts, panneaux_divergents, puissance_kwc,
-                   puissance_kwc_avec, puissance_kwc_sans, sans_items,
-                   total_avec, total_sans):
-    from .pricing import calculate_savings_roi
-
-    # ── Canonical performance figures: ONE source of truth ───────────────────
-    # When the quote carries a stored étude (industrial), its consumption-driven
-    # production/savings are canonical; payback and prix/kWc are recomputed from
-    # the canonical totals so edited lines can never desynchronize the document.
-    # CIQ129 — sans les clés retirées du schéma (jamais relues, D-CIQ-21).
+def _etude_sans_economie_imposee(devis, devis_etude_override, mode_ci):
+    """L'étude RENDUE de ``chiffrer_etude`` (copie, jamais le bloc stocké), sans
+    l'économie que le document ne doit pas imposer aux options (C&I : CIQ210 ;
+    économie recopiée du plan de toit : lot 24). Aucun chiffre changé."""
     etude = _etude_rendue(devis_etude_override)
-    if _mode_ci:
+    if mode_ci:
         # CIQ210 — la toiture ne fournit au C&I que géométrie et production :
         # une économie écrite par un calepinage synchronisé (ou une étude
         # d'écran) n'apparaît NULLE PART dans le document ; l'argent C&I vient
@@ -372,6 +363,23 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     if (getattr(devis, "etude_params", None) or {}).get(
             "production_source") == _ECO_DU_PLAN:
         etude.pop("economies_annuelles", None)
+    return etude
+
+
+def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_differee,
+                   avec_items, avec_ok, avertissements_internes, deux_options,
+                   devis, devis_etude_override, has_batterie, mode,
+                   option_servie, opts, panneaux_divergents, puissance_kwc,
+                   puissance_kwc_avec, puissance_kwc_sans, sans_items,
+                   total_avec, total_sans):
+    from .pricing import calculate_savings_roi
+
+    # ── Canonical performance figures: ONE source of truth ───────────────────
+    # When the quote carries a stored étude (industrial), its consumption-driven
+    # production/savings are canonical; payback and prix/kWc are recomputed from
+    # the canonical totals so edited lines can never desynchronize the document.
+    # CIQ129 — sans les clés retirées du schéma (jamais relues, D-CIQ-21).
+    etude = _etude_sans_economie_imposee(devis, devis_etude_override, _mode_ci)
     # ── QJR625 — UNE ÉTUDE I/C CALCULÉE POUR UN AUTRE KWC N'EST PAS IMPRIMÉE ─
     # Les chiffres saisis d'une étude I/C décrivent le kWc de sa base
     # (``etude['kwc']`` ; CIQ129 : les dérivées écran v1 et ``etude_kwc_base``
