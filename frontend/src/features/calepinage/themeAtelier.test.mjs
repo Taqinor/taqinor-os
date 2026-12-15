@@ -511,3 +511,14 @@ test('lot 20 : ordre visuel Schéma < Batterie < Avancé dans l’étape Électr
   assert.ok(ordre('.cel-batterie') > ordre('.cel-schema'), 'Batterie après Schéma')
   assert.ok(ordre('.cel-avances') > ordre('.cel-batterie'), 'Avancé après Batterie')
 })
+
+// ACAL1813 — cause reproduite (WebKit 390 × 664) : aucun toucher, aucune classe `maplibregl-show` ; le voile « Utilisez deux
+// doigts… » est créé AVEC la carte alors que la feuille de MapLibre (lien ajouté au même instant) arrive ~4 s plus tard : sans
+// elle, le voile est statique et opaque (opacité 1). L'atelier le cache lui-même tant qu'aucun geste ne l'a montré ; MapLibre garde
+// la main sur l'apparition (`.maplibregl-show` n'est jamais redéfini ici).
+test('ACAL1813 : le voile coopératif est invisible sans geste, même avant la feuille de MapLibre', () => {
+  const cache = regles(css).find((r) => r.sel.split(',').some((s) => /\.rp9-host\b.*\.maplibregl-cooperative-gesture-screen:not\(\.maplibregl-show\)$/.test(s.trim())))
+  assert.ok(cache, 'règle qui cache le voile hors geste')
+  assert.equal(declarations(cache.corps).opacity, '0')
+  assert.deepEqual(regles(css).filter((r) => /\.maplibregl-show(?![\w-)])/.test(r.sel)).map((r) => r.sel), [], 'apparition laissée à MapLibre')
+})
