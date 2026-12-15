@@ -154,9 +154,50 @@ def _entree(produit, categorie):
     return None
 
 
+#: Lot 25 — génération du vivier mémorisé par requête : un produit, une fiche technique ou
+#: une catégorie enregistré(e) ou supprimé(e) la change, les viviers déjà rangés ne servent
+#: plus (aucune écriture de production sur ces modèles ne passe par ``QuerySet.update`` sur
+#: un champ du vivier : le seul, ``stock/services_panneau_defaut.py``, pose
+#: ``panneau_par_defaut``, que le vivier ne lit pas).
+_GENERATION_VIVIER = [0]
+
+
+def _vivier_perime(**_kwargs):
+    _GENERATION_VIVIER[0] += 1
+
+
+def _brancher_vivier():
+    from django.db.models.signals import post_delete, post_save
+
+    for modele in ('stock.Produit', 'stock.FicheTechnique', 'stock.Categorie'):
+        for signal, nom in ((post_save, 'save'), (post_delete, 'delete')):
+            # Référence en chaîne (résolue paresseusement) : aucun modèle de stock importé.
+            signal.connect(_vivier_perime, sender=modele, weak=False,
+                           dispatch_uid=f'lot25_vivier_{nom}_{modele}')
+
+
+_brancher_vivier()
+
+
 def vivier(company):
     """Toutes les ``Entree`` vendables de la société, dans l'ordre du
-    compositeur (id croissant). Lecture seule."""
+    compositeur (id croissant). Lecture seule.
+
+    Lot 25 — mémorisé pour la requête HTTP courante (``core.request_cache``, clé
+    portant la société et la génération du catalogue ; hors requête : relu à
+    chaque appel, comme avant). Chaque appel rend SA liste de copies des
+    ``Entree`` : un appelant qui la retouche ne retouche pas celle du suivant."""
+    import copy
+
+    from core import request_cache
+
+    entrees = request_cache.memoize(
+        ('ventes.vivier', getattr(company, 'pk', company), _GENERATION_VIVIER[0]),
+        lambda: _vivier_en_base(company))
+    return [copy.copy(entree) for entree in entrees]
+
+
+def _vivier_en_base(company):
     from apps.ventes.domain.catalogue import (
         _has_price, catalogue_de_la_societe, classer_produit)
     entrees = []
