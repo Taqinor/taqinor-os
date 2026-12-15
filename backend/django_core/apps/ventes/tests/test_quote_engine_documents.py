@@ -669,6 +669,10 @@ class TestLayoutV2NeBougePasLeDocument(TestCase):
         chemin v2 s'allume désormais sur l'ÉCONOMIE du calepinage, recalée sur
         la taille vendue (11 000 × 7,7 / 8,4 = 10 083) et passée à LA chaîne
         de calcul (``economie_imposee``).
+
+        Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que l'économie
+        du calcul heure par heure ; un seul chiffre, une seule source ») — ce
+        chemin est RETIRÉ : l'économie du calcul est la même en v1 et en v2.
         """
         v1 = self._data(self._layout_v1())
         v2 = self._data(self._layout_v2())
@@ -684,10 +688,12 @@ class TestLayoutV2NeBougePasLeDocument(TestCase):
         self.assertNotEqual(v2['prod_kwh'], 13000)
         if v1['prod_kwh'] != 11917:
             self.assertNotEqual(v2['prod_kwh'], 11917)
-        # Mais le chemin v2 s'allume bel et bien : son économie recalée entre
-        # dans le document, là où v1 (aucun bloc ``result``) n'apporte rien.
-        self.assertEqual(v2['eco_s_ann'], 10083)
-        self.assertNotEqual(v1['eco_s_ann'], v2['eco_s_ann'])
+        # Lot 24 — l'économie du layout v2 (brute 11 000, recalée 10 083)
+        # n'entre plus : v2 sert l'économie du moteur, comme v1.
+        for cle in ('eco_s_ann', 'eco_a_ann'):
+            self.assertEqual(v2[cle], v1[cle], cle)
+            if v1[cle] not in (10083, 11000):
+                self.assertNotIn(v2[cle], (10083, 11000), cle)
 
     def test_les_totaux_sont_identiques_au_centime(self):
         v1 = self._data(self._layout_v1())

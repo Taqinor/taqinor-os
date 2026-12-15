@@ -23,6 +23,7 @@ from apps.ventes.domain.reglages_figes_lecture import reglages_figes
 from core.money import quantize_mad
 
 from .montants import arrondi_affichage  # D-ENF-ARRONDI-PDF — moitié vers le haut (niveau 6)
+from .montants import entier_annuel  # Lot 23 — l'entier annuel du bloc horaire (``round()`` au pair)
 
 from .lignes_classement import _battery_kwh_from_items, _cout_onduleur
 
@@ -285,11 +286,13 @@ def _reglages_tarifaires_du_devis(devis):
     return tranches or None, fige.get("redevance_compteur_mad_mois")
 
 
-def _productible_canonique(devis, client_city, co_productible, mode_ci):
+def _productible_canonique(devis, client_city, co_productible, mode_ci, *, avec_pose=True):
     """QX38 — ``(productible, co_productible, base de la pose réelle)`` de ``chiffrer_etude``.
 
     Productible PVGIS de la ville, ``co_productible`` (société) en override ;
     repli sûr sur toute erreur : l'ancien productible du tarif.
+    ``avec_pose`` faux (lot 24) : la base de la pose réelle n'est pas lue
+    (``base_pose`` vaut ``None``, comme pour tout devis sans pose servie).
     """
     try:
         from .productible import productible_for_city
@@ -307,7 +310,7 @@ def _productible_canonique(devis, client_city, co_productible, mode_ci):
     # ACAL973 (D-ACAL-36) — niveau 15 : la base de la pose réelle, lue UNE
     # fois (pertes et ombrage inclus ⇒ aucun derate) ; ``None`` ⇒ inchangé.
     from apps.ventes.horaire.productible_pose import base_de_production
-    base_pose = None if mode_ci else base_de_production(devis)
+    base_pose = None if (mode_ci or not avec_pose) else base_de_production(devis)
     if base_pose:
         productible = co_productible = base_pose["kwh_kwc_annuel"]
     return productible, co_productible, base_pose
@@ -330,6 +333,39 @@ def _roi_principal(base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs)
     return roi
 
 
+def _etude_sans_economie_imposee(devis, devis_etude_override, mode_ci):
+    """L'étude RENDUE de ``chiffrer_etude`` (copie, jamais le bloc stocké), sans
+    l'économie que le document ne doit pas imposer aux options (C&I : CIQ210 ;
+    économie recopiée du plan de toit : lot 24). Aucun chiffre changé."""
+    etude = _etude_rendue(devis_etude_override)
+    if mode_ci:
+        # CIQ210 — la toiture ne fournit au C&I que géométrie et production :
+        # une économie écrite par un calepinage synchronisé (ou une étude
+        # d'écran) n'apparaît NULLE PART dans le document ; l'argent C&I vient
+        # du seul bloc ``economie_ci``.
+        etude.pop("economies_annuelles", None)
+    # Lot 24 (fondateur 15/12/2026 : « le PDF n'affiche plus que l'économie du
+    # calcul heure par heure ; un seul chiffre, une seule source ») — une
+    # économie RECOPIÉE DU PLAN DE TOIT n'est plus imposée aux options. Sa
+    # provenance est LUE : ``production_source == 'calepinage'`` est la marque
+    # posée par ``etude_schema.cles_etude_du_layout`` (ACAL101) sur les figures
+    # qu'il recopiait du layout — production ET économie, d'un même geste
+    # (``scenario.figure_production_du_devis`` la lit pour les deux). Une
+    # économie sans cette marque (étude saisie) garde son chemin. Retirée d'une
+    # COPIE (``_etude_rendue``) : le bloc stocké n'est jamais muté (règle #4).
+    # Critique J1 — la marque est lue là où elle est d'ORIGINE, le bloc RANGÉ
+    # ``devis.etude_params`` : jamais sur ``devis_etude_override``, copie sur
+    # laquelle le builder pose LUI-MÊME la marque quand il complète la
+    # production depuis ``result.annualKwh`` (``builder.build_quote_data``) —
+    # cette marque-là ne dit rien de l'économie, qui reste alors une saisie.
+    from apps.ventes.domain.etude_schema import (
+        PRODUCTION_CALEPINAGE as _ECO_DU_PLAN)
+    if (getattr(devis, "etude_params", None) or {}).get(
+            "production_source") == _ECO_DU_PLAN:
+        etude.pop("economies_annuelles", None)
+    return etude
+
+
 def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_differee,
                    avec_items, avec_ok, avertissements_internes, deux_options,
                    devis, devis_etude_override, has_batterie, mode,
@@ -343,13 +379,7 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # production/savings are canonical; payback and prix/kWc are recomputed from
     # the canonical totals so edited lines can never desynchronize the document.
     # CIQ129 — sans les clés retirées du schéma (jamais relues, D-CIQ-21).
-    etude = _etude_rendue(devis_etude_override)
-    if _mode_ci:
-        # CIQ210 — la toiture ne fournit au C&I que géométrie et production :
-        # une économie écrite par un calepinage synchronisé (ou une étude
-        # d'écran) n'apparaît NULLE PART dans le document ; l'argent C&I vient
-        # du seul bloc ``economie_ci``.
-        etude.pop("economies_annuelles", None)
+    etude = _etude_sans_economie_imposee(devis, devis_etude_override, _mode_ci)
     # ── QJR625 — UNE ÉTUDE I/C CALCULÉE POUR UN AUTRE KWC N'EST PAS IMPRIMÉE ─
     # Les chiffres saisis d'une étude I/C décrivent le kWc de sa base
     # (``etude['kwc']`` ; CIQ129 : les dérivées écran v1 et ``etude_kwc_base``
@@ -452,8 +482,15 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     _co_productible = _tariff.get("productible_kwh_kwc") or None
     # (``_productible_canonique`` : productible de la ville, repli, et
     # ACAL973 — la base de la pose réelle au niveau 15.)
+    # Lot 24 — chemin des TOTAUX de liste (``display_totals``) à UNE option :
+    # aucun total (HT, TVA, TTC, remise, ``display_total``, ``nb_options``)
+    # ne lit la production — ils sont arrêtés par ``builder`` AVANT cet appel —
+    # donc la base de la pose (calepinage relu et simulé) n'est pas lue. À DEUX
+    # options, ``comparaison_options.roi`` (serializers) lit la production de
+    # ce même passage : la base y reste lue.
     _productible, _co_productible, _base_pose = _productible_canonique(
-        devis, _client_city, _co_productible, _mode_ci)
+        devis, _client_city, _co_productible, _mode_ci,
+        avec_pose=not (_totaux_seuls and not deux_options))
     _onee_tarif = _tariff.get("onee_tarif_kwh") or None
 
     def _etude_horaire_pour(kwc):
@@ -605,7 +642,11 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         == _PROD_CALEPINAGE)
     if etude.get("production_annuelle"):
         if not _prod_du_calepinage:
-            roi["prod_kwh"] = int(etude["production_annuelle"])
+            # Lot 23 — arrondie (``round()`` au pair, le bloc horaire) sur les
+            # règles corrigées ; ``int()`` d'hier aux règles d'origine (le
+            # client relit ce qu'il a reçu).
+            roi["prod_kwh"] = (entier_annuel(etude["production_annuelle"]) if _corrige
+                               else int(etude["production_annuelle"]))
         # Une production SAISIE par un humain est UN chiffre, pas deux : elle
         # vaut pour les deux options (comme les économies d'étude juste en
         # dessous). Sans ce réalignement, le une-page aurait pu servir une
@@ -643,7 +684,9 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
             roi["eco_s_monthly"] = [round(eco * f) for f in _sf]
             roi["eco_a_monthly"] = list(roi["eco_s_monthly"])
         elif etude.get("economies_annuelles") and not _mode_ci:
-            eco = int(etude["economies_annuelles"])
+            # Lot 23 — ARRONDIE comme le bloc horaire (``entier_annuel``),
+            # jamais tronquée : 17 340,6 → 17 341 (``int()`` : 17 340).
+            eco = entier_annuel(etude["economies_annuelles"])
             # AMOT15 — l'économie saisie entre dans LA chaîne de calcul
             # (``calculate_savings_roi(economie_imposee=…)``) : payback de
             # chaque option = croisement de SA courbe (son prix, dégradation,

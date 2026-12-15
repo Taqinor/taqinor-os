@@ -758,8 +758,10 @@ def ecrire_etude_params(devis, intention, composition):
     Le pipeline n'écrit ici que ce qu'il vient lui-même d'arrêter : le
     SCÉNARIO réellement servable par les lignes (même garde anti-mensonge que
     ``_scenario_stocke`` — « Les deux » exige les deux onduleurs ET la
-    batterie) et, quand un calepinage est fourni, la production et les
-    économies qu'il porte. Le kWc, lui, a un propriétaire séparé
+    batterie) et, quand un calepinage est fourni, la production qu'il porte
+    et sa provenance (lot 24, fondateur 15/12/2026 : son économie n'est plus
+    recopiée, ``etude_schema.cles_etude_du_layout``). Le kWc, lui, a un
+    propriétaire séparé
     (``poser_puissance_kwc``, QJR63) : il est posé à l'étape 8, sur les lignes
     RÉELLEMENT écrites.
     """

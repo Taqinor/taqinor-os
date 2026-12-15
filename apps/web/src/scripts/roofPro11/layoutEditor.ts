@@ -95,7 +95,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
-import { cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
+import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
@@ -196,6 +196,8 @@ export interface LayoutEditor {
    *  la disposition a été appliquée. CALX113 — en placement LIBRE, l'`angleDeg` enregistré
    *  de chaque panneau est reposé avec son centre (sans lui, une symétrie était perdue). */
   hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free', nouveauDocument?: boolean) => boolean;
+  /** ACAL1330 — rejoue la pose enregistrée d'un pan, VIDE comprise (`panels: []` → 0 panneau, jamais le gagnant par défaut). */
+  rejouerPoseEnregistree: (geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined, nouveauDocument?: boolean) => boolean;
   /** CAL80 — tourne la sélection libre donnée (angle ABSOLU, °). Tout ou rien ; refusée
    *  SEULEMENT sur une contrainte DURE réelle (chevauchement, sortie de contour, obstacle). */
   freeRotateSelection: (angleDeg: number, members: readonly number[]) => boolean;
@@ -1752,6 +1754,35 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     return placed > 0;
   }
 
+  /** ACAL1330 — rejoue la pose ENREGISTRÉE d'un pan (D-ACAL-75, « rejouer ») : des panneaux → `hydrateLayout` ;
+   *  `panels: []` → le pan se rouvre VIDE (0 case occupée, gardée par `hydrated`), jamais avec l'occupation par
+   *  défaut du gagnant ; l'écart à la cible est dit, jamais appliqué. Sans tableau `panels` : rien n'est rejoué. */
+  function rejouerPoseEnregistree(
+    geo: { panels?: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[]; origin?: readonly [number, number]; mode?: string } | null | undefined,
+    nouveauDocument = false,
+  ): boolean {
+    if (!geo || !Array.isArray(geo.panels)) return false;
+    const mode = geo.mode === 'free' ? 'free' : 'lattice';
+    if (geo.panels.length) return hydrateLayout(geo.panels, geo.origin, mode, nouveauDocument);
+    poseLibreAuPanActif();
+    if (!ctx.layoutPlan) return false;
+    ensureLayoutState();
+    const st = ctx.layoutState;
+    if (!st) return false;
+    st.occupied.clear();
+    ctx.poseLibreFigee = null;
+    ctx.layoutSel = null;
+    setSelection([]);
+    history.clear();
+    if (nouveauDocument) viderHistoriqueAtelier();
+    hydrated = true;
+    renderCustomLayout();
+    renderLayoutPanel();
+    direPoseRelue('Disposition du dossier rechargée — aucun panneau posé, comme enregistré.');
+    if (ctx.layoutOptimalCount !== 0) direEcartALaPose(0, ctx, wattDuPanActif(ctx), fmt, true, suiteAuDevis(ctx));
+    return true;
+  }
+
   // ── PV28 — garde-fou « ne perds pas le travail manuel » ─────────────────────
   /** La disposition posée diverge-t-elle de l'optimum ? (ajout, retrait ou déplacement). */
   function hasManualEdits(): boolean {
@@ -2366,11 +2397,13 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
         const why = res.blocked ? res.blocked.violations.map(violationLabel).join(', ') : 'placement invalide';
         layoutNoteEl.textContent = `Ici : ${why}.`;
       }
+      afficherCauseGlisse(map, res.blocked ? texteDeMesure(res.blocked) : 'Ici : placement invalide.', { x: point.x, y: point.y }); // ACAL551 — la cause DANS la vue, près du curseur (la note du panneau est sous le pli)
       return; // le dernier aperçu VALIDE reste affiché — rien ne clignote, rien ne saute
     }
     d.freeBlocked = undefined;
     d.freePreviewed = true;
     peindreSilhouette(map, null); // ACAL551 — position valide : le panneau suit le curseur, aucune silhouette
+    afficherCauseGlisse(map, null);
     // Mesures affichées pour le panneau SAISI, à sa position d'aperçu (rive / voisin) : la
     // marge réduite reste un acte VU et CHOISI, jamais un glissement silencieux.
     const posed = st.panels[d.from];
@@ -2582,6 +2615,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  bref ne supprime pas (la suppression tactile passe par l'appui long, géré séparément). */
   function endLayoutDrag(point: maplibregl.Point, removeOnTap = false) {
     peindreSilhouette(map, null); // ACAL551 — relâchement : la silhouette disparaît, rien d'autre ne change
+    afficherCauseGlisse(map, null);
     // CALX116 — fin d'un LASSO : la sélection devient les panneaux dont le CENTRE tombe
     // dans l'anneau tracé (même logique que le cadre : un simple clic, sans glissé, bascule
     // le panneau visé au lieu de fermer un anneau de surface nulle).
@@ -2938,6 +2972,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     undo,
     redo,
     hydrateLayout,
+    rejouerPoseEnregistree,
     hasManualEdits,
     confirmDiscardEdits,
     selectRow,

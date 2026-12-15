@@ -208,6 +208,38 @@ class ProposerTest(_Base):
         self.assertIn('Consommation lue sur la conception du lead (version %s)' % version.version, ' '.join(avis))
         self.lead.refresh_from_db()
         self.assertEqual((self.lead.facture_hiver, self.lead.facture_ete), (Decimal('650'), Decimal('900')))
+        self.assertNotIn('selon votre relevé', ' '.join(avis))  # conception sans relevé : jamais dit
+
+    def test_acal2020_conception_du_releve_dit_selon_votre_releve(self):
+        """Reste d'ACAL2020 — la conception relue a pris ses kWh du relevé collé au calepinage
+        (sa supposition ``consommation_du_releve`` et l'entrée ``conso_mensuelle_kwh`` de source
+        ``calepinage``, ``consommation_imposee.dire``) : la phrase servie le dit « selon votre
+        relevé ». Une supposition seule, sans l'entrée de source ``calepinage``, ne suffit pas
+        (mutant : ne plus lire la conception ⇒ phrase sans la mention, échec)."""
+        from apps.calepinage.services.consommation import CODE_SUPPOSITION_RELEVE
+
+        mensuel = round(sum(self.KWH_CONCEPTION) / 12, 1)
+        version = self._ranger('residentiel', {'etude_horaire': {
+            'occupation': 'presence_jour',
+            'mois': [{'mois': rang + 1, 'consommation_kwh': kwh} for rang, kwh in enumerate(self.KWH_CONCEPTION)]}})
+        supposition = {'code': CODE_SUPPOSITION_RELEVE, 'champ': 'conso_mensuelle_kwh', 'valeur': mensuel,
+                       'source': 'calepinage', 'message': 'Consommation prise du relevé collé au calepinage.'}
+        type(version).objects.filter(pk=version.pk).update(
+            suppositions=[supposition],
+            entrees_utilisees={'conso_mensuelle_kwh': {'valeur': mensuel, 'source': 'calepinage'}})
+
+        reponse = self._proposer({'source': 'lead'})
+
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertEqual(reponse.data['kwh_annuel'], round(sum(self.KWH_CONCEPTION), 1))
+        avis = ' '.join(reponse.data['avertissements'])
+        self.assertIn('Consommation lue sur la conception du lead (version %s), selon votre relevé'
+                      % version.version, avis)
+
+        type(version).objects.filter(pk=version.pk).update(
+            entrees_utilisees={'conso_mensuelle_kwh': {'valeur': mensuel, 'source': 'lead'}})
+        reponse = self._proposer({'source': 'lead'})
+        self.assertNotIn('selon votre relevé', ' '.join(reponse.data['avertissements']))
 
     def test_acal2020_lead_residentiel_forme_horaire_24_servie_par_le_moteur(self):
         """Reste d'ACAL2020 — la conception SERT la forme 24 h que le moteur résidentiel a
