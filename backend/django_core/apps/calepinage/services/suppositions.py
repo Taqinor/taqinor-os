@@ -7,8 +7,9 @@ permettent pas de calculer la fenêtre de tension) et l'allée technique par
 défaut du moteur (``core.calepinage.types.Parametres.allee_m``, prise quand la
 société n'a rien réglé). Chaque entrée de ``suppose[]`` dit le repli, sa valeur
 (LUE des constantes du moteur, jamais recopiée ici) et le champ à renseigner.
-Aucun repli ⇒ liste vide. Le profil de consommation de départ n'est pas listé
-ici (ACAL404 / ACAL405).
+Aucun repli ⇒ liste vide. ACAL1608 (décision du 15/12/2026) : la consommation
+tirée de la facture du lead, faute de saisie dans l'atelier, y est dite avec le
+champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`).
 """
 from __future__ import annotations
 
@@ -18,7 +19,8 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier']
+__all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier',
+           'supposition_conso_du_lead']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -107,3 +109,22 @@ def liste_des_suppositions(longueur, societe, origine_dossier, manquantes=()):
             'valeur': allee, 'champ': CHAMP_ALLEE,
             'cible': dict(CIBLE_ALLEE)})
     return suppose
+
+
+def supposition_conso_du_lead(consommation, calepinage):
+    """ACAL1608 — ``[entrée]`` quand la simulation a pris la facture du lead (origine
+    ``facture_lead`` : rien n'est saisi dans l'atelier), sinon ``[]``. ``valeur`` : les kWh de
+    base par an que la simulation a RÉELLEMENT employés ; ``champ`` : le champ de la fiche du lead."""
+    if (consommation or {}).get('courbe_origine') != 'facture_lead':
+        return []
+    from .consommation import _lire_lead, champ_facture_du_lead
+
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lead = _lire_lead(calepinage.company, lead_id) if lead_id else None
+    return [{
+        'code': 'consommation_facture_lead',
+        'libelle': ("consommation tirée de la facture du lead (rien n'est saisi dans l'atelier : "
+                    "affinez-la dans « Affiner ma consommation »)"),
+        'valeur': consommation.get('total_base_kwh'),
+        'champ': champ_facture_du_lead(lead) if lead is not None else 'fiche du lead',
+        'cible': None}]

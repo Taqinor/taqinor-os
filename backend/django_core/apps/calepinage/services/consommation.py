@@ -1428,6 +1428,37 @@ def _depuis_lead(corps, company, lead_id, lire_lead=None, calepinage=None):
     return courbe24, annuel, saisons, avertissements, 'facture'
 
 
+def proposition_facture_du_lead(calepinage):
+    """ACAL1608 (décision du 15/12/2026, « Partout ») — la courbe que la carte PROPOSE pour la
+    facture du lead (:func:`_depuis_lead` : barème société, forme du devis), posée par la
+    simulation sous ``facture_lead`` ; ``courbe_charge`` ne la prend que si rien n'est saisi.
+    ``{courbe24, saisons, classe}`` ou ``None`` (pas de lead, pas de facture convertible, classe
+    inconnue : comportement d'avant). Lecture pure."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    company = getattr(calepinage, 'company', None)
+    if not lead_id or company is None:
+        return None
+    try:
+        lead = _lire_lead(company, lead_id)
+        if lead is None:
+            return None
+        classe = _classe_saisie({}, lead)
+        courbe24, _annuel, saisons, _avis, _methode = _depuis_lead(
+            {'classe': classe}, company, lead_id, lire_lead=lambda *_: lead, calepinage=calepinage)
+    except (ProfilInvalide, LeadIntrouvable):
+        return None
+    if courbe24 is None:
+        return None
+    return {'courbe24': list(courbe24), 'saisons': dict(saisons or {}), 'classe': classe}
+
+
+def champ_facture_du_lead(lead):
+    """ACAL1608 — le champ de la fiche du lead d'où vient la consommation supposée."""
+    if getattr(lead, 'ete_differente', False) and getattr(lead, 'facture_ete', None):
+        return "fiche du lead : facture d'hiver et facture d'été"
+    return "fiche du lead : facture d'hiver"
+
+
 def _depuis_appareils(corps):
     from .charges import (
         ajouter_charges, courbe_climatisation, courbe_pac, courbe_vehicule,

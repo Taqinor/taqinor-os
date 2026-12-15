@@ -434,17 +434,23 @@ def _section_de_l_entree(donnees, nom):
     return dict(section) if isinstance(section, dict) else {}
 
 
-def _declaration_consommation(document):
+def _declaration_consommation(document, facture_lead=None):
     """La déclaration de consommation du document (CALX255), ou ``{}``.
 
     ``layout`` y entre toujours : c'est par lui que ``courbe_charge`` atteint
     ``consumption.courbe24``. Les autres entrées admises (import d'intervalle,
     profil mensuel, kWh annuel, profil type, charges) sont reprises telles
     quelles quand le document les porte — aucune n'est fabriquée.
+    ACAL1608 — ``facture_lead`` (la proposition de la carte pour la facture du
+    lead) n'y entre que par le SERVEUR : dernière source de la cascade, une
+    consommation saisie l'emporte toujours.
     """
     document = document if isinstance(document, dict) else {}
     brute = document.get('consumption')
     declaration = dict(brute) if isinstance(brute, dict) else {}
+    declaration.pop('facture_lead', None)
+    if facture_lead:
+        declaration['facture_lead'] = facture_lead
     declaration['layout'] = document
     return declaration
 
@@ -781,7 +787,8 @@ def construire_contexte(calepinage, *, entree=None, layout=None,
         'postes_saisis': postes_du_calepinage(calepinage),
         # ── les déclarations aval ───────────────────────────────────────
         'consommation': _declaration_consommation(_conso.document_avec_conso_de_la_conception(
-            calepinage, document)),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            calepinage, document),  # T4-X5-002 — calepinage de lead : la consommation de la conception
+            facture_lead=_conso.proposition_facture_du_lead(calepinage)),  # ACAL1608 — repli : la facture du lead
         'batterie': _declaration_batterie(calepinage, donnees,
                                           materiel_resolu, company),
         # ACAL155 — LA saisie de raccordement (cos φ imposé, plafond

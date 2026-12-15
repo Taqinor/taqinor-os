@@ -430,6 +430,73 @@ class ProposerTest(_Base):
         self.assertIn('releve_maison', cles)
 
 
+class FactureDuLeadDansLaSimulationTest(_Base):
+    """ACAL1608 (décision du 15/12/2026, « Partout ») — sans consommation saisie dans l'atelier,
+    la SIMULATION (``construire_contexte``, l'appelant de production) prend la courbe que la carte
+    propose pour la facture du lead : même conversion, barème société, jamais un second barème.
+    Une saisie l'emporte ; un lead sans facture garde l'omission d'avant ; la supposition est dite
+    dans ``suppose[]`` avec le champ de la fiche du lead."""
+
+    def setUp(self):
+        super().setUp()
+        reglages = TariffSettings.get(company=self.company)
+        reglages.residential_tiers = [{'max_kwh': None, 'prix_kwh_ttc': '2.00'}]
+        reglages.redevance_compteur_mad_mois = Decimal('39.94')
+        reglages.save()
+
+    def _declaration(self):
+        from apps.calepinage.services.simulation import construire_contexte
+
+        from .test_calx5_simulation import MATERIEL, REGLAGES
+
+        self.calepinage.refresh_from_db()
+        contexte, _meta = construire_contexte(self.calepinage, materiel=MATERIEL, reglages=REGLAGES)
+        return contexte['consommation']
+
+    def test_rien_saisi_la_simulation_prend_la_courbe_de_la_carte(self):
+        from .test_calx189_courbe_charge import serie_de_test
+
+        carte = self._proposer({'source': 'lead'})
+        self.assertEqual(carte.status_code, 200, carte.content[:300])
+        declaration = self._declaration()
+
+        self.assertIn('facture_lead', declaration)  # rouge sur la tête : jamais posée
+        self.assertEqual(declaration['facture_lead']['courbe24'], carte.data['courbe24'])
+        self.assertEqual(declaration['facture_lead']['saisons'], carte.data['saisons'])
+        bloc = construire_courbe_charge(serie_de_test(), declaration)['consommation']
+        self.assertIsNotNone(bloc)
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')
+        self.assertTrue(any('facture du lead' in texte for texte in bloc['avertissements']))
+
+    def test_la_supposition_nomme_le_champ_de_la_fiche(self):
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        suppose = supposition_conso_du_lead(
+            {'courbe_origine': 'facture_lead', 'total_base_kwh': 4380.0}, self.calepinage)
+        self.assertEqual([s['code'] for s in suppose], ['consommation_facture_lead'])
+        self.assertEqual(suppose[0]['champ'], "fiche du lead : facture d'hiver et facture d'été")
+        self.assertEqual(suppose[0]['valeur'], 4380.0)
+        self.assertEqual(supposition_conso_du_lead({'courbe_origine': 'layout'}, self.calepinage), [])
+        self.assertEqual(supposition_conso_du_lead(None, self.calepinage), [])
+
+    def test_une_saisie_de_l_atelier_l_emporte(self):
+        from .test_calx189_courbe_charge import layout_de_test, serie_de_test
+
+        layout = copy.deepcopy(LAYOUT)
+        layout['consumption'] = dict(layout_de_test(1.0)['consumption'], methode='courbe',
+                                     source={'origine': 'saisie'})
+        self.calepinage.roof_layout = layout
+        self.calepinage.save()
+        bloc = construire_courbe_charge(serie_de_test(), self._declaration())['consommation']
+        self.assertEqual(bloc['courbe_origine'], 'layout')
+
+    def test_lead_sans_facture_comportement_d_avant(self):
+        self.lead.facture_hiver = None
+        self.lead.facture_ete = None
+        self.lead.save()
+        self.assertNotIn('facture_lead', self._declaration())
+
+
 class ProfilsTypesPutEnBaseTest(BaseApiCalepinage):
     """ERR-ENF11-FUZZ-CALEPINAGE (w4) — ``PUT parametres/profils-types/`` :
     FORME fautive 400 (chemin ``profils[<rang>].<champ>``), état 409 (clé en
