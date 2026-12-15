@@ -467,9 +467,20 @@
    boutons, plus large que la zone libre (916 px à 1 440 : 108 → 1 024) ; centrée à 50 % sans borne, elle passait sous le
    rail (« automatiquement » coupé) et sa bulle de message débordait. Bornée à la zone (le calque déborde de 16 px, d'où
    `left/right: 16px`), centrée comme avant : tant que les boutons tiennent, rien ne bouge ; sinon ils passent à la ligne.
-   La position verticale (28 px du bas) ne change pas. */
+   La position verticale (28 px du bas) ne change pas.
+   Lot 25 (critique D5) — deux suites. (1) La barre sur DEUX rangées mesure 6 + 44 + 2 + 44 + 6 + 2 de bordure = 104 px ; la
+   légende des chaînes (53-etape-electrique.css : bas à 92 px, pour UNE rangée de 56 px) était recouverte sur ses 40 derniers
+   pixels : elle se pose au-dessus des 104 px réels (28 + 104 + 8 = 140 px). (2) La barre couvre maintenant toute la largeur de la
+   zone : sa bande transparente ne prend plus les clics (`pointer-events: none`), seuls ses enfants (message, boutons) les
+   prennent — la carte reste cliquable et glissable derrière. */
 @media (min-width: 1280px) {
   .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; }
+  .cal-coque .cel-barre.cel-barre { pointer-events: none; }
+  .cal-coque .cel-barre > * { pointer-events: auto; }
+  .cal-coque .cel-legende {
+    bottom: calc(28px + 104px + 8px);
+    max-height: calc(100% - 140px - 16px - 62px - 16px);
+  }
   .cal-coque .cel-barre-message { max-width: min(420px, 100%); }
   .cal-coque .cel-barre-outils {
     height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
