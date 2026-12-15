@@ -289,6 +289,8 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       .mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
     serializeLayout.mockReturnValue(LAYOUT)
     calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: nouvelle, roof_layout: LAYOUT } })
+    // Autonome : « Enregistré à HH:MM » se dit sur la relecture serveur de la fiche (`get`), posée ici et non héritée d'un cas précédent.
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')) // même valeur que les cas voisins (l.214)
 
     rendreCalepinage(CTX.calepinage.id)
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
