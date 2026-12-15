@@ -101,6 +101,16 @@ class ExportDxfTest(SimpleTestCase):
                                  'repères, sinon le contrôle est vide.')
         self.assertEqual(reperes - textes, set())
 
+    def test_acal1508_le_texte_du_dxf_porte_l_onduleur_et_les_coffrets(self):
+        """ACAL1508 : le DXF RELU nomme l'onduleur, le coffret DC et le
+        coffret AC avec leurs protections (pas seulement des rectangles)."""
+        texte = '\n'.join(entite.dxf.text for entite
+                          in _entites(self.document, CALQUE_TEXTES))
+        for attendu in ('Coffret DC', 'Sectionneur DC', 'Parafoudre DC',
+                        'Disjoncteur AC', 'Parafoudre AC',
+                        ONDULEUR.designation):
+            self.assertIn(attendu, texte)
+
     def test_autant_de_liaisons_que_le_svg(self):
         """Le SVG émet UNE pointe de flèche par liaison dessinée."""
         attendu = self.dessin['svg'].count('<polygon')
