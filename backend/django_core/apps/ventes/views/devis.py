@@ -367,6 +367,18 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             return DevisListeSerializer
         return DevisSerializer
 
+    def list(self, request, *args, **kwargs):
+        """Lot 25 — une page de LISTE (GET, lecture seule : ni le
+        sérialiseur, ni ``display_totals``, ni le chiffrage d'étude n'écrivent
+        un devis, un calepinage ou une variante) lit la ligne de chaque
+        calepinage UNE fois pour toute la page, par le sélecteur du calepinage
+        (``lignes_lues_une_fois`` : vidée par tout enregistrement d'un
+        calepinage ou d'une variante, rien ne survit à la requête). Ni
+        ``retrieve`` ni les actions n'ouvrent ce bloc."""
+        from apps.calepinage.selectors import lignes_lues_une_fois
+        with lignes_lues_une_fois():
+            return super().list(request, *args, **kwargs)
+
     def filter_queryset(self, queryset):
         """T4-X4-005 — recherche, statut effectif, versions remplacées et
         auteurs appliqués par le SERVEUR, sur la LISTE seule (les autres
