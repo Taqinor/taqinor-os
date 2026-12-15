@@ -19,13 +19,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { masseLestage: vi.fn(), zonesLestage: vi.fn() } },
+  default: { calepinages: { masseLestage: vi.fn(), zonesLestage: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauMasseLestage from './PanneauMasseLestage'
+import SourcesNormatives from '../commun/Provenance'
 import { CLE_POINTS_FIXATION, chargeParPointDeFixation, provenanceEntree } from './PanneauMasseLestage.helpers'
 
 const echantillon = (variante) => reponseContrat(
@@ -310,5 +314,72 @@ describe('PanneauMasseLestage (CALX362) — rien de calculable', () => {
     rendre()
     await screen.findByTestId('calx17-panneau')
     expect(screen.queryByTestId('calx362-lien-reglages-vide')).toBeNull()
+  })
+})
+
+/* ACAL938 — cibles >= 44 px et texte >= 12 px des trois liens « réglages de lestage ».
+   LIMITE : jsdom ne calcule aucune mise en page ; la taille est prouvée par la classe Tailwind PORTÉE par
+   l'élément rendu, résolue contre la règle réelle du thème (`tailwindcss/theme.css`, racine 16 px) après
+   avoir vérifié qu'aucune feuille du dépôt ne la redéfinit. La taille réellement peinte n'est pas mesurée ici. */
+describe('PanneauMasseLestage (ACAL938) — taille des liens vers les réglages de lestage', () => {
+  const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const THEME = readFileSync(join(SRC, '..', 'node_modules', 'tailwindcss', 'theme.css'), 'utf8')
+  const variable = (nom) => {
+    const m = THEME.match(new RegExp(`--${nom}:\\s*([0-9.]+)rem`))
+    expect(m, `--${nom} absent du thème`).not.toBeNull()
+    return parseFloat(m[1]) * 16
+  }
+  const feuilles = (dossier) => readdirSync(dossier).flatMap((f) => {
+    const chemin = join(dossier, f)
+    if (statSync(chemin).isDirectory()) return feuilles(chemin)
+    return chemin.endsWith('.css') ? [chemin] : []
+  })
+  const hauteurMin = (el) => {
+    if (el.classList.contains('min-h-11')) return 11 * variable('spacing')
+    const m = [...el.classList].map((c) => c.match(/^min-h-\[(\d+)px\]$/)).find(Boolean)
+    return m ? Number(m[1]) : 0
+  }
+  const policePx = (el) => {
+    if (el.classList.contains('text-xs')) return variable('text-xs')
+    if (el.classList.contains('text-sm')) return variable('text-sm')
+    return 0
+  }
+
+  it('le thème n’est redéfini par aucune feuille du dépôt (spacing, text-xs, text-sm, racine)', () => {
+    for (const f of feuilles(SRC)) {
+      const css = readFileSync(f, 'utf8')
+      expect(css, f).not.toMatch(/--spacing\s*:|--text-(xs|sm)\s*:/)
+    }
+    expect(readFileSync(join(SRC, 'index.css'), 'utf8')).not.toMatch(/html\s*\{[^}]*font-size/)
+  })
+
+  it('« Aller aux réglages de lestage » (lien vide et lien de zone) : cible >= 44 px, texte >= 12 px', async () => {
+    servir('exemple_vide')
+    rendre()
+    await screen.findByTestId('calx17-panneau')
+    const vide = screen.getByTestId('calx362-lien-reglages-vide')
+    expect(hauteurMin(vide)).toBeGreaterThanOrEqual(44)
+    expect(policePx(vide)).toBeGreaterThanOrEqual(12)
+    cleanup()
+
+    const reponse = structuredClone(reponseContrat('calepinage', 'calepinage_masse_lestage', 'exemple_zone'))
+    reponse.data.lestage.zone.motif = 'Zone non confirmée par la carte de la société.'
+    calepinageApi.calepinages.masseLestage.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('calx17-panneau')
+    const zone = screen.getByTestId('calx362-lien-reglages-zone')
+    expect(hauteurMin(zone)).toBeGreaterThanOrEqual(44)
+    expect(policePx(zone)).toBeGreaterThanOrEqual(12)
+  })
+
+  it('« Saisir le lestage » (Sources des paramètres) : cible >= 44 px, texte >= 12 px', async () => {
+    calepinageApi.parametres.get
+      .mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage', 'exemple_vide'))
+    render(<MemoryRouter><SourcesNormatives /></MemoryRouter>)
+    await screen.findByTestId('cal165-ecran')
+    const lien = screen.getByTestId('cal938-lien-lestage')
+    expect(lien).toHaveTextContent('Saisir le lestage')
+    expect(hauteurMin(lien)).toBeGreaterThanOrEqual(44)
+    expect(policePx(lien)).toBeGreaterThanOrEqual(12)
   })
 })

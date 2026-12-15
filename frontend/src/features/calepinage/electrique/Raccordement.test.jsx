@@ -407,6 +407,26 @@ describe('Raccordement (ACAL874) — le « ? » des grandeurs électriques', () 
   })
 })
 
+describe('Raccordement (ACAL874) — le « ? » de la marge, rendu', () => {
+  it('cliquer le « ? » de la marge affiche la phrase avec l’écart et la limite servis', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    servir({
+      ...CONTRAT.exemple,
+      saisie: { ...CONTRAT.exemple.saisie, limite_elevation_pct: 3 },
+      calcul: { ...CONTRAT.exemple.calcul, ecart_limite_pct: 2.18 },
+    })
+    rendre()
+    await screen.findByTestId('calx244-panneau')
+    await userEvent.click(document.querySelector('[data-grandeur="electrique.marge_limite"]'))
+    expect(await screen.findByText(/limite saisie pour ce raccordement \(3 %\) : 2,18 %/)).toBeInTheDocument()
+  })
+})
+
 describe('Raccordement — le « ? » de la marge lit la limite enregistrée', () => {
   it('la phrase de la marge cite la limite saisie, jamais « valeur non publiée » ni « sans limite »', async () => {
     const { readFileSync } = await import('node:fs')
@@ -551,6 +571,16 @@ describe('Raccordement — limitation de l’injection (ACAL1188)', () => {
     expect(screen.getByTestId('calx244-verdict-limitation_injection')).toHaveTextContent('Limitation de l\'injection')
     expect(screen.getByTestId('calx244-statut-limitation_injection')).toHaveTextContent('À surveiller')
     expect(screen.getByTestId('calx244-detail-limitation_injection')).toHaveTextContent('déclarez le dispositif')
+  })
+
+  it('ACAL1188 — le badge du sixième verdict porte le ton « warning » de TONS_STATUT (alerte)', async () => {
+    servir(micro(null, 'alerte', DETAIL_ALERTE))
+
+    rendre()
+
+    const badge = await screen.findByTestId('calx244-statut-limitation_injection')
+    expect(badge.className).toContain('bg-warning')
+    expect(badge.className).not.toContain('bg-success')
   })
 
   it('ACAL1188 — le champ « Dispositif qui limite l’injection » suit « Plafond d’injection », dans le pli des limites', async () => {

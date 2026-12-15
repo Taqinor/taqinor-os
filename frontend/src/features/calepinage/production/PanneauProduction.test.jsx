@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { formatNumber } from '../../../lib/format'
 import { NON_PUBLIEE, chiffresSansGrandeur, remplirPhrase } from '../commun/useExplications'
 
 /* CALX64 — le panneau monte désormais `TapisHoraire`, qui relit la série par
@@ -1830,6 +1831,32 @@ describe('PanneauProduction — quantile absent hors résultat incomplet (R58 ob
   })
 })
 
+/* ACAL696 / ACAL703 — valeurs produites par le code le 15/12/2026 (script `exemple-resultat-pertes.py` : `simuler_calepinage` puis `plages_usuelles.evaluer` avec bandes injectées),
+   à remplacer par l'exemple de contrat quand son ajout sera autorisé. */
+const PLAGES_PRODUITES = JSON.parse(String.raw`{"etapes":{"salissure":{"statut":"inhabituel","min":1.0,"max":3.0,"unite":"%","url":"https://exemple.invalid/bande-d-essai-salissure","date_lecture":"2026-12-15","citation":"Bande d essai injectee, non publiee."}},"total":{"statut":"dans_la_plage","min":10.0,"max":25.0,"unite":"%","url":"https://exemple.invalid/bande-d-essai-total","date_lecture":"2026-12-15","citation":"Bande d essai injectee, non publiee."},"motif_absence":""}`)
+
+describe('PanneauProduction — phrase de plage sous « Pertes totales » (ACAL703)', () => {
+  beforeEach(() => localStorage.setItem(CLE_EXPERT, '1'))
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const servirAvecPlages = (plages) => {
+    const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    donnees.cascade.plages = plages
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+  }
+
+  it('total « dans_la_plage » servi ⇒ « Dans la plage habituelle » ; total non servi ⇒ rien', async () => {
+    servirAvecPlages(PLAGES_PRODUITES)
+    rendre()
+    expect(await screen.findByTestId('acal703-total-plage')).toHaveTextContent('Dans la plage habituelle')
+    cleanup()
+    servirAvecPlages({ ...PLAGES_PRODUITES, total: null })
+    isolerLesLectures()
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal703-total-plage')).toBeNull()
+  })
+})
+
 /* ACAL873 — le « ? » de la famille PRODUCTION : chaque tuile, chaque mois et
    l'écart PVGIS portent leur grandeur ; la phrase du registre insère la valeur
    servie, jamais un chiffre écrit. */
@@ -1857,6 +1884,24 @@ describe('PanneauProduction — « ? » de la famille production (ACAL873)', () 
       .toHaveLength(data.production.mensuel.length)
     expect(screen.getByTestId('acal854-ecart-pvgis').querySelector('[data-grandeur="production.ecart_pvgis"]'))
       .not.toBeNull()
+  })
+
+  // C5 — la bulle OUVERTE du P90 dit la probabilité et la valeur servie ; C6 — la bulle du PR dit comment il se lit.
+  it('le « ? » du P90 ouvert dit « neuf années sur dix » et la valeur servie ; celui du PR dit son sens', async () => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: REGISTRE } })
+    servir('exemple')
+    rendre()
+    const tuiles = await screen.findByTestId('cal236-total')
+    fireEvent.click(await waitFor(() => {
+      const b = tuiles.querySelector('[data-grandeur="production.p90_kwh"]')
+      if (!b) throw new Error('« ? » P90 absent')
+      return b
+    }))
+    const bulle = (await screen.findByText(/neuf années sur dix/)).closest('p')
+    const data = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    expect(bulle.textContent.replace(/\s/g, ' ')).toContain(`${formatNumber(data.production.total.p90_kwh)} kWh`.replace(/\s/g, ' '))
+    fireEvent.click(tuiles.querySelector('[data-grandeur="production.performance_ratio"]'))
+    expect(await screen.findByText(/énergie livrée à ce que les panneaux produiraient sans aucune perte/)).toBeInTheDocument()
   })
 
   it('valeur absente ⇒ « valeur non publiée », jamais 0', () => {

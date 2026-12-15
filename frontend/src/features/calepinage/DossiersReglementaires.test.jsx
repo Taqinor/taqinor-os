@@ -537,6 +537,19 @@ describe('DossiersReglementaires — ACAL242', () => {
     expect(screen.getByTestId(`acal824-perime-${premier.id}`)).toBeInTheDocument()
   })
 
+  it('ACAL1548 — sans N (verification_max_jours null) : la date se lit, aucun bandeau', async () => {
+    const sansN = copie()
+    const premier = sansN.data.dossiers[0]
+    premier.gabarit.verifie_le = '2025-10-19'
+    premier.gabarit.verification_max_jours = null
+    premier.gabarit.verification_perimee = null
+    calepinageApi.calepinages.dossiersReglementaires.mockResolvedValue(sansN)
+    rendre()
+    await screen.findByTestId('cal196-ecran')
+    expect(screen.getByTestId(`acal824-verifie-${premier.id}`)).toHaveTextContent('Vérifié le 19/10/2025')
+    expect(screen.queryByTestId(`acal824-perime-${premier.id}`)).toBeNull()
+  })
+
   it('bandeau conception perimee', async () => {
     servir('exemple')
     rendre()

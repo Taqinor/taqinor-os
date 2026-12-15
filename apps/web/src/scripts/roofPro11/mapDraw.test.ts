@@ -414,6 +414,9 @@ describe('ACAL1421 — ligne « Image : … » et pays de recherche', () => {
     const draw = monter({ pays: 'fr' });
     expect(document.getElementById('rp9-image-source')?.textContent).toMatch(/^Image : .+ — date et résolution non annoncées par le fournisseur$/);
     expect(document.getElementById('rp9-geocode-country')?.textContent).toBe('Recherche limitée au pays : FR');
+    // ACAL1421 — la ligne est posée sous la barre d'adresse : même parent que le champ.
+    expect(document.getElementById('rp9-image-source')?.parentElement).toBe(document.getElementById('rp9-address')?.parentElement);
+    expect(document.getElementById('rp9-image-source')?.parentElement).not.toBe(document.body);
     const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
     vi.stubGlobal('fetch', f);
     try {

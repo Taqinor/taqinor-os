@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /* ============================================================================
    CAL42 — le comparatif des variantes, prouvé SUR LE CONTRAT.
@@ -26,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   modifierVariante: vi.fn(), supprimerVariante: vi.fn(),
   // ACAL113
   simulerVariante: vi.fn(), resultatJob: vi.fn(),
+  // ACAL878
+  explications: vi.fn(),
 }))
 
 vi.mock('../../api/calepinageApi', () => ({
@@ -37,13 +42,14 @@ vi.mock('../../api/calepinageApi', () => ({
       modifierVariante: mocks.modifierVariante,
       supprimerVariante: mocks.supprimerVariante,
       simulerVariante: mocks.simulerVariante,
+      explications: mocks.explications,
     },
     moteur: { resultat: mocks.resultatJob },
   },
 }))
 
 import VariantesCompare from './VariantesCompare'
-import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, fichierContrat } from '../../test/fixtures/contractSamples'
 
 const CONTRAT = exempleContrat('calepinage', 'variantes_comparer')
 const CONTRAT_UNE_SEULE = exempleContrat('calepinage', 'variantes_comparer', 'exemple_vide')
@@ -637,5 +643,25 @@ describe('VariantesCompare — « ? » du comparatif (ACAL878)', () => {
     const tableau = await screen.findByTestId('cal-tableau-variantes')
     const grandeurs = [...tableau.querySelectorAll('th [data-grandeur]')].map((b) => b.getAttribute('data-grandeur'))
     expect(grandeurs).toEqual(['comparatif.modules', 'comparatif.kwc', 'comparatif.ecart', 'comparatif.ecart', 'comparatif.p50_kwh'])
+  })
+
+  it('ACAL878 — le « ? » de P50 dit CETTE variante, celui de l\'écart dit la variante retenue (phrases du registre)', async () => {
+    // Le registre RÉEL (data/explications.json), servi tel quel : l'écran n'écrit aucune des deux phrases.
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8'))
+    mocks.explications.mockResolvedValue({ data: registre })
+    const utilisateur = userEvent.setup()
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    const bouton = (cle) => waitFor(() => {
+      const b = tableau.querySelector(`th [data-grandeur="${cle}"]`)
+      expect(b).not.toBeNull()
+      return b
+    })
+    await utilisateur.click(await bouton('comparatif.p50_kwh'))
+    expect(await screen.findByText(/pour CETTE variante/)).toBeInTheDocument()
+    await utilisateur.keyboard('{Escape}')
+    await utilisateur.click(await bouton('comparatif.ecart'))
+    expect(await screen.findByText(/La différence avec la variante retenue/)).toBeInTheDocument()
   })
 })
