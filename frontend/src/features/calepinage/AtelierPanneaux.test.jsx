@@ -69,6 +69,7 @@ import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
+import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -433,10 +434,7 @@ describe('T4-X7-010 — feuille « Avancé » : cibles de 44 px au doigt', () =>
 describe('ACAL1293 — étape Toit guidée de la coque', () => {
   let style
   beforeEach(() => {
-    style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css']
-      .map((f) => readFileSync(resolve(process.cwd(), `src/styles/calepinage/${f}`), 'utf8')).join('\n')
-    document.head.appendChild(style)
+    style = chargerFeuilles('49-jetons-v2.css', '50-coque-atelier.css')
   })
   afterEach(() => { style.remove(); cleanup(); window.localStorage.clear() })
 
@@ -496,13 +494,7 @@ describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la po
   afterEach(() => { style.remove(); window.matchMedia = avant; cleanup(); window.localStorage.clear() })
 
   it('ACAL1807 — data-deplie=0 : poignée, « Étape 2 sur 5 », titre, bouton de pied présents, hors de la règle qui masque', async () => {
-    render(
-      <MemoryRouter initialEntries={['/calepinage/1?onglet=fiches']}>
-        <Routes><Route path="/calepinage/:id" element={(
-          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
-        )} /></Routes>
-      </MemoryRouter>,
-    )
+    render(coqueSurRoute(CoqueAtelier, 'fiches'))
     const panneau = await screen.findByTestId('cal-panneau-etape', {}, { timeout: 15_000 })
     expect(panneau).toHaveAttribute('data-deplie', '0')
     const poignee = within(panneau).getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })

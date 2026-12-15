@@ -23,6 +23,7 @@ import { cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { usePlanALEntreeDEtape } from './usePlanALEntreeDEtape'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
+import { coqueSurRoute } from '../../__tests__/montageCoque'
 
 const builder = { appliquerVue: vi.fn() }
 const builderRef = { current: builder } // stable, comme le useRef de la coque
@@ -138,13 +139,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()) })
 
   it('ACAL2077 — le milieu (300 à 448 px) porte le graphique et ses 12 mois ; ses cartes défilent seules ; le détail suit, replié', async () => {
-    render(
-      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
-        <Routes><Route path="/calepinage/:id" element={(
-          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
-        )} /></Routes>
-      </MemoryRouter>,
-    )
+    render(coqueSurRoute(CoqueAtelier, 'production'))
     await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 15_000 }) // l'écran d'étape arrive par import() paresseux
     const coque = screen.getByTestId('cal-coque')
     expect(coque).toHaveAttribute('data-expert', '0')

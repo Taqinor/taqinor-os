@@ -34,6 +34,7 @@ import EtapeSchema from './EtapeSchema'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
 import { premierOngletEtape } from '../../parcoursGuide'
+import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
 
@@ -590,13 +591,7 @@ describe('Étape Résultats en Guidé — la règle de hauteur atteint l\u2019é
     calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
     calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })
-    render(
-      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
-        <Routes><Route path="/calepinage/:id" element={(
-          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
-        )} /></Routes>
-      </MemoryRouter>,
-    )
+    render(coqueSurRoute(CoqueAtelier, 'production'))
     await screen.findByTestId('cal-resultats-tuiles', {}, { timeout: 20000 })
     const coque = screen.getByTestId('cal-coque')
     expect(coque).toHaveAttribute('data-expert', '0')
