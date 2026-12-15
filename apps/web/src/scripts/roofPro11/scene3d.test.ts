@@ -1556,7 +1556,7 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
   const o: [number, number] = [-7.6, 33.5];
   const d = 1e-4;
   const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
-  function monter(classe: string, mapboxToken?: string) {
+  function monter(classe: string, mapboxToken?: string, anneau: [number, number][] = [[0, 0], [8, 0], [8, 8], [0, 8]]) {
     const dom = new JSDOM(`<!doctype html><html class="${classe}"><body></body></html>`);
     const racine = dom.window.document.documentElement;
     vi.stubGlobal('document', { createElement: () => faux(), documentElement: racine, getElementById: () => null });
@@ -1571,7 +1571,7 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     const groupe = new THREE.Group();
     scene.setCoucheElectrique(groupe);
     const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
-    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    const pack = { origin: o, ringENU: anneau, azimuthDeg: 180, tiltDeg: 0, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
     const rendre = () => scene.renderScene(pack as never, grille as never, 0, 'south', 0, false);
     // La dalle du pan : le seul matériau de scène de rugosité 0,95 / opaque (celle d'un voisin est translucide).
     const dalle = () => groupe.parent!.children.map((m) => (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)
@@ -1591,6 +1591,11 @@ describe('ACAL1828 — chemin du pan ACTIF (renderScene) : thème sombre, et exc
     const clair = monter('');
     clair.rendre();
     expect(clair.dalle().color.getHex()).toBe(0xb9bfca);
+  });
+
+  it('ACAL1503 — anneau posable vidé par les retraits : le pan actif se rend sans exception, avec une dalle vide (branche « mesh vide »)', () => {
+    const { rendre } = monter('', undefined, []);
+    expect(() => rendre()).not.toThrow();
   });
 
   it('pan couvert par la photo du toit : jamais assombri en thème sombre (rendu d’origine, puis rendu suivant, puis bascule)', async () => {
