@@ -549,6 +549,15 @@
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  /* ACAL2088 — EXPERT 640-1023 px : le constructeur est EN FLUX (la carte plein cadre ne vaut que pour le Guidé) ; le panneau de
+     344 px et le rail ne laissaient au centre que ~290 px (carte d'adresse écrasée, champ d'environ 90 px, libellés sur 4 lignes),
+     et la bulle de consigne (absolue, 296 px, à 16 px du haut de la scène) se posait sur « Angles droits » et la liste 90°.
+     Le panneau passe SOUS le centre, à toute la largeur ; la bulle se range dans le flux, sous la carte. */
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
+  .cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-panneau-etape { flex: 1 1 100%; width: auto; }
+  .cal-coque[data-expert='1'] .cal-coque-sur-carte { position: static; }
+  .cal-coque[data-expert='1'] .cal-coque-sur-carte .cal-toit-bulle { position: static; width: auto; margin: 8px 12px; }
   /* ACAL1272 (tablette) — « Terminer le tracé » / « Annuler le dernier point » partageaient la bande du repère « Soleil »
      (96 px) : ils se posent au-dessus de lui (barre 56 + écart 12 + Soleil 56 + écart 12), jamais dans sa bande. */
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }

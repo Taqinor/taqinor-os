@@ -459,6 +459,17 @@ test('ACAL1272 : tablette et téléphone, la pastille d’état ne recouvre aucu
   assert.ok(disjointes(tel.rangee, tel.statut), `téléphone : rangée ${tel.rangee} / pastille ${tel.statut} se chevauchent`)
 })
 
+test('ACAL2088 : Expert 640-1023 px, le panneau passe sous le centre (champ d’adresse non écrasé) et la bulle de consigne quitte le dessus des rangées', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel)).map((r) => declarations(r.corps))
+  const corps = regle(/data-expert='1'\]\s+\.cal-coque-corps$/)
+  assert.ok(corps.some((d) => d['flex-wrap'] === 'wrap'), 'le corps de l’Expert passe à la ligne : le panneau ne vole plus 344 px au centre')
+  const panneau = regle(/data-expert='1'\]\s+\.cal-panneau-etape$/)
+  assert.ok(panneau.some((d) => d.width === 'auto' && /^1 1 100%$/.test(d.flex)), 'le panneau prend toute la largeur sous le centre')
+  const bulle = regle(/data-expert='1'\].*\.cal-toit-bulle$/)
+  assert.ok(bulle.some((d) => d.position === 'static'), 'la bulle n’est plus posée en absolu sur les rangées du constructeur')
+})
+
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
