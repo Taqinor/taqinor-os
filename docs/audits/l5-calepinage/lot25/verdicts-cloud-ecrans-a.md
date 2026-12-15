@@ -81,8 +81,8 @@ Demandées par l'orchestrateur après les verdicts. Un commit par tâche, test r
 
 ### Textes proposés plutôt que du code
 
-- **ACAL1348** : « à 390 × 844, “Enregistrer” précède “Générer le devis” dans l'ordre de lecture (même rangée à 24 px près : à gauche ; sinon au-dessus) et tous deux sont dans la première hauteur d'écran ».
-- **ACAL1439** : « un refus 409 de la génération du devis est dit une seule fois, dans l'encadré sous le bouton, sans toast ; une erreur réseau (sans réponse) est dite au même endroit par “génération non confirmée”, sans toast (ACAL1946) ».
+- **ACAL1348** : « à 390 × 844, “Enregistrer” précède “Générer le devis” dans l'ordre de lecture (même rangée à 24 px près : à gauche ; sinon au-dessus) et tous deux sont dans la première hauteur d'écran ». **RETIRÉE le 15/12 : aucune décision ne contredit le texte ; le code est corrigé sur `cloud/lot26-ecrans` (voir `lot26/ecrans.md`).**
+- **ACAL1439** : « un refus 409 de la génération du devis est dit une seule fois, dans l'encadré sous le bouton, sans toast ; une erreur réseau (sans réponse) est dite au même endroit par “génération non confirmée”, sans toast (ACAL1946) ». **RETIRÉE le 15/12 : aucune décision ne contredit le texte ; le code est corrigé sur `cloud/lot26-ecrans` (voir `lot26/ecrans.md`).**
 - **ACAL1941** : la maquette v2 (`docs/audits/l5-calepinage/maquettes-v2/Main.dc.html`, D-ACAL-233) met les boutons du rail et le bouton doré en Hanken Grotesk ; Archivo n'y est que sur les titres et les chiffres. Phrase proposée : « les titres et les chiffres de la coque, du téléphone et de la vue client lisent la police des titres (Archivo) ; les boutons, rail compris, gardent la police du texte, comme la maquette v2 ». Si elle est retenue, `50-coque-atelier.css` l.233 (`.cal-coque .cal-rail-etape { font-family: var(--cal-police-titre) }`) est à retirer : non fait ici.
 
 ### À savoir pour la fusion
