@@ -10,9 +10,14 @@ toujours celle passée en argument, jamais lue d'un corps de requête.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import copy
 import re
 
 import logging
+
+from django.db.models.signals import post_delete, post_save
 
 logger = logging.getLogger(__name__)
 
@@ -446,11 +451,107 @@ def calepinage_detail(pk, company, *, inclure_archives=False):
 
     if company is None or not pk:
         return None
+    memoire = None if inclure_archives else _memoire()
+    if memoire is not None:  # Lot 25 — la ligne déjà lue dans cette lecture
+        cle = _cle_ligne(company, pk)
+        if cle in memoire['detail']:
+            return _servir_ligne(memoire, memoire['detail'][cle])
+        deja = memoire['lignes'].get(cle)  # lue par ``calepinage_du_devis``
+        if deja is not None and deja.archive_le is None:
+            memoire['detail'][cle] = cle
+            return _servir_ligne(memoire, cle)
     base = (Calepinage.objects.filter(company=company) if inclure_archives
             else calepinages_actifs(company))
-    return (base.filter(pk=pk)
-            .select_related('client', 'devis')
-            .first())
+    ligne = (base.filter(pk=pk)
+             .select_related('client', 'devis')
+             .first())
+    if memoire is not None:
+        memoire['detail'][cle] = _ranger_ligne(memoire, company, ligne)
+        return _servir_ligne(memoire, memoire['detail'][cle])
+    return ligne
+
+
+# ── Lot 25 — une lecture SQL (et un décodage) par calepinage et par lecture ──
+#: La mémoire de la lecture en cours : ``None`` hors de
+#: :func:`lignes_lues_une_fois`. ``lignes`` : ``(société, pk) -> ligne``
+#: (le ``resultat`` y est décodé UNE fois) ; ``detail`` / ``devis`` : la clé de
+#: recherche ``(société, pk|devis_id) -> (société, pk)`` de la ligne trouvée,
+#: ou ``None`` (rien de lisible). La société est dans CHAQUE clé.
+_LIGNES = contextvars.ContextVar('calepinage_lignes_lues', default=None)
+
+
+def _memoire():
+    return _LIGNES.get()
+
+
+@contextlib.contextmanager
+def lignes_lues_une_fois():
+    """Lot 25 — dans ce bloc, ``calepinage_detail`` (actifs) et
+    ``calepinage_du_devis`` ne relisent jamais en base une ligne déjà lue :
+    une requête SQL et un décodage du ``resultat`` par calepinage.
+
+    Portée : le bloc LE PLUS EXTÉRIEUR (ré-entrant : un bloc imbriqué
+    partage la mémoire de l'englobant), jamais au-delà — rien ne survit à la
+    lecture, ni d'une requête HTTP à l'autre, ni d'une tâche à l'autre. Il
+    n'est ouvert que par des lectures PURES (``resultat_servi``,
+    ``selectors_devis.productible_pose_servi``) ; un enregistrement
+    (``save`` / ``delete``) d'un calepinage ou d'une variante pendant le bloc
+    vide la mémoire (receveurs ci-dessous). Chaque appelant reçoit sa propre
+    instance (copie superficielle) : ses attributs posés (mémos ACAL2012…)
+    ne fuient pas ; les documents JSON décodés sont partagés, comme ils le
+    sont déjà entre lecteurs d'une même instance (l'écriture du ``resultat``
+    passe par ``services/resultat.py``, sur une ligne relue sous verrou)."""
+    if _LIGNES.get() is not None:
+        yield
+        return
+    jeton = _LIGNES.set({'lignes': {}, 'detail': {}, 'devis': {}})
+    try:
+        yield
+    finally:
+        _LIGNES.reset(jeton)
+
+
+def oublier_lignes_lues():
+    """Lot 25 — vide la mémoire de la lecture en cours (sans effet hors
+    bloc). Appelée à tout enregistrement d'un calepinage ou d'une variante."""
+    memoire = _LIGNES.get()
+    if memoire is not None:
+        for table in memoire.values():
+            table.clear()
+
+
+def _oublier_sur_ecriture(sender, **kwargs):
+    oublier_lignes_lues()
+
+
+for _signal in (post_save, post_delete):
+    for _modele in ('calepinage.Calepinage', 'calepinage.CalepinageVariante'):
+        _signal.connect(_oublier_sur_ecriture, sender=_modele, weak=False,
+                        dispatch_uid='lot25_lignes_lues_' + _modele)
+del _signal, _modele
+
+
+def _societe(company):
+    return str(getattr(company, 'pk', company))
+
+
+def _cle_ligne(company, pk):
+    return (_societe(company), str(pk))
+
+
+def _ranger_ligne(memoire, company, ligne):
+    """Range ``ligne`` (ou rien) et rend la clé ``(société, pk)`` à servir."""
+    if ligne is None:
+        return None
+    cle = _cle_ligne(company, ligne.pk)
+    memoire['lignes'].setdefault(cle, ligne)
+    return cle
+
+
+def _servir_ligne(memoire, cle):
+    """Une instance PROPRE à l'appelant de la ligne rangée sous ``cle``."""
+    ligne = memoire['lignes'].get(cle) if cle is not None else None
+    return copy.copy(ligne) if ligne is not None else None
 
 
 def versions(calepinage):
@@ -714,6 +815,20 @@ def calepinage_du_devis(devis_id, company):
     """
     if company is None or not devis_id:
         return None
+    memoire = _memoire()
+    if memoire is None:
+        return _calepinage_du_devis_en_base(devis_id, company)
+    # Lot 25 — une recherche (et une ligne) par devis et par lecture : la
+    # page qui sert le productible posé relisait cette ligne à chaque appel.
+    cle = (_societe(company), str(devis_id))
+    if cle not in memoire['devis']:
+        memoire['devis'][cle] = _ranger_ligne(
+            memoire, company, _calepinage_du_devis_en_base(devis_id, company))
+    return _servir_ligne(memoire, memoire['devis'][cle])
+
+
+def _calepinage_du_devis_en_base(devis_id, company):
+    """La recherche en base de :func:`calepinage_du_devis` (sans mémoire)."""
     # ACAL118 — un ARCHIVÉ n'est jamais « le calepinage du devis » (la fiche
     # devis ne pointe plus vers un 404).
     # ACAL92 (D-ACAL-3) — à la révision, le calepinage est RE-LIÉ à la V2 :
@@ -1599,6 +1714,11 @@ def resultat_servi(calepinage, *, variante=None):
     comme ``motif`` — l'appelant n'a jamais à attraper une exception du
     module.
     """
+    with lignes_lues_une_fois():  # Lot 25 — la ligne relue par l'empreinte
+        return _resultat_servi(calepinage, variante=variante)
+
+
+def _resultat_servi(calepinage, *, variante=None):
     from .services.electrique import TemperaturesInvalides, resultat_calepinage
 
     try:

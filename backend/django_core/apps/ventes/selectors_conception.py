@@ -245,15 +245,23 @@ def _empreinte_des_entrees(version):
     from .conception.moteur import empreinte_conception, reglages_lus_sans_creer
     from .conception.service import _porteur
 
+    from .selectors_calepinage import calepinage_de_societe
+
     company = version.company
-    lead, _filtre, refus = _porteur(version.lead, company, None if version.lead_id else version.calepinage_id)
+    # Lot 25 — la ligne du calepinage de la version est lue UNE fois, par la même porte que
+    # ``_porteur`` / ``designations_du_calepinage`` / ``consommation_imposee`` (qui la reliraient
+    # chacune sinon) : le même objet sert les trois, ``None`` (introuvable / autre société)
+    # laisse ``_porteur`` refuser comme avant.
+    porte = None if version.lead_id else version.calepinage_id
+    lu = calepinage_de_societe(version.calepinage_id, company) if version.calepinage_id else None
+    lead, _filtre, refus = _porteur(version.lead, company, porte, calepinage=lu if porte else None)
     if refus is not None or lead is None:
         return None
     pose = version.empreinte_pose
     toit = SimpleNamespace(empreinte=pose, plafond_panneaux=None) if pose else None
     # Relecture E6 B1 — les désignations à la main du calepinage de la version entrent
     # dans l'empreinte rangée (``service.relancer``) : la lecture les relit par la MÊME porte.
-    imposes, calepinage_id, lu = None, version.calepinage_id, None
+    imposes, calepinage_id = None, version.calepinage_id
     if version.lead_id and not calepinage_id:
         # Lane E6e — la résolution de l'écrivain (``porte_calepinage.calepinage_du_lead``) : une
         # version rangée sans le calepinage ouvert du lead est périmée, une relance la range avec.
