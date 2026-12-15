@@ -263,3 +263,17 @@ def devis_ids_du_calepinage(calepinage):
         calepinage=calepinage, company_id=calepinage.company_id,
         devis_id__isnull=False).values_list('devis_id', flat=True))
     return list(dict.fromkeys(ids))
+
+
+def etats_des_devis_du_calepinage(calepinage):
+    """ACAL1250 — ``[(statut, signé)]`` des devis que porte ce calepinage (le sien et ceux de
+    ses variantes, :func:`devis_ids_du_calepinage`), de SA société seulement. « Signé » = LA
+    définition de ventes (``selectors_calepinage.devis_est_signe``). Lecture pure."""
+    from apps.ventes.selectors_calepinage import devis_est_signe, devis_lu_par_pk
+
+    etats = []
+    for devis_id in devis_ids_du_calepinage(calepinage):
+        devis = devis_lu_par_pk(devis_id)
+        if devis is not None and devis.company_id == calepinage.company_id:
+            etats.append((devis.statut, devis_est_signe(devis)))
+    return etats
