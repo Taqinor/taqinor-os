@@ -1234,7 +1234,7 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
     try {
       const resultat = (n: number) => ({ placedCount: n }) as unknown as AreaRecord['result'];
       const areas = [
-        { ...panDeTest('area-1', { label: 'Zone 1', moduleId: 'jinko-710', pitchDeg: 10 }) },
+        { ...panDeTest('area-1', { label: 'Zone 1', moduleId: 'jinko-710', pitchDeg: 10, roofType: 'flat' }) },
         { ...panDeTest('area-copie-1', { label: 'Zone 2', moduleId: 'canadien-600', result: resultat(12) }) },
         { ...panDeTest('area-copie-2', { label: 'Zone 3', moduleId: 'canadien-600', result: resultat(12) }) },
       ];
@@ -1245,7 +1245,9 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
       appliquerReglagesAuxPans(ctx.areas[0], [ctx.areas[1], ctx.areas[2]]);
       for (const a of [ctx.areas[1], ctx.areas[2]]) a.result = resultat(7); // re-pavage à l'activation du pan
       expect(ctx.areas.map((a) => a.moduleId)).toEqual(['jinko-710', 'jinko-710', 'jinko-710']);
+      expect(ctx.areas.map((a) => a.roofType)).toEqual(['flat', 'flat', 'flat']); // ACAL554 — le type de toit est copié
       expect(editor.undo()).toBe(true);
+      expect(ctx.areas.map((a) => a.roofType)).toEqual(['flat', 'pitched', 'pitched']); // … et rendu par ↶
       expect(ctx.areas.map((a) => a.moduleId)).toEqual(['jinko-710', 'canadien-600', 'canadien-600']);
       expect(ctx.areas.map((a) => (a.result as { placedCount: number } | null)?.placedCount ?? null)).toEqual([null, 12, 12]);
       expect(ctx.areas.map((a) => a.label)).toEqual(['Zone 1', 'Zone 2', 'Zone 3']);
