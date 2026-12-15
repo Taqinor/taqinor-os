@@ -317,6 +317,29 @@ describe('CalepinageList (CAL35)', () => {
     }
   })
 
+  // ACAL1825 — écarts qui se lisent : la recherche de la maquette v2 fait 46 px (marge 14 px) ; le texte secondaire des
+  // cartes lit les jetons de texte de la v2 (unité et reste du chiffre : texte-2 ; ville et pied : texte-3).
+  it('ACAL1825 — la recherche fait 46 px et les textes des cartes lisent les jetons de texte de la v2', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { container } = rendre()
+    await screen.findByTestId('liste-compteur')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      const recherche = getComputedStyle(container.querySelector('.cliste-recherche'))
+      expect(recherche.height).toBe('46px')
+      expect(recherche.paddingLeft).toBe('14px')
+    } finally {
+      feuille.remove()
+    }
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
+    expect(css).toMatch(/\.cliste-unite\s*\{[^}]*color:\s*var\(--cal-texte-2\)/)
+    expect(css).toMatch(/\.cliste-reste\s*\{[^}]*color:\s*var\(--cal-texte-2\)/)
+    expect(css).toMatch(/\.cliste-ville\s*\{[^}]*color:\s*var\(--cal-texte-3\)/)
+    expect(css).toMatch(/\.cliste-pied\s*\{[^}]*color:\s*var\(--cal-texte-3\)/)
+  })
+
   // ACAL1819 — au téléphone (≤ 639 px) : titre + « + » 44 × 44 sur une ligne, recherche puis « Filtres », les pastilles
   // d'état derrière « Filtres » : la première carte se lit dans le premier écran. Le DOM garde tout (jsdom n'applique pas le CSS).
   it('ACAL1819 — les pastilles sont repliées derrière « Filtres » (donnée), le libellé du bouton « Nouveau calepinage » reste son nom', async () => {
