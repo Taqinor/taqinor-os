@@ -94,6 +94,19 @@ describe('panneau agricole — formulaire neuf', () => {
     expect(screen.queryByTestId('bloc-plaque')).toBeNull()
   })
 
+  // ACAL1264 — une HMT / un débit nul ou négatif est dit « impossible » sous le champ ; vide : rien.
+  it('ACAL1264 HMT −5 ou débit 0 ⇒ message sous le champ, texte gardé, rien refusé', () => {
+    const { rerender } = render(<PanneauAgricole {...PROPS_VIDES} pompeHmt="-5" pompeDebit="0" />)
+    expect(screen.getByTestId('hmt-impossible'))
+      .toHaveTextContent('HMT impossible : une hauteur positive est attendue')
+    expect(screen.getByTestId('debit-impossible'))
+      .toHaveTextContent('Débit impossible : un débit positif est attendu')
+    expect(document.getElementById('gen-hmt').value).toBe('-5')
+    rerender(<PanneauAgricole {...PROPS_VIDES} pompeHmt="" pompeDebit="30" />)
+    expect(screen.queryByTestId('hmt-impossible')).toBeNull()
+    expect(screen.queryByTestId('debit-impossible')).toBeNull()
+  })
+
   it('une saisie part TELLE QUELLE (jamais arrondie ni rejetée)', () => {
     const majPompage = vi.fn()
     render(<PanneauAgricole {...PROPS_VIDES} majPompage={majPompage}
