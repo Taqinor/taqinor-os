@@ -105,7 +105,7 @@ Restes dits par la lane (non faits) : le plan de câblage, les feuilles A4 par p
 
 ## 4 bis. Niveau 15 — devis envoyés et expirés (`cloud/serveur-niveau15`)
 Demande de l'orchestrateur (décision du fondateur du 15/12/2026) : monter au niveau 15 les devis envoyés et expirés, jamais les acceptés ni les refusés.
-**Verdict : FAIT**, tête `26fda96141`, poussée (montée : `7cc2047c34` ; correctif de 5.2 fusionné : `90b030c438` ; garde-fou : `d8d67c7c6e` ; reprise après critique : `a890ec6c23`, `a955c097ef`, `26fda96141`). Décision inscrite : D-ACAL-263. Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
+**Verdict : FAIT**, tête `b1bfba0fba`, poussée (contre-vérification : `83963723a7`, `fa24ecfe9f`, `b1bfba0fba` ; montée : `7cc2047c34` ; correctif de 5.2 fusionné : `90b030c438` ; garde-fou : `d8d67c7c6e` ; reprise après critique : `a890ec6c23`, `a955c097ef`, `26fda96141`). Décision inscrite : D-ACAL-263. Branche partie de `origin/lot25/pvgis-hors-ligne` (qui contient `lot25/listes-a-blanc-2`), fusionnée avec `origin/main` sans conflit (`5221ef70a0`). **Aucune migration.** Rien n'a été exécuté contre la production ni contre des données réelles.
 
 Ce qui existait déjà : la commande à blanc `acal_dryrun_niveau_15_seul` (elle prenait tout devis sous 15, sans filtre de statut, et n'écrivait jamais) ; le garde-fou `--confirmer-production` ; la ligne d'historique du devis à chaque changement de niveau. Les brouillons jamais envoyés montent déjà au niveau 15 à leur resynchronisation : la commande ne les monte pas.
 
@@ -139,10 +139,18 @@ Reprise demandée par la critique de l'orchestrateur (base RAPIDE, `Ran 86 tests
 - c) `26fda96141` — test par le VRAI rendu, sans simulacre : `build_quote_data` (`quote_engine/builder.py:493`) avec les options de la page client (`public_views.py:158`, appelée en `:1215`). Devis résidentiel envoyé au niveau 12, étude sur 12 factures, temps figé, zéro appel réseau exigé. Rendu → `--appliquer` (rendu réussi, niveau lu 15) → `--retour-arriere` → mêmes clés et mêmes valeurs qu'à l'origine, aucune clé exclue. Ce test est passé vert du premier coup (pas de rouge d'abord) ; mutant « retour arrière sans écriture » → rouge. Il ne dit RIEN de la justesse des chiffres au niveau 15 : il prouve que montée puis retour rendent l'identique sur ce devis.
 - Non vérifié : le PDF binaire, les devis C&I et agricoles, la base migrée, la copie anonymisée.
 
+Restes de la contre-vérification de l'orchestrateur (base RAPIDE, un commit par point, rouge d'abord, mutants rouges) :
+- R1 `83963723a7` — le retour arrière accepte un devis passé d'envoyé à expiré (ou l'inverse) depuis la montée ; accepté, refusé, brouillon et signé restent refusés en clair.
+- R3 `fa24ecfe9f` — un fichier de sauvegarde déjà présent est annoncé d'entrée : chemin, nombre de devis déjà montés, déjà revenus, date de la première montée, société. Le refus pour une autre société, un autre format ou un fichier illisible est désormais testé.
+- R2 `b1bfba0fba` — **le niveau de règles entre dans l'empreinte visible** (`apps/ventes/domain/modifiabilite.py`, fichier hors de la liste d'origine). Recensement fait avant d'écrire : l'empreinte n'est STOCKÉE nulle part ; elle est servie à la lecture (`signature_views.py:46`, `public_views.py:1866`, `selectors_portail.py:106`) et comparée à l'acceptation (`signature_views.py:94`, `cycle_vie.py:170`). La preuve de signature (`DevisSignature.content_hash`) est calculée à part et n'est pas touchée. Tests : page lue au niveau 12, montée, acceptation avec l'ancienne empreinte → le refus existant, mot pour mot, rien d'écrit ; après rechargement → acceptée, preuve vérifiable ; même chose dans le sens du retour arrière. Mutant → 3 échecs.
+  - **Conséquence à connaître** : l'empreinte de TOUS les devis change une fois au déploiement ; un client dont la page est ouverte à cet instant reçoit une fois « rechargez la page ». Le fondateur a confirmé le principe (relire avant d'accepter), d'après le message de l'orchestrateur ; cette conséquence au déploiement, elle, est signalée ici pour la première fois.
+  - Effet de bord relevé par la lane : `pipeline.py:953` tracera « corrigé après envoi » si le niveau change pendant ce geste (seul cas vu : un devis C&I de niveau 2 ou moins passé à 3).
+- Voisins de l'empreinte et de l'acceptation publique : 30 modules, `Ran 417 tests in 92.534s — FAILED (failures=9)`. Les 9 échecs sont tous `test_split_devis_public.test_regions_deplacees_fideles` ; rejoués par l'orchestrateur de cette session : rouges à l'identique sur la référence du lot 24 et sur `origin/dev-lot25` dans cet environnement, donc pas dus à la branche (cause non cherchée).
+
 Choix pris par défaut, à confirmer par l'orchestrateur :
 1. La commande garde son nom `acal_dryrun_…` alors qu'elle sait désormais écrire.
 2. À blanc sans `--company`, toutes les sociétés sont lues ; l'écriture exige `--company`.
-3. Le retour arrière est refusé si le statut a changé depuis la montée ou si le devis a été signé.
+3. Le retour arrière est refusé si le devis est devenu accepté, refusé, brouillon ou signé (envoyé ↔ expiré accepté depuis R1).
 4. La lane a tenu D-ACAL-243 et D-ACAL-210 pour levées par la décision du 15/12.
 5. Le mode écriture ne ré-affiche pas les grandeurs qui changent : lancer l'à blanc juste avant.
 6. Trace : l'historique du devis seulement (comme les autres écritures de niveau), pas de ligne au journal d'audit général.
@@ -220,7 +228,7 @@ Toutes sur la base RAPIDE (tables créées depuis les modèles, sans rejeu des m
 | Branche (tête) | Commande | Sortie |
 |---|---|---|
 | `cloud/serveur-liste` (`9a39e8a493`) | `python manage.py test apps.calepinage.tests.test_acal_liste_forme apps.calepinage.tests.test_calx390_budgets_requetes apps.calepinage.tests.test_acal_empreinte_simulation --keepdb --noinput` | `Ran 66 tests in 30.221s` — `FAILED (failures=1)` : `FAIL: test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents (…TriParTitreAfficheTest…)`, test non touché par la branche, rouge à l'identique sur la référence avec cette base (ordre de tri de la base rapide) |
-| `cloud/serveur-niveau15` (`26fda96141`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 86 tests in 3.456s` — `OK` |
+| `cloud/serveur-niveau15` (`b1bfba0fba`) | `python manage.py test apps.ventes.tests.test_acal_dryrun_niveau_15_seul apps.ventes.tests.test_acal_dryrun_inclinaison_20 apps.ventes.tests.test_acal_dryrun_pdf_lot10 apps.parametres.tests_pvgis_profils --keepdb --noinput` | `Ran 93 tests in 7.588s` — `OK` |
 | `cloud/correctif-pvgis-hors-ligne` (`4d1cf990b9`) | même commande | `Ran 72 tests in 1.502s` — `OK` |
 | `cloud/serveur-pans` (`602d8ad1e8`) | `python manage.py test apps.calepinage.tests.test_acal_parite_compte_modules apps.calepinage.tests.test_cal171_planche apps.calepinage.tests.test_imports_croises_ventes apps.calepinage.tests.test_acal_generer_devis_portes --keepdb --noinput` | `Ran 101 tests in 27.755s` — `OK` |
 | `cloud/serveur-liste-devis` | à venir (reprise en cours) | — |
