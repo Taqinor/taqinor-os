@@ -472,36 +472,38 @@ describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’éc
     });
   }
 
-  it('l’hydratation referme le tracé en « plan rejoué » PUIS rejoue la pose enregistrée : jamais un re-pavage après', () => {
+  // Durci (critique opus T1) : on lit le corps de la fonction SANS ses commentaires, et l'appel doit suivre l'instruction
+  // précédente SANS condition — ni `if (posed?.panels?.length)`, ni appel mis en commentaire, ni ancien `close(Boolean(...))`.
+  const corpsSansCommentaires = (signature: string): string => {
+    const debut = SOURCE_ENTREE.indexOf(signature);
+    expect(debut, `${signature} introuvable`).toBeGreaterThan(0);
+    const fin = SOURCE_ENTREE.indexOf('\n  function ', debut + 10);
+    return SOURCE_ENTREE.slice(debut, fin > 0 ? fin : undefined)
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/(^|\s)\/\/.*$/gm, '$1');
+  };
+
+  it('l’hydratation referme le tracé en « plan rejoué » PUIS rejoue la pose enregistrée, SANS condition : jamais un re-pavage après', () => {
     // ACAL1330 (lot 24) — l'appelant de production est `applyDevisHydration` (chargement d'un document enregistré,
-    // `roof-tool-pro11.ts`) : il referme le tracé (`close(...)`), PUIS appelle `rejouerPoseEnregistree` — y compris pour un
-    // document enregistré SANS panneau (`panels: []`), qui se rouvre vide au lieu d'être re-pavé.
-    const debut = SOURCE_ENTREE.indexOf('close(Array.isArray(posed?.panels));');
-    expect(debut).toBeGreaterThan(0);
-    const appel = SOURCE_ENTREE.indexOf('layoutEditor.rejouerPoseEnregistree(posed, true)', debut);
-    expect(appel).toBeGreaterThan(debut);
+    // `roof-tool-pro11.ts`) : `close(Array.isArray(posed?.panels))` PUIS `rejouerPoseEnregistree(posed, true)` — y compris
+    // pour un document enregistré SANS panneau (`panels: []`), qui se rouvre vide au lieu d'être re-pavé.
+    const corps = corpsSansCommentaires('function applyDevisHydration(');
+    expect(corps).toMatch(/close\(Array\.isArray\(posed\?\.panels\)\);\s*layoutEditor\.rejouerPoseEnregistree\(posed, true\);/);
+    expect(corps).not.toContain('close(Boolean(');
     // Aucun chargement ne court-circuite le rejeu par un test « a des panneaux » (le cas vide serait re-pavé).
+    expect(corps).not.toMatch(/if\s*\(posed\?\.panels\?\.length\)/);
     expect(SOURCE_ENTREE).not.toContain('if (posed?.panels?.length) layoutEditor.hydrateLayout(');
-    // Un seul appelant de production, et il est dans `applyDevisHydration`.
-    const debutFonction = SOURCE_ENTREE.indexOf('function applyDevisHydration(');
-    const finFonction = SOURCE_ENTREE.indexOf('\n  function ', debutFonction + 10);
-    expect(debutFonction).toBeGreaterThan(0);
-    expect(appel).toBeGreaterThan(debutFonction);
-    expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
-  });
-
-  it('le changement de pan rejoue la pose enregistrée du pan rouvert, VIDE comprise : jamais un re-pavage', () => {
+  });
+
+  it('le changement de pan rejoue la pose enregistrée du pan rouvert, VIDE comprise et SANS condition sur les panneaux : jamais un re-pavage', () => {
     // ACAL1330 (lot 24) — second appelant de production : `loadArea` (roof-tool-pro11.ts, bascule d'un pan à l'autre).
-    // Un pan enregistré à 0 panneau (`panels: []`) doit se rouvrir vide ; l'ancien test « a des panneaux ? » le re-pavait.
-    expect(SOURCE_ENTREE).not.toContain('if (geo?.panels?.length) layoutEditor.hydrateLayout(');
-    const debutFonction = SOURCE_ENTREE.indexOf('function loadArea(');
-    expect(debutFonction).toBeGreaterThan(0);
-    const figee = SOURCE_ENTREE.indexOf('ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id)', debutFonction);
-    expect(figee).toBeGreaterThan(debutFonction);
-    const appel = SOURCE_ENTREE.indexOf('layoutEditor.rejouerPoseEnregistree(a.geometrieEnregistree)', figee);
-    expect(appel).toBeGreaterThan(figee);
-    const finFonction = SOURCE_ENTREE.indexOf('\n  function ', debutFonction + 10);
-    expect(appel).toBeLessThan(finFonction > 0 ? finFonction : Infinity);
+    // Un pan enregistré à 0 panneau (`panels: []`) doit se rouvrir vide ; l'ancien test « a des panneaux ? » le re-pavait,
+    // puis « Enregistrer » écrivait cette pose. Seule condition admise : `closed` (un pan non fermé n'a pas de pose).
+    const corps = corpsSansCommentaires('function loadArea(');
+    expect(corps).toMatch(
+      /ctx\.poseLibreFigee = poseLibreEnregistree\(a\.geometrieEnregistree, a\.id\);\s*if \(closed\) \{\s*go3DView\(\);\s*recalc\(\);\s*layoutEditor\.rejouerPoseEnregistree\(a\.geometrieEnregistree\);\s*\} else \{/,
+    );
+    expect(corps).not.toMatch(/panels\?\.length\)\s*layoutEditor\.hydrateLayout\(/);
   });
 });
 
