@@ -282,9 +282,6 @@ function causeDuToitVide(note) {
   return trouve ? trouve[1].trim() || null : null
 }
 
-/** Une part servie (nombre) dite comme la bande du constructeur (« 54 % ») ; `null` sans part. */
-const pctTexte = (pct) => (pct != null ? `${Math.round(pct)} %` : null)
-
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
@@ -312,7 +309,18 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   // Le % n'est dit qu'à côté de la taille pour laquelle il est calculé. T4-X7-002 — ce % est la part SERVIE de la conception
   // (`chiffrage.couverture_pct` = énergie AUTOCONSOMMÉE ÷ consommation, la grandeur ET le nom de la tuile « De la consommation »
   // des Résultats), jamais « production ÷ consommation » ; tu quand la simulation dit que la conception décrit une autre pose.
-  const part = (fig) => (servi.partDeLaConception && fig?.couverture && servi.chiffrage?.marche !== 'agricole' ? `≈ ${fig.couverture} de la consommation` : null)
+  const partDite = servi.partDeLaConception && servi.chiffrage?.marche !== 'agricole'
+  const part = (fig) => (partDite && fig?.couverture ? `≈ ${fig.couverture} de la consommation` : null)
+  // ACAL1917 — LA part d'une carte à SA taille (kWc) : la servie (`couvertureServie`, LA fonction qui écrit « De la
+  // consommation » du constructeur : servie au seul kWc de la conception) ; servie pour une autre taille, la carte dit ce
+  // qui manque et pour quelle taille elle est calculée — jamais le pourcentage d'une autre pose, jamais une carte muette.
+  const kwcServi = serviNb(servi.chiffrage?.kwc)
+  const partDeLaTaille = (kwc) => {
+    if (!partDite || kwc == null || serviNb(servi.chiffrage?.couverture_pct) == null) return null
+    const pct = couvertureServie(servi.chiffrage, kwc)
+    return pct != null ? `≈ ${Math.round(pct)} % de la consommation`
+      : `part de la consommation non calculée pour cette taille${kwcServi != null ? ` (calculée pour ${formatKwc(kwcServi)})` : ''}`
+  }
   // La part de la consommation de la carte « Couvrir la facture » : lue sur le constructeur tant que cette taille est
   // posée, gardée pour cette taille et ce module quand une autre carte est choisie (jamais déduite d'une autre pose).
   const partLue = factureChoisie && cible && figures.panneaux === cible.panneaux ? part(figures) : null
@@ -340,15 +348,10 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   if (partLue && (gardee?.pour !== cible.panneaux || gardee.watt !== figures.watt || gardee.texte !== partLue)) {
     setGardee({ pour: cible.panneaux, watt: figures.watt, texte: partLue })
   }
-  // ACAL1613 — la carte non posée dit aussi sa part : la part SERVIE à SA taille, par LA fonction qui écrit « De la
-  // consommation » du constructeur (`couvertureServie`, kWc égal à celui de la conception, sinon rien — jamais une autre pose).
-  const pctServi = cible && servi.partDeLaConception ? couvertureServie(servi.chiffrage, cible.kwc) : null
+  // ACAL1613 / ACAL1514 / ACAL1917 — non posée (ou rouverte sur une autre pose, rien de gardé), la carte dit SA part par
+  // `partDeLaTaille` au kWc de la cible.
   const partFacture = partLue ?? (gardee && cible && gardee.pour === cible.panneaux && gardee.watt === figures.watt
-    ? gardee.texte : null) ?? (pctServi != null ? `≈ ${Math.round(pctServi)} % de la consommation` : null)
-    // ACAL1514 / ACAL1917 — rouverte sur une autre pose (« Le plus de panneaux » enregistrée), la part servie est celle d'une
-    // AUTRE taille et rien n'est gardé : la carte le dit en mots, jamais un pourcentage d'une autre pose ni une carte muette.
-    ?? (cible && servi.partDeLaConception && serviNb(servi.chiffrage?.couverture_pct) != null
-      ? 'part de la consommation à recalculer' : null)
+    ? gardee.texte : null) ?? (cible ? partDeLaTaille(cible.kwc) : null)
   // ACAL2022 (T4-X2-001) — la carte dit la taille de la CONCEPTION (son nombre de panneaux et SON kWc, nommée) : jamais un nombre
   // de panneaux à côté du kWc d'un autre module ; la pose posée se dit à part (« Posé : … »).
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
@@ -371,11 +374,11 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const parTenue = besoin?.tiennent ? {
     panneaux: besoin.tiennent,
     kwc: figures.watt ? fmtKwc((besoin.tiennent * figures.watt) / 1000) : null,
-    // ACAL1917 — sa part de la consommation dès l'ouverture : la SERVIE, seulement si la conception a CE kWc (jamais une autre pose).
-    couverture: figures.watt && servi.partDeLaConception ? pctTexte(couvertureServie(servi.chiffrage, (besoin.tiennent * figures.watt) / 1000)) : null,
   } : null
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
+  // ACAL1917 — sa part : celle lue sur le constructeur quand elle est posée (ou gardée), sinon `partDeLaTaille` à son kWc.
+  const kwcMax = figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax) ?? partDeLaTaille(kwcMax)]
     .filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   const motifMaxSansChiffre = ligneMax ? null
