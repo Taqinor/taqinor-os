@@ -15,7 +15,7 @@ import { BESOIN_MAX, gestes, useConstructeur, usePoseVivante } from './panneaux/
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
-import { PHRASE_SIMULATION_EN_COURS, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -110,13 +110,20 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
+  // La version de la pose que cette bande affiche devient celle que toutes les relectures servent (le Total du constructeur
+  // en donne une autre chaîne pour la même pose : `declarerSource` ne les départage qu'à CHAQUE changement).
+  const sourceRef = useRef(sourceResultat)
+  useEffect(() => { sourceRef.current = sourceResultat })
+  useEffect(() => { declarerSource(calepinageId, sourceResultat) }, [calepinageId, sourceResultat])
+  // Un résultat relu par un autre écran (le Total du constructeur) est celui de la pose affichée ici : la bande l'écoute.
+  useEffect(() => ecouterResultat(calepinageId, (data) => setRelu({ source: sourceRef.current, data })), [calepinageId])
   const relireResultat = useCallback(async () => {
-    const rep = await relireResultatPartage(calepinageId, sourceResultat)
+    const rep = await relireResultatPartage(calepinageId)
     // Une réponse reçue après un enregistrement (version de la pose dépassée) porte l'ancienne simulation : jamais rangée.
-    if (sourceCourante(calepinageId) !== sourceResultat) return
+    if (sourceRef.current !== sourceResultat) return
     setRelu({ source: sourceResultat, data: rep?.data ?? null })
   }, [calepinageId, sourceResultat])
-  useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)
+  const relectureArretee = useRelectureTantQueSimulation(simulationEnCours, relireResultat, sourceResultat)
   return {
     leadId: facture.leadId,
     facture,
@@ -139,6 +146,7 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     resultat, // ACAL1728 — les valeurs des « ? » de la production publiée
     aRefaire: simulationARefaire(resultat), // T4-X2-002
     simulationEnCours, // Lot 23 / O-7
+    relectureArretee, // la relecture s'est arrêtée (erreur définitive) : la bande le dit
     incomplete: simulationIncomplete(resultat), // ACAL1914 — la simulation dit son chiffre à côté de l'estimation
     // T4-X7-002 — la simulation de la pose a trouvé un ÉCART RÉEL avec la conception (`taux_source: 'autre_installation'` :
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
@@ -582,7 +590,7 @@ function AlerteOmbre({ ombre, g }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -618,7 +626,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const causeARefaire = phraseSimulationARefaire(resultat)
   // Lot 23 / O-7 — en file ou en cours (servi `simulation_automatique.en_cours`) : « en cours », jamais « à refaire ».
   const enCoursTexte = !publiee && simulationEnCours
-    ? PHRASE_SIMULATION_EN_COURS : null
+    ? (relectureArretee ? PHRASE_SIMULATION_NON_SUIVIE : PHRASE_SIMULATION_EN_COURS) : null
   const aRefaireTexte = !publiee && aRefaire && !simulationEnCours
     ? (causeARefaire === SIMULATION_A_REFAIRE ? `${causeARefaire} Relancez-la à l’étape Les résultats.` : causeARefaire)
     : null
@@ -761,7 +769,7 @@ export default function EtapePanneaux({
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
-          aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} incomplete={poseModifiee ? null : servi.incomplete}
+          aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
