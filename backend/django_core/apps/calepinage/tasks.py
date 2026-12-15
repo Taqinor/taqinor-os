@@ -355,7 +355,9 @@ def _publier_echec(job, calepinage, champ, motif):
                      timeout=DUREE_CACHE_S)
     job.result_file_key = cle_job(job.pk, calepinage.pk)
     job.save(update_fields=['result_file_key', 'updated_at'])
-    job.marquer_echec('%s : %s' % (champ, motif) if champ else (motif or ''))
+    # D-ACAL-228 : le texte montré à l'écran dit la phrase, jamais « champ.technique : » ; le champ
+    # reste servi à part dans ``elements[0].champ``.
+    job.marquer_echec(motif or '')
 
 
 @shared_task(name='calepinage.simuler',
