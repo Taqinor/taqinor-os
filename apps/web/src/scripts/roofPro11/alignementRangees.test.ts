@@ -260,7 +260,7 @@ describe('alignement des rangées — suit le mode Expert', () => {
 // GARDÉ (marge conservée) même quand la marge était retirée, puis taisait le refus de place.
 describe('R93 — alignement en « Pleine rive » : la note dit la vérité', () => {
   /** Anneau de 20 m (x de -10 à 10) ; 9 modules de 2 m jointifs à gauche (18 m) ⇒ 2 m libres à droite. */
-  function montePleineRive(retrait: () => number) {
+  function montePleineRive(retrait: () => number, posees?: { cx: number; cy: number }[]) {
     document.body.innerHTML = '<div class="rp9-priorite"></div>';
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -270,7 +270,7 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
       grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: [{ cx: 0, cy: 0 }] },
       tiltDeg: 0, family: 'S', flush: false,
     } as unknown as LayoutPlan;
-    const panneaux = Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
+    const panneaux = posees ?? Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 }));
     const ctx = {
       layoutMode: true, closed: true, vertices: [], obstacles: [], areas: [], roofType: 'flat', pitchDeg: 0,
       facingAzimuthDeg: 0, facingManual: false, neededPanels: 0, layoutPlan: plan, layoutState: null, layoutSel: null,
@@ -321,6 +321,19 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     choisir('centre');
     choisir('centre');
     expect(note()).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+  });
+
+  // ACAL2072 — deux rangées décalées, marge retirée, de la place libre : chaque mode les bouge et la note ne dit jamais « déjà alignées ».
+  it('ACAL2072 — Pleine rive, deux rangées décalées avec de la place libre : Centre, Droite et Justifié les alignent', () => {
+    const decalees = [...Array.from({ length: 7 }, (_, k) => ({ cx: -9 + 2 * k, cy: -1.2 })), ...Array.from({ length: 6 }, (_, k) => ({ cx: -8 + 1.4 + 2 * k, cy: 1.2 }))];
+    for (const mode of ['centre', 'droite', 'justifie']) {
+      const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), decalees.map((p) => ({ ...p })));
+      const avant = gauchesM(editor);
+      choisir(mode);
+      expect(gauchesM(editor), mode).not.toEqual(avant);
+      expect(note(), mode).not.toContain('déjà alignées');
+      expect(note(), mode).toContain('Rangées alignées');
+    }
   });
 
   it('alignerRangees : un tronçon trop court pour ses modules entre les retraits nomme son motif (jamais muet)', () => {
