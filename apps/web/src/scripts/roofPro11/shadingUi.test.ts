@@ -33,6 +33,7 @@ import {
   createShadingUi, // ACAL504
   momentOmbreLePlusLourd, // ACAL2051
   saisonDuMois, // ACAL2051
+  heureLegaleDuMoment, // ACAL2051 (correction : heure légale, pas solaire)
 } from './shadingUi';
 import {
   deserializeShadeObstructions,
@@ -1286,6 +1287,23 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     } finally { poserChoixOptimisation(null); }
   });
 
+  // ACAL2051 (correction) — la matrice d'ombrage est en heure SOLAIRE ; l'heure publiée est une heure d'HORLOGE, qui dépend de
+  // la longitude du site : le même toit déplacé de 30° vers l'est voit la même ombre 2 h plus tôt à l'horloge.
+  it('ACAL2051 — l’heure publiée suit la longitude du site (heure légale, pas l’index solaire de la matrice)', () => {
+    try {
+      const { ctx, ui, bloc } = rouvert(0.95, true);
+      const ouest = Number(bloc.dataset.ombreHeure);
+      const decale = (p: [number, number]): [number, number] => [p[0] + 30, p[1]];
+      const zone = ctx.areas[0] as unknown as { vertices: [number, number][] };
+      zone.vertices = zone.vertices.map(decale);
+      Object.assign(ctx, { vertices: zone.vertices, centroid: decale(ctx.centroid as [number, number]) });
+      for (const o of ctx.obstacles as unknown as { centerLng: number }[]) o.centerLng += 30;
+      ui.recomputeShading();
+      expect(bloc.dataset.ombreSaison).toBeDefined(); // la même ombre, la même saison
+      expect(ouest - Number(bloc.dataset.ombreHeure)).toBe(2);
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL2051 — sans seuil réglé : aucune clé de perte du retrait (rien d’estimé)', () => {
     try {
       const { bloc } = rouvert(null, true);
@@ -1310,6 +1328,16 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect([0, 1, 11].map(saisonDuMois)).toEqual(['hiver', 'hiver', 'hiver']);
     expect([5, 6, 7].map(saisonDuMois)).toEqual(['été', 'été', 'été']);
     expect([2, 3, 4, 8, 9, 10].map(saisonDuMois)).toEqual(Array(6).fill('mi-saison'));
+  });
+
+  it('ACAL2051 — heureLegaleDuMoment : milieu de la cellule solaire, longitude, équation du temps et heure civile du Maroc', () => {
+    // Casablanca (7,59° O), mi-janvier : midi solaire ≈ 12 h 40 en UTC+0 (30 min de longitude + 9 min d'équation du temps).
+    const apresDecret = new Date(Date.UTC(2026, 11, 15)); // heure GMT définitive (decalageMarocH = 0)
+    expect(heureLegaleDuMoment(0, 9, 33.57, -7.59, apresDecret)).toBe(10); // cellule 9 h–10 h solaire ≈ 10 h 10 à l'horloge
+    expect(heureLegaleDuMoment(0, 12, 33.57, -7.59, apresDecret)).toBe(13);
+    // Avant le décret, hors ramadan (UTC+1) : une heure de plus.
+    expect(heureLegaleDuMoment(0, 9, 33.57, -7.59, new Date(Date.UTC(2026, 5, 1)))).toBe(11);
+    expect(heureLegaleDuMoment(0, 9, 33.57, Number.NaN, apresDecret)).toBeNull(); // sans longitude : rien d'estimé
   });
 
   it('ACAL1532 — sans seuil réglé : la perte annuelle publiée est celle de shadeAnnualFactor, arrondie, jamais un seuil', () => {

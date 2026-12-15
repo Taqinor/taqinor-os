@@ -46,7 +46,7 @@ import { roofObstacleShadeEntries, type Obstacle } from '../../lib/obstacles';
 import { hourlyHorizonFactors, maskedHourCount, type HorizonProfile } from '../../lib/horizonEngine';
 import { environmentShadeEntries, type EnvironmentObject } from './environment';
 import { fallbackPerKwc, type PerKwcProduction } from '../../lib/productionEngine';
-import { seasonForDate, SEASON_INLINE } from '../../lib/dayProfiles'; // ACAL2051 — UNE table mois → saison (celle du serveur)
+import { decalageMarocH, seasonForDate, SEASON_INLINE, sunTimes } from '../../lib/dayProfiles'; // ACAL2051 — UNE table mois → saison (celle du serveur), l'heure civile
 import { pointInPolygon, type LngLat } from '../../lib/roof';
 import { DEG2M, DEG2RAD, FLOORS, FLOOR_HEIGHT_M, GOLD } from './constants';
 import {
@@ -419,6 +419,18 @@ export function momentOmbreLePlusLourd(
 
 /** ACAL2051 — la saison (mot de phrase) du mois 0–11, lue dans la table UNIQUE de `dayProfiles` (jamais une seconde). */
 export const saisonDuMois = (monthIndex: number): string => SEASON_INLINE[seasonForDate(new Date(Date.UTC(2026, monthIndex, 15)))].fr;
+
+/** ACAL2051 (correction) — l'heure 0–23 de la matrice est une heure SOLAIRE (`roofPro2.ts::sunDirection` : (h − 12)·15°, sans
+ *  longitude ni fuseau) ; le client lit une heure d'HORLOGE. On dit le milieu de la cellule [h ; h+1[ décalé du midi solaire
+ *  du site en heure civile marocaine (longitude + équation du temps : `sunTimes`, le 15 du mois ; décalage : `decalageMarocH`
+ *  à la date de lecture), arrondi à l'heure. `null` sans longitude ni course du soleil (rien d'estimé). PURE. */
+export function heureLegaleDuMoment(monthIndex: number, heureSolaire: number, latDeg: number, lonDeg: number, quand: Date = new Date()): number | null {
+  if (!Number.isFinite(lonDeg)) return null;
+  const t = sunTimes(new Date(Date.UTC(2026, monthIndex, 15)), latDeg, lonDeg, decalageMarocH(quand));
+  if (!t) return null;
+  const midiCivilH = (t.sunriseMin + t.sunsetMin) / 120;
+  return (((Math.round(heureSolaire + 0.5 + midiCivilH - 12)) % 24) + 24) % 24;
+}
 
 /** ACAL500 — heures masquées lisibles : au dixième (une part d'heure compte), « moins de 0,1 » plutôt qu'un faux 0. */
 const heuresLisibles = (h: number): string =>
@@ -1288,9 +1300,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
     const entrees = activeShadeEntries();
     const moment = momentOmbreLePlusLourd(visee.indices.map((i) => hourlyShadeFactors(ctx.centroidLat, entrees, points[i].x, points[i].y)), prod.typicalDayByMonth);
-    if (!moment) return;
+    const heure = moment ? heureLegaleDuMoment(moment.monthIndex, moment.hour, ctx.centroidLat, ctx.centroid?.[0] ?? Number.NaN) : null;
+    if (!moment || heure == null) return; // saison et heure vont ensemble (l'écran n'en dit aucune seule)
     el.dataset.ombreSaison = saisonDuMois(moment.monthIndex);
-    el.dataset.ombreHeure = String(moment.hour);
+    el.dataset.ombreHeure = String(heure); // heure civile marocaine, jamais l'index solaire de la matrice
   }
 
   /** CAL97 — publie le chiffre (et sa méthode) à côté de la carte, ou dit clairement
