@@ -1536,3 +1536,12 @@ describe('ACAL748 — choix d\'une surface pour l\'albédo', () => {
     expect(envoye.reference).toContain(surface.url)
   })
 })
+
+describe('ACAL1311 — « Démarrage rapide » est atteignable depuis les réglages de simulation', () => {
+  it('un lien « Démarrage rapide » mène à /calepinage/reglages/demarrage-rapide', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    rendre()
+    const lien = await screen.findByRole('link', { name: 'Démarrage rapide' })
+    expect(lien).toHaveAttribute('href', '/calepinage/reglages/demarrage-rapide')
+  })
+})
