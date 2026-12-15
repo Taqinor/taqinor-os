@@ -2386,3 +2386,29 @@ describe('Étape Résultats — publication versionnée du résultat lu (critiqu
     arret()
   })
 })
+
+/* ACAL1623 — la phrase du rendement hors de la plage de la société, servie par `parcours.manque`, se lit à l'étape
+   Résultats en Guidé comme en Expert, et disparaît quand la borne n'est plus franchie. */
+describe('ACAL1623 — rendement hors de la plage vraisemblable, à l’étape Résultats', () => {
+  const PHRASE = 'Rendement spécifique de 921.0 kWh/kWc par an hors de la plage vraisemblable [non saisie ; 800] : vérifiez la fenêtre météo, la puissance posée et la série reçue. La valeur est publiée telle quelle.'
+  const LIGNE = { code: 'rendement_invraisemblable', etape: 'resultats', gravite: 'info', nombre: 1,
+    cible: { onglet: 'reglages', champ: '' }, message: PHRASE }
+  const METEO = { code: 'divers', etape: 'resultats', gravite: 'info', nombre: 4,
+    cible: { onglet: 'production', champ: '' }, message: 'La météo est au pas de 60 min (PVGIS sert une ligne par heure).' }
+  afterEach(() => { ecrireModeExpert(null, false) })
+
+  for (const [nom, expert] of [['Guidé', false], ['Expert', true]]) {
+    it(`ACAL1623 ${nom} : la phrase est lisible, puis disparaît sans la ligne servie`, async () => {
+      ecrireModeExpert(null, expert)
+      servir(COMPLET())
+      const { unmount } = render(<MemoryRouter><EtapeResultats calepinageId={1} parcours={{ manque: [METEO, LIGNE] }} /></MemoryRouter>)
+      const bloc = await screen.findByTestId('acal1623-rendement')
+      expect(bloc).toHaveTextContent('hors de la plage vraisemblable [non saisie ; 800]')
+      unmount()
+      render(<MemoryRouter><EtapeResultats calepinageId={1} parcours={{ manque: [METEO] }} /></MemoryRouter>)
+      await screen.findByTestId('cal-resultats-tuiles')
+      expect(screen.queryByTestId('acal1623-rendement')).toBeNull()
+      expect(document.body.textContent).not.toContain('vraisemblable')
+    })
+  }
+})

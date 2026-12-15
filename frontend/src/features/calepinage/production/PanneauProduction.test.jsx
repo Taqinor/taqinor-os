@@ -348,6 +348,24 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
       expect(screen.getByText(`× ${multiple.nombre}`)).toBeInTheDocument()
     })
 
+    it('ACAL1623 deux textes différents restent deux lignes ; ACAL2037 un texte identique n’est dit qu’une fois', async () => {
+      servir('exemple_vide')
+      const base = { etape: 'electrique', gravite: 'a_regler', nombre: 1 }
+      const NORME = 'Aucune norme électrique n\'est choisie : les câbles et les protections ne sont pas calculés.'
+      rendreAvec([
+        { ...base, code: 'verdict_electrique', cible: { onglet: 'verdict-electrique', champ: '' }, message: NORME },
+        { ...base, code: 'terre_protections', cible: { onglet: 'decisions-electriques', champ: '' }, message: NORME },
+        { ...base, etape: 'resultats', gravite: 'info', code: 'divers', nombre: 4, cible: { onglet: 'production', champ: '' },
+          message: 'La météo est au pas de 60 min.' },
+        { ...base, etape: 'resultats', gravite: 'info', code: 'rendement_invraisemblable', cible: { onglet: 'reglages', champ: '' },
+          message: 'Rendement spécifique de 921.0 kWh/kWc par an hors de la plage vraisemblable [non saisie ; 800].' },
+      ])
+      const lignes = await screen.findAllByTestId('calx48-manque-ligne')
+      expect(lignes.filter((l) => l.textContent.includes('Aucune norme électrique'))).toHaveLength(1)
+      expect(lignes.filter((l) => l.textContent.includes('hors de la plage vraisemblable'))).toHaveLength(1)
+      expect(lignes.filter((l) => l.textContent.includes('La météo est au pas de 60 min'))).toHaveLength(1)
+    })
+
     it('trie bloquant avant info', async () => {
       servir('exemple_vide')
       const [bloquant, info] = [manque()[0], manque()[1]]

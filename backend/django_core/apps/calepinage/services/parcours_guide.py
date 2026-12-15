@@ -35,6 +35,9 @@ MOTIFS = (
      'electrique', 'verdict-electrique', 'ratio_dc_ac', 'a_regler'),
     ('acces_solaire_absent', r"accès solaire|ombre sur chaque panneau n'est pas encore calculée",
      'resultats', 'production', '', 'info'),
+    # ACAL1623 — la phrase du rendement hors plage a SON code : l'étape Résultats la lit, jamais noyée dans « divers ».
+    ('rendement_invraisemblable', r'hors de la plage vraisemblable',
+     'resultats', 'reglages', '', 'info'),
     ('longueur_chaine', r'longueur de chaîne',
      'electrique', 'verdict-electrique', 'longueur_chaine', 'a_regler'),
 )
@@ -79,8 +82,8 @@ def _lignes_des_controles(controles):
 
 def regrouper_manque(avertissements, controles_electriques=None, layout=None):
     """Les avertissements bruts → ``manque[]`` sans deux lignes de même
-    (``code``, ``cible``) ; ``nombre`` = lignes fusionnées. Ordre de première
-    apparition ; le message gardé est celui de la première ligne.
+    (``code``, ``cible``, message) ; ``nombre`` = lignes IDENTIQUES fusionnées. Ordre de
+    première apparition ; deux messages différents ne sont jamais fusionnés.
 
     ACAL1539 — ``controles_electriques`` (ceux de « Prêt à envoyer ? »)
     donnés : ils REMPLACENT les avertissements de l'étape Électrique.
@@ -102,7 +105,9 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
             code, message, gravite = 'ombres_non_mesurees', ombres, 'a_regler'
         if controles_electriques is not None and etape == 'electrique':
             continue
-        cle = (code, onglet, champ)
+        # ACAL1623 — deux textes DIFFÉRENTS ne se fondent jamais en une ligne « × n » (la phrase du rendement
+        # invraisemblable se perdait sous la première des « divers ») ; seuls des textes identiques se comptent.
+        cle = (code, onglet, champ, message)
         if cle in groupes:
             groupes[cle]['nombre'] += 1
             continue
@@ -113,8 +118,9 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
         }
     # N6 (lot 11) - une simulation périmée sert aussi « la production n'est pas encore calculée » : une seule cause,
     # un seul point à régler (le rail d'avant la visite de Résultats disait 2, l'écran et le Verdict 1).
-    if ('simulation_perimee', 'production', '') in groupes:
-        groupes.pop(('production_non_simulee', 'production', ''), None)
+    if any(cle[0] == 'simulation_perimee' for cle in groupes):
+        for cle in [cle for cle in groupes if cle[0] == 'production_non_simulee']:
+            del groupes[cle]
     return (_lignes_des_controles(controles_electriques or ())
             + list(groupes.values()))
 
