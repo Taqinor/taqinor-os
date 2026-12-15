@@ -156,14 +156,26 @@ def _attendre_la_pose_simulee(calepinage, user):
     """ACAL1239 — une pose complète pas encore simulée : le devis figerait la
     production de la ville, que l'atelier contredit dès la pose simulée. La
     simulation part (LA décision du bouton) et la génération est refusée en
-    clair, comme le devis automatique (``SimulationEnCours``, 409)."""
+    clair, comme le devis automatique (``SimulationEnCours``, 409).
+
+    Jamais refusée sans issue : un travail du moteur déjà rangé pour ce
+    calepinage (``_ranger_le_travail_du_moteur``) et plus aucune relance en
+    file ni en cours ⇒ le moteur a déjà rendu ce qu'il rendra pour cette pose,
+    attendre n'apporte rien et la génération passe (relance ratée comprise)."""
+    from core import cache as cache_tenant
+
     from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS
 
+    from .layout import jeton_de_la_relance_du_moteur
     from .simulation_auto import (
-        ETAT_EN_FILE, ETAT_LANCEE, lancer_simulation_automatique, par_le_moteur)
+        ETAT_EN_FILE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique, par_le_moteur)
 
-    if par_le_moteur(calepinage) and lancer_simulation_automatique(
-            calepinage, user=user)['etat'] in (ETAT_LANCEE, ETAT_EN_FILE):
+    if not par_le_moteur(calepinage):
+        return
+    deja_servi = (cache_tenant.get(calepinage.company_id, _cle_marqueur(calepinage)) is not None
+                  and jeton_de_la_relance_du_moteur(calepinage) is None)
+    if lancer_simulation_automatique(calepinage, user=user)['etat'] in (
+            ETAT_LANCEE, ETAT_EN_FILE) and not deja_servi:
         raise DevisRefuse(MESSAGE_SIMULATION_EN_COURS, champ='calepinage',
                           statut=409, donnees={
                               'detail': MESSAGE_SIMULATION_EN_COURS,

@@ -18,6 +18,7 @@ composition (qui a ses propres tests côté ventes).
 Run :
     python manage.py test apps.calepinage.tests.test_api_generer_devis -v2
 """
+import copy
 from decimal import Decimal
 from unittest import mock
 
@@ -174,3 +175,129 @@ class GenererDevisTest(BaseApiCalepinage):
         reponse = self.api_sans.post(url_generer(self.calepinage.pk), {},
                                      format='json')
         self.assertEqual(reponse.status_code, 403)
+
+
+class Acal1239CheminReelTest(BaseApiCalepinage):
+    """ACAL1239 — chemin RÉEL : calepinage en base, pose complète jamais
+    simulée, ``POST generer-devis`` par le client HTTP. Seul ce qui sort de la
+    machine est doublé (file de tâches, PVGIS rejoué) et les fiches matériel
+    injectées comme dans les tests de ``simulation_auto``."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_calx5_simulation import LAYOUT as LAYOUT_SIMULABLE
+
+        seed_catalogue(self.company)
+        from apps.stock.models import Produit
+        Produit.objects.create(  # le module posé (710 W) au catalogue : le devis compose la pose dessinée
+            company=self.company, nom='Panneau Module essai 710W', sku='PAN710-%s' % self.company.pk,
+            prix_vente=Decimal('1400'), prix_achat=Decimal('1'), quantite_stock=100)
+        Lead.objects.filter(pk=self.lead.pk).update(
+            taille_souhaitee_kwc=Decimal('8'), type_installation='residentiel', ville='Casablanca',
+            facture_hiver=Decimal('900'), facture_ete=Decimal('1100'))
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Pose 1239',
+            roof_layout=copy.deepcopy(LAYOUT_SIMULABLE))
+
+    @staticmethod
+    def _materiel():
+        """``patch_materiel`` (fiche à tolérance de puissance : cascade complète) sous la forme
+        entière de ``resoudre_materiel`` — le contrôle de compatibilité de la génération lit ``produits``."""
+        from .acal_livrables_helpers import _Patches, _reglages_du_cas
+        from .test_acal_ombrage_servi import DemarrageRapideResultatCompletTest as Demarrage
+
+        materiel = dict(Demarrage.MATERIEL_TOLERANCE, produits={}, provenances={})
+        return _Patches(
+            mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=materiel),
+            mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=_reglages_du_cas))
+
+    def _generer(self):
+        from apps.ventes import tasks as taches_ventes
+
+        with self._materiel(), mock.patch.object(
+                taches_ventes.task_relancer_conception, 'apply_async') as relance:
+            with self.captureOnCommitCallbacks(execute=True):
+                reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        return reponse, relance
+
+    def _jouer(self, relance, *, tours=5):
+        """Joue les relances du moteur mises en file, et celles qu'elles mettent en file à leur tour
+        (``tours`` au plus) — PVGIS rejoué (seul ce qui sort de la machine). Rend le nombre de tours."""
+        from apps.ventes import tasks as taches_ventes
+
+        from . import test_calx5_simulation as calx5
+
+        appels = list(relance.call_args_list)
+        for tour in range(tours):
+            if not appels:
+                return tour
+            with self._materiel(), mock.patch.object(calx5.service, 'ClientPvgis', calx5._ClientRejoue), \
+                    mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as suite:
+                with self.captureOnCommitCallbacks(execute=True):
+                    for appel in appels:
+                        taches_ventes.task_relancer_conception(**appel.kwargs['kwargs'])
+            appels = list(suite.call_args_list)
+        return tours if not appels else -1
+
+    def test_acal1239_pose_non_simulee_refus_en_clair_et_simulation_en_file(self):
+        from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS
+
+        avant = Devis.objects.filter(company=self.company).count()
+        reponse, relance = self._generer()
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'simulation_en_cours')
+        self.assertEqual(reponse.data['detail'], MESSAGE_SIMULATION_EN_COURS)
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+        relance.assert_called_once()  # la simulation est en file (relance du moteur, niveau 15)
+        self.assertEqual(relance.call_args.kwargs['kwargs']['lead_id'], self.lead.pk)
+
+    def _poser_le_module_710(self):
+        from django.core.cache import cache
+
+        from apps.calepinage.services.profil_depart import appliquer_profil
+
+        cache.clear()  # marqueurs de relance et travail du moteur : partent vides
+        self.addCleanup(cache.clear)
+        appliquer_profil(self.company, user=self.user)
+        layout = copy.deepcopy(self.calepinage.roof_layout)
+        layout['modules'] = [{'id': 'm710', 'libelle': 'Module d essai', 'source': 'fiche',
+                              'longueurMm': 2384, 'largeurMm': 1303, 'pmaxWc': 710}]
+        for zone in layout['zones']:
+            zone['geometry']['moduleId'] = 'm710'
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout=layout)
+
+    def test_acal1239_pose_simulee_le_devis_fige_la_production_de_l_atelier(self):
+        """ACAL1239 — la simulation rendue, ``generer-devis`` passe (201) et la production que le
+        devis fige est celle que ``design-context`` sert pour ce calepinage après la génération."""
+        self._poser_le_module_710()
+        refus, relance = self._generer()
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertGreater(self._jouer(relance), 0)  # la relance du moteur a tourné
+        self.calepinage.refresh_from_db()
+        self.assertTrue((self.calepinage.resultat or {}).get('production'))  # la pose est simulée
+
+        reponse, apres = self._generer()
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self._jouer(apres)  # le recalcul de la conception que la génération met en file
+        devis = Devis.objects.get(pk=reponse.data['devis'])
+        with self._materiel():
+            contexte = self.api.get(url_detail(self.calepinage.pk) + 'design-context/')
+        self.assertEqual(contexte.status_code, 200, contexte.data)
+        servi = contexte.data['chiffrage']['production_annuelle_kwh']
+        fige = devis.etude_params['etude_horaire']['annuel']
+        self.assertAlmostEqual(float(fige['production_kwh']), float(servi['valeur']), delta=1)
+
+    def test_acal1239_conception_impossible_la_generation_n_est_pas_refusee_sans_issue(self):
+        """ACAL1239 — la relance du moteur ne peut rien simuler (lead sans ville : conception
+        refusée) : une fois la relance passée, la génération n'est plus refusée « en cours »."""
+        Lead.objects.filter(pk=self.lead.pk).update(ville='')
+        self._poser_le_module_710()
+        refus, relance = self._generer()
+        self.assertEqual(refus.data.get('code'), 'simulation_en_cours', refus.data)
+        self.assertGreater(self._jouer(relance), 0)
+        self.calepinage.refresh_from_db()
+        self.assertFalse((self.calepinage.resultat or {}).get('production'))  # rien n'a été simulé
+        reponse, _suite = self._generer()
+        self.assertNotEqual(reponse.data.get('code'), 'simulation_en_cours', reponse.data)
