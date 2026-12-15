@@ -124,6 +124,25 @@ describe('AtelierPanneaux (CAL37)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalledTimes(2))
   })
 
+  it('ACAL942 — la fiche relue après changement d\'empreinte affiche « Oui » (le résultat relu est montré)', async () => {
+    calepinageApi.calepinages.get
+      .mockResolvedValueOnce({ data: { ...DETAIL, layout_present: false } })
+      .mockResolvedValue({ data: { ...DETAIL, layout_present: true } })
+    const { rerender } = rendre()
+    const champ = await screen.findByTestId('cal-fiche-layout_present')
+    expect(champ).toHaveTextContent('Non')
+
+    const apres = {
+      ...CTX, geometrie: { ...CTX.geometrie, empreinte_document: 'e'.repeat(64) },
+    }
+    rerender(
+      <MemoryRouter>
+        <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={apres} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('cal-fiche-layout_present')).toHaveTextContent('Oui'))
+  })
+
   it('R2-09 : la puissance cible porte une virgule, jamais un point brut', async () => {
     rendre({ contexte: { ...CTX, cible: { ...CTX.cible, kwc: 2.13 } } })
     const dd = screen.getByText(/kWc/, { selector: 'dd' })
