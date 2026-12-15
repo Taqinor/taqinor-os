@@ -1859,10 +1859,13 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     # CALX224-228 — le CHEMINEMENT mesuré, tronçon par tronçon. Calculé UNE
     # fois ici : le bordereau en tire son métré (CALX227) et le résultat le
     # publie tel quel (même charge utile que ``GET troncons/``).
-    from .troncons import troncons_de_la_conception
+    # ACAL635/636 — la norme DES TRONÇONS (câblage société compris), lue sur
+    # les mêmes réglages : la section publiée est celle de ``GET troncons/``.
+    # ``norme`` reste le verdict publié tel quel (clé ``norme`` du résultat).
+    from .troncons import norme_des_troncons, troncons_de_la_conception
 
     troncons = troncons_de_la_conception(
-        conception, document, norme,
+        conception, document, norme_des_troncons(reglages, norme),
         # CALX228 — le rattachement des BRANCHES de micro-onduleurs aux
         # tronçons AC : sans lui, chaque départ prendrait le courant du côté.
         (micro['bloc'] or {}).get('branches') or ()
