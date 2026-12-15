@@ -81,7 +81,7 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
     const { rectRing } = await import('./harnaisAtelier');
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p></body>').window.document;
     try {
       const vertices = rectRing(widthM, depthM);
       const edges = retraitM == null ? undefined : [0, 1, 2, 3].map((index) => ({ index, type: 'rive', retraitM, retraitOrigine: 'societe' }));
@@ -105,7 +105,7 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
       const balayage = maxDe();
       const matrice = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => 0, obstructionRings: () => [] } as unknown as Parameters<typeof createMatrix>[1]);
       matrice.recomputeMatrix();
-      return { pose, balayage, recompute: maxDe() };
+      return { pose, balayage, recompute: maxDe(), note: document.getElementById('rp9-need-note')?.textContent ?? '' };
     } finally {
       g.document = avant;
     }
@@ -113,7 +113,13 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
 
   it('4 rives à 0,80 m sur 3 × 1,5 m ⇒ 0 module (vivant, balayage, recalcul de la matrice)', async () => {
     const r = await poser(3, 1.5, 0.8);
-    expect(r).toEqual({ pose: 0, balayage: 0, recompute: 0 });
+    expect({ pose: r.pose, balayage: r.balayage, recompute: r.recompute }).toEqual({ pose: 0, balayage: 0, recompute: 0 });
+  });
+
+  // La note sous le champ du besoin dit la cause mesurée avec la table de la société (retraits par arête), pas sans eux.
+  it('3 × 1,5 m aux 4 rives de la table société : la note dit les retraits saisis sur 4 arêtes', async () => {
+    const r = await poser(3, 1.5, 0.8);
+    expect(r.note).toMatch(/^Aucun module : les retraits saisis sur 4 arêtes/);
   });
 
   it('un plat 10 × 7 garde des panneaux, moins qu’au seul retrait uniforme', async () => {
