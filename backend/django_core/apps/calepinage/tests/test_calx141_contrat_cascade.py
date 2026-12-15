@@ -775,6 +775,11 @@ class PlagesTest(unittest.TestCase):
         attendu = [{'etape': s['etape'], 'motif': s['motif']}
                    for s in charger()['sans_bande']]
         self.assertEqual(servi, attendu)
+        # Le motif servi se lit sans jargon : ni identifiant, ni code d'erreur, ni adresse.
+        for ligne in servi:
+            with self.subTest(etape=ligne['etape']):
+                for interdit in ('ACAL', 'HTTP', 'http', 'minimum ; maximum'):
+                    self.assertNotIn(interdit, ligne['motif'])
         optimiseur = [s for s in servi if s['etape'] == 'optimiseur']
         self.assertEqual(len(optimiseur), 1)
         self.assertTrue(optimiseur[0]['motif'].strip())

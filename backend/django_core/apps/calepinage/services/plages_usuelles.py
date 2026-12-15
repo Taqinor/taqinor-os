@@ -91,7 +91,9 @@ def _motif_absence(donnees, bandes):
     et les bandes citées qui ne servent pas à cette ligne), sans doublon : une
     page lue sans bande applicable, ou une page « non lue (refus du site) » —
     jamais « lue » quand le site l'a refusée."""
-    motifs = [sans.get('motif') for sans in donnees.get('sans_bande') or ()]
+    # La trace technique (page refusée, référence) est dans ``recherche`` ; ``motif`` est la phrase servie.
+    motifs = [sans.get(cle) for sans in donnees.get('sans_bande') or ()
+              for cle in ('recherche', 'motif')]
     pages = []
     for sans in donnees.get('sans_bande') or ():
         pages += [p.get('url') for p in sans.get('pages_lues') or () if isinstance(p, dict)]
