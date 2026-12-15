@@ -111,6 +111,24 @@ describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par ét
   }, 60_000)
 })
 
+describe('ACAL1285 — le pied des étapes 4 et 5 dans la coque', () => {
+  it('ACAL1285 — Résultats : le bouton or « Préparer les documents » est au pied ; Documents : aucun bouton de pied, « Générer le devis » à la place', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    const resultats = ETAPES.find((e) => e.cle === 'resultats')
+    await userEvent.click(screen.getByTestId('cal-etape-resultats'))
+    const pied = await screen.findByTestId('cal-resultats-pied', {}, { timeout: 15_000 })
+    expect(within(pied).getByRole('button', { name: new RegExp(resultats.action) })).toBeTruthy()
+    expect(resultats.action).toBe('Préparer les documents')
+    await userEvent.click(screen.getByTestId('cal-etape-documents'))
+    await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
+    expect(screen.queryByTestId('cal-action-etape-suivante')).toBeNull()
+  }, 60_000)
+})
+
 describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre est un enregistrement', () => {
   const clef = 'calepinage.mode_expert.anonyme'
   afterEach(() => { try { window.localStorage.removeItem(clef) } catch { /* ignoré */ } })
