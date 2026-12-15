@@ -718,6 +718,36 @@ class GenererDevisPortesTest(BaseApiCalepinage):
     def _generer(self, calepinage):
         return self.api.post(url_generer(calepinage.pk), {}, format='json')
 
+    def test_r100_taille_conception_en_cours_pose_la_question_de_taille(self):
+        """R100-TAILLE — lead À FACTURE dont la conception se calcule encore (aucune version rangée, premier calcul
+        en file : cible « Calcul de la conception du lead en cours. ») : « Générer le devis » ne part plus avec la
+        pose sans question. 409 ``confirmation_taille`` qui dit que la taille conseillée n'est pas encore calculée et
+        le geste (attendre, ou confirmer ce nombre de panneaux), aucun devis créé ; confirmé, il passe (201)."""
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.calepinage.services.devis_retenu import REFUS_CONCEPTION_EN_COURS
+        from apps.ventes import tasks
+        from apps.ventes.models import ConceptionLead
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        Lead.objects.filter(pk=self.lead.pk).update(taille_souhaitee_kwc=None, facture_hiver=Decimal('1800'))
+        ConceptionLead.objects.filter(lead_id=self.lead.pk).delete()
+        avant = Devis.objects.filter(company=self.company).count()
+        with mock.patch.object(tasks.task_relancer_conception, 'apply_async'):
+            question = self._generer(self.original)
+            self.assertEqual(question.status_code, 409, question.data)
+            self.assertEqual(question.data['code'], 'confirmation_taille', question.data)
+            self.assertEqual(question.data['refus'], REFUS_CONCEPTION_EN_COURS)
+            self.assertIn('pas encore calculée', question.data['detail'])
+            self.assertIn('12 panneaux', question.data['detail'])
+            self.assertIn('confirmez ce nombre de panneaux', question.data['detail'])
+            self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+            confirme = self.api.post(url_generer(self.original.pk), {'confirmer_taille': True}, format='json')
+        self.assertEqual(confirme.status_code, 201, confirme.data)
+
     def test_copie_genere_nouveau_devis_sans_500(self):
         premier = self._generer(self.original)
         self.assertEqual(premier.status_code, 201, premier.data)
