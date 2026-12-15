@@ -241,6 +241,13 @@ export function useAReglerPret(calepinageId) {
   return useSyncExternalStore(abonner, () => (cle ? lectures.get(cle) ?? null : null), () => null)
 }
 
+/** ACAL935 (D3) — le TOTAL du rail : la somme des points à régler de toutes les étapes lues (Électrique + Résultats…),
+    sur la MÊME lecture que `useAReglerPret`. `null` tant qu'aucune lecture, ou si la lecture est à relire / en cours. */
+export function totalAReglerPret(lecture) {
+  if (!lecture) return null
+  return Object.values(lecture).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0)
+}
+
 /** ACAL1980 (revue) — vrai quand la lecture servie liste CE contrôle (par son code) parmi les points à régler. */
 export function usePointARegler(calepinageId, code) {
   const cle = calepinageId == null ? null : String(calepinageId)

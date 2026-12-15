@@ -34,6 +34,7 @@ import BoutonDevis, {
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { texteBloquant } from './refusDevis'
+import { publierLecturePret, perimerLecturePret } from './commun/lecturePretAEnvoyer'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
@@ -894,6 +895,25 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     // Visible d'emblée : pas dans le repli « Détails pour le technicien ».
     expect(etat.closest('details')).toBeNull()
     expect(carte).not.toHaveTextContent(/indéterminé|conforme/i)
+  })
+
+  it('ACAL935 (D3) : la carte dit le MÊME total que le rail (Électrique 4 + Résultats 1 = 5), pas les seuls points électriques', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    const data = { devis: 713, reference: 'DEV-2612-0713',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 4, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    // La lecture que le rail lit : quatre points à l'étape Électrique, un à l'étape Résultats.
+    const point = (code, etape) => ({ code, etat: 'a_regler', cible: { etape } })
+    publierLecturePret(DETAIL_VIDE.id, null, [
+      point('E1', 'electrique'), point('E2', 'electrique'), point('E3', 'electrique'), point('E4', 'electrique'),
+      point('R1', 'resultats'),
+    ])
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).getByTestId('cal-devis-etat')).toHaveTextContent('À compléter : 5 points')
+    perimerLecturePret(DETAIL_VIDE.id, Number.MAX_SAFE_INTEGER)
   })
 
   it('ACAL935 / R42 : un dossier prêt n’affiche aucun état « À compléter »', async () => {

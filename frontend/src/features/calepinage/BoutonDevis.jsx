@@ -7,6 +7,7 @@ import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
+import { totalAReglerPret, useAReglerPret, useEtatLecturePret } from './commun/lecturePretAEnvoyer'
 import calepinageApi from '../../api/calepinageApi'
 import { genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
@@ -338,6 +339,13 @@ function BoutonDevisCalepinage({
   // ACAL95 — le retour du serveur à LIRE avant de poursuivre :
   // `{messages, lignes, inchange, devisId, suite: 'recharger' | 'ouvrir' | null}`.
   const [retour, setRetour] = useIssueRetenue(calepinageId, 'retour', utilisateurId)
+  // ACAL935 (D3) — UN seul nombre : la carte dit le total que le rail des étapes lit (même lecture, toutes les étapes), pas
+  // les seuls points de l'étape Électrique. Sans lecture publiée (ou à relire), le titre posé à la création reste.
+  const lectureRail = useAReglerPret(calepinageId)
+  const lectureRailPerimee = useEtatLecturePret(calepinageId)
+  const totalRail = lectureRailPerimee ? null : totalAReglerPret(lectureRail)
+  const titreCarte = retour?.etatTitre && totalRail > 0
+    ? libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre : retour?.etatTitre ?? null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   const [apercuResync, setApercuResync] = useState(null)
@@ -901,14 +909,14 @@ function BoutonDevisCalepinage({
           amenerA={creations}
           onRevenir={() => setRetour(null)}
           alertes={retour.alertes ?? []}
-          etat={retour.etatTitre ?? null}
+          etat={titreCarte}
           aDetails={retour.messages.length > 0 || retour.manquantes?.length > 0}
         >
           <div data-testid="cal-devis-avertissements">
             {retour.manquantes?.length > 0 && (
               <div data-testid="cal-devis-indetermine">
                 <p className="text-sm text-foreground" role="status">
-                  {retour.etatTitre}
+                  {titreCarte}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm text-primary-text">
                   {retour.manquantes.map((m) => <li key={m}>{m}</li>)}
@@ -931,15 +939,15 @@ function BoutonDevisCalepinage({
           {retour.lignes && (
             <p className="text-sm text-foreground" role="status">{retour.lignes}</p>
           )}
-          {retour.etatTitre && !(retour.manquantes?.length > 0) && (
+          {titreCarte && !(retour.manquantes?.length > 0) && (
             <p className="text-sm font-semibold text-foreground" role="status" data-testid="cal-devis-etat">
-              {retour.etatTitre}
+              {titreCarte}
             </p>
           )}
           {retour.manquantes?.length > 0 && (
             <div data-testid="cal-devis-indetermine">
               <p className="text-sm text-foreground" role="status">
-                {retour.etatTitre}
+                {titreCarte}
               </p>
               <ul className="mt-1 space-y-1 text-sm text-primary-text">
                 {retour.manquantes.map((m) => <li key={m}>{m}</li>)}
