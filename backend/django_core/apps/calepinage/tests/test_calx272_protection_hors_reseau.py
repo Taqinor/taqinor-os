@@ -186,6 +186,17 @@ class DemarrageSousLaVeilleTest(SimpleTestCase):
                 self.assertEqual(valider_hors_reseau(cas), [])
         self.assertEqual(valider_hors_reseau(None), [])
 
+    def test_l_avertissement_nomme_les_deux_seuils_en_cause(self):
+        # ACAL1667 (clause entière) — l'incohérence est NOMMÉE : le démarrage
+        # du groupe et la veille, chacun à sa place, sans ordre inversé.
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+        self.assertEqual(
+            valider_hors_reseau(self._declaration(20, veille=30)),
+            ['Le groupe démarre sous le seuil de veille : il ne tournera '
+             'jamais (démarrage à 20 %, veille à 30 %).'])
+
 
 class SansSeuilsTest(unittest.TestCase):
     """Sans seuils : la sortie d'AUJOURD'HUI, terme à terme, et c'est DIT."""
