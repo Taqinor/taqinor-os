@@ -39,6 +39,7 @@ await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
 import { declarerSource, poseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { ecrireModeExpert } from '../../modeExpert' // Critique O (A1) — l'Expert mémorisé, comme le choix du rail
 
 /* ACAL2075 — la lecture de `resultat/` est partagée (`relireResultatPartage`, clé = calepinage + version de la pose) : une lecture
    d'un test précédent qui ne se termine jamais ne doit pas être reprise par le suivant. Chaque test déclare donc sa propre version. */
@@ -1772,6 +1773,44 @@ describe('Étape Résultats — ce qui est supposé (ACAL1630)', () => {
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('acal980-suppose')).toBeNull()
+  })
+
+  // Critique O (A1, mutant M1) — hors du bloc unique (résultat incomplet), la supposition servie RESTE à l'écran, seule.
+  it('résultat incomplet + suppose servi ⇒ « Ce qui est supposé » reste, hors du bloc unique', async () => {
+    const base = COMPLET()
+    const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
+    servir({
+      ...base, production: borne.production, simulation: borne.simulation, cascade: borne.cascade,
+      suppose: [{ code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier' }],
+    })
+    rendre()
+    await screen.findByTestId('acal700-incomplet')
+    const section = screen.getByTestId('acal980-suppose')
+    expect(section).toHaveTextContent('Ce qui est supposé')
+    expect(within(section).getByTestId('acal980-allee_par_defaut')).toHaveTextContent('Allée : 0,60 m')
+    expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+  })
+
+  // Critique O (A1, mutants M1 et M2) — Expert, résultat complet : le bloc des pertes (« Ce que ce résultat suppose ») ET la
+  // liste des replis (« Ce qui est supposé ») restent, chacun à part ; jamais le bloc unique du guidé.
+  it('Expert, résultat complet ⇒ bloc des pertes et « Ce qui est supposé » à part, pas de bloc unique', async () => {
+    ecrireModeExpert(null, true)
+    try {
+      const d = COMPLET()
+      d.cascade.etapes = [{ etape: 'salissure', libelle: 'salissure', perte_kwh: null, perte_pct: 2.5 }]
+      d.suppose = [{ code: 'allee_par_defaut', libelle: 'Allée : 0,60 m', valeur: 0.6, champ: 'panneau Allées de l’atelier' }]
+      servir(d)
+      rendre()
+      const pertes = await screen.findByTestId('cal-res-suppose-bloc')
+      expect(pertes).toHaveTextContent('Ce que ce résultat suppose')
+      expect(within(pertes).getByTestId('cal-res-suppose-pertes')).toHaveTextContent('Poussière et salissure : 2,5 %')
+      const section = screen.getByTestId('acal980-suppose')
+      expect(section).toHaveTextContent('Ce qui est supposé')
+      expect(pertes.contains(section)).toBe(false)
+      expect(screen.queryByTestId('cal-res-suppose')).toBeNull()
+    } finally {
+      ecrireModeExpert(null, false)
+    }
   })
 })
 
