@@ -497,6 +497,16 @@ function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
 
 /** ACAL1987 — la dernière pose enregistrée était INCOMPLÈTE : la simulation n'est pas partie, et l'écran dit ce qui
     manque (phrases servies `simulation_automatique.manquants[].motif`, jamais réécrites). Omis sans liste servie. */
+function RendementHorsPlage({ parcours }) {
+  const lignes = (parcours?.manque ?? []).filter((m) => m?.code === 'rendement_invraisemblable' && m.message)
+  if (lignes.length === 0) return null
+  return (
+    <section className="cal-res-carte flex flex-col gap-1" data-testid="acal1623-rendement" role="status">
+      {[...new Set(lignes.map((m) => m.message))].map((texte) => <p key={texte} className="m-0">{texte}</p>)}
+    </section>
+  )
+}
+
 function SimulationEnAttente({ manquants }) {
   const motifs = (manquants ?? []).map((m) => m?.motif).filter((m) => typeof m === 'string' && m)
   if (motifs.length === 0) return null
@@ -627,6 +637,9 @@ export default function EtapeResultats({
       {(incomplet || (simule && periodeMeteo(data))) && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
+      {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
+          `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
+      {simule && <RendementHorsPlage parcours={parcours} />}
       {complet && (
         <>
           <TuilesResultat data={data}

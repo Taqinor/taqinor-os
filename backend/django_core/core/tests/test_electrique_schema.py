@@ -644,7 +644,8 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
             for g in racine.iter("{http://www.w3.org/2000/svg}g")
             if "data-equipement" in g.attrib]
         self.assertEqual(lignes, [["Modules 550 Wc", "8 u"], ["Coffret DC"],
-                                  ["Onduleur", "1 u"]])
+                                  ["Onduleur", "1 u"],
+                                  ["Barrette de terre", "1 u"]])
         self.assertNotIn("data-repere", svg.split("Nomenclature")[1])
         # Avec norme, le tableau reste la liste des protections et des câbles.
         avec = concevoir(entree)

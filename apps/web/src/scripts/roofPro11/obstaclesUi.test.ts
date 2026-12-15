@@ -1043,3 +1043,19 @@ describe('ACAL962 — fermer une allée : refus affiché et largeur préremplie'
     expect(m.ctx.exclusionZones).toHaveLength(1);
   });
 });
+
+// ACAL1441 — la mesure et son dégagement tiennent sur une ligne ; la parenthèse d'origine est une note à part.
+describe('ACAL1441 — phrase de dégagement de la carte obstacle', () => {
+  it('la mesure est seule dans la ligne, la parenthèse du motif passe dans une note distincte', () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><div id="rp9-obs-edit"><span id="rp9-obs-dims">—</span></div>';
+    const o = { id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 1.2, widthM: 1.7, type: 'lanterneau' };
+    const ctx = { obstacles: [o], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    ui.selectObstacle('obs-1');
+    const dims = document.getElementById('rp9-obs-dims')!;
+    const note = dims.querySelector('.rp9-obs-dims-note');
+    expect(note?.textContent).toBe('(recul de base, aucun dégagement société pour ce type)');
+    expect(dims.firstChild?.textContent).toBe('1,2 × 1,7 m · Dégagement autour : 0,3 m');
+  });
+});

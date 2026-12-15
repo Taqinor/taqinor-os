@@ -513,7 +513,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (!note) {
       note = document.createElement('span');
       note.id = 'rp9-image-source';
-      note.className = 'rp9-image-source text-xs opacity-70';
+      note.className = 'rp9-image-source text-xs text-lune-faint'; // ACAL508 — 12 px, couleur du jeton ERP (`--rp-lune-faint` ⇒ `--muted-foreground`)
       addressEl.parentElement?.appendChild(note);
     }
     note.textContent = imageryDisclosure(provider);

@@ -22,7 +22,9 @@ vi.mock('./exportImage', () => ({
 }))
 
 import calepinageApi from '../../api/calepinageApi'
-import SchemaUnifilairePanel, { MotifsSchema, PlancheSchema, SchemaEnBlocs } from './SchemaUnifilairePanel'
+import SchemaUnifilairePanel, {
+  LARGEUR_CARACTERE, MotifsSchema, PlancheSchema, SchemaEnBlocs, X_ETIQUETTE_RESEAU, largeurEtiquetteReseau,
+} from './SchemaUnifilairePanel'
 import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from './SchemaUnifilairePanel.helpers'
@@ -1093,5 +1095,29 @@ describe('planDepuisDocument — le document schema_electrique (lot 6)', () => {
     render(<PlancheSchema balisage={null} dessin={<SchemaEnBlocs plan={planDepuisDocument(doc('avec_batterie'))} onOuvrir={onOuvrir} />} />)
     fireEvent.click(screen.getByTestId('csch-bloc-batterie'))
     expect(onOuvrir).toHaveBeenLastCalledWith('materiel-electrique')
+  })
+})
+
+describe('ACAL1301 — la phrase du côté réseau tient dans le dessin, entière, sans passer sous une carte', () => {
+  it('ACAL1301 sans norme : la phrase est rendue sur plusieurs lignes dont aucune ne dépasse la largeur disponible', () => {
+    const schema = structuredClone(exempleContrat('calepinage', 'calepinage_sld'))
+    const resultat = structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
+    schema.blocs = schema.blocs.filter((b) => !['disjoncteur_ac', 'parafoudre_ac', 'ddr', 'compteur_production', 'tgbt', 'reseau'].includes(b.clef))
+    resultat.simule = false
+    resultat.hors_reseau = null
+    resultat.troncons = null
+    const plan = planSchemaEnBlocs(schema, resultat)
+    const phrase = 'Le côté réseau n’est pas encore dimensionné : choisissez la norme électrique dans les réglages du calepinage de votre société.'
+    const { container } = render(<SchemaEnBlocs plan={plan} coteReseau={{ texte: phrase, onOuvrir: null }} />)
+    const texte = screen.getByTestId('csch-a-calculer')
+    const lignes = [...texte.querySelectorAll('tspan')].map((n) => n.textContent.trim())
+    expect(lignes.length).toBeGreaterThan(1)
+    expect(lignes.join(' ')).toBe(phrase) // la phrase ENTIÈRE, rien de coupé
+    const y = plan.bandes.find((b) => b.cle === 'ac').y + 22
+    const dispo = largeurEtiquetteReseau(plan, y)
+    expect(plan.onduleur.x - X_ETIQUETTE_RESEAU).toBeGreaterThan(dispo) // la carte Onduleur borne bien la largeur
+    for (const l of lignes) expect(l.length * LARGEUR_CARACTERE).toBeLessThanOrEqual(dispo)
+    expect(X_ETIQUETTE_RESEAU + dispo).toBeLessThanOrEqual(plan.onduleur.x)
+    expect(container.querySelectorAll('tspan[x]').length).toBe(lignes.length)
   })
 })

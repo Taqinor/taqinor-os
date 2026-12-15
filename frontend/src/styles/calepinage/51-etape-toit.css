@@ -274,6 +274,7 @@
 .cal-coque #rp9-obs-edit #rp9-obs-minus,
 .cal-coque #rp9-obs-edit #rp9-obs-plus { flex: none; width: 44px; min-width: 44px; height: 44px; border-radius: 10px; }
 .cal-coque #rp9-obs-edit #rp9-obs-dims { flex: 1 1 100%; order: 9; font-size: 0.875rem; font-weight: 400; line-height: 1.45; color: var(--muted-foreground); }
+.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note { display: block; font-size: 0.8125rem; color: var(--cal-texte-3); }
 .cal-coque #rp9-obs-edit:has(#rp9-obs-dims) > div:has(> #rp9-obs-dims) { flex-wrap: wrap; }
 .cal-coque #rp9-obs-edit .rp9-obs-type-row,
 .cal-coque #rp9-obs-edit .rp9-obs-provenance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 0.875rem; }
@@ -293,7 +294,7 @@
 .cal-coque div:has(> #rp9-obstacle) { gap: 10px; }
 .cal-coque #rp9-env-panel > div:first-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cal-coque #rp9-env-panel .rp9-btn { min-height: 44px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.cal-coque #rp9-areas-window dl { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+.cal-coque #rp9-areas-window dl { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); } /* ACAL1519 : même 7 rem qu'InspecteurBuilder, deux chiffres par ligne dans 254 px */
 .cal-coque #rp9-areas-window dl > div { min-width: 0; overflow-wrap: anywhere; }
 .cal-coque #rp9-areas-list [data-area-row] > .ml-auto { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .cal-coque #rp9-areas-list [data-area-row] button { min-height: 44px; min-width: 44px; }
@@ -308,7 +309,11 @@
   align-items: center;
   gap: 20px;
   padding: 10px 20px;
-  white-space: nowrap;
+  /* ACAL1904 — la bande se centre entre la pile de zoom (à droite) et la bulle/rail (à gauche) : 72 px de réserve par côté,
+     et le texte passe à la ligne au lieu de déborder sous le zoom ou le panneau de droite. */
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 144px);
 }
 .cal-coque .cal-sur-carte-resume-bloc { display: flex; align-items: center; gap: 20px; }
 /* L'unité d'un chiffre dessiné (« m² », « kWc ») : plus petite, grise, même ligne de base (comme à l'étape Panneaux). */

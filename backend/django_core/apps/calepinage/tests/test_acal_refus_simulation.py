@@ -329,6 +329,49 @@ class PreVerificationApiTest(_BaseApi):
         self.assertEqual(ligne['cible']['etape'], 'toit')
         soumettre.assert_not_called()
 
+    def test_acal1639_toit_trace_sans_module_409_vers_l_etape_panneaux(self):
+        """ACAL1639 — calepinage EN BASE dont le toit est tracé (un pan à
+        sommets, un contour) sans aucun module : la cible du refus est l'étape
+        « Panneaux », jamais « Toit ». Le pan non pavé ne survit pas jusqu'à
+        ``plans_poses`` (le chaînage ne garde que les pans posés) : c'est le
+        DOCUMENT qui dit que le toit est tracé."""
+        from apps.calepinage.services import manquants_simulation
+        from apps.calepinage.services.simulation import construire_contexte
+
+        sommets = [[0, 0], [10, 0], [10, 6], [0, 6]]
+        cas = {
+            'pan à sommets, aucun module': {
+                'version': 2, 'pin': LAYOUT['pin'],
+                'zones': [{'id': 'a', 'label': 'PAN-A', 'vertices': sommets,
+                           'facingAzimuthDeg': 180.0, 'pitchDeg': 15.0}]},
+            'pan à sommets, pavage vide': {
+                'version': 2, 'pin': LAYOUT['pin'],
+                'zones': [{'id': 'a', 'label': 'PAN-A', 'vertices': sommets,
+                           'geometry': {'panels': [], 'azimuthDeg': 180.0,
+                                        'tiltDeg': 15.0}}]},
+            'contour tracé, zones vides': {
+                'version': 2, 'pin': LAYOUT['pin'], 'outline': sommets,
+                'zones': [{'id': 'a', 'vertices': []}]},
+        }
+        for nom, layout in cas.items():
+            with self.subTest(nom):
+                self.calepinage.roof_layout = layout
+                self.calepinage.save(update_fields=['roof_layout'])
+                with mock.patch(
+                        'apps.calepinage.services.electrique.resoudre_materiel',
+                        return_value=MATERIEL):
+                    contexte, meta = construire_contexte(self.calepinage)
+                self.assertEqual(contexte['plans_poses'], [])
+                ligne = next(m for m in manquants_simulation.manquants_de_simulation(contexte, meta)
+                             if m['champ'] == 'plans')
+                self.assertEqual(ligne['cible'], {'etape': 'panneaux', 'onglet': '', 'champ': ''})
+
+                reponse, soumettre = self._poster()
+                self.assertEqual(reponse.status_code, 409, reponse.content[:300])
+                ligne = next(m for m in reponse.data['manquants'] if m['champ'] == 'plans')
+                self.assertEqual(ligne['cible']['etape'], 'panneaux')
+                soumettre.assert_not_called()
+
     def test_temperature_partielle_409_pas_500(self):
         self.calepinage.resultat = {
             'entree_electrique': {'temperature_min_c': -5.0}}

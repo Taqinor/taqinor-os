@@ -433,6 +433,21 @@ describe('ACAL1421 — ligne « Image : … » et pays de recherche', () => {
     expect(document.getElementById('rp9-image-source')?.textContent).toMatch(/^Image : Mapbox Satellite/);
   });
 
+  // ACAL508 — 12 px minimum ET la couleur d'un jeton de l'ERP : la feuille réelle de l'atelier (`roofbuilder.css`) doit
+  // donner à une classe de la ligne une couleur `--rp-*` qui se résout sur un jeton de l'ERP ; aucune opacité ne la délave.
+  it('ACAL508 — la ligne « Image : » est en 12 px et prend la couleur d’un jeton de l’ERP (feuille réelle)', async () => {
+    monter({ pays: 'ma' });
+    const classes = (document.getElementById('rp9-image-source')?.className ?? '').split(/\s+/);
+    expect(classes).toContain('text-xs'); // 12 px
+    expect(classes.some((c) => /^opacity-/.test(c))).toBe(false);
+    const { racineDepot } = await import('./harnaisAtelier');
+    const css = readFileSync(resolve(racineDepot(), 'frontend/src/styles/roofbuilder.css'), 'utf8');
+    const jetons = new Map(Array.from(css.matchAll(/(--rp-[\w-]+):\s*var\((--[\w-]+)\)/g), (m) => [m[1], m[2]] as const));
+    const couleur = classes.map((c) => css.match(new RegExp(`\\.rp9-host \\.${c} \\{ color: var\\((--rp-[\\w-]+)\\); \\}`))?.[1]).find(Boolean);
+    expect(couleur).toBeDefined();
+    expect(jetons.get(couleur!)).toMatch(/^--(muted-foreground|foreground)$/);
+  });
+
   it('sans `imagery` (avant ACAL1421 côté ERP) : aucune ligne, repli MA dit', () => {
     monter(undefined);
     expect(document.getElementById('rp9-image-source')).toBeNull();

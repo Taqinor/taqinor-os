@@ -286,3 +286,62 @@ class PompageDansLeRailTest(unittest.TestCase):
         electrique = {e['cle']: e['etat'] for e in etat['etapes']}['electrique']
         self.assertEqual(electrique, 'fait')
         self.assertEqual([m for m in etat['manque'] if m['etape'] == 'electrique'], [])
+
+
+class AvertissementsServisNonFusionnesTest(unittest.TestCase):
+    """ACAL1623 — ce que sert ``GET parcours/`` (``etat_du_parcours``) lit le résultat
+    RÉEL d'une simulation rejouée : la phrase « hors de la plage vraisemblable » ne se
+    fond jamais dans une ligne « × n » d'un autre texte."""
+
+    def _etat(self, reglages):
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+        from apps.calepinage.services.electrique import CLE_SIMULATION, resultat_calepinage
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import LAYOUT, MATERIEL, _Calepinage, _ClientRejoue
+        from .test_calx70_resultat_sert_la_simulation import _Calepinage as _Pivot
+
+        pivot = _Pivot(copy.deepcopy(LAYOUT))
+        empreinte = resultat_calepinage(pivot, materiel=MATERIEL)['hash_entree']
+        blocs = simuler_calepinage(
+            _Calepinage(layout=copy.deepcopy(LAYOUT)), client=_ClientRejoue(),
+            materiel=MATERIEL, reglages=reglages, enregistrer=False)['blocs']
+        blocs[CLE_SIMULATION]['hash_entree'] = empreinte
+        pivot.resultat = blocs
+        pivot.devis_id = None
+        with contextlib.ExitStack() as pile:
+            pile.enter_context(mock.patch(
+                'apps.calepinage.selectors.resultat_servi',
+                side_effect=lambda cal, **_: resultat_calepinage(cal, materiel=MATERIEL)))
+            pile.enter_context(mock.patch(
+                'apps.calepinage.services.pret_a_envoyer._pompage', return_value=False))
+            pile.enter_context(mock.patch(
+                'apps.calepinage.services.electrique.evaluation_electrique',
+                return_value={'verdict': 'indetermine'}))
+            pile.enter_context(mock.patch(
+                'apps.calepinage.services.pret_a_envoyer.agreger', return_value={'controles': []}))
+            return parcours_guide.etat_du_parcours(pivot)
+
+    def test_ACAL1623_la_phrase_vraisemblable_est_servie_dans_manque_puis_disparait(self):
+        import copy
+
+        from .test_calx5_simulation import REGLAGES
+
+        avec = copy.deepcopy(REGLAGES)
+        avec['simulation']['rendement_specifique_max_kwh_kwc'] = {
+            'valeur': 1.0, 'source': 'Saisie', 'reference': 'Cas ACAL1623'}
+        textes = [m['message'] for m in self._etat(avec)['manque']]
+        self.assertEqual(sum('hors de la plage vraisemblable' in t for t in textes), 1, textes)
+        ligne, = [m for m in self._etat(avec)['manque'] if 'vraisemblable' in m['message']]
+        self.assertEqual((ligne['code'], ligne['nombre']), ('rendement_invraisemblable', 1))
+        sans = [m['message'] for m in self._etat(REGLAGES)['manque']]
+        self.assertFalse([t for t in sans if 'vraisemblable' in t], sans)
+
+    def test_ACAL1623_deux_textes_differents_ne_sont_jamais_fusionnes(self):
+        lignes = regrouper_manque(['premier texte inconnu', 'second texte inconnu',
+                                   'premier texte inconnu'])
+        self.assertEqual([(m['message'], m['nombre']) for m in lignes],
+                         [('premier texte inconnu', 2), ('second texte inconnu', 1)])

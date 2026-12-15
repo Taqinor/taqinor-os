@@ -456,6 +456,76 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
+/** Valeur CSS « bottom » en px : nombres, px, + et var(--cal-tiroir) (280 px au téléphone). */
+const enPx = (v) => Number(Function(`return (${v.replace(/^calc/, '').replace(/var\(--cal-tiroir\)/g, '280').replace(/px/g, '')})`)())
+
+test('ACAL1272 : tablette et téléphone, la pastille d’état ne recouvre aucune part de « Terminer le tracé » / « Annuler le dernier point »', () => {
+  const HAUT_BOUTON = 44 // .rp9-btn : cible de 44 px (rejeu : 139 × 44 et 181 × 44)
+  const toutes = feuille('calepinage/56-coque-responsive.css')
+  const bandes = (entete, selStatut) => {
+    const bloc = blocMedia(toutes, entete)
+    const rangee = bloc.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel) && declarations(r.corps).bottom).pop()
+    const statut = bloc.filter((r) => selStatut.test(r.sel) && declarations(r.corps).bottom && declarations(r.corps).bottom !== 'auto').pop()
+    assert.ok(rangee && statut, `rangée et pastille de ${entete}`)
+    const b = enPx(declarations(rangee.corps).bottom)
+    const s = enPx(declarations(statut.corps).bottom)
+    return { rangee: [b, b + HAUT_BOUTON], statut: [s, s + 1] } // la pastille occupe au moins sa ligne : [bas, bas + 1[
+  }
+  const disjointes = (a, b) => a[1] <= b[0] || b[1] <= a[0]
+  const tab = bandes('@media (min-width: 640px) and (max-width: 1023px)', /cal-coque-statut$/)
+  assert.ok(disjointes(tab.rangee, tab.statut), `tablette : rangée ${tab.rangee} / pastille ${tab.statut} se chevauchent`)
+  // la pastille est au-dessus de la rangée entière (pas dedans, pas dessous : une seule bande de haut sur la carte).
+  assert.ok(tab.statut[0] >= tab.rangee[1], 'tablette : la pastille commence au-dessus du haut des boutons')
+  const tel = bandes('@media (max-width: 639px)', /data-expert='0'\]\[data-cadre='carte'\]|data-cadre='carte'\]:not\(\[data-presentation='1'\]\) \.cal-coque-statut$/)
+  assert.ok(disjointes(tel.rangee, tel.statut), `téléphone : rangée ${tel.rangee} / pastille ${tel.statut} se chevauchent`)
+})
+
+test('ACAL2088 : Expert 640-1023 px, le panneau passe sous le centre (champ d’adresse non écrasé) et la bulle de consigne quitte le dessus des rangées', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel)).map((r) => declarations(r.corps))
+  const corps = regle(/data-expert='1'\]\s+\.cal-coque-corps$/)
+  assert.ok(corps.some((d) => d['flex-wrap'] === 'wrap'), 'le corps de l’Expert passe à la ligne : le panneau ne vole plus 344 px au centre')
+  const panneau = regle(/data-expert='1'\]\s+\.cal-panneau-etape$/)
+  assert.ok(panneau.some((d) => d.width === 'auto' && /^1 1 100%$/.test(d.flex)), 'le panneau prend toute la largeur sous le centre')
+  const bulle = regle(/data-expert='1'\].*\.cal-toit-bulle$/)
+  assert.ok(bulle.some((d) => d.position === 'static'), 'la bulle n’est plus posée en absolu sur les rangées du constructeur')
+})
+
+/* ACAL2088 (suite au rejeu) — à 700/768/1 000 px en Expert, le centre wrappé ne gardait que ≈ 187 px de carte
+   (pile de zoom coupée) et la pastille d'état, placée pour le Guidé, tombait sur la bulle et sur le zoom +.
+   Règle qui tient : la carte garde au moins 360 px (la scène grandit), la pastille passe dans le flux sous
+   les rangées ; l'étape Résultats (centre plein cadre) n'est pas visée. */
+test('ACAL2088 (rejeu) : Expert 640-1023 px, carte d’au moins 360 px et pastille d’état dans le flux, hors Résultats', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const regle = (re) => tab.filter((r) => re.test(r.sel))
+  const horsResultats = (rs) => rs.length > 0 && rs.every((r) => /:not\(\[data-etape='resultats'\]\)/.test(r.sel))
+  const scene = regle(/data-expert='1'\]\s+\.cal-coque-scene$/)
+  assert.ok(horsResultats(scene), 'règle de la scène de l’Expert, hors Résultats')
+  assert.ok(scene.some((r) => declarations(r.corps).flex === '1 0 auto'), 'la scène grandit au lieu d’écraser la carte')
+  const carte = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)$/)
+  assert.ok(horsResultats(carte), 'règle du cadre de carte de l’Expert, hors Résultats')
+  assert.ok(carte.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'le cadre de carte garde au moins 360 px')
+  const map = regle(/data-expert='1'\].*\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\)\s+#rp9-map$/)
+  assert.ok(map.some((r) => parseFloat(declarations(r.corps)['min-height']) >= 360), 'la carte elle-même garde au moins 360 px')
+  const statut = regle(/data-expert='1'\].*\.cal-coque-scene\s*>\s*\.cal-coque-statut$/)
+  assert.ok(horsResultats(statut), 'règle de la pastille d’état de l’Expert, hors Résultats')
+  assert.ok(statut.some((r) => declarations(r.corps).position === 'static'), 'la pastille n’est plus posée en absolu sur la bulle ni sur le zoom')
+})
+
+test('ACAL2030 : Expert, les listes déroulantes du constructeur prennent le cadre du champ du Guidé (filet fort, surface, 44 px, rayon de champ)', () => {
+  const guide = declarations(regles(feuille('calepinage/51-etape-toit.css')).find((r) => /(^|\s)\.cal-toit-saisie$/.test(r.sel)).corps)
+  const liste = regles(feuille('roofbuilder.css'))
+    .filter((r) => /data-expert='1'/.test(r.sel) && /\bselect\b/.test(r.sel) && !/:focus/.test(r.sel))
+    .map((r) => declarations(r.corps))
+  assert.ok(liste.length > 0, 'une règle Expert vise les select du constructeur')
+  const d = Object.assign({}, ...liste)
+  assert.match(d.border, /var\(--cal-filet-fort\)/)
+  assert.equal(d['background-color'] ?? d.background, 'var(--cal-surface)')
+  assert.equal(d['min-height'], '44px')
+  assert.equal(d['border-radius'], 'var(--cal-rayon-champ)') // 8 px : la valeur du texte de la tâche, jetons v2 (le Guidé garde ses 10 px)
+  assert.match(guide.border, /var\(--cal-filet-fort\)/, 'référence : le champ du Guidé')
+})
+
 test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))

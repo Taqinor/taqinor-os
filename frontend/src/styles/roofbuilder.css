@@ -389,6 +389,21 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+/* ACAL2030 (suite) — les listes déroulantes du constructeur (pas d'angle, axe de grille, type de repère, filtre de la matrice,
+   assureur…) prennent le même cadre : filet fort, surface, 44 px, rayon de champ (jetons v2 : 8 px, comme les champs ci-dessus). */
+.rp9-host.cal-coque:is([data-expert='1'], [data-feuille='1']) #rp9-studio select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--cal-filet-fort);
+  border-radius: var(--cal-rayon-champ);
+  background-color: var(--cal-surface);
+  color: var(--cal-texte-1);
+}
+.rp9-host.cal-coque:is([data-expert='1'], [data-feuille='1']) #rp9-studio select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
 .rp9-host.cal-coque:is([data-expert='1'], [data-feuille='1']) #rp9-search label[for='rp9-address'] {
   position: static;
   width: auto;
