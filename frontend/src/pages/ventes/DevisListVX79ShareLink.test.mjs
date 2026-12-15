@@ -39,11 +39,12 @@ test('VX79 : une action de ligne déclenche copierLienInterne', () => {
 })
 
 test('VX79 : ?devis=<pk> introuvable → EmptyState inline (pas de page blanche)', () => {
+  // Lien partagé INCHANGÉ : hors mode fiche (`/ventes/devis/:id`), la liste sert toujours `?devis=<pk>`.
   assert.match(SRC, /const highlightMissing = !!highlightId && !loading/)
   assert.match(SRC, /!devis\.some\(d => d\.id === highlightId\)/)
   const block = SRC.slice(
-    SRC.indexOf('{highlightMissing && ('),
-    SRC.indexOf('{highlightMissing && (') + 400)
+    SRC.indexOf('{!fiche && highlightMissing && ('),
+    SRC.indexOf('{!fiche && highlightMissing && (') + 400)
   assert.match(block, /<EmptyState/)
   assert.match(block, /Devis introuvable/)
 })

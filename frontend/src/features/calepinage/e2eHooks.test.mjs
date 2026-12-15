@@ -185,6 +185,7 @@ export const ALL_HOOKS = [
   'cal-terrain',
   'cal-terrain-alerte-ombrage',
   'cal-terrain-calculer',
+  'cal-terrain-calcul-rectangle',
   'cal-terrain-contour',
   'cal-terrain-cote',
   'cal-terrain-cote-pas',

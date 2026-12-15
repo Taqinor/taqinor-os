@@ -217,6 +217,7 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-terrain` | terrain. |
 | `cal-terrain-alerte-ombrage` | terrain — alerte « Rangées trop serrées » (allée saisie sous l'entraxe calculé). |
+| `cal-terrain-calcul-rectangle` | terrain — phrase disant que le calcul porte sur le rectangle saisi (largeur × profondeur), pas sur le contour tracé. |
 | `cal-terrain-calculer` | terrain calculer. |
 | `cal-terrain-contour` | terrain contour. |
 | `cal-terrain-cote` | terrain côte à côte. |

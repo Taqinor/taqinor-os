@@ -618,7 +618,7 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
   it('plein soleil ⇒ teinte lisible ; panneau ombré ⇒ nettement plus sombre ; éteinte ⇒ teinte d’origine', () => {
     const acces = [1, 0.944, 0.1]; // cellule → accès solaire
     const buf = tampon(3);
-    ecrireTeintesPanneaux(buf, [0, 1, 2], (cell) => couleurAccesActive(acces[cell], 'atelier')); // rampe bleu nuit → or (ERP)
+    ecrireTeintesPanneaux(buf, [0, 1, 2], (cell) => couleurAccesActive(acces[cell], 'atelier'), true); // rampe bleu nuit → or (ERP)
     expect(buf.needsUpdate).toBe(true);
     const soleil = effective(buf.rgb[0]);
     const ombre = effective(buf.rgb[2]);
@@ -714,7 +714,7 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
   it('la teinte de chaîne (setStringColoring, même canal) est gainée de la même façon', () => {
     const buf = tampon(1);
     const bleu = lireCouleurServie(BLEU)!;
-    ecrireTeintesPanneaux(buf, [7], () => bleu);
+    ecrireTeintesPanneaux(buf, [7], () => bleu, true);
     // ACAL1515 — la couleur servie (sRGB) est écrite en LINÉAIRE : ramenée en sRGB, c'est la couleur servie.
     const servie = buf.rgb[0].map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255));
     expect(servie).toEqual([30, 144, 255]);
@@ -727,7 +727,7 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
   it('la teinte écrite, ramenée en sRGB, est la couleur de la légende pour sa valeur ; deux valeurs distantes donnent deux teintes', () => {
     const valeurs = [0, 0.1, 0.5, 0.725, 0.803, 1];
     const buf = tampon(valeurs.length);
-    ecrireTeintesPanneaux(buf, valeurs.map((_, i) => i), (cell) => couleurAccesActive(valeurs[cell], 'atelier'));
+    ecrireTeintesPanneaux(buf, valeurs.map((_, i) => i), (cell) => couleurAccesActive(valeurs[cell], 'atelier'), true);
     const vue = buf.rgb.map((c) => c.map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255)));
     const legende = valeurs.map((a) => { const c = couleurAccesActive(a, 'atelier'); return [c.r, c.g, c.b].map((v) => Math.round(v * 255)); });
     expect(vue).toEqual(legende);
