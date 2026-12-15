@@ -1,0 +1,462 @@
+// @vitest-environment jsdom
+//
+// SUITE du banc de parcours userJourneyPro11 (le banc d'origine est au plafond de 2 000 lignes) : même harnais, recopié.
+// estimatorRuntimePro10Pro11.test.ts (même convention de fichier auto-suffisant).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
+import { zoomToFitRing } from '../src/lib/roof';
+import { PITCH_VIEW } from '../src/scripts/roofPro11/constants';
+
+// ── MapLibre mock : un faux Map qui capture les handlers et n'instancie AUCUN WebGL.
+//    addLayer N'APPELLE PAS onAdd → le calque Three.js ne démarre jamais → sceneRoot reste
+//    null → renderScene s'auto-annule. L'optimiseur + le DOM tournent quand même.
+const fakeMaps: FakeMap[] = [];
+class FakeMap {
+  handlers: Record<string, ((e: unknown) => void)[]> = {};
+  controls: unknown[] = [];
+  flyToCalls: unknown[] = [];
+  jumpToCalls: unknown[] = [];
+  doubleClickZoom = { disable() {}, enable() {} };
+  dragPan = { disable() {}, enable() {} };
+  constructor(opts: Record<string, unknown> = {}) {
+    this.options = opts;
+    if (carteAtelier) Object.assign(this, methodesAtelier(this));
+    fakeMaps.push(this);
+  }
+  on(ev: string, h: (e: unknown) => void) {
+    (this.handlers[ev] ||= []).push(h);
+    return this;
+  }
+  fire(ev: string, e: unknown) {
+    (this.handlers[ev] || []).forEach((h) => h(e));
+  }
+  addControl(ctrl: unknown) { this.controls.push(ctrl); return this; }
+  addLayer() { return this; }
+  addSource() { return this; }
+  sourceData: Record<string, unknown> = {};
+  getSource(id?: string) {
+    const self = this;
+    return { setData(d: unknown) { if (id) self.sourceData[id] = d; } };
+  }
+  getLayer() { return null; }
+  removeLayer() {}
+  easeTo() { return this; }
+  flyTo(opts: unknown) { this.flyToCalls.push(opts); return this; }
+  jumpTo(opts: unknown) { this.jumpToCalls.push(opts); return this; }
+  getBearing() { return 0; }
+  getCanvas() { return { style: {} as Record<string, string>, width: 800, height: 600 }; }
+  getContainer() { return document.getElementById('rp9-map'); }
+  queryHits: Record<string, Array<{ properties: Record<string, unknown> }>> = {};
+  queryRenderedFeatures(_pt: unknown, opts?: { layers?: string[] }) {
+    const layer = opts?.layers?.[0];
+    return (layer && this.queryHits[layer]) || [];
+  }
+  triggerRepaint() {}
+  project() { return { x: 0, y: 0 }; }
+  unproject() { return { lng: 0, lat: 0 }; }
+  remove() {}
+  setStyle() {}
+  options: Record<string, unknown>; // ACAL2068 — les options passées au constructeur (maxZoom…)
+}
+
+// ACAL2081 — l'atelier ERP lit pitch/zoom/couches au `load` et à la fermeture : ces méthodes ne sont ajoutées qu'à ce banc
+// (les parcours historiques de ce fichier gardent la FakeMap minimale).
+let carteAtelier = false;
+function methodesAtelier(self: FakeMap) {
+  return {
+  getPitch() { return 0; },
+  getZoom() { return 18; },
+  getLayoutProperty() { return undefined; },
+  setLayoutProperty() { return self; },
+  setPaintProperty() { return self; },
+  setFilter() { return self; },
+  setBearing() { return self; },
+  setPitch() { return self; },
+  getCenter() { return { lng: -7.62, lat: 33.59 }; },
+  getBounds() { return { getWest: () => -7.7, getEast: () => -7.5, getSouth: () => 33.5, getNorth: () => 33.7 }; },
+  getStyle() { return { layers: [], sources: {} }; },
+  setMaxZoom() { return self; },
+  once() { return self; },
+  isMoving() { return false; },
+  off() { return self; },
+  resize() { return self; },
+  isStyleLoaded() { return true; },
+  getMaxZoom() { return 24; },
+  fitBounds() { return self; },
+  cameraForBounds() { return { center: { lng: -7.62, lat: 33.59 }, zoom: 19 }; },
+  };
+}
+
+vi.mock('maplibre-gl', () => {
+  class NavigationControl {}
+  class GeolocateControl {
+    geoHandlers: Record<string, ((e: unknown) => void)[]> = {};
+    on(ev: string, h: (e: unknown) => void) { (this.geoHandlers[ev] ||= []).push(h); return this; }
+    fire(ev: string, e: unknown) { (this.geoHandlers[ev] || []).forEach((h) => h(e)); }
+  }
+  class Point {
+    x: number; y: number;
+    constructor(x: number, y: number) { this.x = x; this.y = y; }
+  }
+  const MercatorCoordinate = {
+    fromLngLat: () => ({ x: 0, y: 0, z: 0, meterInMercatorCoordinateUnits: () => 1e-7 }),
+  };
+  // Acceptation ACAL490 — un document rouvert sur un pan actif VIDE porte désormais son épingle :
+  // l'atelier y plante le repère du site (marqueur inerte, comme dans estimatorRuntimePro10Pro11).
+  class Marker {
+    setLngLat() { return this; }
+    addTo() { return this; }
+    remove() { return this; }
+  }
+  const api = { Map: FakeMap, NavigationControl, GeolocateControl, Marker, Point, MercatorCoordinate, GeoJSONSource: class {} };
+  return { default: api, ...api };
+});
+
+// Un carré de `side` mètres autour d'un point — 4 coins lng/lat pour tracer un toit.
+function squareCorners(side: number, lng0 = -7.62, lat0 = 33.59): [number, number][] {
+  const dLat = side / 111320;
+  const dLng = side / (111320 * Math.cos((lat0 * Math.PI) / 180));
+  return [
+    [lng0 - dLng / 2, lat0 - dLat / 2],
+    [lng0 + dLng / 2, lat0 - dLat / 2],
+    [lng0 + dLng / 2, lat0 + dLat / 2],
+    [lng0 - dLng / 2, lat0 + dLat / 2],
+  ];
+}
+
+const ID_INPUTS = ['rp9-bill', 'rp9-address', 'rp9-need-input', 'rp9-cible-kwh', 'rp9-obs-length', 'rp9-obs-width'];
+const ID_RANGES = ['rp9-tilt-range', 'rp9-pitch-range'];
+const ID_BUTTONS = [
+  'rp9-finish', 'rp9-clear', 'rp9-undo-point', 'rp9-need-minus', 'rp9-need-plus', 'rp9-tilt-reco',
+  'rp9-obstacle', 'rp9-obstacle-clear', 'rp9-obs-delete', 'rp9-obs-plus', 'rp9-obs-minus',
+  'rp9-optimum', 'rp9-optimum-apply', 'rp9-cta',
+  'rp9-prod-month-prev', 'rp9-prod-month-next',
+  'rp9-prod-day-prev', 'rp9-prod-day-next', 'rp9-prod-day-reset',
+  'rp9-add-area',
+  // W68/W69 — affinage de consommation + édition de disposition.
+  'rp9-cons-toggle', 'rp9-cons-recal', 'rp9-cons-reset', 'rp9-appl-add', 'rp9-cons-seasonal-toggle',
+  'rp9-layout-toggle', 'rp9-layout-plus', 'rp9-layout-minus', 'rp9-layout-reset',
+];
+const ID_GENERIC = [
+  'rp9-map', 'rp9-status', 'rp9-bill-kwh', 'rp9-config', 'rp9-azimuth-group', 'rp9-compass-arrow',
+  'rp9-area-value', 'rp9-need-note', 'rp9-tilt-value', 'rp9-obs-edit', 'rp9-obs-dims',
+  'rp9-optimum-note', 'rp9-optimum-card', 'rp9-optimum-label', 'rp9-optimum-source', 'rp9-optimum-kwc',
+  'rp9-optimum-panels', 'rp9-optimum-prod', 'rp9-optimum-cover', 'rp9-optimum-why',
+  'rp9-flat-controls', 'rp9-flat-only', 'rp9-pitched-controls', 'rp9-pitch-value', 'rp9-pitched-note', 'rp9-facing-note',
+  'rp9-reco-title', 'rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-prod', 'rp9-reco-cover',
+  'rp9-reco-savings', 'rp9-reco-why', 'rp9-reco-bifacial', 'rp9-reco-band', 'rp9-results',
+  'rp9-maxline', 'rp9-compare-wrap',
+  'rp9-prod-window', 'rp9-prod-scope', 'rp9-prod-month-picker', 'rp9-prod-month-label',
+  'rp9-prod-day-picker', 'rp9-prod-day-label', 'rp9-prod-headline', 'rp9-prod-sub',
+  'rp9-prod-graph', 'rp9-prod-source', 'rp9-prod-savings',
+  'rp9-areas-window', 'rp9-areas-list', 'rp9-areas-total-panels', 'rp9-areas-total-kwc',
+  'rp9-areas-total-prod', 'rp9-areas-total-savings',
+  // W68/W69 — conteneurs des fenêtres conso + disposition.
+  'rp9-cons-window', 'rp9-cons-panel', 'rp9-cons-total', 'rp9-cons-self', 'rp9-cons-savings',
+  'rp9-cons-batt', 'rp9-cons-payback', 'rp9-cons-graph', 'rp9-cons-inputs', 'rp9-cons-month-chart',
+  'rp9-cons-seasonal-controls', 'rp9-appl-ac', 'rp9-appl-ev', 'rp9-ac-watts', 'rp9-ev-note',
+  'rp9-appl-note', 'rp9-appl-list',
+  'rp9-layout-window', 'rp9-layout-panel', 'rp9-layout-count', 'rp9-layout-kwc', 'rp9-layout-free',
+  'rp9-layout-cover', 'rp9-layout-grid', 'rp9-layout-note',
+];
+
+const CHIP_GROUPS: { attr: string; values: string[]; badge?: boolean }[] = [
+  { attr: 'data-rooftype', values: ['flat', 'pitched'] },
+  { attr: 'data-family', values: ['south', 'eastwest'], badge: true },
+  { attr: 'data-tilt', values: ['reco', '29', '15', '10'], badge: true },
+  { attr: 'data-orient', values: ['auto', 'portrait', 'landscape'], badge: true },
+  { attr: 'data-azimuth', values: ['south', 'aligned'], badge: true },
+  { attr: 'data-margin', values: ['keep', 'remove'], badge: true },
+  { attr: 'data-pitch', values: ['15', '22', '30', '45'] },
+  { attr: 'data-facing', values: ['180', '135', '225', '90', '270'] },
+];
+
+function el(tag: string, id?: string): HTMLElement {
+  const e = document.createElement(tag);
+  if (id) e.id = id;
+  return e;
+}
+
+/** Construit un DOM minimal mais COMPLET (tous les ids/attributs que le script interroge). */
+function setupDom() {
+  const grad = { addColorStop() {} };
+  const ctx2d = new Proxy(
+    {},
+    {
+      get(_t, prop) {
+        if (prop === 'createLinearGradient' || prop === 'createRadialGradient' || prop === 'createPattern') return () => grad;
+        if (prop === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
+        if (prop === 'measureText') return () => ({ width: 0 });
+        if (prop === 'canvas') return { width: 512, height: 280 };
+        return () => undefined;
+      },
+      set() {
+        return true;
+      },
+    },
+  );
+  (HTMLCanvasElement.prototype as unknown as { getContext: () => unknown }).getContext = () => ctx2d;
+  document.body.innerHTML = '';
+  const root = el('div');
+  for (const id of ID_GENERIC) root.appendChild(el('div', id));
+  for (const id of ID_INPUTS) root.appendChild(el('input', id));
+  for (const id of ID_RANGES) {
+    const r = el('input', id) as HTMLInputElement;
+    r.type = 'range';
+    root.appendChild(r);
+  }
+  for (const id of ID_BUTTONS) root.appendChild(el('button', id));
+  // <select> de l'affinage conso (appareil, BTU, chargeur) + facteurs saisonniers.
+  for (const id of ['rp9-appl-kind', 'rp9-ac-btu', 'rp9-ev-kw']) root.appendChild(el('select', id));
+  for (const id of ['rp9-ac-eer', 'rp9-ac-hours', 'rp9-ev-hours', 'rp9-ev-km', 'rp9-cons-summer', 'rp9-cons-winter']) {
+    root.appendChild(el('input', id));
+  }
+  const form = el('form', 'rp9-search');
+  root.appendChild(form);
+  root.appendChild(el('ul', 'rp9-suggestions'));
+  for (const g of CHIP_GROUPS) {
+    for (const v of g.values) {
+      const b = el('button') as HTMLButtonElement;
+      b.setAttribute(g.attr, v);
+      b.setAttribute('aria-pressed', 'false');
+      if (g.badge) {
+        const badge = el('span');
+        badge.className = 'rp9-reco-badge';
+        badge.hidden = true;
+        b.appendChild(badge);
+      }
+      root.appendChild(b);
+    }
+  }
+  const scopeWrap = root.querySelector('#rp9-prod-scope');
+  if (scopeWrap) {
+    for (const v of ['year', 'month', 'day']) {
+      const b = el('button') as HTMLButtonElement;
+      b.setAttribute('data-prod-scope', v);
+      b.setAttribute('aria-pressed', String(v === 'year'));
+      scopeWrap.appendChild(b);
+    }
+  }
+  const table = el('table');
+  const thead = el('thead');
+  for (const key of ['placedCount', 'annualKwh', 'pctOfTarget']) {
+    const th = el('th');
+    const btn = el('button') as HTMLButtonElement;
+    btn.setAttribute('data-rp9-sort', key);
+    const arrow = el('span');
+    arrow.className = 'rp9-sort-arrow';
+    btn.appendChild(arrow);
+    th.appendChild(btn);
+    thead.appendChild(th);
+  }
+  table.appendChild(thead);
+  const tbody = el('tbody', 'rp9-compare');
+  table.appendChild(tbody);
+  root.appendChild(table);
+  const filter = el('select', 'rp9-matrix-filter');
+  root.appendChild(filter);
+  // Champs du diagnostic enrichi que prefillLead pré-remplit (handoff, jamais un POST).
+  if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+  const diag = el('details', 'diag') as HTMLDetailsElement;
+  diag.appendChild(el('input', 'lf-area'));
+  const orient = el('select', 'lf-orient') as HTMLSelectElement;
+  for (const id of ['sud', 'sud-est', 'sud-ouest', 'est', 'ouest']) {
+    const o = document.createElement('option');
+    o.value = id;
+    orient.appendChild(o);
+  }
+  diag.appendChild(orient);
+  diag.appendChild(el('input', 'lf-kwc-est'));
+  root.appendChild(diag);
+  root.appendChild(el('div', 'simulateur'));
+  document.body.appendChild(root);
+}
+
+async function loadTool() {
+  const mod = await import('../src/scripts/roof-tool-pro11.ts');
+  return mod.initRoofToolPro8;
+}
+
+function setBill(v: string) {
+  const bill = document.getElementById('rp9-bill') as HTMLInputElement;
+  bill.value = v;
+  bill.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
+/** Trace un toit : 4 clics carte (timer 240 ms entre chaque) puis « Terminer ». */
+function traceRoof(map: FakeMap, side = 16, lng0 = -7.62, lat0 = 33.59) {
+  vi.useFakeTimers();
+  for (const [lng, lat] of squareCorners(side, lng0, lat0)) {
+    map.fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+    vi.advanceTimersByTime(241);
+  }
+  vi.useRealTimers();
+  (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+}
+
+/** Laisse résoudre les promesses (warming PVGIS/production async) + le débattement 280 ms. */
+async function flush() {
+  for (let i = 0; i < 25; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 350));
+  for (let i = 0; i < 25; i++) await Promise.resolve();
+}
+
+const txt = (id: string) => document.getElementById(id)?.textContent ?? '';
+
+/** Premier entier (sépare les espaces fines françaises) du texte d'un id. */
+const intOf = (id: string): number => Number((txt(id).match(/[\d   ]+/)?.[0] ?? '0').replace(/[^\d]/g, ''));
+/** kWc décimal (français) du texte d'un id. */
+const kwcOf = (id: string): number => {
+  const m = txt(id).match(/[\d   ]+(?:[.,]\d+)?/);
+  return m ? Number(m[0].replace(/[   ]/g, '').replace(',', '.')) : 0;
+};
+/** Borne haute (le plus grand nombre) d'un texte « X – Y/an ». */
+function highNum(id: string): number {
+  const nums = (txt(id).match(/[\d   ]+/g) ?? []).map((s) => Number(s.replace(/[^\d]/g, ''))).filter((n) => n > 0);
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+/** INVARIANT D'HONNÊTETÉ universel : aucun chiffre rendu ne contient NaN/Infinity/undefined. */
+function assertNoGarbage(ids: string[]) {
+  for (const id of ids) {
+    const s = txt(id);
+    expect(s, `${id} ne doit jamais montrer NaN`).not.toMatch(/NaN/);
+    expect(s, `${id} ne doit jamais montrer Infinity`).not.toMatch(/Infinity/i);
+    expect(s, `${id} ne doit jamais montrer "undefined"`).not.toMatch(/undefined/);
+  }
+}
+
+const RECO_IDS = ['rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-prod', 'rp9-reco-cover', 'rp9-reco-savings', 'rp9-reco-title'];
+
+/** Mock fetch pour les flux qui ont besoin d'une vraie production (fenêtre conso/prod) :
+ *  /api/roof-production renvoie une fixture par-kWc mise à l'échelle ; /api/roof-yield un
+ *  rendement plausible. Toute URL est enregistrée pour la garde « aucun POST de lead ». */
+const PANEL_KWC_TEST = 0.72;
+function perKwcFixture() {
+  const monthly = [80, 90, 120, 140, 160, 175, 180, 170, 145, 120, 95, 75];
+  const annual = monthly.reduce((a, b) => a + b, 0);
+  const daysIn = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const bell = (peak: number) => {
+    const out = new Array<number>(24).fill(0);
+    for (let h = 6; h <= 18; h++) {
+      const x = (h - 12) / 4;
+      out[h] = peak * Math.exp(-0.5 * x * x);
+    }
+    return out;
+  };
+  const typicalDayByMonth: number[][] = [];
+  const dailyKwhByMonth: number[] = [];
+  for (let m = 0; m < 12; m++) {
+    const targetDaily = monthly[m] / daysIn[m];
+    const shape = bell(1);
+    const shapeSum = shape.reduce((a, b) => a + b, 0);
+    const k = shapeSum > 0 ? targetDaily / shapeSum : 0;
+    const prof = shape.map((v) => v * k);
+    typicalDayByMonth.push(prof);
+    dailyKwhByMonth.push(prof.reduce((a, b) => a + b, 0));
+  }
+  return { annual, monthly, typicalDayByMonth, dailyKwhByMonth };
+}
+/** ACAL982 (revue) — rendement par kWc d'UN plan (lat, inclinaison, aspect PVGIS) : un nombre fixe, ou la table
+ *  COMMITTÉE (`specificYield`) pour que les deux routes du banc répondent selon l'orientation réelle. */
+type RendementBanc = number | ((lat: number, tiltDeg: number, aspect: number) => number);
+function installProductionFetch(urls: string[], kwhParKwcRendement: RendementBanc = 1700) {
+  const fx = perKwcFixture();
+  const rendement = (lat: unknown, tilt: unknown, aspect: unknown): number =>
+    typeof kwhParKwcRendement === 'number' ? kwhParKwcRendement : kwhParKwcRendement(Number(lat), Number(tilt), Number(aspect));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: { body?: string }) => {
+      urls.push(url);
+      const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (url.includes('/api/roof-production')) {
+        const panels = Number(body.placedPanels) || 1;
+        // Rendement fixe : la fixture telle quelle (inchangé) ; table : la même forme ramenée au rendement du PLAN demandé.
+        const kwc = panels * PANEL_KWC_TEST * (typeof kwhParKwcRendement === 'number' ? 1 : rendement(body.lat, body.tiltDeg, body.aspect) / fx.annual);
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            source: 'pvgis',
+            cacheHit: false,
+            placedPanels: panels,
+            panelKwc: PANEL_KWC_TEST,
+            placedKwc: panels * PANEL_KWC_TEST,
+            annualKwh: fx.annual * kwc,
+            monthlyKwh: fx.monthly.map((v) => v * kwc),
+            dailyKwhByMonth: fx.dailyKwhByMonth.map((v) => v * kwc),
+            typicalDayByMonth: fx.typicalDayByMonth.map((prof) => prof.map((v) => v * kwc)),
+            specificDate: null,
+          }),
+        } as unknown as Response;
+      }
+      const legs = (body.legs as { kwc?: number; tiltDeg?: number; aspect?: number }[]) || [];
+      const annual = legs.reduce((a, lg) => a + (lg.kwc || 1) * rendement(body.lat, lg.tiltDeg, lg.aspect), 0);
+      return { ok: true, json: async () => ({ ok: true, annualKwh: annual }) } as unknown as Response;
+    }),
+  );
+}
+
+/** Garde : AUCUNE requête vers une route lead / simulation (handoff, jamais un POST). */
+function assertNoLeadPost() {
+  const f = fetch as unknown as { mock?: { calls: unknown[][] } };
+  if (!f.mock) return;
+  for (const c of f.mock.calls) {
+    const url = String(c[0]);
+    expect(url, 'la preview ne POSTe JAMAIS de lead').not.toContain('/api/preview-lead');
+    expect(url, 'la preview ne POSTe JAMAIS de simulation').not.toContain('/api/simulate');
+  }
+}
+
+const copie = <T>(d: T): T => JSON.parse(JSON.stringify(d)) as T;
+type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+
+describe('suite pro-11 — ACAL1422 : « Créer le toit » 12,4 × 8,6 en atelier ERP', () => {
+  let inactifs: Array<() => void> = [];
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    inactifs = [];
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    carteAtelier = true;
+    const carte = document.getElementById('rp9-map')!;
+    Object.defineProperty(carte, 'clientWidth', { value: 1440, configurable: true });
+    Object.defineProperty(carte, 'clientHeight', { value: 900, configurable: true });
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1422 — « Créer le toit » 12,4 × 8,6 : la carte reste en Plan, le toit est cadré (≥ 40 pour cent), la barre d’état le dit', async () => {
+    vi.resetModules();
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), chiffrage: null,
+      onApiReady: (a) => { api = a; },
+    } as Parameters<typeof init>[0]);
+    (fakeMaps[0] as unknown as { once: (ev: string, h: () => void) => unknown }).once = function (ev, h) { if (ev === 'idle') inactifs.push(h); return this; };
+    fakeMaps[0].fire('load', {});
+    api!.cadrerToit({ margesPx: { haut: 88, gauche: 108, droite: 416, bas: 84 } } as never);
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12,4', '8,6', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const avant = fakeMaps[0].jumpToCalls.length;
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    expect(txt('rp9-status')).toBe('Toit créé : 12,4 × 8,6 m.');
+    const poses = fakeMaps[0].jumpToCalls as Array<{ zoom?: number; pitch?: number }>;
+    expect(poses.length, 'le toit est cadré').toBeGreaterThan(avant);
+    const dernier = poses.at(-1)!;
+    expect(dernier.pitch ?? 0, 'la carte reste en Plan').toBe(0);
+    const mParPx = (40075016.686 * Math.cos((33.59 * Math.PI) / 180)) / (512 * 2 ** dernier.zoom!);
+    expect(12.4 / mParPx / 1440, 'toit de 12,4 m ≥ 40 % de la largeur').toBeGreaterThanOrEqual(0.4);
+    expect(inactifs.length, 'la caméra de l’hôte attend `idle`').toBeGreaterThan(0);
+  }, 300000);
+});
