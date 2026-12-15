@@ -864,17 +864,24 @@ def devis_est_signe(devis):
     return getattr(devis, 'signature', None) is not None
 
 
+#: ACAL2055 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
+NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
+
+
 def production_annoncee_du_devis(devis_id, company):
     """ACAL1171 — ce que le PDF du devis imprimera comme production : celle de
     la pose réelle SERVIE par le calepinage, ou le standard de la ville.
 
     Relaye le résolveur du marché (``diagnostic_plan_pose_pompage`` pour
     l'agricole, ``diagnostic_base_de_production`` sinon) : rien n'est recalculé.
-    Rend ``{regles_a_jour, servie, motif, signe}`` — ``motif`` dit pourquoi la
+    Rend ``{regles_a_jour, servie, motif, signe, cree_apres_le_niveau}`` — ``motif`` dit pourquoi la
     ville sert quand ``servie`` est faux ; ``signe`` (ACAL2056) : le devis porte
     une ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
-    lue comme « non signé ») — ou ``None`` (devis inconnu / d'une autre
+    lue comme « non signé ») ; ``cree_apres_le_niveau`` (ACAL2055) : créé
+    strictement après le jour du niveau, faux sans date — ou ``None`` (devis inconnu / d'une autre
     société). Lecture pure, ne lève pas."""
+    from datetime import date
+
     from .domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
     from .models import Devis
 
@@ -889,9 +896,13 @@ def production_annoncee_du_devis(devis_id, company):
         from .horaire.productible_pose import (
             diagnostic_base_de_production as lire)
     base, motif = lire(devis)
+    cree = getattr(devis, 'date_creation', None)
+    jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
             'servie': base is not None, 'motif': motif,
-            'signe': devis_est_signe(devis)}
+            'signe': devis_est_signe(devis),
+            'cree_apres_le_niveau': (
+                jour is not None and jour > date(*NIVEAU_POSE_REELLE_DECLARE_LE))}
 
 
 def pose_reelle_au_niveau(niveau):
