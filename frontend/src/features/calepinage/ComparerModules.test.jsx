@@ -180,3 +180,74 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
     noeudCarte.remove()
   })
 })
+
+/* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
+   réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi } = {}) {
+  mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
+  mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710 } } })
+  mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+  mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+  mocks.resultat.mockResolvedValue({ data: { simule: false } })
+  mocks.explications.mockResolvedValue({ data: { entrees: [] } })
+  const racine = document.createElement('div')
+  racine.id = 'faux-constructeur'
+  racine.innerHTML = `
+    <input id="rp9-need-input" value="400" data-le-plus="1"><p id="rp9-need-note" data-tiennent="20">20 posés — tout ce qui tient.</p>
+    <p id="rp9-reco-panels">20 × 710 W</p><p id="rp9-reco-kwc">14,20 kWc</p>
+    <p id="rp9-reco-prod">23 100 kWh/an</p><p id="rp9-reco-cover">105 %</p>
+    ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
+    <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
+    <span id="rp9-pan-module-mention"></span><span id="rp9-pan-module-erreur" hidden></span>
+    <button id="rp9-heatmap-toggle" aria-pressed="${carte}">carte</button>`
+  document.body.appendChild(racine)
+  const noeudCarte = document.createElement('div')
+  noeudCarte.id = 'faux-noeud-carte'
+  document.body.appendChild(noeudCarte)
+  const contexte = { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' }, chiffrage }
+  render(
+    <MemoryRouter>
+      <ContexteCoque.Provider value={{ noeuds: { surCarte: noeudCarte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} contexte={chiffrage ? contexte : undefined} builderApi={builderApi} />
+      </ContexteCoque.Provider>
+    </MemoryRouter>,
+  )
+}
+
+const nettoyerPose = () => {
+  cleanup()
+  document.getElementById('faux-constructeur')?.remove()
+  document.getElementById('faux-noeud-carte')?.remove()
+  oublierLecturesServies()
+}
+
+/* ACAL1514 / ACAL1917 — pose « Le plus de panneaux » enregistrée (20 × 710 W), chiffrage servi à la taille de la POSE
+   (`chiffrage.kwc` = 14,2 kWc), cible des factures 12 panneaux : au remontage, la part de la consommation de la carte
+   « Couvrir la facture » n'est ni servie à sa taille ni gardée — la carte dit en mots qu'elle est à recalculer, jamais un
+   pourcentage d'une autre pose ni une carte muette. */
+describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
+  afterEach(nettoyerPose)
+  const chiffrage = (kwc, pct) => ({
+    ...exempleContrat('calepinage', 'calepinage_design_context', 'exemple').chiffrage,
+    kwc: { valeur: kwc, unite: 'kWc', source: 'conception', etat: 'servi' },
+    couverture_pct: { valeur: pct, unite: '%', source: 'conception', etat: 'servi' },
+  })
+
+  it('ACAL1514 — part servie à une autre taille : « à recalculer » en mots, aucun pourcentage', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 91) })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc'))
+    expect(max).toHaveAttribute('aria-pressed', 'true')
+    expect(max).toHaveTextContent('20 panneaux · 14,20 kWc')
+    expect(facture).toHaveTextContent('part de la consommation à recalculer')
+    expect(facture).not.toHaveTextContent('%')
+  })
+
+  it('ACAL1514 — part servie à la taille de la carte : le pourcentage servi revient', async () => {
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 63) })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent('≈ 63 % de la consommation'))
+    expect(facture).not.toHaveTextContent('à recalculer')
+  })
+})
