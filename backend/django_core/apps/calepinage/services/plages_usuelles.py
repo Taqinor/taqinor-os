@@ -91,7 +91,9 @@ def _motif_absence(donnees, bandes):
     et les bandes citées qui ne servent pas à cette ligne), sans doublon : une
     page lue sans bande applicable, ou une page « non lue (refus du site) » —
     jamais « lue » quand le site l'a refusée."""
-    motifs = [sans.get('motif') for sans in donnees.get('sans_bande') or ()]
+    # La trace technique (page refusée, référence) est dans ``recherche`` ; ``motif`` est la phrase servie.
+    motifs = [sans.get(cle) for sans in donnees.get('sans_bande') or ()
+              for cle in ('recherche', 'motif')]
     pages = []
     for sans in donnees.get('sans_bande') or ():
         pages += [p.get('url') for p in sans.get('pages_lues') or () if isinstance(p, dict)]
@@ -110,7 +112,11 @@ def _motif_absence(donnees, bandes):
 
 
 def evaluer(cascade, donnees=None):
-    """``{etapes: {<etape>: pastille}, total, motif_absence}``."""
+    """``{etapes: {<etape>: pastille}, total, motif_absence, sans_bande}``.
+
+    ACAL2074 — ``sans_bande`` : ``[{etape, motif}]``, lu tel quel du fichier de
+    données (jamais recopié ici), pour qu'un écran dise à la ligne d'une étape
+    sans bande POURQUOI elle n'en a pas."""
     donnees = charger() if donnees is None else (donnees or {})
     bandes = {bande.get('etape'): bande
               for bande in donnees.get('bandes') or ()
@@ -128,4 +134,8 @@ def evaluer(cascade, donnees=None):
     total = (_pastille(_nombre((cascade or {}).get('total_pct')), total)
              if _citee(total) else None)
     return {'etapes': etapes, 'total': total,
-            'motif_absence': '' if etapes else _motif_absence(donnees, bandes)}
+            'motif_absence': '' if etapes else _motif_absence(donnees, bandes),
+            'sans_bande': [{'etape': sans.get('etape'), 'motif': sans.get('motif')}
+                           for sans in donnees.get('sans_bande') or ()
+                           if isinstance(sans, dict) and sans.get('etape')
+                           and str(sans.get('motif') or '').strip()]}

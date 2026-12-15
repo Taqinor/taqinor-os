@@ -761,9 +761,34 @@ class PlagesTest(unittest.TestCase):
         for etat in ('exemple', 'exemple_vide'):
             bloc = CASCADE[etat]['cascade']['plages']
             self.assertEqual(sorted(bloc),
-                             ['etapes', 'motif_absence', 'total'])
+                             ['etapes', 'motif_absence', 'sans_bande', 'total'])
             self.assertTrue(set(bloc['etapes']) <= set(
                 e['etape'] for e in CASCADE[etat]['cascade']['etapes']))
+
+    def test_sans_bande_servi_lu_du_fichier_de_donnees(self):
+        """ACAL2074 — ``cascade.plages.sans_bande`` : ``[{etape, motif}]`` lu du
+        fichier (étape ``optimiseur`` comprise), jamais recopié dans le code."""
+        from apps.calepinage.services.plages_usuelles import charger, evaluer
+
+        cascade = CASCADE['exemple']['cascade']
+        servi = evaluer(cascade)['sans_bande']
+        attendu = [{'etape': s['etape'], 'motif': s['motif']}
+                   for s in charger()['sans_bande']]
+        self.assertEqual(servi, attendu)
+        # Le motif servi se lit sans jargon : ni identifiant, ni code d'erreur, ni adresse.
+        for ligne in servi:
+            with self.subTest(etape=ligne['etape']):
+                for interdit in ('ACAL', 'HTTP', 'http', 'minimum ; maximum'):
+                    self.assertNotIn(interdit, ligne['motif'])
+        optimiseur = [s for s in servi if s['etape'] == 'optimiseur']
+        self.assertEqual(len(optimiseur), 1)
+        self.assertTrue(optimiseur[0]['motif'].strip())
+        # Un motif d'un autre fichier est servi tel quel ; sans fichier, rien.
+        autre = {'bandes': [], 'sans_bande': [{'etape': 'optimiseur', 'motif': 'Autre.',
+                                               'pages_lues': []}]}
+        self.assertEqual(evaluer(cascade, autre)['sans_bande'],
+                         [{'etape': 'optimiseur', 'motif': 'Autre.'}])
+        self.assertEqual(evaluer(cascade, {})['sans_bande'], [])
 
 
 if __name__ == '__main__':

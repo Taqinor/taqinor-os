@@ -159,6 +159,12 @@ function Ligne({ ligne, ouverte, onBascule, expert }) {
             {ligne.motif ? ` — ${ligne.motif}` : ''}
           </span>
         )}
+        {/* ACAL2074 — étape sans bande publiée : le motif servi, en clair, tel quel (guidé et Expert). */}
+        {!ligne.omise && !ligne.plage && ligne.motifSansBande && (
+          <span data-testid={`acal2074-sans-bande-${id}`} className="block text-xs text-muted-foreground">
+            {ligne.motifSansBande}
+          </span>
+        )}
         {/* R69 — perte comptée sur une partie des modules seulement : la phrase servie, telle quelle. */}
         {!ligne.omise && typeof ligne.entree?.couverture?.texte === 'string' && ligne.entree.couverture.texte && (
           <span data-testid={`r69-couverture-${id}`} className="block text-xs text-muted-foreground">
