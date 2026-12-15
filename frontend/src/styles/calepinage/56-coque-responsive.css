@@ -119,6 +119,16 @@
      quand elle est là), barre d'outils à 28 px du bas. */
   .cal-coque .cal-coque-sur-carte [data-testid='cal-sur-carte-resume'] { top: 16px; left: 16px; transform: none; }
   .cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) [data-testid='cal-sur-carte-resume'] { left: calc(16px + 296px + 16px); }
+  /* ACAL1904 (suite au rejeu) — la bande de l'étape Toit (`.cal-sur-carte-resume`, jamais la puce Panneaux ni la pastille
+     Électrique) : un long message (« Surface du toit refusée — … ») tenait dans 62 px fixes et débordait. Elle grandit
+     (62 px au moins), s'arrête avant la pile de zoom (16 px de débord du calque + 16 px de marge + 46 px de pile + 12 px
+     d'écart = 90 px à droite) et, tant que la carte d'adresse est posée (site sans toit : 12 + 44 px), se pose sous elle
+     (12 + 44 + 12 + 16 px de débord). La bulle « 2 · Un clic par coin… » dit alors la même chose que la ligne d'état et
+     le bouton « Terminer le tracé » : elle se tait le temps de la bande, au lieu de la recouvrir. */
+  .cal-coque .cal-coque-sur-carte .cal-sur-carte-resume { height: auto; min-height: 62px; padding: 8px 6px; max-width: calc(100% - 16px - 90px); }
+  .cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { max-width: calc(100% - 328px - 90px); }
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume { top: calc(16px + 12px + 44px + 12px); }
+  .rp9-host.cal-coque[data-avance='0'][data-sans-toit='1']:has(.cal-sur-carte-resume) #rp9-etat-vide { display: none !important; }
   .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 28px; }
   /* « Avancé » (feuille) : une pièce flottante comme le panneau. */
   .cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden]) {
@@ -476,6 +486,17 @@
   .cal-coque .cal-pan-curseur { width: 190px; }
 }
 
+/* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
+   de l'étape Toit que 160 px environ (un message sur une vingtaine de lignes). La bulle et la bande passent EN FLUX, l'une
+   sous l'autre, à 16 px du rail et du bandeau ; la bande s'arrête toujours avant la pile de zoom (90 px à droite). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:not([hidden]):has(.cal-toit-bulle) {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px;
+  }
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume) { position: static; transform: none; }
+  .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { order: 1; max-width: calc(100% - 74px); }
+}
+
 /* C12 (lot 11) — l'étape Raccordement : la barre d'actions du bas (« Raccorder automatiquement · Modifier une chaîne ·
    Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
    rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
@@ -536,6 +557,8 @@
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { display: none; }
+  /* ACAL1904 (suite au rejeu) — sous la carte d'adresse, la pile de zoom (descendue de 74 px) est à droite de la bande. */
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume { right: 90px; }
   /* La barre d'outils du plan (≈ 440 px) passait sous le rail et sous le panneau : bornée à la zone (16 px de chaque
      bord, centrée), elle défile ; Plan / 3D en tête comme au téléphone (T4-X8-009, ordre visuel seul). Le repère
      « Soleil » (posé à 50 % + 228 px, donc sous le panneau) se range au-dessus d'elle, à gauche. */

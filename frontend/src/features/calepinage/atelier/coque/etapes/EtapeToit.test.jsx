@@ -1664,6 +1664,62 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
     expect(parseInt(r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)[1], 10)).toBeGreaterThanOrEqual(144)
   })
 
+  /* ACAL1904 (suite au rejeu, 1 440 × 900) — au bureau la bande est posée par 56-coque-responsive.css (à 16 px du rail) :
+     sa hauteur fixe de 62 px laissait déborder un long message, la carte d'adresse (site sans toit) la couvrait, et à côté
+     de la bulle « Contour tracé » elle passait sous la pile de zoom. Règles lues dans les blocs @media de la vraie feuille. */
+  const bloc = (media) => {
+    const src = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const debut = src.indexOf(`${media} {`)
+    if (debut < 0) return ''
+    let prof = 0
+    for (let i = src.indexOf('{', debut); i < src.length; i += 1) {
+      if (src[i] === '{') prof += 1
+      if (src[i] === '}' && --prof === 0) return src.slice(debut, i)
+    }
+    return ''
+  }
+  const regle = (texte, selecteur) => {
+    const re = new RegExp(`(?:\\{|\\})\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)
+    return (texte.match(re) || [])[1] || ''
+  }
+  const reserve = (r) => r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\s*-\s*(\d+)px\)/)?.slice(1).map(Number) ?? []
+
+  it('ACAL1904 (rejeu) — au bureau, la bande grandit avec son message et s’arrête avant la pile de zoom', () => {
+    const bureau = bloc('@media (min-width: 640px)')
+    const r = regle(bureau, '.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume')
+    expect(r).toMatch(/height:\s*auto/)
+    expect(r).toMatch(/min-height:\s*62px/)
+    // pile : 16 px de débord du calque + 16 de marge + 46 de pile + 12 d'écart = 90 px à droite ; 16 px à gauche (rail)
+    const [gauche, droite] = reserve(r)
+    expect(gauche).toBe(16)
+    expect(droite).toBeGreaterThanOrEqual(90)
+    const aCote = regle(bureau, '.cal-coque .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume')
+    expect(reserve(aCote)).toEqual([328, droite]) // posée à 16 + 296 + 16 px, après la bulle
+  })
+
+  it('ACAL1904 (rejeu) — site sans toit : la bande se pose SOUS la carte d’adresse, la bulle « 2 · … » se tait', () => {
+    const bureau = bloc('@media (min-width: 640px)')
+    const sous = regle(bureau, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume")
+    // carte d'adresse : 12 px du haut de la scène, 44 px de haut ; + 12 d'écart ; + 16 de débord du calque
+    expect(sous).toMatch(/top:\s*calc\(16px \+ 12px \+ 44px \+ 12px\)/)
+    expect(regle(bureau, ".rp9-host.cal-coque[data-avance='0'][data-sans-toit='1']:has(.cal-sur-carte-resume) #rp9-etat-vide"))
+      .toMatch(/display:\s*none\s*!important/)
+    // tablette : la pile (descendue de 74 px) est à droite de la bande
+    const tab = bloc('@media (min-width: 640px) and (max-width: 1023px)')
+    expect(regle(tab, ".cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene:has(#rp9-search) .cal-sur-carte-resume"))
+      .toMatch(/right:\s*90px/)
+  })
+
+  it('ACAL1904 (rejeu) — 1 024 à 1 279 px : la bande passe sous la bulle « Contour tracé » au lieu d’être écrasée à côté', () => {
+    const etroit = bloc('@media (min-width: 1024px) and (max-width: 1279px)')
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:not([hidden]):has(.cal-toit-bulle)"))
+      .toMatch(/flex-direction:\s*column/)
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume)"))
+      .toMatch(/position:\s*static/)
+    expect(regle(etroit, ".cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume"))
+      .toMatch(/order:\s*1;.*max-width:\s*calc\(100% - 74px\)/)
+  })
+
   it('ACAL1519 — deux colonnes du total des zones tiennent dans les 254 px d’une colonne de 272 px', () => {
     const r = corps('.cal-coque #rp9-areas-window dl')
     const min = parseFloat(r.match(/minmax\(\s*([\d.]+)rem/)[1]) * 16
