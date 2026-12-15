@@ -123,6 +123,26 @@ describe('T4-X1-003 — un PDF « Devis Final » qui n’arrive pas est suivi pu
     expect(erreur).not.toHaveBeenCalledWith(expect.stringContaining('la vérification du PDF a échoué'), expect.anything())
     erreur.mockRestore()
   })
+
+  // ACAL1236 — « de suite » : des manqués entrecoupés d'une réponse ne cumulent pas.
+  it('ACAL1236 — 4 manqués, une réponse, 4 manqués : aucun arrêt (le compteur est « de suite »), puis « prêt » téléchargé', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    ventesApi.telechargerPdfDevis = vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} }))
+    const suite = ['x', 'x', 'x', 'x', 'ok', 'x', 'x', 'x', 'x', 'pret']
+    let appel = 0
+    const { result } = await lancer(() => {
+      const v = suite[Math.min(appel, suite.length - 1)]
+      appel += 1
+      if (v === 'x') return Promise.reject(new Error('502'))
+      return Promise.resolve({ data: { devis: 7, statut: v === 'pret' ? 'pret' : 'en_cours',
+        fichier_pdf: v === 'pret', erreur: null, date: null } })
+    }, { autoOpen: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60 * 1000) })
+    expect(erreur).not.toHaveBeenCalledWith(expect.stringContaining('la vérification du PDF a échoué'), expect.anything())
+    expect(ventesApi.telechargerPdfDevis).toHaveBeenCalledTimes(1)
+    expect(result.current.pdfSuivi[7]).toBe(false)
+    erreur.mockRestore()
+  })
 })
 
 // ── M6 : « Générer les PDF » sur deux pages ─────────────────────────────────
