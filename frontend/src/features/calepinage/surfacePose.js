@@ -47,6 +47,24 @@ export function pasMesure(rangees) {
   return Number.isFinite(min) && min > 0 ? min : null
 }
 
+/** La phrase du placeur (`scene3d`) quand il ne lit pas deux rangées sur le plan qu'on lui donne. */
+const PREFIXE_PAS_NON_MESURABLE = 'pas inter-rangées non mesurable'
+
+/**
+ * Un plan RELU n'a plus ses rangées : le placeur ne voit que ce plan et publie « pas inter-rangées non mesurable
+ * (moins de deux rangées posées) », alors que l'écran affiche le pas mesuré à l'enregistrement (`_pasRecharge`).
+ * Deux phrases contradictoires sur le même champ : quand le pas est connu, cette phrase-là est retirée de `nonMesure`
+ * (le reste est inchangé) et le pas connu est reporté sur le champ. Pas connu absent ⇒ le champ est rendu tel quel.
+ */
+export function champAvecPasConnu(champ, pas) {
+  if (!champ || !Array.isArray(champ.nonMesure) || !Number.isFinite(pas)) return champ
+  return {
+    ...champ,
+    pasInterRangeeM: champ.pasInterRangeeM ?? pas,
+    nonMesure: champ.nonMesure.filter((m) => !String(m).startsWith(PREFIXE_PAS_NON_MESURABLE)),
+  }
+}
+
 /** Emprise totale (m²) des tables RENDUES par le moteur. */
 export function empriseTablesM2(tables) {
   return (tables ?? []).reduce((acc, t) => {
