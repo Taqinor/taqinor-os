@@ -986,6 +986,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
     servir()
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) }) // autonome : l'aperçu de l'écran est lu
     calepinageApi.calepinages.sorties.mockRejectedValue(new Error('500'))
     monter()
     const droite = await screen.findByTestId('cal-docs-liste')
