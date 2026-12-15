@@ -2191,3 +2191,49 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
     expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
   })
 })
+
+/* ACAL2076 / ACAL2077 (R87 D8, D9) — la mise en page de l'étape Résultats, lue sur la feuille de style RÉELLE (54-etape-resultats.css) :
+   jsdom ne mesure pas de pixels, il applique les règles aux éléments d'un petit arbre qui a les classes de la coque. Le bloc
+   `@container (min-width: 861px)` (deux colonnes) est posé à plat : jsdom ne connaît pas les requêtes de conteneur. */
+describe('Étape Résultats — mise en page de la coque (ACAL2076, ACAL2077)', () => {
+  const CSS = () => {
+    const brut = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    const debut = brut.indexOf('@container (min-width: 861px)')
+    const ouvre = brut.indexOf('{', debut)
+    let profondeur = 0
+    let fin = ouvre
+    for (let i = ouvre; i < brut.length; i += 1) {
+      if (brut[i] === '{') profondeur += 1
+      if (brut[i] === '}') { profondeur -= 1; if (profondeur === 0) { fin = i; break } }
+    }
+    return brut.slice(0, debut) + brut.slice(ouvre + 1, fin) + brut.slice(fin + 1)
+  }
+  const monter = (html) => {
+    const style = document.createElement('style')
+    style.textContent = CSS()
+    document.head.appendChild(style)
+    const racine = document.createElement('div')
+    racine.innerHTML = html
+    document.body.appendChild(racine)
+    return { racine, nettoyer: () => { racine.remove(); style.remove() } }
+  }
+
+  it('ACAL2076 — Expert, étape Résultats : le bloc des onglets passe avant les groupes Toit et Pose', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1" data-etape="resultats">
+      <div class="cal-coque-groupe" data-groupe="toit"></div><div class="cal-coque-groupe" data-groupe="pose"></div>
+      <div class="cal-coque-avance" id="onglets"></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#onglets')).order).toBe('-1')
+      expect(getComputedStyle(racine.querySelector('[data-groupe="toit"]')).order).not.toBe('-1')
+    } finally { nettoyer() }
+  })
+
+  it('ACAL2076 — l’ordre des autres étapes ne change pas (Expert à l’étape Toit, Guidé à Résultats)', () => {
+    const { racine, nettoyer } = monter(`<div class="cal-coque" data-expert="1" data-etape="toit"><div class="cal-coque-avance" id="a"></div></div>
+      <div class="cal-coque" data-expert="0" data-etape="resultats"><div class="cal-coque-avance" id="b"></div></div>`)
+    try {
+      expect(getComputedStyle(racine.querySelector('#a')).order).not.toBe('-1')
+      expect(getComputedStyle(racine.querySelector('#b')).order).not.toBe('-1')
+    } finally { nettoyer() }
+  })
+})

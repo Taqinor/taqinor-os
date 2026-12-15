@@ -114,6 +114,10 @@
 .cal-res-mois-noms > span:first-child { grid-column: 2; }
 .cal-res-mois-noms > span[data-choisi='oui'] { font-weight: 700; color: var(--cal-texte-1); }
 
+/* ACAL2076 (R87 D8) — Expert, étape Résultats : les onglets Production, Pertes, Économie (le bloc « Avancé » du panneau) viennent
+   AVANT les groupes Toit et Pose, qui suivent. Ordre visuel seulement : l'ordre du DOM (et du clavier) est celui de CoqueAtelier.jsx. */
+.cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-avance { order: -1; }
+
 /* « Du soleil au réseau » : une rangée par poste — nom, piste (restant bleu nuit + cette perte en saumon), pourcentage. */
 .cal-res-postes { display: flex; flex-direction: column; flex: 1; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .cal-res-poste { display: grid; grid-template-columns: 200px minmax(0, 1fr) 58px; align-items: center; gap: 12px;
