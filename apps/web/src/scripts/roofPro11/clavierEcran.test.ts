@@ -78,8 +78,9 @@ function atelierPose(panels: FreePanel[], halfWidthM = 40) {
     layoutOptimalCount: 0,
   } as unknown as Ctx;
   const setStatus = vi.fn();
-  const draw = createMapDraw(ctx, { map: carte as never, setStatus, updateAreaReadout: vi.fn() });
+  // Même ordre que l'écran (roof-tool-pro11.ts l.1358 puis l.1545) : l'éditeur de pose écoute `document` AVANT le tracé.
   const editor = createLayoutEditor(ctx, depsEditeur(carte as never));
+  const draw = createMapDraw(ctx, { map: carte as never, setStatus, updateAreaReadout: vi.fn() });
   // Le gestionnaire de l'écran React (RaccourcisAtelier.jsx l.44-66) : Suppr → `raccourcis.supprimer`.
   // Mêmes gardes que l'écran : jamais dans un champ de saisie, jamais sous un dialogue ouvert (`estSaisieEnCours`,
   // `dialogueParDessus`) ; un obstacle sélectionné prend la frappe (`obstaclesUi.deleteSelected`).
@@ -244,5 +245,39 @@ describe('ACAL1528 — Ctrl+V sur le chemin de l’écran (touche → écouteur 
     expect(editor.freePanels()).toHaveLength(1);
     expect(noteLayout().toLowerCase()).toContain('rien à coller');
     expect(e.defaultPrevented).toBe(false);
+  });
+});
+
+describe('F1 — Échap en pose : abandonne d’abord « Caler le fond » s’il est en cours, sinon garde son sens', () => {
+  function calageOuvert() {
+    const a = atelierPose([0, 6].map((u) => ({ cx: -u, cy: 0 })));
+    (a.ctx as unknown as Record<string, unknown>).underlay = { kind: 'plan', attachmentId: 512, opacite: 0.6 };
+    expect(a.draw.demarrerCalageFond()).toBe(true);
+    expect(a.draw.modeCalageFond()).toBe(true);
+    return a;
+  }
+
+  it('calage en cours + pose ouverte + Échap : le calage est abandonné, et la phrase le dit', () => {
+    const { draw, editor } = calageOuvert();
+    editor.setSelection([0]);
+    const e = frappe('Escape');
+    expect(draw.modeCalageFond()).toBe(false);
+    expect(annonce()).toContain('Calage du fond abandonné');
+    expect(e.defaultPrevented).toBe(true);
+    // Une frappe, un propriétaire : la sélection de la pose n’est pas effacée du même coup.
+    expect(editor.selection()).toEqual([0]);
+    expect(noteLayout()).not.toContain('Sélection effacée');
+  });
+
+  it('sans calage : Échap garde son sens en pose (la sélection est effacée) et le tracé ne dit rien', () => {
+    const { draw, editor } = atelierPose([0, 6].map((u) => ({ cx: -u, cy: 0 })));
+    editor.setSelection([0]);
+    const e = frappe('Escape');
+    expect(draw.modeCalageFond()).toBe(false);
+    expect(editor.selection()).toEqual([]);
+    expect(noteLayout()).toContain('Sélection effacée');
+    expect(annonce()).not.toContain('Curseur de pose relâché');
+    expect(annonce()).not.toContain('Calage');
+    expect(e.defaultPrevented).toBe(true);
   });
 });

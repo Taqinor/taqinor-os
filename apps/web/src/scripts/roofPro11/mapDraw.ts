@@ -1546,6 +1546,8 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
           annulerCalageFond();
           return { ok: true, texte: 'Calage du fond abandonné — rien n’a été enregistré.' };
         }
+        // En pose, Échap est à l'éditeur de pose (effacer la sélection, désarmer l'ajout) : le tracé décline.
+        if (modeClavierEffectif() === 'pose') return null;
         curseur = null;
         return { ok: true, texte: 'Curseur de pose relâché — le tracé en cours est conservé.' };
       },
@@ -1586,6 +1588,16 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     document.addEventListener('keydown', (e) => {
       clavier.frappe(e as unknown as Parameters<Clavier['frappe']>[0]);
     });
+    // Lot 25 (F1) — en pose, un calage en cours prend Échap AVANT l'éditeur de pose (qui écoute le même `document`,
+    // et qui est monté le premier) : phase de capture, et la frappe s'arrête là — une touche, un seul propriétaire.
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Escape' || !calageActif || modeClavierEffectif() !== 'pose') return;
+        if (clavier.frappe(e as unknown as Parameters<Clavier['frappe']>[0])) e.stopPropagation();
+      },
+      true,
+    );
   }
   // ═══════════ W93 — AUTOCOMPLÉTION D'ADRESSE (combobox WAI-ARIA) ═══════════
   // Une suggestion MapTiler retenue (libellé affiché + coordonnées de vol).

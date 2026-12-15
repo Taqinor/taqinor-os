@@ -111,9 +111,10 @@ export interface LigneAide {
   modes: string;
 }
 
-/** Ce raccourci agit-il dans ce mode ? En `'pose'` (Lot 25) le plan du tracé ne réclame que l'aide. */
+/** Ce raccourci agit-il dans ce mode ? En `'pose'` (Lot 25) le plan du tracé ne réclame que l'aide et Échap (qui y
+ *  abandonne « Caler le fond » s'il est en cours — le geste décline sinon) : le reste est à l'éditeur de pose. */
 function agitEn(r: Raccourci, mode: ModeClavier): boolean {
-  if (mode === 'pose') return r.action === 'aide';
+  if (mode === 'pose') return r.action === 'aide' || r.action === 'sortir';
   return !r.modes || r.modes.includes(mode);
 }
 
