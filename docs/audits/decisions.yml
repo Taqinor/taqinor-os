@@ -7673,6 +7673,7 @@ decisions:
     date: "2026-12-15"
     source: "fondateur, 15/12/2026, question interactive, option recommandée"
     taches: [ACAL2065, ACAL2071]
+    note: "Précisée par le fondateur le 15/12/2026 : on monte au niveau 15 les devis ENVOYÉS et EXPIRÉS (104 au moment de la question : 81 expirés + 23 envoyés), jamais les 6 acceptés ni les 5 refusés. La liste passée à --ids est celle de la sortie à blanc du jour (acal_dryrun_niveau_15_seul). Si elle dépasse 104 devis, l'orchestrateur la fait confirmer par le fondateur avant toute écriture. La trace de retour suit D-ACAL-274."
   - id: D-ACAL-264
     question: "ACAL2073 : que devient un champ au sol tracé quand on calcule en largeur × profondeur ?"
     options:
