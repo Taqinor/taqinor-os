@@ -192,6 +192,18 @@ class ContenuPublieTest(SimpleTestCase):
         self.assertAlmostEqual(banque['capacite_utile_kwh'],
                                24.0 * 2.0 / 0.9, delta=0.1)
 
+    def test_la_mention_du_rendement_s_ecrit_a_la_francaise(self):
+        from apps.calepinage.services.hors_reseau import _banque_pour_autonomie
+
+        for rendement, attendu in ((98.0, '(98 %)'), (92.5, '(92,5 %)')):
+            mentions = _banque_pour_autonomie(
+                consommation_journaliere_kwh=24.0, jours_autonomie=2.0,
+                dod_pct=90.0, source_dod='fiche',
+                rendement_ar_pct=rendement)['mentions']
+            texte = ' '.join(mentions)
+            self.assertIn(attendu, texte)
+            self.assertNotRegex(texte, r'\d\.\d')
+
     def _bloc_saisonnier(self, serie=None):
         # Décembre (744 h) à 2 kWh/h, le reste de 2021 à 1 kWh/h.
         serie = serie or serie_de_test()
