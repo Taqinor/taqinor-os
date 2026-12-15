@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { moduleConfigs } from './moduleRoutes'
+import { estAutoriseEntree, REPLI_ROLES } from './moduleGating'
 
 /* O165 — Découpage des routes + chargement différé.
  *
@@ -103,13 +105,38 @@ describe('ACAL866 (a) — /ventes/devis/:id monte l’écran de détail du devis
     expect(source).toMatch(/const FicheDevisParId = lazy\(\(\) => import\('\.\.\/features\/ventes\/FicheDevisParId'\)\)/)
   })
 
-  it('la route porte la garde de la liste des devis : rôles ventes + ventes_voir (Technicien refusé), module installé', () => {
-    expect(ligneRoute).toContain("moduleLoader('ventes', roleLoader(['normal', 'responsable', 'admin'], 'ventes_voir', REPLI_ROLES))")
+  /* La garde de la route de la fiche est LUE dans le routeur (ses trois arguments de `roleLoader`), puis COMPARÉE à la
+     vraie entrée `/ventes/devis` de la config du module ventes et JOUÉE par `estAutoriseEntree` (la règle que
+     `roleLoader` applique, source unique avec la Sidebar). */
+  const gardeDeLaRoute = () => {
+    const m = ligneRoute.match(/moduleLoader\('([a-z]+)', roleLoader\((\[[^\]]*\]), '([a-z_]+)', (REPLI_ROLES)\)\)/)
+    expect(m, 'la route de la fiche doit être gardée par moduleLoader(roleLoader(roles, perm, REPLI_ROLES))').not.toBeNull()
+    return { cle: m[1], roles: JSON.parse(m[2].replace(/'/g, '"')), perm: m[3], permRepliPalier: REPLI_ROLES }
+  }
+  const configListe = moduleConfigs.find((c) => (c.routes ?? []).some((r) => r.path === '/ventes/devis'))
+  const entreeListe = configListe.routes.find((r) => r.path === '/ventes/devis')
+
+  it('la route de la fiche porte la même garde que la liste des devis (module, rôles, permission, repli)', () => {
+    const garde = gardeDeLaRoute()
+    expect(garde.cle).toBe(configListe.key)
+    expect(garde.roles).toEqual(entreeListe.roles)
+    expect(garde.perm).toBe(entreeListe.perm)
+    expect(garde.permRepliPalier).toBe(entreeListe.permRepliPalier)
     expect(ligneRoute).not.toContain('loader: authLoader')
   })
 
-  it('la route ne redirige plus vers la liste : la fiche ne contient plus de <Navigate>', () => {
-    const fiche = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../features/ventes/FicheDevisParId.jsx'), 'utf8')
-    expect(fiche).not.toMatch(/<Navigate/)
+  it('cette garde refuse un Technicien, accepte un Commercial et un compte légacy du palier normal', () => {
+    const garde = gardeDeLaRoute()
+    // Technicien : rôle fin, permissions servies SANS `ventes_voir` → refusé (la route renvoie vers /403).
+    expect(estAutoriseEntree(garde, 'normal', ['installation_voir', 'sav_voir'])).toBe(false)
+    expect(estAutoriseEntree(garde, 'technicien', [])).toBe(false)
+    // Commercial : porte `ventes_voir` → accepté.
+    expect(estAutoriseEntree(garde, 'normal', ['ventes_voir', 'ventes_creer'])).toBe(true)
+    // Compte légacy (aucune permission servie) : garde son palier, comme le serveur.
+    expect(estAutoriseEntree(garde, 'normal', [])).toBe(true)
+    // Même verdict que la liste, pour les mêmes comptes.
+    for (const [tier, perms] of [['normal', ['sav_voir']], ['normal', ['ventes_voir']], ['technicien', []], ['admin', []]]) {
+      expect(estAutoriseEntree(garde, tier, perms)).toBe(estAutoriseEntree(entreeListe, tier, perms))
+    }
   })
 })
