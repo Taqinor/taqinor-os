@@ -18,7 +18,22 @@ Référence de départ : `origin/dev-lot24`. Le lot 24 a été fusionné pendant
 | PVGIS | hôte refusé par le réseau de la session : aucun test ne doit en dépendre | refus du proxy constaté |
 
 ## 1. ACAL2070 — liste des calepinages (`cloud/serveur-liste`)
-En cours.
+**Verdict : FAIT**, commit `a0a8c2e860`, poussé. Aucune migration. Pas déjà construit (`git log --all -S` : aucune garde d'empreinte de pose dans `lecture_liste`).
+- Appelant de production : `apps/calepinage/serializers.py:554-556` (`get_production_kwh_an` → `lecture_liste.production_annuelle`), queryset annoté dans `views/calepinages.py:633`.
+- `simulation_perimee_du_calepinage` ne suffit PAS pour la liste : elle refait la conception électrique complète de chaque ligne. La lane a donc rangé une clé additive : la simulation écrit `empreinte_pose_simulee` (le `layout_hash` du porteur) au niveau haut du résultat, hors de l'en-tête « simulation » dont les clés sont figées par le contrat ; la liste la lit en SQL (aucune requête par ligne) et ne sert plus la production quand elle diffère du `layout_hash` courant.
+- À l'écran : la valeur devient `null`, le morceau « kWh/an » est omis (`CalepinageList.helpers.js`). Le `contract_samples/calepinage_liste.json` documente déjà ce `null` : aucun contrat modifié, aucune route ne sert la nouvelle clé.
+- Tests (base RAPIDE), dans le module existant `test_acal_liste_forme` : rouge avant correctif (`FAILED (failures=2)`), vert après (`Ran 7 tests — OK`), mutant « garde retirée » → les 2 mêmes échecs, mutant retiré.
+- 12 modules voisins : `Ran 390 tests — FAILED (failures=1)`. Le seul échec, `TriParTitreAfficheTest`, échoue à l'identique sur la référence `origin/dev-lot24` avec la même base : il vient de la base rapide (ordre de tri), pas de la branche. À confirmer sur la base migrée.
+- flake8 et py_compile propres.
+
+Écarts et décisions laissées à l'orchestrateur :
+1. `services/simulation.py` est modifié (+4 lignes) alors que la tâche ne liste que `lecture_liste.py` et `comparaison.py` : c'est l'écrivain de la clé, sans lui rien n'est rangé.
+2. Un résultat rangé AVANT ce correctif n'a pas la clé : il garde les seules gardes d'avant (nombre de modules, kWc) et peut encore afficher une production périmée jusqu'à sa prochaine simulation. Le fermer demanderait soit de ne plus rien afficher sans la clé (toutes les lignes existantes perdraient leur production jusqu'à re-simulation), soit une réécriture de données : décision non prise ici.
+3. Si le `layout_hash` change sans que l'empreinte d'entrée de la simulation change, la simulation répond « déjà calculé » et ne rafraîchit pas la clé : la liste n'affiche alors rien jusqu'à une simulation forcée (chiffre omis, jamais périmé). Option non construite : rafraîchir la clé sur le chemin « déjà calculé ».
+4. Le texte de la tâche dit « contrat d'abord » ; aucun `contract_samples` n'a été touché (interdit par le brief) et aucune clé servie ne change.
+5. Le commit de la lane porte la ligne de co-auteur du modèle qui l'a réellement écrit (Opus 5.5), pas celle demandée par le brief.
+
+Non vérifié : base migrée ; preuve en direct sur la pile ; écran non lancé.
 
 ## 2. ACAL2085 — liste des devis (`cloud/serveur-liste-devis`)
 En cours.
