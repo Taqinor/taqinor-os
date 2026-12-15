@@ -1567,12 +1567,18 @@ def _relever_regles_du_brouillon(devis):
     réelle passe au niveau courant AVANT le rafraîchissement des études (elles
     lisent ce niveau) : « Un seul chiffre de production » passe au vert. Un devis
     sorti du brouillon (envoyé, accepté, signé) garde son niveau : le client a
-    reçu ce rendu. Jamais à la baisse ; tracé au chatter."""
+    reçu ce rendu. Jamais à la baisse ; tracé au chatter.
+
+    Reprise (critique simulation-resynchro) — seul un brouillon JAMAIS envoyé
+    (``date_envoi`` vide, la règle de ``electrical_service.
+    _brouillon_jamais_envoye``) : un devis envoyé puis repassé en brouillon a
+    été reçu par le client à son niveau, il le garde."""
     from apps.ventes.domain.regles_calcul import (
         REGLES_COURANTES, REGLES_POSE_REELLE_2111, regles_au_moins)
     from apps.ventes.models import Devis, DevisActivity
     if (getattr(devis, 'pk', None) is None
             or devis.statut != Devis.Statut.BROUILLON
+            or getattr(devis, 'date_envoi', None) is not None
             or regles_au_moins(devis, REGLES_POSE_REELLE_2111)):
         return
     ancien = devis.regles_calcul

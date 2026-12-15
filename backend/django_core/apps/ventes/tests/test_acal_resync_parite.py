@@ -239,6 +239,20 @@ class ResyncParite(TestCase):
         envoye.refresh_from_db()
         self.assertEqual(envoye.regles_calcul, ancien)
 
+        # Reprise (critique) — envoyé puis REPASSÉ en brouillon (``date_envoi``
+        # posée) : le client a reçu ce rendu, le niveau reste. Mutant : ne pas
+        # lire ``date_envoi`` ⇒ rouge.
+        from django.utils import timezone
+        repasse = self._devis()
+        Devis.objects.filter(pk=repasse.pk).update(
+            regles_calcul=ancien, date_envoi=timezone.now())
+        repasse.refresh_from_db()
+        self.assertEqual(self._sync_module(repasse, 16).status_code, 200)
+        repasse.refresh_from_db()
+        self.assertEqual(repasse.regles_calcul, ancien)
+        self.assertFalse(DevisActivity.objects.filter(
+            devis=repasse, field='regles_calcul').exists())
+
     def test_resync_inchange_ne_rafraichit_rien(self):
         devis = self._devis()
         self.assertEqual(self._sync_module(devis, 16).status_code, 200)
