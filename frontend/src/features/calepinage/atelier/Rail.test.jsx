@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -102,6 +103,34 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
     const panneau = await screen.findByTestId('cal-onglet-panneau')
     const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+  })
+
+  it('ACAL437 — repli propre du rail (chargement jamais résolu) : carte + deux lignes de texte, onglet inchangé dans l’URL', async () => {
+    const entree = ONGLETS.find((o) => o.cle === 'production')
+    const original = entree.composant
+    /* Un lazy qui ne se résout jamais : le Suspense du RAIL reste sur son repli, sans l'aide du préchargement ni de
+       l'état propre du panneau. */
+    entree.composant = lazy(() => new Promise(() => {}))
+    try {
+      let recherche = ''
+      const Sonde = () => { recherche = useLocation().search; return null }
+      render(
+        <MemoryRouter initialEntries={[`/calepinage/${ID}?onglet=production`]}>
+          <Sonde />
+          <Routes>
+            <Route path="/calepinage/:id" element={<Rail />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      const etat = within(panneau).getByRole('status', { name: 'Chargement…' })
+      /* carte (avatar + 2 lignes + 3 lignes de texte) puis 2 lignes de texte */
+      expect(etat.querySelectorAll('.skeleton-shimmer')).toHaveLength(8)
+      expect(etat.querySelector('.rounded-xl'), 'pas de carte squelette').not.toBeNull()
+      expect(recherche).toBe('?onglet=production')
+    } finally {
+      entree.composant = original
+    }
   })
 })
 
