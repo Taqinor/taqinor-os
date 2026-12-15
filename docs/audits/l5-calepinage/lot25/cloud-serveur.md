@@ -38,7 +38,7 @@ Mise à jour : `origin/main` fusionnée dans la branche (`cd2b68ccde`, sans conf
 Non vérifié : base migrée ; preuve en direct sur la pile ; écran non lancé.
 
 ## 2. ACAL2085 — liste des devis (`cloud/serveur-liste-devis`)
-**Verdict : FAITE côté requêtes et égalité sur données valides ; UN ÉCART CONNU reste (cas de panne) ; seconde critique adverse en cours.** Tête `2f1b5f3e0f`, poussée. Aucune migration. (Le texte de la tâche est dans `PLAN_AUDIT_TRANSVERSE.md`.) Critique adverse indépendante : `cloud-serveur-critique-liste-devis.md`.
+**Verdict : FAITE côté requêtes et égalité sur données valides ; UN ÉCART CONNU reste (cas de panne) ; seconde critique adverse rendue : A REPRENDRE AUCUN.** Tête `2f1b5f3e0f`, poussée. Aucune migration. (Le texte de la tâche est dans `PLAN_AUDIT_TRANSVERSE.md`.) Critique adverse indépendante : `cloud-serveur-critique-liste-devis.md`.
 
 Verdict de la critique (base RAPIDE) :
 - **« Aucun chiffre servi ne change » : PROUVÉ sur les données valides, RÉFUTÉ sur un cas de bord.** Sur une page de 25 lignes dont 13 brouillons à pose fraîche servie et 10 lignes à deux options qui en dépendent : 25 lignes, 3 730 champs, 0 écart entre la référence et la branche. MAIS quand une étape du résultat complet lève une exception (réglage de société invalide écrit hors validation, panne dans la conception), le détail dit « calepinage illisible » et sert la ville, alors que la liste sert encore la pose : sept champs `comparaison_options.roi.*` diffèrent entre la liste et le détail du même devis. Atteignable seulement par une donnée ancienne ou écrite hors API ; non vérifié en production.
@@ -62,6 +62,14 @@ Reprise 2 (lane neuve, base RAPIDE), tête `2f1b5f3e0f` :
 - Suite : huit modules → `Ran 367 tests in 259.404s — OK`. flake8, py_compile propres. Aucune migration ; moteur du PDF et calcul du détail non touchés.
 - Fichiers touchés hors tests : `apps/calepinage/selectors.py`, `selectors_devis.py`, `services/simulation.py`, `services/site.py`, `services/batterie.py` ; `apps/ventes/horaire/productible_pose.py`, `domain/scenario.py`, `serializers.py`. C'est plus large que la liste de la tâche : une seconde critique adverse vérifie que la mémorisation ne fuit ni entre requêtes ni entre sociétés et que ces services se comportent comme avant hors de la liste (verdict à venir ci-dessous).
 - Non vérifié : base migrée ; temps en production.
+
+Seconde critique adverse (incrément `e680565571..2f1b5f3e0f`, base RAPIDE, copies `git archive`) — **A REPRENDRE : AUCUN**. Détail : `cloud-serveur-critique2-liste-devis.md`.
+- Mémorisation par page : SÛRE. Variable de contexte remise à zéro dans un `finally`, société dans chaque clé ; la production tourne en fils (`docker-compose.prod.yml:130-136`), mode pour lequel ce mécanisme est sûr. `Ran 5 tests in 30.958s — OK` : page A puis page B sans fuite, modification entre deux pages servie à la suivante, exception à la 4e ligne puis page suivante identique, détail / `/proposal` / tâche de simulation après une liste sans lecture depuis le bloc, deux fils et deux requêtes entrelacées isolés.
+- Chiffres : 0 écart contre la référence et contre `e680565571` — page de 25 lignes 3 730 champs (218 → 37 requêtes sur ce jeu), page mélangée de 18 lignes 2 719 champs (225 → 47), pages 2 et 3, tris, forme complète, détail (4 517 champs), résultat (22 880 champs), simulation.
+- `test_q` : rouge sans l'incrément (`AssertionError: 231 != 59`), vert sur la tête. `test_l` : seule la préparation change, aucune assertion touchée.
+- Voisins, 25 modules : tête `Ran 562 tests — FAILED (failures=14)`, `e680565571` `Ran 561 tests — FAILED (failures=15)` ; les 14 communs viennent de l'absence de stockage d'objets dans cette session, le 15e est `test_l`, corrigé par l'incrément.
+- **Limite à connaître (classée facultative par la critique)** : le budget n'est constant que pour les devis à calepinage direct. Variantes et chaîne de révision sont encore relues ligne à ligne : sur une page mélangée, 21 / 43 / 26 requêtes pour 6 lignes par page.
+- Non couvert : base migrée, PDF `/proposal` (stockage d'objets absent), dépôt réel d'une pièce météo.
 
 Rapport initial de la lane :
 - Départ : `origin/lot25/liste-devis-3` fusionnée avec `origin/dev-lot24` sans conflit (`6a23adc0`).
