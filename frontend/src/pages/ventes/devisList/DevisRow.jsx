@@ -434,11 +434,12 @@ export default function DevisRow({ d, ctx }) {
             type="button"
             className="mt-1 block text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
             aria-expanded={panneauVenteOpenId === d.id}
-            aria-label={`Vente de ${d.reference} : facturé ${formatMAD(d.vente.emis_ttc)}${Number(d.vente.brouillons_ttc) > 0 ? `, en brouillon ${formatMAD(d.vente.brouillons_ttc)}` : ''}, payé ${formatMAD(d.vente.paye_ttc)}, reste à facturer ${formatMAD(d.vente.reste_a_facturer_ttc)}`}
+            aria-label={`Vente de ${d.reference} : reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}, payé ${formatMAD(d.vente.paye_ttc)}, facturé ${formatMAD(d.vente.emis_ttc)}${Number(d.vente.brouillons_ttc) > 0 ? `, prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}` : ''}`}
             onClick={() => setPanneauVenteOpenId?.(panneauVenteOpenId === d.id ? null : d.id)}
           >
-            {/* T4-V1-007 — la facture en BROUILLON (non émise) n'est ni « facturée » ni « reste à facturer » : nommée à part. */}
-            Facturé {formatMAD(d.vente.emis_ttc)}{Number(d.vente.brouillons_ttc) > 0 && <> · En brouillon {formatMAD(d.vente.brouillons_ttc)}</>} · Payé {formatMAD(d.vente.paye_ttc)} · Reste à facturer {formatMAD(d.vente.reste_a_facturer_ttc)}
+            {/* ACAL1241 (D-ADEV-7) — en principal le RESTE À PAYER servi (prix − payé, `reste_a_payer_ttc`, le même que la fiche) ;
+                T4-V1-007 — la facture en BROUILLON (non émise) n'est ni « facturée » ni payée : « prévu » à part. */}
+            <span className="font-medium text-foreground">Reste à payer {formatMAD(d.vente.reste_a_payer_ttc)}</span> · Payé {formatMAD(d.vente.paye_ttc)} · Facturé {formatMAD(d.vente.emis_ttc)}{Number(d.vente.brouillons_ttc) > 0 && <> · Prévu (brouillon) {formatMAD(d.vente.brouillons_ttc)}</>}
           </button>
         )}
       </td>

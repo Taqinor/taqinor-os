@@ -21,12 +21,31 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
     return el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null
   }
   const rail = boite('[data-testid="cal-rail-etapes"]')
-  return {
+  const marges = {
     haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
     gauche: rail && rail.height > rail.width ? pixels(rail.right - carte.left) : 0,
     droite: pixels(carte.right - boite('#rp9-studio-inspecteur:not([data-tiroir="1"])')?.left),
     bas: Math.max(pixels(carte.bottom - boite('[data-testid="cal-barre-outils-carte"]')?.top),
       hauteurCouverteParTiroir(racine)),
+  }
+  if (rail && rail.width > rail.height) piecesDuTelephone(racine, carte, marges)
+  return marges
+}
+
+/* ACAL1982 — au téléphone (le rail est la barre du bas, hors de la carte) les chiffres, la pastille d'état, la légende du
+   soleil et son lecteur sont posés SUR la carte, sur toute sa largeur ou presque : chacun compte dans la marge de son bord
+   (moitié haute ⇒ haut, moitié basse ⇒ bas), 8 px d'écart, pour que le toit se cadre entre eux. Une pièce masquée (boîte
+   vide) ne compte pas. Le bureau et la tablette (rail vertical) ne passent pas ici. */
+const PIECES_SUR_CARTE = '.cal-coque-sur-carte .cal-sur-carte-resume, .cal-coque-sur-carte .cal-pan-puce, .cal-coque-statut, '
+  + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur'
+const ECART_PIECE_PX = 8
+function piecesDuTelephone(racine, carte, marges) {
+  const milieu = (carte.top + carte.bottom) / 2
+  for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
+    const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
+    if (!r || !(r.width > 0 && r.height > 0)) continue
+    if ((r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
+    else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }
 }
 

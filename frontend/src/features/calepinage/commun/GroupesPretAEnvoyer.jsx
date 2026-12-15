@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
 import { Icone as Picto } from '../atelier/coque/primitives'
 import { ETAPES, etapeDeOnglet } from '../atelier/parcoursGuide'
 import {
-  cibleDuReglage, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
+  cibleDuReglage, estNonJoue, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
@@ -273,16 +273,23 @@ const compteDe = (controles) => {
   return [bons > 0 && `${bons} ${bons > 1 ? 'bons' : 'bon'}`, infos > 0 && `${infos} pour information`].filter(Boolean).join(' · ')
 }
 
+/* ACAL1193 — un pli FERMÉ ne monte pas ses lignes : leurs « ? » et « Régler » n'étaient pas vus mais restaient
+   des commandes dans la page (Chromium leur garde une boîte : la mesure de l'étape en comptait 21 sur 45).
+   Un clic sur le titre les monte toutes ; le titre garde le compte servi. */
 function Repliable({ titre, controles, onRegler, className = '', ...props }) {
+  const [ouvert, setOuvert] = useState(false)
   return (
-    <details className={`cdoc-groupe-replie ${className}`} {...props}>
+    <details className={`cdoc-groupe-replie ${className}`} {...props}
+      onToggle={(e) => setOuvert(e.currentTarget.open)}>
       <summary>
         <ChevronRight size={16} className="cdoc-chevron" aria-hidden="true" />
         <h3 className="cdoc-groupe-titre">{`${titre} — ${compteDe(controles)}`}</h3>
       </summary>
-      <ul className="cdoc-lignes">
-        {controles.map((c) => <Ligne key={c.code} controle={c} onRegler={onRegler} />)}
-      </ul>
+      {ouvert && (
+        <ul className="cdoc-lignes">
+          {controles.map((c) => <Ligne key={c.code} controle={c} onRegler={onRegler} />)}
+        </ul>
+      )}
     </details>
   )
 }
@@ -353,7 +360,8 @@ function LigneCourte({ c, premierARegler, onRegler }) {
    remplace le squelette. Lignes rangées bloquant, à régler, bon, info (`rangerControles`) : le point à
    régler est EN TÊTE de la carte, jamais sous le pli. */
 function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null }) {
-  const n = controles.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant').length
+  // Critique O (K1) — l'état de la carte (fond, pastille) : la formule unique `etatPret` (jamais « Prêt » sur un non joué).
+  const etat = etatPret(controles)
   const lignes = rangerControles(controles)
   const premiere = (attente || Boolean(avis)) && controles.length === 0
   const aTraiter = lignes.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant')
@@ -363,13 +371,13 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
   const premierARegler = aTraiter.find((c) => c.cible?.onglet)?.code
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cel-pret-titre" aria-busy={attente || undefined} className="cel-pret">
-      <div className="cel-pret-carte" data-ton={n > 0 ? 'a_regler' : 'ok'}>
+      <div className="cel-pret-carte" data-ton={etat.ton}>
         <div className="cel-pret-tete">
           <h2 id="cel-pret-titre">Prêt à envoyer ?</h2>
           {!premiere && (
-            <span data-testid={testIdCompte} className="cel-pret-badge" data-ton={compte ? undefined : n > 0 ? 'a_regler' : 'ok'}
+            <span data-testid={testIdCompte} className="cel-pret-badge" data-ton={compte ? undefined : etat.ton}
               data-lecture={compte ?? undefined}>
-              {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+              {compte ? LIBELLE_LECTURE_PRET[compte] : etat.texte}
             </span>
           )}
           {compte === 'non_relu' && <BoutonRelireCompte />}
@@ -390,7 +398,8 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
       {!premiere && autres.length > 0 && (
         // Maquette : TOUTES les lignes sont à l'écran, les bonnes comprises — la section est dépliée (un tap la replie).
         <details className="cel-pret-bons" data-testid="cal-pret-bons" open>
-          <summary>{nbBons > 0 ? `Contrôles · ${nbBons} ${nbBons > 1 ? 'bons' : 'bon'} sur ${lignes.length}` : 'Autres contrôles'}</summary>
+          <summary>{/* Décision 15/12 : un seul compte visible (la pastille « N à régler ») ; ici, aucun second chiffre. */}
+          {nbBons > 0 ? 'Détail des contrôles' : 'Autres contrôles'}</summary>
           <ul className="cel-pret-lignes">
             {autres.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
           </ul>
@@ -441,9 +450,11 @@ function Groupes({
   const pire = (g) => Math.min(...g.controles.map((c) => ({ bloquant: 0, a_regler: 1 })[c.etat] ?? 2))
   const ranges = groupes.map((g, i) => [g, i]).sort(([a, i], [b, j]) => (pire(a) - pire(b)) || (i - j)).map(([g]) => g)
   const tous = groupes.flatMap((g) => g.controles)
-  const avecVerdict = tous.filter((c) => ['ok', 'a_regler', 'bloquant'].includes(c.etat))
+  // Critique O (K1) — un contrôle non joué (« Non calculé », « Non évalué ») compte parmi les contrôles qui ne sont pas bons :
+  // l'en-tête, l'anneau et la pastille disent le même état (`etatPret`).
+  const avecVerdict = tous.filter((c) => ['ok', 'a_regler', 'bloquant'].includes(c.etat) || estNonJoue(c))
   const bons = avecVerdict.filter((c) => c.etat === 'ok').length
-  const n = avecVerdict.length - bons
+  const etat = etatPret(tous)
   const message = messagePied(tous)
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret">
@@ -459,9 +470,9 @@ function Groupes({
         {!compte && (
           <div className="cdoc-pret-etat">
             <Anneau bons={bons} total={avecVerdict.length} />
-            <span className="cdoc-badge" data-ton={n > 0 ? 'a_regler' : 'ok'}>
-              <Pastille etat={n > 0 ? 'a_regler' : 'ok'} taille={16} />
-              {n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+            <span className="cdoc-badge" data-ton={etat.ton}>
+              <Pastille etat={etat.ton === 'non_calcule' ? 'info' : etat.ton} taille={16} />
+              {etat.texte}
             </span>
           </div>
         )}

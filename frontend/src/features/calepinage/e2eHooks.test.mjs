@@ -122,6 +122,7 @@ export const ALL_HOOKS = [
   'cal-devis-lie-lien',
   'cal-devis-confirmation-taille',
   'cal-devis-existant',
+  'cal-devis-signe',
   'cal-generer-devis',
   'cal-resynchroniser-devis',
   // ── CalepinageList.jsx ──
@@ -185,7 +186,6 @@ export const ALL_HOOKS = [
   'cal-terrain',
   'cal-terrain-alerte-ombrage',
   'cal-terrain-calculer',
-  'cal-terrain-calcul-rectangle',
   'cal-terrain-contour',
   'cal-terrain-cote',
   'cal-terrain-cote-pas',

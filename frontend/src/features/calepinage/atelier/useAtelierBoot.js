@@ -118,16 +118,21 @@ export function hauteurCouverteParTiroir(racine) {
 export function demanderPlanSurfaceDepuis(ctx) {
   const latitude = Number(ctx?.geometrie?.pin?.lat)
   return async (surface) => {
-    // `demandeMoteur` pose kit, axe et paramètres ; le contour (rectangle de convenance) est remplacé par le tracé.
+    // `demandeMoteur` pose kit, axe et paramètres. J1 — un champ au sol TRACÉ (repère est/nord) lui est confié tel quel :
+    // il part TOURNÉ selon son azimut, comme dans le mode terrain (plein sud : au bit près). Les autres genres gardent le
+    // rectangle de convenance, remplacé par le tracé.
+    const contourValide = Array.isArray(surface.contourM) && surface.contourM.length >= 3
+    const sol = contourValide && surface.kind === 'sol'
     const base = demandeMoteur({
       repere: surface.id, largeurM: 1, profondeurM: 1, rowAzimuthDeg: surface.rowAzimuthDeg, tiltDeg: surface.tiltDeg,
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
-    })
-    if (!base || !Array.isArray(surface.contourM) || surface.contourM.length < 3) {
+    }, { contourM: sol ? surface.contourM : null })
+    if (!base || !contourValide) {
       throw new Error('contour ou module incomplet : rien n’est envoyé au moteur')
     }
-    const demande = { ...base, contour: surface.contourM, surfaces: [{ ...base.surfaces[0], contour: surface.contourM }] }
+    const demande = sol ? base
+      : { ...base, contour: surface.contourM, surfaces: [{ ...base.surfaces[0], contour: surface.contourM }] }
     try {
       const res = await calepinageApi.moteur.pose({ demande, ...(Number.isFinite(latitude) ? { sol: { latitude_deg: latitude } } : {}) })
       return res.data

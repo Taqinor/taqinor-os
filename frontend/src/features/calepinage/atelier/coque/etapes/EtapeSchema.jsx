@@ -53,6 +53,49 @@ function Legende({ lignes }) {
   )
 }
 
+/* ACAL1831 — sections et longueurs de câble (mm² · m), lues sur `schema_electrique.liaisons` (par côté :
+   `core/electrique/schema_electrique.py::_liaison`, section commune à tous les tronçons du côté, longueur
+   seulement s'il n'y en a qu'un). Servies : écrites telles quelles ; absentes (aucun cheminement tracé,
+   `services/troncons.py::_omission_aucun_cheminement`) : dit en clair, avec l'onglet où l'on trace les
+   liaisons. Aucune valeur inventée. */
+const COTES_CABLES = [
+  { cote: 'dc', libelle: 'Côté panneaux (courant continu)' },
+  { cote: 'ac', libelle: 'Côté réseau (courant alternatif)' },
+]
+const servie = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
+const nombreFr = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+
+function Cables({ liaisons, onTracer }) {
+  const lignes = COTES_CABLES.map(({ cote, libelle }) => ({
+    cote, libelle, section: servie(liaisons?.[cote]?.section_mm2), longueur: servie(liaisons?.[cote]?.longueur_m),
+  }))
+  const aucune = lignes.every((l) => l.section === null && l.longueur === null)
+  return (
+    <section className="cel-section" data-testid="csch-cables">
+      <h2>Câbles</h2>
+      {aucune ? (
+        <p className="csch-cables-vide">
+          Sections et longueurs de câble : non calculées. Elles se déduisent des liaisons tracées dans
+          « Cheminement & câbles » (étape Électrique).{' '}
+          <button type="button" className="csch-lien" onClick={onTracer}>Tracer les liaisons</button>
+        </p>
+      ) : (
+        <ul className="csch-legende">
+          {lignes.map((l) => (
+            <li key={l.cote}>
+              <span>{l.libelle}</span>
+              <strong className="csch-cables-valeur">
+                {[l.section === null ? 'section non calculée' : `${nombreFr(l.section)} mm²`,
+                  l.longueur === null ? 'longueur non calculée' : `${nombreFr(l.longueur)} m`].join(' · ')}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function Cartouche({ lignes }) {
   return (
     <section className="cel-section" data-testid="cal-schema-cartouche">
@@ -167,6 +210,7 @@ export default function EtapeSchema({ calepinageId: id }) {
       </PlancheSchema>
       <DansPanneau>
         {legende.length > 0 && <Legende lignes={legende} />}
+        {doc && <Cables liaisons={doc.liaisons} onTracer={() => ouvrirOnglet('cheminement-cables')} />}
         {cartouche.length > 0 && <Cartouche lignes={cartouche} />}
         <section className="csch-info">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"

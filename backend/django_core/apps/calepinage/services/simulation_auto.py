@@ -168,7 +168,7 @@ def _lancer(calepinage, user, rendu):
     from .manquants_simulation import manquants_de_simulation
     from .simulation import (
         SimulationRefusee, construire_contexte, empreinte_deja_calculee,
-        fichier_meteo_depose)
+        fichier_meteo_depose, rafraichir_empreinte_pose)
     from .verrou import est_verrouille
 
     if est_verrouille(calepinage):  # ACON85 — figé : jamais re-simulé
@@ -200,6 +200,7 @@ def _lancer(calepinage, user, rendu):
     # servi périmé ; répondre « à jour » laissait le devis attendre
     # (``SimulationEnCours``) une simulation que rien ne lançait.
     if empreinte_deja_calculee(calepinage, empreinte):
+        rafraichir_empreinte_pose(calepinage)  # ACAL2070 (reprise) : même écriture que « Simuler »
         return dict(rendu, etat=ETAT_A_JOUR)
     if par_le_moteur(calepinage):
         # ACAL2019 — niveau 15 : la pose enregistrée part par la FILE DU MOTEUR

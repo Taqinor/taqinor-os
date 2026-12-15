@@ -26,7 +26,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
-import { INTERVALLE_SIMULATION_MS, ecouterResultat, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
+import { INTERVALLE_SIMULATION_MS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, publierPoseModifiee, useSimulationEtDuree } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
@@ -814,6 +814,22 @@ describe('étape Panneaux — panneau de droite', () => {
     else expect(facture).not.toHaveTextContent('%')
   })
 
+  // ACAL1917 — « Le plus de panneaux » dit aussi sa part de la consommation dès l'ouverture : la part SERVIE, à son kWc ; une autre taille : rien.
+  it.each([
+    ['la conception servie a la taille de la carte', 2.84, '4 panneaux · 2,84 kWc · ≈ 54 % de la consommation'],
+    ['la conception servie a une autre taille', 3.55, null],
+  ])('ACAL1917 — « Le plus de panneaux » à l’ouverture : %s', async (_cas, kwcServi, attendu) => {
+    servir({ cible: { panneaux: 12, kwc: 8.52, module_wc: 710 } })
+    monterConstructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '—', tiennent: '4',
+      note: '12 posés — il reste de la place sur le toit, laissée libre.' })
+    rendre({ contexte: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' },
+      chiffrage: chiffrageServi(kwcServi, 54.0) } })
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('4 panneaux · 2,84 kWc'))
+    if (attendu) expect(max).toHaveTextContent(attendu)
+    else expect(max).not.toHaveTextContent('%')
+  })
+
   it('sans taille tirée des factures : « Couvrir la facture » grisée avec le motif servi et le lien vers le lead', async () => {
     servir({ cible: null, motif: 'Aucune facture sur le lead.' })
     monterConstructeur({
@@ -1006,6 +1022,29 @@ describe('étape Panneaux — panneau de droite', () => {
     const alerte = screen.getByTestId('cal-panneaux-ombre')
     expect(alerte).toHaveTextContent('L’ombre de la cheminée retire ≈ 7 % de la production')
     expect(within(alerte).queryByRole('button')).toBeNull()
+  })
+
+  // ACAL2051 — la perte du RETRAIT publiée par le script ; saison + heure seulement si les deux existent ; jamais « coûte peu ».
+  it.each([
+    ['les trois champs', { ombreRetrait: '12', ombreSaison: 'hiver', ombreHeure: '9' }, 'Les retirer fait perdre environ 12 % de la production, surtout en hiver vers 9 h.'],
+    ['la perte seule', { ombreRetrait: '12' }, 'Les retirer fait perdre environ 12 % de la production.'],
+    ['la saison sans l’heure', { ombreRetrait: '12', ombreSaison: 'hiver' }, 'Les retirer fait perdre environ 12 % de la production.'],
+  ])('ACAL2051 alerte d’ombrage : %s', (_cas, data, phrase) => {
+    monterConstructeur({ ombre: 2 })
+    Object.assign(document.getElementById('rp9-solar-access').dataset, data)
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent(phrase)
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/coûte peu/i)
+  })
+
+  it('ACAL2051 alerte d’ombrage : aucun champ ⇒ le texte actuel reste, sans phrase de perte ni « coûte peu »', () => {
+    monterConstructeur({ ombre: 2 })
+    rendre()
+    const alerte = screen.getByTestId('cal-panneaux-ombre')
+    expect(alerte).toHaveTextContent('Ils reçoivent moins de soleil que le seuil réglé par votre société.')
+    expect(alerte.textContent).not.toMatch(/fait perdre|coûte peu/i)
   })
 
   // ACAL1728 (reprise d'ACAL869) — l'étape guidée n'offrait ni l'alignement des rangées ni Annuler / Rétablir dans son panneau.
@@ -1307,6 +1346,18 @@ describe('étape Panneaux — sur la carte', () => {
     arreter()
   }))
 
+  it('Lot 25 — la relecture arrêtée (calepinage supprimé, 404) : la bande le dit en clair, plus « Simulation en cours »', () => avecMinuteursSimules(async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    calepinageApi.calepinages.resultat.mockRejectedValue(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))
+    await tours(2)
+    await waitFor(() => expect(within(puce).getByTestId('cal-puce-simulation-en-cours')).toHaveTextContent(PHRASE_SIMULATION_NON_SUIVIE))
+    expect(puce).not.toHaveTextContent('Simulation en cours')
+  }))
+
   it('O-7 — démontage : plus aucun appel, plus aucun minuteur', () => avecMinuteursSimules(async () => {
     servir({ resultat: PERIME_EN_COURS() })
     monterConstructeur()
@@ -1320,6 +1371,44 @@ describe('étape Panneaux — sur la carte', () => {
     const appels = calepinageApi.calepinages.resultat.mock.calls.length
     await tours(6)
     expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(appels)
+  }))
+
+  /* Lot 25 / R1 — la MÊME pose porte deux numéros de version selon l'écran, avec les valeurs que donnent les VRAIS appelants :
+     le Total du constructeur (`ToitureDesign.jsx`, `useSimulationEtDuree(id, enregistreLe)`) tient l'heure du NAVIGATEUR de la
+     réponse d'enregistrement ; la bande (`CoqueAtelier.jsx` : `derniereVersionLe || enregistreLe`) l'heure du SERVEUR
+     (`derniere_le`). Les deux écrans partagent UNE version : une seule requête en vol à la fois, une lecture par tour (pas
+     deux), et le même chiffre au même moment. */
+  it('R1 — le Total (heure du navigateur) et la bande (heure du serveur) partagent la relecture : une requête en vol, aucun décalage', () => avecMinuteursSimules(async () => {
+    const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const HEURE_NAVIGATEUR = '2026-12-15T10:00:00.412Z' // `new Date().toISOString()` à la réponse d'enregistrement
+    const HEURE_SERVEUR = '2026-12-15T10:00:00.101000+00:00' // `versions.derniere_le`, servie
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre({ enregistreLe: HEURE_SERVEUR })
+    const total = renderHook(() => useSimulationEtDuree(7, HEURE_NAVIGATEUR))
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    // Le serveur répond en 3 s ; la simulation finit au bout de 60 s.
+    let fini = false
+    let enVol = 0
+    let maxEnVol = 0
+    calepinageApi.calepinages.resultat.mockReset()
+    calepinageApi.calepinages.resultat.mockImplementation(() => new Promise((resolve) => {
+      enVol += 1
+      maxEnVol = Math.max(maxEnVol, enVol)
+      const reponse = { data: fini ? frais : PERIME_EN_COURS() }
+      window.setTimeout(() => { enVol -= 1; resolve(reponse) }, 3000)
+    }))
+    await tours(13) // 65 s : tant que la simulation tourne
+    // UNE boucle de relecture (3 s de réponse + 5 s d'attente = 8 s par tour, soit 8 lectures en 65 s) : jamais le double
+    // (une boucle par écran, 16 lectures) ni deux requêtes en vol.
+    expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeLessThanOrEqual(10)
+    expect(maxEnVol).toBe(1)
+    fini = true
+    const accord = () => expect((total.result.current.p50 != null) === /Production la première année/.test(puce.textContent)).toBe(true)
+    for (let i = 0; i < 6; i += 1) { await tours(1); accord() } // jamais l'un « à jour » pendant que l'autre dit « en cours »
+    await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+    expect(total.result.current.p50).toBe(frais.production.total.p50_kwh)
   }))
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
@@ -1903,15 +1992,15 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 
   it('sousTitrePose : la pose vivante prime sur la servie ; un retrait total dit « Aucun panneau posé »', () => {
     expect(sousTitrePose(servi)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('5 panneaux · 3,60 kWc · 1 onduleur 5 kW')
-    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
-    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('Aucun panneau posé')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW · non enregistré : 5 panneaux')
+    expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW · non enregistré : 1 panneau') // rien d’inventé : pas de kWc lu
+    expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW · non enregistré : aucun panneau')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
     expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
-    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('16 panneaux · 11,36 kWc · non enregistré : 5 panneaux')
     expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
     // hors pompage, rien ne change : l'onduleur servi reste dit
     expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
@@ -1930,7 +2019,7 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(result.current).toEqual({ panneaux: 40, kwc: '28,40 kWc' })
     doc = { zones: [pan], poseSurfaces: [sol, omb] } // « Enregistrer l'ombrière » : la carte du pan ne bouge pas
     await waitFor(() => expect(result.current).toEqual({ panneaux: 56, kwc: '39,76 kWc' }), { timeout: 3000 })
-    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('56 panneaux · 39,76 kWc')
+    expect(sousTitrePose({ pose: { total_modules: 54, kwc: 38.34 } }, result.current)).toBe('54 panneaux · 38,34 kWc · non enregistré : 56 panneaux')
   })
 
   it('usePoseVivante : lit la carte du constructeur, la suit quand le module change, se tait hors scène modifiée', async () => {

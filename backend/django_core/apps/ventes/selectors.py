@@ -153,11 +153,16 @@ def devis_lecture_seule_pour_lead(lead):
     return dossiers
 
 
-def get_devis_by_pk(pk):
+def get_devis_by_pk(pk, *, avec_signature=False):
     """Devis par pk (ou None). Lecture seule, non scopé — l'appelant vérifie la
-    société comme avant."""
+    société comme avant. ``avec_signature`` : la ``DevisSignature`` est lue dans
+    la MÊME requête (jointure), pour l'appelant qui sert « signé »
+    (``selectors_calepinage.devis_est_signe``) sans requête de plus."""
     from .models import Devis
-    return Devis.objects.filter(pk=pk).first()
+    devis = Devis.objects.filter(pk=pk)
+    if avec_signature:
+        devis = devis.select_related('signature')
+    return devis.first()
 
 
 def is_devis_accepte(devis):

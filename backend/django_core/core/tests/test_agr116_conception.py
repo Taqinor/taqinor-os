@@ -6,7 +6,7 @@ import unittest
 from core.pompage.conception import (
     alerte_heures_superieures_24, besoin_retenu, comparaison_direct_reservoir,
     conception, controle_conception, controle_pompes_par_variateur,
-    heures_pic,
+    heures_pic, pompe_existante,
 )
 from core.pompage.volumes import _CLEARSKY_HOURLY_SHAPE, bilan_reservoir_journalier
 
@@ -228,6 +228,27 @@ class Alertes(unittest.TestCase):
         r = conception(besoin=besoin_retenu(volume_declare_m3_jour=100),
                        profils_horaires=PROFILS, debit_exploitation_m3h=50)
         self.assertIn("releve_point_eau_requis", _codes(r))
+
+    def test_acal1265_aucun_message_servi_ne_porte_un_code_de_decision_ou_de_produit(self):
+        # ACAL1265 — le vendeur lit ces messages : jamais « D-AGR-… » ni un code article.
+        from core.tests.test_agr119_kit_options import BASE
+        from core.pompage.kit import composer_kit
+        r = conception(besoin=besoin_retenu(volume_declare_m3_jour=100),
+                       profils_horaires=PROFILS, debit_exploitation_m3h=50,
+                       niveau_eau_m=None)
+        self.assertIn("releve_point_eau_requis", _codes(r))
+        existante = pompe_existante(plaque={"cv": 3, "phases": 1}, variateurs=[])
+        self.assertIn("kw_plaque_a_relever", [a["code"] for a in existante["alertes"]])
+        kit = composer_kit(**BASE)
+        messages = ([a["message"] for a in r["alertes"]]
+                    + [a["message"] for a in existante["alertes"]]
+                    + [existante["variateur"]["motif"] or ""]
+                    + [a["message"] for a in kit["alertes"]])
+        self.assertTrue(all(isinstance(m, str) for m in messages))
+        for message in messages:
+            for interdit in ("D-AGR-", "INST-PMP"):
+                with self.subTest(interdit=interdit, message=message[:40]):
+                    self.assertNotIn(interdit, message)
 
     def test_couverture_90_insuffisante_et_130_surdimensionnement(self):
         besoin = besoin_retenu(volume_declare_m3_jour=100)

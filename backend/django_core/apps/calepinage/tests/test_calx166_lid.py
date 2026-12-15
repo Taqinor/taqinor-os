@@ -146,6 +146,65 @@ class ModulePoseTest(unittest.TestCase):
         self.assertAlmostEqual(etapes.energie_kwh(rendue), 4.0 * (1 - 0.015), places=9)
 
 
+class ModulePoseToutesEtapesTest(unittest.TestCase):
+    """ACAL1959 — chaque étape qui lit la fiche du module lit celle du module POSÉ, jamais celle
+    du module par défaut : deux fiches aux valeurs différentes, la lecture du défaut rougit."""
+
+    @staticmethod
+    def _contexte(pose, defaut, **reste):
+        contexte = {'fiche_module': defaut, 'fiche_module_pose': pose}
+        contexte.update(reste)
+        return contexte
+
+    def _lues(self):
+        from apps.calepinage.services.etapes import (
+            bifacial, diodes, iam, mismatch_ombrage, mppt, ohmique_dc, onduleur, vieillissement)
+        chainage = {'electrique': {'chainage': {'modules_par_chaine': 10}}}
+        cables = {'cables': {'cables': [{'repere': ohmique_dc.REPERE_DC,
+                                         'section_mm2': 6, 'longueur_m': 20}]}}
+        antireflet = iam.CLES_ANTIREFLET[0]
+        brins = mismatch_ombrage.CHAMPS_BRINS[0]
+        return [
+            ('diodes', diodes._sous_chaines,
+             self._contexte({diodes.CHAMP_SOUS_CHAINES: 3}, {diodes.CHAMP_SOUS_CHAINES: 2}), 3),
+            ('iam', lambda c: iam._indice(c)['valeur'],
+             self._contexte({antireflet: True}, {antireflet: False}), iam.INDICE_VERRE_ANTIREFLET),
+            ('mismatch_ombrage', mismatch_ombrage._brins_proteges,
+             self._contexte({brins: 4}, {brins: 2}), 4),
+            ('onduleur', onduleur._tension_chaine_v,
+             self._contexte({'vmp_v': 40.0}, {'vmp_v': 30.0}, **chainage), 400.0),
+            ('vieillissement', lambda c: vieillissement._fiches(c)[0]['degradation_annuelle_pct'],
+             self._contexte({'degradation_annuelle_pct': 0.4}, {'degradation_annuelle_pct': 0.7}), 0.4),
+            # Étapes dont la lecture se prouve par l'omission : la fiche POSÉE manque le champ,
+            # la fiche par défaut le porte ; lire le défaut ferait passer la porte.
+            ('bifacial', lambda c: bifacial.appliquer(SERIE, c)[1]['motif_omission'],
+             self._contexte({'techno_cellule': 'N-type TOPCon'}, {bifacial.CHAMP_BIFACIALITE: 70.0}),
+             bifacial.MOTIF_MONOFACIAL),
+            ('mppt', lambda c: mppt.appliquer(SERIE, c)[1]['motif_omission'],
+             self._contexte({'vmp_v': 40.0}, {mppt.CHAMP_COEFFICIENT: -0.3, 'vmp_v': 30.0}, **chainage),
+             mppt.MOTIF_SANS_COEFFICIENT),
+            ('ohmique_dc', lambda c: ohmique_dc._liaison_de_chaine(c)['motif_omission'],
+             self._contexte({'techno_cellule': 'x'}, {'vmp_v': 30.0}, **cables, **chainage),
+             ohmique_dc.MOTIF_SANS_TENSION),
+        ]
+
+    def test_chaque_etape_lit_la_fiche_du_module_pose(self):
+        for nom, lire, contexte, attendu in self._lues():
+            with self.subTest(etape=nom):
+                lu = lire(contexte)
+                if isinstance(attendu, str):  # le motif d'omission peut y ajouter « Champ manquant »
+                    self.assertIn(attendu.strip(), lu)
+                else:
+                    self.assertEqual(lu, attendu)
+
+    def test_sans_module_pose_le_module_par_defaut_sert(self):
+        # Un seul module (le défaut) : rien ne change, la fiche par défaut est lue.
+        from apps.calepinage.services.etapes import diodes, fiche_du_module
+        defaut = {diodes.CHAMP_SOUS_CHAINES: 2}
+        self.assertIs(fiche_du_module({'fiche_module': defaut}), defaut)
+        self.assertEqual(diodes._sous_chaines({'fiche_module': defaut}), 2)
+
+
 class LigneInconnueTest(unittest.TestCase):
     """ACAL1968 (D-ACAL-82) — la ligne « inconnue » sert, DITE supposée, quand la
     fiche ne dit pas sa technologie ou qu'elle n'est pas dans la table."""
