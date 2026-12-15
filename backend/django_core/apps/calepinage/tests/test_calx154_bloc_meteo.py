@@ -29,6 +29,8 @@ from apps.calepinage.services.chaine_pertes import (
 )
 from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache
 
+from .test_api_liste import BaseApiCalepinage
+
 RACINE = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLONS = RACINE / 'contract_samples'
 FIXTURES = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -751,6 +753,50 @@ class NasaPowerDansLaSimulationTest(unittest.TestCase):
         self.assertEqual(self._comparer(client, fichier={'identite': {}})['motif'], MOTIF_NASA_FICHIER)
         self.assertEqual(self._comparer(client, decision={'fenetre_annees': None})['motif'], MOTIF_NASA_FENETRE)
         self.assertEqual(transport.urls, [])
+
+
+class NasaPowerResultatServiTest(BaseApiCalepinage):
+    """ACAL2043 — ``meteo.comparaison_nasa_power`` relu au résultat SERVI après une simulation."""
+
+    def test_acal2043_comparaison_relue_au_resultat_servi_apres_simulation(self):
+        """ACAL2043 Persistance — fenêtre 2014-2023, service refusant > 1 an : l'écart est servi."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from unittest import mock
+
+        from .acal_livrables_helpers import _reglages_du_cas
+        from .test_calx5_simulation import LAYOUT, MATERIEL, _ClientRejoue
+
+        calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='NASA 2043', roof_layout=copy.deepcopy(LAYOUT))
+
+        def reglages_du_cas(pivot):  # la MÊME fenêtre au calcul et à la lecture
+            reglages = _reglages_du_cas(pivot)
+            reglages['simulation']['fenetre_annees'] = {
+                'valeur': [2014, 2023], 'source': 'note interne', 'reference': 'fenêtre de test ACAL2043'}
+            return reglages
+
+        def patch_materiel():
+            return mock.patch.multiple(
+                'apps.calepinage.services.electrique', resoudre_materiel=mock.Mock(return_value=MATERIEL),
+                parametres_societe=mock.Mock(side_effect=reglages_du_cas))
+
+        transport = _TransportNasaParAnnee(NasaPowerDansLaSimulationTest._deux_annees(210.0, 2014, 2023))
+        client = _ClientRejoue()
+        client.client_nasa_power = _client_nasa(transport)
+        with patch_materiel():
+            simuler_calepinage(calepinage, client=client, materiel=MATERIEL, enregistrer=True, forcer=True)
+        calepinage.refresh_from_db()
+        with patch_materiel():
+            servi = resultat_servi(calepinage)
+        bloc = servi['meteo']['comparaison_nasa_power']
+        self.assertEqual(bloc['motif'], '')
+        self.assertEqual(bloc['annees'], list(range(2014, 2024)))
+        self.assertIsNotNone(bloc['irradiation_horizontale_kwh_m2']['nasa_power'])
+        self.assertIsNotNone(bloc['ecart_pct'])
+        self.assertEqual(len(transport.urls), 10)
 
 
 if __name__ == '__main__':
