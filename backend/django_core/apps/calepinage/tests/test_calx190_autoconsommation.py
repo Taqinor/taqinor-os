@@ -376,6 +376,22 @@ class PlagesPlafondInjectionTest(SimpleTestCase):
             'plafond_injection_justification': 'contrat'})
         self.assertEqual(saisie['plages_plafond_injection'], [plage])
 
+    def test_acal828_la_plage_se_lit_a_l_heure_du_premier_point_plus_le_rang(
+            self):
+        """ACAL828 — heure d'une plage = heure du premier point + rang."""
+        serie = self._serie()
+        points = serie['points']
+        serie['points'] = points[12:] + points[:12]  # la série part à 12 h
+        plage = {'debut_h': 16, 'fin_h': 18, 'plafond_kw': 2.0}
+        suite, resultat = bloc.bloc_autoconsommation(
+            serie, self._contexte([plage]))
+        exports = {point['heure']: point['reseau_export_kwh']
+                   for point in suite['points']}
+        self.assertEqual((exports[16], exports[17]), (2.0, 2.0))
+        self.assertEqual((exports[15], exports[18]), (5.0, 5.0))
+        plages = resultat['plafond']['plages']
+        self.assertEqual(plages[0]['heures_ecretees'], 2)
+
 
 class ApresBatterieTest(SimpleTestCase):
     """La production vue au compteur est celle que CALX188 a laissée."""
