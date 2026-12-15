@@ -463,7 +463,7 @@ describe('suite pro-11 — ACAL1422 : « Créer le toit » 12,4 × 8,6 en atelie
 
 // ── Boot neuf (module rechargé) avec ou sans document rouvert — recopié de userJourneyPro11.test.ts.
 type Doc = Record<string, unknown> & { result: { annualKwh: number }; zones: Array<{ vertices: [number, number][] }> };
-async function bootSuite(hydrate?: Record<string, unknown>): Promise<() => Api> {
+async function bootSuite(hydrate?: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<() => Api> {
   setupDom();
   fakeMaps.length = 0;
   vi.resetModules();
@@ -473,6 +473,7 @@ async function bootSuite(hydrate?: Record<string, unknown>): Promise<() => Api> 
   init({
     maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
     ...(hydrate ? { hydrate: hydrate as never } : {}),
+    ...(extra as object),
     onApiReady: (a) => { api = a; },
   });
   fakeMaps[0].fire('load', {});
@@ -519,4 +520,52 @@ describe('suite pro-11 — ACAL1405 : la mesure d’une ombre après réouvertur
     expect(statut).not.toContain('Renseignez la date de la photo');
     expect(statut).not.toContain('Renseignez l’heure');
   }, 120000);
+});
+
+describe('suite pro-11 — ACAL1503 : un toit plat 3 × 1,5 m, retraits de la société, enregistré puis rechargé', () => {
+  const TABLE = { degagements: { retraits_par_arete: [
+    { type: 'rive', retrait_m: 0.8 }, { type: 'egout', retrait_m: 0.4 }, { type: 'faitage', retrait_m: 0.2 },
+  ] } };
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('ACAL1503 — rechargé : le toit est fermé, la note dit la même phrase, aucune erreur, le document n’est pas réécrit', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reglages = { reglagesAtelier: TABLE };
+    const api = await bootSuite(undefined, reglages);
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['3', '1,5', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const phrase = (id: string) => txt(id).match(/Aucun module[^.]*(?:\.\d+[^.]*)*?de large\./)?.[0] ?? '';
+    const noteAvant = phrase('rp9-need-note');
+    const doc = copie(api().serializeLayout() as Doc);
+    expect(doc.zones.length).toBe(1);
+
+    const rouvert = await bootSuite({ devis: { id: 21, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } }, reglages);
+    await flush();
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled, 'le tracé n’est plus à terminer').toBe(true);
+    expect(noteAvant, 'la note nomme les retraits').toContain('Aucun module : les retraits');
+    expect(phrase('rp9-need-note'), 'même phrase « Aucun module… » avant et après').toBe(noteAvant);
+    expect(erreurs, 'aucune erreur console au rechargement').not.toHaveBeenCalled();
+    // Seules la provenance (devis ouvert) et son numéro changent : tout le reste du document est identique.
+    const relu = copie(rouvert().serializeLayout() as Doc);
+    expect({ ...relu, devisId: doc.devisId, source: doc.source }, 'l’ouverture ne réécrit pas le document').toEqual(doc);
+  }, 300000);
 });
