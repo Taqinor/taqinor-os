@@ -4,7 +4,7 @@ Base : `origin/lot25/pli-2` à d93a29e34b, fusionnée dans la branche de `cloud/
 
 ## Totaux
 
-- 12 tâches jugées. Tout tenu et prouvé : 7 (ACAL1002, 1608, 2051, 2067, 2073, 2080, 2081 ; ACAL2079 aussi, hors preuve en direct). Partiel ou défaut : 4 (ACAL1003, 2075, 2076, 2077).
+- 12 tâches jugées. Tout tenu et prouvé : 8 (ACAL1002, 1608, 2051, 2067, 2073, 2079, 2080, 2081 ; hors preuves en direct, non faites). Partiel ou défaut : 4 (ACAL1003, 2075, 2076, 2077).
 - 10 tests écrits, un commit chacun, dans 9 modules existants. 4 tâches prouvées par des tests déjà présents, rougis par mutant (ACAL1002, 2067 par `tsc`, 2073, 2081).
 - Rejoué sur la branche repliée : 4 fichiers frontend, 37 tests verts, eslint propre ; 2 fichiers du site public, 78 verts ; 3 modules Django, 68 verts, flake8 F/E9 propre. La CI n'a pas tourné (aucune PR). Aucune preuve sur écran n'a été faite.
 
