@@ -1268,6 +1268,20 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     } finally { poserChoixOptimisation(null); }
   });
 
+  it('ACAL1296 — la phrase « retirer les N module(s) » que l’écran lit par regex porte le nombre de modules proposés', () => {
+    try {
+      const { bloc } = rouvert(0.95, true);
+      // Même motif que frontend/.../etapes/panneaux/constructeur.js::lireOmbre.
+      const m = /retirer les (\d+) module/.exec(bloc.textContent ?? '');
+      expect(m).not.toBeNull();
+      const n = Number(m![1]);
+      expect(n).toBeGreaterThan(0);
+      // N = le nombre de modules visés listés (« Modules visés : nº3, nº4, nº5 »).
+      const vises = /Modules visés : ([^.]*)\./.exec(bloc.textContent ?? '')![1].split(',');
+      expect(vises).toHaveLength(n);
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL1532 — sans seuil réglé : la perte annuelle publiée est celle de shadeAnnualFactor, arrondie, jamais un seuil', () => {
     try {
       const { ctx, bloc } = rouvert(null, true);
