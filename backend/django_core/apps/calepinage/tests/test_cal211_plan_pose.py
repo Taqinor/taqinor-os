@@ -324,6 +324,18 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertEqual(svg.count('class="fleche-chaine"'), 2)
         self.assertIn('calepinage aaaaaaaaaaaa', svg)
 
+    def test_acal1719_la_legende_du_sens_est_a_9_pt_au_moins(self):
+        """ACAL1719 - la legende « sens de numerotation » du plan de pose est a 9 pt au moins."""
+        from apps.calepinage.services.documents.plan_cablage import (
+            LEGENDE_SENS)
+
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        premiere = textwrap.wrap(LEGENDE_SENS, 46)[0]
+        corps = re.findall(r'<text [^>]*font-size="([\d.]+)"[^>]*>%s</text>'
+                           % re.escape(html.escape(premiere)), svg)
+        self.assertEqual(len(corps), 1, premiere)
+        self.assertGreaterEqual(float(corps[0]) * 72 / 25.4, 9.0)
+
     def test_lot19_aucun_numero_de_module_sous_la_fleche_de_sa_chaine(self):
         """ACAL590 (R12) - la fleche passe par les centres : chaque numero de
         module est decale hors du lisere de la fleche (mesure : aucun point
