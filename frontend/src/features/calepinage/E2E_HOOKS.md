@@ -1146,6 +1146,8 @@ retiré plus un hook ajouté.
 | `cal-puce-simulation-en-cours` | étape Panneaux : phrase de la puce disant qu’une simulation de la pose enregistrée est en cours (`simulation_automatique.en_cours` servi) ; aucune production périmée ni « à refaire » affichée tant qu’elle tourne. |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
+| `cal-res-suppose` | étape Résultats, mode Guidé : bloc unique « Ce que ce résultat suppose » (pertes appliquées, replis servis avec le lien vers leur champ, détail à déplier). |
+| `cal-res-suppose-bloc` | étape Résultats, mode Expert : bloc « Ce que ce résultat suppose » limité aux pertes ; absent si aucune n'est servie. |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |
