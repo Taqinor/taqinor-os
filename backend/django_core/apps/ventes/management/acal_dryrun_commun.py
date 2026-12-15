@@ -173,8 +173,9 @@ def _entete(devis):
 class Bilan:
     """Accumule les comptes et la liste, puis les imprime dans la forme commune."""
 
-    def __init__(self, titre):
+    def __init__(self, titre, libelle_hors_tache='hors de la tâche'):
         self.titre = titre
+        self.libelle_hors_tache = libelle_hors_tache
         self.perimetre = 0
         self.hors_tache = 0
         self.signes = []
@@ -218,7 +219,7 @@ class Bilan:
         chacun porte les figures qui changent (ou « aucune figure client »)."""
         ecrire(self.titre)
         ecrire(f'lecture seule : {etat}')
-        ecrire(f'périmètre : {self.perimetre} devis ; hors de la tâche : {self.hors_tache}')
+        ecrire(f'périmètre : {self.perimetre} devis ; {self.libelle_hors_tache} : {self.hors_tache}')
         for libelle, groupe in (('signés électroniquement, jamais candidats (intouchés)', self.signes),
                                 ('candidats non signés', self.candidats)):
             par_statut, par_niveau = _repartition([_cle(d) for d in groupe])
