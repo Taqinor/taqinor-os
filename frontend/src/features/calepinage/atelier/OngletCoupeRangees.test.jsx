@@ -165,4 +165,25 @@ describe('ACAL876 — le « ? » de la coupe des rangées', () => {
     await userEvent.click(document.querySelector('[data-grandeur="toit.pas_rangees"]'))
     expect(await screen.findByText(registre.find((e) => e.cle === 'toit.pas_rangees').phrase)).toBeInTheDocument()
   })
+
+  it('ACAL876 — la bulle du pas dit la distance entre deux rangées, l’ombre et l’heure de conception servie', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    explications.mockResolvedValue({ data: { entrees: registre } })
+    servirGeometrieComplete()
+    rendre()
+    await screen.findByTestId('cal-coupe-svg')
+    await userEvent.click(document.querySelector('[data-grandeur="toit.pas_rangees"]'))
+    const phrase = registre.find((e) => e.cle === 'toit.pas_rangees').phrase
+    const affichee = await screen.findByText(phrase)
+    const texte = affichee.textContent.toLowerCase()
+    expect(texte).toContain('distance entre deux rangées')
+    expect(texte).toContain("la rangée avant ne fasse pas d'ombre à celle de derrière")
+    expect(texte).toContain("à l'heure de conception servie")
+    expect(texte).not.toMatch(/\d/)
+  })
 })
