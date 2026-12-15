@@ -24,6 +24,7 @@ from apps.calepinage.services.creation import (
     CreationRefusee,
     creer_pour_client,
     _creer_pour_lead,
+    adopter_ou_creer_pour_devis,
     obtenir_ou_creer_pour_devis,
 )
 from apps.crm.models import Client, Lead
@@ -126,6 +127,17 @@ class PorteDevisTest(BaseCreation):
         Devis.objects.filter(pk=nu.pk).update(etude_params={'origine_conception': 'rapide'})
         jamais, _ = obtenir_ou_creer_pour_devis(nu.pk, self.company)
         self.assertEqual(jamais.etat_conception, 'rapide')
+
+    def test_acal1006_l_adoption_d_un_ouvert_jamais_dessine_le_marque_rapide(self):
+        """ACAL1006 — adopter l'ouvert jamais dessiné d'un devis `rapide` ⇒ `rapide` relu en base."""
+        lead = Lead.objects.create(company=self.company, nom='Toiture Ain Sebaa')
+        ouvert = Calepinage.objects.create(company=self.company, lead_id=lead.pk)
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=lead, reference='DEV-202609-0004')
+        Devis.objects.filter(pk=devis.pk).update(etude_params={'origine_conception': 'rapide'})
+        adopte, origine = adopter_ou_creer_pour_devis(devis.pk, self.company, user=self.user)
+        self.assertEqual((origine, adopte.pk), ('adopte', ouvert.pk))
+        self.assertEqual(Calepinage.objects.get(pk=ouvert.pk).etat_conception, 'rapide')
 
 
 class PorteLeadTest(BaseCreation):

@@ -141,3 +141,34 @@ class AcalDryrunNiveau15SeulTests(TestCase):
         self.assertNotIn('non évalué', out)
         self.assertNotIn('NON CONCLUANTE', out)
         self.assertTrue(out.rstrip().endswith('LISTE NON VIDE : 3'))
+
+
+class AcalDryrunEcartsNiveau15Tests(TestCase):
+    def test_acal1000_niveau_15_etend_aux_panneaux_au_kwc_et_au_ttc(self):
+        """ACAL1000 — ``--niveau 15`` liste aussi les écarts des panneaux, du kWc, de l'économie A et du TTC."""
+        co = make_company('acal1000b')
+        user, client = make_user(co), make_client(co)
+        devis = make_devis(co, user, client, 'DEV-ACAL1000-P')
+        Devis.objects.filter(pk=devis.pk).update(
+            statut='brouillon', date_envoi=None, etude_params={'etude_horaire': {'prod': 1000}}, regles_calcul=14)
+
+        def faux_rafraichir(devis, force=False):
+            devis.etude_params = {'etude_horaire': {'prod': 900}}
+            devis.save(update_fields=['etude_params'])
+
+        def builder_suivant_l_etude(devis, opts):
+            apres = devis.etude_params['etude_horaire']['prod'] == 900
+            return {'prod_kwh': 1000, 'eco_a_ann': 3000 if apres else 3300, 'puissance_kwc': 5.0 if apres else 5.5,
+                    'nb_panneaux': 9 if apres else 10, 'totaux_all': {'ttc': 45000 if apres else 50000}}
+        buf = StringIO()
+        with mock.patch('apps.ventes.quote_engine.builder.build_quote_data', builder_suivant_l_etude), \
+                mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis', faux_rafraichir):
+            call_command('regles_calcul_ecarts_dryrun', '--niveau', '15', '--company', str(co.pk), stdout=buf)
+        out = buf.getvalue()
+        self.assertIn('DEV-ACAL1000-P, brouillon, oui, nb_panneaux, 10, 9, -1', out)
+        self.assertIn('DEV-ACAL1000-P, brouillon, oui, totaux_all.ttc, 50000, 45000, -5000', out)
+        self.assertIn('DEV-ACAL1000-P, brouillon, oui, eco_a_ann, 3300, 3000, -300', out)
+        self.assertIn('DEV-ACAL1000-P, brouillon, oui, puissance_kwc, 5.5, 5.0, -0.5', out)
+        self.assertNotIn('prod_kwh,', out)
+        self.assertIn('TOTAL nb_panneaux : -1.0', out)
+        self.assertIn('TOTAL totaux_all.ttc : -5000.0', out)

@@ -245,6 +245,12 @@ class ModelesEmployesTest(unittest.TestCase):
         self.assertIn('Hay et Davies', trans)
         self.assertIn('réglage société', trans)
 
+    def test_acal760_la_reference_de_la_temperature_et_de_la_transposition_est_imprimee(self):
+        """ACAL760 — chaque modèle est imprimé avec sa référence, pas seulement son nom."""
+        html = html_de_section(contexte(self.resultat()))
+        self.assertIn('Faiman 2008', self.ligne(html, 'Température des cellules'))
+        self.assertIn('(1980)', self.ligne(html, 'Transposition vers le plan des modules'))
+
     def test_sans_transposition_servie_la_ligne_est_non_nommee(self):
         # ACAL1636 — un fichier déjà sur le plan : la source a transposé sans
         # nommer son modèle (PVGIS, lui, se nomme : cas suivant).

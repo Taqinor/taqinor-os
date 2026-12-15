@@ -65,6 +65,18 @@ class ResultatDeriveTests(TestCase):
                              isolement_mohm='1.2'))
         self.assertTrue(r.data['isolement_ok'])
 
+    def test_acal670_mesure_absente_la_saisie_reste(self):
+        """ACAL670 — seuil saisi mais mesure absente : isolement_ok reste la saisie."""
+        from apps.parametres.models import CompanyProfile
+
+        profil = CompanyProfile.get(self.company)
+        profil.recette_isolement_min_mohm = Decimal('1')
+        profil.save()
+        r = self._patch(TOUS_VRAIS)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data['isolement_ok'])
+        self.assertEqual(r.data['resultat'], 'conforme')
+
     def test_tous_les_essais_vrais_conforme(self):
         r = self._patch(TOUS_VRAIS)
         self.assertEqual(r.status_code, 200, r.data)
@@ -137,3 +149,4 @@ class JugerIsolementTests(SimpleTestCase):
         from apps.installations.recette_isolement import juger_isolement
         self.assertTrue(juger_isolement(Decimal('0.5'), None, True))
         self.assertIsNone(juger_isolement(None, Decimal('1'), None))
+        self.assertTrue(juger_isolement(None, Decimal('1'), True))

@@ -243,6 +243,18 @@ class PlancheDuModulePoseTest(SimpleTestCase):
         egal, inchange = self._planche(_layout())
         self.assertIs(inchange, egal)
 
+    def test_acal1910_la_planche_imprime_le_nom_du_module_pose(self):
+        """ACAL1910 - toit mixte (13 x 400, 10 x 550) : le cartouche imprime « Module 400 », jamais « Module 550 »."""
+        from apps.calepinage.services.electrique import resultat_electrique_complet
+        from core.electrique.schema import rendre_schema
+
+        layout = _layout()
+        layout['zones'][1]['geometry']['count'] = 13
+        _avant, planche = self._planche(layout)
+        svg = rendre_schema(planche.entree, resultat_electrique_complet(planche), cartouche={})
+        self.assertIn('Module 400', svg)
+        self.assertNotIn('Module 550', svg)
+
     def test_fiche_posee_sans_puissance_la_ligne_d_aujourd_hui(self):
         sans_pmax = {c: v for c, v in FICHE_400.items() if c != 'pmax_wc'}
         materiel = dict(self.MATERIEL, fiches_modules={2: {'specs': sans_pmax, 'designation': 'Module 400'}})
