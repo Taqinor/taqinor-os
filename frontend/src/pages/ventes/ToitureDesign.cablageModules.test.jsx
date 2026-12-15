@@ -457,3 +457,38 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
     })
   })
 })
+
+/* ACAL1281 — les groupes d'outils de la coque sont CACHÉS (`hidden`), jamais démontés : changer d'étape garde
+   les nœuds `rp9-*` du groupe quitté montés et identiques. */
+describe('ACAL1281 — les groupes toit et pose restent montés au changement d\'étape', () => {
+  it('ACAL1281 — Toit → Panneaux → Toit : mêmes nœuds rp9-obstacle et rp9-layout-fill, seul hidden change', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_modules_disponibles'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    rendreCalepinage(CTX.calepinage.id)
+    await screen.findByTestId('cal-coque')
+
+    const obstacle = document.getElementById('rp9-obstacle')
+    const remplir = document.getElementById('rp9-layout-fill')
+    expect(obstacle).toBeTruthy()
+    expect(remplir).toBeTruthy()
+    const groupe = (nom) => document.querySelector(`[data-groupe="${nom}"]`)
+    expect(groupe('toit').hidden).toBe(false)
+    expect(groupe('pose').hidden).toBe(true)
+
+    await userEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(document.getElementById('rp9-obstacle')).toBe(obstacle)
+    expect(document.getElementById('rp9-layout-fill')).toBe(remplir)
+    expect(obstacle.isConnected).toBe(true)
+    expect(groupe('toit').hidden).toBe(true)
+    expect(groupe('pose').hidden).toBe(false)
+
+    await userEvent.click(screen.getByTestId('cal-etape-toit'))
+    expect(document.getElementById('rp9-obstacle')).toBe(obstacle)
+    expect(document.getElementById('rp9-layout-fill')).toBe(remplir)
+    expect(groupe('toit').hidden).toBe(false)
+    expect(groupe('pose').hidden).toBe(true)
+  })
+})
