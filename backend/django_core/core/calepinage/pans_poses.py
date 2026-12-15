@@ -150,7 +150,7 @@ def _faces_est_ouest(geo, azimut, inclinaison):
             if not total or comptes[face]]
 
 
-def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
+def lire_pans(layout, *, face_saisie, toit_plat_corrige=False):
     """Corps de ``apps/ventes/domain/geometrie.py::pans_du_document`` (voir
     sa documentation, inchangée), déplacé à l'identique par ACAL1002.
 
@@ -290,14 +290,17 @@ def lire_pans(layout, *, toit_plat_corrige=False, face_saisie=None):
     return pans
 
 
-def pans_poses(document, *, toit_plat_corrige=False, face_saisie=None):
+def pans_poses(document, *, face_saisie, toit_plat_corrige=False):
     """ACAL1002 — les pans POSÉS (au moins un module) d'un document.
 
     Rend, dans l'ordre du document (toit puis surfaces de pose),
     ``[{cle, nature ('toit'|'surface'), modules, inclinaison_deg,
     azimut_deg, pose ('portrait'|'paysage'|'mixte'|None), est_ouest}]``.
     Compte et orientation sont ceux de :func:`lire_pans` (la lecture du
-    devis), au bit près. ``pose`` est ``geometry.panelOrientation`` du pan
+    devis), au bit près, À LA CONDITION que l'appelant passe la même
+    ``face_saisie`` que le devis (``geometrie.azimut_de_face_saisi()``) :
+    le niveau de règles vit hors du noyau, donc l'argument est OBLIGATOIRE
+    (un défaut tournerait de 90° l'azimut d'une surface au sol). ``pose`` est ``geometry.panelOrientation`` du pan
     (ACAL601) ; absente ou inconnue, ``None`` — jamais devinée (une surface
     de pose n'en déclare pas). ``est_ouest`` : ``geometry.family ==
     'eastwest'`` (ACAL911) ; jamais vrai pour une surface de pose.

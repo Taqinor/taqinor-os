@@ -42,6 +42,8 @@ from apps.calepinage.services.mesures import (
     MOTIF_NON_PAVE, mesures_du_document,
 )
 from apps.ventes.services import pans_du_document
+from apps.ventes.domain.geometrie import (
+    azimut_de_face_saisi, lecture_de_face)
 from core.calepinage.pans_poses import pans_poses
 
 from .test_calx5_simulation import MATERIEL, REGLAGES, _Calepinage
@@ -213,6 +215,34 @@ class PansPosesTest(SimpleTestCase):
                                 document, toit_plat_corrige=toit_plat_corrige,
                                 face_saisie=face_saisie)]
                         self.assertEqual(noyau, devis)
+
+    def test_pans_poses_exige_la_lecture_de_face(self):
+        """Le noyau ne connait pas le niveau de regles : sans ``face_saisie``
+        il tournerait l'azimut d'une surface au sol de 90 degres par rapport
+        au devis (SOL_340 : 90.0 au devis, 180.0 au noyau). L'argument est
+        donc obligatoire, jamais un defaut silencieux."""
+        with self.assertRaises(TypeError):
+            pans_poses(SOL_340)
+
+    def test_pans_poses_lit_comme_le_devis_au_niveau_courant(self):
+        for niveau in (False, True):
+            with lecture_de_face(niveau):
+                for nom, document in (('QA-CAL-RT', QA_CAL_RT),
+                                      ('sol 340', SOL_340), ('mixte', MIXTE)):
+                    with self.subTest(document=nom, face_saisie=niveau):
+                        devis = [(p['cle'], p['modules'], p['inclinaison_deg'],
+                                  p['azimut_deg'])
+                                 for p in pans_du_document(document)
+                                 if p['modules'] > 0]
+                        noyau = [(p['cle'], p['modules'], p['inclinaison_deg'],
+                                  p['azimut_deg'])
+                                 for p in pans_poses(
+                                     document,
+                                     face_saisie=azimut_de_face_saisi())]
+                        self.assertEqual(noyau, devis)
+                        if nom == 'sol 340':
+                            self.assertEqual(noyau[0][3],
+                                             90.0 if niveau else 180.0)
 
     def test_nature_pose_et_est_ouest(self):
         lus = {p['cle']: p for p in pans_poses(MIXTE, face_saisie=True)}
