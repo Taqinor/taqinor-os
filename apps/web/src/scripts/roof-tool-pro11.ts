@@ -153,6 +153,7 @@ import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 import { affectationDesPans, lireModulesDisponibles, moduleDeDepart } from './roofPro11/moduleSelect';
 import { remplacerParPanVierge } from './roofPro11/repriseModule'; // ACAL1416
 import { cibleFermetureToit, ZOOM_MAX_CARTE_ATELIER } from './roofPro11/vueFermetureToit'; // ACAL1422
+import { refleterTypeDeToit } from './roofPro11/refleterTypeDeToit'; // P1
 import { reafficherEpingleApresEffacement } from './roofPro11/repriseEpingle'; // ACAL1423
 import { epingleAReposer } from './roofPro11/epingleSite'; // ACAL1926
 import { enregistrerOrbite } from './roofPro11/videoOrbite'; // ACAL896
@@ -813,6 +814,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     },
     set roofType(v) {
       roofType = v;
+      refleterTypeDeToit(opts.roofType, v); // P1 — l'annulation rend aussi un type de toit : le sélecteur de la page le suit
     },
     get pitchDeg() {
       return pitchDeg;
@@ -2294,6 +2296,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     document.querySelectorAll<HTMLButtonElement>('[data-rooftype]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rooftype === roofType));
     });
+    refleterTypeDeToit(opts.roofType, roofType); // P1 — « Voir », chargement, hydratation : le sélecteur de la page suit le pan affiché
     // PV62 — la pose MIXTE n'existe que sur toit plat (en pente, pose affleurante).
     const mixedChip = document.querySelector<HTMLButtonElement>('[data-orient="mixed"]');
     if (mixedChip) mixedChip.hidden = roofType === 'pitched';
