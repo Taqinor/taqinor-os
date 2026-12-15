@@ -505,6 +505,24 @@ class AcalNiveau15AppliquerTests(TestCase):
         self.assertEqual(dict(Devis.objects.values_list('pk', 'statut')), statuts)
         self.assertEqual(mail.outbox, [])  # aucun envoi au client
 
+    def test_chatter_sans_code_interne_ni_nom_technique(self):
+        """F3 : le commercial lit le chatter ; ni code interne (« ACAL2065 »), ni
+        nom technique (``regles_calcul``, option ``--…``) dans le texte, à la
+        montée comme au retour (mutant : texte d'avant ⇒ rouge)."""
+        import re
+        from apps.ventes.models import DevisActivity
+        self._appliquer()
+        self._jouer('--retour-arriere', '--sauvegarde', self.sauvegarde)
+        textes = list(DevisActivity.objects.filter(company=self.co).values_list('body', flat=True))
+        self.assertEqual(len(textes), 4)  # montée + retour de E et X
+        for texte in textes:
+            with self.subTest(texte=texte):
+                self.assertTrue(texte)
+                self.assertIsNone(re.search(r'[A-Z]{2,}-?\d+', texte))  # aucun code du type ACAL2065, D-ACAL-42
+                self.assertIsNone(re.search(r'\w+_\w+', texte))  # aucun nom technique (regles_calcul…)
+                self.assertNotIn('--', texte)
+                self.assertNotIn('ACAL', texte)
+
     def test_dry_run_avec_appliquer_ou_retour_arriere_refuse_et_rien_n_est_ecrit(self):
         """Qui tape --dry-run se croit à blanc : combiné à --appliquer ou --retour-arriere,
         la commande refuse en clair et n'écrit rien (mutant : sans le refus ⇒ écriture ⇒ rouge)."""

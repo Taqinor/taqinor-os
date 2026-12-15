@@ -401,14 +401,14 @@ class Bilan:
         for devis, change in listes:
             sorties = self.sorties_change.get(devis.pk, {})
             noms = ', '.join(_nom_figure(f, sorties.get(f), self.sorties) for f in change) or (
-                                        'impossible sans PVGIS' if devis.pk in sans_pvgis
-                                         else 'rendu impossible' if devis.pk in impossibles
-                                         else 'rendu incomplet' if devis.pk in incomplets
-                                         else 'non rendu (--limit)' if devis.pk in non_rendus
-                                         else 'aucune valeur rendue ne change (seul un drapeau interne regles_* à '
-                                              'effet mesuré bouge)'
-                                         if devis.pk in drapeaux_seuls
-                                         else 'aucune figure client')
+                'impossible sans PVGIS' if devis.pk in sans_pvgis
+                else 'rendu impossible' if devis.pk in impossibles
+                else 'rendu incomplet' if devis.pk in incomplets
+                else 'non rendu (--limit)' if devis.pk in non_rendus
+                else 'aucune valeur rendue ne change (seul un drapeau interne regles_* à '
+                     'effet mesuré bouge)'
+                if devis.pk in drapeaux_seuls
+                else 'aucune figure client')
             ecrire(f'  {entete(devis)} : {noms}')
             for figure, (avant, apres) in (change.items() if montants else ()):  # avant, après, écart en %
                 ecrire(f'      {figure} : {valeur_sure(avant)} -> {valeur_sure(apres)}{ecart_pourcentage(avant, apres)}')

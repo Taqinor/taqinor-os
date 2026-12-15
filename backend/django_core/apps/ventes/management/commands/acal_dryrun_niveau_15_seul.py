@@ -249,6 +249,18 @@ class Sauvegarde:
             raise
 
 
+def texte_montee(cible):
+    """F3 : texte du chatter lu par le commercial, sans code interne ni nom
+    technique (l'ancien et le nouveau niveau sont dans la ligne elle-même)."""
+    return (f'Niveau des règles de calcul monté à {cible} (décision du fondateur du 15/12/2026), '
+            "sans recalcul de l'étude ; aucun envoi, statut inchangé.")
+
+
+#: F3 : texte du chatter au retour arrière (mêmes règles que ``texte_montee``).
+TEXTE_RETOUR = ("Niveau des règles de calcul remis à son niveau d'avant (retour arrière de la montée "
+                'décidée le 15/12/2026) ; aucun envoi, statut inchangé.')
+
+
 def _journaliser(devis, ancien, nouveau, texte):
     from apps.ventes.models import DevisActivity
     DevisActivity.objects.create(
@@ -270,9 +282,7 @@ def monter_un_devis(devis, statuts, cible):
         if verrou is None or Devis.objects.filter(pk=devis.pk, signature__isnull=False).exists():
             return None
         Devis.objects.filter(pk=devis.pk).update(regles_calcul=cible)
-        _journaliser(devis, verrou['regles_calcul'], cible,
-                     f'ACAL2065 — niveau de règles monté à {cible} (décision du fondateur du 15/12/2026), '
-                     "sans recalcul d'étude ; aucun envoi, statut inchangé.")
+        _journaliser(devis, verrou['regles_calcul'], cible, texte_montee(cible))
         return verrou['regles_calcul']
 
 
@@ -299,9 +309,7 @@ def ramener_un_devis(pk, societe, entree, cible):
         if Devis.objects.filter(pk=pk, signature__isnull=False).exists():
             return 'signé électroniquement depuis la montée, intouché'
         Devis.objects.filter(pk=pk).update(regles_calcul=entree['regles_calcul'])
-        _journaliser(Devis(pk=pk, company_id=societe), cible, entree['regles_calcul'],
-                     f'ACAL2065 — retour arrière : niveau de règles remis à {entree["regles_calcul"]} '
-                     'depuis la sauvegarde ; aucun envoi, statut inchangé.')
+        _journaliser(Devis(pk=pk, company_id=societe), cible, entree['regles_calcul'], TEXTE_RETOUR)
         return None
 
 
