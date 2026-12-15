@@ -206,7 +206,9 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (48, 26.4, 550))
         self.assertEqual((cible['source'], cible['option'], cible['refus']), ('factures', 'sans', None))
         self.assertEqual(factures, {'cible_factures': {'panneaux': 48, 'kwc': 26.4, 'module_wc': 550.0, 'version': 2,
-                                                       'raison': 'remplissage'},
+                                                       'raison': 'remplissage', 'couverture_pct': {
+                                                           'valeur': None, 'unite': '%', 'etat': 'omis',
+                                                           'motif': 'Aucune simulation à jour : lancez la simulation.'}},
                                     'refus': '', 'calcul_en_cours': False, 'couverture_devis': None})
 
     def test_e9_version_et_raison_de_la_conception_servies(self):
