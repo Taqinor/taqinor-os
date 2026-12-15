@@ -997,3 +997,49 @@ describe('ACAL962 — le pays réglé atteint le refus d’allée affiché', () 
     expect(t).not.toContain('« ma »');
   });
 });
+
+// ACAL962 (C5, C6) — par l'outil réel : le refus affiché à la FERMETURE de l'allée et la largeur réglée préremplie.
+describe('ACAL962 — fermer une allée : refus affiché et largeur préremplie', () => {
+  function monterAllee(opts: Record<string, unknown>) {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const handlers: Record<string, Array<(e: unknown) => void>> = {};
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], exclusionZones: [], opts } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }),
+      on: (ev: string, fn: (e: unknown) => void) => { if (typeof fn === 'function') (handlers[ev] ??= []).push(fn); },
+      dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    const el = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const clic = (lng: number, lat: number) => (handlers.click ?? []).forEach((f) => f({ lngLat: { lng, lat }, point: { x: 0, y: 0 } }));
+    return { ctx, el, clic, fermer: () => (handlers.dblclick ?? []).forEach((f) => f({ preventDefault() {}, lngLat: { lng: 0, lat: 0 } })) };
+  }
+  function tracerEtFermer(opts: Record<string, unknown>, viderLargeur: boolean) {
+    const m = monterAllee(opts);
+    m.el('rp9-allee-tracer').click();
+    m.clic(-7.6, 33.5);
+    m.clic(-7.5999, 33.5);
+    if (viderLargeur) m.el('rp9-allee-largeur').value = '';
+    m.fermer();
+    return m;
+  }
+
+  it('largeur vide, pays « ma » réglé ⇒ le refus à la fermeture nomme « ma » (mutant : pays non transmis à fermerAllee)', () => {
+    const m = tracerEtFermer({ reglagesAtelier: { pays: 'ma', degagements: {} } }, true);
+    const refus = m.el('rp9-forme-motif');
+    expect(refus.hidden).toBe(false);
+    expect(refus.textContent).toContain('aucune largeur d’allée n’est réglée pour le pays « ma »');
+    expect(m.ctx.exclusionZones).toHaveLength(0);
+  });
+  it('largeur vide, aucun pays ⇒ le refus à la fermeture dit que le pays du site n’est pas réglé', () => {
+    const m = tracerEtFermer({ reglagesAtelier: { degagements: {} } }, true);
+    expect(m.el('rp9-forme-motif').textContent).toContain('le pays du site n’est pas réglé');
+  });
+  it('largeur réglée pour le pays ⇒ #rp9-allee-largeur est préremplie, et la fermeture pose l’allée', () => {
+    const m = monterAllee({ reglagesAtelier: { pays: 'ma', degagements: DEGAGEMENTS } });
+    expect(parseFloat(m.el('rp9-allee-largeur').value.replace(',', '.'))).toBe(1);
+    m.el('rp9-allee-tracer').click();
+    m.clic(-7.6, 33.5);
+    m.clic(-7.5999, 33.5);
+    m.fermer();
+    expect(m.ctx.exclusionZones).toHaveLength(1);
+  });
+});
