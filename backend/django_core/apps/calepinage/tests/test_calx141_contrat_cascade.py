@@ -286,6 +286,22 @@ class MotifServiLisibleTest(unittest.TestCase):
             self.assertIsNone(re.search(r'CALX\d+', str(etape)), etape)
         self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
 
+    def test_acal1654_aucun_code_dans_les_motifs_de_ou_va_l_energie(self):
+        """ACAL1654 — les motifs de « Où va l'énergie » (postes_lisibles) ne portent aucun code CALX, une fois."""
+        import copy
+
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        phrase = 'Aucune fiche thermique publiée (CALX170).'
+        stocke = {'cascade': {'etapes': [], 'postes_lisibles': {'postes': [
+            {'poste': 'thermique', 'etapes': [
+                {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5)}]}]}}}
+        avant = copy.deepcopy(stocke)
+        servi = avec_motifs_lisibles(stocke)
+        motif = servi['cascade']['postes_lisibles']['postes'][0]['etapes'][0]['motif_omission']
+        self.assertEqual(motif, 'Aucune fiche thermique publiée.')
+        self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
+
     def test_acal1654_la_mention_qui_repete_le_libelle_n_est_pas_recollee(self):
         from apps.calepinage.services.rapport.champs_lisibles import (
             avec_motifs_lisibles, champ_en_clair,
