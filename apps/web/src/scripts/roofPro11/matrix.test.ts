@@ -9,7 +9,7 @@
 // phrase du classement est toujours affichée — y compris quand rien n'a été saisi.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMatrix } from './matrix';
-import { poserChoixOptimisation, cibleOptimisationSaisie } from './optimizer';
+import { poserChoixOptimisation, cibleOptimisationSaisie, createOptimizer } from './optimizer';
 import { fineGridMatrixV6 } from '../../lib/estimatorBrainV6';
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
@@ -251,6 +251,35 @@ describe('ACAL546 — comparatif sans montant (atelier ERP)', () => {
     const tr = document.querySelector('#rp9-compare tr')!;
     expect(tr.querySelectorAll('td')).toHaveLength(6);
     expect(tr.textContent).toContain('MAD');
+  });
+
+  it('ACAL546 — toit en pente sous data-sans-montant : chaque ligne a cinq cellules, aucune ne dit MAD ; sans l’attribut, six', () => {
+    const lancer = (attribut: string) => {
+      document.body.innerHTML = `<div id="rp9-compare-wrap"${attribut}><table><tbody id="rp9-compare"></tbody></table></div>`;
+      const ctx = {
+        closed: true, vertices: rect(10, 8), roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 200, centroidLat: 33.5,
+        areas: [], activeAreaId: null, opts: {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
+        pitchedYieldCache: new Map(), pitchedLocks: {}, overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+        activeArea: () => null, dom: {}, centroid: [-7, 33],
+      } as unknown as Ctx;
+      const deps = {
+        renderScene: () => {}, paintComparison: () => {}, highlightRow: () => {}, syncProductionWindow: () => {}, prefillLead: () => {},
+        syncChips: () => {}, renderMatrixOptimumCard: () => {}, monthlyBill: () => 0, factureCarte: () => 1350,
+        obstructionRings: () => [], setStatus: () => {},
+      };
+      createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolvePitched();
+      return Array.from(document.querySelectorAll('#rp9-compare tr'));
+    };
+    const sans = lancer(' data-sans-montant="1"');
+    expect(sans.length).toBeGreaterThan(0);
+    for (const tr of sans) {
+      expect(tr.querySelectorAll('td')).toHaveLength(5);
+      expect(tr.textContent).not.toContain('MAD');
+    }
+    const avec = lancer('');
+    expect(avec.length).toBeGreaterThan(0);
+    expect(avec[0].querySelectorAll('td')).toHaveLength(6);
+    expect(avec[0].textContent).toContain('MAD');
   });
 });
 
