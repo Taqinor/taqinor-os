@@ -1,6 +1,6 @@
 // CAL84 — statistiques par pan, totalisées par bâtiment puis par site. Toutes les
 // colonnes sont calculées ; ce test prouve que la somme des lignes == le total.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { computePanStats, computeSiteStats, hasMultipleBuildings, htmlTableSite, PANEL_FOOTPRINT_M2 } from './panStats';
 import { ctxDeBase, panDeTest, rectRing } from './harnaisAtelier'; // ACAL1420
 import { JSDOM } from 'jsdom'; // ACAL1420
@@ -161,5 +161,47 @@ describe('ACAL1513 — le tableau Site ne force aucune largeur minimale', () => 
       expect(document.querySelector('[data-site-ligne="sol-1"]')?.textContent).toContain('124,96 kWc');
       expect(document.querySelector('[data-site-resume]')?.textContent).toBe('Total du site : 196 modules · 139,36 kWc');
     } finally { g.document = avant; }
+  });
+});
+
+// ACAL851 — la puissance affichée est celle du module RÉELLEMENT posé : jamais une puissance supposée.
+describe('ACAL851 — deux puissances ⇒ « 14 panneaux » ; module sans puissance ⇒ « — »', () => {
+  const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+  const m500 = { ...m710, id: 'produit-8', produitId: 8, libelle: 'Module 500 W', pmaxWc: 500 };
+  const catalogue = { calepinage: 1, modules: [m710, m500].map((module) => ({ module, selectionnable: true, champs_manquants: [], motif: null })), champs_requis: [], motif_liste_vide: null };
+
+  function totalDe(moduleIds: [string, string]) {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="panneaux-total"></dd><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const res = (panels: number) => ({ panels, kwc: panels * 0.72, annualKwh: 0, savingsLow: 0, savingsHigh: 0 }) as unknown as AreaRecord['result'];
+      // area-1 est le pan actif, sans pose : les deux autres se lisent sur leur pose enregistrée.
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: moduleIds[0], result: res(8) }), panDeTest('area-3', { moduleId: moduleIds[1], result: res(6) })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'),
+          areasTotalPanelsEl: document.getElementById('panneaux-total'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      return document.getElementById('panneaux-total')?.textContent;
+    } finally { g.document = avant; }
+  }
+
+  it('ACAL851 — deux pans de puissances différentes (710 W et 500 W) : « 14 panneaux », sans puissance unitaire', () => {
+    expect(totalDe(['produit-7', 'produit-8'])).toBe('14 panneaux');
+  });
+
+  it('ACAL851 — deux pans à la même puissance : « 14 × 710 W » (la puissance unique reste dite)', () => {
+    expect(totalDe(['produit-7', 'produit-7'])).toBe('14 × 710 W');
+  });
+
+  it('ACAL851 — module sans puissance : ni 720 W supposé, kWc « — »', async () => {
+    const { chiffresDeLaPose, texteChiffresVariante } = await import('./chiffresVariante');
+    const sansPuissance = { ...m710, pmaxWc: null };
+    const pose = chiffresDeLaPose({ count: 8, kwc: 5.76, annualKwh: 1 }, sansPuissance, () => null);
+    expect(pose.watt).toBeNull();
+    expect(pose.kwc).toBeNull();
+    const texte = texteChiffresVariante({ count: 8, kwc: 5.76, annualKwh: 1 }, pose, sansPuissance, (n) => String(n), (n) => String(n), true);
+    expect(texte).toContain('8 panneaux · — ');
+    expect(texte).not.toContain('5.76');
   });
 });
