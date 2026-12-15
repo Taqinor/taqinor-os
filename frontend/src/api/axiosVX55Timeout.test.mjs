@@ -187,3 +187,8 @@ test('AVIS342 : « Connexion perdue » une fois par coupure, la coupure close pa
   const toast = AXIOS_SRC.indexOf('toastError(errorMessageFrom(error))')
   assert.ok(garde !== -1 && toast !== -1 && garde < toast)
 })
+
+test('Suivi du calcul : `moteur.resultat(jobId)` est silencieux à l\'expiration (relecture en fond, aucun message)', () => {
+  const CALEPINAGE = readFileSync(join(HERE, 'calepinageApi.js'), 'utf8')
+  assert.match(CALEPINAGE, /resultat: \(jobId\) => api\.get\(`\/calepinage\/moteur\/resultat\/\$\{jobId\}\/`, \{ silencieuxExpiration: true \}\)/)
+})
