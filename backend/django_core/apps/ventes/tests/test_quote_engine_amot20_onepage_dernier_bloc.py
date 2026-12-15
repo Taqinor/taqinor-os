@@ -196,6 +196,15 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         self.assertNotIn('0612345678', html)
         self.assertIn('margin-top:2px;">Quartier Founty, Agadir</div>', self._html('Quartier Founty, Agadir'))
 
+    def test_acal1217_brouillon_rendu_deux_fois_meme_rendu(self):
+        """ACAL1217 Persistance — un brouillon rendu deux fois donne le même une-page corrigé."""
+        premier = self._html('Quartier Founty, Agadir')
+        second = self._html('Quartier Founty, Agadir')
+        self.assertEqual(premier, second)
+        self.assertIn('+212 6 12 34 56 78', premier)
+        self.assertIn('margin-top:2px;">Quartier Founty, Agadir</div>', second)
+        self.assertNotIn('Agadir, Agadir', second)
+
     def test_envoye_flagge_garde_le_texte_recu(self):
         html = self._html('Agadir, Agadir', historique=True)
         self.assertIn('margin-top:2px;">Agadir, Agadir</div>', html)
