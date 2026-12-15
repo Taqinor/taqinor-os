@@ -187,6 +187,23 @@ function azimutTourne(az: unknown): az is number {
   return estSaisi(az) && ((az % 360) + 360) % 360 !== 180;
 }
 
+/** Lot 25 — la phrase que l'atelier affiche sous un ancien champ (voir `champARecalculer`). */
+export const PHRASE_CHAMP_A_RECALCULER =
+  'Ce champ a été calculé avant que son tracé soit orienté selon ses rangées : recalculez-le pour que les tables suivent le tracé.';
+
+/**
+ * Lot 25 — un champ au sol TRACÉ enregistré avant le marqueur `engine.repereTables` avec un azimut ≠ sud : ses tables
+ * ont été calculées sur le contour NON tourné. Il est dessiné tel qu'avant (le marqueur seul fait tourner) ; l'écran
+ * le DIT seulement. Sol + `vertices` ≥ 3 + azimut saisi ≠ 180 mod 360 + tables présentes + marqueur absent.
+ */
+export function champARecalculer(surface: SurfacePose | null | undefined): boolean {
+  if (!surface || surface.kind !== 'sol') return false;
+  if (!Array.isArray(surface.vertices) || surface.vertices.length < 3) return false;
+  if (!azimutTourne(surface.rowAzimuthDeg)) return false;
+  const e = surface.engine;
+  return Array.isArray(e?.tables) && e.tables.length > 0 && e.repereTables !== 'rangees';
+}
+
 // ═══════════════ CALX123 — DU CONTOUR TRACÉ AU CONTOUR EN MÈTRES ═══════════════
 
 /**
@@ -595,7 +612,11 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
         const n = modulesPoses(s);
         const aire = estSaisi(s.areaM2) ? `${Math.round(s.areaM2)} m²` : '—';
         const mods = n === null ? '— (plan du moteur non reçu)' : `${n} modules`;
-        return `<li data-pose-ligne-surface="${esc(s.id)}">${esc(s.label || s.id)} — ${esc(aire)} · ${esc(mods)}</li>`;
+        // Lot 25 — un ancien champ tracé non orienté selon ses rangées se DIT, en une phrase ; son dessin ne change pas.
+        const aRecalculer = champARecalculer(s)
+          ? `<span class="mt-1 block text-[11px] text-amber-300" data-pose-a-recalculer>${esc(PHRASE_CHAMP_A_RECALCULER)}</span>`
+          : '';
+        return `<li data-pose-ligne-surface="${esc(s.id)}">${esc(s.label || s.id)} — ${esc(aire)} · ${esc(mods)}${aRecalculer}</li>`;
       })
       .join('');
   }

@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   aireAnneauM2,
+  champARecalculer,
+  PHRASE_CHAMP_A_RECALCULER,
   construireChampSolPose,
   construireFacadePose,
   construireMaillagesPose,
@@ -1137,6 +1139,58 @@ describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
       expect(emettreSurfacesPose(lireSurfacesPose(doc))).toStrictEqual(doc);
       expect(JSON.stringify(emettreSurfacesPose(lireSurfacesPose(doc)))).toBe(JSON.stringify(doc));
     } finally { sans.restaurer(); }
+  });
+
+  // Lot 25 — un champ au sol tracé, enregistré AVANT le lot avec un azimut ≠ sud, a des tables calculées sur le contour
+  // non tourné et rien ne le disait : l'atelier le dit en une phrase, sans changer le dessin.
+  const ancien = (): SurfacePose => {
+    const v = creerChampSol({ id: 'sol-1', vertices: rectangle(40, 10), inclinaisonDeg: 20 });
+    if (!v.ok) throw new Error('la saisie aurait dû être acceptée');
+    return { ...v.surface, rowAzimuthDeg: 90, engine: { modules: 24, tables: [{ x0: 0, x1: 6, y0: 0, y1: 2 }] } };
+  };
+
+  it('lot 25 — champARecalculer : sol tracé, azimut ≠ 180, tables présentes, marqueur absent — et rien d’autre', () => {
+    const a = ancien();
+    expect(champARecalculer(a)).toBe(true);
+    expect(champARecalculer({ ...a, rowAzimuthDeg: 135 })).toBe(true);
+    expect(champARecalculer({ ...a, engine: { ...a.engine, repereTables: 'rangees' } })).toBe(false);
+    for (const az of [180, -180, 540]) expect(champARecalculer({ ...a, rowAzimuthDeg: az })).toBe(false);
+    expect(champARecalculer({ ...a, rowAzimuthDeg: null })).toBe(false);
+    const sansAz = { ...a };
+    delete sansAz.rowAzimuthDeg;
+    expect(champARecalculer(sansAz)).toBe(false);
+    expect(champARecalculer({ ...a, engine: { modules: 0, tables: [] } })).toBe(false);
+    expect(champARecalculer({ ...a, engine: undefined })).toBe(false);
+    const rectangleSaisi = { ...a };
+    delete rectangleSaisi.vertices;
+    expect(champARecalculer(rectangleSaisi)).toBe(false);
+    expect(champARecalculer({ ...a, vertices: a.vertices!.slice(0, 2) })).toBe(false);
+    expect(champARecalculer({ ...a, kind: 'ombriere' })).toBe(false);
+    expect(champARecalculer(null)).toBe(false);
+  });
+
+  it('lot 25 — la liste de l’atelier dit en une phrase qu’un ancien champ est à recalculer ; le dessin ne change pas', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="zones"></div></body>').window.document;
+    try {
+      const a = ancien();
+      const marque: SurfacePose = { ...ancien(), id: 'sol-2', engine: { ...a.engine, repereTables: 'rangees' } };
+      const sud: SurfacePose = { ...ancien(), id: 'sol-3', rowAzimuthDeg: 180 };
+      const ctx = {
+        vertices: [], areas: [], activeArea: () => undefined, dom: { areasWindowEl: g.document!.getElementById('zones') },
+        opts: {}, surfacesPose: [a, marque, sud],
+      } as unknown as Parameters<typeof monterAtelierPose>[0];
+      const dessinAvant = JSON.stringify(construireMaillagesPose([a], origineContour(a.vertices!)!, false).map((m) => [m.name, m.position.toArray(), m.quaternion.toArray()]));
+      monterAtelierPose(ctx, { setStatus: vi.fn() });
+      const phrase = (id: string) => g.document!.querySelector(`[data-pose-ligne-surface="${id}"] [data-pose-a-recalculer]`)?.textContent ?? null;
+      expect(phrase('sol-1')).toBe(PHRASE_CHAMP_A_RECALCULER);
+      expect(PHRASE_CHAMP_A_RECALCULER).toContain('recalculez-le');
+      expect(phrase('sol-2')).toBeNull();
+      expect(phrase('sol-3')).toBeNull();
+      expect(JSON.stringify(construireMaillagesPose([a], origineContour(a.vertices!)!, false).map((m) => [m.name, m.position.toArray(), m.quaternion.toArray()]))).toBe(dessinAvant);
+      expect(a.engine?.repereTables).toBeUndefined(); // l'afficher ne pose pas le marqueur
+    } finally { g.document = avant; }
   });
 });
 
