@@ -1,0 +1,37 @@
+import { test } from '@playwright/test'
+import { carteRefusee, amorcer, creerCal, ouvrir, cap, ecrire, rect } from './_t1lib'
+test('ACAL1645', async ({ page, request }) => {
+  test.setTimeout(400_000)
+  await carteRefusee(page.context()); await amorcer(page)
+  const f = rect({ W: 22, H: 30, n: 13, neededPanels: 13 })
+  const { id } = await creerCal(request, 'T3-1645', (ex) => { const d = f(ex); delete d.poseSurfaces; return d })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const r = { id, posts: [] }
+  page.on('request', (q) => { if (q.method() !== 'GET' && /charges|clim/i.test(q.postData() || '')) { const d = q.postData(); const i = d.search(/charges/); r.posts.push({ url: q.url().replace(/^.*\/api/, ''), extrait: d.slice(Math.max(0, i - 40), i + 500) }) } })
+  r.err = await ouvrir(page, id, '?mode=expert'); await page.waitForTimeout(1500)
+  const tog = page.locator('#rp9-cons-toggle'); await tog.scrollIntoViewIfNeeded(); await tog.click(); await page.waitForTimeout(800)
+  // débordement des champs de la grille
+  await page.locator('[data-cons-mois-grille] > summary').click(); await page.waitForTimeout(400)
+  r.debordGrille = await page.evaluate(() => { const p = document.querySelector('#rp9-cons-panel').getBoundingClientRect(); const i = document.querySelector('[data-cons-mois-ligne="11"] [data-cons-mois-valeur]').getBoundingClientRect(); return { panelRight: p.right, panelLeft: p.left, inputLeft: i.left, inputRight: i.right, inputW: i.width } })
+  await page.locator('[data-cons-mois-grille] > summary').click()
+  const sel = page.locator('[data-cons-charge-type]'); await sel.scrollIntoViewIfNeeded()
+  r.options = await sel.locator('option').allInnerTexts()
+  await cap(page, 'ACAL1645_1_liste_options')
+  await sel.selectOption({ label: 'Climatisation' }); await page.waitForTimeout(500)
+  r.champs = await page.locator('[data-cons-charge-form] label').allInnerTexts()
+  const set = async (c, v) => page.locator(`[data-cons-charge-champ="${c}"]`).fill(v)
+  await set('btu', '12000'); await set('eer', '10'); await set('heures_fonctionnement', '10-16')
+  await cap(page, 'ACAL1645_2_formulaire_rempli')
+  await page.locator('[data-cons-charge-ajouter]').click(); await page.waitForTimeout(3500)
+  r.liste = await page.locator('[data-cons-charge]').allInnerTexts()
+  r.refus = await page.locator('[data-cons-charge-refus]').allInnerTexts()
+  await page.locator('[data-cons-charge="0"]').scrollIntoViewIfNeeded().catch(() => {}); await cap(page, 'ACAL1645_3_apres_ajout')
+  const btn = page.getByTestId('cal-enregistrer-calepinage').getByRole('button').first()
+  r.btnEnreg = await btn.count(); if (r.btnEnreg) { await btn.click(); await page.waitForTimeout(3500) }
+  r.apiConso = await (await request.get(`http://127.0.0.1:8001/api/calepinage/calepinages/${id}/layout/`)).text().then((t) => { const i = t.indexOf('"charges"'); return i < 0 ? 'pas de charges dans layout' : t.slice(i, i + 400) }).catch((e) => 'err ' + e)
+  await page.reload(); await page.waitForFunction(() => window.__taqinorRoofBooted === true, null, { timeout: 120000 }); await page.waitForTimeout(4000)
+  await page.locator('#rp9-cons-toggle').scrollIntoViewIfNeeded(); await page.locator('#rp9-cons-toggle').click(); await page.waitForTimeout(1500)
+  r.listeRelue = await page.locator('[data-cons-charge]').allInnerTexts()
+  await page.locator('[data-cons-charge-type]').scrollIntoViewIfNeeded().catch(() => {}); await cap(page, 'ACAL1645_4_relue')
+  ecrire('ACAL1645', r)
+})

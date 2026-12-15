@@ -1,0 +1,33 @@
+import { test } from '@playwright/test'
+import { cap, ecrire } from './_t1lib'
+import { ouvrirBatterie, mesurer } from './_t3lib'
+test('ACAL1644b', async ({ page, request }) => {
+  test.setTimeout(500_000)
+  const { cal, err } = await ouvrirBatterie(page, request, 'T3-1644b', 375, 812)
+  const r = { cal, err }
+  const f = (id, v) => page.locator('#' + id).fill(v)
+  const clip = () => page.evaluate(() => [...document.querySelectorAll('[data-testid=acal167-declaration] input')].filter((i) => i.getBoundingClientRect().width).map((i) => ({ id: i.id, v: i.value, sw: i.scrollWidth, cw: i.clientWidth, h: Math.round(i.getBoundingClientRect().height), w: Math.round(i.getBoundingClientRect().width) })))
+  const st = page.locator('#acal167-strategie'); await st.scrollIntoViewIfNeeded()
+  const opts = await page.locator('#acal167-strategie option').allInnerTexts()
+  await st.selectOption({ label: opts.find((s) => /secours/i.test(s)) }); await page.waitForTimeout(500)
+  await page.getByTestId('acal788-ajouter').scrollIntoViewIfNeeded(); await page.getByTestId('acal788-ajouter').click(); await page.getByTestId('acal788-ajouter').click()
+  await f('acal788-0-nom', 'Frigo'); await f('acal788-0-puissance_continue_kw', '0.15'); await f('acal788-0-puissance_pointe_kw', '0.6'); await f('acal788-0-quantite', '1')
+  await f('acal788-1-nom', 'Lumières'); await f('acal788-1-puissance_continue_kw', '0.2'); await f('acal788-1-puissance_pointe_kw', '0.2'); await f('acal788-1-quantite', '5')
+  await f('acal788-duree', '4')
+  r.secours = await mesurer(page); r.secoursClip = await clip()
+  await page.locator('#acal788-0-nom').scrollIntoViewIfNeeded(); await cap(page, 'ACAL1644_375_1_secours')
+  await f('acal788-0-puissance_continue_kw', '-1')
+  await page.getByTestId('acal167-enregistrer').scrollIntoViewIfNeeded(); await page.getByTestId('acal167-enregistrer').click(); await page.waitForTimeout(3000)
+  r.refus = await page.evaluate(() => [...document.querySelectorAll('[data-testid=acal167-bandeau],[data-testid$=-erreur]')].map((e) => e.innerText))
+  await page.getByTestId('acal788-0-puissance_continue_kw-erreur').scrollIntoViewIfNeeded(); await cap(page, 'ACAL1644_375_2_refus')
+  await f('acal788-0-puissance_continue_kw', '0.15')
+  await st.scrollIntoViewIfNeeded(); await st.selectOption({ label: opts.find((s) => /calage/i.test(s)) }); await page.waitForTimeout(600)
+  await page.getByTestId('acal792-ajouter-charge').scrollIntoViewIfNeeded(); await page.getByTestId('acal792-ajouter-charge').click()
+  await f('acal792-charge-0-debut', '10'); await f('acal792-charge-0-fin', '14'); await f('acal792-charge-0-soc', '80')
+  r.fenetre = await mesurer(page); r.fenetreClip = await clip()
+  await page.locator('#acal792-charge-0-debut').scrollIntoViewIfNeeded(); await cap(page, 'ACAL1644_375_3_fenetre')
+  await page.locator('#acal167-actif').scrollIntoViewIfNeeded(); await page.locator('#acal167-actif').click(); await page.waitForTimeout(600)
+  r.hr = await mesurer(page)
+  await page.locator('#acal803-actif').scrollIntoViewIfNeeded(); await cap(page, 'ACAL1644_375_4_hors_reseau')
+  ecrire('ACAL1644b', r)
+})

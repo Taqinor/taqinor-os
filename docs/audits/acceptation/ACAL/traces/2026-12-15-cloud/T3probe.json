@@ -1,0 +1,109 @@
+{
+  "id": 101,
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "rail": "Toit\nfait\nPanneaux\nfait\nÉlectrique\nen cours\n4 à régler\nRésultats\nà faire\n1 à régler\nDocuments\nà faire\nAvancé",
+  "avant": {
+    "w": 340,
+    "h": 296,
+    "hidden": false
+  },
+  "etape_Toit": {
+    "cons": {
+      "w": 340,
+      "h": 296,
+      "hidden": false
+    },
+    "grille": {
+      "w": 0,
+      "h": 0,
+      "hidden": false
+    },
+    "tabs": [
+      "Plan importé",
+      "Pente",
+      "Coupe",
+      "Terrain",
+      "Ombrière",
+      "Horizon lointain",
+      "Course du soleil",
+      "Relevé terrain",
+      "Reprise de la visite",
+      "Photos du site",
+      "Détection du toit"
+    ]
+  },
+  "etape_Électrique": {
+    "cons": {
+      "w": 340,
+      "h": 296,
+      "hidden": false
+    },
+    "grille": {
+      "w": 0,
+      "h": 0,
+      "hidden": false
+    },
+    "tabs": [
+      "Équipements électriques",
+      "Cheminement & câbles",
+      "Raccordement réseau",
+      "Verdict électrique",
+      "Matériel électrique",
+      "Saisies électriques",
+      "Décisions électriques",
+      "Contrôle rapide d’une chaîne",
+      "Schéma unifilaire"
+    ]
+  },
+  "etape_Batterie": {
+    "cons": {
+      "w": 340,
+      "h": 296,
+      "hidden": false
+    },
+    "grille": {
+      "w": 0,
+      "h": 0,
+      "hidden": false
+    },
+    "tabs": [
+      "Équipements électriques",
+      "Cheminement & câbles",
+      "Raccordement réseau",
+      "Verdict électrique",
+      "Matériel électrique",
+      "Saisies électriques",
+      "Décisions électriques",
+      "Contrôle rapide d’une chaîne",
+      "Schéma unifilaire"
+    ]
+  },
+  "etape_Résultats": {
+    "cons": {
+      "w": 1272,
+      "h": 135,
+      "hidden": false
+    },
+    "grille": {
+      "w": 0,
+      "h": 0,
+      "hidden": false
+    },
+    "tabs": [
+      "Production",
+      "Pertes",
+      "Postes de pertes",
+      "Séries",
+      "Batterie",
+      "Économie",
+      "Comparer les variantes",
+      "Optimiser",
+      "Consommation mesurée",
+      "Livré et prévu"
+    ]
+  }
+}

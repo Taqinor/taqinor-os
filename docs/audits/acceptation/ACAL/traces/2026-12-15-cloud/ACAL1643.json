@@ -1,0 +1,334 @@
+{
+  "id": 104,
+  "tailles": {
+    "375": {
+      "conteneur": {
+        "l": 37,
+        "r": 338,
+        "w": 301
+      },
+      "n": 12,
+      "bs": [
+        {
+          "m": "1",
+          "x": 37,
+          "w": 23.3,
+          "right": 60.3,
+          "texte": "J 400 F"
+        },
+        {
+          "m": "2",
+          "x": 62.3,
+          "w": 23.3,
+          "right": 85.5,
+          "texte": "F 350 F"
+        },
+        {
+          "m": "3",
+          "x": 87.5,
+          "w": 23.3,
+          "right": 110.8,
+          "texte": "M 900 F"
+        },
+        {
+          "m": "4",
+          "x": 112.8,
+          "w": 23.3,
+          "right": 136,
+          "texte": "A 850 E"
+        },
+        {
+          "m": "5",
+          "x": 138,
+          "w": 23.3,
+          "right": 161.3,
+          "texte": "M 800 E"
+        },
+        {
+          "m": "6",
+          "x": 163.3,
+          "w": 23.3,
+          "right": 186.5,
+          "texte": "J 750 E"
+        },
+        {
+          "m": "7",
+          "x": 188.5,
+          "w": 23.3,
+          "right": 211.8,
+          "texte": "J 700 E"
+        },
+        {
+          "m": "8",
+          "x": 213.8,
+          "w": 23.3,
+          "right": 237,
+          "texte": "A 650 E"
+        },
+        {
+          "m": "9",
+          "x": 239,
+          "w": 23.3,
+          "right": 262.3,
+          "texte": "S 600 E"
+        },
+        {
+          "m": "10",
+          "x": 264.3,
+          "w": 23.3,
+          "right": 287.5,
+          "texte": "O 550 E"
+        },
+        {
+          "m": "11",
+          "x": 289.5,
+          "w": 23.3,
+          "right": 312.8,
+          "texte": "N 500 E"
+        },
+        {
+          "m": "12",
+          "x": 314.8,
+          "w": 23.3,
+          "right": 338,
+          "texte": "D 450 E"
+        }
+      ],
+      "debordeX": false,
+      "scrollW": 375,
+      "kids": [
+        {
+          "id": "",
+          "l": 37,
+          "r": 176,
+          "t": 681,
+          "b": 736,
+          "txt": "20,5 kWh\nCONSO/JOUR"
+        },
+        {
+          "id": "rp9-cons-total",
+          "l": 37,
+          "r": 176,
+          "t": 681,
+          "b": 698,
+          "txt": "20,5 kWh"
+        },
+        {
+          "id": "",
+          "l": 200,
+          "r": 338,
+          "t": 681,
+          "b": 736,
+          "txt": "13,7 kWh/j\nAUTOCONSOMMATION"
+        },
+        {
+          "id": "rp9-cons-self",
+          "l": 200,
+          "r": 338,
+          "t": 681,
+          "b": 698,
+          "txt": "13,7 kWh/j"
+        },
+        {
+          "id": "",
+          "l": 37,
+          "r": 176,
+          "t": 752,
+          "b": 806,
+          "txt": "6 975 – 9 422 MAD\nÉCONOMIES/AN"
+        },
+        {
+          "id": "rp9-cons-savings",
+          "l": 37,
+          "r": 176,
+          "t": 752,
+          "b": 786,
+          "txt": "6 975 – 9 422 MAD"
+        },
+        {
+          "id": "",
+          "l": 200,
+          "r": 338,
+          "t": 752,
+          "b": 806,
+          "txt": "2 × 6 kWh\nBATTERIES"
+        },
+        {
+          "id": "rp9-cons-batt",
+          "l": 200,
+          "r": 338,
+          "t": 752,
+          "b": 769,
+          "txt": "2 × 6 kWh"
+        }
+      ]
+    },
+    "1440": {
+      "conteneur": {
+        "l": 1087,
+        "r": 1377,
+        "w": 290
+      },
+      "n": 12,
+      "bs": [
+        {
+          "m": "1",
+          "x": 1087,
+          "w": 22.3,
+          "right": 1109.3,
+          "texte": "J 400 F"
+        },
+        {
+          "m": "2",
+          "x": 1111.3,
+          "w": 22.3,
+          "right": 1133.7,
+          "texte": "F 350 F"
+        },
+        {
+          "m": "3",
+          "x": 1135.7,
+          "w": 22.3,
+          "right": 1158,
+          "texte": "M 900 F"
+        },
+        {
+          "m": "4",
+          "x": 1160,
+          "w": 22.3,
+          "right": 1182.3,
+          "texte": "A 850 E"
+        },
+        {
+          "m": "5",
+          "x": 1184.3,
+          "w": 22.3,
+          "right": 1206.7,
+          "texte": "M 800 E"
+        },
+        {
+          "m": "6",
+          "x": 1208.7,
+          "w": 22.3,
+          "right": 1231,
+          "texte": "J 750 E"
+        },
+        {
+          "m": "7",
+          "x": 1233,
+          "w": 22.3,
+          "right": 1255.3,
+          "texte": "J 700 E"
+        },
+        {
+          "m": "8",
+          "x": 1257.3,
+          "w": 22.3,
+          "right": 1279.7,
+          "texte": "A 650 E"
+        },
+        {
+          "m": "9",
+          "x": 1281.7,
+          "w": 22.3,
+          "right": 1304,
+          "texte": "S 600 E"
+        },
+        {
+          "m": "10",
+          "x": 1306,
+          "w": 22.3,
+          "right": 1328.3,
+          "texte": "O 550 E"
+        },
+        {
+          "m": "11",
+          "x": 1330.3,
+          "w": 22.3,
+          "right": 1352.7,
+          "texte": "N 500 E"
+        },
+        {
+          "m": "12",
+          "x": 1354.7,
+          "w": 22.3,
+          "right": 1377,
+          "texte": "D 450 E"
+        }
+      ],
+      "debordeX": false,
+      "scrollW": 1440,
+      "kids": [
+        {
+          "id": "",
+          "l": 1087,
+          "r": 1220,
+          "t": 642,
+          "b": 699,
+          "txt": "20,5 kWh\nCONSO/JOUR"
+        },
+        {
+          "id": "rp9-cons-total",
+          "l": 1087,
+          "r": 1220,
+          "t": 642,
+          "b": 661,
+          "txt": "20,5 kWh"
+        },
+        {
+          "id": "",
+          "l": 1244,
+          "r": 1377,
+          "t": 642,
+          "b": 699,
+          "txt": "13,7 kWh/j\nAUTOCONSOMMATION"
+        },
+        {
+          "id": "rp9-cons-self",
+          "l": 1244,
+          "r": 1377,
+          "t": 642,
+          "b": 661,
+          "txt": "13,7 kWh/j"
+        },
+        {
+          "id": "",
+          "l": 1087,
+          "r": 1220,
+          "t": 715,
+          "b": 773,
+          "txt": "6 975 – 9 422 MAD\nÉCONOMIES/AN"
+        },
+        {
+          "id": "rp9-cons-savings",
+          "l": 1087,
+          "r": 1220,
+          "t": 715,
+          "b": 753,
+          "txt": "6 975 – 9 422 MAD"
+        },
+        {
+          "id": "",
+          "l": 1244,
+          "r": 1377,
+          "t": 715,
+          "b": 773,
+          "txt": "2 × 6 kWh\nBATTERIES"
+        },
+        {
+          "id": "rp9-cons-batt",
+          "l": 1244,
+          "r": 1377,
+          "t": 715,
+          "b": 734,
+          "txt": "2 × 6 kWh"
+        }
+      ]
+    }
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}
