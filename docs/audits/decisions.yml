@@ -7618,6 +7618,138 @@ decisions:
     date: "2026-12-15"
     source: "séance du 15/12/2026 (outil de question)"
     taches: []
+  - id: D-ACAL-259
+    question: "ACAL1608 : sans consommation saisie dans l'atelier, quelle consommation la simulation emploie-t-elle ?"
+    options:
+      - cle: facture_lead_partout
+        texte: "Celle de la facture de la fiche du lead, PARTOUT, devis liés compris, au prochain recalcul, et l'écran le dit"
+      - cle: omettre
+        texte: "Rien : la simulation omet consommation et autoconsommation"
+    reponse: facture_lead_partout
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1608]
+  - id: D-ACAL-260
+    question: "ACAL1304 et ACAL1630 : que montre l'étape Résultats en Guidé de « ce qui est supposé » ?"
+    options:
+      - cle: un_seul_bloc
+        texte: "Un seul bloc « Ce que ce résultat suppose » ; l'Expert garde le détail"
+      - cle: trois_blocs
+        texte: "Les trois blocs empilés actuels"
+    reponse: un_seul_bloc
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1304, ACAL1630]
+  - id: D-ACAL-261
+    question: "ACAL1707 : sur un toit à deux pans avec peu de panneaux, où poser les panneaux ?"
+    options:
+      - cle: pan_expose_puis_debord
+        texte: "D'abord le pan le mieux exposé, puis débord sur l'autre (comportement actuel)"
+      - cle: repartir_egal
+        texte: "Répartis également sur les deux pans"
+    reponse: pan_expose_puis_debord
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1707]
+  - id: D-ACAL-262
+    question: "ACAL1709 et ACAL2054 : après « Resynchroniser le devis », un brouillon dont aucun chiffre ne change passe-t-il au vert ?"
+    options:
+      - cle: vert_si_rien_ne_change
+        texte: "Oui : un brouillon dont aucun chiffre ne change passe au vert (niveau relevé)"
+      - cle: reste_orange
+        texte: "Non : il reste orange tant que quelque chose n'a pas changé"
+    reponse: vert_si_rien_ne_change
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1709, ACAL2054]
+  - id: D-ACAL-263
+    question: "Niveau 15 (ACAL2065 et tâche liée) : quels devis monter au niveau 15 ?"
+    options:
+      - cle: envoyes_et_expires
+        texte: "Les devis envoyés et expirés, jamais les acceptés ni les refusés ; liste du 15/12 : 115 devis changeraient (81 expirés, 23 envoyés, 6 acceptés, 5 refusés), soit 104 montés"
+      - cle: tous_non_signes
+        texte: "Tous les non signés, acceptés et refusés compris"
+    reponse: envoyes_et_expires
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL2065, ACAL2071]
+  - id: D-ACAL-264
+    question: "ACAL2073 : que devient un champ au sol tracé quand on calcule en largeur × profondeur ?"
+    options:
+      - cle: contour_garde
+        texte: "Il garde son contour tracé ; le calcul se fait dans le contour"
+      - cle: refuser_calcul
+        texte: "Le calcul est refusé avec sa raison"
+    reponse: contour_garde
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL2073]
+  - id: D-ACAL-265
+    question: "ACAL1523 : le châssis N × M pave-t-il un multiple de sa taille ou le besoin ?"
+    options:
+      - cle: le_besoin_decide
+        texte: "Le besoin décide : 8 posés = « 1 châssis de 2 × 10, 8 places prises sur 20 »"
+      - cle: multiple_du_chassis
+        texte: "Le compte est un multiple de la taille du châssis"
+    reponse: le_besoin_decide
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1523]
+  - id: D-ACAL-266
+    question: "Devis à deux options aux onduleurs différents : quelle production afficher ?"
+    options:
+      - cle: onduleur_de_l_atelier
+        texte: "Production calculée avec l'onduleur choisi dans l'atelier, son nom affiché, l'autre option signalée"
+      - cle: un_seul_chiffre_sans_nom
+        texte: "Un chiffre unique sans nom d'onduleur"
+    reponse: onduleur_de_l_atelier
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: []
+  - id: D-ACAL-267
+    question: "ACAL1003 : que fait la planche d'un toit sans positions de panneaux enregistrées ?"
+    options:
+      - cle: vrai_nombre_et_le_dire
+        texte: "Elle imprime le vrai nombre et dit que les positions ne sont pas enregistrées"
+      - cle: refuser_planche
+        texte: "Elle est refusée"
+    reponse: vrai_nombre_et_le_dire
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL1003]
+  - id: D-ACAL-268
+    question: "Étape Électrique : combien de comptes d'étapes à régler montrer ?"
+    options:
+      - cle: un_seul_compte
+        texte: "Un seul compte visible, « 4 à régler »"
+      - cle: plusieurs_comptes
+        texte: "Plusieurs comptes"
+    reponse: un_seul_compte
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: []
+  - id: D-ACAL-269
+    question: "ACAL2058 : quels libellés de production la première année pour le rapport d'étude ?"
+    options:
+      - cle: libelles_proposes
+        texte: "« Production la première année (kWh/an) » et « First-year production (kWh/year) » acceptés"
+      - cle: autre_libelle
+        texte: "Un autre libellé anglais"
+    reponse: libelles_proposes
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: [ACAL2058]
+  - id: D-ACAL-270
+    question: "Autonomie pendant l'absence du fondateur : que fait l'orchestrateur face à une question ouverte ?"
+    options:
+      - cle: option_la_plus_sure
+        texte: "Il prend l'option la plus sûre, l'écrit « à confirmer », et ne fait rien d'irréversible"
+      - cle: attendre
+        texte: "Il attend le fondateur"
+    reponse: option_la_plus_sure
+    date: "2026-12-15"
+    source: "fondateur, 15/12/2026, question interactive, option recommandée"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
