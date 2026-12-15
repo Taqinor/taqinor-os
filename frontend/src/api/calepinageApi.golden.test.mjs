@@ -213,3 +213,17 @@ test("ACAL2047 — depuisModele pose l'en-tête `Idempotency-Key` (et le drapeau
   await calepinageApi.calepinages.depuisModele({ client_id: 3 })
   assert.equal(APPELS[0].config, undefined)
 })
+
+/* ACAL767 — l'option `suppressErrorToast` d'`exportCsv` est COPIÉE dans la config axios : c'est ce maillon qui coupe le
+   toast (l'intercepteur lit `config.suppressErrorToast`). Le golden ci-dessus n'appelle `exportCsv` que sans `options`. */
+test('ACAL767 — exportCsv copie { suppressErrorToast: true } dans la config axios, et seulement alors', async () => {
+  APPELS.length = 0
+  await calepinageApi.calepinages.exportCsv(7, 'horaire', null, { suppressErrorToast: true })
+  assert.equal(APPELS.length, 1)
+  assert.equal(APPELS[0].config.suppressErrorToast, true)
+
+  APPELS.length = 0
+  await calepinageApi.calepinages.exportCsv(7, 'horaire', null)
+  assert.equal(APPELS.length, 1)
+  assert.ok(!('suppressErrorToast' in APPELS[0].config), 'sans option, la clé ne doit pas être portée')
+})

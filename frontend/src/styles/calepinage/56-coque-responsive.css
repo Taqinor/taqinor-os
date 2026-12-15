@@ -14,6 +14,21 @@
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
 
+/* ACAL1312 — les `@media` d'entrée (survol, doigt) de la coque, déplacées de 50-coque-atelier.css : mêmes règles, mêmes sélecteurs
+   (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
+@media (hover: hover) {
+  .cal-coque .cal-retour:hover { color: var(--foreground); }
+}
+@media (hover: hover) {
+  .cal-coque .cal-rail-etape:not([aria-current='step']):hover { color: var(--cal-texte-1); background: var(--cal-piste); }
+}
+@media (hover: hover) {
+  .cal-coque .cal-bouton-enregistrer-etat:hover:not(:disabled) .cal-etat-ok { text-decoration: underline; }
+}
+@media (pointer: coarse) {
+  .cal-coque .cal-coque-avance a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
 /* ── ACAL1801 — BUREAU (≥ 1 280 px, maquettes v2 Main et Resultats) : LA CARTE EST LE DÉCOR. ────────────────
    Bandeau (16,16 · 56 de haut · rayon 16), rail (76 de large · rayon 20) et panneau d'étape (384 · rayon 20) flottent à
    16 px des bords et entre eux ; le centre (la scène) est la zone LIBRE entre eux. En guidé, l'enveloppe de la carte

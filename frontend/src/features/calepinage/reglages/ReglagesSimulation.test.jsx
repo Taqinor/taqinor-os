@@ -1549,3 +1549,12 @@ describe('ACAL1619 — la ligne chaleur de « à renseigner » ouvre son champ m
     await waitFor(() => expect(container.querySelector(`[id="${ancre}"]`)).not.toBeNull())
   })
 })
+
+describe('ACAL1311 — « Démarrage rapide » est atteignable depuis les réglages de simulation', () => {
+  it('un lien « Démarrage rapide » mène à /calepinage/reglages/demarrage-rapide', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    rendre()
+    const lien = await screen.findByRole('link', { name: 'Démarrage rapide' })
+    expect(lien).toHaveAttribute('href', '/calepinage/reglages/demarrage-rapide')
+  })
+})

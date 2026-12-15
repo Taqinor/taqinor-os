@@ -62,6 +62,19 @@ describe('LexiquePage — tensions, courant et ratio DC/AC (ACAL902)', () => {
   })
 })
 
+describe('ACAL902 — la définition de Voc dit pourquoi le froid l’augmente', () => {
+  it('ACAL902 — Voc : le froid augmente la tension, d’où la vérification de la tension maximale de l’onduleur', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await user.type(screen.getByLabelText('Rechercher un terme du lexique'), 'Voc')
+    const dt = Array.from(container.querySelectorAll('dt'))
+      .find((el) => /^Voc \(tension à vide\)$/.test(el.textContent))
+    const definition = dt.nextElementSibling.textContent
+    expect(definition).toMatch(/le froid l.augmente/)
+    expect(definition).toMatch(/tension maximale admise par l.onduleur/)
+  })
+})
+
 /* CALX396 — les mots que les écrans du CALEPINAGE affichent. Chaque terme
    est présent, la liste reste dans l'ordre alphabétique (collation
    française, accents et casse ignorés), et AUCUNE définition neuve ne porte

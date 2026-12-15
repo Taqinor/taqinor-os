@@ -22,7 +22,7 @@ import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
 import {
   initRoofToolPro8, serializeLayout, snapshot, setReferenceContourVisible,
-  recommencerDepuisTraceClient, LAYOUT, LEAD_88, rendreDevis, rendreLead as rendreEcranLead,
+  recommencerDepuisTraceClient, rendreCalepinage, LAYOUT, LEAD_88, rendreDevis, rendreLead as rendreEcranLead,
   reinitialiserBoot, simulerApiLead, apiBuilder,
 } from '../../test/toitureDesignHarness'
 import userEvent from '@testing-library/user-event'
@@ -1484,4 +1484,37 @@ describe('ToitureDesign — mode lead sans mesures en query params (ACAL209)', (
     expect(screen.queryByText(/Mesures de la visite terrain/)).toBeNull()
     expect(screen.queryByText(/pente 15°/)).toBeNull()
   })
+})
+/* ACAL1661 — OUVRIR un calepinage enregistré puis VISITER ses onglets sans geste ne le dit jamais « modifié ». */
+describe('ACAL1661 — visite des onglets sans geste', () => {
+  const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
+  afterEach(() => { window.localStorage.removeItem(CLE_EXPERT) })
+
+  it('ACAL1661 — ouverture puis onglets Batterie, Documents, Résultats sans geste ⇒ « Enregistré à HH:MM » inchangé, rien écrit', async () => {
+    window.localStorage.setItem(CLE_EXPERT, '1') // tous les onglets du rail sont à l'écran
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: new Date().toISOString() } } })
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+    const etat = () => within(barre).getByTestId('cal-etat-enregistrement')
+    await waitFor(() => expect(etat()).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
+    const avant = etat().textContent
+    await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+    // Étape Résultats (onglets Production, Batterie) puis étape Documents : l'étape est une navigation, l'onglet est cliqué.
+    for (const [etape, nom] of [['resultats', /^Batterie$/], ['documents', /^Documents$/], ['resultats', /^Production$/]]) {
+      await userEvent.click(screen.getByTestId(`cal-etape-${etape}`))
+      await userEvent.click(await screen.findByRole('tab', { name: nom }))
+      await waitFor(() => expect(screen.getByRole('tab', { name: nom })).toHaveAttribute('aria-selected', 'true'))
+      // L'outil réécrit la pose / les kWh tout seul pendant la visite (après le premier clic d'onglet) : pas une modification.
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+    }
+    // Plus de deux sondages (1,5 s) après la dernière visite.
+    await new Promise((r) => { setTimeout(r, 3300) })
+    expect(etat()).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/)
+    expect(etat().textContent).toBe(avant)
+    expect(within(barre).queryByRole('button')).toBeNull() // D-ACAL-180 : aucun bouton tant que rien n'a changé
+    expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+  }, 60000)
 })

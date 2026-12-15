@@ -97,7 +97,7 @@ describe('ACAL1733 — BandeauAlertes : « En savoir plus » seulement avec quel
   it('« (non vendue) » ne s’affiche plus : la cible estimée se dit « estimation »', async () => {
     const { libelleCibleEstimee } = await import('./contexteAtelier')
     const texte = libelleCibleEstimee({ source: 'factures', panneaux: 4, refus: null })
-    expect(texte).toBe('Cible estimée depuis les factures du lead : 4 panneaux')
+    expect(texte).toBe('Estimation d’après les factures du lead : 4 panneaux')
     expect(texte).not.toMatch(/non vendue/)
   })
 })
