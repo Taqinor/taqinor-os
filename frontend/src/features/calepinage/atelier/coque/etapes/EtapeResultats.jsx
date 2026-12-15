@@ -345,6 +345,10 @@ function CeQueCeResultatSuppose({ cascade }) {
     avec le lien vers son champ) et, en dépliant, le détail des pertes et réglages. Rien n'est calculé. */
 function BlocSuppose({ cascade, suppose, calepinageId, children }) {
   const lignes = lignesPertes(cascade)
+  /* ACAL1630 — sans supposition ni perte chiffrée, aucun bloc : pas de titre au-dessus de rien. Le détail reste. */
+  if (lignes.length === 0 && !(Array.isArray(suppose) && suppose.length > 0)) {
+    return <section className="cal-res-carte">{children}</section>
+  }
   return (
     <section className="cal-res-carte flex flex-col gap-2" data-testid="cal-res-suppose">
       <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
