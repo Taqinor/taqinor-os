@@ -638,11 +638,15 @@ def motif_sans_dessin(conception):
 
 
 def _norme_du_calepinage(calepinage):
-    """Le verdict de norme applicable à CE calepinage, via ses réglages."""
-    from .electrique import parametres_societe
-    from .norme import norme_applicable
+    """Le verdict de norme applicable à CE calepinage, via ses réglages.
 
-    return norme_applicable(parametres_societe(calepinage))
+    ACAL635/636 — celui des tronçons (câblage société compris), lu en UNE
+    lecture des réglages : la section du schéma est celle de ``GET troncons/``.
+    """
+    from .electrique import parametres_societe
+    from .troncons import norme_des_troncons
+
+    return norme_des_troncons(parametres_societe(calepinage))
 
 
 # ──────────────────────────────────────────────── le dessin, édition comprise

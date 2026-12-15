@@ -37,7 +37,7 @@ CIBLE_ALLEE = {'onglet': 'reglages', 'champ': 'allees'}
 CIBLE_ONDULEUR_ATELIER = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
 
 
-def cible_fiche_du_lead(lead_id):
+def _cible_fiche_du_lead(lead_id):
     """La cible de la fiche du lead ``lead_id`` (``None`` sans lead : aucun lien inventé)."""
     return {'lead': lead_id, 'champ': 'facture'} if lead_id else None
 
@@ -143,7 +143,7 @@ def supposition_conso_du_lead(consommation, calepinage):
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
-        'cible': cible_fiche_du_lead(lead_id)}]
+        'cible': _cible_fiche_du_lead(lead_id)}]
 
 
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).

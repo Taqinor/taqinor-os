@@ -172,6 +172,34 @@ class EmpreinteAbsenteTest(unittest.TestCase):
         self.assertEqual(lignes[LIBELLE_EMPREINTE_LAYOUT], NON_CALCULEE)
 
 
+class PerteEnvoyeeConserveeTest(unittest.TestCase):
+    """ACAL1929 — la perte réellement envoyée à PVGIS est CONSERVÉE avec la simulation
+    (``validation.pertes_totales.pvgis_pct``) : l'en-tête du CSV la publie."""
+
+    def _servi(self, perimee=False):
+        servi = copy.deepcopy(RESULTAT)
+        servi['production']['base']['loss_passee_pct'] = None  # ce qu'écrit la cascade
+        servi['validation']['pertes_totales'] = {'chaine_pct': 4.2, 'pvgis_pct': 4.2}
+        servi['simulation_perimee'] = perimee
+        return servi
+
+    def _entete(self, servi):
+        from apps.calepinage.services.export_csv import _lignes_de_provenance, document_exportable
+
+        with mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi):
+            return dict(ligne[:2] for ligne in _lignes_de_provenance(document_exportable(calepinage()))
+                        if ligne)
+
+    def test_simulation_faite_l_en_tete_dit_la_perte_envoyee(self):
+        self.assertEqual(self._entete(self._servi())['Pertes passées à PVGIS (%)'], '4,200')
+
+    def test_simulation_perimee_ne_la_publie_pas(self):
+        from apps.calepinage.services.export_csv import MOTIF_PERTE_NON_CONSERVEE
+
+        self.assertEqual(self._entete(self._servi(perimee=True))['Pertes passées à PVGIS (%)'],
+                         MOTIF_PERTE_NON_CONSERVEE)
+
+
 class FormeDesSortiesTest(unittest.TestCase):
     def test_la_feuille_provenance_est_en_tete_du_classeur(self):
         classeur = relire_xlsx(exporter_xlsx(calepinage()))
