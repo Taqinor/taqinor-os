@@ -214,7 +214,9 @@ export const MAPLIBRE_LAYERS_PAR_CALQUE: Readonly<Record<string, readonly string
 
 /** Propriété d'opacité MapLibre selon le type de couche — `fill-opacity` sur un
  *  remplissage, `line-opacity` sur une ligne, etc. `null` = pas d'opacité pilotable. */
-export function opacityPropFor(type: string | undefined): string | null {
+export function opacityPropFor(
+  type: string | undefined,
+): 'fill-opacity' | 'line-opacity' | 'text-opacity' | 'raster-opacity' | 'circle-opacity' | null {
   switch (type) {
     case 'fill':
       return 'fill-opacity';
