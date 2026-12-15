@@ -1,16 +1,16 @@
 {
-  "id": 121,
+  "id": 122,
   "reseau": [
     {
       "s": 409,
       "m": "GET",
-      "u": "/api/django/calepinage/calepinages/121/plan-importe/",
+      "u": "/api/django/calepinage/calepinages/122/plan-importe/",
       "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
     },
     {
       "s": 409,
       "m": "POST",
-      "u": "/api/django/calepinage/calepinages/121/simuler/",
+      "u": "/api/django/calepinage/calepinages/122/simuler/",
       "c": "{\"parametres.simulation.mode_meteo\":[\"Choisissez le mode météo : année type ou plusieurs années.\"],\"manquants\":[{\"champ\":\"parametres.simulation.mode_meteo\",\"motif\":\"Choisissez le mode météo : année type ou plusieurs années.\",\"cible\":{\"onglet\":\"reglages\",\"champ\":\"calx69-mode_meteo\"}},{\"champ\":\"parametres.simulation.fenetre_annees\",\"motif\":\"Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans.\",\"cible\":{\"onglet\":\"reglages\",\"champ\":\"calx69-fenetre_annees\"}},{\"champ\":\"plans\",\"motif\":\"Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation.\",\"cible\":null}]}"
     }
   ],
@@ -39,7 +39,7 @@
     "manques": []
   },
   "refus": [
-    "cal-etat-enregistrement :: Enregistré à 17:08",
+    "cal-etat-enregistrement :: Enregistré à 17:09",
     "acal-cible-estimee :: Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
     "null :: ",
     "null :: ",
@@ -85,6 +85,7 @@
     "null :: ",
     "null :: Parametres.simulation.mode meteo : Choisissez le mode météo : année type ou plusieurs années."
   ],
+  "liste": "Production pas encore calculée | Le calcul estime ce que vos panneaux produiront chaque année, mois par mois, à partir de leur pose et du soleil du site. | Lancer la simulation | La simulation ne peut pas démarrer : | Choisissez le mode météo : année type ou plusieurs années. Ouvrir ce réglage | Choisissez la fenêtre d'années météo : toute la base disponible, dans la limite de 10 ans. Ouvrir ce réglage | Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation. Ouvrir le matériel électrique | Pour un résultat complet | 1 | À compléter : le verdict électrique? | Terminez l’étape Électrique : le raccordement y est vérifié. | Renseigner | 2 | À compléter : le panneau et l’onduleur? | Choisissez-les dans « Matériel électrique » (étape Électrique). | Renseigner | 3 | À compléter : le tracé des câbles? | Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite. | Renseigner | 4 | Choisir la norme électrique de votre société? | Sans elle, les câbles et les protections ne sont pas calculés. | Renseigner | 5 | Ombrage panneau par panneau? | Aucune ombre n’est signalée, mais cela ne prouve pas qu’il n’y en a pas. | Voir les ombres | 6 | À vérifier : 9 valeurs supposées par le calcul? | Faute de donnée, le calcul les suppose : remplacez-les par vos valeurs quand vous les avez. | Renseigner | 7 | Températures de référence? | Des valeurs standard servent en attendant celles du site. | Renseigner",
   "expert": {
     "rail": "Toit | fait | Panneaux | fait | Électrique | en cours | 4 à régler | Résultats | à faire | 1 à régler | Documents | à faire | Avancé",
     "coque": "↶\n↷\nEffacer\n+ Ajouter une zone\nPlat\n1 pan\n2 pans\n4 pans\nEn L\nEn T\nTracé libre\nParcelle\nEffacer la parcelle\n\nSurface : ~660 m²\n\nTYPE DE TOIT\nToit plat\nToit en pente / tuiles\n↺ Réinitialiser\nOptimum vivant (pente) : votre choix est tenu, pose/marge re-résolues autour. « Réinitialiser » relâche tout.\nPANNEAUX\nAuto\nPortrait ✓\nPaysage\nMARGE DE RIVE\nGarder ✓\nPleine rive\nDÉBORD (M)\nACCÈS SOLAIRE MINIMAL (%)\nPriorité de pose\nAucune (ordre du pavage)\nColler au faîtage\nColler à l’égout\nColler à la rive de départ\nColler à la rive opposée\nMeilleur ensoleillement (loin des ombres)\n\nAlignement des rangées\nGauche (pavage d’origine)\nCentre\nDroite\nJustifié (jeux égaux)\n\nRetrait latéral (m)\nRetrait d’extrémité (m)\nRetrait d’acrotère (m)\nRetrait de joint (m)\n\nPose affleurante sur pente — rangées jointives : pas de 2,36 m, aucun espacement anti-ombrage (la pente porte les modules). Inclinaison appliquée : 22°.\n\nPENTE\n~15°\n~22°\n~30°\n~45°\nPENTE FINE\n22°\nPente en % \nPortée (m) \nHauteur faîtage (m) \n\nFACE DU PAN\nSud\nSud-Est\nSud-Ouest\nEst\nOuest\n\nFace : Sud par défaut — à confirmer\n\nSENS DE LA PENTE\nSud · 180°\n\nInclinaison 22° = pente · azimut 180° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : 180.\n\nOBSTACLES\nAjouter un obstacle (cheminée…)\nTout effacer\n🌳 Poser un arbre\nTracer une haie ou un mur\n🏢 Poser un bâtiment voisin\nPoser un poteau\nZone interdite\nZone réservée\nZone préférée\nGabarit réglementaire\nPoser une zone depuis ce gabarit\nAucun gabarit réglementaire saisi dans les réglages de la société.\nObstacle polygonal\nObstacle circulaire\nRayon (m)\nGabarit de votre société\nAucun gabarit enregistré\nPoser ce gabarit\nAucun gabarit d’obstacle n’est enregistré dans les réglages de votre société.\nTracer une allée de circulation\nLargeur de l’allée (m)\nAllée non tracée : le pays du site n’est pas réglé. Réglez-le dans Réglages simulation › Site & imagerie.\n\nMarquez les obstacles (climatiseur, cheminée, lanterneau, citerne…) — on n'y posera pas de panneaux. Glissez sur le toit pour dessiner un rectangle ; touchez-le pour le redimensionner.\n\nOmbre d'un voisin ou d'un arbre\nMesurer une hauteur par son ombre\nEffacer les ombres\nHeure solaire de l'image\n\nMidi solaire = 12 h, ce n'est pas l'heure de la montre.\n\nHauteur du bâtiment (m)\n\nHauteur saisie : 7,5 m (releve).\n\nBâtiment — ce qui est SAISI ici voyage avec le dossier ; ce qui est vide reste vide.\n\nProvenance de la hauteur \nNombre d’étages (information d’écran) \nHauteur d’un étage (m) \nRelev",

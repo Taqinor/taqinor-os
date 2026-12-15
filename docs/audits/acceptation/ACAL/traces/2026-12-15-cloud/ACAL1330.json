@@ -82,5 +82,582 @@
       "panels": 60,
       "annualKwh": 60000
     }
+  },
+  "reprise": {
+    "theme": "clair",
+    "id": 139,
+    "avant": {
+      "n": 60,
+      "ver": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277"
+    },
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "ouvertureReqs": [
+      {
+        "t": 1797355466448,
+        "m": "GET",
+        "s": 200,
+        "u": "/calepinage/139",
+        "corps": ""
+      },
+      {
+        "t": 1797355466759,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/roof-tool-4A-vB2iN.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355466891,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/useDocumentCalepinage-BlORS3Ud.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355466891,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/calepinageApi-Bub7ApJ8.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355466945,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/roofTextureWarp-DnpXx4WY.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355467168,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/design-context/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467287,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467292,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/pret-a-envoyer/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467292,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467314,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467314,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/modules-disponibles/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467324,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/parametres/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467328,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467329,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/parcours/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467502,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/explications/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467506,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467507,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/brouillon/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467581,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/parametres/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467622,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/layout/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467639,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/cible-factures/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467838,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467900,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/custom-fields/definitions/?module=calepinage&page=1&page_size=200",
+        "corps": ""
+      },
+      {
+        "t": 1797355467901,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/consommation/lire-facture/",
+        "corps": ""
+      },
+      {
+        "t": 1797355467902,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/soleil-legal/?date=2028-12-20",
+        "corps": ""
+      },
+      {
+        "t": 1797355468744,
+        "m": "GET",
+        "s": 409,
+        "u": "/api/django/calepinage/calepinages/139/plan-importe/",
+        "corps": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+      },
+      {
+        "t": 1797355468744,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/custom-fields/definitions/?module=calepinage",
+        "corps": ""
+      },
+      {
+        "t": 1797355468744,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/modeles/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468752,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468756,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468756,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/pret-a-envoyer/?etape=electrique",
+        "corps": ""
+      },
+      {
+        "t": 1797355468758,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/configurations-onduleur/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468758,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/soleil-legal/?date=2028-06-20",
+        "corps": ""
+      },
+      {
+        "t": 1797355468758,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/etiquettes/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468758,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/entree-electrique/",
+        "corps": ""
+      },
+      {
+        "t": 1797355468758,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/crm/assignable-users/?permission=calepinage_voir&lead=143",
+        "corps": ""
+      },
+      {
+        "t": 1797355468759,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/apercu-devis/",
+        "corps": ""
+      }
+    ],
+    "rechargementReqs": [
+      {
+        "t": 1797355472272,
+        "m": "GET",
+        "s": 200,
+        "u": "/calepinage/139",
+        "corps": ""
+      },
+      {
+        "t": 1797355472643,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/roof-tool-4A-vB2iN.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355472719,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/calepinageApi-Bub7ApJ8.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355472730,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/useDocumentCalepinage-BlORS3Ud.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355472763,
+        "m": "GET",
+        "s": 200,
+        "u": "/assets/roofTextureWarp-DnpXx4WY.js",
+        "corps": ""
+      },
+      {
+        "t": 1797355473153,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473179,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/design-context/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473239,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/layout/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473260,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/pret-a-envoyer/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473261,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/cible-factures/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473283,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473283,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473327,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473327,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/parcours/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473329,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/parametres/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473404,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/modules-disponibles/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473410,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/explications/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473462,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/parametres/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473462,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/brouillon/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473472,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473472,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/custom-fields/definitions/?module=calepinage&page=1&page_size=200",
+        "corps": ""
+      },
+      {
+        "t": 1797355473472,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473515,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/consommation/lire-facture/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473701,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/soleil-legal/?date=2028-12-20",
+        "corps": ""
+      },
+      {
+        "t": 1797355473708,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/custom-fields/definitions/?module=calepinage",
+        "corps": ""
+      },
+      {
+        "t": 1797355473708,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/modeles/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473708,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/etiquettes/",
+        "corps": ""
+      },
+      {
+        "t": 1797355473708,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/crm/assignable-users/?permission=calepinage_voir&lead=143",
+        "corps": ""
+      },
+      {
+        "t": 1797355473754,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/apercu-devis/",
+        "corps": ""
+      },
+      {
+        "t": 1797355474372,
+        "m": "GET",
+        "s": 409,
+        "u": "/api/django/calepinage/calepinages/139/plan-importe/",
+        "corps": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+      },
+      {
+        "t": 1797355474376,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355474379,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/resultat/",
+        "corps": ""
+      },
+      {
+        "t": 1797355474380,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/entree-electrique/",
+        "corps": ""
+      },
+      {
+        "t": 1797355474381,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/pret-a-envoyer/?etape=electrique",
+        "corps": ""
+      },
+      {
+        "t": 1797355474381,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/soleil-legal/?date=2028-06-20",
+        "corps": ""
+      },
+      {
+        "t": 1797355474382,
+        "m": "GET",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/configurations-onduleur/",
+        "corps": ""
+      }
+    ],
+    "ecrituresSansGeste": [],
+    "apresOuverture": {
+      "n": 60,
+      "ver": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277"
+    },
+    "entete": "Calepinages\nT2b-1330 mxoz1dje2 — Marrakech\n60 panneaux · 43,20 kWc\nEnregistré à 17:24\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis",
+    "enteteAvant": "Calepinages\nT2b-1330 mxoz1dje2 — Marrakech\n60 panneaux · 43,20 kWc\nEnregistré à 17:24\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis",
+    "enteteApresClic": "Calepinages\nT2b-1330 mxoz1dje2 — Marrakech\n59 panneaux · 42,48 kWc\n\nModifications non enregistrées\n\nEnregistrer le calepinage\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis",
+    "reqsApresClic": [],
+    "docApresClic": {
+      "n": 60,
+      "ver": "96ccdd7bf31a1a6735d0d77a089c0128c059b374261821eac22a36c9bc26e277"
+    },
+    "boutonEnregistrer": {
+      "n": 1,
+      "txt": "Modifications non enregistrées\n\nEnregistrer le calepinage",
+      "dis": false
+    },
+    "enteteApresEnreg": "Calepinages\nT2b-1330 mxoz1dje2 — Marrakech\n59 panneaux · 42,48 kWc\nEnregistré à 17:24\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis",
+    "reqsEcriture": [
+      {
+        "t": 1797355484808,
+        "m": "POST",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/layout/",
+        "corps": "{\"roof_layout\":{\"version\":2,\"pin\":{\"lat\":31.630134746676248,\"lng\":-7.99988394627533},\"outline\":[[31.63,-8],[31.63,-7.99976789255066],[31.630269493352497,-7.99976789255066],[31.630269493352497,-8]],\"billKwh\":null,\"zones\":[{\"id\":\"z1\",\"label\":\"Zone 1\",\"vertices\":[[-8,31.63],[-7.99976789255066,31.63],[-"
+      },
+      {
+        "t": 1797355484970,
+        "m": "POST",
+        "s": 201,
+        "u": "/api/django/calepinage/calepinages/139/roof-image/",
+        "corps": "{\"roof_image\":\"roofs/1/calepinage-139.png\",\"url\":\"/api/django/calepinage/calepinages/139/roof-image/fichier/\"}"
+      },
+      {
+        "t": 1797355485027,
+        "m": "DELETE",
+        "s": 200,
+        "u": "/api/django/calepinage/calepinages/139/brouillon/",
+        "corps": "null"
+      }
+    ],
+    "docApresEnreg": {
+      "n": 59,
+      "ver": "9464cfe60ad024a63aa1e4ad0e25d383f565109e4965b553ae6c224ca2c73245"
+    },
+    "enteteRouvert": "Calepinages\nT2b-1330 mxoz1dje2 — Marrakech\n59 panneaux · 42,48 kWc\nEnregistré à 17:24\nMode expert\nGuidé\nExpert\nMontrer au client\nGénérer le devis",
+    "docRouvert": {
+      "n": 59,
+      "ver": "9464cfe60ad024a63aa1e4ad0e25d383f565109e4965b553ae6c224ca2c73245"
+    }
   }
 }

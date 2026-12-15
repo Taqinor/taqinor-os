@@ -206,5 +206,217 @@
       "w": 1440,
       "h": 228.65625
     }
+  },
+  "reprise": {
+    "theme": "sombre",
+    "id": 134,
+    "err": [
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "guideToit": {
+      "zoom": [
+        {
+          "l": "Zoomer",
+          "x": 963,
+          "y": 157,
+          "w": 44,
+          "h": 44,
+          "bottom": 201
+        },
+        {
+          "l": "Dézoomer",
+          "x": 963,
+          "y": 201,
+          "w": 44,
+          "h": 44,
+          "bottom": 245
+        }
+      ],
+      "rail": {
+        "x": 16,
+        "y": 156,
+        "w": 76,
+        "h": 728,
+        "bottom": 884
+      },
+      "bandeaux": [
+        {
+          "x": 16,
+          "y": 88,
+          "w": 1408,
+          "h": 52,
+          "bottom": 140
+        },
+        {
+          "x": 36,
+          "y": 92,
+          "w": 1267.953125,
+          "h": 44,
+          "bottom": 136
+        }
+      ],
+      "panneau": {
+        "x": 1040,
+        "y": 156,
+        "w": 384,
+        "h": 728,
+        "bottom": 884
+      },
+      "barre": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "bottom": 72
+      }
+    },
+    "expertToit": {
+      "zoom": [
+        {
+          "l": "Zoomer",
+          "x": 963,
+          "y": 401.65625,
+          "w": 44,
+          "h": 44,
+          "bottom": 445.65625
+        },
+        {
+          "l": "Dézoomer",
+          "x": 963,
+          "y": 445.65625,
+          "w": 44,
+          "h": 44,
+          "bottom": 489.65625
+        }
+      ],
+      "rail": {
+        "x": 16,
+        "y": 156,
+        "w": 76,
+        "h": 728,
+        "bottom": 884
+      },
+      "bandeaux": [
+        {
+          "x": 16,
+          "y": 88,
+          "w": 1408,
+          "h": 52,
+          "bottom": 140
+        },
+        {
+          "x": 36,
+          "y": 92,
+          "w": 1267.953125,
+          "h": 44,
+          "bottom": 136
+        }
+      ],
+      "panneau": {
+        "x": 1040,
+        "y": 156,
+        "w": 384,
+        "h": 728,
+        "bottom": 884
+      },
+      "barre": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "bottom": 72
+      }
+    },
+    "localiser": {
+      "x": 908.90625,
+      "y": 247.828125,
+      "w": 99.09375,
+      "h": 44,
+      "bg": "rgb(18, 26, 63)"
+    },
+    "localiserBg": {
+      "bg": "rgb(18, 26, 63)",
+      "bgImage": "none",
+      "border": "1px solid rgba(255, 255, 255, 0.16)"
+    },
+    "sombres": [],
+    "expertRes": {
+      "zoom": [
+        {
+          "l": "Zoomer",
+          "x": 1379,
+          "y": 245.65625,
+          "w": 44,
+          "h": 44,
+          "bottom": 289.65625
+        },
+        {
+          "l": "Dézoomer",
+          "x": 1379,
+          "y": 289.65625,
+          "w": 44,
+          "h": 44,
+          "bottom": 333.65625
+        }
+      ],
+      "rail": {
+        "x": 16,
+        "y": 156,
+        "w": 76,
+        "h": 728,
+        "bottom": 884
+      },
+      "bandeaux": [
+        {
+          "x": 16,
+          "y": 88,
+          "w": 1408,
+          "h": 52,
+          "bottom": 140
+        },
+        {
+          "x": 36,
+          "y": 92,
+          "w": 1267.953125,
+          "h": 44,
+          "bottom": 136
+        }
+      ],
+      "panneau": {
+        "x": 108,
+        "y": 156,
+        "w": 1316,
+        "h": 728,
+        "bottom": 884
+      },
+      "barre": {
+        "x": 16,
+        "y": 16,
+        "w": 1408,
+        "h": 56,
+        "bottom": 72
+      }
+    },
+    "opacite": {
+      "panneau": {
+        "x": 108,
+        "y": 156,
+        "w": 1316,
+        "h": 728,
+        "bg": "rgb(18, 26, 63)",
+        "opacity": "1"
+      },
+      "deborde": [],
+      "nbDehors": 0,
+      "searchVisible": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 228.65625
+      }
+    },
+    "htmlDark": true
   }
 }

@@ -1,0 +1,46 @@
+{
+  "reprise": {
+    "theme": "clair",
+    "id": 152,
+    "depl": "Déplacer les panneaux | true",
+    "survols": [
+      {
+        "x": 490,
+        "y": 560,
+        "nouveau": [
+          "chaîne 2 · Ombrage : non renseigné — aucune obstruction n’a été saisie."
+        ]
+      },
+      {
+        "x": 540,
+        "y": 590,
+        "nouveau": [
+          "chaîne 5 · Ombrage : non renseigné — aucune obstruction n’a été saisie."
+        ]
+      },
+      {
+        "x": 600,
+        "y": 620,
+        "nouveau": [
+          "chaîne 8 · Ombrage : non renseigné — aucune obstruction n’a été saisie."
+        ]
+      },
+      {
+        "x": 640,
+        "y": 650,
+        "nouveau": [
+          "chaîne 11 · Ombrage : non renseigné — aucune obstruction n’a été saisie."
+        ]
+      },
+      {
+        "x": 520,
+        "y": 640,
+        "nouveau": [
+          "chaîne 9 · Ombrage : non renseigné — aucune obstruction n’a été saisie."
+        ]
+      }
+    ],
+    "moduleChoisi": "Panneau Jinko 710W",
+    "huawei": "Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock"
+  }
+}

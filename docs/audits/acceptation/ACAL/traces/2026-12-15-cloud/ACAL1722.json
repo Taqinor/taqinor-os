@@ -1,0 +1,36 @@
+{
+  "systemeCreation": {
+    "status": 201,
+    "corps": "{\"systeme\":{\"id\":2,\"code\":\"t4b-1722-12165\",\"libelle\":\"Système T4 échafaudage (démo)\",\"fabricant\":\"Démo\",\"mode_pose\":\"toiture_inclinee\",\"actif\":true,\"provenance\":\"Notice de démonstration T4\",\"couvertures\":[],\"controles_pose\":{},\"composants\":[{\"id\":4,\"role\":\"rail\",\"libelle\":\"Rail aluminium\",\"unite\":\"m\",\"produit_id\":null,\"regle\":{\"base\":\"longueur_rangees_m\",\"facteur\":2,\"diviseur\":1,\"libelle_facteur\":\"rails par rangée\",\"libelle_diviseur\":\"\"},\"source\":\"Notice démo\",\"ordre\":0},{\"id\":5,\"role\":\"echafaud"
+  },
+  "id": 129,
+  "systemeId": 2,
+  "fixationPost": {
+    "status": 200,
+    "corps": "{\"systeme\":{\"id\":2,\"code\":\"t4b-1722-12165\",\"libelle\":\"Système T4 échafaudage (démo)\"},\"systeme_source\":\"calepinage\"}"
+  },
+  "bom": {
+    "status": 200,
+    "corps": "{\"systeme\":{\"id\":2,\"code\":\"t4b-1722-12165\",\"libelle\":\"Système T4 échafaudage (démo)\"},\"lignes\":[{\"composant\":\"Rail aluminium\",\"role\":\"rail\",\"unite\":\"m\",\"quantite\":62.4,\"regle\":\"longueur des rangées (m) × 2 (rails par rangée) ÷ 1\",\"produit_id\":null,\"manquant\":null},{\"composant\":\"Échafaudage\",\"role\":\"echafaudage\",\"unite\":\"m²\",\"quantite\":264.0,\"regle\":\"façade sous égout : longueur d'égout × hauteur de bâtiment saisie (m²) × 1 ÷ 1\",\"produit_id\":null,\"manquant\":null},{\"composant\":\"Marge d'échafaudage en hauteur\",\"role\":\"echafaudage\",\"unite\":\"m²\",\"quantite\":66.0,\"regle\":\"longueur des arêtes d'égout typées (m) × 1,5 (marge) ÷ 1\",\"produit_id\":null,\"manquant\":null}],\"refus\":[],\"systeme_source\":\"calepinage\",\"alertes\":[{\"code\":\"controle_non_fait\",\"gravite\":\"info\",\"message\":\"Contrôles de pose non saisis sur le système : ni la distance rail-bord ni le porte-à-faux ne sont contrôlés.\"}]}"
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "taille": 62801,
+  "pages": [
+    "A A A A A A 59,91 m 30,00 m N 0 5,00 m  Échelle du tracé 1/198 — valable sur un tirage A3 non réduit ; se reporter à la barre d'échelle.  Plan de pose — T4-1722 mxoyrne72  LÉGENDE  Contour relevé Pan de toiture Module posé — orientation non enregistrée (figuré par son centre) ; ouvrir et enregistrer le calepinage  ORIENTATION DES PANS  Pan Sud — azimut 180° · inclinaison 22° Pan Nord — azimut 180° · inclinaison 22°  Électrique non chaîné — chaînes non calculées.  calepinage 5c58e27c1aa2 · 15/12/2026",
+    "Pan Sud — plan de pose 1 2 3 4 5 6 7 8 9 10 11 12 13  LÉGENDE  Électrique non chaîné — chaînes non calculées. Distances mesurées en plan, projection horizontale du pan orientation du module non enregistrée : distances non calculées Fixation de ce pan Rail aluminium : 31,2 m Échafaudage : Quantité du projet : voir la nomenclature (264 m²). Marge d'échafaudage en hauteur : Quantité du projet : voir la nomenclature (66 m²). N  0 5,00 m  calepinage 5c58e27c1aa2 · 15/12/2026",
+    "Pan Nord — plan de pose 1 2 3 4 5 6 7 8 9 10 11 12 13  LÉGENDE  Électrique non chaîné — chaînes non calculées. Distances mesurées en plan, projection horizontale du pan orientation du module non enregistrée : distances non calculées Fixation de ce pan Rail aluminium : 31,2 m Échafaudage : Quantité du projet : voir la nomenclature (264 m²). Marge d'échafaudage en hauteur : Quantité du projet : voir la nomenclature (66 m²). Repères saisis par l'équipe d'étude — rayon saisi, non calculé Triangle : ancre antichute Repère hors pan : Ancre (exemple) N  0 5,00 m  calepinage 5c58e27c1aa2 · 15/12/2026"
+  ],
+  "illisible": [
+    false,
+    false,
+    false
+  ],
+  "encarts": [
+    null,
+    "Fixation de ce pan Rail aluminium : 31,2 m Échafaudage : Quantité du projet : voir la nomenclature (264 m²). Marge d'échafaudage en hauteur : Quantité du projet : voir la nomenclature (66 m²). N  0 5,00 m  calepinage 5c58e27c1aa2 · 15/12/2026",
+    "Fixation de ce pan Rail aluminium : 31,2 m Échafaudage : Quantité du projet : voir la nomenclature (264 m²). Marge d'échafaudage en hauteur : Quantité du projet : voir la nomenclature (66 m²). Repères saisis par l'équipe d'étude — rayon saisi, non calculé Triangle : ancre antichute Repère hors pan : Ancre (exemple) N  0 5,00 m  calepinage 5c58e27c1aa2 · 15/12/2026"
+  ]
+}

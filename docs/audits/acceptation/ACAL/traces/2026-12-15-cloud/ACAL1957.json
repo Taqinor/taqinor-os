@@ -1,0 +1,162 @@
+{
+  "id": 131,
+  "req": [
+    {
+      "s": 403,
+      "m": "GET",
+      "u": "/maps/hybrid/style.json?key=cle-factice-t1",
+      "c": "{\"message\":\"Invalid key\"}"
+    },
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/131/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/entree-electrique/",
+      "c": ""
+    },
+    {
+      "s": 200,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/layout/",
+      "c": ""
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/roof-image/",
+      "c": ""
+    },
+    {
+      "s": 200,
+      "m": "DELETE",
+      "u": "/api/django/calepinage/calepinages/131/brouillon/",
+      "c": ""
+    },
+    {
+      "s": 201,
+      "m": "POST",
+      "u": "/api/django/calepinage/calepinages/131/generer-devis/",
+      "c": "{\"devis\":6,\"reference\":\"DEV-202612-0001\",\"statut\":\"brouillon\",\"layout_hash\":\"669289cae7fea00146d376ec4060539fb28c22526e308a8d4e922622ea149acc\",\"deduplique\":false,\"avertissements\":[\"Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche.\",\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\",\"L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphas"
+    },
+    {
+      "s": 403,
+      "m": "GET",
+      "u": "/maps/hybrid/style.json?key=cle-factice-t1",
+      "c": "{\"message\":\"Invalid key\"}"
+    },
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/131/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    }
+  ],
+  "bannieres": {
+    "ouverture": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresOnduleur": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Générer le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresGenerer": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "L’onduleur désigné à l’étape Électrique (« Onduleur réseau Huawei 20kW Triphasé ») n’est pas chiffré : le nombre d’onduleurs n’est ni accepté à l’étape Électrique ni établi par le schéma du calepinage ; le devis garde l’onduleur de la conception du lead.",
+        "Devis DEV-202612-0001 créé | À compléter : 4 points | À lire avant d’envoyer ce devis : | Raccordement non renseigné — onduleur TRIPHASÉ retenu. Vérifiez que le client dispose d'un abonnement triphasé et renseignez le raccordement sur la fiche. | Pose affleurante : aucun kit de fixation tarifé au ca",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    },
+    "apresRecharge": {
+      "cible": "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+      "haut": "Resynchroniser le devis",
+      "sousTitre": "30 panneaux · 21,60 kWc",
+      "tout": [
+        "Enregistré à 17:18",
+        "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+        "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+      ]
+    }
+  },
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "selects": [
+    "rp9-snap-angle-pas|2",
+    "rp9-grille-axe|1",
+    "cel-onduleur-choix|15",
+    "rp9-priorite-remplissage|6",
+    "rp9-alignement-select|4",
+    "rp9-zone-gabarit|0",
+    "rp9-obs-gabarit|1",
+    "rp9-obs-provenance|7",
+    "rp9-obs-type|12",
+    "rp9-repere-type|4",
+    "rp9-heatmap-month|13",
+    "rp9-pan-module-select|4",
+    "|3",
+    "rp9-edge-type|6",
+    "rp11-numerotation-sens|3",
+    "rp9-matrix-filter|1",
+    "|4",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "|2",
+    "rp9-appl-kind|18",
+    "rp9-ac-btu|4",
+    "rp9-ev-kw|5",
+    "|3",
+    "ciq138-assureur|4"
+  ],
+  "boutonAvant": "Générer le devis",
+  "apresPremierClic": {
+    "url": "http://localhost:4173/calepinage/131?onglet=documents",
+    "reqAvant": 3
+  },
+  "boutonBas": "Générer le devis",
+  "url": "http://localhost:4173/calepinage/131?onglet=documents",
+  "boutonApres": [
+    "Resynchroniser le devis",
+    "Générer le devis"
+  ],
+  "ctxCible": "{\"panneaux\":null,\"kwc\":null,\"panel_watt\":null,\"scenario\":null,\"batterie\":false,\"avertissements\":[],\"source\":\"factures\",\"refus\":\"Calcul de la conception du lead en cours.\",\"option\":null,\"version\":null,\"raison\":null,\"calcul_en_cours\":true,\"devis_agricole\":null}",
+  "ctxDevis": "null",
+  "boutonRecharge": [
+    "Resynchroniser le devis",
+    "Resynchroniser le devis"
+  ]
+}

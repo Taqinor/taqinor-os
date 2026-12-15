@@ -1,0 +1,36 @@
+{
+  "id": 126,
+  "reseau": [
+    {
+      "s": 409,
+      "m": "GET",
+      "u": "/api/django/calepinage/calepinages/126/plan-importe/",
+      "c": "{\"detail\":\"La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place.\",\"champ\":\"attachmentId\"}"
+    }
+  ],
+  "err": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "dlEtat": {
+    "dis": true,
+    "aria": null,
+    "txt": "",
+    "titre": "Télécharger"
+  },
+  "carteRapport": "Plan de pose pour l’équipe | Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF. | Prêt · PDF | Schéma électrique | Des panneaux au compteur, en un seul schéma. PDF. | Il manque : Résultat de calcul enregistré (simulation) | Plan de câblage | Conception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats. | Note de calcul | Tension par temps froid, câbles, protections : chaque chiffre avec sa règle. PDF. | Pas encore prête | Conception enregistrée — il manque le calcul : lancez la simulation à l'étape Résultats. | Rapport d’étude | Production",
+  "clicErr": "TimeoutError: locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Télécharger : Rapport d’étude' })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"cdoc-icone\" title=\"Télécharger\" aria-label=\"Télécharger : Rapport d’étude\" data-",
+  "telechargement": {
+    "erreur": "TimeoutError: page.waitForEvent: Timeout 60000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n================="
+  },
+  "apiRapport": {
+    "status": 409,
+    "ct": "application/json"
+  },
+  "apiCorps": "{\"resultat\":\"Aucun résultat de moteur enregistré pour ce calepinage : le rapport d'étude ne se rend pas à partir d'un calcul qui n'a pas eu lieu. Calculez la pose, puis lancez la simulation.\"}",
+  "alertes": [
+    "Enregistré à 17:13",
+    "Calcul de la conception du lead en cours. | Ouvrir la fiche du lead",
+    "La pièce jointe désignée comme plan de fond n’est pas rattachée à ce calepinage : rien n’est servi, et aucune autre pièce n’est proposée à sa place."
+  ]
+}
