@@ -1,0 +1,95 @@
+{
+  "essais": [
+    {
+      "mode": "deux",
+      "valScenario": [
+        "Les deux (Sans + Avec batterie)",
+        "Auto (défaut)"
+      ],
+      "avant": {
+        "n": 0,
+        "qtePan": [],
+        "total": "Total TTC"
+      },
+      "msgCount": 1,
+      "msgBox": {
+        "x": 293,
+        "y": 473.03125,
+        "width": 1094,
+        "height": 20
+      },
+      "msgTexte": "Dimensionnement en cours — réessayez dans un instant.",
+      "apresPrecoce": {
+        "n": 15,
+        "qtePan": [
+          "Panneaux|0|0"
+        ],
+        "total": "Total TTC"
+      },
+      "apresReclic": {
+        "n": 17,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|4|1400",
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      },
+      "msgApres": 0,
+      "conseil": [
+        "Puissance cible (kWc)",
+        "Nombre de panneaux*",
+        "Conseillé par le moteur, sans batterie : 4 panneaux · 2,84 kWc",
+        "Conseillé par le moteur, avec batterie : 6 panneaux · 4,26 kWc",
+        "kWc\tOnduleur (règle 80 %)\tAutoconso.\tCouverture\tÉco. sans (MAD/an)\tÉco. avec (MAD/an, batterie du moteur)\tPayback sans (prix du moteur)\tRésiduel après (kWh/mois)\tRemplissage batterie\t",
+        "0,71 kWc\tOnduleur réseau Huawei 5kW Monophasé — 704 % du kWc\t100 %\t19 %\t1 797\tPas de batterie à cette taille : en janvier, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 0 %.\t16,9 ans\t395 kWh — 310-510 kWh/mois\t—\t",
+        "1,42 kWc\tOnduleur réseau Huawei 5kW Monophasé — 352 % du kWc\t99 %\t38 %\t4 001\tPas de batterie à cette taille : en janvier, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 0 %.\t8,1 ans\t303 kWh — 210-310 kWh/mois\t—\t",
+        "2,13 kWc\tOnduleur réseau Huawei 5kW Monophasé — 235 % du kWc\t78 %\t46 %\t4 792\tPas de batterie à cette taille : en novembre, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 13 %.\t7,2 ans\t267 kWh — 210-310 kWh/mois\t—\t"
+      ]
+    },
+    {
+      "mode": "avec",
+      "selOptions": [
+        "Les deux (Sans + Avec batterie)",
+        "Sans batterie seulement",
+        "Avec batterie seulement"
+      ],
+      "valScenario": [
+        "Avec batterie seulement",
+        "Auto (défaut)"
+      ],
+      "avant": {
+        "n": 15,
+        "qtePan": [
+          "Panneaux|0|0"
+        ],
+        "total": "Total TTC"
+      },
+      "msgCount": 0,
+      "apresPrecoce": {
+        "n": 14,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      },
+      "apresReclic": {
+        "n": 14,
+        "qtePan": [
+          "Panneau Canadian Solar 710W|6|1400"
+        ],
+        "total": "Total TTC"
+      },
+      "msgApres": 0,
+      "conseil": [
+        "Puissance cible (kWc)",
+        "Nombre de panneaux*",
+        "Les lignes portent 6 panneaux, la cible en vise 4 — recomposer ? (Auto-remplir)",
+        "Conseillé par le moteur, avec batterie : 6 panneaux · 4,26 kWc",
+        "kWc\tOnduleur (règle 80 %)\tAutoconso.\tCouverture\tÉco. sans (MAD/an)\tÉco. avec (MAD/an, batterie du moteur)\tPayback sans (prix du moteur)\tRésiduel après (kWh/mois)\tRemplissage batterie\t",
+        "0,71 kWc\tOnduleur réseau Huawei 5kW Monophasé — 704 % du kWc\t100 %\t19 %\t1 797\tPas de batterie à cette taille : en janvier, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 0 %.\t16,9 ans\t395 kWh — 310-510 kWh/mois\t—\t",
+        "1,42 kWc\tOnduleur réseau Huawei 5kW Monophasé — 352 % du kWc\t99 %\t38 %\t4 001\tPas de batterie à cette taille : en janvier, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 0 %.\t8,1 ans\t303 kWh — 210-310 kWh/mois\t—\t",
+        "2,13 kWc\tOnduleur réseau Huawei 5kW Monophasé — 235 % du kWc\t78 %\t46 %\t4 792\tPas de batterie à cette taille : en novembre, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 13 %.\t7,2 ans\t267 kWh — 210-310 kWh/mois\t—\t"
+      ]
+    }
+  ]
+}
