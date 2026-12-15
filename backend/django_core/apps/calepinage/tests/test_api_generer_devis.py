@@ -120,6 +120,34 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(apres.data['devis'], premier.data['devis'])
         self.assertFalse(apres.data['deduplique'])
 
+    def test_acal1239_pose_complete_non_simulee_ne_fige_pas_la_ville(self):
+        """ACAL1239 — pose complète, simulation pas encore faite : le devis
+        aurait figé la production de la ville (``base_de_production`` vide)
+        que l'atelier contredit dès la pose simulée. La simulation part, la
+        génération est refusée en clair (409, comme le devis automatique) ;
+        une fois la pose simulée (« à jour »), le devis est créé."""
+        from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS
+
+        lancer = 'apps.calepinage.services.simulation_auto.lancer_simulation_automatique'
+        url, devis = url_generer(self.calepinage.pk), self._devis_neuf()
+        with mock.patch(lancer, return_value={'etat': 'lancee', 'job_id': None, 'manquants': []}) as lancee, \
+                mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout', return_value=devis) as construire:
+            refus = self.api.post(url, {}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual(refus.data['code'], 'simulation_en_cours')
+        self.assertEqual(refus.data['detail'], MESSAGE_SIMULATION_EN_COURS)
+        self.assertEqual(lancee.call_args.kwargs['user'], self.user)
+        construire.assert_not_called()
+        self.calepinage.refresh_from_db()
+        self.assertIsNone(self.calepinage.devis_id)
+        with mock.patch(lancer, return_value={'etat': 'a_jour', 'job_id': None, 'manquants': []}), \
+                mock.patch('apps.ventes.services.validate_composition_for_layout', return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout', return_value=devis):
+            cree = self.api.post(url, {}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.data)
+        self.assertEqual(cree.data['devis'], devis.pk)
+
     def test_catalogue_invalide_remonte_le_refus_mot_pour_mot(self):
         motifs = ['Aucun panneau tarifé au catalogue.']
         with mock.patch('apps.ventes.services.validate_composition_for_layout',

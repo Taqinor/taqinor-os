@@ -152,6 +152,25 @@ def _refuser_lead_agricole(lead):
                           statut=422)
 
 
+def _attendre_la_pose_simulee(calepinage, user):
+    """ACAL1239 — une pose complète pas encore simulée : le devis figerait la
+    production de la ville, que l'atelier contredit dès la pose simulée. La
+    simulation part (LA décision du bouton) et la génération est refusée en
+    clair, comme le devis automatique (``SimulationEnCours``, 409)."""
+    from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS
+
+    from .simulation_auto import (
+        ETAT_EN_FILE, ETAT_LANCEE, lancer_simulation_automatique, par_le_moteur)
+
+    if par_le_moteur(calepinage) and lancer_simulation_automatique(
+            calepinage, user=user)['etat'] in (ETAT_LANCEE, ETAT_EN_FILE):
+        raise DevisRefuse(MESSAGE_SIMULATION_EN_COURS, champ='calepinage',
+                          statut=409, donnees={
+                              'detail': MESSAGE_SIMULATION_EN_COURS,
+                              'code': 'simulation_en_cours',
+                              'champ': 'calepinage'})
+
+
 def _refuser_autre_marche(devis, lead):
     """ACON90 (D-ACON-1) — 409 ``{devis}`` : la dédup ne rend jamais un
     brouillon d'un autre marché que celui du lead."""
@@ -455,6 +474,7 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
                               geste='généré')
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
+    _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
     devis, cree = _generer(calepinage, layout, company, lead, client,
                            montants, user=user, journal=journal, choix=choix)
     if cree or choix.get('rattache'):
