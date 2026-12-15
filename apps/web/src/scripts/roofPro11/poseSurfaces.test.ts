@@ -1098,6 +1098,46 @@ describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
     expect(engineDepuisReponseMoteur({ plans: [{}] }, 100).modules).toBeNull();
     expect(engineDepuisReponseMoteur(undefined, null).rowPitchM).toBeNull();
   });
+
+  // Lot 25 — la réponse rendue par `useAtelierBoot.js::demanderPlanSurfaceDepuis` porte `_repereTables: 'rangees'`
+  // exactement quand la demande a été tournée ; `engine` le recopie, et RIEN d'autre ne change.
+  it('lot 25 — engineDepuisReponseMoteur écrit repereTables seulement sur _repereTables === « rangees », sinon aucune clé', () => {
+    const avant = engineDepuisReponseMoteur(REPONSE, 660);
+    expect(Object.keys(avant)).toEqual(['modules', 'rowPitchM', 'tables', 'groundCoverageRatio', 'versionMoteur', 'hashEntree']);
+    expect('repereTables' in avant).toBe(false);
+    const tourne = engineDepuisReponseMoteur({ ...(REPONSE as object), _repereTables: 'rangees' }, 660);
+    expect(tourne.repereTables).toBe('rangees');
+    const { repereTables: _m, ...reste } = tourne;
+    expect(reste).toStrictEqual(avant);
+    for (const autre of ['carte', true, null, undefined, 'Rangees']) {
+      const e = engineDepuisReponseMoteur({ ...(REPONSE as object), _repereTables: autre }, 660);
+      expect(e).toStrictEqual(avant);
+      expect(JSON.stringify(e)).toBe(JSON.stringify(avant));
+    }
+  });
+
+  it('lot 25 — le marqueur fait l’aller-retour du document ; un document sans marqueur ressort identique', async () => {
+    const m = monter(async () => ({ ...(REPONSE as object), _repereTables: 'rangees' }));
+    try {
+      m.pose.enregistrerContour('sol');
+      await m.pose.attendrePlan();
+      const s = m.pose.surfaces()[0];
+      expect(s.engine?.repereTables).toBe('rangees');
+      const doc = JSON.parse(JSON.stringify(emettreSurfacesPose([s])));
+      expect(doc.poseSurfaces[0].engine.repereTables).toBe('rangees');
+      expect(lireSurfacesPose(doc)[0].engine?.repereTables).toBe('rangees');
+      expect(emettreSurfacesPose(lireSurfacesPose(doc))).toStrictEqual(doc);
+    } finally { m.restaurer(); }
+    const sans = monter(async () => REPONSE);
+    try {
+      sans.pose.enregistrerContour('sol');
+      await sans.pose.attendrePlan();
+      const doc = JSON.parse(JSON.stringify(emettreSurfacesPose(sans.pose.surfaces())));
+      expect('repereTables' in doc.poseSurfaces[0].engine).toBe(false);
+      expect(emettreSurfacesPose(lireSurfacesPose(doc))).toStrictEqual(doc);
+      expect(JSON.stringify(emettreSurfacesPose(lireSurfacesPose(doc)))).toBe(JSON.stringify(doc));
+    } finally { sans.restaurer(); }
+  });
 });
 
 // ACAL1412 — le pan qui a servi à tracer le champ au sol restait À CÔTÉ de la surface : le devis chiffrait le

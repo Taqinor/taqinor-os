@@ -488,7 +488,7 @@ export interface AtelierPose {
 
 /** ACAL918 — le bloc `engine` depuis la réponse du moteur : recopié, jamais recalculé ; `null` ⇒ non publié. */
 export function engineDepuisReponseMoteur(reponse: unknown, aireM2: number | null | undefined): PlanMoteurPose {
-  const r = (reponse ?? {}) as { plans?: Array<Record<string, unknown>>; version_moteur?: unknown; hash_entree?: unknown };
+  const r = (reponse ?? {}) as { plans?: Array<Record<string, unknown>>; version_moteur?: unknown; hash_entree?: unknown; _repereTables?: unknown };
   const plan = r.plans?.[0] ?? {};
   const tables = (Array.isArray(plan.tables) ? plan.tables : []) as TablePoseDocument[];
   const ys = Array.from(new Set((Array.isArray(plan.rangees) ? plan.rangees : []).map((x: { y0?: number }) => Number(x?.y0)).filter(Number.isFinite))).sort((a, b) => a - b);
@@ -500,6 +500,9 @@ export function engineDepuisReponseMoteur(reponse: unknown, aireM2: number | nul
     groundCoverageRatio: estSaisi(aireM2) && aireM2 > 0 && tables.length ? emprise / aireM2 : null,
     versionMoteur: typeof r.version_moteur === 'string' ? r.version_moteur : null,
     hashEntree: typeof r.hash_entree === 'string' ? r.hash_entree : null,
+    // Lot 25 — la clé d'écran `_repereTables` (posée par `useAtelierBoot.js::demanderPlanSurfaceDepuis` quand la
+    // demande a été tournée) devient le marqueur du document ; sinon AUCUNE clé : l'`engine` d'avant au bit près.
+    ...(r._repereTables === 'rangees' ? { repereTables: 'rangees' as const } : {}),
   };
 }
 
