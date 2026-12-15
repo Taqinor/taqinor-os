@@ -1646,3 +1646,21 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 96, gauche: 72, droite: 0 })
   })
 })
+
+/* Lot 26 — défauts d'écran lus dans la VRAIE feuille 51-etape-toit.css (corps de règle par sélecteur exact). */
+describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zones, carte obstacle', () => {
+  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/calepinage/51-etape-toit.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const corps = (selecteur) => {
+    const re = new RegExp(`(?:^|\\})\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm')
+    return (feuille().match(re) || [])[1] || ''
+  }
+
+  it('ACAL1904 — la bande de résumé a une largeur maximale (pile de zoom et panneau libres) et passe à la ligne', () => {
+    const r = corps('.cal-coque .cal-sur-carte-resume')
+    expect(r).not.toMatch(/white-space:\s*nowrap/)
+    expect(r).toMatch(/flex-wrap:\s*wrap/)
+    // centrée : 72 px de réserve de chaque côté (44 px de pile + 16 de marge + 12 d'écart) = 144 px de moins que la carte
+    expect(r).toMatch(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)
+    expect(parseInt(r.match(/max-width:\s*calc\(100%\s*-\s*(\d+)px\)/)[1], 10)).toBeGreaterThanOrEqual(144)
+  })
+})

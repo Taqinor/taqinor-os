@@ -308,7 +308,11 @@
   align-items: center;
   gap: 20px;
   padding: 10px 20px;
-  white-space: nowrap;
+  /* ACAL1904 — la bande se centre entre la pile de zoom (à droite) et la bulle/rail (à gauche) : 72 px de réserve par côté,
+     et le texte passe à la ligne au lieu de déborder sous le zoom ou le panneau de droite. */
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 144px);
 }
 .cal-coque .cal-sur-carte-resume-bloc { display: flex; align-items: center; gap: 20px; }
 /* L'unité d'un chiffre dessiné (« m² », « kWc ») : plus petite, grise, même ligne de base (comme à l'étape Panneaux). */
