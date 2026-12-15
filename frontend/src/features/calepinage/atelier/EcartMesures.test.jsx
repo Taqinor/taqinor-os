@@ -53,6 +53,10 @@ describe('EcartMesures (ACAL847)', () => {
       expect(screen.getByTestId(`acal847-ligne-${ligne.mois}`)).toBeTruthy()
     })
     expect(screen.getByTestId('acal847-ecart-1')).toHaveTextContent('3,7')
+    expect(screen.getByTestId('acal847-ecart-1').textContent).toMatch(/3,7\s%/)
+    // Colonne Simulé : la valeur servie, pas le mesuré recopié.
+    expect(screen.getByTestId('acal847-simule-1')).toHaveTextContent('820')
+    expect(screen.getByTestId('acal847-simule-12')).toHaveTextContent('790')
     // Mois sans mesure : vide, jamais 0.
     expect(screen.getByTestId('acal847-mesure-12').textContent).toBe('—')
     expect(screen.getByTestId('acal847-ecart-12').textContent).toBe('—')

@@ -1659,16 +1659,26 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
    *  et les voisins ; seul le dernier décimètre du mur (qui ne dépasse pas la dalle) n'est plus pris pour un obstacle. Un
    *  obstacle, un acrotère, une lucarne ou un bâtiment plus haut gardent leur `castShadow` : leurs ombres sur la dalle restent. */
   function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number) {
-    building.castShadow = false;
     const retrait = depth > 2 * RETRAIT_OMBRE_MURS_M ? RETRAIT_OMBRE_MURS_M : depth / 2;
-    const casseur = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }),
-      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
-    );
-    casseur.name = 'ombre-murs';
+    porterOmbreSousDalle(building, new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }), 'ombre-murs');
+  }
+
+  /** ACAL2069 — la JUPE d'un pan en pente (faces verticales double face, sommet AU bord de la dalle) : même règle que les
+   *  murs (ACAL2042). Elle ne projette plus elle-même ; un volume invisible, la même jupe descendue de `RETRAIT_OMBRE_MURS_M`
+   *  (son sommet reste partout à 0,10 m sous la dalle, sa base rejoint le sommet du volume des murs), porte l'ombre des
+   *  pignons. `hauteurDalle` = hauteur du dessous de la dalle au-dessus du mur (repère de la jupe). */
+  function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
+    porterOmbreSousDalle(jupe, geometrieJupe(ring, hauteurDalle).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe');
+  }
+
+  /** ACAL2042 / ACAL2069 — `visible` ne projette plus ; `porteur` (invisible : seule la carte d'ombre le voit) projette à sa place. */
+  function porterOmbreSousDalle(visible: THREE.Mesh, porteur: THREE.BufferGeometry, nom: string) {
+    visible.castShadow = false;
+    const casseur = new THREE.Mesh(porteur, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    casseur.name = nom;
     casseur.castShadow = true;
     casseur.receiveShadow = false;
-    building.add(casseur);
+    visible.add(casseur);
   }
 
   function disposeObject(obj: THREE.Object3D) {
@@ -1970,26 +1980,13 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // qu'un mince mur ; le pan amont monte en triangle → lecture « pignon/croupe » fermée
     // pour toute empreinte tracée. Toit PLAT : non exécuté → INCHANGÉ.
     if (flush) {
-      const n = ring.length;
-      const positions: number[] = [];
       // z du dessous de la dalle inclinée à un sommet (repère local du mur, base z=0).
       // W107 — + ridgeLiftM : la jupe monte jusqu'à la dalle relevée vers la faîtière commune.
       const deckRiseAt = (x: number, y: number) =>
         0.02 + ridgeLiftM + pitchedDeckZ(x, y, pitchEaveCoord, 0, tiltDeg, pack.azimuthDeg);
-      for (let i = 0; i < n; i++) {
-        const [ax, ay] = ring[i];
-        const [bx, by] = ring[(i + 1) % n];
-        const za = deckRiseAt(ax, ay);
-        const zb = deckRiseAt(bx, by);
-        // Deux triangles (a-bas, b-bas, b-haut) + (a-bas, b-haut, a-haut). Les normales
-        // sont recalculées (computeVertexNormals) ; double face pour rester visible quel
-        // que soit le sens de parcours de l'anneau.
-        positions.push(ax, ay, 0, bx, by, 0, bx, by, zb);
-        positions.push(ax, ay, 0, bx, by, zb, ax, ay, za);
-      }
-      const skirtGeo = new THREE.BufferGeometry();
-      skirtGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-      skirtGeo.computeVertexNormals();
+      // Deux triangles par arête (geometrieJupe, la même que pour un pan nu) ; double face pour rester visible quel que
+      // soit le sens de parcours de l'anneau.
+      const skirtGeo = geometrieJupe(ring, deckRiseAt);
       // Murs de pignon = même teinte que le bâtiment (continuité du volume), double face.
       const skirtMat = new THREE.MeshStandardMaterial({
         color: dim ? 0x9aa3b4 : teintes?.pignon ?? 0xe2e7f2,
@@ -2002,8 +1999,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       });
       const skirt = new THREE.Mesh(skirtGeo, skirtMat);
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
-      skirt.castShadow = true;
       skirt.receiveShadow = true;
+      poserOmbreDeLaJupe(skirt, ring, deckRiseAt); // ACAL2069
       sceneRoot!.add(skirt);
     }
 
@@ -2323,10 +2320,11 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const pos = deck.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) pos.setZ(i, monte(pos.getX(i), pos.getY(i)));
       deck.geometry.computeVertexNormals();
-      const jupe = new THREE.Mesh(geometrieJupe(ring, (x, y) => 0.02 + monte(x, y)), new THREE.MeshStandardMaterial({
+      const dessous = (x: number, y: number) => 0.02 + monte(x, y);
+      const jupe = new THREE.Mesh(geometrieJupe(ring, dessous), new THREE.MeshStandardMaterial({
         color: teintes?.pignon ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.pignon) }));
       jupe.position.z = wallH;
-      jupe.castShadow = true;
+      poserOmbreDeLaJupe(jupe, ring, dessous); // ACAL2069
       sceneRoot!.add(jupe);
     }
     return ring;

@@ -113,9 +113,22 @@ describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par ét
 
 describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre est un enregistrement', () => {
   const clef = 'calepinage.mode_expert.anonyme'
-  afterEach(() => { try { window.localStorage.removeItem(clef) } catch { /* ignoré */ } })
+  const clesBrouillon = () => Object.keys(window.localStorage).filter((k) => /brouillon/i.test(k))
+  afterEach(() => {
+    vi.useRealTimers()
+    try {
+      window.localStorage.removeItem(clef)
+      clesBrouillon().forEach((k) => window.localStorage.removeItem(k))
+    } catch { /* ignoré */ }
+  })
+  // Seules les minuteries À INTERVALLE sont simulées (sondage de la scène 1,5 s, sondage de repli du brouillon 4 s) :
+  // elles avancent d'elles-mêmes, et `avancer(10 s)` joue plus de deux tics stables sans attendre 10 s réelles.
+  const avancer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
-  it('ACAL1816 — après « Enregistrer le profil » : « Enregistré à hh:mm », aucune modification en suspens, aucun brouillon', async () => {
+  /* Page montée sur une scène propre, onglet Horizon, profil enregistré par le vrai bouton. Rend `modifierScene`, qui
+     fait changer la scène sérialisée comme le ferait un vrai geste sur le toit. */
+  const enregistrerProfilSurScenePropre = async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true })
     window.localStorage.setItem(clef, '1')
     const CTX = exempleContrat('calepinage', 'calepinage_design_context')
     calepinageApi.calepinages.designContext.mockResolvedValue(
@@ -133,7 +146,11 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     calepinageApi.calepinages.enregistrerSectionLayout.mockResolvedValue({ data: { empreinte_document: 'E1' } })
     // Le constructeur applique la section : la scène sérialisée CHANGE (comme le vrai).
     let appliquee = false
-    serializeLayout.mockImplementation(() => (appliquee ? { ...servi, zones: [{ id: 'z1' }, { id: 'z2' }] } : servi))
+    let modifiee = false
+    serializeLayout.mockImplementation(() => {
+      const scene = appliquee ? { ...servi, zones: [{ id: 'z1' }, { id: 'z2' }] } : servi
+      return modifiee ? { ...scene, zones: [...scene.zones, { id: 'z3' }] } : scene
+    })
     brancherBoot({ appliquerSection: () => { appliquee = true } })
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=horizon')
@@ -148,10 +165,32 @@ describe('ACAL1816 — le profil d’horizon enregistré sur une scène propre e
     expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeTruthy()
     expect(appliquee).toBe(true)
     expect(await screen.findByText(/Enregistré à \d{2}:\d{2}/)).toBeTruthy()
+    return { modifierScene: () => { modifiee = true } }
+  }
+
+  it('ACAL1816 — après « Enregistrer le profil » : « Enregistré à hh:mm », aucune modification en suspens, aucun brouillon', async () => {
+    await enregistrerProfilSurScenePropre()
     // Le sondage de la scène (1,5 s) ne la voit pas modifiée ; la minuterie de brouillon n'écrit rien.
     await act(async () => { await new Promise((r) => setTimeout(r, 2000)) })
     expect(screen.queryByText(/Modifications non enregistrées/)).toBeNull()
     expect(screen.getByText(/Enregistré à \d{2}:\d{2}/)).toBeTruthy()
-    expect(Object.keys(window.localStorage).filter((k) => /brouillon/i.test(k))).toEqual([])
+    expect(clesBrouillon()).toEqual([])
+    // 10 s sans geste : plus de deux tics du sondage de repli (4 s). Rien n'est écrit, rien n'est envoyé.
+    await avancer(10_000)
+    expect(clesBrouillon()).toEqual([])
+    expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Modifications non enregistrées/)).toBeNull()
+  }, 60_000)
+
+  it('ACAL1816 — un VRAI geste après « Enregistrer le profil » écrit bien un brouillon (la fonction vit)', async () => {
+    const { modifierScene } = await enregistrerProfilSurScenePropre()
+    await avancer(10_000)
+    expect(clesBrouillon()).toEqual([])
+    modifierScene()
+    fireEvent.pointerDown(document.body)
+    await avancer(10_000)
+    // Rangé sous l'empreinte SERVIE après l'enregistrement du profil (E1) : c'est elle qu'un rechargement relit.
+    expect(clesBrouillon().filter((k) => k.startsWith('calepinage_brouillon:'))).toEqual([expect.stringMatching(/:E1$/)])
+    expect(calepinageApi.calepinages.envoyerBrouillon).toHaveBeenCalled()
   }, 60_000)
 })

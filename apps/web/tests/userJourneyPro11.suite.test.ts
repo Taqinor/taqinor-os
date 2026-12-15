@@ -1,0 +1,755 @@
+// @vitest-environment jsdom
+//
+// SUITE du banc de parcours userJourneyPro11 (le banc d'origine est au plafond de 2 000 lignes) : même harnais, recopié.
+// estimatorRuntimePro10Pro11.test.ts (même convention de fichier auto-suffisant).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
+import { zoomToFitRing } from '../src/lib/roof';
+import { PITCH_VIEW } from '../src/scripts/roofPro11/constants';
+
+// ── MapLibre mock : un faux Map qui capture les handlers et n'instancie AUCUN WebGL.
+//    addLayer N'APPELLE PAS onAdd → le calque Three.js ne démarre jamais → sceneRoot reste
+//    null → renderScene s'auto-annule. L'optimiseur + le DOM tournent quand même.
+const fakeMaps: FakeMap[] = [];
+class FakeMap {
+  handlers: Record<string, ((e: unknown) => void)[]> = {};
+  controls: unknown[] = [];
+  flyToCalls: unknown[] = [];
+  jumpToCalls: unknown[] = [];
+  doubleClickZoom = { disable() {}, enable() {} };
+  dragPan = { disable() {}, enable() {} };
+  constructor(opts: Record<string, unknown> = {}) {
+    this.options = opts;
+    if (carteAtelier) Object.assign(this, methodesAtelier(this));
+    fakeMaps.push(this);
+  }
+  on(ev: string, h: (e: unknown) => void) {
+    (this.handlers[ev] ||= []).push(h);
+    return this;
+  }
+  fire(ev: string, e: unknown) {
+    (this.handlers[ev] || []).forEach((h) => h(e));
+  }
+  addControl(ctrl: unknown) { this.controls.push(ctrl); return this; }
+  addLayer() { return this; }
+  addSource() { return this; }
+  sourceData: Record<string, unknown> = {};
+  getSource(id?: string) {
+    const self = this;
+    return { setData(d: unknown) { if (id) self.sourceData[id] = d; } };
+  }
+  getLayer() { return null; }
+  removeLayer() {}
+  easeTo() { return this; }
+  flyTo(opts: unknown) { this.flyToCalls.push(opts); return this; }
+  jumpTo(opts: unknown) { this.jumpToCalls.push(opts); return this; }
+  getBearing() { return 0; }
+  getCanvas() { return { style: {} as Record<string, string>, width: 800, height: 600 }; }
+  getContainer() { return document.getElementById('rp9-map'); }
+  queryHits: Record<string, Array<{ properties: Record<string, unknown> }>> = {};
+  queryRenderedFeatures(_pt: unknown, opts?: { layers?: string[] }) {
+    const layer = opts?.layers?.[0];
+    return (layer && this.queryHits[layer]) || [];
+  }
+  triggerRepaint() {}
+  project() { return { x: 0, y: 0 }; }
+  unproject() { return { lng: 0, lat: 0 }; }
+  remove() {}
+  setStyle() {}
+  options: Record<string, unknown>; // ACAL2068 — les options passées au constructeur (maxZoom…)
+}
+
+// ACAL2081 — l'atelier ERP lit pitch/zoom/couches au `load` et à la fermeture : ces méthodes ne sont ajoutées qu'à ce banc
+// (les parcours historiques de ce fichier gardent la FakeMap minimale).
+let carteAtelier = false;
+function methodesAtelier(self: FakeMap) {
+  return {
+  getPitch() { return 0; },
+  getZoom() { return 18; },
+  getLayoutProperty() { return undefined; },
+  setLayoutProperty() { return self; },
+  setPaintProperty() { return self; },
+  setFilter() { return self; },
+  setBearing() { return self; },
+  setPitch() { return self; },
+  getCenter() { return { lng: -7.62, lat: 33.59 }; },
+  getBounds() { return { getWest: () => -7.7, getEast: () => -7.5, getSouth: () => 33.5, getNorth: () => 33.7 }; },
+  getStyle() { return { layers: [], sources: {} }; },
+  setMaxZoom() { return self; },
+  once() { return self; },
+  isMoving() { return false; },
+  off() { return self; },
+  resize() { return self; },
+  isStyleLoaded() { return true; },
+  getMaxZoom() { return 24; },
+  fitBounds() { return self; },
+  cameraForBounds() { return { center: { lng: -7.62, lat: 33.59 }, zoom: 19 }; },
+  };
+}
+
+vi.mock('maplibre-gl', () => {
+  class NavigationControl {}
+  class GeolocateControl {
+    geoHandlers: Record<string, ((e: unknown) => void)[]> = {};
+    on(ev: string, h: (e: unknown) => void) { (this.geoHandlers[ev] ||= []).push(h); return this; }
+    fire(ev: string, e: unknown) { (this.geoHandlers[ev] || []).forEach((h) => h(e)); }
+  }
+  class Point {
+    x: number; y: number;
+    constructor(x: number, y: number) { this.x = x; this.y = y; }
+  }
+  const MercatorCoordinate = {
+    fromLngLat: () => ({ x: 0, y: 0, z: 0, meterInMercatorCoordinateUnits: () => 1e-7 }),
+  };
+  // Acceptation ACAL490 — un document rouvert sur un pan actif VIDE porte désormais son épingle :
+  // l'atelier y plante le repère du site (marqueur inerte, comme dans estimatorRuntimePro10Pro11).
+  class Marker {
+    setLngLat() { return this; }
+    addTo() { return this; }
+    remove() { return this; }
+  }
+  const api = { Map: FakeMap, NavigationControl, GeolocateControl, Marker, Point, MercatorCoordinate, GeoJSONSource: class {} };
+  return { default: api, ...api };
+});
+
+// Un carré de `side` mètres autour d'un point — 4 coins lng/lat pour tracer un toit.
+function squareCorners(side: number, lng0 = -7.62, lat0 = 33.59): [number, number][] {
+  const dLat = side / 111320;
+  const dLng = side / (111320 * Math.cos((lat0 * Math.PI) / 180));
+  return [
+    [lng0 - dLng / 2, lat0 - dLat / 2],
+    [lng0 + dLng / 2, lat0 - dLat / 2],
+    [lng0 + dLng / 2, lat0 + dLat / 2],
+    [lng0 - dLng / 2, lat0 + dLat / 2],
+  ];
+}
+
+const ID_INPUTS = ['rp9-bill', 'rp9-address', 'rp9-need-input', 'rp9-cible-kwh', 'rp9-obs-length', 'rp9-obs-width'];
+const ID_RANGES = ['rp9-tilt-range', 'rp9-pitch-range'];
+const ID_BUTTONS = [
+  'rp9-finish', 'rp9-clear', 'rp9-undo-point', 'rp9-need-minus', 'rp9-need-plus', 'rp9-tilt-reco',
+  'rp9-obstacle', 'rp9-obstacle-clear', 'rp9-obs-delete', 'rp9-obs-plus', 'rp9-obs-minus',
+  'rp9-optimum', 'rp9-optimum-apply', 'rp9-cta',
+  'rp9-prod-month-prev', 'rp9-prod-month-next',
+  'rp9-prod-day-prev', 'rp9-prod-day-next', 'rp9-prod-day-reset',
+  'rp9-add-area',
+  // W68/W69 — affinage de consommation + édition de disposition.
+  'rp9-cons-toggle', 'rp9-cons-recal', 'rp9-cons-reset', 'rp9-appl-add', 'rp9-cons-seasonal-toggle',
+  'rp9-layout-toggle', 'rp9-layout-plus', 'rp9-layout-minus', 'rp9-layout-reset',
+];
+const ID_GENERIC = [
+  'rp9-map', 'rp9-status', 'rp9-bill-kwh', 'rp9-config', 'rp9-azimuth-group', 'rp9-compass-arrow',
+  'rp9-area-value', 'rp9-need-note', 'rp9-tilt-value', 'rp9-obs-edit', 'rp9-obs-dims',
+  'rp9-optimum-note', 'rp9-optimum-card', 'rp9-optimum-label', 'rp9-optimum-source', 'rp9-optimum-kwc',
+  'rp9-optimum-panels', 'rp9-optimum-prod', 'rp9-optimum-cover', 'rp9-optimum-why',
+  'rp9-flat-controls', 'rp9-flat-only', 'rp9-pitched-controls', 'rp9-pitch-value', 'rp9-pitched-note', 'rp9-facing-note',
+  'rp9-reco-title', 'rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-prod', 'rp9-reco-cover',
+  'rp9-reco-savings', 'rp9-reco-why', 'rp9-reco-bifacial', 'rp9-reco-band', 'rp9-results',
+  'rp9-maxline', 'rp9-compare-wrap',
+  'rp9-prod-window', 'rp9-prod-scope', 'rp9-prod-month-picker', 'rp9-prod-month-label',
+  'rp9-prod-day-picker', 'rp9-prod-day-label', 'rp9-prod-headline', 'rp9-prod-sub',
+  'rp9-prod-graph', 'rp9-prod-source', 'rp9-prod-savings',
+  'rp9-areas-window', 'rp9-areas-list', 'rp9-areas-total-panels', 'rp9-areas-total-kwc',
+  'rp9-areas-total-prod', 'rp9-areas-total-savings',
+  // W68/W69 — conteneurs des fenêtres conso + disposition.
+  'rp9-cons-window', 'rp9-cons-panel', 'rp9-cons-total', 'rp9-cons-self', 'rp9-cons-savings',
+  'rp9-cons-batt', 'rp9-cons-payback', 'rp9-cons-graph', 'rp9-cons-inputs', 'rp9-cons-month-chart',
+  'rp9-cons-seasonal-controls', 'rp9-appl-ac', 'rp9-appl-ev', 'rp9-ac-watts', 'rp9-ev-note',
+  'rp9-appl-note', 'rp9-appl-list',
+  'rp9-layout-window', 'rp9-layout-panel', 'rp9-layout-count', 'rp9-layout-kwc', 'rp9-layout-free',
+  'rp9-layout-cover', 'rp9-layout-grid', 'rp9-layout-note',
+];
+
+const CHIP_GROUPS: { attr: string; values: string[]; badge?: boolean }[] = [
+  { attr: 'data-rooftype', values: ['flat', 'pitched'] },
+  { attr: 'data-family', values: ['south', 'eastwest'], badge: true },
+  { attr: 'data-tilt', values: ['reco', '29', '15', '10'], badge: true },
+  { attr: 'data-orient', values: ['auto', 'portrait', 'landscape'], badge: true },
+  { attr: 'data-azimuth', values: ['south', 'aligned'], badge: true },
+  { attr: 'data-margin', values: ['keep', 'remove'], badge: true },
+  { attr: 'data-pitch', values: ['15', '22', '30', '45'] },
+  { attr: 'data-facing', values: ['180', '135', '225', '90', '270'] },
+];
+
+function el(tag: string, id?: string): HTMLElement {
+  const e = document.createElement(tag);
+  if (id) e.id = id;
+  return e;
+}
+
+/** Construit un DOM minimal mais COMPLET (tous les ids/attributs que le script interroge). */
+function setupDom() {
+  const grad = { addColorStop() {} };
+  const ctx2d = new Proxy(
+    {},
+    {
+      get(_t, prop) {
+        if (prop === 'createLinearGradient' || prop === 'createRadialGradient' || prop === 'createPattern') return () => grad;
+        if (prop === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
+        if (prop === 'measureText') return () => ({ width: 0 });
+        if (prop === 'canvas') return { width: 512, height: 280 };
+        return () => undefined;
+      },
+      set() {
+        return true;
+      },
+    },
+  );
+  (HTMLCanvasElement.prototype as unknown as { getContext: () => unknown }).getContext = () => ctx2d;
+  document.body.innerHTML = '';
+  const root = el('div');
+  for (const id of ID_GENERIC) root.appendChild(el('div', id));
+  for (const id of ID_INPUTS) root.appendChild(el('input', id));
+  for (const id of ID_RANGES) {
+    const r = el('input', id) as HTMLInputElement;
+    r.type = 'range';
+    root.appendChild(r);
+  }
+  for (const id of ID_BUTTONS) root.appendChild(el('button', id));
+  // <select> de l'affinage conso (appareil, BTU, chargeur) + facteurs saisonniers.
+  for (const id of ['rp9-appl-kind', 'rp9-ac-btu', 'rp9-ev-kw']) root.appendChild(el('select', id));
+  for (const id of ['rp9-ac-eer', 'rp9-ac-hours', 'rp9-ev-hours', 'rp9-ev-km', 'rp9-cons-summer', 'rp9-cons-winter']) {
+    root.appendChild(el('input', id));
+  }
+  const form = el('form', 'rp9-search');
+  root.appendChild(form);
+  root.appendChild(el('ul', 'rp9-suggestions'));
+  for (const g of CHIP_GROUPS) {
+    for (const v of g.values) {
+      const b = el('button') as HTMLButtonElement;
+      b.setAttribute(g.attr, v);
+      b.setAttribute('aria-pressed', 'false');
+      if (g.badge) {
+        const badge = el('span');
+        badge.className = 'rp9-reco-badge';
+        badge.hidden = true;
+        b.appendChild(badge);
+      }
+      root.appendChild(b);
+    }
+  }
+  const scopeWrap = root.querySelector('#rp9-prod-scope');
+  if (scopeWrap) {
+    for (const v of ['year', 'month', 'day']) {
+      const b = el('button') as HTMLButtonElement;
+      b.setAttribute('data-prod-scope', v);
+      b.setAttribute('aria-pressed', String(v === 'year'));
+      scopeWrap.appendChild(b);
+    }
+  }
+  const table = el('table');
+  const thead = el('thead');
+  for (const key of ['placedCount', 'annualKwh', 'pctOfTarget']) {
+    const th = el('th');
+    const btn = el('button') as HTMLButtonElement;
+    btn.setAttribute('data-rp9-sort', key);
+    const arrow = el('span');
+    arrow.className = 'rp9-sort-arrow';
+    btn.appendChild(arrow);
+    th.appendChild(btn);
+    thead.appendChild(th);
+  }
+  table.appendChild(thead);
+  const tbody = el('tbody', 'rp9-compare');
+  table.appendChild(tbody);
+  root.appendChild(table);
+  const filter = el('select', 'rp9-matrix-filter');
+  root.appendChild(filter);
+  // Champs du diagnostic enrichi que prefillLead pré-remplit (handoff, jamais un POST).
+  if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+  const diag = el('details', 'diag') as HTMLDetailsElement;
+  diag.appendChild(el('input', 'lf-area'));
+  const orient = el('select', 'lf-orient') as HTMLSelectElement;
+  for (const id of ['sud', 'sud-est', 'sud-ouest', 'est', 'ouest']) {
+    const o = document.createElement('option');
+    o.value = id;
+    orient.appendChild(o);
+  }
+  diag.appendChild(orient);
+  diag.appendChild(el('input', 'lf-kwc-est'));
+  root.appendChild(diag);
+  root.appendChild(el('div', 'simulateur'));
+  document.body.appendChild(root);
+}
+
+async function loadTool() {
+  const mod = await import('../src/scripts/roof-tool-pro11.ts');
+  return mod.initRoofToolPro8;
+}
+
+function setBill(v: string) {
+  const bill = document.getElementById('rp9-bill') as HTMLInputElement;
+  bill.value = v;
+  bill.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
+/** Trace un toit : 4 clics carte (timer 240 ms entre chaque) puis « Terminer ». */
+function traceRoof(map: FakeMap, side = 16, lng0 = -7.62, lat0 = 33.59) {
+  vi.useFakeTimers();
+  for (const [lng, lat] of squareCorners(side, lng0, lat0)) {
+    map.fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+    vi.advanceTimersByTime(241);
+  }
+  vi.useRealTimers();
+  (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+}
+
+/** Laisse résoudre les promesses (warming PVGIS/production async) + le débattement 280 ms. */
+async function flush() {
+  for (let i = 0; i < 25; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 350));
+  for (let i = 0; i < 25; i++) await Promise.resolve();
+}
+
+const txt = (id: string) => document.getElementById(id)?.textContent ?? '';
+
+/** Premier entier (sépare les espaces fines françaises) du texte d'un id. */
+const intOf = (id: string): number => Number((txt(id).match(/[\d   ]+/)?.[0] ?? '0').replace(/[^\d]/g, ''));
+/** kWc décimal (français) du texte d'un id. */
+const kwcOf = (id: string): number => {
+  const m = txt(id).match(/[\d   ]+(?:[.,]\d+)?/);
+  return m ? Number(m[0].replace(/[   ]/g, '').replace(',', '.')) : 0;
+};
+/** Borne haute (le plus grand nombre) d'un texte « X – Y/an ». */
+function highNum(id: string): number {
+  const nums = (txt(id).match(/[\d   ]+/g) ?? []).map((s) => Number(s.replace(/[^\d]/g, ''))).filter((n) => n > 0);
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+/** INVARIANT D'HONNÊTETÉ universel : aucun chiffre rendu ne contient NaN/Infinity/undefined. */
+function assertNoGarbage(ids: string[]) {
+  for (const id of ids) {
+    const s = txt(id);
+    expect(s, `${id} ne doit jamais montrer NaN`).not.toMatch(/NaN/);
+    expect(s, `${id} ne doit jamais montrer Infinity`).not.toMatch(/Infinity/i);
+    expect(s, `${id} ne doit jamais montrer "undefined"`).not.toMatch(/undefined/);
+  }
+}
+
+const RECO_IDS = ['rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-prod', 'rp9-reco-cover', 'rp9-reco-savings', 'rp9-reco-title'];
+
+/** Mock fetch pour les flux qui ont besoin d'une vraie production (fenêtre conso/prod) :
+ *  /api/roof-production renvoie une fixture par-kWc mise à l'échelle ; /api/roof-yield un
+ *  rendement plausible. Toute URL est enregistrée pour la garde « aucun POST de lead ». */
+const PANEL_KWC_TEST = 0.72;
+function perKwcFixture() {
+  const monthly = [80, 90, 120, 140, 160, 175, 180, 170, 145, 120, 95, 75];
+  const annual = monthly.reduce((a, b) => a + b, 0);
+  const daysIn = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const bell = (peak: number) => {
+    const out = new Array<number>(24).fill(0);
+    for (let h = 6; h <= 18; h++) {
+      const x = (h - 12) / 4;
+      out[h] = peak * Math.exp(-0.5 * x * x);
+    }
+    return out;
+  };
+  const typicalDayByMonth: number[][] = [];
+  const dailyKwhByMonth: number[] = [];
+  for (let m = 0; m < 12; m++) {
+    const targetDaily = monthly[m] / daysIn[m];
+    const shape = bell(1);
+    const shapeSum = shape.reduce((a, b) => a + b, 0);
+    const k = shapeSum > 0 ? targetDaily / shapeSum : 0;
+    const prof = shape.map((v) => v * k);
+    typicalDayByMonth.push(prof);
+    dailyKwhByMonth.push(prof.reduce((a, b) => a + b, 0));
+  }
+  return { annual, monthly, typicalDayByMonth, dailyKwhByMonth };
+}
+/** ACAL982 (revue) — rendement par kWc d'UN plan (lat, inclinaison, aspect PVGIS) : un nombre fixe, ou la table
+ *  COMMITTÉE (`specificYield`) pour que les deux routes du banc répondent selon l'orientation réelle. */
+type RendementBanc = number | ((lat: number, tiltDeg: number, aspect: number) => number);
+function installProductionFetch(urls: string[], kwhParKwcRendement: RendementBanc = 1700) {
+  const fx = perKwcFixture();
+  const rendement = (lat: unknown, tilt: unknown, aspect: unknown): number =>
+    typeof kwhParKwcRendement === 'number' ? kwhParKwcRendement : kwhParKwcRendement(Number(lat), Number(tilt), Number(aspect));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: { body?: string }) => {
+      urls.push(url);
+      const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (url.includes('/api/roof-production')) {
+        const panels = Number(body.placedPanels) || 1;
+        // Rendement fixe : la fixture telle quelle (inchangé) ; table : la même forme ramenée au rendement du PLAN demandé.
+        const kwc = panels * PANEL_KWC_TEST * (typeof kwhParKwcRendement === 'number' ? 1 : rendement(body.lat, body.tiltDeg, body.aspect) / fx.annual);
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            source: 'pvgis',
+            cacheHit: false,
+            placedPanels: panels,
+            panelKwc: PANEL_KWC_TEST,
+            placedKwc: panels * PANEL_KWC_TEST,
+            annualKwh: fx.annual * kwc,
+            monthlyKwh: fx.monthly.map((v) => v * kwc),
+            dailyKwhByMonth: fx.dailyKwhByMonth.map((v) => v * kwc),
+            typicalDayByMonth: fx.typicalDayByMonth.map((prof) => prof.map((v) => v * kwc)),
+            specificDate: null,
+          }),
+        } as unknown as Response;
+      }
+      const legs = (body.legs as { kwc?: number; tiltDeg?: number; aspect?: number }[]) || [];
+      const annual = legs.reduce((a, lg) => a + (lg.kwc || 1) * rendement(body.lat, lg.tiltDeg, lg.aspect), 0);
+      return { ok: true, json: async () => ({ ok: true, annualKwh: annual }) } as unknown as Response;
+    }),
+  );
+}
+
+/** Garde : AUCUNE requête vers une route lead / simulation (handoff, jamais un POST). */
+function assertNoLeadPost() {
+  const f = fetch as unknown as { mock?: { calls: unknown[][] } };
+  if (!f.mock) return;
+  for (const c of f.mock.calls) {
+    const url = String(c[0]);
+    expect(url, 'la preview ne POSTe JAMAIS de lead').not.toContain('/api/preview-lead');
+    expect(url, 'la preview ne POSTe JAMAIS de simulation').not.toContain('/api/simulate');
+  }
+}
+
+const copie = <T>(d: T): T => JSON.parse(JSON.stringify(d)) as T;
+type Api = import('../src/scripts/roofPro11/types').RoofToolApi;
+
+describe('suite pro-11 — ACAL1422 : « Créer le toit » 12,4 × 8,6 en atelier ERP', () => {
+  let inactifs: Array<() => void> = [];
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    inactifs = [];
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    carteAtelier = true;
+    const carte = document.getElementById('rp9-map')!;
+    Object.defineProperty(carte, 'clientWidth', { value: 1440, configurable: true });
+    Object.defineProperty(carte, 'clientHeight', { value: 900, configurable: true });
+  });
+  afterEach(() => {
+    carteAtelier = false;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1422 — « Créer le toit » 12,4 × 8,6 : la carte reste en Plan, le toit est cadré (≥ 40 pour cent), la barre d’état le dit', async () => {
+    vi.resetModules();
+    const init = await loadTool();
+    let api: Api | null = null;
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), chiffrage: null,
+      onApiReady: (a) => { api = a; },
+    } as Parameters<typeof init>[0]);
+    (fakeMaps[0] as unknown as { once: (ev: string, h: () => void) => unknown }).once = function (ev, h) { if (ev === 'idle') inactifs.push(h); return this; };
+    fakeMaps[0].fire('load', {});
+    api!.cadrerToit({ margesPx: { haut: 88, gauche: 108, droite: 416, bas: 84 } } as never);
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12,4', '8,6', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const avant = fakeMaps[0].jumpToCalls.length;
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    expect(txt('rp9-status')).toBe('Toit créé : 12,4 × 8,6 m.');
+    const poses = fakeMaps[0].jumpToCalls as Array<{ zoom?: number; pitch?: number }>;
+    expect(poses.length, 'le toit est cadré').toBeGreaterThan(avant);
+    const dernier = poses.at(-1)!;
+    expect(dernier.pitch ?? 0, 'la carte reste en Plan').toBe(0);
+    const mParPx = (40075016.686 * Math.cos((33.59 * Math.PI) / 180)) / (512 * 2 ** dernier.zoom!);
+    expect(12.4 / mParPx / 1440, 'toit de 12,4 m ≥ 40 % de la largeur').toBeGreaterThanOrEqual(0.4);
+    expect(inactifs.length, 'la caméra de l’hôte attend `idle`').toBeGreaterThan(0);
+  }, 300000);
+});
+
+// ── Boot neuf (module rechargé) avec ou sans document rouvert — recopié de userJourneyPro11.test.ts.
+type Doc = Record<string, unknown> & { result: { annualKwh: number }; zones: Array<{ vertices: [number, number][] }> };
+async function bootSuite(hydrate?: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<() => Api> {
+  setupDom();
+  fakeMaps.length = 0;
+  vi.resetModules();
+  document.body.appendChild(el('button', 'rp9-shade-add'));
+  const init = await loadTool();
+  let api: Api | null = null;
+  init({
+    maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+    ...(hydrate ? { hydrate: hydrate as never } : {}),
+    ...(extra as object),
+    onApiReady: (a) => { api = a; },
+  });
+  fakeMaps[0].fire('load', {});
+  return () => api!;
+}
+const rouvrirSuite = (doc: unknown, id: number) =>
+  bootSuite({ devis: { id, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } });
+async function exempleContrat(): Promise<Record<string, unknown>> {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const chemin = resolve(process.cwd(), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json');
+  return (JSON.parse(readFileSync(chemin, 'utf8')) as { exemple: Record<string, unknown> }).exemple;
+}
+
+describe('suite pro-11 — ACAL1405 : la mesure d’une ombre après réouverture n’exige plus de retaper la date', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1405 — rouvert avec date et source de la photo : armer une ombre et cliquer ne redemande pas la date', async () => {
+    const exemple = await exempleContrat();
+    const doc = { ...exemple, imageCapture: { date: '2026-06-21', source: 'page du fournisseur' } };
+    const enCours = rouvrirSuite(doc, 15);
+    const heure = document.createElement('input'); heure.id = 'rp9-shade-hour';
+    const valeurHeure = document.createElement('p'); valeurHeure.id = 'rp9-shade-hour-value';
+    document.body.append(heure, valeurHeure);
+    const api = await enCours;
+    expect((document.getElementById('rp9-image-date') as HTMLInputElement).value).toBe('2026-06-21');
+    heure.value = '10';
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const [[lng, lat]] = [(api().serializeLayout() as Doc).zones[0].vertices[0]];
+    fakeMaps[0].fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    const statut = txt('rp9-status');
+    expect(statut, 'la mesure démarre : le pied de l’ombre est posé').toContain('Pied posé');
+    expect(statut).not.toContain('Renseignez la date de la photo');
+    expect(statut).not.toContain('Renseignez l’heure');
+  }, 120000);
+});
+
+describe('suite pro-11 — ACAL1503 : un toit plat 3 × 1,5 m, retraits de la société, enregistré puis rechargé', () => {
+  const TABLE = { degagements: { retraits_par_arete: [
+    { type: 'rive', retrait_m: 0.8 }, { type: 'egout', retrait_m: 0.4 }, { type: 'faitage', retrait_m: 0.2 },
+  ] } };
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('ACAL1503 — rechargé : le toit est fermé, la note dit la même phrase, aucune erreur, le document n’est pas réécrit', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reglages = { reglagesAtelier: TABLE };
+    const api = await bootSuite(undefined, reglages);
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['3', '1,5', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const phrase = (id: string) => txt(id).match(/Aucun module[^.]*(?:\.\d+[^.]*)*?de large\./)?.[0] ?? '';
+    const noteAvant = phrase('rp9-need-note');
+    const doc = copie(api().serializeLayout() as Doc);
+    expect(doc.zones.length).toBe(1);
+
+    const rouvert = await bootSuite({ devis: { id: 21, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } }, reglages);
+    await flush();
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled, 'le tracé n’est plus à terminer').toBe(true);
+    expect(noteAvant, 'la note nomme les retraits').toContain('Aucun module : les retraits');
+    expect(phrase('rp9-need-note'), 'même phrase « Aucun module… » avant et après').toBe(noteAvant);
+    expect(erreurs, 'aucune erreur console au rechargement').not.toHaveBeenCalled();
+    // Seules la provenance (devis ouvert) et son numéro changent : tout le reste du document est identique.
+    const relu = copie(rouvert().serializeLayout() as Doc);
+    expect({ ...relu, devisId: doc.devisId, source: doc.source }, 'l’ouverture ne réécrit pas le document').toEqual(doc);
+  }, 300000);
+});
+
+describe('suite pro-11 — ACAL1618 : taper une cible au-delà du toit bascule la pose dans le sens annoncé', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1618 — toit plat 12 × 8 m, cible énorme tapée : la phrase dit le sens, la pose prend ce sens et ce nombre', async () => {
+    const api = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '8', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const champ = document.getElementById('rp9-cible-kwh') as HTMLInputElement;
+    champ.value = '900000000';
+    champ.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await flush();
+    const m = txt('rp9-need-note').match(/^Le toit donne au plus [\d\s  ]+ kWh\/an avec ([\d\s  ]+) panneaux en (portrait|paysage)/);
+    expect(m, txt('rp9-need-note')).not.toBeNull();
+    const n = Number(m![1].replace(/[^\d]/g, ''));
+    const zone = (api().serializeLayout() as unknown as { zones: Array<Record<string, unknown>> }).zones[0];
+    expect(zone.neededPanels, 'le besoin du pan = le maximum annoncé').toBe(n);
+    expect(intOf('rp9-reco-panels'), 'la pose compte autant de panneaux que la phrase').toBe(n);
+    expect(txt('rp9-reco-title'), 'la pose est dans le sens annoncé').toMatch(new RegExp(`· ${m![2]}$`));
+    expect(n, 'le maximum est celui des deux sens').toBeGreaterThanOrEqual(10);
+  }, 300000);
+});
+
+describe('suite pro-11 — ACAL1501 : la pastille « Panneaux » lit le même kWh/an avant, après rechargement et après le rendement', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1501 — toit plat 10 × 7 m, 6 panneaux, cheminée de 3 m : trois lectures égales de #rp9-reco-prod', async () => {
+    installProductionFetch([]);
+    // Rendement d'hiver (nov.–fév. ×4) : la cheminée ne pèse pas comme sur la forme du repli, donc la pondération se voit.
+    const k = (m: number) => ([0, 1, 10, 11].includes(m) ? 4 : 1);
+    const brut = globalThis.fetch;
+    const hiver = async (...a: Parameters<typeof fetch>): Promise<Response> => {
+      const rep = await brut(...a);
+      if (!String(a[0]).includes('/api/roof-production')) return rep;
+      const j = (await rep.json()) as Record<string, number[] & number[][]> & { annualKwh: number };
+      const monthlyKwh = j.monthlyKwh.map((v, m) => v * k(m));
+      return { ok: true, json: async () => ({ ...j, monthlyKwh, annualKwh: monthlyKwh.reduce((x, y) => x + y, 0),
+        dailyKwhByMonth: j.dailyKwhByMonth.map((v, m) => v * k(m)), typicalDayByMonth: j.typicalDayByMonth.map((p, m) => p.map((v) => v * k(m))) }) } as unknown as Response;
+    };
+    vi.stubGlobal('fetch', vi.fn(hiver));
+    const api0 = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['10', '7', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const besoin = document.getElementById('rp9-need-input') as HTMLInputElement;
+    besoin.value = '6';
+    besoin.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const lectureNue = intOf('rp9-reco-prod');
+    const nue = copie(api0().serializeLayout() as Doc);
+    const dLat = 1 / 111320, dLng = 1 / (111320 * Math.cos((33.59 * Math.PI) / 180));
+    const avecCheminee = copie(nue) as Doc & { zones: Array<Record<string, unknown>> };
+    avecCheminee.zones[0].obstacles = [{ id: 'ch-1', centerLng: -7.62 + 0 * dLng, centerLat: 33.59 - 1.5 * dLat, lengthM: 1, widthM: 1, heightM: 3, type: 'cheminee' }];
+
+    const session = await rouvrirSuite(avecCheminee, 31);
+    await flush();
+    const lectureSession = intOf('rp9-reco-prod');
+    expect(lectureSession, 'la cheminée de 3 m retire de la production').toBeLessThan(lectureNue);
+    const enregistre = copie(session().serializeLayout() as Doc & { shading12x24: number[][] });
+    // Oracle indépendant : le facteur d'ombrage annuel pesé par le rendement d'hiver du banc (jamais par la forme du repli).
+    const fx = perKwcFixture();
+    const mensuel = fx.monthly.map((v, m) => v * k(m));
+    const profil = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: mensuel.reduce((x, y) => x + y, 0), monthlyKwh: mensuel,
+      dailyKwhByMonth: fx.dailyKwhByMonth.map((v, m) => v * k(m)), typicalDayByMonth: fx.typicalDayByMonth.map((p, m) => p.map((v) => v * k(m))) };
+    const { annualShadeFactor } = await import('../src/lib/shadingEngine');
+    const facteur = annualShadeFactor(profil as never, (enregistre as { shading12x24: number[][] }).shading12x24, 33.59);
+    expect(facteur, 'l’ombre de la cheminée est bien comptée').toBeLessThan(0.99);
+    expect(lectureSession / lectureNue, 'la pastille perd exactement l’ombrage pesé par le rendement').toBeCloseTo(facteur, 2);
+
+    // Rechargement : la réponse du rendement est RETENUE tant que la première lecture n'est pas faite.
+    let liberer: () => void = () => {};
+    const porte = new Promise<void>((ok) => { liberer = ok; });
+    const reponse = hiver;
+    vi.stubGlobal('fetch', vi.fn(async (...a: Parameters<typeof fetch>) => { await porte; return reponse(...a); }));
+    await rouvrirSuite(enregistre, 32);
+    await flush();
+    const avantRendement = intOf('rp9-reco-prod');
+    liberer();
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(15000);
+    vi.useRealTimers();
+    await flush();
+    const apresRendement = intOf('rp9-reco-prod');
+    // Avant la réponse, la pastille est l'estimation « table par latitude » (autre nature, autre étiquette) : sa valeur
+    // diffère de la production servie ; elle n'est donc pas comparée ici (voir le rapport).
+    expect(avantRendement, 'avant le rendement : une estimation lue').toBeGreaterThan(0);
+    expect(apresRendement, 'après rechargement et rendement : le kWh/an de la session de pose').toBe(lectureSession);
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(15000);
+    vi.useRealTimers();
+    await flush();
+    expect(intOf('rp9-reco-prod'), 'à t + 15 s la pastille ne bouge plus').toBe(lectureSession);
+  }, 300000);
+});
+
+describe('suite pro-11 — ACAL1407 : la même perte d’ombrage dans la note et la bande « Année 1 », après « Effacer les ombres »', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    installProductionFetch([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL1407 — ombre de 30 m, « Effacer les ombres », poteau : la bande lit le kWh du document, la note la perte du seul poteau', async () => {
+    const E = await import('../src/scripts/roofPro11/environment');
+    const enCours = bootSuite();
+    const heure = document.createElement('input'); heure.id = 'rp9-shade-hour'; heure.value = '10.5';
+    const note = document.createElement('p'); note.id = 'rp9-shade-note';
+    document.body.append(heure, note, el('button', 'rp9-shade-clear'));
+    const api = await enCours;
+    setBill('3000');
+    traceRoof(fakeMaps[0]);
+    await flush();
+    for (const [id, v] of [['rp9-image-date', '2026-06-21'], ['rp9-image-date-source', 'page du fournisseur']] as const) {
+      const c = document.getElementById(id) as HTMLInputElement;
+      c.value = v;
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+      c.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    const dLat = 1 / 111320;
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    fakeMaps[0].fire('click', { lngLat: { lng: -7.62, lat: 33.59 - 12 * dLat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    fakeMaps[0].fire('click', { lngLat: { lng: -7.62, lat: 33.59 + 18 * dLat }, point: { x: 0, y: 0 }, preventDefault() {} });
+    await flush();
+    expect(txt('rp9-status')).toContain('Obstacle ajouté');
+    expect(note.textContent, 'avant « Effacer » : l’ombre de 30 m pèse lourd').not.toContain('perte : moins de 1 %');
+    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+    const poteau = E.withPoleDiameter(E.withEnvHeight(E.newEnvironmentObject('env-1', 'poteau', [-7.61988, 33.59]), 8), 0.3);
+    api().appliquerSection('environment', copie([poteau]));
+    heure.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    const doc = copie(api().serializeLayout() as Doc & { shading12x24: number[][] | null });
+    // La bande « Année 1 » lit le kWh du document (même nombre, arrondi), pas celui de l'ombre effacée.
+    const an1 = Number((txt('rp9-reco-band').match(/Année 1 ~([\d\s\u00a0\u202f]+) kWh\/an/)?.[1] ?? '').replace(/[^\d]/g, ''));
+    expect(an1, 'bande « Année 1 » = kWh du document').toBe(Math.round(doc.result.annualKwh));
+    // La note dit la perte du seul poteau : 1 − facteur annuel de la matrice enregistrée, pesé par le rendement servi.
+    const fx = perKwcFixture();
+    const profil = { ok: true, source: 'pvgis', placedKwc: 1, annualKwh: fx.annual, monthlyKwh: fx.monthly, dailyKwhByMonth: fx.dailyKwhByMonth, typicalDayByMonth: fx.typicalDayByMonth };
+    const { annualShadeFactor } = await import('../src/lib/shadingEngine');
+    const { textePerteOmbrage } = await import('../src/scripts/roofPro11/verdictOmbrage');
+    const facteur = annualShadeFactor(profil as never, doc.shading12x24!, 33.59);
+    expect(1 - facteur, 'le poteau seul : quelques pour cent au plus').toBeLessThan(0.05);
+    const attendu = textePerteOmbrage(facteur);
+    expect(attendu, 'le poteau pèse au moins un peu').not.toBeNull();
+    expect(note.textContent).toContain(attendu!);
+  }, 300000);
+});

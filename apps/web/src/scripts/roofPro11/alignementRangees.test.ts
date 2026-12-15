@@ -364,6 +364,22 @@ describe('R93 — alignement en « Pleine rive » : la note dit la vérité', ()
     }
   });
 
+  // ACAL2072 (relecture lot 26, R1) — la garde contre la FAUSSE alerte : rangée déjà centrée, un obstacle entre deux
+  // blocs de 4 (2 mm de jeu de chaque côté), 1,398 m libres de chaque bord. La place visée (lue au-delà des modules de
+  // bout) est la place actuelle : Centre ne dit rien d'autre que « déjà alignées » et ne pousse aucun pas d'historique.
+  it('ACAL2072 — rangée déjà centrée, obstacle entre ses blocs : Centre ⇒ « déjà alignées », aucun pas d’historique, aucun « ne peut pas atteindre sa place »', () => {
+    const obstacle = { id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.6, widthM: 0.6, type: 'other', degagementM: 0.3 };
+    const bord = 0.6 + 0.002;
+    const posees = [-1, 1].flatMap((s) => Array.from({ length: 4 }, (_, k) => ({ cx: s * (bord + 1 + 2 * k), cy: 0 })));
+    const { editor, choisir, note } = montePleineRive(() => retraitAlignementM('remove', 1.2), posees.map((p) => ({ ...p })), [obstacle]);
+    const avant = gauchesM(editor);
+    choisir('centre');
+    expect(note()).not.toContain('ne peut pas atteindre sa place');
+    expect(note()).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+    expect(gauchesM(editor)).toEqual(avant);
+    expect(editor.undo()).toBe(false);
+  });
+
   it('alignerRangees : un tronçon trop court pour ses modules entre les retraits nomme son motif (jamais muet)', () => {
     const r = alignerRangees(geom(), rangee(9), 'centre', 0.5); // 9 × 1,13 = 10,17 m dans 10,30 − 1,00 m
     expect(r.panels).toEqual(rangee(9));

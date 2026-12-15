@@ -2,7 +2,7 @@
    borne et phrase ; étape omise ⇒ motif ; périmée / guidé ⇒ rien. */
 import { cloneElement } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within, waitFor } from '@testing-library/react'
+import { render, act, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 // jsdom ne mesure rien : ResponsiveContainer est remplacé par un conteneur de 384 px
@@ -101,6 +101,9 @@ describe('HistogrammeEcretage (ACAL737) — monté sur le résultat', () => {
   it('guidé, périmée ou jamais simulée : rien', async () => {
     servir()
     render(<HistogrammeEcretage calepinageId={7} />)
+    // Laisse le temps au résultat de se résoudre avant d'affirmer l'absence.
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(calepinageApi.calepinages.resultat).not.toHaveBeenCalled()
     expect(screen.queryByTestId('acal737-carte')).toBeNull()
     cleanup()
     localStorage.setItem(CLE_EXPERT, '1')

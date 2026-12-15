@@ -1790,6 +1790,83 @@ describe('Lot 25 — jupe du toit en pente : aucun trou entre le mur et le bord 
   }
 });
 
+// ACAL2069 (relecture lot 26, D2) — la JUPE d'un pan en pente (pan actif, renderScene) et celle d'une zone nue en pente
+// (buildBareZoneRing) sont des faces verticales DOUBLE FACE posées sous le bord de la dalle, leur sommet AU bord (0 cm). Une
+// face double face entre entière dans la carte d'ombre : c'est la configuration des murs d'ACAL2042 (sommet à 2 cm sous la
+// dalle, bande sombre sur le bord opposé au soleil, en Plan comme en 3D : la carte d'ombre se calcule dans le monde, seul le
+// rendu est aplati). Mesure : sur chaque sommet du contour, l'écart entre la dalle et tout triangle qui projette une ombre
+// sous elle. Aucun pixel : le rendu réel se juge à l'écran.
+describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sous le bord d’une dalle en pente', () => {
+  const faux = (): unknown => new Proxy(function () { /* no-op */ }, { get: (_c, k) => (typeof k === 'symbol' ? (k === Symbol.toPrimitive ? () => 0 : undefined) : k === 'then' ? undefined : faux()), apply: () => faux(), set: () => true });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const o: [number, number] = [-7.6, 33.5];
+  const d = 1e-4;
+  const sommets: [number, number][] = [o, [o[0] + d, o[1]], [o[0] + d, o[1] + d], [o[0], o[1] + d]];
+  function racine(): THREE.Object3D {
+    const dom = new JSDOM('<!doctype html><html class=""><body></body></html>');
+    vi.stubGlobal('document', { createElement: () => faux(), documentElement: dom.window.document.documentElement, getElementById: () => null });
+    const map = { getPitch: () => 0, getZoom: () => 18, getLayer: () => undefined, triggerRepaint: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const zone = { id: 'A', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sommets };
+    // zone NON active, en pente, sans plan de rendu : `buildBareZoneRing` lui pose sa dalle inclinée et sa jupe (atelier ERP).
+    const nue = { id: 'B', roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 180, vertices: sommets.map(([x, y]): [number, number] => [x + 3 * d, y]) };
+    const ctx = {
+      opts: { productionAtelier: {} }, activeAreaId: 'A', areas: [zone, nue], activeArea: () => zone, vertices: sommets,
+      obstacles: [], batiments: [], affectationColoration: null, obstacleMeshes: new Map(), activePanelCellIndex: [], dom: { areasWindowEl: null }, shadeObstructions: [],
+    } as unknown as Ctx;
+    const scene = createScene3d(ctx, { map: map as never, lowEnd: true, shadowSize: 512 });
+    try { scene.customLayer.onAdd?.(map as never, {} as never); } catch { /* aucun moteur de rendu hors navigateur */ }
+    const groupe = new THREE.Group();
+    scene.setCoucheElectrique(groupe);
+    const grille = { panelOrientation: 'portrait', count: 0, kwc: 0, rowPitchM: 2, panels: [], slopeLenM: 1.1, rowWidthM: 1.7, footprintPerPanelM2: 1.9 };
+    const pack = { origin: o, ringENU: [[0, 0], [8, 0], [8, 8], [0, 8]], azimuthDeg: 180, tiltDeg: 25, family: 'south', areaM2: 64, usableAreaM2: 64, portrait: grille, landscape: grille, best: grille };
+    scene.renderScene(pack as never, grille as never, 25, 'south', 0, true);
+    const r = groupe.parent!;
+    r.updateMatrixWorld(true);
+    return r;
+  }
+  const maillages = (r: THREE.Object3D) => { const l: THREE.Mesh[] = []; r.traverse((m) => { if ((m as THREE.Mesh).isMesh && !(m as THREE.InstancedMesh).isInstancedMesh) l.push(m as THREE.Mesh); }); return l; };
+  const monde = (m: THREE.Mesh) => { const p = m.geometry.attributes.position as THREE.BufferAttribute; return Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); };
+  /** Pour chaque triangle NON plat qui projette une ombre, l'écart (m) entre la dalle et chacun de ses sommets posés sur un sommet du contour, sous la dalle. */
+  function ecartsSousDalle(r: THREE.Object3D): { nom: string; ecart: number }[] {
+    const tous = maillages(r);
+    const bords = tous.filter((m) => m.geometry.type === 'ShapeGeometry' && m.receiveShadow).flatMap(monde);
+    const zDalle = (p: THREE.Vector3) => { const z = bords.filter((b) => Math.abs(b.x - p.x) < 1e-6 && Math.abs(b.y - p.y) < 1e-6).map((b) => b.z); return z.length ? Math.max(...z) : null; };
+    const out: { nom: string; ecart: number }[] = [];
+    for (const m of tous.filter((x) => x.castShadow)) {
+      const v = monde(m);
+      const idx: number[] = m.geometry.index ? Array.from(m.geometry.index.array as ArrayLike<number>) : v.map((_, i) => i);
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        const [a, b, c] = [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]];
+        if (new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).length() < 1e-9) continue; // plat : ne projette rien
+        for (const p of [a, b, c]) {
+          const z = zDalle(p);
+          if (z !== null && p.z <= z + 1e-6) out.push({ nom: m.name || (m.parent as THREE.Mesh)?.name || m.geometry.type, ecart: z - p.z });
+        }
+      }
+    }
+    return out;
+  }
+
+  it('pan actif et zone nue en pente : la jupe visible ne projette plus, un volume invisible arrêté 0,10 m sous la dalle porte son ombre', () => {
+    const r = racine();
+    const ecarts = ecartsSousDalle(r);
+    expect(ecarts.length).toBeGreaterThan(0); // la mesure voit bien des volumes projetants au contour des deux dalles
+    const pire = ecarts.reduce((a, b) => (b.ecart < a.ecart ? b : a));
+    expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (RETRAIT_OMBRE_MURS_M)
+    // « la 3D garde ses ombres » : chaque jupe (double face) a son porteur d'ombre, invisible, qui monte jusqu'à 0,10 m sous la dalle
+    const jupes = maillages(r).filter((m) => m.geometry.type === 'BufferGeometry' && (m.material as THREE.Material).side === THREE.DoubleSide);
+    expect(jupes).toHaveLength(2);
+    for (const j of jupes) {
+      expect(j.castShadow).toBe(false);
+      const porteur = j.children.find((c) => c.name === 'ombre-jupe') as THREE.Mesh | undefined;
+      expect(porteur?.castShadow).toBe(true);
+      expect((porteur?.material as THREE.MeshBasicMaterial | undefined)?.colorWrite).toBe(false);
+      j.geometry.computeBoundingBox(); porteur!.geometry.computeBoundingBox();
+      expect(j.geometry.boundingBox!.max.z - porteur!.geometry.boundingBox!.max.z).toBeCloseTo(0.1, 6); // le pignon projette encore
+    }
+  });
+});
+
 // ACAL579 — la SCÈNE réelle (renderScene) compte ses triangles de pied : 13 sans portée, 7 avec une portée
 // saisie (D-ACAL-253 : 2,7 m ; k = ⌊2,7 ÷ 1,15⌋ = 2), 13 dans le visionneur client malgré la portée.
 describe('ACAL579 — la scène tient compte de la portée entre pieds', () => {

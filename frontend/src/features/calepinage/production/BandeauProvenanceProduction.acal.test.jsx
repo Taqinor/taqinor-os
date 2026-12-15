@@ -75,6 +75,18 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
   })
 
+  it('ACAL700 — « Ce qui est déjà sûr » : le poste Ombres proches compté montre sa valeur, pas « à renseigner »', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute'))
+    d.production.total.complete = false
+    const ombres = d.cascade.postes_lisibles.postes.find((q) => q.poste === 'ombres_proches')
+    Object.assign(ombres, { statut: 'compte', perte_pct: 1.8, perte_kwh: 302.4 })
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={d} /></MemoryRouter>)
+    const sur = screen.getByTestId('acal700-sur')
+    expect(sur).toHaveTextContent('Ombres proches')
+    expect(sur).toHaveTextContent(/1,8\s*%/)
+    expect(sur).not.toHaveTextContent('à renseigner')
+  })
+
   it('ACAL709 — sans batterie, « batterie comprise » n’est pas dit', () => {
     const base = exempleContrat('calepinage', 'calepinage_simulation', 'exemple').autoconsommation
     const auto = { ...base, energie: { ...base.energie, apres_batterie: false } }
@@ -96,6 +108,14 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     q.duree_de_vie = { ...q.duree_de_vie, motif_omission: null }
     render(<MemoryRouter><LigneSurLaDuree production={q} /></MemoryRouter>)
     expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent(/10.600 kWh/)
+  })
+
+  it('ACAL710 — le tableau Sur N ans montre le facteur servi de chaque année', () => {
+    const q = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple').production)
+    q.projection = Array.from({ length: 25 }, (_, i) => ({ annee: i + 1, p50_kwh: 13000 - 100 * i, facteur: i === 0 ? 1 : 0.99 }))
+    q.duree_de_vie = { ...q.duree_de_vie, motif_omission: null }
+    render(<MemoryRouter><LigneSurLaDuree production={q} /></MemoryRouter>)
+    expect(screen.getByTestId('acal710-annee-2')).toHaveTextContent('0,9900')
   })
 })
 
