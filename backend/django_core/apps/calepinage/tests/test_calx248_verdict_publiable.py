@@ -492,6 +492,16 @@ class DeclassementThermiqueTest(unittest.TestCase):
         motif = self._motif(self.REDUITE, None)
         self.assertEqual(motif['libelle'], "température d'air non connue")
 
+    def test_acal664_temperatures_saisies_a_la_main_air_non_connu(self):
+        """ACAL664 — températures saisies à la main : « température d'air non connue »."""
+        calepinage = _Calepinage(resultat={'entree_electrique': {
+            'temperature_min_c': -5.0, 'temperature_max_c': 70.0}})
+        with mock.patch.object(electrique, '_FOURNISSEUR', self._tmy(50.0)):
+            motif = _par_code(_verdict(calepinage, materiel=self.REDUITE),
+                              'DECLASSEMENT_THERMIQUE')
+        self.assertEqual(motif['libelle'], "température d'air non connue")
+        self.assertEqual(motif['statut'], STATUT_NON_VERIFIABLE)
+
     def test_la_fonction_du_noyau(self):
         from core.electrique.onduleurs import puissance_a_temperature
 
