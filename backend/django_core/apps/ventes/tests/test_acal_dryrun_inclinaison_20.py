@@ -123,3 +123,38 @@ class AcalDryrunInclinaison20Tests(TestCase):
         self.assertIn('rendu incomplet (écriture avalée) : 1', out)
         self.assertIn(f'devis {self.a.pk} (réf. DEV-ACAL2061-A, société {self.co.pk}, envoye, niveau 14) : rendu incomplet', out)
         self.assertIn('changent : 0', out)
+
+    def test_liste_vide_jamais_dite_si_des_devis_ne_sont_pas_evalues(self):
+        """Rendu impossible ou non rendu (--limit) : la liste vide ne prouve rien,
+        le verdict le dit et compte les devis non évalués (mutant : l'ancien
+        verdict « LISTE VIDE » ⇒ rouge)."""
+        out, _ = self._jouer('--ids', str(self.b.pk))  # rendu impossible
+        self.assertFalse(out.rstrip().endswith('LISTE VIDE'))
+        self.assertTrue(out.rstrip().endswith(
+            'LISTE NON CONCLUANTE : aucun devis listé, mais 1 devis non évalué(s) ; la liste n\'est pas concluante'))
+        out, _ = self._jouer('--limit', '0')  # aucun rendu
+        self.assertTrue(out.rstrip().endswith(
+            'LISTE NON CONCLUANTE : aucun devis listé, mais 2 devis non évalué(s) ; la liste n\'est pas concluante'))
+        out, _ = self._jouer('--detail')  # liste non vide : le défaut d'évaluation est dit avant le verdict
+        self.assertIn('devis non évalués (impossible sans PVGIS, rendu impossible, rendu incomplet, '
+                      'non rendus) : 1 ; la liste n\'est pas concluante pour eux\nLISTE NON VIDE : 1', out)
+        out, _ = self._jouer('--ids', str(self.c.pk))  # aucun candidat : la liste vide est concluante
+        self.assertTrue(out.rstrip().endswith('LISTE VIDE'))
+
+    def test_option_dry_run_acceptee_sans_effet(self):
+        """``--dry-run`` est accepté, comme ``acal_dryrun_capacite`` : la commande est à blanc de toute façon."""
+        avant = self._instantane()
+        out, _ = self._jouer('--dry-run')
+        self.assertEqual(out, self._jouer()[0])
+        self.assertEqual(self._instantane(), avant)
+
+    def test_ids_non_numerique_et_societe_inconnue_refuses_en_clair(self):
+        """Un identifiant non numérique ou une société inconnue : refus clair en
+        français, jamais une trace d'erreur ni une « LISTE VIDE » trompeuse."""
+        from django.core.management.base import CommandError
+        from apps.ventes.models import Devis as Modele
+        with self.assertRaisesMessage(CommandError, "identifiants de devis (--ids) : « abc » n'est pas un nombre"):
+            self._jouer('--ids', f'{self.a.pk},abc')
+        inconnue = (Modele._meta.get_field('company').related_model.objects.order_by('-pk').first().pk) + 1000
+        with self.assertRaisesMessage(CommandError, f'société (--company) : aucune société ne porte l\'identifiant {inconnue}'):
+            call_command('acal_dryrun_inclinaison_20', '--company', str(inconnue), stdout=StringIO())
