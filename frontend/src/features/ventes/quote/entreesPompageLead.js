@@ -198,20 +198,10 @@ export function entreesPompageDuLead(lead) {
       provenance: provenance(e),
     })
   }
-  // ACAL1260 — CV seul (aucune plaque kW) : le champ « Plaque : puissance (kW) »
-  // reçoit le kW tiré des CV du lead (CV × 0,7355, même table que le serveur), et
-  // la provenance le DIT : ce n'est pas une valeur relevée sur la plaque.
-  const cvLead = Number(ecran.pompeCv)
-  if (!saisie['plaque.kw'] && saisie.mode_pompe !== 'neuve' && cvLead > 0) {
-    const kw = Math.round(cvLead * KW_PAR_CV * 100) / 100
-    saisie['plaque.kw'] = String(kw)
-    provenances.push({
-      colonne: 'pompe_actuelle_kw',
-      libelle: 'Plaque : puissance (kW), tirée des CV du lead',
-      valeur: String(kw),
-      provenance: { origine: 'lead', detail: 'derive', date: null },
-    })
-  }
+  // ACAL1260 — CV seul (aucune plaque kW) : RIEN n'est écrit dans
+  // « Plaque : puissance (kW) ». Les CV partent dans le corps (`plaque.cv`) ;
+  // le serveur en dérive le kW (`pompe.kw_derive`, affiché sous le champ par
+  // PanneauAgricole) et garde l'alerte « kW de plaque à relever ».
   if (provenances.length === 0) return null
   if (saisie['besoin.volume_m3_jour']) {
     saisie['besoin.mode'] = 'volume_declare'
