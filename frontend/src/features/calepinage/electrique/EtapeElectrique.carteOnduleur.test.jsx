@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
 
 import { sousTitrePose } from '../atelier/coque/projet'
-import { CarteOnduleur, ligneCalculSansModele } from './EtapeElectrique'
+import { CarteOnduleur } from './EtapeElectrique'
+import { ligneCalculSansModele } from './entreeElectrique'
 
 const RESULTAT = {
   pose: { total_modules: 12, kwc: 6.96 },
