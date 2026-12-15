@@ -148,11 +148,16 @@ def tableau_pluriannuel(p50_annee1_kwh, contexte, parts=None):
                                          (CHAMP_ANNEE1, premiere))
                  if valeur is None]
     if manquants:
-        return _bloc(annee1, motif=(
-            'La fiche du module ne porte pas sa dégradation : les années '
-            'suivantes ne sont pas projetées et seule l\'année 1 est '
-            'publiée. '
-            f'Non renseigné(s) : {_liste("FicheTechnique", manquants)}.'))
+        # Reprise d'ACAL1634 — la durée d'exploitation se lit quand même (réglage ou garantie du
+        # module, jamais 25 supposés) : l'écran dit « production dans N ans : la fiche du module ne
+        # porte pas sa dégradation ». Aucune durée connue : ``None``, comme avant.
+        horizon, source_horizon, produit, _motif = _horizon(contexte)
+        return _bloc(annee1, horizon=horizon, source_horizon=source_horizon,
+                     produit=produit, motif=(
+                         'La fiche du module ne porte pas sa dégradation : les années '
+                         'suivantes ne sont pas projetées et seule l\'année 1 est '
+                         'publiée. '
+                         f'Non renseigné(s) : {_liste("FicheTechnique", manquants)}.'))
 
     modele, motif = _modele(contexte)
     if modele is None:

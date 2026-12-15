@@ -1593,6 +1593,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree((p) => {
       p.duree_de_vie.motif_omission = 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS.'
+      p.duree_de_vie.horizon_annees = null // rangé avant la reprise : aucun horizon servi
       p.projection = projectionSur(1)
     })
     render(<MemoryRouter initialEntries={['/calepinage/7']}><Routes>
@@ -1625,7 +1626,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
   it('ACAL1634 (revue) — un motif de RÉGLAGE mène au réglage, jamais à la fiche du module ; l\'année 1 inconnue : aucun lien', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     for (const [cle, motif] of Object.entries(MOTIFS_DUREE)) {
-      servirDuree((p) => { p.duree_de_vie.motif_omission = motif; p.projection = projectionSur(1) })
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: null }); p.projection = projectionSur(1) })
       sousRoute(<PanneauProduction calepinageId={7} />)
       const zone = await screen.findByTestId('acal710-motif')
       expect(zone).toHaveTextContent(motif.slice(0, 30))
@@ -1644,7 +1645,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
   it('pied des résultats — phrase et motif sont empilés : le motif ne garde aucun « · » de tête', () => {
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     const production = JSON.parse(JSON.stringify(complet.production))
-    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.' }
+    production.duree_de_vie = { ...production.duree_de_vie, motif_omission: 'La fiche du module ne porte pas sa dégradation.', horizon_annees: null }
     sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
     const pied = screen.getByTestId('cal-resultats-pied')
     const ligne = pied.querySelector('.cal-res-pied-ligne')
@@ -1663,7 +1664,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       [MOTIFS_DUREE.modele, 'Renseigner le réglage', '/calepinage/reglages#calx69-modele_degradation'],
       [MOTIFS_DUREE.annee1, null, null],
     ]) {
-      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif }
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: null }
       sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
       const pied = screen.getByTestId('cal-resultats-pied')
       expect(pied).not.toHaveTextContent('Dans ')
@@ -1690,13 +1691,35 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     localStorage.setItem(CLE_EXPERT, '1')
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     for (const motif of rangés) {
-      servirDuree((p) => { p.duree_de_vie.motif_omission = motif; p.projection = projectionSur(1) })
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: null }); p.projection = projectionSur(1) })
       sousRoute(<PanneauProduction calepinageId={7} />)
       expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)
       cleanup()
       const production = JSON.parse(JSON.stringify(complet.production))
       production.projection = production.projection.slice(0, 1)
-      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif }
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: null }
+      sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
+      expect(screen.getByTestId('cal-resultats-pied-motif').textContent).toBe(attendu)
+      cleanup()
+    }
+  })
+  // Reprise d'ACAL1634 — la clause dit « production dans 25 ans : la fiche du module ne porte pas sa dégradation ».
+  // La durée est l'horizon SERVI (`duree_de_vie.horizon_annees`, lu par le serveur même sans dégradation), jamais 25
+  // en dur : un horizon de 30 ans se dit 30. Mutant : taire l'horizon ⇒ « Production sur la durée », échec.
+  it('ACAL1634 (reprise) — sans dégradation, la phrase nomme la durée réelle servie', async () => {
+    const champs = 'Non renseigné(s) : « dégradation annuelle du module (%/an) ».'
+    const motif = `La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. ${champs}`
+    localStorage.setItem(CLE_EXPERT, '1')
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    for (const horizon of [25, 30]) {
+      const attendu = `Production dans ${horizon} ans : la fiche du module ne porte pas sa dégradation. ${champs} Voir la fiche du module`
+      servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: horizon }); p.projection = projectionSur(1) })
+      sousRoute(<PanneauProduction calepinageId={7} />)
+      expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)
+      cleanup()
+      const production = JSON.parse(JSON.stringify(complet.production))
+      production.projection = production.projection.slice(0, 1)
+      production.duree_de_vie = { ...production.duree_de_vie, motif_omission: motif, horizon_annees: horizon }
       sousRoute(<PiedResultats production={production} incertitude={complet.incertitude} />)
       expect(screen.getByTestId('cal-resultats-pied-motif').textContent).toBe(attendu)
       cleanup()

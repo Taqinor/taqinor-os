@@ -151,6 +151,20 @@ class OmissionTest(unittest.TestCase):
         self.assertIsNone(bloc['annees'][0]['facteur'])
         self.assertIn('degradation_annuelle_pct', bloc['motif_omission'])
 
+    def test_sans_degradation_la_duree_d_exploitation_reste_servie(self):
+        """Reprise d'ACAL1634 — « production dans 25 ans : la fiche du module ne porte pas
+        sa dégradation » : l'horizon (réglage, ou garantie du module) est servi même sans
+        dégradation ; aucun horizon connu : ``None``, jamais 25 supposés."""
+        bloc = self._bloc(fiche={}, horizon=25, modele='lineaire')
+        self.assertEqual((bloc['horizon_annees'], bloc['source_horizon']), (25, 'reglage'))
+        self.assertEqual(len(bloc['annees']), 1)
+        derive = self._bloc(fiche={'garantie_production_mois': 360}, modele='lineaire')
+        self.assertEqual((derive['horizon_annees'], derive['source_horizon']), (30, 'derivee_fiche'))
+        self.assertIn('degradation_annuelle_pct', derive['motif_omission'])
+        sans = self._bloc(fiche={}, modele='lineaire')
+        self.assertEqual((sans['horizon_annees'], sans['source_horizon'], sans['produit_horizon']),
+                         (None, None, ''))
+
     def test_la_degradation_de_premiere_annee_manquante_est_nommee(self):
         fiche = {'degradation_annuelle_pct': 0.55}
         bloc = self._bloc(fiche=fiche, horizon=25, modele='lineaire')
