@@ -492,6 +492,53 @@ class FactureDuLeadDansLaSimulationTest(_Base):
         bloc = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
         self.assertEqual(bloc['courbe_origine'], 'layout')
 
+    def test_acal1608_conception_sans_saisie_dit_la_facture_du_lead(self):
+        """ACAL1608 (rejeu R101) — lead à facture d'hiver = facture d'été, rien saisi dans l'atelier,
+        conception rangée : la simulation lit la consommation de la conception
+        (``document_avec_conso_de_la_conception``). La provenance publiée est la facture du lead
+        (par la conception), jamais « courbe saisie dans l'atelier » ; les chiffres ne bougent pas.
+        Une vraie saisie garde « layout » et sa phrase « SAISIES dans l'atelier »."""
+        from apps.calepinage.services.rapport.consommation import _origine
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        from .test_calx189_courbe_charge import layout_de_test, serie_de_test
+
+        self.lead.facture_hiver = self.lead.facture_ete = Decimal('650')
+        self.lead.ete_differente = False
+        self.lead.save()
+        ProposerTest._ranger(self, 'residentiel', {'etude_horaire': {'mois': [
+            {'mois': rang + 1, 'consommation_kwh': kwh} for rang, kwh in enumerate(ProposerTest.KWH_CONCEPTION)]}})
+        declaration = self._declaration()
+        self.assertEqual(declaration['source']['origine'], 'conception')  # le chemin du rejeu
+        bloc = construire_courbe_charge(serie_de_test(), consommation=declaration)['consommation']
+
+        self.assertEqual(bloc['courbe_origine'], 'facture_lead')  # rouge sur la tête : « layout »
+        avis = ' '.join(bloc['avertissements'])
+        self.assertIn('conception du lead', avis)
+        self.assertNotIn("SAISIES dans l'atelier", avis)
+        self.assertEqual(_origine(bloc, 'fr'), 'profil de la facture')
+        self.assertEqual([s['code'] for s in supposition_conso_du_lead(bloc, self.calepinage)],
+                         ['consommation_facture_lead'])
+        # Les chiffres ne bougent pas : la même courbe, lue comme avant sans la provenance.
+        sans_provenance = {cle: valeur for cle, valeur in declaration.items() if cle != 'source'}
+        sans_provenance['layout'] = dict(declaration['layout'], consumption={
+            cle: valeur for cle, valeur in declaration['layout']['consumption'].items() if cle != 'source'})
+        avant = construire_courbe_charge(serie_de_test(), consommation=sans_provenance)['consommation']
+        self.assertEqual(avant['courbe_origine'], 'layout')
+        for cle in ('total_kwh', 'total_base_kwh', 'profil_mensuel'):
+            self.assertEqual(bloc[cle], avant[cle], cle)
+
+        # Une vraie saisie (courbe retouchée) : la conception n'est pas lue, le libellé reste.
+        layout = copy.deepcopy(LAYOUT)
+        layout['consumption'] = dict(layout_de_test(1.0)['consumption'], methode='courbe',
+                                     source={'origine': 'saisie'})
+        self.calepinage.roof_layout = layout
+        self.calepinage.save()
+        saisie = construire_courbe_charge(serie_de_test(), consommation=self._declaration())['consommation']
+        self.assertEqual(saisie['courbe_origine'], 'layout')
+        self.assertIn("SAISIES dans l'atelier", ' '.join(saisie['avertissements']))
+        self.assertEqual(supposition_conso_du_lead(saisie, self.calepinage), [])
+
     def test_les_kwh_declares_passent_avant_la_facture(self):
         """Critique M, B3 — CAD166 : les kWh mensuels DÉCLARÉS sur la fiche
         (``conso_mensuelle_kwh``) passent AVANT la facture, comme dans le devis (même règle :

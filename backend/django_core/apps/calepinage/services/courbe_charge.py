@@ -274,6 +274,21 @@ def _forme_du_profil(profil_type, *, saison='annuel'):
             source=(diagnostic or {}).get('source') or 'source non déclarée'))
 
 
+#: ACAL1608 (rejeu R101) — la courbe du document est celle que le SERVEUR a posée depuis la
+#: conception du lead (rien n'est saisi dans l'atelier) : la phrase et l'origine le disent.
+LUES_SUR_LA_CONCEPTION = ("lues sur la conception du lead (version {version}), tirée de la facture du "
+                          "lead : rien n'a été saisi dans l'atelier")
+
+
+def _conception_posee_par_le_serveur(layout):
+    """ACAL1608 (rejeu R101) — ``consumption.source`` quand il vaut ``{'origine': 'conception'}``
+    (posé par ``consommation.document_avec_conso_de_la_conception``, jamais écrit au document
+    rangé), sinon ``None``. Lecture pure : la courbe lue reste la même."""
+    conso = layout.get('consumption') if isinstance(layout, dict) else None
+    source = conso.get('source') if isinstance(conso, dict) else None
+    return source if isinstance(source, dict) and source.get('origine') == 'conception' else None
+
+
 def _base_layout(points, declaration, avertissements):
     """La courbe 24 h SAISIE dans l'atelier, répétée jour après jour."""
     layout = declaration.get('layout')
@@ -290,8 +305,11 @@ def _base_layout(points, declaration, avertissements):
     # est répétée telle quelle (comportement d'avant).
     saisons = ((layout.get('consumption') or {}).get('saisons')
                if isinstance(layout, dict) else None)
-    origine = "SAISIES dans l'atelier (méthode « {methode} »)".format(
-        methode=profil.get('methode') or 'non renseignée')
+    conception = _conception_posee_par_le_serveur(layout)
+    origine = (LUES_SUR_LA_CONCEPTION.format(version=conception.get('version'))
+               if conception is not None else
+               "SAISIES dans l'atelier (méthode « {methode} »)".format(
+                   methode=profil.get('methode') or 'non renseignée'))
     return _repeter_courbe24(points, courbe24, saisons, origine,
                              'SAISIE (« consumption.saisons »)', avertissements)
 
@@ -626,6 +644,9 @@ def _courbe_de_base(points, declaration, avertissements, annees=1):
         if courbe is not None:
             if origine == 'layout':
                 avertissements.extend(tampon)
+                if _conception_posee_par_le_serveur(declaration.get('layout')) is not None:
+                    # ACAL1608 (rejeu R101) — rien n'est saisi : la facture du lead, par sa conception.
+                    return courbe, 'facture_lead'
             return courbe, origine
     if declaration.get('charges'):
         # ACAL1962 (suite lecture) — aucune source n'a donné de base et des
