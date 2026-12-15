@@ -119,6 +119,8 @@ describe('ACAL1504 — retrait par arête dans le pavage plat', () => {
   it('un plat 10 × 7 garde des panneaux, moins qu’au seul retrait uniforme', async () => {
     const sans = await poser(10, 7, null);
     const avec = await poser(10, 7, 0.8);
+    expect(avec.pose).toBeGreaterThan(0); // le nombre POSÉ (solveur vivant), pas seulement le balayage
+    expect(avec.pose).toBeLessThan(sans.pose);
     expect(avec.balayage).toBeGreaterThan(0);
     expect(avec.balayage).toBeLessThan(sans.balayage);
     expect(avec.recompute).toBeLessThan(sans.recompute);
