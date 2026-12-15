@@ -37,6 +37,7 @@ from .cadence_plan import (
 )
 from .cadence_messages import SEGMENTS_PRO
 from .cadence_reperes import (
+    CLE_INFOS_DEVIS,
     CLE_PIECES_RECUES,
     CLE_RAPPEL_FDA,
     LIBELLE_CONFIRMER_SIGNATURE,
@@ -240,6 +241,16 @@ def assurer_prochaine_etape_apres_succes(lead, user,
             and cle_close not in _CLES_GESTES_VISITE + (CLE_DECIDER_SUITE,)
             and not _client_a_deja_repondu(lead)):
         cle = CLE_DECIDER_SUITE
+    # Fondateur, 15/12/2026 — « contacté » ne veut pas dire « qualifié » : tant
+    # que la fiche ne permet pas de chiffrer, la suite est UN appel pour obtenir
+    # ce qui manque, jamais l'étape devis (``infos_devis_dues``).
+    manquantes = []
+    if cle == CLE_DEVIS and cle_close not in _CLES_GESTES_VISITE:
+        infos = _poser_appel_infos_devis(lead, user, cle_close=cle_close,
+                                         issue_close=issue_touche_close)
+        if infos is not None:
+            return infos
+        manquantes = infos_devis_manquantes(lead)
     config = cadence_config.config_cle(lead.company, cle)
     # CAD102 — le recalage suit le CANAL de l'étape posée : un message se cale
     # sur la fenêtre des messages, un appel sur celle des appels (la pause du
@@ -254,7 +265,9 @@ def assurer_prochaine_etape_apres_succes(lead, user,
         # chaud du portefeuille était le seul à perdre son script).
         template_cle=config['template_cle'],
         due_at=quand, due_date=quand.astimezone(horaires.CASABLANCA).date(),
-        note='Posée automatiquement : aucune autre relance ouverte.')
+        note=('Posée automatiquement : aucune autre relance ouverte.'
+              + (f' {DEBUT_NOTE_INFOS_MANQUANTES}{", ".join(manquantes)}.'
+                 if manquantes else '')))
     # ACRM37 — LE recalage unique : la file pointe la prochaine touche
     # ouverte (celle-ci, sauf si une plus proche existe déjà).
     _recaler_file(lead, user)
@@ -744,6 +757,91 @@ def _poser_pieces_ci(lead, user=None, *, cle_close=''):
     return etape
 
 
+# ── Fondateur, 15/12/2026 — « contacté » n'est pas « qualifié » ──────────────
+#
+# Un client marqué « joint » recevait d'office « Préparer et envoyer le devis »,
+# même quand sa fiche ne portait ni facture ni ville : l'ERP supposait que
+# l'appel avait tout recueilli. Désormais, tant que la règle du devis
+# automatique (``devis_auto.champs_manquants``, la seule) dit qu'il manque
+# quelque chose, la suite est UN appel « Appeler le client — compléter les
+# informations du devis », qui nomme ce qui manque. Un seul passage : après
+# lui, l'étape devis vient, avec la liste de ce qui manque encore — jamais une
+# boucle d'appels.
+LIBELLE_INFOS_DEVIS = 'Appeler le client — compléter les informations du devis'
+DEBUT_NOTE_INFOS = 'À demander au client avant de chiffrer : '
+DEBUT_NOTE_INFOS_MANQUANTES = 'Informations encore manquantes pour chiffrer : '
+
+
+def infos_devis_manquantes(lead, piece_recue=None):
+    """Les libellés de ce qui manque à la fiche pour chiffrer — LA règle du
+    devis automatique (``devis_auto.champs_manquants``), jamais une copie.
+    Un client professionnel dont une pièce est reçue ne manque de rien : sa
+    facture est au dossier (CADV29). ``piece_recue`` : déjà lue en lot, sinon
+    lue ici. Best-effort : une règle illisible ne retient pas le devis."""
+    from .devis_auto import champs_manquants
+
+    if lead.type_installation in SEGMENTS_PRO:
+        if piece_recue is None:
+            piece_recue = etat_pieces_ci({lead.pk})[lead.pk][0]
+        if piece_recue:
+            return []
+    try:
+        return list(champs_manquants(lead))
+    except Exception:  # noqa: BLE001 — le filet pose toujours sa suite (D-ENF22-BLE001)
+        logger.warning('infos devis illisibles (lead #%s)',
+                       getattr(lead, 'pk', '?'), exc_info=True)
+        return []
+
+
+def passes_infos_devis(lead_ids):
+    """``{lead_id: appels « compléter les informations » déjà posés}``, en lot."""
+    from collections import Counter
+
+    ids = set(lead_ids)
+    passes = Counter(RelanceEtape.objects.filter(
+        lead_id__in=ids, cle=CLE_INFOS_DEVIS,
+    ).values_list('lead_id', flat=True))
+    return {i: passes[i] for i in ids}
+
+
+def infos_devis_dues(cle_close, issue_close, nb_passes, manquantes):
+    """LA règle, lue par le moteur (``_poser_appel_infos_devis``) et par la
+    promesse d'écran (``suite_touche``) : l'étape « devis » cède-t-elle la place
+    à l'appel d'information ? Fonction PURE.
+
+    Oui s'il manque quelque chose et qu'aucun appel d'information n'a encore été
+    posé sur ce lead. Jamais après « Relancer le client pour ses pièces » (le
+    devis y est promis, D-CADV-10), ni sur un essai resté sans réponse (« on
+    chiffre quand même »)."""
+    if not manquantes or nb_passes:
+        return False
+    if cle_close == CLE_PIECES_RECUES:
+        return False
+    return (issue_close or '').strip() not in _ISSUES_SANS_REPONSE
+
+
+def _poser_appel_infos_devis(lead, user=None, *, cle_close='', issue_close=''):
+    """Pose l'appel « compléter les informations du devis » (demain, prochain
+    créneau d'appel) quand ``infos_devis_dues``. Renvoie l'étape ou ``None``."""
+    lead.refresh_from_db()
+    manquantes = infos_devis_manquantes(lead)
+    if not infos_devis_dues(cle_close, issue_close,
+                            passes_infos_devis({lead.pk})[lead.pk], manquantes):
+        return None
+    note = DEBUT_NOTE_INFOS + ', '.join(manquantes) + '.'
+    etape = _poser_etape_de_filet(
+        lead, libelle=LIBELLE_INFOS_DEVIS, canal=RelanceEtape.Canal.APPEL,
+        vise=timezone.now() + datetime.timedelta(days=1), note=note)
+    etape.cle = CLE_INFOS_DEVIS
+    etape.save(update_fields=['cle'])
+    _recaler_file(lead, user)
+    journal_systeme(
+        company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
+        body=(f'Étape « {LIBELLE_INFOS_DEVIS} » posée automatiquement à la place '
+              f'du devis — {note}'))
+    return etape
+
+
 def _dernier_barreau_consomme(lead, cadence, devis=None):
     """CAD1 — le barreau de PROTOCOLE le plus avancé que cette cadence a déjà
     consommé pour ce devis, ou ``None``.
@@ -835,6 +933,9 @@ _FILET_SANS_REPONSE_PALIERS = {
     },
     CLE_DEBRIEF: _PALIER_DEBRIEF_SANS_REPONSE,
     CLE_DEVIS_MODIFIE: _PALIER_DEBRIEF_SANS_REPONSE,
+    # 15/12/2026 — l'appel d'information resté sans réponse : un dernier essai
+    # demain, puis le devis (avec ce qui manque encore).
+    CLE_INFOS_DEVIS: _PALIER_DEBRIEF_SANS_REPONSE,
 }
 #: La marche qui suit un palier SAUTÉ (``None`` : le filet reprend son cours
 #: normal — « préparer et envoyer le devis »).

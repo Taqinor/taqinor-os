@@ -55,6 +55,7 @@ from apps.crm.cadence_config import CLE_DEVIS, q_etape
 from apps.crm.models import Client, Lead, LeadActivity, MotifPerte, RelanceEtape
 from apps.crm.cadence_filet import assurer_prochaine_etape_apres_succes
 from apps.crm.cadence_reperes import (
+    CLE_INFOS_DEVIS,
     CLE_PIECES_RECUES,
     LIBELLE_CONFIRMER_SIGNATURE,
     _LIBELLES_FILET,
@@ -212,6 +213,7 @@ VARIANTES = {
     st.ETAPE_APPELER_SAUF_SUIVI: BRANCHES_SUIVI,
     st.ETAPE_DEVIS_DEMAIN_SAUF_SUIVI: BRANCHES_SUIVI,
     st.ETAPE_PIECES_RECUES_SAUF_SUIVI: BRANCHES_SUIVI,
+    st.ETAPE_INFOS_DEVIS_SAUF_SUIVI: BRANCHES_SUIVI,
     st.FROID_APRES_REVEILS_SAUF_SUIVI: BRANCHES_SUIVI,
     # SUIVI E17 — `etape_devis_a_la_date_sauf_suivi` retiré : le dernier
     # réveil pose l'appel « rappel convenu » à la date choisie.
@@ -446,6 +448,23 @@ def _etape_pieces_recues_sauf_suivi(c):
         _etape_pieces_recues(c)
 
 
+def _etape_infos_devis(c):
+    # 15/12/2026 — fiche incomplète : l'appel d'information, et aucune étape devis.
+    c.vrai(c.ouvertes(cle=CLE_INFOS_DEVIS, due_date=DEMAIN).exists(),
+           'aucune étape « compléter les informations du devis » demain')
+    c.vrai(not c.ouvertes(libelle=FILET_JOINT_LIBELLE).exists(),
+           'une étape « préparer le devis » est posée sur une fiche incomplète')
+
+
+def _etape_infos_devis_sauf_suivi(c):
+    if c.variante == 'devis_ouvert':
+        _suivi_repris(c)
+        c.vrai(not c.ouvertes(cle=CLE_INFOS_DEVIS).exists(),
+               'un appel d’information est posé malgré le suivi repris')
+    else:
+        _etape_infos_devis(c)
+
+
 def _etape_devis_a_la_date(c):
     c.vrai(c.ouvertes(libelle=FILET_JOINT_LIBELLE,
                       due_date=DATE_CHOISIE).exists(),
@@ -650,6 +669,8 @@ VERIFICATEURS = {
     st.ETAPE_DEVIS_DEMAIN_SAUF_SUIVI: _etape_devis_demain_sauf_suivi,
     st.ETAPE_PIECES_RECUES: _etape_pieces_recues,
     st.ETAPE_PIECES_RECUES_SAUF_SUIVI: _etape_pieces_recues_sauf_suivi,
+    st.ETAPE_INFOS_DEVIS: _etape_infos_devis,
+    st.ETAPE_INFOS_DEVIS_SAUF_SUIVI: _etape_infos_devis_sauf_suivi,
     st.ETAPE_DEVIS_A_LA_DATE: _etape_devis_a_la_date,
     st.ETAPE_DECIDER_SUITE: _etape_decider_suite,
     st.ETAPE_DEPLACEE_A_LA_DATE: _etape_deplacee_a_la_date,
@@ -712,6 +733,20 @@ class VocabulaireTests(SimpleTestCase):
             pro.lead.type_installation = 'industriel'
             for codes in st.promesses_touche(
                     pro, ordres=_ordres_defaut(scenario.cadence)).values():
+                produits.update(codes)
+        # 15/12/2026 — la fiche incomplète : un barreau d'appel et une étape de filet,
+        # avec un lecteur qui dit « il manque la facture » (la grille pure n'a pas de base).
+
+        class _FicheIncomplete(st.LecteurParcage):
+            def infos(self, lead):
+                return 0, ['facture']
+
+        for nom in ('contact_appel', 'filet_appeler'):
+            scenario = next(s for s in SCENARIOS if s.nom == nom)
+            for codes in st.promesses_touche(
+                    _etape_non_enregistree(scenario),
+                    ordres=_ordres_defaut(scenario.cadence),
+                    lecteur=_FicheIncomplete()).values():
                 produits.update(codes)
         self.assertEqual(produits, set(st.CODES))
 
@@ -827,6 +862,8 @@ class PariteBase(TestCase):
     #: Appels tracés avant la dernière touche ; ``None`` : ceux qui parquent.
     appels_traces = None
     type_installation = None
+    #: 15/12/2026 — le cas général : une fiche qui permet de chiffrer.
+    fiche = {'conso_mensuelle_kwh': 450, 'ville': 'Casablanca'}
 
     def setUp(self):
         gel = frozen(GEL)
@@ -855,7 +892,8 @@ class PariteBase(TestCase):
         return Lead.objects.create(
             company=self.company, nom=f'CAD17 {scenario.nom} {n}',
             stage=scenario.stage, owner=self.acteur,
-            telephone=f'+21266{n:07d}', type_installation=self.type_installation)
+            telephone=f'+21266{n:07d}', type_installation=self.type_installation,
+            **(self.fiche or {}))
 
     def _devis(self, lead):
         n = next(_compteur)
@@ -1192,6 +1230,45 @@ class PariteStandbyProTests(PariteBase):
             activity.log_bulk_change(lead, self.acteur, 'parc_raison', None, 'plus_tard_date')
         promesses = st.promesses_touche(etape)
         self.assertEqual(promesses['non_joint'], [st.DERNIERE_FROID_REVEILS])
+
+
+class PariteInfosDevisTests(PariteBase):
+    """Fondateur, 15/12/2026 — « contacté » n'est pas « qualifié » : sur une
+    fiche qui ne permet pas de chiffrer, « client joint » annonce ET pose l'appel
+    « compléter les informations du devis », jamais l'étape devis."""
+    slug = 'cad17-infos-devis'
+    fiche = None
+
+    def test_prise_de_contact_et_filet(self):
+        self._garder('contact_appel', 'filet_appeler', 'filet_rappel_convenu')
+
+    def test_un_seul_appel_puis_le_devis_avec_ce_qui_manque(self):
+        scenario = next(s for s in SCENARIOS if s.nom == 'contact_appel')
+        lead, etape = self._fabriquer(scenario, 'base')
+        self.assertEqual(st.promesses_touche(etape)['joint'][-1], st.ETAPE_INFOS_DEVIS)
+        self.assertEqual(self._rejouer(etape, 'joint', 'base').status_code, 200)
+        infos = lead.relance_etapes.get(statut=A_FAIRE)
+        self.assertEqual(infos.cle, CLE_INFOS_DEVIS)
+        self.assertEqual(infos.canal, APPEL)
+        self.assertIn('À demander au client avant de chiffrer', infos.note)
+        self.assertEqual(st.type_etape(infos), st.TYPE_INFOS_DEVIS)
+        # Sans réponse : un dernier essai, pas encore le devis.
+        self.assertEqual(st.promesses_touche(infos)['non_joint'], [st.ETAPE_DERNIER_APPEL])
+        # Joint, fiche toujours incomplète : le devis, avec ce qui manque — pas de boucle.
+        self.assertIn(st.ETAPE_DEVIS_DEMAIN_SAUF_SUIVI, st.promesses_touche(infos)['joint'])
+        self.assertEqual(self._rejouer(infos, 'joint', 'base').status_code, 200)
+        devis = lead.relance_etapes.get(statut=A_FAIRE)
+        self.assertEqual(devis.libelle, FILET_JOINT_LIBELLE)
+        self.assertIn('Informations encore manquantes pour chiffrer', devis.note)
+
+    def test_fiche_complete_le_devis_reste_la_suite(self):
+        scenario = next(s for s in SCENARIOS if s.nom == 'contact_appel')
+        lead, etape = self._fabriquer(scenario, 'base')
+        Lead.objects.filter(pk=lead.pk).update(conso_mensuelle_kwh=450, ville='Casablanca')
+        etape.refresh_from_db()
+        self.assertEqual(st.promesses_touche(etape)['joint'][-1], st.ETAPE_DEVIS_DEMAIN)
+        self.assertEqual(self._rejouer(etape, 'joint', 'base').status_code, 200)
+        self.assertEqual(lead.relance_etapes.get(statut=A_FAIRE).libelle, FILET_JOINT_LIBELLE)
 
 
 class PariteJournalTests(PariteBase):
