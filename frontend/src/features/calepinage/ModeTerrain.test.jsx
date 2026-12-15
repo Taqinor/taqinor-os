@@ -160,6 +160,27 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     expect(mention).toHaveTextContent('ne s’appliquent pas')
   })
 
+  it('ACAL1425 — le champ tracé s’affiche avec ses 50 modules, et l’onglet ne réécrit pas le contour (ni au montage, ni au relief)', async () => {
+    const vertices = JSON.parse(JSON.stringify(TRACE.vertices))
+    espions.layout.mockResolvedValue({
+      data: {
+        roof_layout: { zones: [{ id: 'PAN-A' }], poseSurfaces: [{ ...TRACE, engine: { modules: 50, tables: REPONSE_POSE.plans[0].tables } }] },
+        empreinte_document: 'E0',
+      },
+    })
+    penteTerrain.mockResolvedValue({ data: {} })
+    monter()
+    const mention = await screen.findByTestId('cal-terrain-contour-trace')
+    expect(mention).toHaveTextContent('183 m²')
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-modules')).toHaveTextContent('50'))
+    await waitFor(() => expect(screen.getByTestId('cal-terrain-relief-lire')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('cal-terrain-relief-lire'))
+    await waitFor(() => expect(penteTerrain).toHaveBeenCalled())
+    expect(espions.enregistrerLayoutCalepinage).not.toHaveBeenCalled()
+    expect(espions.enregistrerSectionLayout).not.toHaveBeenCalled()
+    expect(TRACE.vertices).toEqual(vertices)
+  })
+
   it('champ tracé + « Calculer » en largeur × profondeur : le taux est celui du RECTANGLE saisi, et l’écran le dit (ACAL1425)', async () => {
     // Le moteur pose dans 20 × 10 = 200 m² ; le contour tracé fait 400 m² : diviser par 400 serait un taux faux.
     espions.layout.mockResolvedValue({
