@@ -593,11 +593,28 @@ def _marquer_non_rentable(sortie, verdict):
 
 def _dimensionner(catalogue, bat, batteries, evaluation, *, phase, ps_kva, composer,
                   borne_toit, production_rasante=None, regles_3010b=False, nb_batteries=None,
-                  regles_cycles=True, max_appareils=None, parallele=None, **noyau):
+                  regles_cycles=True, max_appareils=None, parallele=None,
+                  sans_compteur_orphelin=False, **noyau):
     from apps.ventes.etude_horaire import simuler_batterie_jour
     from apps.ventes.moteur_ci.batterie import (
         MAX_HYBRIDES_PARALLELE, dimensionner_option_avec,
     )
+    from apps.ventes.moteur_ci.composition import sans_smart_meter_huawei_orphelin
+    # D-CIQ-29 — LA règle QJR200 du noyau, injectée dans le moteur pur.
+    from apps.ventes.utils.options import _is_smart_meter, _panier_sert_huawei
+
+    def composer_avec(kwc, onduleurs):
+        composition = composer(kwc, onduleurs, bat.get('elements'))
+        if not sans_compteur_orphelin:
+            return composition
+        # D-CIQ-29 + ACAL1231 — devis à DEUX options : QJR200 ôte le Smart
+        # Meter Huawei du panier « avec » non-Huawei ; l'aperçu (coût,
+        # retour, choix de la banque) lit ce même panier.
+        return sans_smart_meter_huawei_orphelin(
+            composition,
+            list(catalogue.get('elements') or []) + list(bat.get('elements') or []),
+            onduleurs, est_smart_meter=_is_smart_meter,
+            panier_sert_huawei=_panier_sert_huawei)
     from apps.ventes.moteur_ci.onduleurs import combiner_impose, combiner_onduleurs
     from apps.ventes.moteur_ci.taille import inclinaison_pose
     # R1 (P2, arbitrage coordinatrice 28/10/2026) — la règle (1)→(3) vaut
@@ -613,7 +630,7 @@ def _dimensionner(catalogue, bat, batteries, evaluation, *, phase, ps_kva, compo
             kwc, bat['hybrides'], phase=phase, module=catalogue.get('module_spec'),
             ac_max_kw=ps_kva, max_appareils=max_appareils or MAX_HYBRIDES_PARALLELE,
             homogene=True, fiche_fait_foi=True, froid=catalogue.get('froid')),  # ADEV122 ; HT24
-        composer=lambda kwc, onduleurs: composer(kwc, onduleurs, bat.get('elements')),
+        composer=composer_avec,
         batteries=batteries, hybrides=bat['hybrides'], kwc_max=(borne_toit or {}).get('kwc'),
         ps_kva=ps_kva, production_de=production_de,
         # Fondateur 30/10/2026 — l'option « sans » est le point n = 0 de la
@@ -1030,7 +1047,8 @@ def option_avec_de_l_etude(catalogue, evaluation, *, choix, lead, imposee=None, 
         resultat = _dimensionner(catalogue, bat, batteries, evaluation,
                                  production_rasante=production_rasante,
                                  regles_3010b=regles_3010b, nb_batteries=nb_batteries,
-                                 regles_cycles=regles_cycles, **contexte)
+                                 regles_cycles=regles_cycles,
+                                 sans_compteur_orphelin=(choix == LES_DEUX), **contexte)
     else:
         resultat = {'evaluation': None, 'prix_a_renseigner': [], 'alertes': [], 'hypotheses': [],
                     'motif': 'aucun onduleur hybride basse tension ni batterie basse tension '
@@ -1041,7 +1059,8 @@ def option_avec_de_l_etude(catalogue, evaluation, *, choix, lead, imposee=None, 
         _sans_chaines_infaisables(resultat), bat, regles_ht=regles_ht, nb_batteries=nb_batteries,
         dimensionner=lambda b, batteries_ht, **kw: _dimensionner(
             catalogue, b, batteries_ht, evaluation, production_rasante=production_rasante,
-            regles_3010b=regles_3010b, regles_cycles=regles_cycles, **kw, **contexte))
+            regles_3010b=regles_3010b, regles_cycles=regles_cycles,
+            sans_compteur_orphelin=(choix == LES_DEUX), **kw, **contexte))
     resultat = _sans_chaines_infaisables(resultat)
     sortie = dict(vide, prix_a_renseigner=resultat['prix_a_renseigner'],
                   alertes=list(resultat['alertes']), hypotheses=list(resultat['hypotheses']))
