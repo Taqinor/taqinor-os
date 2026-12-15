@@ -398,6 +398,7 @@ class PariteLead1742Test(BaseMateriel):
                     'unite': None, 'source': 'moteur'}
         option = dict(_valeurs(35, watt=710, module=self.module_devis.nom, module_produit=self.module_devis.pk,
                                onduleur=hybride, longueur=12), verdicts=verdicts)
+        self.option_sans = option
         ConceptionLead.ranger(
             lead=self.lead, etat='complet', refus=None, marche='residentiel', option_retenue='sans',
             valeurs={'sans': option, 'avec': option}, blocs={}, entrees_utilisees={}, suppositions=[],
@@ -435,6 +436,24 @@ class PariteLead1742Test(BaseMateriel):
                 self.assertEqual(lu, (35, self.hybride.pk, 'moteur', 12))
                 self.assertNotIn('contre 16', texte)
                 self.assertNotIn('1,50', texte)
+
+    def test_acal2017_l_onduleur_lu_est_celui_de_l_option_sans_pas_de_l_avec_ni_du_devis(self):
+        """ACAL2017 — la fabrique 1742 sert l'onduleur de l'option « sans », pas celui d'« avec » ni du devis."""
+        from apps.ventes.models import ConceptionLead
+
+        autre = {'produit': self.onduleur.pk, 'designation': self.onduleur.nom, 'quantite': 1}
+        avec = dict(_valeurs(35, watt=710, module=self.module_devis.nom, module_produit=self.module_devis.pk,
+                             onduleur=autre, longueur=12), verdicts=self.option_sans['verdicts'])
+        ConceptionLead.ranger(
+            lead=self.lead, etat='complet', refus=None, marche='residentiel', option_retenue='sans',
+            valeurs={'sans': self.option_sans, 'avec': avec}, blocs={}, entrees_utilisees={}, suppositions=[],
+            empreinte='d' * 64, empreinte_pose='', niveau_regles=14, version_moteur='moteur-unique-1',
+            declencheur={'raison': 'remplissage', 'champs': [], 'origine': 'remplissage'})
+        self.assertNotEqual(self.onduleur.pk, self.hybride.pk)
+        lu, _ratio, texte = self._lu(self._devis(self.module_devis, self.onduleur))
+        self.assertEqual(lu, (35, self.hybride.pk, 'moteur', 12))
+        self.assertNotIn('contre 16', texte)
+        self.assertNotIn('1,50', texte)
 
     def test_lead_1742_ratio_juge_pour_la_pose_reelle_ok(self):
         for cas, devis in self._cas().items():
