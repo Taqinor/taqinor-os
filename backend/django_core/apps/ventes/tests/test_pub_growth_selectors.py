@@ -329,3 +329,37 @@ class VentesEnVigueurPubliciteTests(TestCase):
             depuis=timezone.now() - timedelta(days=3650),
             depuis_jour=depuis)
         self.assertEqual(res['acceptes'], 2)
+
+
+class FaitsTemoignageEconomieHoraireTests(TestCase):
+    """Lot 25 (D-ACAL-256) — le brief témoignage (copie publicitaire) ne lit
+    plus l'économie portée par un plan de toit : seule une économie du calcul
+    heure par heure (ou saisie) est servie, sinon ``None``."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='PUB63 Co')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='Temoin')
+
+    def _faits(self, ref, etude):
+        from apps.ventes.selectors import faits_temoignage_devis
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-{MONTH}-{ref}',
+            client=self.client_obj, taux_tva=Decimal('20'),
+            statut=Devis.Statut.ACCEPTE, etude_params=etude)
+        return faits_temoignage_devis(self.company, devis.pk)
+
+    def test_economie_du_plan_n_est_pas_servie(self):
+        faits = self._faits('PUB6301', {
+            'production_annuelle': 9000, 'production_source': 'calepinage',
+            'economies_annuelles': 17341, 'savings': 17341})
+        self.assertIsNone(faits['economie_annuelle'])
+
+    def test_cle_savings_seule_n_est_plus_lue(self):
+        faits = self._faits('PUB6302', {'savings': 12345})
+        self.assertIsNone(faits['economie_annuelle'])
+
+    def test_economie_saisie_reste_servie(self):
+        faits = self._faits('PUB6303', {
+            'production_source': 'saisie', 'economies_annuelles': 15000})
+        self.assertEqual(faits['economie_annuelle'], 15000.0)
