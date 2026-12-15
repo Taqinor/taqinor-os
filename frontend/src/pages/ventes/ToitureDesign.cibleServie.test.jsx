@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -18,6 +18,7 @@ vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }
 import '../../test/toitureDesignHarnessCalepinage'
 import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
+import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
 installerHooksCalepinage()
 
@@ -78,4 +79,34 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     await waitFor(() => expect(screen.queryByTestId('acal-cible-estimee')).toBeNull())
     expect(screen.getAllByText(/renseignez la facture/i)).toHaveLength(1)
   })
+})
+
+describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par étape', () => {
+  it('ACAL1285 — chaque étape guidée rend son titre d’ECRANS_ETAPE sous « Étape N sur 5 », pied = ETAPES[i].action ; Électrique : « Étape 3 sur 5 · Le raccordement » + « Voir les résultats »', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail'))
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
+    await screen.findByTestId('cal-coque')
+    const etapesAPanneau = ['toit', 'panneaux', 'electrique']
+    for (const cle of etapesAPanneau) {
+      const i = ETAPES.findIndex((e) => e.cle === cle)
+      await userEvent.click(screen.getByTestId(`cal-etape-${cle}`))
+      const panneau = await screen.findByTestId('cal-panneau-etape')
+      await waitFor(() => expect(screen.getByTestId('cal-panneau-etape-titre')).toHaveTextContent(ECRANS_ETAPE[cle].titre))
+      expect(within(panneau).getByText(`Étape ${i + 1} sur 5`)).toBeTruthy()
+      expect(ECRANS_ETAPE[cle].titre).toBeTruthy()
+      expect(await screen.findByTestId('cal-action-etape-suivante')).toHaveTextContent(ETAPES[i].action)
+    }
+    // ACAL1300 — l'étape 3 : « Étape 3 sur 5 », « Le raccordement », pied « Voir les résultats ».
+    expect(screen.getByTestId('cal-panneau-etape-titre')).toHaveTextContent('Le raccordement')
+    expect(screen.getByText('Étape 3 sur 5')).toBeTruthy()
+    expect(screen.getByTestId('cal-action-etape-suivante')).toHaveTextContent('Voir les résultats')
+    // Résultats et Documents (D-ACAL-190) : « Étape N sur 5 » et le titre dits aux lecteurs d'écran seulement.
+    for (const [cle, n] of [['resultats', 4], ['documents', 5]]) {
+      await userEvent.click(screen.getByTestId(`cal-etape-${cle}`))
+      await waitFor(() => expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(`Étape ${n} sur 5`))
+      expect(screen.getByTestId('cal-plein-etape-tete')).toHaveTextContent(ECRANS_ETAPE[cle].titre)
+    }
+  }, 60_000)
 })
