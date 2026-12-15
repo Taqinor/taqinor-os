@@ -12,11 +12,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createZones } from './zones';
+import { createZones, panVierge } from './zones';
 import { serializeLayout, deserializeLayout } from './prefill';
 import {
   MODULE_PAR_DEFAUT_ATELIER,
   affectationDesPans,
+  lireModulesDisponibles,
+  moduleDeDepart,
   type ModulesDisponibles,
 } from './moduleSelect';
 import { type Ctx } from './context';
@@ -156,6 +158,40 @@ describe('CALX110 câblage — `SerializeMeta.modules` est enfin fourni par l’
     expect(doc.zones[0].geometry?.kwc).toBeCloseTo(5, 6);
     expect(doc.result?.kwc).toBeCloseTo(5, 6);
     expect(doc.panelWatt).toBe(500);
+  });
+
+  it('ACAL913 — sans choix, le document porte `geometry.moduleId` et `modules[]` du module de départ SERVI', () => {
+    // D-ACAL-169 : le départ servi (`module_de_depart.produitId`) l'emporte sur « le premier
+    // choisissable » : ici le départ est le SECOND module, d'un autre produit.
+    const base = reponseCatalogue();
+    const reponse = {
+      ...base,
+      modules: [
+        base.modules[0],
+        { ...base.modules[1], module: { ...base.modules[1].module, produitId: 8 } },
+        base.modules[2],
+      ],
+      module_de_depart: { produitId: 8 },
+    };
+    const catalogue = lireModulesDisponibles(reponse);
+    const depart = moduleDeDepart(catalogue);
+    expect(depart?.id).toBe('produit-2');
+
+    // Un pan NEUF, exactement comme le fabrique l'entrée (`panVierge(…, moduleDeDepart(…))`).
+    const pan = { ...panVierge([], [], depart), renderPlan: planDeRendu(10, 6) };
+    expect((pan as { moduleChoisi?: boolean }).moduleChoisi).toBeUndefined();
+    const ctx = makeCtx([pan], reponse);
+
+    const doc = serializeLayout(ctx, 12000, {
+      modules: affectationDesPans(catalogue.choisissables, ctx.areas),
+    });
+
+    expect(doc.zones[0].geometry?.moduleId).toBe('produit-2');
+    expect(doc.modules?.map((m) => m.id)).toEqual(['produit-2']);
+    expect(doc.modules?.[0].pmaxWc).toBe(720);
+    // 10 modules × 720 Wc : le kWc suit le module de départ, pas les 6 kWc du plan de rendu.
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(7.2, 6);
+    expect(doc.panelWatt).toBe(720);
   });
 
   it('deux pans, deux modèles ⇒ le kWc total est la SOMME des deux, pas un forfait', () => {
