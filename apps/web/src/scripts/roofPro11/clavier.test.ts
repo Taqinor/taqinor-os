@@ -658,4 +658,22 @@ describe('ACAL481 — une seule table fait foi ; une touche nue destructive est 
     expect(aide.match(/touche:\s*['"`]/g) ?? []).toEqual([]);
     expect(lire('clavier.ts').match(/key:\s*['"](Delete|Backspace)['"]/g) ?? []).toEqual([]);
   });
+
+  it('Lot 25 (F2) — l’aide de la pose liste ce qui y marche vraiment, lu des tables de l’atelier', () => {
+    const aide = aideClavier('pose');
+    const touches = aide.map((l) => l.touches);
+    for (const t of ['Suppr', 'Ctrl + Z', 'Ctrl + Y', 'Ctrl + Maj + Z', 'Ctrl + C', 'Ctrl + V', 'Échap', '? (ou F1)']) {
+      expect(touches).toContain(t);
+    }
+    expect(touches.some((t) => t.includes('←') && t.includes('↓'))).toBe(true);
+    // Les libellés des lignes de table sont ceux de la table, pas une seconde liste.
+    for (const l of lignesDePortee('disposition')) expect(aide.find((a) => a.touches === l.ecriture)?.libelle).toBe(l.libelle);
+    for (const l of lignesDePortee('atelier').filter((x) => ['supprimer', 'copier', 'coller'].includes(x.action))) {
+      expect(aide.find((a) => a.touches === l.ecriture)?.libelle).toBe(l.libelle);
+    }
+    // Rien du tracé qui n'y agit pas : ni Entrée, ni Retour arrière, ni le curseur de pose.
+    expect(touches).not.toContain('Entrée');
+    expect(touches).not.toContain('Retour arrière');
+    for (const l of aide) expect(l.modes).toBe(LIBELLE_MODE.pose);
+  });
 });
