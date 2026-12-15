@@ -1,47 +1,48 @@
 # Relecture adverse — le lot 25 réuni (dev-lot25, puis lot25/pli-2) contre origin/main
 
-État PROVISOIRE : ce fichier est complété zone par zone. Verdict d'ensemble en dernière ligne.
+État PROVISOIRE (15/12/2026). Quatre relectures rendues sur des têtes antérieures : zones serveur, écrans et outil du toit de
+`dev-lot25` bdcd40f2b9, jonctions de `lot25/pli-2` a46b07d6b2. Depuis, pli-2 a reçu champ-trace-serveur, defauts-serveur,
+reprise-pompage, gardes-ci, ci-ete, budget-detail, reprises-ecrans, corrections-outil-toit : chaque bloquant ci-dessous est en
+cours de revérification sur la tête de pli-2 (b33f16884f ou plus récente). Le verdict final remplacera cette fiche.
 
-## Zone outil de dessin du toit et jumeaux 2D / 3D / planche — tête dev-lot25 bdcd40f2b9
-## Tête relue
-origin/dev-lot25 bdcd40f2b9 contre origin/main 19b2535bc8 (base de fusion = main) · 15/12/2026 · 40 fichiers apps/web (+1906/−120). Arbre jetable wt-tout-toit (supprimé).
-## Exécuté
-- vitest apps/web ENTIER (365 fichiers, 10 805 tests) : 1er passage 194 rouges dans 7 fichiers, tous dus au poste : « Denied ID maplibre-gl.css?url » (node_modules en lien symbolique hors de l'arbre) et dist/ absent ou bâti en cours de route.
-  Relancés avec node_modules réel : 5 fichiers verts (estimatorRuntimePro10Pro11, userJourneyPro11, tunnelExecution, captureBootW112, captureBootReverseW2) ; après `astro build` propre, seo-dist + seo-pages 147/147 verts sur la tête ET sur origin/main. Bilan : suite verte.
-- `npx tsc -p tsconfig.check.json` : rc 0. Pas d'eslint configuré dans apps/web.
-- Rejeu J1 sur la tête (scripts scratchpad/j1, sorties scratchpad/tout-toit/*-tete.json) : demandes régénérées par `useAtelierBoot.js::demanderPlanSurfaceDepuis` de la tête = demandes de champ-trace-3d au bit près (4/4) ; vrai moteur Python (venv) sur la tête = réponses identiques à la mesure j1 (10/10).
-- Sonde (remise propre) : `retourCarte` restreint aux champs avec `vertices` → rectangle 0/68 hors emprise et poseSurfaces.test.ts reste 81/81 : aucun test ne fige le cas du rectangle.
-- `git show --cc` de toutes les fusions de origin/main..dev-lot25 limité à apps/web : aucune résolution de conflit à la main (fusions textuelles propres).
-## Mesure J1 sur la tête (coins de tables hors contour ; champ tracé 40 m E × 12 m N ; rectangle 20 × 10 m)
-| Cas | 2D frontend (vueDuChamp) | 3D apps/web (construireChampSolPose) | Planche PDF (_surfaces_de_pose) |
-|---|---|---|---|
-| Ancien plan tracé, 90° | 192/272 | 192/272, axe table (0,1) | 0/136 (juste) |
-| Ancien plan tracé, 135° / 270° | 152/272 / 192/272 | 152/272 / 192/272 | 0/136 |
-| Plan neuf tracé, 90° | 0/252 | 0/252 | 90/126, cotes 40 × 39,2 m au lieu de 40 × 12 |
-| Plan neuf tracé, 135° | 0/180 | 0/180 | 50/90, étendue y −12,3..14,7 |
-| Rectangle non tracé, 90° | non tourné (juste) | 68/68 hors emprise | non tourné (juste) |
-| Tout cas à 180° | 0 | 0 | 0 |
-Règles de repère : 2D tourne si `estSurfaceTracee` (kind sol + vertices ≥ 3) ; 3D `poseSurfaces.ts::retourCarte` si kind sol + azimut ≠ 180, SANS tester `vertices` ; planche et `export_dxf.py::_surfaces_de_pose` (lit `geometrie["surfaces_de_pose"]`, la sortie de `planche.py::_surfaces_de_pose`, aucune rotation) ne tournent jamais. Aucun marqueur de repère sur `engine`. Trois règles différentes.
-## Bloquants anciens
-| Origine | Verdict sur la tête | Preuve |
-|---|---|---|
-| champ-trace-3d B1 (3D tourne les anciens plans) | TOUJOURS LÀ | 3d-tete.json « ANCIEN az=90 : 192/272 » ; `retourCarte` inchangé depuis dd5d4f37b0 (git diff vide) |
-| champ-trace-3d B2 (3D tourne le rectangle non tracé) | TOUJOURS LÀ | rect3d-tete.json « 90 : 68/68 hors emprise » ; atelier ERP et page client (même `construireMaillagesPose`) |
-| champ-trace B2 / champ-trace-3d B3 (planche PDF, DXF) | TOUJOURS LÀ | planche.py sur la tête : « NOUVEAU az=90 tables=63 coins_hors_contour=90/126 etendue=(-20.0,-19.6,20.0,19.6) » ; seuls commits planche depuis : ACAL1003 (serveur-pans), sans rotation |
-| champ-trace B3 / champ-trace-3d B4 (2D relit l'ancien plan tourné) | TOUJOURS LÀ | 2d-tete.json « ANCIEN az=90 : 192/272 », pas de marqueur (`cles: []`) |
-| reprises-o B1 (contour et tables dans deux repères) | TOUJOURS LÀ pour planche/DXF ; 3D juste seulement pour un plan neuf tracé | mêmes mesures |
-| mot-cible B1 (`layoutEditor.ts` « Posés ÷ cible ») | TOUJOURS LÀ | layoutEditor.ts l. 266 libellé fixe « Posés ÷ cible » ; l. 1346 divise par `affichageErp.ts::cibleOuABesoin` = `cibleDeLAtelier(...)?.panneaux ?? ctx.neededPanels` ; même écran, `panExistant.ts::direEcartALaPose` dit « à poser » sans cible |
-## Bloquants nouveaux
-- N1 (texte contradictoire né du pli de mot-cible) : le même nombre (nombre à poser, sans cible servie) s'appelle « cible » dans l'en-tête du ratio et « à poser » dans la note d'écart, sur la fenêtre de pose de l'atelier ERP. C'est le même défaut que mot-cible B1, vu comme un tout.
-- Aucun défaut de fusion trouvé dans apps/web (pas de résolution manuelle, tsc rc 0, suite verte).
-## Facultatif
-- Un correctif existe, NON replié : origin/cloud/champ-trace-serveur 76a2546ce8 (marqueur `engine.repereTables`, planche/DXF tournés, 3D limitée au tracé marqué). Non relu ici. Il modifie `contract_samples/roof_layout_v2.schema.json` (+7) : à trancher sous D-ACAL-242 avant le pli.
-- D-ACAL-242 sur dev-lot25 : aucun golden ni liste d'exceptions touché dans apps/web ; hors zone, `contract_samples/calepinage_detail.json` (+`"signe": false`) par 601c778de2 (ACAL2056), commit présent sur de nombreuses branches cloud/* : lane ou orchestrateur non établi.
-- Tests modifiés de la zone relus : chassisPavage.test.ts (nouvelle phrase 914e6cd811), calageFondUi.test.ts (`modeClavierEffectif`, 4dd9d196c6), layoutEditorHydratePV27.test.ts (« à poser », mot-cible) : réalignements de libellés, pas d'affaiblissement.
-## Non vérifié
-- Ombrière et façade tracées (rangées toujours le long de x) ; rendu navigateur réel ; DXF mesuré par lecture seulement (pas de fichier DXF produit).
-- Devis envoyé lié à un champ recalculé ; frontend vitest/eslint hors des 2 sondes (zone d'un autre relecteur).
+## Bloquants connus avant revérification (tête où ils ont été mesurés)
+Serveur
+- S1 champ au sol hors plein sud : planche PDF et DXF sans rotation ; à 90° et 270°, 90 coins de tables sur 126 hors du contour
+  (PDF), cote imprimée 39,3 m pour un champ de 12 m (bdcd40f2b9). Correctif relu à part : cloud/champ-trace-serveur (0 coin hors
+  contour dans 16 cas).
+- S2 l'empreinte de simulation ignore la facture du lead quand la consommation est « imposée » (bdcd40f2b9).
+- S3 « facture du lead » / « profil de la facture » (écran et PDF) quand ce sont les kWh déclarés qui servent.
+- S4 tronçons appelés sans le réglage de câblage : section différente entre la liste des tronçons, le résultat et le schéma.
+- S5 quatre tests ACAL2085 perdus à la fusion 7f39dd5ae7 (`test_calx390_budgets_requetes.py` : 22 → 18), dont la garde
+  « même nombre de requêtes à 5 et à 25 lignes ».
+- S6 né de la réunion : `electrique.py::resultat_calepinage` relit les taux sans la garde d'ACAL2085 ; un simple affichage de la
+  liste des devis peut mettre un calcul en file par ligne (lu, non exécuté).
+- S7 le contrôle des services sans appelant échoue (trois fonctions).
+- S8 PDF : deux formulations du motif du tableau pluriannuel (defauts-r95 n° 3).
+Écrans et outil du toit
+- E1 test du double clic ACAL2078 affaibli : le mutant de la garde survit dans l'ordre de la CI.
+- E2 ligne Câbles du Schéma : cause fausse sans norme choisie.
+- E3 trois consignes disent « cliquez / double-cliquez » au doigt.
+- E4 téléphone : preuves demandées par ACAL1813 et ACAL1982 absentes.
+- E5 « Posés ÷ cible » divise par le nombre à installer.
+- E6 trois gardes `node --test` rouges sur la tête, vertes sur main : golden de l'API (SPL291), hooks de bout en bout non
+  déclarés, `toLocaleString` natif dans `EtapeSchema.jsx`.
+- E7 `ReglagesSimulation` ACAL405 : rouge selon une relecture, instable sous charge selon une autre.
+- E8 légende d'ombrage ACAL1829 (corrigée sur cloud/reprises-ecrans).
+- E9 contrôle du nombre de tailles de texte retiré de la spec des mesures d'écran sans décision.
+- E10 pompage : kW de plaque écrit depuis les CV (lot25/defauts-mixte-a).
+- E11 champ au sol en 3D et 2D : anciens plans et rectangles non tracés hors du champ (bdcd40f2b9).
+- E12 mêmes notions sous plusieurs mots (« durée sans dégradation », « Prévu (brouillon) » / « En brouillon »).
+
+## Tranché
+- D-ACAL-242 : les deux ajouts aux `contract_samples` (`repereTables` dans `roof_layout_v2.schema.json`, `signe` dans
+  `calepinage_detail.json`) viennent de lanes ; l'orchestrateur local les déclare acceptés. Aucun golden modifié.
+- Aucune commande de montée au niveau 15 n'est dans le lot réuni (bdcd40f2b9) ; cloud/serveur-niveau15 est relue à part.
+- Fusions : les conflits résolus à la main gardent les deux côtés, sauf S5.
+
+## Non vérifié à ce stade
+Tests Django à base (aucun n'a tourné dans cette session) ; parcours en navigateur, WebKit, PDF et DXF réellement rendus ;
+suites vitest complètes de `frontend` et `apps/web` sur pli-2 (en cours).
 
 A REPRENDRE:
-- (provisoire) champ au sol : la 3D tourne les anciens plans et les rectangles non tracés hors du champ ; planche PDF et DXF ne tournent jamais ; 2D, 3D et planche suivent trois règles. Correctif candidat non replié dans dev-lot25 : cloud/champ-trace-serveur (en relecture).
-- (provisoire) `layoutEditor.ts` « Posés ÷ cible ».
+- (provisoire) chaque ligne S1-S8 et E1-E12 non encore constatée corrigée sur la tête de lot25/pli-2.
