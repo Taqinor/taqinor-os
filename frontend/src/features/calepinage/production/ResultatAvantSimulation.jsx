@@ -17,6 +17,14 @@ const RANG = { bloquant: 0, a_regler: 1, info: 2 }
    ne garde que ce que l'utilisateur doit RENSEIGNER. */
 const DOUBLON_DU_BOUTON = ['production_non_simulee', 'simulation_perimee']
 
+/* ACAL1647 — la cause d'un calcul à refaire est CELLE QUE LE SERVEUR NOMME (`motif`, sans son préfixe technique) ;
+   sans motif servi, aucune cause n'est écrite. */
+function phraseCalculARefaire(motif) {
+  const cause = typeof motif === 'string' ? motif.replace(/^simulation périmée\s*:\s*/i, '').trim() : ''
+  if (!cause) return 'Le calcul n’est plus à jour : relancez-le pour retrouver la production.'
+  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)} : relancez le calcul pour retrouver la production.`
+}
+
 function Ligne({ rang, m, calepinageId }) {
   const [ouvert, setOuvert] = useState(false)
   const { titre, ligne, bouton, technique } = manqueClair(m)
@@ -61,7 +69,7 @@ export default function ResultatAvantSimulation({
           </h1>
           <p className="cal-resinc-phrase" data-testid="cal-avant-phrase">
             {perime
-              ? 'Le calepinage ou un réglage de votre société a changé depuis le dernier calcul : relancez-le pour retrouver la production.'
+              ? phraseCalculARefaire(data?.motif)
               : 'Le calcul estime ce que vos panneaux produiront chaque année, mois par mois, à partir de leur pose et du soleil du site.'}
           </p>
           <BoutonCalculer calepinageId={calepinageId} data={data} avertissements={[]} manque={[]}

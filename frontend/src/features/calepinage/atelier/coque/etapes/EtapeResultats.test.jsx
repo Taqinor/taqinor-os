@@ -1209,13 +1209,26 @@ describe('Étape Résultats — calcul à refaire (simulation périmée)', () =>
     await screen.findByTestId('cal-avant-simulation')
     expect(screen.getByTestId('cal-avant-simulation')).toHaveAttribute('data-etat', 'perime')
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Calcul à refaire')
-    // T4-X3-012 — le motif nomme AUSSI les réglages de la société (ils périment le calcul sans toucher au toit).
-    expect(screen.getByTestId('cal-avant-phrase')).toHaveTextContent('ou un réglage de votre société a changé depuis le dernier calcul')
+    // ACAL1647 — la phrase dit la cause SERVIE (`motif`), sans son préfixe technique.
+    expect(screen.getByTestId('cal-avant-phrase')).toHaveTextContent('ou un réglage de la société a changé depuis le calcul du 19/09/2026')
+    expect(screen.getByTestId('cal-avant-phrase')).not.toHaveTextContent('simulation périmée')
     expect(screen.getByTestId('cal-avant-titre')).toHaveAttribute('title', expect.stringContaining('19/09/2026'))
     expect(screen.getByTestId('calx48-lancer-bouton')).toHaveAttribute('data-etat', 'perime')
     expect(screen.getByText('Pour un résultat complet')).toBeInTheDocument()
     expect(screen.queryByTestId('calx48-perime')).toBeNull()
     expect(document.body.textContent).not.toMatch(JARGON)
+  })
+})
+
+describe('Étape Résultats — la cause du calcul à refaire (ACAL1647)', () => {
+  it('motif servi : le texte visible nomme la cause servie ; sans motif, aucune cause n’est écrite', async () => {
+    rendreAvec({ ...PERIME(), motif: 'simulation périmée : un réglage de la société a changé depuis le calcul du 19/09/2026' })
+    expect(await screen.findByTestId('cal-avant-phrase')).toHaveTextContent(
+      'Un réglage de la société a changé depuis le calcul du 19/09/2026 : relancez le calcul')
+    cleanup()
+    rendreAvec({ ...PERIME(), motif: '' })
+    expect(await screen.findByTestId('cal-avant-phrase')).toHaveTextContent('Le calcul n’est plus à jour')
+    expect(screen.getByTestId('cal-avant-phrase').textContent).not.toMatch(/réglage|calepinage|document/)
   })
 })
 
