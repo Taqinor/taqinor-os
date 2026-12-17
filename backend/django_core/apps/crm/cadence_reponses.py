@@ -1268,7 +1268,8 @@ def repondre_visite_abandonnee(etape, user, *, note='', body=''):
       4. UNE note système dit ce qui s'est passé ;
       5. le filet d'invariant, sans jamais DÉMARRER le suivi de proposition :
          un suivi pendant continue seul, sinon « Préparer et envoyer le
-         devis » est posée.
+         devis » est posée — ou, fiche incomplète, l'appel « compléter les
+         informations du devis » (17/12/2026).
 
     Renvoie la touche close."""
     lead = etape.lead

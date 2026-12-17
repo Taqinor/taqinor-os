@@ -178,6 +178,19 @@ class AnnuleLeRendezVousTests(_Base):
             CLE_PLANIFIER, CLE_CONFIRMATION, CLE_DEBRIEF)).exists())
         self.assertTrue(self._ouvertes(q_etape(CLE_DEVIS)).exists())
 
+    def test_fiche_incomplete_l_appel_d_information_passe_avant_le_devis(self):
+        """17/12/2026 — rendez-vous annulé à la confirmation, fiche sans
+        consommation : « compléter les informations du devis », pas le devis."""
+        Lead.objects.filter(pk=self.lead.pk).update(conso_mensuelle_kwh=None)
+        self.lead.refresh_from_db()
+        self._planifier()
+        resp = self._abandonner(self._etape(CLE_CONFIRMATION))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            [e.cle for e in self._ouvertes()], [cadence_reperes.CLE_INFOS_DEVIS])
+        self.assertEqual(resp.data['prochaine_touche']['cle'],
+                         cadence_reperes.CLE_INFOS_DEVIS)
+
     def test_le_devis_modifie_n_est_jamais_retire(self):
         self._planifier()
         modifie = RelanceEtape.objects.create(

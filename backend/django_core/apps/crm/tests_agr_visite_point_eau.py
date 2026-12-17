@@ -22,6 +22,7 @@ from apps.crm import horaires, cadence_visite
 from apps.crm.cadence_config import (
     CLE_APPEL_APRES_REPONSE, CLE_DEVIS, CLE_PLANIFIER, cle_de)
 from apps.crm.cadence_filet import infos_devis_manquantes
+from apps.crm.cadence_reperes import CLE_INFOS_DEVIS
 from apps.crm.devis_auto import releve_eau_manquant
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
@@ -134,8 +135,34 @@ class SuiteApresAppel(_Base):
         self.assertEqual(texte, cadence_visite.AVERTISSEMENT_VISITE_POINT_EAU)
         self.assertNotIn('APRÈS le devis', texte)
 
-    def test_visite_refusee_la_reprise_pose_le_devis(self):
+    def test_visite_refusee_fiche_incomplete_appel_d_information(self):
+        """17/12/2026 — visite refusée, fiche incomplète : l'appel
+        d'information, puis le devis. La visite n'est plus redemandée."""
         lead = self._lead(type_installation='agricole')
+        self._joint_au_premier_appel(lead)
+        planifier = lead.relance_etapes.get(
+            statut=RelanceEtape.Statut.A_FAIRE, cle=CLE_PLANIFIER)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{planifier.pk}/fait/',
+            {'reponse': 'visite_abandonnee'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        infos = lead.relance_etapes.get(statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(infos.cle, CLE_INFOS_DEVIS)
+        self.assertIn('À demander au client avant de chiffrer', infos.note)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{infos.pk}/fait/',
+            {'outcome': 'joint'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        suite = lead.relance_etapes.get(statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(suite.cle, CLE_DEVIS)
+        self.assertIn('Informations encore manquantes', suite.note)
+
+    def test_visite_refusee_la_reprise_pose_le_devis(self):
+        # Tout ce qu'il faut pour chiffrer, sauf le niveau et le débit du forage.
+        lead = self._lead(type_installation='agricole', pompe_hmt_m='60',
+                          pompe_debit_m3h='12', raccordement='triphase')
+        self.assertTrue(releve_eau_manquant(lead))
+        self.assertEqual(infos_devis_manquantes(lead), [])
         self._joint_au_premier_appel(lead)
         planifier = lead.relance_etapes.get(
             statut=RelanceEtape.Statut.A_FAIRE, cle=CLE_PLANIFIER)
