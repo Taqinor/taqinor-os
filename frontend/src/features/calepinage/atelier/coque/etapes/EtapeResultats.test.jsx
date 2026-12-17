@@ -935,6 +935,20 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
     expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(3)
   })
 
+  it('ACAL2086 — un échec réseau pendant « Simulation en cours… » ne fige pas la relecture : elle continue jusqu’au résultat', async () => {
+    const enCours = avecAuto({ en_cours: true, job_id: 7 })
+    calepinageApi.calepinages.resultat
+      .mockResolvedValueOnce({ data: enCours })
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValueOnce({ data: enCours })
+      .mockResolvedValue({ data: COMPLET() })
+    rendre({ intervalleMs: 5 })
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.queryByText('Simulation en cours…')).toBeNull()
+  })
+
   it('ACAL1650 — guidé : la pastille Résultats du rail compte les manquants de la simulation automatique, et les retire au démontage sans effacer le bouton de calcul', async () => {
     const etats = { toit: 'fait', panneaux: 'fait', electrique: 'fait', resultats: 'a_faire' }
     const parcoursServi = [1, 2, 3, 4, 5].map((n) => ({ code: `x${n}`, message: `Point ${n}`, etape: 'resultats', gravite: 'a_regler', nombre: 1, cible: { onglet: 'reglages', champ: '' } }))

@@ -26,7 +26,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { relireResultatPartage } from '../../simulationFraiche'
+import { relireResultatPartage, erreurDefinitive } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
@@ -482,18 +482,30 @@ function RendementHorsPlage({ parcours }) {
     (le résultat s'affiche sans clic). La relecture d'attente ne passe pas par l'état de chargement de l'écran. */
 function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
   useEffect(() => {
+    // ACAL2086 — une relecture à la fois (lecture PARTAGÉE), sans plafond de durée : un échec réseau ou un 5xx allonge
+    // l'attente (×2 à chaque échec, jusqu'à ×16) mais ne l'arrête pas. Seule la fin servie, ou une erreur définitive, relit l'écran.
     let fini = false
-    const minuteur = setInterval(() => {
-      calepinageApi.calepinages.resultat(calepinageId)
-        .then((r) => {
-          if (fini || r?.data?.simulation_automatique?.en_cours === true) return
-          fini = true
-          clearInterval(minuteur)
-          onTermine?.()
-        })
-        .catch(() => { fini = true; clearInterval(minuteur); onTermine?.() })
-    }, intervalleMs)
-    return () => { fini = true; clearInterval(minuteur) }
+    let minuteur = null
+    let echecs = 0
+    const tour = () => {
+      minuteur = setTimeout(() => {
+        relireResultatPartage(calepinageId)
+          .then((r) => {
+            if (fini) return
+            if (r?.data?.simulation_automatique?.en_cours === true) { echecs = 0; tour(); return }
+            fini = true
+            onTermine?.()
+          })
+          .catch((e) => {
+            if (fini) return
+            if (erreurDefinitive(e)) { fini = true; onTermine?.(); return }
+            echecs = Math.min(echecs + 1, 4)
+            tour()
+          })
+      }, intervalleMs * 2 ** Math.min(echecs, 4))
+    }
+    tour()
+    return () => { fini = true; clearTimeout(minuteur) }
   }, [calepinageId, intervalleMs, onTermine])
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="simulation-en-cours" role="status">
