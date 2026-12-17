@@ -1294,6 +1294,22 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     } finally { ligne.remove(); style.remove() }
   })
 
+  // La pastille « Année basse » de la tuile héros partageait sa classe avec le point de légende du graphique (10 px) :
+  // le texte s'écrasait en colonne par-dessus la ligne P50. Les deux classes sont distinctes.
+  it('la pastille de la tuile héros garde sa hauteur de pastille, pas celle du point de légende', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    const pastille = document.createElement('span')
+    pastille.className = 'cal-res-pastille'
+    document.body.appendChild(pastille)
+    try {
+      const calcule = getComputedStyle(pastille)
+      expect(calcule.height).toBe('28px')
+      expect(calcule.width).not.toBe('10px')
+    } finally { pastille.remove(); style.remove() }
+  })
+
   it('devis envoyé avec simulation : les deux chiffres côte à côte, chacun nommé', async () => {
     const data = { ...COMPLET(), production_devis: PROD() }
     servir(data)

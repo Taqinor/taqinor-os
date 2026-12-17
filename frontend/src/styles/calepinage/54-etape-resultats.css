@@ -95,8 +95,8 @@
 .cal-res-legende strong { font-weight: 600; color: var(--cal-texte-1); }
 .cal-res-legende span { display: inline-flex; align-items: center; gap: 6px; }
 .cal-res-legende b { font-weight: 600; color: var(--cal-texte-1); }
-.cal-res-pastille { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
-.cal-res-pastille-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
+.cal-res-legende-point { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
+.cal-res-legende-point-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
 .cal-res-graphe { flex: 1; min-height: 260px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0; }
 .cal-res-axe { position: relative; }
 .cal-res-axe > span { position: absolute; left: 0; transform: translateY(50%); font-size: 12px; color: var(--cal-texte-3); }
