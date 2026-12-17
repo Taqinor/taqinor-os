@@ -123,7 +123,7 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
           ? <Valeur etiquette="Ombres proches" valeur={<GrosChiffre valeur={ombres.perte_pct} decimals={1} unite="%" signe="− " />} />
           : <Valeur etiquette="Ombres proches" aRenseigner valeur={<span className="cal-resinc-a-renseigner">{ombresAMesurer ? 'à compter' : 'à renseigner'}</span>} />}
       </div>
-      {horsChaine !== null && (
+      {horsChaine !== null && !data?.panneaux_non_raccordes?.phrase && (
         <p className="cal-res-sourdine" data-testid="cal-sur-non-raccordes" role="status">
           {horsChaine > 1
             ? `${horsChaine} panneaux posés ne sont raccordés à aucune chaîne.`
