@@ -302,6 +302,18 @@ function DevisSansEcart({ data }) {
   if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
   const racine = typeof data?.devis_lie_reference === 'string' ? data.devis_lie_reference : ''
   const nom = racine || (typeof lie?.reference === 'string' && lie.reference ? lie.reference : null)
+  // Le motif « production recalculée à son rendu » est un jargon du serveur (figé par le contrat) : l'écran dit ce qui est su
+  // (l'écart n'est pas calculé ici) et quoi faire (ouvrir le devis) ; aucun chiffre.
+  if (motif.includes('production recalculée à son rendu')) {
+    const devisId = lie?.devis
+    const geste = 'ouvrez le devis pour voir sa production.'
+    return (
+      <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
+        {`L’écart avec ${nom ? `le devis ${nom}` : 'ce devis'} n’est pas calculé ici : `}
+        {devisId ? <Link to={`/ventes/devis/${devisId}`} className="cal-res-lien-devis">{geste}</Link> : geste}
+      </p>
+    )
+  }
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
       {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}

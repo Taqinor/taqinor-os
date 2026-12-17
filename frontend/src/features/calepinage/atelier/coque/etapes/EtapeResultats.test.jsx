@@ -1994,6 +1994,19 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
   })
 
+  it('motif « production recalculée à son rendu » ⇒ phrase simple et lien vers le devis, sans jargon', async () => {
+    const d = COMPLET()
+    d.ecart_devis = null
+    d.ecart_devis_motif = 'Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l’atelier ne la lit pas sans rendre le devis.'
+    d.conception = { devis_envoye: null, devis_lie: { devis: 2892, reference: 'DEV-202611-0161', statut: 'envoye', a_jour: true }, designations: [] }
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe('L’écart avec le devis DEV-202611-0161 n’est pas calculé ici : ouvrez le devis pour voir sa production.')
+    expect(within(ligne).getByRole('link', { name: /ouvrez le devis/ })).toHaveAttribute('href', '/ventes/devis/2892')
+    expect(ligne.textContent).not.toMatch(/imprime|C&I|rendu/)
+  })
+
   it('motif vide (aucun devis lié, ou écart servi) ⇒ aucune ligne', async () => {
     const e = COMPLET()
     e.ecart_devis_motif = ''
