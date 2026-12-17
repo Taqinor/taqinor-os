@@ -1375,11 +1375,12 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     })
   })
 
-  it('Raccordement « Conforme » seulement si l’étape électrique est faite', async () => {
+  it('Raccordement « Conforme » seulement si l’étape électrique est faite ; sinon « à renseigner »', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: incomplet() })
     rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'a_faire' }], manque: [] })
     const sur = await screen.findByTestId('acal700-sur')
-    expect(within(sur).queryByText('Raccordement')).toBeNull()
+    expect(within(sur).getByText('Raccordement').parentElement).toHaveTextContent('à renseigner')
+    expect(within(sur).queryByText('Conforme')).toBeNull()
   })
 
   it('ACAL1833 — tuile « Ombres proches » non servie ⇒ « à renseigner » ; chiffre avec séparateur insécable visible', async () => {

@@ -102,11 +102,14 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
         <h2 className="cal-res-titre">Ce qui est déjà sûr</h2>
       </div>
       <div className="cal-resinc-sur">
-        {modules !== null && modules !== undefined && (
-          <Valeur etiquette="Panneaux" valeur={<GrosChiffre valeur={modules} decimals={0} />} />
-        )}
-        {kwc !== null && kwc !== undefined && (
-          <Valeur etiquette="Puissance" valeur={<GrosChiffre valeur={kwc} decimals={2} unite="kWc" />} />
+        {modules !== null && modules !== undefined
+          ? <Valeur etiquette="Panneaux" valeur={<GrosChiffre valeur={modules} decimals={0} />} />
+          : <Valeur etiquette="Panneaux" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />}
+        {kwc !== null && kwc !== undefined
+          ? <Valeur etiquette="Puissance" valeur={<GrosChiffre valeur={kwc} decimals={2} unite="kWc" />} />
+          : <Valeur etiquette="Puissance" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />}
+        {electrique?.etat !== 'fait' && (
+          <Valeur etiquette="Raccordement" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />
         )}
         {electrique?.etat === 'fait' && (
           <Valeur etiquette="Raccordement" ton="ok" valeur={(

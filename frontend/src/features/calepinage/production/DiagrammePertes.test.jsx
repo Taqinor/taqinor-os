@@ -794,9 +794,9 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     const sur = screen.getByTestId('acal700-sur')
     expect(within(sur).getByText('Ce qui est déjà sûr')).toBeInTheDocument()
     expect(within(sur).getByText('Ombres proches').parentElement).toHaveTextContent('à renseigner')
-    expect(within(sur).queryByText('Panneaux')).toBeNull()
-    expect(within(sur).queryByText('Puissance')).toBeNull()
-    expect(within(sur).queryByText('Raccordement')).toBeNull()
+    for (const nom of ['Panneaux', 'Puissance', 'Raccordement']) {
+      expect(within(sur).getByText(nom).parentElement).toHaveTextContent('à renseigner')
+    }
     expect(sur.textContent).not.toMatch(/undefined|NaN|null/)
     cleanup()
     // Les faits servis, eux, s'y lisent : la pose servie donne Panneaux et Puissance.

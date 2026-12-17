@@ -826,7 +826,7 @@ describe('Étape Résultats — ombres posées mais pas encore comptées (T4-U1-
     const sur = await screen.findByTestId('acal700-sur')
     expect(sur).toHaveTextContent('Ombres proches')
     expect(sur).toHaveTextContent('à compter')
-    expect(sur).not.toHaveTextContent('à renseigner')
+    expect(within(sur).getByText('Ombres proches').parentElement).not.toHaveTextContent('à renseigner')
     expect(document.body.textContent).toContain(OMBRES)
     expect(document.body.textContent).not.toContain('Aucune ombre n’est signalée')
   })
