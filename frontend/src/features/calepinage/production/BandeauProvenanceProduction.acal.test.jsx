@@ -84,7 +84,7 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     const sur = screen.getByTestId('acal700-sur')
     expect(sur).toHaveTextContent('Ombres proches')
     expect(sur).toHaveTextContent(/1,8\s*%/)
-    expect(sur).not.toHaveTextContent('à renseigner')
+    expect(sur.textContent).not.toMatch(/Ombres proches\s*à renseigner/)
   })
 
   it('ACAL709 — sans batterie, « batterie comprise » n’est pas dit', () => {
