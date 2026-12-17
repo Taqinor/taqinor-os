@@ -437,6 +437,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         lignes = selectors.calepinages_visibles(
             self.request.user, base=super().get_queryset(),
             inclure_archives=getattr(self, 'action', None) != 'list',
+            # ACAL1349 — un exemple se LIT par son identifiant (Résultats) ; seule la liste l'écarte.
+            inclure_exemples=(getattr(self, 'action', None) != 'list'
+                              and self.request.method in SAFE_METHODS),
             lead_id=_entier(params.get('lead'), 'lead'),
             client_id=_entier(params.get('client'), 'client'),
             statut=None if self.sans_filtre_statut else _statut(params.get('statut')),
