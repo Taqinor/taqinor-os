@@ -64,7 +64,8 @@ NOTE_RELEVE_POINT_EAU = (
     'photo de la fiche du foreur ou de l’autorisation ABH ; sinon le '
     'technicien les mesure.')
 
-#: AGR530 — les gestes de VISITE : après eux, la reprise pose le devis.
+#: AGR530 — les gestes de VISITE : après eux, la reprise ne redemande ni pièces
+#: ni visite (l'appel d'information, lui, passe toujours avant le devis).
 _CLES_GESTES_VISITE = (CLE_PLANIFIER, CLE_CONFIRMATION, CLE_DEBRIEF)
 
 
@@ -89,16 +90,28 @@ def _client_a_deja_repondu(lead):
             or lead.relance_etapes.filter(q_traces_de_reponse()).exists())
 
 
+def _visite_deja_refusee(lead):
+    """17/12/2026 — le client a déjà dit « Ne veut plus de visite »
+    (``repondre_visite_abandonnee``) : le filet ne la lui redemande plus."""
+    from .cadence_reponses import REPONSE_VISITE_ABANDONNEE, REPONSES_TOUCHE
+
+    return lead.relance_etapes.filter(
+        q_etape(*_CLES_GESTES_VISITE), statut=RelanceEtape.Statut.FAIT,
+        note__startswith=REPONSES_TOUCHE[REPONSE_VISITE_ABANDONNEE]['note'],
+    ).exists()
+
+
 def _poser_releve_point_eau(lead, user):
     """AGR530 — pose « Planifier la visite » (clé ``CLE_PLANIFIER``) au lieu
     du devis quand ``devis_auto.releve_eau_manquant`` le dit, sa note disant
     pourquoi. ``None`` (la suite ordinaire s'applique) pour tout autre lead,
-    une visite déjà effectuée ou un rendez-vous déjà calé."""
+    une visite déjà effectuée, déjà refusée par le client ou un rendez-vous
+    déjà calé."""
     from .devis_auto import releve_eau_manquant
 
     lead.refresh_from_db()
     if getattr(lead, 'visite_effectuee', False) or not releve_eau_manquant(
-            lead):
+            lead) or _visite_deja_refusee(lead):
         return None
     etape = poser_filet_visite_a_planifier(lead, user)
     if etape is None:
@@ -243,9 +256,10 @@ def assurer_prochaine_etape_apres_succes(lead, user,
         cle = CLE_DECIDER_SUITE
     # Fondateur, 15/12/2026 — « contacté » ne veut pas dire « qualifié » : tant
     # que la fiche ne permet pas de chiffrer, la suite est UN appel pour obtenir
-    # ce qui manque, jamais l'étape devis (``infos_devis_dues``).
+    # ce qui manque, jamais l'étape devis (``infos_devis_dues``). 17/12/2026 —
+    # une visite refusée ou annulée n'y échappe pas.
     manquantes = []
-    if cle == CLE_DEVIS and cle_close not in _CLES_GESTES_VISITE:
+    if cle == CLE_DEVIS:
         infos = _poser_appel_infos_devis(lead, user, cle_close=cle_close,
                                          issue_close=issue_touche_close)
         if infos is not None:

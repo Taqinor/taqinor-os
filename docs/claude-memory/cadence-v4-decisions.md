@@ -24,3 +24,9 @@ Conception « Lead handling v4 » (`docs/crm/cadence-v4-design-2026-11-01.md`, g
 **How to apply:** les tâches CADV (vague 1 réparation/garde/mesure ; vague 2 cadences + parcage ; vague 3 intégrations) dans les plans propriétaires ; la vague 1 ne dépend que de D-CADV-9. Rien n'est construit au 01/11 ; aucune écriture prod. Voir aussi `prod-read-access.md` pour les sondes.
 
 **03/11/2026 (audit parcours PA1, C-ACVI-020-L2)** : la commande `fusionner_doublons_vrais --apply` (D-CADV-9) choisit le survivant sans lire `ne_plus_contacter` : un `--apply` sur la prod effacerait des oppositions en masse. Ne pas la lancer avant ACVI21 (`docs/plans/PLAN_AUDIT_LEAD.md`).
+
+## « Contacté » n'est pas « qualifié » (fondateur, 15 et 17/12/2026)
+
+- Après « Client joint », tant que la fiche ne permet pas de chiffrer (règle du devis automatique, `devis_auto.champs_manquants`), la suite est UN appel « Appeler le client — compléter les informations du devis » (clé `infos_devis`), jamais l'étape devis. Un seul passage par dossier, puis le devis, dont la note dit ce qui manque encore.
+- 17/12 : même règle quand la visite est refusée ou annulée ; une visite refusée n'est plus redemandée par le moteur (pompage).
+- 17/12 : les trois anciens dossiers déjà mal engagés ont été corrigés en production (leads 1465, 1777, 1455).
