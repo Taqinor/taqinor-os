@@ -137,7 +137,14 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
   const troncons = Array.isArray(data?.troncons) ? data.troncons : []
   const totaux = data?.totaux || {}
   const metreParSection = Array.isArray(totaux.metre_par_section) ? totaux.metre_par_section : []
-  const omissions = Array.isArray(data?.omissions) ? data.omissions : []
+  // ACAL1540 — une même phrase (même champ dit en mots, même motif) servie
+  // pour chaque tronçon ne s'affiche qu'UNE fois : le texte reste celui du
+  // serveur, seule la répétition tombe.
+  const omissions = (Array.isArray(data?.omissions) ? data.omissions : []).filter(
+    (o, rang, toutes) => toutes.findIndex(
+      (autre) => libelleChamp(autre?.champ) === libelleChamp(o?.champ) && autre?.motif === o?.motif,
+    ) === rang,
+  )
 
   return (
     <>

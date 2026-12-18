@@ -84,6 +84,28 @@ describe('CheminementCables (CALX229)', () => {
     expect(await screen.findByTestId('calx229-omission-0')).toHaveTextContent(omission.motif)
   })
 
+  it('ACAL1540 — sans norme, la même phrase servie pour chaque tronçon ne s’affiche qu’une fois', async () => {
+    const motif = 'Aucune norme électrique n’est choisie : sections et chutes de tension sont omises.'
+    servir({
+      ...CONTRAT.exemple,
+      omissions: [
+        { champ: 'troncons[0].section_mm2', motif },
+        { champ: 'troncons[1].section_mm2', motif },
+        { champ: 'troncons[2].section_mm2', motif },
+        { champ: 'troncons[0].section_mm2', motif: 'Longueur non saisie.' },
+      ],
+    })
+
+    rendre()
+
+    await screen.findByTestId('calx229-omission-0')
+    const lignes = screen.getByTestId('calx229-omissions').querySelectorAll('li')
+    expect([...lignes].filter((li) => li.textContent.includes(motif))).toHaveLength(1)
+    // Un autre motif sur le même champ reste dit : seule la répétition tombe.
+    expect(lignes).toHaveLength(2)
+    expect(lignes[1]).toHaveTextContent('Longueur non saisie.')
+  })
+
   it('ACAL1938 : aucune clé pointée dans la ligne des omissions — le champ est dit en mots', async () => {
     servir(CONTRAT.exemple_vide)
 
