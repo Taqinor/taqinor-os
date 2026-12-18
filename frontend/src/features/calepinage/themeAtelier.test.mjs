@@ -193,7 +193,7 @@ test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, 
   assert.equal(r.length, 1)
   assert.deepEqual([r[0].height, r[0]['border-radius'], r[0]['font-size']], ['56px', '15px', '1rem'])
   const bloc = source.slice(source.lastIndexOf('@media', source.indexOf('.cal-panneau-etape-pied .cal-bouton-or-plein')))
-  assert.match(bloc.split('{')[0], /min-width: 640px\) and \(max-width: 1279px/)
+  assert.equal(bloc.split('{')[0].replace(/\s+/g, ' ').trim(), '@media (min-width: 640px) and (max-width: 1279px)')
 })
 
 /* ACAL1941 (garde de classe) — une feuille du calepinage qui lit `var(--cal-police-X)` doit lire un jeton DÉFINI quelque
