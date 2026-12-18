@@ -7,7 +7,6 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
-import { publierRefus } from './refusPublie'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   libelleBouton, cibleDuManque, etatCalcul, lienReglage, refusDepuisErreur, refusRenvoieAuxReglages,
@@ -30,8 +29,8 @@ import {
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
-  champOuRegler, conceptionRefuseeDuJob, publierConceptionRefusee, useConceptionRefusee,
-} from './conceptionRefusee'
+  champOuRegler, conceptionRefuseeDuJob, publierConceptionRefusee, publierRefus, useConceptionRefusee,
+} from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
