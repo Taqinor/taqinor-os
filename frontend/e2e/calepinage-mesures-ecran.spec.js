@@ -225,7 +225,7 @@ function ecartsVisibilite(mesure, base) {
 // rangée »), or cette garde juge la visibilité des éléments de l'atelier, pas le geste de tracé.
 const CAL = `${API_DJANGO}/calepinage`
 const SCHEMA_LAYOUT = join(here, '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
-async function calepinageParApi(request, prefixe, { layout = false } = {}) {
+async function calepinageParApi(request, prefixe, { layout = false, cadre = false } = {}) {
   const T = { timeout: 120_000 }
   const lead = await lireJson(await request.post(`${API_DJANGO}/crm/leads/`, {
     ...T,
@@ -236,6 +236,19 @@ async function calepinageParApi(request, prefixe, { layout = false } = {}) {
   if (layout) {
     const lu = await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/layout/`, T), 'layout')
     const document = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple
+    if (cadre) {
+      // ACAL1824 — l'exemple du contrat donne ses pans, obstacles et mesures en MÈTRES, que la carte lit en degrés : la
+      // caméra cadrait alors un point entre le Maroc et le golfe de Guinée, contour hors fenêtre. Pour mesurer le toit
+      // CADRÉ, les deux pans sont posés sur le contour ([lng, lat], moitié sud et moitié nord) et rien d'autre n'est en mètres.
+      // Le plan de fond de l'exemple désigne une pièce jointe qui n'existe pas : son message d'erreur n'est pas mesuré ici.
+      const [[lat0, lng0], , [lat1, lng1]] = document.outline
+      const pan = (a, b) => [[lng0, a], [lng1, a], [lng1, b], [lng0, b]]
+      const milieu = (lat0 + lat1) / 2
+      document.zones[0] = { ...document.zones[0], vertices: pan(lat0, milieu), obstacles: [] }
+      document.zones[1] = { ...document.zones[1], vertices: pan(milieu, lat1) }
+      Object.assign(document, { exclusionZones: [], measurements: [] })
+      delete document.underlay
+    }
     await lireJson(await request.post(`${CAL}/calepinages/${cal.id}/layout/`, {
       ...T, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
     }), 'écriture du layout')
@@ -738,7 +751,7 @@ test('ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
   await page.context().addInitScript(sondeCarte) // la carte de l'atelier, pour projeter les sommets du toit
   await amorcerSession(page)
   const vide = await calepinageParApi(page.request, 'ACAL1824 Vide')
-  const trace = await calepinageParApi(page.request, 'ACAL1824 Toit', { layout: true })
+  const trace = await calepinageParApi(page.request, 'ACAL1824 Toit', { layout: true, cadre: true })
   const fautes = []
   const noter = (ecran, taille, { fautes: liste, mesures }) => {
     if (mesures < 1) fautes.push(`${ecran} à ${taille.cle} — aucun élément mesuré : la garde n'a rien vérifié`)
