@@ -736,6 +736,13 @@ GARDES = {
         ('Test the retard-unique checker itself (ALEA43)',
          'python -m unittest scripts.tests.test_check_retard_unique -v',
          '.'),
+        # ACAL2062 - un refus du calepinage se dit en clair : ni numéro d'erreur, ni nom technique (D-ACAL-228).
+        ('Check refus du calepinage en clair (ni numéro ni nom technique, ACAL2062)',
+         'python scripts/check_calepinage_refus_clairs.py',
+         '.'),
+        ('Test the refus du calepinage en clair (ACAL2062) checker itself',
+         'python -m unittest scripts.tests.test_check_calepinage_refus_clairs -v',
+         '.'),
     ],
     'backend-lint-fast': [
         ('Check binaires de sous-processus <-> paquets de l\'image de prod (ADEP1)',
