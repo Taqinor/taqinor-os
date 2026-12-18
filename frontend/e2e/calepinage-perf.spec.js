@@ -119,6 +119,12 @@ async function mesurerGlisse(page, id, nb = NB) {
   await expect(bascule).toHaveAttribute('aria-pressed', 'true')
   await page.evaluate(() => document.getElementById('rp9-map').scrollIntoView({ block: 'center' }))
   await expect(page.locator('#rp9-map')).toBeInViewport({ ratio: 0.9 })
+  // ACAL1347 — au rechargement l'atelier peut rouvrir la carte inclinée (vue 3D, 58°) et y rester : la mesure se fait vue de
+  // dessus. On attend la carte immobile (deux lectures de suite), on la remet à plat par la carte, puis on le vérifie.
+  let immobile = 0
+  await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && !m.isMoving() })
+    .then((ok) => { immobile = ok ? immobile + 1 : 0; return immobile }), { intervals: [500], timeout: 30_000, message: 'carte immobile' }).toBeGreaterThanOrEqual(2)
+  await page.evaluate(() => window.__carte440().jumpTo({ pitch: 0, bearing: 0 }))
   await expect.poll(() => page.evaluate(() => { const m = window.__carte440(); return !!m && m.getPitch() < 0.5 && !m.isMoving() }),
     { timeout: 30_000, message: 'vue de dessus, carte immobile' }).toBe(true)
   // Le dernier module (coin nord-est) : son pixel par la projection de la carte, après cadrage du toit entier.
