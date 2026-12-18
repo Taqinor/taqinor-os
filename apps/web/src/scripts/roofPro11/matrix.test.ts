@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createMatrix } from './matrix';
 import { poserChoixOptimisation, cibleOptimisationSaisie, createOptimizer } from './optimizer';
 import { fineGridMatrixV6, matrixGroupKey } from '../../lib/estimatorBrainV6';
+import { billToAnnualKwh } from '../../lib/estimatorBrainV2'; // ACAL1505 — la cible de la carte
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
@@ -208,6 +209,18 @@ describe('ACAL1505 — le balayage vise la facture du lead', () => {
     const enorme = await balayer(2_000_000);
     expect(enorme.phrase).toMatch(/^Aucune pose ne couvre le besoin \(estimation\)/);
     expect(enorme.cartes.some((t) => t.includes('Couvre le besoin'))).toBe(false);
+  });
+
+  // ACAL1505 (C5, lot 32) — « cohérent avec la carte » : la cible du balayage est EXACTEMENT celle de la carte de couverture
+  // (`optimizer.ts::cibleDeCarte` = `billToAnnualKwh(factureCarte())` quand le solveur n'a pas de cible), et chaque
+  // « % du besoin » est la production de la ligne rapportée à cette cible.
+  it('ACAL1505 — cible du balayage = cible de la carte (facture du lead 1 200 MAD/mois), % du besoin = production ÷ cette cible', () => {
+    const ctx = { ...makeCtx(), opts: { factureMensuelleMad: 1200 }, matrixResult: null } as unknown as Ctx;
+    createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => 0, obstructionRings: () => [] }).recomputeMatrix();
+    const cibleCarte = billToAnnualKwh(1200);
+    expect(cibleCarte).toBeGreaterThan(0);
+    expect(ctx.matrixResult!.targetAnnualKwh).toBe(cibleCarte);
+    for (const r of ctx.matrixResult!.rows) expect(r.pctOfTarget).toBeCloseTo((r.annualKwh / cibleCarte) * 100, 6);
   });
 });
 
