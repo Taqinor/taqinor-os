@@ -801,3 +801,71 @@ test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n
   const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
   assert.equal(replie.width, '0')
 })
+
+/* ACAL1831 (lot 41) — les cotes restantes de l'écran Schéma, lues sur `docs/audits/l5-calepinage/maquettes-v2/Schema.dc.html`
+   (numéros de ligne de la maquette). Une couleur de la maquette sans jeton exact est DÉRIVÉE d'un jeton (`color-mix`). */
+const csch = (sel) => Object.assign({}, ...regles(feuille('calepinage/53-etape-electrique.css'))
+  .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(sel)).map((r) => declarations(r.corps)))
+const texte1A = (pct) => `color-mix(in srgb, var(--cal-texte-1) ${pct}%, transparent)`
+
+test('ACAL1831 : tête de la carte — titre à 28 / 22 px, zoom à 24 px du bord droit, 3 px sous le titre (l. 75-79)', () => {
+  assert.equal(csch('.csch-tete').padding, '20px 24px 0 28px')
+  assert.equal(csch('.csch-titres').gap, '3px')
+  assert.equal(csch('.csch-titres')['padding-top'], '2px')
+})
+
+test('ACAL1831 : zoom en segment — piste 6 %, 3 px, rayon 13 ; boutons 44 × 38 rayon 10 sans filet, « Zoomer » blanc (l. 79-81)', () => {
+  const pile = csch('.csch-zoom')
+  assert.deepEqual([pile.padding, pile['border-radius'], pile.background, pile['box-shadow']],
+    ['3px', '13px', texte1A(6), 'none'])
+  const b = csch('.csch-zoom button')
+  assert.deepEqual([b.width, b.height, b['border-radius']], ['44px', '38px', 'var(--cal-rayon-puce)'])
+  assert.equal(csch('.csch-zoom button + button')['border-left'], undefined, 'aucun filet entre les deux boutons')
+  const premier = csch('.csch-zoom button:first-child')
+  assert.deepEqual([premier.background, premier['box-shadow']], ['var(--cal-surface)', `0 1px 3px ${texte1A(14)}`])
+})
+
+test('ACAL1831 : les bandes — rayon 16, fond #f7f6f2 dérivé du papier, quadrillage de 16 px à 4,5 % ; la vue en blocs est blanche (l. 85-92)', () => {
+  const bande = csch('.csch-bande')
+  assert.equal(bande.rx, '16px')
+  assert.equal(bande.fill, 'color-mix(in srgb, var(--cal-papier) 80%, var(--cal-surface))')
+  const trait = csch('.csch-quadrillage path')
+  assert.deepEqual([trait.fill, trait.stroke, trait['stroke-opacity'], trait['stroke-width']],
+    ['none', 'var(--cal-texte-1)', '0.045', '1'])
+  const vue = csch(".csch-vue[data-vue='blocs']")
+  assert.deepEqual([vue['background-color'], vue['background-image']], ['var(--cal-surface)', 'none'])
+})
+
+test('ACAL1831 : pied de planche — filet 8 % au-dessus, 14 px, marges 28 / 22, coche verte à 10 px (l. 197-199)', () => {
+  const n = csch('.csch-note')
+  assert.deepEqual([n.display, n['align-items'], n.gap, n.margin, n.padding, n['border-top']],
+    ['flex', 'center', '10px', '12px 28px 22px', '14px 0 0', '1px solid var(--cal-filet)'])
+  assert.deepEqual([csch('.csch-note svg').flex, csch('.csch-note svg').color], ['none', 'var(--cal-ok)'])
+})
+
+test('ACAL1831 : panneau — 10 px entre un titre de section et son contenu (l. 218, 233)', () => {
+  assert.equal(csch('.csch-panneau .cel-section').gap, '10px')
+})
+
+test('ACAL1831 : légende — lignes de 42 px, filet 10 %, rayon 12, « mm² » en 700 (l. 220-229)', () => {
+  const l = csch('.csch-legende')
+  assert.deepEqual([l.border, l['border-radius']], [`1px solid ${texte1A(10)}`, 'var(--cal-rayon-tuile)'])
+  assert.equal(csch('.csch-legende li')['min-height'], '42px')
+  assert.equal(csch('.csch-mm2')['font-weight'], '700')
+})
+
+test('ACAL1831 : cartouche — rayon 12, cases à 11 px × 14 px (l. 235-236)', () => {
+  assert.equal(csch('.csch-cartouche')['border-radius'], 'var(--cal-rayon-tuile)')
+  assert.equal(csch('.csch-cartouche dd').padding, '11px 14px')
+  assert.equal(csch('.csch-cartouche dt').padding, '11px 14px')
+})
+
+test('ACAL1831 : note bleue — rayon 14, texte 13 px interligne 1,5, picto à 1 px du haut (l. 243-245)', () => {
+  const i = csch('.csch-info')
+  assert.deepEqual([i['border-radius'], i['font-size'], i['line-height']], ['var(--cal-rayon-pile)', '0.8125rem', '1.5'])
+  assert.equal(csch('.csch-info svg')['margin-top'], '1px')
+})
+
+test('ACAL1831 : « DXF » — filet à 18 % (l. 254)', () => {
+  assert.equal(csch('.csch-dxf').border, `1px solid ${texte1A(18)}`)
+})
