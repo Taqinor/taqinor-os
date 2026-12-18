@@ -238,9 +238,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   justify-content: center;
   flex: none;
   width: 60px;
-  min-height: 64px;
+  height: 64px;
   gap: 5px;
-  padding: 8px 0;
+  padding: 0;
   border: 0;
   border-radius: var(--cal-rayon-pile);
   background: transparent;
@@ -250,7 +250,12 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-weight: 500;
   font-size: 0.75rem;
 }
-.cal-coque .cal-rail-avance { min-height: 56px; }
+.cal-coque .cal-rail-avance { height: 56px; gap: 4px; }
+/* Lot 43 (ACAL1828) — maquette ToitSombre : tuile 60 × 64, pictogramme 22 ; « Avancé » 56, pictogramme 20 ; avec une ligne d'état
+   (« N à régler », « lecture… ») la tuile passe à 76, gap 4 (Documents.dc.html). Jamais 82 : plus de padding autour du contenu. */
+.cal-coque .cal-rail-etape svg { width: 22px; height: 22px; }
+.cal-coque .cal-rail-avance svg { width: 20px; height: 20px; }
+.cal-coque .cal-rail-etape:has(.cal-rail-a-regler) { height: 76px; gap: 4px; }
 /* ACAL1802 — l'étape active : tuile bleu nuit, texte clair, pictogramme or (sombre : tuile or, texte bleu nuit). */
 .cal-coque .cal-rail-etape[aria-current='step'] {
   background: var(--cal-actif);

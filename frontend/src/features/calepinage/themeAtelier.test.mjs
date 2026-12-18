@@ -209,6 +209,21 @@ test('ACAL2097 : libellé de tuile du rail : jamais rogné par le début (abrég
   assert.ok(parseFloat(d['font-size']) * 16 >= 12, 'texte >= 12 px')
 })
 
+test('ACAL1828 : la tuile du rail mesure 60 x 64 (maquette ToitSombre) ; 76 avec une ligne d\'état ; pictogramme de 22', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const de = (sel) => Object.assign({}, ...feuille.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
+  const tuile = de('.cal-coque .cal-rail-etape')
+  assert.equal(tuile.width, '60px')
+  assert.equal(tuile.height, '64px')
+  assert.equal(tuile['min-height'], undefined)
+  assert.equal(tuile.padding, '0')
+  assert.equal(tuile.gap, '5px')
+  assert.equal(de('.cal-coque .cal-rail-etape:has(.cal-rail-a-regler)').height, '76px')
+  assert.equal(de('.cal-coque .cal-rail-etape svg').width, '22px')
+  assert.equal(de('.cal-coque .cal-rail-avance').height, '56px')
+})
+
 /* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
 test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
   const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')

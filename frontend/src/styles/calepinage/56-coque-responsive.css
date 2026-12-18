@@ -323,6 +323,7 @@
   .cal-coque .cal-rail-etape { width: 56px; height: 56px; flex: none; justify-content: center; padding: 0; border-radius: 12px; }
   .cal-coque .cal-rail-etape svg { width: 26px; height: 26px; }
   .cal-coque .cal-rail-avance svg { width: 24px; height: 24px; }
+  .cal-coque .cal-rail-etape:has(.cal-rail-a-regler) { height: 56px; gap: 5px; } /* lot 43 : la ligne d'état est masquée ici */
   .cal-coque .cal-rail-libelle,
   .cal-coque .cal-rail-a-regler { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
@@ -443,6 +444,7 @@
   }
   .cal-coque .cal-rail-espace { display: none; }
   .cal-coque .cal-rail-etape { width: 52px; height: 52px; }
+  .cal-coque .cal-rail-etape:has(.cal-rail-a-regler) { height: 52px; }
   .cal-coque .cal-panneau-etape[data-tiroir='1']:not([hidden]) {
     left: 0;
     bottom: var(--cal-rail-bas);
