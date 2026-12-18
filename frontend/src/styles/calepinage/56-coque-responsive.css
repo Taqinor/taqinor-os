@@ -920,3 +920,56 @@
     bottom: calc(8px + 44px + 8px + 1px + 12px);
   }
 }
+
+/* R42-8 (rejeu 6, 390 × 664) — la bande R41-26 était à x −195, « Terminer le tracé » hors écran. Cause mesurée : la minification
+   (Lightning CSS) fond `transform: none; translate: none` en `transform: translate(0, 0)` ; `translate` disparaît et la classe
+   Tailwind `-translate-x-1/2` du bandeau (BuilderCarte.jsx) décale la bande d'une demi-largeur. Les variables Tailwind sont
+   remises à zéro (survivent à la minification) ; bande fixée aux deux bords de l'écran, boutons entiers d'au moins 44 px,
+   côte à côte ou empilés, jamais coupés. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100vw;
+    box-sizing: border-box;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    flex-wrap: wrap;
+  }
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish, #rp9-undo-point) {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+/* R42-9 (rejeu 6, 390 × 664) — tracé fermé, « Calcul prêt… » coupé (363 px de texte dans 308) par la ligne tronquée du téléphone
+   court (58-telephone, ACAL1982, pensée pour l'étape Panneaux). À l'étape Toit la note passe sur deux lignes au plus.
+   Spécificité 0,8,0 et 1,4,0 : au-dessus des règles de 58 (0,7,0 et 1,3,0), importée après. */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: normal;
+  }
+  .cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* R42-14 (rejeu 6, 390 × 664) — libellés et valeurs des chiffres superposés : la phrase de la puce restait dans la rangée unique
+   (`nowrap` ci-dessus, 0,4,0, plus fort que le `wrap` de 52-etape-panneaux) et écrasait les indicateurs à 0 px. Avec une phrase,
+   la puce passe à la ligne (0,5,1) : les indicateurs sur une rangée, la phrase (une ligne tronquée, ACAL1807) sur la suivante. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase {
+    flex: 1 0 100%;
+  }
+}

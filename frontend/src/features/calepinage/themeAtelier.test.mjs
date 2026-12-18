@@ -1122,3 +1122,45 @@ test('R41-26 : téléphone, pendant le tracé la consigne est entière et les bo
   const HAUT_BANDE = 8 + 44 + 8 + 1 // marges, bouton de 44 px, filet du haut
   assert.ok(enPx(barre.bottom) > HAUT_BANDE, `barre à ${barre.bottom} du tiroir, bande haute de ${HAUT_BANDE} px`)
 })
+
+// R42-8 — 390 × 664, tracé en cours (rejeu 6, deux passes) : la bande R41-26 était à x −195..195, « Terminer le tracé » à
+// x −164..−25 (hors écran). Cause mesurée : la minification du build (Lightning CSS) fond `transform: none; translate: none`
+// en `transform: translate(0, 0)` ; `translate` disparaît et la classe Tailwind `-translate-x-1/2` du bandeau
+// (BuilderCarte.jsx : `translate: var(--tw-translate-x) var(--tw-translate-y)`) décale la bande d'une demi-largeur.
+// Le test minifie la règle comme le build puis rejoue la classe Tailwind. Mutant : retirer le bloc R42-8 ⇒ −50 %.
+const BANDE_TRACE = ":is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))"
+test('R42-8 : téléphone, la bande du tracé tient l’écran après minification, les deux boutons entiers (44 px)', async () => {
+  const bande = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> ${BANDE_TRACE})`)
+  assert.deepEqual([bande.position, bande.left, bande.right, bande.width, bande['box-sizing']], ['fixed', '0', '0', '100vw', 'border-box'])
+  const { transform } = await import('lightningcss')
+  const corps = Object.entries(bande).map(([k, v]) => `${k}:${v}`).join(';')
+  const minifiee = String(transform({ filename: 'bande.css', code: Buffer.from(`.b{${corps}}`), minify: true }).code)
+  const recue = declarations(minifiee.replace(/^\.b\{/, '').replace(/\}\s*$/, ''))
+  const TAILWIND_X = '-50%' // `-translate-x-1/2`, posé par la classe tant que la bande ne remet pas sa variable à zéro
+  const decalageX = recue.translate ? recue.translate.split(/\s+/)[0] : (recue['--tw-translate-x'] ?? TAILWIND_X)
+  assert.equal(decalageX, '0', `feuille minifiée : ${minifiee}`)
+  assert.equal(bande['flex-wrap'], 'wrap') // côte à côte à 390 px (≈ 330 px de boutons), empilés plus étroit : jamais coupés
+  const boutons = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish, #rp9-undo-point)`)
+  assert.equal(px(boutons['min-height']), 44)
+  assert.equal(boutons['min-width'], undefined) // la largeur du texte entier (nowrap) reste le minimum du bouton
+})
+
+// R42-9 — 390 × 664, tracé fermé : « Calcul prêt… » coupé (363 px de texte dans 308). À l'étape Toit, la note passe sur deux
+// lignes au plus (jamais coupée en plein mot ni tronquée) ; ACAL1982 (étape Panneaux, une ligne tronquée) reste intacte.
+test('R42-9 : téléphone, étape Toit, la note d’état passe sur deux lignes au plus', () => {
+  const pastille = auTelephone(".cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut")
+  assert.equal(pastille['white-space'], 'normal')
+  const texte = auTelephone(".cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status")
+  assert.deepEqual([texte['white-space'], texte['text-overflow'], texte['-webkit-line-clamp'], texte.display], ['normal', 'clip', '2', '-webkit-box'])
+})
+
+// R42-14 — 390 × 664 : libellés et valeurs des chiffres superposés. La phrase de la puce (`flex: 1 0 100 %` en 52) restait dans
+// la rangée unique de 56 (`nowrap`, 0,4,0, plus forte que le `wrap` de 52) et écrasait les indicateurs à 0 px. Avec une phrase,
+// la puce passe à la ligne : la phrase prend sa rangée, les indicateurs gardent la leur.
+test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres gardent la leur', () => {
+  const puce = auTelephone(".cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase)")
+  assert.equal(puce['flex-wrap'], 'wrap')
+  const phrase = auTelephone(".rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase")
+  assert.equal(phrase.flex, '1 0 100%')
+  assert.equal(phrase['white-space'], 'nowrap') // ACAL1807 : une ligne tronquée, inchangée
+})
