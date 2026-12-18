@@ -1,12 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 
 // Neutralise les dépendances réseau / contexte manquant.
 vi.mock('./Sidebar', () => ({
-  default: ({ collapsed }) => <div className="sidebar" data-collapsed={String(collapsed)} />,
+  // ACAL1276 — le bouton de repli du vrai menu (`onToggle`) : « ouvrable par le bouton ».
+  default: ({ collapsed, onToggle }) => (
+    <div className="sidebar" data-collapsed={String(collapsed)}>
+      <button type="button" onClick={onToggle}>Basculer le menu</button>
+    </div>
+  ),
 }))
 vi.mock('./Header', () => ({ default: () => <header className="header" /> }))
 vi.mock('./BottomTabBar', () => ({ default: () => null }))
@@ -181,6 +186,16 @@ describe('ACAL1276 — menu latéral replié par défaut sur tablette portrait',
     window.localStorage.setItem('taqinor.sidebar.collapsed', '0')
     const { container } = renderLayout()
     expect(container.querySelector('.sidebar')).toHaveAttribute('data-collapsed', 'false')
+  })
+
+  it('820 px, replié par défaut : le bouton l’ouvre, et ce choix est gardé à la réouverture', () => {
+    poser(820)
+    const { container, unmount } = renderLayout()
+    fireEvent.click(screen.getByRole('button', { name: 'Basculer le menu' }))
+    expect(container.querySelector('.sidebar')).toHaveAttribute('data-collapsed', 'false')
+    unmount()
+    const { container: rouvert } = renderLayout()
+    expect(rouvert.querySelector('.sidebar')).toHaveAttribute('data-collapsed', 'false')
   })
 
   it('1180 px (paysage) et 1440 px (bureau) : ouvert comme aujourd’hui', () => {
