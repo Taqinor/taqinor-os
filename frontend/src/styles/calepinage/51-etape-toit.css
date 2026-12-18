@@ -389,10 +389,21 @@
 .cal-coque .cal-barre-outils-separateur { width: 1px; height: 28px; margin: 0 4px; background: var(--border); }
 
 /* ACAL1445 — le bloc « Soleil » (maquette Main) : 56 de haut, rayon 18, à 12 px à droite de la barre d'outils (centrée, 431 px). */
+/* R41-3 (rejeu du lot 41, tablette 1 180 × 820) — la règle du bureau (50 % + 228 px) gardée telle quelle à la tablette
+   posait la carte de 185 px à 368 + 228 = 596 px d'un calque de 736 px : 61 px sous le panneau d'étape (344 px, comme
+   sur la maquette Tablette). La carte s'arrête à 16 px du panneau (`--cal-toit-soleil-l` borne sa largeur) et la barre
+   d'outils glisse vers la gauche du même écart (centre = gauche de la carte − 228 px) : de 1 112 px au bureau la rangée
+   tient ; à 1 440 (maquette Main) rien ne bouge, 50 % l'emportant. Sous 1 112 px : 56-coque-responsive.css. */
+.cal-coque .cal-coque-sur-carte { --cal-toit-soleil-l: 192px; }
+/* Spécificité 0,2,0 (après la règle de base) : les paliers de 56-coque-responsive.css (0,3,0) l'emportent dans tout ordre de chargement. */
+.cal-coque :where(.cal-coque-sur-carte:has(> .cal-toit-soleil)) .cal-barre-outils-carte {
+  left: min(50%, calc(100% - 244px - var(--cal-toit-soleil-l)));
+}
 .cal-coque .cal-coque-sur-carte .cal-toit-soleil {
   position: absolute;
   bottom: 28px;
-  left: calc(50% + 228px);
+  left: min(calc(50% + 228px), calc(100% - 16px - var(--cal-toit-soleil-l)));
+  max-width: var(--cal-toit-soleil-l);
   height: 56px;
   box-sizing: border-box;
   display: flex;

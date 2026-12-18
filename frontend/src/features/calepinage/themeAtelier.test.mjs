@@ -488,6 +488,45 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
+/* R41-3 (rejeu du lot 41, tablette 1 180 × 820, étape Toit) — la carte « Soleil · 21 juin · 12 h » était posée à 50 % + 228 px
+   du calque « sur la carte » (zone libre + 16 px de chaque côté). Le panneau d'étape mesure 344 px comme sur la maquette
+   Tablette (right 16, width 344 : bord gauche à 820) ; c'est la règle du BUREAU, gardée telle quelle à la tablette, qui la
+   coupait : calque de 736 px (84 → 820), 368 + 228 + 185 = 781 > 720 (16 px avant le panneau). Largeurs mesurées au
+   rejeu : barre d'outils 431 px, carte Soleil 185 px. La maquette Tablette (étape Panneaux) range la rangée du bas depuis la
+   gauche de la zone, 12 px d'écart ; elle ne dessine pas l'étape Toit à 1 180 : la rangée glisse vers la gauche juste
+   assez pour tenir, et reste telle quelle à 1 440 (maquette Main). */
+const enPxA = (v, cent, vars) => Number(Function(`return (${v
+  .replace(/var\((--[\w-]+)\)/g, (_, n) => String(px(vars[n])))
+  .replace(/(\d+(?:\.\d+)?)%/g, (_, n) => String((Number(n) * cent) / 100))
+  .replace(/\bmin\(/g, 'Math.min(').replace(/\bmax\(/g, 'Math.max(').replace(/\bcalc\(/g, '(').replace(/px/g, '')})`)())
+
+test('R41-3 : étape Toit, de 1 112 px au bureau, la carte Soleil tient entre la barre d’outils et le panneau (1 440 inchangé)', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const soleil = declarations(toit.find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel)).corps)
+  const barre = toit.find((r) => /has\(> \.cal-toit-soleil\)\) \.cal-barre-outils-carte$/.test(r.sel) && declarations(r.corps).left)
+  const vars = declarations(toit.find((r) => r.sel === '.cal-coque .cal-coque-sur-carte' && /--cal-toit-soleil-l/.test(r.corps))?.corps ?? '')
+  assert.ok(barre, 'règle de la barre d’outils de l’étape Toit (rangée avec la carte Soleil)')
+  const [BARRE, SOLEIL] = [431, 185]
+  assert.ok(px(vars['--cal-toit-soleil-l']) >= SOLEIL)
+  assert.equal(soleil['max-width'], 'var(--cal-toit-soleil-l)') // la borne vaut pour la carte réelle
+  // calque = largeur − zone gauche − zone droite + 32 (tablette : 100 / 376 ; bureau : 108 / 416)
+  for (const [ecran, calque] of [[1112, 1112 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
+    const centre = enPxA(declarations(barre.corps).left, calque, vars)
+    const gaucheSoleil = enPxA(soleil.left, calque, vars)
+    assert.ok(centre - BARRE / 2 >= 16, `${ecran} : barre sous le rail (${centre - BARRE / 2})`)
+    assert.ok(gaucheSoleil >= centre + BARRE / 2 + 8, `${ecran} : Soleil sur la barre (${gaucheSoleil})`)
+    assert.ok(gaucheSoleil + px(vars['--cal-toit-soleil-l']) <= calque - 16, `${ecran} : Soleil sous le panneau (${gaucheSoleil + SOLEIL} > ${calque - 16})`)
+    if (ecran === 1440) assert.deepEqual([centre, gaucheSoleil], [calque / 2, calque / 2 + 228]) // maquette Main : inchangé
+  }
+  // sous 1 112 px la rangée ne tient plus (16 + 431 + 12 + 192 + 16) : comme à 820, la carte monte au-dessus de la barre,
+  // la barre se recentre, « Terminer le tracé » monte d'un cran ; 1 180 et 1 440 hors de ce palier (ACAL1835).
+  const etroit = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1024px) and (max-width: 1111px)')
+  const dans = (re) => declarations(etroit.find((r) => re.test(r.sel))?.corps ?? '')
+  assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
+  assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
+  assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
+})
+
 /** Valeur CSS « bottom » en px : nombres, px, + et var(--cal-tiroir) (280 px au téléphone). */
 const enPx = (v) => Number(Function(`return (${v.replace(/^calc/, '').replace(/var\(--cal-tiroir\)/g, '280').replace(/px/g, '')})`)())
 

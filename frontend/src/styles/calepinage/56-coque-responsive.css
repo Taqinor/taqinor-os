@@ -684,6 +684,16 @@
   .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { order: 1; max-width: calc(100% - 74px); }
 }
 
+/* R41-3 (rejeu du lot 41) — tablette paysage de 1 024 à 1 111 px, étape Toit : la rangée « barre d'outils (431) + Soleil
+   (192) » ne tient plus entre le rail et le panneau (calque de 580 à 667 px < 16 + 431 + 12 + 192 + 16). Comme à 820 px
+   (ACAL1835 / ACAL1272) : la carte Soleil monte au-dessus de la barre, à gauche ; la barre se recentre ; « Terminer le
+   tracé » monte d'un cran. Dès 1 112 px (1 180 compris) : 51-etape-toit.css, la rangée tient. */
+@media (min-width: 1024px) and (max-width: 1111px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 50%; }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
+}
+
 /* C12 (lot 11) — l'étape Raccordement : la barre d'actions du bas (« Raccorder automatiquement · Modifier une chaîne ·
    Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
    rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
