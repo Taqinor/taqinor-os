@@ -3801,8 +3801,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const curseur = curseurSoleil(ctx.centroidLat, ctx.sunDay, ctx.sunHour, Number(sunHourEl.step) || 1);
     sunHourEl.disabled = curseur === null; // soleil jamais levé (latitude polaire) : aucune heure proposée
     if (!curseur) return;
-    sunHourEl.min = String(curseur.min);
-    sunHourEl.max = String(curseur.max);
+    [sunHourEl.min, sunHourEl.max] = [String(curseur.min), String(curseur.max)];
     sunHourEl.setAttribute('aria-label', `Heure solaire (${curseur.min} h à ${curseur.max} h, midi solaire = 12 h)`);
     if (ctx.sunHour !== curseur.heure) ctx.sunHour = curseur.heure;
     sunHourEl.value = String(curseur.heure);
