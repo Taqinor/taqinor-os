@@ -854,7 +854,7 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
   const copie = <T>(d: T): T => JSON.parse(JSON.stringify(d)) as T;
 
   /** Boot neuf (module rechargé : il ne s'initialise qu'une fois) ; sans `hydrate` = session neuve. */
-  async function boot(hydrate?: Record<string, unknown>): Promise<() => Api> {
+  async function boot(hydrate?: Record<string, unknown>, reducedMotion = true): Promise<() => Api> {
     setupDom();
     fakeMaps.length = 0;
     vi.resetModules();
@@ -862,7 +862,7 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const init = await loadTool();
     let api: Api | null = null;
     init({
-      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      maptilerKey: 'test', reducedMotion, roofType: createRoofTypeSelect(document),
       ...(hydrate ? { hydrate: hydrate as never } : {}),
       onApiReady: (a) => { api = a; },
     });
@@ -1640,6 +1640,36 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     expect(barre2.heure.value).toBe('16');
     expect(barre2.lu.textContent).toBe('16 h');
   }, 120000);
+
+  // ACAL434 — « ▶ Lecture jour » avance le soleil pas à pas puis s'arrête au coucher (minuteurs simulés, aucune attente réelle).
+  it('ACAL434 — « ▶ Lecture jour » fait croître l’heure du soleil, repasse aria-pressed à false au coucher et ne bouge plus', async () => {
+    const enCours = boot(undefined, false); // refus d'animation levé : la lecture boucle
+    const barre = document.createElement('div');
+    barre.id = 'rp9-sun-controls';
+    const heure = document.createElement('input');
+    heure.id = 'rp9-sun-hour'; heure.type = 'range'; heure.min = '6'; heure.max = '18'; heure.step = '1'; heure.value = '12';
+    barre.appendChild(heure);
+    document.body.appendChild(barre);
+    const api = await enCours;
+    traceRoof(fakeMaps[0]);
+    const sunHour = () => (api().serializeLayout() as { scene: { sunHour: number } }).scene.sunHour;
+    const jour = document.getElementById('rp9-sun-play-day') as HTMLButtonElement;
+    expect(jour, 'le script crée le bouton de lecture dans la barre').not.toBeNull();
+    vi.useFakeTimers();
+    jour.click();
+    expect(jour.getAttribute('aria-pressed')).toBe('true');
+    vi.advanceTimersByTime(700);
+    const premier = sunHour();
+    vi.advanceTimersByTime(700);
+    const second = sunHour();
+    expect(second, 'chaque pas de 700 ms avance l’heure').toBeGreaterThan(premier);
+    vi.advanceTimersByTime(700 * 40); // bien au-delà du coucher
+    expect(jour.getAttribute('aria-pressed'), 'la lecture s’arrête d’elle-même').toBe('false');
+    const final = sunHour();
+    expect(final).toBeGreaterThan(second);
+    vi.advanceTimersByTime(700 * 10);
+    expect(sunHour(), 'plus aucun pas après l’arrêt').toBe(final);
+  }, 120000);
 });
 
 // ACAL421 — « Conception automatique » : le contour posé sur un atelier SANS pan tracé occupe
@@ -1964,6 +1994,10 @@ describe('parcours pro-11 — ACAL470 : taper dans « Production visée » règl
     expect(zone().neededPanels).toBe(3);
     expect(zone().neededAuto, 'la saisie fige le besoin (persistance : neededAuto false)').toBe(false);
     expect(txt('rp9-need-note')).toMatch(/^3 panneaux donnent [\d\s\u00a0\u202f]+ kWh\/an/);
+    // Aucune marge : 97 % de la production de 3 panneaux demande encore 3 panneaux (une marge de 10 % en demanderait 4).
+    const [, produit3] = nombres(txt('rp9-need-note'));
+    await taper(Math.floor(produit3 * 0.97));
+    expect(zone().neededPanels, 'aucune marge ajoutée à l’objectif').toBe(3);
     // Un objectif énorme : le maximum du toit, dit en toutes lettres.
     await taper(900000000);
     expect(txt('rp9-need-note')).toMatch(/^Le toit donne au plus [\d\s\u00a0\u202f]+ kWh\/an avec [\d\s\u00a0\u202f]+ panneaux/);

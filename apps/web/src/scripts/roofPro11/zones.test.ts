@@ -1040,6 +1040,23 @@ describe('Lot 22 — kWc de la ligne d’un pan = calcul du total du site', () =
     } finally { g.document = avant; }
   });
 
+  it('ACAL851 — pan au module 710 W + pan sans module : le Total prend N × 0,71 pour le premier et le kWc du solveur pour le second', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const catalogue = { calepinage: 1, modules: [{ module: m710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const solveur = (panels: number, kwc: number) => ({ panels, kwc, annualKwh: 0, savingsLow: 0, savingsHigh: 0 }) as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { result: solveur(5, 3.6) }), panDeTest('area-3', { moduleId: 'produit-7', result: solveur(10, 7.2) })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      // 10 × 0,71 = 7,1 (module choisi) + 3,6 (kWc du solveur, pan sans module) = 10,7 kWc.
+      expect(document.getElementById('kwc-total')?.textContent).toBe('10,7 kWc');
+    } finally { g.document = avant; }
+  });
+
   // Lot 22 (reprise) — un module ARCHIVÉ (sorti du catalogue, présent dans le document) : la carte et le panneau
   // « Disposition » le lisent par le document ; la ligne, le total et le tableau par pan le cherchaient dans le seul
   // catalogue, ne le trouvaient pas et retombaient sur le kWc du solveur. Une pose, deux kWc. UNE résolution partout.
