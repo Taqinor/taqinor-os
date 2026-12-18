@@ -176,12 +176,17 @@ def _valeurs_du_controle(c):
 
 
 def _lignes_des_controles(controles):
-    """ACAL1539 — une ligne ``manque`` par contrôle électrique à régler : le
-    MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
+    """ACAL1539 — une ligne ``manque`` par PHRASE des contrôles électriques à régler, ``nombre`` = contrôles qui la
+    servent : le MÊME compte que la pastille de « Prêt à envoyer ? ». Avec les ``[(code_fiche, nom)]`` qu'ils demandent.
 
     Un contrôle qui ne demande que des valeurs de fiche prend le code de la (première) fiche et les nomme, fiche
-    par fiche, chacune une fois (même étape, même gravité, même compte)."""
-    lignes, demandees = [], []
+    par fiche, chacune une fois (même étape, même gravité, même compte).
+
+    R42-11 (reste a) — deux contrôles qui disent la même phrase font UNE ligne : la cible du premier, la pire gravité.
+    La phrase sans norme (``norme.MOTIF_SANS_NORME``, servie par le dossier, les câbles et la terre) se règle là
+    qu'elle nomme, le choix de la norme des réglages de la société (``MOTIFS``) : aucun onglet de l'atelier ne la
+    porte (``VerdictElectrique.jsx``)."""
+    lignes, demandees = {}, []
     for c in controles:
         if c['etat'] not in ('bloquant', 'a_regler'):
             continue
@@ -195,13 +200,21 @@ def _lignes_des_controles(controles):
             message = _capitale(' ; '.join('fiche %s incomplète : %s' % (_DE[fiche], ', '.join(noms))
                                            for fiche, noms in par_fiche.items()))
             demandees += valeurs
-        lignes.append({'code': code, 'message': message, 'etape': 'electrique',
-                       'cible': {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']},
-                       'gravite': c['etat'], 'nombre': 1})
-    return lignes, demandees
+        deja = lignes.get(message)
+        if deja:
+            deja['nombre'] += 1
+            deja['gravite'] = 'bloquant' if 'bloquant' in (deja['gravite'], c['etat']) else deja['gravite']
+            continue
+        cible = {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']}
+        motif, _etape, onglet, champ, _gravite = _classer(str(message))
+        if motif == 'norme_absente':
+            code, cible = motif, {'onglet': onglet, 'champ': champ}
+        lignes[message] = {'code': code, 'message': message, 'etape': 'electrique', 'cible': cible,
+                           'gravite': c['etat'], 'nombre': 1}
+    return list(lignes.values()), demandees
 
 
-def regrouper_manque(avertissements, controles_electriques=None, layout=None):
+def regrouper_manque(avertissements, controles_electriques=None, layout=None, materiel=None):
     """Les avertissements bruts → ``manque[]`` sans deux lignes de même
     (``code``, ``cible``, message) ; ``nombre`` = lignes IDENTIQUES fusionnées. Ordre de
     première apparition ; deux messages différents ne sont jamais fusionnés.
@@ -212,7 +225,10 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
     T4-U1-023 — ``layout`` donné et porteur d'obstacles ou de voisins hauts :
     « accès solaire absent » devient ``ombres_non_mesurees`` (à régler), avec
     la phrase qui les nomme — jamais « aucune ombre signalée » sur un toit
-    dont on SAIT qu'il porte de l'ombre."""
+    dont on SAIT qu'il porte de l'ombre.
+
+    R42-11 (reste c) — ``materiel`` donné (``resoudre_materiel``) : les lignes d'une fiche mènent à LA fiche du
+    produit désigné (``_vers_la_fiche``)."""
     from .ombrage_chaines import motif_ombres_non_mesurees
 
     ombres = motif_ombres_non_mesurees(layout) if layout is not None else None
@@ -259,7 +275,33 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
         if (code, nom.lower()) not in nommees:
             nommees.add((code, nom.lower()))
             groupes[(code, nom)] = _ligne_de_fiche(code, '%s %s' % (_capitale(nom), _DE[code]))
-    return lignes + list(groupes.values())
+    lignes += list(groupes.values())
+    _vers_la_fiche(lignes, materiel or {})
+    return lignes
+
+
+#: R42-11 (reste c) — le rôle du matériel dont une ligne de fiche nomme une valeur.
+_ROLE_DE_LA_FICHE = {'fiche_panneau': 'module', 'fiche_onduleur': 'onduleur'}
+_MODELE_NOMME = re.compile(r' « ([^»]+) »')
+
+
+def _vers_la_fiche(lignes, materiel):
+    """R42-11 (reste c) — « Compléter la fiche … dans le catalogue » ouvrait la liste du catalogue, pas LA fiche. Le
+    produit DÉSIGNÉ du rôle (``materiel['produits']`` de ``electrique.resoudre_materiel``, lu par
+    ``get_produit_scoped`` : un produit de la société du calepinage, jamais d'une autre) entre dans la cible des
+    lignes de sa fiche : ``produit_id`` et ``produit_nom`` (« Marque Nom », jamais un prix). Clés ABSENTES quand le
+    serveur ne le connaît pas, ou quand la ligne nomme un AUTRE modèle (un pan d'un autre panneau) : le lien reste
+    le catalogue."""
+    produits, noms = materiel.get('produits') or {}, materiel.get('designations') or {}
+    for ligne in lignes:
+        role = _ROLE_DE_LA_FICHE.get(ligne['code'])
+        produit = produits.get(role) if role else None
+        nomme = _MODELE_NOMME.search(str(ligne['message']))
+        if not produit or (nomme and nomme.group(1) != noms.get(role)):
+            continue
+        ligne['cible']['produit_id'] = produit
+        if noms.get(role):
+            ligne['cible']['produit_nom'] = noms[role]
 
 
 def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,
@@ -317,11 +359,20 @@ def etat_du_parcours(calepinage):
         except TemperaturesInvalides:
             verdict = 'indetermine'
     from .pret_a_envoyer import (
-        agreger, controle_compatibilite, controles_electriques,
+        _rapport, agreger, controle_compatibilite, controles_electriques,
     )
 
-    controles = agreger(calepinage, (controles_electriques,
-                                     controle_compatibilite))['controles']
+    materiel = {}
+
+    def _materiel_des_controles(lu):
+        # R42-11 (reste c) — le matériel du rapport que les contrôles viennent de lire (mémoire d'``agreger``) :
+        # aucun calcul de plus ; un pompage n'en lit aucun.
+        if not pompage:
+            materiel.update(_rapport(lu)[2] or {})
+        return []
+
+    controles = agreger(calepinage, (controles_electriques, controle_compatibilite,
+                                     _materiel_des_controles))['controles']
 
     etapes = _etapes_du_parcours(
         toit_fait=layout_decrit_une_geometrie(
@@ -337,4 +388,4 @@ def etat_du_parcours(calepinage):
     return {'etapes': etapes,
             'manque': regrouper_manque(
                 servi.get('avertissements'), controles_electriques=controles,
-                layout=getattr(calepinage, 'roof_layout', None) or {})}
+                layout=getattr(calepinage, 'roof_layout', None) or {}, materiel=materiel)}
