@@ -124,9 +124,11 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 }
 /* ACAL2096 / R41-10 — la phrase d'attente du bouton « Générer le devis » du haut (409 « simulation en cours ») : DANS le
    bandeau, juste avant le bouton cliqué, sur deux lignes au plus (le bandeau garde ses 56 px). Plus de bulle hors flux :
-   posée sous le bandeau, elle couvrait le sous-titre de l'étape Documents. */
+   posée sous le bandeau, elle couvrait le sous-titre de l'étape Documents.
+   R41-12 — c'est ELLE qui rétrécit la première (facteur 8) : le titre du projet ne se tronque plus (« Casabla… ») et
+   « Enregistré à … » ne casse plus sur deux lignes ; 15rem suffisent à ses deux lignes au bureau. */
 .cal-coque .cal-barre-attente {
-  flex: 0 1 22rem;
+  flex: 0 8 15rem;
   min-width: 0;
   margin: 0;
   font-size: 12px;
