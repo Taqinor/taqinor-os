@@ -520,6 +520,24 @@ def _refus_du_moteur(relance):
     return None
 
 
+def _simulee_avant_la_conception(calepinage, relance, etat):
+    """Lot 41 — le moteur simule la pose PENDANT son calcul, donc avec la conception d'AVANT : quand
+    la relance range une conception complète qui change ce que la simulation en lit (consommation,
+    matériel — une conception jusque-là refusée, par exemple), la simulation rangée est périmée dès
+    son écriture. Vrai alors : la tâche relance UNE seconde fois, la pose est simulée avec la
+    conception qu'elle vient de ranger (un seul appui sur « Simuler » suffit)."""
+    from .services.comparaison import simulation_perimee_du_calepinage
+    from .services.devis_retenu import lecture_de_liste
+
+    if (getattr(relance, 'refus', None) or not getattr(relance, 'ecrite', False)
+            or etat.get('refus_pose') is not None or etat.get('manquants_pose')
+            or _refus_du_moteur(relance) is not None):
+        return False
+    calepinage.refresh_from_db(fields=['resultat'])
+    with lecture_de_liste():
+        return simulation_perimee_du_calepinage(calepinage)
+
+
 def _refus_de_la_pose(calepinage, relance, etat, entete):
     """Lot 22 (simulation 534) — ``(champ, motif)`` NOMMÉ quand la relance n'a pas laissé une
     simulation à jour, ``None`` sinon. Le moteur (``moteur._base_de_la_pose``) garde la
@@ -604,6 +622,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
         with porte.contexte() as etat:
             relance = relancer_le_moteur(calepinage, user=job.user)
+            if _simulee_avant_la_conception(calepinage, relance, etat):
+                relance = relancer_le_moteur(calepinage, user=job.user)
     except porte.SimulationEnCours:
         # Lot 22 (simulation 534) — un refus PRÉVU dit sa phrase (sans clé de champ), jamais
         # « erreur inattendue ».
