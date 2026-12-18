@@ -159,6 +159,13 @@ Source : `docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-c.md`, après 
 
 Faits lus en production le 06/12/2026 (lecture seule) : les lots 12 à 20 et le niveau 15 (migration ventes 0165) SONT en production depuis le 05/12 à 23:24 UTC (le serveur sert `540c7c4e75`, fusion de la PR #1628) ; « rien n'est déployé depuis le lot 11 » était faux. Dernière signature électronique d'un devis : 24/11/2026, aucune depuis le 05/12 20:00 UTC, donc aucun devis signé entre `RETRAIT_COUPURES_LE` (23:00 UTC) et le déploiement (23:24 UTC) ; la constante n'est pas modifiée. Minuterie de déploiement automatique désactivée ; 12 conteneurs debout.
 
-## 18/12/2026 (D-ACAL-275 à 277)
+## 18/12/2026 (D-ACAL-275 à 283)
 - Résultats, devis brouillon lié : un seul chiffre, la production simulée ; « Le devis annonce » seulement une fois le devis envoyé (ACAL2015 tranche ACAL1638).
 - Devis généré d'une pose non simulée : la simulation part d'abord, le devis prend son chiffre (ACAL1239). « Créer le toit » pendant un calcul de taille : demander confirmation.
+- Six réponses « go with all your recommendations » (option recommandée à chaque fois), D-ACAL-278 à 283 :
+- D-ACAL-278 : carte « Conception » du lead avec calepinage de pose complète lié = nombre de panneaux de la POSE, un seul chiffre partout (ACAL2029).
+- D-ACAL-279 : « Tout recalculer » et les variantes passent par le même moteur que la simulation, même s'il faut relancer le chiffrage du devis (ACAL2019).
+- D-ACAL-280 : curseur d'heure du soleil de la page client borné au lever et au coucher réels du jour choisi (D-ACAL-135), pas 6 h-21 h (ACAL1838).
+- D-ACAL-281 : ligne du plan contre maquette v2 = la maquette v2 fait foi (D-ACAL-233) et la ligne est RÉÉCRITE (ACAL1282, 1284, 1312, 1807, 1835, 1941, 1193 réécrites le 18/12).
+- D-ACAL-282 : en Expert, les deux cartes du réservoir du pompage restent empilées dans la colonne de 300 px (ACAL815).
+- D-ACAL-283 : plafond de contrôles à la tablette remesuré sur `maquettes-v2/Tablette.dc.html` : 22 (15 boutons, 7 liens) ; étape Documents : 24 (+ 1 « Régler » par point au-delà du premier), compté sur `maquettes-v2/Documents.dc.html`.

@@ -1,0 +1,606 @@
+{
+ "genere_le": "2026-12-18T09:11:25.086Z",
+ "etat": {
+  "clones": {
+   "A": {
+    "id": 2155,
+    "source": 1974,
+    "lead": 3824,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "P": {
+    "id": 2156,
+    "source": 1974,
+    "lead": 3825,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "T": {
+    "id": 2153,
+    "source": 1974,
+    "lead": 3822,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "L": {
+    "id": 2157,
+    "source": 1972,
+    "lead": 3826,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   }
+  },
+  "relus": {
+   "A": {
+    "code": 200,
+    "lead": {
+     "id": 3824,
+     "nom": "PiloteAvance A",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "devis": null,
+    "nb_panneaux": 6
+   },
+   "P": {
+    "code": 200,
+    "lead": {
+     "id": 3825,
+     "nom": "PiloteAvance P",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "devis": null,
+    "nb_panneaux": 6
+   },
+   "T": {
+    "code": 200,
+    "lead": {
+     "id": 3822,
+     "nom": "PiloteAvance T",
+     "ville": "Casablanca",
+     "supprime": false
+    },
+    "devis": null,
+    "nb_panneaux": 6
+   },
+   "L": {
+    "code": 200,
+    "lead": {
+     "id": 3826,
+     "nom": "PiloteAvance L",
+     "ville": "Rabat",
+     "supprime": false
+    },
+    "devis": null,
+    "nb_panneaux": null
+   }
+  },
+  "historique_clones": [
+   {
+    "id": 2151,
+    "lead": 3820
+   },
+   {
+    "id": 2152,
+    "lead": 3821
+   },
+   {
+    "id": 2153,
+    "lead": 3822
+   },
+   {
+    "id": 2154,
+    "lead": 3823
+   },
+   {
+    "id": 2155,
+    "lead": 3824
+   },
+   {
+    "id": 2156,
+    "lead": 3825
+   },
+   {
+    "id": 2157,
+    "lead": 3826
+   }
+  ],
+  "api_connexion": 200,
+  "semis_fixation": {
+   "systeme": 28,
+   "company": 7487,
+   "cree": false,
+   "erreur": null
+  },
+  "onglets_vus": {
+   "batterie": [
+    "3d",
+    "2d",
+    "production",
+    "pertes",
+    "postes-pertes",
+    "series",
+    "batterie",
+    "economie",
+    "variantes",
+    "optimiser",
+    "consommation-mesuree",
+    "livre-prevu",
+    "panneau"
+   ],
+   "pompage": [
+    "3d",
+    "2d",
+    "fiches",
+    "affectation",
+    "masse-lestage",
+    "fixation",
+    "pompage",
+    "panneau"
+   ],
+   "fixation": [
+    "3d",
+    "2d",
+    "fiches",
+    "affectation",
+    "masse-lestage",
+    "fixation",
+    "pompage",
+    "panneau"
+   ]
+  },
+  "attentes_declaration": [
+   {
+    "etiquette": "apres-refus-1644",
+    "declaration_vue": true,
+    "attente_ms": 368,
+    "requete_get_ms": 4158,
+    "http": 200
+   },
+   {
+    "etiquette": "avant-pose-792",
+    "declaration_vue": true,
+    "attente_ms": 2418,
+    "requete_get_ms": 2759,
+    "http": 200
+   },
+   {
+    "etiquette": "apres-pose-792",
+    "declaration_vue": true,
+    "attente_ms": 1806,
+    "requete_get_ms": 2883,
+    "http": 200
+   }
+  ],
+  "fin": "2026-12-18T09:11:24.916Z"
+ },
+ "total": {
+  "PASS": 31,
+  "ECHEC": 5,
+  "NON_JOUE": 16
+ },
+ "lignes": [
+  {
+   "tache": "ACAL1282",
+   "scenario": "X1 clair",
+   "attendu": "aucun menu ni en-tête de l'ERP ; carte au centre ; panneau d'étape à droite ; en-tête flottant à (16, 16), hauteur 56 (Main.dc.html, jugement lot 39)",
+   "vu": "{\"erp_hors_coque\":[],\"coque\":{\"x\":0,\"y\":0,\"w\":1440,\"h\":900,\"right\":1440,\"bottom\":900,\"rayon\":\"0px\",\"fond\":\"rgb(245, 244, 240)\",\"couleur\":\"rgb(12, 19, 53)\",\"police\":\"14px\",\"graisse\":\"400\",\"ligne\":\"21px\",\"famille\":\"\\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"texte\":\"Calepinages PiloteAvance T — Casablanca 6 panneaux · 4,26 kWc · 1 onduleur 5 kW Enregistrer le calepinage Mode expert Guidé Expert Montrer au client Générer le \"},\"scene\":[108,88,916,796],\"panneau\":[1040,88,384,796],\"en_tete\":[16,16,1408,56]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1284",
+   "scenario": "X1 clair",
+   "attendu": "rail 76 ± 2 px, étape active = tuile pleine bleu nuit, « Avancé » en bas",
+   "vu": "{\"rail_largeur\":76,\"actif_fond\":\"rgb(12, 19, 53)\",\"actif_couleur_texte\":\"rgb(255, 255, 255)\",\"actif_texte\":\"Électrique en cours 3 à régler\",\"avance_y\":814,\"rail_y_h\":[88,796]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1280",
+   "scenario": "X1 clair",
+   "attendu": "titre d'étape en Archivo ; tuile du rail dans la police de la maquette v2 (Hanken Grotesk, Main.dc.html) en 12 px ; bouton d'étape 15 px ; bascule à segments 13 px ; zones de toucher de la coque (débord ::before compris) ≥ 44 × 44",
+   "vu": "{\"titre_famille\":\"Archivo, \\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_rail_famille\":\"\\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_rail_police\":\"12px\",\"bouton_pied_famille\":\"\\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_pied_police\":\"15px\",\"segments\":[\"Guidé:13px\",\"Expert:13px\"],\"cibles_sous_44\":[\"Comparer avec 1 autre onduleur 191×32 (zone 191×32)\"]}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1285",
+   "scenario": "X1 clair",
+   "attendu": "étapes 1-3 : « Étape N sur 5 » 12 px, titre ligne 24 px, bouton or = ETAPES[].action ; étape 4 : titre lecteur d'écran seul ; étape 5 : pas de bouton",
+   "vu": "{\"vus\":[{\"numero\":\"Étape 1 sur 5|12px\",\"titre\":\"Le toit|24px/30px|340×30\",\"bouton\":\"Poser les panneaux|rgb(226, 181, 74)\"},{\"numero\":\"Étape 2 sur 5|12px\",\"titre\":\"Les panneaux|24px/30px|340×30\",\"bouton\":\"Raccorder les panneaux|rgb(226, 181, 74)\"},{\"numero\":\"Étape 3 sur 5|12px\",\"titre\":\"Le raccordement|24px/30px|340×30\",\"bouton\":\"Voir les résultats|rgb(226, 181, 74)\"},{\"numero\":\"Étape 4 sur 5|12px\",\"titre\":\"Les résultats|24px/30px|0×0\",\"bouton\":null},{\"numero\":\"Étape 5 sur 5|12px\",\"titre\":\"Les documents|24px/30px|0×0\",\"bouton\":null}],\"ecarts\":[],\"actions_source\":{\"toit\":\"Poser les panneaux\",\"panneaux\":\"Raccorder les panneaux\",\"electrique\":\"Voir les résultats\",\"resultats\":\"Préparer les documents\"},\"etape_api\":null}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1284",
+   "scenario": "X1 clair",
+   "attendu": "changer d'étape change le panneau sans redessiner la carte (même canvas)",
+   "vu": "toit:true panneaux:true electrique:true resultats:true documents:true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1284",
+   "scenario": "X1 clair",
+   "attendu": "« Avancé » rouvre la bande d'onglets cal-onglet-* ; le mode expert aussi",
+   "vu": "{\"onglets_guide\":1,\"apres_avance\":4,\"mode_expert_url\":11}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1282",
+   "scenario": "X1 clair",
+   "attendu": "planche contre Main.dc.html (1440 × 900)",
+   "vu": "C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu39/captures/X1-1440x900-clair-panneaux.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite à la taille de la maquette ; jugement d'un relecteur"
+  },
+  {
+   "tache": "ACAL1284",
+   "scenario": "X1 sombre",
+   "attendu": "rail 76 ± 2 px, étape active = tuile OR #e2b54a à texte bleu nuit (ToitSombre.dc.html), « Avancé » en bas",
+   "vu": "{\"rail_largeur\":76,\"actif_fond\":\"rgb(226, 181, 74)\",\"actif_couleur_texte\":\"rgb(12, 19, 53)\",\"actif_texte\":\"Électrique en cours 3 à régler\",\"avance_y\":814,\"rail_y_h\":[88,796]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1280",
+   "scenario": "X1 sombre",
+   "attendu": "titre d'étape en Archivo ; tuile du rail dans la police de la maquette v2 (Hanken Grotesk, Main.dc.html) en 12 px ; bouton d'étape 15 px ; bascule à segments 13 px ; zones de toucher de la coque (débord ::before compris) ≥ 44 × 44",
+   "vu": "{\"titre_famille\":\"Archivo, \\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_rail_famille\":\"\\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_rail_police\":\"12px\",\"bouton_pied_famille\":\"\\\"Noto Sans Arabic\\\", \\\"Hanken Grotesk\\\", ui-sans-serif, system-ui, sans-serif\",\"bouton_pied_police\":\"15px\",\"segments\":[\"Guidé:13px\",\"Expert:13px\"],\"cibles_sous_44\":[\"Comparer avec 1 autre onduleur 191×32 (zone 191×32)\"]}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1285",
+   "scenario": "X1 sombre",
+   "attendu": "étapes 1-3 : « Étape N sur 5 » 12 px, titre ligne 24 px, bouton or = ETAPES[].action ; étape 4 : titre lecteur d'écran seul ; étape 5 : pas de bouton",
+   "vu": "{\"vus\":[{\"numero\":\"Étape 1 sur 5|12px\",\"titre\":\"Le toit|24px/30px|340×30\",\"bouton\":\"Poser les panneaux|rgb(226, 181, 74)\"},{\"numero\":\"Étape 2 sur 5|12px\",\"titre\":\"Les panneaux|24px/30px|340×30\",\"bouton\":\"Raccorder les panneaux|rgb(226, 181, 74)\"},{\"numero\":\"Étape 3 sur 5|12px\",\"titre\":\"Le raccordement|24px/30px|340×30\",\"bouton\":\"Voir les résultats|rgb(226, 181, 74)\"},{\"numero\":\"Étape 4 sur 5|12px\",\"titre\":\"Les résultats|24px/30px|0×0\",\"bouton\":null},{\"numero\":\"Étape 5 sur 5|12px\",\"titre\":\"Les documents|24px/30px|0×0\",\"bouton\":null}],\"ecarts\":[],\"actions_source\":{\"toit\":\"Poser les panneaux\",\"panneaux\":\"Raccorder les panneaux\",\"electrique\":\"Voir les résultats\",\"resultats\":\"Préparer les documents\"},\"etape_api\":null}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1284",
+   "scenario": "X1 sombre",
+   "attendu": "changer d'étape change le panneau sans redessiner la carte (même canvas)",
+   "vu": "toit:true panneaux:true electrique:true resultats:true documents:true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1280",
+   "scenario": "X1 sombre",
+   "attendu": "comparaison à la v2 en sombre",
+   "vu": "C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu39/captures/X1-1440x900-sombre-documents.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite ; jugement d'un relecteur"
+  },
+  {
+   "tache": "ACAL2030",
+   "scenario": "X1 Expert",
+   "attendu": "« Date de la photo », « Rangs par châssis », adresse : libellé visible et cadre de champ du Guidé (≥ 44 px, bordure)",
+   "vu": "{\"date_photo\":{\"libelle\":\"Date de la photo (AAAA-MM-JJ)\",\"libelle_visible\":true,\"champ\":\"INPUT#rp9-image-date 713×44 bord 1px rgba(12, 19, 53, 0.14) rayon 8px\",\"h\":44,\"bord\":1},\"rangs\":{\"libelle\":\"Rangs par châssis\",\"libelle_police\":\"12px\",\"champ\":\"INPUT#rp9-chassis-rangs 96×44 bord 1px rgba(12, 19, 53, 0.14) rayon 8px\",\"h\":44,\"bord\":1},\"adresse\":{\"libelle\":\"Adresse\",\"libelle_police\":\"13px\",\"champ\":\"INPUT#rp9-address 713×44 bord 1px rgba(12, 19, 53, 0.14) rayon 8px\",\"h\":44,\"bord\":1},\"date_photo_dans_le_dom\":[]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2030",
+   "scenario": "X1 Expert",
+   "attendu": "boutons de la carte : rectangles disjoints deux à deux",
+   "vu": "{\"boutons\":12,\"chevauchements\":[]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL780",
+   "scenario": "X1 Expert",
+   "attendu": "bloc des charges [data-cons-charges] visible en Expert, caché en Guidé",
+   "vu": "{\"visible_en_expert_a\":\"toit\",\"visible_en_guide_a\":null}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1824",
+   "scenario": "X2 1440×900",
+   "attendu": "elementFromPoint au centre de chaque message, consigne, bouton d'action et sommet du toit = l'élément ou un descendant",
+   "vu": "[{\"s\":\"#rp9-status\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-panneau-etape-titre\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-action-etape-suivante\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-enregistrer-calepinage\\\"]\",\"ok\":true,\"dessus\":\"\"}]",
+   "verdict": "PASS",
+   "raison": "sommets du toit : non lus (poignées du dessin dans la carte, aucun point DOM stable)"
+  },
+  {
+   "tache": "ACAL385",
+   "scenario": "X2",
+   "attendu": "contrôles du premier écran ≤ base (34) et ≤ 35 ; spec calepinage-mesures-ecran + CAL_MESURES_ECRIRE=1",
+   "vu": "31 contrôles visibles au premier écran (Guidé, 1440 × 900) : Calepinages | Enregistrer le calepinage | Guidé | Expert | Montrer au client | Générer le devis | Toit (en cours) | Panneaux (fait) | Électrique (en cours) | Résultats (en cours) | Documents (en cours) | Avancé | Zoomer | Dézoomer | Plein écran | Raccorder automatiquement | Modifier une chaîne | Placer l’onduleur | Annuler le dernier geste du raccordement | Pourquoi : Dossier électrique | Régler | Pourquoi : Puissance des panneaux face à | Régler | Pourquoi : Chutes de tension des câbles | Régler | Pourquoi : Matériel électrique désigné | Pourquoi : Tension des chaînes par grand | Pourquoi : Tension des chaînes par forte | Onduleur hybride Deye 10kW Monophasé (De | Comparer avec 1 autre onduleur | Voir les résultats",
+   "verdict": "NON_JOUE",
+   "raison": "spec du dépôt et écriture de la base = gestes réservés à l'orchestrateur ; compte relevé pour lui"
+  },
+  {
+   "tache": "ACAL1824",
+   "scenario": "X2 1180×820",
+   "attendu": "elementFromPoint au centre de chaque message, consigne, bouton d'action et sommet du toit = l'élément ou un descendant",
+   "vu": "[{\"s\":\"#rp9-status\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-panneau-etape-titre\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-action-etape-suivante\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-barre-releve\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-enregistrer-calepinage\\\"]\",\"ok\":true,\"dessus\":\"\"}]",
+   "verdict": "PASS",
+   "raison": "sommets du toit : non lus (poignées du dessin dans la carte, aucun point DOM stable)"
+  },
+  {
+   "tache": "ACAL1824",
+   "scenario": "X2 390×664",
+   "attendu": "elementFromPoint au centre de chaque message, consigne, bouton d'action et sommet du toit = l'élément ou un descendant",
+   "vu": "[{\"s\":\"#rp9-status\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-panneau-etape-titre\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-action-etape-suivante\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-barre-releve\\\"]\",\"ok\":true,\"dessus\":\"\"},{\"s\":\"[data-testid=\\\"cal-enregistrer-calepinage\\\"]\",\"ok\":true,\"dessus\":\"\"}]",
+   "verdict": "PASS",
+   "raison": "sommets du toit : non lus (poignées du dessin dans la carte, aucun point DOM stable)"
+  },
+  {
+   "tache": "ACAL1807",
+   "scenario": "X3 390×664",
+   "attendu": "étape Panneaux : carte visible ≥ 299 px ; tiroir réduit montre poignée, « Étape n sur 5 · titre » et bouton or ; bande de chiffres sur une ligne",
+   "vu": "{\"carte_visible_px\":336,\"carte\":{\"x\":0,\"y\":168,\"w\":390,\"h\":432,\"right\":390,\"bottom\":600,\"rayon\":\"0px\",\"fond\":\"rgb(238, 241, 248)\",\"couleur\":\"rgb(12, 19, 53)\",\"police\":\"12px\",\"graisse\":\"400\",\"ligne\":\"20px\",\"famille\":\"\\\"Helvetica Neue\\\", Arial, Helvetica, sans-serif\",\"texte\":\"Utilisez deux doigts pour déplacer la carte\"},\"tiroir\":[504,96],\"poignee\":[513,96,44],\"tete\":\"Les panneaux\",\"bouton\":[\"Raccorder les panneaux\",549,\"rgb(226, 181, 74)\"],\"bande\":{\"lignes\":1,\"texte\":\"Calepinages PiloteAvance T — Casablanca 6 panneaux · 4,26 kWc · 1 onduleur 5 kW Enregistrer le calepinage Mode expert Guidé Expert Relevé Générer le devis\"}}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1807",
+   "scenario": "X3 390×664",
+   "attendu": "la poignée bascule réduit ↔ plein ; le menu du module du guidé (#cal-pan-module) fait ≥ 44 px de haut",
+   "vu": "{\"reduit\":96,\"plein\":416,\"de_nouveau\":96,\"aria_expanded_plein\":\"true\",\"menu_module\":\"358×64 « Panneau Canadien Solar 710W 710 Wc · 2,38 × 1,3 m »\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1807",
+   "scenario": "X3 390×664",
+   "attendu": "planche contre Telephone.dc.html ; le toit entier visible",
+   "vu": "C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu39/captures/X3-390x664-panneaux.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite à 390 × 664 ; jugement d'un relecteur (toit entier = lecture de la planche) ; WebKit et capteurs réels non joués"
+  },
+  {
+   "tache": "ACAL1809",
+   "scenario": "X3 390×844",
+   "attendu": "(toucher) « Relevé » ≥ 44 × 44 au premier écran, ouvre /calepinage/<id>/releve",
+   "vu": "{\"releve\":\"44×44 @338,12\",\"url_releve\":\"http://127.0.0.1:5251/calepinage/2153/releve\",\"montrer_client_visible\":false,\"ouvre\":null,\"controles_premier_ecran\":21,\"base\":36}",
+   "verdict": "PASS",
+   "raison": "« Montrer au client » absent du premier écran à cette taille (non exigé à 390 par la fiche X3)"
+  },
+  {
+   "tache": "ACAL1809",
+   "scenario": "X3 1180×820",
+   "attendu": "(toucher) « Relevé » ≥ 44 × 44 au premier écran, ouvre /calepinage/<id>/releve",
+   "vu": "{\"releve\":\"100×44 @904,24\",\"url_releve\":\"http://127.0.0.1:5251/calepinage/2153/releve\",\"montrer_client_visible\":false,\"ouvre\":null,\"controles_premier_ecran\":23,\"base\":36}",
+   "verdict": "PASS",
+   "raison": "« Montrer au client » absent du premier écran à cette taille"
+  },
+  {
+   "tache": "ACAL1809",
+   "scenario": "X3 1440×900",
+   "attendu": "(souris) « Montrer au client » au premier écran, ouvre /calepinage/<id>/client",
+   "vu": "{\"releve\":null,\"url_releve\":null,\"montrer_client_visible\":true,\"ouvre\":\"http://127.0.0.1:5251/calepinage/2153/client\",\"controles_premier_ecran\":23,\"base\":36}",
+   "verdict": "PASS",
+   "raison": "« Relevé » absent du premier écran à cette taille ; "
+  },
+  {
+   "tache": "ACAL1835",
+   "scenario": "X4 1180×820",
+   "attendu": "aucun tiroir ; barre 16,16 1148 × 60 rayon 18 ; panneau droit 344 px (Tablette.dc.html) ; bouton du pied 56 de haut, rayon 15, texte 16 px, 700 ; carte pleine hauteur",
+   "vu": "{\"ecarts\":[],\"tiroir\":null,\"barre\":[16,16,1148,60,\"18px\"],\"panneau\":[820,92,344,712],\"bouton\":[304,56,\"15px\",\"16px\",\"700\"],\"carte\":[0,820],\"cartes\":[],\"controles\":31}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1835",
+   "scenario": "X4 1180×820",
+   "attendu": "≤ 19 contrôles au premier écran (texte du plan)",
+   "vu": "{\"controles\":31,\"liste\":[\"Calepinages\",\"Enregistrer le calepinage\",\"Guidé\",\"Expert\",\"Relevé\",\"Générer le devis\",\"Toit (en cours)\",\"Panneaux (fait)\",\"Électrique (en cours)\",\"Résultats (en cours)\",\"Documents (en cours)\",\"Avancé\",\"Zoomer\",\"Dézoomer\",\"Remettre le nord en haut\",\"Plein écran\",\"Pourquoi ce chiffre ?\",\"Pourquoi ce chiffre ?\",\"Pourquoi ce chiffre ?\",\"Ensoleillement de chaque panneau\",\"Lire la journée\",\"Heure du soleil\",\"Hiver\",\"Été\",\"Panneau Canadien Solar 710W\",\"Couvrir la facture Recommandé 7 panneaux\",\"Le plus de panneaux Ce chiffre se connaî\",\"Portrait\",\"Paysage\",\"Au mieux\",\"Raccorder les panneaux\"]}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1312",
+   "scenario": "X4 1180×820",
+   "attendu": "panneau flottant à droite, pleine hauteur, poignée sur son bord gauche",
+   "vu": "{\"panneau\":[820,92,344,712],\"poignee\":{\"enfant\":null,\"avant\":null}}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1835",
+   "scenario": "X4 1180×820",
+   "attendu": "planche contre Tablette.dc.html (cartes 340 × 78, rien de coupé)",
+   "vu": "C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu39/captures/X4-1180x820-panneaux.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite à 1180 × 820 ; jugement d'un relecteur ; WebKit non joué (un seul navigateur Chromium)"
+  },
+  {
+   "tache": "ACAL1312",
+   "scenario": "X4 1180×820",
+   "attendu": "capture jugée FIDÈLE à Tablette.dc.html",
+   "vu": "C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu39/captures/X4-1180x820-panneaux.png",
+   "verdict": "NON_JOUE",
+   "raison": "jugement d'un relecteur"
+  },
+  {
+   "tache": "ACAL1312",
+   "scenario": "X4 (feuilles)",
+   "attendu": "toutes les règles @media de la coque dans une seule feuille",
+   "vu": "{\"50-coque-atelier.css\":1,\"51-etape-toit.css\":2,\"52-etape-panneaux.css\":3,\"53-etape-electrique.css\":8,\"54-etape-resultats.css\":6,\"55-etape-documents.css\":8,\"56-coque-responsive.css\":19,\"57-liste.css\":3,\"58-telephone.css\":6}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1644",
+   "scenario": "X5 1440",
+   "attendu": "puissance −1 de l'appareil 1 : refus sous le champ, en mots « Puissance en marche de l'appareil 1 : saisissez un nombre positif », jamais « Batterie.appareils[0]… »",
+   "vu": "{\"champ\":{\"id\":\"acal788-0-puissance_continue_kw\",\"libelle\":\"Puissance en marche (kW)\"},\"http\":400,\"sous_le_champ\":{\"t\":\"Puissance en marche de l’appareil 1 : saisissez un nombre positif\",\"sous\":true,\"ecart_px\":4},\"bandeaux\":[{\"t\":\"Déclaration non enregistrée : à corriger — Puissance en marche de l’appareil 1.\",\"sous\":false,\"ecart_px\":-532},{\"t\":\"\",\"sous\":true,\"ecart_px\":735}]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "X5 1440",
+   "attendu": "Effacement de pointe : champs part et plafond présents, ≥ 44 px",
+   "vu": "{\"part\":\"1188×44\",\"plafond\":\"1188×44\",\"bloc\":\"Part effaçable Part de la consommation qu’on accepte d’effacer (%) Puissance effaçable maximale (kW) Vide = aucune borne.\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "X5 1440",
+   "attendu": "Décalage : 3 fenêtres de charge au plus (ajout désactivé à 3) ; une fenêtre qui se recouvre est refusée sous la fenêtre fautive",
+   "vu": "{\"fenetres_charge\":3,\"ajout_desactive\":true,\"ids\":[\"acal792-charge-0-debut\",\"acal792-charge-1-debut\",\"acal792-charge-2-debut\"],\"erreur_2e\":\"Cette fenêtre recouvre une fenêtre de charge précédente (heures [11, 12]) : une heure ne suit qu’une seule consigne.\",\"erreur_y\":-134,\"champ_bas\":-342}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "X5 1440",
+   "attendu": "Décalage 10 h → 14 h à 80 % enregistré : batterie.fenetres = {charge:[{heures:[10,11,12,13], soc_cible_pct:80}], decharge:[{heures:[18,19,20,21], soc_cible_pct:null}]}, heures_charge/heures_decharge null",
+   "vu": "{\"http\":200,\"api_get\":200,\"fenetres\":{\"charge\":[{\"heures\":[10,11,12,13],\"soc_cible_pct\":80}],\"decharge\":[{\"heures\":[18,19,20,21],\"soc_cible_pct\":null}]},\"strategie\":\"decalage\",\"heures_charge\":null,\"heures_decharge\":null}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1644",
+   "scenario": "X5 1440",
+   "attendu": "après rechargement : « 10 », « 14 », « 80 » entiers = API ; champs ≥ 44 px, un par ligne ; texte ≥ 12 px",
+   "vu": "{\"champs\":[{\"k\":\"debut\",\"val\":\"10\",\"h\":44,\"top\":1146,\"left\":172},{\"k\":\"fin\",\"val\":\"14\",\"h\":44,\"top\":1220,\"left\":172},{\"k\":\"soc\",\"val\":\"80\",\"h\":44,\"top\":1294,\"left\":172}],\"attendu_api\":[\"10\",\"14\",\"80\"],\"textes_sous_12px\":[]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1668",
+   "scenario": "X5 1440 (A, sans devis)",
+   "attendu": "la liste #acal167-produit = candidats.batteries servis ; le choix pose batterie.produit (relu)",
+   "vu": "{\"options_ecran\":[{\"v\":\"23110\",\"t\":\"Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye)\"},{\"v\":\"23022\",\"t\":\"Batterie Dyness 10 kWh (Dyness)\"},{\"v\":\"23021\",\"t\":\"Batterie Dyness 5 kWh (Dyness)\"},{\"v\":\"23201\",\"t\":\"Batterie Dyness PowerBrick SC 16 kWh (Dyness)\"}],\"candidats_api\":[{\"id\":23110,\"capacite_utile\":null},{\"id\":23022,\"capacite_utile\":null},{\"id\":23021,\"capacite_utile\":null},{\"id\":23201,\"capacite_utile\":null}],\"choisi\":{\"v\":\"23110\",\"t\":\"Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye)\"},\"http\":200,\"produit_relu\":23110,\"sans_capacite_utile\":[23110,23022,23021,23201]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1644",
+   "scenario": "X5 390×844",
+   "attendu": "au téléphone : champs de fenêtre ≥ 44 px, un par ligne, valeurs 10 / 14 / 80",
+   "vu": "[{\"k\":\"debut\",\"val\":\"10\",\"h\":44,\"w\":274,\"top\":3935,\"right\":332},{\"k\":\"fin\",\"val\":\"14\",\"h\":44,\"w\":274,\"top\":4009,\"right\":332},{\"k\":\"soc\",\"val\":\"80\",\"h\":44,\"w\":274,\"top\":4083,\"right\":332}]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL815",
+   "scenario": "X6 1440×900",
+   "attendu": "deux cartes « Pompage direct » / « Avec le réservoir » côte à côte ; « Débit de conception : X m³/h · Mois critique · Jours où l'eau manque » = POST …/pompage/ comparaison_reservoir",
+   "vu": "{\"http\":200,\"pompe\":{\"produit\":23062,\"nom\":\"Pompe immergée OSP 30/8 — 10 CV / 7.5 kW (3\\\", 380V)\",\"pompe_kw\":7.5,\"tension_v\":380,\"debit_hmt_m3h\":37,\"courbe\":{\"debits_m3h\":[0,12,24,30,36,39],\"hmt_m\":[91,85,70,60,43,34]},\"point_fonctionnement\":{\"debit_m3h\":37,\"hmt_m\":40},\"sans_prix\":[],\"ecart_phase\":false},\"volumes\":{\"m3_jour_plat\":296,\"m3_mois_plat\":[9176,8288,9176,8880,9176,8880,9176,9176,8880,9176,8880,9176],\"m3_mois_pvgis\":null,\"source_irradiation\":null,\"ecart_m3_mois\":null,\"warnings\":[\"kWc du champ ou puissance de plaque de la pompe inconnus — production heure par heure non calculée\"],\"plafond_forage_m3h\":null,\"plafond_atteint\":false},\"avertissements\":[],\"jours_manque\":[null,null],\"cartes\":[{\"option\":\"direct\",\"texte\":\"POMPAGE DIRECT Débit de conception : 15,0 m³/h · Mois critique : Jan · Jours où l'eau manque : — production non calculée\",\"x\":1112,\"y\":1463,\"w\":240},{\"option\":\"avec_reservoir\",\"texte\":\"AVEC LE RÉSERVOIR Débit de conception : 4,6 m³/h · Mois critique : Jan · Jours où l'eau manque : — production non calculée\",\"x\":1112,\"y\":1597,\"w\":240}]}",
+   "verdict": "NON_JOUE",
+   "raison": "production non calculée par l'API de la pile locale ; manque : production PVGIS (volumes.m3_mois_pvgis), kWc lu par le calcul"
+  },
+  {
+   "tache": "ACAL815",
+   "scenario": "X6 1440",
+   "attendu": "sans heures de demande : la carte « Pompage direct » nomme le champ à saisir (motif servi)",
+   "vu": "{\"http\":200,\"motif_api\":\"fenêtre de demande non saisie\",\"direct_api\":null,\"cartes\":[\"direct: POMPAGE DIRECT Non calculé : fenêtre de demande non saisie — à remplir : Heures par jour où l’on tire l’eau\",\"avec_reservoir: AVEC LE RÉSERVOIR Débit de conception : 4,6 m³/h · Mois critique : Jan · Jours où l'eau manque : — production non calculée\"]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1518",
+   "scenario": "X6 1440",
+   "attendu": "système d'exemple semé (société de test) appliqué par Expert → Panneaux → Fixation → Appliquer ; la liste et « Télécharger le classeur » restent dans la colonne ; chaque quantité à l'écran = bom-fixation/ écrite à la française",
+   "vu": "{\"comparaison\":[{\"role\":\"rail\",\"api\":7.94,\"unite\":\"m\",\"attendu_fr\":\"7,94\",\"ecran\":\"7,94 m\",\"egal\":true},{\"role\":\"pince_milieu\",\"api\":5,\"unite\":\"u\",\"attendu_fr\":\"5\",\"ecran\":\"5 u\",\"egal\":true},{\"role\":\"pince_fin\",\"api\":2,\"unite\":\"u\",\"attendu_fr\":\"2\",\"ecran\":\"2 u\",\"egal\":true},{\"role\":\"crochet\",\"api\":12,\"unite\":\"u\",\"attendu_fr\":\"12\",\"ecran\":\"12 u\",\"egal\":true}],\"systeme\":{\"v\":\"28\",\"t\":\"Exemple rail incliné (rejeu lot 39) — Exemple\"},\"options_n\":2,\"applique\":\"Système appliqué : Exemple rail incliné (rejeu lot 39) (exemple-rejeu39)\",\"http_appliquer\":200,\"colonne_droite\":1377,\"liste_droite\":1360,\"telecharger_droite\":1360,\"lignes_ecran\":[{\"role\":\"rail\",\"premiere\":\"7,94 m\",\"texte\":\"7,94 m Rail aluminium rail longueur des rangées (m) × 1 (par mètre de rangée) ÷ 1 (par unité)\"},{\"role\":\"pince_milieu\",\"premiere\":\"5 u\",\"texte\":\"5 u Pince milieu pince_milieu jonctions entre modules voisins × 1 (par jonction) ÷ 1 (par unité)\"},{\"role\":\"pince_fin\",\"premiere\":\"2 u\",\"texte\":\"2 u Pince de fin pince_fin extrémités de rangées × 1 (par extrémité) ÷ 1 (par unité)\"},{\"role\":\"crochet\",\"premiere\":\"12 u\",\"texte\":\"12 u Crochet de tuile crochet modules posés × 2 (par module) ÷ 1 (par unité)\"}],\"lignes_api\":[{\"role\":\"rail\",\"quantite\":7.94,\"unite\":\"m\"},{\"role\":\"pince_milieu\",\"quantite\":5,\"unite\":\"u\"},{\"role\":\"pince_fin\",\"quantite\":2,\"unite\":\"u\"},{\"role\":\"crochet\",\"quantite\":12,\"unite\":\"u\"}],\"api_code\":200}",
+   "verdict": "PASS",
+   "raison": "« 13,24 m » : la valeur 13.24 du contrat n'apparaît que si la nomenclature servie la porte ; ici chaque quantité affichée est confrontée à l'API"
+  },
+  {
+   "tache": "ACAL815",
+   "scenario": "X6 390×844",
+   "attendu": "deux cartes « Pompage direct » / « Avec le réservoir » empilées ; « Débit de conception : X m³/h · Mois critique · Jours où l'eau manque » = POST …/pompage/ comparaison_reservoir",
+   "vu": "{\"http\":200,\"pompe\":{\"produit\":23062,\"nom\":\"Pompe immergée OSP 30/8 — 10 CV / 7.5 kW (3\\\", 380V)\",\"pompe_kw\":7.5,\"tension_v\":380,\"debit_hmt_m3h\":37,\"courbe\":{\"debits_m3h\":[0,12,24,30,36,39],\"hmt_m\":[91,85,70,60,43,34]},\"point_fonctionnement\":{\"debit_m3h\":37,\"hmt_m\":40},\"sans_prix\":[],\"ecart_phase\":false},\"volumes\":{\"m3_jour_plat\":296,\"m3_mois_plat\":[9176,8288,9176,8880,9176,8880,9176,9176,8880,9176,8880,9176],\"m3_mois_pvgis\":null,\"source_irradiation\":null,\"ecart_m3_mois\":null,\"warnings\":[\"kWc du champ ou puissance de plaque de la pompe inconnus — production heure par heure non calculée\"],\"plafond_forage_m3h\":null,\"plafond_atteint\":false},\"avertissements\":[],\"jours_manque\":[null,null],\"cartes\":[{\"option\":\"direct\",\"texte\":\"POMPAGE DIRECT Débit de conception : 15,0 m³/h · Mois critique : Jan · Jours où l'eau manque : — production non calculée\",\"x\":66,\"y\":1471,\"w\":258},{\"option\":\"avec_reservoir\",\"texte\":\"AVEC LE RÉSERVOIR Débit de conception : 4,6 m³/h · Mois critique : Jan · Jours où l'eau manque : — production non calculée\",\"x\":66,\"y\":1605,\"w\":258}]}",
+   "verdict": "NON_JOUE",
+   "raison": "production non calculée par l'API de la pile locale ; manque : production PVGIS (volumes.m3_mois_pvgis), kWc lu par le calcul"
+  },
+  {
+   "tache": "ACAL1346",
+   "scenario": "X7",
+   "attendu": "e2e/calepinage_tactile.spec.js : 4 scénarios verts (Chromium puis WebKit)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL1347",
+   "scenario": "X8",
+   "attendu": "spec du dépôt (planche, captures --update-snapshots)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL890",
+   "scenario": "X8",
+   "attendu": "calepinage-perf.spec.js ACAL890 avec CAL_PERF_ECRIRE=1 : limite écrite",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL1315",
+   "scenario": "X9",
+   "attendu": "spec du dépôt / seed_demo (geste orchestrateur)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL1806",
+   "scenario": "X9",
+   "attendu": "spec du dépôt (geste orchestrateur)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL1758",
+   "scenario": "X9",
+   "attendu": "spec du dépôt (geste orchestrateur)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL2034",
+   "scenario": "X10",
+   "attendu": "ombrage proche : obstacle déplacé devant les panneaux, deux simulations, note / « Année 1 » / Avancé concordent",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL2052",
+   "scenario": "X10",
+   "attendu": "aperçu du devis de deux copies (onduleur qui convient / ne convient pas)",
+   "vu": "non joué",
+   "verdict": "NON_JOUE",
+   "raison": "geste réservé à l'orchestrateur (spec du dépôt, CAL_* ou --update-snapshots, ou acceptation lourde) ; poste chargé, un seul navigateur"
+  },
+  {
+   "tache": "ACAL1808",
+   "scenario": "T12 390×844",
+   "attendu": "tiroir ouvert, tuile « Tracé libre » ; 4 touchers dans la moitié haute hors du bouton #rp9-undo-point ; toucher du premier point ⇒ contour fermé, 4 sommets ; consignes « Touchez », jamais « cliquez » / « double-clic »",
+   "vu": "{\"consigne\":\"Tracé libre : touchez la carte pour poser chaque coin du toit, puis touchez le premier coin pour fermer.\",\"zone_carte\":{\"m\":{\"top\":168.1875,\"left\":0,\"right\":390,\"bottom\":780},\"tiroir\":684,\"undo\":null},\"journal\":[{\"x\":125,\"y\":248,\"cible\":\"CANVAS dans #rp9-map\",\"hors_undo\":true,\"statut\":\"Coin 1 placé — continuez à tracer le contour.\"},{\"x\":265,\"y\":248,\"cible\":\"CANVAS dans #rp9-map\",\"hors_undo\":true,\"statut\":\"Coin 2 placé — continuez à tracer le contour.\"},{\"x\":265,\"y\":402,\"cible\":\"CANVAS dans #rp9-map\",\"hors_undo\":true,\"statut\":\"Touchez le premier coin (ou « Terminer le tracé ») pour fermer le toit et lancer le calcul.\"},{\"x\":125,\"y\":402,\"cible\":\"CANVAS dans #rp9-map\",\"hors_undo\":true,\"statut\":\"Touchez le premier coin (ou « Terminer le tracé ») pour fermer le toit et lancer le calcul.\"},{\"x\":125,\"y\":248,\"cible\":\"CANVAS dans #rp9-map\",\"hors_undo\":true,\"statut\":\"Calcul prêt. Comparez les configurations et faites pivoter la 3D.\"}],\"enregistre\":true,\"zones\":1,\"sommets\":[4],\"cles_zone\":[\"id\",\"edges\",\"label\",\"result\",\"geometry\",\"pitchDeg\",\"roofType\",\"vertices\",\"obstacles\",\"neededAuto\",\"facingManual\",\"neededPanels\",\"facingAzimuthDeg\"]}",
+   "verdict": "PASS",
+   "raison": "5 accepté si le polygone fermé répète son premier point"
+  },
+  {
+   "tache": "ACAL2038",
+   "scenario": "X10 390×844",
+   "attendu": "après « Enregistrer » d'un calepinage neuf : en-tête identique à 3 s et 16 s, jamais « non enregistré », panneaux = API ; même en-tête à la réouverture",
+   "vu": "{\"a_3s\":\"Calepinages PiloteAvance L — Rabat 9 panneaux · 6,39 kWc · 1 onduleur 5 kW Enregistré à 09:10 Mode expert Guidé Expert Relevé Générer le devis\",\"a_16s\":\"Calepinages PiloteAvance L — Rabat 9 panneaux · 6,39 kWc · 1 onduleur 5 kW Enregistré à 09:10 Mode expert Guidé Expert Relevé Générer le devis\",\"reouverture\":\"Calepinages PiloteAvance L — Rabat 9 panneaux · 6,39 kWc · 1 onduleur 5 kW Enregistré à 09:10 Mode expert Guidé Expert Relevé Générer le devis\",\"api_layout_nb_panneaux\":9}",
+   "verdict": "PASS",
+   "raison": ""
+  }
+ ]
+}

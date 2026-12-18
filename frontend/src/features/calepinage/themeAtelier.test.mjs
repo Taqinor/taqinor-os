@@ -161,7 +161,7 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
   const feuille = (f) => regles(readFileSync(new URL(`../../styles/calepinage/${f}`, import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const titres = {
-    '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre', '.cal-coque .cal-rail-etape'],
+    '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre'],
     '58-telephone.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
     '55-etape-documents.css': ['.cdoc-titre'], // « Documents du projet », « Prêt à envoyer ? » (maquette v2 Documents.dc.html : Archivo)
   }
@@ -172,6 +172,28 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
       assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-titre)'], `${f} › ${s}`)
     }
   }
+})
+
+/* ACAL1280 / D-ACAL-233 — la maquette v2 (Main.dc.html, ToitSombre.dc.html) met la tuile du rail en Hanken Grotesk 12 px, pas en
+   Archivo : aucune règle de `.cal-rail-etape` ne pose de famille (elle hérite de la coque). Mutant : Archivo remis sur la tuile. */
+test('ACAL1280 : la tuile du rail ne pose aucune famille (Hanken hérité, maquette v2) et reste à 12 px', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const tuile = feuille.filter((r) => r.sel === '.cal-coque .cal-rail-etape').map((r) => declarations(r.corps))
+  assert.ok(tuile.length >= 1)
+  assert.deepEqual(tuile.map((d) => d['font-family']).filter(Boolean), [])
+  assert.equal(tuile[0]['font-size'], '0.75rem')
+})
+
+/* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
+test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
+  const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const r = regles(source).filter((x) => x.sel === '.cal-coque .cal-panneau-etape-pied .cal-bouton-or-plein').map((x) => declarations(x.corps))
+  assert.equal(r.length, 1)
+  assert.deepEqual([r[0].height, r[0]['border-radius'], r[0]['font-size']], ['56px', '15px', '1rem'])
+  const bloc = source.slice(source.lastIndexOf('@media', source.indexOf('.cal-panneau-etape-pied .cal-bouton-or-plein')))
+  assert.equal(bloc.split('{')[0].replace(/\s+/g, ' ').trim(), '@media (min-width: 640px) and (max-width: 1279px)')
 })
 
 /* ACAL1941 (garde de classe) — une feuille du calepinage qui lit `var(--cal-police-X)` doit lire un jeton DÉFINI quelque

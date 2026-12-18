@@ -15,6 +15,12 @@ MENTION_ECART_DEVIS = ("Deux chiffres : celui du devis déjà remis au client et
                        "simulation de la pose, le plus réaliste. Le devis envoyé n'est pas "
                        "modifié : une révision est proposée.")
 
+#: ACAL2092 — la mention quand le devis lié n'est PAS encore reçu par le client (brouillon, etc.) :
+#: ni « déjà remis au client », ni « révision proposée » (rien n'a été envoyé à réviser).
+MENTION_ECART_DEVIS_BROUILLON = ("Deux chiffres : celui du devis, encore en brouillon (pas encore "
+                                 "remis au client), et celui de la simulation de la pose, le plus "
+                                 "réaliste.")
+
 #: ACAL1915 — la garde en cause quand un devis est LIÉ et qu'aucun écart n'est
 #: servi, dans l'ordre où elles sont évaluées (contrat ``acal1915_motifs``).
 _PREFIXE = 'Écart au devis non calculé : '
@@ -33,7 +39,7 @@ def _ecart_devis_et_motif(calepinage, p50):
     """``(ecart_devis, ecart_devis_motif)``.
 
     ``ecart_devis`` = ``{devis, reference, production_devis_kwh,
-    p50_calepinage_kwh, ecart_pct, mention}`` ou ``None`` ; ``ecart_pct`` =
+    p50_calepinage_kwh, ecart_pct, recu, mention}`` ou ``None`` ; ``ecart_pct`` =
     (P50 − devis) / devis, au dixième. ``ecart_devis_motif`` = ``''`` sans
     devis lié ou quand l'écart est servi ; sinon la phrase de la PREMIÈRE
     garde en cause : pas de P50 servi (jamais simulé, ou périmé), devis absent
@@ -45,7 +51,9 @@ def _ecart_devis_et_motif(calepinage, p50):
     if not isinstance(p50, (int, float)) or isinstance(p50, bool):
         return None, MOTIFS_ECART_DEVIS['simulation']
     from apps.ventes.selectors import get_devis_by_pk, production_attendue_pour_devis
-    from apps.ventes.selectors_calepinage import _conception_a_jour, figure_stockee_imprimee
+    from apps.ventes.selectors_calepinage import (
+        STATUTS_DEVIS_RECU, _conception_a_jour, figure_stockee_imprimee,
+    )
 
     devis = get_devis_by_pk(devis_id)
     if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
@@ -58,13 +66,15 @@ def _ecart_devis_et_motif(calepinage, p50):
     if production is None or production <= 0:
         return None, MOTIFS_ECART_DEVIS['sans_production']
     production, p50 = float(production), float(p50)
+    recu = getattr(devis, 'statut', None) in STATUTS_DEVIS_RECU  # ACAL2092 : envoyé ou accepté
     return {
         'devis': devis.pk,
         'reference': devis.reference or '',
         'production_devis_kwh': production,
         'p50_calepinage_kwh': p50,
         'ecart_pct': round((p50 - production) / production * 100.0, 1),
-        'mention': MENTION_ECART_DEVIS,
+        'recu': recu,
+        'mention': MENTION_ECART_DEVIS if recu else MENTION_ECART_DEVIS_BROUILLON,
     }, ''
 
 
