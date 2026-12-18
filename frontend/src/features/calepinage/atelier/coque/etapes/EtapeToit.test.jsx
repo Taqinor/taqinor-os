@@ -1832,6 +1832,39 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
   })
 })
 
+/* R42-15 / R42-8 (ACAL2105) — téléphone, tracé en cours : la bande « Terminer le tracé » / « Annuler le dernier point » est
+   posée AU-DESSUS du tiroir réduit par une règle qui ne vaut QUE dans un état précis du DOM : coque guidée, carte hors plein
+   écran, la bande enfant direct de l'enveloppe de la carte et parent direct des deux boutons, un des deux montré par le
+   constructeur. jsdom ne mesure pas la mise en page : on vérifie que le VRAI bandeau de `BuilderCarte` entre dans cet état
+   pendant le tracé et en sort hors tracé (un bandeau déplacé, emballé ou renommé laisserait les boutons sous le tiroir). */
+describe('R42-15 — la bande du tracé entre dans l’état qui la pose au-dessus du tiroir', () => {
+  const ETAT_TRACE = ".cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1'])"
+    + ' > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden])))'
+  it('hors tracé la bande est hors de l’état ; un coin posé (Annuler montré) ou Terminer actif l’y fait entrer', async () => {
+    const { default: BuilderCarte } = await import('../../BuilderCarte')
+    const { container } = render(
+      <div className="cal-coque" data-expert="0">
+        <ContexteCoque.Provider value={{}}>
+          <BuilderCarte chipClass="" inputClass="" mapWrapRef={{ current: null }} basculerPleinEcran3d={() => {}}
+            pleinEcran3d={false} contourClientBrut={null} toitClientVisible={false} photoToit={null} photoToitVisible={false} />
+        </ContexteCoque.Provider>
+      </div>)
+    const finish = container.querySelector('#rp9-finish')
+    const annuler = container.querySelector('#rp9-undo-point')
+    const bande = finish.parentElement
+    expect(bande).toBe(annuler.parentElement)
+    expect(bande.parentElement).toBe(screen.getByTestId('rp9-map-wrap'))
+    expect(container.querySelector(ETAT_TRACE)).toBeNull()
+    annuler.hidden = false
+    expect(container.querySelector(ETAT_TRACE)).toBe(bande)
+    finish.disabled = false
+    annuler.hidden = true
+    expect(container.querySelector(ETAT_TRACE)).toBe(bande)
+    finish.disabled = true
+    expect(container.querySelector(ETAT_TRACE)).toBeNull()
+  })
+})
+
 /* ACAL1441 — les cibles de la carte « Obstacle sélectionné » : les feuilles RÉELLES (49 à 51) appliquées à la structure que le moteur
    monte (obstaclesUi.ts), mesurées par getComputedStyle (44 px de cible, 14 px pour la mesure : 0,875 rem). */
 describe('ACAL1441 — cibles de 44 px de la carte « Obstacle sélectionné »', () => {

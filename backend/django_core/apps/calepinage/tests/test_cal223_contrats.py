@@ -870,7 +870,10 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
                 self.assertIn(ligne['etape'], cles)
                 self.assertIn(ligne['gravite'],
                               ('bloquant', 'a_regler', 'info'))
-                self.assertEqual(sorted(ligne['cible']), ['champ', 'onglet'])
+                # R42-11 (reste c) — le produit désigné d'une ligne de fiche : clés absentes quand inconnu.
+                self.assertIn(sorted(ligne['cible']), (
+                    ['champ', 'onglet'], ['champ', 'onglet', 'produit_id'],
+                    ['champ', 'onglet', 'produit_id', 'produit_nom']), nom)
                 identite = (ligne['code'], ligne['cible']['onglet'],
                             ligne['cible']['champ'])
                 self.assertNotIn(identite, vus, 'ligne en double')

@@ -22,10 +22,15 @@ export function estDelaiDepasse(err) {
 /* ACAL2075 — une lecture de la simulation (Production, Raccordement, Tronçons) qui échoue sans délai dépassé : UNE
    phrase partagée qui nomme la simulation et le geste, rendue avec « Réessayer » (qui relance la lecture). */
 export const MESSAGE_LECTURE_SIMULATION = 'La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.'
+/* R42-20 — une réponse 5xx est SERVIE : la connexion marche, c'est le serveur qui a échoué. L'écran ne l'accuse pas. */
+export const MESSAGE_LECTURE_SERVEUR = 'La simulation n’a pas pu être lue : le serveur a rencontré une erreur ; '
+  + 'réessayez dans un instant.'
 
-/** Message d'une lecture de la simulation en échec : un délai dépassé se dit « Calcul en cours… », le reste nomme la simulation. */
+/** Message d'une lecture de la simulation en échec : un délai dépassé se dit « Calcul en cours… », une erreur 5xx accuse
+    le serveur, le reste (aucune réponse) la connexion. */
 export function messageLectureSimulation(err) {
-  return estDelaiDepasse(err) ? MESSAGE_CALCUL_LENT : MESSAGE_LECTURE_SIMULATION
+  if (estDelaiDepasse(err)) return MESSAGE_CALCUL_LENT
+  return err?.response?.status >= 500 ? MESSAGE_LECTURE_SERVEUR : MESSAGE_LECTURE_SIMULATION
 }
 
 /** Message d'erreur de la lecture du résultat : un délai dépassé n'accuse pas la connexion. */
