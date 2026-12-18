@@ -343,6 +343,43 @@ class RefusTest(SimpleTestCase):
         from apps.calepinage.services.performance import PERIODE_ANNEE_TYPE
         self.assertEqual(blocs['performance']['periode'], PERIODE_ANNEE_TYPE)
 
+    def test_acal1715_l_annee_type_est_transposee_sur_le_plan_du_pan(self):
+        # ACAL1715 — pan 20° / est : la transposition reçoit l'inclinaison et
+        # l'azimut DU PAN, jamais un plan horizontal (0°).
+        from unittest import mock
+
+        from apps.calepinage.services import transposition
+        from apps.calepinage.services.pvgis_serie import (
+            ClientPvgis, _Cache, azimut_pvgis)
+        from apps.calepinage.tests.test_calx153_tmy_vs_pluriannuel import (
+            TransportEnregistre, charger)
+
+        pvgis = ClientPvgis(TransportEnregistre(charger('tmy_casablanca.json')),
+                            cache=_Cache(), dormir=lambda _s: None)
+        client = _ClientRejoue()
+        client.tmy = pvgis.tmy
+        reglages = dict(REGLAGES, simulation={
+            'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+            'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+            'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+        })
+        pan = {'id': 'a', 'label': 'PAN-A',
+               'geometry': {'count': 12, 'azimuthDeg': 90.0, 'tiltDeg': 20.0,
+                            'family': 'surimposition'}}
+        calepinage = _Calepinage(dict(LAYOUT, zones=[pan]))
+
+        with mock.patch.object(
+                transposition, 'transposer_annee_type',
+                wraps=transposition.transposer_annee_type) as espion:
+            _simuler(calepinage, client=client, reglages=reglages)
+
+        self.assertTrue(espion.called)
+        for appel in espion.call_args_list:
+            plan = appel.args[1]
+            self.assertEqual(plan['inclinaison_deg'], 20.0)
+            self.assertEqual(plan['azimut_pvgis_deg'], azimut_pvgis(90.0))
+            self.assertNotEqual(plan['azimut_pvgis_deg'], 0.0)
+
     def test_sans_pan_equipe_le_refus_nomme_les_plans(self):
         vide = dict(LAYOUT, zones=[])
 
