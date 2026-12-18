@@ -1383,7 +1383,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(large, 'bloc ≥ 1301 px absent').toBeTruthy()
     const regle = [...large.cssRules].find((r) => /cdoc-colonne:last-child/.test(r.selectorText))
     expect(regle.style.alignSelf).toBe('start')
-    // la hauteur (`max(…, 100dvh - 152px)`) est ignorée par jsdom : elle se mesure à l'écran (rejeu D1-5 / D1-7)
+    // la hauteur (`max(…, 100dvh - 104px)`) est ignorée par jsdom : elle se mesure à l'écran (rejeu D1-5 / D1-7)
+  })
+  // Lot 40 (fidélité Documents, point 1) — « Générer le devis → » et sa légende ne passent plus sous la flottaison.
+  it('lot 40 — au-dessus de 900 px, le pied de « Prêt à envoyer ? » colle au bas de la fenêtre', () => {
+    const brut = document.createElement('style')
+    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(brut)
+    const bloc = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 901px/.test(r.conditionText)
+      && [...r.cssRules].some((x) => x.selectorText === '.cdoc-pret > .cdoc-pied'))
+    brut.remove()
+    expect(bloc, 'bloc ≥ 901 px du pied absent').toBeTruthy()
+    const regle = [...bloc.cssRules].find((x) => x.selectorText === '.cdoc-pret > .cdoc-pied')
+    expect(regle.style.position).toBe('sticky')
+    expect(regle.style.bottom).toBe('0px')
+    expect(regle.style.background).toBe('var(--cal-surface)')
   })
   it('ACAL1193 — niveau essentiel (mode expert éteint) : mêmes contrôles que la mesure d’écran (désactivés compris), au plus 22', async () => {
     servir()

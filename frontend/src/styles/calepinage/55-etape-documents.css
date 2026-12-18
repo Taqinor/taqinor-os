@@ -133,6 +133,14 @@
 }
 .cdoc-regler:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
+/* Lot 40 (fidélité Documents, point 1) — à 1440 × 900 « Générer le devis → » et sa légende restent dans la fenêtre :
+   le pied colle au bas du cadre de défilement (la liste ne défile pas en interne, ACAL1725). */
+@media (min-width: 901px) {
+  .cdoc-pret > .cdoc-pied {
+    position: sticky; bottom: 0; z-index: 1; background: var(--cal-surface);
+    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
+  }
+}
 .cdoc-pied {
   flex: none; display: flex; align-items: center; gap: 16px; margin-top: 2px; padding-top: 14px;
   border-top: 1px solid var(--cal-filet); flex-wrap: wrap;
@@ -270,9 +278,10 @@
 }
 
 /* ACAL1834 / ACAL1726 (lot 38, D1-5 et D1-7) — à 1440 × 900 la colonne « Documents du projet » a la hauteur de la maquette v2
-   (796 px moins les 24 px de marge haute et basse du centre, soit la fenêtre moins 152 px), jamais celle de la colonne de
+   (fenêtre moins 104 px : 88 px d'en-tête et de progression, 16 px de marge basse ; le centre n'a pas de marge au-dessus
+   de 640 px, la soustraction de 152 px donnait des cartes de 126-142 px au lieu de 146, lot 40), jamais celle de la colonne de
    gauche : six points à régler allongeaient la rangée et poussaient « Télécharger » (DXF, y 988) et la note bleue (y 951-1057)
    sous la ligne de flottaison. Les cartes se partagent cette hauteur ; la page défile pour les contrôles seulement. */
 @media (min-width: 1301px) {
-  .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 152px)); }
+  .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 104px)); }
 }
