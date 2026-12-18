@@ -227,7 +227,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   border-radius: var(--cal-rayon-pile);
   background: transparent;
   color: var(--cal-texte-2);
-  font-family: var(--cal-police-titre); /* ACAL1941 — boutons d'étape du rail */
+  /* Maquette v2 (Main / ToitSombre) : les tuiles du rail sont en Hanken Grotesk 500/600 12 px, comme tout bouton ; seul un TITRE
+     est en Archivo (D-ACAL-233 : la v2 fait foi, la police hérite de la coque). */
   font-weight: 500;
   font-size: 0.75rem;
 }
