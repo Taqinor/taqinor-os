@@ -868,6 +868,10 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
 
     const rouvert = await bootSuite({ devis: { id: 22, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } });
     await flush();
+    // Le champ rouvert dit le retrait que le pavage applique (il restait à 0,5, la valeur de démarrage).
+    for (const id of ['rp9-setback-lateral', 'rp9-setback-extremity', 'rp9-setback-parapet']) {
+      expect(Number((document.getElementById(id) as HTMLInputElement).value), id).toBe(2);
+    }
     repaver();
     await flush();
     expect(intOf('rp9-reco-panels'), 'rouvert et repavé : même pose').toBe(pose);

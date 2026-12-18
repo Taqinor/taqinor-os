@@ -84,6 +84,12 @@ function copie<T>(v: T): T {
  *  - `choixConception` (ACAL29) → `ctx.sel` / `ctx.pinned` (axes épinglés), AVANT le pavage.
  */
 /** ACAL913 — le contact du lead/devis dans les champs VIDES du diagnostic (handoff, jamais un POST). */
+/** ACAL1902 — clé de `setbacks` → champ de saisie du retrait (ids posés par `roof-tool-pro11.ts::ensureSetbackInputs`). */
+const CHAMPS_RETRAIT: [string, string][] = [
+  ['lateralM', 'rp9-setback-lateral'], ['extremityM', 'rp9-setback-extremity'],
+  ['parapetM', 'rp9-setback-parapet'], ['jointM', 'rp9-setback-joint'],
+];
+
 export function reporterContact(contact: { name?: string; phone?: string; city?: string }): void {
   for (const [id, v] of [['lf-name', contact.name], ['lf-phone', contact.phone], ['lf-city', contact.city]] as const) {
     const el = $<HTMLInputElement>(id);
@@ -156,7 +162,17 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
         ctx.exclusionZones = relues;
       }
       const retraits = deserializeSetbacksFromLayout(doc);
-      if (retraits && ctx.setbacks) Object.assign(ctx.setbacks, retraits);
+      if (retraits && ctx.setbacks) {
+        Object.assign(ctx.setbacks, retraits);
+        // ACAL1902 — les champs de retrait, créés au démarrage avec les valeurs par défaut, disent ce que le pavage applique.
+        if (typeof document !== 'undefined') {
+          for (const [cle, id] of CHAMPS_RETRAIT) {
+            const champ = document.getElementById(id) as HTMLInputElement | null;
+            const valeur = (ctx.setbacks as unknown as Record<string, unknown>)[cle];
+            if (champ && typeof valeur === 'number') champ.value = String(valeur);
+          }
+        }
+      }
       ctx.horizonProfile = deserializeHorizonProfileFromLayout(doc) as unknown as Ctx['horizonProfile'];
       const scene = deserializeSceneFromLayout(doc);
       if (scene) {
