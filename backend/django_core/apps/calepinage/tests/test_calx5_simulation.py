@@ -1317,6 +1317,24 @@ class SimulationAutomatiqueTest(TestCase):
         self.assertEqual(marqueur['hash_entree'], meta['hash_entree'])
         self.assertEqual(marqueur['job_id'], job.pk)
 
+    def test_acal2033_un_job_termine_ou_echoue_ne_compte_pas_comme_en_attente(self):
+        """ACAL2033 — seul un job EN FILE regroupe les poses : le job du marqueur terminé ou échoué laisse
+        partir un nouveau job pour une pose différente."""
+        import copy
+
+        from core.models import BackgroundJob
+
+        self._enregistrer(LAYOUT)
+        for rang, statut in enumerate((BackgroundJob.STATUT_DONE, BackgroundJob.STATUT_FAILED), start=1):
+            with self.subTest(statut=statut):
+                self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).update(statut=statut)
+                pose = copy.deepcopy(LAYOUT)
+                pose['zones'][0]['geometry']['count'] += rang
+                depart = self._enregistrer(pose)
+                depart.assert_called_once()
+                self.assertEqual(self._jobs().count(), rang + 1)
+                self.assertEqual(self._jobs().filter(statut=BackgroundJob.STATUT_QUEUED).count(), 1)
+
     def test_le_meme_etat_demande_deux_fois_ne_se_double_pas(self):
         from unittest import mock
 
