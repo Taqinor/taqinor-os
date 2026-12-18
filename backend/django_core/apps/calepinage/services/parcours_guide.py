@@ -46,11 +46,54 @@ _COMPILES = tuple((code, re.compile(motif, re.IGNORECASE), etape, onglet,
                   for code, motif, etape, onglet, champ, gravite in MOTIFS)
 
 
+#: R41-24 (rejeu 4) — une valeur absente ou supposée d'une FICHE TECHNIQUE : une ligne par valeur, NOMMÉE par sa
+#: valeur et son matériel (jamais « divers » vers l'onglet Production, jamais « module : » ni une clé de fiche). La
+#: cible est celle des contrôles électriques pour la même correction (``pret_a_envoyer.CIBLE_MATERIEL``).
+_FICHE = {'module': ('fiche_panneau', 'du panneau'), 'onduleur': ('fiche_onduleur', 'de l’onduleur')}
+_CIBLE_FICHE = ('resultats', 'materiel-electrique', '', 'info')
+#: « module : tension à vide (Voc) », « module « X » : … », « onduleur : … » (``chaines.concevoir_par_pan``).
+_VALEUR_ABSENTE = re.compile(r'^(module|onduleur)(?: « ([^»]*) »)? : (?!aucun )(.+)$', re.IGNORECASE)
+#: ``chaines._avertissement_coefficients_non_sources`` : « … sur la fiche de <nom> (« clé » — libellé : valeur, …). »
+_COEFFICIENTS = re.compile(r'^Coefficients de température NON SOURCÉS sur la fiche de (.+?) \((« .+?)\)\. ')
+_COEFFICIENT = re.compile(r'« [^»]+ » — (.+?) : (.+?)(?=, « |$)')
+#: ``ventes.electrical_service.motifs_fiche_incomplete`` (lu par le contrôle du ratio) : un geste et un chemin
+#: RÉPÉTÉS par valeur ; la ligne les dit une fois, valeurs nommées, matériel par matériel.
+_FICHE_VENTES = re.compile(r"« ([^»]+) » non renseigné\(e\) sur la fiche technique (du panneau|de l'onduleur)")
+
+
+def _capitale(texte):
+    return texte[:1].upper() + texte[1:]
+
+
+def _lignes_de_fiche(message):
+    """``[(code, message)]`` des valeurs de fiche que nomme ``message`` ; ``[]`` s'il n'en nomme aucune."""
+    trouve = _VALEUR_ABSENTE.match(message)
+    if trouve:
+        code, de = _FICHE[trouve.group(1).lower()]
+        modele = ' « %s »' % trouve.group(2) if trouve.group(2) else ''
+        return [(code, '%s %s%s' % (_capitale(trouve.group(3).strip()), de, modele))]
+    trouve = _COEFFICIENTS.match(message)
+    if not trouve:
+        return []
+    modele = '' if trouve.group(1) == 'ce module' else ' « %s »' % trouve.group(1)
+    return [('fiche_panneau', '%s du panneau%s : valeur supposée %s' % (_capitale(libelle.strip()), modele, valeur))
+            for libelle, valeur in _COEFFICIENT.findall(trouve.group(2))]
+
+
 def _classer(message):
     for code, motif, etape, onglet, champ, gravite in _COMPILES:
         if motif.search(message):
             return code, etape, onglet, champ, gravite
     return 'divers', 'resultats', 'production', '', 'info'
+
+
+def _ratio_sans_fiche(texte):
+    """« Non calculé : fiche du panneau incomplète (a, b) » — chaque valeur une fois, sans le chemin répété."""
+    parties = {}
+    for valeur, de in _FICHE_VENTES.findall(texte):
+        parties.setdefault(de.replace("'", '’'), []).append(valeur[:1].lower() + valeur[1:])
+    return 'Non calculé : %s' % ' ; '.join(
+        'fiche %s incomplète (%s)' % (de, ', '.join(valeurs)) for de, valeurs in parties.items())
 
 
 def _message_du_controle(c):
@@ -62,6 +105,8 @@ def _message_du_controle(c):
 
     texte = c.get('cause') or c['valeur_texte']
     libelle = c.get('libelle')
+    if c['code'] == 'ratio_dc_ac' and isinstance(texte, str) and _FICHE_VENTES.search(texte):
+        return _ratio_sans_fiche(texte)  # R41-24 — le chemin et le geste ne se répètent plus par valeur
     if c['code'] == 'ratio_dc_ac' and not c.get('cause'):
         return phrase_du_ratio(texte)
     if libelle and isinstance(texte, str) and texte[:1].isdigit():
@@ -71,13 +116,24 @@ def _message_du_controle(c):
 
 def _lignes_des_controles(controles):
     """ACAL1539 — une ligne ``manque`` par contrôle électrique à régler : le
-    MÊME compte que la pastille de « Prêt à envoyer ? »."""
-    return [{'code': c['code'], 'message': _message_du_controle(c),
-             'etape': 'electrique',
-             'cible': {'onglet': c['cible']['onglet'],
-                       'champ': c['cible']['champ']},
-             'gravite': c['etat'], 'nombre': 1}
-            for c in controles if c['etat'] in ('bloquant', 'a_regler')]
+    MÊME compte que la pastille de « Prêt à envoyer ? ».
+
+    R41-24 — « Fiche incomplète » (``controles_electriques``) se règle sur la fiche, pas en choisissant le
+    matériel : la ligne prend le code de la fiche et nomme ses valeurs (même étape, même gravité, même compte)."""
+    lignes = []
+    for c in controles:
+        if c['etat'] not in ('bloquant', 'a_regler'):
+            continue
+        code, message = c['code'], _message_du_controle(c)
+        valeurs = [_VALEUR_ABSENTE.match(p.strip()) for p in str(c.get('cause') or '').split(' ; ')]
+        if (code == 'materiel_designe' and str(c.get('valeur_texte') or '').startswith('Fiche incomplète')
+                and valeurs and all(valeurs)):
+            code, de = _FICHE[valeurs[0].group(1).lower()]
+            message = 'Fiche %s incomplète : %s' % (de, ', '.join(v.group(3).strip() for v in valeurs))
+        lignes.append({'code': code, 'message': message, 'etape': 'electrique',
+                       'cible': {'onglet': c['cible']['onglet'], 'champ': c['cible']['champ']},
+                       'gravite': c['etat'], 'nombre': 1})
+    return lignes
 
 
 def regrouper_manque(avertissements, controles_electriques=None, layout=None):
@@ -99,6 +155,17 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
     for brut in avertissements or ():
         message = str(brut or '').strip()
         if not message:
+            continue
+        de_fiche = _lignes_de_fiche(message)
+        if de_fiche:  # R41-24 — une ligne par valeur de fiche, nommée
+            for code, texte in de_fiche:
+                etape, onglet, champ, gravite = _CIBLE_FICHE
+                cle = (code, onglet, champ, texte)
+                if cle in groupes:
+                    groupes[cle]['nombre'] += 1
+                    continue
+                groupes[cle] = {'code': code, 'message': texte, 'etape': etape,
+                                'cible': {'onglet': onglet, 'champ': champ}, 'gravite': gravite, 'nombre': 1}
             continue
         code, etape, onglet, champ, gravite = _classer(message)
         if code == 'acces_solaire_absent' and ombres:
