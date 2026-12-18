@@ -146,6 +146,19 @@ const ICONE_STATUT = {
   brouillon: CircleDashed, valide: CircleCheck, perime: TriangleAlert, refuse: CircleX,
 }
 
+/* ACAL2098 — le cadre du tracé = la BOÎTE ENGLOBANTE des sommets servis (+ une marge de 8 % du grand côté), pas le 0 0 100 100 fixe :
+   le toit tient entier dans la vignette, quel que soit l'espace qu'il occupe dans le repère du serveur. `null` ⇒ le viewBox servi. */
+export function cadreDuTrace(contours) {
+  const pts = contours.flatMap((c) => c.split(' ').map((p) => p.split(',').map(Number)))
+    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+  if (!pts.length) return null
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const marge = Math.max(x1 - x0, y1 - y0, 1) * 0.08
+  return `${x0 - marge} ${y0 - marge} ${x1 - x0 + 2 * marge} ${y1 - y0 + 2 * marge}`
+}
+
 /* L'aperçu d'une carte : l'image servie, ou « Aucun aperçu » quand il n'y en a pas, qu'elle ne se charge
    pas (`onError`, fichier vide) ou qu'elle est TOUTE blanche (rendu sans rien dessiné, carte 293). */
 function ApercuCarte({ url, alt, trace = null }) {
@@ -178,7 +191,7 @@ function ApercuCarte({ url, alt, trace = null }) {
   if (trace) {
     return (
       <div className="cliste-toit" data-testid="cal-vignette-toit">
-        <svg viewBox={trace.viewBox} role="img" aria-label={alt} preserveAspectRatio="xMidYMid meet">
+        <svg viewBox={cadreDuTrace(trace.contours) ?? trace.viewBox} role="img" aria-label={alt} preserveAspectRatio="xMidYMid meet">
           {trace.contours.map((points, rang) => <polygon key={rang} points={points} />)}
         </svg>
       </div>
