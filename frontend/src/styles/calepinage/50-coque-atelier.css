@@ -67,7 +67,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: var(--muted-foreground);
+  color: var(--cal-texte-2);
   text-decoration: none;
   font-size: 0.875rem;
 }
@@ -81,7 +81,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--muted-foreground); }
+.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cal-coque .cal-barre-espace { flex: 1; }
 .cal-coque .cal-case-expert,
 .cal-coque .cal-case-expert input { width: 0; height: 0; margin: 0; padding: 0; border: 0; }
@@ -93,7 +93,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: var(--success-text);
+  font-weight: 500;
+  color: var(--cal-ok);
 }
 .cal-coque .cal-etat-modifie { font-size: 0.75rem; color: var(--warning-text); }
 .cal-coque .cal-bouton-enregistrer {

@@ -795,3 +795,42 @@ test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n
   const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
   assert.equal(replie.width, '0')
 })
+
+/* ACAL1828 — ToitSombre.dc.html (mesuré en Chromium, API simulée, à 1440 × 900) : en sombre, la tuile de forme et les champs
+   sont sur `--cal-surface-2` (#1a2350, pas #121a3f), filet blanc 12 % ; le bouton à contour est transparent, filet blanc 22 % ;
+   l'étiquette « À confirmer » est or 24 % ; le panneau d'étape porte un filet blanc 8 % de 1 px ; sous-titre du bandeau et
+   « Enregistré » lisent les jetons de texte et de succès (#a4abcb, #3dbe8b). En clair rien ne bouge (valeurs d'avant).
+   Mutant : `--cal-tuile-fond` sombre = `var(--cal-surface)`. */
+test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à contour, étiquette, filet du panneau) lus par les règles', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const attendu = {
+    '--cal-tuile-fond': ['var(--cal-surface)', 'var(--cal-surface-2)'],
+    '--cal-tuile-filet': ['var(--cal-filet-fort)', 'rgba(255,255,255,0.12)'],
+    '--cal-contour-fond': ['var(--cal-surface)', 'transparent'],
+    '--cal-contour-filet': ['var(--cal-filet-fort)', 'rgba(255,255,255,0.22)'],
+    '--cal-tag-fond': ['color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond))', 'rgba(226,181,74,0.24)'],
+    '--cal-panneau-filet': ['transparent', 'var(--cal-filet)'],
+    '--cal-panneau-filet-largeur': ['0px', '1px'],
+  }
+  for (const [nom, [c, s]] of Object.entries(attendu)) {
+    assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
+    assert.equal(normaliser(sombre[nom]), normaliser(s), `${nom} (sombre)`)
+  }
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const tuile = valeursFeuille(toit, ".cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme")
+  assert.equal(tuile.background, 'var(--cal-tuile-fond)')
+  assert.equal(tuile['border-color'], 'var(--cal-tuile-filet)')
+  const contour = valeursFeuille(toit, '.cal-coque .cal-bouton-contour')
+  assert.equal(contour.background, 'var(--cal-contour-fond)')
+  assert.equal(contour['border-color'], 'var(--cal-contour-filet)')
+  assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-tag').background, 'var(--cal-tag-fond)')
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-projet-sous-titre').color, 'var(--cal-texte-2)')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-retour').color, 'var(--cal-texte-2)')
+  const ok = valeursFeuille(coque, '.cal-coque .cal-etat-ok')
+  assert.deepEqual([ok.color, ok['font-weight']], ['var(--cal-ok)', '500'])
+  const bords = regles(feuille('calepinage/56-coque-responsive.css'))
+    .filter((r) => r.sel === '.cal-coque .cal-panneau-etape').map((r) => declarations(r.corps).border).filter(Boolean)
+  assert.equal(bords.at(-1), 'var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet)')
+})

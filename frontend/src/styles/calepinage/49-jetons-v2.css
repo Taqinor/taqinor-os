@@ -48,6 +48,14 @@
   --cal-progression-a-venir: rgb(235 233 226);
   --cal-lien: rgb(31 79 216);
   --cal-ok: rgb(30 122 87);
+  /* ACAL1828 — ToitSombre.dc.html : tuiles/champs, bouton à contour, étiquette « À confirmer », filet du panneau (clair = valeurs d'avant) */
+  --cal-tuile-fond: var(--cal-surface);
+  --cal-tuile-filet: var(--cal-filet-fort);
+  --cal-contour-fond: var(--cal-surface);
+  --cal-contour-filet: var(--cal-filet-fort);
+  --cal-tag-fond: color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond));
+  --cal-panneau-filet: transparent;
+  --cal-panneau-filet-largeur: 0px;
   --cal-surveiller-fond: rgb(251 246 230);
   --cal-surveiller-filet: rgb(239 223 174);
   --cal-surveiller-texte: rgb(91 74 18);
@@ -115,6 +123,13 @@
   --cal-progression-a-venir: rgba(255, 255, 255, 0.1);
   --cal-lien: rgb(108 134 242);
   --cal-ok: rgb(61 190 139);
+  --cal-tuile-fond: var(--cal-surface-2);
+  --cal-tuile-filet: rgba(255, 255, 255, 0.12);
+  --cal-contour-fond: transparent;
+  --cal-contour-filet: rgba(255, 255, 255, 0.22);
+  --cal-tag-fond: rgba(226, 181, 74, 0.24);
+  --cal-panneau-filet: var(--cal-filet);
+  --cal-panneau-filet-largeur: 1px;
   --cal-surveiller-fond: rgba(226, 181, 74, 0.14);
   --cal-surveiller-filet: rgba(226, 181, 74, 0.3);
   --cal-surveiller-texte: rgb(240 212 138);

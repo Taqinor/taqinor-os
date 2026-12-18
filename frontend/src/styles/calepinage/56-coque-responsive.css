@@ -217,7 +217,7 @@
     box-shadow: var(--cal-ombre-posee);
   }
   .cal-coque .cal-panneau-etape {
-    border: 0;
+    border: var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet);
     border-radius: var(--cal-rayon-panneau);
     box-shadow: var(--cal-ombre-panneau);
     overflow: hidden;
