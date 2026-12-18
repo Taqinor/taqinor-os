@@ -317,3 +317,56 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(devisAJourDuContexte(ctx(null))).toBeNull()
   })
 })
+
+/* Lot 41 — « Enregistrer le calepinage » réapparaissait le temps d'une relecture (celle qui suit « Générer le devis ») alors
+   que la scène n'avait pas changé : la relecture remettait `lu` à faux, donc `hydratee`. Document non modifié : la barre
+   garde « ✓ Enregistré » ; scène modifiée puis enregistrée : elle attend toujours la relecture (T4-U4-015, lot 23 / O-1). */
+describe('Lot 41 — la barre d’enregistrement pendant une relecture', () => {
+  const monter = async () => {
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
+    api.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    api.get.mockResolvedValue({ data: detail })
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const coque = (le, modifiee = false) => (
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={le} ecranProps={{ builderApi }}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: le, modifiee, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>
+    )
+    const vue = render(coque(detail.versions.derniere_le))
+    const barre = () => screen.getByTestId('cal-enregistrer-calepinage')
+    await waitFor(() => expect(barre()).toHaveTextContent('Enregistré'))
+    expect(barre().querySelector('button')).toBeNull()
+    return { vue, coque, barre }
+  }
+
+  it('document non modifié : pendant la relecture, « ✓ Enregistré » reste, aucun bouton « Enregistrer »', async () => {
+    const { vue, coque, barre } = await monter()
+    const avant = barre().textContent
+    const appels = api.get.mock.calls.length
+    api.get.mockReturnValue(new Promise(() => {})) // la relecture ne revient pas pendant le test
+    vue.rerender(coque('2026-12-18T10:20:00Z'))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(appels))
+    expect(barre().querySelector('button')).toBeNull()
+    expect(barre()).toHaveTextContent(avant)
+  }, 30_000)
+
+  it('scène modifiée puis enregistrée : jamais « ✓ Enregistré » avant la relecture', async () => {
+    const { vue, coque, barre } = await monter()
+    vue.rerender(coque(exempleContrat('calepinage', 'calepinage_detail', 'exemple').versions.derniere_le, true))
+    await waitFor(() => expect(barre().querySelector('button')).not.toBeNull())
+    const appels = api.get.mock.calls.length
+    api.get.mockReturnValue(new Promise(() => {}))
+    vue.rerender(coque('2026-12-18T10:25:00Z'))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(appels))
+    expect(barre().querySelector('button')).toHaveTextContent('Enregistrer le calepinage')
+  }, 30_000)
+})

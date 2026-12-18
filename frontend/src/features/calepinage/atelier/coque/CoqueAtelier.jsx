@@ -150,8 +150,12 @@ function useResultatServi(calepinageId, actif, relecture) {
 /** Le détail servi (une seule lecture) : l'heure de la dernière version (`versions.derniere_le`). T4-B4-009 : le
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
-function useDetailServi(calepinageId, relecture) {
+function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   const [detail, setDetail] = useState({ le: null, panneaux: null, lu: false, relecture: undefined })
+  // Lot 41 — la lecture servie APRÈS laquelle la scène a été modifiée (« état d'après une lecture », posé au rendu) :
+  // tant que la scène n'a pas bougé depuis la dernière lecture, cette lecture reste l'état connu.
+  const [modifieeApres, setModifieeApres] = useState(false) // `false` : jamais modifiée (une relecture vaut une chaîne ou null)
+  if (sceneModifiee && detail.lu && modifieeApres !== detail.relecture) setModifieeApres(detail.relecture)
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
@@ -171,6 +175,12 @@ function useDetailServi(calepinageId, relecture) {
   // Lot 23 / O-1 — `lu` : le serveur a relu le document APRÈS cet enregistrement ; `panneaux` : le compte de ce document
   // (`layout_nb_panneaux`, la même règle que `totalPose`), `null` quand il n'est pas servi.
   const courant = detail.relecture === relecture
+  // Lot 41 — une relecture d'un document que personne n'a modifié depuis la dernière lecture (celle qui suit « Générer le
+  // devis », un renvoi à l'identique) : la barre garde son dernier état connu (« ✓ Enregistré » et son heure) le temps
+  // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
+  // la relecture (T4-U4-015, lot 23 / O-1).
+  const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
+  if (garde) return { le: detail.le, panneaux: detail.panneaux, lu: true }
   return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null, lu: courant && detail.lu }
 }
 
@@ -330,7 +340,7 @@ export default function CoqueAtelier({
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
   const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
-  const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe)
+  const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe, enregistrement?.modifiee === true)
   const derniereVersionLe = detailServi.le
   // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
   // pour référence et la barre disait « ✓ Enregistré ». La pose à l'écran (document du constructeur) est comparée au compte
