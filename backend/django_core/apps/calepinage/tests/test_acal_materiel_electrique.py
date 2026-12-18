@@ -475,6 +475,31 @@ class GetEntree(BaseMateriel):
         reponse = self.api_autre.get(url_entree(calepinage.pk))
         self.assertEqual(reponse.status_code, 404)
 
+    def test_acal1318_onduleurs_en_stock_lus_du_stock_reel(self):
+        """ACAL1318 (D-ACAL-71) — le menu de l'onduleur : ``GET entree-electrique/`` sert ``en_stock`` d'après le
+        stock RÉEL de la société (aucun mock) : vrai en stock, ``None`` à zéro, ni quantité ni prix."""
+        rupture = self._produit(
+            nom='Onduleur 8 kW a zero', type_fiche='onduleur', ond_n_mppt=2,
+            ond_mppt_v_min=160.0, ond_mppt_v_max=950.0,
+            ond_v_max_abs=1100.0, ond_i_max_mppt_a=26.0, ond_ac_kw=8.0,
+            ond_phases=3)
+        Produit.objects.filter(pk=rupture.pk).update(quantite_stock=0)
+        self._conception()
+        calepinage = self._calepinage(
+            devis=self._devis(self.module_devis, self.onduleur))
+        reponse = self.api.get(url_entree(calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        par_id = {ligne['id']: ligne
+                  for ligne in reponse.data['candidats']['onduleurs']}
+        self.assertIn(self.onduleur.pk, par_id)
+        self.assertIn(rupture.pk, par_id)
+        self.assertIs(par_id[self.onduleur.pk]['en_stock'], True)
+        self.assertIsNone(par_id[rupture.pk]['en_stock'])
+        for ligne in par_id.values():
+            texte = json.dumps(ligne, default=str).lower()
+            self.assertNotIn('quantite', texte)
+            self.assertNotIn('prix', texte)
+
 
 class Simulation(BaseMateriel):
 

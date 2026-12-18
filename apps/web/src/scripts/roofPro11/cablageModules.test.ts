@@ -485,6 +485,22 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     expect(zones.choisirModuleDuPanActif('')).toBe(true); // le module par défaut, lui aussi, vaut pour tout le toit
     expect(areas.map((a) => a.moduleId)).toEqual([undefined, undefined, 'produit-2']);
   });
+
+  // ACAL1732 (mention) — un pan posé et un pan vide : après le choix, la mention nomme UN modèle, jamais « Plusieurs ».
+  it('pan posé + pan vide : la mention dit « Module posé : » du seul modèle choisi', () => {
+    const areas = [
+      zone('area-1', { renderPlan: planDeRendu(10, 7.2) }),
+      zone('area-2', { renderPlan: planDeRendu(0, 0) }),
+    ];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
+
+    expect(zones.choisirModuleDuPanActif('produit-2')).toBe(true);
+
+    const mention = document.getElementById('rp9-pan-module-mention')?.textContent ?? '';
+    expect(mention).toBe('Module posé : Module produit-2 (2384 × 1303 mm).');
+    expect(mention).not.toContain('Plusieurs');
+  });
 });
 
 // ACAL574 — un pan « existant » refuse le changement de module : le sélecteur réaffiche le module RÉEL du pan.
