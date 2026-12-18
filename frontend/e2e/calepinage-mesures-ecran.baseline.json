@@ -1,14 +1,14 @@
 {
   "carte_disponible": false,
   "controles_visibles": 34,
-  "tailles_texte_distinctes": 4,
+  "tailles_texte_distinctes": 7,
   "cibles_sous_44px": 7,
   "gestes_lead_production": 7,
   "mode_guide": {
-    "mesure_le": "2026-11-22",
-    "commit_mesure": "df8ca6266e02e8d4b4bd52249ecd94e520186513",
+    "mesure_le": "2026-12-18",
+    "commit_mesure": "d0c7473d323ae533af2174685328512eb85caac4",
     "etapes": 5,
-    "controles_premier_ecran": 36,
+    "controles_premier_ecran": 34,
     "par_etape": {
       "toit": {
         "onglets": 0,
@@ -16,19 +16,19 @@
       },
       "panneaux": {
         "onglets": 0,
-        "controles_panneau": 7
+        "controles_panneau": 15
       },
       "electrique": {
         "onglets": 0,
-        "controles_panneau": 16
+        "controles_panneau": 18
       },
       "resultats": {
         "onglets": 0,
-        "controles_panneau": 10
+        "controles_panneau": 34
       },
       "documents": {
         "onglets": 0,
-        "controles_panneau": 38
+        "controles_panneau": 28
       }
     }
   },
