@@ -1343,6 +1343,16 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
       expect(alerte).toHaveTextContent('1 panneau posé n’est raccordé à aucune chaîne')
     })
 
+    it('ACAL1912 — la phrase servie `panneaux_non_raccordes` est dite une fois : « Ce qui est déjà sûr » ne la recompte pas', async () => {
+      const servi = avecPoses(16, 12)
+      servi.panneaux_non_raccordes = exempleContrat('calepinage', 'calepinage_resultat', 'acal1623_non_raccordes').panneaux_non_raccordes
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      expect(screen.queryByText(/raccordés? à aucune chaîne/)).toBeNull()
+    })
+
     it('tous raccordés, ou table d’affectation non servie : aucune phrase (jamais un nombre supposé)', async () => {
       calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(12, 12) })
       rendreAvecParcours({ etapes: [], manque: [] })
@@ -1365,11 +1375,12 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     })
   })
 
-  it('Raccordement « Conforme » seulement si l’étape électrique est faite', async () => {
+  it('Raccordement « Conforme » seulement si l’étape électrique est faite ; sinon « à renseigner »', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: incomplet() })
     rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'a_faire' }], manque: [] })
     const sur = await screen.findByTestId('acal700-sur')
-    expect(within(sur).queryByText('Raccordement')).toBeNull()
+    expect(within(sur).getByText('Raccordement').parentElement).toHaveTextContent('à renseigner')
+    expect(within(sur).queryByText('Conforme')).toBeNull()
   })
 
   it('ACAL1833 — tuile « Ombres proches » non servie ⇒ « à renseigner » ; chiffre avec séparateur insécable visible', async () => {

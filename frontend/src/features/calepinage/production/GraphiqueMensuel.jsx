@@ -158,10 +158,10 @@ export function MoisParMois({ data, nomProduction = null, calepinageId = null })
         <div className="cal-res-legende" data-testid="cal-res-mois-choisi">
           <strong>{MOIS_LONG[choisi]}</strong>
           {avecProd && prod[choisi] !== null && (
-            <span><i className="cal-res-pastille" /><b>{kwhOuNonCalcule(prod[choisi])}</b>{' '}produits</span>
+            <span><i className="cal-res-legende-point" /><b>{kwhOuNonCalcule(prod[choisi])}</b>{' '}produits</span>
           )}
           {avecConso && conso[choisi] !== null && (
-            <span><i className="cal-res-pastille cal-res-pastille-conso" /><b>{kwhOuNonCalcule(conso[choisi])}</b>{' '}consommés</span>
+            <span><i className="cal-res-legende-point cal-res-legende-point-conso" /><b>{kwhOuNonCalcule(conso[choisi])}</b>{' '}consommés</span>
           )}
         </div>
         {journees.length > 0 && (

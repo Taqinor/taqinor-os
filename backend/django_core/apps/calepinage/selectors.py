@@ -379,7 +379,7 @@ def annoter_titre_tri(lignes):
 def appliquer_filtres_liste(lignes, *, lead_id=None, client_id=None,
                             statut=None, depuis=None, q=None,
                             inclure_archives=False, company=None,
-                            user=None):
+                            user=None, inclure_exemples=False):
     """CAL16 — LES filtres de la liste, écrits UNE fois.
 
     Le viewset (``views/calepinages.py``) et ce sélecteur servent la même
@@ -418,8 +418,10 @@ def appliquer_filtres_liste(lignes, *, lead_id=None, client_id=None,
         lignes = lignes.filter(_condition_recherche(terme, company, user))
     if not inclure_archives:
         lignes = lignes.filter(**_CONDITION_ACTIF)
-    # ACAL895 — un modèle d'EXEMPLE n'est jamais compté (liste, KPI, API).
-    lignes = lignes.filter(exemple=False)
+    # ACAL895 — un modèle d'EXEMPLE n'est jamais compté (liste, KPI). ACAL1349 : il reste LISIBLE par son
+    # identifiant (``inclure_exemples``), sinon son Résultats répond 404.
+    if not inclure_exemples:
+        lignes = lignes.filter(exemple=False)
     return lignes.order_by('-created_at', '-id')
 
 

@@ -826,7 +826,7 @@ describe('Étape Résultats — ombres posées mais pas encore comptées (T4-U1-
     const sur = await screen.findByTestId('acal700-sur')
     expect(sur).toHaveTextContent('Ombres proches')
     expect(sur).toHaveTextContent('à compter')
-    expect(sur).not.toHaveTextContent('à renseigner')
+    expect(within(sur).getByText('Ombres proches').parentElement).not.toHaveTextContent('à renseigner')
     expect(document.body.textContent).toContain(OMBRES)
     expect(document.body.textContent).not.toContain('Aucune ombre n’est signalée')
   })
@@ -933,6 +933,20 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
     expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
     expect(screen.queryByText('Simulation en cours…')).toBeNull()
     expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('ACAL2086 — un échec réseau pendant « Simulation en cours… » ne fige pas la relecture : elle continue jusqu’au résultat', async () => {
+    const enCours = avecAuto({ en_cours: true, job_id: 7 })
+    calepinageApi.calepinages.resultat
+      .mockResolvedValueOnce({ data: enCours })
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValueOnce({ data: enCours })
+      .mockResolvedValue({ data: COMPLET() })
+    rendre({ intervalleMs: 5 })
+    expect(await screen.findByText('Simulation en cours…')).toBeInTheDocument()
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.queryByText('Simulation en cours…')).toBeNull()
   })
 
   it('ACAL1650 — guidé : la pastille Résultats du rail compte les manquants de la simulation automatique, et les retire au démontage sans effacer le bouton de calcul', async () => {
@@ -1209,13 +1223,26 @@ describe('Étape Résultats — calcul à refaire (simulation périmée)', () =>
     await screen.findByTestId('cal-avant-simulation')
     expect(screen.getByTestId('cal-avant-simulation')).toHaveAttribute('data-etat', 'perime')
     expect(screen.getByTestId('cal-avant-titre')).toHaveTextContent('Calcul à refaire')
-    // T4-X3-012 — le motif nomme AUSSI les réglages de la société (ils périment le calcul sans toucher au toit).
-    expect(screen.getByTestId('cal-avant-phrase')).toHaveTextContent('ou un réglage de votre société a changé depuis le dernier calcul')
+    // ACAL1647 — la phrase dit la cause SERVIE (`motif`), sans son préfixe technique.
+    expect(screen.getByTestId('cal-avant-phrase')).toHaveTextContent('ou un réglage de la société a changé depuis le calcul du 19/09/2026')
+    expect(screen.getByTestId('cal-avant-phrase')).not.toHaveTextContent('simulation périmée')
     expect(screen.getByTestId('cal-avant-titre')).toHaveAttribute('title', expect.stringContaining('19/09/2026'))
     expect(screen.getByTestId('calx48-lancer-bouton')).toHaveAttribute('data-etat', 'perime')
     expect(screen.getByText('Pour un résultat complet')).toBeInTheDocument()
     expect(screen.queryByTestId('calx48-perime')).toBeNull()
     expect(document.body.textContent).not.toMatch(JARGON)
+  })
+})
+
+describe('Étape Résultats — la cause du calcul à refaire (ACAL1647)', () => {
+  it('motif servi : le texte visible nomme la cause servie ; sans motif, aucune cause n’est écrite', async () => {
+    rendreAvec({ ...PERIME(), motif: 'simulation périmée : un réglage de la société a changé depuis le calcul du 19/09/2026' })
+    expect(await screen.findByTestId('cal-avant-phrase')).toHaveTextContent(
+      'Un réglage de la société a changé depuis le calcul du 19/09/2026 : relancez le calcul')
+    cleanup()
+    rendreAvec({ ...PERIME(), motif: '' })
+    expect(await screen.findByTestId('cal-avant-phrase')).toHaveTextContent('Le calcul n’est plus à jour')
+    expect(screen.getByTestId('cal-avant-phrase').textContent).not.toMatch(/réglage|calepinage|document/)
   })
 })
 
@@ -1265,6 +1292,22 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       expect(calcule.display).toBe('flex')
       expect(calcule.flexDirection).toBe('column')
     } finally { ligne.remove(); style.remove() }
+  })
+
+  // La pastille « Année basse » de la tuile héros partageait sa classe avec le point de légende du graphique (10 px) :
+  // le texte s'écrasait en colonne par-dessus la ligne P50. Les deux classes sont distinctes.
+  it('la pastille de la tuile héros garde sa hauteur de pastille, pas celle du point de légende', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    const pastille = document.createElement('span')
+    pastille.className = 'cal-res-pastille'
+    document.body.appendChild(pastille)
+    try {
+      const calcule = getComputedStyle(pastille)
+      expect(calcule.height).toBe('28px')
+      expect(calcule.width).not.toBe('10px')
+    } finally { pastille.remove(); style.remove() }
   })
 
   it('devis envoyé avec simulation : les deux chiffres côte à côte, chacun nommé', async () => {
@@ -1418,6 +1461,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(phrase).toHaveTextContent('copie de ce devis remise sur la conception du lead si elle a changé depuis')
     expect(phrase).toHaveTextContent('Votre pose n’y entre qu’en resynchronisant cette nouvelle version')
     expect(zone()).not.toHaveTextContent('crée une nouvelle version sur la conception.')
+    // ACAL2077 — « Réviser le devis » suit la phrase sur la même ligne : le cadre du haut reste bas, l'axe des mois visible.
+    expect(within(phrase).getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
   })
 
   it('T4-X7-006 — après la révision, la V2 liée qui ne porte pas la pose reste NOMMÉE ; à jour ou absente : rien', async () => {
@@ -1949,6 +1994,19 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     rendre()
     const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
     expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
+  })
+
+  it('motif « production recalculée à son rendu » ⇒ phrase simple et lien vers le devis, sans jargon', async () => {
+    const d = COMPLET()
+    d.ecart_devis = null
+    d.ecart_devis_motif = 'Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l’atelier ne la lit pas sans rendre le devis.'
+    d.conception = { devis_envoye: null, devis_lie: { devis: 2892, reference: 'DEV-202611-0161', statut: 'envoye', a_jour: true }, designations: [] }
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe('L’écart avec le devis DEV-202611-0161 n’est pas calculé ici : ouvrez le devis pour voir sa production.')
+    expect(within(ligne).getByRole('link', { name: /ouvrez le devis/ })).toHaveAttribute('href', '/ventes/devis/2892')
+    expect(ligne.textContent).not.toMatch(/imprime|C&I|rendu/)
   })
 
   it('motif vide (aucun devis lié, ou écart servi) ⇒ aucune ligne', async () => {

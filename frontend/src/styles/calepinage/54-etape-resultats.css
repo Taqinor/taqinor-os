@@ -75,7 +75,7 @@
 .cal-res-heros .cal-gros, .cal-resinc-plafond .cal-gros { gap: 10px; }
 .cal-res-heros .cal-gros-u, .cal-resinc-plafond .cal-gros-u { font-size: 20px; color: var(--color-lune); }
 /* ACAL1302 (maquette v2) — les deux pastilles « Année basse … » et « Dans N ans … » au pied de la carte héros (28 px, 12 px). */
-.cal-res-heros-pastilles { margin-top: auto; padding-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cal-res-heros-pastilles { margin-top: auto; padding-top: 7px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .cal-res-pastille { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px;
   background: color-mix(in oklch, var(--color-azur-100) 12%, transparent); font-size: 12px; font-weight: 500; color: var(--color-azur-100); }
 .cal-res-pastille-point { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
@@ -95,8 +95,8 @@
 .cal-res-legende strong { font-weight: 600; color: var(--cal-texte-1); }
 .cal-res-legende span { display: inline-flex; align-items: center; gap: 6px; }
 .cal-res-legende b { font-weight: 600; color: var(--cal-texte-1); }
-.cal-res-pastille { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
-.cal-res-pastille-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
+.cal-res-legende-point { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
+.cal-res-legende-point-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
 .cal-res-graphe { flex: 1; min-height: 260px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0; }
 .cal-res-axe { position: relative; }
 .cal-res-axe > span { position: absolute; left: 0; transform: translateY(50%); font-size: 12px; color: var(--cal-texte-3); }
@@ -133,6 +133,9 @@
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
 }
+/* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
+.cal-coque[data-expert='0'] .cal-res-carte-conception { padding: 12px 20px; gap: 2px; font-size: 13px; line-height: 1.4; }
+.cal-coque[data-expert='0'] .cal-res-carte-conception .cal-res-lien { min-height: 0; }
 /* ACAL2076 (R87 D8) — Expert, étape Résultats : les onglets Production, Pertes, Économie (le bloc « Avancé » du panneau) viennent
    AVANT les groupes Toit et Pose, qui suivent. Ordre visuel seulement : l'ordre du DOM (et du clavier) est celui de CoqueAtelier.jsx. */
 .cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-avance { order: -1; }

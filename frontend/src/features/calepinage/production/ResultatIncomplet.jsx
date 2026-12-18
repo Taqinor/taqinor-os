@@ -102,11 +102,14 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
         <h2 className="cal-res-titre">Ce qui est déjà sûr</h2>
       </div>
       <div className="cal-resinc-sur">
-        {modules !== null && modules !== undefined && (
-          <Valeur etiquette="Panneaux" valeur={<GrosChiffre valeur={modules} decimals={0} />} />
-        )}
-        {kwc !== null && kwc !== undefined && (
-          <Valeur etiquette="Puissance" valeur={<GrosChiffre valeur={kwc} decimals={2} unite="kWc" />} />
+        {modules !== null && modules !== undefined
+          ? <Valeur etiquette="Panneaux" valeur={<GrosChiffre valeur={modules} decimals={0} />} />
+          : <Valeur etiquette="Panneaux" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />}
+        {kwc !== null && kwc !== undefined
+          ? <Valeur etiquette="Puissance" valeur={<GrosChiffre valeur={kwc} decimals={2} unite="kWc" />} />
+          : <Valeur etiquette="Puissance" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />}
+        {electrique?.etat !== 'fait' && (
+          <Valeur etiquette="Raccordement" aRenseigner valeur={<span className="cal-resinc-a-renseigner">à renseigner</span>} />
         )}
         {electrique?.etat === 'fait' && (
           <Valeur etiquette="Raccordement" ton="ok" valeur={(
@@ -123,7 +126,7 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
           ? <Valeur etiquette="Ombres proches" valeur={<GrosChiffre valeur={ombres.perte_pct} decimals={1} unite="%" signe="− " />} />
           : <Valeur etiquette="Ombres proches" aRenseigner valeur={<span className="cal-resinc-a-renseigner">{ombresAMesurer ? 'à compter' : 'à renseigner'}</span>} />}
       </div>
-      {horsChaine !== null && (
+      {horsChaine !== null && !data?.panneaux_non_raccordes?.phrase && (
         <p className="cal-res-sourdine" data-testid="cal-sur-non-raccordes" role="status">
           {horsChaine > 1
             ? `${horsChaine} panneaux posés ne sont raccordés à aucune chaîne.`

@@ -660,6 +660,17 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     }
   })
 
+  // La ligne « Conception du lead (… kWc) : … kWh/an » redisait le cadre du haut (« Production de la conception … ») :
+  // quand la production de la conception est servie et la pose connue, elle n'est écrite qu'une fois.
+  it('production de la conception servie ⇒ la ligne « Conception du lead » ne répète pas le cadre du haut', async () => {
+    kwcPose = 5.68
+    simule(undefined, (data) => { data.conception = { ...data.conception, production_annuelle_kwh: 7037 } })
+    rendreAvec(ville, true)
+    await screen.findByTestId('calx65-simulation')
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    expect(document.body).not.toHaveTextContent('Conception du lead (')
+  })
+
   // Rejeu R5B (26/11) — pose 8 × 710 W non servie en kWc (`pose.kwc` nul) : la ligne disait « Moteur du devis sur cette
   // pose : 7 948 kWh/an », le chiffre de la conception (4,97 kWc). Taille de la pose inconnue ⇒ la conception est nommée.
   it('T4-X9-004 (rejeu) — taille de la pose non servie : la ligne nomme la conception et sa taille, jamais « sur cette pose »', async () => {

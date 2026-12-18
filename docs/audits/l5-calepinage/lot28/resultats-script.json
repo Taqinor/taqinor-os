@@ -1,0 +1,474 @@
+{
+ "genere_le": "2026-12-18T00:21:59.280Z",
+ "total": {
+  "PASS": 48,
+  "ECHEC": 3,
+  "NON_JOUE": 7
+ },
+ "lignes": [
+  {
+   "tache": "ACAL1300",
+   "scenario": "S1-1",
+   "attendu": "rail 76 px, 5 étapes + « Avancé » ; carte non redessinée au clic Panneaux",
+   "vu": "rail 76px, étapes 5, avancé true, même nœud carte true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1304",
+   "scenario": "S1-2",
+   "attendu": "carte et panneau droit masqués mais montés ; ordre tuiles → mois/pertes → note → pied ; « Simulation à jour · HH:MM » seulement si servi",
+   "vu": "ordre DOM tuiles>mois>pertes>note>pied true ; carte montée true masquée true, y tuiles 166.375 mois 394.375 pertes 394.375 note 747.375 pied 762, heure affichée true, servie true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL701",
+   "scenario": "S1-3",
+   "attendu": "tuile « De la consommation » = autoconsommation.taux_couverture en %",
+   "vu": "affiché « 56 », servi 0.5649",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1303",
+   "scenario": "S1-4",
+   "attendu": "12 valeurs mensuelles = production.mensuel[].p50_kwh",
+   "vu": "12 lignes ; 1re « 1 479 kWh » servi 1479.2",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1303",
+   "scenario": "S1-5",
+   "attendu": "« Voir les N étapes » (N = cascade.etapes.length) ; libellés en clair, aucun code interne",
+   "vu": "lien « Voir les 26 étapes » true ; codes vus aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2077",
+   "scenario": "S1-6",
+   "attendu": "le graphique mensuel et son axe sont dans les 900 px visibles",
+   "vu": "bas du graphique 650, du bloc 694",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1630",
+   "scenario": "S1-7",
+   "attendu": "une ligne par suppose[] avec lien vers le champ",
+   "vu": "1 lignes, 1 liens ; servi 1",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL995",
+   "scenario": "S1-8",
+   "attendu": "sans devis lié : jamais « Le devis annonce » ; « Conception du lead (…) : N kWh/an » (N servi par conception) une fois au plus, et seulement si le cadre du haut ne dit pas déjà la production de la conception",
+   "vu": "0 bloc(s) : «  » ; cadre du haut dit la conception true ; nombres servis par conception 6744/4/6/4",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL995",
+   "scenario": "S1-14",
+   "attendu": "la ligne « Conception du lead (N kWc) : … » n’apparaît pas quand le cadre du haut dit déjà la production de la conception",
+   "vu": "cadre « Production de la conception : 6 744 kWh par an, calculée pour la conception du lead : 4,29 kWc (6 panneaux de 715 W) — v » ; lignes « Conception du lead ( » : aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1832",
+   "scenario": "S1-13",
+   "attendu": "héros 500×212 rayon 22 chiffre 58 px ; « Mois par mois » largeur 760 (hauteur non jugée : 448 n’est attendu que dans l’état devis envoyé, cf. S5-8) (mesures ; jugement visuel non fait)",
+   "vu": "{\"hw\":500,\"hh\":212,\"rayon\":22,\"pol\":58,\"mw\":760,\"mh\":300}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S1",
+   "attendu": "aucun débordement ni chevauchement de texte en 1440×900",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S1",
+   "attendu": "aucun débordement ni chevauchement de texte en 390×844",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S1",
+   "attendu": "aucune erreur de console",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S1",
+   "attendu": "aucune réponse 5xx",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "DETECTEUR",
+   "scenario": "S1-T1",
+   "attendu": "témoin : chevauchement forcé (tuiles empilées par un style injecté) ⇒ le détecteur est ROUGE",
+   "vu": "forcé : chevauchement 115×13 px dans « cal-resultats-tuiles » : « Production la première année » / « De la consommation » | chevauchement 81×13 px dans « cal-resultats-tuiles » : « Production la première année » / « Pertes au total » ; style retiré : aucun défaut",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1657",
+   "scenario": "S1-15 1440×900",
+   "attendu": "tuile « Production la première année » : « Année basse » ne chevauche pas « kWh par kWc » (1440×900)",
+   "vu": "pastille {\"l\":134,\"t\":326,\"r\":303,\"b\":354} ; note {\"l\":134,\"t\":294,\"r\":582,\"b\":313} ; recouvrement 169×0 px ; détecteur : rien sur ces deux textes",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1657",
+   "scenario": "S1-15 390×844",
+   "attendu": "tuile « Production la première année » : « Année basse » ne chevauche pas « kWh par kWc » (390×844)",
+   "vu": "pastille {\"l\":42,\"t\":477,\"r\":211,\"b\":505} ; note {\"l\":42,\"t\":445,\"r\":348,\"b\":464} ; recouvrement 169×0 px ; détecteur : rien sur ces deux textes",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1727",
+   "scenario": "S1-9",
+   "attendu": "bouton « Préparer les documents » visible sans défiler ; tête « Étape 4 sur 5 — Les résultats » ; clic ⇒ Documents",
+   "vu": "bouton bas 866, tête true, étape après clic documents",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1306",
+   "scenario": "S1-10",
+   "attendu": "« Prêt à envoyer ? » : groupes Toit / Panneaux / Électrique / Résultats, aucune clé technique",
+   "vu": "titre true, groupes Toit/Panneaux/Électrique/Résultats, clés aucune",
+   "verdict": "PASS",
+   "raison": "filtre « Électrique » non rejoué"
+  },
+  {
+   "tache": "ACAL1801",
+   "scenario": "S1-11",
+   "attendu": "#rp9-map = 0,0,1440,900 aux étapes Toit, Panneaux, Électrique ; fond papier aux étapes Résultats et Documents",
+   "vu": "toit:0,0,1440,900 ; panneaux:0,0,1440,900 ; electrique:0,0,1440,900 ; fonds [{\"papier\":\"rgb(245, 244, 240)\",\"fond\":\"rgb(245, 244, 240)\"},{\"papier\":\"rgb(245, 244, 240)\",\"fond\":\"rgb(245, 244, 240)\"}]",
+   "verdict": "PASS",
+   "raison": "sommets du toit non mesurés"
+  },
+  {
+   "tache": "ACAL1803",
+   "scenario": "S1-12",
+   "attendu": "étape Toit : bouton d'étape 340×52 rayon 14 15/700 ; « Étape n sur 5 » 12 px ; titre 24 px",
+   "vu": "{\"bw\":340,\"bh\":52,\"rayon\":14,\"pol\":15,\"poids\":\"700\",\"lab\":12,\"titre\":24}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2076",
+   "scenario": "S2-1",
+   "attendu": "onglets Production, Pertes, Économie avant les groupes Toit et Pose ; aucun défilement horizontal du panneau",
+   "vu": "{\"prod\":1,\"pertes\":1,\"eco\":1,\"toit\":3753,\"pose\":null,\"sw\":[1316,1316],\"sw2\":[1220,1220]}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1630",
+   "scenario": "S2-3",
+   "attendu": "Production : section « Ce qui est supposé »",
+   "vu": "section présente",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL698",
+   "scenario": "S2-4",
+   "attendu": "expert : « n réglages utilisent des valeurs publiées » (n = reglages_utilises hors electrique_societe.* au préfixe du profil) ; « Voir les sources » ≥ 44 px",
+   "vu": "bouton Expert cliqué ; affiché 13, servi 13, bouton 44 px",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1617",
+   "scenario": "S2-5",
+   "attendu": "Pertes et Économie : tuiles VAN / TRI / LCOE sans chevauchement",
+   "vu": "Pertes: chevauchement 42×12 px dans « cal143-panneau » : « Réglage » / « Chaîne de pertes calculée, éta » | Pertes: chevauchement 76×12 px dans « cal143-panneau » : « Reflets du verre » / « Irradiance incidente » | Pertes: chevauchement 146×16 px dans « cal143-panneau » : « Mode météo (année type ou fenê » / « Relief et horizon au loin » | Pertes: chevauchement 39×10 px dans « cal143-panneau » : «",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S2",
+   "attendu": "aucun débordement ni chevauchement de texte en 1440×900",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S2",
+   "attendu": "aucun débordement ni chevauchement de texte en 390×844",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S2",
+   "attendu": "aucune erreur de console",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S2",
+   "attendu": "aucune réponse 5xx",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1930",
+   "scenario": "S4-2",
+   "attendu": "avant « Générer le devis » : acal995-devis-annonce jamais « Le devis annonce »",
+   "vu": "« Le devis n’est pas encore chiffré : aucun lead lié : le chiffrage du devis ne peut pas être calculé »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S4",
+   "attendu": "aucun débordement ni chevauchement de texte en 1440×900",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S4",
+   "attendu": "aucun débordement ni chevauchement de texte en 390×844",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S4",
+   "attendu": "aucune erreur de console",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S4",
+   "attendu": "aucune réponse 5xx",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1940",
+   "scenario": "S4-1",
+   "attendu": "ligne « aucun onduleur désigné » + bouton « Désigner » ⇒ étape Électrique",
+   "vu": "calepinage 703 ; ligne true ; étape après clic null ; adresse après clic  ; lignes onduleur : Preuve-R103 S4 sans onduleur // Preuve-R103 S4 sans onduleur // onduleur non désigné — désignez-le dans l'onglet Matériel électrique",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL701",
+   "scenario": "S3-4",
+   "attendu": "autoconsommation null ⇒ « non calculée » + motif servi ou « Aucune consommation connue »",
+   "vu": "autoconsommation servie : l'état « consommation inconnue » n'existe pas sur ce calepinage",
+   "verdict": "NON_JOUE",
+   "raison": "état non reproductible sur la pile"
+  },
+  {
+   "tache": "ACAL1619",
+   "scenario": "S3-2",
+   "attendu": "compte annoncé = nombre de lignes de « Pour un résultat complet »",
+   "vu": "résultat complet servi (true) : l'état incomplet n'existe pas sur ce calepinage",
+   "verdict": "NON_JOUE",
+   "raison": "état non reproductible sur la pile"
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S3",
+   "attendu": "aucun débordement ni chevauchement de texte en 1440×900",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S3",
+   "attendu": "aucun débordement ni chevauchement de texte en 390×844",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S3",
+   "attendu": "aucune erreur de console",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S3",
+   "attendu": "aucune réponse 5xx",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2015",
+   "scenario": "S5-2",
+   "attendu": "brouillon lié : une seule production annuelle à l'écran (pas de « Le devis annonce » en plus)",
+   "vu": "aucune annonce",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1956",
+   "scenario": "S5-1",
+   "attendu": "envoyé (second calepinage) : « Devis DEV-… envoyé (option …) : N kWh par an » (N servi), « Réviser le devis », « L’écart avec le devis … n’est pas calculé ici : ouvrez le devis pour voir sa production. » avec son lien",
+   "vu": "ligne « Devis DEV-202612-0041 envoyé (option sans batterie) : 8 992 kWh par an » ; servi 8992.11 kWh, option servie sans vs conception avec ; « Réviser le devis » 1 ; phrase « L’écart avec le devis DEV-202612-0041 n’est pas calculé ici : ouvrez le devis pour voir sa production. » lien /ventes/devis/715",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL995",
+   "scenario": "S5-9",
+   "attendu": "envoyé (second calepinage) : pas de « Conception du lead (…) » redite sous le cadre du haut",
+   "vu": "cadre « Production de la conception : 6 744 kWh par an, calculée pour la conception du lead : 4,29 kWc (6 panneaux de 715 W) — v » ; lignes « Conception du lead ( » : aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1956",
+   "scenario": "S5-3",
+   "attendu": "envoyé avec simulation : la ligne du devis envoyé (tâche 1) ET la production simulée de la pose dans la tuile",
+   "vu": "ligne « Devis DEV-202612-0040 envoyé (option sans batterie) : 8 992 kWh par an » ; servi 8992.11 kWh, option servie sans vs conception avec ; « Réviser le devis » 1 ; phrase « L’écart avec le devis DEV-202612-0040 n’est pas calculé ici : ouvrez le devis pour voir sa production. » lien /ventes/devis/714 ; tuile p50 true (servi 8856.4)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2015",
+   "scenario": "S5-5",
+   "attendu": "envoyé : bouton « Réviser le devis » + « Le devis envoyé n’est pas modifié »",
+   "vu": "Réviser true ; non modifié true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL995",
+   "scenario": "S5-10",
+   "attendu": "envoyé avec simulation : pas de « Conception du lead (…) » redite sous le cadre du haut",
+   "vu": "cadre « Production de la conception : 6 744 kWh par an, calculée pour la conception du lead : 4,29 kWc (6 panneaux de 715 W) — v » ; lignes « Conception du lead ( » : aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2077",
+   "scenario": "S5-8",
+   "attendu": "envoyé : « Mois par mois » (graphique et axe) dans les 900 px visibles",
+   "vu": "bas du graphique 746, du bloc 790",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S5",
+   "attendu": "aucun débordement ni chevauchement de texte en 1440×900",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S5",
+   "attendu": "aucun débordement ni chevauchement de texte en 390×844",
+   "vu": "aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S5",
+   "attendu": "aucune erreur de console",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ORACLES",
+   "scenario": "S5",
+   "attendu": "aucune réponse 5xx",
+   "vu": "aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1709",
+   "scenario": "S5-6",
+   "attendu": "« Un seul chiffre » + « Resynchroniser le devis » à Documents",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "libellé « Un seul chiffre » absent de l'écran : le comportement a été arbitré (ACAL2015) ; à recaler sur la fiche avant de le rejouer"
+  },
+  {
+   "tache": "ACAL2029",
+   "scenario": "S5-7",
+   "attendu": "même production à la fiche, à l'écran devis, à « Montrer au client » et à Résultats",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "demande de lire quatre écrans hors Résultats"
+  },
+  {
+   "tache": "ACAL1651",
+   "scenario": "S6-1",
+   "attendu": "voir fiche",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "exige un calepinage neuf tracé et posé à l'écran et des Réglages simulation vidés puis remis : plus de 10 appels pour démarrer"
+  },
+  {
+   "tache": "ACAL792",
+   "scenario": "S6-3",
+   "attendu": "voir fiche",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "exige un calepinage neuf tracé et posé à l'écran et des Réglages simulation vidés puis remis : plus de 10 appels pour démarrer"
+  },
+  {
+   "tache": "ACAL1905",
+   "scenario": "S7-1",
+   "attendu": "lecture retenue 12 s : « Calcul en cours… » pendant, jamais « La connexion a expiré » ; le résultat arrive une fois la lecture rendue",
+   "vu": "lectures retenues 1 ; « Calcul en cours » vu false ; expiré false ; tuiles arrivées false ; écran après : «  » ; étape resultats",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1905",
+   "scenario": "S7-2",
+   "attendu": "« Enregistrer » dont la réponse dépasse 20 s : « Enregistré » et sous-titre « N panneaux · … kWc » = pose servie",
+   "vu": "bouton « Enregistrer le calepinage » introuvable à l'étape Résultats",
+   "verdict": "NON_JOUE",
+   "raison": "état non reproductible sur la pile"
+  }
+ ]
+}

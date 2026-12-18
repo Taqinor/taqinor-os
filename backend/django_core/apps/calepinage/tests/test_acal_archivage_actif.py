@@ -361,6 +361,16 @@ class ExemplesDeBibliothequeTest(BaseApiCalepinage):
         self.assertEqual([m['exemple'] for m in reponse.data],
                          [True, True, True])
 
+    def test_acal1349_le_resultat_d_un_exemple_seme_se_lit_par_son_identifiant(self):
+        self._semer('--apply')
+        exemple = Calepinage.objects.filter(exemple=True).first()
+        reponse = self.api.get(url_detail(exemple.pk) + 'resultat/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        # Lecture seule : l'écriture sur un exemple reste introuvable, et la liste ne le compte toujours pas.
+        reponse = self.api.patch(url_detail(exemple.pk), {'titre': 'X'}, format='json')
+        self.assertEqual(reponse.status_code, 404)
+        self.assertEqual(self._ids_liste_http(), set())
+
     def test_acal895_exemple_jamais_accepte_d_un_corps_de_requete(self):
         reponse = self.api.post(
             URL, {'client': self.client_a.pk, 'titre': 'Essai',

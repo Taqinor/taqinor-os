@@ -237,11 +237,16 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
     // R77 (ACAL995) — pas d'écart à une autre taille, mais le serveur dit POURQUOI (`ecart_devis_motif`, ex. « devis à
     // resynchroniser ») : la ligne le reprend mot pour mot, devis nommé (comme `EtapeResultats::DevisSansEcart`), jamais un chiffre.
     const motif = typeof motifEcart === 'string' ? motifEcart : ''
+    // Le cadre du haut de l'étape (« Production de la conception : N kWh par an, calculée pour la conception du lead… ») dit
+    // déjà ce chiffre : il n'est écrit qu'une fois (même prédicat que `EtapeResultats::ProductionDeLaConception`).
+    const cadreDuHaut = typeof conception?.production_annuelle_kwh === 'number' && !poseInconnue
     return (
       <>
-        <span className={classe} data-testid="acal995-devis-annonce">
-          {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
-        </span>
+        {!cadreDuHaut && (
+          <span className={classe} data-testid="acal995-devis-annonce">
+            {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
+          </span>
+        )}
         {motif && (
           <span className={classe} data-testid="acal995-ecart-motif">
             {nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motif}` : `Devis lié : ${motif}`}

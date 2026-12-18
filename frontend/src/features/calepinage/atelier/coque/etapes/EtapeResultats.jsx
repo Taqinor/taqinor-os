@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
@@ -26,7 +25,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { relireResultatPartage } from '../../simulationFraiche'
+import { relireResultatPartage, erreurDefinitive } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
@@ -212,7 +211,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
   if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
   return (
-    <section className="cal-res-carte flex flex-col gap-1" data-zone="production-conception"
+    <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
       {autreTaille ? (
         <>
@@ -248,13 +247,16 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
               la conception du lead seulement si elle a changé depuis ce devis ; la pose n'y entre qu'en resynchronisant. */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
             {PHRASE_REVISER_SUR_LA_CONCEPTION}
+            {reviserPossible && (
+              <>
+                {' '}
+                <button type="button" className="cal-res-lien" disabled={enCours}
+                  onClick={reviser} data-testid="cal-reviser-devis-ecart">
+                  {enCours ? 'Révision…' : 'Réviser le devis'}
+                </button>
+              </>
+            )}
           </p>
-          {reviserPossible && (
-            <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start' }} disabled={enCours}
-              onClick={reviser} data-testid="cal-reviser-devis-ecart">
-              {enCours ? 'Révision…' : 'Réviser le devis'}
-            </button>
-          )}
         </>
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart
@@ -303,6 +305,18 @@ function DevisSansEcart({ data }) {
   if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
   const racine = typeof data?.devis_lie_reference === 'string' ? data.devis_lie_reference : ''
   const nom = racine || (typeof lie?.reference === 'string' && lie.reference ? lie.reference : null)
+  // Le motif « production recalculée à son rendu » est un jargon du serveur (figé par le contrat) : l'écran dit ce qui est su
+  // (l'écart n'est pas calculé ici) et quoi faire (ouvrir le devis) ; aucun chiffre.
+  if (motif.includes('production recalculée à son rendu')) {
+    const devisId = lie?.devis
+    const geste = 'ouvrez le devis pour voir sa production.'
+    return (
+      <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
+        {`L’écart avec ${nom ? `le devis ${nom}` : 'ce devis'} n’est pas calculé ici : `}
+        {devisId ? <Link to={`/ventes/devis/${devisId}`} className="cal-res-lien-devis">{geste}</Link> : geste}
+      </p>
+    )
+  }
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
       {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
@@ -482,18 +496,30 @@ function RendementHorsPlage({ parcours }) {
     (le résultat s'affiche sans clic). La relecture d'attente ne passe pas par l'état de chargement de l'écran. */
 function SimulationEnCours({ calepinageId, intervalleMs, onTermine }) {
   useEffect(() => {
+    // ACAL2086 — une relecture à la fois (lecture PARTAGÉE), sans plafond de durée : un échec réseau ou un 5xx allonge
+    // l'attente (×2 à chaque échec, jusqu'à ×16) mais ne l'arrête pas. Seule la fin servie, ou une erreur définitive, relit l'écran.
     let fini = false
-    const minuteur = setInterval(() => {
-      calepinageApi.calepinages.resultat(calepinageId)
-        .then((r) => {
-          if (fini || r?.data?.simulation_automatique?.en_cours === true) return
-          fini = true
-          clearInterval(minuteur)
-          onTermine?.()
-        })
-        .catch(() => { fini = true; clearInterval(minuteur); onTermine?.() })
-    }, intervalleMs)
-    return () => { fini = true; clearInterval(minuteur) }
+    let minuteur = null
+    let echecs = 0
+    const tour = () => {
+      minuteur = setTimeout(() => {
+        relireResultatPartage(calepinageId)
+          .then((r) => {
+            if (fini) return
+            if (r?.data?.simulation_automatique?.en_cours === true) { echecs = 0; tour(); return }
+            fini = true
+            onTermine?.()
+          })
+          .catch((e) => {
+            if (fini) return
+            if (erreurDefinitive(e)) { fini = true; onTermine?.(); return }
+            echecs = Math.min(echecs + 1, 4)
+            tour()
+          })
+      }, intervalleMs * 2 ** Math.min(echecs, 4))
+    }
+    tour()
+    return () => { fini = true; clearTimeout(minuteur) }
   }, [calepinageId, intervalleMs, onTermine])
   return (
     <section className="cal-res-carte flex flex-col gap-1" data-zone="simulation-en-cours" role="status">
