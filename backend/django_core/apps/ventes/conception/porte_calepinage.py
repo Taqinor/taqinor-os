@@ -411,6 +411,14 @@ def calepinage_et_toit_du_lead(company, lead, calepinage_id=None, toit=None):
     return calepinage.pk, toit, calepinage  # coût des requêtes : l'objet lu sert ses désignations
 
 
+def phase_saisie_lue(calepinage):
+    """Lot 41 — ``(phase,)`` des « Saisies électriques » d'un calepinage DÉJÀ lu (``None`` : aucun
+    calepinage), à passer à ``entrees_pour`` : l'empreinte ne relit pas le calepinage."""
+    from apps.calepinage.selectors_devis import phase_saisie_du_calepinage
+
+    return (phase_saisie_du_calepinage(calepinage),)
+
+
 def designations_du_calepinage(company, calepinage_id, calepinage=None):
     """ACAL2013 — le module et l'onduleur DÉSIGNÉS À LA MAIN à l'étape Électrique du
     calepinage (entrée électrique stockée : ``module_produit``, ``onduleur_produit``), à la

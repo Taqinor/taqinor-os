@@ -288,16 +288,20 @@ def etats_des_devis_du_calepinage(calepinage):
     return etats
 
 
-def phase_saisie_du_lead(company, lead_id):
-    """La phase des « Saisies électriques » des calepinages OUVERTS du lead : ``'monophase'``,
-    ``'triphase'``, ou ``None`` sans saisie ou quand deux calepinages se contredisent (jamais une
-    phase supposée). Lue par la composition de ventes quand le raccordement du lead est vide."""
-    from .selectors import _ouverts
+def phase_saisie_du_calepinage(calepinage):
+    """La phase des « Saisies électriques » d'un calepinage DÉJÀ lu : ``'monophase'``, ``'triphase'``
+    ou ``None`` sans saisie lisible (jamais une phase supposée). Aucune requête."""
     from .services.electrique import CLE_ENTREE
 
-    if company is None or not lead_id:
-        return None
-    saisies = _ouverts(company, lead_id).values_list('resultat__%s__phases' % CLE_ENTREE, flat=True)
-    phases = {{'1': 'monophase', '3': 'triphase'}.get(str(saisie).split('.')[0]) for saisie in saisies}
-    phases.discard(None)
-    return phases.pop() if len(phases) == 1 else None
+    entree = (getattr(calepinage, 'resultat', None) or {}).get(CLE_ENTREE)
+    saisie = entree.get('phases') if isinstance(entree, dict) else None
+    return {'1': 'monophase', '3': 'triphase'}.get(str(saisie).split('.')[0])
+
+
+def phase_saisie_du_lead(company, lead_id):
+    """:func:`phase_saisie_du_calepinage` du calepinage OUVERT du lead (D-ACAL-12 : un seul, le plus
+    récent sinon — le même que le moteur lit) ; ``None`` sans calepinage. Lue par la composition de
+    ventes quand le raccordement du lead est vide."""
+    from .selectors import calepinage_ouvert_du_lead
+
+    return phase_saisie_du_calepinage(calepinage_ouvert_du_lead(company, lead_id))

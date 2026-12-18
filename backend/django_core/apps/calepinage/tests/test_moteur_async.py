@@ -335,8 +335,8 @@ class PoseServieKwcTest(BaseApiCalepinage):
                                    r'dépasse ce que cet onduleur supporte \(45,0 V\)$')
 
     def test_lot41_phase_saisie_du_lead(self):
-        """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques des calepinages
-        ouverts du lead ; ``None`` sans saisie, ou quand deux calepinages se contredisent."""
+        """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques du calepinage OUVERT
+        du lead (le plus récent s'il en reste plusieurs, celui que le moteur lit) ; ``None`` sans saisie."""
         from apps.calepinage.models import Calepinage
         from apps.calepinage.selectors_devis import phase_saisie_du_lead
 
@@ -350,10 +350,12 @@ class PoseServieKwcTest(BaseApiCalepinage):
         premier = calepinage(1)
         self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'monophase')
         self.assertIsNone(phase_saisie_du_lead(self.autre, self.lead.pk))  # jamais hors de la société
-        calepinage(3)
-        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))  # contradiction : rien de supposé
+        dernier = calepinage(3)
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'triphase')  # le plus récent
+        Calepinage.objects.filter(pk=dernier.pk).delete()
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'monophase')
         Calepinage.objects.filter(pk=premier.pk).delete()
-        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'triphase')
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
 
 
 class MemeResultatParLesDeuxCheminsTest(TestCase):

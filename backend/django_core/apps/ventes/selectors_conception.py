@@ -292,8 +292,10 @@ def _empreinte_des_entrees(version):
         # Reste d'ACAL2020 — le relevé collé, relu par LA MÊME porte que l'écrivain (niveau 15) ;
         # bascule 15 (budget de requêtes) : sur le calepinage déjà lu ci-dessus, jamais relu.
         lead, _conso = consommation_imposee(lead, company, calepinage_id, lu=lu)
-    with reglages_lus_sans_creer(company):
-        return empreinte_conception(entrees_pour(lead, company, toit=toit), imposes)
+    from .conception.porte_calepinage import phase_saisie_lue
+    with reglages_lus_sans_creer(company):  # lot 41 : la phase saisie du calepinage déjà lu, jamais relu
+        return empreinte_conception(entrees_pour(lead, company, toit=toit, phase_saisie=phase_saisie_lue(lu)),
+                                    imposes)
 
 
 def _perimee(version):
