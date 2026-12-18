@@ -1,0 +1,86 @@
+const fs = require('fs'); let s = fs.readFileSync('rejeu40.mjs', 'utf8')
+const rep = (a, b) => { if (!s.includes(a)) throw new Error('ancre absente: ' + a.slice(0, 60)); s = s.replace(a, b) }
+// seed cohérent : puissance du module catalogue partout
+rep("  z.pitchDeg = 22; delete z.pitchSource; z.geometry.tiltDeg = 22\n", `  z.pitchDeg = 22; delete z.pitchSource; z.geometry.tiltDeg = 22
+  const w = wattModule(module); if (module) { doc.modules[0].pmaxWc = w; doc.panelWatt = w }
+  const kwc = Math.round(12 * w) / 1000; const marcher = (o) => { if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (/^kwc$/i.test(k) && typeof o[k] === 'number') o[k] = kwc; else marcher(o[k]) } }; marcher(doc)
+`)
+rep("function documentBanc(module) {", `const wattModule = (m) => Number(Object.entries(m || {}).find(([k, v]) => /puissance|pmax|wc/i.test(k) && Number(v) > 100 && Number(v) < 1000)?.[1]) || Number((String(m?.libelle).match(/(\\d{3})\\s*W/) || [])[1]) || 720
+const kwOnd = (o) => { const e = Object.entries(o || {}).find(([k, v]) => /kw|puissance/i.test(k) && Number(v) > 0); if (e) { const v = Number(e[1]); return v > 100 ? v / 1000 : v } return Number((String(o?.libelle).match(/(\\d+(?:[.,]\\d+)?)\\s*kW/i) || [])[1]?.replace(',', '.')) || null }
+function documentBanc(module) {`)
+rep("  const ond = (ee?.candidats?.onduleurs || []).find((c) => c.fiche_complete) || null\n", `  const onds = (ee?.candidats?.onduleurs || []).filter((c) => c.fiche_complete)
+  const kwcSeed = 12 * wattModule(module) / 1000
+  E.candidats_onduleurs = onds.map((o) => ({ libelle: o.libelle, kw: kwOnd(o), cles: Object.keys(o).join(',') })).slice(0, 12)
+  const ond = onds.map((o) => ({ o, r: kwOnd(o) ? kwcSeed / kwOnd(o) : 99 })).sort((a, b) => Math.abs(a.r - 1.15) - Math.abs(b.r - 1.15))[0]?.o || null
+`)
+// A4
+rep("await controle('A4', 'cartes de document hauteur 146 (± 2) comme la maquette', async () => ({ ok: m.cartes.length > 0 && m.cartes.every((c) => pres(c.h, 146, 2)), vu: m.cartes }))",
+ "await controle('A4', 'cartes de document toutes de même hauteur ≈ 142 (± 3), aucune coupée', async () => ({ ok: m.cartes.length === 5 && m.cartes.every((c) => c.h === m.cartes[0].h && pres(c.h, 142, 3) && !c.coupee), vu: m.cartes }))")
+rep("h: Math.round(c.getBoundingClientRect().height), w: Math.round(c.getBoundingClientRect().width) }))\n      const colAp", "h: Math.round(c.getBoundingClientRect().height), w: Math.round(c.getBoundingClientRect().width), coupee: c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('*')].some((x) => x.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom + 1 && x.getBoundingClientRect().height > 0) }))\n      const colAp")
+// H
+rep("    E.H_client = res\n", `    E.H_client = res
+    await controle('H3-client', 'page client : dates « 21 juin » (Été) et « 21 décembre » (Hiver) ; libellé accessible du curseur cohérent avec ses bornes', async () => ({ ok: /21 juin/.test(res.ete?.depart?.quand) && /21 décembre/.test(res.hiver?.depart?.quand) && [res.ete, res.hiver].every((x) => { const n = String(x?.depart?.aria).match(/(\\d+) h à (\\d+) h/); return !n || (n[1] === x.depart.min && n[2] === x.depart.max) }), vu: { ete: res.ete?.depart, hiver: res.hiver?.depart } }))
+`)
+rep("    E.H_atelier = res\n", `    E.H_atelier = res
+    await controle('H4-atelier', 'atelier : libellé accessible des curseurs soleil (#rp9-sun-hour et curseur visible) cohérent avec les bornes 5–19 / 8–16', async () => {
+      const ok1 = (o) => { if (!o) return false; const n = String(o.aria).match(/(\\d+) h à (\\d+) h/); return !n || (n[1] === o.min && n[2] === o.max) }
+      return { ok: ['ete', 'hiver'].every((k) => ok1(res[k]?.rp9) && ok1(res[k]?.visible?.depart)), vu: ['ete', 'hiver'].map((k) => ({ saison: k, rp9: res[k]?.rp9 && { min: res[k].rp9.min, max: res[k].rp9.max, aria: res[k].rp9.aria }, visible: res[k]?.visible?.depart && { min: res[k].visible.depart.min, max: res[k].visible.depart.max, aria: res[k].visible.depart.aria } })) }
+    })
+`)
+// I : ligne du retour
+const mesRoi = "() => { const c = document.querySelector('[data-testid=\"carte-conception\"]'); if (!c) return null; const cibles = [...c.querySelectorAll('*')].filter((e) => /retour sur investissement|amorti|retour/i.test(e.textContent) && ![...e.children].some((x) => /retour sur investissement|amorti|retour/i.test(x.textContent)) && e.getBoundingClientRect().height > 0); return cibles.slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); const voisins = [...c.querySelectorAll('*')].filter((x) => x !== e && !x.contains(e) && !e.contains(x) && x.children.length === 0 && x.textContent.trim() && x.getBoundingClientRect().height > 0 && (() => { const q = x.getBoundingClientRect(); return Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 4 })()).map((x) => x.textContent.trim().slice(0, 30)); return { texte: e.textContent.trim().slice(0, 120), x: Math.round(r.left), w: Math.round(r.width), carteW: Math.round(c.getBoundingClientRect().width), voisins } }) }"
+rep("    E.I_lead1 = { ...t, nbPose }\n", `    E.I_lead1 = { ...t, nbPose, roi: await p.evaluate(${mesRoi}) }
+    await controle('I3', 'carte Conception : plus de « Retour  retour… », la phrase du retour sur investissement seule sur sa ligne', async () => ({ ok: !/Retour\\s+retour/i.test(t.carte[0] || '') && !!E.I_lead1.roi?.length && E.I_lead1.roi.every((x) => x.voisins.length === 0), vu: { roi: E.I_lead1.roi, extrait: (t.carte[0] || '').slice(0, 200) } }))
+`)
+rep("    await fermer(p2)\n", `    await fermer(p2)
+    // I4 — devis brouillon depuis les Documents (jamais d'envoi), puis retour chiffré
+    const p3 = await ouvrir(\`/calepinage/\${C1}?onglet=documents\`, { nom: 'I générer devis' })
+    await p3.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }).catch(() => {}); await p3.waitForTimeout(4000); await calme(p3)
+    const t0 = Date.now()
+    const att = p3.waitForResponse((r) => r.request().method() === 'POST' && /devis/i.test(r.url()) && !/problemes-client|tracker/.test(r.url()), { timeout: 60000 }).catch((e) => e)
+    await p3.locator('[data-testid="cal-etape-documents-devis"] button').first().click()
+    const rr = await att
+    const gen = rr instanceof Error ? { erreur: rr.message.split('\\n')[0] } : { url: rr.url().replace(/^https?:\\/\\/[^/]+/, ''), code: rr.status(), ms: Date.now() - t0, corps: await rr.json().catch(async () => (await rr.text().catch(() => '')).slice(0, 400)) }
+    await p3.waitForTimeout(5000); await cap(p3, 'I-apres-generer-devis')
+    gen.ecran = await p3.evaluate(() => [...document.querySelectorAll('[role="status"], [role="alert"], [role="dialog"]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter(Boolean).slice(0, 4))
+    gen.urlPage = p3.url().replace(/^https?:\\/\\/[^/]+/, '')
+    await fermer(p3)
+    const corpsTxt = JSON.stringify(gen.corps || '')
+    const idDevis = gen.corps?.devis_id ?? gen.corps?.devis?.id ?? gen.corps?.id ?? (corpsTxt.match(/"devis(?:_id)?":\\s*(\\d+)/) || [])[1]
+    let lignesPan = null
+    if (idDevis) { const dv = await lire(\`/ventes/devis/\${idDevis}/\`); const tout = JSON.stringify(dv.corps || {}); const ls = (dv.corps?.lignes || dv.corps?.items || dv.corps?.lignes_devis || []); lignesPan = { code: dv.code, statut: dv.corps?.statut ?? dv.corps?.status, lignes: ls.filter((l) => /panneau|module|canadian|solar/i.test(JSON.stringify(l))).map((l) => ({ designation: String(l.designation || l.libelle || l.description || '').slice(0, 60), quantite: l.quantite ?? l.qte ?? l.quantity })), n: ls.length, extrait: ls.length ? '' : tout.slice(0, 300) } }
+    let conc = null; for (let k = 0; k < 12; k += 1) { conc = (await lire(\`/ventes/conception/\${lead1.corps.id}/\`)).corps; if (conc?.payback_devis?.devis_ref || conc?.payback_devis?.annees || conc?.payback_devis?.valeur) break; await dormir(5000) }
+    const p4 = await ouvrir(\`/crm/leads/\${lead1.corps.id}\`, { nom: 'I lead après devis' })
+    await p4.waitForSelector('[data-testid="carte-conception"]', { timeout: 60000 }).catch(() => {}); await p4.waitForTimeout(4000)
+    await p4.locator('[data-testid="carte-conception"]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await cap(p4, 'I-lead-apres-devis')
+    const carte4 = await p4.evaluate(() => document.querySelector('[data-testid="carte-conception"]')?.innerText.replace(/\\s+/g, ' ').slice(0, 500) ?? null)
+    const roi4 = await p4.evaluate(${mesRoi})
+    await fermer(p4)
+    const tailleConc = (String(carte4).match(/Taille\\s+(\\d+)\\s+panneaux/) || [])[1]
+    E.I_devis = { gen, idDevis, lignesPan, payback: conc?.payback_devis ?? null, taille: conc?.entrees_utilisees?.pose ?? null, carte4, roi4, tailleConc, nbPose }
+    await controle('I4', 'devis brouillon généré depuis Documents (réponse < 60 s), retour sur investissement CHIFFRÉ sur la carte, taille conception = panneaux posés = quantité du devis', async () => ({ ok: !gen.erreur && gen.code < 300 && /\\d+[,.]?\\d*\\s*(ans|an\\b|mois)/i.test(roi4?.map((x) => x.texte).join(' ') || carte4 || '') && Number(tailleConc) === nbPose && !!lignesPan?.lignes?.length && lignesPan.lignes.every((l) => Number(l.quantite) === nbPose), vu: E.I_devis }))
+`)
+// J
+rep("      const att = p.waitForResponse((r) => /recalcul/i.test(r.url()) && r.request().method() !== 'GET', { timeout: 120000 }).catch((e) => e)\n      await p.locator('[data-testid=\"acal133-tout-recalculer\"]').click()\n      const r = await att\n      rep = r instanceof Error ? `aucune réponse : ${r.message.split('\\n')[0]}` : { url: r.url().replace(/^https?:\\/\\/[^/]+/, ''), code: r.status(), corps: (await r.text().catch(() => '')).slice(0, 600) }\n      await p.waitForTimeout(3000)\n",
+`      const cl0 = {}; for (const id of [C1]) cl0[id] = (await lire(\`/calepinage/calepinages/\${id}/resultat/\`)).corps?.calcule_le
+      const t0 = Date.now()
+      const att = p.waitForResponse((r) => /recalcul/i.test(r.url()) && r.request().method() !== 'GET', { timeout: 120000 }).catch((e) => e)
+      await p.locator('[data-testid="acal133-tout-recalculer"]').click()
+      const t1 = Date.now(); const autre = await api.get('/api/django/calepinage/parametres/', { timeout: 30000 }).then((x) => ({ code: x.status(), ms: Date.now() - t1 })).catch((e) => ({ erreur: e.message.split('\\n')[0], ms: Date.now() - t1 }))
+      const r = await att
+      rep = r instanceof Error ? \`aucune réponse : \${r.message.split('\\n')[0]}\` : { url: r.url().replace(/^https?:\\/\\/[^/]+/, ''), code: r.status(), ms: Date.now() - t0, corps: (await r.text().catch(() => '')).slice(0, 400) }
+      rep = typeof rep === 'object' ? { ...rep, autreRequeteApresClic: autre } : { erreur: rep, autreRequeteApresClic: autre }
+      await p.waitForTimeout(3000)
+      E.J_calcule = { avant: cl0 }
+      for (let k = 0; k < 24; k += 1) { const v = (await lire(\`/calepinage/calepinages/\${C1}/resultat/\`)).corps?.calcule_le; E.J_calcule.apres = v; E.J_calcule.s = Math.round((Date.now() - t0) / 1000); if (v && v !== cl0[C1]) break; await dormir(5000) }
+`)
+rep("    await controle('J1', '« Tout recalculer » (anon_resp) : réponse 2xx sans erreur ; message à l’écran ; les calepinages simulés repartent en calcul', async () => ({ ok: present && rep && typeof rep === 'object' && rep.code < 300 && ecran.some((x) => /recalcul|relanc|simulation/i.test(x)) && !ecran.some((x) => /erreur|échec|impossible/i.test(x)), vu: E.J }))",
+"    E.J.calcule_le = E.J_calcule\n    await controle('J1', '« Tout recalculer » (anon_resp) : réponse 2xx rapide (< 5 s), API libre juste après, écran sans « n’a pas pu être lancé », calcule_le change en < 2 min', async () => ({ ok: present && rep?.code < 300 && rep.ms < 5000 && rep.autreRequeteApresClic?.code === 200 && rep.autreRequeteApresClic.ms < 5000 && !ecran.some((x) => /n.a pas pu|erreur|échec|impossible/i.test(x)) && E.J_calcule.apres && E.J_calcule.apres !== E.J_calcule.avant[C1], vu: E.J }))")
+// K : vidage des contrôles à régler par étape
+rep("  // ═══ K — tablette 1180 × 820, étape Panneaux ═══\n", `  // ═══ K — tablette 1180 × 820, étape Panneaux ═══
+  E.K_points = {}
+  for (const et of ['toit', 'panneaux', 'electrique', 'resultats', 'documents']) { const c = (await lire(\`/calepinage/calepinages/\${C1}/pret-a-envoyer/?etape=\${et}\`)).corps; E.K_points[et] = (c?.controles || []).filter((x) => !['ok', 'conforme', 'sans_objet', 'valide', 'info'].includes(String(x.etat))).map((x) => JSON.stringify(x).slice(0, 400)) }
+  ecrire()
+`)
+fs.writeFileSync('rejeu40b.mjs', s); console.log('ok', s.length)

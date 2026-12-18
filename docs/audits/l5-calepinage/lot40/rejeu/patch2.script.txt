@@ -1,0 +1,15 @@
+const fs = require('fs'); let s = fs.readFileSync('rejeu40b.mjs', 'utf8')
+const a = "    const gen = rr instanceof Error"
+if (!s.includes(a)) throw new Error('ancre')
+s = s.replace(a, `    let rr2 = rr; let attente = null
+    if (!(rr instanceof Error) && rr.status() === 409) {
+      const t2 = Date.now(); let dv = null
+      for (let k = 0; k < 24; k += 1) { await dormir(5000); dv = (await lire(\`/calepinage/calepinages/\${C1}/\`)).corps?.devis; if (dv) break }
+      attente = { devisApres409: dv ?? null, s: Math.round((Date.now() - t2) / 1000), premier: { code: 409, corps: await rr.json().catch(() => null) } }
+      if (!dv) { await p3.reload(); await p3.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }).catch(() => {}); await p3.waitForTimeout(4000); const att2 = p3.waitForResponse((r) => r.request().method() === 'POST' && /generer-devis/.test(r.url()), { timeout: 60000 }).catch((e) => e); await p3.locator('[data-testid="cal-etape-documents-devis"] button').first().click(); rr2 = await att2 }
+    }
+    const rrF = rr2
+    const gen0 = rr instanceof Error`)
+s = s.replace("    await p3.waitForTimeout(5000); await cap(p3, 'I-apres-generer-devis')", "    const gen = rrF instanceof Error ? { erreur: rrF.message.split('\\n')[0], attente } : rrF === rr ? { ...gen0, attente } : { url: rrF.url().replace(/^https?:\\/\\/[^/]+/, ''), code: rrF.status(), ms: Date.now() - t0, corps: await rrF.json().catch(() => null), attente }\n    await p3.waitForTimeout(5000); await cap(p3, 'I-apres-generer-devis')")
+s = s.replace("const idDevis = gen.corps?.devis_id", "const idDevis = gen.attente?.devisApres409 ?? gen.corps?.devis_id")
+fs.writeFileSync('rejeu40b.mjs', s); console.log('ok')

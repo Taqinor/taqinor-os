@@ -1,0 +1,1123 @@
+{
+ "genere_le": "2026-12-18T10:11:42.867Z",
+ "total": {
+  "PASS": 23,
+  "ECHEC": 3,
+  "NON_JOUE": 1
+ },
+ "etat": {
+  "passe": "1",
+  "connexion": 200,
+  "lead1": {
+   "code": 201,
+   "id": 3827
+  },
+  "cal1": {
+   "code": 201,
+   "id": 2158
+  },
+  "materiel": {
+   "module": "Panneau Canadien Solar 710W",
+   "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+  },
+  "layout1": 200,
+  "designation": 200,
+  "meteo": 201,
+  "simuler": {
+   "code": 202,
+   "job": 207
+  },
+  "simulation": "done ",
+  "lead2": {
+   "code": 201,
+   "id": 3828
+  },
+  "cal2": {
+   "code": 201,
+   "id": 2159
+  },
+  "cal1_lu": {
+   "devis": null,
+   "nb_panneaux": 12
+  },
+  "A": {
+   "btn": {
+    "texte": "Générer le devis",
+    "x": 476,
+    "y": 812,
+    "w": 188,
+    "h": 52,
+    "bas": 864,
+    "droite": 664,
+    "entier": true,
+    "toucheBtn": true,
+    "fond": "rgb(226, 181, 74)"
+   },
+   "legende": {
+    "x": 132,
+    "y": 706,
+    "w": 532,
+    "h": 18,
+    "bas": 724,
+    "droite": 664,
+    "entier": true,
+    "items": [
+     {
+      "texte": "Bon",
+      "x": 132,
+      "y": 706,
+      "w": 42,
+      "h": 18,
+      "bas": 724,
+      "droite": 174,
+      "entier": true,
+      "dessus": true
+     },
+     {
+      "texte": "À régler",
+      "x": 188,
+      "y": 706,
+      "w": 64,
+      "h": 18,
+      "bas": 724,
+      "droite": 251,
+      "entier": true,
+      "dessus": true
+     },
+     {
+      "texte": "Bloque le devis",
+      "x": 265,
+      "y": 706,
+      "w": 102,
+      "h": 18,
+      "bas": 724,
+      "droite": 368,
+      "entier": true,
+      "dessus": true
+     }
+    ],
+    "couleur": "rgb(74, 80, 114)",
+    "fond": {
+     "f": "rgb(255, 255, 255)",
+     "ou": "cdoc-pied"
+    }
+   },
+   "pied": {
+    "x": 132,
+    "y": 667,
+    "w": 532,
+    "h": 217,
+    "bas": 884,
+    "droite": 664,
+    "position": "sticky",
+    "fond": "rgb(255, 255, 255)"
+   },
+   "cartes": [
+    {
+     "doc": "plan_pose",
+     "h": 132,
+     "w": 382
+    },
+    {
+     "doc": "schema",
+     "h": 148,
+     "w": 382
+    },
+    {
+     "doc": "note_calcul",
+     "h": 143,
+     "w": 382
+    },
+    {
+     "doc": "rapport_etude",
+     "h": 143,
+     "w": 382
+    },
+    {
+     "doc": "dxf",
+     "h": 143,
+     "w": 382
+    }
+   ],
+   "colApercu": {
+    "x": 704,
+    "y": 138,
+    "w": 320,
+    "h": 746,
+    "bas": 884,
+    "droite": 1024
+   },
+   "apCartes": [
+    {
+     "cls": "cdoc-apercu",
+     "h": 626,
+     "w": 320
+    }
+   ],
+   "dxfTextes": [
+    {
+     "texte": "Plan au format DXF",
+     "graisse": "600",
+     "police": "15px"
+    },
+    {
+     "texte": "Prêt · DXF",
+     "graisse": "600",
+     "police": "12px"
+    }
+   ],
+   "defile": {
+    "cls": "cal-coque-plein",
+    "sh": 986,
+    "ch": 796
+   },
+   "docScroll": {
+    "sh": 900,
+    "ih": 900
+   }
+  },
+  "B": {
+   "carte": {
+    "w": 340,
+    "h": 400,
+    "haut": 188,
+    "bas": 588,
+    "sh": 398,
+    "ch": 398,
+    "texte": "Prêt à envoyer ? 3 points à régler Dossier électrique À compléter ? Régler Puissance des panneaux face à l’onduleur Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,85, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la"
+   },
+   "listes": [
+    {
+     "cls": "cel-pret-lignes cel-pret-lignes-regler",
+     "sh": 332,
+     "ch": 332,
+     "oy": "auto",
+     "n": 3,
+     "dernier": "Chutes de tension des câbles 1 point ? Régler",
+     "dernierBas": 571,
+     "listeBas": 571,
+     "dansCarte": true
+    }
+   ]
+  },
+  "G": [
+   {
+    "etape": "cal-etape-toit",
+    "h": 82,
+    "w": 60,
+    "aRegler": {
+     "texte": "1 à régler",
+     "h": 16,
+     "w": 52,
+     "lignes": 1,
+     "lh": "16px",
+     "ws": "nowrap",
+     "avant": "none",
+     "deborde": false
+    }
+   },
+   {
+    "etape": "cal-etape-panneaux",
+    "h": 82,
+    "w": 60,
+    "aRegler": {
+     "texte": "1 à régler",
+     "h": 16,
+     "w": 52,
+     "lignes": 1,
+     "lh": "16px",
+     "ws": "nowrap",
+     "avant": "none",
+     "deborde": false
+    }
+   },
+   {
+    "etape": "cal-etape-electrique",
+    "h": 82,
+    "w": 60,
+    "aRegler": {
+     "texte": "3 à régler",
+     "h": 16,
+     "w": 52,
+     "lignes": 1,
+     "lh": "16px",
+     "ws": "nowrap",
+     "avant": "none",
+     "deborde": false
+    }
+   },
+   {
+    "etape": "cal-etape-resultats",
+    "h": 82,
+    "w": 60,
+    "aRegler": {
+     "texte": "1 à régler",
+     "h": 16,
+     "w": 52,
+     "lignes": 1,
+     "lh": "16px",
+     "ws": "nowrap",
+     "avant": "none",
+     "deborde": false
+    }
+   },
+   {
+    "etape": "cal-etape-documents",
+    "h": 64,
+    "w": 60,
+    "aRegler": null
+   },
+   {
+    "etape": "cal-rail-avance",
+    "h": 59,
+    "w": 60,
+    "aRegler": null
+   }
+  ],
+  "C_clair": {
+   "sections": [
+    {
+     "nom": "cal-schema-legende",
+     "haut": 188,
+     "bas": 378,
+     "titre": "Légende"
+    },
+    {
+     "nom": "csch-cables",
+     "haut": 396,
+     "bas": 503,
+     "titre": "Câbles"
+    },
+    {
+     "nom": "cal-schema-cartouche",
+     "haut": 521,
+     "bas": 704,
+     "titre": "Cartouche"
+    },
+    {
+     "nom": "csch-info",
+     "haut": 722,
+     "bas": 810,
+     "titre": "Le schéma se redessine quand l"
+    }
+   ],
+   "ecarts": [
+    18,
+    18,
+    18
+   ],
+   "gap": "18px",
+   "zones": [
+    {
+     "rx": "14",
+     "fill": "rgb(255, 255, 255)",
+     "stroke": "rgba(12, 19, 53, 0.08)"
+    },
+    {
+     "rx": "14",
+     "fill": "rgb(255, 255, 255)",
+     "stroke": "rgba(12, 19, 53, 0.08)"
+    }
+   ],
+   "past": [
+    {
+     "cle": "csch-bande-pastille-dc",
+     "pastille": {
+      "x": 136,
+      "w": 240,
+      "h": 24,
+      "droite": 376,
+      "fill": "rgb(255, 255, 255)"
+     },
+     "texte": {
+      "t": "Côté panneaux · courant continu",
+      "x": 148,
+      "droite": 326,
+      "haut": 178,
+      "bas": 194,
+      "fill": "rgb(74, 80, 114)",
+      "police": "12px",
+      "graisse": "600"
+     },
+     "dedans": true
+    },
+    {
+     "cle": "csch-bande-pastille-ac",
+     "pastille": {
+      "x": 136,
+      "w": 247,
+      "h": 24,
+      "droite": 383,
+      "fill": "rgb(255, 255, 255)"
+     },
+     "texte": {
+      "t": "Côté réseau · courant alternatif",
+      "x": 148,
+      "droite": 319,
+      "haut": 516,
+      "bas": 532,
+      "fill": "rgb(74, 80, 114)",
+      "police": "12px",
+      "graisse": "600"
+     },
+     "dedans": true
+    }
+   ],
+   "dxf": "600"
+  },
+  "C_sombre": {
+   "sections": [
+    {
+     "nom": "cal-schema-legende",
+     "haut": 188,
+     "bas": 378,
+     "titre": "Légende"
+    },
+    {
+     "nom": "csch-cables",
+     "haut": 396,
+     "bas": 503,
+     "titre": "Câbles"
+    },
+    {
+     "nom": "cal-schema-cartouche",
+     "haut": 521,
+     "bas": 704,
+     "titre": "Cartouche"
+    },
+    {
+     "nom": "csch-info",
+     "haut": 722,
+     "bas": 810,
+     "titre": "Le schéma se redessine quand l"
+    }
+   ],
+   "ecarts": [
+    18,
+    18,
+    18
+   ],
+   "gap": "18px",
+   "zones": [
+    {
+     "rx": "14",
+     "fill": "rgb(18, 26, 63)",
+     "stroke": "rgba(255, 255, 255, 0.08)"
+    },
+    {
+     "rx": "14",
+     "fill": "rgb(18, 26, 63)",
+     "stroke": "rgba(255, 255, 255, 0.08)"
+    }
+   ],
+   "past": [
+    {
+     "cle": "csch-bande-pastille-dc",
+     "pastille": {
+      "x": 136,
+      "w": 240,
+      "h": 24,
+      "droite": 376,
+      "fill": "rgb(18, 26, 63)"
+     },
+     "texte": {
+      "t": "Côté panneaux · courant continu",
+      "x": 148,
+      "droite": 326,
+      "haut": 178,
+      "bas": 194,
+      "fill": "rgb(164, 171, 203)",
+      "police": "12px",
+      "graisse": "600"
+     },
+     "dedans": true
+    },
+    {
+     "cle": "csch-bande-pastille-ac",
+     "pastille": {
+      "x": 136,
+      "w": 247,
+      "h": 24,
+      "droite": 383,
+      "fill": "rgb(18, 26, 63)"
+     },
+     "texte": {
+      "t": "Côté réseau · courant alternatif",
+      "x": 148,
+      "droite": 319,
+      "haut": 516,
+      "bas": 532,
+      "fill": "rgb(164, 171, 203)",
+      "police": "12px",
+      "graisse": "600"
+     },
+     "dedans": true
+    }
+   ],
+   "dxf": "600"
+  },
+  "D": {
+   "pied": {
+    "x": 132,
+    "y": 772,
+    "w": 242,
+    "h": 54,
+    "bas": 826,
+    "droite": 374,
+    "cls": "cal-tel-pied-or"
+   },
+   "piedHaut": 772,
+   "explication": {
+    "open": false,
+    "q": {
+     "x": 330,
+     "y": 475,
+     "w": 44,
+     "h": 44,
+     "bas": 519,
+     "droite": 374
+    }
+   },
+   "pente": {
+    "x": 17,
+    "y": 530,
+    "w": 356,
+    "h": 88,
+    "bas": 617,
+    "droite": 373
+   },
+   "orientation": {
+    "x": 17,
+    "y": 617,
+    "w": 356,
+    "h": 59,
+    "bas": 676,
+    "droite": 373
+   },
+   "cartes": {
+    "x": 16,
+    "y": 529,
+    "w": 358,
+    "h": 148,
+    "bas": 677,
+    "droite": 374
+   },
+   "boussole": {
+    "texte": "Boussole",
+    "x": 258,
+    "y": 624,
+    "w": 107,
+    "h": 44,
+    "bas": 668,
+    "droite": 365,
+    "rogne": false,
+    "dessus": true,
+    "sousPied": false
+   },
+   "aRelever": {
+    "texte": "à relever",
+    "x": 31,
+    "y": 642,
+    "w": 215,
+    "h": 30,
+    "bas": 672,
+    "droite": 246,
+    "rogne": false,
+    "dessus": true,
+    "sousPied": false
+   },
+   "scroll": {
+    "y": 0,
+    "sh": 844
+   }
+  },
+  "E": {
+   "e": [
+    {
+     "lignes": 1,
+     "h": 20,
+     "w": 105,
+     "lh": 20,
+     "rogne": false
+    },
+    {
+     "lignes": 1,
+     "h": 20,
+     "w": 105,
+     "lh": 20,
+     "rogne": false
+    },
+    {
+     "lignes": 1,
+     "h": 20,
+     "w": 105,
+     "lh": 20,
+     "rogne": false
+    },
+    {
+     "lignes": 1,
+     "h": 20,
+     "w": 105,
+     "lh": 20,
+     "rogne": false
+    },
+    {
+     "lignes": 1,
+     "h": 20,
+     "w": 105,
+     "lh": 20,
+     "rogne": false
+    }
+   ],
+   "autres": [
+    "supposé",
+    "supposée — https://www.pvsyst.com/help/project-design/array-and-sy",
+    "supposée",
+    "SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : sa",
+    "supposée",
+    "SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : dé"
+   ]
+  },
+  "F": {
+   "texte": "Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.",
+   "boite": {
+    "x": 0,
+    "y": 808,
+    "w": 390,
+    "h": 36,
+    "bas": 844
+   },
+   "texteGauche": 4,
+   "texteDroite": 17,
+   "padding": "0px 4px",
+   "fond": "rgba(0, 0, 0, 0)"
+  },
+  "H_client": {
+   "ete": {
+    "depart": {
+     "min": "5",
+     "max": "19",
+     "valeur": "12",
+     "quand": "20 juin · 12 h",
+     "etiquette": "12 h",
+     "date": "2028-06-20",
+     "aria": "Heure du soleil"
+    },
+    "aMin": {
+     "min": "5",
+     "max": "19",
+     "valeur": "5",
+     "quand": "20 juin · 5 h",
+     "etiquette": "5 h",
+     "date": "2028-06-20",
+     "aria": "Heure du soleil"
+    },
+    "aMax": {
+     "min": "5",
+     "max": "19",
+     "valeur": "19",
+     "quand": "20 juin · 19 h",
+     "etiquette": "19 h",
+     "date": "2028-06-20",
+     "aria": "Heure du soleil"
+    }
+   },
+   "hiver": {
+    "depart": {
+     "min": "8",
+     "max": "16",
+     "valeur": "16",
+     "quand": "20 décembre · 16 h",
+     "etiquette": "16 h",
+     "date": "2028-12-20",
+     "aria": "Heure du soleil"
+    },
+    "aMin": {
+     "min": "8",
+     "max": "16",
+     "valeur": "8",
+     "quand": "20 décembre · 8 h",
+     "etiquette": "8 h",
+     "date": "2028-12-20",
+     "aria": "Heure du soleil"
+    },
+    "aMax": {
+     "min": "8",
+     "max": "16",
+     "valeur": "16",
+     "quand": "20 décembre · 16 h",
+     "etiquette": "16 h",
+     "date": "2028-12-20",
+     "aria": "Heure du soleil"
+    }
+   }
+  },
+  "H_atelier": {
+   "dateVisible": false,
+   "ete_date": "2026-06-20",
+   "ete": {
+    "visible": {
+     "depart": {
+      "min": "5",
+      "max": "19",
+      "valeur": "12",
+      "quand": null,
+      "etiquette": "12 h",
+      "date": "2026-06-20",
+      "aria": "Heure du soleil"
+     },
+     "aMin": {
+      "min": "5",
+      "max": "19",
+      "valeur": "5",
+      "quand": null,
+      "etiquette": "5 h",
+      "date": "2026-06-20",
+      "aria": "Heure du soleil"
+     },
+     "aMax": {
+      "min": "5",
+      "max": "19",
+      "valeur": "19",
+      "quand": null,
+      "etiquette": "19 h",
+      "date": "2026-06-20",
+      "aria": "Heure du soleil"
+     }
+    },
+    "rp9": {
+     "min": "5",
+     "max": "19",
+     "valeur": "19",
+     "quand": null,
+     "etiquette": "19 h",
+     "date": "2026-06-20",
+     "aria": "Heure solaire (6 h à 18 h, midi solaire = 12 h)"
+    }
+   },
+   "hiver_date": "2026-12-21",
+   "hiver": {
+    "visible": {
+     "depart": {
+      "min": "8",
+      "max": "16",
+      "valeur": "16",
+      "quand": null,
+      "etiquette": "16 h",
+      "date": "2026-12-21",
+      "aria": "Heure du soleil"
+     },
+     "aMin": {
+      "min": "8",
+      "max": "16",
+      "valeur": "8",
+      "quand": null,
+      "etiquette": "8 h",
+      "date": "2026-12-21",
+      "aria": "Heure du soleil"
+     },
+     "aMax": {
+      "min": "8",
+      "max": "16",
+      "valeur": "16",
+      "quand": null,
+      "etiquette": "16 h",
+      "date": "2026-12-21",
+      "aria": "Heure du soleil"
+     }
+    },
+    "rp9": {
+     "min": "8",
+     "max": "16",
+     "valeur": "16",
+     "quand": null,
+     "etiquette": "16 h",
+     "date": "2026-12-21",
+     "aria": "Heure solaire (6 h à 18 h, midi solaire = 12 h)"
+    }
+   }
+  },
+  "I_conception_avant": {
+   "code": 200,
+   "pose": {
+    "source": "calepinage",
+    "valeur": 12
+   },
+   "perimee": false,
+   "payback": {
+    "devis_ref": null,
+    "motif": "retour sur investissement : après un premier devis"
+   }
+  },
+  "I_lead1": {
+   "phrase": "Taille reprise de la pose du calepinage : 12 panneaux.",
+   "carte": [
+    "carte-conception: Conception Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour retour sur investissement : après un premier devis Taille reprise de la pose du calepinage : 12 panneaux. Suppositions à vérifier Présence en journée supposée (profil « présent ») : renseignez « Présence en journée » sur la fiche. Facture d'été supposée égale à celle d'hiver : renseignez « Facture été » ",
+    "carte-conception-option-sans: Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour retour sur investissement : après un premier devis",
+    "carte-conception-taille-pose: Taille reprise de la pose du calepinage : 12 panneaux.",
+    "carte-conception-supposition-occupation_jour: Présence en journée supposée (profil « présent ») : renseignez « Présence en journée » sur la fiche."
+   ],
+   "nbPose": 12
+  },
+  "I_lead2": {
+   "phrase": null,
+   "carte": [
+    "carte-conception: Conception Sans batterie Taille 4 panneaux · 2,2 kWc Production 3 430 kWh/an Économies 5 019 MAD/an Retour retour sur investissement : après un premier devis Avec batterieretenue Taille 8 panneaux · 4,4 kWc Production 6 861 kWh/an Économies 8 043 MAD/an Retour retour sur investissement : après un pr",
+    "carte-conception-option-sans: Sans batterie Taille 4 panneaux · 2,2 kWc Production 3 430 kWh/an Économies 5 019 MAD/an Retour retour sur investissement : après un premier devis",
+    "carte-conception-option-avec: Avec batterieretenue Taille 8 panneaux · 4,4 kWc Production 6 861 kWh/an Économies 8 043 MAD/an Retour retour sur investissement : après un premier devis"
+   ]
+  },
+  "J": {
+   "present": true,
+   "rep": "aucune réponse : page.waitForResponse: Timeout 120000ms exceeded while waiting for event \"response\"",
+   "ecran": [
+    "Calepinage — Réglages simulation",
+    "Le recalcul n’a pas pu être lancé : aucune simulation relancée.",
+    "La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer."
+   ],
+   "avant": {
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon"
+   },
+   "apres": {
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon"
+   }
+  },
+  "K": {
+   "n": 31,
+   "liste": [
+    "Calepinages",
+    "Guidé",
+    "Expert",
+    "Montrer au client",
+    "Générer le devis",
+    "Toit (en cours)",
+    "Panneaux (en cours)",
+    "Électrique (en cours)",
+    "Résultats (en cours)",
+    "Documents (en cours)",
+    "Avancé",
+    "Zoomer",
+    "Dézoomer",
+    "Remettre le nord en haut",
+    "Plein écran",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Pourquoi ce chiffre ?",
+    "Ensoleillement de chaque panneau",
+    "Lire la journée",
+    "Heure du soleil",
+    "Hiver",
+    "Été",
+    "Panneau Canadien Solar 710W 710 Wc · 2,3",
+    "Couvrir la facture Recommandé 12 panneau",
+    "Le plus de panneaux Ce chiffre se connaî",
+    "Portrait",
+    "Paysage",
+    "Au mieux",
+    "Personnaliser la disposition",
+    "Raccorder les panneaux"
+   ],
+   "enregistrer": false,
+   "rail": [
+    "1 à régler",
+    "1 à régler",
+    "3 à régler",
+    "1 à régler"
+   ],
+   "aReglerServis": [
+    "ombrage_chiffre:a_regler",
+    "kwc_coherent:a_regler",
+    "conception_perimee:info",
+    "kwh_declare:info",
+    "ecart_pvgis:info",
+    "hypotheses_conso:info",
+    "un_seul_chiffre:info"
+   ],
+   "controlesServis": 12
+  }
+ },
+ "lignes": [
+  {
+   "ligne": "A1",
+   "attendu": "« Générer le devis → » entier dans la fenêtre 1440 × 900 sans défiler, cliquable (elementFromPoint)",
+   "verdict": "PASS",
+   "vu": "{\"texte\":\"Générer le devis\",\"x\":476,\"y\":812,\"w\":188,\"h\":52,\"bas\":864,\"droite\":664,\"entier\":true,\"toucheBtn\":true,\"fond\":\"rgb(226, 181, 74)\"}",
+   "raison": ""
+  },
+  {
+   "ligne": "A2",
+   "attendu": "légende Bon / À régler / Bloque le devis entière dans la fenêtre sans défiler",
+   "verdict": "PASS",
+   "vu": "{\"x\":132,\"y\":706,\"w\":532,\"h\":18,\"bas\":724,\"droite\":664,\"entier\":true,\"items\":[{\"texte\":\"Bon\",\"x\":132,\"y\":706,\"w\":42,\"h\":18,\"bas\":724,\"droite\":174,\"entier\":true,\"dessus\":true},{\"texte\":\"À régler\",\"x\":188,\"y\":706,\"w\":64,\"h\":18,\"bas\":724,\"droite\":251,\"entier\":true,\"dessus\":true},{\"texte\":\"Bloque le devis\",\"x\":265,\"y\":706,\"w\":102,\"h\":18,\"bas\":724,\"droite\":368,\"entier\":true,\"dessus\":true}],\"couleur\":\"rgb(74, 80, 114)\",\"fond\":{\"f\":\"rgb(255, 255, 255)\",\"ou\":\"cdoc-pied\"}}",
+   "raison": ""
+  },
+  {
+   "ligne": "A3",
+   "attendu": "pied lisible sur son fond : fond opaque, la légende reste au-dessus du contenu défilé, contraste texte ≥ 4,5",
+   "verdict": "PASS",
+   "vu": "{\"pied\":{\"x\":132,\"y\":667,\"w\":532,\"h\":217,\"bas\":884,\"droite\":664,\"position\":\"sticky\",\"fond\":\"rgb(255, 255, 255)\"},\"couleurLegende\":\"rgb(74, 80, 114)\",\"fondLegende\":{\"f\":\"rgb(255, 255, 255)\",\"ou\":\"cdoc-pied\"},\"contraste\":7.83,\"apresDefilement\":{\"defileur\":\"cal-coque-plein 95/190\",\"points\":[\"DIV.cdoc-legende dans légende true\",\"DIV.cdoc-legende dans légende true\",\"DIV.cdoc-legende dans légende true\"],\"tousDedans\":true}}",
+   "raison": ""
+  },
+  {
+   "ligne": "A4",
+   "attendu": "cartes de document hauteur 146 (± 2) comme la maquette",
+   "verdict": "ECHEC",
+   "vu": "[{\"doc\":\"plan_pose\",\"h\":132,\"w\":382},{\"doc\":\"schema\",\"h\":148,\"w\":382},{\"doc\":\"note_calcul\",\"h\":143,\"w\":382},{\"doc\":\"rapport_etude\",\"h\":143,\"w\":382},{\"doc\":\"dxf\",\"h\":143,\"w\":382}]",
+   "raison": ""
+  },
+  {
+   "ligne": "A5",
+   "attendu": "carte d’aperçu hauteur 626 (± 2)",
+   "verdict": "PASS",
+   "vu": "{\"colonne\":{\"x\":704,\"y\":138,\"w\":320,\"h\":746,\"bas\":884,\"droite\":1024},\"cartesArrondies\":[{\"cls\":\"cdoc-apercu\",\"h\":626,\"w\":320}]}",
+   "raison": ""
+  },
+  {
+   "ligne": "A6",
+   "attendu": "libellé DXF (carte DXF des Documents) en graisse 600",
+   "verdict": "PASS",
+   "vu": "[{\"texte\":\"Plan au format DXF\",\"graisse\":\"600\",\"police\":\"15px\"},{\"texte\":\"Prêt · DXF\",\"graisse\":\"600\",\"police\":\"12px\"}]",
+   "raison": ""
+  },
+  {
+   "ligne": "B1",
+   "attendu": "« Prêt à envoyer ? » : chaque liste scrollHeight = clientHeight, dernier élément entier dans la carte",
+   "verdict": "PASS",
+   "vu": "{\"carte\":{\"w\":340,\"h\":400,\"haut\":188,\"bas\":588,\"sh\":398,\"ch\":398,\"texte\":\"Prêt à envoyer ? 3 points à régler Dossier électrique À compléter ? Régler Puissance des panneaux face à l’onduleur Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,85, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la\"},\"listes\":[{\"cls\":\"cel-pret-lignes cel-pret-lignes-regler\",\"sh\":332,\"ch\":332,\"oy\":\"auto\",\"n\":3,\"dernier\":\"Chutes de tension des câbles 1 point ? Régler\",\"dernierBas\":571,\"listeBas\":571,\"dansCarte\":true}]}",
+   "raison": ""
+  },
+  {
+   "ligne": "G1",
+   "attendu": "rail 1440 × 900 : « N à régler » sur une ligne (hauteur ≤ 17, une boîte), sans point (::before none), dans la tuile ; hauteur des tuiles",
+   "verdict": "PASS",
+   "vu": "[{\"etape\":\"cal-etape-toit\",\"h\":82,\"w\":60,\"aRegler\":{\"texte\":\"1 à régler\",\"h\":16,\"w\":52,\"lignes\":1,\"lh\":\"16px\",\"ws\":\"nowrap\",\"avant\":\"none\",\"deborde\":false}},{\"etape\":\"cal-etape-panneaux\",\"h\":82,\"w\":60,\"aRegler\":{\"texte\":\"1 à régler\",\"h\":16,\"w\":52,\"lignes\":1,\"lh\":\"16px\",\"ws\":\"nowrap\",\"avant\":\"none\",\"deborde\":false}},{\"etape\":\"cal-etape-electrique\",\"h\":82,\"w\":60,\"aRegler\":{\"texte\":\"3 à régler\",\"h\":16,\"w\":52,\"lignes\":1,\"lh\":\"16px\",\"ws\":\"nowrap\",\"avant\":\"none\",\"deborde\":false}},{\"etape\":\"cal-etape-resultats\",\"h\":82,\"w\":60,\"aRegler\":{\"texte\":\"1 à régler\",\"h\":16,\"w\":52,\"lignes\":1,\"lh\":\"16px\",\"ws\":\"nowrap\",\"avant\":\"none\",\"deborde\":false}},{\"etape\":\"cal-etape-documents\",\"h\":64,\"w\":60,\"aRegler\":null},{\"etape\":\"cal-rail-avance\",\"h\":59,\"w\":60,\"aRegler\":null}]",
+   "raison": ""
+  },
+  {
+   "ligne": "C1-clair",
+   "attendu": "écart de 18 px entre les sections du panneau (légende, Câbles, Cartouche)",
+   "verdict": "PASS",
+   "vu": "{\"gap\":\"18px\",\"ecarts\":[18,18,18],\"sections\":[{\"nom\":\"cal-schema-legende\",\"haut\":188,\"bas\":378,\"titre\":\"Légende\"},{\"nom\":\"csch-cables\",\"haut\":396,\"bas\":503,\"titre\":\"Câbles\"},{\"nom\":\"cal-schema-cartouche\",\"haut\":521,\"bas\":704,\"titre\":\"Cartouche\"},{\"nom\":\"csch-info\",\"haut\":722,\"bas\":810,\"titre\":\"Le schéma se redessine quand l\"}]}",
+   "raison": ""
+  },
+  {
+   "ligne": "C2-clair",
+   "attendu": "chaîne dans une carte rayon 14",
+   "verdict": "PASS",
+   "vu": "[{\"rx\":\"14\",\"fill\":\"rgb(255, 255, 255)\",\"stroke\":\"rgba(12, 19, 53, 0.08)\"},{\"rx\":\"14\",\"fill\":\"rgb(255, 255, 255)\",\"stroke\":\"rgba(12, 19, 53, 0.08)\"}]",
+   "raison": ""
+  },
+  {
+   "ligne": "C3-clair",
+   "attendu": "libellés DC / AC sur pastilles, texte entier dans la pastille, contraste texte/pastille ≥ 4,5",
+   "verdict": "PASS",
+   "vu": "[{\"cle\":\"csch-bande-pastille-dc\",\"pastille\":{\"x\":136,\"w\":240,\"h\":24,\"droite\":376,\"fill\":\"rgb(255, 255, 255)\"},\"texte\":{\"t\":\"Côté panneaux · courant continu\",\"x\":148,\"droite\":326,\"haut\":178,\"bas\":194,\"fill\":\"rgb(74, 80, 114)\",\"police\":\"12px\",\"graisse\":\"600\"},\"dedans\":true,\"contraste\":7.83},{\"cle\":\"csch-bande-pastille-ac\",\"pastille\":{\"x\":136,\"w\":247,\"h\":24,\"droite\":383,\"fill\":\"rgb(255, 255, 255)\"},\"texte\":{\"t\":\"Côté réseau · courant alternatif\",\"x\":148,\"droite\":319,\"haut\":516,\"bas\":532,\"fill\":\"rgb(74, 80, 114)\",\"police\":\"12px\",\"graisse\":\"600\"},\"dedans\":true,\"contraste\":7.83}]",
+   "raison": ""
+  },
+  {
+   "ligne": "C4",
+   "attendu": "bouton « DXF » du Schéma en graisse 600",
+   "verdict": "PASS",
+   "vu": "graisse 600",
+   "raison": ""
+  },
+  {
+   "ligne": "C1-sombre",
+   "attendu": "écart de 18 px entre les sections du panneau (légende, Câbles, Cartouche)",
+   "verdict": "PASS",
+   "vu": "{\"gap\":\"18px\",\"ecarts\":[18,18,18],\"sections\":[{\"nom\":\"cal-schema-legende\",\"haut\":188,\"bas\":378,\"titre\":\"Légende\"},{\"nom\":\"csch-cables\",\"haut\":396,\"bas\":503,\"titre\":\"Câbles\"},{\"nom\":\"cal-schema-cartouche\",\"haut\":521,\"bas\":704,\"titre\":\"Cartouche\"},{\"nom\":\"csch-info\",\"haut\":722,\"bas\":810,\"titre\":\"Le schéma se redessine quand l\"}]}",
+   "raison": ""
+  },
+  {
+   "ligne": "C2-sombre",
+   "attendu": "chaîne dans une carte rayon 14",
+   "verdict": "PASS",
+   "vu": "[{\"rx\":\"14\",\"fill\":\"rgb(18, 26, 63)\",\"stroke\":\"rgba(255, 255, 255, 0.08)\"},{\"rx\":\"14\",\"fill\":\"rgb(18, 26, 63)\",\"stroke\":\"rgba(255, 255, 255, 0.08)\"}]",
+   "raison": ""
+  },
+  {
+   "ligne": "C3-sombre",
+   "attendu": "libellés DC / AC sur pastilles, texte entier dans la pastille, contraste texte/pastille ≥ 4,5",
+   "verdict": "PASS",
+   "vu": "[{\"cle\":\"csch-bande-pastille-dc\",\"pastille\":{\"x\":136,\"w\":240,\"h\":24,\"droite\":376,\"fill\":\"rgb(18, 26, 63)\"},\"texte\":{\"t\":\"Côté panneaux · courant continu\",\"x\":148,\"droite\":326,\"haut\":178,\"bas\":194,\"fill\":\"rgb(164, 171, 203)\",\"police\":\"12px\",\"graisse\":\"600\"},\"dedans\":true,\"contraste\":7.44},{\"cle\":\"csch-bande-pastille-ac\",\"pastille\":{\"x\":136,\"w\":247,\"h\":24,\"droite\":383,\"fill\":\"rgb(18, 26, 63)\"},\"texte\":{\"t\":\"Côté réseau · courant alternatif\",\"x\":148,\"droite\":319,\"haut\":516,\"bas\":532,\"fill\":\"rgb(164, 171, 203)\",\"police\":\"12px\",\"graisse\":\"600\"},\"dedans\":true,\"contraste\":7.44}]",
+   "raison": ""
+  },
+  {
+   "ligne": "D1",
+   "attendu": "explications repliées derrière un « ? » d’au moins 44 × 44",
+   "verdict": "PASS",
+   "vu": "{\"open\":false,\"q\":{\"x\":330,\"y\":475,\"w\":44,\"h\":44,\"bas\":519,\"droite\":374}}",
+   "raison": ""
+  },
+  {
+   "ligne": "D2",
+   "attendu": "carte Pente / Orientation (.cal-tel-cartes) entière au-dessus du pied, sans défiler",
+   "verdict": "PASS",
+   "vu": "{\"cartes\":{\"x\":16,\"y\":529,\"w\":358,\"h\":148,\"bas\":677,\"droite\":374},\"pente\":{\"x\":17,\"y\":530,\"w\":356,\"h\":88,\"bas\":617,\"droite\":373},\"orientation\":{\"x\":17,\"y\":617,\"w\":356,\"h\":59,\"bas\":676,\"droite\":373},\"piedHaut\":772,\"pied\":{\"x\":132,\"y\":772,\"w\":242,\"h\":54,\"bas\":826,\"droite\":374,\"cls\":\"cal-tel-pied-or\"}}",
+   "raison": ""
+  },
+  {
+   "ligne": "D3",
+   "attendu": "« Boussole » et « à relever » entièrement visibles (au-dessus du pied, non rognés, non couverts)",
+   "verdict": "PASS",
+   "vu": "{\"boussole\":{\"texte\":\"Boussole\",\"x\":258,\"y\":624,\"w\":107,\"h\":44,\"bas\":668,\"droite\":365,\"rogne\":false,\"dessus\":true,\"sousPied\":false},\"aRelever\":{\"texte\":\"à relever\",\"x\":31,\"y\":642,\"w\":215,\"h\":30,\"bas\":672,\"droite\":246,\"rogne\":false,\"dessus\":true,\"sousPied\":false},\"piedHaut\":772}",
+   "raison": ""
+  },
+  {
+   "ligne": "D4",
+   "attendu": "le « ? » s’ouvre au clic et montre l’explication",
+   "verdict": "PASS",
+   "vu": "{\"open\":true,\"texte\":\"? D’où viennent ces cotes ? Reprises du toit dessiné (cotes vues de dessus), jamais mesurées : tapez votre mesure sur place pour l’envoyer avec le relevé.\",\"h\":103}",
+   "raison": ""
+  },
+  {
+   "ligne": "E1",
+   "attendu": "colonne Source « Valeur supposée » sur une ligne (une seule ligne de texte, non rognée)",
+   "verdict": "PASS",
+   "vu": "{\"n\":5,\"mesures\":[{\"lignes\":1,\"h\":20,\"w\":105,\"lh\":20,\"rogne\":false},{\"lignes\":1,\"h\":20,\"w\":105,\"lh\":20,\"rogne\":false},{\"lignes\":1,\"h\":20,\"w\":105,\"lh\":20,\"rogne\":false},{\"lignes\":1,\"h\":20,\"w\":105,\"lh\":20,\"rogne\":false},{\"lignes\":1,\"h\":20,\"w\":105,\"lh\":20,\"rogne\":false}],\"extraits\":[\"supposé\",\"supposée — https://www.pvsyst.com/help/project-design/array-and-sy\",\"supposée\",\"SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : sa\",\"supposée\",\"SUPPOSÉE, acceptée par le fondateur le 23/11/2026 (D-ACAL-82) : dé\"]}",
+   "raison": ""
+  },
+  {
+   "ligne": "F1",
+   "attendu": "note « Aucun devis n’est lié… » : texte à 16 px du bord gauche (± 1), dans la fenêtre",
+   "verdict": "ECHEC",
+   "vu": "{\"texte\":\"Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.\",\"boite\":{\"x\":0,\"y\":808,\"w\":390,\"h\":36,\"bas\":844},\"texteGauche\":4,\"texteDroite\":17,\"padding\":\"0px 4px\",\"fond\":\"rgba(0, 0, 0, 0)\"}",
+   "raison": ""
+  },
+  {
+   "ligne": "H1-client",
+   "attendu": "page client : Été 5 h → 19 h, Hiver 8 h → 16 h (min / max du curseur et heure affichée aux extrémités)",
+   "verdict": "PASS",
+   "vu": "{\"ete\":{\"depart\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"12\",\"quand\":\"20 juin · 12 h\",\"etiquette\":\"12 h\",\"date\":\"2028-06-20\",\"aria\":\"Heure du soleil\"},\"aMin\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"5\",\"quand\":\"20 juin · 5 h\",\"etiquette\":\"5 h\",\"date\":\"2028-06-20\",\"aria\":\"Heure du soleil\"},\"aMax\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"19\",\"quand\":\"20 juin · 19 h\",\"etiquette\":\"19 h\",\"date\":\"2028-06-20\",\"aria\":\"Heure du soleil\"}},\"hiver\":{\"depart\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"16\",\"quand\":\"20 décembre · 16 h\",\"etiquette\":\"16 h\",\"date\":\"2028-12-20\",\"aria\":\"Heure du soleil\"},\"aMin\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"8\",\"quand\":\"20 décembre · 8 h\",\"etiquette\":\"8 h\",\"date\":\"2028-12-20\",\"aria\":\"Heure du soleil\"},\"aMax\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"16\",\"quand\":\"20 décembre · 16 h\",\"etiquette\":\"16 h\",\"date\":\"2028-12-20\",\"aria\":\"Heure du soleil\"}}}",
+   "raison": ""
+  },
+  {
+   "ligne": "H2-atelier",
+   "attendu": "atelier : 20 juin 5 h → 19 h, 21 décembre 8 h → 16 h (curseur visible et #rp9-sun-hour)",
+   "verdict": "PASS",
+   "vu": "{\"dateVisible\":false,\"ete_date\":\"2026-06-20\",\"ete\":{\"visible\":{\"depart\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"12\",\"quand\":null,\"etiquette\":\"12 h\",\"date\":\"2026-06-20\",\"aria\":\"Heure du soleil\"},\"aMin\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"5\",\"quand\":null,\"etiquette\":\"5 h\",\"date\":\"2026-06-20\",\"aria\":\"Heure du soleil\"},\"aMax\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"19\",\"quand\":null,\"etiquette\":\"19 h\",\"date\":\"2026-06-20\",\"aria\":\"Heure du soleil\"}},\"rp9\":{\"min\":\"5\",\"max\":\"19\",\"valeur\":\"19\",\"quand\":null,\"etiquette\":\"19 h\",\"date\":\"2026-06-20\",\"aria\":\"Heure solaire (6 h à 18 h, midi solaire = 12 h)\"}},\"hiver_date\":\"2026-12-21\",\"hiver\":{\"visible\":{\"depart\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"16\",\"quand\":null,\"etiquette\":\"16 h\",\"date\":\"2026-12-21\",\"aria\":\"Heure du soleil\"},\"aMin\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"8\",\"quand\":null,\"etiquette\":\"8 h\",\"date\":\"2026-12-21\",\"aria\":\"Heure du soleil\"},\"aMax\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"16\",\"quand\":null,\"etiquette\":\"16 h\",\"date\":\"2026-12-21\",\"aria\":\"Heure du soleil\"}},\"rp9\":{\"min\":\"8\",\"max\":\"16\",\"valeur\":\"16\",\"quand\":null,\"etiquette\":\"16 h\",\"date\":\"2026-12-21\",\"aria\":\"Heure solaire (6 h à 18 h, midi solaire = 12 h)\"}}}",
+   "raison": "date posée par script sur #rp9-sun-date (champ non visible à cette étape)"
+  },
+  {
+   "ligne": "I1",
+   "attendu": "lead posé : « Taille reprise de la pose du calepinage : N panneaux. » avec N = 12 ; retour sur investissement affiché",
+   "verdict": "PASS",
+   "vu": "{\"phrase\":\"Taille reprise de la pose du calepinage : 12 panneaux.\",\"carte\":[\"carte-conception: Conception Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour retour sur investissement : après un premier devis Taille reprise de la pose du calepinage : 12 panneaux. Suppositions à vérifier Présence en journée supposée (profil « présent ») : renseignez « Présence en journée » sur la fiche. Facture d'été supposée égale à celle d'hiver : renseignez « Facture été » \",\"carte-conception-option-sans: Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour retour sur investissement : après un premier devis\",\"carte-conception-taille-pose: Taille reprise de la pose du calepinage : 12 panneaux.\",\"carte-conception-supposition-occupation_jour: Présence en journée supposée (profil « présent ») : renseignez « Présence en journée » sur la fiche.\"],\"servi\":{\"code\":200,\"pose\":{\"source\":\"calepinage\",\"valeur\":12},\"perimee\":false,\"payback\":{\"devis_ref\":null,\"motif\":\"retour sur investissement : après un premier devis\"}}}",
+   "raison": ""
+  },
+  {
+   "ligne": "I2",
+   "attendu": "lead sans pose (calepinage vide) : la phrase est absente, la carte Conception présente",
+   "verdict": "PASS",
+   "vu": "{\"phrase\":null,\"carte\":[\"carte-conception: Conception Sans batterie Taille 4 panneaux · 2,2 kWc Production 3 430 kWh/an Économies 5 019 MAD/an Retour retour sur investissement : après un premier devis Avec batterieretenue Taille 8 panneaux · 4,4 kWc Production 6 861 kWh/an Économies 8 043 MAD/an Retour retour sur investissement : après un pr\",\"carte-conception-option-sans: Sans batterie Taille 4 panneaux · 2,2 kWc Production 3 430 kWh/an Économies 5 019 MAD/an Retour retour sur investissement : après un premier devis\",\"carte-conception-option-avec: Avec batterieretenue Taille 8 panneaux · 4,4 kWc Production 6 861 kWh/an Économies 8 043 MAD/an Retour retour sur investissement : après un premier devis\"]}",
+   "raison": ""
+  },
+  {
+   "ligne": "J1",
+   "attendu": "« Tout recalculer » (anon_resp) : réponse 2xx sans erreur ; message à l’écran ; les calepinages simulés repartent en calcul",
+   "verdict": "ECHEC",
+   "vu": "{\"present\":true,\"rep\":\"aucune réponse : page.waitForResponse: Timeout 120000ms exceeded while waiting for event \\\"response\\\"\",\"ecran\":[\"Calepinage — Réglages simulation\",\"Le recalcul n’a pas pu être lancé : aucune simulation relancée.\",\"La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer.\"],\"avant\":{\"statut\":\"brouillon\",\"statut_libelle\":\"Brouillon\"},\"apres\":{\"statut\":\"brouillon\",\"statut_libelle\":\"Brouillon\"}}",
+   "raison": ""
+  },
+  {
+   "ligne": "K1",
+   "attendu": "tablette 1180 × 820, Panneaux, calepinage enregistré SANS point à régler : compte des contrôles visibles au premier écran",
+   "verdict": "NON_JOUE",
+   "vu": "31 contrôles : Calepinages | Guidé | Expert | Montrer au client | Générer le devis | Toit (en cours) | Panneaux (en cours) | Électrique (en cours) | Résultats (en cours) | Documents (en cours) | Avancé | Zoomer | Dézoomer | Remettre le nord en haut | Plein écran | Pourquoi ce chiffre ? | Pourquoi ce chiffre ? | Pourquoi ce chiffre ? | Ensoleillement de chaque panneau | Lire la journée | Heure du soleil | Hiver | Été | Panneau Canadien Solar 710W 710 Wc · 2,3 | Couvrir la facture Recommandé 12 panneau | Le plus de panneaux Ce chiffre se connaî | Portrait | Paysage | Au mieux | Personnaliser la disposition | Raccorder les panneaux ; à régler servis 7 (ombrage_chiffre:a_regler, kwc_coherent:a_regler, conception_perimee:info, kwh_declare:info, ecart_pvgis:info, hypotheses_conso:info, un_seul_chiffre:info) ; rail 1 à régler, 1 à régler, 3 à régler, 1 à régler ; barre « Enregistrer » false",
+   "raison": "l’état posé garde des points à régler (aucun calepinage sans point à régler atteint par l’API) : compte relevé, condition non remplie"
+  }
+ ],
+ "console": [
+  {
+   "page": "A documents",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "A documents",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "A documents",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "A documents",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "C schéma clair",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "C schéma sombre",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H atelier",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H atelier",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H atelier",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H atelier",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "K tablette",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "K tablette",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "K tablette",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "K tablette",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  }
+ ],
+ "reseau_4xx_5xx": []
+}

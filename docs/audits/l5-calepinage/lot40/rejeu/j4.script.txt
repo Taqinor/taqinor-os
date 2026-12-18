@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt','utf8').split('\n').find((x)=>x.startsWith('anon_admin '))
+const api = await request.newContext({ baseURL: 'http://127.0.0.1:8041' })
+await api.post('/api/django/token/', { data: { username: 'anon_admin', password: l.split('|')[2].trim() } })
+for (const u of ['/api/django/ventes/conception/3833/','/api/django/ventes/devis/2920/','/api/django/calepinage/calepinages/2164/resultat/']) {
+  const r = await api.get(u, { timeout: 20000 }).catch(e => null)
+  if (!r) { console.log(u, 'ERR'); continue }
+  const j = await r.json().catch(() => ({}))
+  const pick = u.includes('conception') ? { payback: j.payback_devis ?? j.payback, taille: j.taille, cles: Object.keys(j).join(',') } : u.includes('devis') ? { statut: j.statut, total_ttc: j.total_ttc, total_ht: j.total_ht, cles: Object.keys(j).join(',').slice(0,500) } : { calcule_le: j.calcule_le, perimee: j.simulation_perimee }
+  console.log(u, r.status(), JSON.stringify(pick).slice(0,1200))
+}
+console.log(new Date().toISOString())
+await api.dispose()

@@ -1,0 +1,267 @@
+// Rejeu lot 40 (calepinage, L5) — pile LOCALE de revue seulement (écran 5251, API 8041). Jamais la production.
+// Aucun envoi au client, jamais « Accepter », jamais « Générer le devis » (le bouton est seulement mesuré).
+// Comptes lus dans comptes.txt à l'exécution (jamais écrits). Un seul navigateur Chromium headless, fermé à la fin.
+// Usage : node rejeu40.mjs <passe>   → resultats-<passe>.json + captures/p<passe>-*.png
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { chromium, request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+
+const PASSE = process.argv[2] || '1'
+const FRONT = 'http://127.0.0.1:5251'
+const API = 'http://127.0.0.1:8041'
+const CAL = '/api/django/calepinage'
+const DOSSIER = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu40'
+const CAP = `${DOSSIER}/captures`
+const SORTIE = `${DOSSIER}/resultats-${PASSE}.json`
+const EXEMPLE = JSON.parse(readFileSync('C:/dev/taqinor-os/.claude/worktrees/cranky-proskuriakova-cf263d/backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json', 'utf8')).exemple
+mkdirSync(CAP, { recursive: true })
+
+const lignes = []; const E = { passe: PASSE }; const consoleErr = []; const reseauErr = []
+const ecrire = () => {
+  const n = (v) => lignes.filter((l) => l.verdict === v).length
+  writeFileSync(SORTIE, JSON.stringify({ genere_le: new Date().toISOString(), total: { PASS: n('PASS'), ECHEC: n('ECHEC'), NON_JOUE: n('NON_JOUE') }, etat: E, lignes, console: consoleErr, reseau_4xx_5xx: reseauErr }, null, 1))
+}
+async function controle(ligne, attendu, fn) {
+  try {
+    const r = await fn()
+    lignes.push({ ligne, attendu, verdict: r.nonJoue ? 'NON_JOUE' : r.ok ? 'PASS' : 'ECHEC', vu: typeof r.vu === 'string' ? r.vu : JSON.stringify(r.vu), raison: r.raison || '' })
+  } catch (e) {
+    lignes.push({ ligne, attendu, verdict: 'ECHEC', vu: 'exception', raison: `exception (script ?) : ${String(e.message).split('\n')[0]}` })
+  }
+  ecrire()
+}
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+const pres = (a, b, t) => a != null && Math.abs(a - b) <= t
+const cred = (compte) => { const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt', 'utf8').split('\n').find((x) => x.startsWith(`${compte} `)); return { username: compte, password: l.split('|')[2].trim() } }
+const tel = () => `+2126${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
+const tag = () => `R40p${PASSE} ${Date.now().toString(36)}`
+
+function serieMeteo() {
+  const l = ['horodatage;gi_w_m2;t2m_c;ws10m']; const d0 = Date.UTC(2020, 0, 1)
+  for (let h = 0; h < 366 * 24; h += 1) {
+    const j = Math.floor(h / 24); const s = 0.65 + 0.35 * Math.sin(((j - 80) / 366) * 2 * Math.PI); const so = Math.max(0, Math.sin((((h % 24) - 6) / 12) * Math.PI))
+    l.push(`${new Date(d0 + h * 3600000).toISOString().replace('.000Z', 'Z')};${Math.round(950 * s * so)};${(16 + 6 * s + 5 * so).toFixed(1)};3.2`)
+  }
+  return Buffer.from(l.join('\n'))
+}
+const LAT = 33.5; const LNG = -7.6
+const wattModule = (m) => Number(Object.entries(m || {}).find(([k, v]) => /puissance|pmax|wc/i.test(k) && Number(v) > 100 && Number(v) < 1000)?.[1]) || Number((String(m?.libelle).match(/(\d{3})\s*W/) || [])[1]) || 720
+const kwOnd = (o) => { const e = Object.entries(o || {}).find(([k, v]) => /kw|puissance/i.test(k) && Number(v) > 0); if (e) { const v = Number(e[1]); return v > 100 ? v / 1000 : v } return Number((String(o?.libelle).match(/(\d+(?:[.,]\d+)?)\s*kW/i) || [])[1]?.replace(',', '.')) || null }
+function documentBanc(module) {
+  const doc = JSON.parse(JSON.stringify(EXEMPLE))
+  doc.poseSurfaces = []; doc.pin = { lat: LAT, lng: LNG }
+  doc.horizonProfile = { source: 'saisie', points: [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => ({ azimuthDeg: a, heightDeg: [2, 3, 6, 4, 1, 3, 8, 3][i] })), hauteurMaxDeg: 8 }
+  doc.zones = [doc.zones[0]]; const z = doc.zones[0]
+  const dLat = 1 / 111320; const dLng = dLat / Math.cos((LAT * Math.PI) / 180); const coin = (x, y) => [LNG + x * dLng, LAT + y * dLat]
+  z.vertices = [coin(0, 0), coin(12.4, 0), coin(12.4, 8.6), coin(0, 8.6)]
+  doc.outline = z.vertices.map(([a, b]) => [b, a])
+  z.obstacles = (z.obstacles || []).map((o) => { const [centerLng, centerLat] = coin(Number(o.centerLng) || 0, Number(o.centerLat) || 0); return { ...o, centerLng, centerLat } })
+  doc.exclusionZones = (doc.exclusionZones || []).map((x) => ({ ...x, vertices: x.vertices.map(([a, b]) => coin(a, b)) }))
+  doc.measurements = (doc.measurements || []).map((m) => ({ ...m, points: m.points.map(([a, b]) => coin(a, b)) }))
+  delete doc.underlay; delete doc.parcelle; doc.reperesChantier = []; doc.activeAreaId = z.id
+  const mods = []; for (let r = 0; r < 2; r += 1) for (let i = 0; i < 6; i += 1) mods.push({ n: r * 6 + i + 1, cx: 1.2 * i + 1.2, cy: 3.0 * r + 1.6, rangee: r ? 'B' : 'A' })
+  z.geometry = { ...z.geometry, origin: coin(0, 0), panels: mods, count: mods.length }; z.neededPanels = mods.length
+  if (module) { doc.modules = [{ ...doc.modules[0], id: `produit-${module.id}`, produitId: module.id, libelle: module.libelle, source: 'catalogue' }]; z.geometry.moduleId = doc.modules[0].id; z.geometry.moduleChoisi = true }
+  z.pitchDeg = 22; delete z.pitchSource; z.geometry.tiltDeg = 22
+  const w = wattModule(module); if (module) { doc.modules[0].pmaxWc = w; doc.panelWatt = w }
+  const kwc = Math.round(12 * w) / 1000; const marcher = (o) => { if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (/^kwc$/i.test(k) && typeof o[k] === 'number') o[k] = kwc; else marcher(o[k]) } }; marcher(doc)
+  return doc
+}
+
+const browser = await chromium.launch({ headless: true })
+const api = await request.newContext({ baseURL: API })
+const T = () => new Date().toISOString().slice(11, 19)
+try {
+  E.connexion = (await api.post('/api/django/token/', { data: cred('anon_admin') })).status()
+  const lire = async (c) => { const r = await api.get(c.startsWith('/api') ? c : `/api/django${c}`, { timeout: 120000 }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+  const poster = async (c, data, extra = {}) => { const r = await api.post(`/api/django${c}`, { data, timeout: 180000, ...extra }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+  const ecrireLayout = async (id, doc) => {
+    const lu = (await lire(`/calepinage/calepinages/${id}/layout/`)).corps
+    const r = await api.post(`${CAL}/calepinages/${id}/layout/`, { headers: { 'If-Match': `"${lu?.empreinte_document || ''}"` }, data: { roof_layout: doc ?? lu.roof_layout }, timeout: 120000 })
+    return r.status()
+  }
+  // ═══ ÉTAT NEUF : deux leads posés (12 panneaux, matériel désigné, simulation finie) ═══
+  const semer = async (cle) => {
+    const lead = await poster('/crm/leads/', { nom: tag(), ville: 'Casablanca', telephone: tel(), type_installation: 'residentiel', facture_hiver: '900', gps_lat: LAT.toFixed(6), gps_lng: LNG.toFixed(6) })
+    const cal = await poster('/calepinage/calepinages/', { lead: lead.corps.id, titre: tag() }); const C = cal.corps.id
+    await lire(`/calepinage/calepinages/${C}/design-context/`)
+    const ee = (await lire(`/calepinage/calepinages/${C}/entree-electrique/`)).corps
+    const module = (ee?.candidats?.modules || []).find((c) => c.fiche_complete) || null
+    const onds = (ee?.candidats?.onduleurs || []).filter((c) => c.fiche_complete)
+    const kwcSeed = 12 * wattModule(module) / 1000
+    const ond = onds.map((o) => ({ o, r: kwOnd(o) ? kwcSeed / kwOnd(o) : 99 })).sort((a, b) => Math.abs(a.r - 1.15) - Math.abs(b.r - 1.15))[0]?.o || null
+    const doc = documentBanc(module)
+    const s = { lead: lead.corps.id, cal: C, doc, materiel: { module: module?.libelle, onduleur: ond?.libelle } }
+    s.layout = await ecrireLayout(C, doc)
+    if (module && ond) s.designation = (await poster(`/calepinage/calepinages/${C}/entree-electrique/`, { module_produit: module.id, onduleur_produit: ond.id, optimiseur_produit: null, dc_m: 14, ac_m: 10, temperature_min_c: 0, temperature_max_c: 70, phases: 1, inclure_prise_terre: true })).code
+    s.meteo = (await api.post(`${CAL}/calepinages/${C}/meteo-fichier/`, { multipart: { fichier: { name: 'synthetique.csv', mimeType: 'text/csv', buffer: serieMeteo() }, fournisseur: 'rejeu lot 40 (série synthétique, pas une mesure)' }, timeout: 120000 })).status()
+    const sim = await poster(`/calepinage/calepinages/${C}/simuler/`, { forcer: true })
+    s.simuler = { code: sim.code, job: sim.corps?.job_id }
+    if (sim.corps?.job_id) { const fin = Date.now() + 420000; let j = null; while (Date.now() < fin) { j = (await lire(`/calepinage/moteur/resultat/${sim.corps.job_id}/`)).corps; if (['done', 'failed', 'error', 'erreur'].includes(j?.statut)) break; await dormir(4000) } s.simulation = `${j?.statut} ${T()}` }
+    s.calcule_le = (await lire(`/calepinage/calepinages/${C}/resultat/`)).corps?.calcule_le
+    E[cle] = { ...s, doc: undefined }; ecrire(); return s
+  }
+  const S1 = await semer('seme1'); const S2 = await semer('seme2'); const C1 = S1.cal
+  // ═══ Ouverture d'une page dans un contexte neuf ═══
+  const ouvrir = async (url, { l = 1440, h = 900, sombre = false, compte = 'anon_admin', nom = '' } = {}) => {
+    const c = await browser.newContext({ viewport: { width: l, height: h }, serviceWorkers: 'block', colorScheme: sombre ? 'dark' : 'light', deviceScaleFactor: 1 })
+    await c.addInitScript((s) => {
+      try { localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1'); localStorage.setItem('theme', s ? 'dark' : 'light') } catch { /* */ }
+      window.open = () => null
+    }, sombre)
+    const r = await c.request.post(`${FRONT}/api/django/token/`, { data: cred(compte) })
+    if (r.status() !== 200) throw new Error(`connexion ${r.status()}`)
+    const p = await c.newPage()
+    p.on('dialog', (d) => d.dismiss().catch(() => {}))
+    p.on('console', (m) => { if (m.type() === 'error') consoleErr.push({ page: nom || url, texte: m.text().slice(0, 300) }) })
+    p.on('pageerror', (e) => consoleErr.push({ page: nom || url, texte: `pageerror ${String(e.message).slice(0, 300)}` }))
+    p.on('response', (x) => { if (x.status() >= 400 && /\/api\//.test(x.url())) reseauErr.push({ page: nom || url, code: x.status(), methode: x.request().method(), url: x.url().replace(/^https?:\/\/[^/]+/, '') }) })
+    await p.goto(`${FRONT}${url}`)
+    return p
+  }
+  const fermer = (p) => p.context().close().catch(() => {})
+  const calme = async (p) => { await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 45000 }).catch(() => {}); await p.waitForTimeout(800) }
+  const atelier = async (p) => { await p.waitForSelector('[data-testid="cal-coque"], [data-testid="cal-rail-etapes"]', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(2500); await calme(p) }
+  const etape = async (p, cle) => { await p.locator(`[data-testid="cal-etape-${cle}"]`).first().click({ timeout: 15000 }); await p.waitForTimeout(2500); await calme(p) }
+  const cap = (p, n) => p.screenshot({ path: `${CAP}/p${PASSE}-${n}.png` })
+  const R = (p, sel) => p.evaluate((s) => {
+    const e = [...document.querySelectorAll(s)].find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); if (!e) return null
+    const r = e.getBoundingClientRect(); const cs = getComputedStyle(e)
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bas: Math.round(r.bottom), droite: Math.round(r.right), fond: cs.backgroundColor, graisse: cs.fontWeight, rayon: cs.borderTopLeftRadius, texte: (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140) }
+  }, sel)
+
+  // ═══ A1 / A4 ═══
+  {
+    const p = await ouvrir(`/calepinage/${C1}?onglet=documents`, { nom: 'A documents' })
+    await p.waitForSelector('[data-testid="cal-docs-carte"]', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(4000); await calme(p)
+    await cap(p, 'A-documents-1440x900')
+    const m = await p.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+      const btn = [...document.querySelectorAll('[data-testid="cal-etape-documents-devis"] button, .cdoc-pied button')].find(vis)
+      let b = null; if (btn) { const r = btn.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); b = { texte: btn.innerText.trim(), y: Math.round(r.top), bas: Math.round(r.bottom), entier: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, touche: !!t && (t === btn || btn.contains(t)), fond: getComputedStyle(btn).backgroundColor } }
+      const cartes = [...document.querySelectorAll('[data-testid="cal-docs-carte"]')].filter(vis).map((c) => ({ doc: c.getAttribute('data-document'), h: Math.round(c.getBoundingClientRect().height), coupee: c.scrollHeight > c.clientHeight + 1 }))
+      return { btn: b, cartes }
+    })
+    await controle('A1', 'bouton or « Générer le devis » entier sans défiler en 1440×900, cliquable', async () => ({ ok: !!m.btn && m.btn.entier && m.btn.touche && /Générer le devis/.test(m.btn.texte), vu: m.btn }))
+    await controle('A4', 'cartes de document toutes à 142 (± 3), aucune coupée', async () => ({ ok: m.cartes.length === 5 && m.cartes.every((c) => c.h === m.cartes[0].h && pres(c.h, 142, 3) && !c.coupee), vu: m.cartes }))
+    await fermer(p)
+  }
+  // ═══ F1 / H3 (page client, avant tout devis) ═══
+  {
+    const p = await ouvrir(`/calepinage/${C1}/client`, { l: 390, h: 844, nom: 'F client 390' })
+    await p.waitForSelector('[data-testid="client-lien-raison"]', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(4000)
+    await cap(p, 'F-client-390x844')
+    const f = await p.evaluate(() => {
+      const e = document.querySelector('[data-testid="client-lien-raison"]'); if (!e) return null
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n; const rs = []
+      while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); rs.push(...r.getClientRects()) }
+      const b = e.getBoundingClientRect(); return { texte: e.innerText.trim(), bas: Math.round(b.bottom), texteGauche: Math.round(Math.min(...rs.map((r) => r.left))) }
+    })
+    await controle('F1', 'note « Aucun devis n’est lié… » à 16 px du bord gauche en 390×844', async () => ({ ok: !!f && /Aucun devis n.est lié/.test(f.texte) && pres(f.texteGauche, 16, 1) && f.bas <= 844, vu: f }))
+    await fermer(p)
+    const q = await ouvrir(`/calepinage/${C1}/client`, { nom: 'H client 1440' })
+    await q.waitForSelector('[data-testid="client-soleil"]', { timeout: 90000 }).catch(() => {}); await q.waitForTimeout(6000)
+    const h = {}
+    for (const [k, lib] of [['ete', 'Été'], ['hiver', 'Hiver']]) {
+      await q.locator('[data-testid="client-soleil"]').getByRole('radio', { name: lib }).or(q.locator('[data-testid="client-soleil"]').getByRole('button', { name: lib })).first().click().catch(() => {})
+      await q.waitForTimeout(1500); h[k] = await q.evaluate(() => document.querySelector('.cal-client-soleil-quand')?.textContent ?? null); await cap(q, `H-client-${k}`)
+    }
+    await controle('H3', 'page client : « 21 juin » (Été) et « 21 décembre » (Hiver)', async () => ({ ok: /21 juin/.test(h.ete) && /21 décembre/.test(h.hiver), vu: h }))
+    await fermer(q)
+  }
+  // ═══ Réseau d'une page : chaque requête generer-devis / layout avec code et heure ═══
+  const suivre = (p, journal) => p.on('response', (x) => { const u = x.url(); if (/generer-devis|\/layout\/|\/simuler\//.test(u) && x.request().method() !== 'GET') journal.push({ h: T(), methode: x.request().method(), code: x.status(), url: u.replace(/^https?:\/\/[^/]+/, '') }) })
+  const lireCarte = async (lead, nom) => {
+    const p = await ouvrir(`/crm/leads/${lead}`, { nom })
+    await p.waitForSelector('[data-testid="carte-conception"]', { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(4000)
+    await p.locator('[data-testid="carte-conception"]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await cap(p, nom.replace(/\s+/g, '-'))
+    const carte = await p.evaluate(() => document.querySelector('[data-testid="carte-conception"]')?.innerText.replace(/\s+/g, ' ') ?? null)
+    const roi = (String(carte).match(/Retour\s.*?(?=Taille reprise|Suppositions|$)/i) || [])[0]?.trim() ?? null
+    await fermer(p); return { carte: String(carte).slice(0, 420), roi, taille: (String(carte).match(/Taille\s+(\d+)\s+panneaux/) || [])[1] }
+  }
+  const lignesDevis = async (id) => { const dv = await lire(`/ventes/devis/${id}/`); const ls = dv.corps?.lignes || []; return { code: dv.code, ref: dv.corps?.reference, statut: dv.corps?.statut, ttc: dv.corps?.total_ttc, panneaux: ls.filter((l) => /panneau|module|canadian|solar/i.test(JSON.stringify(l))).map((l) => ({ designation: String(l.designation || '').slice(0, 50), quantite: l.quantite })) } }
+  // ═══ I4 — simulation finie, « Générer le devis » depuis Documents ═══
+  {
+    let conc = (await lire(`/ventes/conception/${S1.lead}/`)).corps
+    for (let k = 0; k < 10 && !conc?.entrees_utilisees?.pose; k += 1) { await dormir(6000); conc = (await lire(`/ventes/conception/${S1.lead}/`)).corps }
+    const journal = []; const I = { conceptionAvant: { pose: conc?.entrees_utilisees?.pose ?? null, payback: conc?.payback_devis ?? null } }
+    const p = await ouvrir(`/calepinage/${C1}?onglet=documents`, { nom: 'I4 generer' }); suivre(p, journal)
+    await p.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(4000); await calme(p)
+    I.clic = T(); const t0 = Date.now()
+    await p.locator('[data-testid="cal-etape-documents-devis"] button').first().click()
+    let dv = null; for (let k = 0; k < 48; k += 1) { await dormir(5000); dv = (await lire(`/calepinage/calepinages/${C1}/`)).corps?.devis; if (dv) break }
+    I.devis = dv?.id ?? dv ?? null; I.s = Math.round((Date.now() - t0) / 1000)
+    await p.waitForTimeout(3000); await cap(p, 'I4-apres-generer')
+    I.ecran = await p.evaluate(() => document.querySelector('[data-testid="cal-etape-documents-devis"]')?.innerText.replace(/\s+/g, ' ').slice(0, 500))
+    I.reseau = journal; await fermer(p)
+    if (I.devis) I.lignes = await lignesDevis(I.devis)
+    for (let k = 0; k < 24; k += 1) { conc = (await lire(`/ventes/conception/${S1.lead}/`)).corps; if (conc?.payback_devis?.devis_ref) break; await dormir(5000) }
+    I.payback = conc?.payback_devis ?? null; I.poseConc = conc?.entrees_utilisees?.pose ?? null
+    I.nbPose = (await lire(`/calepinage/calepinages/${C1}/`)).corps?.layout_nb_panneaux
+    I.carte = await lireCarte(S1.lead, 'I4 lead apres devis')
+    E.I4 = I
+    await controle('I4', 'devis brouillon créé ; carte Conception : retour CHIFFRÉ (payback_devis servi avec la référence du devis) ; taille conception = posés = quantité panneaux du devis', async () => ({ ok: !!I.devis && /\d/.test(I.carte.roi || '') && !!I.payback?.devis_ref && Number(I.carte.taille) === I.nbPose && I.lignes?.panneaux?.length > 0 && I.lignes.panneaux.every((l) => Number(l.quantite) === I.nbPose), vu: I }))
+  }
+  // ═══ I4b — clic immédiat après un enregistrement de la pose ═══
+  {
+    const C2 = S2.cal; const journal = []; const I = {}
+    const p = await ouvrir(`/calepinage/${C2}?onglet=documents`, { nom: 'I4b generer' }); suivre(p, journal)
+    await p.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(4000); await calme(p)
+    // enregistrement de la pose (même document, re-posé par l'API : nouvelle empreinte → simulation relancée)
+    const doc = JSON.parse(JSON.stringify(S2.doc)); doc.zones[0].geometry.panels[0].cx += 0.02
+    I.enregistrement = { h: T(), code: await ecrireLayout(C2, doc) }
+    await p.reload(); await p.waitForSelector('[data-testid="cal-etape-documents-devis"] button', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(1500)
+    I.clic = T(); const t0 = Date.now()
+    await p.locator('[data-testid="cal-etape-documents-devis"] button').first().click()
+    const r409 = await p.waitForResponse((r) => /generer-devis/.test(r.url()) && r.request().method() === 'POST', { timeout: 120000 }).catch((e) => e)
+    I.premiereReponse = r409 instanceof Error ? 'aucune' : { h: T(), code: r409.status() }
+    await p.waitForTimeout(2500); await cap(p, 'I4b-attente')
+    I.ecranAttente = await p.evaluate(() => { const m = document.body.innerText.match(/[^\n]*(simulation de la pose est en cours|attente|réessai|patient)[^\n]*/i); return m ? m[0].slice(0, 300) : null })
+    I.railAttente = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="cal-etape-"]')].filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().width < 120).map((e) => { const r = e.getBoundingClientRect(); return { t: e.innerText.replace(/\s+/g, ' ').trim(), w: Math.round(r.width), sw: e.scrollWidth, x: Math.round(r.left) } }).slice(0, 6))
+    let dv = null; for (let k = 0; k < 48; k += 1) { dv = (await lire(`/calepinage/calepinages/${C2}/`)).corps?.devis; if (dv) break; await dormir(5000) }
+    I.devis = dv?.id ?? dv ?? null; I.s = Math.round((Date.now() - t0) / 1000); I.fin = T()
+    await p.waitForTimeout(4000); await cap(p, 'I4b-fin')
+    I.ecranFin = await p.evaluate(() => document.querySelector('[data-testid="cal-etape-documents-devis"]')?.innerText.replace(/\s+/g, ' ').slice(0, 500))
+    I.reseau = journal; await fermer(p)
+    if (I.devis) I.lignes = await lignesDevis(I.devis)
+    E.I4b = I
+    const g = journal.filter((x) => /generer-devis/.test(x.url))
+    await controle('I4b', 'clic juste après enregistrement : phrase d’attente à l’écran, réessai seul, devis créé sans nouveau clic en ≤ 4 min, aucun 409 sur /layout/', async () => ({ ok: /simulation/i.test(I.ecranAttente || '') && !!I.devis && I.s <= 250 && g.some((x) => x.code < 300) && !journal.some((x) => /\/layout\//.test(x.url) && x.code === 409), vu: I }))
+  }
+  // ═══ J1 — Tout recalculer, puis réglage albédo +0,01 et Tout recalculer ═══
+  {
+    const p = await ouvrir('/calepinage/reglages', { compte: 'anon_resp', nom: 'J reglages' })
+    await p.waitForSelector('[data-testid="acal133-tout-recalculer"]', { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(2000)
+    const J = {}
+    const recalc = async (n) => {
+      const t0 = Date.now(); const att = p.waitForResponse((r) => /recalculer-simulations/.test(r.url()) && r.request().method() === 'POST', { timeout: 120000 }).catch((e) => e)
+      await p.locator('[data-testid="acal133-tout-recalculer"]').click(); const r = await att
+      const rep = r instanceof Error ? { erreur: r.message.split('\n')[0] } : { h: T(), code: r.status(), ms: Date.now() - t0, corps: (await r.text().catch(() => '')).slice(0, 160) }
+      await p.waitForTimeout(2500); await cap(p, `J-recalc-${n}`)
+      rep.ecran = await p.evaluate(() => (document.body.innerText.match(/[^\n]*(simulations? (soumises|relancées)|n.a pas pu)[^\n]*/i) || [null])[0])
+      rep.calcule_le = (await lire(`/calepinage/calepinages/${C1}/resultat/`)).corps?.calcule_le
+      return rep
+    }
+    J.cl0 = (await lire(`/calepinage/calepinages/${C1}/resultat/`)).corps?.calcule_le
+    J.r1 = await recalc(1)
+    const champ = p.locator('[data-testid="calx69-valeur-albedo_mensuel"] input').first()
+    J.albedoOrig = await champ.inputValue().catch(() => null)
+    const nouv = J.albedoOrig != null && !isNaN(Number(String(J.albedoOrig).replace(',', '.'))) ? String(Math.round((Number(String(J.albedoOrig).replace(',', '.')) + 0.01) * 100) / 100) : null
+    const enreg = async () => { const att = p.waitForResponse((r) => /parametres/.test(r.url()) && r.request().method() !== 'GET', { timeout: 60000 }).catch((e) => e); await p.locator('[data-testid="calx69-enregistrer"]').click(); const r = await att; return r instanceof Error ? { erreur: r.message.split('\n')[0] } : { h: T(), code: r.status(), url: r.url().replace(/^https?:\/\/[^/]+/, '') } }
+    if (nouv) {
+      await champ.fill(nouv); J.albedoNouv = nouv; J.enreg1 = await enreg(); await p.waitForTimeout(2000)
+      J.servi = JSON.stringify((await lire('/calepinage/parametres/')).corps).match(/"albedo_mensuel":\{[^}]*\}/)?.[0]?.slice(0, 120)
+      J.cl1 = (await lire(`/calepinage/calepinages/${C1}/resultat/`)).corps?.calcule_le
+      J.r2 = await recalc(2); const t0 = Date.now()
+      for (let k = 0; k < 36; k += 1) { const v = (await lire(`/calepinage/calepinages/${C1}/resultat/`)).corps?.calcule_le; J.cl2 = v; J.s = Math.round((Date.now() - t0) / 1000); if (v && v !== J.cl1) break; await dormir(5000) }
+      await champ.fill(J.albedoOrig); J.enregRetour = await enreg(); await p.waitForTimeout(2000)
+      J.serviFin = JSON.stringify((await lire('/calepinage/parametres/')).corps).match(/"albedo_mensuel":\{[^}]*\}/)?.[0]?.slice(0, 120)
+    }
+    E.J1 = J; await fermer(p)
+    await controle('J1', '« Tout recalculer » : 2xx rapide, phrase « N simulations soumises au moteur : seules celles dont les entrées ont changé… » ; albédo +0,01 enregistré puis Tout recalculer → calcule_le change en ≤ 3 min ; albédo remis', async () => ({ ok: J.r1?.code < 300 && J.r1.ms < 5000 && /soumises au moteur/.test(J.r1.ecran || '') && /entrées ont changé/.test(J.r1.ecran || '') && J.enreg1?.code < 300 && J.r2?.code < 300 && !!J.cl2 && J.cl2 !== J.cl1 && J.enregRetour?.code < 300, vu: J }))
+  }
+} catch (e) {
+  lignes.push({ ligne: 'SCRIPT', attendu: '', verdict: 'ECHEC', vu: 'exception', raison: String(e.stack).slice(0, 400) }); ecrire()
+} finally {
+  await browser.close().catch(() => {}); await api.dispose().catch(() => {}); ecrire()
+}

@@ -1,0 +1,343 @@
+{
+ "genere_le": "2026-12-18T11:49:44.877Z",
+ "total": {
+  "PASS": 5,
+  "ECHEC": 2,
+  "NON_JOUE": 0
+ },
+ "etat": {
+  "passe": "6",
+  "connexion": 200,
+  "seme1": {
+   "lead": 3837,
+   "cal": 2168,
+   "materiel": {
+    "module": "Panneau Canadien Solar 710W",
+    "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+   },
+   "layout": 200,
+   "designation": 200,
+   "meteo": 201,
+   "simuler": {
+    "code": 202,
+    "job": 1160
+   },
+   "simulation": "queued 11:38:31",
+   "calcule_le": "2026-12-18T11:31:37Z"
+  },
+  "seme2": {
+   "lead": 3838,
+   "cal": 2169,
+   "materiel": {
+    "module": "Panneau Canadien Solar 710W",
+    "onduleur": "Onduleur hybride Deye 10kW Monophasé"
+   },
+   "layout": 200,
+   "designation": 200,
+   "meteo": 201,
+   "simuler": {
+    "code": 202,
+    "job": 1161
+   },
+   "simulation": "done 11:42:21",
+   "calcule_le": "2026-12-18T11:38:42Z"
+  },
+  "I4": {
+   "conceptionAvant": {
+    "pose": {
+     "source": "calepinage",
+     "valeur": 12
+    },
+    "payback": {
+     "devis_ref": null,
+     "motif": "retour sur investissement : après un premier devis"
+    }
+   },
+   "clic": "11:43:06",
+   "devis": 2923,
+   "s": 55,
+   "ecran": "Le devis portera : module Panneau Canadien Solar 710W · onduleur Onduleur hybride Deye 10kW Monophasé Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride. Générer le devis Devis DEV-202612-0026 créé À compléter : 5 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est",
+   "reseau": [
+    {
+     "h": "11:43:09",
+     "methode": "POST",
+     "code": 200,
+     "url": "/api/django/calepinage/calepinages/2168/layout/"
+    },
+    {
+     "h": "11:43:15",
+     "methode": "POST",
+     "code": 409,
+     "url": "/api/django/calepinage/calepinages/2168/generer-devis/"
+    },
+    {
+     "h": "11:43:32",
+     "methode": "POST",
+     "code": 200,
+     "url": "/api/django/calepinage/calepinages/2168/layout/"
+    },
+    {
+     "h": "11:44:00",
+     "methode": "POST",
+     "code": 201,
+     "url": "/api/django/calepinage/calepinages/2168/generer-devis/"
+    }
+   ],
+   "lignes": {
+    "code": 200,
+    "ref": "DEV-202612-0026",
+    "statut": "brouillon",
+    "ttc": "84900.00",
+    "panneaux": [
+     {
+      "designation": "Panneau Canadien Solar 710W",
+      "quantite": "12.00"
+     }
+    ]
+   },
+   "payback": {
+    "devis_ref": "DEV-202612-0026",
+    "motif": null
+   },
+   "poseConc": {
+    "source": "calepinage",
+    "valeur": 12
+   },
+   "nbPose": 12,
+   "carte": {
+    "carte": "Conception Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour 22,3 ans d'après le devis DEV-202612-0026 84 900 MAD TTC pour 5 345 MAD/an — Cumul des économies sur 25 ans (production en baisse de 0,5 %/an, onduleur remplacé la 12e année) jusqu’à couvrir le montant. Taille reprise de la pose du calepinage : 12 panneaux. Suppositions à vérifier Présence en journée supposée (profil « prés",
+    "roi": "Retour 22,3 ans d'après le devis DEV-202612-0026 84 900 MAD TTC pour 5 345 MAD/an — Cumul des économies sur 25 ans (production en baisse de 0,5 %/an, onduleur remplacé la 12e année) jusqu’à couvrir le montant.",
+    "taille": "12"
+   }
+  },
+  "I4b": {
+   "enregistrement": {
+    "h": "11:44:28",
+    "code": 200
+   },
+   "clic": "11:44:39",
+   "premiereReponse": {
+    "h": "11:45:18",
+    "code": 201
+   },
+   "ecranAttente": null,
+   "railAttente": [
+    {
+     "t": "Toit fait",
+     "w": 60,
+     "sw": 60,
+     "x": 24
+    },
+    {
+     "t": "fait",
+     "w": 1,
+     "sw": 18,
+     "x": 54
+    },
+    {
+     "t": "Panneaux fait",
+     "w": 60,
+     "sw": 60,
+     "x": 24
+    },
+    {
+     "t": "fait",
+     "w": 1,
+     "sw": 18,
+     "x": 54
+    },
+    {
+     "t": "Électrique en cours 3 à régler",
+     "w": 60,
+     "sw": 60,
+     "x": 24
+    },
+    {
+     "t": "en cours",
+     "w": 1,
+     "sw": 46,
+     "x": 54
+    }
+   ],
+   "devis": 2924,
+   "s": 43,
+   "fin": "11:45:22",
+   "ecranFin": "Le devis portera : module Panneau Canadien Solar 710W · onduleur Onduleur hybride Deye 10kW Monophasé Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride. Générer le devis Devis DEV-202612-0027 créé À compléter : 3 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est",
+   "reseau": [
+    {
+     "h": "11:44:45",
+     "methode": "POST",
+     "code": 200,
+     "url": "/api/django/calepinage/calepinages/2169/layout/"
+    },
+    {
+     "h": "11:45:18",
+     "methode": "POST",
+     "code": 201,
+     "url": "/api/django/calepinage/calepinages/2169/generer-devis/"
+    }
+   ],
+   "lignes": {
+    "code": 200,
+    "ref": "DEV-202612-0027",
+    "statut": "brouillon",
+    "ttc": "84900.00",
+    "panneaux": [
+     {
+      "designation": "Panneau Canadien Solar 710W",
+      "quantite": "12.00"
+     }
+    ]
+   }
+  },
+  "J1": {
+   "cl0": "2026-12-18T11:43:22Z",
+   "r1": {
+    "h": "11:45:35",
+    "code": 202,
+    "ms": 2915,
+    "corps": "{\"soumis\":162,\"jobs\":[{\"calepinage\":2169,\"job_id\":1162},{\"calepinage\":2168,\"job_id\":1163},{\"calepinage\":2167,\"job_id\":1164},{\"calepinage\":2166,\"job_id\":1165},{\"",
+    "ecran": "162 simulations soumises au moteur : seules celles dont les entrées ont changé (réglages compris) sont recalculées, les autres restent à jour avec leur date.",
+    "calcule_le": "2026-12-18T11:43:22Z"
+   },
+   "albedoOrig": "0.2",
+   "albedoNouv": "0.21",
+   "enreg1": {
+    "h": "11:45:39",
+    "code": 200,
+    "url": "/api/django/calepinage/parametres/"
+   },
+   "servi": "\"albedo_mensuel\":{\"source\":\"texte\",\"valeur\":0.21,\"reference\":\"Profil de départ — PVsyst, Albedo usual coefficients : « T",
+   "cl1": null,
+   "r2": {
+    "h": "11:45:46",
+    "code": 202,
+    "ms": 3192,
+    "corps": "{\"soumis\":162,\"jobs\":[{\"calepinage\":2169,\"job_id\":1324},{\"calepinage\":2168,\"job_id\":1325},{\"calepinage\":2167,\"job_id\":1326},{\"calepinage\":2166,\"job_id\":1327},{\"",
+    "ecran": "162 simulations soumises au moteur : seules celles dont les entrées ont changé (réglages compris) sont recalculées, les autres restent à jour avec leur date.",
+    "calcule_le": null
+   },
+   "cl2": null,
+   "s": 227,
+   "enregRetour": {
+    "h": "11:49:42",
+    "code": 200,
+    "url": "/api/django/calepinage/parametres/"
+   },
+   "serviFin": "\"albedo_mensuel\":{\"source\":\"texte\",\"valeur\":0.2,\"reference\":\"Profil de départ — PVsyst, Albedo usual coefficients : « Th"
+  }
+ },
+ "lignes": [
+  {
+   "ligne": "A1",
+   "attendu": "bouton or « Générer le devis » entier sans défiler en 1440×900, cliquable",
+   "verdict": "PASS",
+   "vu": "{\"texte\":\"Générer le devis\",\"y\":812,\"bas\":864,\"entier\":true,\"touche\":true,\"fond\":\"rgb(226, 181, 74)\"}",
+   "raison": ""
+  },
+  {
+   "ligne": "A4",
+   "attendu": "cartes de document toutes à 142 (± 3), aucune coupée",
+   "verdict": "PASS",
+   "vu": "[{\"doc\":\"plan_pose\",\"h\":142,\"coupee\":false},{\"doc\":\"schema\",\"h\":142,\"coupee\":false},{\"doc\":\"note_calcul\",\"h\":142,\"coupee\":false},{\"doc\":\"rapport_etude\",\"h\":142,\"coupee\":false},{\"doc\":\"dxf\",\"h\":142,\"coupee\":false}]",
+   "raison": ""
+  },
+  {
+   "ligne": "F1",
+   "attendu": "note « Aucun devis n’est lié… » à 16 px du bord gauche en 390×844",
+   "verdict": "PASS",
+   "vu": "{\"texte\":\"Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.\",\"bas\":844,\"texteGauche\":16}",
+   "raison": ""
+  },
+  {
+   "ligne": "H3",
+   "attendu": "page client : « 21 juin » (Été) et « 21 décembre » (Hiver)",
+   "verdict": "PASS",
+   "vu": "{\"ete\":\"21 juin · 12 h\",\"hiver\":\"21 décembre · 12 h\"}",
+   "raison": ""
+  },
+  {
+   "ligne": "I4",
+   "attendu": "devis brouillon créé ; carte Conception : retour CHIFFRÉ (payback_devis servi avec la référence du devis) ; taille conception = posés = quantité panneaux du devis",
+   "verdict": "PASS",
+   "vu": "{\"conceptionAvant\":{\"pose\":{\"source\":\"calepinage\",\"valeur\":12},\"payback\":{\"devis_ref\":null,\"motif\":\"retour sur investissement : après un premier devis\"}},\"clic\":\"11:43:06\",\"devis\":2923,\"s\":55,\"ecran\":\"Le devis portera : module Panneau Canadien Solar 710W · onduleur Onduleur hybride Deye 10kW Monophasé Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride. Générer le devis Devis DEV-202612-0026 créé À compléter : 5 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est\",\"reseau\":[{\"h\":\"11:43:09\",\"methode\":\"POST\",\"code\":200,\"url\":\"/api/django/calepinage/calepinages/2168/layout/\"},{\"h\":\"11:43:15\",\"methode\":\"POST\",\"code\":409,\"url\":\"/api/django/calepinage/calepinages/2168/generer-devis/\"},{\"h\":\"11:43:32\",\"methode\":\"POST\",\"code\":200,\"url\":\"/api/django/calepinage/calepinages/2168/layout/\"},{\"h\":\"11:44:00\",\"methode\":\"POST\",\"code\":201,\"url\":\"/api/django/calepinage/calepinages/2168/generer-devis/\"}],\"lignes\":{\"code\":200,\"ref\":\"DEV-202612-0026\",\"statut\":\"brouillon\",\"ttc\":\"84900.00\",\"panneaux\":[{\"designation\":\"Panneau Canadien Solar 710W\",\"quantite\":\"12.00\"}]},\"payback\":{\"devis_ref\":\"DEV-202612-0026\",\"motif\":null},\"poseConc\":{\"source\":\"calepinage\",\"valeur\":12},\"nbPose\":12,\"carte\":{\"carte\":\"Conception Taille 12 panneaux · 8,52 kWc Production 5 713 kWh/an Économies 5 345 MAD/an Retour 22,3 ans d'après le devis DEV-202612-0026 84 900 MAD TTC pour 5 345 MAD/an — Cumul des économies sur 25 ans (production en baisse de 0,5 %/an, onduleur remplacé la 12e année) jusqu’à couvrir le montant. Taille reprise de la pose du calepinage : 12 panneaux. Suppositions à vérifier Présence en journée supposée (profil « prés\",\"roi\":\"Retour 22,3 ans d'après le devis DEV-202612-0026 84 900 MAD TTC pour 5 345 MAD/an — Cumul des économies sur 25 ans (production en baisse de 0,5 %/an, onduleur remplacé la 12e année) jusqu’à couvrir le montant.\",\"taille\":\"12\"}}",
+   "raison": ""
+  },
+  {
+   "ligne": "I4b",
+   "attendu": "clic juste après enregistrement : phrase d’attente à l’écran, réessai seul, devis créé sans nouveau clic en ≤ 4 min, aucun 409 sur /layout/",
+   "verdict": "ECHEC",
+   "vu": "{\"enregistrement\":{\"h\":\"11:44:28\",\"code\":200},\"clic\":\"11:44:39\",\"premiereReponse\":{\"h\":\"11:45:18\",\"code\":201},\"ecranAttente\":null,\"railAttente\":[{\"t\":\"Toit fait\",\"w\":60,\"sw\":60,\"x\":24},{\"t\":\"fait\",\"w\":1,\"sw\":18,\"x\":54},{\"t\":\"Panneaux fait\",\"w\":60,\"sw\":60,\"x\":24},{\"t\":\"fait\",\"w\":1,\"sw\":18,\"x\":54},{\"t\":\"Électrique en cours 3 à régler\",\"w\":60,\"sw\":60,\"x\":24},{\"t\":\"en cours\",\"w\":1,\"sw\":46,\"x\":54}],\"devis\":2924,\"s\":43,\"fin\":\"11:45:22\",\"ecranFin\":\"Le devis portera : module Panneau Canadien Solar 710W · onduleur Onduleur hybride Deye 10kW Monophasé Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est un hybride. Générer le devis Devis DEV-202612-0027 créé À compléter : 3 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 10kW Monophasé » est\",\"reseau\":[{\"h\":\"11:44:45\",\"methode\":\"POST\",\"code\":200,\"url\":\"/api/django/calepinage/calepinages/2169/layout/\"},{\"h\":\"11:45:18\",\"methode\":\"POST\",\"code\":201,\"url\":\"/api/django/calepinage/calepinages/2169/generer-devis/\"}],\"lignes\":{\"code\":200,\"ref\":\"DEV-202612-0027\",\"statut\":\"brouillon\",\"ttc\":\"84900.00\",\"panneaux\":[{\"designation\":\"Panneau Canadien Solar 710W\",\"quantite\":\"12.00\"}]}}",
+   "raison": ""
+  },
+  {
+   "ligne": "J1",
+   "attendu": "« Tout recalculer » : 2xx rapide, phrase « N simulations soumises au moteur : seules celles dont les entrées ont changé… » ; albédo +0,01 enregistré puis Tout recalculer → calcule_le change en ≤ 3 min ; albédo remis",
+   "verdict": "ECHEC",
+   "vu": "{\"cl0\":\"2026-12-18T11:43:22Z\",\"r1\":{\"h\":\"11:45:35\",\"code\":202,\"ms\":2915,\"corps\":\"{\\\"soumis\\\":162,\\\"jobs\\\":[{\\\"calepinage\\\":2169,\\\"job_id\\\":1162},{\\\"calepinage\\\":2168,\\\"job_id\\\":1163},{\\\"calepinage\\\":2167,\\\"job_id\\\":1164},{\\\"calepinage\\\":2166,\\\"job_id\\\":1165},{\\\"\",\"ecran\":\"162 simulations soumises au moteur : seules celles dont les entrées ont changé (réglages compris) sont recalculées, les autres restent à jour avec leur date.\",\"calcule_le\":\"2026-12-18T11:43:22Z\"},\"albedoOrig\":\"0.2\",\"albedoNouv\":\"0.21\",\"enreg1\":{\"h\":\"11:45:39\",\"code\":200,\"url\":\"/api/django/calepinage/parametres/\"},\"servi\":\"\\\"albedo_mensuel\\\":{\\\"source\\\":\\\"texte\\\",\\\"valeur\\\":0.21,\\\"reference\\\":\\\"Profil de départ — PVsyst, Albedo usual coefficients : « T\",\"cl1\":null,\"r2\":{\"h\":\"11:45:46\",\"code\":202,\"ms\":3192,\"corps\":\"{\\\"soumis\\\":162,\\\"jobs\\\":[{\\\"calepinage\\\":2169,\\\"job_id\\\":1324},{\\\"calepinage\\\":2168,\\\"job_id\\\":1325},{\\\"calepinage\\\":2167,\\\"job_id\\\":1326},{\\\"calepinage\\\":2166,\\\"job_id\\\":1327},{\\\"\",\"ecran\":\"162 simulations soumises au moteur : seules celles dont les entrées ont changé (réglages compris) sont recalculées, les autres restent à jour avec leur date.\",\"calcule_le\":null},\"cl2\":null,\"s\":227,\"enregRetour\":{\"h\":\"11:49:42\",\"code\":200,\"url\":\"/api/django/calepinage/parametres/\"},\"serviFin\":\"\\\"albedo_mensuel\\\":{\\\"source\\\":\\\"texte\\\",\\\"valeur\\\":0.2,\\\"reference\\\":\\\"Profil de départ — PVsyst, Albedo usual coefficients : « Th\"}",
+   "raison": ""
+  }
+ ],
+ "console": [
+  {
+   "page": "A documents",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "F client 390",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "H client 1440",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "I4 generer",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "I4 generer",
+   "texte": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  },
+  {
+   "page": "I4b generer",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  },
+  {
+   "page": "I4b generer",
+   "texte": "Failed to load resource: the server responded with a status of 403 ()"
+  }
+ ],
+ "reseau_4xx_5xx": [
+  {
+   "page": "I4 generer",
+   "code": 409,
+   "methode": "POST",
+   "url": "/api/django/calepinage/calepinages/2168/generer-devis/"
+  }
+ ]
+}

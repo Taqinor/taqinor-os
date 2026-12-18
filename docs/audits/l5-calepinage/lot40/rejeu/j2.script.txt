@@ -1,0 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt','utf8').split('\n').find((x)=>x.startsWith('anon_admin '))
+const api = await request.newContext({ baseURL: 'http://127.0.0.1:8041' })
+await api.post('/api/django/token/', { data: { username: 'anon_admin', password: l.split('|')[2].trim() } })
+for (const id of [2158, 2160]) { const r = await api.get(`/api/django/calepinage/calepinages/${id}/resultat/`); const j = await r.json().catch(()=>null); console.log(id, r.status(), JSON.stringify(j && Object.fromEntries(Object.entries(j).filter(([k,v])=>/statut|date|cree|calcul|job|perime|a_jour|maj/i.test(k)).map(([k,v])=>[k,typeof v==='object'?JSON.stringify(v)?.slice(0,100):v]))).slice(0,500)) }
+await api.dispose()

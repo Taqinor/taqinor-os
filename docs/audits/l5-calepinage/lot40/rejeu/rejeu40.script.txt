@@ -1,0 +1,441 @@
+// Rejeu lot 40 (calepinage, L5) — pile LOCALE de revue seulement (écran 5251, API 8041). Jamais la production.
+// Aucun envoi au client, jamais « Accepter », jamais « Générer le devis » (le bouton est seulement mesuré).
+// Comptes lus dans comptes.txt à l'exécution (jamais écrits). Un seul navigateur Chromium headless, fermé à la fin.
+// Usage : node rejeu40.mjs <passe>   → resultats-<passe>.json + captures/p<passe>-*.png
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { chromium, request } from 'file:///C:/dev/taqinor-os/.claude/worktrees/agent-a03a775020c538f4d/frontend/node_modules/playwright/index.mjs'
+
+const PASSE = process.argv[2] || '1'
+const FRONT = 'http://127.0.0.1:5251'
+const API = 'http://127.0.0.1:8041'
+const CAL = '/api/django/calepinage'
+const DOSSIER = 'C:/Users/kasri/AppData/Local/Temp/claude/s/398038611002/scratchpad/rejeu40'
+const CAP = `${DOSSIER}/captures`
+const SORTIE = `${DOSSIER}/resultats-${PASSE}.json`
+const EXEMPLE = JSON.parse(readFileSync('C:/dev/taqinor-os/.claude/worktrees/cranky-proskuriakova-cf263d/backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json', 'utf8')).exemple
+mkdirSync(CAP, { recursive: true })
+
+const lignes = []; const E = { passe: PASSE }; const consoleErr = []; const reseauErr = []
+const ecrire = () => {
+  const n = (v) => lignes.filter((l) => l.verdict === v).length
+  writeFileSync(SORTIE, JSON.stringify({ genere_le: new Date().toISOString(), total: { PASS: n('PASS'), ECHEC: n('ECHEC'), NON_JOUE: n('NON_JOUE') }, etat: E, lignes, console: consoleErr, reseau_4xx_5xx: reseauErr }, null, 1))
+}
+async function controle(ligne, attendu, fn) {
+  try {
+    const r = await fn()
+    lignes.push({ ligne, attendu, verdict: r.nonJoue ? 'NON_JOUE' : r.ok ? 'PASS' : 'ECHEC', vu: typeof r.vu === 'string' ? r.vu : JSON.stringify(r.vu), raison: r.raison || '' })
+  } catch (e) {
+    lignes.push({ ligne, attendu, verdict: 'ECHEC', vu: 'exception', raison: `exception (script ?) : ${String(e.message).split('\n')[0]}` })
+  }
+  ecrire()
+}
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+const pres = (a, b, t) => a != null && Math.abs(a - b) <= t
+const cred = (compte) => { const l = readFileSync('C:/dev/taqinor-pile-revue/comptes.txt', 'utf8').split('\n').find((x) => x.startsWith(`${compte} `)); return { username: compte, password: l.split('|')[2].trim() } }
+const tel = () => `+2126${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
+const tag = () => `R40p${PASSE} ${Date.now().toString(36)}`
+
+function serieMeteo() {
+  const l = ['horodatage;gi_w_m2;t2m_c;ws10m']; const d0 = Date.UTC(2020, 0, 1)
+  for (let h = 0; h < 366 * 24; h += 1) {
+    const j = Math.floor(h / 24); const s = 0.65 + 0.35 * Math.sin(((j - 80) / 366) * 2 * Math.PI); const so = Math.max(0, Math.sin((((h % 24) - 6) / 12) * Math.PI))
+    l.push(`${new Date(d0 + h * 3600000).toISOString().replace('.000Z', 'Z')};${Math.round(950 * s * so)};${(16 + 6 * s + 5 * so).toFixed(1)};3.2`)
+  }
+  return Buffer.from(l.join('\n'))
+}
+const LAT = 33.5; const LNG = -7.6
+function documentBanc(module) {
+  const doc = JSON.parse(JSON.stringify(EXEMPLE))
+  doc.poseSurfaces = []; doc.pin = { lat: LAT, lng: LNG }
+  doc.horizonProfile = { source: 'saisie', points: [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => ({ azimuthDeg: a, heightDeg: [2, 3, 6, 4, 1, 3, 8, 3][i] })), hauteurMaxDeg: 8 }
+  doc.zones = [doc.zones[0]]; const z = doc.zones[0]
+  const dLat = 1 / 111320; const dLng = dLat / Math.cos((LAT * Math.PI) / 180); const coin = (x, y) => [LNG + x * dLng, LAT + y * dLat]
+  z.vertices = [coin(0, 0), coin(12.4, 0), coin(12.4, 8.6), coin(0, 8.6)]
+  doc.outline = z.vertices.map(([a, b]) => [b, a])
+  z.obstacles = (z.obstacles || []).map((o) => { const [centerLng, centerLat] = coin(Number(o.centerLng) || 0, Number(o.centerLat) || 0); return { ...o, centerLng, centerLat } })
+  doc.exclusionZones = (doc.exclusionZones || []).map((x) => ({ ...x, vertices: x.vertices.map(([a, b]) => coin(a, b)) }))
+  doc.measurements = (doc.measurements || []).map((m) => ({ ...m, points: m.points.map(([a, b]) => coin(a, b)) }))
+  delete doc.underlay; delete doc.parcelle; doc.reperesChantier = []; doc.activeAreaId = z.id
+  const mods = []; for (let r = 0; r < 2; r += 1) for (let i = 0; i < 6; i += 1) mods.push({ n: r * 6 + i + 1, cx: 1.2 * i + 1.2, cy: 3.0 * r + 1.6, rangee: r ? 'B' : 'A' })
+  z.geometry = { ...z.geometry, origin: coin(0, 0), panels: mods, count: mods.length }; z.neededPanels = mods.length
+  if (module) { doc.modules = [{ ...doc.modules[0], id: `produit-${module.id}`, produitId: module.id, libelle: module.libelle, source: 'catalogue' }]; z.geometry.moduleId = doc.modules[0].id; z.geometry.moduleChoisi = true }
+  z.pitchDeg = 22; delete z.pitchSource; z.geometry.tiltDeg = 22
+  return doc
+}
+
+const browser = await chromium.launch({ headless: true })
+const api = await request.newContext({ baseURL: API })
+try {
+  E.connexion = (await api.post('/api/django/token/', { data: cred('anon_admin') })).status()
+  const lire = async (c) => { const r = await api.get(c.startsWith('/api') ? c : `/api/django${c}`, { timeout: 120000 }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+  const poster = async (c, data, extra = {}) => { const r = await api.post(`/api/django${c}`, { data, timeout: 180000, ...extra }); return { code: r.status(), corps: await r.json().catch(() => null) } }
+
+  // ═══ ÉTAT NEUF : lead 1 (pose complète, matériel, simulation) ; lead 2 (calepinage sans pose) ═══
+  const lead1 = await poster('/crm/leads/', { nom: tag(), ville: 'Casablanca', telephone: tel(), type_installation: 'residentiel', facture_hiver: '900', gps_lat: LAT.toFixed(6), gps_lng: LNG.toFixed(6) })
+  E.lead1 = { code: lead1.code, id: lead1.corps?.id }
+  const cal1 = await poster('/calepinage/calepinages/', { lead: lead1.corps.id, titre: tag() })
+  E.cal1 = { code: cal1.code, id: cal1.corps?.id }; const C1 = cal1.corps.id
+  await lire(`/calepinage/calepinages/${C1}/design-context/`)
+  const ee = (await lire(`/calepinage/calepinages/${C1}/entree-electrique/`)).corps
+  const module = (ee?.candidats?.modules || []).find((c) => c.fiche_complete) || null
+  const ond = (ee?.candidats?.onduleurs || []).find((c) => c.fiche_complete) || null
+  E.materiel = { module: module?.libelle ?? null, onduleur: ond?.libelle ?? null }
+  const ecrireLayout = async (id, doc) => {
+    const lu = (await lire(`/calepinage/calepinages/${id}/layout/`)).corps
+    const r = await api.post(`${CAL}/calepinages/${id}/layout/`, { headers: { 'If-Match': `"${lu?.empreinte_document || ''}"` }, data: { roof_layout: doc ?? lu.roof_layout }, timeout: 120000 })
+    return r.status()
+  }
+  const DOC1 = documentBanc(module)
+  E.layout1 = await ecrireLayout(C1, DOC1)
+  if (module && ond) E.designation = (await poster(`/calepinage/calepinages/${C1}/entree-electrique/`, { module_produit: module.id, onduleur_produit: ond.id, optimiseur_produit: null, dc_m: 14, ac_m: 10, temperature_min_c: 0, temperature_max_c: 70, phases: 1, inclure_prise_terre: true })).code
+  E.meteo = (await api.post(`${CAL}/calepinages/${C1}/meteo-fichier/`, { multipart: { fichier: { name: 'synthetique.csv', mimeType: 'text/csv', buffer: serieMeteo() }, fournisseur: 'rejeu lot 40 (série synthétique, pas une mesure)' }, timeout: 120000 })).status()
+  const sim = await poster(`/calepinage/calepinages/${C1}/simuler/`, { forcer: true })
+  E.simuler = { code: sim.code, job: sim.corps?.job_id }
+  if (sim.corps?.job_id) {
+    const fin = Date.now() + 420000; let j = null
+    while (Date.now() < fin) { j = (await lire(`/calepinage/moteur/resultat/${sim.corps.job_id}/`)).corps; if (['done', 'failed', 'error', 'erreur'].includes(j?.statut)) break; await dormir(4000) }
+    E.simulation = `${j?.statut} ${j?.statut !== 'done' ? String(j?.message_erreur || '').slice(0, 200) : ''}`
+  }
+  const lead2 = await poster('/crm/leads/', { nom: tag(), ville: 'Casablanca', telephone: tel(), type_installation: 'residentiel', facture_hiver: '900', gps_lat: LAT.toFixed(6), gps_lng: LNG.toFixed(6) })
+  const cal2 = await poster('/calepinage/calepinages/', { lead: lead2.corps.id, titre: tag() })
+  E.lead2 = { code: lead2.code, id: lead2.corps?.id }; E.cal2 = { code: cal2.code, id: cal2.corps?.id }
+  const cal1Lu = (await lire(`/calepinage/calepinages/${C1}/`)).corps
+  E.cal1_lu = { devis: cal1Lu?.devis ?? null, nb_panneaux: cal1Lu?.layout_nb_panneaux ?? null }
+  ecrire()
+
+  // ═══ Ouverture d'une page dans un contexte neuf ═══
+  const ouvrir = async (url, { l = 1440, h = 900, sombre = false, compte = 'anon_admin', nom = '' } = {}) => {
+    const c = await browser.newContext({ viewport: { width: l, height: h }, serviceWorkers: 'block', colorScheme: sombre ? 'dark' : 'light', deviceScaleFactor: 1 })
+    await c.addInitScript((s) => {
+      try { localStorage.setItem('taqinor-pwa-install-dismissed', '1'); localStorage.setItem('taqinor:welcome:seen:v1', '1'); localStorage.setItem('theme', s ? 'dark' : 'light') } catch { /* */ }
+      window.open = () => null
+    }, sombre)
+    const r = await c.request.post(`${FRONT}/api/django/token/`, { data: cred(compte) })
+    if (r.status() !== 200) throw new Error(`connexion ${r.status()}`)
+    const p = await c.newPage()
+    p.on('dialog', (d) => d.dismiss().catch(() => {}))
+    p.on('console', (m) => { if (m.type() === 'error') consoleErr.push({ page: nom || url, texte: m.text().slice(0, 300) }) })
+    p.on('pageerror', (e) => consoleErr.push({ page: nom || url, texte: `pageerror ${String(e.message).slice(0, 300)}` }))
+    p.on('response', (x) => { if (x.status() >= 400 && /\/api\//.test(x.url())) reseauErr.push({ page: nom || url, code: x.status(), methode: x.request().method(), url: x.url().replace(/^https?:\/\/[^/]+/, '') }) })
+    await p.goto(`${FRONT}${url}`)
+    return p
+  }
+  const fermer = (p) => p.context().close().catch(() => {})
+  const calme = async (p) => { await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 45000 }).catch(() => {}); await p.waitForTimeout(800) }
+  const atelier = async (p) => { await p.waitForSelector('[data-testid="cal-coque"], [data-testid="cal-rail-etapes"]', { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(2500); await calme(p) }
+  const etape = async (p, cle) => { await p.locator(`[data-testid="cal-etape-${cle}"]`).first().click({ timeout: 15000 }); await p.waitForTimeout(2500); await calme(p) }
+  const cap = (p, n) => p.screenshot({ path: `${CAP}/p${PASSE}-${n}.png` })
+  const R = (p, sel) => p.evaluate((s) => {
+    const e = [...document.querySelectorAll(s)].find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 }); if (!e) return null
+    const r = e.getBoundingClientRect(); const cs = getComputedStyle(e)
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bas: Math.round(r.bottom), droite: Math.round(r.right), fond: cs.backgroundColor, graisse: cs.fontWeight, rayon: cs.borderTopLeftRadius, texte: (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140) }
+  }, sel)
+
+  // ═══ A — Documents 1440 × 900 ═══
+  {
+    const p = await ouvrir(`/calepinage/${C1}?onglet=documents`, { nom: 'A documents' })
+    await p.waitForSelector('[data-testid="cal-etape-documents-ecran"]', { timeout: 90000 }).catch(() => {})
+    await p.waitForSelector('[data-testid="cal-docs-carte"]', { timeout: 30000 }).catch(() => {})
+    await p.waitForTimeout(4000); await calme(p)
+    await cap(p, 'A-documents-1440x900')
+    const m = await p.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+      const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bas: Math.round(r.bottom), droite: Math.round(r.right) } }
+      const entier = (b) => !!b && b.x >= 0 && b.y >= 0 && b.bas <= innerHeight && b.droite <= innerWidth
+      const btn = [...document.querySelectorAll('[data-testid="cal-etape-documents-devis"] button, .cdoc-pied button')].find(vis)
+      const leg = [...document.querySelectorAll('.cdoc-legende')].find(vis)
+      const pied = btn?.closest('.cdoc-pied') || leg?.closest('.cdoc-pied')
+      const toucheBtn = btn ? (() => { const b = btn.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!t && (t === btn || btn.contains(t)) })() : null
+      const legItems = leg ? [...leg.children].map((c) => { const b = box(c); const t = document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2); return { texte: c.innerText.trim(), ...b, entier: entier(b), dessus: !!t && (t === c || c.contains(t) || leg.contains(t)) } }) : []
+      // fond effectif derrière la légende
+      const fondDe = (e) => { for (let x = e; x; x = x.parentElement) { const f = getComputedStyle(x).backgroundColor; if (f && f !== 'rgba(0, 0, 0, 0)' && f !== 'transparent') return { f, ou: x.className?.toString().slice(0, 40) } } return null }
+      const cartes = [...document.querySelectorAll('[data-testid="cal-docs-carte"]')].filter(vis).map((c) => ({ doc: c.getAttribute('data-document'), h: Math.round(c.getBoundingClientRect().height), w: Math.round(c.getBoundingClientRect().width) }))
+      const colAp = document.querySelector('[data-testid="cal-docs-colonne-apercu"]')
+      const apCartes = colAp ? [colAp, ...colAp.querySelectorAll('*')].filter((e) => vis(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) >= 10 && e.getBoundingClientRect().height > 300).map((e) => ({ cls: (e.getAttribute('data-testid') || e.className?.toString() || e.tagName).slice(0, 60), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })) : []
+      const dxfCarte = document.querySelector('[data-testid="cal-docs-carte"][data-document="dxf"]')
+      const dxfTextes = dxfCarte ? [...dxfCarte.querySelectorAll('*')].filter((e) => vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && /DXF/.test(n.textContent))).map((e) => ({ texte: e.textContent.trim().slice(0, 60), graisse: getComputedStyle(e).fontWeight, police: getComputedStyle(e).fontSize })) : []
+      const scroller = (() => { for (let x = pied?.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x); if (/(auto|scroll)/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 1) return x } return null })()
+      return {
+        btn: btn ? { texte: btn.innerText.trim(), ...box(btn), entier: entier(box(btn)), toucheBtn, fond: getComputedStyle(btn).backgroundColor } : null,
+        legende: leg ? { ...box(leg), entier: entier(box(leg)), items: legItems, couleur: getComputedStyle(leg).color, fond: fondDe(leg) } : null,
+        pied: pied ? { ...box(pied), position: getComputedStyle(pied).position, fond: getComputedStyle(pied).backgroundColor } : null,
+        cartes, colApercu: colAp ? box(colAp) : null, apCartes, dxfTextes,
+        defile: scroller ? { cls: scroller.className?.toString().slice(0, 50), sh: scroller.scrollHeight, ch: scroller.clientHeight } : null,
+        docScroll: { sh: document.documentElement.scrollHeight, ih: innerHeight },
+      }
+    })
+    E.A = m
+    await controle('A1', '« Générer le devis → » entier dans la fenêtre 1440 × 900 sans défiler, cliquable (elementFromPoint)', async () => ({ ok: !!m.btn && m.btn.entier && m.btn.toucheBtn && /Générer le devis/.test(m.btn.texte), vu: m.btn }))
+    await controle('A2', 'légende Bon / À régler / Bloque le devis entière dans la fenêtre sans défiler', async () => ({ ok: !!m.legende && m.legende.entier && m.legende.items.length >= 3 && m.legende.items.every((i) => i.entier && i.dessus), vu: m.legende }))
+    // pied lisible : on fait défiler le cadre puis on relit ce qui est sous la légende
+    const lisible = await p.evaluate(() => {
+      const leg = document.querySelector('.cdoc-legende'); if (!leg) return null
+      let sc = null; for (let x = leg.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x); if (/(auto|scroll)/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 1) { sc = x; break } }
+      if (sc) sc.scrollTop = Math.max(0, (sc.scrollHeight - sc.clientHeight) / 2)
+      const r = leg.getBoundingClientRect()
+      const pts = [0.1, 0.5, 0.9].map((f) => document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2))
+      return { defileur: sc ? `${sc.className.toString().slice(0, 40)} ${sc.scrollTop}/${sc.scrollHeight - sc.clientHeight}` : 'aucun cadre défilant', points: pts.map((t) => (t ? `${t.tagName}.${t.className?.toString().slice(0, 30)} dans légende ${leg.contains(t)}` : 'rien')), tousDedans: pts.every((t) => t && (leg.contains(t) || leg.closest('.cdoc-pied').contains(t))) }
+    })
+    await p.waitForTimeout(500); await cap(p, 'A-documents-defile')
+    const contraste = (a, b) => { const lum = (s) => { const v = (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] }; const [x, y] = [lum(a), lum(b)].sort((u, v) => v - u); return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100 }
+    await controle('A3', 'pied lisible sur son fond : fond opaque, la légende reste au-dessus du contenu défilé, contraste texte ≥ 4,5', async () => {
+      const fond = m.pied?.fond; const opaque = !!fond && !/rgba\(0, 0, 0, 0\)|transparent/.test(fond)
+      const c = m.legende?.fond?.f && m.legende?.couleur ? contraste(m.legende.couleur, m.legende.fond.f) : null
+      return { ok: opaque && !!lisible?.tousDedans && c >= 4.5, vu: { pied: m.pied, couleurLegende: m.legende?.couleur, fondLegende: m.legende?.fond, contraste: c, apresDefilement: lisible } }
+    })
+    await controle('A4', 'cartes de document hauteur 146 (± 2) comme la maquette', async () => ({ ok: m.cartes.length > 0 && m.cartes.every((c) => pres(c.h, 146, 2)), vu: m.cartes }))
+    await controle('A5', 'carte d’aperçu hauteur 626 (± 2)', async () => ({ ok: m.apCartes.some((c) => pres(c.h, 626, 2)), vu: { colonne: m.colApercu, cartesArrondies: m.apCartes } }))
+    await controle('A6', 'libellé DXF (carte DXF des Documents) en graisse 600', async () => ({ ok: m.dxfTextes.length > 0 && m.dxfTextes.every((t) => t.graisse === '600'), vu: m.dxfTextes }))
+    // B — Électrique
+    await etape(p, 'electrique')
+    await p.waitForSelector('.cel-pret-carte', { timeout: 30000 }).catch(() => {})
+    await p.waitForTimeout(3000); await calme(p)
+    await cap(p, 'B-electrique-1440x900')
+    const b = await p.evaluate(() => {
+      const c = [...document.querySelectorAll('.cel-pret-carte')].find((e) => e.getBoundingClientRect().width > 0); if (!c) return null
+      const cr = c.getBoundingClientRect()
+      const listes = [...c.querySelectorAll('ul, ol')].map((u) => { const li = [...u.children].filter((x) => x.getBoundingClientRect().height > 0); const der = li[li.length - 1]; const dr = der?.getBoundingClientRect(); const ur = u.getBoundingClientRect(); return { cls: u.className.toString(), sh: u.scrollHeight, ch: u.clientHeight, oy: getComputedStyle(u).overflowY, n: li.length, dernier: der ? der.innerText.replace(/\s+/g, ' ').slice(0, 60) : null, dernierBas: dr ? Math.round(dr.bottom) : null, listeBas: Math.round(ur.bottom), dansCarte: dr ? dr.bottom <= cr.bottom + 0.5 && dr.bottom <= ur.bottom + 0.5 : null } })
+      return { carte: { w: Math.round(cr.width), h: Math.round(cr.height), haut: Math.round(cr.top), bas: Math.round(cr.bottom), sh: c.scrollHeight, ch: c.clientHeight, texte: c.innerText.replace(/\s+/g, ' ').slice(0, 300) }, listes }
+    })
+    E.B = b
+    await controle('B1', '« Prêt à envoyer ? » : chaque liste scrollHeight = clientHeight, dernier élément entier dans la carte', async () => ({ ok: !!b && b.listes.length > 0 && b.listes.every((l) => l.sh <= l.ch + 1 && l.dansCarte !== false) && b.carte.sh <= b.carte.ch + 1, vu: b }))
+    // K-pré : rail 1440 (G)
+    const g = await p.evaluate(() => [...document.querySelectorAll('.cal-rail-etape')].filter((e) => e.getBoundingClientRect().width > 0).map((t) => {
+      const a = t.querySelector('.cal-rail-a-regler'); const ar = a?.getBoundingClientRect()
+      return { etape: t.getAttribute('data-testid'), h: Math.round(t.getBoundingClientRect().height), w: Math.round(t.getBoundingClientRect().width), aRegler: a ? { texte: a.innerText, h: Math.round(ar.height), w: Math.round(ar.width), lignes: a.getClientRects().length, lh: getComputedStyle(a).lineHeight, ws: getComputedStyle(a).whiteSpace, avant: getComputedStyle(a, '::before').content, deborde: ar.right > t.getBoundingClientRect().right + 0.5 || ar.left < t.getBoundingClientRect().left - 0.5 } : null }
+    }))
+    E.G = g
+    await cap(p, 'G-rail-1440x900')
+    await controle('G1', 'rail 1440 × 900 : « N à régler » sur une ligne (hauteur ≤ 17, une boîte), sans point (::before none), dans la tuile ; hauteur des tuiles', async () => {
+      const av = g.filter((t) => t.aRegler)
+      if (!av.length) return { nonJoue: true, vu: g, raison: 'aucune tuile ne porte « N à régler » sur cet état' }
+      return { ok: av.every((t) => t.aRegler.h <= 17 && t.aRegler.lignes === 1 && /none|normal/.test(t.aRegler.avant) && !t.aRegler.deborde), vu: g }
+    })
+    await fermer(p)
+  }
+
+  // ═══ C — Schéma clair puis sombre ═══
+  for (const sombre of [false, true]) {
+    const p = await ouvrir(`/calepinage/${C1}?onglet=schema`, { sombre, nom: `C schéma ${sombre ? 'sombre' : 'clair'}` })
+    await p.waitForSelector('[data-testid="csch-ecran"]', { timeout: 90000 }).catch(() => {})
+    await p.waitForSelector('[data-testid="cal-schema-cartouche"]', { timeout: 25000 }).catch(() => {})
+    await p.waitForTimeout(3000)
+    await cap(p, `C-schema-${sombre ? 'sombre' : 'clair'}`)
+    const s = await p.evaluate(() => {
+      const pan = document.querySelector('[data-testid="csch-panneau"]')
+      const enf = pan ? [...pan.children].filter((e) => e.getBoundingClientRect().height > 0) : []
+      const sections = enf.map((e) => ({ nom: (e.getAttribute('data-testid') || e.className?.toString() || e.tagName).slice(0, 40), haut: Math.round(e.getBoundingClientRect().top), bas: Math.round(e.getBoundingClientRect().bottom), titre: (e.innerText || '').trim().split('\n')[0].slice(0, 30) }))
+      const ecarts = sections.slice(1).map((x, i) => x.haut - sections[i].bas)
+      const zones = [...document.querySelectorAll('.csch-zone')].map((z) => ({ rx: z.getAttribute('rx'), fill: getComputedStyle(z).fill, stroke: getComputedStyle(z).stroke }))
+      const past = [...document.querySelectorAll('.csch-bande-pastille')].map((r) => {
+        const rb = r.getBoundingClientRect(); const g = r.parentElement
+        const txt = [...g.querySelectorAll('text')].find((t) => { const tb = t.getBoundingClientRect(); return tb.top < rb.bottom && tb.bottom > rb.top && tb.left < rb.right + 40 && tb.left >= rb.left - 2 })
+        const tb = txt?.getBoundingClientRect()
+        return { cle: r.getAttribute('data-testid'), pastille: { x: Math.round(rb.left), w: Math.round(rb.width), h: Math.round(rb.height), droite: Math.round(rb.right), fill: getComputedStyle(r).fill }, texte: txt ? { t: txt.textContent, x: Math.round(tb.left), droite: Math.round(tb.right), haut: Math.round(tb.top), bas: Math.round(tb.bottom), fill: getComputedStyle(txt).fill, police: getComputedStyle(txt).fontSize, graisse: getComputedStyle(txt).fontWeight } : null, dedans: !!tb && tb.left >= rb.left - 0.5 && tb.right <= rb.right + 0.5 && tb.top >= rb.top - 0.5 && tb.bottom <= rb.bottom + 0.5 }
+      })
+      const dxf = [...document.querySelectorAll('button.csch-dxf, button')].find((b) => /^DXF$/.test(b.innerText.trim()) && b.getBoundingClientRect().width > 0)
+      return { sections, ecarts, gap: pan ? getComputedStyle(pan).gap : null, zones, past, dxf: dxf ? getComputedStyle(dxf).fontWeight : null }
+    })
+    E[`C_${sombre ? 'sombre' : 'clair'}`] = s
+    const lum = (c) => { const v = (String(c).match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] }
+    const ctr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((u, v) => v - u); return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100 }
+    const T = sombre ? 'sombre' : 'clair'
+    await controle(`C1-${T}`, 'écart de 18 px entre les sections du panneau (légende, Câbles, Cartouche)', async () => ({ ok: s.ecarts.length >= 2 && s.ecarts.every((e) => pres(e, 18, 1)), vu: { gap: s.gap, ecarts: s.ecarts, sections: s.sections } }))
+    await controle(`C2-${T}`, 'chaîne dans une carte rayon 14', async () => ({ ok: s.zones.length > 0 && s.zones.every((z) => z.rx === '14'), vu: s.zones }))
+    await controle(`C3-${T}`, 'libellés DC / AC sur pastilles, texte entier dans la pastille, contraste texte/pastille ≥ 4,5', async () => ({ ok: s.past.length >= 2 && s.past.every((x) => x.dedans && x.texte && ctr(x.texte.fill, x.pastille.fill) >= 4.5), vu: s.past.map((x) => ({ ...x, contraste: x.texte ? ctr(x.texte.fill, x.pastille.fill) : null })) }))
+    if (!sombre) await controle('C4', 'bouton « DXF » du Schéma en graisse 600', async () => ({ ok: s.dxf === '600', vu: `graisse ${s.dxf}` }))
+    await fermer(p)
+  }
+
+  // ═══ D — Relevé 390 × 844 ═══
+  {
+    const p = await ouvrir(`/calepinage/${C1}/releve`, { l: 390, h: 844, nom: 'D relevé' })
+    await p.waitForSelector('[data-testid="releve-terminer"]', { timeout: 90000 }).catch(() => {})
+    await p.waitForTimeout(3500)
+    await cap(p, 'D-releve-390x844')
+    const mes = () => p.evaluate(() => {
+      const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bas: Math.round(r.bottom), droite: Math.round(r.right) } }
+      const term = document.querySelector('[data-testid="releve-terminer"]')
+      let pied = term; for (let x = term; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.position === 'fixed' || s.position === 'sticky') { pied = x; break } }
+      const piedHaut = pied ? Math.round(pied.getBoundingClientRect().top) : innerHeight
+      const ex = document.querySelector('[data-testid="releve-cotes-explication"]'); const q = ex?.querySelector('summary')
+      const pente = document.querySelector('[data-testid="releve-pente"]'); const ori = document.querySelector('[data-testid="releve-orientation"]')
+      const cartes = document.querySelector('.cal-tel-cartes')
+      const texteVis = (re) => { const e = [...document.querySelectorAll('button, span, p, div, strong, b')].filter((x) => [...x.childNodes].some((n) => n.nodeType === 3 && re.test(n.textContent))).find((x) => x.getBoundingClientRect().width > 0); if (!e) return null; const b = box(e); const t = document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2); return { texte: e.textContent.trim().slice(0, 40), ...b, rogne: e.scrollWidth > e.clientWidth + 1, dessus: !!t && (t === e || e.contains(t) || t.contains(e)), sousPied: b.bas > piedHaut } }
+      return { pied: { ...box(pied), cls: pied?.className?.toString().slice(0, 40) }, piedHaut, explication: ex ? { open: ex.open, q: box(q) } : null, pente: box(pente), orientation: box(ori), cartes: box(cartes), boussole: texteVis(/^\s*Boussole\s*$/), aRelever: texteVis(/à relever/), scroll: { y: scrollY, sh: document.documentElement.scrollHeight } }
+    })
+    const d = await mes(); E.D = d
+    await controle('D1', 'explications repliées derrière un « ? » d’au moins 44 × 44', async () => ({ ok: !!d.explication && d.explication.open === false && d.explication.q?.w >= 44 && d.explication.q?.h >= 44, vu: d.explication, raison: d.explication ? '' : 'releve-cotes-explication absent' }))
+    await controle('D2', 'carte Pente / Orientation (.cal-tel-cartes) entière au-dessus du pied, sans défiler', async () => ({ ok: !!d.cartes && d.cartes.y >= 0 && d.cartes.bas <= d.piedHaut, vu: { cartes: d.cartes, pente: d.pente, orientation: d.orientation, piedHaut: d.piedHaut, pied: d.pied } }))
+    await controle('D3', '« Boussole » et « à relever » entièrement visibles (au-dessus du pied, non rognés, non couverts)', async () => ({ ok: !!d.boussole && !!d.aRelever && [d.boussole, d.aRelever].every((x) => !x.rogne && x.dessus && !x.sousPied && x.y >= 0), vu: { boussole: d.boussole, aRelever: d.aRelever, piedHaut: d.piedHaut } }))
+    let d2 = null
+    if (d.explication) { await p.locator('[data-testid="releve-cotes-explication"] > summary').click(); await p.waitForTimeout(800); d2 = await p.evaluate(() => { const ex = document.querySelector('[data-testid="releve-cotes-explication"]'); return { open: ex.open, texte: ex.innerText.replace(/\s+/g, ' ').slice(0, 300), h: Math.round(ex.getBoundingClientRect().height) } }); await cap(p, 'D-releve-question-ouverte') }
+    await controle('D4', 'le « ? » s’ouvre au clic et montre l’explication', async () => ({ ok: !!d2 && d2.open && d2.h > 44 && d2.texte.length > 20, vu: d2 ?? 'pas de « ? »' }))
+    await fermer(p)
+  }
+
+  // ═══ E — Démarrage rapide ═══
+  {
+    const p = await ouvrir('/calepinage/reglages/demarrage-rapide', { nom: 'E démarrage rapide' })
+    await p.waitForSelector('[data-testid="acal405-demarrage"]', { timeout: 60000 }).catch(() => {})
+    await p.waitForTimeout(3000)
+    await cap(p, 'E-demarrage-rapide')
+    const e = await p.evaluate(() => [...document.querySelectorAll('span, td, div')].filter((x) => x.childNodes.length === 1 && x.childNodes[0].nodeType === 3 && x.textContent.trim() === 'Valeur supposée' && x.getBoundingClientRect().width > 0).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const lh = parseFloat(getComputedStyle(x).lineHeight) || parseFloat(getComputedStyle(x).fontSize) * 1.4; const lignes = new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; return { lignes, h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width), lh, rogne: x.scrollWidth > x.clientWidth + 1 } }))
+    const autres = await p.evaluate(() => (document.querySelector('[data-testid="acal405-demarrage"]')?.innerText || '').match(/suppos[^\n]{0,60}/gi)?.slice(0, 6) || [])
+    E.E = { e, autres }
+    await controle('E1', 'colonne Source « Valeur supposée » sur une ligne (une seule ligne de texte, non rognée)', async () => ({ ok: e.length > 0 && e.every((x) => x.lignes === 1 && !x.rogne), vu: { n: e.length, mesures: e.slice(0, 8), extraits: autres } }))
+    await fermer(p)
+  }
+
+  // ═══ F — page client 390 × 844 sans devis lié ; H client ═══
+  {
+    const p = await ouvrir(`/calepinage/${C1}/client`, { l: 390, h: 844, nom: 'F client 390' })
+    await p.waitForSelector('[data-testid="client-lien-raison"]', { timeout: 90000 }).catch(() => {})
+    await p.waitForTimeout(4000)
+    await cap(p, 'F-client-390x844')
+    const f = await p.evaluate(() => {
+      const e = document.querySelector('[data-testid="client-lien-raison"]'); if (!e) return null
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n; const rs = []
+      while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); rs.push(...r.getClientRects()) }
+      const b = e.getBoundingClientRect()
+      return { texte: e.innerText.trim(), boite: { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), bas: Math.round(b.bottom) }, texteGauche: Math.round(Math.min(...rs.map((r) => r.left))), texteDroite: Math.round(innerWidth - Math.max(...rs.map((r) => r.right))), padding: getComputedStyle(e).padding, fond: getComputedStyle(e).backgroundColor }
+    })
+    E.F = f
+    await controle('F1', 'note « Aucun devis n’est lié… » : texte à 16 px du bord gauche (± 1), dans la fenêtre', async () => ({ ok: !!f && /Aucun devis n.est lié/.test(f.texte) && pres(f.texteGauche, 16, 1) && f.boite.bas <= 844, vu: f }))
+    await fermer(p)
+  }
+  const lireSoleil = (p, sel) => p.evaluate((s) => { const i = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().width > 0) || document.querySelector(s); if (!i) return null; return { min: i.min, max: i.max, valeur: i.value, quand: document.querySelector('.cal-client-soleil-quand')?.textContent ?? null, etiquette: document.getElementById('rp9-sun-hour-value')?.textContent ?? null, date: document.getElementById('rp9-sun-date')?.value ?? null, aria: i.getAttribute('aria-label') } }, sel)
+  const extremes = async (p, sel, nom) => {
+    const i = p.locator(sel).filter({ visible: true }).first()
+    const o = await lireSoleil(p, sel); if (!o) return null
+    await i.fill(String(o.min)).catch(() => {}); await p.waitForTimeout(700); const aMin = await lireSoleil(p, sel)
+    await i.fill(String(o.max)).catch(() => {}); await p.waitForTimeout(700); const aMax = await lireSoleil(p, sel)
+    await cap(p, nom)
+    return { depart: o, aMin, aMax }
+  }
+  {
+    const p = await ouvrir(`/calepinage/${C1}/client`, { nom: 'H client 1440' })
+    await p.waitForSelector('[data-testid="client-soleil"]', { timeout: 90000 }).catch(() => {})
+    await p.waitForTimeout(6000)
+    const res = {}
+    for (const [sais, lib] of [['ete', 'Été'], ['hiver', 'Hiver']]) {
+      await p.locator('[data-testid="client-soleil"]').getByRole('radio', { name: lib }).or(p.locator('[data-testid="client-soleil"]').getByRole('button', { name: lib })).first().click().catch(() => {})
+      await p.waitForTimeout(1500)
+      res[sais] = await extremes(p, 'input[aria-label="Heure du soleil"]', `H-client-${sais}`)
+    }
+    E.H_client = res
+    await controle('H1-client', 'page client : Été 5 h → 19 h, Hiver 8 h → 16 h (min / max du curseur et heure affichée aux extrémités)', async () => ({ ok: !!res.ete && !!res.hiver && res.ete.depart.min === '5' && res.ete.depart.max === '19' && res.hiver.depart.min === '8' && res.hiver.depart.max === '16' && /5 h/.test(res.ete.aMin?.quand) && /19 h/.test(res.ete.aMax?.quand) && /8 h/.test(res.hiver.aMin?.quand) && /16 h/.test(res.hiver.aMax?.quand), vu: res }))
+    await fermer(p)
+  }
+  {
+    const p = await ouvrir(`/calepinage/${C1}`, { nom: 'H atelier' })
+    await atelier(p)
+    await etape(p, 'panneaux').catch(() => {})
+    await p.waitForTimeout(3000)
+    const res = { dateVisible: await p.locator('#rp9-sun-date').isVisible().catch(() => false) }
+    for (const [sais, date] of [['ete', '2026-06-20'], ['hiver', '2026-12-21']]) {
+      res[`${sais}_date`] = await p.evaluate((d) => { const i = document.getElementById('rp9-sun-date'); if (!i) return 'absent'; i.value = d; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return i.value }, date)
+      await p.waitForTimeout(1500)
+      res[sais] = { visible: await extremes(p, 'input[aria-label="Heure du soleil"]', `H-atelier-${sais}`), rp9: await lireSoleil(p, '#rp9-sun-hour') }
+    }
+    E.H_atelier = res
+    await controle('H2-atelier', 'atelier : 20 juin 5 h → 19 h, 21 décembre 8 h → 16 h (curseur visible et #rp9-sun-hour)', async () => {
+      const v = (s) => res[s]?.visible?.depart || res[s]?.rp9
+      return { ok: v('ete')?.min === '5' && v('ete')?.max === '19' && v('hiver')?.min === '8' && v('hiver')?.max === '16', vu: res, raison: res.dateVisible ? '' : 'date posée par script sur #rp9-sun-date (champ non visible à cette étape)' }
+    })
+    await fermer(p)
+  }
+
+  // ═══ I — carte Conception du lead ═══
+  {
+    const lireConc = async (id) => (await lire(`/ventes/conception/${id}/`))
+    let c1 = await lireConc(lead1.corps.id)
+    E.I_conception_avant = { code: c1.code, pose: c1.corps?.entrees_utilisees?.pose ?? null, perimee: c1.corps?.perimee, payback: c1.corps?.payback_devis ?? null }
+    if (!c1.corps?.entrees_utilisees?.pose) {
+      E.I_reenregistrer = await ecrireLayout(C1, null)
+      for (let k = 0; k < 20; k += 1) { await dormir(6000); c1 = await lireConc(lead1.corps.id); if (c1.corps?.entrees_utilisees?.pose && !c1.corps?.perimee) break }
+      E.I_conception_apres = { code: c1.code, pose: c1.corps?.entrees_utilisees?.pose ?? null, perimee: c1.corps?.perimee }
+    }
+    const nbPose = (await lire(`/calepinage/calepinages/${C1}/`)).corps?.layout_nb_panneaux ?? 12
+    const p = await ouvrir(`/crm/leads/${lead1.corps.id}`, { nom: 'I lead posé' })
+    await p.waitForSelector('[data-testid="carte-conception"]', { timeout: 60000 }).catch(() => {})
+    await p.waitForTimeout(4000)
+    await p.locator('[data-testid="carte-conception"]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await cap(p, 'I-lead-pose')
+    const t = await p.evaluate(() => ({ phrase: document.querySelector('[data-testid="carte-conception-taille-pose"]')?.innerText ?? null, carte: [...document.querySelectorAll('[data-testid^="carte-conception"]')].map((e) => `${e.getAttribute('data-testid')}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 400)}`).slice(0, 4) }))
+    E.I_lead1 = { ...t, nbPose }
+    await controle('I1', `lead posé : « Taille reprise de la pose du calepinage : N panneaux. » avec N = ${nbPose} ; retour sur investissement affiché`, async () => ({ ok: t.phrase === `Taille reprise de la pose du calepinage : ${nbPose} panneaux.` && /retour|amorti|rentab/i.test(t.carte.join(' ')), vu: { ...t, servi: E.I_conception_apres || E.I_conception_avant } }))
+    await fermer(p)
+    const p2 = await ouvrir(`/crm/leads/${lead2.corps.id}`, { nom: 'I lead sans pose' })
+    await p2.waitForSelector('[data-testid^="carte-conception"]', { timeout: 60000 }).catch(() => {})
+    await p2.waitForTimeout(4000)
+    await p2.locator('[data-testid^="carte-conception"]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await cap(p2, 'I-lead-sans-pose')
+    const t2 = await p2.evaluate(() => ({ phrase: document.querySelector('[data-testid="carte-conception-taille-pose"]')?.innerText ?? null, carte: [...document.querySelectorAll('[data-testid^="carte-conception"]')].map((e) => `${e.getAttribute('data-testid')}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).slice(0, 3) }))
+    E.I_lead2 = t2
+    await controle('I2', 'lead sans pose (calepinage vide) : la phrase est absente, la carte Conception présente', async () => ({ ok: t2.phrase === null && t2.carte.length > 0, vu: t2 }))
+    await fermer(p2)
+  }
+
+  // ═══ J — « Tout recalculer » (compte responsable) ═══
+  {
+    const avant = (await lire(`/calepinage/calepinages/${C1}/`)).corps
+    const etatSim = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => /simul|statut|calcul|job/i.test(k)).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v)?.slice(0, 120) : v]))
+    const p = await ouvrir('/calepinage/reglages', { compte: 'anon_resp', nom: 'J réglages (resp)' })
+    await p.waitForSelector('[data-testid="acal133-tout-recalculer"]', { timeout: 60000 }).catch(() => {})
+    await p.waitForTimeout(2000)
+    const present = await p.locator('[data-testid="acal133-tout-recalculer"]').isVisible().catch(() => false)
+    let rep = null
+    if (present) {
+      const att = p.waitForResponse((r) => /recalcul/i.test(r.url()) && r.request().method() !== 'GET', { timeout: 120000 }).catch((e) => e)
+      await p.locator('[data-testid="acal133-tout-recalculer"]').click()
+      const r = await att
+      rep = r instanceof Error ? `aucune réponse : ${r.message.split('\n')[0]}` : { url: r.url().replace(/^https?:\/\/[^/]+/, ''), code: r.status(), corps: (await r.text().catch(() => '')).slice(0, 600) }
+      await p.waitForTimeout(3000)
+    }
+    await cap(p, 'J-tout-recalculer')
+    const ecran = await p.evaluate(() => [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 6))
+    await dormir(4000)
+    const apres = (await lire(`/calepinage/calepinages/${C1}/`)).corps
+    E.J = { present, rep, ecran, avant: etatSim(avant), apres: etatSim(apres) }
+    await controle('J1', '« Tout recalculer » (anon_resp) : réponse 2xx sans erreur ; message à l’écran ; les calepinages simulés repartent en calcul', async () => ({ ok: present && rep && typeof rep === 'object' && rep.code < 300 && ecran.some((x) => /recalcul|relanc|simulation/i.test(x)) && !ecran.some((x) => /erreur|échec|impossible/i.test(x)), vu: E.J }))
+    await fermer(p)
+  }
+
+  // ═══ K — tablette 1180 × 820, étape Panneaux ═══
+  {
+    const pret = (await lire(`/calepinage/calepinages/${C1}/pret-a-envoyer/?etape=panneaux`)).corps
+    const ctl = pret?.controles || []
+    const aRegler = ctl.filter((x) => !['ok', 'conforme', 'sans_objet', 'valide'].includes(String(x.etat)))
+    const p = await ouvrir(`/calepinage/${C1}`, { l: 1180, h: 820, nom: 'K tablette' })
+    await atelier(p); await etape(p, 'panneaux').catch(() => {}); await p.waitForTimeout(3000)
+    await cap(p, 'K-panneaux-1180x820')
+    const k = await p.evaluate(() => {
+      const visible = (e) => {
+        const r = e.getBoundingClientRect(); const cs = getComputedStyle(e)
+        if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false
+        if (r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false
+        for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) {
+          const s = getComputedStyle(x); if (/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) { const q = x.getBoundingClientRect(); if (r.bottom <= q.top || r.top >= q.bottom || r.right <= q.left || r.left >= q.right) return false }
+          if (x.closest('[inert]') || s.display === 'none') return false
+        }
+        return true
+      }
+      const els = [...document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"], [role="button"], summary')].filter(visible)
+      return { n: els.length, liste: els.map((e) => (e.getAttribute('aria-label') || e.innerText || e.getAttribute('title') || e.placeholder || `${e.tagName}${e.type ? `:${e.type}` : ''}`).replace(/\s+/g, ' ').trim().slice(0, 40)), enregistrer: !!document.querySelector('.cal-barre-enregistrement button'), rail: [...document.querySelectorAll('.cal-rail-a-regler')].map((a) => a.innerText) }
+    })
+    E.K = { ...k, aReglerServis: aRegler.map((x) => `${x.code}:${x.etat}`), controlesServis: ctl.length }
+    await controle('K1', 'tablette 1180 × 820, Panneaux, calepinage enregistré SANS point à régler : compte des contrôles visibles au premier écran', async () => {
+      const vu = `${k.n} contrôles : ${k.liste.join(' | ')} ; à régler servis ${aRegler.length} (${aRegler.map((x) => `${x.code}:${x.etat}`).join(', ')}) ; rail ${k.rail.join(', ')} ; barre « Enregistrer » ${k.enregistrer}`
+      if (aRegler.length > 0 || k.rail.length > 0) return { nonJoue: true, vu, raison: 'l’état posé garde des points à régler (aucun calepinage sans point à régler atteint par l’API) : compte relevé, condition non remplie' }
+      return { ok: true, vu }
+    })
+    await fermer(p)
+  }
+} catch (e) {
+  E.erreur_fatale = String(e.stack || e).slice(0, 800)
+} finally {
+  ecrire()
+  await api.dispose().catch(() => {})
+  await browser.close()
+}
