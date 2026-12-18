@@ -19,6 +19,9 @@ const SELECT = 'form-control form-control-sm'
 const mad = (v) => (v === null || v === undefined ? '—' : `${formatNumber(v, { decimals: 0 })} MAD`)
 const nb = (v, d) => (v === null || v === undefined ? '—' : formatNumber(v, d === undefined ? {} : { decimals: d }))
 
+// ACAL1214 — un motif servi peut citer un numéro de décision « (D-CIQ-5) », « (D-ACAL-12) » : jamais montré.
+const sansCode = (m) => String(m ?? '').replace(/\s*\(D-[A-Z0-9]+-\d+\)/g, '')
+
 const LIBELLES_OM = {
   souscrit: 'O&M souscrit',
   propose: 'O&M proposé',
@@ -156,7 +159,7 @@ export default function CarteEconomieCi({ apercu, eco, setEcoChamp, optionAvec =
       {chargement && <p className="text-xs text-muted-foreground">{d ? 'Calcul en cours…' : 'Calcul des économies…'}</p>}
       {d && d.statut === 'omis' && (
         <ul className="text-xs text-warning" data-testid="eco-ci-omis">
-          {(d.motifs_omission || []).map((m) => <li key={m}>{m}</li>)}
+          {(d.motifs_omission || []).map((m) => <li key={m}>{sansCode(m)}</li>)}
         </ul>
       )}
       <DeuxOptions d={d} avec={optionAvec} />
@@ -222,7 +225,7 @@ export default function CarteEconomieCi({ apercu, eco, setEcoChamp, optionAvec =
             {d.om.montant_mad_an != null ? ` — ${mad(d.om.montant_mad_an)} / an` : ''}</p>}
           {Array.isArray(d.omissions) && d.omissions.length > 0 && (
             <ul className="text-muted-foreground" data-testid="eco-ci-omissions">
-              {d.omissions.map((o) => <li key={o.cle}>{o.libelle ? `${o.libelle} : ` : ''}{o.motif}</li>)}
+              {d.omissions.map((o) => <li key={o.cle}>{o.libelle ? `${o.libelle} : ` : ''}{sansCode(o.motif)}</li>)}
             </ul>
           )}
         </div>
