@@ -814,3 +814,67 @@ describe('suite pro-11 — ACAL546 : les écouteurs du tableau « Comparer les p
     expect(lignes().length, '« Toutes » rend toutes les lignes').toBe(tous);
   }, 300000);
 });
+
+// ── Toit plat 10 × 7 m posé par « Créer le toit » (6 modules) : le document sérialisé sert de base aux cas ci-dessous.
+async function documentToitPlat(): Promise<Doc & { zones: Array<Record<string, unknown>> }> {
+  const api = await bootSuite();
+  setBill('3000');
+  const cotes = document.getElementById('rp9-toit-cotes')!;
+  const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+  for (const [i, v] of ['10', '7', '0'].entries()) {
+    champs[i].value = v;
+    champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+  Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+  await flush();
+  const besoin = document.getElementById('rp9-need-input') as HTMLInputElement;
+  besoin.value = '6';
+  besoin.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  return copie(api().serializeLayout()) as Doc & { zones: Array<Record<string, unknown>> };
+}
+
+// ACAL533 — le tableau « Objets du site » monté par la VRAIE entrée (`roof-tool-pro11.ts`, `monterObjetsSite` branché sur
+// `selectArea` et `obstaclesUi.selectObstacle`) : un clic sur la ligne d'un obstacle de l'AUTRE pan active ce pan puis
+// ouvre le panneau d'édition de cet obstacle. Mutants : `selectArea` ou `selectObstacle` inerte au branchement ⇒ rouge.
+describe('suite pro-11 — ACAL533 : un clic dans « Objets du site » active le pan de l’obstacle et l’ouvre', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL533 — deux pans, un obstacle chacun : la ligne de l’autre pan active ce pan et ouvre l’édition de son obstacle', async () => {
+    const base = await documentToitPlat();
+    const pan = base.zones[0] as Record<string, unknown> & { id: string; vertices: [number, number][] };
+    const [lng0, lat0] = pan.vertices[0];
+    const dLng = 20 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    const autre = { ...copie(pan), id: 'pan-b', vertices: pan.vertices.map(([x, y]) => [x + dLng, y]) };
+    const obstacle = (id: string, centerLng: number, lengthM: number, widthM: number, provenance: string) =>
+      ({ id, centerLng, centerLat: lat0 + 3 / 111320, lengthM, widthM, heightM: 1.2, type: 'cheminee', provenance });
+    pan.obstacles = [obstacle('obs-a', lng0 + 5 * dLng / 20, 0.8, 0.8, 'RELEVE')];
+    (autre as Record<string, unknown>).obstacles = [obstacle('obs-b', lng0 + 25 * dLng / 20, 2, 1.2, 'DEVINE')];
+    const doc = { ...base, activeAreaId: pan.id, zones: [pan, autre] };
+    const enCours = rouvrirSuite(doc, 41);
+    document.body.appendChild(el('div', 'rp9-env-panel')); // l'ancre du bloc, comme dans l'atelier
+    const api = await enCours;
+    await flush();
+    const bloc = document.getElementById('rp9-objets-site')!;
+    expect(bloc.hidden, 'le bloc existe dès qu’il y a un obstacle').toBe(false);
+    const lignes = Array.from(bloc.querySelectorAll<HTMLButtonElement>('[data-objet]'));
+    expect(lignes.map((b) => b.dataset.objet), 'les non relevés d’abord').toEqual(['obs-b', 'obs-a']);
+    expect((document.getElementById('rp9-obs-length') as HTMLInputElement).value, 'l’obstacle de l’autre pan n’est pas ouvert avant le clic').not.toBe('2,0');
+    lignes[0].click();
+    expect((api().serializeLayout() as Doc & { activeAreaId: string }).activeAreaId, 'le pan de l’obstacle devient actif').toBe('pan-b');
+    expect(document.getElementById('rp9-obs-edit')!.hidden, 'le panneau d’édition s’ouvre').toBe(false);
+    expect((document.getElementById('rp9-obs-length') as HTMLInputElement).value, 'c’est bien l’obstacle cliqué (2,0 m)').toBe('2,0');
+    expect((document.getElementById('rp9-obs-width') as HTMLInputElement).value).toBe('1,2');
+  }, 300000);
+});
