@@ -1128,6 +1128,36 @@ describe('ACAL1921 — garde : le boot d’un document relit le seuil d’accès
       expect(champ.value).toBe('98');
     } finally { semerOptimisationDepuisDocument({}); }
   });
+
+  // ACAL1921 — le chemin ENTIER : saisir 98, enregistrer (document : 0,98), rouvrir ⇒ le champ relit 98.
+  it('98 saisi puis enregistré : le document porte 0,98 ; rouvert, le champ lit 98', async () => {
+    const { semerOptimisationDepuisDocument, ecrireOptimisationDansDocument } = await import('./optimisationDocument');
+    const html = '<input id="rp9-seuil-acces"><p id="rp9-seuil-acces-erreur"></p><p id="rp9-seuil-acces-note"></p>';
+    const monter = () => {
+      document.body.innerHTML = html;
+      const ctx = {
+        areas: [], activeAreaId: '', vertices: [], closed: false, obstacles: [], batiments: [], shadeObstructions: [],
+        environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+      } as unknown as Ctx;
+      const map = new Proxy({}, { get: () => () => undefined }) as never;
+      const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+      return { ui, champ: document.getElementById('rp9-seuil-acces') as HTMLInputElement };
+    };
+    try {
+      semerOptimisationDepuisDocument({});
+      const { champ } = monter();
+      champ.value = '98';
+      champ.dispatchEvent(new Event('change'));
+      const document1: Record<string, unknown> = {};
+      ecrireOptimisationDansDocument(document1);
+      expect((document1.optimisation as { seuilAccesSolaire: number }).seuilAccesSolaire).toBe(0.98);
+      semerOptimisationDepuisDocument({}); // l'atelier est fermé
+      semerOptimisationDepuisDocument(document1); // … puis rouvert sur le document enregistré
+      const rouvert = monter();
+      rouvert.ui.rafraichirOmbres();
+      expect(rouvert.champ.value).toBe('98');
+    } finally { semerOptimisationDepuisDocument({}); }
+  });
 });
 
 // ACAL504 — la hauteur du bâtiment saisie SANS provenance est refusée sous le champ ET dans la barre d'état.
