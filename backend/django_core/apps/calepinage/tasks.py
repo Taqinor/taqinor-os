@@ -516,7 +516,8 @@ def _refus_du_moteur(relance):
     if refus is None and getattr(getattr(relance, 'conception', None), 'etat', None) == 'refus':
         refus = getattr(relance.conception, 'refus', None)
     if isinstance(refus, dict) and refus.get('message'):
-        return refus.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % refus['message']
+        from core.electrique.en_mots import redire  # lot 42 (S3-3) : même phrase que la lecture
+        return refus.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % redire(refus['message'])
     return None
 
 

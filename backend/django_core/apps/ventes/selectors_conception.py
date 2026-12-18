@@ -92,9 +92,13 @@ def _forme(version, suivi_des_devis=True, peremption=True):
         brouillons_a_mettre_a_jour=_brouillons_a_mettre_a_jour(version) if suivi else [],
         ecart_devis=ecart_devis(_devis_envoye_du_lead(version)) if suivi else [])
     forme['valeurs'], forme['payback_devis'] = _payback_servi(version, forme['valeurs'])
+    from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
-        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(forme['refus'].get('champ')))
+        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(forme['refus'].get('champ')),
+                              message=redire(forme['refus'].get('message')))
+    forme['suppositions'] = [dict(s, message=redire(s['message'])) if isinstance(s, dict) and s.get('message')
+                             else s for s in forme.get('suppositions') or []]
     return forme
 
 
