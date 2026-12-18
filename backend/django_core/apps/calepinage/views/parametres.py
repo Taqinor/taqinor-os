@@ -476,6 +476,8 @@ class ParametresCalepinageView(APIView):
 #: ACAL134 — la forme DÉCLARÉE du geste « tout recalculer ».
 FORME_RECALCUL = inline_serializer('CalepinageRecalculSimulations', dict(
     soumis=serializers.IntegerField(),
+    # Lot 40 (rejeu 8) — un job déjà en file ou en cours : jamais re-soumis, compté ici.
+    deja_en_file=serializers.IntegerField(),
     jobs=serializers.ListField(child=serializers.DictField()),
     hors_portee=serializers.IntegerField(),  # ACAL1247 — soumis, non lisibles
     reste=serializers.IntegerField(),

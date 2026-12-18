@@ -920,14 +920,14 @@ def recalculer_simulations_societe(company, user, *,
     ``simulation_auto.relancer_pour_tout_recalculer``, file ``bulk``).
 
     Returns:
-        ``{soumis, jobs: [{calepinage, job_id}], hors_portee, reste, suivant}``
-        — au plus ``plafond`` par appel ; ``reste`` compte ceux d'après, que
-        l'appel suivant reprend avec ``apres=suivant`` (``None`` : fini).
+        ``{soumis, deja_en_file, jobs: [{calepinage, job_id}], hors_portee, reste, suivant}`` — au
+        plus ``plafond`` par appel ; un calepinage dont un job est en file ou en cours n'est pas
+        re-soumis (``deja_en_file``) ; ``reste`` : ceux d'après (``apres=suivant``, ``None`` : fini).
     """
     from django.db.models.fields.json import KT
 
     from ..selectors import calepinages_visibles, liste_calepinages
-    from .simulation_auto import relancer_pour_tout_recalculer
+    from .simulation_auto import calepinages_en_file, relancer_pour_tout_recalculer
     from .verrou import est_verrouille
 
     # Lot 40 (rejeu) — l'empreinte est lue PAR LA BASE : charger ``resultat`` entier de chaque
@@ -940,19 +940,18 @@ def recalculer_simulations_societe(company, user, *,
                        .only('pk', 'devis', 'company', 'lead_id', 'layout_hash', 'appel_offre_id')):
         calepinage.company = company  # la société de l'appel, jamais relue ligne à ligne
         if not est_verrouille(calepinage):  # ACON85 — figé exclu
-            candidats.append((calepinage, calepinage.empreinte_simulee))
-    jobs = []
-    for calepinage, hash_entree in candidats[:plafond]:
-        jobs.append({'calepinage': calepinage.pk, 'job_id': relancer_pour_tout_recalculer(
-            calepinage, user=user, hash_entree=hash_entree)})
-    candidats = [calepinage.pk for calepinage, _hash in candidats]
+            candidats.append(calepinage)
+    en_file = calepinages_en_file(company)  # lot 40 (rejeu 8) : UNE requête, jamais un second job
+    jobs = [{'calepinage': calepinage.pk, 'job_id': relancer_pour_tout_recalculer(calepinage, user=user)}
+            for calepinage in candidats[:plafond] if calepinage.pk not in en_file]
+    candidats = [calepinage.pk for calepinage in candidats]
     # ACAL1247 (D-ALEC-4) — le travail vaut pour toute la société ; la réponse
     # ne nomme que ce que le rôle de l'appelant lit, un compte pour le reste.
     lus = (set(calepinages_visibles(user).filter(pk__in=candidats)
                .values_list('pk', flat=True)) if user is not None
            else set(candidats))
     servis = [job for job in jobs if job['calepinage'] in lus]
-    return {'soumis': len(jobs), 'jobs': servis,
+    return {'soumis': len(jobs), 'deja_en_file': len(set(candidats[:plafond]) & en_file), 'jobs': servis,
             'hors_portee': len(jobs) - len(servis),
             'reste': max(0, len(candidats) - plafond),
             'suivant': candidats[plafond - 1] if len(candidats) > plafond else None}

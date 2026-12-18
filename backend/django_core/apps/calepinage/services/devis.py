@@ -173,7 +173,8 @@ def _attendre_la_pose_simulee(calepinage, user):
 
     from .layout import jeton_de_la_relance_du_moteur
     from .simulation_auto import (
-        ETAT_EN_FILE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique, par_le_moteur)
+        ETAT_EN_FILE, ETAT_LANCEE, _cle_marqueur, lancer_simulation_automatique, par_le_moteur,
+        simuler_sans_attendre_la_file)
 
     if not par_le_moteur(calepinage):
         return
@@ -181,6 +182,7 @@ def _attendre_la_pose_simulee(calepinage, user):
                   and jeton_de_la_relance_du_moteur(calepinage) is None)
     if lancer_simulation_automatique(calepinage, user=user)['etat'] in (
             ETAT_LANCEE, ETAT_EN_FILE) and not deja_servi:
+        simuler_sans_attendre_la_file(calepinage, user=user)  # lot 40 (rejeu 8) : jamais derrière la masse
         raise DevisRefuse(MESSAGE_DEVIS_ATTEND_LA_SIMULATION, champ='calepinage',
                           statut=409, donnees={
                               'detail': MESSAGE_DEVIS_ATTEND_LA_SIMULATION,

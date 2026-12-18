@@ -275,8 +275,24 @@ describe('ACAL133 — Tout recalculer', () => {
     const message = await screen.findByTestId('calx69-message')
     expect(message).toHaveTextContent('205 calepinages mis en file')
     expect(message).not.toHaveTextContent('relancez « Tout recalculer »')
+    expect(message).not.toHaveTextContent('l’étaient déjà')
     expect(mocks.recalculer).toHaveBeenCalledTimes(2)
     expect(mocks.recalculer.mock.calls[1][0]).toEqual({ apres: 4242 })
+  })
+
+  it('second clic (rejeu 8) : la phrase dit combien sont mis en file et combien l’étaient déjà', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    mocks.recalculer
+      .mockResolvedValueOnce({ data: { soumis: 2, deja_en_file: 198, jobs: [], hors_portee: 0, reste: 5, suivant: 4242 } })
+      .mockResolvedValueOnce({ data: { soumis: 0, deja_en_file: 5, jobs: [], hors_portee: 0, reste: 0, suivant: null } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-mode_meteo')
+
+    fireEvent.click(screen.getByTestId('acal133-tout-recalculer'))
+
+    const message = await screen.findByTestId('calx69-message')
+    expect(message).toHaveTextContent('2 calepinages mis en file')
+    expect(message).toHaveTextContent('203 l’étaient déjà (calcul en attente ou en cours, non remis en file)')
   })
 
   it('sans le droit de gérer : le bouton n’est pas proposé', async () => {

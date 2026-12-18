@@ -321,6 +321,89 @@ class RecalculerToutTest(TestCase):
         self.assertEqual(recalculer_pose_calepinage.queue, 'bulk')
         self.assertEqual(recalculer_pose_calepinage._get_exec_options()['queue'], 'bulk')
 
+    def test_second_clic_ne_remet_rien_en_file_et_le_dit(self):
+        """Lot 40 (rejeu 8) — un second clic remettait 165 jobs derrière les 165 premiers. Un
+        calepinage dont un job est en file OU en cours n'est jamais re-soumis ; la réponse dit
+        combien l'étaient déjà, lu en UNE requête pour la page (jamais une par calepinage)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        premier, _envoi = self._poster()
+        self.assertEqual((premier.data['soumis'], premier.data['deja_en_file']), (3, 0))
+        BackgroundJob.objects.filter(pk=premier.data['jobs'][0]['job_id']).update(
+            statut=BackgroundJob.STATUT_RUNNING)
+        with CaptureQueriesContext(connection) as requetes:
+            second, envoi = self._poster()
+        self.assertEqual(second.status_code, 202, second.content[:300])
+        self.assertEqual((second.data['soumis'], second.data['deja_en_file']), (0, 3))
+        self.assertEqual(envoi.call_count, 0)
+        self.assertEqual(BackgroundJob.objects.filter(company=self.societe).count(), 3)
+        table = BackgroundJob._meta.db_table
+        self.assertEqual(sum(f'FROM "{table}"' in r['sql'] for r in requetes.captured_queries), 1)
+        # Les jobs finis ne retiennent plus rien : le clic suivant remet tout en file.
+        BackgroundJob.objects.filter(company=self.societe).update(statut=BackgroundJob.STATUT_DONE)
+        troisieme, envoi = self._poster()
+        self.assertEqual((troisieme.data['soumis'], troisieme.data['deja_en_file']), (3, 0))
+        self.assertEqual(envoi.call_count, 3)
+
+    def test_le_job_de_masse_ne_pose_aucun_marqueur_en_cours(self):
+        """Lot 40 (rejeu 8) — le marqueur « simulation en cours » posé dès la SOUMISSION disait
+        « en cours » 30 min à l'atelier et laissait passer une génération non simulée : un job
+        de masse qui attend sa place n'en pose aucun."""
+        from core import cache as cache_tenant
+
+        from apps.calepinage.services.simulation_auto import (
+            _cle_marqueur, simulation_automatique_en_cours,
+        )
+
+        reponse, envoi = self._poster()
+        self.assertEqual(envoi.call_count, 3, reponse.content[:300])
+        for calepinage in self.simules:
+            self.assertIsNone(cache_tenant.get(self.societe.pk, _cle_marqueur(calepinage)))
+            self.assertIsNone(simulation_automatique_en_cours(calepinage))
+
+    def test_simuler_sans_attendre_la_file_part_une_fois_jamais_derriere_la_masse(self):
+        """Lot 40 (rejeu 8) — un job de masse EN ATTENTE ne retient pas la simulation demandée
+        par « Générer le devis » : elle part par le chemin du « Simuler » (file ``default``),
+        une seule fois ; rien ne part si une simulation de ce calepinage TOURNE déjà."""
+        from apps.calepinage.services.simulation_auto import simuler_sans_attendre_la_file
+
+        premier, _envoi = self._poster()
+        attendu, tourne = self.simules[0], self.simules[1]
+        with mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') as bouton:
+            job_id = simuler_sans_attendre_la_file(attendu, user=self.user)
+            self.assertIsNotNone(job_id)
+            self.assertIsNone(simuler_sans_attendre_la_file(attendu, user=self.user), 'jamais deux fois')
+            BackgroundJob.objects.filter(pk__in=[j['job_id'] for j in premier.data['jobs']
+                                                 if j['calepinage'] == tourne.pk]).update(
+                statut=BackgroundJob.STATUT_RUNNING)
+            self.assertIsNone(simuler_sans_attendre_la_file(tourne, user=self.user))
+        self.assertEqual([appel.kwargs['calepinage_id'] for appel in bouton.call_args_list], [attendu.pk])
+        self.assertEqual(bouton.call_args_list[0].kwargs['job_id'], job_id)
+
+    def test_generer_le_devis_derriere_un_job_de_masse(self):
+        """Lot 40 (rejeu 8) — douze 409 « simulation en cours » en 281 s : la relance de la pose
+        attendait sa place dans ``bulk`` derrière la masse. Pose à jour ⇒ la génération passe ;
+        pose pas encore simulée ⇒ 409, et la simulation part TOUT DE SUITE par le « Simuler »."""
+        from apps.calepinage.services import devis, simulation_auto
+
+        self._poster()
+        calepinage = self.simules[2]
+        with mock.patch.object(simulation_auto, 'par_le_moteur', return_value=True), \
+                mock.patch('apps.calepinage.services.layout.jeton_de_la_relance_du_moteur',
+                           return_value='jeton'), \
+                mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') as bouton:
+            with mock.patch.object(simulation_auto, 'lancer_simulation_automatique',
+                                   return_value={'etat': simulation_auto.ETAT_A_JOUR}):
+                self.assertIsNone(devis._attendre_la_pose_simulee(calepinage, self.user))
+            self.assertEqual(bouton.call_count, 0)
+            with mock.patch.object(simulation_auto, 'lancer_simulation_automatique',
+                                   return_value={'etat': simulation_auto.ETAT_LANCEE}), \
+                    self.assertRaises(devis.DevisRefuse) as refus:
+                devis._attendre_la_pose_simulee(calepinage, self.user)
+        self.assertEqual((refus.exception.statut, refus.exception.donnees['code']), (409, 'simulation_en_cours'))
+        self.assertEqual([appel.kwargs['calepinage_id'] for appel in bouton.call_args_list], [calepinage.pk])
+
 
 class RecalculerLaPoseTelleQuelleTest(TestCase):
     """Lot 40 — la tâche d'UN calepinage : la pose simulée avec SON matériel par la porte du
