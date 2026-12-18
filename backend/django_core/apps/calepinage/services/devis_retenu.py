@@ -147,9 +147,15 @@ def _source_de_la_taille(calepinage):
         return 'factures'
 
 
-def _refus(message, code, source='factures'):
+#: Lot 43 — l'étape de l'atelier où l'on change le matériel (étape Électrique) : la destination d'un refus de matériel.
+DESTINATION_MATERIEL_ELECTRIQUE = 'materiel_electrique'
+#: Champs de refus de la conception qui nomment le panneau ou l'onduleur (``ventes/conception/societe.py``).
+CHAMPS_REFUS_MATERIEL = frozenset({'panneau_produit_id', 'module_produit', 'onduleur_produit_id', 'onduleur_produit'})
+
+
+def _refus(message, code, source='factures', destination=None):
     return {'panneaux': None, 'kwc': None, 'panel_watt': None, 'source': source, 'refus': message,
-            'motif_code': code, 'option': None, 'version': None, 'raison': None}
+            'motif_code': code, 'destination': destination, 'option': None, 'version': None, 'raison': None}
 
 
 def attend_son_premier_calcul(calepinage):
@@ -261,7 +267,8 @@ def cible_de_la_conception(calepinage):
     rendu NOMMÉ, panneaux nuls ; ``None`` pour un dossier d'appel d'offres, ou un
     calepinage sans lead dont aucune conception n'est rangée (rien ne le dimensionne,
     comme avant). ``motif_code`` vaut ``facture_absente`` quand le refus nomme la
-    facture d'hiver (question de taille de la génération, ACAL922)."""
+    facture d'hiver (question de taille de la génération, ACAL922). ``destination`` vaut
+    ``materiel_electrique`` quand le refus nomme le panneau ou l'onduleur, ``None`` sinon."""
     from .equipements import motif_facture_absente
 
     if getattr(calepinage, 'appel_offre_id', None) or getattr(calepinage, 'company', None) is None:
@@ -278,7 +285,8 @@ def cible_de_la_conception(calepinage):
     if conception.get('etat') != 'complet':
         refus = conception.get('refus') or {}
         code = motif_facture_absente() if refus.get('champ') == 'facture_hiver' else refus.get('code')
-        return _refus(refus.get('message') or '', code)
+        destination = DESTINATION_MATERIEL_ELECTRIQUE if refus.get('champ') in CHAMPS_REFUS_MATERIEL else None
+        return _refus(refus.get('message') or '', code, destination=destination)
     option = conception.get('option_retenue')
     valeurs = (conception.get('valeurs') or {}).get(option) or {}
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
@@ -297,7 +305,7 @@ def cible_de_la_conception(calepinage):
                  else _refus(REFUS_FACTURES_NON_DIMENSIONNEES, CODE_FACTURES_NON_DIMENSIONNEES, None))
         return dict(refus, **conception_lue)
     return {'panneaux': panneaux, 'kwc': kwc, 'panel_watt': watt, 'source': _source_de_la_taille(calepinage),
-            'refus': None, 'motif_code': None, **conception_lue}
+            'refus': None, 'motif_code': None, 'destination': None, **conception_lue}
 
 
 def memoriser_option_dessinee(calepinage):
