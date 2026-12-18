@@ -203,6 +203,8 @@ const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 // (toutes les 15 s, 3 minutes au plus) ; au-delà, il rend la main, en clair.
 export const DELAI_RELANCE_SIMULATION_MS = 15000
 export const RELANCES_SIMULATION_MAX = 12
+// ACAL2096 — la phrase d'attente (aucune durée) : visible du 409 au 201, près du bouton cliqué (bas ET haut).
+export const PHRASE_ATTENTE_SIMULATION = 'La simulation de la pose est en cours… le devis sera créé à sa fin'
 export const SIMULATION_TOUJOURS_EN_COURS = 'La simulation de la pose n’est toujours pas finie : cliquez de nouveau '
   + 'sur « Générer le devis » dans un instant.'
 
@@ -396,6 +398,11 @@ function BoutonDevisCalepinage({
   const enregistrerAvantCourant = useRef(enregistrerAvant) // R40-I4b — celui du dernier rendu (jeton If-Match à jour)
   useEffect(() => { enregistrerAvantCourant.current = enregistrerAvant })
   useEffect(() => () => clearTimeout(attenteSimulation.current.minuterie), [])
+  // ACAL2096 — l'attente vit dans le store des issues (lue aussi par le bouton du HAUT) : le réessai ne la remet pas à zéro.
+  const attendSimulation = useSyncExternalStore(abonnerIssuesDevis,
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
+  const poserAttente = (v) => poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), v,
+    { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })
   // ACAL968 — clés des surfaces décochées ; ACAL1414 : à l'ouverture, celles que le devis lié ne chiffre PAS.
   const [decochees, setDecochees] = useState(() => surfacesNonChiffrees(detail))
   // À la réouverture (et quand le serveur change la sélection du devis, ex. après « Générer »), l'écran relit ce choix.
@@ -551,11 +558,12 @@ function BoutonDevisCalepinage({
     const attente = attenteSimulation.current
     clearTimeout(attente.minuterie)
     if (!relance) attente.essais = 0
-    if (!(await enregistrerDabord())) return
+    if (!(await enregistrerDabord())) { poserAttente(false); return }
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
     const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }))
+    poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {
       if (attente.essais >= RELANCES_SIMULATION_MAX) {
         setConflit({ detail: SIMULATION_TOUJOURS_EN_COURS, revision_possible: false })
@@ -837,6 +845,11 @@ function BoutonDevisCalepinage({
           {enCours ? 'Génération…' : 'Générer le devis'}
           {pictoFleche}
         </button>
+        {attendSimulation && (
+          <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-attente-simulation">
+            {PHRASE_ATTENTE_SIMULATION}
+          </p>
+        )}
         </>
       )}
 

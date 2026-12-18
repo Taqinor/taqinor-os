@@ -98,6 +98,8 @@ export const ALL_HOOKS = [
   'cal-bibliotheque',
   // ── BoutonDevis.jsx ──
   'cal-bouton-devis',
+  'cal-devis-attente-simulation',
+  'cal-devis-attente-simulation-haut',
   'cal-devis-conflit',
   'cal-devis-refus',
   'cal-devis-reviser',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
+import { PHRASE_ATTENTE_SIMULATION } from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 
 /* ============================================================================
@@ -49,7 +50,7 @@ function EntreeVisite({ id }) {
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false,
+  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -92,6 +93,11 @@ export default function BarreProjet({
           disabled={devisEnCours} aria-busy={devisEnCours || undefined}>
           {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation du devis…' : 'Génération du devis…') : libelleDevis}
         </BoutonMarine>
+      )}
+      {onDevis && peutDevis && attenteSimulation && (
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
+          {PHRASE_ATTENTE_SIMULATION}
+        </p>
       )}
     </header>
   )

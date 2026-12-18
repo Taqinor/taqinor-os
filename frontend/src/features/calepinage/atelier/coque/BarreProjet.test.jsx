@@ -67,6 +67,30 @@ describe('BarreProjet — l’ordre du bandeau suit la maquette v2 (Main.dc.html
 })
 
 describe('BarreProjet — D4 : le bouton du haut pendant la création du devis', () => {
+  it('ACAL2096 — la phrase d’attente de la simulation se lit près du bouton du haut, seulement pendant l’attente', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const monter = (attenteSimulation) => render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={(
+              <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}}
+                onDevis={() => {}} devisEnCours attenteSimulation={attenteSimulation} />
+            )} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter(false)
+    expect(screen.queryByTestId('cal-devis-attente-simulation-haut')).toBeNull()
+    unmount()
+    monter(true)
+    expect(screen.getByTestId('cal-devis-attente-simulation-haut'))
+      .toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
+  })
+
   it('dit « Génération du devis… » et ne se reclique pas tant qu’une création est en cours', async () => {
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')
