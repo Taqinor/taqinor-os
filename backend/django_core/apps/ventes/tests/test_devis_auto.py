@@ -766,6 +766,10 @@ class PhaseSansRaccordementTest(TestCase):
         suivante, onduleurs = relance()
         self.assertTrue(suivante.ecrite)
         self.assertEqual((suivante.conception.version, onduleurs), (2, {self.TRI}))
+        # La phrase « pourquoi » dit d'où vient la phase, jamais « Raccordement Monophasé → Triphasé ».
+        self.assertTrue(suivante.conception.declencheur['raison'].endswith(
+            ' : Raccordement triphasé, lu dans les Saisies électriques du calepinage'),
+            suivante.conception.declencheur['raison'])
 
         # Une fiche qui dit son raccordement garde l'empreinte d'avant, saisie ou non : rien de périmé.
         Calepinage.objects.filter(pk=pose.pk).delete()

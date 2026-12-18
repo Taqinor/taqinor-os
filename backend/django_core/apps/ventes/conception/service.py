@@ -159,8 +159,22 @@ def _pourquoi(courante, entrees, origine, champs):
     releves = changements(ancienne, entrees.entrees_utilisees, champs)
     if not champs and not releves and origine == 'filet' and format_d_avant(ancienne):
         return 'regles', champs
-    return origine, champs + _declencheur_valide({'origine': origine, 'champs': _materiel_designe(
-        releves, ancienne, entrees.entrees_utilisees)})[1]
+    return origine, champs + _declencheur_valide({'origine': origine, 'champs': _phase_saisie(_materiel_designe(
+        releves, ancienne, entrees.entrees_utilisees), entrees.entrees_utilisees)})[1]
+
+
+#: Lot 41 — le raccordement lu dans les Saisies électriques du calepinage (fiche muette), dit en mots.
+CHAMP_PHASE_SAISIE = 'phase_du_calepinage'
+PHASES_DITES = {'monophase': 'monophasé', 'triphase': 'triphasé'}
+
+
+def _phase_saisie(releves, nouvelle):
+    """Le changement de « raccordement » dont la valeur vient du calepinage (``source`` des entrées)
+    porte le champ :data:`CHAMP_PHASE_SAISIE` : la phrase dit d'où la phase est lue."""
+    entree = (nouvelle or {}).get('raccordement') or {}
+    if entree.get('source') != 'calepinage' or entree.get('valeur') not in PHASES_DITES:
+        return releves
+    return [dict(c, champ=CHAMP_PHASE_SAISIE) if c['champ'] == 'raccordement' else c for c in releves]
 
 
 #: Lane E6e — les entrées du matériel DÉSIGNÉ à l'étape Électrique, dites en UN morceau.
@@ -499,6 +513,9 @@ def _morceau(lead, c):
     if c['champ'] == CHAMP_MATERIEL_DESIGNE:  # lane E6e : la désignation de l'atelier, en mots
         return ("matériel désigné à l'atelier : %s" % c['apres'] if c['apres']
                 else "désignation retirée à l'atelier : matériel du moteur")
+    if c['champ'] == CHAMP_PHASE_SAISIE:
+        return 'Raccordement %s, lu dans les Saisies électriques du calepinage' % PHASES_DITES.get(
+            c['apres'], c['apres'])
     if c['champ'] in MOTIFS:  # relecture E4 B1 : un réglage société, dit en mots
         if c['avant'] is None or c['apres'] is None:
             return MOTIFS[c['champ']]
