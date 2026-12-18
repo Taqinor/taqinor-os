@@ -117,10 +117,8 @@ def appliquer(serie, contexte):
     if not saisie:
         return serie, _etapes.etape_omise(
             LIBELLE,
-            "Aucune salissure saisie pour cette société : la salissure "
-            'dépend de la pluviométrie du site et ne se suppose pas. '
-            "L'étape reste omise tant que les douze mois (ou une valeur "
-            'unique assumée) ne sont pas renseignés.',
+            "Aucune salissure n'est saisie pour cette société : renseignez "
+            "les douze mois, ou une seule valeur pour l'année.",
             champ=f'simulation.{CLE_REGLAGE}')
 
     valeurs, mode, motif = valeurs_mensuelles(

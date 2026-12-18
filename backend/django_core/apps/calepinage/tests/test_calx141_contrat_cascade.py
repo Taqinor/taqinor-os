@@ -286,6 +286,48 @@ class MotifServiLisibleTest(unittest.TestCase):
             self.assertIsNone(re.search(r'CALX\d+', str(etape)), etape)
         self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
 
+    def test_acal1654_acal1741_la_route_resultat_sert_les_motifs_lisibles(self):
+        """ACAL1654 + ACAL1741 — par l'APPELANT réel : le corps de la route ``GET resultat/``
+        (``views/electrique.py::ElectriqueActionsMixin.resultat``, sans base : le résultat
+        rangé est injecté à la place de ``resultat_calepinage``). Ni code de tâche, ni phrase
+        répétée, ni nom de champ de fiche dans la réponse ; le rangé ne bouge pas.
+        Mutant : la route rend ``resultat_calepinage(...)`` tel quel ⇒ échec."""
+        import copy
+        import re
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.views import electrique as vue
+
+        phrase = 'Aucune fiche thermique publiée (CALX170).'
+        degradation = ('Projection pluriannuelle non publiée. La fiche du module ne porte pas '
+                       'sa dégradation. Non renseigné(s) : « FicheTechnique.degradation_annuelle_pct ».')
+        range_ = {
+            'avertissements': [degradation],
+            'cascade': {
+                'etapes': [
+                    {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5), 'source': None},
+                    {'etape': 'horizon', 'motif_omission': '', 'source': 'texte',
+                     'reference': 'core.calepinage.soleil (CALX146)'}],
+                'postes_lisibles': {'postes': [{'poste': 'chaleur', 'etapes': [
+                    {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5)}]}]}}}
+        avant = copy.deepcopy(range_)
+        faux_viewset = SimpleNamespace(get_object=lambda: SimpleNamespace(pk=1))
+        requete = SimpleNamespace(query_params={})
+        with mock.patch.object(vue, 'resultat_calepinage', return_value=range_) as lu:
+            reponse = vue.ElectriqueActionsMixin.resultat(faux_viewset, requete, pk=1)
+        lu.assert_called_once()
+        servi = reponse.data
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIsNone(re.search(r'CALX\d+|core\.calepinage|FicheTechnique', str(servi)), servi)
+        thermique, horizon = servi['cascade']['etapes']
+        self.assertEqual(thermique['motif_lisible'], 'Aucune fiche thermique publiée.')
+        self.assertEqual(horizon['reference'], 'position du soleil')
+        poste = servi['cascade']['postes_lisibles']['postes'][0]['etapes'][0]
+        self.assertEqual(poste['motif_omission'], 'Aucune fiche thermique publiée.')
+        self.assertIn('dégradation annuelle du module', servi['avertissements'][0])
+        self.assertEqual(range_, avant, 'le résultat rangé ne bouge pas')
+
     def test_acal1654_aucun_code_dans_les_motifs_de_ou_va_l_energie(self):
         """ACAL1654 — les motifs de « Où va l'énergie » (postes_lisibles) ne portent aucun code CALX, une fois."""
         import copy
@@ -448,6 +490,38 @@ class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
         motif = etape['motif_omission']
         self.assertIn('l\'étape est sans effet', motif)
         self._rien_de_releve(motif)
+
+    def test_acal1655_aucune_etape_servie_ne_dit_une_donnee_manque_et_les_motifs_sont_courts(self):
+        """ACAL1655 (restes) — la cascade réelle servie par ``avec_motifs_lisibles`` : chaque
+        « Champ manquant » nomme sa donnée en français (plus de « Une donnée manque »), aucun
+        chemin de champ ne reste, les motifs salissure et suivi du point de puissance tiennent en
+        une phrase courte ; le motif RANGÉ garde le chemin (le lien « Renseigner » le relit)."""
+        import re
+
+        from apps.calepinage.services.chaine_pertes import appliquer_chaine
+        from apps.calepinage.services.rapport.champs_lisibles import avec_motifs_lisibles
+
+        _serie, cascade = appliquer_chaine(self.SERIE, {})
+        ranges = {e['etape']: e['motif_omission'] for e in cascade['etapes']}
+        servis = {e['etape']: e['motif_omission'] or ''
+                  for e in avec_motifs_lisibles({'cascade': cascade})['cascade']['etapes']}
+        for etape, motif in servis.items():
+            self.assertNotIn('Une donnée manque', motif, etape)
+            self.assertIsNone(re.search(r'« [a-zA-Z_\[\]]+\.[a-zA-Z_.\[\]]+', motif), (etape, motif))
+        for etape, intitule in (('inter_rangees', 'géométrie des rangées posées'),
+                                ('iam', 'pans du toit'),
+                                ('niveau_irradiance', 'rendement du module sous faible éclairement'),
+                                ('qualite_module', 'tolérance de puissance du module'),
+                                ('horizon', "profil d'horizon du site")):
+            self.assertIn('Champ manquant : « ' + intitule, servis[etape])
+        for etape in ('salissure', 'mppt'):
+            self.assertLessEqual(len(servis[etape]), 240, servis[etape])
+            for interdit in ('ne se suppose pas', 'assumée', 'ferait passer', 'dérive du Vmp'):
+                self.assertNotIn(interdit, servis[etape])
+        self.assertIn('renseignez les douze mois', servis['salissure'])
+        self.assertIn('Complétez la fiche du module', servis['mppt'])
+        self.assertIn('simulation.salissure_mensuelle_pct', ranges['salissure'])
+        self.assertIn('fiche_module.temp_coeff_pmax_pct_c', ranges['mppt'])
 
     def test_acal1655_les_motifs_servis_hors_contexte_vide_sont_du_francais_de_metier(self):
         """ACAL1655 — les motifs d'omission servis hors contexte vide (horizon, diodes) sont sans jargon."""
