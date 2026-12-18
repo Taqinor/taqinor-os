@@ -297,9 +297,8 @@ describe('PanneauProduction (CAL236)', () => {
     calepinageApi.calepinages.resultat.mockRejectedValue(new Error('boom'))
     rendre()
 
-    expect(await screen.findByTestId('cal236-erreur')).toHaveTextContent(
-      'Production indisponible.',
-    )
+    expect((await screen.findByTestId('cal236-erreur')).textContent).toBe('La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.') // ACAL2075 : la simulation nommée
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' })); await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
   })
 })
 
@@ -2178,7 +2177,7 @@ describe('ACAL1905 — lecture lente du résultat', () => {
   it('un refus du serveur garde son message d’erreur (et le bouton « Réessayer »)', async () => {
     calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 500, data: {} } })
     rendre()
-    expect(await screen.findByTestId('cal236-erreur')).toHaveTextContent('Production indisponible.')
+    expect(await screen.findByTestId('cal236-erreur')).toHaveTextContent('La simulation n’a pas pu être lue : vérifiez la connexion puis réessayez.')
     expect(screen.queryByTestId('cal-calcul-lent')).toBeNull()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })

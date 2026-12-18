@@ -35,7 +35,7 @@ import {
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
-import { estDelaiDepasse, MESSAGE_CALCUL_LENT } from '../delaiReseau'
+import { messageLectureSimulation } from '../delaiReseau'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
@@ -549,8 +549,9 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
 
   const { data: donneesEcran, loading, error, refetch } = useResource(
     () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
-    // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer »), pas « Production indisponible ».
-    { select: (r) => r.data, errorMessage: (e) => (estDelaiDepasse(e) ? MESSAGE_CALCUL_LENT : 'Production indisponible.') },
+    // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
+    // qui nomme la simulation et le geste (`messageLectureSimulation`).
+    { select: (r) => r.data, errorMessage: messageLectureSimulation },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)

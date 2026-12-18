@@ -501,21 +501,26 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         from apps.calepinage.services import layout
         from apps.calepinage.services.simulation import CLE_SIMULATION
 
+        from apps.calepinage.services import electrique
+
         from .acal_livrables_helpers import MATERIEL
 
+        # Aucun remplacement ne survit à l'essai — jugé APRÈS tous ses nettoyages (rouge avant : un
+        # second remplacement, posé sous celui de ``_cliquer_simuler`` et retiré après lui, remettait
+        # le matériel factice en place pour les essais suivants du même processus).
+        self.addCleanup(lambda: self.assertNotIsInstance(electrique.resoudre_materiel, mock.NonCallableMock))
         self._enregistrer_puis_executer_la_file()  # pose simulée, conception REFUSÉE (marché hors essai)
         self.calepinage.refresh_from_db()
         avant = self.calepinage.resultat[CLE_SIMULATION]['hash_entree']
         vraie, appels = layout.relancer_le_moteur, []
         # Ce que le calepinage lit une fois la conception complète rangée : un autre module retenu.
-        de_la_conception = mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value={
-            **MATERIEL, 'designations': {**MATERIEL['designations'], 'module': 'Module de la conception complète'}})
+        de_la_conception = {
+            **MATERIEL, 'designations': {**MATERIEL['designations'], 'module': 'Module de la conception complète'}}
 
         def relance_qui_range_complet(calepinage, *, user):
             vraie(calepinage, user=user)  # le moteur simule la pose (si elle est périmée), puis range
-            if not appels:
-                de_la_conception.start()
-                self.addCleanup(de_la_conception.stop)
+            if not appels:  # sur le remplacement déjà posé par ``_cliquer_simuler`` : il repart avec lui
+                electrique.resoudre_materiel.return_value = de_la_conception
             appels.append(1)
             return SimpleNamespace(conception=SimpleNamespace(etat='complet'), ecrite=True, resultat=None,
                                    refus=None)

@@ -111,6 +111,16 @@ function rangerParEcran(calepinageId, membres) {
   return sans.phrases.length ? [...liste, sans] : liste
 }
 
+/* R42-11 (rejeu 6) — six « Renseigner » identiques. La maquette (ResultatsIncomplet.dc.html) écrit « Renseigner » seul
+   sur ses trois lignes repliées : replié, le texte reste, le nom accessible dit où il mène et quelle ligne. Déplié, le
+   texte VISIBLE le dit (« Ouvrir <écran> », comme les liens d'un groupe) ; « Désigner », « Voir les ombres » gardent le leur. */
+const BOUTON_PAR_DEFAUT = manqueClair(null).bouton
+function nommer(vers, m, titre, deplie) {
+  if (vers.libelle !== BOUTON_PAR_DEFAUT) return { texte: vers.libelle }
+  const ouvrir = `Ouvrir ${lieuDe(m)}`
+  return deplie ? { texte: ouvrir, nom: `${ouvrir} : ${titre}` } : { texte: vers.libelle, nom: `${vers.libelle} : ${ouvrir} — ${titre}` }
+}
+
 const lienEcran = (e) => (
   <Link key={e.to} to={e.to} state={e.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner"
     aria-label={e.nom}>
@@ -148,6 +158,7 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
   const { titre, ligne, technique } = manqueClair(membres
     ? { code: m.code, nombre: membres.reduce((s, x) => s + nombreDe(x), 0) } : m)
   const vers = destination(calepinageId, m)
+  const nom = nommer(vers, m, titre, deplie)
   const ecrans = membres ? rangerParEcran(calepinageId, membres) : []
   return (
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
@@ -172,8 +183,9 @@ function Ligne({ rang, m, membres = null, calepinageId, deplie }) {
         ))}
       </span>
       {!membres && (
-        <Link to={vers.to} state={vers.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner">
-          {vers.libelle}
+        <Link to={vers.to} state={vers.state} className="cal-resinc-bouton" data-testid="cal-avant-renseigner"
+          aria-label={nom.nom}>
+          {nom.texte}
         </Link>
       )}
       {membres && !deplie && ecrans[0]?.to && lienEcran(ecrans[0])}

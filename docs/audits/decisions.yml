@@ -7982,6 +7982,17 @@ decisions:
     date: "2026-12-18"
     source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 41)"
     taches: [ACAL1286]
+  - id: D-ACAL-292
+    question: "ACAL2073 : « jamais refusé » vaut-il aussi pour un contour de champ au sol tracé illisible (moins de trois sommets, côtés qui se croisent, aire nulle) ?"
+    options:
+      - cle: illisible_refuse_en_clair
+        texte: "Un contour lisible n'est jamais refusé ; un contour illisible est refusé en mots clairs qui nomment le contour, sans retomber en silence sur le rectangle largeur × profondeur"
+      - cle: jamais_refuse
+        texte: "Jamais refusé : un contour illisible retombe sur le rectangle largeur × profondeur"
+    reponse: illisible_refuse_en_clair
+    date: "2026-12-18"
+    source: "décision prise par l'orchestrateur en l'absence du fondateur, à confirmer (18/12/2026, lot 42)"
+    taches: [ACAL2073]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

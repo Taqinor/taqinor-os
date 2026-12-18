@@ -89,6 +89,27 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
       expect(cadrerDansZoneLibre).toHaveBeenCalled()
     } finally { carte.remove() }
   })
+
+  // ACAL1824 (garde K-COUCHE-FIXE, 1 440 × 900) — la puce de Panneaux se pose vers 600 ms, après le cadrage de 0 ms : sans
+  // rejeu, le toit cadré restait dessous jusqu'à 1,5 s. Une pièce posée pendant la fenêtre d'entrée rejoue le cadrage ; après, non.
+  it('ACAL1824 — une pièce posée sur la carte pendant l’entrée rejoue le cadrage, plus après la fenêtre', async () => {
+    const surCarte = document.createElement('div')
+    surCarte.className = 'cal-coque-sur-carte'
+    document.body.appendChild(surCarte)
+    try {
+      rendre({})
+      await laisserPasser()
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      surCarte.appendChild(document.createElement('div')) // la puce paraît
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+      await vi.advanceTimersByTimeAsync(9000)
+      const finFenetre = cadrerDansZoneLibre.mock.calls.length
+      surCarte.appendChild(document.createElement('div'))
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(finFenetre)
+    } finally { surCarte.remove() }
+  })
 })
 
 /* ACAL2088 / ACAL1422 — la COQUE branche le crochet sur l'état réel du tiroir : au téléphone, déplier la poignée
