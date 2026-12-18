@@ -214,4 +214,20 @@ describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
       else process.env.TZ = avant
     }
   })
+
+  it('ACAL1233 — une acceptation horodatée 15 h 20 se lit « il y a 20 min » à 15 h 40, puis « il y a 2 h »', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const entree = { id: 'devis-7-signed', kind: 'devis_signed', body: 'DEV-7', user_nom: null, created_at: '2026-11-22T15:20:00+00:00' }
+    try {
+      vi.setSystemTime(new Date('2026-11-22T15:40:00+00:00'))
+      render(<ChatterTimeline entries={[entree]} />)
+      expect(document.querySelector('.chatter-meta').textContent).toContain('il y a 20 min')
+      cleanup()
+      vi.setSystemTime(new Date('2026-11-22T17:20:00+00:00'))
+      render(<ChatterTimeline entries={[entree]} />)
+      expect(document.querySelector('.chatter-meta').textContent).toContain('il y a 2 h')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
