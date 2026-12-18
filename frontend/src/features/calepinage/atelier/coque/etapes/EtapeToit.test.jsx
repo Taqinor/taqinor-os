@@ -275,6 +275,28 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     expect(within(bloc).getAllByRole('button').map((b) => b.textContent)).toEqual(['+ Ajouter'])
   })
 
+  // ACAL1291 — le tableau « Objets du site » n'est plus écrit à la main : le VRAI `monterObjetsSite` du script le
+  // pose depuis les obstacles de l'atelier (une cheminée 0,8 × 0,8 m, hauteur 1,2 m), et l'écran en tire sa ligne.
+  // Mutant : retirer la hauteur du texte de la ligne (`objetsSite.ts`) ⇒ « 0,8 × 0,8 m » seul ⇒ échec.
+  it('ACAL1291 — une cheminée de l’atelier (0,8 × 0,8 m, 1,2 m) : ligne « Cheminée ▪ 0,8 × 0,8 m · 1,2 m » sous « Obstacles »', async () => {
+    const { monterObjetsSite } = await import('@roofpro/objetsSite')
+    const cheminee = { id: 'c1', centerLng: -9.6, centerLat: 30.4, lengthM: 0.8, widthM: 0.8, type: 'cheminee', heightM: 1.2, provenance: 'RELEVE' }
+    const ctx = { activeAreaId: 'area-1', obstacles: [cheminee], areas: [{ id: 'area-1', obstacles: [] }] }
+    const choisi = vi.fn()
+    rendre({}, (hote) => {
+      hote.querySelector('#rp9-objets-site').outerHTML = '<div id="rp9-env-panel"></div>'
+      document.body.appendChild(hote) // `$` du script cherche dans le document
+      monterObjetsSite(ctx, { selectArea: vi.fn(), selectObstacle: choisi })
+    })
+    const bloc = screen.getByTestId('cal-toit-obstacles')
+    expect(bloc.querySelector('h2').textContent).toBe('Obstacles · 1')
+    const [ligne] = within(bloc).getAllByRole('option')
+    expect(ligne.querySelector('.cal-toit-obstacle-nom').textContent).toBe('Cheminée')
+    expect(ligne.querySelector('.cal-toit-obstacle-cotes').textContent).toBe('0,8 × 0,8 m · 1,2 m')
+    fireEvent.click(ligne)
+    expect(choisi).toHaveBeenCalledWith('c1') // un clic sur la ligne sélectionne l'obstacle (`selectObstacle`)
+  })
+
   it('clic sur une ligne d’obstacle = clic sur sa ligne du tableau « Objets du site » ; « + Ajouter » = `rp9-obstacle`', () => {
     rendre()
     const ligneScript = document.querySelector('[data-objet="o2"]')

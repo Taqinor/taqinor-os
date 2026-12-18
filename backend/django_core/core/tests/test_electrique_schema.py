@@ -1006,6 +1006,35 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
             self.assertIn(attendu, textes)
         self.assertNotIn("Batterie", _textes(self._svg(_mono_reseau())))
 
+    def test_acal1337_quatre_chaines_lisibles_en_noir_et_blanc(self):
+        """ACAL1337 — PDF du schéma (``traits_distincts``) : chaque fil de chaîne a
+        SA couleur et un couple (épaisseur, tirets) propre aux 4 chaînes ; sans
+        l'option (annexe du devis), le trait d'avant, 2.0 plein."""
+        from core.electrique.schema_electrique import (
+            document_schema_electrique, rendre_schema_electrique_svg)
+        entree = _hybride_batterie()
+        doc = document_schema_electrique(entree, concevoir(entree), unites_batterie=3,
+                                         chaines=LeDocumentSchemaElectrique.QUATRE_CHAINES)
+        couleurs = ("rgb(36, 130, 214)", "rgb(232, 125, 33)",
+                    "rgb(46, 163, 89)", "rgb(184, 64, 158)")
+
+        def traits(svg):
+            racine = ET.fromstring(svg)
+            vus = {}
+            for ligne in racine.iter("{http://www.w3.org/2000/svg}line"):
+                if ligne.get("stroke") in couleurs:
+                    vus.setdefault(ligne.get("stroke"), set()).add(
+                        (ligne.get("stroke-width"), ligne.get("stroke-dasharray")))
+            return vus
+
+        imprime = traits(rendre_schema_electrique_svg(doc, "fr", traits_distincts=True))
+        self.assertEqual(set(imprime), set(couleurs))
+        for couleur in couleurs:
+            self.assertEqual(len(imprime[couleur]), 1, couleur)
+        self.assertEqual(len({min(v) for v in imprime.values()}), 4, imprime)
+        annexe = traits(rendre_schema_electrique_svg(doc, "fr"))
+        self.assertEqual({t for v in annexe.values() for t in v}, {("2.0", None)})
+
     def test_02_12_l_ats_et_le_compteur_srm_dessines_dans_les_trois_langues(self):
         """L'ATS tient dans la carte du coffret côté réseau (deux lignes au plus,
         sous le dernier organe) ; « Compteur SRM » est traduit ; sans ces

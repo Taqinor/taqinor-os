@@ -646,6 +646,30 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
     await screen.findByTestId('cal-pompage-hmt')
     expect(screen.queryByTestId('cal-pompage-appoint')).toBeNull()
   })
+
+  it('ACAL820 — le choix « Appoint » et sa ligne se lisent SOUS « Le champ solaire », dans son groupe', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    const ligne = await screen.findByTestId('cal-pompage-appoint')
+    const groupe = screen.getByTestId('cal-pompage-groupe-champ_solaire')
+    const titre = groupe.querySelector('legend')
+    expect(titre).toHaveTextContent('Le champ solaire')
+    expect(groupe).toContainElement(ligne)
+    expect(groupe).toContainElement(screen.getByRole('group', { name: 'Appoint' }))
+    // « sous » : le titre du groupe précède la ligne dans l'ordre du document.
+    expect(titre.compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('ACAL821 — les boutons de la liste de pompes se touchent au doigt', () => {
+  it('ACAL821 — « Ajouter une pompe », « Retirer », « Ensemble », « À tour de rôle » : hauteur minimale 44 px', () => {
+    rendre()
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une pompe' }))
+    for (const nom of ['Ajouter une pompe', 'Retirer', 'Ensemble', 'À tour de rôle']) {
+      expect(screen.getByRole('button', { name: nom })).toHaveClass('min-h-[44px]')
+    }
+  })
 })
 
 describe('AGR125 — la HMT calculée comme au devis (pertes singulières, pression)', () => {

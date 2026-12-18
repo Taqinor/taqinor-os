@@ -372,7 +372,7 @@ def _html_du_schema_pdf(document, cartouche):
 
     from .planche import html_de_planche
 
-    svg = rendre_schema_electrique_svg(document, 'fr')
+    svg = rendre_schema_electrique_svg(document, 'fr', traits_distincts=True)
     cartouche = cartouche or {}
     morceaux = ['<b>Schéma unifilaire</b>']
     for etiquette, clef in (('Client', 'client'), ('Référence', 'reference'),

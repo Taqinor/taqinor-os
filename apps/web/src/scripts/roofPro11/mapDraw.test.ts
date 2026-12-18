@@ -710,6 +710,22 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
       expect(f).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
   });
+
+  // ACAL506 (lot 34) — un seul nombre, ou une adresse, garde le comportement d'avant : la recherche d'adresse part au
+  // géocodeur (`limit=5`) et aucune ligne « Coordonnées collées » n'est proposée.
+  it('ACAL506 — un seul nombre ou une adresse part au géocodeur, sans ligne « Coordonnées collées »', async () => {
+    for (const texte of ['33.5731', 'rue de la Paix 12']) {
+      const { draw } = monter();
+      const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca', center: [-7.6, 33.6] }] }) });
+      vi.stubGlobal('fetch', f);
+      try {
+        await draw.geocode(texte);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(f.mock.calls.some((c) => String(c[0]).includes('limit=5'))).toBe(true);
+        expect(lignes().some((l) => String(l).startsWith('Coordonnées collées'))).toBe(false);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  });
 });
 
 // R2-09 / R3-03 — la barre d'aides au tracé (« Angles droits »…) ne recouvre jamais la carte : quand « Terminer le tracé » flotte

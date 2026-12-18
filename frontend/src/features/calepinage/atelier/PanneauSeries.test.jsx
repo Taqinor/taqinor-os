@@ -364,6 +364,21 @@ describe('CALX62 — déposer une série météo de la société', () => {
       `${formatNumber(4)} heures au-dessus de l’irradiance extraterrestre (la plus forte : ${formatNumber(1450)} W/m²)`)
   })
 
+  it('ACAL764 — aucune couleur de verdict et aucun texte sous 12 px dans le bloc de qualité', async () => {
+    const bloc = await deposerAvec(CONTRAT_METEO.exemple)
+    // Tailwind par défaut (aucune surcharge dans src/index.css) : text-xs = 12 px, text-sm = 14 px.
+    const TAILLES = /^text-(xs|sm|base|lg|xl|[2-9]xl|\[.+\])$/
+    const NEUTRES = ['text-foreground', 'text-muted-foreground']
+    for (const el of [bloc, ...bloc.querySelectorAll('*')]) {
+      for (const classe of el.classList) {
+        if (TAILLES.test(classe)) expect(['text-xs', 'text-sm', 'text-base']).toContain(classe)
+        else if (classe.startsWith('text-')) expect(NEUTRES).toContain(classe)
+        expect(classe).not.toMatch(/^(bg|border)-/)
+      }
+    }
+    expect(bloc.querySelector('ul')).toHaveClass('text-sm', 'text-foreground')
+  })
+
   it('un refus qui nomme une COLONNE du CSV s’affiche sous le fichier, avec sa ligne', async () => {
     const utilisateur = userEvent.setup()
     deposerMeteoFichier.mockRejectedValue({

@@ -449,3 +449,23 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
                 # Lot 22 (reprise R69) — la ligne est DITE comme à l'écran
                 # des réglages, pas par sa clé.
                 self.assertIn(f'ligne « {dite} »', etape['entree']['mention'])
+
+    def test_acal1968_chaque_valeur_de_depart_dit_suppose_au_rapport(self):
+        """ACAL1968 (C5) — la section « pertes » du rapport d'étude, rendue
+        sur la cascade de la VRAIE chaîne, imprime « supposé » sur la ligne de
+        chaque valeur de départ, comme l'écran (``MentionEntree``)."""
+        import re
+
+        from apps.calepinage.services.rapport.pertes import html_de_section
+
+        blocs = self._simuler(self._reglages_du_profil())
+        html = html_de_section({
+            'resultat': {'cascade': blocs['cascade']}, 'langue': 'fr',
+            'section': {'code': 'pertes', 'motif_si_absent': ''}})
+        for poste in ('salissure', 'ohmique_dc', 'ohmique_ac',
+                      'indisponibilite', 'lid'):
+            with self.subTest(poste=poste):
+                ligne = re.search(r'<tr[^>]*data-etape="%s".*?</tr>' % poste,
+                                  html, re.S)
+                self.assertIsNotNone(ligne, poste)
+                self.assertIn('supposé', ligne.group(0))

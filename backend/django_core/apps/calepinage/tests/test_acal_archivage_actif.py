@@ -442,3 +442,33 @@ class ExemplesDeBibliothequeTest(BaseApiCalepinage):
         self.assertIn('simulation non faite', sortie)
         self.assertEqual(Calepinage.objects.filter(
             company=self.company, exemple=True).count(), 3)
+
+    def test_acal895_ni_les_kpi_ni_l_api_publique_ne_comptent_un_exemple(self):
+        """ACAL895 (C7) — les compteurs de pilotage et l'API publique lisent
+        la même liste : un exemple semé n'y entre jamais, un vrai projet oui."""
+        from rest_framework.test import APIClient
+
+        from apps.publicapi.models import ApiKey
+        from apps.publicapi.portees import SCOPE_READ_CALEPINAGES
+        from apps.reporting.calepinage_kpis import indicateurs_calepinage
+
+        reponse = self.api.post(URL, {'client': self.client_a.pk,
+                                      'titre': 'Projet réel'}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        reel = reponse.data['id']
+        self._semer('--apply')
+        self.assertEqual(Calepinage.objects.filter(
+            company=self.company, exemple=True).count(), 3)
+
+        self.assertEqual(indicateurs_calepinage(self.company)['total'], 1)
+
+        _, brute = ApiKey.issue(company=self.company, label='E',
+                                scopes=[SCOPE_READ_CALEPINAGES])
+        public = APIClient()
+        public.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        reponse = public.get('/api/public/v1/calepinages/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        if isinstance(lignes, dict):
+            lignes = lignes.get('results', [])
+        self.assertEqual({ligne['id'] for ligne in lignes}, {reel})

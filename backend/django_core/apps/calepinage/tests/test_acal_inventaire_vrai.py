@@ -194,6 +194,31 @@ class InventaireSurResultatServiTest(SansBase, SimpleTestCase):
         pivot = calepinage_simule_reel()
         self.assertEqual(_par_code(pivot), _par_code(pivot))
 
+    def test_acal1702_carte_prete_si_et_seulement_si_la_production_s_imprime(self):
+        """ACAL1702 (C5) — sur la VRAIE chaîne : la carte « Rapport d'étude »
+        est prête exactement quand la section « production » du rapport a
+        toutes ses entrées (la règle de ``construire_rapport``) ; jamais un
+        PDF « Production non simulée » offert comme prêt."""
+        from apps.calepinage.services.rapport import (
+            entrees_manquantes, resultat_du_rapport, sections_declarees,
+        )
+        from .acal_livrables_helpers import modifier_la_conception
+
+        production = next(s for s in sections_declarees()
+                          if s['code'] == 'production')
+        frais = calepinage_simule_reel()
+        perime = modifier_la_conception(calepinage_simule_reel())
+        for nom, pivot, prete in (('frais', frais, True),
+                                  ('perime', perime, False)):
+            with self.subTest(nom):
+                carte = _par_code(pivot)['rapport_etude']
+                with patch_materiel():
+                    servi, _ = resultat_du_rapport(pivot)
+                manque = entrees_manquantes(servi, production)
+                self.assertEqual(carte['disponible'], prete,
+                                 carte['motif_indisponible'])
+                self.assertEqual(manque == [], prete, manque)
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # ACAL220 - chaque carte dit vrai
