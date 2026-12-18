@@ -605,6 +605,44 @@ class MaterielRetenuParLeDevis(BaseMateriel):
         if calcul != 14:
             self.assertIn('calculée %s contre 14 à la conception' % calcul, texte)
 
+    def test_acal1953_calcul_egal_aucun_ecart_different_dit_sans_devis_aucun_16(self):
+        """ACAL1953 — sans conception : aucune référence (jamais 16) et aucune phrase « contre » ; calcul =
+        conception : aucun écart ni message ni journal ; calcul ≠ conception : « contre N à la conception »."""
+        from apps.calepinage.services.electrique import rejouer_apres_layout, resultat_calepinage
+        from apps.calepinage.services.suppositions import reference_de_longueur
+
+        devis = self._devis(self.module_devis, self.onduleur)
+        calepinage = self._calepinage(devis=devis, entree={'onduleur_produit': self.onduleur.pk})
+        self.assertIsNone(reference_de_longueur(calepinage))
+        sans = resultat_calepinage(calepinage)
+        self.assertIsNone(sans['longueur_chaine']['longueur_dossier'])
+        self.assertIsNone(sans['longueur_chaine']['ecart'])
+        self.assertNotIn('contre 16', json.dumps(sans, ensure_ascii=False))
+        self.assertNotIn('longueur de chaîne calculée', json.dumps(sans, ensure_ascii=False))
+
+        self._conception(longueur=14)
+        premier = resultat_calepinage(calepinage)['longueur_chaine']
+        calcul = premier['longueur'] or max(premier['par_pan'].values())
+        self._conception(longueur=calcul)
+        egal = resultat_calepinage(calepinage)
+        self.assertEqual((egal['longueur_chaine']['ecart'], egal['longueur_chaine']['hors_tolerance']), (0, False))
+        self.assertNotIn('calculée', json.dumps(egal, ensure_ascii=False))
+        rejouer_apres_layout(calepinage)
+        calepinage.refresh_from_db()
+        self.assertNotIn('journal_longueur_chaine', calepinage.resultat)
+
+        autre_longueur = calcul + 2 if calcul + 2 != 16 else calcul + 3  # jamais le 16 d'appel d'offres
+        self._conception(longueur=autre_longueur)
+        autre = resultat_calepinage(calepinage)
+        self.assertEqual(autre['longueur_chaine']['ecart'], calcul - autre_longueur)
+        texte = json.dumps(autre, ensure_ascii=False)
+        self.assertIn('calculée %s contre %s à la conception' % (calcul, autre_longueur), texte)
+        self.assertNotIn('contre 16', texte)
+        rejouer_apres_layout(calepinage)
+        calepinage.refresh_from_db()
+        self.assertEqual([e['longueur_dossier'] for e in calepinage.resultat['journal_longueur_chaine']],
+                         [autre_longueur])
+
 
 def _document_pose(*pans):
     """D-ACAL-169 — un toit posé : ``pans`` = ``(produit_id, modules)`` ;
