@@ -473,6 +473,16 @@ class FicheIncompleteNommeeTest(unittest.TestCase):
         self.assertEqual((seul['code'], seul['cible'], seul['nombre']),
                          ('norme_absente', {'onglet': 'reglages', 'champ': 'norme'}, 1))
 
+    def test_R42_11_les_noms_du_catalogue_ne_derivent_pas_de_ceux_du_controle_du_ratio(self):
+        """R42-11 (reste b) — le nom d'une valeur est, clé pour clé, celui que sert la vente (alignée sur la fiche
+        produit du catalogue) : un libellé changé d'un côté seulement fait lire deux noms pour un même trou."""
+        from apps.calepinage.services.parcours_guide import _NOM_AU_CATALOGUE
+        from apps.ventes.electrical_service import VARIABLES_MODULE_REQUISES, VARIABLES_ONDULEUR_REQUISES
+
+        source = dict(VARIABLES_MODULE_REQUISES + VARIABLES_ONDULEUR_REQUISES)
+        self.assertEqual(_NOM_AU_CATALOGUE, {cle: source.get(cle) for cle in _NOM_AU_CATALOGUE})
+        self.assertEqual(set(_NOM_AU_CATALOGUE), set(source) - {'phases'})
+
     def test_fiche_incomplete_du_controle_rejoint_la_fiche_et_nomme_ses_valeurs(self):
         controle = self._controle('materiel_designe', 'Fiche incomplète : tension à vide (Voc) du module',
                                   cause='module : tension à vide (Voc) ; module : courant de court-circuit (Isc)')
