@@ -812,6 +812,35 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
   });
 
+  // ACAL1340 — la carte de chaleur elle-même est peinte à la palette ACTIVE : bleu → or à l'atelier, rouge → vert sur le site public.
+  it('ACAL1340 — la couleur d’un module peinte sur la carte suit la palette posée au démarrage (atelier ≠ site)', async () => {
+    const teinteDuModule = async (palette: 'atelier' | 'site') => {
+      choisirPaletteAcces(palette);
+      document.body.innerHTML = '';
+      const ctx = {
+        areas: [], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+        obstacles: [{ id: 'o1', centerLng: -7.6001, centerLat: 33.5001, lengthM: 1, widthM: 1, heightM: 0.1 }], // loin et bas : plein soleil
+        batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
+        centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+        layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } },
+      } as unknown as Ctx;
+      const teintes: unknown[] = [];
+      const ui = createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f) });
+      await ui.avecCarteDAcces(async () => 'png');
+      return (teintes[0] as (i: number) => { r: number; g: number; b: number })(0);
+    };
+    try {
+      const atelier = await teinteDuModule('atelier');
+      const site = await teinteDuModule('site');
+      // L'accès réel du module est le même sous les deux palettes : on le retrouve sur la rampe atelier, puis on exige la rampe du site au même accès.
+      const proche = (c: { r: number; g: number; b: number }, d: { r: number; g: number; b: number }) => Math.abs(c.r - d.r) + Math.abs(c.g - d.g) + Math.abs(c.b - d.b) < 1e-6;
+      const acces = Array.from({ length: 1001 }, (_, i) => i / 1000).find((a) => proche(couleurAccesActive(a, 'atelier'), atelier));
+      expect(acces, 'la couleur peinte à l’atelier est un point de la rampe atelier').toBeDefined();
+      expect(proche(site, solarAccessColorRGB(acces!)), 'sur le site public : la rampe rouge → vert au même accès').toBe(true);
+      expect(proche(atelier, site)).toBe(false);
+    } finally { choisirPaletteAcces('site'); }
+  });
+
   // ACAL726 — la vraie carte (ici `applyHeatmap`) est ÉTEINTE après la capture : le dernier appel est `null`. Mutant : `setHeatmap(on)` → `setHeatmap(true)`.
   it('ACAL726 — après la capture, la carte de chaleur est remise éteinte (applyHeatmap(null)), à chaque capture', async () => {
     document.body.innerHTML = '';
