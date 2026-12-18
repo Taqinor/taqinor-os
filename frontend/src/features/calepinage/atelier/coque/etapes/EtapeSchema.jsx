@@ -218,6 +218,9 @@ export default function EtapeSchema({ calepinageId: id }) {
         {!loading && !error && <MotifsSchema donnees={schema} onPoserPanneaux={allerAuxPanneaux} />}
       </PlancheSchema>
       <DansPanneau>
+        {/* Lot 40 (fidélité Schéma, point 7) — les sections du panneau espacées de 18 px (`Schema.dc.html`) : le portail
+            n'est qu'UN enfant du corps du panneau, son écart ne les séparait pas. */}
+        <div className="csch-panneau" data-testid="csch-panneau">
         {legende.length > 0 && <Legende lignes={legende} />}
         {doc && <Cables liaisons={doc.liaisons} normeAbsente={doc.calibres_masques === true} calepinageId={id} onTracer={() => ouvrirOnglet('cheminement-cables')} />}
         {cartouche.length > 0 && <Cartouche lignes={cartouche} />}
@@ -230,6 +233,7 @@ export default function EtapeSchema({ calepinageId: id }) {
               : 'Le schéma se redessine quand le raccordement change.'}
           </span>
         </section>
+        </div>
       </DansPanneau>
       <PiedEtape>
         {balisage && <Telechargements id={id} reference={schema?.calepinage} />}

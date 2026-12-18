@@ -510,6 +510,8 @@
 
 /* Panneau : légende, cartouche, note bleue, pied */
 .cel-section { display: flex; flex-direction: column; gap: 8px; }
+/* Lot 40 (point 7) — les sections du panneau du Schéma, 18 px entre elles (`Schema.dc.html`). */
+.csch-panneau { display: flex; flex-direction: column; gap: 18px; }
 .cel-section h2 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
 .csch-legende { margin: 0; padding: 0; list-style: none; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-piece); overflow: hidden; }
 .csch-legende li {
