@@ -769,6 +769,11 @@ describe('planSchemaEnBlocs / SchemaEnBlocs (maquette Schema, tour 2)', () => {
     expect(onOuvrir).not.toHaveBeenCalled()
     expect(blocs.style.transform).toContain('translate(50px, 0px)')
     expect(vue).toHaveAttribute('data-vue', 'blocs')
+     // Lot 40 (point 8, `Schema.dc.html`) — chaque libellé de bande sur sa pastille (h 24, rayon 12), la chaîne en carte rayon 14
+    const pastilles = [...document.querySelectorAll('.csch-bande-pastille')]
+    expect(pastilles.length).toBe(document.querySelectorAll('.csch-bande').length)
+    pastilles.forEach((p) => { expect(p.getAttribute('height')).toBe('24'); expect(p.getAttribute('rx')).toBe('12') })
+    expect(chaine.querySelector('.csch-zone').getAttribute('rx')).toBe('14')
   })
 
   it('côté réseau pas encore servi : réseau, compteur et coffret EN CREUX, sans aucune valeur ; servi, ils les remplace', () => {

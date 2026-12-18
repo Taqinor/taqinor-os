@@ -112,6 +112,9 @@
   /* ACAL1543 — dans la colonne flex, la boîte défilante ne se réduit jamais à rien. */
   flex: none;
 }
+/* Lot 40 (fidélité Électrique, point 5) — les points à régler DANS la carte ne défilent pas : à 274 px la troisième
+   ligne était coupée au bord de la carte (340 × 342) ; la carte grandit avec ses lignes, entières. */
+.cel-pret-lignes.cel-pret-lignes-regler { max-height: none; overflow-y: visible; }
 .cel-pret-bons .cel-pret-lignes {
   margin-top: 8px;
   border: 1px solid var(--cal-filet-fort);
@@ -460,7 +463,11 @@
 .csch-pilule { fill: var(--cal-surface-2); }
 .csch-blocs-svg .csch-pilule-texte { fill: var(--cal-texte-2); }
 .csch-liaison { fill: none; stroke: var(--cal-texte-1); stroke-width: 2.5; }
-.csch-zone { fill: transparent; stroke: transparent; }
+/* Lot 40 (point 8) — la chaîne est une carte (`Schema.dc.html` : blanche, rayon 14, filet 10 %, ombre 0 6px 16px 6 %). */
+.csch-zone { fill: var(--cal-surface); stroke: var(--cal-filet); stroke-width: 1;
+  filter: drop-shadow(0 6px 16px color-mix(in oklch, var(--cal-texte-1) 6%, transparent)); }
+.csch-bande-pastille { fill: var(--cal-surface);
+  filter: drop-shadow(0 1px 2px color-mix(in oklch, var(--cal-texte-1) 8%, transparent)); }
 .csch-couleur,
 .csch-glyphe { fill: var(--cal-texte-1); }
 .csch-glyphe { stroke: var(--cal-texte-1); stroke-width: 2; }
@@ -507,6 +514,8 @@
 
 /* Panneau : légende, cartouche, note bleue, pied */
 .cel-section { display: flex; flex-direction: column; gap: 8px; }
+/* Lot 40 (point 7) — les sections du panneau du Schéma, 18 px entre elles (`Schema.dc.html`). */
+.csch-panneau { display: flex; flex-direction: column; gap: 18px; }
 .cel-section h2 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
 .csch-legende { margin: 0; padding: 0; list-style: none; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-piece); overflow: hidden; }
 .csch-legende li {
@@ -558,7 +567,7 @@
 .csch-pied-note p { color: var(--cal-texte-2); }
 .csch-pied-boutons { display: flex; gap: 8px; }
 .csch-pied-boutons .cal-bouton-or-plein { flex: 1; width: auto; }
-/* « DXF » : le bouton secondaire de la même taille que l'action (52 px, rayon 14, 15 px graisse 700). */
+/* « DXF » : le bouton secondaire de la même taille que l'action (52 px, rayon 14, 15 px graisse 600 : `Schema.dc.html` l. 254, lot 40). */
 .csch-dxf {
   height: 52px;
   padding: 0 20px;
@@ -566,7 +575,7 @@
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surface);
   color: var(--cal-texte-1);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9375rem;
 }
 .csch-dxf:disabled { opacity: 0.6; cursor: not-allowed; }

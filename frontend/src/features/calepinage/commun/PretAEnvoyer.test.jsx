@@ -899,6 +899,26 @@ describe('PretAEnvoyer — détail tronqué à deux lignes (ACAL1306)', () => {
 /* ACAL1709 — la ligne « Un seul chiffre de production » : orange (à régler) tant que le devis n'imprime pas la pose,
    verte ensuite. Dans la présentation par étape la pastille est une icône SVG `data-etat` (aria-hidden), pas un
    texte « À régler » : le sélecteur est `li[data-testid="cal-pret-ligne-un_seul_chiffre"] svg.cdoc-ico`. */
+// Lot 40 (fidélité Électrique, point 5) — la liste des points à régler de la carte ne coupe plus sa troisième ligne.
+describe('PretAEnvoyer — carte de l’étape Électrique sans liste à défilement (lot 40)', () => {
+  it('les points à régler de la carte n’ont ni hauteur maximale ni défilement', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(style)
+    const ul = document.createElement('ul')
+    ul.className = 'cel-pret-lignes cel-pret-lignes-regler'
+    document.body.appendChild(ul)
+    try {
+      expect(getComputedStyle(ul).maxHeight).toBe('none')
+      expect(getComputedStyle(ul).overflowY).toBe('visible')
+    } finally {
+      ul.remove()
+      style.remove()
+    }
+  })
+})
+
 describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL1709)', () => {
   const unSeul = (etat) => ({
     ...ligne(modeleARegler, 'un_seul_chiffre'), etat, libelle: 'Un seul chiffre de production',
