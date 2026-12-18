@@ -195,6 +195,20 @@ test('ACAL1280 : la tuile du rail ne pose aucune famille (Hanken hérité, maque
   assert.equal(tuile[0]['font-size'], '0.75rem')
 })
 
+/* Lot 43 — ACAL2097 : le libellé d'attente / « N à régler » d'une tuile de 60 px est abrégé PAR LA FIN (jamais « cture en cours »,
+   coupé des deux côtés par le centrage d'une ligne trop large) ; ACAL1828 (écart « tuile du rail ») : ToitSombre.dc.html (l. 115-136) donne
+   la tuile à 60 × 64 (gap 5, rayon 14, pictogramme 22) ; avec une ligne d'état Documents.dc.html (l. 43) la tuile fait 76 (gap 4).
+   Mutant : la ligne de libellé sans `overflow` / `text-overflow`, ou la tuile à `min-height` + `padding` (82 px avec la ligne d'état). */
+test('ACAL2097 : libellé de tuile du rail : jamais rogné par le début (abrégé par la fin, tuile de 60 px)', () => {
+  const feuille = regles(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ''))
+  const d = Object.assign({}, ...feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler').map((r) => declarations(r.corps)))
+  assert.equal(d['max-width'], '100%')
+  assert.equal(d.overflow, 'hidden')
+  assert.equal(d['text-overflow'], 'ellipsis')
+  assert.ok(parseFloat(d['font-size']) * 16 >= 12, 'texte >= 12 px')
+})
+
 /* ACAL1312 / ACAL1835 — Tablette.dc.html : le bouton du pied du panneau flottant fait 56 px, rayon 15, 16 px (bloc 640-1279 px). */
 test('ACAL1835 : à la tablette le bouton du pied suit Tablette.dc.html (56 px, rayon 15, 16 px)', () => {
   const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
