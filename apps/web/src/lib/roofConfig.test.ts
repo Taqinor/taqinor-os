@@ -271,6 +271,22 @@ describe('ACAL508 — d’où vient l’image', () => {
   it('les trois fournisseurs déclarés respectent la règle', () => {
     for (const id of ['maptiler', 'mapbox', 'ign_bd_ortho']) expect(resolutionSourceRefus(getImageryProvider(id)!)).toBeNull();
   });
+  // ACAL508 (lot 34) — le registre TEL QU'IL EST LIVRÉ (module relu à neuf : les fournisseurs fabriqués par ce fichier
+  // n'y sont pas) : tout fournisseur déclaré, même un quatrième ajouté demain, respecte la règle de la source et rend
+  // sa ligne « Image : <label> — … ». Mutant : un `registerImageryProvider` avec `resolutionM` sans source ⇒ rouge.
+  it('chaque fournisseur du registre livré rend sa ligne ; aucune résolution sans source', async () => {
+    vi.resetModules();
+    const livre = await import('./roofConfig');
+    const tous = livre.imageryProviders();
+    expect(tous.length).toBeGreaterThanOrEqual(3);
+    for (const p of tous) {
+      expect(livre.resolutionSourceRefus(p)).toBeNull();
+      const attendu = p.resolutionM == null
+        ? `Image : ${p.label} — date et résolution non annoncées par le fournisseur`
+        : `Image : ${p.label} — résolution annoncée : ${String(p.resolutionM).replace('.', ',')} m par pixel (source : ${p.resolutionSource})`;
+      expect(livre.imageryDisclosure(p)).toBe(attendu);
+    }
+  });
   it('aucun fournisseur ⇒ aucune ligne', () => {
     expect(imageryDisclosure(null)).toBe('');
   });
