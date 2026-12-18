@@ -223,6 +223,20 @@ describe('LW14 — IdentityRail identité + actions', () => {
     ouvrir.mockRestore()
   })
 
+  it('ACAL1271 — le serveur ne rend aucun calepinage : l’onglet pré-ouvert est refermé et c’est dit', async () => {
+    const { toast } = await import('../../../ui/confirm')
+    toast.error.mockClear()
+    calepinageApi.calepinages.depuisLead.mockResolvedValueOnce({ data: {} })
+    const onglet = { location: { href: '' }, close: vi.fn(), opener: {} }
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => onglet)
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /Dessiner le toit/ }))
+    await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
+    expect(onglet.location.href).toBe('')
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Module Calepinage : .*rien n’a été ouvert/))
+    ouvrir.mockRestore()
+  })
+
   it('Convertir route par onAction depuis le menu « ⋯ »', async () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     ouvrirPlus()
