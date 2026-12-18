@@ -773,6 +773,17 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     }
   })
 
+  it('ACAL1619 — la ligne chaleur RENDUE dans « Pour un résultat complet » ouvre les Réglages simulation aux coefficients par type de pose', () => {
+    const chaleur = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_ligne_a_renseigner_avec_motif')
+    expect(chaleur.cible).toEqual({ onglet: 'reglages', champ: 'thermique_par_pose' })
+    const a = BORNE.cascade.a_renseigner
+    rendreIncomplet({ ...a, lignes: [...a.lignes, chaleur] })
+    const ligne = screen.getAllByTestId('acal700-ligne').find((l) => l.textContent.includes(chaleur.libelle))
+    expect(ligne).toBeTruthy()
+    expect(within(ligne).getByRole('link', { name: 'Renseigner' }))
+      .toHaveAttribute('href', '/calepinage/reglages#calx69-thermique_par_pose')
+  })
+
   it('ACAL1305 — le chiffre « au plus » et sa phrase sont dans la MÊME carte (la carte sombre), pas deux blocs voisins', () => {
     rendreIncomplet(BORNE.cascade.a_renseigner)
     const carte = screen.getByTestId('acal700-valeur').closest('.cal-resinc-plafond')

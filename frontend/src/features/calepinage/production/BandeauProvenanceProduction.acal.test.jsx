@@ -16,6 +16,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
+import ResultatHeros from './ResultatHeros'
 import TuileCouverture from './TuileCouverture'
 import TuilesResultat from './TuilesResultat'
 import PiedResultats from './PiedResultats'
@@ -94,6 +95,19 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     const tuile = screen.getByTestId('acal709-couverture')
     expect(tuile).toHaveTextContent('71')
     expect(tuile).not.toHaveTextContent('batterie comprise')
+  })
+
+  it('ACAL709 — la tuile vit dans le bloc du chiffre héros, après les trois secondaires et avant les détails repliés', () => {
+    const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+    render(<ResultatHeros total={d.production.total} simule autoconsommation={d.autoconsommation} />)
+    const heros = screen.getByTestId('cal236-total')
+    const tuile = within(heros).getByTestId('acal709-couverture')
+    expect(tuile).toHaveTextContent('71 %')
+    const details = within(heros).getByTestId('acal443-details')
+    expect(details.contains(tuile)).toBe(false)
+    const suit = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(suit(within(heros).getByTestId('acal443-heros'), tuile)).toBe(true)
+    expect(suit(tuile, details)).toBe(true)
   })
 
   it('ACAL710 — incomplet : « non publié » à la place de l’année basse ; colonne P50 du tableau', () => {

@@ -2065,3 +2065,13 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     }
   })
 })
+
+describe('cartes « Combien de panneaux ? » — hauteur plancher de la maquette (ACAL1829)', () => {
+  it('.cal-pan-option-pose : 78 px au moins, bordure comprise (la carte « max » mesurait 76)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/52-etape-panneaux.css`, 'utf8')
+    const bloc = /\.cal-coque \.cal-pan-option-pose \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(bloc).toMatch(/min-height:\s*78px/)
+    expect(bloc).toMatch(/box-sizing:\s*border-box/)
+  })
+})

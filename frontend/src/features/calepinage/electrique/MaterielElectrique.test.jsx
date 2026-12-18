@@ -202,6 +202,15 @@ describe('MaterielElectrique (ACAL149)', () => {
     expect(bloc).toHaveTextContent(`Écart avec le devis — ${EXEMPLE.devis_retenu.ecarts[0]}`)
   })
 
+  it('ACAL1952 — le bloc dit le nombre d’onduleurs et la longueur de chaîne du devis, tels que servis', async () => {
+    const retenu = { ...EXEMPLE.devis_retenu, nombre_onduleurs: 2, longueur_chaine: 12 }
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { ...EXEMPLE, devis_retenu: retenu } })
+    rendre()
+    const bloc = await screen.findByTestId('acal149-devis-retenu')
+    expect(bloc).toHaveTextContent('2 onduleurs')
+    expect(bloc).toHaveTextContent('chaînes de 12 modules')
+  })
+
   it('ACAL1950 — le bloc « repris du devis » décrit le même devis que la conception retenue (référence, statut, option, onduleurs)', () => {
     // Deux échantillons, UN devis : `calepinage_conception_retenue.json` (ce que le devis a retenu, lu par le serveur) et le
     // bloc `devis_retenu` que cet écran affiche. Si l'un dérive sans l'autre, ce cas casse.

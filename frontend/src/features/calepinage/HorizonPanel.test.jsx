@@ -145,3 +145,30 @@ describe('HorizonPanel — onglet monté', () => {
     })
   })
 })
+
+/* ACAL876 C9 — la hauteur maximale de l'horizon porte son « ? » : la bulle dit la phrase du registre servi
+   (`toit.horizon_hauteur_max`), à côté de la valeur lue sur le profil. */
+describe('ACAL876 — le « ? » de la hauteur maximale d’horizon', () => {
+  it('« Hauteur maximale » porte un « ? » dont la bulle dit la phrase du registre', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const userEvent = (await import('@testing-library/user-event')).default
+    const { fichierContrat } = await import('../../test/fixtures/contractSamples')
+    const { default: calepinageApi } = await import('../../api/calepinageApi')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications = vi.fn().mockResolvedValue({ data: { entrees: registre } })
+    const points = [0, 120, 240].map((azimuthDeg, i) => ({ azimuthDeg, heightDeg: 4 + i }))
+    espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points } } } })
+    rendre()
+    await vi.waitFor(() => expect(screen.getByTestId('cal-horizon-hauteur-max')).toHaveTextContent('6.0°'))
+    const bouton = await vi.waitFor(() => {
+      const b = document.querySelector('[data-grandeur="toit.horizon_hauteur_max"]')
+      expect(b).not.toBeNull()
+      return b
+    })
+    expect(bouton.closest('div')).toContainElement(screen.getByTestId('cal-horizon-hauteur-max'))
+    await userEvent.click(bouton)
+    expect(await screen.findByText(registre.find((e) => e.cle === 'toit.horizon_hauteur_max').phrase)).toBeInTheDocument()
+  })
+})

@@ -590,6 +590,42 @@ class EgaliteSurLaChaineCompleteTest(SimpleTestCase):
         self.assertIn('sans la perte par faible éclairement, que PVGIS '
                       'compte', bloc['motif'])
 
+    def test_acal1606_le_poste_principal_est_nomme_par_l_appelant_et_le_bloc_se_range_tel_quel(self):
+        """ACAL1606 — par l'APPELANT (``ecart_vs_pvcalc``, chaîne entière) : une réponse PVGIS
+        15 % plus haute met la chaîne sous PVGIS au-delà de la tolérance saisie ⇒ le poste
+        principal est nommé, la perte SYSTÈME envoyée et les étapes exclues sont publiées ; sans
+        tolérance saisie, aucun poste. Le bloc est celui qui se range (JSON) : relu, identique.
+        Mutant : l'appelant ne passe plus la tolérance à ``_poste_principal`` ⇒ échec."""
+        import copy
+        import json
+
+        fiche = dict(_fiche_du_scenario(),
+                     rendement_par_irradiance=COURBE_FAIBLE_ECLAIREMENT)
+        haute = copy.deepcopy(REPONSE_PVGIS)
+        for heure in haute['outputs']['hourly']:
+            heure['P'] *= 1.15
+
+        def mesure(tolerance):
+            ctx = contexte(tolerance=tolerance)
+            ctx['fiche_module'] = dict(fiche)
+            return v.ecart_vs_pvcalc(_serie_avec_composantes(), ctx, haute,
+                                     maintenant=FAITE_LE)
+
+        bloc = mesure(5.0)
+        self.assertLess(bloc['ecart_pct'], -5.0)
+        self.assertEqual(bloc['verdict'], v.VERDICT_HORS_TOLERANCE)
+        pertes = bloc['pertes_totales']
+        self.assertTrue(pertes['egales'])
+        self.assertLess(pertes['chaine_pct'], pertes['cascade_pct'])
+        self.assertEqual([e['etape'] for e in pertes['etapes_exclues']],
+                         ['iam', 'niveau_irradiance', 'thermique'])
+        poste = bloc['poste_principal']
+        self.assertIsNotNone(poste)
+        self.assertIn(poste['etape'], chaine_pertes.ORDRE_ETAPES)
+        self.assertGreater(poste['perte_kwh'], 0)
+        self.assertEqual(json.loads(json.dumps(bloc)), bloc)
+        self.assertIsNone(mesure(None)['poste_principal'])
+
 
 class FormePvcalcMensuelleTest(SimpleTestCase):
     """La réponse ``PVcalc`` (mensuelle) est lue comme la série horaire.

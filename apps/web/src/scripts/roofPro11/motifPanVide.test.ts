@@ -209,3 +209,25 @@ describe('ACAL1966 — la note de l\'optimiseur d\'un pan dont les retraits d\'a
     } finally { g.document = avant; }
   });
 });
+
+// ACAL549 (besoin à 0) — sans besoin fixé, la cause est MESURÉE pour la note (ACAL1504) mais n'est PAS notée au
+// document : `optimizer.ts::motifPanActif` ne note le motif que si `ctx.neededPanels > 0`.
+describe('ACAL549 — pan plat 3 × 1,5 m, retraits 0,80 m, besoin 0 : la note nomme le retrait, aucun motif au document', () => {
+  it('ACAL549 — besoin 0 : la note dit le retrait de rive ; motifsPansVides n’est pas écrit', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    semerMotifsDepuisDocument({});
+    try {
+      const { ctx, deps } = montagePlat(rectRing(3, 1.5), { chiffrage: null, rendementPvgis: null }, 0);
+      const retraits = { lateralM: 0.8, extremityM: 0.8, parapetM: 0.8, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
+      const note = g.document!.getElementById('rp9-need-note')!.textContent ?? '';
+      expect(note).toContain('Aucun module : le retrait de rive (0,80 m de chaque côté)');
+      expect(note).toContain('1,50 m de large');
+      const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
+      ecrireMotifsDansDocument(doc);
+      expect(doc.motifsPansVides).toBeUndefined();
+    } finally { g.document = avant; semerMotifsDepuisDocument({}); }
+  });
+});

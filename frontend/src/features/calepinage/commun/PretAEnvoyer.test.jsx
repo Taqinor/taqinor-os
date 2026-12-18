@@ -895,3 +895,37 @@ describe('PretAEnvoyer — détail tronqué à deux lignes (ACAL1306)', () => {
     } finally { style.remove() }
   })
 })
+
+/* ACAL1709 — la ligne « Un seul chiffre de production » : orange (à régler) tant que le devis n'imprime pas la pose,
+   verte ensuite. Dans la présentation par étape la pastille est une icône SVG `data-etat` (aria-hidden), pas un
+   texte « À régler » : le sélecteur est `li[data-testid="cal-pret-ligne-un_seul_chiffre"] svg.cdoc-ico`. */
+describe('PretAEnvoyer — pastille de « Un seul chiffre de production » (ACAL1709)', () => {
+  const unSeul = (etat) => ({
+    ...ligne(modeleARegler, 'un_seul_chiffre'), etat, libelle: 'Un seul chiffre de production',
+    valeur_texte: 'Le devis retombera sur le standard de la ville', geste: 'Resynchroniser le devis',
+    cible: { etape: 'resultats', onglet: 'reglages', champ: '' },
+  })
+
+  it('état a_regler : la pastille orange (triangle) est rendue, avec le geste « Resynchroniser le devis »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([unSeul('a_regler')]))
+    render(<MemoryRouter><PretAEnvoyer calepinageId={202} groupes /></MemoryRouter>)
+    const li = await screen.findByTestId('cal-pret-ligne-un_seul_chiffre')
+    expect(li).toHaveAttribute('data-etat', 'a_regler')
+    const pastille = li.querySelector('svg.cdoc-ico[data-etat="a_regler"]')
+    expect(pastille).not.toBeNull()
+    expect(pastille.querySelector('path').getAttribute('fill')).toContain('--cal-production')
+    expect(li).toHaveTextContent('Régler') // le geste « Resynchroniser le devis » est derrière le « ? » de la ligne
+  })
+
+  it('état ok : la pastille verte (coche)', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([unSeul('ok'), NON_DESIGNE]))
+    render(<MemoryRouter><PretAEnvoyer calepinageId={202} groupes /></MemoryRouter>)
+    await screen.findByTestId('cal-pret-groupes')
+    // un pli fermé ne monte pas ses lignes : on l'ouvre comme la commerciale
+    const pli = document.querySelector('details[data-testid^="cal-pret-groupe-"]:not([open])')
+    await userEvent.click(pli.querySelector('summary'))
+    const li = await screen.findByTestId('cal-pret-ligne-un_seul_chiffre')
+    expect(li).toHaveAttribute('data-etat', 'ok')
+    expect(li.querySelector('svg.cdoc-ico[data-etat="ok"]')).not.toBeNull()
+  })
+})

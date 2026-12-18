@@ -32,7 +32,10 @@ import BoutonDevis, {
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION, MESSAGE_DEVIS_SIGNE, MESSAGE_REFUS_SANS_PHRASE,
   DELAI_RELANCE_SIMULATION_MS, RELANCES_SIMULATION_MAX, SIMULATION_TOUJOURS_EN_COURS,
 } from './BoutonDevis'
-import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire } from './delaiReseau'
+import {
+  MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon, ecrireOuRelire,
+  ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse,
+} from './delaiReseau'
 import {
   cleIssueDevis, ecouterDevisGenere, lireIssueDevis, oublierIssuesDevis,
 } from './atelier/contexteAtelier'
@@ -297,6 +300,17 @@ describe('BoutonDevis (CAL38)', () => {
     await resynchroniserEtConfirmer()
     await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalled())
     await waitFor(() => expect(nombreErreursEmises()).toBe(avant + 1))
+  })
+
+  it('ACAL1439 (jumeau) — resynchronisation refusée par un 409 SERVI : dit dans l’encadré, aucun toast', async () => {
+    finDeCoupure() // une coupure « neuve » : sans la garde `err.response`, le refus servi recevrait le toast réseau
+    const avant = nombreErreursEmises()
+    calepinageApi.calepinages.syncDevis.mockRejectedValue({
+      response: { status: 409, data: { detail: 'Ce devis est clos.', revision_possible: false } } })
+    rendre()
+    await resynchroniserEtConfirmer()
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent('Ce devis est clos.')
+    expect(nombreErreursEmises()).toBe(avant)
   })
 
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
@@ -1746,5 +1760,37 @@ describe('ACAL1905 — écriture sans réponse : la relecture rend la nouvelle e
     calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_NOUVELLE, roof_layout: { version: 'autre' } } })
     await expect(ecrireOuRelire(ecrire, 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN, sansAttente)).rejects.toBe(erreur)
     expect(ecrire).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ACAL1905 (S7-2) — « Enregistrer » dont la réponse arrive à 22 s', () => {
+  beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers() })
+  afterEach(() => vi.useRealTimers())
+  // Le client simulé : la réponse arrive à 22 s, sauf si le délai de la requête (20 s sans option, celui
+  // d'`api/axios.js`) expire avant — l'écriture retenue par le script ne part alors jamais au serveur.
+  const ecrireA22s = (config) => new Promise((resolve, reject) => {
+    const delai = config?.timeout ?? 20000
+    if (delai < 22000) setTimeout(() => reject({ code: 'ECONNABORTED', config: { method: 'post' } }), delai)
+    else setTimeout(() => resolve({ data: { empreinte_document: EMPREINTE_NOUVELLE } }), 22000)
+  })
+
+  it('ACAL1905 — avec ECRITURE_LENTE la réponse à 22 s aboutit : nouvelle empreinte, aucune relecture', async () => {
+    expect(ECRITURE_LENTE).toMatchObject({ suppressErrorToast: true, timeout: 60000 })
+    const promesse = ecrireOuRelire(() => ecrireA22s(ECRITURE_LENTE), 7, EMPREINTE_ANCIENNE, (r) => r === DOCUMENT_MIEN)
+    await vi.advanceTimersByTimeAsync(22000)
+    await expect(promesse).resolves.toEqual({ data: { empreinte_document: EMPREINTE_NOUVELLE } })
+    expect(calepinageApi.calepinages.layout).not.toHaveBeenCalled()
+  })
+
+  it('ACAL1905 — au délai global de 20 s (l’ancien appel) : expiré, relu inchangé, erreur de délai dite en clair', async () => {
+    calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: EMPREINTE_ANCIENNE } })
+    const verdict = ecrireOuRelire(() => ecrireA22s({ suppressErrorToast: true }), 7, EMPREINTE_ANCIENNE,
+      (r) => r === DOCUMENT_MIEN).catch((e) => e)
+    await vi.advanceTimersByTimeAsync(20000 + 2 * 1500)
+    const err = await verdict
+    expect(estDelaiDepasse(err)).toBe(true)
+    expect(calepinageApi.calepinages.layout).toHaveBeenCalledTimes(3)
+    expect(MESSAGE_ENREGISTREMENT_EXPIRE).toMatch(/« Enregistrer » pour réessayer/)
+    expect(MESSAGE_ENREGISTREMENT_EXPIRE).not.toMatch(/connexion/)
   })
 })

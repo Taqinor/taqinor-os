@@ -167,10 +167,25 @@ class ContratProductiblePoseTest(SimpleTestCase):
         self.assertEqual(rendu['source'], 'calepinage_enregistre')
         self.assertEqual(rendu['kwh_kwc_annuel'], round(98576.0 / 71.0, 1))
         self.assertEqual(rendu['kwh_kwc_annuel'], attendu['kwh_kwc_annuel'])
-        self.assertEqual(rendu['kwh_kwc_mensuel'], attendu['kwh_kwc_mensuel'])
+        # ACAL2029 — sans arrondi : chaque mois au dixième près de l'exemple, la somme au P50 exact.
+        for servi_mois, exemple_mois in zip(rendu['kwh_kwc_mensuel'], attendu['kwh_kwc_mensuel']):
+            self.assertAlmostEqual(servi_mois, exemple_mois, delta=0.05)
+        self.assertAlmostEqual(sum(rendu['kwh_kwc_mensuel']) * 71.0, 98576.0, places=6)
         self.assertTrue(rendu['pertes_et_ombrage_inclus'])
         self.assertTrue(rendu['couvre_toutes_les_surfaces'])
         self.assertEqual(rendu['pans'], attendu['pans'])
+
+    def test_acal2029_douze_mois_rendent_le_p50_servi(self):
+        """ACAL2029 — calepinage 1973 de la pile (7 panneaux, 4,97 kWc, P50 8 065,3) : arrondis au
+        dixième, les douze kWh/kWc remultipliés par le kWc donnaient 8 066,31 (« 8 066 » à la fiche
+        du lead contre « 8 065 » à Résultats). Le devis relit désormais le P50 servi."""
+        mensuel = [544.4, 546.5, 686.3, 738.3, 787.0, 765.8, 813.5, 787.2, 708.2, 639.6, 531.3, 517.2]
+        servi = _servi_pose(kwc=4.97, p50=8065.3)
+        servi['production']['mensuel'] = [{'mois': i + 1, 'p50_kwh': v} for i, v in enumerate(mensuel)]
+        rendu = self._contrat(servi, kwc_document=4.97)
+        self.assertEqual(round(sum(round(v / 4.97, 1) for v in mensuel) * 4.97, 2), 8066.31)  # l'ancien chemin
+        self.assertEqual(round(sum(rendu['kwh_kwc_mensuel']) * 4.97), round(8065.3))
+        self.assertAlmostEqual(sum(rendu['kwh_kwc_mensuel']) * 4.97, 8065.3, places=6)
 
     def test_cascade_incomplete_jamais_servie(self):
         rendu = self._contrat(_servi_pose(

@@ -84,6 +84,11 @@ INTITULES_CHEMINS = {
     'zones.geometry.skyViewFactor': 'facteur de vue du ciel',
     'zones.geometry.panels.cy': 'position des panneaux',
     'plans.azimut_pvgis_deg': 'orientation du pan',
+    # ACAL1655 (restes) — quatre chemins qui sortaient « Une donnée manque ».
+    'plans': 'pans du toit (inclinaison et orientation)',
+    'zones.geometry': 'géométrie des rangées posées',
+    'fiche_module.rendement_par_irradiance': 'rendement du module sous faible éclairement',
+    'fiche_module.tolerance_pmax_min_pct': 'tolérance de puissance du module (%)',
     'meteo.heure.base': 'base horaire de la série météo',
     'meteo.heure': 'heure de la série météo',
     'raccordement.cos_phi_impose': 'cos φ imposé',

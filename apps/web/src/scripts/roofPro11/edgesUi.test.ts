@@ -51,10 +51,20 @@ function hote(): HTMLElement {
 }
 
 // ACAL2080 — le `ctx` du VRAI outil (scène WebGL absente en jsdom) : relevé au passage, rien d'autre ne change.
-const outilPris: { ctx: Ctx | null } = { ctx: null };
+// ACAL1753 — chaque pavage rendu (`renderScene`) note le nombre de panneaux posés (min(grille, maxCount), comme l'outil).
+const outilPris: { ctx: Ctx | null; poses: number[] } = { ctx: null, poses: [] };
 vi.mock('./scene3d', async (orig) => {
   const reel = await orig<typeof import('./scene3d')>();
-  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { outilPris.ctx = ctx; return (reel.createScene3d as (...a: unknown[]) => unknown)(ctx, ...r); } };
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => {
+    outilPris.ctx = ctx;
+    const scene = (reel.createScene3d as (...a: unknown[]) => { renderScene: (...a: unknown[]) => unknown })(ctx, ...r);
+    const rendre = scene.renderScene;
+    scene.renderScene = (...a: unknown[]) => {
+      outilPris.poses.push(Math.min((a[1] as { panels: unknown[] }).panels.length, Math.round(a[4] as number)));
+      return rendre(...a);
+    };
+    return scene;
+  } };
 });
 
 beforeEach(() => {
@@ -590,5 +600,55 @@ describe('ACAL2080 — étape Toit, pose libre ouverte : glisser un coin d’un 
     expect(pts.features.find((f) => f.properties.idx === 1)!.geometry.coordinates).toEqual(ctx.vertices[1]);
     const zone = serializeLayout(ctx).zones.find((z) => z.id === ctx.activeAreaId)!;
     expect(zone.vertices[1]).toEqual(ctx.vertices[1]);
+  });
+});
+
+// ACAL1753 / ACAL1966 — l'OUTIL monté (`initRoofToolPro8`, carte factice) avec la table de la société « rive 0,80 m » :
+// on trace un plat NEUF 3 × 1,5 m et on ferme (« Terminer » → `close()`). Le VRAI `close()` pose les retraits de la
+// société AVANT le premier pavage : un seul rendu, 0 panneau ; et la pastille d'état (appel réel de
+// `statutSurfaceTropPetite` avec les arêtes du pan actif) nomme les retraits d'arête et la largeur réelle du pan.
+describe('ACAL1753 — close() de l’outil : la table de la société avant le premier pavage', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; outilPris.ctx = null; outilPris.poses = [];
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+
+  async function fermerPlat3x15() {
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      reglagesAtelier: { degagements: { retraits_par_arete: [{ type: 'rive', retrait_m: 0.8 }] } },
+    } as Parameters<typeof init>[0]);
+    const map = fakeMaps[0];
+    const lat0 = 33.59;
+    const dLat = 1.5 / 111320;
+    const dLng = 3 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    vi.useFakeTimers();
+    for (const [lng, lat] of [[-7.62, lat0], [-7.62 + dLng, lat0], [-7.62 + dLng, lat0 + dLat], [-7.62, lat0 + dLat]]) {
+      map.fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+    expect(outilPris.poses, 'aucun pavage avant la fermeture').toEqual([]);
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click(); // close()
+    return outilPris.ctx!;
+  }
+
+  it('ACAL1753 — plat neuf 3 × 1,5 m, table rive 0,80 m : close() pave UNE fois, avec les 4 rives à 0,80 m, et pose 0 panneau', async () => {
+    const ctx = await fermerPlat3x15();
+    expect(ctx.closed).toBe(true);
+    expect(outilPris.poses, 'un seul pavage à la fermeture, déjà avec les retraits : 0 panneau').toEqual([0]);
+    const edges = ctx.activeArea()!.edges!;
+    expect(edges).toHaveLength(4);
+    for (const e of edges) expect(e).toMatchObject({ type: 'rive', retraitM: 0.8, retraitOrigine: 'societe' });
+  });
+
+  it('ACAL1966 — même fermeture : la pastille d’état nomme les retraits des 4 arêtes et la largeur réelle du pan (1,50 m)', async () => {
+    await fermerPlat3x15();
+    const statut = document.getElementById('rp9-status')!.textContent ?? '';
+    expect(statut).toBe('Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. Élargissez le tracé.');
+    expect(statut).not.toContain('0,00 m sur 0,00 m');
   });
 });

@@ -78,9 +78,8 @@ MOTIF_SANS_TEMPERATURE = (
 
 MOTIF_SANS_COEFFICIENT = (
     "La fiche du module ne publie pas son coefficient de température de "
-    "puissance : la dérive du Vmp n'est pas calculable. L'étape est omise — "
-    "aucune valeur par défaut n'est employée ici : elle ferait passer "
-    "un chiffre du logiciel pour une donnée constructeur.")
+    "puissance : la tension des chaînes par forte chaleur n'est pas "
+    "calculable. Complétez la fiche du module.")
 
 MOTIF_SANS_TENSION_STC = (
     "La tension de la chaîne au STC n'est pas connue : il y faut le Vmp de "

@@ -1038,6 +1038,17 @@
       ]
     },
     {
+      "cle": "toit.horizon_hauteur_max",
+      "famille": "toit",
+      "phrase": "Angle le plus haut de l'horizon lointain saisi (relief, immeubles), mesuré au-dessus de l'horizontale : plus il est haut, plus le soleil bas du matin, du soir et de l'hiver est caché.",
+      "valeurs": {},
+      "geste": "Corrigez un point du profil s'il ne correspond pas au relief du site.",
+      "lexique": null,
+      "ecrans": [
+        "horizon"
+      ]
+    },
+    {
       "cle": "toit.inclinaison",
       "famille": "toit",
       "phrase": "Angle des panneaux par rapport à l'horizontale, lu sur la conception posée.",

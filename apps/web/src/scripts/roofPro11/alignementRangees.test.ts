@@ -11,6 +11,7 @@ import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
+import { deserializeLayout, serializeLayout } from './prefill'; // ACAL2072 — persistance
 
 // ACAL2072 — le contexte du VRAI outil : la scène WebGL est absente en jsdom, on relève le `ctx` que l'outil lui passe.
 const pris: { ctx: Ctx | null } = { ctx: null };
@@ -502,5 +503,26 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect((document.getElementById('rp9-alignement-select') as HTMLSelectElement).value).toBe('centre');
     expect(note()).toContain('Pose relue');
     expect(xs(ctx)).toEqual(alignee);
+  });
+
+  // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
+  it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
+    const ctx = await monterOutil();
+    const plan = ctx.layoutPlan;
+    vi.stubGlobal('confirm', () => true);
+    (document.querySelector('[data-margin="remove"]') as HTMLButtonElement).click();
+    Object.assign(ctx, { layoutPlan: plan, freeMode: true, freeState: { panels: Array.from({ length: 9 }, (_, k) => ({ cx: -9 + 2 * k, cy: 0 })) } });
+    choisir('centre');
+    const alignee = xs(ctx);
+    expect(alignee[0]).toBeCloseTo(-8, 1);
+    const actif = ctx.areas.find((a) => a.id === ctx.activeAreaId)!;
+    actif.renderPlan = { ...(plan as object), count: 1, grid: { ...(plan as unknown as { grid: object }).grid, kwc: 0.5 } } as never;
+    const doc = serializeLayout(ctx, 0);
+    const geo = doc.zones.find((z) => z.geometry)?.geometry as { panels: { cx: number }[]; mode?: string };
+    expect(geo.mode).toBe('free');
+    expect(geo.panels.map((p) => p.cx)).toEqual(alignee);
+    const relue = deserializeLayout(doc).find((p) => p.geometrieEnregistree)?.geometrieEnregistree;
+    expect(relue?.mode).toBe('free');
+    expect(relue?.panels.map((p) => p.cx)).toEqual(alignee);
   });
 });

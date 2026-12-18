@@ -828,6 +828,27 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         self.assertEqual(Devis.objects.filter(company=self.company).count(),
                          avant)
 
+    def test_acal922_client_seul_sans_confirmation_question_sans_devis(self):
+        """ACAL922 — calepinage sans lead (client seul), rien ne dimensionne :
+        le POST sans `confirmer_taille` pose la question (409, motif
+        `sans_lead`) et ne crée aucun devis ; confirmé ⇒ 201."""
+        client = Client.objects.create(company=self.company,
+                                       nom='Client seul ACAL922')
+        seul = Calepinage.objects.create(company=self.company,
+                                         client=client, titre='QA-ACAL922-C')
+        enregistrer_layout(seul, copy.deepcopy(TOIT), user=self.user)
+        avant = Devis.objects.filter(company=self.company).count()
+        question = self._generer(seul)
+        self.assertEqual(question.status_code, 409, question.data)
+        self.assertEqual((question.data['code'], question.data['champ'], question.data['motif']),
+                         ('confirmation_taille', 'confirmer_taille', 'sans_lead'))
+        self.assertEqual(Devis.objects.filter(company=self.company).count(), avant)
+        seul.refresh_from_db()
+        self.assertIsNone(seul.devis_id)
+        reponse = self.api.post(url_generer(seul.pk),
+                                CONTRAT['corps_confirmer_taille'], format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+
     def test_lie_envoye_409_nomme_sans_nouveau_devis(self):
         premier = self._generer(self.original)
         self.assertEqual(premier.status_code, 201, premier.data)

@@ -7,7 +7,7 @@
    câblage de l'inventaire `documents/`) ; « ← Raccordement » rouvre l'étape Électrique. Toutes les charges utiles viennent
    des échantillons de contrat. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../../../lib/format'
@@ -490,6 +490,25 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     expect(document.body).toHaveTextContent(d.conception.designations[0])
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
+
+  // D-ACAL-275 — « jamais pour un brouillon lié » ne dépend ni de la taille ni de la complétude : la conception d'une AUTRE
+  // taille, ou un résultat incomplet (plafond « au plus »), ne font pas revenir « Le devis annonce » d'un brouillon.
+  it.each([['autre taille', false], ['résultat incomplet', true]])('D-ACAL-275 — brouillon lié, %s : toujours aucun « Le devis annonce »', async (_nom, incomplet) => {
+    const d = resultat({ devisLie: true })
+    expect(d.conception.devis_lie.statut).toBe('brouillon')
+    if (incomplet) {
+      const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
+      Object.assign(d, structuredClone({ production: borne.production, simulation: borne.simulation, cascade: borne.cascade }))
+    } else d.pose = { ...d.pose, kwc: d.pose.kwc + 2 }
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId(incomplet ? 'acal700-incomplet' : 'cal-resultats-tuiles')
+    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    expect(screen.queryByTestId('acal1638-devis-annonce')).toBeNull()
+  })
 })
 
 /* ACAL1630 (D-ACAL-260 : en Guidé, UN seul bloc « Ce que ce résultat suppose », l'Expert garde le détail) — module voisin :
@@ -713,5 +732,36 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead · ≈ 62 % de la consommation'))
     if (attendu) expect(facture).toHaveTextContent(`≈ 62 % de la consommation · ${attendu}`)
     else expect(facture).not.toHaveTextContent('devis')
+  })
+})
+
+/* ACAL1905 (a) — une réponse LENTE de `GET resultat/` (17 s, sous le délai de lecture) : l'étape Résultats attend en disant
+   « Calcul en cours… », sans « Réessayer » ni « La connexion a expiré », puis affiche le résultat. Module voisin :
+   `EtapeResultats.test.jsx` dépasse 2 000 lignes. Minuteurs simulés : aucune attente réelle. */
+describe('Étape Résultats — réponse lente de 17 s (ACAL1905)', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('ACAL1905 — pendant 17 s : « Calcul en cours… », ni « Réessayer » ni connexion accusée ; à la réponse, le résultat', async () => {
+    vi.useFakeTimers()
+    oublierLecturesServies()
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    const servi = contrat('calepinage_resultat')
+    calepinageApi.calepinages.resultat.mockImplementation(
+      () => new Promise((resolve) => { setTimeout(() => resolve({ data: servi }), 17000) }))
+    render(<MemoryRouter><EtapeResultats calepinageId={1905} /></MemoryRouter>)
+    for (const ecoule of [1000, 15900]) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(ecoule) })
+      expect(screen.getByRole('status')).toHaveTextContent('Calcul en cours…')
+      expect(screen.queryByTestId('cal-reessayer-lecture')).toBeNull()
+      expect(screen.queryByTestId('cal-resultats-tuiles')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/connexion a expiré|Résultats indisponibles|n.a pas répondu/)
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    vi.useRealTimers()
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/connexion a expiré|Calcul en cours…/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
   })
 })

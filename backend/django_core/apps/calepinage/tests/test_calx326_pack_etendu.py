@@ -28,7 +28,7 @@ Run :
 """
 from unittest import skipUnless
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services import pack_technique
 from apps.calepinage.services.pack_technique import SPEC_PIECES, _rendre_pieces
@@ -200,3 +200,54 @@ class DossierEtenduSimuleOuPasTest(SimpleTestCase):
             self.assertTrue(
                 any(libelle in signalement for signalement in signalements),
                 'pièce neuve « %s » sautée en silence' % libelle)
+
+
+class RapportRemisEnBaseTest(TestCase):
+    """ACAL1322 — la correspondance RÉELLE d'empreinte : un rapport d'étude remis
+    pour le calepinage tel qu'il est (vraies lignes de pièce, vraie empreinte des
+    entrées) entre dans le pack sans second rendu ; le toit modifié, le pack le
+    rend de nouveau. Seul le magasin d'octets est remplacé par un dictionnaire."""
+
+    def test_acal1322_rapport_remis_a_l_empreinte_du_jour_puis_toit_modifie(self):
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.documents.versions_document import (
+            empreinte_courante, enregistrer_version_document,
+        )
+        from apps.calepinage.services.layout import enregistrer_layout
+
+        from .acal_livrables_helpers import patch_materiel
+        from .test_acal_remise_document import _societe
+
+        societe, user, calepinage = _societe('acal1322')
+        magasin = {}
+
+        def ranger(fichier, **_options):
+            cle = 'cle-%d' % (len(magasin) + 1)
+            magasin[cle] = fichier.read()
+            return {'file_key': cle, 'filename': fichier.name,
+                    'size': len(magasin[cle]), 'mime': 'application/pdf'}, None
+
+        remis = b'%PDF-1.7 rapport remis'
+        rendu = mock.Mock(return_value=b'%PDF-1.7 rendu neuf')
+        with patch_materiel(), \
+                mock.patch('apps.records.storage.store_attachment', ranger), \
+                mock.patch('apps.records.storage.fetch_attachment',
+                           lambda cle: (magasin.get(cle), None)), \
+                mock.patch('apps.calepinage.services.rapport.rendre_rapport', rendu):
+            version = enregistrer_version_document(
+                calepinage, code='rapport_etude', octets=remis, langue='fr', user=user,
+                empreinte=empreinte_courante(calepinage, 'rapport_etude', 'fr'))
+            self.assertFalse(version['deja_remise'])
+            piece = pack_technique._rendus(calepinage, societe)['rapport_etude']
+            self.assertEqual(piece(), remis)
+            rendu.assert_not_called()
+
+            layout = copy.deepcopy(calepinage.roof_layout)
+            layout['zones'][0]['geometry']['count'] -= 1
+            enregistrer_layout(calepinage, layout, user=user)
+            calepinage.refresh_from_db()
+            apres = pack_technique._rendus(calepinage, societe)['rapport_etude']
+            self.assertEqual(apres(), b'%PDF-1.7 rendu neuf')
+            rendu.assert_called_once()

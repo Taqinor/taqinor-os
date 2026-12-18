@@ -1569,6 +1569,24 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     expect(description.includes('chaîne')).toBe(false)
     expect(description.includes('avec son pan')).toBe(true)
   })
+
+  // L'écran monté (l'appelant réel de `cartesGuide`) : la carte lit `plan_cablage.disponible` de l'inventaire servi.
+  it.each([
+    [false, 'chaque panneau numéroté, avec son pan.', false],
+    [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', true],
+  ])('écran guidé monté, câblage publié = %s : la carte DXF dit « %s »', async (publie, phrase, chaine) => {
+    const inventaire = exempleContrat(APP, NOM, 'exemple')
+    calepinageApi.calepinages.documents.mockResolvedValue({
+      data: { ...inventaire, documents: inventaire.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: publie } : d)) },
+    })
+    calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(reponseContrat(APP, 'calepinage_pret_a_envoyer', 'exemple'))
+    render(<MemoryRouter><EtapeDocuments calepinageId={1} actionDevis={<button type="button">Générer le devis</button>} /></MemoryRouter>)
+    const liste = await screen.findByTestId('cal-docs-liste')
+    const carte = within(liste).getAllByTestId('cal-docs-carte').find((c) => c.dataset.document === 'dxf')
+    expect(carte).toHaveTextContent(phrase)
+    expect(carte.textContent.includes('chaîne')).toBe(chaine)
+  })
 })
 
 describe('cartesGuide — la carte Schéma ne promet pas une section absente du PDF (ACAL1723, R52)', () => {

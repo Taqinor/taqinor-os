@@ -1019,6 +1019,34 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
       .toBe('Canadian Solar 710 W — module de départ, à confirmer');
   }, 180000);
 
+  // ACAL913 (C4, premier appel de `poserDepart`) — un devis SANS calepinage (aucune zone) dont la cible est en 710 W, un
+  // catalogue de deux modules : le pan par défaut porte le module du devis, pas le premier du catalogue (mutant : premier
+  // appel de `poserDepart` retiré dans `applyDevisHydration` ⇒ le pan garde le 500 W).
+  it('devis sans calepinage + catalogue ⇒ le pan par défaut porte le module du devis (ACAL913, premier appel)', async () => {
+    const fiche = (id: string, produitId: number, libelle: string, pmaxWc: number) => ({ module: { id, produitId, libelle,
+      longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: 34, pmaxWc, source: 'fiche produit du stock' },
+    selectionnable: true, champs_manquants: [], motif: null });
+    const modulesDisponibles = { calepinage: 1, champs_requis: [], motif_liste_vide: null,
+      modules: [fiche('m-500', 40, 'Module 500 W', 500), fiche('cs-710', 41, 'Canadian Solar 710 W', 710)] };
+    setupDom();
+    fakeMaps.length = 0;
+    vi.resetModules();
+    document.body.appendChild(el('button', 'rp9-shade-add'));
+    const init = await loadTool();
+    init({
+      maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document),
+      modulesDisponibles,
+      hydrate: { devis: { id: 12, cibleVendue: false, cible: { panel_watt: 710 }, geometrie: { roof_outline: // [lat, lng], 16 × 16 m
+        [[33.58993, -7.62009], [33.58993, -7.61991], [33.59007, -7.61991], [33.59007, -7.62009]] } } } as never,
+      onApiReady: () => undefined,
+    } as Parameters<typeof init>[0]);
+    fakeMaps[0].fire('load', {});
+    await flush();
+    const mention = document.getElementById('rp9-pan-module-mention')?.textContent ?? '';
+    expect(mention).toContain('Canadian Solar 710 W');
+    expect(mention).not.toContain('Module 500 W');
+  }, 180000);
+
   it('rouvert AVEC sa production enregistrée puis horizon 25° : le document baisse du facteur de la carte', async () => {
     const enregistre = await enregistreAvecProduction();
     expect(enregistre.result.annualKwh).toBeGreaterThan(0);

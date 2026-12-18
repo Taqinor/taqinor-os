@@ -4,6 +4,7 @@
 //  (b) un enregistrement dont la réponse n'est pas revenue : le serveur a pu l'écrire (gunicorn va au bout),
 //      l'écran RELIT l'empreinte du document avant de dire quoi que ce soit.
 import calepinageApi from '../../api/calepinageApi'
+import { LECTURE_LENTE } from '../../api/calepinage/simulation'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { errorMessageFrom, toastError } from '../../lib/toast'
 
@@ -22,6 +23,13 @@ export function estDelaiDepasse(err) {
 export function messageResultatIndisponible(err) {
   return estDelaiDepasse(err) ? MESSAGE_CALCUL_LENT : MESSAGE_RESULTAT_INDISPONIBLE
 }
+
+/* ACAL1905 (S7-2 du lot 29) — l'enregistrement de la pose attend le délai des lectures lourdes (60 s, `LECTURE_LENTE`)
+   au lieu des 20 s globaux : une réponse à 22 s aboutit (« Enregistré »). L'écran dit lui-même le refus ou l'expiration. */
+export const ECRITURE_LENTE = { ...LECTURE_LENTE, suppressErrorToast: true }
+/** Expiré ET relu inchangé : rien n'est confirmé, le geste est redonné ; la connexion n'est pas accusée. */
+export const MESSAGE_ENREGISTREMENT_EXPIRE = 'Le serveur n’a pas répondu dans le délai : l’enregistrement n’est pas '
+  + 'confirmé. Cliquez de nouveau sur « Enregistrer » pour réessayer.'
 
 export const ESSAIS_RELECTURE = 3
 const ATTENTE_RELECTURE_MS = 1500

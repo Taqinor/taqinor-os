@@ -19,7 +19,9 @@ import { LIBELLE_MODE, motifGesteIndisponible, resoudreRaccourci } from './clavi
 import { ID_INFO_BULLE_OMBRAGE, creerInfoBulleOmbrage } from './infoBulleOmbrage';
 import { fondDuDocument, motifFondRefuse, semerFondDepuisDocument } from './fondDocument';
 import { type Ctx } from './context';
-import { createShadingUi } from './shadingUi'; // ACAL1641
+import { createShadingUi, matriceOmbrageDesSources } from './shadingUi'; // ACAL1641, ACAL1532
+import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
+import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
 
@@ -539,5 +541,83 @@ describe('ACAL726 — avecCarteDAcces sur la vraie interface : la carte déjà a
     expect(teintes.some((t) => typeof t === 'function')).toBe(true);
     expect(teintes.at(-1)).toBeNull();
     expect(bouton.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+// ACAL1532 (persistance) — « relire / rouvrir ⇒ identique » : un dossier ENREGISTRÉ (cheminée, matrice, seuil du dossier)
+// est rouvert deux fois par le chemin réel du boot (hydratation, pan relu, pose rejouée, `refreshHeatmap`, sans geste) :
+// les deux ouvertures publient la même alerte ; elle est recalculée du document, qui n'est jamais réécrit.
+describe('ACAL1532 — rouvrir deux fois un dossier enregistré : la même alerte d’ombre, le document intact', () => {
+  const LAT = 33.5;
+  const CENTRE: [number, number] = [-7.6, LAT];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  const COS = Math.cos((LAT * Math.PI) / 180);
+  const ll = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
+  const RING = [ll(-5, -3.5), ll(5, -3.5), ll(5, 3.5), ll(-5, 3.5)];
+  const [chLng, chLat] = ll(0, 0.5);
+  const CHEMINEE = { id: 'ch-1', centerLng: chLng, centerLat: chLat, lengthM: 3, widthM: 3, heightM: 8, type: 'cheminee' };
+  const rangee = (y: number) => [-3, -1.5, 0, 1.5, 3].map((x) => ({ x, y }));
+  const POSES = [...rangee(-3).slice(0, 2), ...rangee(1.5).slice(1, 4)]; // 2 au sud (dégagés), 3 au nord (à l'ombre)
+  afterEach(() => { poserChoixOptimisation(null); document.body.innerHTML = ''; });
+
+  // Toit plat 10 × 7 m orienté sud, sans pose ni matrice : le dossier les apporte.
+  const TOIT_PLAT = {
+    roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, batiments: [],
+    layoutPlan: null, layoutOptimalCount: 0, shadeObstructions: [], environment: [], shadeFactors: null, shadeAnnualFactor: 1,
+    prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN, centroid: CENTRE, centroidLat: LAT, closed: true, vertices: RING,
+  };
+  function ctxPan(): Ctx {
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [{ ...CHEMINEE }], buildingId: null };
+    return { ...TOIT_PLAT, areas: [zone], activeAreaId: 'z1', obstacles: [{ ...CHEMINEE }], activeArea: () => zone, pushWorkshopHistory: () => {} } as unknown as Ctx;
+  }
+  function enregistrer(seuil: number | null) {
+    const avant = ctxPan();
+    avant.shadeFactors = matriceOmbrageDesSources(avant, 6, POSES).factors;
+    poserChoixOptimisation(seuil == null ? null : { seuilAccesSolaire: seuil }); // le seuil est enregistré dans le dossier
+    const doc = serializeLayout(avant);
+    poserChoixOptimisation(null);
+    return doc;
+  }
+  function rouvrir(doc: ReturnType<typeof serializeLayout>) {
+    poserChoixOptimisation(null); // l'atelier rouvert ne tient le seuil que de la relecture
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const ctx = ctxPan();
+    ctx.obstacles.length = 0; // le pan n'est pas encore relu
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      removePanels: () => 0,
+    });
+    appliquerHydratationAuCtx(ctx, hydrateFromDevis({ id: 9, geometrie: { roof_layout: doc }, cibleVendue: false }));
+    ctx.obstacles.push({ ...CHEMINEE });
+    Object.assign(ctx, { layoutPlan: { grid: { panels: POSES.map((p) => ({ cx: p.x, cy: p.y })), kwc: 2.5 } }, layoutOptimalCount: 5 });
+    ui.refreshHeatmap();
+    const bloc = document.getElementById('rp9-solar-access')!;
+    const n = /retirer les (\d+) module/.exec(bloc.textContent ?? '')?.[1] ?? null; // le motif lu par constructeur.js::lireOmbre
+    return {
+      n, de: bloc.dataset.ombreDe, perte: bloc.dataset.ombrePerte, bouton: !!bloc.querySelector('#rp9-solar-access-apply'),
+      poses: ctx.layoutPlan!.grid.panels.length,
+    };
+  }
+
+  it('seuil 95 % enregistré : les deux ouvertures disent « retirer les N modules » « de la cheminée », identiques ; le document n’est pas réécrit', () => {
+    const doc = enregistrer(0.95);
+    const figé = JSON.stringify(doc);
+    const premiere = rouvrir(doc);
+    expect(Number(premiere.n)).toBeGreaterThan(0);
+    expect(premiere.de).toBe('de la cheminée');
+    expect(premiere.bouton).toBe(true);
+    expect(rouvrir(doc)).toEqual(premiere);
+    expect(premiere.poses).toBe(POSES.length); // l'ouverture ne retire rien
+    expect(JSON.stringify(doc)).toBe(figé);
+  });
+
+  it('aucun seuil enregistré : les deux ouvertures disent la même perte annuelle, sans bouton ni compte ; le document n’est pas réécrit', () => {
+    const doc = enregistrer(null);
+    const figé = JSON.stringify(doc);
+    const premiere = rouvrir(doc);
+    expect(Number(premiere.perte)).toBeGreaterThanOrEqual(1);
+    expect(premiere).toMatchObject({ n: null, de: 'de la cheminée', bouton: false });
+    expect(rouvrir(doc)).toEqual(premiere);
+    expect(JSON.stringify(doc)).toBe(figé);
   });
 });

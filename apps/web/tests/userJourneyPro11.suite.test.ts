@@ -814,3 +814,68 @@ describe('suite pro-11 — ACAL546 : les écouteurs du tableau « Comparer les p
     expect(lignes().length, '« Toutes » rend toutes les lignes').toBe(tous);
   }, 300000);
 });
+
+// ACAL1902 (persistance) — des retraits SAISIS dans les champs (latéral, extrémité, acrotère à 2 m) retirent des panneaux
+// d'un plat 10 × 7 m ; le document enregistré porte `setbacksM`, et l'outil rouvert sur ce document (hydratation →
+// `setbacks` lu par le pavage) repave avec ces retraits : mêmes comptes, dans la pose comme dans « Comparer les poses ».
+describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouverture (setbacksM)', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const maxBalayage = () => Math.max(0, ...Array.from(document.querySelectorAll('#rp9-compare tr'))
+    .map((tr) => Number((tr.querySelector('td')?.textContent ?? '').replace(/[^\d]/g, '')) || 0));
+  const saisirRetraits = (v: string) => {
+    for (const id of ['rp9-setback-lateral', 'rp9-setback-extremity', 'rp9-setback-parapet']) {
+      const champ = document.getElementById(id) as HTMLInputElement;
+      champ.value = v;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  };
+  /** Le pan relu est repavé (re-clic sur la marge gardée, comme un réglage changé) : ce sont les retraits relus qui comptent. */
+  const repaver = () => document.querySelector<HTMLButtonElement>('[data-margin="keep"]')!.click();
+
+  it('ACAL1902 — plat 10 × 7 m, retraits saisis à 2 m : moins de panneaux, document à 2 m, rouvert ⇒ mêmes comptes pose et balayage', async () => {
+    const api = await bootSuite();
+    setBill('3000');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['10', '7', '0'].entries()) {
+      champs[i].value = v;
+      champs[i].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const sansRetrait = intOf('rp9-reco-panels');
+    saisirRetraits('2');
+    await flush();
+    const pose = intOf('rp9-reco-panels');
+    const balayage = maxBalayage();
+    expect(pose, 'les retraits à 2 m retirent des panneaux').toBeLessThan(sansRetrait);
+    expect(pose).toBeGreaterThan(0);
+    expect(balayage, 'le balayage compte aussi des panneaux').toBeGreaterThan(0);
+    const doc = copie(api().serializeLayout() as Doc) as Doc & { setbacksM: Record<string, number> };
+    expect(doc.setbacksM).toMatchObject({ lateralM: 2, extremityM: 2, parapetM: 2 });
+
+    const rouvert = await bootSuite({ devis: { id: 22, geometrie: { roof_layout: copie(doc) }, cibleVendue: false } });
+    await flush();
+    // Le champ rouvert dit le retrait que le pavage applique (il restait à 0,5, la valeur de démarrage).
+    for (const id of ['rp9-setback-lateral', 'rp9-setback-extremity', 'rp9-setback-parapet']) {
+      expect(Number((document.getElementById(id) as HTMLInputElement).value), id).toBe(2);
+    }
+    repaver();
+    await flush();
+    expect(intOf('rp9-reco-panels'), 'rouvert et repavé : même pose').toBe(pose);
+    expect(maxBalayage(), 'rouvert : même balayage').toBe(balayage);
+    expect((rouvert().serializeLayout() as unknown as { setbacksM: unknown }).setbacksM).toEqual(doc.setbacksM);
+  }, 300000);
+});
