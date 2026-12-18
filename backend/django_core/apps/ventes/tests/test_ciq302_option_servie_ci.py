@@ -694,6 +694,31 @@ class TestDCiq29ApercuEgalDevisCree(_t120._Base):
                 self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
                                        float(self._somme(avec)), places=2)
 
+    def test_acal1231_cle_wifi_du_panier_deye_apercu_egal_devis(self):
+        # ACAL1231 — QJR200 ôte du panier « avec » non-Huawei le Smart Meter ET
+        # la clé wifi (``est_accessoire_huawei``) : l'aperçu suit la même règle,
+        # sinon son investissement « avec » dépasse le total du devis de la clé.
+        from apps.stock.models import FicheTechnique, Produit
+        from apps.ventes.utils import options
+        cle = Produit.objects.create(
+            company=self.co, nom='Dongle WiFi Deye', marque='Deye', role_ci='logger_supervision',
+            prix_vente=Decimal('500'), prix_achat=Decimal('100'))
+        FicheTechnique.objects.create(
+            company=self.co, produit=cle, type_fiche='logger', log_type='dongle')
+        data, devis = self._cas()
+        self.assertEqual(devis.etude_params.get('scenario'), 'Les deux (Sans + Avec)')
+        avec = self._apercu(data['option_avec']['composition'])
+        self.assertIn(cle.id, set(devis.lignes.values_list('produit_id', flat=True)))
+        self._option_egale(avec, devis, options.AVEC_BATTERIE)
+        self.assertNotIn(cle.id, {c[0] for c in avec})
+        self.assertNotIn('une clé wifi par onduleur', str(data['option_avec']['composition']))
+        self.assertAlmostEqual(float(data['option_avec']['cout_vente_ht']),
+                               float(options.option_totaux(devis, options.AVEC_BATTERIE)['ht_brut']),
+                               places=2)
+        # Persistance : le même lead relu ⇒ même investissement « avec ».
+        self.assertEqual(self._cas()[0]['option_avec']['cout_vente_ht'],
+                         data['option_avec']['cout_vente_ht'])
+
     def test_offre_reseau_huawei_seule_garde_son_compteur(self):
         data, devis = self._cas(batterie_souhaitee='sans')
         sans = self._apercu(data['composition'])
