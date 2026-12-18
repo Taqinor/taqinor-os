@@ -72,11 +72,17 @@ export function texteBloquant(b) {
  * on choisit seulement QUEL message montrer quand le serveur en donne
  * plusieurs, et on nomme le champ fautif.
  */
+/* R42-13 — une réponse 5xx ou NON JSON (page d'erreur HTML du serveur, corps brut) n'est jamais montrée telle quelle :
+   `serveur: true` et une phrase ; l'écran qui fait le geste peut nommer ce qui a échoué (« Générer le devis »). */
+export const MESSAGE_SERVEUR_EN_ERREUR = 'Le serveur a rencontré une erreur. Réessayez dans un instant.'
+export function estErreurServeur(erreur) {
+  const statut = erreur?.response?.status
+  return (typeof statut === 'number' && statut >= 500) || typeof erreur?.response?.data === 'string'
+}
+
 export function refusServeur(erreur) {
+  if (estErreurServeur(erreur)) return { champ: 'detail', message: MESSAGE_SERVEUR_EN_ERREUR, serveur: true }
   const data = erreur?.response?.data
-  if (typeof data === 'string' && data.trim()) {
-    return { champ: 'detail', message: data.trim() }
-  }
   if (data && typeof data === 'object') {
     if (typeof data.detail === 'string' && data.detail.trim()) {
       return { champ: 'detail', message: data.detail.trim() }

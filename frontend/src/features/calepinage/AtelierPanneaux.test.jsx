@@ -71,6 +71,9 @@ import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
+import BoutonDevis, { MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE } from './BoutonDevis'
+import { oublierIssuesDevis } from './atelier/contexteAtelier'
+import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 
 const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
@@ -610,4 +613,50 @@ describe('ACAL1807 — le tiroir réduit du téléphone garde la poignée, la po
     expect(panneau.querySelector('.cal-panneau-etape-corps').matches(cache.selectorText)).toBe(true)
     for (const el of [poignee, rang, titre, bouton]) expect(el.closest(cache.selectorText), el.outerHTML.slice(0, 60)).toBeNull()
   }, 60_000)
+})
+
+/* R42-10 / R42-13 (rejeu 6) — « Générer le devis » refusé par le serveur (500) : jamais le HTML ni le corps brut, jamais
+   « non enregistrée » quand l'enregistrement a RÉUSSI ; une phrase et « Réessayer » (la même demande). Le 409 et la coupure
+   réseau gardent leur phrase. (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
+describe('R42-10 / R42-13 — erreur serveur à la génération du devis', () => {
+  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const generer = async (refus) => {
+    calepinageApi.calepinages.genererDevis.mockRejectedValue(refus)
+    const enregistrerAvant = vi.fn(async () => true)
+    render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} enregistrerAvant={enregistrerAvant} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await waitFor(() => expect(enregistrerAvant).toHaveBeenCalled())
+    return screen.findByTestId('cal-devis-refus', {}, { timeout: 5000 })
+  }
+  beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
+
+  it.each([
+    ['page HTML', '<!doctype html><html><body><h1>Server Error (500)</h1></body></html>'],
+    ['corps JSON', { detail: 'Internal Server Error', trace: 'KeyError' }],
+  ])('500 (%s) : la phrase du devis, « Réessayer » renvoie la même demande', async (_cas, data) => {
+    const boite = await generer({ response: { status: 500, data } })
+    expect(within(boite).getByRole('alert')).toHaveTextContent(MESSAGE_DEVIS_ERREUR_SERVEUR)
+    expect(boite.textContent).not.toMatch(/<|Server Error|Internal|KeyError/)
+    expect(screen.queryByText(MESSAGE_ENREGISTREMENT_ECHOUE)).toBeNull()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2))
+    const [premier, second] = calepinageApi.calepinages.genererDevis.mock.calls
+    expect(second[1]).toEqual(premier[1])
+  })
+
+  it('coupure réseau : la phrase « non confirmée » reste, sans la phrase d’erreur serveur', async () => {
+    const boite = await generer({ message: 'Network Error' })
+    expect(within(boite).getByRole('alert')).toHaveTextContent(MESSAGE_GENERATION_NON_CONFIRMEE)
+    expect(boite.textContent).not.toContain(MESSAGE_DEVIS_ERREUR_SERVEUR)
+    expect(within(boite).queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('409 : la phrase du serveur, inchangée', async () => {
+    const PHRASE = 'Ce devis est envoyé : il ne change plus.'
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: { detail: PHRASE } } })
+    render(<MemoryRouter><BoutonDevis calepinageId={DETAIL_VIDE.id} detail={DETAIL_VIDE} enregistrerAvant={async () => true} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('cal-generer-devis'))
+    expect(await screen.findByText(PHRASE, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText(MESSAGE_DEVIS_ERREUR_SERVEUR)).toBeNull()
+  })
 })

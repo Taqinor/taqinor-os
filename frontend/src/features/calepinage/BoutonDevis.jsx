@@ -132,6 +132,10 @@ function libelleLignesAjoutees(n) {
    refuser (D-QJR5-2). */
 export const MESSAGE_ENREGISTREMENT_ECHOUE = 'La conception à l’écran n’a pas pu être '
   + 'enregistrée : rien n’a été envoyé au devis. Corrigez puis réessayez.'
+/* R42-10 / R42-13 — « Générer le devis » refusé par une erreur SERVEUR (5xx, réponse non JSON) : l'enregistrement a réussi
+   (sinon aucun envoi, ACAL94) ; jamais le corps brut, une phrase et « Réessayer ». */
+export const MESSAGE_DEVIS_ERREUR_SERVEUR = 'Le devis n’a pas pu être généré : le serveur a rencontré une erreur. '
+  + 'Votre calepinage est enregistré ; réessayez dans un instant.'
 export const MESSAGE_RETOUCHES_NON_ENREGISTREES = 'Retouches non enregistrées : elles ne '
   + 'seront pas reprises dans la V2.'
 /** T4-X7-016 — le libellé du geste nomme la version SUIVANTE, jamais « (v2) » sur un devis déjà V2. */
@@ -526,7 +530,7 @@ function BoutonDevisCalepinageRendu({
   const occupe = enCours || attendSimulation || phaseDevis != null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee
 
-  const executer = async (appel) => {
+  const executer = async (appel, { messageServeur } = {}) => {
     if (enCours) return
     setRefus(null)
     setConflit(null)
@@ -590,7 +594,9 @@ function BoutonDevisCalepinageRendu({
         return null
       }
       const refusLu = refusServeur(erreur)
-      setRefus({ ...refusLu, message: phraseLisible(refusLu.message) })
+      setRefus(refusLu.serveur
+        ? { ...refusLu, message: messageServeur ?? refusLu.message, reessayer: !!messageServeur }
+        : { ...refusLu, message: phraseLisible(refusLu.message) })
       return null
     } finally {
       if (!tenuParLeGeste) poserIssueDevis(cleCreation, false, { calepinageId, epoque: epoqueCreation })
@@ -652,7 +658,8 @@ function BoutonDevisCalepinageRendu({
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
     // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
-    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }))
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }),
+      { messageServeur: MESSAGE_DEVIS_ERREUR_SERVEUR })
     poserAttente(res?.simulationEnCours === true && attente.essais < RELANCES_SIMULATION_MAX)
     if (res?.simulationEnCours) {
       if (attente.essais >= RELANCES_SIMULATION_MAX) {
@@ -1013,6 +1020,12 @@ function BoutonDevisCalepinageRendu({
             {libelleChamp(refus.champ)}
           </p>
           <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
+          {refus.reessayer && (
+            <button type="button" onClick={() => generer(dernierCorps.current ?? {})} disabled={enCours}
+              className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
+              Réessayer
+            </button>
+          )}
         </div>
       )}
 
