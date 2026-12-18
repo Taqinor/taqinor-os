@@ -9,7 +9,8 @@ import { BoutonCalculer } from './PanneauProduction'
    incomplet (ResultatsIncomplet.dc.html) : à gauche la carte sombre et le bouton de calcul (LE bouton
    existant `BoutonCalculer`, même requête, même suivi, mêmes refus), à droite « Pour un résultat complet »
    (lignes de `parcours.manque`, déjà fusionnées par le serveur : `nombre` = lignes identiques), dessous
-   « Ce qui est déjà sûr ». Titres en clair (`MANQUES_CLAIRS`) ; la phrase servie reste derrière le « ? ».
+   « Ce qui est déjà sûr ». Titres en clair (`MANQUES_CLAIRS`) ; la phrase servie se lit en infobulle du titre et
+   dans la liste dépliée par « Voir les valeurs » (lot 41 : plus de « ? » par ligne, absent de la maquette).
    Aucune figure n'est écrite ici. */
 
 const RANG = { bloquant: 0, a_regler: 1, info: 2 }
@@ -25,8 +26,11 @@ function phraseCalculARefaire(motif) {
   return `${cause.charAt(0).toUpperCase()}${cause.slice(1)} : relancez le calcul pour retrouver la production.`
 }
 
-function Ligne({ rang, m, calepinageId }) {
-  const [ouvert, setOuvert] = useState(false)
+/* Lot 41 (maquette ResultatsIncomplet.dc.html : trois lignes, « Renseigner » seul) — au plus VISIBLES lignes ;
+   le reste, et la phrase servie de chaque ligne (l'ancien « ? »), derrière UN « Voir les valeurs ». */
+const VISIBLES = 3
+
+function Ligne({ rang, m, calepinageId, deplie }) {
   const { titre, ligne, bouton, technique } = manqueClair(m)
   // ACAL1940 — aucun onduleur désigné : « Désigner » mène à l'étape Électrique, comme sur le résultat incomplet.
   const designer = estOnduleurNonDesigne(m)
@@ -36,15 +40,9 @@ function Ligne({ rang, m, calepinageId }) {
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
       <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
       <span className="cal-resinc-texte">
-        <span className="cal-resinc-nom">
-          {titre}
-          {technique && (
-            <button type="button" className="cal-resinc-aide" aria-expanded={ouvert} title={technique}
-              aria-label={`Pourquoi : ${titre}`} data-testid="cal-avant-aide" onClick={() => setOuvert((o) => !o)}>?</button>
-          )}
-        </span>
+        <span className="cal-resinc-nom" title={technique || undefined}>{titre}</span>
         {ligne && <span className="cal-resinc-raison">{ligne}</span>}
-        {technique && ouvert && <span className="cal-resinc-raison" data-testid="cal-avant-servi">{technique}</span>}
+        {technique && deplie && <span className="cal-resinc-raison" data-testid="cal-avant-servi">{technique}</span>}
       </span>
       <Link to={vers.to} state={vers.state} className="cal-resinc-bouton"
         data-testid="cal-avant-renseigner">
@@ -57,11 +55,16 @@ function Ligne({ rang, m, calepinageId }) {
 export default function ResultatAvantSimulation({
   calepinageId, data, parcours = null, intervalleMs = 2000, onTermine, enregistrerAvant = null, aDesRetouches = null,
 }) {
+  const [deplie, setDeplie] = useState(false)
   const perime = data?.simulation_perimee === true
   const manque = (parcours?.manque ?? [])
     .filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
     .map((m, i) => ({ m, i }))
     .sort((a, b) => (RANG[a.m.gravite] ?? 2) - (RANG[b.m.gravite] ?? 2) || a.i - b.i)
+  const vues = deplie ? manque : manque.slice(0, VISIBLES)
+  const autres = manque.length - VISIBLES
+  // « Voir les valeurs » n'existe que s'il cache quelque chose : des lignes, ou la phrase servie d'une ligne.
+  const aDeplier = autres > 0 || manque.some(({ m }) => manqueClair(m).technique)
   return (
     <div className="cal-resinc" data-testid="cal-avant-simulation" data-etat={perime ? 'perime' : 'jamais'}>
       <div className="cal-resinc-haut">
@@ -85,10 +88,23 @@ export default function ResultatAvantSimulation({
             ? <p className="cal-res-sourdine m-0">Rien d’autre à renseigner : vous pouvez lancer la simulation.</p>
             : (
               <ol className="cal-resinc-liste">
-                {manque.map(({ m, i }, k) => (
+                {vues.map(({ m, i }, k) => (
                   <Ligne key={`${m.code}-${m.cible?.onglet}-${m.cible?.champ}-${i}`} rang={k + 1} m={m}
-                    calepinageId={calepinageId} />
+                    calepinageId={calepinageId} deplie={deplie} />
                 ))}
+                {aDeplier && (
+                  <li className="cal-resinc-ligne cal-resinc-autres">
+                    <span className="cal-resinc-texte">
+                      <span className="cal-resinc-nom">
+                        {deplie || autres <= 0 ? 'Ce que le calcul dit de chaque ligne' : `et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}
+                      </span>
+                    </span>
+                    <button type="button" className="cal-resinc-bouton" aria-expanded={deplie}
+                      data-testid="cal-avant-aide" onClick={() => setDeplie((d) => !d)}>
+                      {deplie ? 'Replier' : 'Voir les valeurs'}
+                    </button>
+                  </li>
+                )}
               </ol>
             )}
         </section>
