@@ -618,6 +618,19 @@ describe('ReglagesUtilises — prop ouvert (ACAL698)', () => {
     expect(screen.getByTestId('acal52-reglages-utilises')).not.toHaveAttribute('open')
   })
 
+  it('ACAL1617 : replié, le tableau est retiré de la mise en page ; aucune largeur fixe, un libellé par cellule', () => {
+    render(<ReglagesUtilises simulation={simulation} />)
+    const table = screen.getByTestId('acal52-reglages-utilises').querySelector('table')
+    expect(table.className).toContain('[details:not([open])>&]:hidden')
+    expect(table.className).toContain('w-full')
+    expect(table.outerHTML).not.toMatch(/width|\bw-\[\d+px\]/)
+    const entetes = [...table.querySelectorAll('th')].map((c) => c.textContent)
+    expect(entetes).toEqual(['Réglage', 'Valeur', 'Source'])
+    const cellules = [...table.querySelectorAll('tbody tr:first-child td')]
+    expect(cellules).toHaveLength(3)
+    cellules.forEach((c) => expect(c.querySelector('td')).toBeNull())
+  })
+
   it('ouvert=true déplie, ouvert=false replie', () => {
     const { rerender } = render(<ReglagesUtilises simulation={simulation} ouvert />)
     expect(screen.getByTestId('acal52-reglages-utilises')).toHaveAttribute('open')
