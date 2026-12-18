@@ -1153,6 +1153,17 @@ describe('ACAL968 — une case par surface (toit ET champ au sol), toutes coché
     expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
     expect(screen.getByTestId('cal-bouton-devis')).toHaveTextContent('Cochez au moins une surface')
   })
+
+  it('ACAL968 — chaque case est une cible d’au moins 44 px (rangée min-h-[44px]) au texte de 12 px', () => {
+    rendre({ calepinageId: SANS_DEVIS.id, detail: SANS_DEVIS })
+    const cases = screen.getAllByRole('checkbox')
+    expect(cases.length).toBeGreaterThan(1)
+    for (const c of cases) {
+      const rangee = c.closest('label')
+      expect(rangee).toHaveClass('min-h-[44px]', 'text-xs')
+      expect(rangee).not.toHaveClass('text-[10px]', 'text-[11px]')
+    }
+  })
 })
 
 /* Recette R2-17 / R2-22 / R2-23 (nuit du 22/11/2026) — les questions de « Générer » et le

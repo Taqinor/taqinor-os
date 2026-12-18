@@ -1773,4 +1773,15 @@ describe('Lot 26 — feuille 51-etape-toit.css : bande de résumé, total des zo
   it('ACAL1441 — la parenthèse de dégagement est une note à part, sur sa ligne sous la mesure', () => {
     expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-dims .rp9-obs-dims-note')).toMatch(/display:\s*block/)
   })
+
+  it('ACAL1441 — les boutons − / + / Supprimer de la carte obstacle font 44 px, la phrase de dégagement 14 px sur sa propre ligne', () => {
+    const pas = corps('.cal-coque #rp9-obs-edit #rp9-obs-minus,\n.cal-coque #rp9-obs-edit #rp9-obs-plus')
+    expect(pas).toMatch(/(?:^|[;\s])width:\s*44px/)
+    expect(pas).toMatch(/(?:^|[;\s])height:\s*44px/)
+    expect(corps('.cal-coque #rp9-obs-edit #rp9-obs-delete')).toMatch(/min-height:\s*44px/)
+    const phrase = corps('.cal-coque #rp9-obs-edit #rp9-obs-dims')
+    expect(phrase).toMatch(/flex:\s*1 1 100%/)
+    expect(phrase).toMatch(/font-size:\s*0\.875rem/)
+    expect(phrase).toMatch(/font-weight:\s*400/)
+  })
 })

@@ -127,3 +127,32 @@ test('ACAL1823 : une page qui lit --cal-surface porte la classe qui le définit'
   }).map((p) => relative(SRC, p).split(sep).join('/'))
   assert.deepEqual(fautifs, [])
 })
+
+// ACAL1804 — les pièces posées sur la carte lisent un rayon de la famille 14-18 (jetons v2) et une ombre de pièce flottante.
+// La barre d'outils lit `--cal-ombre-outils` (ombre plus haute, voulue par la maquette v2), pas `--cal-ombre-flottante`.
+test('ACAL1804 : les pièces flottantes lisent --cal-ombre-flottante et un rayon de la famille 14-18', () => {
+  const css = readFileSync(join(SRC, 'styles/calepinage/50-coque-atelier.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const jetons = readFileSync(join(SRC, 'styles/calepinage/49-jetons-v2.css'), 'utf8')
+  const corps = (sel) => regles(css).filter((r) => r.selecteur === sel).map((r) => r.corps).join(';')
+  const rayon = (sel) => {
+    const v = declarations(corps(sel))['border-radius'] || ''
+    const jeton = /^var\((--cal-rayon-[a-z]+)\)$/.exec(v)
+    assert.ok(jeton, `${sel} : border-radius « ${v} » ne lit pas un jeton --cal-rayon-*`)
+    return parseInt(new RegExp(`${jeton[1]}:\\s*(\\d+)px`).exec(jetons)[1], 10)
+  }
+  const pieces = {
+    '.cal-coque .cal-carte-flottante': 'var(--cal-ombre-flottante)',
+    '.cal-coque .cal-coque-sur-carte .cal-toit-bulle': 'var(--cal-ombre-flottante)',
+    '.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group': 'var(--cal-ombre-flottante)',
+    '.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte': 'var(--cal-ombre-outils)',
+  }
+  for (const [sel, ombre] of Object.entries(pieces)) {
+    assert.equal(declarations(corps(sel))['box-shadow'], ombre, `${sel} : ombre`)
+    const r = rayon(sel)
+    assert.ok(r >= 14 && r <= 18, `${sel} : rayon ${r} px hors de la famille 14-18`)
+  }
+  assert.equal(rayon('.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group'), 14)
+  assert.equal(rayon('.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte'), 18)
+  assert.equal(declarations(corps('.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')).height, '56px')
+  assert.equal(declarations(corps('.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume')).height, '62px')
+})

@@ -131,6 +131,15 @@ class ExportDxfTest(SimpleTestCase):
                 self.assertLessEqual(x, largeur_mm)
                 self.assertGreaterEqual(y, 0.0)
 
+    def test_acal1508_le_texte_du_dxf_est_le_schema_unifilaire(self):
+        """ACAL1508 — le fichier relu porte l'onduleur, le coffret et leurs
+        protections (texte du DXF, pas seulement le nombre de blocs)."""
+        textes = [entite.dxf.text for entite in _entites(self.document, CALQUE_TEXTES)]
+        for attendu in ('Deye SUN-10K-SG05LP3', 'Coffret DC', 'Sectionneur DC',
+                        'Parafoudre DC Type 2', 'Disjoncteur AC', 'Parafoudre AC Type 2'):
+            self.assertIn(attendu, textes)
+        self.assertFalse([t for t in textes if 'plan de câblage' in t.lower()])
+
 
 @tag('slow')
 class GeometrieUniqueTest(SimpleTestCase):
