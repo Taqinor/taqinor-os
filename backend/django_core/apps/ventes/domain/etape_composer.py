@@ -533,8 +533,8 @@ def refus_du_panneau_par_defaut(contexte):
 #: prononçait déjà (des tests les épinglent) : généraliser l'étape ne change pas
 #: un mot de ce que le commercial lisait.
 MSG_AUCUN_PANNEAU = (
-    'Aucun panneau détecté dans le layout. '
-    'Terminez le tracé du toit et relancez l\'optimiseur avant de générer.')
+    "Aucun panneau n'est posé sur ce calepinage : tracez le toit à l'étape Toit, "
+    "posez les panneaux à l'étape Panneaux et enregistrez, puis relancez « Générer le devis ».")
 MSG_SANS_ONDULEUR_HYBRIDE = (
     'Aucun onduleur hybride disponible (ou sans prix) dans le catalogue. '
     'Ajoutez un onduleur hybride tarifé avant de générer ce devis.')
