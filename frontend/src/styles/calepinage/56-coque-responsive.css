@@ -920,3 +920,26 @@
     bottom: calc(8px + 44px + 8px + 1px + 12px);
   }
 }
+
+/* R42-8 (rejeu 6, 390 × 664) — la bande R41-26 était à x −195, « Terminer le tracé » hors écran. Cause mesurée : la minification
+   (Lightning CSS) fond `transform: none; translate: none` en `transform: translate(0, 0)` ; `translate` disparaît et la classe
+   Tailwind `-translate-x-1/2` du bandeau (BuilderCarte.jsx) décale la bande d'une demi-largeur. Les variables Tailwind sont
+   remises à zéro (survivent à la minification) ; bande fixée aux deux bords de l'écran, boutons entiers d'au moins 44 px,
+   côte à côte ou empilés, jamais coupés. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100vw;
+    box-sizing: border-box;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    flex-wrap: wrap;
+  }
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish, #rp9-undo-point) {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
