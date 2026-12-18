@@ -6,7 +6,11 @@
 // (CRLF local).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais'; // ACAL1641 — l'entrée réelle
+import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
+import { DEG2M, DEG2RAD } from './constants';
+import { type LayoutPlan, type RoofToolApi } from './types';
 import { anneauObstacle, anneauxObstruction, type ObstacleEtendu } from './types';
 import { TEINTE_ALLEE, poserSourceCellulesSurAllees, teinterAllees, type BufferTeinte } from './teinteAllees';
 import {
@@ -24,6 +28,13 @@ import { hydrateFromDevis, serializeLayout } from './prefill'; // ACAL1532
 import { appliquerHydratationAuCtx } from './hydratation'; // ACAL1532
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
+
+// ACAL1641 — le contexte de la VRAIE entrée (`initRoofToolPro8`) : sans WebGL en jsdom, on relève le `ctx` passé à la scène.
+const entree: { ctx: Ctx | null } = { ctx: null };
+vi.mock('./scene3d', async (orig) => {
+  const reel = await orig<typeof import('./scene3d')>();
+  return { ...reel, createScene3d: (ctx: Ctx, ...r: unknown[]) => { entree.ctx = ctx; return (reel.createScene3d as (...x: unknown[]) => unknown)(ctx, ...r); } };
+});
 
 /** Les SOURCES câblés ici (pages à effets de bord, non importables en test). Chemins
  *  depuis le dossier de travail (`apps/web`), comme `cablageLot2.test.ts`. */
@@ -422,6 +433,52 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(bulle.texte()).not.toBe('');
     expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+  });
+
+  // Le branchement DANS L'ENTRÉE (`roof-tool-pro11.ts`) : l'outil réel est monté, l'affectation passe par la méthode
+  // `setAffectationChaines` de son API, le survol par l'écouteur `mousemove` qu'il pose sur la carte, le module par le vrai
+  // hit-test `layoutPanelAt` (point d'écran → mètres du plan). Retirer l'une des deux lignes « ACAL1641 » de l'entrée ⇒ rouge.
+  it('ACAL1641 — entrée réelle : setAffectationChaines puis mousemove sur la carte ⇒ « · chaîne 1 », « · non raccordé », rien hors module', async () => {
+    fakeMaps.length = 0; entree.ctx = null;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    try {
+      const init = await loadTool();
+      let api: RoofToolApi | null = null;
+      init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a: RoofToolApi) => { api = a; } } as never);
+      fakeMaps[0].fire('load', {});
+      const ctx = entree.ctx!;
+      const origine: [number, number] = [-7.6, 33.5];
+      const cellules = [{ index: 0, cx: 0, cy: 0 }, { index: 1, cx: 2, cy: 0 }];
+      const plan = {
+        pack: { origin: origine, ringENU: [[-10, -3], [10, -3], [10, 3], [-10, 3]], azimuthDeg: 0 },
+        grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, panels: cellules.map(({ cx, cy }) => ({ cx, cy })), kwc: 1 },
+        tiltDeg: 0, family: 'S', flush: false,
+      } as unknown as LayoutPlan;
+      Object.assign(ctx, {
+        closed: true, vertices: [[-7.6001, 33.4999], [-7.5999, 33.4999], [-7.5999, 33.5001], [-7.6001, 33.5001]],
+        layoutMode: true, layoutPlan: plan, activePanelCellIndex: [0, 1], layoutState: { cells: cellules, occupied: new Set([0, 1]) },
+      });
+      // Le point d'écran EST la position en mètres du plan (x vers l'est, y vers le nord) : `unproject` la rend en degrés.
+      const cos = Math.cos(origine[1] * DEG2RAD);
+      Object.assign(fakeMaps[0], { unproject: (pt: { x: number; y: number }) => ({ lng: origine[0] + pt.x / (DEG2M * cos), lat: origine[1] + pt.y / DEG2M }) });
+      const survoler = (x: number, y: number) => fakeMaps[0].fire('mousemove', { point: { x, y }, lngLat: fakeMaps[0].unproject({ x, y } as never), originalEvent: { clientX: 40, clientY: 30 } });
+      const bulle = () => { const el = document.getElementById(ID_INFO_BULLE_OMBRAGE); return el && !el.hidden ? el.textContent ?? '' : ''; };
+      const pan = ctx.activeAreaId;
+      survoler(0, 0); // aucune affectation servie : la bulle parle, sans chaîne
+      expect(bulle()).not.toBe('');
+      expect(bulle()).not.toMatch(/chaîne|raccordé/);
+      api!.setAffectationChaines!([{ module: `${pan}#1`, chaine: 1, mppt: 1 }, { module: `${pan}#2`, chaine: null, mppt: null }] as never);
+      survoler(0, 0); // pan sans obstacle : pas de tête « Accès solaire », la chaîne ouvre la bulle
+      expect(bulle()).toContain('chaîne 1 · ');
+      survoler(2, 0);
+      expect(bulle()).toContain('non raccordé · ');
+      expect(bulle()).not.toContain('chaîne');
+      survoler(40, 40); // hors de tout module : la bulle se cache
+      expect(bulle()).toBe('');
+    } finally {
+      vi.unstubAllGlobals(); vi.resetModules();
+    }
   });
 
   it('ACAL729 — chaque module dit SON accès annuel (pas celui du premier), et un module hors plan ne dit rien', () => {
