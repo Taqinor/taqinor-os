@@ -2320,6 +2320,9 @@ class SimulationParLeMoteurTest(TestCase):
         with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception,
                                                  'apply_async') as relance:
             depart = self._enregistrer(vide)
+            # ACAL2011 : changer la pose le dit toujours au moteur unique (UNE émission, celle de
+            # ``enregistrer_layout``) ; ce que la pose incomplète ne fait pas, c'est lancer la simulation.
+            relance.reset_mock()
             self.calepinage.refresh_from_db()
             with patch_materiel():
                 rendu = lancer_simulation_automatique(self.calepinage, user=self.user)

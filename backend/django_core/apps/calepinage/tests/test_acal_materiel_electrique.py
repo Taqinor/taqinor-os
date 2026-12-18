@@ -620,10 +620,14 @@ class MaterielRetenuParLeDevis(BaseMateriel):
         self.assertNotIn('contre 16', json.dumps(sans, ensure_ascii=False))
         self.assertNotIn('longueur de chaîne calculée', json.dumps(sans, ensure_ascii=False))
 
+        # La conception courante est mémorisée sur l'instance (``_MEMOIRE_CONCEPTION``) : chaque changement
+        # de conception se relit sur un calepinage rechargé, comme le ferait une requête.
         self._conception(longueur=14)
+        calepinage = Calepinage.objects.get(pk=calepinage.pk)
         premier = resultat_calepinage(calepinage)['longueur_chaine']
         calcul = premier['longueur'] or max(premier['par_pan'].values())
         self._conception(longueur=calcul)
+        calepinage = Calepinage.objects.get(pk=calepinage.pk)
         egal = resultat_calepinage(calepinage)
         self.assertEqual((egal['longueur_chaine']['ecart'], egal['longueur_chaine']['hors_tolerance']), (0, False))
         self.assertNotIn('calculée', json.dumps(egal, ensure_ascii=False))
@@ -633,6 +637,7 @@ class MaterielRetenuParLeDevis(BaseMateriel):
 
         autre_longueur = calcul + 2 if calcul + 2 != 16 else calcul + 3  # jamais le 16 d'appel d'offres
         self._conception(longueur=autre_longueur)
+        calepinage = Calepinage.objects.get(pk=calepinage.pk)
         autre = resultat_calepinage(calepinage)
         self.assertEqual(autre['longueur_chaine']['ecart'], calcul - autre_longueur)
         texte = json.dumps(autre, ensure_ascii=False)

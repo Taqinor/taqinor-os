@@ -448,7 +448,7 @@ describe('Étape Résultats — lien vers le devis envoyé (ACAL1956)', () => {
 
 /* ACAL2015 (D-ACAL-86 « un seul chiffre par valeur, le plus réaliste ») — module voisin : `EtapeResultats.test.jsx` dépasse
    2 000 lignes. Brouillon lié (et sans devis) à la taille de la pose, simulation à jour : la production de la conception n'est
-   pas redite à côté de la simulation ; un devis lié garde, nommée, sa ligne « Le devis annonce » (ACAL1638, D-ACAL-203 :
+   pas redite à côté de la simulation ; seul un devis ENVOYÉ garde, nommée, sa ligne « Le devis annonce » (D-ACAL-275, ACAL1638 :
    elle dit ce que le document imprime). Les phrases sans chiffre (désignations, devis lié
    qui ne porte pas la pose) restent. */
 describe('Étape Résultats — une seule production annuelle, brouillon lié ou sans devis (ACAL2015)', () => {
@@ -481,11 +481,10 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     const d = resultat({ devisLie })
     expect(d.conception.puissance_kwc).toBe(d.pose.kwc)
     await ouvrir(d)
-    // ACAL1638 / D-ACAL-203 — devis lié : la simulation ET, nommé, ce que le devis imprime ; sans devis : la simulation seule.
-    expect(productionsRendues(d)).toEqual(devisLie
-      ? [d.production.total.p50_kwh, d.ecart_devis.production_devis_kwh] : [d.production.total.p50_kwh])
-    if (devisLie) expect(document.body).toHaveTextContent(/Le devis annonce/)
-    else expect(document.body).not.toHaveTextContent(/Le devis annonce/)
+    // D-ACAL-275 — brouillon lié (devis non envoyé) ou sans devis : UN seul chiffre, la simulation ; « Le devis annonce »
+    // ne revient qu'une fois le devis ENVOYÉ (ACAL1638, couvert par `EtapeResultats.test.jsx`).
+    expect(productionsRendues(d)).toEqual([d.production.total.p50_kwh])
+    expect(document.body).not.toHaveTextContent(/Le devis annonce/)
     expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
     // Les phrases de la conception sans chiffre restent dites.
     expect(document.body).toHaveTextContent(d.conception.designations[0])
