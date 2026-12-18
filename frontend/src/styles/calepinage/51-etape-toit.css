@@ -63,9 +63,9 @@
   padding: 0 4px;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--cal-filet-fort);
+  border-color: var(--cal-tuile-filet);
   border-radius: var(--cal-rayon-tuile);
-  background: var(--cal-surface);
+  background: var(--cal-tuile-fond);
   color: var(--cal-texte-1);
   font-weight: 500;
   font-size: 0.75rem;
@@ -169,7 +169,7 @@
 .cal-coque .cal-toit-pente-tag {
   padding: 2px 8px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond));
+  background: var(--cal-tag-fond);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--cal-surveiller-texte);
@@ -183,9 +183,9 @@
   padding: 0 12px;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--cal-filet-fort);
+  border-color: var(--cal-contour-filet);
   border-radius: var(--cal-rayon-bouton);
-  background: var(--cal-surface);
+  background: var(--cal-contour-fond);
   color: var(--cal-texte-1);
   font-weight: 600;
   font-size: 0.875rem;

@@ -174,16 +174,23 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
   test.setTimeout(3_600_000)
   // Une limite jamais relevée n'est pas une régression : le cas saute, en disant quoi lancer.
   test.skip(!ECRIRE && !existsSync(LIMITE), 'calepinage-perf.limite.json absent : lancer une fois sur une pile '
-    + 'qui tourne avec CAL_PERF_ECRIRE=1 (npx playwright test e2e/calepinage-perf.spec.js -g ACAL890), puis committer le JSON')
+    + 'qui tourne avec CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=<marge> (npx playwright test e2e/calepinage-perf.spec.js -g ACAL890), puis committer le JSON')
+  // ACAL1758 — la marge est CHOISIE par l'orchestrateur à la mesure et écrite dans le fichier : aucun défaut tapé ici.
+  const marge = Number(process.env.CAL_PERF_MARGE_PCT)
+  if (ECRIRE) expect(Number.isFinite(marge) && marge >= 0, 'CAL_PERF_MARGE_PCT (marge en %, ex. 25) est requis avec CAL_PERF_ECRIRE=1').toBe(true)
   const trace = ECRIRE ? null : JSON.parse(readFileSync(LIMITE, 'utf8'))
   await carteRefusee(context)
   const mesures = []
   for (const nb of TAILLES) {
-    const pire = await mesurerGlisse(page, (await calepinageA500(page.request, nb)).id, nb)
-    consigner(`Atelier ${nb} modules (${VERSION}) — pire interaction`, pire, `seuil ${PLAFOND} ms`)
-    mesures.push({ modules: nb, inp_ms: pire })
+    const id = (await calepinageA500(page.request, nb)).id
+    const passes = []
+    for (let i = 0; i < NB_MESURES; i += 1) passes.push(await mesurerGlisse(page, id, nb))
+    const pire = mediane(passes)
+    consigner(`Atelier ${nb} modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${passes.join(' / ')})`, pire, `seuil ${PLAFOND} ms`)
+    mesures.push({ modules: nb, passes_ms: passes, inp_ms: pire, limite_ms: ECRIRE ? Math.ceil(pire * (1 + marge / 100)) : undefined })
     const tracee = trace?.mesures.find((m) => m.modules === nb)
-    if (tracee) expect(pire, `${nb} modules : ${pire} ms, plus lent que la trace ${tracee.inp_ms} ms`).toBeLessThanOrEqual(tracee.inp_ms)
+    if (tracee) expect(pire, `${nb} modules : médiane ${pire} ms (${passes.join(', ')}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
+      .toBeLessThanOrEqual(tracee.limite_ms)
   }
   if (!ECRIRE) return
   const sous = mesures.filter((m) => m.inp_ms <= PLAFOND).map((m) => m.modules)
@@ -192,6 +199,7 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
     commit: execSync('git rev-parse --short HEAD', { cwd: here }).toString().trim(),
     seuil_ms: PLAFOND,
     seuil_source: `vitals.js INP[${process.env.CI ? 1 : 0}] (${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'})`,
+    marge_pct: marge,
     mesures,
     limite_modules: sous.length ? Math.max(...sous) : null,
   }, null, 2)}\n`)

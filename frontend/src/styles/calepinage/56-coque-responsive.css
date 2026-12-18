@@ -217,7 +217,7 @@
     box-shadow: var(--cal-ombre-posee);
   }
   .cal-coque .cal-panneau-etape {
-    border: 0;
+    border: var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet);
     border-radius: var(--cal-rayon-panneau);
     box-shadow: var(--cal-ombre-panneau);
     overflow: hidden;
@@ -537,6 +537,12 @@
   /* ACAL1982 — la consigne du tracé (#rp9-etat-vide) s'affiche aussi pendant le chargement, sur toute étape : la pastille passe sous elle. */
   .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(#rp9-etat-vide:not([hidden])) .cal-coque-statut { top: 164px; }
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(var(--cal-tiroir) + 28px + 56px + 12px); }
+  /* ACAL1808 (mesuré en Chromium, 390 × 844, 3 coins posés) — la pastille porte DEUX textes côte à côte : la consigne du tracé,
+     serrée sur 161 px, passait sur 4 lignes (86 px) et recouvrait la moitié haute de « Terminer le tracé ». Le second texte
+     (« Jeu de réglages… ») cède la place en premier, et le bouton passe AU-DESSUS de la pastille : il se touche toujours. */
+  .cal-coque[data-expert='0'][data-sans-toit='1'] .cal-coque-statut #rp9-status { flex: 1 1 auto; }
+  .cal-coque[data-expert='0'][data-sans-toit='1'] .cal-coque-statut #rp9-jeu-reglages { flex: 0 10000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { z-index: calc(var(--z-base) + 12); }
   /* ACAL1745 — une alerte à boutons (GPS du lead corrigé…) ne tient pas sur UNE ligne à 390 px : le texte passe à la
      ligne, les boutons s'empilent en colonne, chacun de 44 px de haut, rien ne sort de l'écran. */
   .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) {
