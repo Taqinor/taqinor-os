@@ -1752,6 +1752,22 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     <div id="rp9-map"></div><div class="cal-coque-sur-carte"><div data-testid="cal-barre-outils-carte"></div></div>
     <div class="cal-coque-statut"><p id="rp9-status">Imagerie satellite indisponible</p></div>
     <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+  const TOIT_BOITES = {
+    '#rp9-map': [0, 300, 390, 600], '#rp9-studio-inspecteur': [0, 504, 390, 600],
+    '[data-testid="cal-barre-outils-carte"]': [12, 428, 378, 484], '.cal-coque-statut': [13, 379, 321, 420],
+  }
+  it('ACAL1824 — téléphone, étape Toit : marge basse = tiroir + barre + pastille + écarts, rien en haut', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 600 - 379 + 8, gauche: 0, droite: 0 })
+  })
+
+  it('ACAL1824 — bureau / tablette (rail vertical) : la pastille garde la règle du milieu (1 440 et 1 180 inchangés)', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 300, 72, 600] })
+    expect(margesCouvertes(document).haut).toBeGreaterThan(0)
+  })
+
   it('R42-16 — l’état qui empile la pastille sur la barre : Toit, Guidé, carte ; ni Panneaux, ni Expert, ni présentation', () => {
     const ETAT = ".cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut"
     document.body.innerHTML = TOIT_TEL
