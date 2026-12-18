@@ -259,7 +259,7 @@ def _gabarit(cle, brut):
             and 'chassis_sous_pente_deg' not in propre:
         raise _refus(
             "« Inclinaison du châssis » exige « Seuil châssis incliné » : "
-            "saisissez d'abord « chassis_sous_pente_deg ».",
+            "saisissez d'abord ce seuil.",
             f'{champ}.chassis_sous_pente_deg')
     return propre
 

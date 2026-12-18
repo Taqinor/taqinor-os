@@ -155,7 +155,7 @@ def messages_du_fichier(source: str, classe: str) -> list:
                 continue
             nom = _nom(noeud.func)
             if not (nom == "ValidationError" or (nom == "Response" and _statut_de_refus(noeud))
-                    or (classe == "service" and id(noeud) in leves)):
+                    or id(noeud) in leves):
                 continue
             vus.add(id(noeud))
             nommes = [kw.value for kw in noeud.keywords if kw.arg in ("detail", "message", "data")]

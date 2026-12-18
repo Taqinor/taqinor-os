@@ -109,12 +109,11 @@ def _resoudre(company, corps):
         tag = (Tag.objects.filter(company=company, pk=tag_id).first()
                if tag_id is not None and company is not None else None)
         if tag is None:
+            lisible = isinstance(brut_id, int) or str(brut_id).isascii()
             raise EtiquetteRefusee(
                 'Étiquette introuvable dans le vocabulaire de cette société '
-                '(tag_id : %s).' % (brut_id if isinstance(brut_id, int)
-                                    or str(brut_id).isascii()
-                                    else '(illisible)',), champ='tag_id',
-                introuvable=True)
+                '(identifiant : %s).' % (brut_id if lisible else '(illisible)',),
+                champ='tag_id', introuvable=True)
         champ = 'tag_id'
     elif nom:
         # U+0000 / demi-substitut : aucun nom de vocabulaire ne peut en porter,
@@ -134,8 +133,8 @@ def _resoudre(company, corps):
         champ = 'nom'
     else:
         raise EtiquetteRefusee(
-            "Indiquez l'étiquette à poser ou à retirer : « tag_id » "
-            "(identifiant) ou « nom » (nom exact).", champ='tag_id')
+            "Indiquez l'étiquette à poser ou à retirer, par son identifiant "
+            "ou par son nom exact.", champ='tag_id')
     if tag.nom == NOM_TAG_MODELE:
         raise EtiquetteRefusee(
             '« %s » est le drapeau système des modèles réutilisables : il se '

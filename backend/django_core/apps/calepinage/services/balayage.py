@@ -268,8 +268,8 @@ def _onduleur_au_ratio(calepinage, layout, materiel):
     if (evaluation is None or not evaluation.nombre
             or not (evaluation.ac_kw_unitaire or 0) > 0):
         raise BalayageInvalide(
-            "L'axe « ratio_dc_ac » exige un onduleur désigné avec sa "
-            "puissance AC (« electrique.onduleurs »).",
+            "Faire varier le rapport panneaux / onduleur exige un onduleur "
+            "désigné avec sa puissance AC : désignez-le à l'étape Électrique.",
             champ='electrique.onduleurs')
     return resolu, evaluation.puissance_dc_kwc, evaluation.nombre
 

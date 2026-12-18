@@ -281,8 +281,8 @@ def _allee_circulation_entree(brut, indice):
                                "Largeur d'allée de circulation")
     if largeur <= 0:
         raise ReglageInvalide(
-            f"« {prefixe}.largeur_m » doit être strictement positive "
-            f"(reçu : {largeur}).", champ=f'{prefixe}.largeur_m')
+            "La largeur de l'allée de circulation doit être strictement "
+            f"positive (reçu : {largeur}).", champ=f'{prefixe}.largeur_m')
 
     source = str(brut.get('source') or '').strip()
     if not source:
