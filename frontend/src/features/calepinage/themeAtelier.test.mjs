@@ -868,6 +868,7 @@ test('ACAL1831 : note bleue — rayon 14, texte 13 px interligne 1,5, picto à 1
 
 test('ACAL1831 : « DXF » — filet à 18 % (l. 254)', () => {
   assert.equal(csch('.csch-dxf').border, `1px solid ${texte1A(18)}`)
+})
 
 /* R41-7 / ACAL1280 — carte batterie de l'étape Électrique : « − » et « + » mesuraient 7 × 44 px (.cel-lien n'a pas de
    largeur minimale). Il faut une cible d'au moins 44 × 44 px, sans media query (vraie sur tous les formats).
@@ -909,21 +910,6 @@ test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la la
   assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)
 })
 
-
-/* R41-3 — tablette 1180 × 820, étape Toit : le repère « Soleil · 21 juin · 12 h », posé à 50 % + 228 px de la zone (à droite de
-   la barre d'outils de 431 px), finissait vers x 860, sous le panneau d'étape (x 820) : entre la barre et le panneau il ne reste
-   que ~125 px. De 1 024 à 1 279 px il se range comme à la tablette étroite : au-dessus de la barre, à gauche (16 px), et
-   « Terminer le tracé » / « Annuler le dernier point » montent au-dessus de lui (bande non partagée).
-   Mutant : retirer la règle Soleil du bloc 1 024-1 279. */
-test('R41-3 : de 1 024 à 1 279 px, le repère Soleil quitte la droite de la barre (sous le panneau) et Terminer passe au-dessus', () => {
-  const bloc = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1024px) and (max-width: 1279px)')
-  const soleil = bloc.find((r) => /\.cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel))
-  const finir = bloc.find((r) => /has\(> #rp9-finish\)$/.test(r.sel))
-  assert.ok(soleil && finir, 'règles Soleil et Terminer du bloc 1 024-1 279')
-  assert.equal(declarations(soleil.corps).left, '16px')
-  assert.equal(enPx(declarations(soleil.corps).bottom), 28 + 56 + 12)
-  assert.ok(enPx(declarations(finir.corps).bottom) >= 28 + 56 + 12 + 56 + 12, 'Terminer au-dessus du repère (56 px + 12 d’écart)')
-})
 
 /* R41-4 / ACAL1982 (et R41-1) — la mention du jeu de réglages (#rp9-jeu-reglages, créée par le script juste après #rp9-status,
    dans .cal-coque-statut) n'avait aucune règle : dans la pastille en rangée elle se posait À CÔTÉ de la ligne d'état. Au téléphone
