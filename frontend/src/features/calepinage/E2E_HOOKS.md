@@ -1177,6 +1177,7 @@ retiré plus un hook ajouté.
 | `cal-resynchroniser-devis-haut` | R41-8, devis lié à jour — bandeau : « Resynchroniser le devis » en lien discret. |
 | `cal-devis-a-jour` | R41-8, devis lié à jour — bloc du bas : état « Devis à jour · réf. ». |
 | `cal-ouvrir-devis` | R41-8, devis lié à jour — bloc du bas : lien « Ouvrir le devis ». |
+| `cal-conception-refusee` | Lot 41 — simulation terminée, conception refusée par le moteur (`resultat.conception_refusee`) : alerte avec le motif servi et, quand l'écran sait où, le lien vers le champ. |
 
 ## Règle du dépôt : une tâche d'écran cochée d'après une maquette cite sa paire (ACAL1315)
 

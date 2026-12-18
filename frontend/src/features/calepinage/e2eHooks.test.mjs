@@ -1017,6 +1017,7 @@ export const ALL_HOOKS = [
   'cal-periode-meteo',
   'cal-periode-meteo-resultat',
   'cal-sur-non-raccordes',
+  'cal-conception-refusee',
 ]
 
 function readDoc() {
