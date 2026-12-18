@@ -242,11 +242,16 @@ _IMPOSES = (('panneau_produit_id', 'module_produit', ('module', 'module_produit'
              'onduleur_designe', 'onduleurs'))
 
 
-def dire_l_impose(resultat, provenance, *, pose_a_la_main=False):
+def dire_l_impose(resultat, provenance, *, pose_a_la_main=False, pose_complete=False):
     """Relecture E6 m2 — chaque valeur posée par un humain (``resultat.imposes_retenus`` :
     matériel désigné, compte d'une pose ajustée à la main) porte la source ``impose`` sur
     les options qui la portent, et l'entrée figure dans ``entrees_utilisees`` (le produit
-    par son NOM ; ``provenance`` : ``calepinage`` ou ``saisie`` pour l'aperçu)."""
+    par son NOM ; ``provenance`` : ``calepinage`` ou ``saisie`` pour l'aperçu).
+
+    Décision du fondateur du 18/12/2026 (un seul chiffre partout) — ``pose_complete`` : le
+    compte d'une pose COMPLÈTE non ajustée donne la taille ; la taille et la puissance portent
+    la source ``pose`` (jamais ``impose`` : personne ne l'a tapée) et ``entrees_utilisees.pose``
+    le dit, comme pour la pose ajustée."""
     imposes = resultat.imposes_retenus or {}
     for cle, produit, cles, entree, nom in _IMPOSES:
         try:
@@ -261,12 +266,12 @@ def dire_l_impose(resultat, provenance, *, pose_a_la_main=False):
             lu = portees[0][nom]['valeur']
             resultat.entrees_utilisees[entree] = {
                 'valeur': (lu[0].get('designation') if isinstance(lu, list) and lu else lu), 'source': provenance}
-    nombre = imposes.get('nb_panneaux') if pose_a_la_main else None
+    nombre = imposes.get('nb_panneaux') if pose_a_la_main or pose_complete else None
     if nombre:
         for v in resultat.valeurs.values():
             if (v.get('nb_panneaux') or {}).get('valeur') == nombre:
                 for c in ('nb_panneaux', 'puissance_kwc'):
-                    v[c]['source'] = 'impose'
+                    v[c]['source'] = 'impose' if pose_a_la_main else 'pose'
         resultat.entrees_utilisees['pose'] = {'valeur': nombre, 'source': provenance}
 
 

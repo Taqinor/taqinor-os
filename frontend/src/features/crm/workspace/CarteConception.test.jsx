@@ -121,6 +121,23 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
       .toContain(CONCEPTION.declencheur.raison)
   })
 
+  it('décision du 18/12/2026 — taille reprise de la pose (entrees_utilisees.pose servi) : la carte le dit avec le compte servi ; sans pose : rien', async () => {
+    const industriel = exempleContrat('ventes', 'conception_lead', 'exemple_industriel')
+    ventesApi.getConceptionLead.mockResolvedValue({ data: industriel })
+    const { unmount } = rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.getByTestId('carte-conception-taille-pose').textContent)
+      .toBe(`Taille reprise de la pose du calepinage : ${industriel.entrees_utilisees.pose.valeur} panneaux.`)
+    unmount()
+    // Sans calepinage dont la pose donne la taille (l'exemple résidentiel) : aucune phrase de plus.
+    expect(CONCEPTION.entrees_utilisees.pose).toBeUndefined()
+    ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
+    rendre()
+    await screen.findByTestId('carte-conception')
+    expect(screen.queryByTestId('carte-conception-taille-pose')).toBeNull()
+    expect(texte()).not.toContain('Taille reprise')
+  })
+
   it('« Recalcul en cours » quand la version est périmée, avec les valeurs gardées', async () => {
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...clone(CONCEPTION), perimee: true } })
     rendre({ delaiRelectureMs: 600000 }) // la relecture suivante n'a pas encore eu lieu : le recalcul est en cours
