@@ -37,6 +37,9 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
   const economies = lire(table, 'economies_annuelles')
   const m3 = lire(table, 'm3_jour')
   const retour = lire(table, 'payback')
+  // Rejeu lot 40 — sans retour chiffré, la phrase servie nomme déjà le retour (« retour sur investissement : après un
+  // premier devis ») : elle se lit seule sous la liste, jamais derrière le libellé « Retour » (mot doublé).
+  const motifSeul = table?.payback !== undefined && retour == null && !!payback?.motif
   return (
     <div className="min-w-0 flex-1" data-testid={`carte-conception-option-${option}`}>
       {titre && (
@@ -73,7 +76,7 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
             {formatMAD(economies, { decimals: 0 })}/an
           </Ligne>
         )}
-        {table?.payback !== undefined && (
+        {table?.payback !== undefined && !motifSeul && (
           <Ligne libelle="Retour">
             {retour != null
               ? <>
@@ -96,6 +99,10 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
           </Ligne>
         )}
       </dl>
+      {motifSeul && (
+        <p className="m-0 mt-1 text-xs text-muted-foreground first-letter:uppercase"
+          data-testid={`carte-conception-retour-motif-${option}`}>{payback.motif}</p>
+      )}
     </div>
   )
 }

@@ -308,6 +308,7 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     const { unmount } = rendre()
     await screen.findByTestId('carte-conception')
     expect(texte()).toContain('retour sur investissement : après un premier devis')
+    expect(texte()).not.toMatch(/retour\s*retour/i) // rejeu lot 40 : jamais « Retour retour sur investissement »
     expect(texte()).not.toContain("d'après le devis")
     unmount()
     ventesApi.getConceptionLead.mockResolvedValue({ data: CONCEPTION })
