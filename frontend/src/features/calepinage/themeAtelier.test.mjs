@@ -1164,3 +1164,13 @@ test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres 
   assert.equal(phrase.flex, '1 0 100%')
   assert.equal(phrase['white-space'], 'nowrap') // ACAL1807 : une ligne tronquée, inchangée
 })
+
+// ACAL2105 — au téléphone, pendant le tracé, la bande des deux boutons ne se cache pas sous le tiroir : elle est posée au-dessus
+// du tiroir ET du rail du bas (la bande est `fixed`, le tiroir s'arrête au rail). La règle est lue, la hauteur rendue se mesure
+// au navigateur (390 × 664 : les deux boutons ≥ 44 px, un toucher sur la carte pose un point).
+test('ACAL2105 : au téléphone, les boutons du tracé ne recouvrent pas la carte ni ne passent sous le tiroir', () => {
+  const tel = blocMedia(feuille('calepinage/42-trace-toit.css'), '@media (max-width: 639px)')
+  const bande = tel.find((r) => /> div:has\(> :is\(#rp9-finish/.test(r.sel))
+  assert.ok(bande, 'règle de la bande du tracé absente de 42-trace-toit.css')
+  assert.equal(declarations(bande.corps).bottom, 'calc(var(--cal-tiroir) + var(--cal-rail-bas))')
+})
