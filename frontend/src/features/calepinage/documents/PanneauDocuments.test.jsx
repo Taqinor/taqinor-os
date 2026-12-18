@@ -1390,7 +1390,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // Lot 40 (fidélité Documents, point 1) — « Générer le devis → » et sa légende ne passent plus sous la flottaison.
   it('lot 40 — au-dessus de 900 px, le pied de « Prêt à envoyer ? » colle au bas de la fenêtre', () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    brut.textContent = readFileSync('src/styles/calepinage/56-coque-responsive.css', 'utf8')
     document.head.appendChild(brut)
     const bloc = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 901px/.test(r.conditionText)
       && [...r.cssRules].some((x) => x.selectorText === '.cdoc-pret > .cdoc-pied'))
