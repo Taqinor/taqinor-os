@@ -561,7 +561,7 @@
 /* « DXF » : le bouton secondaire de la même taille que l'action (52 px, rayon 14, 15 px graisse 700). */
 .csch-dxf {
   height: 52px;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 1px solid var(--cal-filet-fort);
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surface);
