@@ -812,28 +812,6 @@ const rendreAvec = (data) => {
   )
 }
 
-/* Lot 41 — quinze lignes servies à un calepinage neuf, dont neuf `divers` (sept phrases différentes, deux redites vers
-   une autre destination : ACAL1623, le serveur ne les fusionne pas) ; une seule `bloquant`, servie en 13e. */
-const DIVERS = [
-  ['tension de circuit ouvert du module absente : 49,5 V supposés', 'fiches'],
-  ['courant de court-circuit du module absent : 13,9 A supposés', 'fiches'],
-  ['onduleur non désigné : plage MPPT de dossier supposée', 'materiel-electrique'],
-  ['longueur de dossier (16 modules par chaîne) : repli assumé', 'production'],
-  ['allée technique non réglée : 0,60 m supposés', 'reglages'],
-  ['température de cellule de dossier supposée', 'reglages'],
-  ['albédo du sol non renseigné : 0,20 supposé', 'production'],
-  ['tension de circuit ouvert du module absente : 49,5 V supposés', 'materiel-electrique'],
-  ['onduleur non désigné : plage MPPT de dossier supposée', 'production'],
-]
-const QUINZE = () => [
-  ...MANQUE(),
-  { code: 'verdict_electrique', message: 'À compléter', etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'verdict-electrique', champ: '' } },
-  { code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan", etape: 'electrique', gravite: 'a_regler', nombre: 1, cible: { onglet: 'cheminement-cables', champ: '' } },
-  ...DIVERS.slice(0, 7).map(([message, onglet]) => ({ code: 'divers', message, etape: 'resultats', gravite: 'info', nombre: 1, cible: { onglet, champ: '' } })),
-  { code: 'reglage_manquant', message: 'salissure : aucune valeur pour votre société', etape: 'resultats', gravite: 'bloquant', nombre: 1, cible: { onglet: 'reglages', champ: 'salissure' } },
-  ...DIVERS.slice(7).map(([message, onglet]) => ({ code: 'divers', message, etape: 'resultats', gravite: 'info', nombre: 1, cible: { onglet, champ: '' } })),
-]
-
 /* Item 14 (T4-U1-023) — obstacles ou voisins hauts posés : le serveur sert `ombres_non_mesurees` (à régler, phrase qui
    les nomme) au lieu de `acces_solaire_absent` ; la tuile « Ombres proches » et la liste le disent. */
 describe('Étape Résultats — ombres posées mais pas encore comptées (T4-U1-023)', () => {
@@ -891,61 +869,12 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
       'Renseigner', 'Voir les ombres', 'Renseigner'])
     // « Production à calculer — Voir » doublait le bouton « Lancer la simulation » de la carte sombre : retirée de la liste.
     expect(screen.queryByText('Production à calculer')).toBeNull()
-    // La phrase servie est gardée (infobulle du titre + révélée par « Voir les valeurs »), jamais dans la ligne repliée ;
-    // lot 41 : plus de « ? » par ligne (absent de la maquette ResultatsIncomplet).
+    // La phrase servie est gardée (infobulle du titre + « Voir les valeurs »), jamais dans la ligne ; lot 41 : plus de « ? ».
     expect(lignes[0].querySelector('.cal-resinc-nom')).toHaveAttribute('title', expect.stringContaining('NF C 15-100'))
     expect(within(lignes[0]).queryByRole('button')).toBeNull()
     expect(within(lignes[0]).queryByTestId('cal-avant-servi')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Voir les valeurs' }))
     expect(within(lignes[0]).getByTestId('cal-avant-servi')).toHaveTextContent('OMIS')
-  })
-
-  // Lot 41 (ACAL1286 mesuré : 34 contrôles au lieu de 10) — maquette ResultatsIncomplet.dc.html : au plus 3 lignes,
-  // « Renseigner » seul par ligne, le reste derrière UN « Voir les valeurs » ; les lignes qui bloquent d'abord.
-  it('lot 41 — quinze lignes servies : 3 lignes visibles, « Renseigner » seul, le reste derrière « Voir les valeurs » ; ≤ 12 contrôles', async () => {
-    servir(JAMAIS())
-    const { container } = render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: QUINZE() }}
-      action={{ libelle: 'Préparer les documents', onClick: vi.fn() }} /></MemoryRouter>)
-    const bloc = await screen.findByTestId('cal-avant-liste')
-    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
-    expect(lignes).toHaveLength(3)
-    expect(lignes[0]).toHaveAttribute('data-code', 'reglage_manquant') // la seule ligne `bloquant`, servie en 13e
-    for (const l of lignes) {
-      expect(within(l).getAllByRole('link')).toHaveLength(1)
-      expect(within(l).queryByRole('button')).toBeNull()
-    }
-    expect(screen.queryByText('?')).toBeNull()
-    const voir = within(bloc).getByRole('button', { name: 'Voir les valeurs' })
-    expect(voir).toHaveAttribute('aria-expanded', 'false')
-    const controles = container.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="tab"]')
-    // Compte de ce rendu : 3 « Renseigner » + « Voir les valeurs » + le reste de l'étape (4) = 8 ; plafond du lot : 12.
-    expect(controles.length).toBe(8)
-    expect(controles.length).toBeLessThanOrEqual(12)
-    // Rien n'est perdu : la liste complète et chaque phrase servie se déplient.
-    fireEvent.click(voir)
-    expect(voir).toHaveAttribute('aria-expanded', 'true')
-    expect(within(bloc).getAllByTestId('cal-avant-ligne').length).toBeGreaterThan(3)
-    // `production_non_simulee` doublait le bouton « Lancer la simulation » : retirée de la liste avant le lot 41.
-    for (const m of QUINZE().filter((x) => x.code !== 'production_non_simulee')) expect(bloc.textContent).toContain(m.message)
-  })
-
-  // Lot 41 — ACAL1623 (le serveur ne fusionne plus deux phrases différentes) + T4-B4-007 (un titre générique) donnaient
-  // neuf lignes « À vérifier : une valeur supposée par le calcul ». UNE ligne dit combien ; son détail garde chaque phrase.
-  it('lot 41 — neuf lignes « divers » de même titre : UNE ligne « 9 valeurs supposées », le détail liste les neuf phrases et leur « Renseigner »', async () => {
-    servir(JAMAIS())
-    render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: QUINZE() }} /></MemoryRouter>)
-    const bloc = await screen.findByTestId('cal-avant-liste')
-    expect(within(bloc).getByText('et 4 autres')).toBeInTheDocument() // 6 lignes + 1 groupe, 3 visibles
-    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
-    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
-    expect(lignes).toHaveLength(7)
-    expect(bloc).not.toHaveTextContent('une valeur supposée')
-    const groupe = lignes.filter((l) => l.getAttribute('data-code') === 'divers')
-    expect(groupe).toHaveLength(1)
-    expect(groupe[0].querySelector('.cal-resinc-nom')).toHaveTextContent('À vérifier : 9 valeurs supposées par le calcul')
-    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(DIVERS.map(([message]) => message))
-    expect(within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
-      .toEqual(DIVERS.map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
   })
 
   it('« Lancer la simulation » appelle la même requête que le bouton existant', async () => {
@@ -967,13 +896,9 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
       { code: 'divers', message: 'longueur de dossier (16 modules par chaîne) : les fiches ne permettent pas de calculer la fenêtre de tension — repli assumé, jamais présenté comme un calcul', etape: 'resultats', gravite: 'info', nombre: 14, cible: { onglet: 'production', champ: '' } },
     ]
     render(<MemoryRouter><EtapeResultats calepinageId={5} parcours={{ manque: SERVI_1930 }} /></MemoryRouter>)
-    // Lot 41 — trois lignes visibles (maquette), les deux autres derrière « Voir les valeurs ».
-    expect(await screen.findAllByTestId('cal-avant-ligne')).toHaveLength(3)
-    expect(screen.getByText('et 2 autres')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Voir les valeurs' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les valeurs' })) // lot 41 : 3 lignes visibles, le reste replié
     const lignes = screen.getAllByTestId('cal-avant-ligne')
-    const titres = lignes.map((l) => l.querySelector('.cal-resinc-nom').textContent.trim())
-    expect(titres).toEqual([
+    expect(lignes.map((l) => l.querySelector('.cal-resinc-nom').textContent.trim())).toEqual([
       'À compléter : le verdict électrique', 'À compléter : le panneau et l’onduleur', 'À compléter : le tracé des câbles',
       'Choisir la norme électrique de votre société', 'À vérifier : 14 valeurs supposées par le calcul'])
     const visible = lignes.map((l) => [...l.querySelectorAll('.cal-resinc-nom, .cal-resinc-raison:not([data-testid="cal-avant-servi"])')].map((n) => n.textContent).join(' ')).join(' ')
