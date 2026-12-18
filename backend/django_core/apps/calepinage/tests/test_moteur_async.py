@@ -327,9 +327,12 @@ class PoseServieKwcTest(BaseApiCalepinage):
 
         self.assertEqual(juger(), [])
         self.assertIsNone(juger(onduleur_produit=7))
-        self.assertEqual(juger(v_max_abs=45.0), [  # un seul module dépasse déjà : aucune chaîne possible
-            'pose relue — par grand froid, la tension des panneaux (53,6 V) dépasse ce que cet onduleur '
-            'supporte (45,0 V)'])
+        refus = juger(v_max_abs=45.0)  # un seul module dépasse déjà : aucune chaîne possible
+        self.assertEqual(len(refus), 1)
+        # La tension par grand froid dépend de la température minimale du site (réglage de la base) : on
+        # n'en fige pas la valeur, seulement la phrase lue sur la pose et la limite de l'onduleur.
+        self.assertRegex(refus[0], r'^pose relue — par grand froid, la tension des panneaux \(\d+,\d V\) '
+                                   r'dépasse ce que cet onduleur supporte \(45,0 V\)$')
 
     def test_lot41_phase_saisie_du_lead(self):
         """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques des calepinages
