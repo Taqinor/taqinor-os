@@ -331,6 +331,27 @@ class PoseServieKwcTest(BaseApiCalepinage):
             'pose relue — par grand froid, la tension des panneaux (53,6 V) dépasse ce que cet onduleur '
             'supporte (45,0 V)'])
 
+    def test_lot41_phase_saisie_du_lead(self):
+        """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques des calepinages
+        ouverts du lead ; ``None`` sans saisie, ou quand deux calepinages se contredisent."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.selectors_devis import phase_saisie_du_lead
+
+        def calepinage(phases, **champs):
+            return Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose phase',
+                                             resultat={'entree_electrique': {'phases': phases}}, **champs)
+
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
+        calepinage(None)
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
+        premier = calepinage(1)
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'monophase')
+        self.assertIsNone(phase_saisie_du_lead(self.autre, self.lead.pk))  # jamais hors de la société
+        calepinage(3)
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))  # contradiction : rien de supposé
+        Calepinage.objects.filter(pk=premier.pk).delete()
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'triphase')
+
 
 class MemeResultatParLesDeuxCheminsTest(TestCase):
     """ACAL2019 — l'enregistrement (file du moteur) et le bouton rendent le même résultat."""

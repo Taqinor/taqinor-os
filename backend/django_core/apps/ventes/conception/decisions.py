@@ -62,7 +62,7 @@ def _taille_residentielle(lead, company, target_kwc, imposition, journal, dimens
     puissance du panneau automatique (``panneau_defaut``), sinon 710 Wc."""
     from apps.ventes.domain.taille import (
         _AUTO_PANEL_WATT, AutoDevisError, _refus_dimensionnement, _residential_panel_count,
-        phase_client_pour_dimensionnement)
+        phase_et_isolement_pour_composer)
     R = _res()
     taille_kwc = getattr(lead, 'taille_souhaitee_kwc', None)
     cible = None
@@ -86,7 +86,7 @@ def _taille_residentielle(lead, company, target_kwc, imposition, journal, dimens
         if dimensionner is None:
             from apps.ventes.domain.taille import _panneaux_dimensionnement_horaire as dimensionner
         panneaux, watt_retenu, source, optimum_avec = dimensionner(
-            lead=lead, company=company, phase=phase_client_pour_dimensionnement(lead))
+            lead=lead, company=company, phase=phase_et_isolement_pour_composer(lead)[0])
         if panneaux <= 0:
             raise _refus_dimensionnement(source)
         if watt_retenu:
@@ -104,7 +104,7 @@ def decider_taille_residentielle(*, lead, company, target_kwc=None, scenario=Non
     le nom de SON module, cible des ``patch`` de ses tests."""
     from apps.ventes.domain.creation_auto import SCENARIOS_DEMANDABLES
     from apps.ventes.domain.geometrie import zone_toit_depuis_contour
-    from apps.ventes.domain.taille import AutoDevisError, phase_et_isolement_du_lead
+    from apps.ventes.domain.taille import AutoDevisError, phase_et_isolement_pour_composer
     from apps.ventes.etude_horaire import controle_kwh_declare_du_lead
     from apps.ventes.horaire.conso import MESSAGE_KWH_INCOHERENT
     from apps.ventes.utils.options import deux_options_composables
@@ -130,7 +130,7 @@ def decider_taille_residentielle(*, lead, company, target_kwc=None, scenario=Non
     choix_batterie = demande if demande else (getattr(lead, 'batterie_souhaitee', '') or '').strip()
     deux_options = choix_batterie not in ('avec', 'sans')
     # QJR-OFFGRID / ACAL32 / QJR400 — phase et site isolé lus une fois.
-    phase, hors_reseau = phase_et_isolement_du_lead(lead)
+    phase, hors_reseau = phase_et_isolement_pour_composer(lead)
     deux_options = deux_options_composables(deux_options, hors_reseau)
     avec_batterie = R._batterie_hors_reseau(journal, hors_reseau, choix_batterie, choix_batterie == 'avec')
     # L-2OPT — l'axe « avec batterie » a son propre optimum.

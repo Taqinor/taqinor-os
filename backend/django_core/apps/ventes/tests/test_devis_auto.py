@@ -686,6 +686,51 @@ class CompositionImposeeTest(TestCase):
         self.assertNotIn('composition_imposee', devis.etude_params or {})
 
 
+class PhaseSansRaccordementTest(TestCase):
+    """Lot 41 — fiche SANS raccordement : la composition prend la phase des « Saisies
+    électriques » du calepinage et cite sa source. La fiche renseignée reste
+    prioritaire."""
+
+    MONO, TRI = 'Onduleur réseau Huawei 10kW Monophasé', 'Onduleur réseau Huawei 10kW Triphasé'
+
+    def setUp(self):
+        self.company = make_company('lot41-phase')
+        for rang, (nom, prix) in enumerate((('Panneau Canadien Solar 710W', '1400'), (self.MONO, '19000'),
+                                            (self.TRI, '20000'), ('Onduleur hybride Deye 10kW Triphasé', '28000'),
+                                            ('Onduleur hybride Deye 10kW Monophasé', '27000'),
+                                            ('Batterie Dyness 5 kWh', '14000'))):
+            Produit.objects.create(company=self.company, nom=nom, sku='L41-%s' % rang, prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=100)
+
+    def _concevoir(self, saisie=None, **fiche):
+        """``(onduleurs réseau retenus, {code: supposition} du champ « raccordement »)``."""
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception.moteur import calculer_conception
+
+        lead = Lead.objects.create(company=self.company, nom='Phase', prenom='Lead', ville=VILLE_ANCRE, **fiche)
+        if saisie:
+            Calepinage.objects.create(company=self.company, lead_id=lead.pk, titre='Pose lot 41',
+                                      resultat={'entree_electrique': {'phases': saisie}})
+        resultat = calculer_conception(lead, self.company, imposes={'nb_panneaux': 12, 'scenario': 'sans'})
+        self.assertIsNone(resultat.refus, resultat.refus)
+        onduleurs = {ligne.designation for ligne in resultat.lignes if 'Onduleur' in ligne.designation}
+        return onduleurs, {sup['code']: sup for sup in resultat.suppositions if sup['champ'] == 'raccordement'}
+
+    def test_la_phase_saisie_au_calepinage_compose_l_onduleur_et_cite_sa_source(self):
+        onduleurs, dites = self._concevoir(saisie=1)
+        self.assertEqual(onduleurs, {self.MONO})
+        self.assertEqual(list(dites), ['phase_du_calepinage'])
+        self.assertEqual(dites['phase_du_calepinage']['valeur'], 'monophase')
+        self.assertEqual(dites['phase_du_calepinage']['message'], (
+            'Raccordement non renseigné sur la fiche : phase monophasée lue dans les Saisies électriques du '
+            'calepinage. Renseignez « Raccordement » sur la fiche pour la confirmer.'))
+
+    def test_la_fiche_renseignee_reste_prioritaire(self):
+        onduleurs, dites = self._concevoir(saisie=1, raccordement='triphase')
+        self.assertEqual(onduleurs, {self.TRI})
+        self.assertEqual(dites, {})
+
+
 class MarqueurCompositionImposeeTest(SimpleTestCase):
     """Revue B / C — le marqueur ``composition_imposee`` (sans base)."""
 

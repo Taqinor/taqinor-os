@@ -553,7 +553,7 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
     from django.utils import timezone
 
     from apps.ventes.domain import resolution_catalogue as rc
-    from apps.ventes.domain.taille import phase_et_isolement_du_lead
+    from apps.ventes.domain.taille import phase_et_isolement_pour_composer
 
     alertes = []
     demande = (scenario or '').strip().lower()
@@ -564,11 +564,11 @@ def preparer_imposition(*, company, lead, imposes, scenario=None,
             "Type d'installation non renseigné sur le lead : résidentiel "
             'supposé (champ type_installation).'), 'type_installation')
     if lead is not None:
-        phase_lead, hors_reseau = phase_et_isolement_du_lead(lead)
+        phase_lead, hors_reseau = phase_et_isolement_pour_composer(lead)
     else:
         phase_lead, hors_reseau = None, bool(hors_reseau)
     raccordement = (getattr(lead, 'raccordement', '') or '').strip().lower()
-    raccordement_vide = lead is not None and raccordement in ('', 'inconnu')
+    raccordement_vide = lead is not None and raccordement in ('', 'inconnu') and not phase_lead
     batterie_demandee = bool(imposes.get('batterie_produit_id')
                              or imposes.get('batterie_kwh'))
     avec = batterie_demandee or demande == 'avec' or hors_reseau

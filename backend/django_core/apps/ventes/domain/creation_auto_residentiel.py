@@ -331,6 +331,13 @@ TEXTES_INCLINAISON_FICHE = {
 }
 
 
+#: Raccordement vide sur la fiche : la phase retenue, et d'où elle vient (code rangé au journal).
+CODE_PHASE_DU_CALEPINAGE = 'phase_du_calepinage'
+LIBELLES_PHASE = {'monophase': 'monophasée', 'triphase': 'triphasée'}
+TEXTE_PHASE_DU_CALEPINAGE = ('Raccordement non renseigné sur la fiche : phase %s lue dans les Saisies électriques du '
+                             'calepinage. Renseignez « Raccordement » sur la fiche pour la confirmer.')
+
+
 def _alerter_suppositions(journal_auto, lead, company, devis):
     """ADEV123 — ce que le calcul a SUPPOSÉ, lu aux MÊMES sources que lui
     (``entrees_depuis_lead``, ``occupation_du_lead``, base de production) ;
@@ -357,6 +364,11 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
+    from apps.ventes.domain.taille import phase_du_calepinage
+    phase = phase_du_calepinage(lead)
+    if phase:
+        _ajouter_alerte(journal_auto, CODE_PHASE_DU_CALEPINAGE, TEXTE_PHASE_DU_CALEPINAGE % LIBELLES_PHASE[phase],
+                        champ_lead='raccordement')
 
 
 def plan_de_la_ligne(devis):

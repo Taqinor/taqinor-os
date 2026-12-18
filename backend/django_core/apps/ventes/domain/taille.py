@@ -80,6 +80,26 @@ def phase_et_isolement_du_lead(lead):
     return phase, bool(est_site_isole(raccordement))
 
 
+def phase_du_calepinage(lead):
+    """La phase des « Saisies électriques » du calepinage du lead, lue SEULEMENT quand la fiche ne
+    dit rien (raccordement vide ou « inconnu », aucune phase déclarée ailleurs) : ``None`` sinon —
+    le lead renseigné reste prioritaire. Sélecteur du calepinage, jamais ses modèles."""
+    raccordement = (getattr(lead, 'raccordement', None) or '').strip().lower()
+    if (raccordement not in ('', 'inconnu') or not isinstance(getattr(lead, 'pk', None), int)
+            or phase_et_isolement_du_lead(lead)[0]):
+        return None
+    from apps.calepinage.selectors_devis import phase_saisie_du_lead
+    return phase_saisie_du_lead(getattr(lead, 'company', None), lead.pk)
+
+
+def phase_et_isolement_pour_composer(lead):
+    """:func:`phase_et_isolement_du_lead` pour une NOUVELLE composition (conception depuis la pose,
+    « Générer le devis », « Resynchroniser le devis ») : sans phase sur la fiche, celle du
+    calepinage (:func:`phase_du_calepinage`). Jamais lue au rendu d'un devis existant."""
+    phase, hors_reseau = phase_et_isolement_du_lead(lead)
+    return phase or phase_du_calepinage(lead), hors_reseau
+
+
 def _phase_pompage_declaree(lead):
     """T4-U3-023 — lead de POMPAGE sans « Raccordement » lisible : la phase que
     la fiche DÉCLARE ailleurs, lue seulement quand elle est sans ambiguïté —
