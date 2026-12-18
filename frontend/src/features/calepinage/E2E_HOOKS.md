@@ -1088,7 +1088,7 @@ retiré plus un hook ajouté.
 | `cal-avant-phrase` | étape Résultats avant simulation : phrase d’explication. |
 | `cal-avant-liste` | étape Résultats avant simulation : carte de la liste de ce qui manque. |
 | `cal-avant-ligne` | étape Résultats avant simulation : une ligne manquante (`data-code`). |
-| `cal-avant-aide` | étape Résultats avant simulation : bouton « ? » qui déplie la raison servie. |
+| `cal-avant-aide` | étape Résultats avant simulation : bouton « Voir les valeurs » (`aria-expanded`) qui déplie la liste complète et la raison servie de chaque ligne (lot 41 : plus de « ? » par ligne). |
 | `cal-avant-servi` | étape Résultats avant simulation : raison technique servie, dépliée. |
 | `cal-avant-renseigner` | étape Résultats avant simulation : lien « Renseigner » vers l’étape qui manque. |
 | `cal-docs-controles` | étape Documents : colonne « Prêt à envoyer ? ». |
