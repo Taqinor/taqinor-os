@@ -1158,6 +1158,7 @@ def _garde_electrique(calepinage, derogation, user, *, geste):
     ``calepinage_publication_electrique.json``) ; dérogation illisible ou
     sans motif ⇒ 400 nommant ``derogation_electrique``. N'écrit rien.
     """
+    from .bloquants_en_mots import en_mots
     from .electrique import (
         CHAMP_DEROGATION_PUBLICATION, EntreeInvalide, PublicationBloquee,
         garde_publication,
@@ -1172,7 +1173,7 @@ def _garde_electrique(calepinage, derogation, user, *, geste):
         raise DevisRefuse(detail, champ='electrique', statut=422, donnees={
             'detail': detail,
             'electrique': {'verdict': 'bloquant',
-                           'bloquants': list(refus.bloquants),
+                           'bloquants': [en_mots(b) for b in refus.bloquants],  # lot 42 : sans sigle
                            'derogation_possible': True},
         }) from None
     except EntreeInvalide as refus:

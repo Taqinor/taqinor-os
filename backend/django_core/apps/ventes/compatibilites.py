@@ -520,7 +520,7 @@ def _v_txt(volts):
         f = float(volts)
     except (TypeError, ValueError):
         return str(volts)
-    return str(int(f)) if f == int(f) else ('%g' % f)
+    return str(int(f)) if f == int(f) else ('%g' % f).replace('.', ',')
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -806,7 +806,7 @@ def avertissement_panneau_onduleur(panneau, onduleur, verdict):
     entete = ('Couple %s / %s %s'
               % (getattr(panneau, 'nom', '') or 'panneau',
                  getattr(onduleur, 'nom', '') or 'onduleur',
-                 'INCOMPATIBLE' if verdict['statut'] == STATUT_INCOMPATIBLE
+                 'incompatible' if verdict['statut'] == STATUT_INCOMPATIBLE
                  else 'à vérifier'))
     raisons = ' ; '.join(verdict.get('raisons') or [])
     return ('%s : %s.' % (entete, raisons)) if raisons else ('%s.' % entete)

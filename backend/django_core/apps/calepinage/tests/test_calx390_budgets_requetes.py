@@ -33,6 +33,7 @@ second n'a plus, et simulerait une croissance.
 Run :
     python manage.py test apps.calepinage.tests.test_calx390_budgets_requetes -v2
 """
+import json
 import pathlib
 import re
 from decimal import Decimal
@@ -319,6 +320,44 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertEqual(lue.call_count, 1)  # mutant « sans mémo de requête » : plusieurs lectures
         self.assertLessEqual(avec - sans, 9, 'GET %s : %d requêtes avec une conception rangée, %d sans.'
                              % (RESULTAT, avec, sans))
+
+    def test_lot42_le_refus_de_la_conception_est_servi_sans_requete_de_plus(self):
+        """Lot 42 (R42-1) — ``resultat/`` porte l'état PERSISTANT du refus de la conception courante
+        (``conception_refusee`` = ``{champ, motif}``, ``null`` quand elle est complète), relu à chaque
+        ouverture de page — plus seulement dans le résultat du job « Simuler ». Il se lit sur la version
+        que la requête a déjà lue : autant de lectures de la conception, autant de requêtes."""
+        from django.core.cache import cache
+
+        from apps.calepinage.tasks import MOTIF_RELANCE_REFUSEE
+        from apps.ventes import tasks
+        from apps.ventes.selectors_conception import conception_courante as vraie
+
+        from .test_acal_cible_lead import ranger_conception
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        pivot = self._pivot()
+        url = _url(RESULTAT, pivot.pk)
+        with mock.patch.object(tasks.task_relancer_conception, 'apply_async'):  # jamais le courtier
+            ranger_conception(lead=self.lead, nb=19, watt=710)
+            self._compte(url)  # à blanc
+            complete, reponse = self._compte(url)
+            self.assertIn('conception_refusee', reponse.data)
+            self.assertIsNone(reponse.data['conception_refusee'])
+            ranger_conception(lead=self.lead, etat='refus', refus={
+                'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'})
+            self._compte(url)
+            with mock.patch('apps.ventes.selectors_conception.conception_courante', wraps=vraie) as lue:
+                refusee, reponse = self._compte(url)
+        self.assertEqual(reponse.data['conception_refusee'], {
+            'champ': 'panneau_produit_id', 'motif': MOTIF_RELANCE_REFUSEE % 'Couple incompatible.'})
+        self.assertIsNone(reponse.data['conception'])
+        self.assertEqual(lue.call_count, 1)
+        self.assertLessEqual(refusee, complete, 'GET %s : %d requêtes avec une conception refusée, %d complète.'
+                             % (RESULTAT, refusee, complete))
+        contrat = pathlib.Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_resultat.json'
+        exemple = json.loads(contrat.read_text(encoding='utf-8'))['lot42_conception_refusee']
+        self.assertEqual(set(exemple['conception_refusee']), set(reponse.data['conception_refusee']))
 
     def test_detail_et_resultat_tiennent_leur_plafond(self):
         pivot = self._pivot()
@@ -1007,6 +1046,54 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             mutant, capture_mutant = self._page_des_devis()
         self.assertEqual(mutant, lignes_25)
         self.assertGreaterEqual(len(capture_mutant.captured_queries) - len(capture_25.captured_queries), 25)
+
+    def test_s_les_totaux_perimes_se_recalculent_par_paquets(self):
+        """ACAL2085 (cartes de totaux) — ``GET devis/synthese/`` recalcule par ``display_totals`` chaque
+        devis dont le total rangé est périmé (tous, après un changement du code du moteur) : ce second
+        passage lisait une quinzaine de requêtes PAR devis (95 requêtes à 5 devis, 391 à 25 — les cartes
+        restaient sur « Calcul des totaux… »). Il lit désormais par paquets, comme une page de liste :
+        autant de requêtes à 5 qu'à 25 devis conçus, mêmes totaux que la colonne « Total TTC » de la
+        liste ; l'écrivain du total rangé (``ranger_totaux_affiches``) passe par le même chemin.
+
+        Test-du-test (mutant « un devis relu sans le bloc de page ») ⇒ au moins dix requêtes de plus par devis."""
+        import contextlib
+        from decimal import Decimal
+
+        from apps.ventes.domain.etudes import ranger_totaux_affiches
+        from apps.ventes.horaire import productible_pose
+
+        def synthese():
+            with CaptureQueriesContext(connection) as capture:
+                reponse = self.api.get('/api/django/ventes/devis/synthese/')
+            self.assertEqual(reponse.status_code, 200, getattr(reponse, 'data', None))
+            return reponse.data, len(capture.captured_queries)
+
+        self._simulation_rejouee()
+        simule = self._poses_servies()
+        self._semer_page_concue(5, simule)
+        synthese()  # à blanc : caches de processus
+        _donnees, a_5 = synthese()
+        self._semer_page_concue(20, simule)
+        donnees, a_25 = synthese()
+        self.assertEqual(a_25, a_5, 'synthèse : %d requêtes à 5 devis conçus, %d à 25.' % (a_5, a_25))
+        lignes, _capture = self._page_des_devis()
+        self.assertGreaterEqual(len(lignes), 25)
+        colonne = sum(Decimal(str(ligne['total_affiche'] or 0)) for ligne in lignes)
+        cartes = sum(Decimal(str(cellule['total'])) for cellule in donnees['par_statut'].values())
+        self.assertGreater(cartes, 0)
+        self.assertEqual(cartes, colonne)  # les cartes disent la colonne de la liste
+
+        with mock.patch.object(productible_pose, 'lignes_de_la_page', contextlib.nullcontext), \
+                mock.patch.object(productible_pose, 'productible_de_liste',
+                                  lambda *a, **k: contextlib.nullcontext()):
+            mutant, sans_bloc = synthese()
+        self.assertEqual(mutant, donnees)
+        self.assertGreaterEqual(sans_bloc - a_25, 10 * 25)
+
+        self.assertGreaterEqual(ranger_totaux_affiches(Devis.objects.filter(company=self.company)), 25)
+        ranges, a_jour = synthese()
+        self.assertEqual(ranges, donnees)  # le total rangé par le même chemin : mêmes cartes
+        self.assertLess(a_jour, a_25)
 
     def test_r_la_page_de_liste_ne_met_aucun_calcul_en_file(self):
         """S6 (ACAL2085) — la LISTE des devis relisait les taux de la conception du lead

@@ -45,6 +45,34 @@ LIBELLES = {CLE_CATALOGUE: 'Catalogue', 'tva_standard': 'TVA standard', 'tva_pan
             'materiel_designe': "Matériel désigné à l'atelier"}
 
 
+#: Lot 42 (R42-3) — l'OBJET d'un refus dit en mots de métier : le bandeau de la fiche du lead
+#: l'affiche à la place du nom technique du champ (D-ACAL-228 : jamais un nom technique à l'écran).
+OBJETS_DE_REFUS = {
+    'panneau_produit_id': 'le panneau du catalogue', 'module_produit': 'le panneau du catalogue',
+    'nb_panneaux': 'le nombre de panneaux', 'quantite': 'le nombre de panneaux',
+    'onduleur_produit_id': "l'onduleur du catalogue", 'onduleur_produit': "l'onduleur du catalogue",
+    'onduleur_kw': "la puissance de l'onduleur", 'onduleur_phase': "la phase de l'onduleur",
+    'batterie_produit_id': 'la batterie du catalogue', 'batterie_kwh': 'la capacité de la batterie',
+    'option_avec': "l'option avec batterie", 'composition': 'le matériel du devis', 'kit': 'le matériel du devis',
+    'fiche_technique': 'la fiche technique du produit', 'taille': 'la taille souhaitée du lead',
+    'consommation': 'les factures du lead', 'consommation.facture_mad': 'les factures du lead',
+    'conso_mensuelle_kwh': 'la consommation mensuelle déclarée du lead',
+    'ville': 'la ville du lead', 'gps_lat': 'le point GPS du lead', 'calepinage': 'le calepinage du lead',
+}
+
+
+def objet_du_refus(champ):
+    """Lot 42 (R42-3) — l'objet d'un refus en mots (:data:`OBJETS_DE_REFUS`, sinon le libellé de la
+    colonne dans l'historique du lead) ; ``None`` quand rien ne le dit en français : l'écran se tait
+    alors plutôt que d'afficher un nom technique."""
+    from apps.crm.selectors import libelle_champ_lead
+
+    if not champ:
+        return None
+    libelle = OBJETS_DE_REFUS.get(champ) or libelle_champ_lead(champ)
+    return libelle if champ in OBJETS_DE_REFUS or not libelle else 'le champ « %s » de la fiche du lead' % libelle
+
+
 def cle_memo_catalogue(company_id):
     return ('ventes.conception.empreinte_catalogue', company_id)
 

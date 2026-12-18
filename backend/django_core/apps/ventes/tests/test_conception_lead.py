@@ -117,7 +117,7 @@ class ContratConceptionLeadTests(SimpleTestCase):
                 self.assertTrue(ex['lead'] or ex['calepinage'])
                 self.assertIn(len(ex['empreinte_pose']), (0, 64))
                 if ex['etat'] == 'refus':
-                    self.assertEqual(set(ex['refus']), CLES_REFUS)
+                    self.assertEqual(set(ex['refus']), CLES_REFUS | {'objet'})  # lot 42 : objet servi en mots
                     self.assertEqual(ex['valeurs'], {})
                 else:
                     self.assertIsNone(ex['refus'])

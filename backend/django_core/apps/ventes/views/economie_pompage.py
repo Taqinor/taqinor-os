@@ -76,7 +76,7 @@ def economie_pompage(self, request, pk=None):
         # (ligne au total négatif, réglage société invalide…) qui s'oppose au
         # calcul → refus d'état 409 nommant le champ, jamais un 400.
         from core.conflit_etat import ConflitEtat
-        raise ConflitEtat(f'{refus} (champ : {refus.champ})'
+        raise ConflitEtat({'detail': str(refus), 'champ': refus.champ}  # lot 42 : le champ en clé machine
                           if refus.champ else str(refus))
     return Response(bloc)
 

@@ -214,7 +214,7 @@ export default function CarteConception({ leadId, creeLe = null, delaiRelectureM
       <section className={boite} data-testid="carte-conception">
         {titre}
         <p className="m-0 text-warning" data-testid="carte-conception-refus">
-          {refus.message}{refus.champ ? ` (champ : ${refus.champ})` : ''}
+          {refus.message}{refus.objet ? ` (à corriger : ${refus.objet})` : ''}
         </p>
       </section>
     )

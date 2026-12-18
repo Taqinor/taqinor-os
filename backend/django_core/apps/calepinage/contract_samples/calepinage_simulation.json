@@ -4004,7 +4004,7 @@
       "duree_s": 12.4,
       "conception_refusee": {
         "champ": "panneau_produit_id",
-        "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE."
+        "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW incompatible."
       }
     },
     "elements": [
@@ -4023,7 +4023,7 @@
           "duree_s": 12.4,
           "conception_refusee": {
             "champ": "panneau_produit_id",
-            "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE."
+            "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW incompatible."
           }
         }
       }

@@ -394,6 +394,15 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
                                     'couverture_devis': None})
         from apps.calepinage.services.devis import taille_non_dimensionnee
         self.assertEqual(taille_non_dimensionnee(calepinage), {'refus': cible['refus']})
+        # Lot 42 (R42-2) — la cible SERVIE porte le code du refus : le bandeau de la fiche mène au bon écran
+        # (le matériel électrique pour un couple incompatible, la fiche du lead pour une facture absente).
+        from apps.ventes.services import MOTIF_FACTURE_ABSENTE
+        self.assertEqual(cible['motif_code'], MOTIF_FACTURE_ABSENTE)
+        ranger_conception(lead=lead, etat='refus', refus={
+            'code': 'couple_incompatible', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'})
+        self.assertEqual(self._contexte(self._calepinage(lead))['cible']['motif_code'], 'couple_incompatible')
+        ranger_conception(lead=lead, nb=12)
+        self.assertIsNone(self._contexte(self._calepinage(lead))['cible']['motif_code'])
 
     def test_conception_absente_refus_nomme_jamais_une_taille(self):
         """Relecture E5 B1 — sans version rangée, la lecture met le premier calcul en

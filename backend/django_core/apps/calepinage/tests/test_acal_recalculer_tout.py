@@ -542,8 +542,8 @@ class ConceptionRefuseeDiteTest(SimpleTestCase):
 
         from apps.calepinage import tasks
 
-        refus = {'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple INCOMPATIBLE.'}
-        attendu = {'champ': 'panneau_produit_id', 'motif': tasks.MOTIF_RELANCE_REFUSEE % 'Couple INCOMPATIBLE.'}
+        refus = {'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'}
+        attendu = {'champ': 'panneau_produit_id', 'motif': tasks.MOTIF_RELANCE_REFUSEE % 'Couple incompatible.'}
         calcule = SimpleNamespace(conception=None, resultat=SimpleNamespace(refus=refus))
         self.assertEqual(self._publie(calcule), attendu)
         rangee = SimpleNamespace(resultat=None, conception=SimpleNamespace(etat='refus', refus=refus))

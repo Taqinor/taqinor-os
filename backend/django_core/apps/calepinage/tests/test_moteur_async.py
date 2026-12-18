@@ -425,6 +425,28 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
 
+    def test_lot42_reenregistrer_la_meme_pose_ne_perime_pas_la_simulation(self):
+        """Lot 42 (R42-6) — « Générer le devis » enregistre la pose avant sa demande : renvoyer la MÊME
+        pose (jusqu'à l'état d'écran volatil : pan actif, heure du soleil affichée) ne périme pas la
+        simulation rangée, ne remet rien en file et ne réécrit pas le résultat."""
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes import tasks as taches_ventes
+
+        self._enregistrer_puis_executer_la_file()
+        self.calepinage.refresh_from_db()
+        simulation = dict(self.calepinage.resultat[CLE_SIMULATION])
+        production = self.calepinage.resultat['production']['total']['p50_kwh']
+        self.assertEqual(simulation['hash_entree'], self._hash_servi())
+        renvoyee = dict(calx5.LAYOUT, activeAreaId='pan-affiche', scene={'sunDay': 172, 'sunHour': 12})
+        with self._niveau(15), mock.patch.object(taches_ventes.task_relancer_conception, 'apply_async') as relance:
+            depart = self._enregistrer(renvoyee)
+        relance.assert_not_called()
+        depart.assert_not_called()
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SIMULATION], simulation)
+        self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)
+        self.assertEqual(self._hash_servi(), simulation['hash_entree'])  # « Simulation à jour », toujours
+
     def test_lot41_conception_refusee_devenue_complete_un_seul_appui_suffit(self):
         """Lot 41 — la relance range une conception COMPLÈTE là où elle était refusée : la pose,
         simulée PENDANT le calcul avec le matériel lu avant ce rangement, est re-simulée dans le MÊME
