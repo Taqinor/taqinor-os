@@ -241,7 +241,6 @@ class ACAL1228CiReprisRelu(TestCase):
         self.assertEqual(relu[:2], (equipes, plages))
         self.assertEqual(relu[2].get('rythme'), params.get('rythme'))
 
-
     def test_acal1228_un_ci_envoye_garde_ses_horaires_et_son_statut(self):
         """ACAL1228 — C&I ENVOYÉ (réel, avec base) : statut et horaires du devis inchangés,
         phrase de taille dite ; « corrigé après envoi » n'est annoncé qu'avec sa trace."""
