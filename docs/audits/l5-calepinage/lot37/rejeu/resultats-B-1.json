@@ -1,0 +1,547 @@
+{
+ "genere_le": "2026-12-18T04:41:54.762Z",
+ "etat": {
+  "clones": {
+   "B": {
+    "id": 2030,
+    "source": 1974,
+    "zones": 2,
+    "obstacles": 1,
+    "titre": "Rejeu35 toit B",
+    "existant": [
+     false,
+     false
+    ]
+   },
+   "BSANS": {
+    "id": 2031,
+    "source": 1974,
+    "zones": 2,
+    "obstacles": 0,
+    "titre": "Rejeu35 toit BSANS",
+    "existant": [
+     false,
+     false
+    ]
+   },
+   "EX": {
+    "id": 2032,
+    "source": 1974,
+    "zones": 2,
+    "obstacles": 1,
+    "titre": "Rejeu35 toit EX",
+    "existant": [
+     true,
+     false
+    ]
+   },
+   "VIDE": {
+    "id": 2033,
+    "source": 1972,
+    "zones": 0,
+    "obstacles": 0,
+    "titre": "Rejeu35 toit VIDE",
+    "existant": []
+   },
+   "VIDE2": {
+    "id": 2034,
+    "source": 1972,
+    "zones": 0,
+    "obstacles": 0,
+    "titre": "Rejeu35 toit VIDE2",
+    "existant": []
+   },
+   "PLAT": {
+    "id": 2035,
+    "source": 1975,
+    "zones": 1,
+    "obstacles": 0,
+    "titre": "Rejeu35 toit PLAT",
+    "existant": [
+     false
+    ]
+   }
+  },
+  "pose_le": "2026-12-18T04:37:02.319Z",
+  "note": "clones de la copie, remis à leur source au début de chaque exécution (base), relus ci-dessous",
+  "relu": {
+   "B_zones": 2,
+   "EX_existant": [
+    true,
+    false
+   ],
+   "VIDE_zones": 0
+  },
+  "T1_controles": {
+   "avec": [
+    "Calepinages",
+    "Enregistrer le calepinage",
+    "Guidé",
+    "Expert",
+    "Générer le devis",
+    "Toit (en cours)",
+    "Panneaux (fait)",
+    "Électrique (en cours)",
+    "Résultats (en cours)",
+    "Documents (en cours)",
+    "Avancé",
+    "Zoomer",
+    "Dézoomer",
+    "Remettre le nord en haut",
+    "Plein écran",
+    "Sélectionner",
+    "Ajouter un pan",
+    "Ajouter un obstacle",
+    "Mesurer",
+    "Annuler",
+    "Rétablir",
+    "Plan",
+    "3D",
+    "",
+    "",
+    "12",
+    "4",
+    "Confirmer",
+    "Je ne la connais pas",
+    "+ Ajouter",
+    "Plat",
+    "2 pans",
+    "4 pans",
+    "En L",
+    "En T",
+    "Tracé libre",
+    "Poser les panneaux"
+   ],
+   "sans": [
+    "Calepinages",
+    "Enregistrer le calepinage",
+    "Guidé",
+    "Expert",
+    "Générer le devis",
+    "Toit (en cours)",
+    "Panneaux (fait)",
+    "Électrique (en cours)",
+    "Résultats (en cours)",
+    "Documents (en cours)",
+    "Avancé",
+    "Zoomer",
+    "Dézoomer",
+    "Remettre le nord en haut",
+    "Plein écran",
+    "Sélectionner",
+    "Ajouter un pan",
+    "Ajouter un obstacle",
+    "Mesurer",
+    "Annuler",
+    "Rétablir",
+    "Plan",
+    "3D",
+    "",
+    "",
+    "12",
+    "4",
+    "Confirmer",
+    "Je ne la connais pas",
+    "+ Ajouter",
+    "Plat",
+    "2 pans",
+    "4 pans",
+    "En L",
+    "En T",
+    "Tracé libre",
+    "Poser les panneaux"
+   ],
+   "en_plus_avec_obstacle": [],
+   "en_moins_avec_obstacle": []
+  },
+  "T2_textes_existant": [
+   "Zone 1 : pan existant (déjà posé) — ses modules ne",
+   "· Existant 2019",
+   "Pan existant",
+   "· Existant 2019",
+   "· Existant 2019"
+  ],
+  "T2_guide": {
+   "avant": {
+    "present": true,
+    "visible": false,
+    "chemin": [
+     "details « Pan existant » fermé",
+     "rp9-pan-geometry",
+     "rp9-areas-window",
+     "cal-coque-groupe display:none",
+     "rp9-studio-inspecteur",
+     "rp9-studio",
+     "cal-coque",
+     "root"
+    ]
+   },
+   "vis": false,
+   "coche": null,
+   "decoche": null
+  },
+  "T2_avance": {
+   "avant": {
+    "present": true,
+    "visible": true,
+    "chemin": [
+     "details « Pan existant » fermé",
+     "rp9-pan-geometry",
+     "rp9-areas-window",
+     "rp9-studio-inspecteur",
+     "rp9-studio",
+     "cal-coque",
+     "root"
+    ]
+   },
+   "vis": false,
+   "coche": null,
+   "decoche": null
+  },
+  "carte_globale": [],
+  "P2_milieu": "false"
+ },
+ "total": {
+  "PASS": 18,
+  "ECHEC": 4,
+  "NON_JOUE": 20
+ },
+ "lignes": [
+  {
+   "tache": "ACAL1293",
+   "scenario": "T1",
+   "attendu": "titre « Étape 1 sur 5 » + « Le toit » ; blocs dans l’ordre dimensions < pente < obstacles ; aucun #rp9-address visible",
+   "vu": "titre « Le toit », « Étape 1 sur 5 » true ; tops cal-toit-soleil=816, cal-toit-dimensions=383, cal-toit-pente-carte=617, cal-toit-obstacles=786 ; #rp9-address visible false ; barre d’état « Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalemen »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1293",
+   "scenario": "T1",
+   "attendu": "MÊME toit (clone de 1974) avec et sans obstacle : contrôles visibles du premier écran ; le toit SANS obstacle ≤ plafond (mode_guide.controles_premier_ecran = 36) ; différence nominative listée",
+   "vu": "avec obstacle (2030, 1 obstacle) : 37 ; sans obstacle (2031, relu 0 obstacle) : 37 ; plafond 36 ; en plus avec obstacle : [] ; en moins : [] ; sans : Calepinages | Enregistrer le calepinage | Guidé | Expert | Générer le devis | Toit (en cours) | Panneaux (fait) | Électrique (en cours) | Résultats (en cours) | Documents (en cours) | Avancé | Zoomer | Dézoomer | Remettre le nord en haut | Plein écran | Sélectionner | Ajouter un pan | Ajouter un obs",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1827",
+   "scenario": "T1",
+   "attendu": "« Obstacles » : compte et cotes = obstacles du document (API)",
+   "vu": "écran « Obstacles · 1 + Ajouter Obstacle 1,3 × 1,3 m » ; API 1 obstacle(s), cotes 1,3 × 1,3",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1293",
+   "scenario": "T1",
+   "attendu": "capture fidèle à maquettes-v2/Main.dc.html",
+   "vu": "T1-toit-clair-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1827",
+   "scenario": "T1",
+   "attendu": "Toit clair = maquette v2 (planche)",
+   "vu": "T1-toit-clair-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1441",
+   "scenario": "T5",
+   "attendu": "obstacle sélectionné : #rp9-obs-minus/plus 44 × 44, #rp9-obs-delete ≥ 44 de haut, #rp9-obs-dims 14 px sur une ligne, titre avant Provenance et Type",
+   "vu": "{\"minus\":{\"w\":44,\"h\":44,\"fs\":\"20px\",\"lignes\":1},\"plus\":{\"w\":44,\"h\":44,\"fs\":\"20px\",\"lignes\":1},\"del\":{\"w\":104,\"h\":44,\"fs\":\"14px\",\"lignes\":1},\"dims\":{\"w\":306,\"h\":20,\"fs\":\"14px\",\"lignes\":1},\"ordre\":[0,33,180],\"debut\":\"OBSTACLE SÉLECTIONNÉ × Supprimer Provenance Non renseignée Relevé sur place Relevé douteux\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1404",
+   "scenario": "T2",
+   "attendu": "pan existant rouvert : dimensions = arêtes du document (±0,15 m), case « Pan existant » cochée ET décochable, outil de tracé non armé",
+   "vu": "champs [12, 4] ; arêtes API 11.99/11.99/4.00/4.00 ; case trouvée 1, visible en aucun mode (chemin Guidé {\"present\":true,\"visible\":false,\"chemin\":[\"details « Pan existant » fermé\",\"rp9-pan-geometry\",\"rp9-areas-window\",\"cal-coque-groupe display:none\",\"rp9-studio-inspecteur\",\"rp9-studio\",\"cal-coque\",\"root\"]} ; Avancé {\"present\":true,\"visible\":true,\"chemin\":[\"details « Pan existant » fermé\",\"rp9-pan-geometry\",\"rp9-areas-window\",\"rp9-studio-inspecteur\",\"rp9-studio\",\"cal-coque\",\"root\"]}) (textes « existant » du panneau : Zone 1 : pan existant (déjà posé) — ses modules ne / · Existant 2019 / Pan exis",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1706",
+   "scenario": "T3",
+   "attendu": "« 2 pans » + Largeur 8,6 + « Créer le toit » ⇒ document : 2 pans, azimuts {0, 180} ; champ Largeur relu 8,6 (pas 4,3), aussi après réouverture",
+   "vu": "Largeur à l’écran « 8,6 », rouvert « 8,6 » ; enregistré true ; document : 2 pan(s), azimuts [0, 180], types [pitched, pitched]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2080",
+   "scenario": "T3",
+   "attendu": "pose libre, pan fermé : glisser une poignée de coin de 40 px ⇒ le sommet du document suit",
+   "vu": "toit créé true ; poignées DOM (.maplibregl-marker) 1",
+   "verdict": "NON_JOUE",
+   "raison": "poignées de coin dessinées dans le canevas MapLibre (aucun nœud DOM) : position écran non lisible par le script sans accès à la carte"
+  },
+  {
+   "tache": "ACAL1904",
+   "scenario": "T4",
+   "attendu": "1440 × 900, sans toit (relu : 0 pan) : « + » du zoom et boussole cliquables (elementFromPoint), #rp9-search de la hauteur du champ, clic de tracé à y < 332 posé",
+   "vu": "zoom+ soi, boussole soi ; #rp9-search 44 px / champ 44 px ; point (720, 150) sur carte ; posé true (état « Imagerie satellite indisponible — fond neutre : tr » → « Coin 1 placé — continuez à tracer le contour. »)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2088",
+   "scenario": "T4-700",
+   "attendu": "Expert 700 px : carte ≥ 360 px de haut, pile de zoom entière dans la carte et la fenêtre",
+   "vu": "carte 584 × 360 ; zoom [[623,338,667,382],[623,382,667,426]]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2088",
+   "scenario": "T4-768",
+   "attendu": "Expert 768 px : carte ≥ 360 px de haut, pile de zoom entière dans la carte et la fenêtre",
+   "vu": "carte 652 × 360 ; zoom [[691,338,735,382],[691,382,735,426]]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2088",
+   "scenario": "T4-1000",
+   "attendu": "Expert 1000 px : carte ≥ 360 px de haut, pile de zoom entière dans la carte et la fenêtre",
+   "vu": "carte 884 × 360 ; zoom [[923,338,967,382],[923,382,967,426]]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1298",
+   "scenario": "P1",
+   "attendu": "titre « Étape 2 sur 5 · Les panneaux » ; ordre module < options < sens de pose < ombre (si servie) < « Raccorder les panneaux » ; aucun noct_c / uc_w_m2k / bifacialite_pct",
+   "vu": "titre « Les panneaux » ; tops cal-panneaux-module=188, cal-panneaux-option-facture=369, cal-panneaux-sens-pose=721, cal-panneaux-ombre=null, cal-action-etape-suivante=814 ; ombre servie à l’écran false ; action « Raccorder les panneaux » ; clés techniques aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1829",
+   "scenario": "P1",
+   "attendu": "légende cal-carte-soleil 268 × 56 rayon 18 ; cartes d’option 340 de large, rayon 14, 78 de haut pour une carte SANS phrase (.cal-pan-option-phrase), ≥ 78 avec phrase repliée",
+   "vu": "[{\"t\":\"cal-carte-soleil\",\"w\":268,\"h\":56,\"rayon\":\"18px\",\"x\":108,\"y\":816,\"phrase\":[]},{\"t\":\"cal-panneaux-option-facture\",\"w\":340,\"h\":192,\"rayon\":\"14px\",\"x\":1062,\"y\":369,\"phrase\":[\"Part de la consommation non calculée. La simulatio\"]},{\"t\":\"cal-panneaux-option-max\",\"w\":340,\"h\":78,\"rayon\":\"14px\",\"x\":1062,\"y\":570,\"phrase\":[]}]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1298",
+   "scenario": "P1",
+   "attendu": "capture fidèle à maquettes-v2/Panneaux.dc.html",
+   "vu": "P1-panneaux-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1829",
+   "scenario": "P1",
+   "attendu": "Panneaux = maquette v2 (planche)",
+   "vu": "P1-panneaux-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1515",
+   "scenario": "P2",
+   "attendu": "clic sur la légende ⇒ aria-pressed = true ; puce de résumé .cal-pan-puce en haut à gauche de la carte (left ≤ 24, top ≤ 24 depuis le coin de la carte)",
+   "vu": "bouton à aria-pressed trouvé 1 ; avant true, après un clic false, après true ; puce .cal-pan-puce à (108, 88) du coin de la carte",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1408",
+   "scenario": "P2",
+   "attendu": "teinte des panneaux (≥ 3 couleurs, ombrés plus sombres, verre noir)",
+   "vu": "P2-carte-soleil.png",
+   "verdict": "NON_JOUE",
+   "raison": "fond de carte refusé (clé factice) et rendu sans carte graphique : jugement de pixels non fiable ici"
+  },
+  {
+   "tache": "ACAL1984",
+   "scenario": "P2",
+   "attendu": "teinte des panneaux (≥ 3 couleurs, ombrés plus sombres, verre noir)",
+   "vu": "P2-carte-soleil.png",
+   "verdict": "NON_JOUE",
+   "raison": "fond de carte refusé (clé factice) et rendu sans carte graphique : jugement de pixels non fiable ici"
+  },
+  {
+   "tache": "ACAL869",
+   "scenario": "T9-1440",
+   "attendu": "disposition guidée (1440) : pli cal-panneaux-disposition ouvert ⇒ 6 boutons visibles (alignement des rangées + Annuler + Rétablir)",
+   "vu": "sans tiroir ; #rp9-layout-panel visible false, boutons visibles [] ; bloc guidé « Personnaliser la disposition » : 6 bouton(s) [Gauche, Centre, Droite, Justifié, Annuler, Rétablir]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL869",
+   "scenario": "T9-390",
+   "attendu": "disposition guidée (390) : pli cal-panneaux-disposition ouvert ⇒ 6 boutons visibles (alignement des rangées + Annuler + Rétablir)",
+   "vu": "tiroir aria-expanded true ; #rp9-layout-panel visible false, boutons visibles [] ; bloc guidé « Personnaliser la disposition » : 6 bouton(s) [Gauche, Centre, Droite, Justifié, Annuler, Rétablir]",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL729",
+   "scenario": "T6",
+   "attendu": "info-bulle d’un module « Accès solaire n % … · chaîne k »",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "survol d’un module dessiné dans le canevas MapLibre : position écran d’un module non lisible sans accès à la carte (fond refusé)"
+  },
+  {
+   "tache": "ACAL1519",
+   "scenario": "P3",
+   "attendu": "1024 px : « Retrait d’extrémité (m) » au-dessus de son champ ; « kWh/an » et « MAD/an » disjoints ; chiffres de « Déplacer les panneaux » non tronqués",
+   "vu": "libellé 442-460 / champ haut 466 ; kWh/an 7, MAD/an 0, chevauchement false ; chiffres « Déplacer »  tronqués 0",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL853",
+   "scenario": "P5a",
+   "attendu": "pré-requis : production servie à la taille posée (kWc du chiffrage = kWc des modules posés) ; alors #rp9-reco-prod et #rp9-areas-total-prod affichent le même nombre (un seul pan)",
+   "vu": "résultat servi : kWc {\"r.production.total.kwc\":17.04,\"r.production.par_pan[0].kwc\":17.04} ; chiffrage.kwc undefined ; p50 27196.9 ; état null ; modules au document 0 ; clés autoconsommation,avertissements,batterie,cascade,consommation,hors_reseau,incertitude,meteo,ombrage,performance,production,serie_horaire,simulation,validation",
+   "verdict": "NON_JOUE",
+   "raison": "aucune production servie à la taille posée sur le clone PLAT (chiffrage.kwc absent ou différent des autres kWc lus) : égalité non jugeable"
+  },
+  {
+   "tache": "ACAL546",
+   "scenario": "P5b",
+   "attendu": "toit plat : #rp9-compare-wrap sous « Comparer les poses », puces d’objectif (#rp9-cible) en premier enfant, aucune cellule « MAD »",
+   "vu": "{\"premier\":\"rp9-cible\",\"vis\":true,\"titre\":true,\"mad\":0,\"lignes\":233}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL470",
+   "scenario": "P5e",
+   "attendu": "cible X = ⌊3 × kWh/panneau⌋ dans #rp9-cible-kwh ⇒ « Panneaux nécessaires » = 3 (sans marge) ; kWh/panneau lu de #rp9-reco-prod ÷ #rp9-reco-panels",
+   "vu": "reco-prod null, reco-panels 24",
+   "verdict": "NON_JOUE",
+   "raison": "production ou nombre posé non affiché"
+  },
+  {
+   "tache": "ACAL515",
+   "scenario": "P5c",
+   "attendu": "« Rotation du site » 90 + « Pivoter le site » (≥ 44 px) ⇒ azimuts du document +90 ; un Annuler ⇒ azimuts d’avant",
+   "vu": "azimuts avant [180] ; après pivot [270] ; après un Annuler [180] ; refus «  » ; rp9-site-rotation 80×44, rp9-site-pivoter 116×44",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL551",
+   "scenario": "P5d",
+   "attendu": "panneau libre glissé sur un obstacle : silhouette rouge puis effacée",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "panneaux dessinés dans le canevas MapLibre : glissé non atteignable sans accès à la carte"
+  },
+  {
+   "tache": "ACAL1982",
+   "scenario": "P4",
+   "attendu": "390 × 664 : légende cal-carte-soleil et note d’imagerie (#rp9-status) disjointes, dans la carte",
+   "vu": "légende 12,368 310×60 ; note 13,257 308×40 ; carte 390×432 ; « Imagerie satellite indisponible — fond neutre : tracez et en »",
+   "verdict": "PASS",
+   "raison": "polygone du toit (canevas) non mesuré ; WebKit non joué"
+  },
+  {
+   "tache": "ACAL1808",
+   "scenario": "T12",
+   "attendu": "« Tracé libre », 4 touchers puis le 1er ⇒ contour fermé (document : 1 pan, 4 sommets) ; consigne « Touchez », jamais « cliquez » ni « double-clic »",
+   "vu": "tuile « Tracé libre » non cliquable (clic forcé) ; carte 390×432, points 8,242 148,242 148,397 8,397 8,242 ; document 1 pan(s), sommets 3 ; consigne « 1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin | Tracé libre : touchez la carte pour poser chaque coin du toit, puis touchez le premier coin pour fermer. | Étape 1 sur 5 Le toit Poser les panneaux »",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1815",
+   "scenario": "T14",
+   "attendu": "390 × 664 : champs azimut et hauteur ≥ 44 px ; « Caler le fond » (.rp9-trace-chips) ne recouvre pas la barre du bas",
+   "vu": "azimut 48 px, hauteur 48 px ; pastilles 817-1017 ; barre absente",
+   "verdict": "PASS",
+   "raison": "les 10 visées et « Enregistrer le profil » ne sont pas jouées"
+  },
+  {
+   "tache": "ACAL2042",
+   "scenario": "T16",
+   "attendu": "html.dark, « Plat » 12,4 × 8,1 créé puis outil Sélection et clic sur le toit : aucun sommet du document ne bouge",
+   "vu": "pan flat, arêtes 12.39/12.39/8.09/8.09 m ; « Enregistrer » actif après sélection false ; sommets identiques true ; html.dark true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1828",
+   "scenario": "T16",
+   "attendu": "Toit sombre / contour or 2 px / poignées = maquettes-v2/ToitSombre.dc.html",
+   "vu": "T16-toit-sombre-selection.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur (pixel #e2b54a sous les coins : canevas, position non lisible)"
+  },
+  {
+   "tache": "ACAL2042",
+   "scenario": "T16",
+   "attendu": "Toit sombre / contour or 2 px / poignées = maquettes-v2/ToitSombre.dc.html",
+   "vu": "T16-toit-sombre-selection.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur (pixel #e2b54a sous les coins : canevas, position non lisible)"
+  },
+  {
+   "tache": "ACAL2088",
+   "scenario": "T16",
+   "attendu": "Toit sombre / contour or 2 px / poignées = maquettes-v2/ToitSombre.dc.html",
+   "vu": "T16-toit-sombre-selection.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur (pixel #e2b54a sous les coins : canevas, position non lisible)"
+  },
+  {
+   "tache": "ACAL521",
+   "scenario": "T10",
+   "attendu": "spec WebKit e2e/calepinage-horizon-telephone.spec.js : 3 cas verts",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "spec existante non rejouée ici (elle crée un lead par l’interface ; plafond d’appels de la lane)"
+  },
+  {
+   "tache": "ACAL1272",
+   "scenario": "T11",
+   "attendu": "boutons du tracé 390 × 664 et 820 × 1180",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "spec calepinage_tactile.spec.js -g ACAL1272 non rejouée ; le 4e coin « à moins de 60 px du bas » demande la projection de la carte"
+  },
+  {
+   "tache": "ACAL1813",
+   "scenario": "T13",
+   "attendu": "voile deux doigts WebKit",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "WebKit + geste à un doigt sur la carte non joué (plafond)"
+  },
+  {
+   "tache": "ACAL1820",
+   "scenario": "T15",
+   "attendu": "ombre portée de l’obstacle 12 h / 16 h",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "comparaison de pixels 3D sans carte graphique ni fond : non fiable"
+  },
+  {
+   "tache": "ACAL2068",
+   "scenario": "T17",
+   "attendu": "zoom > 22 et toit ≥ 40 % de la carte (Marrakech)",
+   "vu": "objets globaux à getZoom : []",
+   "verdict": "NON_JOUE",
+   "raison": "aucune carte MapLibre exposée sur window : map.getZoom() illisible ; géocodage hors ligne"
+  },
+  {
+   "tache": "ACAL2069",
+   "scenario": "T18",
+   "attendu": "aucune bande sombre sous le trait or (calepinages 254 et 671)",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "jugement de pixels sur imagerie réelle : fond refusé sur la pile"
+  }
+ ]
+}
