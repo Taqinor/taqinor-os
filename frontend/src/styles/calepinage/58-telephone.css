@@ -814,5 +814,8 @@
   .cal-coque.cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
     white-space: nowrap; overflow: hidden; border-radius: 13px;
   }
-  .cal-coque.cal-coque .cal-coque-statut #rp9-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Mesuré en Chromium à 390 × 664 : la pastille porte DEUX textes (l'état, puis « Jeu de réglages… » posé par le script) ; l'état
+     se réduisait à 24 px (« Im ») et le second texte prenait toute la ligne. L'état garde la place, le second cède le premier. */
+  .cal-coque.cal-coque .cal-coque-statut #rp9-status { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque.cal-coque .cal-coque-statut #rp9-jeu-reglages { flex: 0 10000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

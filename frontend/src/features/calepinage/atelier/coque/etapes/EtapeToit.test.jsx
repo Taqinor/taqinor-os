@@ -1705,6 +1705,18 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     expect(margesCouvertes(document).haut).toBe(208 - 120 + 8)
   })
 
+  // Mesuré en Chromium à 390 × 664 avec un bandeau d'alerte (carte de 309 px de haut) : les marges dépassaient la carte, le
+  // moteur recevait une zone libre négative et la carte tombait en erreur (« Invalid LngLat NaN »).
+  it('carte plus basse que ses pièces : les marges sont réduites, il reste une zone libre d’au moins 64 px', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(DOM, { ...PIECES, '#rp9-map': [0, 291, 390, 600], '.cal-pan-puce': [12, 303, 378, 379], '.cal-coque-statut': [12, 379, 322, 405],
+      '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    const m = margesCouvertes(document)
+    expect(m.haut).toBeGreaterThan(0)
+    expect(m.bas).toBeGreaterThan(0)
+    expect(m.haut + m.bas).toBeLessThanOrEqual(309 - 64)
+  })
+
   it('bureau (rail vertical) : les pièces posées sur la carte ne changent pas les marges', async () => {
     const { margesCouvertes } = await import('../cadrageZoneLibre')
     poser(DOM, { ...PIECES, '[data-testid="cal-rail-etapes"]': [0, 120, 72, 600] })

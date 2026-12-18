@@ -29,7 +29,21 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
       hauteurCouverteParTiroir(racine)),
   }
   if (rail && rail.width > rail.height) piecesDuTelephone(racine, carte, marges)
+  garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
+  garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
+}
+
+/* Carte plus petite que ses pièces (390 × 664 avec un bandeau d'alerte : carte de 309 px, marges de 317) : une zone libre
+   négative faisait tomber la carte en erreur. Les deux marges d'un axe sont réduites dans la même proportion pour laisser
+   au moins ZONE_LIBRE_MIN_PX : le toit reste cadré, quitte à passer en partie sous une pièce. */
+const ZONE_LIBRE_MIN_PX = 64
+function garderUneZoneLibre(marges, a, b, taille) {
+  const somme = marges[a] + marges[b]
+  const permis = Math.max(0, Math.floor(taille) - ZONE_LIBRE_MIN_PX)
+  if (somme <= permis) return
+  marges[a] = Math.floor((marges[a] * permis) / somme)
+  marges[b] = Math.floor((marges[b] * permis) / somme)
 }
 
 /* ACAL1982 — au téléphone (le rail est la barre du bas, hors de la carte) les chiffres, la pastille d'état, la légende du

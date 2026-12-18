@@ -615,6 +615,12 @@ test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronqu
   const texte = court.find((r) => /cal-coque-statut #rp9-status$/.test(r.sel))
   assert.ok(texte, 'règle du texte de la note')
   assert.equal(declarations(texte.corps)['text-overflow'], 'ellipsis')
+  // Mesuré en Chromium : sans ces deux règles l'état se réduit à 24 px (« Im ») derrière le second texte de la pastille.
+  assert.equal(declarations(texte.corps)['min-width'], '0')
+  assert.equal(declarations(texte.corps).flex, '1 1 auto')
+  const second = court.find((r) => /cal-coque-statut #rp9-jeu-reglages$/.test(r.sel))
+  assert.ok(second, 'règle du second texte de la pastille')
+  assert.equal(declarations(second.corps).flex, '0 10000 auto')
 })
 
 // ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
