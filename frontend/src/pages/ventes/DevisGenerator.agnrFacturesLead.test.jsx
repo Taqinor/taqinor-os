@@ -67,6 +67,37 @@ describe('AGNR17 — factures et pré-remplissages', () => {
     expect(mois()).toEqual(DEFAULT_MONTHLY_BILLS)
   }, 60000)
 
+  // ACAL1324 — la facture d'hiver tapée sur un devis de lead n'est PAS perdue :
+  // elle part en `factures_hiver_ete` (AGNR34) et la relecture du lead ne
+  // l'écrase pas. Dire « non conservée » (D-AGNR-7) serait donc faux à l'écran.
+  it('ACAL1324 — hiver tapé « 1 250,75 » sur un lead à 1 000 : envoyé, puis relu à la réouverture', async () => {
+    const LEAD_C = { ...LEAD, id: 83, nom: 'Lead', prenom: 'C', facture_hiver: '1000' }
+    const vue = await monter(`/ventes/devis/nouveau?lead=${LEAD_C.id}`, { leads: [LEAD_C], avant: ({ ventesApi }) => {
+      ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+    } })
+    await attendreStable(vue.container, act)
+    expect(hiver()).toBe('1000')
+    await taper(document.getElementById('gen-hiver'), '1 250,75')
+    await attendreStable(vue.container, act)
+    await autoRemplirAvecPanneaux('8')
+    await waitFor(() => expect(vue.ventesApi.composerDevis).toHaveBeenCalled())
+    await attendreStable(vue.container, act)
+    const creer = () => [...document.querySelectorAll('button')].find((b) => /Créer le devis/.test(b.textContent || ''))
+    for (let i = 0; i < 3 && !vue.ventesApi.createDevisAtomic.mock.calls.length; i += 1) {
+      await act(async () => { fireEvent.click(creer()) })
+      await attendreStable(vue.container, act)
+    }
+    expect(vue.ventesApi.createDevisAtomic).toHaveBeenCalled()
+    const envoyees = [...vue.ventesApi.createDevisAtomic.mock.calls.map(([c]) => c.etude_params || {}),
+      ...vue.ventesApi.patchEtudeParams.mock.calls.map(([, c]) => c || {})]
+    expect(envoyees.map((e) => e.factures_hiver_ete?.hiver_mad)).toContain(1250.75)
+    vue.unmount()
+    const rouvert = { ...DEVIS_REGISTRE, lead: LEAD_C.id, client: null, etude_params: Object.assign({}, DEVIS_REGISTRE.etude_params, ...envoyees) }
+    const v2 = await monter(`/ventes/devis/nouveau?edit=${rouvert.id}`, { devis: rouvert, leads: [LEAD_C] })
+    await attendreStable(v2.container, act)
+    expect(hiver()).toBe('1250.75')
+  }, 60000)
+
   it('hiver tapé 1 500 puis profil de site 900 ⇒ 1 500 gardé, avis non bloquant', async () => {
     let repondre
     const vue = await monter(`/ventes/devis/nouveau?client=${CLIENT.id}`, {
