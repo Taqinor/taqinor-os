@@ -2851,6 +2851,7 @@
       "production_devis_kwh": 12600.0,
       "p50_calepinage_kwh": 13000.0,
       "ecart_pct": 3.2,
+      "recu": true,
       "mention": "Deux chiffres : celui du devis déjà remis au client et celui de la simulation de la pose, le plus réaliste. Le devis envoyé n'est pas modifié : une révision est proposée."
     },
     "ecart_devis_motif": "",

@@ -352,7 +352,8 @@ def _bloc_ecart_devis(ecart, total, langue='fr'):
                  if isinstance(pct, (int, float)) else
                  nombre_tel_que_servi(pct, langue))
     lignes = [
-        _ligne_devis(libelle('prod_devis_remis', langue) % reference,
+        _ligne_devis(libelle('prod_devis_remis' if ecart.get('recu') is True else 'prod_devis_brouillon',
+                             langue) % reference,
                      nombre_tel_que_servi(devis_kwh, langue)),
         _ligne('prod_simulee', simulation, langue),
         _ligne('prod_ecart_devis', escape(texte_pct), langue),

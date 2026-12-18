@@ -288,6 +288,9 @@ LIBELLES = {
               '(kWh/an)',
         'en': 'Yield used by quote %s, already given to the client '
               '(kWh/year)'},
+    'prod_devis_brouillon': {
+        'fr': 'Production inscrite au devis %s, encore en brouillon (kWh/an)',
+        'en': 'Yield entered in quote %s, still a draft (kWh/year)'},
     # Lot 22 (réponse n° 1, 06/12) — le même mot que l'écran Résultats.
     'prod_simulee': {
         'fr': 'Production la première année (kWh/an)',
