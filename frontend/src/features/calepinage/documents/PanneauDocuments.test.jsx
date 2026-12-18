@@ -1372,6 +1372,19 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     console.info(`ACAL1193 contrôles visibles (écran guidé, 10 contrôles) : ${n} :: ${controlesVisibles(container).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join(' | ')}`)
     expect(n).toBeLessThanOrEqual(26)
   })
+  // Lot 38 (D1-5, D1-7) — la colonne « Documents du projet » ne s'étire plus sur la hauteur des contrôles : au-dessus de 1 300 px
+  // elle est alignée en haut avec la hauteur de la fenêtre (maquette v2), donc téléchargements et note bleue sans défilement.
+  it('ACAL1834 — au-dessus de 1 300 px, la colonne des documents a sa hauteur de fenêtre, sans s’étirer sur les contrôles', () => {
+    const brut = document.createElement('style')
+    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    document.head.appendChild(brut)
+    const large = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 1301px/.test(r.conditionText))
+    brut.remove()
+    expect(large, 'bloc ≥ 1301 px absent').toBeTruthy()
+    const regle = [...large.cssRules].find((r) => /cdoc-colonne:last-child/.test(r.selectorText))
+    expect(regle.style.alignSelf).toBe('start')
+    // la hauteur (`max(…, 100dvh - 152px)`) est ignorée par jsdom : elle se mesure à l'écran (rejeu D1-5 / D1-7)
+  })
   it('ACAL1193 — niveau essentiel (mode expert éteint) : mêmes contrôles que la mesure d’écran (désactivés compris), au plus 22', async () => {
     servir()
     const { container } = monter()
