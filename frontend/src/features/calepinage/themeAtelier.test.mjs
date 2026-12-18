@@ -1117,7 +1117,7 @@ test('R41-26 : téléphone, pendant le tracé la consigne est entière et les bo
   const BOUTONS = ':is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))'
   const bande = auTelephone(`.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> ${BOUTONS})`)
   assert.deepEqual([bande.left, bande.right, bande.bottom, bande.transform, bande.translate], ['0', '0', 'var(--cal-tiroir)', 'none', 'none'])
-  assert.match(bande.background, /^var\(--cal-/)
+  assert.equal(bande.background, 'var(--cal-surface)') // un jeton, jamais une couleur en dur
   const barre = auTelephone(`.cal-coque[data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > ${BOUTONS}) .cal-coque-sur-carte .cal-barre-outils-carte`)
   const HAUT_BANDE = 8 + 44 + 8 + 1 // marges, bouton de 44 px, filet du haut
   assert.ok(enPx(barre.bottom) > HAUT_BANDE, `barre à ${barre.bottom} du tiroir, bande haute de ${HAUT_BANDE} px`)
