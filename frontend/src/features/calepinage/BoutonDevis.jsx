@@ -222,6 +222,21 @@ function relanceurMonte(calepinageId) {
 }
 export const SIMULATION_TOUJOURS_EN_COURS = 'La simulation de la pose n’est toujours pas finie : cliquez de nouveau '
   + 'sur « Générer le devis » dans un instant.'
+/* R41-10 — l'attente se dit UNE fois, près du bouton CLIQUÉ (rejeu 41 : trois messages, dont la carte du 409 sous le
+   bouton du bas). Le bouton du HAUT marque son clic (la coque clique ensuite celui du bas, en 3 s au plus) ; `generer` lit
+   cette marque à chaque clic, jamais à la relance. */
+const FENETRE_CLIC_HAUT_MS = 5000
+let clicDevisHaut = 0
+let origineAttente = 'bas'
+export function marquerClicDevisHaut() {
+  clicDevisHaut = Date.now()
+  origineAttente = 'haut'
+}
+const lireAttenteDiteEnHaut = () => origineAttente === 'haut'
+/** Vrai quand l'attente en cours vient du bouton du HAUT : c'est lui qui la dit, le bas se tait. */
+export function useAttenteDiteEnHaut() {
+  return useSyncExternalStore(abonnerIssuesDevis, lireAttenteDiteEnHaut, () => false)
+}
 
 function phraseStatutApercu(apercu) {
   if (apercu?.statut === 'envoye') return apercu.corrige_apres_envoi ? MESSAGE_ENVOYE_CORRIGE : MESSAGE_ENVOYE_INVISIBLE
@@ -424,6 +439,7 @@ function BoutonDevisCalepinageRendu({
   // ACAL2096 — l'attente vit dans le store des issues (lue aussi par le bouton du HAUT) : le réessai ne la remet pas à zéro.
   const attendSimulation = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
+  const attenteDiteEnHaut = useAttenteDiteEnHaut()
   const poserAttente = (v) => poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), v,
     { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })
   // ACAL968 — clés des surfaces décochées ; ACAL1414 : à l'ouverture, celles que le devis lié ne chiffre PAS.
@@ -466,7 +482,9 @@ function BoutonDevisCalepinageRendu({
   // elle-même que le serveur chiffre (`services/devis.py::_exiger_layout`) —
   // il n'y a alors rien à choisir, et bloquer là ferait un bouton mort.
   const varianteManquante = totalVariantes > 0 && !variantes.retenue_id
-  const desactive = enCours || varianteManquante || !atelierPret || aucuneCochee
+  // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
+  const occupe = enCours || attendSimulation
+  const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee
 
   const executer = async (appel) => {
     if (enCours) return
@@ -503,9 +521,11 @@ function BoutonDevisCalepinageRendu({
         setConfirmation({ detail: data.detail, refus: data.refus, motif: data.motif ?? null })
         return null
       }
-      // D-ACAL-276 (ACAL1239) — la pose se simule d'abord : la phrase du serveur, et `generer` relance seul.
+      // D-ACAL-276 (ACAL1239) — la pose se simule d'abord : `generer` relance seul. R41-10 : l'attente est posée AVANT le
+      // `finally` (le bouton ne redevient jamais cliquable entre deux essais) ; le texte du 409 n'est plus une 3ᵉ phrase.
       if (statut === 409 && data?.code === 'simulation_en_cours') {
-        setConflit({ detail: phraseLisible(refusServeur(erreur).message), revision_possible: false })
+        poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), true,
+          { calepinageId, epoque: epoqueIssuesDevis(calepinageId) })
         return { simulationEnCours: true }
       }
       // Revue du 26/11 — l'aperçu confirmé ne décrit plus ce qui serait écrit : il est relu (`syncConfirmee`).
@@ -579,7 +599,11 @@ function BoutonDevisCalepinageRendu({
     const attente = etatRelanceSimulation(calepinageId)
     clearTimeout(attente.minuterie)
     attente.minuterie = null
-    if (!relance) attente.essais = 0
+    if (!relance) {
+      attente.essais = 0
+      origineAttente = Date.now() - clicDevisHaut < FENETRE_CLIC_HAUT_MS ? 'haut' : 'bas'
+      clicDevisHaut = 0
+    }
     if (!(await enregistrerDabord())) { poserAttente(false); return }
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
@@ -874,12 +898,13 @@ function BoutonDevisCalepinageRendu({
           onClick={() => generer()}
           disabled={desactive}
           data-testid="cal-generer-devis"
+          aria-busy={occupe || undefined}
           className={classeDuBouton}
         >
-          {enCours ? 'Génération…' : 'Générer le devis'}
+          {occupe ? 'Génération…' : 'Générer le devis'}
           {pictoFleche}
         </button>
-        {attendSimulation && (
+        {attendSimulation && !attenteDiteEnHaut && (
           <p className="text-sm text-muted-foreground" role="status" data-testid="cal-devis-attente-simulation">
             {PHRASE_ATTENTE_SIMULATION}
           </p>

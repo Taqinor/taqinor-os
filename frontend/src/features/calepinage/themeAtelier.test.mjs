@@ -1016,3 +1016,12 @@ test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer
   const bouton = tel.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel)).map((r) => declarations(r.corps)['z-index']).find(Boolean)
   assert.equal(bouton, 'calc(var(--z-base) + 12)')
 })
+// R41-10 — la phrase d'attente du bouton du haut se range DANS le bandeau : posée hors flux sous lui, elle couvrait le
+// sous-titre de l'étape Documents.
+test('R41-10 : la phrase d’attente « Générer le devis » du haut est dans le flux du bandeau, jamais posée sur le contenu', () => {
+  const attente = valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.cal-coque .cal-barre-attente')
+  assert.ok(Object.keys(attente).length > 0, 'règle .cal-barre-attente absente')
+  assert.ok(!['absolute', 'fixed'].includes(attente.position), `position ${attente.position}`)
+  assert.equal(attente.top, undefined)
+  assert.equal(attente['-webkit-line-clamp'], '2')
+})

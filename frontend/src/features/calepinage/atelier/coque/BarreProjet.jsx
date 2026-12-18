@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
-import { PHRASE_ATTENTE_SIMULATION } from '../../BoutonDevis'
+import { PHRASE_ATTENTE_SIMULATION, marquerClicDevisHaut, useAttenteDiteEnHaut } from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 
 /* ============================================================================
@@ -55,6 +55,9 @@ export default function BarreProjet({
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
   const peutDevis = usePeutGenererDevis()
+  // R41-10 — occupé du clic au 201 ou à l'échec final : pendant la simulation aussi (la relance n'est pas un clic).
+  const occupe = devisEnCours || attenteSimulation
+  const attenteDiteEnHaut = useAttenteDiteEnHaut()
   return (
     <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
@@ -75,6 +78,13 @@ export default function BarreProjet({
         {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre">{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
+      {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape) : elle prend l'espace libre, ne
+          couvre aucun texte, et ne se lit ici que si l'attente vient de CE bouton (le bas se tait alors). */}
+      {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
+          {PHRASE_ATTENTE_SIMULATION}
+        </p>
+      )}
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
           elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
       {calepinageId && <EntreeVisite id={calepinageId} />}
@@ -89,15 +99,10 @@ export default function BarreProjet({
       <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
         onChange={(v) => onExpert(v === 'expert')} />
       {onDevis && peutDevis && (
-        <BoutonMarine onClick={onDevis} className="cal-bouton-devis" data-testid="cal-generer-devis-haut"
-          disabled={devisEnCours} aria-busy={devisEnCours || undefined}>
-          {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation du devis…' : 'Génération du devis…') : libelleDevis}
+        <BoutonMarine onClick={() => { marquerClicDevisHaut(); onDevis() }} className="cal-bouton-devis"
+          data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
+          {occupe ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation du devis…' : 'Génération du devis…') : libelleDevis}
         </BoutonMarine>
-      )}
-      {onDevis && peutDevis && attenteSimulation && (
-        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
-          {PHRASE_ATTENTE_SIMULATION}
-        </p>
       )}
     </header>
   )
