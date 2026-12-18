@@ -1050,6 +1050,69 @@ class MesureVerdictsDemarrageTest(SimpleTestCase):
             self.assertNotIn(str(produit.prix_vente), texte)
 
 
+class MesureVerdictsDemarrageCommandeTest(TestCase):
+    """ACAL2084 — la COMMANDE (pas seulement ``mesurer``) : le catalogue d'UNE société, chaque couple qui
+    change avec son verdict d'avant et d'après, aucune écriture, aucun prix."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.stock.models import FicheTechnique, Produit
+        from authentication.models import Company
+
+        def societe(slug, suffixe):
+            company, _ = Company.objects.get_or_create(slug=slug, defaults={'nom': slug})
+
+            def produit(nom, type_fiche, prix, **fiche):
+                cree = Produit.objects.create(company=company, nom=nom + suffixe, sku=f'{slug}-{nom}'[:40],
+                                              prix_vente=Decimal(prix), quantite_stock=5)
+                FicheTechnique.objects.create(company=company, produit=cree, type_fiche=type_fiche, **fiche)
+
+            produit('Panneau Canadien Solar 710W', FicheTechnique.TypeFiche.MODULE, '7391.55',
+                    pmax_wc=Decimal('710.00'), voc_v=Decimal('48.30'), vmp_v=Decimal('40.40'),
+                    isc_a=Decimal('18.59'), imp_a=Decimal('17.59'), temp_coeff_voc_pct_c=Decimal('-0.250'),
+                    temp_coeff_pmax_pct_c=Decimal('-0.290'), longueur_mm=2384, largeur_mm=1303)
+            for nom, demarrage, prix in (('Onduleur réseau muet', None, '8642.25'),
+                                         ('Onduleur réseau déclaré', Decimal('90.0'), '9753.75')):
+                produit(nom, FicheTechnique.TypeFiche.ONDULEUR, prix, ond_v_demarrage_v=demarrage,
+                        **MesureVerdictsDemarrageTest.FICHE)
+            return company
+
+        cls.company = societe('acal2084-a', '')
+        cls.autre = societe('acal2084-b', ' (autre société)')
+
+    def _instantane(self):
+        from apps.stock.models import FicheTechnique, Produit
+        return (list(Produit.objects.order_by('pk').values()), list(FicheTechnique.objects.order_by('pk').values()))
+
+    def _jouer(self, societe):
+        from io import StringIO
+
+        from django.core.management import call_command
+        sortie = StringIO()
+        call_command('mesurer_verdicts_demarrage', '--company', societe, stdout=sortie)
+        return sortie.getvalue()
+
+    def test_liste_par_couple_l_ancien_et_le_nouveau_verdict_de_la_societe_seule(self):
+        avant = self._instantane()
+        sortie = self._jouer(self.company.slug)
+        self.assertIn('1 panneau(x) × 2 onduleur(s) = 2 couple(s) ; 1 onduleur(s) sans tension de démarrage', sortie)
+        # Par couple : désignations du catalogue, verdict actuel -> verdict de la variante.
+        self.assertRegex(sortie, r'bas MPPT[^\n]*: 1 couple\(s\) changent de verdict\.\n'
+                                 r'  - Panneau Canadien Solar 710W × Onduleur réseau déclaré : incompatible -> \w+')
+        self.assertRegex(sortie, r'90 V[^\n]*: 1 couple\(s\) changent de verdict\.\n'
+                                 r'  - Panneau Canadien Solar 710W × Onduleur réseau muet : \w+ -> incompatible')
+        self.assertNotIn('autre société', sortie)  # jamais le catalogue d'une autre société
+        for prix in ('7391', '8642', '9753'):
+            self.assertNotIn(prix, sortie)  # ni montant
+        self.assertEqual(self._instantane(), avant)  # rien d'écrit
+        self.assertEqual(self._jouer(str(self.company.pk)), sortie)  # slug ou identifiant : même liste
+
+    def test_societe_inconnue_refusee_en_clair(self):
+        from django.core.management.base import CommandError
+        with self.assertRaisesMessage(CommandError, 'Société inconnue : acal2084-absente'):
+            self._jouer('acal2084-absente')
+
+
 class ControleABlancSurLaPoseTest(SimpleTestCase):
     """ACAL2095 — le contrôle à blanc d'une composition imposée juge le couple sur les chaînes
     RÉELLES de la pose quand le calepinage les sert, jamais sur un câblage supposé."""
