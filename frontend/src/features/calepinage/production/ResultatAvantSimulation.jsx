@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { destinationManque } from './lienManque'
+import { destinationManque, estOnduleurNonDesigne, lienEtape } from './lienManque'
 import { manqueClair } from './nomsPertes'
 import { CeQuiEstSur } from './ResultatIncomplet'
 import { BoutonCalculer } from './PanneauProduction'
@@ -28,7 +28,10 @@ function phraseCalculARefaire(motif) {
 function Ligne({ rang, m, calepinageId }) {
   const [ouvert, setOuvert] = useState(false)
   const { titre, ligne, bouton, technique } = manqueClair(m)
-  const vers = destinationManque(calepinageId, m) // R5B-N5 — la destination unique d'une ligne (lienManque.js)
+  // ACAL1940 — aucun onduleur désigné : « Désigner » mène à l'étape Électrique, comme sur le résultat incomplet.
+  const designer = estOnduleurNonDesigne(m)
+  const vers = designer ? { to: lienEtape(calepinageId, 'electrique') }
+    : destinationManque(calepinageId, m) // R5B-N5 — la destination unique d'une ligne (lienManque.js)
   return (
     <li className="cal-resinc-ligne" data-testid="cal-avant-ligne" data-code={m.code}>
       <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -45,7 +48,7 @@ function Ligne({ rang, m, calepinageId }) {
       </span>
       <Link to={vers.to} state={vers.state} className="cal-resinc-bouton"
         data-testid="cal-avant-renseigner">
-        {bouton}
+        {designer ? 'Désigner' : bouton}
       </Link>
     </li>
   )

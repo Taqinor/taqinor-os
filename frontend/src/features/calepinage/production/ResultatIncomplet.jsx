@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Icone } from '../atelier/coque/primitives'
-import { lienManque, lienEtape } from './lienManque'
+import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
 import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
 import { nomDePerte } from './nomsPertes'
@@ -32,8 +32,7 @@ const nomsDesEtapes = (etapes) => {
   const noms = etapes.map((e) => nomDePerte(e.etape, e.libelle).nom)
   return noms.length < 2 ? (noms[0] ?? '') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`
 }
-const sansOnduleurDesigne = (parcours) => (parcours?.manque || [])
-  .some((m) => m?.code === 'materiel_designe' && /onduleur non désigné/i.test(m?.message || ''))
+const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOnduleurNonDesigne)
 
 /** « Remplir les 3 réglages vides » quand « Remplir » les remplit tous ; sinon « Remplir 1 des 3 réglages vides ». */
 function libelleRemplir(compte) {

@@ -153,6 +153,31 @@ class OmbrageModulesTest(unittest.TestCase):
                       texte)
         self.assertIn('Provenance', texte)
 
+    def test_acal754_du_document_de_pose_au_fichier_cinq_lignes_brutes(self):
+        """ACAL754 — du document de pose au FICHIER, sans base :
+        ``document_exportable`` lit le ``roof_layout`` (deux pans, 3 + 2
+        modules), ``export_csv`` écrit. Le texte brut porte la ligne
+        « Résolution » entière puis, à la suite, cinq lignes ``<pan>#<n>;0,xxx``
+        dans l'ordre des pans, la valeur absente en cellule VIDE. Valeurs
+        écrites ICI. Mutants : lire le premier pan pour tous, ou écrire 0
+        pour la valeur absente ⇒ rouge."""
+        from apps.calepinage.services.export_csv import document_exportable
+        from .acal_livrables_helpers import patch_servi_frais
+
+        with patch_servi_frais():
+            document = document_exportable(
+                CalepinageFactice({}, roof_layout=self._layout()))
+        texte = export_csv(document, quoi='ombrage_modules')
+        self.assertIn(
+            'Résolution;accès solaire annuel, une valeur par module — le '
+            "mois et l'heure par module ne sont pas calculés\r\n", texte)
+        self.assertTrue(texte.endswith(
+            'module;acces_solaire\r\n'
+            'P1#1;0,500\r\nP1#2;0,250\r\nP1#3;1,000\r\n'
+            'P2#1;0,750\r\nP2#2;\r\n'), texte[-160:])
+        self.assertTrue(
+            encoder_pour_tableur(texte).startswith(b'\xef\xbb\xbf'))
+
     def test_sans_acces_par_module_refus_nomme_acces_modules(self):
         for vide in ({}, None):
             with self.assertRaises(ExportImpossible) as capture:
