@@ -193,6 +193,21 @@ class PerteEnvoyeeConserveeTest(unittest.TestCase):
     def test_simulation_faite_l_en_tete_dit_la_perte_envoyee(self):
         self.assertEqual(self._entete(self._servi())['Pertes passées à PVGIS (%)'], '4,200')
 
+    def test_acal1929_le_detail_des_pertes_liste_les_postes_servis(self):
+        from apps.calepinage.services.export_csv import MOTIF_POSTES_ABSENTS
+
+        servi = self._servi()
+        servi['pertes'] = [
+            {'poste': 'poste_un', 'libelle': 'Premier', 'pct': 3.4,
+             'source': 'mesure'},
+            {'poste': 'poste_deux', 'libelle': 'Second', 'pct': 8.0,
+             'source': 'hypothese'}]
+        detail = self._entete(servi)['Détail des pertes']
+        self.assertNotEqual(detail, MOTIF_POSTES_ABSENTS)
+        self.assertIn('poste_un', detail)
+        self.assertIn('poste_deux', detail)
+        self.assertIn('mesure', detail)
+
     def test_simulation_perimee_ne_la_publie_pas(self):
         from apps.calepinage.services.export_csv import MOTIF_PERTE_NON_CONSERVEE
 
