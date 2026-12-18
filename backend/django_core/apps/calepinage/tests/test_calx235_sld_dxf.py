@@ -108,6 +108,22 @@ class ExportDxfTest(SimpleTestCase):
                          attendu)
         self.assertEqual(len(self.dessin['liaisons']), attendu)
 
+    def test_le_dxf_nomme_les_coffrets_et_la_terre_comme_le_pdf(self):
+        """ACAL1508 — mêmes libellés que le PDF, lus dans le MÊME document ``schema_electrique``."""
+        from core.electrique.schema_electrique import document_schema_electrique
+
+        libelles = ('Coffret côté panneaux', 'Coffret côté réseau',
+                    'Terre : coffrets, onduleur et structure')
+        sans = {entite.dxf.text for entite in _entites(self.document, CALQUE_TEXTES)}
+        for libelle in libelles:
+            self.assertNotIn(libelle, sans)
+        schema = document_schema_electrique(self.entree, self.resultat)
+        avec = _relire(exporter_sld_dxf(None, dessin=self.dessin, lignes=self.lignes,
+                                        schema=schema))
+        textes = {entite.dxf.text for entite in _entites(avec, CALQUE_TEXTES)}
+        for libelle in libelles:
+            self.assertIn(libelle, textes)
+
     def test_la_nomenclature_est_celle_de_la_planche(self):
         textes = {entite.dxf.text
                   for entite in _entites(self.document, CALQUE_TABLEAU)}

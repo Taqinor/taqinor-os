@@ -20,6 +20,7 @@
  * monté par `consumption.ts` dans `[data-cons-charges]` (conteneur de `ToitureDesign.jsx`).
  */
 import { esc } from './dom';
+import { modeExpertActif } from './orientationOmbre';
 
 export type TypeCharge = 'vehicule' | 'pac' | 'clim';
 
@@ -145,6 +146,11 @@ export interface AccesCharges {
  * `rafraichir` : redessine seulement si la liste a changé (document relu après le montage), sans
  * jamais effacer une saisie en cours.
  */
+/** ACAL780 — le panneau des charges à venir n'existe qu'en mode Expert : caché sinon. */
+export function poserVisibiliteCharges(hote: HTMLElement): void {
+  hote.hidden = !modeExpertActif();
+}
+
 export function monterChargesAvenir(hote: HTMLElement, acces: AccesCharges): { rafraichir: () => void } {
   let type: TypeCharge = 'vehicule';
   let refus: RefusCharge | null = null;

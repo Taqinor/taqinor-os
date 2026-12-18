@@ -46,7 +46,7 @@ import { poseTenue } from './panExistant'; // R56 n° 3 — une pose éditée da
 import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
 import { appliquerHydratationAuCtx, type HydratationAtelier } from './hydratation'; // ACAL311
 import { deserializeConsumptionFromLayout, lireCouchesDocument } from './prefill'; // ACAL311
-import { monterChargesAvenir, releireCharges } from './chargesAvenir'; import { modeExpertActif } from './orientationOmbre'; // ACAL780
+import { monterChargesAvenir, poserVisibiliteCharges, releireCharges } from './chargesAvenir'; // ACAL780
 import { liaisonFactures, monterGrilleFactures, type DepsGrille, type MoisPropose } from './consommationMois'; // ACAL837, ACAL1610
 
 /** ACAL311 — corps de `POST calepinages/<pk>/consommation/proposer/` (contrat
@@ -814,7 +814,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
       lire: () => ctx.consCharges ?? releireCharges(ctx.documentRelu?.consumption),
       ecrire: (liste) => { ctx.consCharges = liste; },
     });
-    rafraichirCharges = () => { hote.hidden = !modeExpertActif(); rafraichir(); };
+    rafraichirCharges = () => { poserVisibiliteCharges(hote); rafraichir(); };
     rafraichirCharges();
   }
 

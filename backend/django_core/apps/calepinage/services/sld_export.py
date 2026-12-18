@@ -183,12 +183,13 @@ def _dessin_et_tableau(calepinage):
     from .norme import norme_applicable
     from .sld import (
         branches_onduleur_de_la_conception,
-        cartouche_du_calepinage, edition_sld, gabarit_de_schema,
+        cartouche_du_calepinage, document_electrique_du_calepinage,
+        edition_sld, gabarit_de_schema,
         rendu_du_schema, resultat_et_gabarit_decides,
     )
 
-    conception, _materiel, donnees, _document = conception_du_calepinage(
-        calepinage)
+    lecture = conception_du_calepinage(calepinage)
+    conception, _materiel, donnees, _document = lecture
     _refuser_si_empeche(conception, donnees)
 
     norme = norme_applicable(parametres_societe(calepinage))
@@ -213,11 +214,31 @@ def _dessin_et_tableau(calepinage):
     blocs = (blocs_du_schema(entree, resultat, standard=gabarit['standard'],
                              branches_onduleur=branches or None)
              if entree is not None else None)
+    # ACAL1508 — le DXF nomme les coffrets et la terre d'après le MÊME document « schéma électrique »
+    # que le PDF (une seule lecture de la conception, aucun second calcul).
+    schema = document_electrique_du_calepinage(calepinage, lecture=lecture)
     return dessin, lignes_tableau(resultat, standard=gabarit['standard'],
-                                  entree=entree, blocs=blocs)
+                                  entree=entree, blocs=blocs), schema
 
 
-def _document_dxf(dessin, lignes):
+def _libelles_du_schema(schema):
+    """ACAL1508 — les libellés nommés du PDF que le dessin du DXF ne porte pas : les coffrets et la terre,
+    tels que ``schema_electrique`` les décide pour CE document (jamais un second calcul)."""
+    from core.electrique.schema_electrique import _blocs_ac, _libelle
+
+    if not schema:
+        return []
+    libelles = []
+    if schema.get('coffret_dc'):
+        libelles.append(_libelle('coffret_dc', 'fr'))
+    if any(bloc[0] == 'coffret_ac' for bloc in _blocs_ac(schema, 'fr')):
+        libelles.append(_libelle('coffret_ac', 'fr'))
+    if schema.get('terre'):
+        libelles.append(_libelle('terre_detail', 'fr'))
+    return libelles
+
+
+def _document_dxf(dessin, lignes, schema=None):
     """``rendu_du_schema(...)`` + sa nomenclature -> un document ``ezdxf``."""
     from core.electrique.schema import GEOMETRIE
 
@@ -257,6 +278,11 @@ def _document_dxf(dessin, lignes):
             [_point(depart[0], depart[1], hauteur),
              _point(arrivee[0], arrivee[1], hauteur)],
             dxfattribs={'layer': CALQUE_LIAISONS})
+
+    for rang, libelle in enumerate(_libelles_du_schema(schema)):
+        _texte(espace, libelle,
+               _point(GEOMETRIE.marge, hauteur - GEOMETRIE.marge - 14.0 * rang, hauteur),
+               HAUTEUR_DETAIL_MM, CALQUE_TEXTES)
 
     origine_x = _mm(dessin['largeur'] - GEOMETRIE.marge
                     - GEOMETRIE.tableau_l)
@@ -310,7 +336,7 @@ def _octets_dxf(document):
     return _fige_les_estampilles(tampon.getvalue()).encode('utf-8')
 
 
-def exporter_sld_dxf(calepinage, *, dessin=None, lignes=None):
+def exporter_sld_dxf(calepinage, *, dessin=None, lignes=None, schema=None):
     """Le DXF du schéma unifilaire de CE calepinage, en octets.
 
     ``dessin``/``lignes`` court-circuitent le calcul de la conception : ils
@@ -323,8 +349,8 @@ def exporter_sld_dxf(calepinage, *, dessin=None, lignes=None):
         SldRefuse: conception incomplète ou bloquée — AUCUN fichier.
     """
     if dessin is None or lignes is None:
-        dessin, lignes = _dessin_et_tableau(calepinage)
-    return _octets_dxf(_document_dxf(dessin, lignes))
+        dessin, lignes, schema = _dessin_et_tableau(calepinage)
+    return _octets_dxf(_document_dxf(dessin, lignes, schema))
 
 
 # ── ACAL1507 — le MÊME schéma, en PDF A3 paysage ──────────────────────────
