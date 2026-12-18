@@ -458,7 +458,9 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
       <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
         Réglages utilisés
       </summary>
-      <table className="mt-1 w-full text-xs">
+      {/* ACAL1617 — replié, le tableau est retiré de la mise en page (`display: none`) : sinon ses cellules
+          gardent une boîte à l'angle du panneau et recouvrent « Irradiance incidente », « Relief et horizon… ». */}
+      <table className="mt-1 w-full text-xs [details:not([open])>&]:hidden">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th className="py-1 font-normal">Réglage</th>
