@@ -88,8 +88,7 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     rendu.update(
         perime=bool(motif), motif=motif, kwc_simule=kwc, p50_kwh=p50,
         kwh_kwc_annuel=round(p50 / kwc, 1),
-        kwh_kwc_mensuel=[round((_f(m.get('p50_kwh')) or 0.0) / kwc, 1)
-                         for m in production.get('mensuel') or ()],
+        kwh_kwc_mensuel=_mensuel_au_p50(production.get('mensuel') or (), p50, kwc),
         complete=complete, pertes_et_ombrage_inclus=complete,
         etapes_omises=list(cascade.get('etapes_omises') or ()),
         couvre_toutes_les_surfaces=couvre,
@@ -97,6 +96,16 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
               for p in production.get('par_pan') or ()
               if isinstance(p, dict)])
     return rendu
+
+
+def _mensuel_au_p50(mensuel, p50, kwc):
+    """ACAL2029 — les 12 kWh/kWc que le devis multiplie par son kWc, SANS arrondi et ramenés au P50
+    annuel servi (somme × ``kwc`` = ``p50``) : arrondis au dixième, la conception du lead 3730
+    annonçait 8 066 kWh pour un P50 de 8 065,3 (douze arrondis cumulés)."""
+    valeurs = [_f(m.get('p50_kwh')) or 0.0 for m in mensuel if isinstance(m, dict)]
+    somme = sum(valeurs)
+    echelle = p50 / somme if somme > 0 else 1.0
+    return [v * echelle / kwc for v in valeurs]
 
 
 def _kwc_document(porteur):
