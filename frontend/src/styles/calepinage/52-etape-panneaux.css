@@ -44,9 +44,6 @@
   display: flex; flex-direction: column; width: 100%; min-height: 48px; justify-content: center; padding: 6px 8px;
   border: 0; border-radius: 8px; background: transparent; color: var(--foreground); text-align: left;
 }
-@media (hover: hover) {
-  .cal-coque .cal-pan-option:hover:not(:disabled) { background: var(--muted); }
-}
 .cal-coque .cal-pan-option:disabled { opacity: 0.6; cursor: not-allowed; }
 .cal-coque .cal-pan-options [aria-selected='true'] .cal-pan-option { box-shadow: inset 0 0 0 1.5px var(--primary); }
 
@@ -145,7 +142,6 @@
 .cal-coque .cal-pan-legende-titre[aria-pressed='true'] { text-decoration: underline; text-underline-offset: 3px; }
 /* Carte d'accès éteinte : le titre reste le bouton qui la rallume (souligné en pointillé). */
 .cal-coque .cal-pan-legende-titre[aria-pressed='false'] { text-decoration: underline dotted; text-underline-offset: 3px; }
-@media (pointer: coarse) { .cal-coque .cal-pan-legende-titre { min-height: 44px; } }
 .cal-coque .cal-pan-legende-titre:disabled { cursor: default; }
 .cal-coque .cal-pan-degrade { height: 8px; border-radius: 4px; }
 .cal-coque .cal-pan-legende-bornes { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--cal-texte-2); }

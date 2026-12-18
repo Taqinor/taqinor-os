@@ -502,11 +502,11 @@ class EntreeInvalide(ValueError):
 
     ``etat`` : chaque champ est conforme au schéma publié, c'est une règle
     ENTRE deux champs qui refuse (démarrage du groupe sous son arrêt) — le
-    schéma ne peut pas la dire, la vue répond 409 et non 400 (ENF11)."""
+    schéma ne peut pas la dire, la vue répond 409 et non 400 (ENF11). ``refus`` (ACAL2094) : TOUS les refus ou {}."""
 
-    def __init__(self, message, *, champ='', introuvable=False, etat=False):
+    def __init__(self, message, *, champ='', introuvable=False, etat=False, refus=None):
         super().__init__(message)
-        self.champ, self.introuvable, self.etat = champ, introuvable, etat
+        self.champ, self.introuvable, self.etat, self.refus = champ, introuvable, etat, dict(refus or {})
 
 
 def entree_stockee(calepinage):

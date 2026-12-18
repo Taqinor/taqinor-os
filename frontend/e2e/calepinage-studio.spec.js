@@ -101,8 +101,23 @@ test('Coque : à 390 × 844 (téléphone) l’atelier tient dans l’écran, rai
   }
 })
 
+// ACAL1286 — sans clé de carte l'atelier ne monte aucun canvas dans `#rp9-map` : ce scénario lit la carte qui REVIENT, il
+// lui faut donc le fond de repli (clé factice, style refusé en 403), comme calepinage-mesures-ecran.spec.js::carteRefusee.
+async function carteRefusee(context) {
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal402', mapboxToken: null }
+    await route.fulfill({ response: reelle, json: corps })
+  })
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
+    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
+  }))
+}
+
 test('Coque : une étape pleine (Résultats) masque la carte sans la démonter, et la carte revient', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
+  await carteRefusee(page.context())
   await ouvrirAtelier(page)
   await page.getByTestId('cal-etape-resultats').click()
   await expect(page.getByTestId('cal-coque')).toHaveAttribute('data-cadre', 'plein')

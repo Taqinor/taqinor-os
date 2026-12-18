@@ -15,6 +15,13 @@ avant et après. Aucune écriture.
 
 CODE_OPTION_DU_MOTEUR = 'option_materiel_du_moteur'
 CODE_PANNEAUX_AU_MODULE = 'panneaux_au_module_designe'
+#: Lot 41 — l'option que l'onduleur désigné n'a pas prise n'a pas pu être composée : c'est DIT.
+CODE_OPTION_NON_PROPOSEE = 'option_non_proposee'
+MESSAGE_OPTION_NON_PROPOSEE = ("Option %s non proposée : %s. L'onduleur désigné à la main sert l'option %s ; "
+                               "pour proposer les deux, changez le matériel ou la désignation à l'étape "
+                               'Électrique.')
+MOTIF_OPTION_NON_COMPOSEE = "le moteur ne compose pas cette option pour ce dossier"
+PREFIXE_REFUS = 'refus : '
 LIBELLES = {'sans': 'sans batterie', 'avec': 'avec batterie'}
 MESSAGE_OPTION_DU_MOTEUR = ("Onduleur désigné à la main « %s » : il sert l'option %s ; l'option %s garde "
                             "l'onduleur choisi par le moteur.")
@@ -69,11 +76,13 @@ def garder_l_autre_option(resultat, calcul, porteur, toit, imposes, designes):
     except SimulationEnCours:
         raise
     except AutoDevisError as exc:
-        resultat.absents['option_%s' % autre_option] = 'refus : %s' % exc.message
+        resultat.absents['option_%s' % autre_option] = PREFIXE_REFUS + exc.message
         return
     if autre_option in options(autre)[1]:
         resultat.autre_option = (autre_option, autre)
         resultat.arrondis += autre.arrondis
+    else:
+        resultat.absents['option_%s' % autre_option] = PREFIXE_REFUS + MOTIF_OPTION_NON_COMPOSEE
 
 
 def ajouter_l_autre_option(resultat, investissement, *, froid, company):
@@ -92,6 +101,13 @@ def ajouter_l_autre_option(resultat, investissement, *, froid, company):
             resultat.suppositions.append({
                 'code': CODE_OPTION_DU_MOTEUR, 'champ': 'onduleur_produit', 'valeur': option, 'source': 'defaut',
                 'message': MESSAGE_OPTION_DU_MOTEUR % (nom, LIBELLES[resultat.option_designee], LIBELLES[option])})
+    for option, libelle in LIBELLES.items():
+        motif = resultat.absents.get('option_%s' % option) or ''
+        if resultat.option_designee in LIBELLES and motif.startswith(PREFIXE_REFUS):
+            resultat.suppositions.append({
+                'code': CODE_OPTION_NON_PROPOSEE, 'champ': 'onduleur_produit', 'valeur': option, 'source': 'defaut',
+                'message': MESSAGE_OPTION_NON_PROPOSEE % (libelle, motif[len(PREFIXE_REFUS):].rstrip('. '),
+                                                          LIBELLES[resultat.option_designee])})
     from apps.ventes.domain.resolution_catalogue import _fmt
     for note in resultat.arrondis:
         resultat.suppositions.append({

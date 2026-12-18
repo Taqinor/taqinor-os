@@ -1263,6 +1263,42 @@ class TestSyncRefuseUneCompositionImpossible(TestCase):
                       'ou remplacez cet onduleur dans le devis, puis resynchronisez', detail)
         self.assertFalse(resp.data['revision_possible'])
 
+    def _avec_pose(self, refus, nb_panneaux=25):
+        """Le calepinage lié sert une pose COMPLÈTE de ``nb_panneaux`` qui rend ``refus``."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception import porte_calepinage as porte
+
+        return (mock.patch.object(porte, 'calepinage_lie_au_devis', return_value=SimpleNamespace(pk=7)),
+                mock.patch.object(porte, 'pose_du_calepinage',
+                                  return_value={'complete': True, 'nb_panneaux': nb_panneaux}),
+                mock.patch.object(porte, 'refus_du_couple_sur_la_pose', return_value=refus))
+
+    def test_lot41_la_pose_complete_juge_ses_chaines_reelles(self):
+        """Lot 41 (ACAL2095) — « Resynchroniser le devis » : la pose complète du calepinage lié
+        juge le couple sur SES chaînes ; d'un autre compte, le contrôle d'avant juge."""
+        from apps.ventes.domain.composition import SyncLayoutError, _refuser_couple_panneau_onduleur_impossible
+
+        devis = self._devis(panneaux=12)
+
+        def juger(lie, pose, refus):
+            with lie, pose, refus:
+                _refuser_couple_panneau_onduleur_impossible(devis, list(devis.lignes.all()), [], 25, 710, None)
+
+        juger(*self._avec_pose([]))  # la pose passe là où le câblage supposé refusait
+        with self.assertRaises(SyncLayoutError) as suppose:  # pose d'un autre compte : contrôle d'avant
+            juger(*self._avec_pose([], nb_panneaux=12))
+        self.assertIn("Le nombre de panneaux n'y change rien", str(suppose.exception))
+        self._sans_borne_isc_publiee()
+        with self.assertRaises(SyncLayoutError) as relue:  # la pose refuse là où le supposé passait
+            juger(*self._avec_pose(['pose relue — la chaîne 2 dépasse la tension admise']))
+        self.assertEqual(str(relue.exception), (
+            '25 panneaux « Panneau Canadien Solar 710W » sont incompatibles avec « Onduleur hybride Deye 5kW '
+            "Monophasé » : pose relue — la chaîne 2 dépasse la tension admise. Corrigez les chaînes à l'étape "
+            'Électrique du calepinage, ou remplacez cet onduleur dans le devis, puis resynchronisez — le devis '
+            "n'a pas été modifié."))
+
     def test_le_refus_n_ecrit_absolument_rien(self):
         devis = self._devis(panneaux=12)
         resp = self._post(devis, self._layout_25())

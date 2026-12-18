@@ -6,6 +6,11 @@ import { pivot } from './_base'
 // toast « La connexion a expiré » (l'écran dit « prend plus de temps que prévu » lui-même ; option lue
 // par l'intercepteur de `api/axios.js`).
 export const LECTURE_LENTE = { silencieuxExpiration: true, timeout: 60000 }
+// ACAL2075 — les lectures de simulation.js que l'ouverture d'Expert déclenche (`raccordement`, `troncons`,
+// `productionMesuree`, `meteoFichier`) portent LECTURE_LENTE : sans elle, 20 s puis le toast « La connexion a expiré »
+// sans route nommée. Chaque écran qui les lit garde SON message d'échec (« Raccordement indisponible. », « Métré des tronçons
+// indisponible. », « La production mesurée … n'a pas pu être lue. », source météo inconnue) : aucun silence. Les autres
+// lectures (`explications`, `couverture`, `cibleFactures`) sont légères et restent au délai par défaut.
 
 export const simulation = {
     // CALX6 — le TÉLÉCHARGEMENT d'une série de la simulation. La porte
@@ -46,7 +51,7 @@ export const simulation = {
     // ACAL147 — le fichier météo RETENU par la simulation (`views/meteo_fichier.py`,
     // GET, ACAL146) : `{piece_jointe, nom, fournisseur, sha256, depose_le,
     // depose_par}`, ou `null` quand la simulation lit PVGIS. Lecture pure.
-    meteoFichier: (id) => api.get(`${pivot(id)}meteo-fichier/`),
+    meteoFichier: (id) => api.get(`${pivot(id)}meteo-fichier/`, LECTURE_LENTE),
 
     // ACAL148 — « Retirer le fichier météo » (`views/meteo_fichier.py`, DELETE) :
     // la pièce part à la corbeille, le retour à PVGIS est tracé au journal, la
@@ -96,7 +101,7 @@ export const simulation = {
     // `POSES_AVANT_LEUR_ROUTE` dans `tests/test_cal223_contrats.py`
     // (mécanisme PACT10 déjà posé). `CheminementCables.jsx` traite un 404 de
     // CETTE porte comme un état « pas encore calculable », jamais une panne.
-    troncons: (id) => api.get(`${pivot(id)}troncons/`),
+    troncons: (id) => api.get(`${pivot(id)}troncons/`, LECTURE_LENTE),
 
     // CALX244 — le POINT DE RACCORDEMENT réseau (contrat
     // `contract_samples/calepinage_raccordement.json`, CALX205), servi par
@@ -108,7 +113,7 @@ export const simulation = {
     // (`source_limite`, `phases`… — les noms du bloc `saisie`, comme
     // `refus_limite_sans_source` du contrat) : une limite ou un cos φ sans
     // leur provenance n'entre jamais en base.
-    raccordement: (id) => api.get(`${pivot(id)}raccordement/`),
+    raccordement: (id) => api.get(`${pivot(id)}raccordement/`, LECTURE_LENTE),
     enregistrerRaccordement: (id, corps) =>
       api.post(`${pivot(id)}raccordement/`, corps),
 
@@ -119,7 +124,7 @@ export const simulation = {
     // `{annee, mesures: [{mois, kwh_mesure}]}` (12 lignes au plus) et rend la
     // même forme. Un refus 400 NOMME le champ (`mesures[i].mois`…). L'écran est
     // ACAL888 ; l'écart est publié, jamais jugé.
-    productionMesuree: (id) => api.get(`${pivot(id)}production-mesuree/`),
+    productionMesuree: (id) => api.get(`${pivot(id)}production-mesuree/`, LECTURE_LENTE),
     enregistrerProductionMesuree: (id, corps) =>
       api.put(`${pivot(id)}production-mesuree/`, corps),
 

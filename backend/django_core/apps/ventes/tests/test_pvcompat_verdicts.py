@@ -766,7 +766,7 @@ class CompositionCoupleElectriqueTest(SimpleTestCase):
         self.assertIn('Panneau Canadien Solar 710W', designations)
         self.assertTrue(avertissements)
         joint = ' '.join(avertissements)
-        self.assertIn('INCOMPATIBLE', joint)
+        self.assertIn('incompatible', joint)
         self.assertIn('18,6 A', joint)
         self.assertIn('17,0 A', joint)
 
@@ -826,7 +826,7 @@ class CompositionCoupleElectriqueTest(SimpleTestCase):
             avertissements=avertissements)
         designations = [ligne.designation for ligne in lignes]
         self.assertIn('Panneau Canadien Solar 710W', designations)
-        self.assertTrue(any('INCOMPATIBLE' in a for a in avertissements),
+        self.assertTrue(any('incompatible' in a for a in avertissements),
                         avertissements)
 
 
@@ -1086,3 +1086,68 @@ class CommandeMesureVerdictsDemarrageTest(TestCase):
         self.assertEqual(Produit.objects.count(), 0)
         with self.assertRaises(CommandError):
             self._lancer('societe-inconnue')
+
+
+class ControleABlancSurLaPoseTest(SimpleTestCase):
+    """ACAL2095 — le contrôle à blanc d'une composition imposée juge le couple sur les chaînes
+    RÉELLES de la pose quand le calepinage les sert, jamais sur un câblage supposé."""
+
+    def _controler(self, onduleur, **options):
+        from apps.ventes.domain import composition_imposee as ci
+
+        class Lignes(list):
+            roles = ('panneau', 'onduleur_hybride')
+
+        lignes = Lignes([SimpleNamespace(produit=_panneau_710()), SimpleNamespace(produit=onduleur)])
+        imposition = ci.Imposition(nb_panneaux=12, panel_watt=710.0, panneau_id=3, scenario='sans')
+        with mock.patch('apps.ventes.domain.etape_composer.composer', return_value=lignes), \
+                mock.patch.object(cp, 'froid_du_lead', return_value=None), \
+                mock.patch.object(ci, '_refuser_marques_manquantes'):
+            return ci._controle_a_blanc(None, lead=None, imposition=imposition, hors_reseau=False,
+                                        phase_lead=None, alertes=[], **options)
+
+    def test_une_pose_valide_passe_la_ou_le_cablage_suppose_refusait(self):
+        from apps.ventes.domain.taille import AutoDevisError
+
+        etroit, juge = _onduleur_isc_etroit_fictif(), mock.Mock(return_value=[])
+        with self.assertRaises(AutoDevisError) as suppose:  # sans pose : le contrôle d'avant
+            self._controler(etroit)
+        self.assertIn('incompatible', suppose.exception.message)
+        self._controler(etroit, juge_de_la_pose=juge)  # la pose relue passe : aucun refus
+        juge.assert_called_once_with(3, etroit.pk)
+        with self.assertRaises(AutoDevisError):  # la pose ne sait pas juger ce couple : inchangé
+            self._controler(etroit, juge_de_la_pose=mock.Mock(return_value=None))
+
+    def test_une_pose_reellement_incompatible_reste_refusee_avec_la_meme_phrase(self):
+        from apps.ventes.domain.taille import AutoDevisError
+
+        large = _onduleur_haute_tension_fictif()  # couple que le câblage supposé accepte
+        self._controler(large)
+        with self.assertRaises(AutoDevisError) as refus:
+            self._controler(large, juge_de_la_pose=lambda *_: ['pose relue — 1 012,0 V au-dessus de 1 000,0 V'])
+        self.assertEqual(refus.exception.field, 'panneau_produit_id')
+        self.assertEqual(refus.exception.message, (
+            'Couple %s / %s incompatible : pose relue — 1 012,0 V au-dessus de 1 000,0 V. Aucun panneau '
+            "n'est remplacé en composition imposée : choisissez un autre panneau ou un autre onduleur."
+            % (_panneau_710().nom, large.nom)))
+
+    def test_le_moteur_confie_le_couple_a_la_pose_complete_seulement(self):
+        """Une pose COMPLÈTE donne son juge au calcul résidentiel (société et calepinage liés) ;
+        une pose ajustée à la main mais incomplète n'en donne pas : contrôle d'avant."""
+        from apps.ventes.conception import moteur as M
+        from apps.ventes.conception import porte_calepinage as P
+
+        def calcul_retenu(complete):
+            pose = {'nb_panneaux': 12, 'complete': complete, 'a_la_main': True, 'module_produit': 3}
+            entrees = SimpleNamespace(marche='residentiel', entrees_utilisees={})
+            with mock.patch.object(M, 'pose_reelle', return_value=pose), \
+                    mock.patch.object(M, 'empreinte_conception', return_value='e'), \
+                    mock.patch.object(M, 'refus_localisation', return_value=None), \
+                    mock.patch.object(P, 'designations_ecartees', return_value=[]), \
+                    mock.patch.object(M, '_calcul_et_repli', return_value={'code': 'x'}) as repli:
+                M._calculer('lead', 'societe', entrees, None, None, None, calepinage_id=41)
+            return repli.call_args.args[1]
+
+        juge = calcul_retenu(True).keywords['juge_de_la_pose']
+        self.assertEqual((juge.func, juge.args), (P.refus_du_couple_sur_la_pose, ('societe', 41)))
+        self.assertIs(calcul_retenu(False), M._residentiel)

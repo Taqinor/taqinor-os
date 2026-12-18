@@ -80,9 +80,10 @@ def _fusionner(anciens, nouveaux):
 
 
 def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, champs=None,
-                   empreinte_pose=None):
+                   empreinte_pose=None, file=None):
     """UNE tâche de relance par ``(porteur, empreinte)`` ; rend ``'lancee'``,
-    ``'deja_en_file'`` ou ``'echec'``. Ne lève jamais."""
+    ``'deja_en_file'`` ou ``'echec'``. Ne lève jamais. ``file`` (lot 41) : la file Celery d'un
+    travail de masse (``'bulk'``), jamais devant le geste d'un commercial ; absente, celle de la tâche."""
     from django.core.cache import cache
 
     if not company_id or not (lead_id or calepinage_id):
@@ -118,7 +119,8 @@ def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, cha
             # que l'effacement retire (``oublier_relance``), jamais au courtier.
             task_relancer_conception.apply_async(kwargs={
                 'company_id': company_id, 'lead_id': lead_id, 'calepinage_id': calepinage_id,
-                'jeton': jeton}, countdown=DELAI_REGROUPEMENT_S, retry=False)
+                'jeton': jeton}, countdown=DELAI_REGROUPEMENT_S, retry=False,
+                **({'queue': file} if file else {}))
         except Exception:
             cache.delete(cle)  # une prochaine modification retentera
             raise

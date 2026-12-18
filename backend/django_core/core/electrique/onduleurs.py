@@ -438,8 +438,8 @@ def _verdict_dc_max(onduleur, puissance_dc_kwc, nombre):
         return []
     return [
         "%s kWc crête raccordés sur l'onduleur « %s » > %s kWc, puissance "
-        "d'entrée maximale de sa fiche constructeur — configuration HORS "
-        "SPÉCIFICATION, réduire le champ raccordé sur cet appareil ou ajouter "
+        "d'entrée maximale de sa fiche constructeur — configuration hors "
+        "spécification, réduire le champ raccordé sur cet appareil ou ajouter "
         "un onduleur"
         % (fr(par_onduleur, 2), onduleur.designation or "onduleur",
            fr(float(borne), 2))]

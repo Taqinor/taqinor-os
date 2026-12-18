@@ -938,10 +938,7 @@ def controle_obstacle_hors_pan(calepinage):
     # (jamais « du pan Pan Sud »).
 
     def _nom_du_pan(zone):
-        nom = str(zone.get('label') or zone.get('id') or '—').strip()
-        if nom[:4].lower() == 'pan ':
-            return 'pan ' + nom[4:].strip()
-        return 'pan ' + nom
+        return _le_pan(zone.get('label') or zone.get('id') or '—')
     for zone in _zones(layout):
         obstacles = [o for o in zone.get('obstacles') or ()
                      if isinstance(o, dict)]
@@ -983,6 +980,13 @@ def controle_obstacle_hors_pan(calepinage):
 CIBLE_PANNEAUX = {'etape': 'panneaux', 'onglet': '', 'champ': ''}
 
 
+def _le_pan(nom):
+    """« pan <nom> » sans doublon : un pan nommé « Pan nord » se lit « pan nord »
+    (ACAL1734 — le nom de l'écran, pour les obstacles comme pour les pans vides)."""
+    nom = str(nom).strip()
+    return 'pan ' + (nom[4:].strip() if nom[:4].lower() == 'pan ' else nom)
+
+
 def controle_pans_vides(calepinage):
     """ACAL864 — ``pans_vides`` lu de ``mesures_du_document`` (aucun seuil)."""
     from .mesures import mesures_du_document
@@ -1010,11 +1014,11 @@ def controle_pans_vides(calepinage):
         # laisse le pan nord vide) est permis : une information, hors du
         # compte des points à régler.
         return _controle('pans_vides', libelle, 'info', ' ; '.join(
-            'le pan %s est laissé sans panneau : il n’est ni chiffré ni '
-            'simulé' % pan['pan'] for pan in vides), cible=CIBLE_PANNEAUX)
+            'le %s est laissé sans panneau : il n’est ni chiffré ni '
+            'simulé' % _le_pan(pan['pan']) for pan in vides), cible=CIBLE_PANNEAUX)
     # ACAL1734 — toit entièrement vide : à régler, geste « Poser les
     # panneaux », les pans nommés sans le motif interne (« non pavé »).
-    noms = ['le pan %s' % pan['pan'] for pan in vides]
+    noms = ['le %s' % _le_pan(pan['pan']) for pan in vides]
     if len(noms) == 1:
         texte = 'aucun panneau posé : %s est vide' % noms[0]
     else:

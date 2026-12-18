@@ -183,7 +183,7 @@ MENTION_PLUSIEURS_GROUPES = (
     'répartir au prorata serait un chiffre inventé.')
 
 MOTIF_RESERVE_EN_DOUBLE = (
-    'Une réserve de secours nue ET des appareils secourus sont déclarés : la '
+    'Une réserve de secours nue et des appareils secourus sont déclarés : la '
     'réserve se saisit d’une seule façon, jamais les deux. La batterie n’est '
     'pas calculée.')
 

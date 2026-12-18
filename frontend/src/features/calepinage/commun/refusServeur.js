@@ -27,7 +27,8 @@ const CLES_HORS_CHAMP = new Set(['error', 'detail'])
 
 export function refusServeur(erreur) {
   const data = erreur?.response?.data
-  if (typeof data === 'string') return { message: data.trim(), champs: {} }
+  // R42-13 — une page d'erreur HTML n'est jamais un message : chaque écran dit alors sa propre phrase.
+  if (typeof data === 'string') return { message: /^\s*</.test(data) ? '' : data.trim(), champs: {} }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { message: '', champs: {} }
   }

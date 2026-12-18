@@ -125,7 +125,7 @@ _SOUHAITS_LUS = ('taille_souhaitee_kwc', 'batterie_souhaitee')
 SOUHAITS_PAR_MARCHE = {'residentiel': _SOUHAITS_LUS, 'commercial': _SOUHAITS_LUS, 'industriel': _SOUHAITS_LUS}
 
 
-def completer(empreinte, lead, company, utilisees):
+def completer(empreinte, lead, company, utilisees, phase_saisie=None):
     """Relecture E4 B1 — ce que les noyaux lisent hors de l'empreinte de
     l'adaptateur : le RACCORDEMENT du lead (phase du site : l'adaptateur
     résidentiel le lit sans l'empreindre), la TVA et le CATALOGUE de la société
@@ -151,14 +151,24 @@ def completer(empreinte, lead, company, utilisees):
                 if not _vide(getattr(lead, c, None))}
     if souhaits:
         charge['souhaits'] = souhaits
+    # Lot 41 — fiche sans raccordement : la phase des « Saisies électriques » du calepinage
+    # décide de l'onduleur composé, elle entre donc dans l'empreinte (la changer recompose la
+    # conception rangée). Posée seulement quand elle est lue : toute autre empreinte reste
+    # celle d'avant (aucune conception rangée ne devient périmée).
+    from apps.ventes.domain.taille import PHASE_NON_LUE, phase_du_calepinage
+    phase_saisie = phase_du_calepinage(lead, company, PHASE_NON_LUE if phase_saisie is None else phase_saisie[0])
+    if phase_saisie:
+        utilisees['raccordement'] = {'valeur': phase_saisie, 'source': 'calepinage'}
+        charge['phase_du_calepinage'] = phase_saisie
     return _empreinte(charge)
 
 
-def entrees_pour(lead, company, *, toit=None):
+def entrees_pour(lead, company, *, toit=None, phase_saisie=None):
     """L'``EntreesConception`` du lead, par l'adaptateur de son marché.
 
     ``toit`` : la pose servie par le calepinage (entrée du moteur à l'étape
-    6) ; son ``empreinte`` entre dans l'empreinte quand elle est donnée."""
+    6) ; son ``empreinte`` entre dans l'empreinte quand elle est donnée. ``phase_saisie`` : ``(phase,)``
+    du calepinage que l'appelant vient de lire (aucune relecture) ; absente, elle est lue."""
     from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_lead
 
     marche = marche_du_lead(lead)
@@ -180,7 +190,7 @@ def entrees_pour(lead, company, *, toit=None):
         resolution = resoudre_entrees(company, {}, lead=lead)
         utilisees = _provenance_resolue(*resolution)
         empreinte = _empreinte({'marche': marche, 'entrees': utilisees})
-    empreinte = completer(empreinte, lead, company, utilisees)
+    empreinte = completer(empreinte, lead, company, utilisees, phase_saisie)
     if empreinte_pose:
         empreinte = _empreinte({'entrees': empreinte, 'pose': empreinte_pose})
     return EntreesConception(marche=marche, moteur=moteur, resolution=resolution,

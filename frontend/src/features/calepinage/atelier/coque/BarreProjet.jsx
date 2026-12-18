@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
+import {
+  EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
+} from '../../BoutonDevis'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 
 /* ============================================================================
@@ -12,6 +15,8 @@ import { BoutonMarine, Icone, Segmente } from './primitives'
    Rien n'est inventé : le nom et la ligne viennent du contexte servi.
    ========================================================================== */
 
+// R41-11 — au plus le temps que la coque attend le bouton de l'étape Documents (3 s) : au-delà, rien n'est parti.
+const FENETRE_CLIC_MS = 5000
 const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
 
 /** Vrai au doigt (`pointer: coarse`) : l'entrée du bandeau est alors « Relevé », sinon « Montrer au client ». */
@@ -49,11 +54,33 @@ function EntreeVisite({ id }) {
 
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
-  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false,
+  libelleDevis = 'Générer le devis', onDevis = null, devisEnCours = false, cache = false, attenteSimulation = false,
+  // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
+  devisAJour = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
   const peutDevis = usePeutGenererDevis()
+  // R41-10 — occupé du clic au 201 ou à l'échec final : pendant la simulation aussi (la relance n'est pas un clic).
+  // R41-11 — et DÈS le clic : la coque peut attendre jusqu'à 3 s que le bouton de l'étape Documents soit monté avant de le
+  // cliquer (`clicEnAttente`, rendu au plus tard après FENETRE_CLIC_MS si rien n'est parti), puis la phase du geste
+  // (`usePhaseDevis` : enregistrement préalable, puis envoi) tient le bouton jusqu'au 201 ou à l'échec final.
+  const phase = usePhaseDevis()
+  const [clicEnAttente, setClicEnAttente] = useState(false)
+  const gesteParti = devisEnCours || attenteSimulation || phase != null
+  if (clicEnAttente && gesteParti) setClicEnAttente(false) // ajustement pendant le rendu : le geste a pris le relais
+  useEffect(() => {
+    if (!clicEnAttente) return undefined
+    const minuterie = setTimeout(() => setClicEnAttente(false), FENETRE_CLIC_MS)
+    return () => clearTimeout(minuterie)
+  }, [clicEnAttente])
+  const occupe = gesteParti || clicEnAttente
+  const cliquer = () => { if (occupe) return; setClicEnAttente(true); marquerClicDevisHaut(); onDevis() }
+  // R41-13 — le MÊME libellé que le bouton du bas pour le même état (`libelleDevisOccupe`, partagé).
+  // Le clic du haut précède la publication du bas : la première phase du geste est l'enregistrement.
+  const libelleOccupe = libelleDevisOccupe(phase ?? (clicEnAttente ? 'enregistrement' : null),
+    { attente: attenteSimulation, resynchro: libelleDevis === 'Resynchroniser le devis' })
+  const attenteDiteEnHaut = useAttenteDiteEnHaut()
   return (
     <header className="cal-barre-projet" data-testid="cal-barre-projet" hidden={cache || undefined}>
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
@@ -74,6 +101,9 @@ export default function BarreProjet({
         {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre">{sousTitre}</span>}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
+      {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
+          elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
+      {calepinageId && <EntreeVisite id={calepinageId} />}
       {enregistrement}
       {/* Miroir du segmenté (contrat `cal-mode-expert` des tests) : hors du parcours clavier et sans boîte (le
           segmenté est LE contrôle ; un seul arrêt de tabulation, un seul contrôle compté à l'écran). */}
@@ -84,11 +114,23 @@ export default function BarreProjet({
       </label>
       <Segmente libelle="Mode" options={MODES} valeur={expert ? 'expert' : 'guide'}
         onChange={(v) => onExpert(v === 'expert')} />
-      {calepinageId && <EntreeVisite id={calepinageId} />}
-      {onDevis && peutDevis && (
-        <BoutonMarine onClick={onDevis} className="cal-bouton-devis" data-testid="cal-generer-devis-haut"
-          disabled={devisEnCours} aria-busy={devisEnCours || undefined}>
-          {devisEnCours ? (libelleDevis === 'Resynchroniser le devis' ? 'Resynchronisation…' : 'Génération…') : libelleDevis}
+      {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
+          de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
+          l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
+      {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
+        <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut">
+          {PHRASE_ATTENTE_SIMULATION}
+        </p>
+      )}
+      {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
+          le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
+      {onDevis && peutDevis && devisAJour && !occupe ? (
+        // R41-23 — le même rendu que le bas (BoutonDevis::EtatDevisAJour) : les deux bandes disent la même chose.
+        <EtatDevisAJour devis={devisAJour} onResynchroniser={cliquer} suffixe="-haut" />
+      ) : onDevis && peutDevis && (
+        <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
+          data-testid="cal-generer-devis-haut" disabled={occupe} aria-busy={occupe || undefined}>
+          {occupe ? libelleOccupe : libelleDevis}
         </BoutonMarine>
       )}
     </header>

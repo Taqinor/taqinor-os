@@ -331,6 +331,13 @@ TEXTES_INCLINAISON_FICHE = {
 }
 
 
+#: Raccordement vide sur la fiche : la phase retenue, et d'où elle vient (code rangé au journal).
+CODE_TRIPHASE_SUPPOSE, CODE_PHASE_DU_CALEPINAGE = 'suppose_triphase', 'phase_du_calepinage'
+LIBELLES_PHASE = {'monophase': 'monophasée', 'triphase': 'triphasée'}
+TEXTE_PHASE_DU_CALEPINAGE = ('Raccordement non renseigné sur la fiche : phase %s lue dans les Saisies électriques du '
+                             'calepinage. Renseignez « Raccordement » sur la fiche pour la confirmer.')
+
+
 def _alerter_suppositions(journal_auto, lead, company, devis):
     """ADEV123 — ce que le calcul a SUPPOSÉ, lu aux MÊMES sources que lui
     (``entrees_depuis_lead``, ``occupation_du_lead``, base de production) ;
@@ -357,6 +364,11 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
+    from apps.ventes.domain.taille import phase_du_calepinage
+    phase = phase_du_calepinage(lead)
+    if phase:
+        _ajouter_alerte(journal_auto, CODE_PHASE_DU_CALEPINAGE, TEXTE_PHASE_DU_CALEPINAGE % LIBELLES_PHASE[phase],
+                        champ_lead='raccordement')
 
 
 def plan_de_la_ligne(devis):
@@ -455,9 +467,17 @@ def _batterie_hors_reseau(journal_auto, hors_reseau, choix_batterie,
 def _journaliser_avertissements(devis, resultat, journal_auto):
     """U3 — ce que la composition et l'écrivain de lignes ont refusé de
     faire : au journal serveur ET (RGEN1) au vendeur, dans les alertes."""
+    from apps.ventes.domain.composition import avertissement_phase_supposee_triphasee
     for avertissement in resultat['avertissements'] or []:
         logger.warning('Auto-devis %s: %s', devis.reference, avertissement)
-        _ajouter_alerte(journal_auto, 'composition', str(avertissement))
+        # RSIZ6 — le triphasé SUPPOSÉ nomme son champ : il arrive dans les suppositions servies
+        # (la phrase déjà rangée SANS champ par le contrôle à blanc d'une composition imposée cède).
+        supposee = str(avertissement) == avertissement_phase_supposee_triphasee()
+        if supposee and isinstance(journal_auto, dict):
+            journal_auto['alertes'] = [alerte for alerte in journal_auto.get('alertes') or []
+                                       if alerte.get('message') != str(avertissement)]
+        _ajouter_alerte(journal_auto, CODE_TRIPHASE_SUPPOSE if supposee else 'composition', str(avertissement),
+                        champ_lead='raccordement' if supposee else None)
     # ADEV123 — puis ce que le calcul a SUPPOSÉ (hors de la fonction-mur).
     _alerter_suppositions(journal_auto, devis.lead, devis.company, devis)
 

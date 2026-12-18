@@ -15,6 +15,9 @@
    par date — pas un onglet séparé. */
 import Avatar from './Avatar'
 import { Pencil, Paperclip, Megaphone, Pin, PinOff } from 'lucide-react'
+import { useContext } from 'react'
+import { ReactReduxContext } from 'react-redux'
+import { dateHeureSociete, todayLocalIso } from '../lib/dateLocale'
 
 // CAD14 — `visite_acceptee` s'AJOUTE (aucune clé retirée, aucun libellé
 // réécrit) : l'issue existe côté serveur depuis VISITE-CADENCE, mais la table
@@ -63,29 +66,40 @@ function lireDate(iso) {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(iso)
 }
 
-function timeAgo(iso) {
-  if (typeof iso === 'string' && DATE_NUE_RE.test(iso)) return lireDate(iso).toLocaleDateString('fr-FR')
+// R42-7 — le fuseau de la SOCIÉTÉ (`useCompanyTimeZone`), lu sans abonnement comme `ArbreHistorique` (hors Provider :
+// le défaut). Un instant s'affiche « JJ/MM/AAAA à HH:MM » dans CE fuseau, jamais dans celui du poste.
+const FUSEAU_DEFAUT = 'Africa/Casablanca'
+const estDateNue = (iso) => typeof iso === 'string' && DATE_NUE_RE.test(iso)
+
+function timeAgo(iso, fuseau = FUSEAU_DEFAUT) {
+  if (estDateNue(iso)) return lireDate(iso).toLocaleDateString('fr-FR')
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   if (mins < 1) return "à l'instant"
   if (mins < 60) return `il y a ${mins} min`
   const h = Math.round(mins / 60)
   if (h < 24) return `il y a ${h} h`
-  return lireDate(iso).toLocaleDateString('fr-FR')
+  return dateHeureSociete(iso, fuseau)
 }
+
+// L'info-bulle d'un instant : sa date et son heure dans le fuseau de la société (rien pour une date nue).
+const titreInstant = (iso, fuseau) => (estDateNue(iso) ? undefined : dateHeureSociete(iso, fuseau) || undefined)
 
 // Libellé de groupe jour : « Aujourd'hui » / « Hier » / date FR complète.
 // QJ-ARBRE (09/09/2026) — exporté : l'arbre « Historique en un coup d'œil »
 // (features/crm/workspace/sections/ArbreHistorique.jsx) groupe par jour avec
 // EXACTEMENT les mêmes libellés que le chatter — une seule source, jamais
 // deux calendriers qui divergent d'un rendu à l'autre.
+// R42-7 — le JOUR d'un instant est celui de la société (17:48 à Casablanca reste le 25 vu de Tokyo) ; une date nue
+// reste sa date civile.
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (D-ENF22)
-export function dayLabel(iso) {
-  const d = lireDate(iso)
+export function dayLabel(iso, fuseau = FUSEAU_DEFAUT) {
+  const instant = new Date(iso)
+  if (!estDateNue(iso) && Number.isNaN(instant.getTime())) return 'Date inconnue'
+  const d = lireDate(estDateNue(iso) ? iso : todayLocalIso(instant, fuseau))
   if (Number.isNaN(d.getTime())) return 'Date inconnue'
-  const startOf = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const day = startOf(d)
-  const today = startOf(new Date())
-  const yesterday = startOf(new Date(today.getTime() - 86400000))
+  const day = d
+  const today = lireDate(todayLocalIso(new Date(), fuseau))
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
   if (day.getTime() === today.getTime()) return "Aujourd'hui"
   if (day.getTime() === yesterday.getTime()) return 'Hier'
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -101,11 +115,11 @@ function buildFeed(entries, attachments) {
 
 // Regroupe une chronologie triée en sections { label, items[] } par jour,
 // dans l'ordre déjà trié (aucun tri supplémentaire ici).
-function groupByDay(feed) {
+function groupByDay(feed, fuseau) {
   const groups = []
   let current = null
   for (const item of feed) {
-    const label = dayLabel(item.__at)
+    const label = dayLabel(item.__at, fuseau)
     if (!current || current.label !== label) {
       current = { label, items: [] }
       groups.push(current)
@@ -239,6 +253,8 @@ export default function ChatterTimeline({
   entries, attachments, emptyLabel = 'Aucune activité pour le moment.',
   resolveMarketingLink, pinned = false, onTogglePin,
 }) {
+  const redux = useContext(ReactReduxContext)
+  const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
   const feed = buildFeed(entries, attachments)
   if (feed.length === 0) {
     return <p className="gen-hint chatter-empty">{emptyLabel}</p>
@@ -253,7 +269,7 @@ export default function ChatterTimeline({
   const restFeed = pinned
     ? feed.filter((item) => !(item.__feedKind === 'activity' && item.pinned))
     : feed
-  const groups = groupByDay(restFeed)
+  const groups = groupByDay(restFeed, fuseau)
 
   const renderItem = (item) => {
     if (item.__feedKind === 'attachment') {
@@ -269,8 +285,9 @@ export default function ChatterTimeline({
             >
               <Paperclip size={13} aria-hidden="true" /> {item.filename}
             </a>
-            <span className="chatter-meta">
-              — par {item.uploaded_by_nom ?? '?'} · {timeAgo(item.__at)}
+            {' '}
+            <span className="chatter-meta" title={titreInstant(item.__at, fuseau)}>
+              — par {item.uploaded_by_nom ?? '?'} · {timeAgo(item.__at, fuseau)}
             </span>
           </div>
         </div>
@@ -299,8 +316,10 @@ export default function ChatterTimeline({
           )}
           <ActivityLine a={item} resolveMarketingLink={resolveMarketingLink} />
           {item.bulk && <span className="chatter-bulk">en masse</span>}
-          <span className="chatter-meta">
-            {item.user_nom ? `— par ${item.user_nom}` : '— automatique'} · {timeAgo(item.__at)}
+          {/* R42-5 — un espace avant le tiret : « DEV-…-0161 — par … », jamais « 0161— ». */}
+          {' '}
+          <span className="chatter-meta" title={titreInstant(item.__at, fuseau)}>
+            {item.user_nom ? `— par ${item.user_nom}` : '— automatique'} · {timeAgo(item.__at, fuseau)}
           </span>
         </div>
         {onTogglePin && (

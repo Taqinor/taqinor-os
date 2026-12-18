@@ -36,9 +36,13 @@
 .cel-choix-ligne { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cel-choix[data-vide='1'] .cel-choix-nom { color: var(--cal-texte-2); }
 .cel-choix-chevron { flex: none; color: var(--cal-texte-3); }
+/* ACAL1280 — cible tactile d'au moins 44 px de haut pour tout pointeur (« Comparer avec N autres onduleurs ») : le texte
+   reste centré dans sa hauteur. */
 .cel-lien {
   align-self: flex-start;
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -48,6 +52,8 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* R41-7 / ACAL1280 : « − » et « + » de la carte batterie, cible de 44 × 44 px (le glyphe seul faisait 7 px de large). */
+.cel-lien.cel-pas { min-width: 44px; min-height: 44px; justify-content: center; text-decoration: none; font-size: 1.125rem; }
 .cel-refus { margin: 0; font-size: 0.75rem; color: var(--cal-refus); }
 /* ACAL1952 — « Repris du devis DEV-… (option …) » sous la carte de l'onduleur ; l'écart d'une saisie contraire en or de texte. */
 .cel-devis-retenu { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; line-height: 1.4; color: var(--cal-texte-3); }
@@ -123,9 +129,6 @@
 }
 .cel-pret[aria-busy='true'] .cel-pret-lignes { opacity: 0.7; }
 .cel-pret-squelette > span { flex: 1; height: 14px; border-radius: 6px; background: var(--cal-piste); }
-@media (prefers-reduced-motion: no-preference) {
-  .cel-pret-squelette > span { animation: cel-pret-pouls 1.4s ease-in-out infinite; }
-}
 @keyframes cel-pret-pouls { 50% { opacity: 0.5; } }
 .cel-pret-ligne {
   display: flex;
@@ -248,11 +251,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-@media (hover: hover) {
-  .cel-avances .cel-avances-lien:hover { color: var(--cal-texte-1); }
-  .cel-bouton-contour:hover { background: var(--cal-papier); }
-  .cel-pret-regler:hover { filter: brightness(0.96); }
-}
 .cel-retour,
 .csch-retour {
   display: inline-flex;
@@ -268,11 +266,6 @@
   font-weight: 500;
 }
 .cel-retour { align-self: flex-start; padding: 0; }
-@media (hover: hover) {
-  .cel-retour:hover,
-  .csch-retour:hover { color: var(--cal-texte-1); }
-}
-
 /* ── Calques posés sur la carte (portail `SurCarte`) : pièces flottantes (50-coque-atelier.css : blanc flouté,
    rayon 16) aux places de la maquette — pastille en haut à gauche, légende en bas à gauche, barre d'actions en bas. ── */
 .cel-pastille {
@@ -386,9 +379,6 @@
   --cel-eclat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8'/%3E%3C/svg%3E");
 }
 .cel-barre-texte { padding: 0 14px; background: transparent; color: var(--cal-texte-1); font-weight: 500; }
-@media (hover: hover) {
-  .cel-barre-texte:hover { background: var(--cal-piste); }
-}
 .cel-barre-principal:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* ── Sous-écran « Schéma » (cadre `plein-panneau`, maquette v2 Schema.dc.html) : la carte du schéma (rayon 22, ombre
@@ -406,23 +396,26 @@
   box-shadow: var(--cal-ombre-posee);
   overflow: hidden;
 }
-.csch-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 20px 0 28px; }
-.csch-titres { display: flex; flex-direction: column; }
+/* ACAL1831 (lot 41, `Schema.dc.html` l. 75-79) — titre à 28 px / 22 px du coin, 3 px au-dessus du sous-titre ; zoom à 24 px du bord droit. */
+.csch-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 0 28px; }
+.csch-titres { display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
 .csch-titres h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; line-height: 24px; letter-spacing: -0.01em; }
 .csch-titres span { font-size: 0.8125rem; line-height: 18px; color: var(--cal-texte-2); }
 .csch-outils { display: flex; align-items: center; gap: 8px; }
-.csch-zoom { display: flex; border-radius: var(--cal-rayon-pile); background: var(--cal-papier); box-shadow: var(--cal-ombre-posee); overflow: hidden; }
+/* ACAL1831 (lot 41, l. 79-81) — le zoom en segment : piste à 6 %, 3 px de jeu, rayon 13 ; boutons 44 × 38 rayon 10, « Zoomer » blanc. */
+.csch-zoom { display: flex; padding: 3px; border-radius: 13px; background: color-mix(in srgb, var(--cal-texte-1) 6%, transparent); box-shadow: none; }
 .csch-zoom button {
   width: 44px;
-  height: 44px;
+  height: 38px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
+  border-radius: var(--cal-rayon-puce);
   background: transparent;
   color: var(--cal-texte-1);
 }
-.csch-zoom button + button { border-left: 1px solid var(--cal-filet-fort); }
+.csch-zoom button:first-child { background: var(--cal-surface); box-shadow: 0 1px 3px color-mix(in srgb, var(--cal-texte-1) 14%, transparent); }
 .csch-zoom button:disabled { color: var(--cal-texte-3); cursor: not-allowed; }
 .csch-vue {
   position: relative;
@@ -439,6 +432,8 @@
   background-size: 22px 22px;
 }
 .csch-vue:active { cursor: grabbing; }
+/* ACAL1831 (lot 41, l. 85-92) — en blocs, la carte reste blanche autour des bandes : le quadrillage est porté par les bandes. */
+.csch-vue[data-vue='blocs'] { background-color: var(--cal-surface); background-image: none; }
 .csch-vue:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .csch-dessin { position: absolute; inset: 0; transform-origin: center; }
 .csch-dessin svg { display: block; width: 100%; height: 100%; }
@@ -453,7 +448,10 @@
 .csch-blocs-svg .csch-gras { font-weight: 600; }
 .csch-blocs-svg .csch-attenue { fill: var(--cal-texte-2); }
 /* Les zones : un fond doux arrondi, sans pointillé (la maquette n'a que l'étiquette). */
-.csch-bande { fill: color-mix(in oklch, var(--cal-surface-2) 55%, transparent); stroke: none; rx: 18px; }
+/* ACAL1831 (lot 41, l. 89-92) — rayon 16, fond de la maquette (papier à 80 % sur la surface), quadrillage de 16 px à 4,5 %. */
+.csch-bande { fill: color-mix(in srgb, var(--cal-papier) 80%, var(--cal-surface)); stroke: none; rx: 16px; }
+.csch-bande-quadrillage { stroke: none; rx: 16px; }
+.csch-quadrillage path { fill: none; stroke: var(--cal-texte-1); stroke-opacity: 0.045; stroke-width: 1; }
 /* Les boîtes : blanches, rayon 16, un filet à 14 % et l'ombre douce — plus de trait noir de 2 px. */
 .csch-boite { fill: var(--cal-surface); stroke: var(--cal-filet-fort); stroke-width: 1; rx: 16px;
   filter: drop-shadow(0 6px 14px color-mix(in oklch, var(--cal-texte-1) 10%, transparent)); }
@@ -476,13 +474,12 @@
 .csch-terre .csch-terre-symbole path { stroke-dasharray: none; stroke-linecap: round; }
 .csch-blocs-svg .csch-terre-texte { fill: var(--cal-texte-2); }
 .csch-element { cursor: pointer; outline: none; }
-@media (hover: hover) {
-  .csch-element:hover > rect:first-child { stroke: var(--cal-texte-2); }
-}
 .csch-element:focus-visible > rect:first-child { stroke: var(--ring); stroke-width: 3; }
 .csch-element:focus-visible > text { text-decoration: underline; }
 .csch-motifs { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; }
-.csch-note { margin: 0; padding: 12px 24px 18px; font-size: 0.75rem; color: var(--cal-texte-2); }
+/* ACAL1831 (lot 41, l. 197-199) — le pied de planche : filet au-dessus, 14 px, marges 28 / 22, coche verte à 10 px du texte. */
+.csch-note { display: flex; align-items: center; gap: 10px; margin: 12px 28px 22px; padding: 14px 0 0; border-top: 1px solid var(--cal-filet); font-size: 0.75rem; color: var(--cal-texte-2); }
+.csch-note svg { flex: none; color: var(--cal-ok); }
 .csch-blocs-svg .csch-lien-svg { fill: var(--cal-lien); text-decoration: underline; }
 /* Côté réseau en creux : boîtes pointillées, texte atténué, aucune valeur. */
 .csch-boite.csch-boite-creux { fill: transparent; stroke: var(--cal-texte-3); stroke-width: 1.5; stroke-dasharray: 6 4; filter: none; }
@@ -516,20 +513,23 @@
 .cel-section { display: flex; flex-direction: column; gap: 8px; }
 /* Lot 40 (point 7) — les sections du panneau du Schéma, 18 px entre elles (`Schema.dc.html`). */
 .csch-panneau { display: flex; flex-direction: column; gap: 18px; }
+/* ACAL1831 (lot 41, l. 218, 233) — 10 px entre le titre d'une section et son contenu. */
+.csch-panneau .cel-section { gap: 10px; }
 .cel-section h2 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--cal-texte-2); }
-.csch-legende { margin: 0; padding: 0; list-style: none; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-piece); overflow: hidden; }
+/* ACAL1831 (lot 41, l. 220-229) — filet à 10 %, rayon 12, lignes de 42 px, « mm² » en 700. */
+.csch-legende { margin: 0; padding: 0; list-style: none; border: 1px solid color-mix(in srgb, var(--cal-texte-1) 10%, transparent); border-radius: var(--cal-rayon-tuile); overflow: hidden; }
 .csch-legende li {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 40px;
+  min-height: 42px;
   padding: 0 14px;
   border-bottom: 1px solid var(--cal-filet);
 }
 .csch-legende li:last-child { border-bottom: 0; }
 .csch-trait { flex: none; width: 28px; height: 3px; border-radius: 2px; background: var(--cal-texte-1); }
 .csch-trait-pointille { height: 0; background: none; border-top: 2px dashed var(--cal-texte-3); }
-.csch-mm2 { flex: none; width: 28px; font-size: 0.75rem; font-weight: 600; }
+.csch-mm2 { flex: none; width: 28px; font-size: 0.75rem; font-weight: 700; }
 /* ACAL1831 — sections et longueurs de câble servies (ou dites non calculées) */
 .csch-cables-valeur { margin-left: auto; font-weight: 600; white-space: nowrap; }
 .csch-cables-vide { margin: 0; line-height: 20px; color: var(--cal-texte-2); }
@@ -538,13 +538,13 @@
   margin: 0;
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  border-radius: var(--cal-rayon-piece);
+  border-radius: var(--cal-rayon-tuile); /* ACAL1831 (lot 41, l. 235-236) — rayon 12, cases à 11 × 14 px */
   background: var(--cal-papier);
   overflow: hidden;
 }
 .csch-cartouche > div { display: contents; }
 .csch-cartouche dt,
-.csch-cartouche dd { margin: 0; padding: 10px 14px; line-height: 18px; border-bottom: 1px solid var(--cal-filet); }
+.csch-cartouche dd { margin: 0; padding: 11px 14px; line-height: 18px; border-bottom: 1px solid var(--cal-filet); }
 .csch-cartouche dt { color: var(--cal-texte-2); }
 .csch-cartouche dd { font-weight: 600; overflow-wrap: anywhere; }
 .csch-cartouche > div:last-child dt,
@@ -554,12 +554,13 @@
   align-items: flex-start;
   gap: 10px;
   padding: 14px 16px;
-  border-radius: var(--cal-rayon-piece);
+  border-radius: var(--cal-rayon-pile); /* ACAL1831 (lot 41, l. 243-245) — rayon 14, 13 px interligne 1,5, picto à 1 px */
   background: color-mix(in oklch, var(--cal-lien) 9%, var(--cal-surface));
   color: var(--cal-texte-2);
-  line-height: 1.45;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
-.csch-info svg { flex: none; margin-top: 2px; color: var(--cal-lien); }
+.csch-info svg { flex: none; margin-top: 1px; color: var(--cal-lien); }
 .csch-pied { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* Lot 20 — un refus long (« Norme électrique… ») se replie dans la largeur du panneau au lieu d'être rogné à droite. */
 .csch-pied-messages p { margin: 0; font-size: 0.75rem; color: var(--cal-refus); overflow-wrap: anywhere; }
@@ -571,7 +572,7 @@
 .csch-dxf {
   height: 52px;
   padding: 0 20px;
-  border: 1px solid var(--cal-filet-fort);
+  border: 1px solid color-mix(in srgb, var(--cal-texte-1) 18%, transparent); /* ACAL1831 (lot 41, l. 254) — filet à 18 % */
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surface);
   color: var(--cal-texte-1);
@@ -579,26 +580,3 @@
   font-size: 0.9375rem;
 }
 .csch-dxf:disabled { opacity: 0.6; cursor: not-allowed; }
-@media (hover: hover) {
-  .csch-dxf:not(:disabled):hover { background: var(--cal-papier); }
-}
-
-/* S2 (tablette, 640-1023 px) — le Schéma ne tient pas à côté du panneau de 344 px (cadre de 296 px, dessin de 872 px,
-   boutons de zoom sous le panneau) : le panneau d'étape passe SOUS la carte, qui prend toute la largeur du centre ; le
-   corps défile. L'échelle de départ du dessin (`echelleAjustee`) le fait tenir en entier dans la largeur mesurée. */
-@media (min-width: 640px) and (max-width: 1023px) {
-  .cal-coque[data-cadre='plein-panneau'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
-  .cal-coque[data-cadre='plein-panneau'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
-  .cal-coque[data-cadre='plein-panneau'] .cal-panneau-etape { flex: 1 1 100%; width: auto; min-height: auto; }
-  .csch-tete { padding: 16px 16px 0 20px; }
-  /* S3 — panneau empilé : la vue prend la hauteur du dessin à son échelle de départ (variable posée par PlancheSchema),
-     jamais une hauteur qui coupe le bas (ligne de terre, pied du coffret côté réseau). */
-  .csch-vue { margin: 12px 16px 0; min-height: var(--csch-h-dessin, 0px); }
-}
-
-/* Cibles tactiles ≥ 44 px (pointeur grossier) */
-@media (pointer: coarse) {
-  .cel-lien,
-  .cel-pret-regler,
-  .cel-bouton-contour { min-height: 44px; }
-}

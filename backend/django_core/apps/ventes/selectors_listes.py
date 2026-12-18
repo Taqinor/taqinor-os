@@ -278,6 +278,32 @@ def total_du_moteur(devis, display_totals, donnees=None):
                                       donnees=donnees)['total'] or 0))
 
 
+#: ACAL2085 — le nombre de devis recalculés par paquet (une page de liste : mémoire bornée).
+PAQUET_DE_TOTAUX = 50
+
+
+def totaux_du_moteur(qs, cles):
+    """ACAL2085 — ``{pk: (total, calculé)}`` des devis ``cles`` de ``qs``, recalculés par
+    ``display_totals`` PAR PAQUETS lus comme une page de liste (``lignes_de_la_page`` +
+    ``productible_de_liste`` : calepinages, leads, pièces météo et réglages de société lus une fois
+    par paquet, le devis préchargé jamais relu) — le nombre de requêtes ne grandit plus avec le
+    nombre de devis à recalculer (mesuré : 15 requêtes par devis sans le bloc). Mêmes valeurs que
+    la colonne « Total TTC » de la liste. ``calculé`` est faux pour un total de REPLI (moteur en
+    échec). Rien n'est écrit ; la mémoire du bloc ne survit pas au paquet."""
+    from .horaire.productible_pose import lignes_de_la_page, productible_de_liste
+    from .quote_engine.builder import display_totals
+    cles, totaux = list(cles), {}
+    for debut in range(0, len(cles), PAQUET_DE_TOTAUX):
+        paquet = list(devis_pour_les_totaux(qs.filter(pk__in=cles[debut:debut + PAQUET_DE_TOTAUX])))
+        for company_id in sorted({devis.company_id for devis in paquet}):
+            de_la_societe = [devis for devis in paquet if devis.company_id == company_id]
+            with lignes_de_la_page(), productible_de_liste(de_la_societe, de_la_societe[0].company):
+                for devis in de_la_societe:
+                    donnees = {}
+                    totaux[devis.pk] = (total_du_moteur(devis, display_totals, donnees), bool(donnees))
+    return totaux
+
+
 def total_range_valide(devis, profil):
     """Le total rangé si son empreinte concorde avec la relecture, sinon None."""
     if (devis.total_affiche_range is not None
@@ -289,10 +315,9 @@ def total_range_valide(devis, profil):
 def _totaux_par_statut(qs, company, jour):
     """Nombre et total affiché par statut effectif des devis en jeu : le total
     rangé quand il concorde, sinon ``display_totals`` sur le devis relu en
-    entier (un second passage, en nombre de requêtes constant)."""
+    entier (un second passage par paquets, :func:`totaux_du_moteur`)."""
     from decimal import Decimal
 
-    from .quote_engine.builder import display_totals
     from .utils.expiry import is_expired
     profil = profil_pour_les_totaux(company)
     par_statut = {s: {'count': 0, 'total': Decimal('0')} for s in STATUTS_EFFECTIFS}
@@ -306,9 +331,8 @@ def _totaux_par_statut(qs, company, jour):
             a_calculer[devis.pk] = cle
         else:
             cellule['total'] += total
-    if a_calculer:
-        for devis in devis_pour_les_totaux(qs.filter(pk__in=list(a_calculer))).iterator(chunk_size=50):
-            par_statut[a_calculer[devis.pk]]['total'] += total_du_moteur(devis, display_totals)
+    for pk, (total, _calcule) in totaux_du_moteur(qs, a_calculer).items():
+        par_statut[a_calculer[pk]]['total'] += total
     return par_statut
 
 

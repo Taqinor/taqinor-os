@@ -63,9 +63,9 @@
   padding: 0 4px;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--cal-filet-fort);
+  border-color: var(--cal-tuile-filet);
   border-radius: var(--cal-rayon-tuile);
-  background: var(--cal-surface);
+  background: var(--cal-tuile-fond);
   color: var(--cal-texte-1);
   font-weight: 500;
   font-size: 0.75rem;
@@ -154,7 +154,7 @@
   border-radius: var(--cal-rayon-pile);
   background: var(--cal-surveiller-fond);
 }
-.cal-coque .cal-toit-pente-cadre { display: flex; align-items: center; gap: 12px; padding: 12px; }
+.cal-coque .cal-toit-pente-cadre { border-color: var(--cal-pente-filet); display: flex; align-items: center; gap: 12px; padding: 12px; }
 .cal-coque .cal-toit-pente-vide { padding: 14px; }
 .cal-coque .cal-toit-pente-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cal-coque .cal-toit-pente-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -169,7 +169,7 @@
 .cal-coque .cal-toit-pente-tag {
   padding: 2px 8px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond));
+  background: var(--cal-tag-fond);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--cal-surveiller-texte);
@@ -183,9 +183,9 @@
   padding: 0 12px;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--cal-filet-fort);
+  border-color: var(--cal-contour-filet);
   border-radius: var(--cal-rayon-bouton);
-  background: var(--cal-surface);
+  background: var(--cal-contour-fond);
   color: var(--cal-texte-1);
   font-weight: 600;
   font-size: 0.875rem;
@@ -384,24 +384,36 @@
   background: transparent;
   color: var(--foreground);
 }
-@media (hover: hover) {
-  .cal-coque .cal-outil-carte:hover { background: var(--muted); }
-}
 .cal-coque .cal-outil-carte[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
 .cal-coque .cal-outil-carte:disabled { color: var(--muted-foreground); background: transparent; cursor: not-allowed; }
 .cal-coque .cal-barre-outils-separateur { width: 1px; height: 28px; margin: 0 4px; background: var(--border); }
 
 /* ACAL1445 — le bloc « Soleil » (maquette Main) : 56 de haut, rayon 18, à 12 px à droite de la barre d'outils (centrée, 431 px). */
+/* R41-3 (rejeu du lot 41, tablette 1 180 × 820) — la règle du bureau (50 % + 228 px) gardée telle quelle à la tablette
+   posait la carte de 185 px à 368 + 228 = 596 px d'un calque de 736 px : 61 px sous le panneau d'étape (344 px, comme
+   sur la maquette Tablette). La carte s'arrête à 16 px du panneau (`--cal-toit-soleil-l` borne sa largeur) et la barre
+   d'outils glisse vers la gauche du même écart (centre = gauche de la carte − 228 px) : de 1 112 px au bureau la rangée
+   tient ; à 1 440 (maquette Main) rien ne bouge, 50 % l'emportant. Sous 1 112 px : 56-coque-responsive.css. */
+/* R41-19 (rejeu du lot 41) — 192 px ne tenaient pas « 21 décembre · 12 h » (12 + 64 + 12 + 122 mesurés + 16 = 226 px :
+   « 12 h » sortait de la carte). 230 px tiennent le mois le plus long (« septembre », ≈ 130 px de texte) avec une marge
+   droite de 12 px (comme la gauche) ; 1 440 reste la maquette Main (948 − 244 − 230 = 474 = 50 %). La rangée tient dès
+   1 150 px ; de 1 112 à 1 149 px : 56-coque-responsive.css (la carte monte au-dessus de la barre). */
+.cal-coque .cal-coque-sur-carte { --cal-toit-soleil-l: 230px; }
+/* Spécificité 0,2,0 (après la règle de base) : les paliers de 56-coque-responsive.css (0,3,0) l'emportent dans tout ordre de chargement. */
+.cal-coque :where(.cal-coque-sur-carte:has(> .cal-toit-soleil)) .cal-barre-outils-carte {
+  left: min(50%, calc(100% - 244px - var(--cal-toit-soleil-l)));
+}
 .cal-coque .cal-coque-sur-carte .cal-toit-soleil {
   position: absolute;
   bottom: 28px;
-  left: calc(50% + 228px);
+  left: min(calc(50% + 228px), calc(100% - 16px - var(--cal-toit-soleil-l)));
+  max-width: var(--cal-toit-soleil-l);
   height: 56px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px 0 12px;
+  padding: 0 12px;
   border-radius: var(--cal-rayon-outils);
   box-shadow: var(--cal-ombre-outils);
   -webkit-backdrop-filter: var(--cal-flou);
@@ -421,14 +433,8 @@
 .cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 136px; }
 /* Désactivé, il se tait en Guidé comme en Expert (aucun bouton fantôme). */
 .cal-coque #rp9-finish:disabled { display: none; }
-
 /* La pile de zoom (+, −, plein écran) et la boussole : dans 50-coque-atelier.css (toutes les étapes à carte). */
 
-@media (pointer: coarse) {
-  .cal-coque .cal-lien-action,
-  .cal-coque .cal-toit-obstacles > li { min-height: 44px; }
-  .cal-coque .cal-toit-pente-modifier > summary { height: 44px; top: -14px; }
-}
 /* H2 — la lecture de la facture a échoué : la puce le dit, en lien d'action (jamais une absence affirmée). */
 .cal-coque .cal-toit-reessayer {
   background: none; border: 0; padding: 0; font: inherit; font-size: 0.8125rem; font-weight: 600;

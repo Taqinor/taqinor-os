@@ -1124,7 +1124,7 @@ def _verdicts_courant(chaines, onduleur, alertes, verdicts=None):
                 STATUT_BLOQUANT,
                 "entrée MPPT %d : %d chaîne(s) en parallèle → Isc cumulé %s > "
                 "%s maxi admissible en court-circuit sur l'entrée MPPT %d "
-                "(fiche constructeur) — configuration HORS SPÉCIFICATION, "
+                "(fiche constructeur) — configuration hors spécification, "
                 "réduire le nombre de chaînes sur cette entrée ou prendre un "
                 "onduleur à entrées plus larges"
                 % (entree_mppt, len(lot), fr_a(courant_isc),

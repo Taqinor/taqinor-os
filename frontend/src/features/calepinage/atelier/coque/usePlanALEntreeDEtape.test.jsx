@@ -62,6 +62,19 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
     expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant)
   })
 
+  it('ACAL2093 — hors tiroir (tablette), replier puis rouvrir le panneau flottant rejoue le cadrage à chaque bascule', async () => {
+    const { rerender } = rendre({ tiroir: false })
+    await laisserPasser()
+    const avant = cadrerDansZoneLibre.mock.calls.length
+    rerender({ tiroir: false, replie: true })
+    await laisserPasser()
+    const apresRepli = cadrerDansZoneLibre.mock.calls.length
+    expect(apresRepli).toBeGreaterThan(avant)
+    rerender({ tiroir: false, replie: false })
+    await laisserPasser()
+    expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(apresRepli)
+  })
+
   it('une carte touchée par l’utilisateur n’est pas recadrée sous ses doigts', async () => {
     const carte = document.createElement('div')
     carte.id = 'rp9-map'
@@ -75,6 +88,27 @@ describe('usePlanALEntreeDEtape — la zone libre change avec le tiroir', () => 
       await laisserPasser()
       expect(cadrerDansZoneLibre).toHaveBeenCalled()
     } finally { carte.remove() }
+  })
+
+  // ACAL1824 (garde K-COUCHE-FIXE, 1 440 × 900) — la puce de Panneaux se pose vers 600 ms, après le cadrage de 0 ms : sans
+  // rejeu, le toit cadré restait dessous jusqu'à 1,5 s. Une pièce posée pendant la fenêtre d'entrée rejoue le cadrage ; après, non.
+  it('ACAL1824 — une pièce posée sur la carte pendant l’entrée rejoue le cadrage, plus après la fenêtre', async () => {
+    const surCarte = document.createElement('div')
+    surCarte.className = 'cal-coque-sur-carte'
+    document.body.appendChild(surCarte)
+    try {
+      rendre({})
+      await laisserPasser()
+      const avant = cadrerDansZoneLibre.mock.calls.length
+      surCarte.appendChild(document.createElement('div')) // la puce paraît
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(avant + 1)
+      await vi.advanceTimersByTimeAsync(9000)
+      const finFenetre = cadrerDansZoneLibre.mock.calls.length
+      surCarte.appendChild(document.createElement('div'))
+      await laisserPasser()
+      expect(cadrerDansZoneLibre.mock.calls.length).toBe(finFenetre)
+    } finally { surCarte.remove() }
   })
 })
 
@@ -110,6 +144,51 @@ describe('CoqueAtelier — la poignée du tiroir rejoue le cadrage (ACAL2088)', 
     fireEvent.click(screen.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' }))
     await waitFor(() => expect(panneau().getAttribute('data-deplie')).toBe('1'))
     await waitFor(() => expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(avant))
+  })
+})
+
+/* ACAL2093 — hors téléphone, le panneau flottant porte la poignée de son bord gauche (affichée à la seule taille tablette
+   par la feuille 56) : un toucher le replie, un second le rouvre, `aria-expanded` suit, et la coque rejoue le cadrage. */
+describe('CoqueAtelier — la poignée du bord gauche replie le panneau flottant (ACAL2093)', () => {
+  beforeEach(() => {
+    vi.useRealTimers()
+    window.matchMedia = (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+  })
+  afterEach(() => { delete window.matchMedia })
+
+  it('replier puis rouvrir : état porté par le panneau, libellé et aria-expanded à jour, cadrage rejoué deux fois', async () => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" ecranProps={{ builderApi: builder }} retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    const panneau = () => document.querySelector('.cal-panneau-etape')
+    const poignee = await screen.findByRole('button', { name: 'Replier le panneau de l\'étape' })
+    expect(poignee).toHaveAttribute('aria-expanded', 'true')
+    expect(poignee.parentElement).toBe(panneau())
+    expect(panneau()).not.toHaveAttribute('data-tiroir')
+    expect(panneau()).not.toHaveAttribute('data-replie')
+    await new Promise((r) => setTimeout(r, 150)) // le cadrage d'entrée d'étape se pose et se calme
+    const avant = cadrerDansZoneLibre.mock.calls.length
+    fireEvent.click(poignee)
+    await waitFor(() => expect(panneau()).toHaveAttribute('data-replie', '1'))
+    expect(screen.getByRole('button', { name: 'Rouvrir le panneau de l\'étape' })).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(avant))
+    await new Promise((r) => setTimeout(r, 150))
+    const apresRepli = cadrerDansZoneLibre.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Rouvrir le panneau de l\'étape' }))
+    await waitFor(() => expect(panneau()).not.toHaveAttribute('data-replie'))
+    expect(screen.getByRole('button', { name: 'Replier le panneau de l\'étape' })).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => expect(cadrerDansZoneLibre.mock.calls.length).toBeGreaterThan(apresRepli))
   })
 })
 

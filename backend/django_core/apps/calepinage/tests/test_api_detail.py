@@ -153,6 +153,23 @@ class DetailContratTest(BaseApiCalepinage):
         self.assertEqual(set(surfaces[0]), set(EXEMPLE_SERVI['surfaces_chiffrables'][0]))
         self.assertEqual(self._detail(self.neuf)['surfaces_chiffrables'], [])
 
+    def test_lot42_pans_optimisables_disent_le_pan_impose_avant_de_lancer(self):
+        """R42-12 — un toit en pente n'a rien à balayer : le détail le DIT (même phrase
+        que le 409 du balayage) et le champ au sol reste libre ; neuf ⇒ ``[]``.
+        Mutant : servir ``optimisable`` vrai partout ⇒ rouge."""
+        Calepinage.objects.filter(pk=self.rempli.pk).update(roof_layout={
+            'schema_version': 2,
+            'zones': [{'id': 'z1', 'label': 'Zone 1', 'roofType': 'pitched', 'geometry': {'count': 8}}],
+            'poseSurfaces': [{'id': 's1', 'kind': 'sol', 'label': 'Champ au sol 1',
+                              'moduleWc': 550, 'engine': {'modules': 4}}]})
+        pans = self._detail(self.rempli)['pans_optimisables']
+        self.assertEqual(pans, EXEMPLE_SERVI['pans_optimisables'])
+        refus = self.api.post(
+            '/api/django/calepinage/calepinages/%d/balayage/' % self.rempli.pk,
+            {'pan': 1, 'axes': [{'nom': 'inclinaison_deg', 'min': 10, 'max': 30, 'pas': 10}]}, format='json')
+        self.assertEqual((refus.status_code, refus.json()), (409, {'pan': [pans[0]['motif']]}))
+        self.assertEqual(self._detail(self.neuf)['pans_optimisables'], [])
+
     def test_acal1402_surfaces_chiffrables_disent_si_le_devis_les_chiffre(self):
         """ACAL1402 — le contrat porte ``chiffree`` (booléen avec un devis lié,
         ``null`` sans) et le détail réel a EXACTEMENT la forme de l'exemple.

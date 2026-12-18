@@ -259,7 +259,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
     fireEvent.click(haut) // UN clic : ouvre Documents puis lance la génération (avant : ouvrait seulement la section)
     // l'état « en cours » est montré par le bouton du haut jusqu'au devis
-    await waitFor(() => expect(haut).toHaveTextContent(/Génération…|Resynchronisation…/), { timeout: 15_000 }) // le libellé suit le design-context (devis lié ou non)
+    await waitFor(() => expect(haut).toHaveTextContent(/Génération du devis…|Resynchronisation du devis…/), { timeout: 15_000 }) // le libellé suit le design-context (devis lié ou non)
     expect(haut).toBeDisabled()
     await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(1))
     fireEvent.click(haut) // un second clic pendant la génération ne la double pas

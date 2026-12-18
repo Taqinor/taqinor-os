@@ -18,10 +18,13 @@ Run :
 """
 from __future__ import annotations
 
+import json
+import pathlib
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -35,6 +38,9 @@ from core.models import BackgroundJob
 URL = '/api/django/calepinage/parametres/recalculer-simulations/'
 SIMULE = {'simulation': {'hash_entree': 'a' * 64,
                          'calcule_le': '2026-10-01T10:00:00Z'}}
+
+CONTRAT_SIMULATION = (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                      / 'calepinage_simulation.json')
 
 
 class RecalculerToutTest(TestCase):
@@ -479,6 +485,27 @@ class RecalculerLaPoseTelleQuelleTest(TestCase):
         self.assertEqual(job.statut, BackgroundJob.STATUT_DONE, job.message_erreur)
         emission.assert_not_called()
 
+    def test_lot41_conception_absente_remise_en_file_de_masse(self):
+        """Lot 41 — simulation inchangée : le lead SANS conception rangée reçoit son premier calcul
+        dans la file ``bulk`` ; une conception déjà rangée (même refusée) n'est pas recalculée."""
+        from apps.ventes.models import ConceptionLead
+
+        lead = Lead.objects.create(company=self.societe, nom='Lot 41', prenom='Absente', ville='Casablanca')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(lead_id=lead.pk, client=None)
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async') as file:
+            self._lancer(self._simuler(change=False))
+        self.assertEqual(file.call_count, 1)
+        self.assertEqual(file.call_args.kwargs['queue'], 'bulk')
+        self.assertEqual(file.call_args.kwargs['kwargs']['lead_id'], lead.pk)
+
+        cache.clear()  # le marqueur « en file » du premier passage
+        ConceptionLead.ranger(lead=lead, etat='refus', marche='residentiel', option_retenue='', valeurs={},
+                              refus={'code': 'refus_moteur', 'champ': '', 'message': 'x'}, empreinte='a' * 64,
+                              niveau_regles=15, version_moteur='t')
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async') as file:
+            self._lancer(self._simuler(change=False))
+        file.assert_not_called()
+
     def test_pose_incomplete_echoue_nommee_sans_rien_relancer(self):
         def incomplete(calepinage, **options):
             return {'complete': False, 'manquants': [{'champ': 'onduleur_produit',
@@ -489,3 +516,42 @@ class RecalculerLaPoseTelleQuelleTest(TestCase):
         self.assertEqual(job.statut, BackgroundJob.STATUT_FAILED)
         self.assertEqual(job.message_erreur, 'Aucun onduleur désigné.')
         emission.assert_not_called()
+
+
+class ConceptionRefuseeDiteTest(SimpleTestCase):
+    """Lot 41 — « Simuler » : la simulation de la pose a réussi et la conception est refusée ; le job
+    reste « terminé » et porte ``conception_refusee`` (``{champ, motif}``), ``null`` sinon."""
+
+    def _publie(self, relance):
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        entete = {'hash_entree': 'h', 'calcule_le': '2026-12-18T10:00:00Z', 'duree_s': 2.5}
+        job = mock.Mock(pk=3, company_id=1)
+        with mock.patch('core.cache.set') as rangee:
+            tasks._publier_succes(job, SimpleNamespace(pk=9), tasks.NATURE_SIMULATION, {}, entete,
+                                  conception_refusee=tasks._refus_du_moteur(relance))
+        job.marquer_termine.assert_called_once()  # jamais un échec : la simulation est faite
+        charge = rangee.call_args.args[2]
+        self.assertEqual(charge['elements'][0]['statut'], 'done')
+        return charge['resultat']['conception_refusee']
+
+    def test_le_refus_de_la_conception_est_porte_par_le_job_termine(self):
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+
+        refus = {'code': 'refus_moteur', 'champ': 'panneau_produit_id', 'message': 'Couple incompatible.'}
+        attendu = {'champ': 'panneau_produit_id', 'motif': tasks.MOTIF_RELANCE_REFUSEE % 'Couple incompatible.'}
+        calcule = SimpleNamespace(conception=None, resultat=SimpleNamespace(refus=refus))
+        self.assertEqual(self._publie(calcule), attendu)
+        rangee = SimpleNamespace(resultat=None, conception=SimpleNamespace(etat='refus', refus=refus))
+        self.assertEqual(self._publie(rangee), attendu)
+        complete = SimpleNamespace(resultat=SimpleNamespace(refus=None),
+                                   conception=SimpleNamespace(etat='complet', refus=None))
+        self.assertIsNone(self._publie(complete))
+        with open(CONTRAT_SIMULATION, encoding='utf-8') as fichier:
+            exemple = json.load(fichier)['exemple_termine_conception_refusee']
+        self.assertEqual(set(exemple['resultat']['conception_refusee']), set(attendu))
+        self.assertEqual(exemple['statut'], 'done')

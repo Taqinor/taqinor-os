@@ -359,7 +359,9 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     act(() => signalerPoseDifferente(113, false))
     await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(lecturesCarte()).toBe(2))
-    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('lecture en cours…')
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('lecture en cours…') // dit en entier aux lecteurs d'écran
+    // Maquette v2 : la tuile du rail fait 60 px, le mot VISIBLE y tient entier (« lecture… », jamais « cture en cours » rogné).
+    expect(screen.getByTestId('cal-etape-electrique').querySelector('[data-lecture="en_cours"]')).toHaveTextContent(/^lecture…$/)
     expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
     expect(screen.getByTestId('compte')).toHaveTextContent('lecture en cours…')
     expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)

@@ -10,12 +10,164 @@
    Le seuil 639 px est aussi celui de `useTiroir` (CoqueAtelier.jsx).
    ========================================================================== */
 
+/* ACAL1312 — LES `@media` DES CINQ ÉTAPES (feuilles 51 à 55), déplacées ici telles quelles et dans leur ordre d'origine
+   (51 → 55, puis l'ordre de chaque feuille). Elles sont posées AVANT les règles de la coque ci-dessous, comme l'étaient leurs
+   feuilles : l'ordre de la cascade entre elles et avec la suite de cette feuille ne change pas. Deux règles de survol
+   étaient suivies, dans leur feuille, d'une règle de même poids qui l'emportait (bouton d'outil enfoncé ou désactivé ;
+   élément du schéma au focus clavier) : leur sélecteur porte maintenant cette exclusion en `:where()` (poids inchangé). */
+/* — 51-etape-toit.css (étape Toit) — */
+@media (hover: hover) {
+  .cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled)) { background: var(--muted); }
+}
+
+@media (pointer: coarse) {
+  .cal-coque .cal-lien-action,
+  .cal-coque .cal-toit-obstacles > li { min-height: 44px; }
+  .cal-coque .cal-toit-pente-modifier > summary { height: 44px; top: -14px; }
+}
+
+/* — 52-etape-panneaux.css (étape Panneaux) — */
+@media (hover: hover) {
+  .cal-coque .cal-pan-option:hover:not(:disabled) { background: var(--muted); }
+}
+
+@media (pointer: coarse) { .cal-coque .cal-pan-legende-titre { min-height: 44px; } }
+
+/* — 53-etape-electrique.css (étape Électrique et Schéma) — */
+@media (prefers-reduced-motion: no-preference) {
+  .cel-pret-squelette > span { animation: cel-pret-pouls 1.4s ease-in-out infinite; }
+}
+
+@media (hover: hover) {
+  .cel-avances .cel-avances-lien:hover { color: var(--cal-texte-1); }
+  .cel-bouton-contour:hover { background: var(--cal-papier); }
+  .cel-pret-regler:hover { filter: brightness(0.96); }
+}
+
+@media (hover: hover) {
+  .cel-retour:hover,
+  .csch-retour:hover { color: var(--cal-texte-1); }
+}
+
+@media (hover: hover) {
+  .cel-barre-texte:hover { background: var(--cal-piste); }
+}
+
+@media (hover: hover) {
+  .csch-element:hover:where(:not(:focus-visible)) > rect:first-child { stroke: var(--cal-texte-2); }
+}
+
+@media (hover: hover) {
+  .csch-dxf:not(:disabled):hover { background: var(--cal-papier); }
+}
+
+/* S2 (tablette, 640-1023 px) — le Schéma ne tient pas à côté du panneau de 344 px (cadre de 296 px, dessin de 872 px,
+   boutons de zoom sous le panneau) : le panneau d'étape passe SOUS la carte, qui prend toute la largeur du centre ; le
+   corps défile. L'échelle de départ du dessin (`echelleAjustee`) le fait tenir en entier dans la largeur mesurée. */
+/* La requête est écrite bornes inversées (même plage 640 à 1 023 px) : plusieurs gardes retrouvent le bloc tablette de la
+   COQUE, plus bas, par le texte exact de sa requête — celui-ci, venu de la feuille 53, reste avant lui sans le masquer. */
+@media (max-width: 1023px) and (min-width: 640px) {
+  .cal-coque[data-cadre='plein-panneau'] .cal-coque-corps { flex-wrap: wrap; overflow-y: auto; align-content: flex-start; }
+  .cal-coque[data-cadre='plein-panneau'] .cal-coque-centre { flex: 1 1 0; min-width: 0; min-height: 520px; }
+  .cal-coque[data-cadre='plein-panneau'] .cal-panneau-etape { flex: 1 1 100%; width: auto; min-height: auto; }
+  .csch-tete { padding: 16px 16px 0 20px; }
+  /* S3 — panneau empilé : la vue prend la hauteur du dessin à son échelle de départ (variable posée par PlancheSchema),
+     jamais une hauteur qui coupe le bas (ligne de terre, pied du coffret côté réseau). */
+  .csch-vue { margin: 12px 16px 0; min-height: var(--csch-h-dessin, 0px); }
+}
+
+/* Cibles tactiles ≥ 44 px (pointeur grossier) */
+@media (pointer: coarse) {
+  .cel-lien,
+  .cel-pret-regler,
+  .cel-bouton-contour { min-height: 44px; }
+}
+
+/* — 54-etape-resultats.css (étape Résultats) — */
+@media (hover: hover) {
+  .cal-res-lien:hover { color: var(--cal-texte-1); }
+}
+
+@media (hover: hover) {
+  .cal-res-cta:hover { filter: brightness(0.97); }
+  .cal-res-mois-paire:hover .cal-res-barre { filter: brightness(0.96); }
+}
+
+@media (hover: hover) {
+  .cal-resinc-bouton:hover,
+  .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais']:hover { background: var(--cal-papier); }
+}
+
+@media (pointer: coarse) {
+  .cal-resinc-remplir { display: inline-flex; align-items: center; min-height: 44px; }
+  /* T4-X7-010 — le lien du devis (« DEV-… », 114 × 18 au doigt) : une cible de 44 px de haut. */
+  .cal-res-lien-devis { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cal-res-barre, .cal-res-piste > span { transition: height var(--motion-base, 200ms) ease, width var(--motion-base, 200ms) ease; }
+}
+
+@media (max-width: 860px) { .cal-res-squelette { grid-template-columns: 1fr; } }
+
+/* — 55-etape-documents.css (étape Documents) — */
+@media (max-width: 520px) {
+  /* Téléphone : « Régler dans … » passe sous le texte de la ligne, qui garde toute sa largeur. */
+  .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
+  .cdoc-ligne .cdoc-ligne-texte { flex: 1 1 140px; }
+  .cdoc-ligne .cdoc-regler { flex: 1 0 100%; margin: 0 8px 4px 0; }
+  .cdoc-ecran .cdoc-pret { padding: 18px 16px 16px; }
+}
+
+@media (max-width: 900px) {
+  .cdoc-ecran { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; min-height: auto; }
+  .cdoc-colonne:last-child { overflow-y: visible; }
+  .cdoc-groupes { overflow-y: visible; }
+}
+
+@media (pointer: coarse) { .cdoc-groupe-replie > summary { min-height: 44px; } }
+
+@media (pointer: coarse) { .cdoc-carte-titre { min-height: 44px; } }
+
+@media (hover: hover) {
+  .cdoc-bouton:hover:not(:disabled) { background: var(--cal-piste); }
+  .cdoc-bouton-marine:hover:not(:disabled) { background: var(--cal-marine); opacity: 0.9; }
+  .cdoc-icone:hover:not(:disabled) { background: var(--cal-piste); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdoc-bouton, .cdoc-regler, .cdoc-chevron { transition: none; }
+}
+
+/* T4-X7-009 (rejeu R5D) — ce bloc est APRÈS les règles de base : placé avant, `.cdoc-cartes { flex: 1 1 0 }` (même spécificité, plus bas)
+   le battait et la liste mesurait encore 4 px à 1180 × 820. */
+@media (max-width: 1300px) {
+  /* Pas la place des trois colonnes : l'aperçu passe AU-DESSUS des cartes, la colonne de droite défile. */
+  .cdoc-docs-corps { flex-direction: column; flex: none; }
+  .cdoc-apercu-col { width: auto; }
+  .cdoc-apercu { flex: none; }
+  /* T4-X7-009 — la colonne n'a plus de hauteur fixée : la liste prend la hauteur de ses cartes (avec flex-basis 0 elle
+     mesurait 4 px à 1180 × 820 et 820 × 1180, le rapport d'étude ne s'atteignait pas). */
+  .cdoc-cartes { flex: none; overflow-y: visible; }
+}
+
+/* ACAL1834 / ACAL1726 (lot 38, D1-5 et D1-7) — à 1440 × 900 la colonne « Documents du projet » a la hauteur de la maquette v2
+   (fenêtre moins 104 px : 88 px d'en-tête et de progression, 16 px de marge basse ; lot 40), jamais celle de la colonne de
+   gauche : six points à régler allongeaient la rangée et poussaient « Télécharger » (DXF, y 988) et la note bleue (y 951-1057)
+   sous la ligne de flottaison. Les cartes se partagent cette hauteur ; la page défile pour les contrôles seulement. */
+@media (min-width: 1301px) {
+  .cdoc-ecran > .cdoc-colonne:last-child { align-self: start; height: max(620px, calc(100dvh - 104px)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cal-coque * { transition: none !important; animation-duration: 0s !important; }
 }
 
 /* ACAL1312 — les `@media` d'entrée (survol, doigt) de la coque, déplacées de 50-coque-atelier.css : mêmes règles, mêmes sélecteurs
    (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
+/* ACAL2093 — la poignée du BORD GAUCHE du panneau flottant n'existe qu'à la taille tablette (bloc 640 à 1 279 px). */
+.cal-coque .cal-tiroir-poignee[data-bord='gauche'] { display: none; }
+
 @media (hover: hover) {
   .cal-coque .cal-retour:hover { color: var(--foreground); }
 }
@@ -65,7 +217,7 @@
     box-shadow: var(--cal-ombre-posee);
   }
   .cal-coque .cal-panneau-etape {
-    border: 0;
+    border: var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet);
     border-radius: var(--cal-rayon-panneau);
     box-shadow: var(--cal-ombre-panneau);
     overflow: hidden;
@@ -257,6 +409,7 @@
   .cal-coque .cal-barre-projet .cal-segmente > button { height: 44px; padding: 0 14px; }
   .cal-coque .cal-barre-espace { order: 3; flex-basis: 100%; height: 0; }
   .cal-coque .cal-barre-enregistrement { order: 4; flex-wrap: wrap; flex-basis: 100%; max-width: 100%; }
+  .cal-coque .cal-barre-attente { order: 6; flex-basis: 100%; } /* R41-12 — sa ligne, SOUS le bouton cliqué */
   .cal-coque .cal-barre-projet .cal-bouton-devis { order: 5; margin-left: auto; height: 44px; padding: 0 12px; }
   .cal-coque .cal-barre-messages { right: auto; left: 0; width: min(22rem, calc(100vw - 16px)); }
 
@@ -385,6 +538,12 @@
   /* ACAL1982 — la consigne du tracé (#rp9-etat-vide) s'affiche aussi pendant le chargement, sur toute étape : la pastille passe sous elle. */
   .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']):has(#rp9-etat-vide:not([hidden])) .cal-coque-statut { top: 164px; }
   .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(var(--cal-tiroir) + 28px + 56px + 12px); }
+  /* ACAL1808 (mesuré en Chromium, 390 × 844, 3 coins posés) — la pastille porte DEUX textes côte à côte : la consigne du tracé,
+     serrée sur 161 px, passait sur 4 lignes (86 px) et recouvrait la moitié haute de « Terminer le tracé ». Le second texte
+     (« Jeu de réglages… ») cède la place en premier, et le bouton passe AU-DESSUS de la pastille : il se touche toujours. */
+  .cal-coque[data-expert='0'][data-sans-toit='1'] .cal-coque-statut #rp9-status { flex: 1 1 auto; }
+  .cal-coque[data-expert='0'][data-sans-toit='1'] .cal-coque-statut #rp9-jeu-reglages { flex: 0 10000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { z-index: calc(var(--z-base) + 12); }
   /* ACAL1745 — une alerte à boutons (GPS du lead corrigé…) ne tient pas sur UNE ligne à 390 px : le texte passe à la
      ligne, les boutons s'empilent en colonne, chacun de 44 px de haut, rien ne sort de l'écran. */
   .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) {
@@ -489,6 +648,36 @@
   .cal-coque .cal-pan-legende { width: 238px; }
   .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
   .cal-coque .cal-pan-curseur { width: 190px; }
+
+  /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px collée au bord gauche du panneau (à 280 px de son haut), rayon
+     14 côté carte ; sa zone de toucher déborde de 16 px vers la carte (cible de 44 px). Le panneau la laisse dépasser
+     (ses enfants n'ont pas de fond : le rayon de 22 px reste celui du panneau). Replié : il ne reste que la poignée, au
+     bord droit de l'écran ; la zone libre de la carte et les messages retrouvent la largeur rendue. */
+  .cal-coque .cal-panneau-etape:not([data-tiroir='1']) { overflow: visible; }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche'] {
+    position: absolute;
+    left: -28px;
+    top: 280px;
+    width: 28px;
+    height: 64px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px 0 0 14px;
+    background: var(--cal-surface);
+    color: var(--cal-texte-2);
+    box-shadow: var(--cal-ombre-posee);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cal-coque .cal-tiroir-poignee[data-bord='gauche']::after { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) {
+    width: 0; min-width: 0; flex: none; margin: 0 -16px; background: transparent; box-shadow: none;
+  }
+  .cal-coque .cal-panneau-etape[data-replie='1'] > :not(.cal-tiroir-poignee) { display: none; }
+  .cal-coque .cal-panneau-etape[data-replie='1'] .cal-tiroir-poignee svg { transform: rotate(180deg); }
+  .rp9-host.cal-coque:not([data-presentation='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-libre-droite: 44px; }
+  body[data-cal-atelier]:has(.cal-panneau-etape[data-replie='1']:not([hidden])) { --cal-toast-droite: 44px; }
 }
 
 /* ACAL1904 (suite au rejeu) — 1 024 à 1 279 px, guidé : à côté de la bulle « Contour tracé » (296 px) il ne reste à la bande
@@ -500,6 +689,21 @@
   }
   .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume) { position: static; transform: none; }
   .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { order: 1; max-width: calc(100% - 74px); }
+  /* R41-1 — 1 180 × 820, panneau replié, étape Électrique : la barre de connexion (.cel-barre, 16 px des bords, bas à
+     28 + 56 + 12 px, une à deux rangées de boutons : 104 px au plus) et la pastille d'état (« Imagerie… », bas à 88 px)
+     partageaient la même bande : la pastille couvrait « Annuler ». Tant que la barre est là, la pastille passe au-dessus de
+     ses deux rangées (si la bulle de la barre s'affiche, la règle « Lot 20 » plus bas la monte encore). */
+  .cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre) .cal-coque-statut { bottom: calc(28px + 56px + 12px + 104px); }
+}
+
+/* R41-3 (rejeu du lot 41) — tablette paysage de 1 024 à 1 111 px, étape Toit : la rangée « barre d'outils (431) + Soleil
+   (192) » ne tient plus entre le rail et le panneau (calque de 580 à 667 px < 16 + 431 + 12 + 192 + 16). Comme à 820 px
+   (ACAL1835 / ACAL1272) : la carte Soleil monte au-dessus de la barre, à gauche ; la barre se recentre ; « Terminer le
+   tracé » monte d'un cran. Dès 1 112 px (1 180 compris) : 51-etape-toit.css, la rangée tient. */
+@media (min-width: 1024px) and (max-width: 1111px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 50%; }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
 }
 
 /* C12 (lot 11) — l'étape Raccordement : la barre d'actions du bas (« Raccorder automatiquement · Modifier une chaîne ·
@@ -637,4 +841,135 @@
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
   /* ACAL1982 — largeur : titre sur UNE ligne (il en prenait deux à 196 px) ; la boussole, à droite, reste libre. */
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; width: calc(100% - 80px); }
+  /* R41-4 — la mention du jeu de réglages tient, elle aussi, sur une ligne tronquée sous la ligne d'état. */
+  .cal-coque .cal-coque-statut #rp9-jeu-reglages { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Lot 40 (venu de la feuille 55, ACAL1312) — pied de « Prêt à envoyer » collé au bas de la carte. */
+@media (min-width: 901px) {
+  .cdoc-pret > .cdoc-pied {
+    position: sticky; bottom: 0; z-index: 1; background: var(--cal-surface);
+    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
+  }
+}
+
+/* R41-14 (rejeu du lot 41) — téléphone, étape Résultats simulée : le pied (`PiedResultats`) est posé par `<PiedEtape>` au pied
+   du cadre plein, HORS du conteneur `.cal-res` : ses requêtes @container (≤ 860 px, feuille 54) ne l'atteignent jamais. La
+   carte d'action gardait ses 330 px fixes, la phrase de durée était serrée sur ~12 px (un mot par ligne) et la rangée,
+   alignée en `stretch`, étirait le bouton à 330 × 390. Au téléphone le pied s'empile : la phrase sur toute la largeur, puis
+   le bouton à sa hauteur de bouton (52 px, rayon 14, le gabarit des autres étapes). */
+@media (max-width: 639px) {
+  .cal-res-pied { flex-direction: column; align-items: stretch; gap: 12px; }
+  .cal-res-pied > .cal-res-pied-ligne { min-height: 0; padding: 14px 18px; }
+  .cal-res-pied > .cal-res-cta {
+    flex: none; width: auto; min-height: 52px; border-radius: var(--cal-rayon-pile); font-size: 15px; box-shadow: var(--cal-action-ombre);
+  }
+}
+
+/* R41-19 (rejeu du lot 41) — la carte Soleil passe à 230 px (51-etape-toit.css : « 12 h » sortait de la carte de 192 px) :
+   de 1 112 à 1 149 px la rangée « barre d'outils (431) + Soleil (230) » ne tient plus entre le rail et le panneau
+   (calque < 16 + 431 + 8 + 230 + 16). Mêmes places que de 1 024 à 1 111 px (R41-3) : la carte monte au-dessus de la barre. */
+@media (min-width: 1112px) and (max-width: 1149px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 50%; }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
+}
+
+/* R41-21 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours :
+   - la barre d'outils du plan prenait la place de la rangée du bureau (51-etape-toit.css : min(50 %, 100 % − 244 px − carte
+     Soleil) = −84 px, puis translateX(−50 %)) et commençait à x −229 : bornée à 12 px de chaque bord, centrée, elle défile ;
+   - la carte Soleil (posée à 100 % − 16 px − sa largeur, à droite de la barre) sortait de l'écran : la maquette Téléphone
+     n'en a pas, elle se tait au téléphone ;
+   - la consigne du constructeur (#rp9-etat-vide, style inline `left: 50 %`) n'avait que la moitié de l'écran pour largeur :
+     quatre lignes, sur la pastille d'état (164 px) et sur les coins posés. Elle prend la largeur (12 px de chaque bord). */
+@media (max-width: 639px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
+    left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; transform: none; overflow-x: auto;
+  }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { display: none; }
+  .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide {
+    left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; text-align: center;
+  }
+}
+
+/* R41-25 (rejeu du lot 41) — téléphone 390 × 664 : le titre du projet n'a que ~127 px entre le retour et Guidé | Expert ;
+   la règle du bureau (50-coque-atelier.css : une ligne, « … ») coupait le nom. Il passe à la ligne, entier (la maquette
+   Téléphone ne dessine pas ce bandeau ; le bandeau est déjà en hauteur automatique, H7). */
+@media (max-width: 639px) {
+  .cal-coque .cal-projet-titre { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
+
+/* R41-26 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours (la maquette Téléphone ne dessine pas ces boutons) :
+   - la consigne (#rp9-status) était coupée en « … » par la ligne unique de 58-telephone.css (ACAL1982, petits écrans) :
+     pendant le tracé elle passe à la ligne, entière (deux lignes mesurées à 390 px ; « Jeu de réglages » cède, ACAL1808) ;
+   - « Terminer le tracé » / « Annuler le dernier point » flottaient SUR la carte : un coin touché tombait sur un bouton.
+     Dès qu'un des deux est montré, ils prennent une bande opaque pleine largeur posée sur le tiroir (la carte touchable
+     s'arrête au-dessus) et la barre d'outils remonte au-dessus de la bande. Le plan de pose (ACAL1808, z-index) ne change pas. */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: normal; overflow: visible;
+  }
+  .cal-coque.cal-coque[data-sans-toit='1'] .cal-coque-statut #rp9-status {
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    left: 0; right: 0; bottom: var(--cal-tiroir); width: auto; max-width: none; transform: none; translate: none;
+    padding: 8px 12px; background: var(--cal-surface); border-top: 1px solid var(--cal-filet-fort);
+  }
+  .cal-coque[data-expert='0']:has(.rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) .cal-coque-sur-carte .cal-barre-outils-carte {
+    bottom: calc(8px + 44px + 8px + 1px + 12px);
+  }
+}
+
+/* R42-8 (rejeu 6, 390 × 664) — la bande R41-26 était à x −195, « Terminer le tracé » hors écran. Cause mesurée : la minification
+   (Lightning CSS) fond `transform: none; translate: none` en `transform: translate(0, 0)` ; `translate` disparaît et la classe
+   Tailwind `-translate-x-1/2` du bandeau (BuilderCarte.jsx) décale la bande d'une demi-largeur. Les variables Tailwind sont
+   remises à zéro (survivent à la minification) ; bande fixée aux deux bords de l'écran, boutons entiers d'au moins 44 px,
+   côte à côte ou empilés, jamais coupés. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100vw;
+    box-sizing: border-box;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    flex-wrap: wrap;
+  }
+  .cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div > :is(#rp9-finish, #rp9-undo-point) {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+/* R42-9 (rejeu 6, 390 × 664) — tracé fermé, « Calcul prêt… » coupé (363 px de texte dans 308) par la ligne tronquée du téléphone
+   court (58-telephone, ACAL1982, pensée pour l'étape Panneaux). À l'étape Toit la note passe sur deux lignes au plus.
+   Spécificité 0,8,0 et 1,4,0 : au-dessus des règles de 58 (0,7,0 et 1,3,0), importée après. */
+@media (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: normal;
+  }
+  .cal-coque.cal-coque[data-etape='toit'] .cal-coque-statut #rp9-status {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* R42-14 (rejeu 6, 390 × 664) — libellés et valeurs des chiffres superposés : la phrase de la puce restait dans la rangée unique
+   (`nowrap` ci-dessus, 0,4,0, plus fort que le `wrap` de 52-etape-panneaux) et écrasait les indicateurs à 0 px. Avec une phrase,
+   la puce passe à la ligne (0,5,1) : les indicateurs sur une rangée, la phrase (une ligne tronquée, ACAL1807) sur la suivante. */
+@media (max-width: 639px) {
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> p.cal-pan-puce-phrase) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase {
+    flex: 1 0 100%;
+  }
 }

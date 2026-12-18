@@ -802,6 +802,15 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(t).not.toContain('annonce')
   })
 
+  it('D-ACAL-275 — devis lié encore en BROUILLON, même à jour : la colonne Expert ne dit pas « Le devis annonce » (un seul chiffre)', async () => {
+    simule(bloc({ devis: 162, reference: 'DEV-202611-0162', statut: 'brouillon', a_jour: true }))
+    rendreAvec(ville, true)
+    await screen.findByTestId('calx65-bandeau')
+    await waitFor(() => expect(screen.getByTestId('calx65-simulation')).toBeInTheDocument())
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('annonce')
+  })
+
   it('T4-X7-013 — aucun devis lié servi : « aucun devis lié à ce calepinage », jamais « Le devis annonce » (même si le contexte disait lié)', async () => {
     simule(bloc(null))
     rendreAvec(ville, true)
