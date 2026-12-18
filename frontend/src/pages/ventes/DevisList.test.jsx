@@ -1672,6 +1672,20 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     expect(puce.getAttribute('aria-label')).toContain(`reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`)
   })
 
+  // ACAL1241 — les chiffres de la ligne du plan : 52 400 TTC accepté, acompte
+  // en brouillon de 15 720, rien payé ⇒ « Reste à payer 52 400 », jamais 36 680.
+  it('52 400 accepté, brouillon 15 720, rien payé ⇒ « Reste à payer 52 400 », jamais 36 680 (ACAL1241)', () => {
+    const base = accepte('exemple_acompte_brouillon')
+    const d = { ...base, total_ttc: 52400, vente: { ...base.vente, prix_convenu_ttc: '52400.00', paye_ttc: '0.00',
+      reste_a_payer_ttc: '52400.00', reste_a_facturer_ttc: '36680.00', brouillons_ttc: '15720.00' } }
+    renderList({ loading: false, devis: [d] })
+    const texte = within(screen.getByText('DEV-202610-0021').closest('tr'))
+      .getByRole('button', { name: /Vente de DEV-202610-0021/ }).textContent.replace(/\s/g, ' ')
+    expect(texte).toMatch(/Reste à payer 52 400,00 MAD/)
+    expect(texte).toMatch(/Prévu \(brouillon\) 15 720,00 MAD/)
+    expect(texte).not.toMatch(/36 680/)
+  })
+
   it('vente neuve : UN bouton « Facturer… » qui ouvre « Facturer la vente »', async () => {
     vi.spyOn(ventesApi, 'apercuFacturerVente').mockResolvedValue({
       data: documentContrat('ventes', 'devis_facturer').apercu_get.reponse_200,
