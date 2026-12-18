@@ -908,3 +908,37 @@ test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la la
   const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
   assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)
 })
+
+
+/* R41-3 — tablette 1180 × 820, étape Toit : le repère « Soleil · 21 juin · 12 h », posé à 50 % + 228 px de la zone (à droite de
+   la barre d'outils de 431 px), finissait vers x 860, sous le panneau d'étape (x 820) : entre la barre et le panneau il ne reste
+   que ~125 px. De 1 024 à 1 279 px il se range comme à la tablette étroite : au-dessus de la barre, à gauche (16 px), et
+   « Terminer le tracé » / « Annuler le dernier point » montent au-dessus de lui (bande non partagée).
+   Mutant : retirer la règle Soleil du bloc 1 024-1 279. */
+test('R41-3 : de 1 024 à 1 279 px, le repère Soleil quitte la droite de la barre (sous le panneau) et Terminer passe au-dessus', () => {
+  const bloc = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1024px) and (max-width: 1279px)')
+  const soleil = bloc.find((r) => /\.cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel))
+  const finir = bloc.find((r) => /has\(> #rp9-finish\)$/.test(r.sel))
+  assert.ok(soleil && finir, 'règles Soleil et Terminer du bloc 1 024-1 279')
+  assert.equal(declarations(soleil.corps).left, '16px')
+  assert.equal(enPx(declarations(soleil.corps).bottom), 28 + 56 + 12)
+  assert.ok(enPx(declarations(finir.corps).bottom) >= 28 + 56 + 12 + 56 + 12, 'Terminer au-dessus du repère (56 px + 12 d’écart)')
+})
+
+/* R41-4 / ACAL1982 (et R41-1) — la mention du jeu de réglages (#rp9-jeu-reglages, créée par le script juste après #rp9-status,
+   dans .cal-coque-statut) n'avait aucune règle : dans la pastille en rangée elle se posait À CÔTÉ de la ligne d'état. Au téléphone
+   court (une ligne, overflow caché) elle prenait la largeur et #rp9-status (min-width 0) tombait à 24 px (« Im ») ; à la
+   tablette la pastille doublait de largeur. La pastille passe à la ligne : l'état garde la première rangée (avec ×), la mention
+   prend la sienne, dessous, au style de la note ; au téléphone court elle tient sur une ligne tronquée.
+   Mutant : retirer flex-wrap de la pastille ou la règle de la mention. */
+test('R41-4 : la mention du jeu de réglages passe SOUS la ligne d’état, jamais à côté', () => {
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut')['flex-wrap'], 'wrap')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status').flex, '1 1 0')
+  const mention = valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')
+  assert.deepEqual([mention.order, mention.flex, mention.margin], ['1', '1 1 100%', '0'])
+  const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const ligne = court.find((r) => r.sel === '.cal-coque .cal-coque-statut #rp9-jeu-reglages')
+  assert.ok(ligne, 'téléphone court : règle de la mention')
+  assert.deepEqual([declarations(ligne.corps)['white-space'], declarations(ligne.corps)['text-overflow']], ['nowrap', 'ellipsis'])
+})

@@ -351,6 +351,13 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   line-height: 1.35;
   color: var(--muted-foreground);
 }
+/* R41-4 / R41-1 — la mention du jeu de réglages (#rp9-jeu-reglages, posée par le script juste après #rp9-status) passe SOUS la ligne
+   d'état, sur sa propre rangée : à côté d'elle, elle écrasait l'état à 24 px au téléphone et doublait la pastille à la tablette. */
+.cal-coque .cal-coque-statut { flex-wrap: wrap; }
+.cal-coque .cal-coque-statut #rp9-status { flex: 1 1 0; min-width: 0; }
+.cal-coque .cal-coque-statut #rp9-jeu-reglages {
+  order: 1; flex: 1 1 100%; margin: 0; padding: 0 12px 6px; font-size: 0.6875rem; line-height: 1.35; color: var(--muted-foreground);
+}
 .cal-coque .cal-coque-statut-fermer {
   flex: none;
   width: 28px;

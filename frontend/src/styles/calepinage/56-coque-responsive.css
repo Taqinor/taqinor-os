@@ -819,6 +819,8 @@
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
   /* ACAL1982 — largeur : titre sur UNE ligne (il en prenait deux à 196 px) ; la boussole, à droite, reste libre. */
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; width: calc(100% - 80px); }
+  /* R41-4 — la mention du jeu de réglages tient, elle aussi, sur une ligne tronquée sous la ligne d'état. */
+  .cal-coque .cal-coque-statut #rp9-jeu-reglages { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Lot 40 (venu de la feuille 55, ACAL1312) — pied de « Prêt à envoyer » collé au bas de la carte. */
