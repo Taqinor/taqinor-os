@@ -834,3 +834,17 @@ test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à c
     .filter((r) => r.sel === '.cal-coque .cal-panneau-etape').map((r) => declarations(r.corps).border).filter(Boolean)
   assert.equal(bords.at(-1), 'var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet)')
 })
+
+// ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
+// (le second texte cède en premier) et « Terminer le tracé » passe au-dessus de la pastille : il se touche sur toute sa surface.
+test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer le tracé »', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const consigne = tel.find((r) => r.sel.includes("data-sans-toit='1'") && /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(consigne, 'règle de la consigne du tracé')
+  assert.equal(declarations(consigne.corps).flex, '1 1 auto')
+  const second = tel.find((r) => r.sel.includes("data-sans-toit='1'") && /cal-coque-statut #rp9-jeu-reglages$/.test(r.sel))
+  assert.ok(second, 'règle du second texte')
+  assert.equal(declarations(second.corps).flex, '0 10000 auto')
+  const bouton = tel.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel)).map((r) => declarations(r.corps)['z-index']).find(Boolean)
+  assert.equal(bouton, 'calc(var(--z-base) + 12)')
+})
