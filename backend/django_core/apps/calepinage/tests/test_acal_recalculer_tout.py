@@ -63,9 +63,15 @@ class RecalculerToutTest(TestCase):
             resultat=SIMULE)
 
     def _poster(self):
-        with mock.patch('apps.calepinage.tasks.simuler_calepinage.delay') \
-                as envoi:
+        """ACAL2019 (décision du fondateur du 18/12/2026, un seul moteur) — le travail mis en
+        file est la relance du moteur unique ; la tâche de simulation directe ne part jamais."""
+        with mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay') \
+                as envoi, \
+                mock.patch('apps.calepinage.tasks.simuler_calepinage.delay') \
+                as directe:
             reponse = self.api.post(URL, {}, format='json')
+        self.assertEqual(directe.call_count, 0,
+                         'tout recalculer : jamais la simulation directe')
         return reponse, envoi
 
     def test_soumet_un_job_par_calepinage_simule(self):
@@ -77,10 +83,19 @@ class RecalculerToutTest(TestCase):
         self.assertEqual(sorted(job['calepinage'] for job in
                                 reponse.data['jobs']),
                          sorted(c.pk for c in self.simules))
+        # ACAL2019 — UN passage par le moteur par calepinage simulé : la relance du moteur
+        # (sa tâche, jamais ``simuler_calepinage``), un job suivi chacun, chacun sur SON
+        # calepinage, et le job rendu est celui mis en file.
         self.assertEqual(envoi.call_count, 3)
+        rendus = {job['calepinage']: job['job_id'] for job in reponse.data['jobs']}
         for appel in envoi.call_args_list:
-            self.assertIs(appel.kwargs['forcer'], False)
             self.assertEqual(appel.kwargs['nature'], 'simulation')
+            self.assertNotIn('variante_id', appel.kwargs)
+            self.assertEqual(rendus[appel.kwargs['calepinage_id']],
+                             appel.kwargs['job_id'])
+        self.assertEqual(sorted(appel.kwargs['calepinage_id']
+                                for appel in envoi.call_args_list),
+                         sorted(c.pk for c in self.simules))
         self.assertEqual(
             BackgroundJob.objects.filter(company=self.societe).count(), 3)
 
@@ -253,7 +268,7 @@ class RecalculerToutTest(TestCase):
             recalculer_simulations_societe,
         )
 
-        with mock.patch('apps.calepinage.tasks.simuler_calepinage.delay'):
+        with mock.patch('apps.calepinage.tasks.relancer_moteur_calepinage.delay'):
             rendu = recalculer_simulations_societe(self.societe, self.user,
                                                    plafond=2)
         self.assertEqual(rendu['soumis'], 2)
