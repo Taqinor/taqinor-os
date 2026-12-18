@@ -1,0 +1,596 @@
+{
+ "genere_le": "2026-12-18T06:49:03.054Z",
+ "etat": {
+  "A": 2076,
+  "B": 2077,
+  "V": 2087,
+  "R": 2088,
+  "P": 2089,
+  "clones": {
+   "A": {
+    "id": 2076,
+    "source": 1974,
+    "lead": 3761,
+    "devis": 2903,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "B": {
+    "id": 2077,
+    "source": 1977,
+    "lead": 3762,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "V": {
+    "id": 2087,
+    "source": 1974,
+    "lead": 3772,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "R": {
+    "id": 2088,
+    "source": 1974,
+    "lead": 3773,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   },
+   "P": {
+    "id": 2089,
+    "source": 1974,
+    "lead": 3774,
+    "devis": null,
+    "autres_calepinages_du_lead": 0,
+    "facture_lead": null
+   }
+  },
+  "simulations": {
+   "A": "deja",
+   "V": "non lancée (le devis se génère sur l’état cloné)"
+  },
+  "devisA": 2903,
+  "devisA_base": {
+   "id": 2903,
+   "statut": "brouillon",
+   "reference": "DEV-202612-0006"
+  },
+  "V_simulation": "done",
+  "V1_essais": 1,
+  "devisV": 2910,
+  "devisV_ref": "DEV-202612-0013",
+  "V1_2_pied": "pied vu",
+  "D4_occupe": "aria-busy levé après 2709 ms",
+  "E4_cartouche_clair": "cartouche vu",
+  "E4_cartouche_sombre": "cartouche vu",
+  "P1_statut_pose": "envoye",
+  "P1_statut_remis": "brouillon",
+  "R_simulation": "done",
+  "R_generer": [
+   {
+    "code": 201,
+    "donnees": {},
+    "corps": "{\"devis\":2911,\"reference\":\"DEV-202612-0014\",\"statut\":\"brouillon\",\"layout_hash\":\"9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597\",\"deduplique\":false,\"avertissements\":[\"Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.\",\"Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 5kW Monophasé » est un hybride.\",\"Pan « Zone 1 » : la pente (22°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis.\",\"Pan « Zone 2 » : la pente (22°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis.\"],\"marques_manquantes\":[],\"electrique\":{\"verdict\":\"conforme\",\"manquantes\":[],\"etat\":\"a_completer\",\"points\":3,\"derogation\":null}}"
+   }
+  ],
+  "devisR": 2911,
+  "R_statut_pose": "envoye",
+  "R_modification": "\"roof_layout.modules 1 -> 1 (dernier panneau retir\\u00e9, base, relue)\"",
+  "R_resimulation": "done",
+  "R_statut_remis": "brouillon"
+ },
+ "total": {
+  "PASS": 37,
+  "ECHEC": 5,
+  "NON_JOUE": 21
+ },
+ "lignes": [
+  {
+   "tache": "ACAL867",
+   "scenario": "D1-1",
+   "attendu": "un seul bouton de devis visible au pied parmi cal-resynchroniser-devis / cal-generer-devis (cal-generer-devis-haut de la barre du haut, voulu par la maquette v2, exclu du compte)",
+   "vu": "visibles : cal-generer-devis 0, cal-resynchroniser-devis 1, cal-generer-devis-haut 1 ; compte du pied 1",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL867",
+   "scenario": "D1-2",
+   "attendu": "ordre : « Prêt à envoyer ? » puis le bouton de devis (pied de la même colonne, plus bas), « Documents du projet » dans la colonne de droite",
+   "vu": "pret top 88 x 108 ; bouton top 933 x 132 ; docs top 88 x 704",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1307",
+   "scenario": "D1-3",
+   "attendu": "5 cartes ; chacune a son icône de téléchargement et une pastille « Prêt · FMT » (disponible servi) ou « Il manque : <manque[0].libelle servi> »",
+   "vu": "5 cartes : plan_pose [dispo oui, télécharger true, pastille « Prêt · PDF », attendu « Prêt · PDF »] ; schema [dispo oui, télécharger true, pastille « Prêt · PDF », attendu « Prêt · PDF »] ; note_calcul [dispo oui, télécharger true, pastille « Prêt · PDF », attendu « Prêt · PDF »] ; rapport_etude [dispo oui, télécharger true, pastille « Prêt · PDF », attendu « Prêt · PDF »] ; dxf [dispo oui, télécharger true, pastille « Prêt · DXF », attendu « Prêt · DXF »] ; documents servis : rapport_etude:true, rapport_ombrage:false, export_projet_json:true, plan_cablage:true, manuel_proprietaire:false, document_asbuilt:true, dossier_fin_chantier:true, diagramme_pertes:true, presentation_compacte:true, pertes_en_postes:true ; sorties servies : planche_pdf:true, planche_svg:true, planche_png:true, plan_pose_pdf:true, plan_toiture_pdf:true, plan_masse_pdf:false, note_calcul_pdf:true, dxf:true, tableur_xlsx:true, tableur_csv:true, image_3d:true, pack_technique:true, plan_lestage_pdf:false",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1834",
+   "scenario": "D1-4",
+   "attendu": "trois colonnes : contrôles 580 · aperçu 320 · cartes 386 (± 8 px)",
+   "vu": "contrôles 580 ; aperçu 320 ; cartes 386",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1834",
+   "scenario": "D1-5",
+   "attendu": "sans défilement : chaque icône « Télécharger » et la note bleue ont bottom ≤ 900",
+   "vu": "téléchargements cal-docs-colonne-telecharger-plan_pose:700, cal-docs-telecharger-plan_pose:223, cal-docs-telecharger-schema:362, cal-docs-telecharger-note_calcul:506, cal-docs-telecharger-rapport_etude:648, cal-docs-telecharger-dxf:789 (DXF présent true) ; note bleue bottom 836",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1834",
+   "scenario": "D1-5b",
+   "attendu": "aucune des cinq cartes de la colonne (ni la colonne .cdoc-cartes) ne défile en interne (scrollHeight ≤ clientHeight + 1 sur chaque carte et ses descendants à overflow auto/scroll)",
+   "vu": "5 cartes : plan_pose h 122 défilants [] ; schema h 139 défilants [] ; note_calcul h 134 défilants [] ; rapport_etude h 134 défilants [] ; dxf h 134 défilants [] ; colonne 698/698 overflowY auto défile false",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1943",
+   "scenario": "D1-6",
+   "attendu": "bouton or du pied (A, devis lié) : hauteur 52 px ; s’il dit « Générer », une icône svg et aucun « → »",
+   "vu": "A (devis lié) : bouton {\"x\":300,\"y\":933,\"w\":236,\"h\":52,\"bas\":985,\"rayon\":\"14px\",\"fond\":\"rgb(226, 181, 74)\",\"police\":\"15px\",\"texte\":\"Resynchroniser le devis\"} ; svg dans le bouton 1",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1726",
+   "scenario": "D1-7",
+   "attendu": "bandeau bleu (note « Le devis remis au client… ») entier au-dessus de la ligne de flottaison : bord bas ≤ 900 à 1440 × 900",
+   "vu": "note {\"x\":704,\"y\":730,\"w\":320,\"h\":106,\"bas\":836,\"rayon\":\"16px\",\"fond\":\"color(srgb 0.920941 0.937882 0.986235)\",\"police\":\"13px\",\"texte\":\"Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1193",
+   "scenario": "D2-1",
+   "attendu": "guidé : un seul onglet visible (cal-onglet-documents) ; contrôles visibles du panneau (mesure de calepinage-mesures-ecran.spec.js : cal-panneau-etape ∪ cal-onglet-panneau) ≤ 22",
+   "vu": "onglets visibles [] ; 28 contrôles : ? | Régler dans Toit | ? | Régler dans Toit | ? | Régler dans Électrique | Tout voir | ? | Régler dans Électrique | ? | Régler dans Électrique | ? | Régler dans Résultats | Resynchroniser le devis | DEV-202612-0006 | Aperçu | Télécharger | Plan de pose pour l’équipe | Télécharger : Plan de pose pour l’équipe | Schéma électrique | Plan de câblage | Télécharger : Schéma électrique | Note de calcul | Télécharger : Note de calcul | Rapport d’étude | Télécharger : Rapport d’étude | Plan au format DXF | Télécharger : Plan au format DXF",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1193",
+   "scenario": "D2-2",
+   "attendu": "?onglet=approbation ouvre l’onglet Approbation",
+   "vu": "adresse ?onglet=approbation ; onglets  ; titres PiloteDocs A — Casablanca\n6 panneaux · 4,26 kWc · 1 onduleur 5 kW | Les documents | Approbation | Les documents | Calques",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1193",
+   "scenario": "D2-3",
+   "attendu": "en expert, étape Documents : onglets Dossiers et Approbation présents",
+   "vu": "cal-onglet-3d=Vue 3D ; cal-onglet-2d=Vue 2D — plan ; cal-onglet-documents=Documents ; cal-onglet-dossiers=Dossiers réglementaires ; cal-onglet-activite=Activité ; cal-onglet-versions=Versions ; cal-onglet-diff-versions=Comparer les versions ; cal-onglet-approbation=Approbation ; cal-onglet-pose-reelle=Pose réelle ; cal-onglet-projet=Projet ; cal-onglet-panneau=Prêt à envoyer ?",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1193",
+   "scenario": "D2-4",
+   "attendu": "baseline calepinage-mesures-ecran : documents.controles_panneau ≤ 22 après CAL_MESURES_ECRIRE=1",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "geste orchestrateur hors script (réécriture de la baseline), non joué ici"
+  },
+  {
+   "tache": "ACAL867",
+   "scenario": "D1-P",
+   "attendu": "étape Documents guidée : fidélité à la maquette",
+   "vu": "capture D1-documents-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1307",
+   "scenario": "D1-P",
+   "attendu": "Documents sur deux colonnes, cinq cartes à vignette : fidélité à la maquette",
+   "vu": "capture D1-documents-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1726",
+   "scenario": "D1-P",
+   "attendu": "Documents plus près de la maquette : fidélité à la maquette",
+   "vu": "capture D1-documents-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1834",
+   "scenario": "D1-P",
+   "attendu": "Documents à sa maquette v2 : fidélité à la maquette",
+   "vu": "capture D1-documents-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1348",
+   "scenario": "D3",
+   "attendu": "390 × 844 : top(« Enregistrer » de .cal-barre-enregistrement) < top(.cal-bouton-devis), tous deux ≤ 844",
+   "vu": "Enregistrer {\"x\":8,\"y\":69,\"w\":187,\"h\":44,\"bas\":113,\"rayon\":\"10px\",\"fond\":\"rgb(255, 255, 255)\",\"police\":\"14px\",\"texte\":\"Enregistrer le calepinage\"} ; devis {\"x\":209,\"y\":117,\"w\":173,\"h\":44,\"bas\":161,\"rayon\":\"11px\",\"fond\":\"rgb(12, 19, 53)\",\"police\":\"14px\",\"texte\":\"Resynchroniser le devis\"} ; Avancé : ouvert puis fermé (Échap)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1943",
+   "scenario": "D1-6",
+   "attendu": "bouton or du pied (V sans devis) : « Générer le devis » avec une icône svg (pas le caractère « → »), hauteur 52 px",
+   "vu": "V : bouton {\"x\":476,\"y\":879,\"w\":188,\"h\":52,\"bas\":931,\"rayon\":\"14px\",\"fond\":\"rgb(226, 181, 74)\",\"police\":\"15px\",\"texte\":\"Générer le devis\"} ; icônes svg dans le bouton 1",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1705",
+   "scenario": "V1-1",
+   "attendu": "« Générer le devis » (aucun envoi) : carte « Devis … créé » visible (boîte > 0), référence = celle de la réponse 201, lien /ventes/devis/<id>, « Voir le devis » ≥ 44 px",
+   "vu": "question « aucune » ; réponse 201 référence DEV-202612-0013 id 2910 ; carte 532×310 « Devis DEV-202612-0013 créé À compléter : 6 points À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Le devis passe en « avec batterie » : l’onduleur désigné « Onduleur hybride Deye 5kW Monophasé » est un hybride. Pan « Zone 1 » : la pente (22°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis. Pan « Zone 2 » : la pente (22°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis. Voir le devis Revenir à la conception » ; voir A 114×44 href /ventes/devis/2910",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1705",
+   "scenario": "V1-2",
+   "attendu": "après rechargement : cal-devis-lie-lien est un <a> vers /ventes/devis/<id servi>",
+   "vu": "pied vu ; lien {\"tag\":\"A\",\"href\":\"/ventes/devis/2910\",\"texte\":\"DEV-202612-0013\"} ; servi devis {\"id\":2910,\"reference\":\"DEV-202612-0013\",\"statut\":\"brouillon\",\"signe\":false}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1543",
+   "scenario": "D4",
+   "attendu": "Électrique après « Générer le devis » : cal-pret-a-envoyer hauteur > 100 ; chaque ligne hauteur > 0 ; exactement 1 [data-recommande=\"oui\"] dont le fond = --cal-marine (bleu nuit)",
+   "vu": "cal-pret-a-envoyer absent à l’étape Électrique (diagnostic {\"url\":\"/calepinage/2087?onglet=verdict-electrique\",\"n\":1,\"boites\":[\"0×0\"],\"titre\":true,\"etape\":\"electrique\"}) ; aria-busy levé après 2709 ms ; requête pret-a-envoyer?etape=electrique : 3552 ms",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1188",
+   "scenario": "E1",
+   "attendu": "verdict « Limitation de l’injection » (micro-onduleurs + plafond 0) : statut « À surveiller » puis « Conforme » après saisie du dispositif",
+   "vu": "verdict limitation_injection ni servi ni affiché sur 2076 (codes servis : [\"voc_cold_under_vmax\",\"vmp_cold_under_mppt_max\",\"vmp_hot_over_mppt_min\",\"courant_par_entree_mppt\",\"ratio_dc_ac\"])",
+   "verdict": "NON_JOUE",
+   "raison": "état micro-onduleurs + plafond d’injection 0 kW non posé (aucun calepinage de la copie dans cet état) ; saisir le dispositif écrirait le calepinage"
+  },
+  {
+   "tache": "ACAL1830",
+   "scenario": "E6-1",
+   "attendu": "carte en tête « Prêt à envoyer ? » (.cel-pret-carte) 340 × 104 fond #fbf6e6 (hauteur 104 jugée seulement à UN point à régler servi, comme la maquette) ; « Régler » recommandé 72 × 44 rayon 11 ; « Raccorder automatiquement » 222 × 44",
+   "vu": "points à régler servis 3 (verdict_electrique:a_regler, ratio_dc_ac:a_regler, chutes_tension:a_regler) sur 10 contrôles (verdict_electrique:a_regler, ratio_dc_ac:a_regler, chutes_tension:a_regler, materiel_designe:ok, tension_froid:ok, tension_chaud:ok, courant_entree:ok, orientation_mppt:ok, terre_protections:ok, compatibilite_equipements:ok) ; « Régler » affichés dans la carte 3 ; carte {\"x\":1062,\"y\":188,\"w\":340,\"h\":342,\"bas\":530,\"rayon\":\"14px\",\"fond\":\"rgb(251, 246, 230)\",\"police\":\"14px\",\"texte\":\"Prêt à envoyer ? 3 points à régler Dossier électrique À compléter ? Régler Puissance des panneaux face à l’onduleur Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,85, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) (jugé pour la pose : 6 panneaux — la conception du lead en compte 7 de 710 W) ? Régler Chutes de tension des câbles 1 point ? Régler\"} ; Régler {\"x\":1315,\"y\":243,\"w\":68,\"h\":44,\"bas\":287,\"rayon\":\"11px\",\"fond\":\"rgb(12, 19, 53)\",\"police\":\"14px\",\"texte\":\"Régler\"} ; Raccorder automatiquement {\"w\":224,\"h\":44}",
+   "verdict": "NON_JOUE",
+   "raison": "la maquette (104 px) porte 1 point à régler ; ce calepinage en sert 3 : hauteur non jugée"
+  },
+  {
+   "tache": "ACAL1830",
+   "scenario": "E6-P",
+   "attendu": "Électrique v1 | v2 | réel : fidélité à la maquette",
+   "vu": "capture E6-electrique-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL737",
+   "scenario": "E2-1",
+   "attendu": "guidé : la carte d’écrêtage (acal737-carte) est absente",
+   "vu": "acal737-carte visibles en guidé : 0",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL737",
+   "scenario": "E2-2",
+   "attendu": "expert, Verdict : acal737-carte visible ; « x % … y kW » égaux aux clés servies de exemple_entrees_onduleur.ecretage ; motif ≥ 14 px, axes ≥ 12 px",
+   "vu": "acal737-carte absente ; ratio_dc_ac servi {\"valeur\":0.852,\"borne\":1.35,\"borne_source\":\"règle du devis\",\"borne_reference\":\"borne du moteur de devis : 1,35 au plus\",\"seuil_alerte\":1.5,\"dans_bornes\":false,\"puissance_dc_kwc\":4.26,\"puissance_ac_kw\":5,\"dc_au_dessus_de_l_ac_kwc\":0,\"ecretage_pct\":0,\"ecretage_methode\":\"calculée heure par heure sur la série de puissance DC\"}",
+   "verdict": "NON_JOUE",
+   "raison": "écrêtage servi nul ou absent : la carte n’a rien à montrer ; aucun calepinage de la copie avec écrêtage > 0 repéré"
+  },
+  {
+   "tache": "ACAL737",
+   "scenario": "E2-P",
+   "attendu": "place de l’histogramme sous « rapport 1,16 » : fidélité à la maquette",
+   "vu": "capture aucune (carte en expert)",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1342",
+   "scenario": "E3",
+   "attendu": "lead sans facture ni taille : GET pret-a-envoyer?etape=electrique < 10 000 ms ; étape Électrique sans « Le contrôle prend plus de temps que prévu »",
+   "vu": "API 200 en 381 ms ; lignes à l’écran après 3544 ms (dont 2,5 s d’attente du rail) ; avis « plus de temps » false",
+   "verdict": "PASS",
+   "raison": "serveur non redémarré avant la mesure (pile partagée)"
+  },
+  {
+   "tache": "ACAL1301",
+   "scenario": "E4-clair-1",
+   "attendu": "csch-ecran : aucun cadre défilant ni coupé (scrollWidth ≤ clientWidth, scrollHeight ≤ clientHeight sur l’écran et ses descendants), dans 1440 × 900",
+   "vu": "écran 916×796 bas 884 ; coupés : aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1831",
+   "scenario": "E4-2",
+   "attendu": "« Télécharger (PDF) » 262 × 52 rayon 14 ; « DXF » 70 × 52 (± 2 en largeur) ; légende et cartouche présentes (cartouche attendu 20 s)",
+   "vu": "cartouche vu ; {\"pdf\":{\"t\":\"Télécharger (PDF)\",\"w\":262,\"h\":52,\"rayon\":\"14px\"},\"dxf\":{\"t\":\"DXF\",\"w\":70,\"h\":52,\"rayon\":\"14px\"},\"legende\":true,\"cartouche\":true}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1508",
+   "scenario": "E4-pdf",
+   "attendu": "clic « PDF » : fichier schema-unifilaire.pdf dont le texte contient « Coffret côté panneaux » et « Coffret côté réseau » et « Terre » (texte extrait par pdftotext, rendu en entier dans vu)",
+   "vu": "fichier calepinage-2076-schema-unifilaire.pdf (741 car.) ; Coffret côté panneaux: true ; Coffret côté réseau: true ; Terre: true ; texte complet du PDF : « Schéma unifilaire Client : X9-n Maison Casablanca deux factures Référence : PiloteDocs A Date : 18/12/2026 Côté panneaux · courant continu Coffret côté panneaux entrée 1 Onduleur Batterie Chaîne 1 · 6 panneaux Sectionneur DC 5 kW charge / Batterie Dyness 5 kWh Onduleur hybride Deye décharge 1 unité 6 × 710 Wc 1000 V DC, 19 A 5kW Monophasé 5,1 kWh au total 2 entrées : 1 et 2 51,2 V Côté réseau · courant alternatif Réseau du TGBT Compteur de Coffret côté réseau distributeur production P + N + T · 230 V Disjoncteur AC Compteur ONEE 25 A / 230 V Parafoudre AC Type 2 In 20 kA, Up ≤ 1,5 kV continu → alternatif Terre : coffrets, onduleur et structure Côté réseau (courant alternatif) Liaison batterie Liaison à la terre Chaîne 1 · entrée 1 »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1508",
+   "scenario": "E4-dxf",
+   "attendu": "clic « DXF » : fichier schema-unifilaire.dxf dont le texte contient « Coffret côté panneaux » et « Coffret côté réseau » et « Terre »",
+   "vu": "fichier calepinage-2076-schema-unifilaire.dxf (64358 car.) ; Coffret côté panneaux: true ; Coffret côté réseau: true ; Terre: true ; textes du DXF : ANSI_1252 | ezdxf | ARCHTICK | ACDBDICTIONARYWDFLT | ObjectDBX Classes | SUN | SCENEOE | VISUALSTYLE | MATERIAL | SCALE | TABLESTYLE | MLEADERSTYLE | ACDB_MLEADERSTYLE_CLASS | DICTIONARYVAR | CELLSTYLEMAP | MENTALRAYRENDERSETTINGS | ACDBDETAILVIEWSTYLE | ACDBSECTIONVIEWSTYLE | RASTERVARIABLES | ISM | ACDBPLACEHOLDER | LAYOUT | Center ____ _ ____ _ ____ _ ____ _ ____ _ ____ | Center (2x) ________  __  ________  __  ________ | Center (.5x) ____ _ ____ _ ____ _ ____ _ ____ | Dashed __ __ __ __ __ __ __ __ __ __ __ __ __ _ | Dashed (2x) ____  ____  ____  ____  ____  ____ | Dashed (.5x) _ _ _ _ _ _ _ _ _ _ _ _ _ _ | Phantom ______  __  __  ______  __  __  ______ | Phantom (2x)____________    ____    ____    ____________ | Phantom (.5x) ___ _ _ ___ _ _ ___ _ _ ___ _ _ ___ | Dash dot __ . __ . __ . __ . __ . __ . __ . __ | Dash dot (2x) ____  .  ____  .  ____  .  ____ | Dash dot (.5x) _ . _ . _ . _ . _ . _ . _ . _ | Dot .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . | Dot (2x) .    .    .    .    .    .    .    . | Dot (.5) . . . . . . . . . . . . . . . . . . . | Divide __ . . __ . . __ . . __ . . __ . . __ | Divide (2x) ____  . .  ____  . .  ____  . .  ____ | Divide(.5x) _ . _ . _ . _ . _ . _ . _ . _ | txt | OpenSans-Light.ttf | OpenSans-LightItalic.ttf | OpenSans-Regular.ttf | OpenSans-Italic.ttf | OpenSans-SemiBold.ttf | OpenSans-SemiBoldItalic.ttf | OpenSans-Bold.ttf | OpenSans-BoldItalic.ttf | OpenSans-ExtraBold.ttf | OpenSans-ExtraBoldItalic.ttf | OpenSansCondensed-Bold.ttf | OpenSansCondensed-Light.ttf | OpenSansCondensed-LightItalic.ttf | LiberationSans-Regular.ttf | LiberationSans-Bold.ttf | LiberationSans-BoldItalic.ttf | LiberationSans-Italic.ttf | LiberationSerif-Regular.ttf | LiberationSerif-Bold.ttf | LiberationSerif-BoldItalic.ttf | LiberationSerif-Italic.ttf | LiberationMono-Regular.ttf | LiberationMono-Bold.ttf | LiberationMono-BoldItalic.ttf | LiberationMono-Italic.ttf | *Model_Space | *Paper_Space | _ARCHTICK | _CLOSEDFILLED | _CLOSEDBLANK | Panneau Canadien Solar 710W | 6 modules · 710 Wc · 1 × 6 modules | Coffret DC | 1 chaîne(s) raccordée(s) | Sectionneur DC | QDC1 | Onduleur hybride Deye 5kW Monophasé | 5,0 kW · monophasé · 2 entrée(s) MPPT · η 96,5 % | Disjoncteur AC | QAC1 | Parafoudre AC Type 2 | PAC1 | Compteur de production | énergie produite | TGBT | Compteur ONEE | injection / soutirage | Batterie Dyness 5 kWh | 4,6 kWh | Coffret côté panneaux | Coffret côté réseau | Terre : coffrets, onduleur et structure | Interrupteur-sectionneur DC en amont de l'onduleur | Disjoncteur AC bipolaire courbe C | Parafoudre AC Type 2 monophasé | ARM1 | Coffret de protection AC/DC (tableau) | IP65, 1 organe(s) DC + 2 organe(s) AC | Liaison équipotentielle des masses (structure, cadres modules, coffrets) | 6 mm² Cu minimum | Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) | ACAD_COLOR | ACAD_GROUP | ACAD_LAYOUT | ACAD_MATERIAL | ACAD_MLEADERSTYLE | ACAD_MLINESTYLE | ACAD_PLOTSETTINGS | ACAD_PLOTSTYLENAME | ACAD_SCALELIST | ACAD_TABLESTYLE | ACAD_VISUALSTYLE | EZDXF_META | Model | Layout1 | ByBlock | ByLayer | Global | Standard | Normal | 2dWireframe | Basic | Brighten | ColorChange | Conceptual | Dim | EdgeColorOff | Facepattern | Flat | FlatWithEdges | Gouraud | GouraudWithEdges | Hidden | JitterOff | Linepattern | Modeling | OverhangOff | Realistic | Shaded | Shaded with edges | Shades of Gray | Sketchy | Thicken | Wireframe | X-Ray | CREATED_BY_EZDXF | WRITTEN_BY_EZDXF | taqinor-sld | strokes_ogs.tif",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1831",
+   "scenario": "E4-P",
+   "attendu": "Schéma v2 (fiches complètes Vmp, Voc, Isc, Imp, Pmax) : fidélité à la maquette",
+   "vu": "capture E4-schema-clair-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1301",
+   "scenario": "E4-sombre-1",
+   "attendu": "csch-ecran : aucun cadre défilant ni coupé (scrollWidth ≤ clientWidth, scrollHeight ≤ clientHeight sur l’écran et ses descendants), dans 1440 × 900",
+   "vu": "écran 916×796 bas 884 ; coupés : aucun",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1516",
+   "scenario": "E5",
+   "attendu": "pixels d’un panneau de chaîne 1 et 2 proches de couleur_chaine servie ; textes « Chaîne 1 », « Chaîne 2 »",
+   "vu": "couleurs servies 1=rgb(36, 130, 214) ; capture E5-chaines-3d.png",
+   "verdict": "NON_JOUE",
+   "raison": "rendu WebGL headless (sans GPU) : lecture de pixels non fiable ; capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1944",
+   "scenario": "E5",
+   "attendu": "étiquettes « Chaîne n » + pastille « Onduleur » dans la scène",
+   "vu": "capture E5-chaines-3d.png",
+   "verdict": "NON_JOUE",
+   "raison": "texte dessiné dans le canvas WebGL : capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1314",
+   "scenario": "C1-1",
+   "attendu": "tuiles (390 × 844, Chromium) = valeurs servies au même moment : panneaux = pose.total_modules ; kWh = round(production.total.p50_kwh) si simulation à jour ; couverture = taux servi × 100 ; une donnée non servie est omise",
+   "vu": "panneaux égal (6 panneaux / servi 6) ; kwh égal (6 926 Simulation à jour kWh la première année / servi p50 6925.5 (simulé true, périmée false)) ; couverture égal (70 % de votre consommation / servi 0.7027) ; servi stable entre avant/après ouverture true",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1314",
+   "scenario": "C1-2",
+   "attendu": "devis lié : « Envoyer le lien » activé (le clic n’est PAS joué : envoi WhatsApp interdit)",
+   "vu": "bouton présent 1 activé true ; raison «  » ; devis lié servi {\"id\":2903,\"reference\":\"DEV-202612-0006\",\"statut\":\"brouillon\",\"client_nom\":\"X9-n Maison Casablanca deux factures\",\"conception_franchissable\":false}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1314",
+   "scenario": "C1-3",
+   "attendu": "clic « Envoyer le lien » : URL de la proposition, ShareLink 0 → 1 puis 1, statut du devis inchangé",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "bouton d’envoi au client (WhatsApp) : jamais cliqué par consigne"
+  },
+  {
+   "tache": "ACAL1837",
+   "scenario": "C2-1",
+   "attendu": "carte bleu nuit (client-tuiles) 358 × 178 rayon 22 ; « Envoyer le lien » 184 × 54 (390 × 844)",
+   "vu": "carte {\"x\":16,\"y\":499,\"w\":358,\"h\":181,\"bas\":680,\"rayon\":\"22px\",\"fond\":\"oklch(0.204 0.0672 270.57)\",\"police\":\"16px\",\"texte\":\"6 926 Simulation à jour kWh la première année 6 panneaux 70 % de votre consommation\"} ; bouton {\"x\":191,\"y\":770,\"w\":183,\"h\":54,\"bas\":824,\"rayon\":\"15px\",\"fond\":\"rgb(226, 181, 74)\",\"police\":\"16px\",\"texte\":\"Envoyer le lien\"}",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1906",
+   "scenario": "C4-1",
+   "attendu": "client 390 × 844 (Chromium, sans hasTouch) : curseur « Heure du soleil » hauteur ≥ 44 ; elementFromPoint(x, top+2) et (x, bottom−2) = le curseur",
+   "vu": "{\"h\":44,\"haut\":true,\"bas\":true,\"dans\":\"cal-client-soleil\",\"min\":\"6\",\"max\":\"18\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1837",
+   "scenario": "C2-P",
+   "attendu": "Montrer au client v2 (iPhone 13) : fidélité à la maquette",
+   "vu": "capture C1-client-390x844.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1837",
+   "scenario": "C2-2",
+   "attendu": "chunk de l’atelier retardé : client-attente dans client-scene et client-plan absent pendant l’attente",
+   "vu": "requêtes retardées 1 ; attente vue true ; client-plan 0",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1314",
+   "scenario": "C1-4",
+   "attendu": "sans devis lié : « Envoyer le lien » désactivé, client-lien-raison non vide",
+   "vu": "activé false ; raison « Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis. » ; devis lié servi null",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1839",
+   "scenario": "C3",
+   "attendu": "scène 3D présentable (murs clairs, panneaux bleu nuit à cellules, ciel dégradé) : fidélité à la maquette",
+   "vu": "capture C3-client-1440x900.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1838",
+   "scenario": "C4-2",
+   "attendu": "1440 × 900 : curseur d’heure de 6 h à 21 h (min 6, max 21)",
+   "vu": "{\"min\":\"6\",\"max\":\"18\"}",
+   "verdict": "ECHEC",
+   "raison": "défaut D2 de la fiche : client/HabillageClient.jsx lit le max de #rp9-sun-hour (atelier/BuilderToit.jsx:220, max=18)"
+  },
+  {
+   "tache": "ACAL1906",
+   "scenario": "C4-3",
+   "attendu": "étape Panneaux 390 × 844 : curseur d’heure dans .cal-pan-heure, hauteur ≥ 44, hit-test haut et bas",
+   "vu": "{\"dans\":true,\"h\":44,\"haut\":true,\"bas\":true}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1836",
+   "scenario": "T1-1-souris",
+   "attendu": "relevé 390 × 844 (Chromium, réserve : WebKit non lancé) : « Terminer le relevé » 242 × 54 rayon 15 ; chaque cible tactile ≥ 44 px",
+   "vu": "terminer {\"x\":132,\"y\":772,\"w\":242,\"h\":54,\"bas\":826,\"rayon\":\"15px\",\"fond\":\"rgb(226, 181, 74)\",\"police\":\"16px\",\"texte\":\"Terminer le relevé\"} ; cibles < 44 px : aucune",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1836",
+   "scenario": "T1-1",
+   "attendu": "relevé 390 × 844 au toucher (Chromium hasTouch, pointer: coarse) : poignée et chaque champ de « Mesures » ≥ 44 px de haut ; la feuille garde sa hauteur (égale à ± 2 px celle du même relevé à la souris)",
+   "vu": "toucher (coarse true) : poignée 44 px ; champs releve-longueur 46, releve-largeur 46, releve-pente-bouton 44, releve-orientation-bouton 44, releve-notes 89 ; feuille 614 px ; à la souris : poignée 44, feuille 614, champs releve-longueur 46, releve-largeur 46, releve-pente-bouton 44, releve-orientation-bouton 44, releve-notes 89",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1313",
+   "scenario": "T1-2",
+   "attendu": "cotes 12,4 × 8,6 reprises du toit ; « Photos N sur M » (M = catégories servies)",
+   "vu": "compte photos à l’écran « 0 sur 3 »",
+   "verdict": "NON_JOUE",
+   "raison": "calepinage (d) toit rectangle 12,4 × 8,6 non posé dans la copie ; API des catégories de photos non relevée"
+  },
+  {
+   "tache": "ACAL1836",
+   "scenario": "T1-P",
+   "attendu": "Téléphone — relevé v2 : fidélité à la maquette",
+   "vu": "capture T1-releve-390x844.png",
+   "verdict": "NON_JOUE",
+   "raison": "capture faite, jugement d’un relecteur"
+  },
+  {
+   "tache": "ACAL1810",
+   "scenario": "T2",
+   "attendu": "relevé hors ligne, WebKit iPhone 13 : mis en file puis envoyé une fois",
+   "vu": "",
+   "verdict": "NON_JOUE",
+   "raison": "un seul navigateur (Chromium) par consigne de poste ; écriture d’un relevé non jouée"
+  },
+  {
+   "tache": "ACAL1311",
+   "scenario": "R1",
+   "attendu": "fil « Réglages / Calepinage / Démarrage rapide » ; « Tout saisir à la main » et « Remplir les N réglages vides » dans acal405-pied ; aucun JSON brut ; acal405-retirer absent sans valeur du profil",
+   "vu": "fil [\"Réglages / Calepinage / Démarrage rapide\"] ; pied « Tout saisir à la main » / « Aucun réglage à remplir » (N NaN) ; réglages simulation servis à valeur vide 0 sur 15 (N non comparé : la page compte ses propres lignes) ; JSON brut false ; « Retirer le profil » true ; 0 lignes",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1310",
+   "scenario": "L1-1",
+   "attendu": "trois colonnes de cartes ; liste-compteur = count servi par GET /calepinage/calepinages/ ; filtres repliés jusqu’au clic",
+   "vu": "100 cartes, colonnes (left) 272, 657, 1043 ; compteur « 136 projets » / servi count 136 ; filtres repliés true puis ouverts true ; titre Calepinages 34px ; compteurs_statut servis {\"tous\":136,\"brouillon\":135,\"valide\":0,\"perime\":1,\"refuse\":0}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL1310",
+   "scenario": "L1-2",
+   "attendu": "clic sur la pastille « Brouillon » : ?statut= dans l’adresse ; rechargement : même filtre (adresse et pastille pressée) ; retour arrière : statut retiré de l’adresse",
+   "vu": "départ {\"url\":\"/calepinage\",\"presse\":[\"Tous 136\"],\"compteur\":\"136 projets\"} ; après clic {\"url\":\"/calepinage?statut=brouillon\",\"presse\":[\"Brouillon 135\"],\"compteur\":\"136 projets\"} ; après rechargement {\"url\":\"/calepinage?statut=brouillon\",\"presse\":[\"Brouillon 135\"],\"compteur\":\"135 projets\"} ; après retour arrière {\"url\":\"/calepinage\",\"presse\":[\"Tous 136\"],\"compteur\":\"136 projets\"}",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2035",
+   "scenario": "P1-1",
+   "attendu": "rapport d’étude (devis envoyé) : productions égales ⇒ un seul chiffre (p50 servi), aucune ligne d’écart ; différentes ⇒ « Production retenue par le devis » = production_devis.production_annuelle_kwh et « Production simulée de la pose » = p50",
+   "vu": "HTTP 200 ; servi p50 6925.5, production_devis {\"devis\":2903,\"reference\":\"DEV-202612-0006\",\"statut\":\"envoye\",\"production_annuelle_kwh\":6696.92,\"production_origine\":\"etude_horaire\"} (égales false) ; PDF : « retenue par le devis » false, « Production la première année » false ; « Écart simulation / devis » false ; passages « devis » « lectriques non conformes 26,8 % Écart avec PVGIS Ratio DC/AC face à la borne du devis ou de la société Couverture des besoins Autoconsommation -1,5 % 70,27 % 66,78 % ¦  Deye 5kW Monophasé 5,0 1 4,26 0,852 2 à vérifierRatio DC/AC face à la borne du devis ou de la société Batterie Groupe Packs Capacité utile (kWh) Stratégie Cycles/an ¦  hybride Deye 5kW Monophasé 4,26 0,852 à vérifierRatio DC/AC face à la borne du devis ou de la société Verdicts Contrôle Verdict Bloquant Source Détail conforme Voc  ¦ ne du non fiche 17,6 A sous 22,0 A — températures habituelles supposées pour le devis ou de la société chaud seulement : la fiche du module ne donne pas son NOCT ; l ¦ l’onduleur) : 0,85, sous le seuil bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) — températures habituelles supposées pour ¦ eur de chaîne calculée 6 contre 7 à la conception (écart -1) — information : le devis n'est pas modifié • températures habituelles supposées pour le chaud seulement  », p50 « 6 926 ou 6 925,5 » présent true ; extraits « actures Adresse du site Casablanca Ville Casablanca Date de production 18/12/2026 Empreinte d'entrée 4fe615b8a147 Version du moteur 3.1.0 entrée 4fe61 ¦ source météo 6 Photos du site 7 Système Chaîne de pertes 14 Production 15 Consommation et hypothèses 16 Autoconsommation et batterie 17 Ombrage 18 Éle ¦ bride Deye 5kW Monophasé × 1 (5,0 kW) Onduleurs 6 925,5 kWh Production annuelle P50 6 527,1 kWh Production annuelle P90 Productible spécifique 1 625,7 ¦ constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit ». 26 Indisponibilité 2,0 7 066,81 6 925,4 »",
+   "verdict": "ECHEC",
+   "raison": ""
+  },
+  {
+   "tache": "ETAT",
+   "scenario": "P1-remise",
+   "attendu": "statut du devis 2903 remis à « brouillon » (base, relu)",
+   "vu": "brouillon",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2035",
+   "scenario": "P1-2-egales",
+   "attendu": "productions égales : pas de « Réviser le devis »",
+   "vu": "servi {\"p50\":6925.5,\"production_devis\":{\"devis\":2911,\"reference\":\"DEV-202612-0014\",\"statut\":\"envoye\",\"production_annuelle_kwh\":6925.5,\"production_origine\":\"etude_horaire\"},\"simulation_perimee\":false,\"conception_kwh\":7813.07,\"conception_devis_envoye\":{\"devis\":2911,\"reference\":\"DEV-202612-0014\",\"statut\":\"envoye\",\"envoye_le\":null,\"option\":\"avec\",\"production_annuelle_kwh\":6925.5,\"ecart_devis\":[{\"valeur\":\"nb_panneaux\",\"devis\":6,\"conception\":7,\"devis_ref\":\"DEV-202612-0014\",\"reviser_possible\":true,\"mise_a_jour_proposee\":false,\"courante_refusee\":false},{\"valeur\":\"production_annuelle\",\"devis\":6926,\"conception\":7813,\"devis_ref\":\"DEV-202612-0014\",\"reviser_possible\":true,\"mise_a_jour_proposee\":false,\"courante_refusee\":false}]}} ; boutons visibles 1 ; zone production-conception deux « Production de la conception : 7 813 kWh par an, calculée pour la conception du lead : 4,97 kWc (7 panneaux de 710 W) — votre pose en compte 4,26 kWc (6 panneaux). La production simulée de votre pose est ci-dessous. Module désigné « Panneau Canadien Solar 710W » (710 Wc) : option avec batterie à 7 panneaux pour 4,97 kWc, au lieu de 9 panneaux pour 4,95 kWc calculés par le moteur depuis la facture (au panneau le plus proche de la même puissance). Devis DEV-202612-0014 envoyé : 6 926 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Réviser le devis »",
+   "verdict": "NON_JOUE",
+   "raison": "devis, p50 et production de la conception du lead pas tous égaux (ou non servis) juste après la génération : cas « égales » non atteint sur cet état"
+  },
+  {
+   "tache": "ACAL2035",
+   "scenario": "P1-2-ecart",
+   "attendu": "productions différentes : « Réviser le devis » visible",
+   "vu": "modification \"roof_layout.modules 1 -> 1 (dernier panneau retir\\u00e9, base, relue)\" ; resimulation done ; servi {\"p50\":6925.5,\"production_devis\":{\"devis\":2911,\"reference\":\"DEV-202612-0014\",\"statut\":\"envoye\",\"production_annuelle_kwh\":6925.5,\"production_origine\":\"etude_horaire\"},\"simulation_perimee\":false,\"conception_kwh\":7813.07,\"conception_devis_envoye\":{\"devis\":2911,\"reference\":\"DEV-202612-0014\",\"statut\":\"envoye\",\"envoye_le\":null,\"option\":\"avec\",\"production_annuelle_kwh\":6925.5,\"ecart_devis\":[{\"valeur\":\"nb_panneaux\",\"devis\":6,\"conception\":7,\"devis_ref\":\"DEV-202612-0014\",\"reviser_possible\":true,\"mise_a_jour_proposee\":false,\"courante_refusee\":false},{\"valeur\":\"production_annuelle\",\"devis\":6926,\"conception\":7813,\"devis_ref\":\"DEV-202612-0014\",\"reviser_possible\":true,\"mise_a_jour_proposee\":false,\"courante_refusee\":false}]}} ; boutons 1 ; zone production-conception deux « Production de la conception : 7 813 kWh par an, calculée pour la conception du lead : 4,97 kWc (7 panneaux de 710 W) — votre pose en compte 4,26 kWc (6 panneaux). La production simulée de votre pose est ci-dessous. Module désigné « Panneau Canadien Solar 710W » (710 Wc) : option avec batterie à 7 panneaux pour 4,97 kWc, au lieu de 9 panneaux pour 4,95 kWc calculés par le moteur depuis la facture (au panneau le plus proche de la même puissance). Devis DEV-202612-0014 envoyé : 6 926 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre qu’en resynchronisant cette nouvelle version (étape Documents). Réviser le devis »",
+   "verdict": "NON_JOUE",
+   "raison": "production du devis = p50 servi après la modification de la pose : écart non atteint"
+  },
+  {
+   "tache": "ETAT",
+   "scenario": "P1-2-remise",
+   "attendu": "statut du devis 2911 (clone R) remis à « brouillon » (base, relu)",
+   "vu": "brouillon",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-cadre",
+   "attendu": "pendant le calcul de la taille conseillée : clic « Le plus de panneaux » ouvre le cadre « Remplir tout le toit ? » avec « Remplir tout le toit maintenant » et « Attendre la taille conseillée »",
+   "vu": "« calcul en cours » à l’écran true ; bouton actif true ; clic à 4619 ms de la 1re lecture ; cadre true ; boutons maintenant true / attendre true ; réponse réelle de cible-factures : calcul_en_cours false, cible {\"panneaux\":7,\"kwc\":4.97,\"module_wc\":710,\"version\":1,\"raison\":\"Recalculé le 18/12 à 6 h 41 : Été différent — → Oui ; Facture été — → 700 MAD ; Facture hiver — → 1 200 MAD ; GPS latitude — → 33,57 ; GPS longitude — → -7,59 ; Présence en journée — → Présent en journée ; Ville — → Casablanca\",\"couverture_pct\":{\"valeur\":null,\"unite\":\"%\",\"etat\":\"omis\",\"motif\":\"Aucune simulation à jour : lancez la simulation.\"}} ; journal 3515 ms : « calcul en cours » (servi calcul_en_cours false)",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-attendre",
+   "attendu": "« Attendre la taille conseillée » ne change pas la pose : roof_layout (zones : neededPanels, neededAuto, result) et layout_hash relus à l’API identiques avant / après ; la carte « Le plus de panneaux » n’est pas choisie",
+   "vu": "avant : hash 9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597,  ; après : hash 9e8d91b6503e06bd7837204c142ba7b7139dd572a61f9167b2d08661f89e0597,  ; « Le plus » pressé false ; pose actuelle à l’écran « Pose actuelle : 6 panneaux · 4,26 kWc »",
+   "verdict": "PASS",
+   "raison": ""
+  },
+  {
+   "tache": "ACAL2091",
+   "scenario": "P-servie",
+   "attendu": "une fois la taille servie (réponse réelle de cible-factures après 15 s) : clic « Le plus de panneaux » sans cadre",
+   "vu": "« calcul en cours » disparu true ; cadre après clic false ; « Le plus » pressé true ; journal 3515 ms : « calcul en cours » (servi calcul_en_cours false) | 9542 ms : « calcul en cours » (servi calcul_en_cours false) | 13210 ms : « calcul en cours » (servi calcul_en_cours false) | 16229 ms : réponse réelle | Actualiser cliqué",
+   "verdict": "PASS",
+   "raison": ""
+  }
+ ]
+}
