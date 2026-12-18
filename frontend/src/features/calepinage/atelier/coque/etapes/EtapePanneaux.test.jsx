@@ -23,6 +23,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../../../t
 import { ContexteCoque } from '../contexteCoque'
 import { sousTitrePose } from '../projet'
 import EtapePanneaux from './EtapePanneaux'
+import { ConfirmProvider } from '../../../../../providers/ConfirmProvider'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
@@ -81,16 +82,18 @@ function monterConstructeur(o = {}) {
 }
 
 let noeudCarte
-function rendre(props = {}) {
+function rendre(props = {}, { confirmation = false } = {}) {
   noeudCarte = document.createElement('div')
   document.body.appendChild(noeudCarte)
-  return render(
+  const arbre = (
     <MemoryRouter>
       <ContexteCoque.Provider value={{ noeuds: { surCarte: noeudCarte }, prendrePied: () => () => {} }}>
         <EtapePanneaux calepinageId={7} {...props} />
       </ContexteCoque.Provider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  // ACAL2091 — le cadre de confirmation de l'application (monté à la racine) quand le test le lit.
+  return render(confirmation ? <ConfirmProvider>{arbre}</ConfirmProvider> : arbre)
 }
 
 /** Les réponses servies : design-context (lead), taille des factures (H3 : `cible-factures/`, lue à part), catalogue,
@@ -650,6 +653,40 @@ describe('étape Panneaux — panneau de droite', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  /* ACAL2091 (D-ACAL-277) — pendant le calcul de la taille conseillée, « Le plus de panneaux » demande avant de remplir le
+     toit : « Attendre la taille conseillée » ne touche pas à la pose, « Remplir tout le toit maintenant » la remplit ; la
+     taille calculée, le cadre ne s'ouvre plus (mutant « sans cadre » : rouge). */
+  it('ACAL2091 — calcul de taille en cours : le cadre « Remplir tout le toit ? » et ses deux choix', async () => {
+    monterConstructeur({ besoin: '12', lePlus: false })
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre({}, { confirmation: true })
+    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    fireEvent.click(max)
+    const cadre = await screen.findByRole('alertdialog')
+    expect(cadre).toHaveTextContent('Remplir tout le toit ?')
+    expect(cadre).toHaveTextContent('La taille conseillée pour ce lead est encore en calcul.')
+    fireEvent.click(within(cadre).getByRole('button', { name: 'Attendre la taille conseillée' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(document.getElementById('rp9-need-input').value).toBe('12')
+    fireEvent.click(max)
+    const encore = await screen.findByRole('alertdialog')
+    fireEvent.click(within(encore).getByRole('button', { name: 'Remplir tout le toit maintenant' }))
+    await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('400'))
+  })
+
+  it('ACAL2091 — taille calculée : « Le plus de panneaux » remplit le toit sans cadre', async () => {
+    monterConstructeur({ besoin: '12', lePlus: false })
+    servir()
+    rendre({}, { confirmation: true })
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('12 panneaux'))
+    fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
+    await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('400'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   /* ACAL1331 (preuves T3) — lead sans position : la cible des factures arrive APRÈS le premier rendu (calcul fini). La pose de
