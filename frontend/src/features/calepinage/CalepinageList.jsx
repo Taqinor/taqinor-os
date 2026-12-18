@@ -148,7 +148,7 @@ const ICONE_STATUT = {
 
 /* ACAL2098 — le cadre du tracé = la BOÎTE ENGLOBANTE des sommets servis (+ une marge de 8 % du grand côté), pas le 0 0 100 100 fixe :
    le toit tient entier dans la vignette, quel que soit l'espace qu'il occupe dans le repère du serveur. `null` ⇒ le viewBox servi. */
-export function cadreDuTrace(contours) {
+function cadreDuTrace(contours) {
   const pts = contours.flatMap((c) => c.split(' ').map((p) => p.split(',').map(Number)))
     .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
   if (!pts.length) return null
