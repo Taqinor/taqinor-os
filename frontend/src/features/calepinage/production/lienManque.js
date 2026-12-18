@@ -38,6 +38,9 @@ export function destinationManque(calepinageId, m) {
     : { to: lienManque(calepinageId, m?.cible), state: undefined }
 }
 
+/** ACAL1940 — la ligne de `parcours.manque` qui dit, par la phrase servie, qu'AUCUN onduleur n'est désigné. */
+export const estOnduleurNonDesigne = (m) => m?.code === 'materiel_designe' && /onduleur non désigné/i.test(m?.message || '')
+
 /** ACAL1940 — le lien vers l'ÉCRAN d'une étape (son premier onglet), p. ex. « Désigner » l'onduleur → Électrique. */
 export function lienEtape(calepinageId, etape) {
   return lienManque(calepinageId, { onglet: premierOngletEtape(etape) })

@@ -667,7 +667,6 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lien = within(ligne).getByRole('link', { name: 'Désigner' })
     expect(lien.getAttribute('href')).toMatch(/^\/calepinage\/1\?.*onglet=/)
     expect(lien.getAttribute('href')).not.toContain('fiches')
-    cleanup()
     // Onduleur DÉSIGNÉ mais fiche incomplète : même code, cause « <rôle> : <champ> » (pret_a_envoyer) — jamais « Aucun onduleur désigné ».
     cleanup()
     servir(data)
@@ -905,6 +904,8 @@ describe('Étape Résultats — pas encore simulé (jamais lancé)', () => {
     const visible = lignes.map((l) => [...l.querySelectorAll('.cal-resinc-nom, .cal-resinc-raison')].map((n) => n.textContent).join(' ')).join(' ')
     expect(visible).not.toMatch(/PAS de chute|repli assumé|jamais présenté|désignez-le dans l'onglet/)
     expect(within(lignes[1]).getByText('Choisissez-les dans « Matériel électrique » (étape Électrique).')).toBeInTheDocument()
+    // ACAL1940 — jamais simulé, aucun onduleur désigné : SA ligne porte « Désigner » vers l'étape Électrique ; les autres gardent leur bouton et leur cible servie.
+    expect(lignes.map((l) => within(l).getByTestId('cal-avant-renseigner')).map((a) => `${a.textContent} → ${a.getAttribute('href')}`)).toEqual(['Renseigner → /calepinage/5?onglet=verdict-electrique', 'Désigner → /calepinage/5?onglet=verdict-electrique', 'Renseigner → /calepinage/5?onglet=cheminement-cables', 'Renseigner → /calepinage/5?onglet=decisions-electriques', 'Renseigner → /calepinage/5?onglet=production'])
   })
 
   it('aucun poste à renseigner : la liste le dit au lieu de rester vide', async () => {
