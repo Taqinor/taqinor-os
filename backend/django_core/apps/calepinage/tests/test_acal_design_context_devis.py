@@ -508,6 +508,10 @@ class ApresGenererDevisTest(BaseApiCalepinage):
         super().setUp()
         seed_catalogue(self.company)
         Lead.objects.filter(pk=self.lead.pk).update(taille_souhaitee_kwc=Decimal('5'))
+        from .test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=self.lead, nb=9)
         self.calepinage = Calepinage.objects.create(
             company=self.company, lead_id=self.lead.pk, titre='QA-ACAL1957')
         enregistrer_layout(self.calepinage, copy.deepcopy({

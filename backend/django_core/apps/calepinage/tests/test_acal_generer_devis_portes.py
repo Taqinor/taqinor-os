@@ -712,6 +712,11 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         # ACAL922 — leads DIMENSIONNÉS (taille souhaitée) : aucune question.
         Lead.objects.filter(pk__in=(self.lead.pk, self.lead_2.pk)).update(
             taille_souhaitee_kwc=Decimal('5'))
+        from .test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        for lead in (self.lead, self.lead_2):
+            ranger_conception(lead=lead, nb=9)
         self.original = Calepinage.objects.create(
             company=self.company, lead_id=self.lead.pk, titre='QA-ACAL89-A')
         enregistrer_layout(self.original, copy.deepcopy(TOIT), user=self.user)
@@ -891,8 +896,11 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         devis INDUSTRIEL ; un brouillon RÉSIDENTIEL de même empreinte lié à
         un calepinage d'un lead industriel : 409 ``{devis}`` sans nouveau
         devis ; ``from-layout`` : même refus, texte aussi sous ``detail``."""
+        from .test_acal_cible_lead import ranger_conception
+
         industriel = Lead.objects.create(company=self.company, nom='Usine',
                                          type_installation='industriel')
+        ranger_conception(lead=industriel, nb=9)  # ACAL2091 — conception terminée : la taille est décidée
         c = Calepinage.objects.create(company=self.company,
                                       lead_id=industriel.pk, titre='ACON90-C')
         enregistrer_layout(c, copy.deepcopy(TOIT), user=self.user)
@@ -903,6 +911,7 @@ class GenererDevisPortesTest(BaseApiCalepinage):
 
         autre = Lead.objects.create(company=self.company, nom='Usine 2',
                                     type_installation='industriel')
+        ranger_conception(lead=autre, nb=9)
         c2 = Calepinage.objects.create(company=self.company,
                                        lead_id=autre.pk, titre='ACON90-C2')
         enregistrer_layout(c2, copy.deepcopy(TOIT), user=self.user)
@@ -1309,6 +1318,10 @@ class GenererDevisConcurrentTest(TransactionTestCase):
         self.lead = Lead.objects.create(company=self.company,
                                         nom='Toiture ACON46',
                                         taille_souhaitee_kwc=Decimal('5'))
+        from .test_acal_cible_lead import ranger_conception
+
+        # ACAL2091 (D-ACAL-277) — taille décidée : la conception du lead est terminée et rangée.
+        ranger_conception(lead=self.lead, nb=9)
         seed_catalogue(self.company)
         self.calepinage = Calepinage.objects.create(
             company=self.company, lead_id=self.lead.pk, titre='ACON46')
