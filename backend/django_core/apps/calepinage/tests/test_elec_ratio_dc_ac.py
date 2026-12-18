@@ -344,3 +344,25 @@ class EcretageTest(SimpleTestCase):
 
     def test_puissance_ac_inconnue_ne_produit_aucun_chiffre(self):
         self.assertIsNone(ecretage_depuis_serie([12.0, 8.0], 0.0))
+
+
+class RatioServiParResultatTest(SimpleTestCase):
+    """ACAL1538 — par la route réelle (``resultat_calepinage``) : le bloc ``ratio_dc_ac`` et
+    le verdict ``ratio_dc_ac`` de l'étape Électrique jugent avec LES MÊMES bornes, celles du
+    marché saisies dans l'entrée (19 × 710 Wc sur 10 kW ≈ 1,35)."""
+
+    def test_la_borne_du_marche_juge_le_bloc_et_le_verdict_pareil(self):
+        from apps.calepinage.services.electrique import enregistrer_entree, resultat_calepinage
+        from apps.calepinage.tests.test_calx70_resultat_sert_la_simulation import (
+            LAYOUT, MATERIEL, _Calepinage,
+        )
+
+        for borne, attendu in ((0.5, False), (9.0, True)):
+            calepinage = _Calepinage(LAYOUT)
+            enregistrer_entree(calepinage, {'exigence_marche': {
+                'ratio_dc_ac_max': borne, 'reference': 'CPS du dossier'}})
+            servi = resultat_calepinage(calepinage, materiel=MATERIEL)
+            verdict = next(v for v in servi['electrique']['verdicts'] if v['code'] == 'ratio_dc_ac')
+            self.assertEqual(servi['ratio_dc_ac']['borne_source'], SOURCE_BORNE_MARCHE, borne)
+            self.assertIs(servi['ratio_dc_ac']['dans_bornes'], attendu, borne)
+            self.assertIs(verdict['conforme'], attendu, borne)
