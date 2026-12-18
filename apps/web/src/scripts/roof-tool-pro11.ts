@@ -3793,10 +3793,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     });
     tiltRangeEl.addEventListener('input', onTilt);
   }
-  // ACAL1838 (D-ACAL-135) — le curseur d'heure du soleil va du LEVER au COUCHER réels du jour
-  // de la scène à la latitude du toit (`curseurSoleil`, LA règle ; la page client lit ces
-  // mêmes bornes sur `#rp9-sun-hour`) : jamais 6 h–18 h fixes, jamais une heure de nuit.
-  // L'heure montrée est ramenée dans les bornes (date, saison, lecture de l'année, relecture).
+  // ACAL1838 (D-ACAL-135) — le curseur d'heure du soleil va du LEVER au COUCHER réels du jour de la scène à la
+  // latitude du toit (`curseurSoleil`, LA règle ; la page client lit ces bornes et le libellé accessible sur
+  // `#rp9-sun-hour`) : jamais 6 h–18 h fixes, ni nuit ; l'heure est ramenée dans les bornes (date, saison, année).
   function bornerCurseurSoleil(): void {
     if (!sunHourEl) return;
     const curseur = curseurSoleil(ctx.centroidLat, ctx.sunDay, ctx.sunHour, Number(sunHourEl.step) || 1);
@@ -3804,6 +3803,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!curseur) return;
     sunHourEl.min = String(curseur.min);
     sunHourEl.max = String(curseur.max);
+    sunHourEl.setAttribute('aria-label', `Heure solaire (${curseur.min} h à ${curseur.max} h, midi solaire = 12 h)`);
     if (ctx.sunHour !== curseur.heure) ctx.sunHour = curseur.heure;
     sunHourEl.value = String(curseur.heure);
     if (sunHourValueEl) sunHourValueEl.textContent = `${curseur.heure} h`;
@@ -3821,15 +3821,15 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       shadingUi.refreshHeatmap(); // WJ21 — le re-rendu a recréé les panneaux : garde la heatmap
     });
   }
-  // CALX119 — DATE LIBRE pour le jour de la scène : convention de dessin — année
-  // bissextile FIXE (jour 366 représentable), seuls le mois et le jour comptent pour la
+  // CALX119 — DATE LIBRE pour le jour de la scène : l'année ÉCRITE reste 2028 (HeureLegale la lit), le jour 1–365 se
+  // compte sans 29 février (rejeu lot 40 : 172 = 21 juin, 355 = 21 décembre), seuls le mois et le jour comptent pour la
   // déclinaison solaire (`sunDirection`/`sunPosition` ne prennent qu'un jour 1–366, pas
   // une année réelle). Créée ICI si la page ne la fournit pas déjà (`ensureTypePicker`,
   // `obstaclesUi.ts`, même patron) : ancrée dans le bandeau `#rp9-sun-controls` existant.
-  const SCENE_DATE_REF_YEAR = 2028;
+  const SCENE_DATE_REF_YEAR = 2028, ANNEE_DES_JOURS = 2027; // les jours des saisons (172, 355) : année de 365 jours
   const dayOfYearToDateValue = (dayOfYear: number): string => {
-    const clamped = Math.max(1, Math.min(366, Math.round(dayOfYear)));
-    const d = new Date(Date.UTC(SCENE_DATE_REF_YEAR, 0, clamped));
+    const clamped = Math.max(1, Math.min(365, Math.round(dayOfYear)));
+    const d = new Date(Date.UTC(ANNEE_DES_JOURS, 0, clamped));
     const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
     const dd = String(d.getUTCDate()).padStart(2, '0');
     return `${SCENE_DATE_REF_YEAR}-${mm}-${dd}`;
@@ -3837,9 +3837,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const dateValueToDayOfYear = (value: string): number | null => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     if (!m) return null;
-    const d = new Date(Date.UTC(SCENE_DATE_REF_YEAR, Number(m[2]) - 1, Number(m[3])));
+    const d = new Date(Date.UTC(ANNEE_DES_JOURS, Number(m[2]) - 1, Number(m[3]))); // 29 février ⇒ jour 60 (1er mars)
     if (Number.isNaN(d.getTime())) return null;
-    const start = Date.UTC(SCENE_DATE_REF_YEAR, 0, 1);
+    const start = Date.UTC(ANNEE_DES_JOURS, 0, 1);
     return Math.round((d.getTime() - start) / 86400000) + 1;
   };
   const ensureSceneDateInput = (): HTMLInputElement | null => {

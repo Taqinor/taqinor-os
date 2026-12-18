@@ -150,7 +150,7 @@ export function attacherSoleil(o: OptionsSoleil): () => void {
   for (const b of saisons) {
     b.addEventListener('click', () => choisirJour(b.dataset.soleilSaison === 'ete' ? JOUR_ETE : JOUR_HIVER), { signal: arret.signal });
   }
-  // ACAL487 — le réglage du mois : le soleil se pose le 20 du mois choisi (hiver = 20 déc., été = 20 juin).
+  // ACAL487 — le réglage du mois : le soleil se pose le 21 du mois choisi (hiver = 21 déc., été = 21 juin).
   moisSel?.addEventListener('change', () => {
     const m = Number(moisSel.value);
     if (Number.isInteger(m) && m >= 0 && m <= 11) choisirJour(jourDuMois(m));

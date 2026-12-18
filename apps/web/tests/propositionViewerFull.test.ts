@@ -507,9 +507,9 @@ describe('lireVisionneuseSoleil — absent ou malformé → null, jamais un thro
 
 describe('visionneuse au soleil — libellé, bornes de carte, légende, teinte', () => {
   it('libellé de l’instant dans l’année de dessin 2028 de l’atelier, trois langues', () => {
-    expect(libelleInstant(355, 12, 'fr')).toBe('20 décembre · 12 h (heure solaire)');
-    expect(libelleInstant(172, 16, 'en')).toBe('20 June · 16:00 (solar time)');
-    expect(libelleInstant(172, 16, 'ar')).toBe('20 يونيو · الساعة 16 (بالتوقيت الشمسي)');
+    expect(libelleInstant(355, 12, 'fr')).toBe('21 décembre · 12 h (heure solaire)');
+    expect(libelleInstant(172, 16, 'en')).toBe('21 June · 16:00 (solar time)');
+    expect(libelleInstant(172, 16, 'ar')).toBe('21 يونيو · الساعة 16 (بالتوقيت الشمسي)');
   });
 
   it('les bornes du curseur disent aussi l’heure SOLAIRE, trois langues (jamais une heure de montre)', () => {
@@ -599,7 +599,7 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
     expect(carte.setMaxBounds).toHaveBeenCalledWith(bornesCarte(LAYOUT_SOLEIL, 19)!.bornes);
     expect(carte.setMinZoom).toHaveBeenCalledWith(17);
     expect(carte.setMaxPitch).toHaveBeenCalledWith(60);
-    expect(q('[data-soleil-quand]').textContent).toBe('20 décembre · 16 h (heure solaire)');
+    expect(q('[data-soleil-quand]').textContent).toBe('21 décembre · 16 h (heure solaire)');
     const b = bornesJournee(LAYOUT_SOLEIL.zones[0].vertices[0][1], 355)!;
     expect(q('[data-soleil-journee]').textContent).toBe(libelleJournee(b.riseHour, b.setHour, 'fr'));
     expect(q('[data-soleil-saison="hiver"]').getAttribute('aria-pressed')).toBe('true');
@@ -648,23 +648,23 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
     q<HTMLButtonElement>('[data-soleil-saison="ete"]').click();
     expect(poignee.poserInstant).toHaveBeenLastCalledWith(172, 10);
     expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('true');
-    expect(q('[data-soleil-quand]').textContent).toBe('20 juin · 10 h (heure solaire)');
+    expect(q('[data-soleil-quand]').textContent).toBe('21 juin · 10 h (heure solaire)');
   });
 
   it('ACAL487 — le réglage du mois : le soleil se pose le 20 du mois choisi, l’heure reste dans la journée', () => {
     const { poignee, q } = monter();
     const mois = q<HTMLSelectElement>('[data-soleil-mois]');
     expect(mois.disabled).toBe(false);
-    expect(mois.value).toBe('11'); // ouverture le 20 décembre
+    expect(mois.value).toBe('11'); // ouverture le 21 décembre
     mois.value = '5';
     mois.dispatchEvent(new Event('change'));
     expect(poignee.poserInstant).toHaveBeenLastCalledWith(172, 16);
-    expect(q('[data-soleil-quand]').textContent).toBe('20 juin · 16 h (heure solaire)');
-    expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('true'); // le 20 juin EST le bouton Été
+    expect(q('[data-soleil-quand]').textContent).toBe('21 juin · 16 h (heure solaire)');
+    expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('true'); // le 21 juin EST le bouton Été
     mois.value = '2';
     mois.dispatchEvent(new Event('change'));
     expect(poignee.poserInstant).toHaveBeenLastCalledWith(jourDuMois(2), 16);
-    expect(q('[data-soleil-quand]').textContent).toBe('20 mars · 16 h (heure solaire)');
+    expect(q('[data-soleil-quand]').textContent).toBe('21 mars · 16 h (heure solaire)');
     expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('false');
     q<HTMLButtonElement>('[data-soleil-saison="hiver"]').click(); // les boutons Hiver / Été resynchronisent le mois
     expect(mois.value).toBe('11');
@@ -682,7 +682,7 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
     const { q, debrancher, poignee } = monter();
     document.documentElement.lang = 'ar';
     await new Promise((r) => setTimeout(r, 0));
-    expect(q('[data-soleil-quand]').textContent).toBe('20 دجنبر · الساعة 16 (بالتوقيت الشمسي)');
+    expect(q('[data-soleil-quand]').textContent).toBe('21 دجنبر · الساعة 16 (بالتوقيت الشمسي)');
     debrancher();
     expect(q<HTMLButtonElement>('[data-soleil-lecture]').disabled).toBe(true);
     q<HTMLButtonElement>('[data-soleil-saison="ete"]').click();
@@ -695,7 +695,7 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
 // rejoue le VRAI `bootViewerFull` (son contexte, sa scène `scene3d.ts`) sur la carte et le
 // WebGLRenderer factices du haut du fichier : le premier rendu, puis un pas de soleil.
 
-/** Toit plat réel : 35 modules (5 rangées × 7) sur châssis, aucun obstacle, soleil du 21 décembre 16 h 15. */
+/** Toit plat réel : 35 modules (5 rangées × 7) sur châssis, aucun obstacle, soleil du jour 356 (22 décembre) 16 h 15. */
 const RANGEES_PLAT = Array.from({ length: 5 }, (_, r) => columns(PORTRAIT_PITCH, 7, (r - 2) * 3.2)).flat();
 const LAYOUT_PLAT_35 = layoutOf(rawZone({ geometry: { ...(rawZone().geometry as object), count: 35, panels: RANGEES_PLAT } }));
 const INSTANT_REEL = { jour: 356, heure: 16.25 };
@@ -1090,12 +1090,12 @@ describe('monterVisionneusePleine — barre au soleil branchée après le rendu,
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(barre.hidden).toBe(false);
     expect(replier).not.toHaveBeenCalled();
-    expect(q('[data-soleil-quand]').textContent).toBe('21 décembre · 16 h (heure solaire)');
+    expect(q('[data-soleil-quand]').textContent).toBe('22 décembre · 16 h (heure solaire)'); // jour 356 compté sans 29 février
     const avant = soleilDessine(carte)!;
     const repeints = carte.repeints;
     q<HTMLButtonElement>('[data-soleil-lecture]').click(); // reduced-motion : UN pas (16 h 15 → lever, après le coucher de 17 h)
     expect(carte.repeints).toBeGreaterThan(repeints);
-    expect(q('[data-soleil-quand]').textContent).toMatch(/^21 décembre · [0-9]+ h \(heure solaire\)$/);
+    expect(q('[data-soleil-quand]').textContent).toMatch(/^22 décembre · [0-9]+ h \(heure solaire\)$/);
     const apres = soleilDessine(carte)!;
     expect(Math.hypot(apres.x - avant.x, apres.y - avant.y, apres.z - avant.z)).toBeGreaterThan(1);
     vue!.dispose();
