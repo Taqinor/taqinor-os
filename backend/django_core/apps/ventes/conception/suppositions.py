@@ -49,10 +49,11 @@ def _message(resultat, alerte):
 
 def _valeur_supposee(resultat, alerte):
     params = resultat.etude_params
-    if alerte['champ_lead'] == 'raccordement':  # la phase retenue faute de raccordement sur la fiche
-        from apps.ventes.domain import creation_auto_residentiel as R
-        return 'triphase' if alerte['code'] == R.CODE_TRIPHASE_SUPPOSE else next(
-            (phase for phase, libelle in R.LIBELLES_PHASE.items() if libelle in alerte['message']), None)
+    from apps.ventes.domain import creation_auto_residentiel as R
+    if alerte['code'] == R.CODE_TRIPHASE_SUPPOSE:  # la phase retenue faute de raccordement sur la fiche
+        return 'triphase'
+    if alerte['code'] == R.CODE_PHASE_DU_CALEPINAGE:
+        return next((phase for phase, libelle in R.LIBELLES_PHASE.items() if libelle in alerte['message']), None)
     if resultat.marche == 'residentiel':
         from apps.parametres.pvgis_profils import PVGIS_ASPECT_DEG, angle_suppose_deg
         bloc = params.get('etude_horaire') or {}
