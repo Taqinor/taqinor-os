@@ -1745,6 +1745,41 @@ describe('ACAL1982 — zone libre du téléphone : pièces posées sur la carte'
     })
     expect(margesCouvertes(document)).toMatchObject({ haut: 264 + 8, gauche: 92 })
   })
+
+  // R42-16 / ACAL1824 (rejeu P14, 390 × 664, carte raccourcie par un bandeau d'alerte) — la pastille, empilée sur la barre d'outils
+  // (bas 420 = haut de la barre 428 − 8), a son milieu (y 400) dans la moitié HAUTE de la carte (milieu 450) : elle compte en bas.
+  const TOIT_TEL = `<div class="cal-coque" data-etape="toit" data-expert="0" data-cadre="carte"><nav data-testid="cal-rail-etapes"></nav>
+    <div id="rp9-map"></div><div class="cal-coque-sur-carte"><div data-testid="cal-barre-outils-carte"></div></div>
+    <div class="cal-coque-statut"><p id="rp9-status">Imagerie satellite indisponible</p></div>
+    <aside id="rp9-studio-inspecteur" data-tiroir="1"></aside></div>`
+  const TOIT_BOITES = {
+    '#rp9-map': [0, 300, 390, 600], '#rp9-studio-inspecteur': [0, 504, 390, 600],
+    '[data-testid="cal-barre-outils-carte"]': [12, 428, 378, 484], '.cal-coque-statut': [13, 379, 321, 420],
+  }
+  it('ACAL1824 — téléphone, étape Toit : marge basse = tiroir + barre + pastille + écarts, rien en haut', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 600, 390, 664] })
+    expect(margesCouvertes(document)).toEqual({ haut: 0, bas: 600 - 379 + 8, gauche: 0, droite: 0 })
+  })
+
+  it('ACAL1824 — bureau / tablette (rail vertical) : la pastille garde la règle du milieu (1 440 et 1 180 inchangés)', async () => {
+    const { margesCouvertes } = await import('../cadrageZoneLibre')
+    poser(TOIT_TEL, { ...TOIT_BOITES, '[data-testid="cal-rail-etapes"]': [0, 300, 72, 600] })
+    expect(margesCouvertes(document).haut).toBeGreaterThan(0)
+  })
+
+  it('R42-16 — l’état qui empile la pastille sur la barre : Toit, Guidé, carte ; ni Panneaux, ni Expert, ni présentation', () => {
+    const ETAT = ".cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut"
+    document.body.innerHTML = TOIT_TEL
+    const coque = document.querySelector('.cal-coque')
+    expect(document.querySelector(ETAT)).toBe(document.querySelector('.cal-coque-statut'))
+    for (const [attr, val] of [['data-etape', 'panneaux'], ['data-expert', '1'], ['data-presentation', '1']]) {
+      const avant = coque.getAttribute(attr)
+      coque.setAttribute(attr, val)
+      expect(document.querySelector(ETAT), `${attr}=${val}`).toBeNull()
+      if (avant === null) coque.removeAttribute(attr); else coque.setAttribute(attr, avant)
+    }
+  })
 })
 
 /* Lot 26 — défauts d'écran lus dans la VRAIE feuille 51-etape-toit.css (corps de règle par sélecteur exact). */

@@ -21,14 +21,16 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
     return el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null
   }
   const rail = boite('[data-testid="cal-rail-etapes"]')
+  const barreOutils = boite('[data-testid="cal-barre-outils-carte"]')
   const marges = {
     haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
     gauche: rail && rail.height > rail.width ? pixels(rail.right - carte.left) : 0,
     droite: pixels(carte.right - boite('#rp9-studio-inspecteur:not([data-tiroir="1"])')?.left),
-    bas: Math.max(pixels(carte.bottom - boite('[data-testid="cal-barre-outils-carte"]')?.top),
-      hauteurCouverteParTiroir(racine)),
+    bas: Math.max(pixels(carte.bottom - barreOutils?.top), hauteurCouverteParTiroir(racine)),
   }
-  if (rail) piecesSurCarte(racine, carte, marges)
+  // ACAL1824 / R42-16 — au téléphone (rail en barre du bas) la pastille s'empile sur la barre d'outils (56-coque-responsive.css).
+  const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
+  if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre)
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
@@ -60,12 +62,16 @@ function garderUneZoneLibre(marges, a, b, taille) {
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce, .cel-pastille), .cal-coque-statut, '
   + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
-function piecesSurCarte(racine, carte, marges) {
+/* ACAL1824 (rejeu P14, 390 × 664, calepinage 1980) — au téléphone, à l'étape Toit, la pastille est posée SUR la barre d'outils :
+   elle appartient au bas (marge basse = tiroir + barre + pastille + écarts), même quand une carte courte (bandeau d'alerte) met
+   son milieu dans la moitié haute — comptée en haut, elle laissait le toit se cadrer sous elle et sous la barre (y 455-471). */
+function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false) {
   const milieu = (carte.top + carte.bottom) / 2
   for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
-    if ((r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
+    const enBas = pastilleSurBarre && el.classList.contains('cal-coque-statut')
+    if (!enBas && (r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))
     else marges.bas = Math.max(marges.bas, pixels(carte.bottom - r.top + ECART_PIECE_PX))
   }
 }
