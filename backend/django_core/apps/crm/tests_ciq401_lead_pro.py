@@ -320,6 +320,7 @@ class SaisieParLApi(TestCase):
         self.assertEqual(resp.status_code, 409)
         self.assertIn('heure_fin', resp.data)
         self.assertIn('0 → 24', str(resp.data['heure_fin']))
+        self.assertIn("une plage de 0 h n'existe pas", str(resp.data['heure_fin']))
         self._patch({'heure_debut': 8, 'heure_fin': 18})
         resp = self._patch({'heure_fin': 8})
         self.assertEqual(resp.status_code, 409)

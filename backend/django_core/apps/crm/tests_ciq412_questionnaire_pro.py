@@ -141,6 +141,30 @@ class QuestionnairePro(TestCase):
         self.assertNotIn('heure_debut', nulle)
         self.assertNotIn('heure_fin', nulle)
 
+    def test_acal1244_post_public_garde_la_plage_de_nuit_et_l_etude_la_lit(self):
+        # ACAL1244 — par le vrai formulaire public : 22 h -> 6 h est enregistre,
+        # relu, et servi tel quel a l'etude ([[22, 6]], que le moteur compte 8 h) ; une
+        # plage nulle envoyee ensuite ne remplace rien.
+        from apps.crm.selectors import entrees_ci_du_lead
+        lead = self._pro(categorie_commerciale='hotel')
+        lien = QuestionnaireLien.objects.create(
+            company=self.company, lead=lead, questions={'activite': True})
+
+        def poster(debut, fin):
+            res = self.client.post(
+                PUBLIC.format(lien.token),
+                data=json.dumps({'section': 'activite', 'reponses': {
+                    'heure_debut': debut, 'heure_fin': fin}}),
+                content_type='application/json')
+            self.assertEqual(res.status_code, 200, res.content)
+            lead.refresh_from_db()
+            return lead.heure_debut, lead.heure_fin
+        self.assertEqual(poster(22, 6), (22, 6))
+        plages = next(e['valeur'] for e in entrees_ci_du_lead(lead)['entrees']
+                      if e['chemin'] == 'rythme.plages')
+        self.assertEqual(plages, {'ouvre': [[22, 6]]})
+        self.assertEqual(poster(9, 9), (22, 6))
+
     def test_post_activite_jamais_ferme_enregistre_une_liste_vide(self):
         lead = self._pro()
         lien = QuestionnaireLien.objects.create(
