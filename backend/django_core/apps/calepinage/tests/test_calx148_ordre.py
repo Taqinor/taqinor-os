@@ -462,6 +462,57 @@ class ModulesHorsChaineTest(unittest.TestCase):
                                delta=tous * 0.005)
         self.assertEqual(rangee['hors_chaine']['modules'], 4)
 
+    def test_acal1602_l_histogramme_d_ecretage_et_la_relecture_des_raccordes(
+            self):
+        """ACAL1602 — l'histogramme d'écrêtage ne compte que les raccordés,
+        et ``resultat_calepinage`` (``GET resultat/``) relit la même chose."""
+        from unittest import mock
+
+        from apps.calepinage.services import agregation_electrique
+        from apps.calepinage.services.electrique import resultat_calepinage
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        from .test_calx5_simulation import (
+            MATERIEL, REGLAGES, _Calepinage, _simuler)
+
+        def ecretage(blocs):
+            return [etape for etape in blocs['cascade']['etapes']
+                    if etape['etape'] == 'ecretage'][0]['entree']
+
+        tous = ecretage(self.tous)['distribution']
+        reserve = ecretage(self.reserve)['distribution']
+        self.assertIsNotNone(tous)
+        self.assertIsNotNone(reserve)
+        self.assertAlmostEqual(reserve['energie_totale_kwh'],
+                               tous['energie_totale_kwh'] * 8 / 12,
+                               delta=tous['energie_totale_kwh'] * 0.005)
+
+        original = agregation_electrique.affectation_du_calepinage
+
+        def quatre_en_reserve(conception, entree_electrique=None):
+            rendu = original(conception, entree_electrique)
+            table = [dict(ligne) for ligne in rendu['affectation']]
+            for ligne in table[-4:]:
+                ligne.update(chaine=None, mppt=None, onduleur=None)
+            return dict(rendu, affectation=tuple(table))
+
+        calepinage = _Calepinage()
+        with mock.patch.object(agregation_electrique,
+                               'affectation_du_calepinage',
+                               side_effect=quatre_en_reserve):
+            _simuler(calepinage, enregistrer=True)
+            servi = resultat_calepinage(
+                calepinage, materiel=MATERIEL, reglages=REGLAGES)
+        self.assertFalse(servi['simulation_perimee'],
+                         calepinage.resultat.get(CLE_SIMULATION))
+        self.assertEqual(servi['production']['total']['p50_kwh'],
+                         self.reserve['production']['total']['p50_kwh'])
+        self.assertEqual(servi['production']['hors_chaine']['modules'], 4)
+        relu = [etape for etape in servi['cascade']['etapes']
+                if etape['etape'] == 'ecretage'][0]['entree']['distribution']
+        self.assertEqual(relu['energie_totale_kwh'],
+                         reserve['energie_totale_kwh'])
+
 
 ACRONYMES = {'STC', 'MPPT', 'PVGIS', 'LID', 'IAM', 'NOCT', 'TRI', 'DEM'}
 INTERDITS = ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
