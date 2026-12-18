@@ -123,8 +123,9 @@ def plages_saisies(brutes):
     if brutes is None or brutes == []:
         return None
     if not isinstance(brutes, (list, tuple)):
-        raise PlageInvalide("Les plages se donnent en liste de "
-                            "{debut_h, fin_h, plafond_kw}.")
+        raise PlageInvalide("Les plages horaires se donnent en liste : pour "
+                            "chacune, une heure de début, une heure de fin "
+                            "et un plafond en kW.")
     if len(brutes) > PLAGES_MAXIMUM:
         raise PlageInvalide(
             "Au plus %d plages horaires : %d reçues." % (PLAGES_MAXIMUM,
@@ -134,8 +135,9 @@ def plages_saisies(brutes):
     for rang, brute in enumerate(brutes):
         champ = '%s[%d]' % (CHAMP_PLAGES, rang)
         if not isinstance(brute, dict):
-            raise PlageInvalide("La plage doit porter debut_h, fin_h et "
-                                "plafond_kw.", champ=champ)
+            raise PlageInvalide("La plage doit porter une heure de début, "
+                                "une heure de fin et un plafond en kW.",
+                                champ=champ)
         debut, fin = (_entier_horaire(brute.get('debut_h')),
                       _entier_horaire(brute.get('fin_h')))
         if debut is None or fin is None or debut >= fin:

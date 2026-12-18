@@ -26,8 +26,6 @@ services/export_tableur.py::service::Export_refusé_:_une_sortie_technique_ne_po
 services/gabarits.py::service::«_Inclinaison_du_châssis_»_exige_«_Seuil_châssis_incliné_»_:_saisissez_d'abord_«_chassis_sous_pente_deg_».  # ACAL2062 dette du jour
 services/io_layout.py::service::Document_refusé_au_champ_«_roof_layout.parcelle_»_:_une_parcelle_exige_au_moins_3_sommets_[lng,_lat]_(reçu_:_).  # ACAL2062 dette du jour
 services/lidar_ign.py::service::depuis_fichier_exige_l'altimètre_du_fichier.  # ACAL2062 dette du jour
-services/limites_livraison.py::service::La_plage_doit_porter_debut_h,_fin_h_et_plafond_kw.  # ACAL2062 dette du jour
-services/limites_livraison.py::service::Les_plages_se_donnent_en_liste_de_{debut_h,_fin_h,_plafond_kw}.  # ACAL2062 dette du jour
 services/meteo_horizontale.py::service::Aucune_colonne_«_{0}_»_dans_ce_fichier_horizontal_:_donnez_dni_w_m2_ET_dhi_w_m2,_ou_ni_l'un_ni_l'autre_(le_global_seul_est_décomposé_par_le_modèle_saisi)_—_aucu  # ACAL2062 dette du jour
 services/pertes.py::service::Le_poste_«_»_est_FORCÉ_sans_motif_:_un_forçage_remplace_une_étape_calculée,_il_se_signe_—_écrivez_pourquoi_(«_motif_force_»),_ou_retirez_le_forçage.  # ACAL2062 dette du jour
 services/protections.py::service::«_arret_rapide_»_:_répondez_«_oui_»_ou_«_non_»_(reçu_:_«_%s_»).  # ACAL2062 dette du jour
