@@ -1013,3 +1013,41 @@ describe('suite pro-11 — ACAL1620 : rouvert avec un obstacle de 3 × 3 × 8 m,
     expect(relu.zones[0].obstacles, 'rien n’est réécrit à l’ouverture').toEqual(pan.obstacles);
   }, 300000);
 });
+
+// ACAL2081 — la TUILE « Plat » (`[data-forme="flat"]`, `formesToit.ts`) montée par la vraie entrée, sur un pan fermé en pente
+// qui porte un obstacle : le pan passe à plat (document), la tuile s'allume, les réglages du toit plat s'affichent, et
+// l'obstacle reste. Mutant : retirer `mettreAPlat` du montage dans `roof-tool-pro11.ts` ⇒ la découpe refuse, rouge.
+describe('suite pro-11 — ACAL2081 : la tuile « Plat » répond sur un pan fermé', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+    Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('ACAL2081 — pan en pente 10 × 7 m avec un obstacle : un clic sur la tuile « Plat » le rend plat, la tuile s’allume, l’obstacle reste', async () => {
+    const base = await documentToitPlat();
+    const pan = base.zones[0] as Record<string, unknown> & { vertices: [number, number][] };
+    const [lng0, lat0] = pan.vertices[0];
+    Object.assign(pan, { roofType: 'pitched', pitchDeg: 22, obstacles: [{ id: 'obs-1', centerLng: lng0, centerLat: lat0, lengthM: 1, widthM: 1, heightM: 1, type: 'cheminee' }] });
+    delete pan.geometry; // pan tracé, pas encore posé : ni verrouillé ni « existant »
+    const api = await rouvrirSuite(base, 61);
+    await flush();
+    type Zones = { zones: Array<{ roofType: string; obstacles: unknown[] }> };
+    const zones = () => (api().serializeLayout() as unknown as Zones).zones;
+    const tuile = (f: string) => document.querySelector<HTMLButtonElement>(`#rp9-formes-toit [data-forme="${f}"]`)!;
+    expect(zones().map((z) => z.roofType)).toEqual(['pitched']);
+    tuile('flat').click();
+    await flush();
+    expect(zones().map((z) => z.roofType), 'le pan passe à plat, il n’est pas découpé').toEqual(['flat']);
+    expect(zones()[0].obstacles, 'l’obstacle reste sur le pan').toHaveLength(1);
+    expect(document.querySelector('[data-rooftype="flat"]')!.getAttribute('aria-pressed'), 'la puce du type de toit suit').toBe('true');
+    expect(document.getElementById('rp9-flat-only')?.hidden ?? false, 'le rendu suit : réglages du toit plat affichés').toBe(false);
+    expect(document.getElementById('rp9-pitched-controls')?.hidden ?? true, 'ceux de la pente masqués').toBe(true);
+  }, 300000);
+});
