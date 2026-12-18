@@ -679,6 +679,23 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('400'))
   })
 
+  it('ACAL2091 — relecture de la taille en vol (calcul en cours) : le clic ouvre encore le cadre', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      monterConstructeur({ besoin: '12', lePlus: false })
+      servir()
+      calepinageApi.calepinages.cibleFactures.mockResolvedValueOnce(reponseContrat('calepinage', 'calepinage_cible_factures',
+        'exemple_en_cours')).mockReturnValue(new Promise(() => {})) // la relecture ne répond jamais
+      rendre({}, { confirmation: true })
+      await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(2)
+      fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent('Remplir tout le toit ?')
+      expect(document.getElementById('rp9-need-input').value).toBe('12')
+    } finally { vi.useRealTimers() }
+  })
+
   it('ACAL2091 — taille calculée : « Le plus de panneaux » remplit le toit sans cadre', async () => {
     monterConstructeur({ besoin: '12', lePlus: false })
     servir()

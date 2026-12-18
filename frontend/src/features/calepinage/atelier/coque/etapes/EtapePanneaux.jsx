@@ -337,7 +337,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
   // le toit : remplir maintenant, ou attendre la taille (refuser ne touche pas à la pose, la taille auto reste possible).
   const choisirLePlus = async () => {
     if (max) { aLaMain.current = true; return }
-    if (calculEnCours && !(await confirm(CONFIRMATION_REMPLIR_LE_TOIT))) return
+    // relecture en vol comprise (`tailleInconnue`, jamais `calculEnCours` qui retombe à faux pendant une relecture).
+    if (servi.facture.tailleInconnue && !(await confirm(CONFIRMATION_REMPLIR_LE_TOIT))) return
     aLaMain.current = true
     g.besoin(BESOIN_MAX)
   }

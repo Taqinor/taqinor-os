@@ -57,24 +57,28 @@ export function oublierLecturesServies(nature = null, id = null, param = null) {
  */
 export function useLectureServie(nature, id, { servi = null, actif = true, param = null } = {}) {
   const [essai, setEssai] = useState(0)
-  const [lecture, setLecture] = useState({ cle: null, etat: 'chargement', donnees: null })
-  const cle = `${nature}|${id ?? ''}|${param ?? ''}|${essai}`
+  const [lecture, setLecture] = useState({ cle: null, base: null, etat: 'chargement', donnees: null })
+  const base = `${nature}|${id ?? ''}|${param ?? ''}`
+  const cle = `${base}|${essai}`
   const lire = actif && servi == null && id != null && id !== ''
   useEffect(() => {
     if (!lire) return undefined
     let vivant = true
     lireServi(nature, id, param).then(
-      (donnees) => { if (vivant) setLecture({ cle, etat: 'ok', donnees }) },
-      () => { if (vivant) setLecture({ cle, etat: 'echec', donnees: null }) },
+      (donnees) => { if (vivant) setLecture({ cle, base, etat: 'ok', donnees }) },
+      () => { if (vivant) setLecture({ cle, base, etat: 'echec', donnees: null }) },
     )
     return () => { vivant = false }
-  }, [lire, nature, id, param, cle])
+  }, [lire, nature, id, param, cle, base])
   const reessayer = useCallback(() => {
     oublierLecturesServies(nature, id, param)
     setEssai((n) => n + 1)
   }, [nature, id, param])
   if (servi != null) return { etat: 'ok', donnees: servi, reessayer }
-  if (lecture.cle !== cle) return { etat: 'chargement', donnees: null, reessayer }
+  // ACAL2091 — une RELECTURE en vol (« réessayer », relecture périodique) : `precedentes` = la dernière réponse de la même
+  // lecture, jamais affirmée (`donnees` reste nul) ; seulement pour savoir ce qui était connu avant.
+  const precedentes = lecture.base === base && lecture.etat === 'ok' ? lecture.donnees : null
+  if (lecture.cle !== cle) return { etat: 'chargement', donnees: null, precedentes, reessayer }
   return { etat: lecture.etat, donnees: lecture.donnees, reessayer }
 }
 
@@ -107,6 +111,15 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
   // La taille est relue d'elle-même au plus `RELECTURES_CALCUL` fois, toutes les `INTERVALLE_CALCUL_MS` ; ensuite
   // `calculAbandonne` dit à l'écran de proposer le geste (modifier la fiche) — « Actualiser » relit à la demande.
   const calculEnCours = etat === 'ok' && taille.donnees?.calcul_en_cours === true
+  // ACAL2091 (D-ACAL-277) — la taille conseillée n'est pas CONNUE : calcul en cours, ou lecture de la taille en vol alors
+  // que la dernière réponse disait le calcul en cours (relecture), ou première lecture pas encore répondue pour un lead qui a
+  // de quoi être dimensionné (facture saisie ou taille souhaitée). Pendant une relecture `calculEnCours` retombe à faux
+  // (l'état repasse en « chargement ») : le clic « Le plus de panneaux » ne doit pas lire ce faux.
+  const lead = contexte.etat === 'ok' && Boolean(contexte.donnees?.calepinage?.lead)
+  const aDeQuoi = lead && (Number(contexte.donnees?.consommation_lead?.facture_mensuelle_mad) > 0
+    || (contexte.donnees?.cible?.source === 'lead' && Number(contexte.donnees?.cible?.panneaux) > 0))
+  const tailleInconnue = calculEnCours || (contexte.etat !== 'echec' && taille.etat === 'chargement'
+    && (taille.precedentes ? taille.precedentes.calcul_en_cours === true : aDeQuoi))
   const [relectures, setRelectures] = useState(0)
   useEffect(() => {
     if (!calculEnCours || relectures >= RELECTURES_CALCUL) return undefined
@@ -123,6 +136,7 @@ export function useCibleFactures(calepinageId, servi = null, { attendre = false 
   return {
     recalculee,
     calculEnCours,
+    tailleInconnue,
     calculAbandonne: calculEnCours && relectures >= RELECTURES_CALCUL,
     actualiser,
     etat,
