@@ -415,8 +415,15 @@ class OccupationPipelineAutoTests(SimpleTestCase):
             vu.update(kwargs)
             return {'recommandation': {'panneaux': 12, 'panel_watt': 550}}
 
+        # La société est factice (aucune base ici) : on pose le repli que le
+        # code applique de toute façon (grille nationale, charges sourcées),
+        # sans lui faire lire des réglages inexistants ni consigner d'erreur.
         with mock.patch('apps.ventes.dimensionnement.recommander_taille',
-                        _espion):
+                        _espion), \
+                mock.patch('apps.ventes.etude_horaire._reglages_tarifaires',
+                           return_value=(None, None)), \
+                mock.patch('apps.ventes.domain.entrees._productible_de_la_societe',
+                           return_value=None):
             nb, _watt, source, _avec = (
                 domaine_taille._panneaux_dimensionnement_horaire(
                     lead=lead, company=object(), phase=None))
