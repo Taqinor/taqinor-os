@@ -1461,6 +1461,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(phrase).toHaveTextContent('copie de ce devis remise sur la conception du lead si elle a changé depuis')
     expect(phrase).toHaveTextContent('Votre pose n’y entre qu’en resynchronisant cette nouvelle version')
     expect(zone()).not.toHaveTextContent('crée une nouvelle version sur la conception.')
+    // ACAL2077 — « Réviser le devis » suit la phrase sur la même ligne : le cadre du haut reste bas, l'axe des mois visible.
+    expect(within(phrase).getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
   })
 
   it('T4-X7-006 — après la révision, la V2 liée qui ne porte pas la pose reste NOMMÉE ; à jour ou absente : rien', async () => {

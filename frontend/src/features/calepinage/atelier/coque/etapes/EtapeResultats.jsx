@@ -211,7 +211,7 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
   if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose) return null
   return (
-    <section className="cal-res-carte flex flex-col gap-1" data-zone="production-conception"
+    <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
       {autreTaille ? (
         <>
@@ -247,13 +247,16 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
               la conception du lead seulement si elle a changé depuis ce devis ; la pose n'y entre qu'en resynchronisant. */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
             {PHRASE_REVISER_SUR_LA_CONCEPTION}
+            {reviserPossible && (
+              <>
+                {' '}
+                <button type="button" className="cal-res-lien" disabled={enCours}
+                  onClick={reviser} data-testid="cal-reviser-devis-ecart">
+                  {enCours ? 'Révision…' : 'Réviser le devis'}
+                </button>
+              </>
+            )}
           </p>
-          {reviserPossible && (
-            <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start' }} disabled={enCours}
-              onClick={reviser} data-testid="cal-reviser-devis-ecart">
-              {enCours ? 'Révision…' : 'Réviser le devis'}
-            </button>
-          )}
         </>
       )}
       {/* T4-X7-006 — le devis LIÉ (la V2 brouillon après une révision) qui ne porte pas la pose enregistrée : l'écart

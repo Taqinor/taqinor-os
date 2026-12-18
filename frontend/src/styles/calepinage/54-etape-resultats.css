@@ -133,6 +133,9 @@
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
 }
+/* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
+.cal-coque[data-expert='0'] .cal-res-carte-conception { padding: 12px 20px; gap: 2px; font-size: 13px; line-height: 1.4; }
+.cal-coque[data-expert='0'] .cal-res-carte-conception .cal-res-lien { min-height: 0; }
 /* ACAL2076 (R87 D8) — Expert, étape Résultats : les onglets Production, Pertes, Économie (le bloc « Avancé » du panneau) viennent
    AVANT les groupes Toit et Pose, qui suivent. Ordre visuel seulement : l'ordre du DOM (et du clavier) est celui de CoqueAtelier.jsx. */
 .cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-avance { order: -1; }
