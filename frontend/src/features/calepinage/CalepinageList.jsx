@@ -171,7 +171,7 @@ function ApercuCarte({ url, alt, trace = null }) {
   if (url && !echec) {
     return (
       <img ref={img} src={url} alt={alt} onLoad={verifier} onError={() => setEchec(true)}
-        className="block h-[168px] w-full flex-none object-cover" data-testid="cal-vignette-image" />
+        className="block h-[168px] w-full flex-none bg-muted object-contain p-2" data-testid="cal-vignette-image" />
     )
   }
   // ACAL1336 — sans image : le tracé des pans servi (`apercu_toit`), jamais un toit inventé.
