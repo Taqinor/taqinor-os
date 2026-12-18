@@ -121,6 +121,18 @@ describe('DiffVersions — empreintes courtes (ACAL967)', () => {
     expect(ligne.textContent).not.toContain('abababababab')
     expect(ligne.querySelector('td[title]').getAttribute('title')).toHaveLength(64)
   })
+
+  it('chaque cellule, avant ET après, porte l’empreinte entière en infobulle', async () => {
+    mocks.versions.mockResolvedValue({ data: [V3, V2, V1] })
+    mocks.versionsDiff.mockResolvedValue({ data: DIFF_EXEMPLE })
+    rendre()
+    const ligne = await screen.findByTestId('cal-diff-versions-ligne-layout_hash')
+    const ecart = DIFF_EXEMPLE.ecarts.find((e) => e.champ === 'layout_hash')
+    const titres = [...ligne.querySelectorAll('td[title]')].map((td) => td.getAttribute('title'))
+    expect(titres).toEqual([ecart.avant, ecart.apres])
+    expect(titres.map((t) => t.length)).toEqual([64, 64])
+    expect(ligne.textContent).not.toContain('cdcdcdcdcdcd')
+  })
 })
 
 describe('DiffVersions — la restauration reste dans PanneauVersions (CALX346)', () => {
