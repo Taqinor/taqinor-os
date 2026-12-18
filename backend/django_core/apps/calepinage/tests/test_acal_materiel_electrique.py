@@ -288,6 +288,22 @@ class DesignationEntreeImposee(BaseMateriel):
                 enregistrer_entree(calepinage, {'regime': 'TT'})
         en_file.assert_not_called()
 
+    def test_lot41_la_phase_saisie_relance_le_moteur_une_fois_changee(self):
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import enregistrer_entree
+
+        calepinage = self._calepinage()
+        with mock.patch('apps.ventes.conception.receivers.mettre_en_file') as en_file, \
+                mock.patch('apps.calepinage.services.layout.simuler_apres_enregistrement'):
+            with self.captureOnCommitCallbacks(execute=True):
+                enregistrer_entree(calepinage, {'phases': 1})
+            self.assertEqual((en_file.call_count, en_file.call_args.kwargs['origine']), (1, 'pose_enregistree'))
+            calepinage.refresh_from_db()
+            with self.captureOnCommitCallbacks(execute=True):
+                enregistrer_entree(calepinage, {'phases': 1})
+            self.assertEqual(en_file.call_count, 1)  # même phase renvoyée : aucune relance
+
 
 class ConceptionSurUnePoseDAutreTaille(BaseMateriel):
     """Relecture E5 M4 — les chaînes de la conception (12 modules, 1 onduleur) ne sont

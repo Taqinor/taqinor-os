@@ -401,7 +401,9 @@ def relancer_sur_designation(calepinage, avant, apres):
     (même chemin qu'une pose changée, file dédupliquée ADEV139) ; le moteur relit la
     désignation comme entrée IMPOSÉE (``relancer`` → ``designations_du_calepinage``) et
     range une nouvelle version avec sa phrase « pourquoi »."""
-    if not any((avant or {}).get(cle) != (apres or {}).get(cle) for cle in DESIGNATIONS_IMPOSEES):
+    # Lot 41 — la phase saisie compte aussi : elle compose l'onduleur d'une fiche sans raccordement
+    # (``ventes.conception.entrees.completer`` la porte dans l'empreinte de la conception).
+    if not any((avant or {}).get(cle) != (apres or {}).get(cle) for cle in (*DESIGNATIONS_IMPOSEES, 'phases')):
         return False
     # Un calepinage sans identité rangée (pivot en mémoire, jamais enregistré) n'a ni porteur ni
     # conception : rien à relancer.

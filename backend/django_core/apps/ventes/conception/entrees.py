@@ -151,6 +151,15 @@ def completer(empreinte, lead, company, utilisees):
                 if not _vide(getattr(lead, c, None))}
     if souhaits:
         charge['souhaits'] = souhaits
+    # Lot 41 — fiche sans raccordement : la phase des « Saisies électriques » du calepinage
+    # décide de l'onduleur composé, elle entre donc dans l'empreinte (la changer recompose la
+    # conception rangée). Posée seulement quand elle est lue : toute autre empreinte reste
+    # celle d'avant (aucune conception rangée ne devient périmée).
+    from apps.ventes.domain.taille import phase_du_calepinage
+    phase_saisie = phase_du_calepinage(lead)
+    if phase_saisie:
+        utilisees['raccordement'] = {'valeur': phase_saisie, 'source': 'calepinage'}
+        charge['phase_du_calepinage'] = phase_saisie
     return _empreinte(charge)
 
 

@@ -739,6 +739,44 @@ class PhaseSansRaccordementTest(TestCase):
         self.assertEqual(dites['suppose_triphase']['valeur'], 'triphase')
         self.assertEqual(dites['suppose_triphase']['message'], avertissement_phase_supposee_triphasee())
 
+    def test_changer_la_phase_saisie_recompose_la_conception_rangee(self):
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception.entrees import entrees_pour
+        from apps.ventes.conception.service import relancer
+
+        lead = Lead.objects.create(company=self.company, nom='Phase', prenom='Rangee', ville=VILLE_ANCRE)
+        sans_saisie = entrees_pour(lead, self.company).empreinte
+        pose = Calepinage.objects.create(company=self.company, lead_id=lead.pk, titre='Pose lot 41',
+                                         resultat={'entree_electrique': {'phases': 1}})
+
+        def relance():
+            rendu = relancer(lead, company=self.company, declencheur={'champs': [], 'origine': 'pose_enregistree'},
+                             imposes={'nb_panneaux': 12, 'scenario': 'sans'})
+            lignes = rendu.resultat.lignes if rendu.resultat is not None else ()
+            return rendu, {ligne.designation for ligne in lignes if 'Onduleur' in ligne.designation}
+
+        premiere, onduleurs = relance()
+        self.assertTrue(premiere.ecrite)
+        self.assertEqual(onduleurs, {self.MONO})
+        self.assertEqual(premiere.conception.entrees_utilisees['raccordement'],
+                         {'valeur': 'monophase', 'source': 'calepinage'})
+        self.assertFalse(relance()[0].ecrite)  # même phase : rien n'est rangé
+
+        Calepinage.objects.filter(pk=pose.pk).update(resultat={'entree_electrique': {'phases': 3}})
+        suivante, onduleurs = relance()
+        self.assertTrue(suivante.ecrite)
+        self.assertEqual((suivante.conception.version, onduleurs), (2, {self.TRI}))
+
+        # Une fiche qui dit son raccordement garde l'empreinte d'avant, saisie ou non : rien de périmé.
+        Calepinage.objects.filter(pk=pose.pk).delete()
+        self.assertEqual(entrees_pour(lead, self.company).empreinte, sans_saisie)
+        dit = Lead.objects.create(company=self.company, nom='Phase', prenom='Dite', ville=VILLE_ANCRE,
+                                  raccordement='triphase')
+        avant = entrees_pour(dit, self.company).empreinte
+        Calepinage.objects.create(company=self.company, lead_id=dit.pk, titre='Pose lot 41',
+                                  resultat={'entree_electrique': {'phases': 1}})
+        self.assertEqual(entrees_pour(dit, self.company).empreinte, avant)
+
 
 class OnduleurDeLaPoseCompleteTest(TestCase):
     """ACAL2095 (reprise) — pose COMPLÈTE de 6 panneaux sous un hybride 5 kW désigné : la pose
