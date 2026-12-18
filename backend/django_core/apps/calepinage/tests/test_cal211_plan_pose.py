@@ -967,6 +967,23 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         self.assertEqual(len(boites), 1)
         self.assertGreaterEqual(min(b[0] for b in boites), 0.0)
 
+    def test_acal1935_zone_contre_la_rive_ouest_aucun_texte_hors_de_la_feuille(self):
+        """ACAL1935 — par la feuille réelle : un pan large (14,8 × 6,5 m) dont une zone interdite longe la rive
+        ouest met la cote d'emprise de la zone au bord gauche ; son texte tourné reste dans la feuille (x ≥ 0)."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pan = dict(pan_de_10_sur_6('portrait'),
+                   points=[(0.0, 0.0), (14.8, 0.0), (14.8, 6.5), (0.0, 6.5)])
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, [(7.0, 3.0), (9.0, 3.0)]))]
+        zone = {'repere': 'Z1', 'libelle': 'Acrotère', 'nature': '',
+                'points': [(0.0, 0.0), (1.5, 0.0), (1.5, 6.5), (0.0, 6.5)]}
+        svg = _feuille_de_pan(pan, modules, [], [pan], '', [zone])
+        self.assertIn('6,50 m', texte_de_svg(svg))
+        for x0, y0, _x1, _y1, texte in boites_de_textes(svg):
+            self.assertGreaterEqual(x0, 0.0, texte)
+            self.assertGreaterEqual(y0, 0.0, texte)
+
     def test_aucune_cote_ni_lettre_sur_la_legende_ou_la_rose(self):
         """Lot 11 — un champ collé à l'est du dessin : la lettre E de la cote
         ne passe pas dans la colonne de légende (x ≥ 214) où elle recouvrait

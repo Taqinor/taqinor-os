@@ -712,6 +712,18 @@ class SuitLeDevisEnvoyeTest(BaseApiCalepinage):
         self.c.refresh_from_db()
         self.assertEqual(self.c.devis_id, self.d1.pk)
 
+    def test_acal1955_deux_ouverts_dont_le_plus_recent_sur_un_brouillon_rien_ne_bouge(self):
+        """ACAL1955 — deux calepinages ouverts du lead, chacun sur un brouillon jamais envoyé
+        (le plus récent aussi) : l'envoi d'un autre devis ne re-lie NI l'un NI l'autre."""
+        d3 = self._devis('0971')
+        second = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, client=self.client_a,
+            devis=d3, titre='QA-ACAL1955-ter', roof_layout=copy.deepcopy(DOCUMENT))
+        self._envoyer(self.d2)
+        self.c.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((self.c.devis_id, second.devis_id), (self.d1.pk, d3.pk))
+
     def test_lie_a_un_devis_deja_envoye_rien_ne_bouge(self):
         Devis.objects.filter(pk=self.d1.pk).update(statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
         self._envoyer(self.d2)
