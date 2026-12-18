@@ -367,6 +367,47 @@ describe('ACAL515 — pivoterSiteActif', () => {
     expect(zones.pivoterSiteActif(Number.NaN)).toBe(false);
     expect(pousser).not.toHaveBeenCalled();
   });
+
+  // ACAL515 — le geste de l'écran : champ « Rotation du site (°) » + bouton, refus dits SOUS le champ (role="alert").
+  describe('par le bouton « Pivoter le site »', () => {
+    const avecPanneau = () => {
+      const m = montage();
+      const hote = document.createElement('div');
+      document.body.appendChild(hote);
+      (m.ctx.dom as Record<string, unknown>).areasWindowEl = hote;
+      createZones(m.ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: m.setStatus });
+      const champ = document.getElementById('rp9-site-rotation') as HTMLInputElement;
+      const bouton = document.getElementById('rp9-site-pivoter') as HTMLButtonElement;
+      const erreur = document.getElementById('rp9-site-erreur') as HTMLElement;
+      return { ...m, champ, bouton, erreur, hote };
+    };
+    it('ACAL515 — 90 saisi puis clic : les pans tournent, une seule photo, aucune erreur sous le champ', () => {
+      const { areas, champ, bouton, erreur, pousser, hote } = avecPanneau();
+      expect(erreur.getAttribute('role')).toBe('alert');
+      champ.value = '90';
+      bouton.click();
+      expect(areas.map((a) => a.facingAzimuthDeg)).toEqual([270, 180]);
+      expect(pousser).toHaveBeenCalledTimes(1);
+      expect(erreur.hidden).toBe(true);
+      hote.remove();
+    });
+    it('ACAL515 — champ vide : refusé sous le champ, rien ne bouge ; pose à la main : motif nommé sous le champ', () => {
+      const { ctx, areas, champ, bouton, erreur, pousser, hote } = avecPanneau();
+      const avant = JSON.stringify(areas);
+      champ.value = '';
+      bouton.click();
+      expect(erreur.hidden).toBe(false);
+      expect(erreur.textContent).not.toBe('');
+      expect(JSON.stringify(areas)).toBe(avant);
+      Object.assign(ctx, { freeMode: true, freeState: { panels: [{ cx: 0, cy: 0 }] } });
+      champ.value = '90';
+      bouton.click();
+      expect(erreur.textContent).toBe('Zone area-1 : des panneaux sont posés — retirez la pose avant de pivoter le site.');
+      expect(JSON.stringify(areas)).toBe(avant);
+      expect(pousser).not.toHaveBeenCalled();
+      hote.remove();
+    });
+  });
 });
 
 // ACAL520 — le cadenas d'un pan refuse cotes et rotation (le glissé de sommet et la suppression sont

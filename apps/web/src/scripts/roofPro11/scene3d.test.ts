@@ -1455,6 +1455,14 @@ describe('T4-X7-015 — la case Électrique redit les étiquettes « Chaîne n �
     expect(teinte(mesh)).not.toEqual([1, 1, 1]);
   });
 
+  it('ACAL1944 — 4 panneaux en une chaîne : la scène monte l’étiquette « Chaîne 1 » exacte, à la couleur servie', () => {
+    const { scene, couche } = monter(true);
+    scene.rafraichirAffectation();
+    const pilules = etiquettes(couche).flatMap((g) => g.children);
+    expect(pilules.map((e) => e.userData.texte)).toEqual(['Chaîne 1']);
+    expect(pilules[0].userData.pastille).toMatch(/^rgb\(/);
+  });
+
   it('décochée hors de l’étape Électrique, la case reste décochée en y entrant (la scène ne la rallume pas)', () => {
     const { scene, couche, map } = monter(true);
     poserEtapeAtelier(map as never, 'toit');
