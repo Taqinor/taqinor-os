@@ -1558,8 +1558,7 @@ def simuler_groupes(charge_horaire, production_horaire, groupes, *,
                     for conso, prod in zip(charge, production)]
     conso_restante = charge_horaire
     prod_restante = production_horaire
-    resultats = []
-    traces = []
+    resultats, traces = [], []
     for rang, ligne in enumerate(lus):
         parametres = {nom: valeur
                       for nom, valeur in ligne['declaration'].items()
