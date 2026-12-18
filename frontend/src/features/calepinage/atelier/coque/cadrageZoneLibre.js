@@ -29,7 +29,22 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
       hauteurCouverteParTiroir(racine)),
   }
   if (rail && rail.width > rail.height) piecesDuTelephone(racine, carte, marges)
+  else if (rail) piecesDuTelephone(racine, carte, marges, PIECES_DU_HAUT_AU_BUREAU)
+  garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
+  garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
+}
+
+/* Carte plus petite que ses pièces (390 × 664 avec un bandeau d'alerte : carte de 309 px, marges de 317) : une zone libre
+   négative faisait tomber la carte en erreur. Les deux marges d'un axe sont réduites dans la même proportion pour laisser
+   au moins ZONE_LIBRE_MIN_PX : le toit reste cadré, quitte à passer en partie sous une pièce. */
+const ZONE_LIBRE_MIN_PX = 64
+function garderUneZoneLibre(marges, a, b, taille) {
+  const somme = marges[a] + marges[b]
+  const permis = Math.max(0, Math.floor(taille) - ZONE_LIBRE_MIN_PX)
+  if (somme <= permis) return
+  marges[a] = Math.floor((marges[a] * permis) / somme)
+  marges[b] = Math.floor((marges[b] * permis) / somme)
 }
 
 /* ACAL1982 — au téléphone (le rail est la barre du bas, hors de la carte) les chiffres, la pastille d'état, la légende du
@@ -38,10 +53,15 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
    vide) ne compte pas. Le bureau et la tablette (rail vertical) ne passent pas ici. */
 const PIECES_SUR_CARTE = '.cal-coque-sur-carte .cal-sur-carte-resume, .cal-coque-sur-carte .cal-pan-puce, .cal-coque-statut, '
   + '.cal-carte-soleil .cal-pan-legende, .cal-carte-soleil .cal-pan-lecteur'
+/* R41-16 (rejeu du lot 41, 1 180 × 820, étape Toit) — au bureau et à la tablette (rail vertical) la bulle de consigne et la
+   bande « Surface du toit » sont posées en haut à gauche de la carte (empilées de 1 024 à 1 279 px, jusqu'à y 264) : le toit,
+   cadré sous le seul bandeau, passait dessous (la cote « 12,4 m » du haut était couverte). Elles comptent dans la marge
+   du haut ; la puce de Panneaux, la pastille d'état et les pièces du soleil gardent leurs places du bureau. */
+const PIECES_DU_HAUT_AU_BUREAU = '.cal-coque-sur-carte .cal-sur-carte-resume, .cal-coque-sur-carte .cal-toit-bulle'
 const ECART_PIECE_PX = 8
-function piecesDuTelephone(racine, carte, marges) {
+function piecesDuTelephone(racine, carte, marges, selecteur = PIECES_SUR_CARTE) {
   const milieu = (carte.top + carte.bottom) / 2
-  for (const el of racine.querySelectorAll(PIECES_SUR_CARTE)) {
+  for (const el of racine.querySelectorAll(selecteur)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
     if (!r || !(r.width > 0 && r.height > 0)) continue
     if ((r.top + r.bottom) / 2 < milieu) marges.haut = Math.max(marges.haut, pixels(r.bottom - carte.top + ECART_PIECE_PX))

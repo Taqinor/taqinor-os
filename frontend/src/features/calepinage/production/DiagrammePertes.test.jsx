@@ -27,6 +27,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
 import CartePostesPertes, { DuSoleilAuReseau } from './CartePostesPertes'
 import ResultatIncomplet from './ResultatIncomplet'
+import ResultatAvantSimulation from './ResultatAvantSimulation'
 import ResultatHeros from './ResultatHeros'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { NOMS_PERTES, nomDePerte } from './nomsPertes'
@@ -819,5 +820,129 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     const surServi = screen.getByTestId('acal700-sur')
     expect(within(surServi).getByText('Panneaux').parentElement).toHaveTextContent('16')
     expect(within(surServi).getByText('Puissance').parentElement).toHaveTextContent(/8,64/)
+  })
+})
+
+/* Lot 41 — l'état « pas encore simulé » de la même maquette (ResultatsIncomplet.dc.html) : ACAL1286 mesurait 34 contrôles
+   à l'étape Résultats guidée d'un calepinage neuf (15 lignes × « ? » + lien). Au plus 3 lignes, « Renseigner » seul, le
+   reste derrière UN « Voir les valeurs », les lignes qui bloquent d'abord ; les lignes `divers` de même titre (ACAL1623 :
+   une par phrase servie) réunies en UNE ligne qui dit combien, sans perdre une phrase. Ici dans le test d'un écran voisin :
+   EtapeResultats.test.jsx dépasse 2 000 lignes (FICHIER_MUR) et un fichier neuf demande une tâche cochée (test_placement). */
+const DIVERS_41 = [
+  ['tension de circuit ouvert du module absente : 49,5 V supposés', 'fiches'],
+  ['courant de court-circuit du module absent : 13,9 A supposés', 'fiches'],
+  ['onduleur non désigné : plage MPPT de dossier supposée', 'materiel-electrique'],
+  ['longueur de dossier (16 modules par chaîne) : repli assumé', 'production'],
+  ['allée technique non réglée : 0,60 m supposés', 'reglages'],
+  ['température de cellule de dossier supposée', 'reglages'],
+  ['albédo du sol non renseigné : 0,20 supposé', 'production'],
+  ['tension de circuit ouvert du module absente : 49,5 V supposés', 'materiel-electrique'],
+  ['onduleur non désigné : plage MPPT de dossier supposée', 'production'],
+]
+const ligne41 = (code, gravite, message, onglet, champ = '') => ({ code, message, etape: 'resultats', gravite, nombre: 1, cible: { onglet, champ } })
+const divers41 = ([message, onglet]) => ligne41('divers', 'info', message, onglet)
+// Quinze lignes affichées (plus `production_non_simulee`, que la carte sombre porte déjà) ; une seule `bloquant`, servie en 13e.
+const QUINZE_41 = () => [
+  ligne41('norme_absente', 'a_regler', 'aucune norme électrique sélectionnée : les calculs qui en dépendent sont OMIS', 'reglages', 'norme'),
+  ligne41('production_non_simulee', 'a_regler', 'Production non simulée dans ce résultat.', 'production'),
+  ligne41('acces_solaire_absent', 'info', 'Le document de toiture ne porte aucun accès solaire par module.', 'production'),
+  ligne41('coefficients_non_sources', 'info', 'températures de référence, non sourcées', 'reglages'),
+  ligne41('verdict_electrique', 'a_regler', 'À compléter', 'verdict-electrique'),
+  ligne41('chutes_tension', 'a_regler', "aucun cheminement n'est tracé sur ce plan", 'cheminement-cables'),
+  ...DIVERS_41.slice(0, 7).map(divers41),
+  ligne41('reglage_manquant', 'bloquant', 'salissure : aucune valeur pour votre société', 'reglages', 'salissure'),
+  ...DIVERS_41.slice(7).map(divers41),
+]
+const rendreAvant41 = (manque = QUINZE_41()) => render(
+  <MemoryRouter><ResultatAvantSimulation calepinageId={5} parcours={{ manque }}
+    data={exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide')} /></MemoryRouter>,
+)
+
+describe('ResultatAvantSimulation — « Pour un résultat complet » à la maquette (lot 41)', () => {
+  it('quinze lignes servies : 3 lignes visibles, « Renseigner » seul, le reste derrière « Voir les valeurs »', () => {
+    const { container } = rendreAvant41()
+    const bloc = screen.getByTestId('cal-avant-liste')
+    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
+    expect(lignes).toHaveLength(3)
+    expect(lignes[0]).toHaveAttribute('data-code', 'reglage_manquant')
+    for (const l of lignes) {
+      expect(within(l).getAllByRole('link')).toHaveLength(1)
+      expect(within(l).queryByRole('button')).toBeNull()
+    }
+    expect(screen.queryByText('?')).toBeNull()
+    expect(within(bloc).getByText('et 4 autres')).toBeInTheDocument() // 6 lignes + 1 groupe, 3 visibles
+    const voir = within(bloc).getByRole('button', { name: 'Voir les valeurs' })
+    expect(voir).toHaveAttribute('aria-expanded', 'false')
+    // Ce bloc : 3 « Renseigner » + « Voir les valeurs » + « Lancer la simulation » = 5 ; l'étape entière rendue en mesurait 8 (≤ 12).
+    const controles = container.querySelectorAll('a[href], button, input, select, textarea, [role="button"], [role="tab"]')
+    expect(controles.length).toBe(5)
+    fireEvent.click(voir)
+    expect(voir).toHaveAttribute('aria-expanded', 'true')
+    for (const m of QUINZE_41().filter((x) => x.code !== 'production_non_simulee')) expect(bloc.textContent).toContain(m.message)
+  })
+
+  it('neuf lignes « divers » de même titre : UNE ligne « 9 valeurs supposées », le détail liste les neuf phrases et leur « Renseigner »', () => {
+    rendreAvant41()
+    const bloc = screen.getByTestId('cal-avant-liste')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    const lignes = within(bloc).getAllByTestId('cal-avant-ligne')
+    expect(lignes).toHaveLength(7)
+    expect(bloc).not.toHaveTextContent('une valeur supposée')
+    const groupe = lignes.filter((l) => l.getAttribute('data-code') === 'divers')
+    expect(groupe).toHaveLength(1)
+    expect(groupe[0].querySelector('.cal-resinc-nom')).toHaveTextContent('À vérifier : 9 valeurs supposées par le calcul')
+    // R41-17 — deux phrases servies identiques (autre cible) : UNE ligne « × 2 », jamais deux fois le même texte.
+    const uniques = [...new Set(DIVERS_41.map(([message]) => message))]
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual(uniques)
+    expect(uniques).toHaveLength(7)
+    expect(within(groupe[0]).getAllByTestId('cal-avant-servi').filter((n) => n.parentElement.textContent.endsWith(' × 2'))).toHaveLength(2)
+    const noms = within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => a.getAttribute('aria-label'))
+    expect(new Set(noms).size).toBe(9)
+    expect(within(groupe[0]).getAllByTestId('cal-avant-renseigner').map((a) => `${a.textContent} → ${a.getAttribute('href')}`))
+      .toEqual(uniques.flatMap((u) => DIVERS_41.filter(([message]) => message === u)).map(([, onglet]) => `Renseigner → ${onglet === 'reglages' ? '/calepinage/reglages' : `/calepinage/5?onglet=${onglet}`}`))
+  })
+
+  // R41-17 — au rejeu, le bloc déplié répétait un même texte et onze liens portaient le même libellé : chaque
+  // supposition dit SA phrase, chaque lien dit où il mène, et des phrases identiques font UNE ligne « × n ».
+  const DIVERS = (message, onglet, champ = '') => ligne41('divers', 'info', message, onglet, champ)
+  const rendreSupposees = (manque) => {
+    rendreAvant41(manque)
+    const bloc = screen.getByTestId('cal-avant-liste')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    return within(bloc).getAllByTestId('cal-avant-ligne').find((l) => l.getAttribute('data-code') === 'divers')
+  }
+
+  it('R41-17 : chaque supposition dépliée a sa phrase et son lien nommé, tous distincts', () => {
+    const ligne = rendreSupposees([
+      DIVERS('tension du module : la fiche ne la donne pas, valeur de repli', 'materiel-electrique', 'tension_module'),
+      DIVERS('longueur de dossier (16 modules par chaîne) : repli assumé', 'verdict-electrique', 'longueur_chaine'),
+      DIVERS('La météo est au pas de 60 min', 'production'),
+      DIVERS('températures de référence supposées', 'reglages'),
+      DIVERS('albédo du site : valeur standard', 'production', 'albedo'),
+      DIVERS('rendement de l’onduleur : valeur du catalogue', 'materiel-electrique', 'rendement'),
+      DIVERS('pertes de câbles : repli', 'cheminement-cables'),
+    ])
+    const phrases = within(ligne).getAllByTestId('cal-avant-servi').map((n) => n.textContent.trim())
+    expect(phrases).toHaveLength(7)
+    expect(new Set(phrases).size).toBe(7)
+    const liens = within(ligne).getAllByRole('link')
+    expect(liens).toHaveLength(7)
+    const noms = liens.map((a) => a.getAttribute('aria-label') || a.textContent.trim())
+    expect(new Set(noms).size).toBe(7)
+    expect(noms.join(' ')).not.toMatch(/tension_module|longueur_chaine|materiel-electrique|_/)
+  })
+
+  it('R41-17 : des phrases servies identiques font UNE ligne « × n », leurs liens distincts restent accessibles', () => {
+    const meme = 'La météo est au pas de 60 min'
+    const ligne = rendreSupposees([
+      DIVERS(meme, 'production'), DIVERS(meme, 'reglages'), DIVERS(meme, 'materiel-electrique'),
+      DIVERS('albédo du site : valeur standard', 'production', 'albedo'),
+    ])
+    const phrases = within(ligne).getAllByTestId('cal-avant-servi')
+    expect(phrases).toHaveLength(2)
+    expect(phrases[0].parentElement.textContent.replace(/\s+/g, ' ').trim()).toBe('La météo est au pas de 60 min × 3')
+    const noms = within(ligne).getAllByRole('link').map((a) => a.getAttribute('aria-label') || a.textContent.trim())
+    expect(noms).toHaveLength(4)
+    expect(new Set(noms).size).toBe(4)
   })
 })

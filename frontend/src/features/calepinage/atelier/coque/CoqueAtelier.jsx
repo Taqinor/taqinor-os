@@ -150,8 +150,12 @@ function useResultatServi(calepinageId, actif, relecture) {
 /** Le détail servi (une seule lecture) : l'heure de la dernière version (`versions.derniere_le`). T4-B4-009 : le
     bandeau ne lit plus le nom du lead ici (il remplaçait le nom du calepinage APRÈS le chargement, puis à chaque
     relecture) — un seul nom, celui du calepinage. */
-function useDetailServi(calepinageId, relecture) {
+function useDetailServi(calepinageId, relecture, sceneModifiee = false) {
   const [detail, setDetail] = useState({ le: null, panneaux: null, lu: false, relecture: undefined })
+  // Lot 41 — la lecture servie APRÈS laquelle la scène a été modifiée (« état d'après une lecture », posé au rendu) :
+  // tant que la scène n'a pas bougé depuis la dernière lecture, cette lecture reste l'état connu.
+  const [modifieeApres, setModifieeApres] = useState(false) // `false` : jamais modifiée (une relecture vaut une chaîne ou null)
+  if (sceneModifiee && detail.lu && modifieeApres !== detail.relecture) setModifieeApres(detail.relecture)
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
@@ -171,6 +175,12 @@ function useDetailServi(calepinageId, relecture) {
   // Lot 23 / O-1 — `lu` : le serveur a relu le document APRÈS cet enregistrement ; `panneaux` : le compte de ce document
   // (`layout_nb_panneaux`, la même règle que `totalPose`), `null` quand il n'est pas servi.
   const courant = detail.relecture === relecture
+  // Lot 41 — une relecture d'un document que personne n'a modifié depuis la dernière lecture (celle qui suit « Générer le
+  // devis », un renvoi à l'identique) : la barre garde son dernier état connu (« ✓ Enregistré » et son heure) le temps
+  // qu'elle revienne, au lieu de reproposer « Enregistrer le calepinage ». Une scène modifiée puis enregistrée attend, elle,
+  // la relecture (T4-U4-015, lot 23 / O-1).
+  const garde = !courant && detail.lu && !sceneModifiee && modifieeApres !== detail.relecture
+  if (garde) return { le: detail.le, panneaux: detail.panneaux, lu: true }
   return { le: courant ? detail.le : null, panneaux: courant ? detail.panneaux : null, lu: courant && detail.lu }
 }
 
@@ -212,7 +222,7 @@ function RangeeTrace() {
 }
 
 export default function CoqueAtelier({
-  calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true,
+  calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true, devisAJour = null,
   carte, statut = null, groupes = {}, alertes = null, avance: contenuAvance = null,
   ecranProps = {}, enregistreLe = null, onEtape = null, renderAtelierPanneaux = null,
 }) {
@@ -220,6 +230,7 @@ export default function CoqueAtelier({
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
+  const [replie, setReplie] = useState(false) // ACAL2093 — panneau flottant replié par sa poignée (tablette)
   const [parametres, setParametres] = useSearchParams()
   const [expert, basculerExpert] = useModeExpert(parametres.get(PARAM_MODE) === 'expert')
   const parcours = useParcours(calepinageId, enregistreLe) // T4-U1-023 — relu à chaque enregistrement
@@ -315,7 +326,7 @@ export default function CoqueAtelier({
   // du tiroir au téléphone), sauf si l'utilisateur a choisi une vue dans la séance ou touche la carte entre-temps.
   // ACAL1422 — déplier / replier le tiroir (tablette, téléphone) change la zone libre : le cadrage et la bulle de cause du
   // glisse (ACAL551) la remesurent, sinon ils gardent l'ancienne.
-  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, builderApiCoque })
+  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, replie, builderApiCoque })
   // Suites v2 — la carte dessine ce que dessine la maquette de l'étape : cotes, contour or et coins au Toit ; chaînes et
   // onduleur à l'Électrique. En Expert et au client, aucune étape n'est déclarée : tout reste comme avant.
   useEffect(() => { builderApiCoque?.etapeAtelier?.(expert || presentation ? null : cleEtape) }, [builderApiCoque, cleEtape, expert, presentation])
@@ -329,7 +340,7 @@ export default function CoqueAtelier({
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
   const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
-  const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe)
+  const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe, enregistrement?.modifiee === true)
   const derniereVersionLe = detailServi.le
   // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
   // pour référence et la barre disait « ✓ Enregistré ». La pose à l'écran (document du constructeur) est comparée au compte
@@ -355,6 +366,8 @@ export default function CoqueAtelier({
   // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
   const devisEnCours = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
+  const attenteSimulation = useSyncExternalStore(abonnerIssuesDevis, // ACAL2096 — 409 « simulation en cours » : la phrase, aussi en haut
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
   const lancementDevis = useRef({ minuterie: null })
   const onDevis = () => {
     if (devisEnCours) return
@@ -406,7 +419,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
-          libelleDevis={libelleDevis} devisEnCours={devisEnCours} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>{alertes}</BandeauAlertes>
@@ -441,7 +454,7 @@ export default function CoqueAtelier({
           <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle}
-            etats={parcours.etats}>
+            etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}

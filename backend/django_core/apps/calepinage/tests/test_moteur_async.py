@@ -304,6 +304,59 @@ class PoseServieKwcTest(BaseApiCalepinage):
         self.assertEqual(pose['nb_panneaux'], 12)
         self.assertAlmostEqual(pose['kwc'], 12 * 710 / 1000)
 
+    def test_acal2095_le_couple_est_juge_sur_les_chaines_de_la_pose(self):
+        """ACAL2095 — ``refus_du_couple_sur_la_pose`` : aucun refus pour une pose dont les chaînes
+        tiennent dans l'onduleur ; le refus bloquant d'une chaîne hors plage ; ``None`` pour un
+        autre onduleur que celui de la pose (l'appelant garde son contrôle d'avant)."""
+        import copy
+
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.pose_pour_moteur import refus_du_couple_sur_la_pose
+
+        from .acal_livrables_helpers import MATERIEL, patch_materiel
+
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose 2095',
+                                               roof_layout=copy.deepcopy(calx5.LAYOUT), layout_hash='e' * 64)
+
+        def juger(onduleur_produit=2, **fiche):
+            materiel = dict(MATERIEL, produits={'module': 1, 'onduleur': 2},
+                            onduleur=dict(MATERIEL['onduleur'], **fiche))
+            with patch_materiel(), mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                              return_value=materiel):
+                return refus_du_couple_sur_la_pose(self.company, calepinage.pk, 1, onduleur_produit)
+
+        self.assertEqual(juger(), [])
+        self.assertIsNone(juger(onduleur_produit=7))
+        refus = juger(v_max_abs=45.0)  # un seul module dépasse déjà : aucune chaîne possible
+        self.assertEqual(len(refus), 1)
+        # La tension par grand froid dépend de la température minimale du site (réglage de la base) : on
+        # n'en fige pas la valeur, seulement la phrase lue sur la pose et la limite de l'onduleur.
+        self.assertRegex(refus[0], r'^pose relue — par grand froid, la tension des panneaux \(\d+,\d V\) '
+                                   r'dépasse ce que cet onduleur supporte \(45,0 V\)$')
+
+    def test_lot41_phase_saisie_du_lead(self):
+        """Lot 41 — ``phase_saisie_du_lead`` : la phase des Saisies électriques du calepinage OUVERT
+        du lead (le plus récent s'il en reste plusieurs, celui que le moteur lit) ; ``None`` sans saisie."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.selectors_devis import phase_saisie_du_lead
+
+        def calepinage(phases, **champs):
+            return Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Pose phase',
+                                             resultat={'entree_electrique': {'phases': phases}}, **champs)
+
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
+        calepinage(None)
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
+        premier = calepinage(1)
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'monophase')
+        self.assertIsNone(phase_saisie_du_lead(self.autre, self.lead.pk))  # jamais hors de la société
+        dernier = calepinage(3)
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'triphase')  # le plus récent
+        Calepinage.objects.filter(pk=dernier.pk).delete()
+        self.assertEqual(phase_saisie_du_lead(self.company, self.lead.pk), 'monophase')
+        Calepinage.objects.filter(pk=premier.pk).delete()
+        self.assertIsNone(phase_saisie_du_lead(self.company, self.lead.pk))
+
 
 class MemeResultatParLesDeuxCheminsTest(TestCase):
     """ACAL2019 — l'enregistrement (file du moteur) et le bouton rendent le même résultat."""
@@ -361,8 +414,13 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
 
         self.calepinage.resultat = {}
         self.calepinage.save(update_fields=['resultat'])
-        job, _charge = self._cliquer_simuler()
+        job, charge = self._cliquer_simuler()
         self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        # Lot 41 — la pose est simulée, le moteur de cet essai refuse la conception : le job reste
+        # « terminé » et le DIT (clé du contrat ``exemple_termine_conception_refusee``).
+        self.assertEqual(charge['resultat']['conception_refusee'], {
+            'champ': 'conception',
+            'motif': "Le moteur n'a pas pu recalculer cette conception : Calcul du marché hors de cet essai."})
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], par_l_enregistrement)
         self.assertEqual(self.calepinage.resultat['production']['total']['p50_kwh'], production)

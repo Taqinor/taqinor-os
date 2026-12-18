@@ -347,6 +347,7 @@ from apps.ventes.conception import service as _conception_service  # noqa: E402 
 relancer = _conception_service.relancer
 # Relecture E5 B1 — la porte de lecture du calepinage : version courante, ou premier calcul mis en file.
 conception_ou_calcul = _conception_service.conception_ou_calcul
+premier_calcul_en_masse = _conception_service.premier_calcul_en_masse  # lot 41 (« Tout recalculer »)
 # Lot 22 (simulation 534) — la porte de la TÂCHE qui simule la pose (jumelle de
 # ``conception/receivers.executer_relance``) et les refus qu'elle dit en clair.
 from apps.ventes.conception import porte_calepinage as _porte_calepinage  # noqa: E402 — anti-cycle (D-ENF22)
@@ -763,6 +764,7 @@ __all__ = [
     'rejeter_paiement',
     'relancer',
     'conception_ou_calcul',
+    'premier_calcul_en_masse',
     'moteur_simule_la_pose',
     'tache_qui_simule_la_pose',
     'SimulationEnCours',

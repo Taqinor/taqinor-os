@@ -41,8 +41,71 @@ describe('BarreProjet — l’entrée « Montrer au client »', () => {
   })
 })
 
+describe('BarreProjet — l’ordre du bandeau suit la maquette v2 (Main.dc.html)', () => {
+  it('nom, enregistrement, segmenté Guidé / Expert, « Générer le devis » en dernier ; l’entrée « Montrer au client » ne le pousse pas', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
+              enregistrement={<span data-testid="enr">Enregistré</span>} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ordre = [...screen.getByTestId('cal-barre-projet').children].map((n) => n.getAttribute('data-testid') ?? n.getAttribute('role'))
+    const apres = (a, b) => ordre.indexOf(a) < ordre.indexOf(b)
+    expect(ordre).toContain('group')
+    expect(apres('cal-barre-montrer-client', 'enr')).toBe(true)
+    expect(apres('enr', 'group')).toBe(true)
+    expect(ordre.at(-1)).toBe('cal-generer-devis-haut')
+    expect(ordre.indexOf('group')).toBe(ordre.length - 2) // le segmenté touche « Générer le devis » : rien entre eux
+  })
+})
+
 describe('BarreProjet — D4 : le bouton du haut pendant la création du devis', () => {
-  it('dit « Génération… » et ne se reclique pas tant qu’une création est en cours', async () => {
+  it('ACAL2096 — la phrase d’attente de la simulation se lit près du bouton du haut, seulement pendant l’attente', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const monter = (attenteSimulation, devisEnCours = true) => render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={(
+              <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}}
+                onDevis={() => {}} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} />
+            )} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const { unmount } = monter(false)
+    expect(screen.queryByTestId('cal-devis-attente-simulation-haut')).toBeNull()
+    unmount()
+    // R41-10 — attente lancée par le bouton du BAS : la phrase se lit en bas seulement, pas une 2e fois ici.
+    const bas = monter(true)
+    expect(screen.queryByTestId('cal-devis-attente-simulation-haut')).toBeNull()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    bas.unmount()
+    // Clic sur le bouton du HAUT : la phrase se lit près de lui, et il reste désactivé pendant l'attente.
+    const clic = monter(false, false)
+    fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+    clic.unmount()
+    monter(true, false)
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('cal-devis-attente-simulation-haut'))
+      .toHaveTextContent('La simulation de la pose est en cours… le devis sera créé à sa fin')
+    // R41-12 — la phrase touche le bouton qu'elle explique (plus d'espace extensible entre eux).
+    expect(screen.getByTestId('cal-generer-devis-haut').previousElementSibling)
+      .toBe(screen.getByTestId('cal-devis-attente-simulation-haut'))
+  })
+
+  it('dit « Génération du devis… » et ne se reclique pas tant qu’une création est en cours', async () => {
     const { Provider } = await import('react-redux')
     const { configureStore } = await import('@reduxjs/toolkit')
     const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
@@ -65,10 +128,51 @@ describe('BarreProjet — D4 : le bouton du haut pendant la création du devis',
     unmount()
     monter(true)
     const haut = screen.getByTestId('cal-generer-devis-haut')
-    expect(haut).toHaveTextContent('Génération…')
+    expect(haut).toHaveTextContent('Génération du devis…')
     expect(haut).toBeDisabled()
     haut.click()
     expect(surDevis).not.toHaveBeenCalled()
+    cleanup()
+    // R41-11 / R41-20 — DÈS le clic du haut (le bas n'a encore rien publié) : occupé, « Enregistrement… », un seul geste.
+    monter(false)
+    const vif = screen.getByTestId('cal-generer-devis-haut')
+    fireEvent.click(vif)
+    fireEvent.click(vif)
+    expect(vif).toBeDisabled()
+    expect(vif).toHaveAttribute('aria-busy', 'true')
+    expect(vif).toHaveTextContent('Enregistrement…')
+    expect(surDevis).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ACAL2078 — le bouton « Générer le devis » du haut lance la génération du bloc, sans défiler', () => {
+  it('un clic clique UNE fois le vrai bouton du bloc (même route) et ne change pas d’étape', async () => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    api.resultat.mockResolvedValue({ data: {} })
+    api.get.mockResolvedValue({ data: {} })
+    const vrai = document.createElement('button')
+    vrai.setAttribute('data-testid', 'cal-generer-devis')
+    const lance = vi.fn()
+    vrai.addEventListener('click', lance)
+    document.body.appendChild(vrai)
+    try {
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/calepinage/1']}>
+            <Routes><Route path="/calepinage/:id" element={(
+              <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+                ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) } }} />
+            )} /></Routes>
+          </MemoryRouter>
+        </Provider>,
+      )
+      const etape = screen.getByTestId('cal-coque').getAttribute('data-etape')
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      expect(lance).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', etape)
+    } finally { vrai.remove() }
   })
 })
 
@@ -177,4 +281,105 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
     const vues = await parcourir(true)
     expect(vues.map(([, texte]) => texte)).toEqual(Array(6).fill(ligne))
   }, 60_000)
+})
+
+/* R41-8 — le devis lié (brouillon) que le serveur dit à jour : le bouton du haut dit l'état (« Devis à jour » + référence,
+   « Ouvrir le devis ») et « Resynchroniser le devis » reste un lien discret ; sinon, le bouton « Générer / Resynchroniser ». */
+describe('R41-8 — bandeau : devis lié à jour', () => {
+  const rendreAvecDevis = async (props) => {
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    return render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/7']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} {...props} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+  }
+
+  it('à jour : l’état, le lien vers le devis, la resynchronisation en lien (qui lance le même geste)', async () => {
+    const onDevis = vi.fn()
+    await rendreAvecDevis({ onDevis, libelleDevis: 'Resynchroniser le devis', devisAJour: { id: 3, reference: 'DEV-2612-0003' } })
+    const bloc = screen.getByTestId('cal-devis-a-jour-haut')
+    expect(bloc).toHaveTextContent('Devis à jour · DEV-2612-0003')
+    expect(screen.getByTestId('cal-ouvrir-devis-haut')).toHaveAttribute('href', '/ventes/devis/3')
+    expect(screen.queryByTestId('cal-generer-devis-haut')).toBeNull()
+    const resync = screen.getByTestId('cal-resynchroniser-devis-haut')
+    expect(resync.className).toMatch(/underline/)
+    fireEvent.click(resync)
+    expect(onDevis).toHaveBeenCalledTimes(1)
+  })
+
+  it('pas à jour : le bouton d’avant', async () => {
+    await rendreAvecDevis({ onDevis: () => {}, libelleDevis: 'Resynchroniser le devis' })
+    expect(screen.queryByTestId('cal-devis-a-jour-haut')).toBeNull()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toHaveTextContent('Resynchroniser le devis')
+  })
+
+  it('devisAJourDuContexte : seul un brouillon que le serveur dit à jour (true) compte', async () => {
+    const { devisAJourDuContexte } = await import('./projet')
+    const ctx = (lie) => ({ calepinage: { devis_lie: lie } })
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: true }))).toEqual({ id: 3, reference: 'DEV-1' })
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: false }))).toBeNull()
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: null }))).toBeNull()
+    expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'envoye', a_jour: true }))).toBeNull()
+    expect(devisAJourDuContexte(ctx(null))).toBeNull()
+  })
+})
+
+/* Lot 41 — « Enregistrer le calepinage » réapparaissait le temps d'une relecture (celle qui suit « Générer le devis ») alors
+   que la scène n'avait pas changé : la relecture remettait `lu` à faux, donc `hydratee`. Document non modifié : la barre
+   garde « ✓ Enregistré » ; scène modifiée puis enregistrée : elle attend toujours la relecture (T4-U4-015, lot 23 / O-1). */
+describe('Lot 41 — la barre d’enregistrement pendant une relecture', () => {
+  const monter = async () => {
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 14 }
+    api.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    api.get.mockResolvedValue({ data: detail })
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { panels: Array.from({ length: 14 }, () => ({})) } }] }) }
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const coque = (le, modifiee = false) => (
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={le} ecranProps={{ builderApi }}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: le, modifiee, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>
+    )
+    const vue = render(coque(detail.versions.derniere_le))
+    const barre = () => screen.getByTestId('cal-enregistrer-calepinage')
+    await waitFor(() => expect(barre()).toHaveTextContent('Enregistré'))
+    expect(barre().querySelector('button')).toBeNull()
+    return { vue, coque, barre }
+  }
+
+  it('document non modifié : pendant la relecture, « ✓ Enregistré » reste, aucun bouton « Enregistrer »', async () => {
+    const { vue, coque, barre } = await monter()
+    const avant = barre().textContent
+    const appels = api.get.mock.calls.length
+    api.get.mockReturnValue(new Promise(() => {})) // la relecture ne revient pas pendant le test
+    vue.rerender(coque('2026-12-18T10:20:00Z'))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(appels))
+    expect(barre().querySelector('button')).toBeNull()
+    expect(barre()).toHaveTextContent(avant)
+  }, 30_000)
+
+  it('scène modifiée puis enregistrée : jamais « ✓ Enregistré » avant la relecture', async () => {
+    const { vue, coque, barre } = await monter()
+    vue.rerender(coque(exempleContrat('calepinage', 'calepinage_detail', 'exemple').versions.derniere_le, true))
+    await waitFor(() => expect(barre().querySelector('button')).not.toBeNull())
+    const appels = api.get.mock.calls.length
+    api.get.mockReturnValue(new Promise(() => {}))
+    vue.rerender(coque('2026-12-18T10:25:00Z'))
+    await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(appels))
+    expect(barre().querySelector('button')).toHaveTextContent('Enregistrer le calepinage')
+  }, 30_000)
 })

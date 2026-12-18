@@ -7,7 +7,6 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
-import { publierRefus } from './refusPublie'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
   libelleBouton, cibleDuManque, etatCalcul, lienReglage, refusDepuisErreur, refusRenvoieAuxReglages,
@@ -29,6 +28,9 @@ import {
   kwh, kwhParKwc, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
+import {
+  champOuRegler, conceptionRefuseeDuJob, publierConceptionRefusee, publierRefus, useConceptionRefusee,
+} from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, relireResultatPartage, sourceCourante, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
@@ -135,6 +137,25 @@ function LienHorsReglages({ calepinageId, champ, cible = null }) {
   )
 }
 
+/* Lot 41 — la simulation a RÉUSSI mais le moteur refuse la conception (`resultat.conception_refusee` du job, publié par
+   le bouton de calcul) : une ALERTE près du résultat (pas une panne), la phrase servie telle quelle et, quand l'écran sait
+   où se règle le champ, le lien qui y mène. Jamais la clé du champ ni un numéro. Rien sans refus. */
+export function AlerteConceptionRefusee({ calepinageId, variante = 'defaut' }) {
+  const refus = useConceptionRefusee(calepinageId)
+  if (!refus) return null
+  const champLien = champOuRegler(refus.champ)
+  return (
+    <div role="status" data-testid="cal-conception-refusee"
+      className={`flex items-start gap-2 rounded-md border border-warning/40 p-3 text-sm ${variante === 'carte' ? 'bg-card' : 'bg-warning/10'}`}>
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+      <span>
+        {refus.motif}
+        {champLien && <LienHorsReglages calepinageId={calepinageId} champ={champLien} />}
+      </span>
+    </div>
+  )
+}
+
 export const MOTIF_POSE_NON_ENREGISTREE = (
   'Les modifications du calepinage ne sont pas enregistrées : la simulation lit la version enregistrée. '
   + 'Cliquez sur « Enregistrer le calepinage », puis relancez la simulation.')
@@ -150,8 +171,10 @@ export function BoutonCalculer({
   // remplissage automatique (`useSuiviJob`).
   const suiviJob = useSuiviJob({
     intervalleMs,
-    surIssue: (issue) => {
+    surIssue: (issue, suivi) => {
       if (issue.etat === 'succes') {
+        // Lot 41 — terminé ne veut pas dire « conception acceptée » : le refus servi est publié avant la relecture.
+        publierConceptionRefusee(calepinageId, conceptionRefuseeDuJob(suivi))
         // Le résultat est RELU du serveur (aucun calcul ni recopie ici).
         onTermine?.()
       } else {
@@ -192,6 +215,7 @@ export function BoutonCalculer({
   const lancer = (forcerDemande = false) => {
     if (!calepinageId) return
     setRefus(null)
+    publierConceptionRefusee(calepinageId, null) // la simulation suivante dira le sien, ou aucun
     // Rien à ranger : la simulation part au clic même (aucune attente ajoutée).
     if (!aRanger()) { simuler(forcerDemande); return }
     rangerLaPose().then((range) => {
@@ -286,6 +310,8 @@ export function BoutonCalculer({
             )}
         </div>
       )}
+
+      <AlerteConceptionRefusee calepinageId={calepinageId} variante={variante} />
 
       {refus && refus.manquants?.length > 1 ? (
         <div className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-destructive' : 'text-sm text-destructive'}

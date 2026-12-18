@@ -488,6 +488,45 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
+/* R41-3 (rejeu du lot 41, tablette 1 180 × 820, étape Toit) — la carte « Soleil · 21 juin · 12 h » était posée à 50 % + 228 px
+   du calque « sur la carte » (zone libre + 16 px de chaque côté). Le panneau d'étape mesure 344 px comme sur la maquette
+   Tablette (right 16, width 344 : bord gauche à 820) ; c'est la règle du BUREAU, gardée telle quelle à la tablette, qui la
+   coupait : calque de 736 px (84 → 820), 368 + 228 + 185 = 781 > 720 (16 px avant le panneau). Largeurs mesurées au
+   rejeu : barre d'outils 431 px, carte Soleil 185 px. La maquette Tablette (étape Panneaux) range la rangée du bas depuis la
+   gauche de la zone, 12 px d'écart ; elle ne dessine pas l'étape Toit à 1 180 : la rangée glisse vers la gauche juste
+   assez pour tenir, et reste telle quelle à 1 440 (maquette Main). */
+const enPxA = (v, cent, vars) => Number(Function(`return (${v
+  .replace(/var\((--[\w-]+)\)/g, (_, n) => String(px(vars[n])))
+  .replace(/(\d+(?:\.\d+)?)%/g, (_, n) => String((Number(n) * cent) / 100))
+  .replace(/\bmin\(/g, 'Math.min(').replace(/\bmax\(/g, 'Math.max(').replace(/\bcalc\(/g, '(').replace(/px/g, '')})`)())
+
+test('R41-3 : étape Toit, de 1 112 px au bureau, la carte Soleil tient entre la barre d’outils et le panneau (1 440 inchangé)', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const soleil = declarations(toit.find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel)).corps)
+  const barre = toit.find((r) => /has\(> \.cal-toit-soleil\)\) \.cal-barre-outils-carte$/.test(r.sel) && declarations(r.corps).left)
+  const vars = declarations(toit.find((r) => r.sel === '.cal-coque .cal-coque-sur-carte' && /--cal-toit-soleil-l/.test(r.corps))?.corps ?? '')
+  assert.ok(barre, 'règle de la barre d’outils de l’étape Toit (rangée avec la carte Soleil)')
+  const [BARRE, SOLEIL] = [431, 185]
+  assert.ok(px(vars['--cal-toit-soleil-l']) >= SOLEIL)
+  assert.equal(soleil['max-width'], 'var(--cal-toit-soleil-l)') // la borne vaut pour la carte réelle
+  // calque = largeur − zone gauche − zone droite + 32 (tablette : 100 / 376 ; bureau : 108 / 416)
+  for (const [ecran, calque] of [[1150, 1150 - 444], [1180, 1180 - 444], [1280, 1280 - 492], [1440, 1440 - 492]]) {
+    const centre = enPxA(declarations(barre.corps).left, calque, vars)
+    const gaucheSoleil = enPxA(soleil.left, calque, vars)
+    assert.ok(centre - BARRE / 2 >= 16, `${ecran} : barre sous le rail (${centre - BARRE / 2})`)
+    assert.ok(gaucheSoleil >= centre + BARRE / 2 + 8, `${ecran} : Soleil sur la barre (${gaucheSoleil})`)
+    assert.ok(gaucheSoleil + px(vars['--cal-toit-soleil-l']) <= calque - 16, `${ecran} : Soleil sous le panneau (${gaucheSoleil + SOLEIL} > ${calque - 16})`)
+    if (ecran === 1440) assert.deepEqual([centre, gaucheSoleil], [calque / 2, calque / 2 + 228]) // maquette Main : inchangé
+  }
+  // sous 1 112 px la rangée ne tient plus (16 + 431 + 12 + 192 + 16) : comme à 820, la carte monte au-dessus de la barre,
+  // la barre se recentre, « Terminer le tracé » monte d'un cran ; 1 180 et 1 440 hors de ce palier (ACAL1835).
+  const etroit = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1024px) and (max-width: 1111px)')
+  const dans = (re) => declarations(etroit.find((r) => re.test(r.sel))?.corps ?? '')
+  assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
+  assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
+  assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
+})
+
 /** Valeur CSS « bottom » en px : nombres, px, + et var(--cal-tiroir) (280 px au téléphone). */
 const enPx = (v) => Number(Function(`return (${v.replace(/^calc/, '').replace(/var\(--cal-tiroir\)/g, '280').replace(/px/g, '')})`)())
 
@@ -600,6 +639,27 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
   assert.equal(declarations(zone.corps).inset, '-12px 0', '20 + 2 × 12 = 44 px de cible')
   // la légende reste au-dessus du lecteur : sa position verticale n'est pas touchée par la règle courte.
   assert.equal(d.bottom, undefined)
+})
+
+// ACAL1982 (reste) — téléphone court (390 × 664) : la note d'état (« Imagerie satellite indisponible… ») ne passe plus sur 2 lignes
+// à travers le toit : une seule ligne tronquée (le texte entier reste en infobulle). La mesure se prend au navigateur : ce test garde la RÈGLE.
+test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronquée', () => {
+  const court = blocMedia(feuille('calepinage/58-telephone.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const pastille = court.find((r) => /cal-coque-statut$/.test(r.sel))
+  assert.ok(pastille, 'règle de la pastille au téléphone court')
+  assert.ok(pastille.sel.includes("data-expert='0'"), 'Guidé seulement')
+  const p = declarations(pastille.corps)
+  assert.equal(p['white-space'], 'nowrap')
+  assert.equal(p.overflow, 'hidden')
+  const texte = court.find((r) => /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(texte, 'règle du texte de la note')
+  assert.equal(declarations(texte.corps)['text-overflow'], 'ellipsis')
+  // Mesuré en Chromium : sans ces deux règles l'état se réduit à 24 px (« Im ») derrière le second texte de la pastille.
+  assert.equal(declarations(texte.corps)['min-width'], '0')
+  assert.equal(declarations(texte.corps).flex, '1 1 auto')
+  const second = court.find((r) => /cal-coque-statut #rp9-jeu-reglages$/.test(r.sel))
+  assert.ok(second, 'règle du second texte de la pastille')
+  assert.equal(declarations(second.corps).flex, '0 10000 auto')
 })
 
 // ACAL1348 — téléphone (390 × 844) : « Enregistrer » est AU-DESSUS de « Générer le devis » (top strictement plus petit),
@@ -747,4 +807,291 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
   }
   assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
   assert.equal(valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.rp9-host.cal-coque').background, 'var(--cal-papier)')
+})
+
+/* ACAL1312 — toutes les règles `@media` de la coque et de ses cinq étapes (feuilles 50 à 55) vivent dans
+   56-coque-responsive.css. Les deux survols qu'une règle de même poids battait dans leur feuille d'origine gardent ce
+   résultat par une exclusion `:where()` (poids inchangé). Mutant : remettre un `@media` dans une feuille d'étape. */
+test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55, toutes dans 56-coque-responsive.css', async () => {
+  const { readdirSync } = await import('node:fs')
+  const dossier = new URL('../../styles/calepinage/', import.meta.url)
+  const etapes = readdirSync(dossier).filter((f) => f.endsWith('.css') && f >= '50' && f < '56').sort()
+  assert.equal(etapes.length, 6, etapes.join(', '))
+  assert.deepEqual(etapes.filter((f) => feuille(`calepinage/${f}`).includes('@media')), [])
+  const sels = regles(feuille('calepinage/56-coque-responsive.css')).map((r) => r.sel.split('{').pop().trim())
+  for (const attendu of [
+    ".cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled))",
+    '.csch-element:hover:where(:not(:focus-visible)) > rect:first-child',
+    '.cdoc-groupe-replie > summary', '.cal-res-squelette', '.cal-coque .cal-pan-legende-titre',
+  ]) assert.ok(sels.includes(attendu), `règle déplacée absente de la feuille 56 : ${attendu}`)
+})
+
+/* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px sur le bord gauche du panneau flottant, dans le bloc 640 à 1 279 px
+   seulement (masquée ailleurs) ; replié, le panneau ne garde que sa poignée. Mutant : retirer la poignée du bloc. */
+test('ACAL2093 : la poignée du bord gauche fait 28 × 64 px à la tablette et n’existe pas ailleurs', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const sel = ".cal-coque .cal-tiroir-poignee[data-bord='gauche']"
+  const tab = blocMedia(src, '@media (min-width: 640px) and (max-width: 1279px)')
+  const toutes = regles(src).filter((r) => r.sel === sel).map((r) => declarations(r.corps))
+  assert.equal(toutes.length, 2, 'deux règles : masquée hors tablette, posée dans le bloc tablette')
+  assert.equal(toutes[0].display, 'none')
+  const poignee = declarations(tab.find((r) => r.sel === sel).corps)
+  assert.deepEqual([poignee.width, poignee.height, poignee.left, poignee.display], ['28px', '64px', '-28px', 'flex'])
+  const replie = declarations(tab.find((r) => r.sel === ".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden])").corps)
+  assert.equal(replie.width, '0')
+})
+
+/* ACAL1831 (lot 41) — les cotes restantes de l'écran Schéma, lues sur `docs/audits/l5-calepinage/maquettes-v2/Schema.dc.html`
+   (numéros de ligne de la maquette). Une couleur de la maquette sans jeton exact est DÉRIVÉE d'un jeton (`color-mix`). */
+const csch = (sel) => Object.assign({}, ...regles(feuille('calepinage/53-etape-electrique.css'))
+  .filter((r) => r.sel.split(',').map((s) => s.trim()).includes(sel)).map((r) => declarations(r.corps)))
+const texte1A = (pct) => `color-mix(in srgb, var(--cal-texte-1) ${pct}%, transparent)`
+
+test('ACAL1831 : tête de la carte — titre à 28 / 22 px, zoom à 24 px du bord droit, 3 px sous le titre (l. 75-79)', () => {
+  assert.equal(csch('.csch-tete').padding, '20px 24px 0 28px')
+  assert.equal(csch('.csch-titres').gap, '3px')
+  assert.equal(csch('.csch-titres')['padding-top'], '2px')
+})
+
+test('ACAL1831 : zoom en segment — piste 6 %, 3 px, rayon 13 ; boutons 44 × 38 rayon 10 sans filet, « Zoomer » blanc (l. 79-81)', () => {
+  const pile = csch('.csch-zoom')
+  assert.deepEqual([pile.padding, pile['border-radius'], pile.background, pile['box-shadow']],
+    ['3px', '13px', texte1A(6), 'none'])
+  const b = csch('.csch-zoom button')
+  assert.deepEqual([b.width, b.height, b['border-radius']], ['44px', '38px', 'var(--cal-rayon-puce)'])
+  assert.equal(csch('.csch-zoom button + button')['border-left'], undefined, 'aucun filet entre les deux boutons')
+  const premier = csch('.csch-zoom button:first-child')
+  assert.deepEqual([premier.background, premier['box-shadow']], ['var(--cal-surface)', `0 1px 3px ${texte1A(14)}`])
+})
+
+test('ACAL1831 : les bandes — rayon 16, fond #f7f6f2 dérivé du papier, quadrillage de 16 px à 4,5 % ; la vue en blocs est blanche (l. 85-92)', () => {
+  const bande = csch('.csch-bande')
+  assert.equal(bande.rx, '16px')
+  assert.equal(bande.fill, 'color-mix(in srgb, var(--cal-papier) 80%, var(--cal-surface))')
+  const trait = csch('.csch-quadrillage path')
+  assert.deepEqual([trait.fill, trait.stroke, trait['stroke-opacity'], trait['stroke-width']],
+    ['none', 'var(--cal-texte-1)', '0.045', '1'])
+  const vue = csch(".csch-vue[data-vue='blocs']")
+  assert.deepEqual([vue['background-color'], vue['background-image']], ['var(--cal-surface)', 'none'])
+})
+
+test('ACAL1831 : pied de planche — filet 8 % au-dessus, 14 px, marges 28 / 22, coche verte à 10 px (l. 197-199)', () => {
+  const n = csch('.csch-note')
+  assert.deepEqual([n.display, n['align-items'], n.gap, n.margin, n.padding, n['border-top']],
+    ['flex', 'center', '10px', '12px 28px 22px', '14px 0 0', '1px solid var(--cal-filet)'])
+  assert.deepEqual([csch('.csch-note svg').flex, csch('.csch-note svg').color], ['none', 'var(--cal-ok)'])
+})
+
+test('ACAL1831 : panneau — 10 px entre un titre de section et son contenu (l. 218, 233)', () => {
+  assert.equal(csch('.csch-panneau .cel-section').gap, '10px')
+})
+
+test('ACAL1831 : légende — lignes de 42 px, filet 10 %, rayon 12, « mm² » en 700 (l. 220-229)', () => {
+  const l = csch('.csch-legende')
+  assert.deepEqual([l.border, l['border-radius']], [`1px solid ${texte1A(10)}`, 'var(--cal-rayon-tuile)'])
+  assert.equal(csch('.csch-legende li')['min-height'], '42px')
+  assert.equal(csch('.csch-mm2')['font-weight'], '700')
+})
+
+test('ACAL1831 : cartouche — rayon 12, cases à 11 px × 14 px (l. 235-236)', () => {
+  assert.equal(csch('.csch-cartouche')['border-radius'], 'var(--cal-rayon-tuile)')
+  assert.equal(csch('.csch-cartouche dd').padding, '11px 14px')
+  assert.equal(csch('.csch-cartouche dt').padding, '11px 14px')
+})
+
+test('ACAL1831 : note bleue — rayon 14, texte 13 px interligne 1,5, picto à 1 px du haut (l. 243-245)', () => {
+  const i = csch('.csch-info')
+  assert.deepEqual([i['border-radius'], i['font-size'], i['line-height']], ['var(--cal-rayon-pile)', '0.8125rem', '1.5'])
+  assert.equal(csch('.csch-info svg')['margin-top'], '1px')
+})
+
+test('ACAL1831 : « DXF » — filet à 18 % (l. 254)', () => {
+  assert.equal(csch('.csch-dxf').border, `1px solid ${texte1A(18)}`)
+})
+
+/* R41-7 / ACAL1280 — carte batterie de l'étape Électrique : « − » et « + » mesuraient 7 × 44 px (.cel-lien n'a pas de
+   largeur minimale). Il faut une cible d'au moins 44 × 44 px, sans media query (vraie sur tous les formats).
+   Mutant : retirer la classe cel-pas des boutons, ou la largeur minimale de la règle. */
+test('R41-7 : les boutons « − » et « + » de la carte batterie font au moins 44 × 44 px', () => {
+  const v = valeursFeuille(feuille('calepinage/53-etape-electrique.css'), '.cel-lien.cel-pas')
+  assert.ok(px(v['min-width']) >= 44, `largeur minimale : ${v['min-width']}`)
+  assert.ok(px(v['min-height']) >= 44, `hauteur minimale : ${v['min-height']}`)
+  assert.equal(v['justify-content'], 'center')
+})
+
+/* R41-5 — Documents à 1440 × 900 après un échec de génération : la colonne des cartes passait le bord droit. Le motif d'une
+   pièce indisponible (.cdoc-carte-motif, une ligne en nowrap) donnait sa phrase entière comme largeur min-content à la carte ;
+   la colonne implicite de la grille (auto) s'élargissait d'autant. La piste est bornée : minmax(0, 1fr).
+   Mutant : retirer grid-template-columns de .cdoc-cartes. */
+test('R41-5 : la grille des cartes de documents a une piste bornée, un motif long ne l’élargit pas', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  assert.equal(valeursFeuille(src, '.cdoc-cartes')['grid-template-columns'], 'minmax(0, 1fr)')
+  assert.equal(valeursFeuille(src, '.cdoc-carte-motif')['white-space'], 'nowrap', 'le motif reste sur une ligne (la piste doit donc être bornée)')
+})
+
+/* R41-2 — tablette 1180 × 820, Résultats : la carte « Du soleil au réseau » était coupée (7 éléments finissaient à x 1182,
+   dont cal-res-poste-pct). Une rangée de poste demande 200 + 12 + 0 + 12 + 58 = 282 px ; la colonne de droite de
+   .cal-res-milieu (minmax(0, 1fr)) n'en recevait que 288 moins 48 de marges. La colonne garde le minimum d'une rangée,
+   marges de la carte et barre de défilement (15 px) comprises ; le graphe cède. Mutant : remettre minmax(0, 1fr). */
+test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la largeur d’une rangée de poste', () => {
+  const src = feuille('calepinage/54-etape-resultats.css')
+  const poste = declarations(regles(src).find((r) => r.sel === '.cal-res-poste').corps) // la règle de base (pas celle du @container étroit)
+  const pistes = poste['grid-template-columns'].split(/\s+(?![^(]*\))/)
+  const gap = px(poste.gap)
+  const rangee = pistes.reduce((s, p) => s + (px(p) || 0), 0) + gap * (pistes.length - 1)
+  assert.equal(rangee, 282)
+  const [, droite] = valeursFeuille(src, '.cal-res-milieu')['grid-template-columns'].split(/\s+(?![^(]*\))/)
+  const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
+  assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)
+})
+
+
+/* R41-4 / ACAL1982 (et R41-1) — la mention du jeu de réglages (#rp9-jeu-reglages, créée par le script juste après #rp9-status,
+   dans .cal-coque-statut) n'avait aucune règle : dans la pastille en rangée elle se posait À CÔTÉ de la ligne d'état. Au téléphone
+   court (une ligne, overflow caché) elle prenait la largeur et #rp9-status (min-width 0) tombait à 24 px (« Im ») ; à la
+   tablette la pastille doublait de largeur. La pastille passe à la ligne : l'état garde la première rangée (avec ×), la mention
+   prend la sienne, dessous, au style de la note ; au téléphone court elle tient sur une ligne tronquée.
+   Mutant : retirer flex-wrap de la pastille ou la règle de la mention. */
+test('R41-4 : la mention du jeu de réglages passe SOUS la ligne d’état, jamais à côté', () => {
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut')['flex-wrap'], 'wrap')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-status').flex, '1 1 0')
+  const mention = valeursFeuille(coque, '.cal-coque .cal-coque-statut #rp9-jeu-reglages')
+  assert.deepEqual([mention.order, mention.flex, mention.margin], ['1', '1 1 100%', '0'])
+  const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const ligne = court.find((r) => r.sel === '.cal-coque .cal-coque-statut #rp9-jeu-reglages')
+  assert.ok(ligne, 'téléphone court : règle de la mention')
+  assert.deepEqual([declarations(ligne.corps)['white-space'], declarations(ligne.corps)['text-overflow']], ['nowrap', 'ellipsis'])
+})
+
+/* ACAL1828 — ToitSombre.dc.html (mesuré en Chromium, API simulée, à 1440 × 900) : en sombre, la tuile de forme et les champs
+   sont sur `--cal-surface-2` (#1a2350, pas #121a3f), filet blanc 12 % ; le bouton à contour est transparent, filet blanc 22 % ;
+   l'étiquette « À confirmer » est or 24 % ; le panneau d'étape porte un filet blanc 8 % de 1 px ; sous-titre du bandeau et
+   « Enregistré » lisent les jetons de texte et de succès (#a4abcb, #3dbe8b). En clair rien ne bouge (valeurs d'avant).
+   Mutant : `--cal-tuile-fond` sombre = `var(--cal-surface)`. */
+test('ACAL1828 : jetons du thème sombre de l’écran Toit (tuiles, bouton à contour, étiquette, filet du panneau) lus par les règles', () => {
+  const clair = blocDe(RACINES)
+  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
+  const attendu = {
+    '--cal-tuile-fond': ['var(--cal-surface)', 'var(--cal-surface-2)'],
+    '--cal-tuile-filet': ['var(--cal-filet-fort)', 'rgba(255,255,255,0.12)'],
+    '--cal-contour-fond': ['var(--cal-surface)', 'transparent'],
+    '--cal-contour-filet': ['var(--cal-filet-fort)', 'rgba(255,255,255,0.22)'],
+    '--cal-tag-fond': ['color-mix(in srgb, var(--cal-action) 32%, var(--cal-surveiller-fond))', 'rgba(226,181,74,0.24)'],
+    '--cal-panneau-filet': ['transparent', 'var(--cal-filet)'],
+    '--cal-panneau-filet-largeur': ['0px', '1px'],
+    '--cal-pente-filet': ['var(--cal-surveiller-filet)', 'rgba(226,181,74,0.32)'], // cadre de la pente (ToitSombre : or 32 %)
+  }
+  for (const [nom, [c, s]] of Object.entries(attendu)) {
+    assert.equal(normaliser(clair[nom]), normaliser(c), `${nom} (clair)`)
+    assert.equal(normaliser(sombre[nom]), normaliser(s), `${nom} (sombre)`)
+  }
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const tuile = valeursFeuille(toit, ".cal-coque[data-avance='0'][data-etape='toit'] #rp9-formes-toit > .rp9-tuile-forme")
+  assert.equal(tuile.background, 'var(--cal-tuile-fond)')
+  assert.equal(tuile['border-color'], 'var(--cal-tuile-filet)')
+  const contour = valeursFeuille(toit, '.cal-coque .cal-bouton-contour')
+  assert.equal(contour.background, 'var(--cal-contour-fond)')
+  assert.equal(contour['border-color'], 'var(--cal-contour-filet)')
+  assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-tag').background, 'var(--cal-tag-fond)')
+  assert.equal(valeursFeuille(toit, '.cal-coque .cal-toit-pente-cadre')['border-color'], 'var(--cal-pente-filet)')
+  const coque = feuille('calepinage/50-coque-atelier.css')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-projet-sous-titre').color, 'var(--cal-texte-2)')
+  assert.equal(valeursFeuille(coque, '.cal-coque .cal-retour').color, 'var(--cal-texte-2)')
+  const ok = valeursFeuille(coque, '.cal-coque .cal-etat-ok')
+  assert.deepEqual([ok.color, ok['font-weight']], ['var(--cal-ok)', '500'])
+  const bords = regles(feuille('calepinage/56-coque-responsive.css'))
+    .filter((r) => r.sel === '.cal-coque .cal-panneau-etape').map((r) => declarations(r.corps).border).filter(Boolean)
+  assert.equal(bords.at(-1), 'var(--cal-panneau-filet-largeur) solid var(--cal-panneau-filet)')
+})
+
+// ACAL1808 — téléphone, tracé au doigt (mesuré en Chromium, 390 × 844, 3 coins posés) : la consigne garde la ligne de la pastille
+// (le second texte cède en premier) et « Terminer le tracé » passe au-dessus de la pastille : il se touche sur toute sa surface.
+test('ACAL1808 : téléphone, la pastille d’état ne recouvre plus « Terminer le tracé »', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const consigne = tel.find((r) => r.sel.includes("data-sans-toit='1'") && /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(consigne, 'règle de la consigne du tracé')
+  assert.equal(declarations(consigne.corps).flex, '1 1 auto')
+  const second = tel.find((r) => r.sel.includes("data-sans-toit='1'") && /cal-coque-statut #rp9-jeu-reglages$/.test(r.sel))
+  assert.ok(second, 'règle du second texte')
+  assert.equal(declarations(second.corps).flex, '0 10000 auto')
+  const bouton = tel.filter((r) => /has\(> #rp9-finish\)$/.test(r.sel)).map((r) => declarations(r.corps)['z-index']).find(Boolean)
+  assert.equal(bouton, 'calc(var(--z-base) + 12)')
+})
+// R41-10 — la phrase d'attente du bouton du haut se range DANS le bandeau : posée hors flux sous lui, elle couvrait le
+// sous-titre de l'étape Documents.
+test('R41-10 : la phrase d’attente « Générer le devis » du haut est dans le flux du bandeau, jamais posée sur le contenu', () => {
+  const attente = valeursFeuille(feuille('calepinage/50-coque-atelier.css'), '.cal-coque .cal-barre-attente')
+  assert.ok(Object.keys(attente).length > 0, 'règle .cal-barre-attente absente')
+  assert.ok(!['absolute', 'fixed'].includes(attente.position), `position ${attente.position}`)
+  assert.equal(attente.top, undefined)
+  assert.equal(attente['-webkit-line-clamp'], '2')
+  // R41-12 — elle rétrécit AVANT le titre du projet (facteur > 1, le titre garde 1) ; au téléphone, sa ligne est SOUS le bouton.
+  assert.ok(Number(String(attente.flex).split(/\s+/)[1]) > 1, `flex ${attente.flex}`)
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const ordre = (sel) => Number(tel.filter((r) => r.sel.endsWith(sel)).map((r) => declarations(r.corps).order).find(Boolean))
+  assert.ok(ordre('.cal-barre-attente') > ordre('.cal-bouton-devis'), 'phrase sous le bouton au téléphone')
+})
+// R41-1 — tablette 1 180 × 820, panneau replié : la pastille d'état (« Imagerie… ») couvrait « Annuler » de la barre de connexion.
+test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe au-dessus de la barre de connexion', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const debut = src.lastIndexOf('@media (min-width: 640px) and (max-width: 1279px)') // le bloc de la barre (ACAL423), pas le premier
+  const barre = regles(src.slice(debut, src.indexOf('\n}\n', debut))).find((r) => r.sel === '.cal-coque .cel-barre')
+  const statut = blocMedia(src, '@media (min-width: 1024px) and (max-width: 1279px)')
+    .find((r) => /\[data-etape='electrique'\]:has\(\.cel-barre\) \.cal-coque-statut$/.test(r.sel))
+  assert.ok(barre, 'règle .cel-barre (640–1 279 px)')
+  assert.ok(statut, 'règle de la pastille sur l’étape Électrique (1 024–1 279 px)')
+  const HAUT_BARRE_MAX = 104 // deux rangées de boutons de 44 px (padding 6, écart 2) + bordure
+  const DECALAGE_PASTILLE = 16 // rejeu R41-1 : « bottom: 88px » ⇒ bas de la pastille à 104 px du bas de l'écran
+  const hautBarre = enPx(declarations(barre.corps).bottom) + HAUT_BARRE_MAX
+  const basPastille = enPx(declarations(statut.corps).bottom) + DECALAGE_PASTILLE
+  assert.ok(basPastille > hautBarre, `pastille à ${basPastille} px, barre jusqu’à ${hautBarre} px`)
+})
+
+/** Règles de TOUS les blocs `@media` portant cet en-tête (une feuille en compte plusieurs du même palier). */
+const reglesDesBlocs = (src, entete) => src.replace(/\r\n/g, '\n').split(entete).slice(1).flatMap((s) => regles(s.slice(0, s.indexOf('\n}\n'))))
+const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
+  '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
+
+// R41-14 — 390 × 664, étape Résultats simulée : le pied est posé au pied du cadre plein, HORS du conteneur `.cal-res`, ses
+// requêtes @container ne l'atteignent pas ; la carte d'action gardait 330 px, la phrase serrée sur ~12 px étirait la rangée et
+// le bouton (330 × 390). Mutant : retirer le bloc du téléphone ⇒ échec.
+test('R41-14 : téléphone, le pied de Résultats s’empile et « Préparer les documents » garde sa hauteur de bouton (52 px)', () => {
+  assert.equal(auTelephone('.cal-res-pied')['flex-direction'], 'column')
+  const cta = auTelephone('.cal-res-pied > .cal-res-cta')
+  assert.equal(cta.width, 'auto')
+  assert.equal(px(cta['min-height']), 52)
+  assert.equal(cta.flex, 'none')
+  assert.equal(auTelephone('.cal-res-pied > .cal-res-pied-ligne')['min-height'], '0')
+})
+
+// R41-19 — 1 180 × 820, étape Toit : « 21 décembre · 12 h » (122 px mesurés au rejeu, 14 px gras) dans une carte bornée à
+// 192 px (12 + 64 + 12 + 122 + 16 = 226) : « 12 h » sortait. La borne tient le mois le plus long (« septembre », ≈ 130 px) ;
+// de 1 112 à 1 149 px la rangée ne tient plus : la carte monte au-dessus de la barre, comme de 1 024 à 1 111 px.
+test('R41-19 : la carte Soleil tient « 21 septembre · 12 h » et, de 1 112 à 1 149 px, monte au-dessus de la barre', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const soleil = declarations(toit.find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel)).corps)
+  const vars = declarations(toit.find((r) => r.sel === '.cal-coque .cal-coque-sur-carte' && /--cal-toit-soleil-l/.test(r.corps)).corps)
+  const [, droite = '0', , gauche = droite] = soleil.padding.split(/\s+/)
+  const [SVG, TEXTE_LE_PLUS_LONG] = [64, 130]
+  const contenu = px(gauche) + SVG + px(soleil.gap) + TEXTE_LE_PLUS_LONG + px(droite)
+  assert.ok(px(vars['--cal-toit-soleil-l']) >= contenu, `carte ${vars['--cal-toit-soleil-l']} < contenu ${contenu} px`)
+  const palier = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1112px) and (max-width: 1149px)')
+  const dans = (re) => declarations(palier.find((r) => re.test(r.sel))?.corps ?? '')
+  assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
+  assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
+  assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
+})
+
+// R41-21 — 390 × 664, tracé en cours : la barre d'outils commençait à x −229 (la rangée du bureau « barre + Soleil »
+// appliquée à un calque de 390 px), la carte Soleil sortait à droite, la consigne (#rp9-etat-vide, `left: 50 %` inline,
+// donc large de la moitié de l'écran) tenait sur quatre lignes et couvrait la pastille d'état posée à 164 px.
+test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Soleil se tait, la consigne prend la largeur', () => {
+  const barre = auTelephone('.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')
+  assert.deepEqual([barre.left, barre.right, barre.transform, barre['max-width']], ['12px', '12px', 'none', 'calc(100% - 24px)'])
+  assert.equal(auTelephone('.cal-coque .cal-coque-sur-carte .cal-toit-soleil').display, 'none')
+  const consigne = auTelephone(".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.deepEqual([consigne.left, consigne.right, consigne.transform, consigne['max-width']],
+    ['12px !important', '12px !important', 'none !important', 'none !important'])
+  assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })

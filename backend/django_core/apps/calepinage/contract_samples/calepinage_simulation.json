@@ -3985,6 +3985,50 @@
       }
     ]
   },
+  "exemple_termine_conception_refusee": {
+    "endpoint": "GET /api/django/calepinage/moteur/resultat/<int:job_id>/",
+    "pourquoi": "Lot 41 (18/12/2026) — « Simuler » au niveau de règles 15 : la simulation de la pose a RÉUSSI (elle est rangée) mais le moteur refuse la conception (couple panneau / onduleur, facture manquante…). Le job reste `done` : il ne finit `failed` que si la simulation elle-même échoue. Le refus est DIT par `resultat.conception_refusee` = {champ : le champ nommé par le refus, sinon `conception` ; motif : la phrase à afficher telle quelle}, `null` quand la conception n'est pas refusée. Clé servie par la tâche `calepinage.relancer_moteur` (`tasks._publier_succes`).",
+    "job_id": 1,
+    "kind": "calepinage",
+    "nature": "simulation",
+    "statut": "done",
+    "progress_pct": 100,
+    "message_erreur": "",
+    "resultat": {
+      "calepinage": 1,
+      "variante": null,
+      "nature": "simulation",
+      "deja_calcule": false,
+      "hash_entree": "abababababababababababababababababababababababababababababababab",
+      "calcule_le": "2026-12-18T10:15:00Z",
+      "duree_s": 12.4,
+      "conception_refusee": {
+        "champ": "panneau_produit_id",
+        "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE."
+      }
+    },
+    "elements": [
+      {
+        "index": 0,
+        "repere": "1",
+        "statut": "done",
+        "motif": "",
+        "resultat": {
+          "calepinage": 1,
+          "variante": null,
+          "nature": "simulation",
+          "deja_calcule": false,
+          "hash_entree": "abababababababababababababababababababababababababababababababab",
+          "calcule_le": "2026-12-18T10:15:00Z",
+          "duree_s": 12.4,
+          "conception_refusee": {
+            "champ": "panneau_produit_id",
+            "motif": "Le moteur n'a pas pu recalculer cette conception : Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE."
+          }
+        }
+      }
+    ]
+  },
   "exemple_refus_400": {
     "fuseau": [
       "Le fuseau horaire du site n'est pas réglé (Réglages > Imagerie) : la simulation ne démarre pas sans lui."

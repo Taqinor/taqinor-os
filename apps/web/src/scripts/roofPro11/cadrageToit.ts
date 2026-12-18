@@ -109,7 +109,12 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
     const m = options.margesPx;
     const [haut, gauche, droite] = m ? [borneMarge(m.haut, clientHeight), borneMarge(m.gauche, clientWidth), borneMarge(m.droite, clientWidth)] : [0, 0, 0];
     const bas = borneMarge(m ? m.bas : options.basPx, clientHeight);
-    const pose = cadrageZoneLibre(sources.anneaux(), clientWidth, clientHeight, { haut, gauche, droite, bas }, options);
+    // ACAL2068 — l'atelier (marges mesurées) ne passe aucune `part` à l'entrée d'une étape : en vue de DESSUS le contour était
+    // cadré à la part par défaut de `cadrageAnneaux` (0,42, celle du site public), soit 0,42 × 744 px = 313 px pour un toit de
+    // 9 m à 1 440 × 900 (30 % des 1 040 px à gauche du panneau). La vue de dessus prend la même part que la vue inclinée
+    // (PART_VOLUME_ATELIER) ; comme cette part s'applique à la plus petite dimension de la zone libre, le toit y reste entier.
+    const part = options.part ?? (m ? PART_VOLUME_ATELIER : undefined);
+    const pose = cadrageZoneLibre(sources.anneaux(), clientWidth, clientHeight, { haut, gauche, droite, bas }, { ...options, part });
     if (!pose) return false;
     const ciel = Math.max(0, Math.min(options.cielPx ?? 0, clientHeight * 0.6));
     const volume = sources.volume?.() ?? [];

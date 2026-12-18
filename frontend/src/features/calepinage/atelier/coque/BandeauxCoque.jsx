@@ -145,7 +145,10 @@ export function StatutCarte() {
   useEffect(() => {
     const statut = hote.current?.querySelector('#rp9-status')
     if (!statut || typeof MutationObserver === 'undefined') return undefined
-    const obs = new MutationObserver(() => setMasque(false))
+    // ACAL1982 — sur téléphone court la note tient sur une ligne tronquée : le texte entier reste lisible en infobulle.
+    const dire = () => { hote.current.title = [...hote.current.querySelectorAll('p')].map((p) => (p.textContent ?? '').trim()).filter(Boolean).join(' — ') }
+    dire()
+    const obs = new MutationObserver(() => { setMasque(false); dire() })
     obs.observe(statut, { childList: true, characterData: true, subtree: true })
     return () => obs.disconnect()
   }, [])

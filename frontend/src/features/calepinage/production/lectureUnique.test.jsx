@@ -1,7 +1,7 @@
 /* ACAL2075 — à l'entrée en Expert, les trois lectures de `resultat/` de l'étape Résultats (onglet Production, bandeau de
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -56,5 +56,33 @@ describe('Lecture de l’état servi après un enregistrement — un refus est r
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
     expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
     expect(reprendreSimulationAuto(7)).toBeNull()
+  })
+})
+
+/* Lot 41 — le job de simulation reste « terminé » quand le moteur refuse la conception (`resultat.conception_refusee`) :
+   l'écran le DIT près du résultat (alerte, pas une panne), sans clé technique, avec le lien vers le matériel ; la
+   simulation suivante sans refus l'efface. Le motif survit à la relecture qui démonte le bouton. */
+describe('Simulation terminée, conception refusée par le moteur (lot 41)', () => {
+  it('le motif servi est dit avec le lien vers le matériel, puis disparaît à la simulation suivante sans refus', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: { job_id: 1, kind: 'calepinage', nature: 'simulation' } })
+    calepinageApi.moteur.resultat.mockResolvedValueOnce(
+      reponseContrat('calepinage', 'calepinage_simulation', 'exemple_termine_conception_refusee'))
+    render(<MemoryRouter><PanneauProduction calepinageId={41} intervalleMs={5} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    const alerte = await screen.findByTestId('cal-conception-refusee')
+    expect(alerte).toHaveTextContent('Couple Panneau 710 Wc / Onduleur réseau 5 kW INCOMPATIBLE.')
+    expect(alerte).toHaveAttribute('role', 'status')
+    expect(alerte).not.toHaveTextContent('panneau_produit_id')
+    expect(within(alerte).getByTestId('acal774-lien')).toHaveTextContent('Ouvrir le matériel électrique')
+    expect(screen.queryByTestId('calx48-refus')).toBeNull() // la simulation a réussi : aucun refus de panne
+
+    calepinageApi.moteur.resultat.mockResolvedValueOnce({
+      data: { job_id: 2, statut: 'done', progress_pct: 100, resultat: { nature: 'simulation', conception_refusee: null } },
+    })
+    fireEvent.click(await screen.findByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(calepinageApi.moteur.resultat).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('calx48-lancer-bouton')
+    expect(screen.queryByTestId('cal-conception-refusee')).toBeNull()
   })
 })

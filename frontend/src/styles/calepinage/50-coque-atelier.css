@@ -3,7 +3,7 @@
    Bandeau 56 px · rail 76 px (tuiles 60 × 64) · centre (carte ou écran plein) · panneau 384 px.
    ACAL1801 — au bureau (≥ 1 280 px) la carte est le DÉCOR : plein écran sous le bandeau, le rail et le
    panneau qui flottent dessus (marge 16) — cette géométrie vit dans 56-coque-responsive.css, avec
-   les règles @media de CETTE feuille (les feuilles 51 à 55 gardent encore les leurs, ACAL1312 reste ouverte). Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
+   TOUTES les règles @media de la coque et de ses cinq étapes (feuilles 50 à 55, ACAL1312). Couleurs : jetons v2 `--cal-*` (49-jetons-v2.css).
    Jetons uniquement (thème sombre par les jetons seuls) ; tailles de texte des
    maquettes : 12 / 14 / 16 / 20 px. Importée par atelier/coque/CoqueAtelier.jsx.
    ========================================================================== */
@@ -67,7 +67,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: var(--muted-foreground);
+  color: var(--cal-texte-2);
   text-decoration: none;
   font-size: 0.875rem;
 }
@@ -81,7 +81,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--muted-foreground); }
+.cal-coque .cal-projet-sous-titre { font-size: 0.75rem; color: var(--cal-texte-2); }
 .cal-coque .cal-barre-espace { flex: 1; }
 .cal-coque .cal-case-expert,
 .cal-coque .cal-case-expert input { width: 0; height: 0; margin: 0; padding: 0; border: 0; }
@@ -93,7 +93,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: var(--success-text);
+  font-weight: 500;
+  color: var(--cal-ok);
 }
 .cal-coque .cal-etat-modifie { font-size: 0.75rem; color: var(--warning-text); }
 .cal-coque .cal-bouton-enregistrer {
@@ -120,6 +121,23 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-md);
+}
+/* ACAL2096 / R41-10 — la phrase d'attente du bouton « Générer le devis » du haut (409 « simulation en cours ») : DANS le
+   bandeau, juste avant le bouton cliqué, sur deux lignes au plus (le bandeau garde ses 56 px). Plus de bulle hors flux :
+   posée sous le bandeau, elle couvrait le sous-titre de l'étape Documents.
+   R41-12 — c'est ELLE qui rétrécit la première (facteur 8) : le titre du projet ne se tronque plus (« Casabla… ») et
+   « Enregistré à … » ne casse plus sur deux lignes ; 15rem suffisent à ses deux lignes au bureau. */
+.cal-coque .cal-barre-attente {
+  flex: 0 8 15rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* Contrôle segmenté (Guidé | Expert, Plan | 3D…) — maquette v2 : piste --cal-piste, option choisie en pastille claire
@@ -334,6 +352,13 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--muted-foreground);
+}
+/* R41-4 / R41-1 — la mention du jeu de réglages (#rp9-jeu-reglages, posée par le script juste après #rp9-status) passe SOUS la ligne
+   d'état, sur sa propre rangée : à côté d'elle, elle écrasait l'état à 24 px au téléphone et doublait la pastille à la tablette. */
+.cal-coque .cal-coque-statut { flex-wrap: wrap; }
+.cal-coque .cal-coque-statut #rp9-status { flex: 1 1 0; min-width: 0; }
+.cal-coque .cal-coque-statut #rp9-jeu-reglages {
+  order: 1; flex: 1 1 100%; margin: 0; padding: 0 12px 6px; font-size: 0.6875rem; line-height: 1.35; color: var(--muted-foreground);
 }
 .cal-coque .cal-coque-statut-fermer {
   flex: none;

@@ -1329,12 +1329,13 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
   })
 
   it('ACAL1644 — phrase RÉELLE du serveur pour −1 (`valider_secours`) : le refus en mots est dans le bloc du champ, sous lui, pas seulement dans le bandeau', async () => {
-    // Clé et phrase relues sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; l'id du
+    // Clé relue sur la pile de revue (`batterie_declaration.py::valider_secours`, 18/12) ; phrase du serveur depuis ACAL2094
+    // (une puissance saisie négative « doit être positive », elle n'est plus dite « à saisir ») ; l'id du
     // refus sous le champ est `acal788-<rang>-<clé>-erreur` (le parcours ne doit pas chercher `acal788-erreur…`).
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: {
         status: 400,
-        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.' },
+        data: { 'batterie.appareils[0].puissance_continue_kw': '« Appareil 1 » : la puissance CONTINUE (kW) doit être positive — saisissez un nombre positif.' },
       },
     })
     rendreExpert()
@@ -1351,6 +1352,47 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(champ.compareDocumentPosition(refus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // sous le champ
     expect(screen.getByTestId('acal167-bandeau')).not.toHaveTextContent('saisissez un nombre positif')
     expect(screen.queryByTestId('acal788-1-puissance_continue_kw-erreur')).toBeNull()
+    expect(refus).not.toHaveTextContent('est à saisir') // ACAL2094 : ni l'écran ni le serveur ne disent « à saisir » pour −1
+    expect(document.body.textContent).not.toMatch(/CONTINUE \(kW\)|doit être positive/) // la phrase du serveur n'est pas recopiée brute
+  })
+
+  // ACAL2094 — rejeu du lot 41 : −1, 0 ou vide sur la puissance ET durée de coupure vide ; seul le refus de la durée
+  // sortait. Le serveur les rend désormais tous (`valider_secours` → `refus`), phrases recopiées de `refus_secours`.
+  it.each([
+    ['-1', '« Appareil 1 » : la puissance CONTINUE (kW) doit être positive — saisissez un nombre positif.',
+      'Puissance en marche de l’appareil 1 : saisissez un nombre positif'],
+    ['0', '« Appareil 1 » : la puissance CONTINUE (kW) doit être positive — saisissez un nombre positif.',
+      'Puissance en marche de l’appareil 1 : saisissez un nombre positif'],
+    ['', '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.',
+      // vide : la phrase du serveur est lue telle quelle (française, sans clé technique) — « à saisir », jamais « positif »
+      '« Appareil 1 » : la puissance CONTINUE (kW) est à saisir — elle se lit sur la plaque de l’appareil.'],
+  ])('ACAL2094 — puissance « %s » et durée vide : chaque refus rendu est sous SON champ, la saisie reste telle quelle', async (tape, phrase, attendu) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          'batterie.duree_secours_h': 'La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.',
+          'batterie.appareils[0].puissance_continue_kw': phrase,
+          'batterie.coupures.duree_h': MESSAGES_SERVEUR.duree,
+        },
+      },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    fireEvent.click(screen.getByTestId('acal788-ajouter'))
+    regler('acal788-0-puissance_continue_kw', tape)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    const puissance = await screen.findByTestId('acal788-0-puissance_continue_kw-erreur')
+    expect(puissance.textContent).toBe(attendu)
+    expect(puissance.parentElement).toBe(document.getElementById('acal788-0-puissance_continue_kw').parentElement)
+    expect(screen.getByTestId('acal788-duree-erreur').textContent)
+      .toBe('La durée de coupure à tenir est SAISIE (heures) : sans elle, aucune réserve ne se déduit des appareils.')
+    expect(screen.getByTestId('acal788-duree-erreur').parentElement).toBe(document.getElementById('acal788-duree').parentElement)
+    expect(screen.getByTestId('acal799-duree_h-erreur').textContent).toBe('De combien d’heures ? Saisissez un entier supérieur ou égal à 1.')
+    expect(document.getElementById('acal788-0-puissance_continue_kw').value).toBe(tape) // ni corrigée ni effacée
+    expect(screen.getByTestId('acal167-bandeau').textContent)
+      .toBe('Déclaration non enregistrée : à corriger — Durée de coupure à tenir, Puissance en marche de l’appareil 1, De combien d’heures.')
   })
 
   it('critique D3 — un seul mot par champ hors réseau : le bandeau et la phrase du refus disent ce que la <label> affiche', async () => {

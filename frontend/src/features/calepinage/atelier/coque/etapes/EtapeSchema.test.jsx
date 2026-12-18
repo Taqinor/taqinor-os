@@ -185,11 +185,45 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
       expect(getComputedStyle(planche).borderRadius).toBe('var(--cal-rayon-carte)')
       expect(getComputedStyle(planche).boxShadow).toBe('var(--cal-ombre-posee)')
       expect(getComputedStyle(document.querySelector('.csch-titres h2')).fontSize).toBe('1.125rem')
-      // Quadrillage du fond (papier, traits à 8 %) sur la vue, y compris le dessin en blocs.
+      // Quadrillage du fond de la vue (schéma détaillé) ; en blocs, il est porté par les bandes (cas suivant).
       expect(getComputedStyle(document.querySelector('.csch-vue')).backgroundSize).toBe('22px 22px')
     } finally {
       style.remove()
     }
+  })
+
+  // Lot 41 — cotes restantes de `Schema.dc.html` (l. 85-92 : bandes quadrillées ; l. 197-199 : coche du pied ; l. 244 : « i »).
+  it('ACAL1831 — chaque bande porte le quadrillage de la maquette (motif de 16 px), sous ses blocs', async () => {
+    servir()
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('csch-blocs')).toHaveTextContent('Chaîne 1 · 12 panneaux'))
+    const blocs = screen.getByTestId('csch-blocs') // relu : le dessin est remonté quand le résultat arrive
+    const bandes = blocs.querySelectorAll('rect.csch-bande')
+    expect(bandes.length).toBe(2)
+    const quadrilles = blocs.querySelectorAll('rect.csch-bande-quadrillage')
+    expect(quadrilles.length).toBe(bandes.length)
+    const motif = blocs.querySelector('pattern.csch-quadrillage')
+    expect(motif.getAttribute('width')).toBe('16')
+    expect(motif.getAttribute('height')).toBe('16')
+    expect(quadrilles[0].getAttribute('fill')).toBe(`url(#${motif.id})`)
+  })
+
+  it('ACAL1831 — la phrase sous le dessin commence par la coche de la maquette', async () => {
+    servir({ document: false })
+    rendre()
+    const note = await waitFor(() => {
+      const n = document.querySelector('.csch-note')
+      expect(n).toBeTruthy()
+      return n
+    })
+    expect(note.querySelector('svg path').getAttribute('d')).toBe('M20 6L9 17l-5-5')
+  })
+
+  it('ACAL1831 — la note bleue porte le picto « i » de la maquette (point en haut)', async () => {
+    servir()
+    const { panneau } = rendre()
+    await screen.findByTestId('csch-blocs')
+    expect(panneau.querySelector('.csch-info svg path').getAttribute('d')).toBe('M12 11v5M12 7.5v.5')
   })
 
   it('« Schéma détaillé » montre le SVG SERVI (celui du PDF / DXF) et sa propre légende ; rien n’est retiré', async () => {

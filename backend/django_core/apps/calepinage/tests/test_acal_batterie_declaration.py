@@ -321,6 +321,19 @@ class Declaration(BaseApiCalepinage):
                 self.assertEqual(reponse.json(), {champ: phrase})
                 self.assertNotIn('module', phrase)
 
+    def test_acal2094_la_vue_http_rend_tous_les_refus_du_secours(self):
+        """Rejeu du lot 41 : puissance −1 ET durée vide dans le même POST — la
+        vue rend les DEUX clés (400), la puissance avec « nombre positif »."""
+        url = f'{url_detail(self.calepinage.pk)}entree-electrique/'
+        reponse = self.api.post(url, {'batterie': {
+            'appareils': [{'nom': 'a', 'puissance_continue_kw': -1}],
+            'duree_secours_h': None}}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.content)
+        refus = reponse.json()
+        self.assertIn('batterie.duree_secours_h', refus)
+        self.assertIn('nombre positif',
+                      refus['batterie.appareils[0].puissance_continue_kw'])
+
     def test_declaration_enregistree_et_relue_telle_quelle(self):
         saisie = {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}
 
@@ -368,6 +381,53 @@ class SecoursEtCommandeAdmisTest(SimpleTestCase):
             valider_secours({'plafond_effacable_kw': -1})
         self.assertEqual(refus.exception.champ,
                          'batterie.plafond_effacable_kw')
+
+    def test_acal2094_puissance_negative_dit_positive_et_vide_dit_a_saisir(self):
+        champ = 'batterie.appareils[0].puissance_continue_kw'
+        for valeur in (-1, 0, '-0.5'):
+            with self.subTest(valeur=valeur):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours({'appareils': [dict(
+                        APPAREIL, nom='a', puissance_continue_kw=valeur)],
+                        'duree_secours_h': 4})
+                self.assertEqual(refus.exception.champ, champ)
+                motif = str(refus.exception)
+                self.assertIn('« a »', motif)
+                self.assertIn('doit être positive', motif)
+                self.assertIn('saisissez un nombre positif', motif)
+                self.assertNotIn('est à saisir', motif)
+        for valeur in (None, ''):
+            with self.subTest(vide=valeur):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours({'appareils': [dict(
+                        APPAREIL, nom='a', puissance_continue_kw=valeur)],
+                        'duree_secours_h': 4})
+                self.assertEqual(refus.exception.champ, champ)
+                self.assertIn('est à saisir', str(refus.exception))
+                self.assertNotIn('positi', str(refus.exception))
+
+    def test_acal2094_tous_les_refus_sont_portes_le_premier_reste_le_champ(self):
+        """Rejeu du lot 41 : −1 sur la puissance ET durée vide ⇒ seule la durée
+        sortait. ``champ`` reste le premier (lecteurs actuels) ; ``refus``
+        porte les deux, chacun sous son champ."""
+        champ = 'batterie.appareils[0].puissance_continue_kw'
+        with self.assertRaises(EntreeInvalide) as refus:
+            valider_secours({'appareils': [dict(
+                APPAREIL, nom='a', puissance_continue_kw=-1)],
+                'duree_secours_h': None})
+        self.assertEqual(refus.exception.champ, 'batterie.duree_secours_h')
+        self.assertEqual(list(refus.exception.refus),
+                         ['batterie.duree_secours_h', champ])
+        self.assertIn('saisissez un nombre positif',
+                      refus.exception.refus[champ])
+        self.assertIs(refus.exception.etat, False)  # une faute de forme : 400
+        pointe_et_forme = {'appareils': [dict(
+            APPAREIL, puissance_continue_kw=2.0, puissance_pointe_kw=1.0),
+            dict(APPAREIL, quantite=None)], 'duree_secours_h': 4}
+        with self.assertRaises(EntreeInvalide) as refus:
+            valider_secours(pointe_et_forme)
+        self.assertIs(refus.exception.etat, False)
+        self.assertEqual(len(refus.exception.refus), 2)
 
     def test_les_regles_entre_deux_valeurs_sont_des_refus_d_etat(self):
         """api-fuzz #1573 — fenêtres qui se recouvrent, pointe sous la

@@ -1615,3 +1615,11 @@ def devis_suit_les_designations(devis):
     from .domain.creation_calepinage import suit_les_designations
 
     return suit_les_designations(devis)
+
+
+def phase_saisie_du_lead(company, lead_id):
+    """Lot 41 — la phase des « Saisies électriques » du calepinage ouvert du lead (sélecteur du
+    calepinage) ; ``None`` sans saisie. Lue quand la fiche ne dit pas son raccordement."""
+    from apps.calepinage.selectors_devis import phase_saisie_du_lead as lue
+
+    return lue(company, lead_id)

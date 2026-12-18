@@ -93,10 +93,10 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
       )}
       {choisie != null && (
         <div className="cel-choix-ligne" role="group" aria-label="Nombre de batteries">
-          <button type="button" className="cel-lien" aria-label="Une batterie de moins" disabled={lectureSeule || enCours || packs <= 1}
+          <button type="button" className="cel-lien cel-pas" aria-label="Une batterie de moins" disabled={lectureSeule || enCours || packs <= 1}
             onClick={() => regler(packs - 1)}>−</button>
           <span data-testid="cal-elec-batterie-packs">{`${packs} ${packs > 1 ? 'batteries' : 'batterie'}`}</span>
-          <button type="button" className="cel-lien" aria-label="Une batterie de plus" disabled={lectureSeule || enCours}
+          <button type="button" className="cel-lien cel-pas" aria-label="Une batterie de plus" disabled={lectureSeule || enCours}
             onClick={() => regler(packs + 1)}>+</button>
         </div>
       )}

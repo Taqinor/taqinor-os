@@ -14,6 +14,15 @@
 </h1>
 <span class="cal-barre-espace" aria-hidden="true">
 </span>
+<a class="cal-barre-entree" data-testid="cal-barre-montrer-client" title="Montrer au client" href="/calepinage/1/client" data-discover="true">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="3" y="4" width="18" height="12" rx="1.5">
+</rect>
+<path d="M8 20h8M12 16v4">
+</path>
+</svg>
+<span class="cal-barre-entree-texte">Montrer au client</span>
+</a>
 <div class="cal-barre-enregistrement" data-testid="cal-enregistrer-calepinage">
 <button type="button" class="cal-bouton-enregistrer">
 <span>Enregistrer le calepinage</span>
@@ -25,15 +34,6 @@
 <button type="button" aria-pressed="true">Guidé</button>
 <button type="button" aria-pressed="false">Expert</button>
 </div>
-<a class="cal-barre-entree" data-testid="cal-barre-montrer-client" title="Montrer au client" href="/calepinage/1/client" data-discover="true">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<rect x="3" y="4" width="18" height="12" rx="1.5">
-</rect>
-<path d="M8 20h8M12 16v4">
-</path>
-</svg>
-<span class="cal-barre-entree-texte">Montrer au client</span>
-</a>
 <button type="button" class="cal-bouton-marine cal-bouton-devis" data-testid="cal-generer-devis-haut">Resynchroniser le devis</button>
 </header>
 <div class="cal-coque-alertes" data-deplie="0">
@@ -228,7 +228,7 @@
 </span>
 </div>
 </div>
-<div class="cal-coque-statut" data-masque="0">
+<div class="cal-coque-statut" data-masque="0" title="Chargement…">
 <p id="rp9-status" class="border-t border-border px-4 py-3 text-sm text-muted-foreground" aria-live="polite">Chargement…</p>
 <button type="button" class="cal-coque-statut-fermer" aria-label="Masquer ce message">
 <span aria-hidden="true">×</span>
@@ -237,6 +237,12 @@
 </div>
 </main>
 <aside id="rp9-studio-inspecteur" aria-label="Le toit" class="cal-panneau-etape" data-testid="cal-panneau-etape">
+<button type="button" class="cal-tiroir-poignee" data-bord="gauche" aria-expanded="true" aria-label="Replier le panneau de l'étape">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M9 6l6 6-6 6">
+</path>
+</svg>
+</button>
 <div class="cal-panneau-etape-tete">
 <div class="cal-progression-etapes" data-testid="cal-progression-etapes" aria-hidden="true">
 <span data-etat="actif">

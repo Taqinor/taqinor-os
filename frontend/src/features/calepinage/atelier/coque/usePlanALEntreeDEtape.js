@@ -9,9 +9,10 @@ const CHOIX_VUE = '.cal-barre-outils-carte [role="group"] button, [data-testid^=
 const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
 
 /** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
-export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, builderApiCoque }) {
+export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque }) {
   // La zone libre dépend de l'étape, du mode tiroir et — en tiroir — de son état déplié / replié (ACAL1422).
-  const cle = `${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}`
+  // ACAL2093 — à la tablette, le panneau flottant replié par sa poignée rend sa largeur à la carte : même rejeu.
+  const cle = `${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
   const vueChoisie = useRef(false)
   useEffect(() => {
     const noter = (e) => { if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true }

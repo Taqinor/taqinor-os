@@ -1000,6 +1000,25 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   const controlesVisibles = (racine) => [...racine.querySelectorAll('button, a[href], input, select, textarea, summary')]
     .filter((e) => !e.disabled && !e.hidden)
 
+  it('étape Documents guidée, tout au vert ⇒ au plus 24 contrôles ; N points à régler ⇒ 24 + (N − 1) (D-ACAL-281)', async () => {
+    // Même définition que `mesurerPremierEcran` (e2e) : bouton, lien, champ, liste, onglet ; un repli fermé n'a pas de boîte.
+    const compter = async (aRegler) => {
+      servir(dixControles().map((c, i) => (i < aRegler
+        ? { ...modeleARegler, code: c.code, libelle: c.libelle, valeur_texte: c.valeur_texte, cible: { etape: 'toit', onglet: 'releve', champ: '' } }
+        : { ...modeleOk, code: c.code, libelle: c.libelle, valeur_texte: c.valeur_texte })))
+      calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
+      const { container, unmount } = monter()
+      await screen.findByTestId('cal-docs-liste')
+      await waitFor(() => expect(screen.getByTestId('cal-documents-synthese')).toHaveTextContent('sur 10'))
+      const compte = [...container.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')]
+        .filter((e) => !e.hidden && !e.closest('details:not([open])')).length
+      unmount()
+      return compte
+    }
+    expect(await compter(0)).toBeLessThanOrEqual(24)
+    for (const n of [1, 3]) expect(await compter(n)).toBeLessThanOrEqual(24 + (n - 1))
+  })
+
   it('deux colonnes : « Prêt à envoyer ? » rangé par étape à gauche, les documents à droite', async () => {
     servir()
     monter()
@@ -1307,7 +1326,9 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // hauteur automatique) — le rapport d'étude ne s'atteignait pas. Sous 1 300 px, les cartes prennent leur hauteur.
   it('T4-X7-009 — sous 1 300 px, la liste des cartes prend la hauteur de ses cartes (jamais une boîte de 4 px)', async () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    // ACAL1312 — les `@media` de l'étape vivent dans la feuille 56, importée APRÈS la 55 (index.css) : même ordre ici.
+    brut.textContent = ['55-etape-documents.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(brut)
     const regles = [...brut.sheet.cssRules]
     const style = document.createElement('style')
@@ -1376,7 +1397,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // elle est alignée en haut avec la hauteur de la fenêtre (maquette v2), donc téléchargements et note bleue sans défilement.
   it('ACAL1834 — au-dessus de 1 300 px, la colonne des documents a sa hauteur de fenêtre, sans s’étirer sur les contrôles', () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    brut.textContent = readFileSync('src/styles/calepinage/56-coque-responsive.css', 'utf8') // ACAL1312 : les `@media` y sont
     document.head.appendChild(brut)
     const large = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 1301px/.test(r.conditionText))
     brut.remove()
@@ -1388,7 +1409,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   // Lot 40 (fidélité Documents, point 1) — « Générer le devis → » et sa légende ne passent plus sous la flottaison.
   it('lot 40 — au-dessus de 900 px, le pied de « Prêt à envoyer ? » colle au bas de la fenêtre', () => {
     const brut = document.createElement('style')
-    brut.textContent = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
+    brut.textContent = readFileSync('src/styles/calepinage/56-coque-responsive.css', 'utf8')
     document.head.appendChild(brut)
     const bloc = [...brut.sheet.cssRules].find((r) => r.type === 4 && /min-width: 901px/.test(r.conditionText)
       && [...r.cssRules].some((x) => x.selectorText === '.cdoc-pret > .cdoc-pied'))

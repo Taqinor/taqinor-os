@@ -277,6 +277,7 @@ SURFACE_PUBLIQUE = (
     "poser_layout_hash",
     "poser_puissance_kwc",
     "poser_validite_devis",
+    "premier_calcul_en_masse",  # lot 41 : « Tout recalculer » (calepinage) met en file la conception absente
     "preuve_lecture_valide",
     "preuve_lecture_valide_pour_lien",
     "prix_applicable",
