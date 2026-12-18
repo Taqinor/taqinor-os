@@ -1042,7 +1042,7 @@ test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe 
 })
 
 /** Règles de TOUS les blocs `@media` portant cet en-tête (une feuille en compte plusieurs du même palier). */
-const reglesDesBlocs = (src, entete) => src.split(entete).slice(1).flatMap((s) => regles(s.slice(0, s.indexOf('\n}\n'))))
+const reglesDesBlocs = (src, entete) => src.replace(/\r\n/g, '\n').split(entete).slice(1).flatMap((s) => regles(s.slice(0, s.indexOf('\n}\n'))))
 const auTelephone = (selecteur) => Object.assign({}, ...reglesDesBlocs(feuille('calepinage/56-coque-responsive.css'),
   '@media (max-width: 639px)').filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)))
 
@@ -1074,4 +1074,17 @@ test('R41-19 : la carte Soleil tient « 21 septembre · 12 h » et, de 1 112 à 
   assert.deepEqual([dans(/\.cal-toit-soleil$/).left, dans(/\.cal-toit-soleil$/).bottom], ['16px', 'calc(28px + 56px + 12px)'])
   assert.equal(dans(/\.cal-barre-outils-carte$/).left, '50%')
   assert.equal(dans(/has\(> #rp9-finish\)$/).bottom, 'calc(28px + 56px + 12px + 56px + 12px)')
+})
+
+// R41-21 — 390 × 664, tracé en cours : la barre d'outils commençait à x −229 (la rangée du bureau « barre + Soleil »
+// appliquée à un calque de 390 px), la carte Soleil sortait à droite, la consigne (#rp9-etat-vide, `left: 50 %` inline,
+// donc large de la moitié de l'écran) tenait sur quatre lignes et couvrait la pastille d'état posée à 164 px.
+test('R41-21 : téléphone, la barre d’outils tient l’écran, la carte Soleil se tait, la consigne prend la largeur', () => {
+  const barre = auTelephone('.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte')
+  assert.deepEqual([barre.left, barre.right, barre.transform, barre['max-width']], ['12px', '12px', 'none', 'calc(100% - 24px)'])
+  assert.equal(auTelephone('.cal-coque .cal-coque-sur-carte .cal-toit-soleil').display, 'none')
+  const consigne = auTelephone(".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.deepEqual([consigne.left, consigne.right, consigne.transform, consigne['max-width']],
+    ['12px !important', '12px !important', 'none !important', 'none !important'])
+  assert.equal(consigne.top, '80px !important') // sous la carte d'adresse, inchangé : 80 + 3 lignes (≈ 75 px) < 164 px
 })
