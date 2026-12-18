@@ -1025,3 +1025,18 @@ test('R41-10 : la phrase d’attente « Générer le devis » du haut est dans l
   assert.equal(attente.top, undefined)
   assert.equal(attente['-webkit-line-clamp'], '2')
 })
+// R41-1 — tablette 1 180 × 820, panneau replié : la pastille d'état (« Imagerie… ») couvrait « Annuler » de la barre de connexion.
+test('R41-1 : 1 024–1 279 px, étape Électrique, la pastille d’état passe au-dessus de la barre de connexion', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const debut = src.lastIndexOf('@media (min-width: 640px) and (max-width: 1279px)') // le bloc de la barre (ACAL423), pas le premier
+  const barre = regles(src.slice(debut, src.indexOf('\n}\n', debut))).find((r) => r.sel === '.cal-coque .cel-barre')
+  const statut = blocMedia(src, '@media (min-width: 1024px) and (max-width: 1279px)')
+    .find((r) => /\[data-etape='electrique'\]:has\(\.cel-barre\) \.cal-coque-statut$/.test(r.sel))
+  assert.ok(barre, 'règle .cel-barre (640–1 279 px)')
+  assert.ok(statut, 'règle de la pastille sur l’étape Électrique (1 024–1 279 px)')
+  const HAUT_BARRE_MAX = 104 // deux rangées de boutons de 44 px (padding 6, écart 2) + bordure
+  const DECALAGE_PASTILLE = 16 // rejeu R41-1 : « bottom: 88px » ⇒ bas de la pastille à 104 px du bas de l'écran
+  const hautBarre = enPx(declarations(barre.corps).bottom) + HAUT_BARRE_MAX
+  const basPastille = enPx(declarations(statut.corps).bottom) + DECALAGE_PASTILLE
+  assert.ok(basPastille > hautBarre, `pastille à ${basPastille} px, barre jusqu’à ${hautBarre} px`)
+})

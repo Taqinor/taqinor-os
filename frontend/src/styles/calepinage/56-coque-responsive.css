@@ -689,6 +689,11 @@
   }
   .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) :is(.cal-toit-bulle, .cal-sur-carte-resume) { position: static; transform: none; }
   .cal-coque[data-avance='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { order: 1; max-width: calc(100% - 74px); }
+  /* R41-1 — 1 180 × 820, panneau replié, étape Électrique : la barre de connexion (.cel-barre, 16 px des bords, bas à
+     28 + 56 + 12 px, une à deux rangées de boutons : 104 px au plus) et la pastille d'état (« Imagerie… », bas à 88 px)
+     partageaient la même bande : la pastille couvrait « Annuler ». Tant que la barre est là, la pastille passe au-dessus de
+     ses deux rangées (si la bulle de la barre s'affiche, la règle « Lot 20 » plus bas la monte encore). */
+  .cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre) .cal-coque-statut { bottom: calc(28px + 56px + 12px + 104px); }
 }
 
 /* R41-3 (rejeu du lot 41) — tablette paysage de 1 024 à 1 111 px, étape Toit : la rangée « barre d'outils (431) + Soleil
